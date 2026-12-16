@@ -88,6 +88,7 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   // T-401 S6: the usage tolerance band is org policy, admin-only like the menu depletion rules (`set_menu_depletion`); the setters check the same word.
   '/settings/usage-tolerance': 'set_menu_depletion',
   '/settings/business-rules': 'manage_business_rules',
+  '/vouchers': 'manage_vouchers', // T-729: issue, print, cancel and report one-time promo and complaint vouchers (owner by default)
   '/settings/customer-app': 'manage_customer_app', // T-727: the diner app's store switch, banners and table codes
   // T-640 (Ian, 25 Nov 2026): the AI hub holds provider keys and the AI spending cap: super admin only. Every hub function checks the same word (and an admin-or-above role) on the write.
   '/settings/ai-hub': 'manage_ai_hub',

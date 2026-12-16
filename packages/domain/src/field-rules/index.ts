@@ -28,6 +28,7 @@ export * from './sales-days';
 export * from './setup';
 export * from './wastage';
 export * from './sign-in';
+export * from './vouchers';
 export * from './remittance';
 export * from './money-accounts';
 export * from './service-charge';

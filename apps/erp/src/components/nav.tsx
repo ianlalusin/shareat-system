@@ -117,6 +117,8 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
       { href: '/admin/stores', label: 'Tables' },
       { href: '/menu/refill-rules', label: 'Refill rules' },
       { href: '/menu/requests', label: 'Requests' },
+      // T-729 S3: one-time promo and complaint vouchers; gated by ROUTE_CAPABILITY (manage_vouchers, owner by default).
+      { href: '/vouchers', label: 'Vouchers' },
     ],
   },
   {

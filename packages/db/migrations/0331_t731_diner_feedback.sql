@@ -1,6 +1,6 @@
--- 0327 - T-731 (diner app slice C5): diner feedback, one per device per table visit. Spec: docs/tasks/731-diner-feedback.md. Hand-authored per ADR-012 s5.
--- Journal idx 327 (0326 is T-730); `when` = 0326's (1814239907084) + 1 x 86400000 = 1814326307084.
--- NUMBER MAY BE RENUMBERED AT MERGE: the capability list inside log_break_glass_approval below is restated from 0324's; whichever migration merges last must carry every capability of the
+-- 0331 - T-731 (diner app slice C5): diner feedback, one per device per table visit. Spec: docs/tasks/731-diner-feedback.md. Hand-authored per ADR-012 s5.
+-- Journal idx 331 (0330 is T-723); `when` = 0330's (1814585507084) + 1 x 86400000 = 1814671907084.
+-- Renumbered 0327 -> 0331 at merge (T-729/T-722/T-726/T-723 took 0327-0330): the capability list inside log_break_glass_approval below is restated from 0327's (incl. manage_vouchers); whichever migration merges last must carry every capability of the
 -- ones before it (the T-398 S6 pin test fails until the list equals CAPABILITIES).
 --
 -- WHAT IT ADDS
@@ -9,7 +9,7 @@
 --                               NOT NULL = one feedback per phone; another phone at the table has its own participant row. participant_id is NULLed by the lobby purge when it purges the participant.
 --   diner_participants          UNIQUE (session_id, id) so diner_feedback can carry a same-session composite FK to it.
 --   pos_stores.google_review_url  the store's Google review link a happy diner is offered (https only, <= 500). Business rules hold numbers only and are per company, so a per-store link lives on the store.
---   log_break_glass_approval    re-created with manage_diner_feedback in its capability list (body identical to 0324 otherwise).
+--   log_break_glass_approval    re-created with manage_diner_feedback in its capability list (body identical to 0327 otherwise).
 -- GRANTS (ADR-012 s5 4a)
 --   shareat_app    diner_feedback SELECT, INSERT, UPDATE (participant_id, alert_acknowledged_by, alert_acknowledged_at) - never DELETE; pos_stores UPDATE (google_review_url).
 --   shareat_diner  diner_feedback SELECT (id, org_id, store_id, session_id, participant_id, rating) - enough to know "I already sent one" and with what stars; never the suggestion or name -
@@ -101,7 +101,7 @@ GRANT INSERT ("org_id", "store_id", "session_id", "participant_id", "rating", "s
 GRANT SELECT ("google_review_url") ON "pos_stores" TO "shareat_diner";
 --> statement-breakpoint
 
--- T-398 S6 pin: the capability list inside log_break_glass_approval must equal CAPABILITIES; T-731 adds manage_diner_feedback. Body identical to 0324 otherwise (grants survive CREATE OR REPLACE).
+-- T-398 S6 pin: the capability list inside log_break_glass_approval must equal CAPABILITIES; T-731 adds manage_diner_feedback on top of 0327's list (manage_vouchers). Body identical to 0327 otherwise (grants survive CREATE OR REPLACE).
 CREATE OR REPLACE FUNCTION "log_break_glass_approval"("p_person" uuid, "p_capability" text, "p_store" uuid) RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -167,6 +167,7 @@ BEGIN
 		'manage_licensee_agreements', 'view_daily_review',
 		'run_legacy_replay',
 		'manage_customer_app',
+		'manage_vouchers',
 		'manage_diner_feedback'])) THEN
 		RAISE EXCEPTION 'That is not a known capability, so no approval was logged.' USING ERRCODE = '22023';
 	END IF;

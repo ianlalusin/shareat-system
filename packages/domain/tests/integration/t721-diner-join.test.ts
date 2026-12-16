@@ -264,7 +264,7 @@ describe('T-721 the diner role and the purge', () => {
         return err.code ?? err.cause?.code;
       }
     };
-    for (const t of ['table_session_lines', 'persons', 'pos_sales_receipts', 'audit_log', 'menu_items']) expect(await run(`select * from ${t} limit 1`), t).toBe('42501');
+    for (const t of ['table_session_lines', 'persons', 'pos_sales_receipts', 'audit_log', 'stored_files']) expect(await run(`select * from ${t} limit 1`), t).toBe('42501');
     expect(await run('select opened_by from table_sessions limit 1'), 'opener column').toBe('42501');
     expect(await run('delete from diner_participants'), 'delete').toBe('42501');
     expect(await run(`update table_sessions set heads_cashier = 9`), 'update session').toBe('42501');

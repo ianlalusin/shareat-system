@@ -173,8 +173,10 @@ export * from './settlement-intake';
 export * from './settlement-loan-statements';
 export * from './daily-reviews';
 export * from './diner-join';
+export * from './vouchers';
 export * from './diner-banners';
 export * from './diner-feedback';
+export * from './diner-orders';
 // T-725 R0 - the v1 replay harness's runs and links (migration 0322).
 export * from './v1-replay';
 // T-519 S1 - staff deduction agreements and the recoveries taken under them (migration 0236).
@@ -191,6 +193,7 @@ export * from './franchise';
 export * from './ai-hub';
 export * from './social';
 export * from './menu-sold-out';
+export * from './menu-item-photos';
 export * from './person-capability-blocks';
 
 // T-693 - a licensee company: the agreement, the dated rate and the monthly draft fee (migration 0316).

@@ -23,11 +23,13 @@ import { usePos } from '../_shell/pos-context';
 import { OutageBanner } from '../_kitchen/outage-jobs';
 import { useOutagePrint } from '../_kitchen/use-outage-print';
 import { newDeviceId } from './ids';
-import { OrderDialog, CancelLineDialog, VoidStandDialog, UnlockHeadsDialog, CorrectHeadsDialog, type OrderDialogMode, type OrderSend } from './OrderDialogs';
+import { OrderDialog, CancelLineDialog, VoidStandDialog, UnlockHeadsDialog, CorrectHeadsDialog, VoucherDialog, VOUCHER_OFFLINE, type OrderDialogMode, type OrderSend } from './OrderDialogs';
 import type { MenuLike } from './menu-filter';
 import { OrdersView } from './OrdersView';
 import { TableCodeDialog, TABLE_CODE_OFFLINE } from './TableCodeDialog';
+import { redeemVoucherAction } from '../vouchers/actions';
 import { ApprovalQueue, type ChangeRequestRow } from './ApprovalQueue';
+import { PhoneRequests } from './PhoneRequests';
 import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, HEADS_MAX, HEADS_MIN, HEADS_UNLOCK_OFFLINE, HEADS_CORRECT_OFFLINE } from './payloads';
 import { projectOrders, type GhostLine, type ServerStand, type SessionBody } from './project';
 import { droppedEvents, SETTLE_MAX_MS, stillSettling, type Settling } from './settle';
@@ -49,6 +51,7 @@ export function Orders() {
   const [correcting, setCorrecting] = useState<{ sessionId: string; label: string; current: number } | null>(null);
   const [voiding, setVoiding] = useState<{ sessionId: string; label: string } | null>(null);
   const [tableCode, setTableCode] = useState<{ sessionId: string; label: string } | null>(null);
+  const [voucher, setVoucher] = useState<{ sessionId: string; label: string } | null>(null);
   const [landed, setLanded] = useState<Record<string, number | null>>({});
   const [settling, setSettling] = useState<Settling[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
@@ -297,6 +300,7 @@ export function Orders() {
       <OutageBanner />
       {notice ? <Banner tone="warning">{notice}</Banner> : null}
       {access.canWrite && stands === null ? <p className="text-sm text-muted">Waiting for the open tables…</p> : null}
+      {storeId && (pos.held?.has('record_sale') || pos.held?.has('request_pos_refill')) ? <PhoneRequests storeId={storeId} online={pos.online} version={version} /> : null}
       {pos.held?.has('record_sale') && Array.isArray(pos.changeRequests) ? <ApprovalQueue storeId={storeId ?? ''} rows={pos.changeRequests as ChangeRequestRow[]} online={pos.online} /> : null}
       {dialog ? <OrderDialog mode={dialog} menu={menu} stands={snapshot?.stands ?? []} tiles={view.tiles} onClose={() => setDialog(null)} onSend={send} at={menuAt} /> : null}
       <div hidden={dialog !== null}>
@@ -320,6 +324,7 @@ export function Orders() {
           onReprint={() => void reprint()}
           unlockHeads={{ onUnlock: (id) => setUnlocking({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : HEADS_UNLOCK_OFFLINE }}
           correctHeads={{ onCorrect: (id) => setCorrecting({ sessionId: id, label: labelOf(id), current: Math.max(view.sessions[id]?.headsCashier ?? 0, view.sessions[id]?.headsServer ?? 0) }), note: pos.online ? null : HEADS_CORRECT_OFFLINE }}
+          voucher={{ onOpen: (id) => setVoucher({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : VOUCHER_OFFLINE }}
           tableCode={{ onOpen: (id) => setTableCode({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : TABLE_CODE_OFFLINE }}
           voidTable={{ onVoid: (id) => setVoiding({ sessionId: id, label: labelOf(id) }), blockedNote: null }}
           onCancelLine={(lineId) => {
@@ -356,6 +361,21 @@ export function Orders() {
               return r.ok ? null : r.error;
             } catch {
               return HEADS_CORRECT_OFFLINE;
+            }
+          }}
+        />
+      ) : null}
+      {voucher && pos.storeId ? (
+        <VoucherDialog
+          label={voucher.label}
+          onClose={() => setVoucher(null)}
+          onRedeem={async (code) => {
+            // T-729 S4: online only, judged by the server (record_sale and every voucher rule); the free line shows on the next state read.
+            try {
+              const r = await redeemVoucherAction({ storeId: storeId ?? '', sessionId: voucher.sessionId, code });
+              return r.ok ? null : r.error;
+            } catch {
+              return VOUCHER_OFFLINE;
             }
           }}
         />

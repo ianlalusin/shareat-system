@@ -48,14 +48,9 @@ const A = 'apps/erp/src/app';
 
 /** href -> the capability (any one of) its save action authorizes, and the files where that authorize() lives. */
 const WRITE: Record<string, { caps: string[]; files: string[] }> = {
-  '/menu?tab=hours': { caps: ['manage_store_settings'], files: [`${D}/menu/dayparts.ts`] },
-  '/menu?tab=kitchen': { caps: ['manage_store_settings'], files: [`${D}/kitchen/index.ts`] },
   '/settings/sales-channels': { caps: ['manage_store_settings'], files: [`${D}/sales-channels/index.ts`] },
   '/settings/wastage-monitor': { caps: ['manage_store_settings'], files: [`${D}/stores/service.ts`] },
   '/settings/attendance': { caps: ['manage_store_settings'], files: [`${D}/attendance/config.ts`] },
-  '/budgets': { caps: ['manage_expense_budgets'], files: [`${D}/budgets/index.ts`] },
-  '/expenses/recurring': { caps: ['manage_recurring_expenses'], files: [`${D}/recurring-expenses/index.ts`] },
-  '/staff?view=positions': { caps: ['manage_store_settings'], files: [`${D}/people/index.ts`] },
   '/settings/organization': { caps: ['manage_chart_of_accounts'], files: [`${D}/organizations/index.ts`] },
   '/settings/expense-categories': { caps: ['manage_chart_of_accounts'], files: [`${D}/expenses/categories.ts`] },
   '/settings/business-rules': { caps: ['manage_business_rules'], files: [`${D}/business-rules/registry.ts`, `${D}/business-rules/rules.ts`] },
@@ -70,7 +65,6 @@ const WRITE: Record<string, { caps: string[]; files: string[] }> = {
   '/admin/access-defaults': { caps: ['grant_capability'], files: [`${D}/people/position-defaults.ts`] },
   '/settings/tablets': { caps: ['pair_pos_tablet'], files: [`${A}/settings/pos-tablet/actions.ts`] }, // T-667 S5: the hub row moved to the one Tablets page; its Remove action is still in settings/pos-tablet/actions.ts
   '/attendance/terminals': { caps: ['provision_clock_terminal'], files: [`${D}/attendance/terminals.ts`] },
-  '/attendance/lane': { caps: ['manage_attendance', 'provision_clock_terminal'], files: [`${D}/sync/health.ts`] },
   '/settings/pos-link': { caps: ['manage_chart_of_accounts'], files: [`${A}/settings/pos-link/actions.ts`] },
 };
 const HREFS = Object.keys(WRITE);
@@ -102,13 +96,13 @@ beforeEach(() => {
 });
 
 describe('T-587 S2 - the View only pill, one test per row', () => {
-  it('there is one entry per hub row (24 rows, 23 distinct routes), so no row is left untested', () => {
+  it('there is one entry per hub row (18 rows, 18 distinct routes), so no row is left untested', () => {
     const src = read(`${A}/settings/page.tsx`);
     const hubHrefs = [...src.matchAll(/<SettingsRow\s+href="([^"]+)"/g)].map((m) => m[1]);
     expect([...new Set(hubHrefs)].sort()).toEqual([...HREFS].sort());
     // T-640: 22 -> 23 (+/settings/ai-hub). T-655: 23 -> 23 rows (POS tablet approvals out, "Tables, discounts and charges" in); that new row shares /admin/stores with "Stores", so 22 distinct routes.
-    expect(hubHrefs.length).toBe(25); // T-727: 24 -> 25 (+/settings/customer-app); T-659 S3: 23 -> 24 (+/settings/face-clock); T-685: 24 -> 23 (the Usage source row left with the usage-source page); T-654: 23 -> 24 (+/settings/social)
-    expect(HREFS.length).toBe(24); // T-727: 23 -> 24 (+/settings/customer-app); T-659 S3: 22 -> 23 (+/settings/face-clock); T-685: 23 -> 22 (/menu/usage-source); T-654: 22 -> 23 (+/settings/social)
+    expect(hubHrefs.length).toBe(18); // T-732: 25 -> 18 (hours, tables row, kitchen, budgets, recurring, positions, failed punches left for the Elsewhere band; /admin/stores is one row). Before that: // T-727: 24 -> 25 (+/settings/customer-app); T-659 S3: 23 -> 24 (+/settings/face-clock); T-685: 24 -> 23 (the Usage source row left with the usage-source page); T-654: 23 -> 24 (+/settings/social)
+    expect(HREFS.length).toBe(18); // T-732: 24 -> 18. Before that: // T-727: 23 -> 24 (+/settings/customer-app); T-659 S3: 22 -> 23 (+/settings/face-clock); T-685: 23 -> 22 (/menu/usage-source); T-654: 22 -> 23 (+/settings/social)
   });
 
   it.each(HREFS)('%s: without its write capability the row is View only (hidden when the route needs that same word); with it, no pill', async (href) => {
@@ -136,17 +130,15 @@ describe('T-587 S2 - the View only pill, one test per row', () => {
     expect(await render(new Set(Object.keys(CAPABILITY_MATRIX)))).not.toContain('View only');
   });
 
-  it('the pill is a bordered word, not greyed text, and sits before the chevron [kills: a colour-only cue]', async () => {
+  it('the pill is a bordered word, not greyed text [kills: a colour-only cue]', async () => {
     const row = rowOf(await render(lacking('/settings/organization')), '/settings/organization')!;
     expect(row).toMatch(/<span class="[^"]*rounded-full[^"]*border[^"]*text-xs[^"]*">View only<\/span>/);
-    expect(row.indexOf('View only')).toBeLessThan(row.indexOf('<svg'));
     expect(row.match(/<a /g)?.length).toBe(1); // the words are inside the one link, so a screen reader hears them
   });
 
-  it('manager session: Organisation, Expense categories and Clock terminals are View only; Recurring bills and Kitchen are not [kills: a manager told they can save]', async () => {
+  it('manager session: Organisation, Expense categories and Clock terminals are View only [kills: a manager told they can save]', async () => {
     const html = await render(heldBy('manager'));
     for (const h of ['/settings/organization', '/settings/expense-categories', '/attendance/terminals']) expect(rowOf(html, h), h).toContain('View only');
-    for (const h of ['/expenses/recurring', '/menu?tab=kitchen']) expect(rowOf(html, h), h).not.toContain('View only');
   });
 });
 

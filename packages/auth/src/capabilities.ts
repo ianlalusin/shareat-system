@@ -375,6 +375,8 @@ export type Capability =
   | 'manage_customer_app'
   /** T-731. See the store's diner feedback alerts on the POS (Feedback tab) and acknowledge them. Super admin, admin and manager by role (the manager on the floor is who a low-star alert is for). */
   | 'manage_diner_feedback'
+  /** T-729. Issue, cancel and report one-time promo and complaint vouchers (`/vouchers`). Super admin (the owner) only; the owner can grant it to a person. Redeeming a voucher at the till needs only `record_sale`. */
+  | 'manage_vouchers'
   /** T-502 S2 (R2): approve or reject an item REQUEST. Admin yes, manager no, cashier no. ROLE ONLY and out of the adminless-manager fallback (R3). `approve_item` (create, merge, rename, unit, variant) stays super-admin. */
   | 'approve_item_request';
 
@@ -520,6 +522,7 @@ export const CAPABILITIES: readonly Capability[] = [
   'run_legacy_replay',
   'manage_customer_app',
   'manage_diner_feedback',
+  'manage_vouchers',
 ];
 
 // -----------------------------------------------------------------------------------------
@@ -749,6 +752,7 @@ export const CAPABILITY_SCOPE: Readonly<Record<Capability, CapabilityScope>> = {
   run_legacy_replay: 'org',
   manage_customer_app: 'store', // T-727
   manage_diner_feedback: 'store', // T-731
+  manage_vouchers: 'org', // T-729
   // T-502 S2: the item list is org-wide.
   approve_item_request: 'org',
 };
@@ -929,6 +933,7 @@ export const CAPABILITY_AREA: Readonly<Record<Capability, CapabilityArea>> = {
   run_legacy_replay: 'admin', // T-725
   manage_customer_app: 'admin', // T-727
   manage_diner_feedback: 'sales', // T-731
+  manage_vouchers: 'sales', // T-729
   use_ask_erp: 'books', // T-641
   manage_social_channels: 'admin', // T-654
   reply_social_messages: 'customers', // T-654
@@ -1272,6 +1277,8 @@ export const CAPABILITY_MATRIX: Readonly<Record<Capability, Readonly<Record<Role
   manage_customer_app: { super_admin: true, admin: true, manager: false, staff: false },
   // T-731: the POS feedback alerts. The manager on the floor is who they are for.
   manage_diner_feedback: { super_admin: true, admin: true, manager: true, staff: false },
+  // T-729: issue, cancel and report vouchers. Owner (super admin) only, like manage_ai_hub: matrix-held, so the OWNER BACKFILL in migration 0327 gives existing owners the grant.
+  manage_vouchers: { super_admin: true, admin: false, manager: false, staff: false },
   // T-502 S2 (R2, R3; Ian 31 Oct, 2A): any admin decides an item request. ROLE ONLY - the matrix is the only way to hold it, so it is never in the adminless-manager fallback.
   approve_item_request: { super_admin: true, admin: true, manager: false, staff: false },
 };
@@ -1516,6 +1523,7 @@ export const CAPABILITY_LABEL: Readonly<Record<Capability, string>> = {
   run_legacy_replay: 'replay the old system into v2, check the match and wipe it',
   manage_customer_app: "run a store's customer app: switch, banners and table codes",
   manage_diner_feedback: "see a store's low-star diner feedback alerts on the POS and acknowledge them",
+  manage_vouchers: 'issue, cancel and report one-time promo and complaint vouchers',
 };
 
 function humanise(value: string): string {

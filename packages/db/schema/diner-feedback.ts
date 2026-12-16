@@ -1,5 +1,5 @@
 /**
- * T-731 (migration 0327) - what a diner told us about a table visit: one row per DEVICE per visit. docs/tasks/731-diner-feedback.md.
+ * T-731 (migration 0331) - what a diner told us about a table visit: one row per DEVICE per visit. docs/tasks/731-diner-feedback.md.
  *
  * One feedback per device per table visit: the partial unique index `diner_feedback_one_per_device_key` (session_id, participant_id) WHERE participant_id IS NOT NULL. Another phone at the same table
  * has its own participant row and may send its own. The diner's device hash is never stored here, only the participant id; the lobby purge job NULLs `participant_id` when it purges that participant.
@@ -8,7 +8,7 @@
  *
  * Same-org twins from birth (T-398): the store and persons by (org_id, x); the session by the store-scoped (store_id, id); the participant by (session_id, id).
  *
- * NOTE: hand-added in migration 0327 - ENABLE + FORCE RLS and the org policy, the RESTRICTIVE insert policy for shareat_diner, the partial unique index and the alert index below, the shape CHECKs, the
+ * NOTE: hand-added in migration 0331 - ENABLE + FORCE RLS and the org policy, the RESTRICTIVE insert policy for shareat_diner, the partial unique index and the alert index below, the shape CHECKs, the
  * grants (pinned by packages/db/tests/integration/t721-diner-role.test.ts and t731-diner-feedback-db.test.ts).
  */
 import { sql } from 'drizzle-orm';
@@ -27,7 +27,7 @@ export const dinerFeedback = pgTable(
     storeId: uuid('store_id').notNull().references(() => stores.id, { onDelete: 'restrict' }),
     /** Composite FK (store_id, session_id) -> table_sessions, below. */
     sessionId: uuid('session_id').notNull(),
-    /** Composite FK (session_id, participant_id) -> diner_participants (hand-added in 0327); NULL once the participant is purged. */
+    /** Composite FK (session_id, participant_id) -> diner_participants (hand-added in 0331); NULL once the participant is purged. */
     participantId: uuid('participant_id'),
     rating: integer('rating').notNull(),
     suggestion: text('suggestion'),

@@ -1,5 +1,5 @@
 /**
- * T-731 (migration 0327) - the only place SQL is written for `diner_feedback`. docs/tasks/731-diner-feedback.md.
+ * T-731 (migration 0331) - the only place SQL is written for `diner_feedback`. docs/tasks/731-diner-feedback.md.
  *
  * Three kinds of caller. DINER functions (`getSessionForFeedback`, `getOwnFeedback`, `insertFeedback`, `getStoreReviewLink`) run as `shareat_diner`, which holds COLUMN grants only: every SELECT names
  * its columns and never touches `suggestion` or `name`. SYSTEM (`sessionClosedAgo`) runs under the system principal because the diner role has no grant on sales receipts. STAFF functions (the alert list,

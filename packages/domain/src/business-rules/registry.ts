@@ -355,6 +355,27 @@ export const RULE_REGISTRY = {
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'customer',
   },
+  // T-723 (diner app C3) - ordering from the phone. Both are per organisation and have no seed row (the reader falls back to these defaults).
+  'customer.request_expiry_minutes': {
+    label: 'Minutes a phone order waits for staff (minutes)',
+    help: 'An add-on or refill a diner asked for on their phone is dropped if nobody confirms it within this many minutes, or as soon as the table is paid or voided. The diner sees it as Expired and can ask again.',
+    unit: 'minutes',
+    default: '15',
+    min: '1',
+    max: '120',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'customer',
+  },
+  'customer.max_pending_requests': {
+    label: 'Phone orders one diner may have waiting at once (count)',
+    help: 'A diner who already has this many orders waiting for staff cannot send another until one is confirmed, declined or expires. It stops one phone from flooding the server screen.',
+    unit: 'count',
+    default: '5',
+    min: '1',
+    max: '20',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'customer',
+  },
   // T-731 (diner app C5) - what a diner's feedback does. The Google review LINK is per store (a text, so not a rule): Settings > Customer app, the store's own record.
   'customer.google_review_min_stars': {
     label: 'Stars from which a diner is offered the Google review link (stars)',

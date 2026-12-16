@@ -9,9 +9,9 @@ import { MOTION, MOTION_MAX_MS, MOTION_MIN_MS } from '../motion';
  */
 const css = readFileSync(join(__dirname, '..', '..', 'app', 'globals.css'), 'utf8');
 
-/** The text inside the first `@media (prefers-reduced-motion: no-preference) { ... }` block. */
+/** The text inside the `@media (prefers-reduced-motion: no-preference) { ... }` block that follows T-731's marker (T-723's own kit sits above it). */
 function gatedBlock(): string {
-  const at = css.indexOf('@media (prefers-reduced-motion: no-preference)');
+  const at = css.indexOf('@media (prefers-reduced-motion: no-preference)', css.indexOf('T-731 - the motion kit'));
   expect(at, 'the reduced-motion gate exists').toBeGreaterThan(-1);
   const open = css.indexOf('{', at);
   let depth = 0;
@@ -44,7 +44,9 @@ describe('T-731 motion kit', () => {
   });
 
   it('keyframes animate transform and opacity only [kills: layout-thrashing motion]', () => {
-    const frames = [...css.matchAll(/@keyframes motion-[\w-]+\s*\{([\s\S]*?)\n\}/g)];
+    // T-731's own keyframes only: the ones after its marker (T-723's kit above is pinned by motion-kit.test.ts).
+    const mine = css.slice(css.indexOf('T-731 - the motion kit'));
+    const frames = [...mine.matchAll(/@keyframes motion-[\w-]+\s*\{([\s\S]*?)\n\}/g)];
     expect(frames.length).toBe(Object.keys(MOTION).length);
     for (const [all, body] of frames) {
       const props = [...(body ?? '').matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);

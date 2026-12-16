@@ -12,9 +12,9 @@ describe('T-721 production guard', () => {
     expect(chooseCustomerSource({ NODE_ENV: 'development' })).toBe('fixture');
     expect(chooseCustomerSource({ NODE_ENV: 'development', NEXT_PUBLIC_DINER_LIVE: '1' })).toBe('http');
   });
-  it('the real layer returns no fixture data for menu, orders, bill: "Not available yet" [kills: made-up prices]', async () => {
+  it('the real layer returns no fixture data for the bill: "Not available yet" (menu and orders are live now) [kills: made-up prices]', async () => {
     const d = createHttpCustomerData('');
-    for (const r of [await d.getMenu('s'), await d.getOrders('s'), await d.getBill('s'), await d.placeOrder('s', [], 'r')]) expect(r).toEqual({ ok: false, reason: NOT_AVAILABLE_YET });
+    for (const r of [await d.getBill('s')]) expect(r).toEqual({ ok: false, reason: NOT_AVAILABLE_YET });
   });
   it('joinByPin posts the code to /api/diner/join-code and returns the server sentence on a refusal', async () => {
     const f = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ ok: false, error: 'This table is full. Ask your server.' }), { status: 409 }));

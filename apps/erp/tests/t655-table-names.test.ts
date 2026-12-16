@@ -107,13 +107,14 @@ describe('T-655 where the sections live', () => {
     }
     for (const n of ['registerTabletAction', 'revokeTabletAction', 'clearLockAction']) expect(body(n), n).toMatch(/TABLET_PAGE/); // the actions stay until S9
   });
-  it('the Tables section has a Name box with the field rules and Clear name; the hub has one POS tablets row and a Tables, discounts and charges row', () => {
+  it('the Tables section has a Name box with the field rules and Clear name; the hub has one POS tablets row and a Stores row that finds table names', () => {
     const t = read('apps/erp/src/app/admin/pos-tablets/TablesSection.tsx');
     expect(t).toMatch(/nativeAttrs\(POS_STAND_NAME_RULES\.name\)/);
     expect(t).toMatch(/Clear name/);
     const hub = read('apps/erp/src/app/settings/page.tsx');
     expect(hub).toMatch(/href="\/settings\/tablets"[\s\S]{0,80}title="Tablets"/);
-    expect(hub).toMatch(/title="Tables, discounts and charges"/);
+    // T-732: the "Tables, discounts and charges" row merged into "Stores"; table names stay findable through its "Also called" and hint.
+    expect(hub).toMatch(/href="\/admin\/stores" title="Stores" also="Table names, Discounts, Charges"[^\n]*name its tables/);
     expect(hub).not.toMatch(/POS tablet approvals/);
     expect(hub).not.toMatch(/\/admin\/pos-tablets/);
   });

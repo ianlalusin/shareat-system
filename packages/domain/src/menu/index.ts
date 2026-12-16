@@ -3,6 +3,7 @@
  * `project.ts` (the carrier-neutral store-menu projection) is S3 and is exported when it lands.
  */
 export * from './catalog';
+export { setMenuItemPhoto, removeMenuItemPhoto, getMenuItemPhoto } from './item-photo';
 export { builtInCategoryKind, type BuiltInCategoryKind } from './built-in-categories';
 export * from './daypart';
 export { createDaypart, retireDaypart, updateDaypart, type DaypartInput } from './dayparts';

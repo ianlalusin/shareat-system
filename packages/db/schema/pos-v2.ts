@@ -120,7 +120,7 @@ export const posStores = pgTable(
     maxCashierSessions: integer('max_cashier_sessions').notNull().default(1),
     /** T-727 (migration 0324): the STORE's switch for the diner app. It works at a store only when the org switch (customer.app_enabled) AND this are on AND `mode` is test or live. */
     dinerAppEnabled: boolean('diner_app_enabled').notNull().default(false),
-    /** T-731 (migration 0327): the STORE's Google review link a happy diner is offered after feedback (https only, at most 500 characters); null = none offered. */
+    /** T-731 (migration 0331): the STORE's Google review link a happy diner is offered after feedback (https only, at most 500 characters); null = none offered. */
     googleReviewUrl: text('google_review_url'),
     changedBy: personCol('changed_by').notNull(),
     changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
@@ -310,6 +310,8 @@ export const tableSessionLines = pgTable(
     cancelledQty: integer('cancelled_qty').notNull().default(0),
     /** T-671 S4 (migration 0308): the part of served_qty that a PAYMENT marked served (not the kitchen). Never above served_qty, only goes up. The refill report leaves it out. */
     paidClearedQty: integer('paid_cleared_qty').notNull().default(0),
+    /** T-729 (migration 0327): the voucher a free (zero-price) line was redeemed with; NULL for every other line. Set at insert and frozen after. The FK to vouchers(id) and its index are hand-added in migration 0327. Declared last because 0327 added it last. */
+    voucherId: uuid('voucher_id'),
   },
   (t) => [
     check('table_session_lines_unit_price_finite_check', sql`${t.unitPrice} > '-Infinity'::numeric and ${t.unitPrice} < 'Infinity'::numeric`),
