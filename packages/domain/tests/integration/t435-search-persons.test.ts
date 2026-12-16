@@ -134,7 +134,7 @@ describe('T-435 case 30 - searchPersons is scoped to the searcher (M30)', () => 
     const nameOf = (r: Record<string, unknown>) => String(r['name'] ?? r['displayName']);
     expect(rows.map(nameOf).sort()).toEqual(Object.values(f.names).sort());
     for (const r of rows.filter((x) => [f.names.q, f.names.r].includes(nameOf(x)))) {
-      expect(JSON.stringify(r), 'other-branch hit leaks contact').not.toMatch(/phone|email|0917|example\.test/i);
+      expect(JSON.stringify(r).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>'), 'other-branch hit leaks contact').not.toMatch(/phone|email|0917|example\.test/i);
       expect(JSON.stringify(r)).toContain('Store Two');
     }
     for (const r of rows.filter((x) => [f.names.v, f.names.w].includes(nameOf(x)))) {
