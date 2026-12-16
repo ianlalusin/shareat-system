@@ -9,6 +9,7 @@ import { auditLogRepo, loyaltyRepo, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
 import { maskPhone } from './codes';
 import { LOYALTY_SENTENCES as S } from './refusal';
+import { lockOpenTable } from './redeem';
 import { loyaltyOnAtStore, readLoyaltyRules } from './rules';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -79,7 +80,7 @@ export async function removeLoyaltyReward(tx: Tx, actor: Actor, input: { storeId
   const storeId = id(input.storeId, 'The store');
   const sessionId = id(input.sessionId, 'The table');
   await authorize(tx, actor, 'record_sale', { storeId });
-  if (!(await loyaltyRepo.openSessionOfStore(tx, actor.orgId, storeId, sessionId))) throw refuse('loyalty: table not open', S.TABLE_NOT_OPEN);
+  await lockOpenTable(tx, actor.orgId, storeId, sessionId); // audit C1: the table first, like the sale
   const r = await loyaltyRepo.getRedemption(tx, actor.orgId, id(input.redemptionId, 'The reward'), true);
   if (!r || r.sessionId !== sessionId || r.storeId !== storeId) throw refuse('loyalty: remove a reward that is not on this table', S.UNKNOWN);
   if (r.status !== 'applied' || r.spentAt !== null) throw refuse('loyalty: remove a reward that is not on the bill', 'That reward is not on this bill.');
@@ -92,7 +93,7 @@ export async function removeLoyaltyCard(tx: Tx, actor: Actor, input: { storeId: 
   const storeId = id(input.storeId, 'The store');
   const sessionId = id(input.sessionId, 'The table');
   await authorize(tx, actor, 'record_sale', { storeId });
-  if (!(await loyaltyRepo.openSessionOfStore(tx, actor.orgId, storeId, sessionId))) throw refuse('loyalty: table not open', S.TABLE_NOT_OPEN);
+  await lockOpenTable(tx, actor.orgId, storeId, sessionId); // audit C1: the table first, like the sale
   const link = await loyaltyRepo.getLinkOfSession(tx, actor.orgId, sessionId, true);
   if (!link) return;
   if (link.linkedBy !== 'cashier') throw refuse('loyalty: remove the diner own card', 'The member linked this card in the app. Only a card the cashier added can be taken off here.');
@@ -102,7 +103,7 @@ export async function removeLoyaltyCard(tx: Tx, actor: Actor, input: { storeId: 
 }
 
 export interface LoyaltyReceipt {
-  readonly memberName: string;
+  /** Masked (audit LOW): a receipt is handed over and photographed; it never carries the member's name. */
   readonly maskedPhone: string;
   readonly rewards: { name: string; pointsCost: number }[];
   readonly pointsSpent: number;
@@ -120,7 +121,6 @@ export async function loyaltyOfReceipt(tx: Tx, orgId: string, receiptId: string)
   const m = await loyaltyRepo.getMember(tx, orgId, memberId);
   if (!m) return null;
   return {
-    memberName: m.displayName,
     maskedPhone: maskPhone(m.phone),
     rewards: spent.map((r) => ({ name: r.rewardName, pointsCost: r.pointsCost })),
     pointsSpent: spent.reduce((a, r) => a + r.pointsCost, 0),

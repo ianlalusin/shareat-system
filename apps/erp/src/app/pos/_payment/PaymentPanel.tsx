@@ -27,7 +27,7 @@ import { ManagerPinDialog } from '../_shell/LineApprovalField';
 import { usePaymentScreenOpen } from '../_shell/use-update-gate';
 import { REVIEW_NOTE, resolveApproval, type ApprovalFields, type LineActionKind, type LineApprovalMode } from '../_shell/line-approval';
 import {
-  CHARGE_MAX_PER_TABLE, CHARGE_SENTENCES, addSplitRow, amountCents, appendAmountKey, applyToAllEvent, canAddPayment, chargeAddedEvent, chargeRemovedEvent, chooseTender, discountAddedEvent, discountRemovedEvent, finishLabel, paySale, payBlockerDetail, paymentSummary, priceBill, rateLabel, scPwdDiscountOf,
+  CHARGE_MAX_PER_TABLE, CHARGE_SENTENCES, addSplitRow, amountCents, appendAmountKey, applyToAllEvent, canAddPayment, chargeAddedEvent, chargeRemovedEvent, chooseTender, discountAddedEvent, discountRemovedEvent, finishLabel, paySale, payBlockerDetail, paymentSummary, priceBill, rateLabel, rewardExcessCents, scPwdDiscountOf,
   type BlockerTarget, type DiscountAdd, type PayDeps, type PayRow, type PrintOutcome, type Tender,
 } from './logic';
 
@@ -274,6 +274,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
     }
   }, [p.bill.lines, billCharges, billLoyalty, p.rules, p.vatRegistered]);
 
+  const rewardExcess = useMemo(() => (priced ? rewardExcessCents(toPriceLoyalty(billLoyalty), priced) : 0n), [priced, billLoyalty]);
   const diners = useMemo(() => statutoryDiners(p.bill.lines), [p.bill.lines]);
   const scPwdDiscount = useMemo(() => (priced ? scPwdDiscountOf(toPriceLines(p.bill.lines), priced) : null), [priced, p.bill.lines]);
   // T-627: what the customer pays is the goods plus the store charges (charges sit outside the VAT base).
@@ -439,7 +440,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
         scPwdDiscount,
         charges: billCharges.map((c, n) => ({ name: c.name, qty: c.qty, amount: priced.charges[n]!.amount })),
         ...(billLoyalty.length > 0 || p.bill.loyaltyCard
-          ? { loyalty: { rewards: billLoyalty.map((l) => ({ redemptionId: l.redemptionId, name: l.name })), ...(p.bill.loyaltyCard ? { memberName: p.bill.loyaltyCard.name, points: { balance: p.bill.loyaltyCard.balance, pesosPerPoint: p.bill.loyaltyCard.pesosPerPoint, earning: p.bill.loyaltyCard.earning, spends: p.bill.loyaltyCard.spends } } : {}) } }
+          ? { loyalty: { rewards: billLoyalty.map((l) => ({ redemptionId: l.redemptionId, name: l.name })), ...(p.bill.loyaltyCard ? { maskedPhone: p.bill.loyaltyCard.maskedPhone, points: { balance: p.bill.loyaltyCard.balance, pesosPerPoint: p.bill.loyaltyCard.pesosPerPoint, earning: p.bill.loyaltyCard.earning, spends: p.bill.loyaltyCard.spends } } : {}) } }
           : {}),
       },
     });
@@ -695,6 +696,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
             <span>{changeCents > 0n ? 'Change to give (cash)' : 'Balance'}</span>
             <span className="tabular-nums">{peso(changeCents > 0n ? summary.change : summary.balance)}</span>
           </p>
+          {rewardExcess > 0n ? <p role="status" className="rounded-2xl bg-warning-soft px-4 py-2 text-base font-semibold text-warning-ink">This reward is worth {peso(fromCentavos(rewardExcess))} more than the bill. The rest is not kept.</p> : null}
           <div data-region="pay-reason-slot" className="min-h-12">
             {blocker && rows.length + diners.length + p.bill.lines.length > 0 ? (
               detail ? (

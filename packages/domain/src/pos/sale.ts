@@ -284,7 +284,9 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
 
   // 3. Payments (row 438).
   const pays = input.payments;
-  if (!Array.isArray(pays) || pays.length < (depositReservation ? 0 : 1) || pays.length > MAX_PAYMENTS) throw refuse('pos: payment count', `Take between 1 and ${MAX_PAYMENTS} payments.`);
+  // Ian, 16 Dec (D2): a reward that covers the whole bill leaves exactly 0.00 to pay, and that bill closes with no payment (v1 left such a table unclosable). Only then; otherwise a payment is still needed.
+  const coveredByReward = compare(money(priced.amountDue), money('0')) === 0 && compare(money(priced.loyaltyDiscount), money('0')) > 0;
+  if (!Array.isArray(pays) || pays.length < (depositReservation || coveredByReward ? 0 : 1) || pays.length > MAX_PAYMENTS) throw refuse('pos: payment count', `Take between 1 and ${MAX_PAYMENTS} payments.`);
   const tenders = new Map((await posV2Repo.listTenders(tx, actor.orgId, pays.map((p) => String(p.tenderId)))).map((t) => [t.id, t]));
   const rows = pays.map((p) => {
     const t = tenders.get(String(p.tenderId));
@@ -407,7 +409,7 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   await posV2Repo.markSessionPaid(tx, actor.orgId, storeId, sessionId);
   // T-734: spend the applied loyalty code(s) and earn on what the customer paid (the amount due), in THIS transaction - so a tablet's outbox sale earns on arrival. Does nothing without a
   // linked card or an applied code; earning needs loyalty on at the store. Earning posts nothing; the reward is the bill's 4910 discount (priced.loyaltyDiscount).
-  await finalizeLoyaltyForSale(tx, actor, { storeId, sessionId, receiptId, totalCentavos: Number(toCentavos(money(priced.amountDue))) });
+  await finalizeLoyaltyForSale(tx, actor, { storeId, sessionId, receiptId, totalCentavos: Number(toCentavos(money(priced.amountDue))), pricedRedemptionIds: loyalty.map((l) => l.redemptionId) });
   // T-681 audit L6: a change request still waiting for this table can no longer be decided; it closes with the sale, in this transaction.
   await posChangeRequestRepo.closePendingOfSession(tx, actor.orgId, storeId, sessionId, actor.personId);
   // T-671 S4 (v1: paying a table clears its tickets): whatever of this table is still on the kitchen board is marked served now, so no ticket for a paid table is left to cook. Online and inbox replay both come through here.
@@ -483,7 +485,9 @@ export async function currentBusinessDate(tx: Tx, storeId: string, deps?: PosDep
 }
 
 export async function getSessionBill(tx: Tx, actor: Actor, input: { storeId: string; sessionId: string }, deps?: PosDeps) {
+  // Audit LOW: the bill carries the linked member's name, masked phone and balance, so it is the cashier's (`record_sale`), not anyone with the store in scope (the kitchen).
   await requireStoreScope(tx, actor, input.storeId);
+  await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   const session = await posV2Repo.getTableSession(tx, actor.orgId, input.storeId, uuidInput(input.sessionId, 'The table id'));
   if (!session) throw gone('pos: table session not found', 'table');
   const lines = await loadLiveLines(tx, actor.orgId, input.storeId, session.id);

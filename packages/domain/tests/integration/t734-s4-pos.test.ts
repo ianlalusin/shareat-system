@@ -15,7 +15,7 @@ if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDb
 
 import { RefusalError, withDinerMemberPrincipal, withDinerPrincipal, type Tx } from '@shareat/db';
 import {
-  addLines, adjustPoints, applyLoyaltyCodeToBill, createRedemptionCode, linkCardByDiner, linkLoyaltyCard, openStand, readLoyaltyBill, recordRefund, removeLoyaltyCardFromBill, removeLoyaltyRewardFromBill,
+  addLineDiscount, addLines, adjustPoints, applyLoyaltyCodeToBill, finalizeLoyaltyForSale, createRedemptionCode, linkCardByDiner, linkLoyaltyCard, openStand, readLoyaltyBill, recordRefund, removeLoyaltyCardFromBill, removeLoyaltyRewardFromBill,
   saveLoyaltyReward, setLoyaltyStoreSwitch, signUpMember, verifySalesDay, voidUnpaidSession, LOYALTY_SENTENCES as S,
 } from '../../src';
 import { effectiveNets } from '../../src/pos/refund';
@@ -329,5 +329,261 @@ describe('T-734 S4 - refunds of a paid loyalty bill (S0 c, d)', () => {
     expect([...eff.values()].reduce((x, y) => x + y, 0n)).toBe(95000n);
     expect(eff.get('a')).toBe(33333n - 1667n); // 50.00 x 333.33 / 1000.00 = 16.6665 -> 1667 centavos (largest remainder)
     expect(effectiveNets(lines, '0.00').get('a')).toBe(33333n);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Audit C1 (16 Dec): everything that changes what is on a bill takes the table lock FIRST, like the sale
+// ---------------------------------------------------------------------------------------------------------------------
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const STOP = new Error('scenario finished: stop the sale here');
+const tracked = (p: Promise<unknown>) => {
+  let done = false;
+  const safe = p.then(() => undefined, (e: unknown) => e).then((e) => { done = true; return e; });
+  return { isDone: () => done, outcome: () => safe };
+};
+const statusOf = async (sessionId: string) => (await sql<{ status: string; spent_at: Date | null; id: string }[]>`select status, spent_at, id from loyalty_redemptions where session_id = ${sessionId}`)[0]!;
+
+describe('T-734 audit C1 - one lock order: table, then member, then code', () => {
+  it('an APPLY that arrives while the sale holds the table WAITS, then is refused (the table is paid): the code stays held, no points spent, no discount [kills: apply that does not lock the table]', async () => {
+    const l = await loyal();
+    const m = await member(l, 100);
+    let sid = '';
+    let code = '';
+    let attempt: ReturnType<typeof tracked> | undefined;
+    let waitedWhileSaleOpen = false;
+    const sale = await sell(l.f, {
+      at: AT, items: [{ item: l.f.menu.pork, qty: 4 }], deps: RATES, pay: [{ tenderId: l.f.cash, amount: '1000.00' }],
+      afterLines: async (sessionId) => { sid = sessionId; await dinerLink(l, m, sessionId); code = (await makeCode(l, m, sessionId)).code; },
+      afterComplete: async () => { attempt = tracked(applyOnBill(l, sid, code)); await sleep(500); waitedWhileSaleOpen = !attempt.isDone(); },
+    });
+    expect(waitedWhileSaleOpen, 'the apply queued behind the sale instead of racing it').toBe(true);
+    const err = await attempt!.outcome();
+    expect(err).toBeInstanceOf(RefusalError);
+    expect((err as RefusalError).userMessage).toBe(S.TABLE_NOT_OPEN);
+    expect(await statusOf(sid)).toMatchObject({ status: 'held', spent_at: null });
+    expect((await ledger(m)).map((x) => x.kind)).toEqual(['adjust', 'earn']); // earned on the paid bill, never spent
+    expect(await receiptRow(sale.receiptId)).toMatchObject({ loyalty_discount: '0.00', total: '1000.00' });
+  });
+
+  it('a SALE that arrives while an apply holds the table WAITS and prices the code it applied: the discount and the spent points go together [kills: a sale that prices without the table lock]', async () => {
+    const l = await loyal();
+    const m = await member(l, 100);
+    let applied = false;
+    let holder: Promise<unknown> | undefined;
+    const sale = await sell(l.f, {
+      at: AT, items: [{ item: l.f.menu.pork, qty: 4 }], deps: RATES, pay: [{ tenderId: l.f.cash, amount: '1000.00' }],
+      afterLines: async (sessionId) => {
+        await dinerLink(l, m, sessionId);
+        const c = await makeCode(l, m, sessionId);
+        holder = asOrg(l.f.orgId, async (tx) => { await applyLoyaltyCodeToBill(tx, l.f.counter, { storeId: l.f.storeId, sessionId, code: c.code }, deps); applied = true; await sleep(700); });
+        while (!applied) await sleep(20); // the apply holds the table, uncommitted
+      },
+    });
+    await holder;
+    expect(await receiptRow(sale.receiptId)).toMatchObject({ loyalty_discount: '50.00', total: '950.00' });
+    expect((await ledger(m)).map((x) => [x.kind, x.points])).toEqual([['adjust', 100], ['redeem', -60], ['earn', 9]]);
+    expect(await statusOf(sale.sessionId)).toMatchObject({ status: 'applied' });
+  });
+
+  it('a REMOVE that arrives while the sale holds the table WAITS, then is refused: the reward the sale priced is the reward it spent [kills: remove that does not lock the table]', async () => {
+    const l = await loyal();
+    const m = await member(l, 100);
+    let sid = '';
+    let redemptionId = '';
+    let attempt: ReturnType<typeof tracked> | undefined;
+    let waitedWhileSaleOpen = false;
+    const sale = await sell(l.f, {
+      at: AT, items: [{ item: l.f.menu.pork, qty: 4 }], deps: RATES, pay: [{ tenderId: l.f.cash, amount: '950.00' }],
+      afterLines: async (sessionId) => {
+        sid = sessionId;
+        await dinerLink(l, m, sessionId);
+        await applyOnBill(l, sessionId, (await makeCode(l, m, sessionId)).code);
+        redemptionId = (await statusOf(sessionId)).id;
+      },
+      afterComplete: async () => {
+        attempt = tracked(asOrg(l.f.orgId, (tx) => removeLoyaltyRewardFromBill(tx, l.f.counter, { storeId: l.f.storeId, sessionId: sid, redemptionId }, deps)));
+        await sleep(500);
+        waitedWhileSaleOpen = !attempt.isDone();
+      },
+    });
+    expect(waitedWhileSaleOpen).toBe(true);
+    const err = await attempt!.outcome();
+    expect((err as RefusalError).userMessage).toBe(S.TABLE_NOT_OPEN);
+    expect(await receiptRow(sale.receiptId)).toMatchObject({ loyalty_discount: '50.00', total: '950.00' });
+    expect(await statusOf(sid)).toMatchObject({ status: 'applied' });
+    expect(await statusOf(sid)).not.toMatchObject({ spent_at: null });
+    expect((await ledger(m)).map((x) => [x.kind, x.points])).toEqual([['adjust', 100], ['redeem', -60], ['earn', 9]]);
+  });
+
+  it('a SALE that arrives while a remove holds the table WAITS and prices WITHOUT the reward: no discount and no points spent [kills: a sale that prices a reward the cashier is taking off]', async () => {
+    const l = await loyal();
+    const m = await member(l, 100);
+    let removed = false;
+    let holder: Promise<unknown> | undefined;
+    const sale = await sell(l.f, {
+      at: AT, items: [{ item: l.f.menu.pork, qty: 4 }], deps: RATES, pay: [{ tenderId: l.f.cash, amount: '1000.00' }],
+      afterLines: async (sessionId) => {
+        await dinerLink(l, m, sessionId);
+        await applyOnBill(l, sessionId, (await makeCode(l, m, sessionId)).code);
+        const redemptionId = (await statusOf(sessionId)).id;
+        holder = asOrg(l.f.orgId, async (tx) => { await removeLoyaltyRewardFromBill(tx, l.f.counter, { storeId: l.f.storeId, sessionId, redemptionId }, deps); removed = true; await sleep(700); });
+        while (!removed) await sleep(20);
+      },
+    });
+    await holder;
+    expect(await receiptRow(sale.receiptId)).toMatchObject({ loyalty_discount: '0.00', total: '1000.00' });
+    expect(await statusOf(sale.sessionId)).toMatchObject({ status: 'released', spent_at: null });
+    expect((await ledger(m)).map((x) => x.kind)).toEqual(['adjust', 'earn']);
+  });
+
+  it('an APPLY racing a VOID waits for it and is refused: the code is cancelled with the table, never left "applied" on a void table [kills: apply after void keeps points held forever]', async () => {
+    const l = await loyal();
+    const m = await member(l, 100);
+    let sid = '';
+    let voided = false;
+    let attempt: ReturnType<typeof tracked> | undefined;
+    let holder: Promise<unknown> | undefined;
+    const spent = await sell(l.f, {
+      at: AT, items: [{ item: l.f.menu.pork, qty: 4 }], deps: RATES, pay: [{ tenderId: l.f.cash, amount: '1000.00' }],
+      afterLines: async (sessionId) => {
+        sid = sessionId;
+        await dinerLink(l, m, sessionId);
+        const c = await makeCode(l, m, sessionId);
+        holder = asOrg(l.f.orgId, async (tx) => {
+          await voidUnpaidSession(tx, l.f.counter, { storeId: l.f.storeId, pairingId: l.f.pairingId, sessionId, reason: 'customer left', voidedAtDevice: AT, offline: false });
+          voided = true;
+          await sleep(700);
+        });
+        while (!voided) await sleep(20);
+        attempt = tracked(applyOnBill(l, sessionId, c.code));
+        await sleep(300);
+        expect(attempt.isDone(), 'the apply queued behind the void').toBe(false);
+        await holder;
+        throw STOP;
+      },
+    }).then(() => null, (e: unknown) => e);
+    expect(spent).toBe(STOP);
+    expect(((await attempt!.outcome()) as RefusalError).userMessage).toBe(S.TABLE_NOT_OPEN);
+    expect(await statusOf(sid)).toMatchObject({ status: 'cancelled' });
+    // and long after the void the same refusal, with no wait
+    expect(await sentenceOf(applyOnBill(l, sid, 'ABCDEF'))).toBe(S.TABLE_NOT_OPEN);
+    expect(await sentenceOf(asOrg(l.f.orgId, (tx) => linkLoyaltyCard(tx, l.f.counter, { storeId: l.f.storeId, sessionId: sid, memberId: m }, deps)))).toBe(S.TABLE_NOT_OPEN);
+  });
+
+  it('settling a sale whose priced codes differ from the applied codes is refused and writes nothing (the whole sale would roll back) [kills: spend with no discount, discount with no spend]', async () => {
+    const l = await loyal();
+    const m = await member(l, 100);
+    let sid = '';
+    const out = await sell(l.f, {
+      at: AT, items: [{ item: l.f.menu.pork, qty: 4 }], deps: RATES, pay: [{ tenderId: l.f.cash, amount: '1000.00' }],
+      afterLines: async (sessionId) => {
+        sid = sessionId;
+        await dinerLink(l, m, sessionId);
+        await applyOnBill(l, sessionId, (await makeCode(l, m, sessionId)).code);
+        const applied = (await statusOf(sessionId)).id;
+        for (const priced of [[], [applied, uuid()], [uuid()]]) {
+          const said = await sentenceOf(asOrg(l.f.orgId, (tx) => finalizeLoyaltyForSale(tx, l.f.counter, { storeId: l.f.storeId, sessionId, receiptId: uuid(), totalCentavos: 95_000, pricedRedemptionIds: priced })));
+          expect(said).toMatch(/reward on this bill changed/);
+        }
+        throw STOP;
+      },
+    }).then(() => null, (e: unknown) => e);
+    expect(out).toBe(STOP);
+    expect(await statusOf(sid)).toMatchObject({ status: 'applied', spent_at: null });
+    expect((await ledger(m)).map((x) => x.kind)).toEqual(['adjust']);
+  });
+});
+
+describe('T-734 audit LOW - the bill is the cashier\'s, and the paper carries no name', () => {
+  it('the kitchen (no record_sale) cannot read a bill or the loyalty bill: it would show the member, masked phone and balance [kills: store scope alone]', async () => {
+    const l = await loyal();
+    const m = await member(l, 100);
+    let sid = '';
+    const out = await sell(l.f, {
+      at: AT, items: [{ item: l.f.menu.pork, qty: 1 }], deps: RATES, pay: [{ tenderId: l.f.cash, amount: '250.00' }],
+      afterLines: async (sessionId) => {
+        sid = sessionId;
+        await dinerLink(l, m, sessionId);
+        await asOrg(l.f.orgId, async (tx) => { expect((await getSessionBill(tx, l.f.counter, { storeId: l.f.storeId, sessionId }, deps)).loyalty.card?.memberId).toBe(m); });
+        await expect(asOrg(l.f.orgId, (tx) => getSessionBill(tx, l.f.kitchen, { storeId: l.f.storeId, sessionId }, deps))).rejects.toBeInstanceOf(Error);
+        await expect(asOrg(l.f.orgId, (tx) => readLoyaltyBill(tx, l.f.kitchen, { storeId: l.f.storeId, sessionId }, deps))).rejects.toBeInstanceOf(Error);
+        throw STOP;
+      },
+    }).then(() => null, (e: unknown) => e);
+    expect(out).toBe(STOP);
+    expect(sid).not.toBe('');
+  });
+});
+
+describe('T-734 D1 (Ian, 16 Dec) - a reward and a senior/PWD discount never share a bill', () => {
+  it('a code is refused on a bill that has a senior discount; the points stay free and the code stays held [kills: a reward on a senior bill, points spent for 0.00]', async () => {
+    const l = await loyal();
+    const m = await member(l, 100);
+    let said = '';
+    let sid = '';
+    const sale = await sell(l.f, {
+      at: AT, items: [{ item: l.f.menu.pork, qty: 2 }], heads: 2, deps: RATES, discounts: [{ lineIndex: 0, kind: 'senior', qty: 1, dinerNo: 1 }], pay: [{ tenderId: l.f.cash, amount: '1000.00' }],
+      afterLines: async (sessionId) => {
+        sid = sessionId;
+        await dinerLink(l, m, sessionId);
+        said = await sentenceOf(applyOnBill(l, sessionId, (await makeCode(l, m, sessionId)).code));
+      },
+    });
+    expect(said).toBe("A reward can't be used on a senior or PWD bill.");
+    expect(await statusOf(sid)).toMatchObject({ status: 'held' });
+    expect(await receiptRow(sale.receiptId)).toMatchObject({ loyalty_discount: '0.00' });
+    expect((await ledger(m)).map((x) => x.kind)).toEqual(['adjust', 'earn']); // no redeem row
+  });
+
+  it('a senior discount is refused on a bill that already has a reward: remove the reward first [kills: the other half of the rule]', async () => {
+    const l = await loyal();
+    const m = await member(l, 100);
+    let said = '';
+    await sell(l.f, {
+      at: AT, items: [{ item: l.f.menu.pork, qty: 2 }], heads: 2, deps: RATES, pay: [{ tenderId: l.f.cash, amount: '450.00' }],
+      afterLines: async (sessionId) => {
+        await dinerLink(l, m, sessionId);
+        await applyOnBill(l, sessionId, (await makeCode(l, m, sessionId)).code);
+        const [line] = await sql<{ id: string }[]>`select id from table_session_lines where session_id = ${sessionId}`;
+        said = await sentenceOf(asOrg(l.f.orgId, (tx) => addLineDiscount(tx, l.f.counter, { storeId: l.f.storeId, pairingId: l.f.pairingId, discountId: uuid(), lineId: line!.id, kind: 'senior', qty: 1, dinerNo: 1, appliedAtDevice: AT.toISOString() }, deps)));
+        // taking the reward off first lets the senior discount in (and the reward cannot come back on)
+        const redemptionId = (await statusOf(sessionId)).id;
+        await asOrg(l.f.orgId, (tx) => removeLoyaltyRewardFromBill(tx, l.f.counter, { storeId: l.f.storeId, sessionId, redemptionId }, deps));
+        throw STOP;
+      },
+    }).then(() => null, (e: unknown) => e);
+    expect(said).toBe("This bill has a reward on it, and a reward can't be used with a senior or PWD discount. Remove the reward first.");
+  });
+});
+
+describe('T-734 D2 (Ian, 16 Dec) - a reward worth more than the bill closes the table at 0.00', () => {
+  it('a 2,000.00 reward on a 1,000.00 bill: no payment, receipt total 0.00, the full 60 points spent, 4910 = 1,000.00 (the bill, not the face value), and the Z adds up [kills: an unclosable table; 4910 at face value]', async () => {
+    const l = await loyal({ reward: { value: '2000', pointsCost: 60 } });
+    const m = await member(l, 100);
+    const sale = await sell(l.f, {
+      at: AT, items: [{ item: l.f.menu.pork, qty: 4 }], deps: RATES, pay: [],
+      afterLines: async (sessionId) => { await dinerLink(l, m, sessionId); await applyOnBill(l, sessionId, (await makeCode(l, m, sessionId)).code); },
+    });
+    expect(await receiptRow(sale.receiptId)).toEqual({ subtotal: '1000.00', discount_total: '0.00', loyalty_discount: '1000.00', total: '0.00' });
+    expect(await sql`select id from pos_sales_receipt_payments where receipt_id = ${sale.receiptId}`).toHaveLength(0);
+    expect((await ledger(m)).map((x) => [x.kind, x.points])).toEqual([['adjust', 100], ['redeem', -60]]); // all 60 points spent; 0.00 paid earns nothing
+    await close(l.f, CLOSE_AT, await pinOf(l.f, l.f.managerId));
+    const [day] = await salesDaysOf(l.f);
+    const res = await asOrg(l.f.orgId, (tx) => verifySalesDay(tx, l.f.manager, day!.id));
+    expect((await journalLines(res.journalEntryId)).map((x) => [x.code, x.debit, x.credit])).toEqual([['4150', '0.00', '1000.00'], ['4910', '1000.00', '0.00']]);
+    const z = (await sql<{ loyalty_discount: string; gross_total: string }[]>`select loyalty_discount::text, gross_total::text from pos_day_closes where id = (select pos_day_close_id from sales_days where id = ${day!.id})`)[0]!;
+    expect(z).toEqual({ loyalty_discount: '1000.00', gross_total: '0.00' });
+  });
+
+  it('a payment is still required when something is left to pay: a 50.00 reward on 1,000.00 with no payment is refused [kills: dropping the payment rule for every sale]', async () => {
+    const l = await loyal();
+    const m = await member(l, 100);
+    const out = await sell(l.f, {
+      at: AT, items: [{ item: l.f.menu.pork, qty: 4 }], deps: RATES, pay: [],
+      afterLines: async (sessionId) => { await dinerLink(l, m, sessionId); await applyOnBill(l, sessionId, (await makeCode(l, m, sessionId)).code); },
+    }).then(() => null, (e: unknown) => e);
+    expect(out).toBeInstanceOf(RefusalError);
+    expect((out as RefusalError).userMessage).toMatch(/Take between 1 and 20 payments/);
   });
 });

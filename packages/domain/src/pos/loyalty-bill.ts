@@ -40,6 +40,7 @@ export async function linkLoyaltyCard(tx: Tx, actor: Actor, input: { storeId: st
 /** Puts a reward code on the bill. The discount is worked out on what the bill still owes, after the line discounts and any reward already on it. */
 export async function applyLoyaltyCodeToBill(tx: Tx, actor: Actor, input: { storeId: string; sessionId: string; code: string }, deps?: PosDeps): Promise<LoyaltyBill> {
   const sessionId = uuidInput(input.sessionId, 'The table id');
+  await posV2Repo.lockSession(tx, actor.orgId, input.storeId, sessionId); // audit C1: the table first, then read what it owes (a sale or a void in between would change it)
   const bill = await getSessionBill(tx, actor, { storeId: input.storeId, sessionId }, deps);
   if (bill.session.status !== 'open') throw refuse('loyalty: table not open', S.TABLE_NOT_OPEN);
   const remaining = Number(toCentavos(money(bill.pricing.total)));

@@ -769,7 +769,8 @@ async function bridgePayloadFor(tx: Tx, orgId: string, storeId: string, business
       grossTotal: fromCentavos(toCentavos(money(d.close.grossTotal)) - refundsOfZ),
       chargesTotal: fromCentavos(sumCentavos(receipts.map((r) => r.chargeTotal))),
       varianceTotal: fromCentavos((await shortPaid(tx, orgId, receipts)).reduce((a, x) => a + x.gap, 0n)),
-      discountTotal: fromCentavos(sumCentavos(receipts.map((r) => r.discountTotal))),
+      // audit LOW: v1's discounts figure is every peso taken off the bill, and a loyalty reward is one (it is not in `discountTotal`, which is the line discounts)
+      discountTotal: fromCentavos(sumCentavos(receipts.map((r) => r.discountTotal)) + sumCentavos(receipts.map((r) => r.loyaltyDiscount))),
       unliSales: fromCentavos(sumCentavos([f.packageGross])),
       heads: f.heads,
       packageSessions: f.packageSessions,

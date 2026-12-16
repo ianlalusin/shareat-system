@@ -26,7 +26,7 @@ export function receiptViewFromPaper(p: ReceiptPaper, ctx: RefundSlipContext): R
       ? {
           loyalty: {
             rewards: (p.loyalty.rewardAmounts.length > 0 ? p.loyalty.rewardAmounts : []).map((r) => ({ name: r.name, amount: money(r.amount) })),
-            memberName: p.loyalty.memberName,
+            maskedPhone: p.loyalty.maskedPhone,
             pointsEarned: p.loyalty.pointsEarned,
             balanceAfter: p.loyalty.balanceAfter,
           },

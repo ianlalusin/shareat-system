@@ -108,7 +108,8 @@ export function formatReceipt(view: ReceiptView, layout: PrintLayout): string[] 
   }
   out.push(...justify('CHANGE', printAmount(view.change), cols));
   // T-734: the member's points on this sale (a reprint of the saved receipt; the till's own print works them out the same way from the card's balance it was shown).
-  if (view.loyalty?.memberName) pushWrapped(out, `Loyalty member: ${view.loyalty.memberName}`, cols, 0);
+  // the phone is masked (spec F16), and the printer's code page has no bullet dot: * stands in
+  if (view.loyalty?.maskedPhone) pushWrapped(out, `Loyalty card: ${view.loyalty.maskedPhone.replace(/\u2022/g, '*')}`, cols, 0);
   if (view.loyalty && typeof view.loyalty.pointsEarned === 'number' && view.loyalty.pointsEarned > 0) out.push(...justify('POINTS EARNED', String(view.loyalty.pointsEarned), cols));
   if (view.loyalty && typeof view.loyalty.balanceAfter === 'number') out.push(...justify('POINTS BALANCE', String(view.loyalty.balanceAfter), cols));
 

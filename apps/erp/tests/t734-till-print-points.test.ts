@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loyaltyOfView } from '@/app/pos/_payment/logic';
+import { loyaltyOfView, rewardExcessCents } from '@/app/pos/_payment/logic';
 import { projectBill } from '@/app/pos/_payment/bill';
 import type { PricedSession } from '@shareat/domain/pos/price';
 import type { SessionBody } from '@/app/pos/_orders/project';
@@ -16,10 +16,10 @@ const card = { name: 'Mia Member', balance: 100, pesosPerPoint: 10, earning: tru
 
 describe('loyaltyOfView', () => {
   it('1,000 due at 10 pesos a point earns 100 and the balance goes 100 -> 200 [kills: points left off the till print]', () => {
-    expect(loyaltyOfView({ rewards: [], memberName: 'Mia Member', points: card }, priced('1000.00'))).toMatchObject({ memberName: 'Mia Member', pointsEarned: 100, balanceAfter: 200 });
+    expect(loyaltyOfView({ rewards: [], maskedPhone: '+63 9•• ••• 1234', points: card }, priced('1000.00'))).toMatchObject({ maskedPhone: '+63 9•• ••• 1234', pointsEarned: 100, balanceAfter: 200 });
   });
   it('a 60-point reward is taken off the balance and the 50 pesos it gave is not earned on: 950 due -> 95 earned, 100 - 60 + 95 = 135 [kills: balance ignoring the spent points]', () => {
-    const v = loyaltyOfView({ rewards: [{ redemptionId: 'r1', name: '50 off' }], memberName: 'Mia', points: { ...card, spends: 60 } }, priced('950.00', [{ redemptionId: 'r1', amount: '50.00' }]));
+    const v = loyaltyOfView({ rewards: [{ redemptionId: 'r1', name: '50 off' }], maskedPhone: '+63 9•• ••• 1234', points: { ...card, spends: 60 } }, priced('950.00', [{ redemptionId: 'r1', amount: '50.00' }]));
     expect(v.rewards).toEqual([{ name: '50 off', amount: '50.00' }]);
     expect(v).toMatchObject({ pointsEarned: 95, balanceAfter: 135 });
   });
@@ -43,11 +43,22 @@ describe('the bill carries the card to the payment panel', () => {
   } as unknown as SessionBody;
   it('projectBill hands over the balance, the rate and the points the rewards spend [kills: the panel never seeing the card]', () => {
     const b = projectBill({ sessionId: 's1', view: undefined, body, pending: [], menu: null, presets: [] });
-    expect(b.loyaltyCard).toEqual({ name: 'Mia Member', balance: 100, pesosPerPoint: 10, earning: true, spends: 60 });
+    expect(b.loyaltyCard).toEqual({ name: 'Mia Member', maskedPhone: '09*****1234', balance: 100, pesosPerPoint: 10, earning: true, spends: 60 });
   });
   it('the Finish button passes it into the receipt [kills: wiring dropped]', () => {
     const src = readFileSync(resolve(__dirname, '../src/app/pos/_payment/PaymentPanel.tsx'), 'utf8');
     expect(src).toMatch(/p\.bill\.loyaltyCard/);
     expect(src).toMatch(/pesosPerPoint: p\.bill\.loyaltyCard\.pesosPerPoint/);
+  });
+});
+
+describe('D2 - the warning before Finish when a fixed reward is worth more than the bill', () => {
+  const fixed = (id: string, value: string) => ({ redemptionId: id, kind: 'fixed' as const, value });
+  it('a 2,000.00 reward that took 1,000.00 is 1,000.00 more than the bill [kills: no warning]', () => {
+    expect(rewardExcessCents([fixed('r1', '2000')], priced('0.00', [{ redemptionId: 'r1', amount: '1000.00' }]))).toBe(100_000n);
+  });
+  it('a reward that took its whole face value, and a percent reward, warn about nothing [kills: a warning on every reward]', () => {
+    expect(rewardExcessCents([fixed('r1', '50')], priced('950.00', [{ redemptionId: 'r1', amount: '50.00' }]))).toBe(0n);
+    expect(rewardExcessCents([{ redemptionId: 'r2', kind: 'percent', value: '100' }], priced('0.00', [{ redemptionId: 'r2', amount: '1000.00' }]))).toBe(0n);
   });
 });
