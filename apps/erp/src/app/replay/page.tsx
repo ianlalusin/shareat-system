@@ -1,22 +1,25 @@
 import Link from 'next/link';
-import { addDays, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
-import { liveV1ErpDocLister, liveV1PhotoProbe, loadCellRecords, loadGaps, loadMatch, loadPreflight, readVerifyOldBills, type GapRow, type MatchRow } from '@shareat/domain';
+import { addDays, formatBusinessDateTime, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
+import { liveV1ErpDocLister, liveV1PhotoProbe, loadCellRecords, loadDrift, loadGaps, loadMatch, loadPreflight, readVerifyOldBills, type GapRow, type MatchRow } from '@shareat/domain';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { CheckedForm } from '@/components/forms';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { Badge, Button, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, SectionTabs, type DataColumn } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
+import { REPLAY_DRIFT_DISMISS_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withActorPrincipal } from '../expenses/lib';
-import { replayAction, setVerifyOldBillsAction, wipeAction } from './actions';
+import { checkDriftAction, dismissDriftAction, replayAction, setVerifyOldBillsAction, wipeAction } from './actions';
 
 export const metadata = { title: 'Replay v1 - Shareat System' };
 export const dynamic = 'force-dynamic';
 
 const KIND_LABEL: Record<string, string> = { sales_day: 'Sales day', remittance: 'Remittance', supplier_invoice: 'Supplier invoice', expense: 'Expense', supplier_payment: 'Supplier payment' };
 const WAITING_LABEL: Record<string, string> = { remittance: 'remittance', expense: 'expenses', supplier_payment: 'supplier payments', cash_request: 'cash requests', ar_collection: 'customer payments', supplier_return: 'supplier returns', advance: 'salary advances', supplier_invoice: 'supplier invoices', invoice_verification: 'invoices to be verified' };
+const CHANGE_LABEL: Record<string, string> = { added: 'Added in v1', edited: 'Edited in v1', deleted: 'Deleted in v1' };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -65,6 +68,8 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
 
   // T-732: the preflight card for the money kinds. The v1 photo reader exists only where CAPTURE_ERP_SA_KEY_FILE is set (local); elsewhere photos are reported as unreadable.
   const preflight = await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadPreflight(tx, actor, { from, to, photosReadable: Boolean(process.env['CAPTURE_ERP_SA_KEY_FILE']), photoProbe: () => liveV1PhotoProbe(), lister: liveV1ErpDocLister() ?? undefined }));
+  // T-735: what changed in v1 since the replay copied it (the nightly check). All stores, one row each; the Store column filters.
+  const drift = await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadDrift(tx, actor));
   const verifyOldBills = await withActorPrincipal(actor.orgId, actor.personId, (tx) => readVerifyOldBills(tx, actor));
   const gapsTab = sp.tab === 'gaps';
   const gaps = gapsTab ? await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadGaps(tx, actor, { from, to })) : [];
@@ -117,6 +122,45 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
     },
   ];
 
+  const driftColumns: DataColumn<(typeof drift)[number]>[] = [
+    { key: 'store', header: 'Store', filter: 'values', cell: (r) => r.storeName },
+    { key: 'day', header: 'Date', cell: (r) => r.businessDate, sortValue: (r) => r.businessDate },
+    { key: 'kind', header: 'Kind', filter: 'values', cell: (r) => KIND_LABEL[r.kind] ?? r.kind },
+    { key: 'rec', header: 'v1 record', cell: (r) => <code className="text-xs break-all">{r.v1Path}</code>, sortValue: (r) => r.v1Path },
+    {
+      key: 'change',
+      header: 'Change',
+      phoneRight: true,
+      filter: 'values',
+      cell: (r) => <Badge tone={r.change === 'deleted' ? 'danger' : 'warning'} label={CHANGE_LABEL[r.change] ?? r.change} />,
+      filterValue: (r) => CHANGE_LABEL[r.change] ?? r.change,
+    },
+    { key: 'seen', header: 'First seen', cell: (r) => formatBusinessDateTime(r.firstSeenAt), sortValue: (r) => r.firstSeenAt.getTime() },
+    {
+      key: 'act',
+      header: '',
+      sortable: false,
+      searchable: false,
+      cell: (r) =>
+        r.change === 'deleted' ? (
+          <CheckedForm
+            rules={REPLAY_DRIFT_DISMISS_RULES}
+            action={dismissDriftAction}
+            className="flex flex-wrap items-end gap-2" // form-grid-ok: a one-line reason + button inside a table row, not a page form
+          >
+            {hidden}
+            <input type="hidden" name="driftId" value={r.id} />
+            <Field label="Why can this be set aside?" rule={REPLAY_DRIFT_DISMISS_RULES.reason}>
+              <Input {...nativeAttrs(REPLAY_DRIFT_DISMISS_RULES.reason)} />
+            </Field>
+            <SubmitButton variant="secondary" icon={null}>
+              Set aside
+            </SubmitButton>
+          </CheckedForm>
+        ) : null,
+    },
+  ];
+
   const gapColumns: DataColumn<GapRow>[] = [
     { key: 'store', header: 'Store', filter: 'values', cell: (r) => r.storeName },
     { key: 'day', header: 'Day', cell: (r) => r.businessDate, sortValue: (r) => r.businessDate },
@@ -142,6 +186,22 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
       </div>
 
       <FlashBanner flash={sp} />
+
+      <section className="space-y-2" data-replay-drift>
+        <h2 className="text-lg font-medium">Changed in v1</h2>
+        <p className="text-sm">
+          Records the old ERP added, edited or deleted after the replay copied them. {drift.length === 0 ? 'Nothing has changed.' : `${drift.length} to look at.`} Replay the days again to take in an added or edited record (an edited one that already landed needs its day wiped first). A deleted one needs your decision: keep it or void it in v2, then set it aside here.
+        </p>
+        {drift.length > 0 && (
+          <DataTable label="Changed in v1" columns={driftColumns} rows={drift} rowKey={(r) => r.id} emptyWords="Nothing has changed in v1." noun="changes" pagePrefix="rd" />
+        )}
+        <form action={checkDriftAction}>
+          {hidden}
+          <SubmitButton variant="secondary" icon={null}>
+            Check now
+          </SubmitButton>
+        </form>
+      </section>
 
       <form method="get" action="/replay" className="space-y-4">
         <FormGrid>

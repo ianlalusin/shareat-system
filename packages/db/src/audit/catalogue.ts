@@ -241,6 +241,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('ap_invoice.verified_by_replay', 'money', 'high', 'store', 'ap_invoices', 'T-732'),
   def('replay.verify_old_bills_changed', 'data', 'high', 'org', 'v1_replay_settings', 'T-732', ADMIN),
   def('replay.wiped', 'data', 'high', 'org', 'v1_replay_runs', 'T-725', ADMIN),
+  // T-735: a person set aside a finding about a v1 record deleted after the replay copied it (with a reason); the finding was only a report, nothing in v2 changed.
+  def('replay.drift_dismissed', 'data', 'normal', 'store', 'v1_drift', 'T-735'),
   // T-698: an administrator booked a day before the earlier days of its channel were decided (only when the day balances to 0.00 on its own); written beside settlement_day.approved in the same transaction.
   def('settlement_day.booked_out_of_order', 'money', 'high', 'store', 'settlement_day_lines', 'T-698'),
   // T-511 S6b: the platform file figure replaced the staff figure for one channel and day through a correcting entry; entity = the correction row (dotted: new).

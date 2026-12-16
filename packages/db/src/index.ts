@@ -238,6 +238,7 @@ export * as expenseAlertsRepo from './repo/expense-alerts';
 export * as dailyReviewRepo from './repo/daily-review';
 // T-725 R0 - the v1 replay harness's runs and links (migration 0322).
 export * as v1ReplayRepo from './repo/v1-replay';
+export * as v1DriftRepo from './repo/v1-drift';
 // T-245 — the prerequisite-refusal counter. docs/tasks/245-prerequisite-refusal-counter.md.
 export * as prerequisiteRefusalsRepo from './repo/prerequisite-refusals';
 export type { RefusalCount } from './repo/prerequisite-refusals';

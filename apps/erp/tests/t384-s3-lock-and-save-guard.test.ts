@@ -113,6 +113,8 @@ const COMMANDS: Record<string, string> = {
   'Save billing day': 'T-693 (NEEDS BOSS APPROVAL): sets the day of the month (1 to 28) a licensee fee falls due; audited licence.billing_day_set; manage_licensee_agreements',
   // T-725 (NEEDS BOSS APPROVAL; Ian, 14 Dec 2026): the replay screen's one command. Copies what the old ERP holds into v2 through the domain as the system actor; idempotent, audited per day, refuses what v2 has no home for.
   'Turn on': 'T-732 S2 (NEEDS BOSS APPROVAL): the Verify old bills switch on /replay; it lets the replay actor verify a bill v1 shows verified (a status change that posts the bill expenses); audited replay.verify_old_bills_changed',
+  'Check now': 'T-735 S2 (NEEDS BOSS APPROVAL): the Replay page reads the old ERP (read-only) and lists what changed there since the replay copied it; writes only the findings list, never a sales day, bill or ledger line',
+  'Set aside': 'T-735 S2 (NEEDS BOSS APPROVAL): sets aside one finding about a v1 record deleted after it was copied, with a reason; the finding is only a report (nothing in v2 changes); audited replay.drift_dismissed',
   'Replay these days': 'T-725 (NEEDS BOSS APPROVAL): runs the v1 replay over the range on the page; a command, not a record edit; every landed day is audited replay.sales_day_landed',
   'Prepare the fee': 'T-693 (NEEDS BOSS APPROVAL; Ian, 10 Dec 2026): prepares the licensee fee of one month as a DRAFT (rate x gross of the verified days, no VAT); writes no ledger line; audited licence.fee_prepared; manage_licensee_agreements',
   'Show the plan': 'T-694 (NEEDS BOSS APPROVAL; Ian, 10 Dec 2026): a dry run of the partner setup. Writes nothing and lists what Confirm would create and what already exists',

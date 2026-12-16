@@ -184,7 +184,7 @@ describe('M4 - the owner sees every tile, in list order', () => {
   it('visibleTiles for a holder of every word is TILES, id for id', () => {
     const ids = visibleTiles(ALL_WORDS).map((t) => t.id);
     expect(ids).toEqual([
-      'sales', 'position', 'channels', 'rightnow', 'stores', 'wait-findings', 'wait-lowstock', 'wait-disputes', 'wait-floats', 'govpay', 'usage',
+      'sales', 'position', 'channels', 'rightnow', 'stores', 'wait-findings', 'wait-lowstock', 'wait-disputes', 'wait-floats', 'wait-v1-drift', 'govpay', 'usage',
       'me-clock', 'me-week', 'me-leave', 'me-requests',
       'cash-sales', 'cash-day', 'cash-till', 'cash-tables', 'cash-mine', 'cash-receive',
       'mgr-waiting', 'mgr-shift', 'mgr-remit',
