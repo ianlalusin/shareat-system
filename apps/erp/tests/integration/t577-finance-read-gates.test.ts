@@ -62,6 +62,8 @@ interface Records {
 
 const EX = { s1: 'Zinnia fixture spend', s2: 'Yarrow fixture spend' } as const;
 const WA = { s1: 'Quince wastage reason', s2: 'Rhubarb wastage reason', t1: 'Tamarind tracked reason', t2: 'Ugli tracked reason' } as const;
+// T-737 S2: /ap opens on the current month; these fixtures are dated January, so ask for every month.
+const ALL_TIME = { search: { from: '', to: '' } };
 const INV = { s1: 'INV-ALPHA-S1-7001', s2: 'INV-BRAVO-S2-7002', s3: 'INV-CHARLIE-S3-7003' } as const;
 /** what the supplier is owed at each store (ledger), so a balance shown to a store-limited viewer can be told from the org total */
 const OWED = { s1: '111.00', s2: '222.00', s3: '444.00', all: '777.00' } as const;
@@ -339,10 +341,10 @@ describe('T-577 r2 - the lists show only the viewer\'s stores (M6, M7)', () => {
   it('/ap: the S1 cashier sees the S1 invoice and NOT the S2 one (nor its store); admin sees both', async () => {
     const w = await world();
     const r = await records();
-    const cashier = await render(page.ap, r.cashier);
+    const cashier = await render(page.ap, r.cashier, ALL_TIME);
     expectPresent(cashier, 'cashier /ap', INV.s1);
     expectAbsent(cashier, 'cashier /ap', INV.s2, M.s2Name);
-    const admin = await render(page.ap, w.A);
+    const admin = await render(page.ap, w.A, ALL_TIME);
     expectPresent(admin, 'A /ap', INV.s1, INV.s2);
   });
 
@@ -411,7 +413,7 @@ describe('T-577 r2 - wastage/[id]: a tracked, unresolved record outside the view
 describe('T-577 r3 - an admin with no scope row at a retired store still sees that store (M9)', () => {
   it('/ap: G sees the S1, S2 AND retired-S3 invoices', async () => {
     const w = await world();
-    expectPresent(await render(page.ap, w.G), 'G /ap', INV.s1, INV.s2, INV.s3);
+    expectPresent(await render(page.ap, w.G, ALL_TIME), 'G /ap', INV.s1, INV.s2, INV.s3);
   });
 
   it('supplier balances: G sees the full 777.00 including the retired store\'s 444.00, never the understated 333.00 (list and supplier page)', async () => {
@@ -445,7 +447,7 @@ describe('T-577 r3 - a super_admin with zero scope rows sees every store', () =>
   it('lists, balances and details across S1, S2 and the retired S3', async () => {
     const r = await records();
     const sa = r.superAdmin;
-    expectPresent(await render(page.ap, sa), 'super_admin /ap', INV.s1, INV.s2, INV.s3);
+    expectPresent(await render(page.ap, sa, ALL_TIME), 'super_admin /ap', INV.s1, INV.s2, INV.s3);
     expectPresent(await render(page.apSuppliers, sa), 'super_admin /ap/suppliers', OWED.all);
     expectPresent(await render(page.apInvoice, sa, { params: { id: r.invoiceS3 } }), 'super_admin S3 invoice', INV.s3);
     expectPresent(await render(page.cashRequests, sa), 'super_admin /cash-requests', r.cashRequestS1, r.cashRequestS2, r.cashRequestS3);

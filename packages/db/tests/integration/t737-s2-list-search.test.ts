@@ -187,6 +187,8 @@ describe('customers register: search, status, sort and paging in SQL', () => {
     expect(byLast.rows.slice(0, 2).map((r) => [r.name, r.lastOrderDate])).toEqual([['Reyes Trading', '2026-11-30'], ['Zzneedle Foods', '2026-01-05']]);
     // a customer with no order is last; page 6 holds only customers with no order
     expect((await registerOf(A, { sort: 'last_order', page: 6 })).rows.every((r) => r.lastOrderDate === null)).toBe(true);
+    const byName = (await registerOf(A, { sort: 'name' })).rows.map((r) => r.name.toLowerCase());
+    expect(byName).toEqual([...byName].sort());
     expect((await registerOf(A, { sort: 'newest' })).rows.length).toBe(50);
     expect((await registerOf(A, { sort: 'owed' })).rows[0]!.balance).toBe('0.00');
   });
@@ -258,7 +260,7 @@ describe('suppliers register: name, contact and TIN in SQL', () => {
 
   it('pages 50 at a time; wildcards are literal; org A never sees org B', async () => {
     const p3 = await list(A, { page: 3 });
-    expect(p3.rows.length).toBe(33 - 0 === 133 ? 0 : 133 - 100);
+    expect(p3.rows.length).toBe(33);
     expect(p3.page).toBe(3);
     expect((await list(A, { page: 99 })).page).toBe(3);
     expect((await list(A, { q: '%' })).total).toBe(0);
@@ -438,6 +440,7 @@ describe('supplier invoices: supplier, status, date range and invoice-number pre
 });
 
 describe('supplier payments: supplier, date range and reference prefix in SQL', () => {
+  let bulkSupplier: string[];
   const page = (w: World, filter: apRepo.ApPaymentsPageFilter) => asOrg(w.orgId, (tx) => apRepo.listApPaymentsPage(tx, w.orgId, filter));
 
   beforeAll(async () => {
@@ -450,9 +453,10 @@ describe('supplier payments: supplier, date range and reference prefix in SQL', 
         (${A.orgId}, ${A.storeId}, ${A.supplierId}, '2026-02-03', 900, ${A.moneyAccountId}, 'WIRE-OLD-9', ${A.personId}),
         (${A.orgId}, ${A.storeId2}, ${A.supplierId}, '2026-12-03', 900, ${A.moneyAccountId}, 'PCT%-1', ${A.personId}),
         (${A.orgId}, ${A.storeId}, ${A.supplierId}, '2026-12-03', 900, ${A.moneyAccountId}, null, ${A.personId})`;
+    bulkSupplier = (await sql<{ id: string }[]>`select id from suppliers where org_id = ${B.orgId} and name like 'Bulk Supplier %' order by name`).map((r) => r.id);
     await sql`
       insert into ap_payments (org_id, store_id, supplier_id, business_date, amount, money_account_id, reference_no, created_by)
-      select ${B.orgId}, ${B.storeId}, ${B.supplierId}, date '2025-01-01' + (g % 700), 100, ${B.moneyAccountId}, 'REF-' || lpad(g::text, 6, '0'), ${B.personId}
+      select ${B.orgId}, ${B.storeId}, (${sql.array(bulkSupplier)}::uuid[])[1 + g % 60], date '2025-01-01' + (g % 700), 100, ${B.moneyAccountId}, 'REF-' || lpad(g::text, 6, '0'), ${B.personId}
       from generate_series(1, ${BULK}) g`;
     await sql`vacuum analyze ap_payments`;
   });
@@ -484,8 +488,9 @@ describe('supplier payments: supplier, date range and reference prefix in SQL', 
   it('EXPLAIN (owner, bulk org): date range, supplier + range and reference prefix each use their index, no Seq Scan', async () => {
     const range = await planAsOwner(dsql`select * from ap_payments where ${apRepo.apPaymentsWhere(B.orgId, { from: '2026-12-01', to: '2026-12-07' })}`);
     expect(usesIndex(range, 'ap_payments_org_date_idx'), shape(range)).toBe(true);
-    const bySupplier = await planAsOwner(dsql`select * from ap_payments where ${apRepo.apPaymentsWhere(B.orgId, { supplierId: B.supplierId, from: '2025-06-01', to: '2025-06-07' })}`);
-    expect(usesAnyIndex(bySupplier) && seqScansOf(bySupplier, 'ap_payments').length === 0, shape(bySupplier)).toBe(true);
+    const bySupplier = await planAsOwner(dsql`select * from ap_payments where ${apRepo.apPaymentsWhere(B.orgId, { supplierId: bulkSupplier[7]!, from: '2025-06-01', to: '2025-06-07' })}`);
+    expect(usesIndex(bySupplier, 'ap_payments_org_supplier_date_idx'), shape(bySupplier)).toBe(true);
+    expect(seqScansOf(bySupplier, 'ap_payments'), shape(bySupplier)).toEqual([]);
     const prefix = await planAsOwner(dsql`select * from ap_payments where ${apRepo.apPaymentsWhere(B.orgId, { q: 'REF-00312' })}`);
     expect(usesIndex(prefix, 'ap_payments_reference_prefix_idx'), shape(prefix)).toBe(true);
     expect(seqScansOf(prefix, 'ap_payments'), shape(prefix)).toEqual([]);
