@@ -9,11 +9,13 @@ addUsageLine
 adjudicateRange
 allocationsFor
 applyCreditAction
+applyRedemptionCode
 arrivalLag
 assetsMissingCapitalisation
 branchOrderDetail
 buildCoverageReport
 canRevokeHere
+cancelRedemptionCode
 cancelScheduledDepletionRule
 capitalizeFromExpense
 catalogueProblems
@@ -21,9 +23,12 @@ checkValuesMatch
 childLogger
 closeAsLateReceipt
 closeYear
+codeHint
+codeOfRedemption
 confirmTradeOrder
 convertSpecimen
 countedVariances
+createRedemptionCode
 currentBusinessDate
 customerCreditBalance
 customerReturnableQuantity
@@ -37,6 +42,7 @@ endShift
 enhancePhoneTables
 expectedAccumulated
 faceStatus
+finalizeLoyaltyForSale
 findCurrentDocument
 findLiveOfKind
 findPostedSettlementForChannelDay
@@ -53,6 +59,8 @@ isConvertibleUnit
 isHeaderCode
 isStartDecisionMaterial
 jobResult
+linkCardByCashier
+linkCardByDiner
 listAdjustments
 listAvailableCommissaries
 listCategoryLives
@@ -67,6 +75,7 @@ listRoster
 listWriteOffsForCharge
 loadPosTablets
 lobbyPartiesAhead
+lookupMembersForCashier
 mintUniqueToken
 newCorrelationId
 noteRequestError
@@ -94,6 +103,7 @@ recentRuns
 reconcileSupplier
 recordClientEvents
 registerTabletAction
+releaseLoyaltyForVoidedSession
 remainingFor
 remainingOf
 removeUsageLine
@@ -105,6 +115,7 @@ resolvePosTerminalLink
 retireMenuItem
 retireMenuVariant
 returnableQuantity
+reverseLoyaltyForRefund
 reverseOwnerEntry
 revokeRoleById
 revokeTabletAction
@@ -120,7 +131,9 @@ setCostBasisItem
 setKitchenCategoryAction
 setSalesChannelBankHints
 setTillFloat
+signInMember
 signOffPack
+signUpMember
 signatureForPrint
 sumTender
 summarizeConversions

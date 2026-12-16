@@ -174,6 +174,7 @@ export * from './settlement-loan-statements';
 export * from './daily-reviews';
 export * from './diner-join';
 export * from './vouchers';
+export * from './loyalty';
 export * from './diner-banners';
 // T-725 R0 - the v1 replay harness's runs and links (migration 0322).
 export * from './v1-replay';

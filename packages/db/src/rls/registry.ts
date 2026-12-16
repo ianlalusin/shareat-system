@@ -1445,6 +1445,42 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'T-729: the codes of an org’s own vouchers and where each was used; org-scoped. A cashier redeems one by its code under record_sale; the code itself is the authority.',
   },
+  loyalty_members: {
+    scope: 'org_column',
+    reason: 'T-734: the loyalty members of an org (profile, consent, status); org-scoped. Staff read them through /loyalty/members under view_loyalty_members; the diner role (S3) reads only its own row.',
+  },
+  loyalty_member_logins: {
+    scope: 'org_column',
+    reason: 'T-734: a member\'s sign-in secret (a scrypt hash, or one v1 bcrypt hash until first sign-in); org-scoped, and no staff screen ever selects the hash.',
+  },
+  loyalty_login_attempts: {
+    scope: 'org_column',
+    reason: 'T-734: failed member sign-in counters keyed by an HMAC of the phone or the address (never the phone); org-scoped.',
+  },
+  loyalty_rewards: {
+    scope: 'org_column',
+    reason: 'T-734: the reward catalogue of an org (points cost, fixed or percent off, limits); org-scoped. Edited only under manage_loyalty.',
+  },
+  loyalty_reward_stores: {
+    scope: 'org_column',
+    reason: 'T-734: which of an org\'s stores offer a reward (no rows = every store; offered false = opt-out); org-scoped.',
+  },
+  loyalty_store_switches: {
+    scope: 'org_column',
+    reason: 'T-734: the per-store loyalty on/off of an org; org-scoped. No row = off.',
+  },
+  loyalty_redemptions: {
+    scope: 'org_column',
+    reason: 'T-734: the held and applied reward codes of an org\'s members and the table session each belongs to; org-scoped. The code text is the member\'s secret at the till and is never logged.',
+  },
+  loyalty_ledger: {
+    scope: 'org_column',
+    reason: 'T-734: the append-only points ledger of an org\'s members; org-scoped. A balance is the SUM of a member\'s rows.',
+  },
+  loyalty_session_links: {
+    scope: 'org_column',
+    reason: 'T-734: which member\'s card is linked to which table session of an org; org-scoped.',
+  },
   diner_banners: {
     scope: 'org_column',
     reason: 'T-727: the promo banners of an org’s own stores; org-scoped. The public diner role has no grant on it: banners reach a phone only through a server function that returns signed links.',

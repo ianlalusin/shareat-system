@@ -1771,6 +1771,42 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     class: 'purge',
     reason: 'T-729: the codes of the pilot vouchers and where each was used. Born in v2; purged with the pilot sessions and receipts they point at.',
   },
+  loyalty_members: {
+    class: 'keep',
+    reason: 'T-734 ruling 17: loyalty members are real data in the live v2 (replayed after the 1 Jan clean start), so they are kept; only the replay\'s own wipe removes them before the switch.',
+  },
+  loyalty_member_logins: {
+    class: 'keep',
+    reason: 'T-734 ruling 17: the sign-in secrets of the kept members; kept with them.',
+  },
+  loyalty_login_attempts: {
+    class: 'keep',
+    reason: 'T-734: failed sign-in counters (hashed keys); small and harmless, kept with the members so a lockout survives the cutover.',
+  },
+  loyalty_rewards: {
+    class: 'keep',
+    reason: 'T-734 ruling 17: the reward catalogue is configuration owned by the business and replayed from v1; kept.',
+  },
+  loyalty_reward_stores: {
+    class: 'keep',
+    reason: 'T-734 ruling 17: which stores offer a reward; configuration, kept with the catalogue.',
+  },
+  loyalty_store_switches: {
+    class: 'keep',
+    reason: 'T-734: the per-store loyalty on/off is configuration; kept.',
+  },
+  loyalty_redemptions: {
+    class: 'keep',
+    reason: 'T-734 ruling 17: reward codes and what they cost are part of the kept points history; no foreign key to sessions or receipts, so the cutover purge of those does not touch them.',
+  },
+  loyalty_ledger: {
+    class: 'keep',
+    reason: 'T-734 ruling 17: the points ledger is the members\' balance; losing it loses their points. Kept.',
+  },
+  loyalty_session_links: {
+    class: 'keep',
+    reason: 'T-734: a card linked to a table session; no foreign key to the session (purged at cutover), kept so a ledger row can be explained.',
+  },
   diner_banners: {
     class: 'purge',
     reason: 'T-727: the diner app promo banners a store set up (v1 kept them as Firestore flash ads, which Ian re-enters or re-uploads through the new screen). Born in v2; nothing to migrate, and the pilot stores rebuild theirs.',

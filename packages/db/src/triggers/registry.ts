@@ -56,6 +56,12 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
       'A line on a posted entry cannot be inserted, updated or deleted (0003, INSERT leg added ' +
       '0004/DEF-031). Decides only from its parent entry\'s status.',
   },
+  loyalty_ledger_append_only_trg: {
+    table: 'loyalty_ledger',
+    mode: 'always',
+    kind: 'history_guard',
+    reason: 'The loyalty points ledger is append-only (0333, T-734): an UPDATE or DELETE is refused, a correction is a new opposite row. Decides only from TG_OP.',
+  },
   stock_movements_append_only_trg: {
     table: 'stock_movements',
     mode: 'always',

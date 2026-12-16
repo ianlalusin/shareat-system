@@ -392,6 +392,8 @@ export * as dinerMenuRepo from './repo/diner-menu';
 export * as dinerBannersRepo from './repo/diner-banners';
 // T-729 - one-time promo and complaint vouchers: the only place their SQL is written.
 export * as vouchersRepo from './repo/vouchers';
+// T-734 - loyalty (members, rewards, the points ledger, held codes): the only place its SQL is written.
+export * as loyaltyRepo from './repo/loyalty';
 // T-398 S6 - the franchisor's view of a franchisee (sales, stock), its access log and break-glass logging: the only place its SQL is written.
 export * as franchiseRepo from './repo/franchise';
 // T-693 - a licensee company: agreement, dated rate, monthly fee draft and the two SECURITY DEFINER readers.

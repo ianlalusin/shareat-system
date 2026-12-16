@@ -133,6 +133,12 @@ export const NO_FK_REFERENCES: readonly NoFkReference[] = [
   { column: 'v1_replay_links.v2_id', kind: 'polymorphic', reason: 'T-725: uuid of the v2 row named by the link\'s v2_table (the replay made it); carries its own org_id, and a wipe resolves it and refuses a row the link does not own' },
   { column: 'vouchers.used_line_id', kind: 'snapshot', reason: 'T-729: the bill line a used voucher was redeemed on, written with the voucher in the same transaction; table_session_lines.voucher_id already points back to the voucher, and a second foreign key the other way is a cycle the cutover purge cannot order (both tables are purged), so the partial unique index vouchers_used_line_key and the used-shape check carry the integrity' },
   { column: 'voucher_batches.store_ids', kind: 'snapshot', reason: 'T-729: the stores a voucher batch works at, as a uuid[] chosen at issue (null = every store); a uuid[] cannot carry a foreign key, every id is checked against the organisation\'s own stores at issue, and the batch is a record of what was issued' },
+  { column: 'loyalty_ledger.session_id', kind: 'snapshot', reason: 'T-734: the table session a points row came from; sessions are purged at cutover while the kept ledger must not point at them by FK' },
+  { column: 'loyalty_ledger.receipt_id', kind: 'snapshot', reason: 'T-734: the receipt a points row came from; receipts are purged at cutover while the kept ledger must not point at them by FK' },
+  { column: 'loyalty_ledger.replay_link_id', kind: 'snapshot', reason: 'T-734: the replay link of a row landed from v1; replay links are wiped and redone, the kept ledger row stays' },
+  { column: 'loyalty_redemptions.session_id', kind: 'snapshot', reason: 'T-734: the table session a code was made for; purged at cutover, so no FK' },
+  { column: 'loyalty_redemptions.receipt_id', kind: 'snapshot', reason: 'T-734: the receipt a code was spent on; purged at cutover, so no FK' },
+  { column: 'loyalty_session_links.session_id', kind: 'snapshot', reason: 'T-734: the table session a member\'s card is linked to; purged at cutover, so no FK' },
   { column: 'v1_replay_runs.store_ids', kind: 'snapshot', reason: 'T-725: the stores a replay run was asked about, as a uuid[] copied at start; a uuid[] cannot carry a foreign key and the run is a record of the command, not a reference' },
 ];
 

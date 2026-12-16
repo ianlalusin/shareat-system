@@ -27,7 +27,7 @@ export interface RuleDefinition {
   readonly max: string;
   readonly capability: typeof RULE_ADMIN_CAPABILITY;
   /** The key's first dotted segment; the screen groups by it. */
-  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer';
+  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer' | 'loyalty';
 }
 
 export const RULE_REGISTRY = {
@@ -354,6 +354,77 @@ export const RULE_REGISTRY = {
     max: '12',
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'customer',
+  },
+  // T-734 (loyalty, C8) - the Loyalty group. No seed row: the reader falls back to these defaults until an admin sets a value. Per ORGANISATION; each store also has its own switch on /loyalty. Nothing about loyalty is a literal in code.
+  'loyalty.enabled': {
+    label: 'Loyalty points are on',
+    help: 'The master switch for the loyalty programme. When Off, no store earns or redeems points, whatever its own switch says. A store also has to be switched on at Loyalty. Starts Off.',
+    unit: 'flag',
+    default: '0',
+    min: '0',
+    max: '1',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
+  },
+  'loyalty.pesos_per_point': {
+    label: 'Pesos of a paid bill that earn one point (pesos)',
+    help: 'A paid bill earns one point for every this many pesos, rounded down per bill. 100 means a bill of 299.99 earns 2 points. The bill counts after discounts, with VAT and charges, as the customer paid it.',
+    unit: 'count',
+    default: '100',
+    min: '1',
+    max: '100000',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
+  },
+  'loyalty.code_minutes': {
+    label: 'Minutes a reward code stays good (minutes)',
+    help: 'A diner makes a 6-character code for a reward and the points are held for them. The code and the hold end by themselves this many minutes later if the cashier has not used it.',
+    unit: 'minutes',
+    default: '60',
+    min: '1',
+    max: '1440',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
+  },
+  'loyalty.inactive_delete_enabled': {
+    label: 'Delete members who have been inactive for 3 years',
+    help: 'When On, the nightly job deletes a member who has not earned, redeemed, signed in or visited for 3 years. When Off it only prepares the list you see on Loyalty. Starts Off; turn it On only after reading the first list.',
+    unit: 'flag',
+    default: '0',
+    min: '0',
+    max: '1',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
+  },
+  'loyalty.login_max_tries': {
+    label: 'Wrong passwords allowed before a member is paused (count)',
+    help: 'A phone number, or one internet address, that gets a password wrong this many times within the window below is paused for a while. A wrong phone and a wrong password get the same answer.',
+    unit: 'count',
+    default: '5',
+    min: '1',
+    max: '50',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
+  },
+  'loyalty.login_window_minutes': {
+    label: 'Minutes in which wrong passwords are counted (minutes)',
+    help: 'The wrong passwords above are counted over this many minutes.',
+    unit: 'minutes',
+    default: '10',
+    min: '1',
+    max: '1440',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
+  },
+  'loyalty.login_pause_minutes': {
+    label: 'Minutes a member is paused after too many wrong passwords (minutes)',
+    help: 'How long sign-in stays paused for that phone number or internet address.',
+    unit: 'minutes',
+    default: '15',
+    min: '1',
+    max: '1440',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
   },
   'daily_review.cash_difference_tolerance': {
     label: 'Cash difference the daily review lets pass (₱)',
