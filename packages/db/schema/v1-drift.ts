@@ -6,6 +6,8 @@
  * flag on an edited landed link): it lands, voids and posts nothing. A finding clears itself when a later check finds v1 and the link agree (`cleared_at`, no `cleared_by`);
  * a person may dismiss a `deleted` finding with a reason (`cleared_by` + `clear_reason`, audited).
  *
+ * T-735 S2 (migration 0346): store_id and business_date are NULL together for an ORG-WIDE finding (a loyalty member); the pair CHECK keeps them in step.
+ *
  * NOTE: hand-added in migration 0338 - ENABLE + FORCE RLS and the policy `v1_drift_org_isolation`, the grants (SELECT, INSERT, UPDATE on the status columns; no DELETE), the CHECKs
  * (`v1_drift_change_check`, `v1_drift_v1_path_not_blank_check`, `v1_drift_cleared_shape_check`, `v1_drift_dismiss_deleted_only_check`), the partial unique index
  * `v1_drift_open_org_kind_path_key` (org_id, kind, v1_path) WHERE cleared_at IS NULL, and the composite same-org FKs `v1_drift_store_id_same_org_fk` and `v1_drift_cleared_by_same_org_fk`.
@@ -27,11 +29,10 @@ export const v1Drift = pgTable(
       .notNull()
       .references(() => organizations.id, { onDelete: 'restrict' }),
     storeId: uuid('store_id')
-      .notNull()
       .references(() => stores.id, { onDelete: 'restrict' }),
     kind: text('kind').notNull(),
     v1Path: text('v1_path').notNull(),
-    businessDate: date('business_date', { mode: 'string' }).notNull(),
+    businessDate: date('business_date', { mode: 'string' }),
     change: text('change', { enum: V1_DRIFT_CHANGES }).notNull(),
     firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
@@ -47,8 +48,9 @@ export const v1Drift = pgTable(
       sql`(${t.clearedAt} is null and ${t.clearedBy} is null and ${t.clearReason} is null) or (${t.clearedAt} is not null and ${t.clearReason} is not null and btrim(${t.clearReason}) <> '')`,
     ),
     check('v1_drift_dismiss_deleted_only_check', sql`${t.clearedBy} is null or ${t.change} = 'deleted'`),
+    check('v1_drift_org_wide_pair_check', sql`(${t.storeId} is null) = (${t.businessDate} is null)`),
     index('v1_drift_org_store_date_idx').on(t.orgId, t.storeId, t.businessDate),
-    // NOTE: v1_drift_open_org_kind_path_key UNIQUE (org_id, kind, v1_path) WHERE cleared_at IS NULL - hand-added in migration 0338 (a partial index has no Drizzle mirror here).
+    // NOTE: v1_drift_open_org_kind_path_key UNIQUE (org_id, kind, v1_path) WHERE cleared_at IS NULL AND store_id IS NOT NULL (0338, narrowed in 0346) and v1_drift_open_org_wide_key (same columns, WHERE cleared_at IS NULL AND store_id IS NULL; 0346) - hand-added (a partial index has no Drizzle mirror here).
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'v1_drift_store_id_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.clearedBy], foreignColumns: [persons.orgId, persons.id], name: 'v1_drift_cleared_by_same_org_fk' }).onDelete('restrict'),
   ],

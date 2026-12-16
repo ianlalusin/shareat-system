@@ -17,7 +17,7 @@ import { checkDriftAction, dismissDriftAction, replayAction, setVerifyOldBillsAc
 export const metadata = { title: 'Replay v1 - Shareat System' };
 export const dynamic = 'force-dynamic';
 
-const KIND_LABEL: Record<string, string> = { sales_day: 'Sales day', remittance: 'Remittance', supplier_invoice: 'Supplier invoice', expense: 'Expense', supplier_payment: 'Supplier payment' };
+const KIND_LABEL: Record<string, string> = { sales_day: 'Sales day', remittance: 'Remittance', supplier_invoice: 'Supplier invoice', expense: 'Expense', supplier_payment: 'Supplier payment', loyalty_member: 'Loyalty member' };
 const WAITING_LABEL: Record<string, string> = { remittance: 'remittance', expense: 'expenses', supplier_payment: 'supplier payments', cash_request: 'cash requests', ar_collection: 'customer payments', supplier_return: 'supplier returns', advance: 'salary advances', supplier_invoice: 'supplier invoices', invoice_verification: 'invoices to be verified' };
 const CHANGE_LABEL: Record<string, string> = { added: 'Added in v1', edited: 'Edited in v1', deleted: 'Deleted in v1' };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -123,8 +123,8 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
   ];
 
   const driftColumns: DataColumn<(typeof drift)[number]>[] = [
-    { key: 'store', header: 'Store', filter: 'values', cell: (r) => r.storeName },
-    { key: 'day', header: 'Date', cell: (r) => r.businessDate, sortValue: (r) => r.businessDate },
+    { key: 'store', header: 'Store', filter: 'values', cell: (r) => r.storeName ?? 'All stores' },
+    { key: 'day', header: 'Date', cell: (r) => r.businessDate ?? '-', sortValue: (r) => r.businessDate ?? '' },
     { key: 'kind', header: 'Kind', filter: 'values', cell: (r) => KIND_LABEL[r.kind] ?? r.kind },
     { key: 'rec', header: 'v1 record', cell: (r) => <code className="text-xs break-all">{r.v1Path}</code>, sortValue: (r) => r.v1Path },
     {
