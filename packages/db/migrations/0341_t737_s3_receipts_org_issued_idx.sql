@@ -1,4 +1,4 @@
--- 0340 - T-737 S3: the index of the back-office POS receipts list (placeholder number; BOSS renumbers at merge).
+-- 0341 - T-737 S3: the index of the back-office POS receipts list.
 -- Spec: docs/tasks/737-server-side-list-search.md (rulings 2, 5, 6). Hand-authored per ADR-012 s5.
 -- Journal idx 336; `when` = 0335's 1815017507084 + 1 day = 1815103907084.
 --

@@ -33,12 +33,27 @@ export function searchWords(q: string): string[] {
   return q.split(/\s+/).filter(Boolean);
 }
 
-/** `%word%` with the LIKE wildcards and the escape character in `word` made literal. */
-export function containsPattern(word: string): string {
+/** `word` with the LIKE wildcards and the escape character in it made literal. */
+export function escapeLike(word: string): string {
   const bs = String.fromCharCode(92);
   let out = '';
   for (const ch of word) out += ch === bs || ch === '%' || ch === '_' ? bs + ch : ch;
-  return `%${out}%`;
+  return out;
+}
+
+/** `%word%` with the LIKE wildcards and the escape character in `word` made literal. */
+export function containsPattern(word: string): string {
+  return `%${escapeLike(word)}%`;
+}
+
+/**
+ * The WHERE fragment of a number lookup (invoice no., payment reference): `upper(col) LIKE upper('typed%')`, which a
+ * `(org_id, upper(col) text_pattern_ops)` btree serves (spec ruling 2). Undefined for a blank `q`. `column` is the bare column.
+ */
+export function prefixCondition(q: string, column: SQL): SQL | undefined {
+  const typed = q.trim();
+  if (typed === '') return undefined;
+  return sql`upper(${column}) like upper(${`${escapeLike(typed)}%`})`;
 }
 
 /**

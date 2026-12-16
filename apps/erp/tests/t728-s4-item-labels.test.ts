@@ -48,7 +48,7 @@ describe('the label page', () => {
 describe('entry points', () => {
   it('the list prints the rows on the page (a page is 50, under the cap) and the item page prints one label', () => {
     const list = read('apps/erp/src/app/items/page.tsx');
-    expect(list).toContain('/items/labels?ids=${rows.map(');
+    expect(list).toContain('labelLinks(rows.map(');
     expect(list).toContain('Print labels');
     expect(read('apps/erp/src/app/items/[id]/page.tsx')).toContain('/items/labels?ids=${item.id}');
   });

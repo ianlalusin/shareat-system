@@ -1,5 +1,6 @@
 import { CUSTOMER_ADD_RULES, CUSTOMER_RECONCILE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { PendingFieldset } from '@/components/feedback/PendingFieldset';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import Link from 'next/link';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
@@ -17,7 +18,6 @@ import {
   arStoresFor,
   otherOrgs,
   peso,
-  sortRegister,
   today,
   type CustomerSort,
 } from './lib';
@@ -25,8 +25,9 @@ import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { FILTER_CHIP, FILTER_CHIP_ON } from '@/components/action-link';
 import { FilterRow } from '@/components/FilterRow';
-import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
-import { matchesQuery, readQ } from '@/lib/search';
+import { NoMatches, SearchBox } from '@/components/SearchBox';
+import { listHref, readListParams } from '@/lib/list-params';
+import { ListPager } from '@/components/ListPager';
 import { withFlash } from '@/lib/flash';
 import { Badge, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, type FieldProps, FormModal, DialogActions, Field } from '@/components/ui';
 
@@ -55,8 +56,13 @@ export default async function CustomersPage({
   const stores = await arStoresFor(actor);
   if (stores.length === 0) return <StoreNotAvailable />;
 
+  // T-645 / T-715 / T-737: the URL holds the search, page, status chip and sort; the database filters, sorts and pages (50 a page).
+  const { q, page } = readListParams(sp);
+  // T-715: an unknown word falls back to the default rather than erroring.
+  const status = sp.status === 'retired' || sp.status === 'all' ? sp.status : 'active';
+  const sort: CustomerSort = (CUSTOMER_SORTS as readonly string[]).includes(sp.sort ?? '') ? (sp.sort as CustomerSort) : 'name';
   const [customers, orgs, priceLists] = await Promise.all([
-    listRegister(actor),
+    listRegister(actor, { q, status, sort, page }),
     otherOrgs(actor.orgId),
     listLists(actor.orgId),
   ]);
@@ -64,18 +70,7 @@ export default async function CustomersPage({
   const orgById = new Map(orgs.map((o) => [o.id, o]));
   const listById = new Map(priceLists.map((l) => [l.id, l]));
   const defaultList = priceLists.find((l) => l.isDefault); // T-649: a customer with no list is priced from this one
-  // T-645: the customer record carries no email, TIN or code, so: name, contact no., address, group.
-  const q = readQ(sp.q);
-  // T-715: the URL holds the choice; an unknown word falls back to the default rather than erroring.
-  const status = sp.status === 'retired' || sp.status === 'all' ? sp.status : 'active';
-  const sort: CustomerSort = (CUSTOMER_SORTS as readonly string[]).includes(sp.sort ?? '') ? (sp.sort as CustomerSort) : 'name';
-  const isRetired = (c: { status: string }) => c.status !== 'active';
-  const counts = { active: customers.filter((c) => !isRetired(c)).length, retired: customers.filter(isRetired).length, all: customers.length };
-  const all = customers.filter((c) => (status === 'all' ? true : status === 'retired' ? isRetired(c) : !isRetired(c)));
-  const shown = sortRegister(
-    all.filter((c) => matchesQuery(q, c.name, c.contactNo, c.address, GROUP_LABEL[c.customerGroup] ?? c.customerGroup)),
-    sort,
-  );
+  const counts = customers.counts;
   /** A link to this page with some of the choices changed (the others, and the search, are kept). */
   const hrefWith = (over: { status?: string; sort?: string; q?: string }) => {
     const u = new URLSearchParams();
@@ -121,7 +116,7 @@ export default async function CustomersPage({
 
       <FilterRow submitLabel="Apply">
         <input type="hidden" name="status" value={status} />
-        <SearchBox q={q} placeholder="Name, contact no., address…" />
+        <SearchBox q={q} placeholder="Name or contact no." />
         <label className="flex min-w-0 flex-col gap-2">
           <span className="text-sm text-neutral-600 dark:text-neutral-400">Sort by</span>
           <Select name="sort" defaultValue={sort} aria-label="Sort by">
@@ -133,11 +128,9 @@ export default async function CustomersPage({
           </Select>
         </label>
       </FilterRow>
-      <SearchCount q={q} shown={shown.length} total={all.length} />
-
-      {q && all.length > 0 && shown.length === 0 ? (
+      {q && customers.total === 0 ? (
         <NoMatches q={q} clearHref={hrefWith({ q: '' })} />
-      ) : shown.length > 0 ? (
+      ) : customers.rows.length > 0 ? (
         <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
           <table aria-label="Customers" className="w-full min-w-[1000px] border-collapse text-sm">
             <thead>
@@ -152,7 +145,7 @@ export default async function CustomersPage({
               </tr>
             </thead>
             <tbody>
-              {shown.map((c) => (
+              {customers.rows.map((c) => (
                 <LinkRow
                   key={c.id}
                   className="border-b border-neutral-100 last:border-0 dark:border-neutral-900"
@@ -206,12 +199,14 @@ export default async function CustomersPage({
                           <Field label={<span className="sr-only">Date confirmed owing nothing</span>} rule={CUSTOMER_RECONCILE_RULES.asOf}>
                             <Input type="date" {...nativeAttrs(CUSTOMER_RECONCILE_RULES.asOf)} defaultValue={today()} />
                           </Field>
-                          <button
-                            type="submit"
-                            className="rounded border border-neutral-300 px-2 py-0.5 text-xs dark:border-neutral-700"
-                          >
-                            Confirm
-                          </button>
+                          <PendingFieldset>
+                            <button
+                              type="submit"
+                              className="rounded border border-neutral-300 px-2 py-0.5 text-xs dark:border-neutral-700"
+                            >
+                              Confirm
+                            </button>
+                          </PendingFieldset>
                         </CheckedForm>
                       </RowAction>
                     )}
@@ -224,6 +219,14 @@ export default async function CustomersPage({
       ) : (
         <p className="text-sm text-neutral-500 dark:text-neutral-400">{status === 'retired' ? 'No retired customers.' : 'No customers recorded.'}</p>
       )}
+
+      <ListPager
+        label="Customers"
+        page={customers.page}
+        pageSize={customers.pageSize}
+        total={customers.total}
+        hrefFor={(p) => listHref('/customers', { q, status: status !== 'active' ? status : undefined, sort: sort !== 'name' ? sort : undefined }, p)}
+      />
 
       <p className="text-xs text-neutral-500 dark:text-neutral-500">
         <strong>Confirmed owing nothing</strong> records that somebody checked this customer owed

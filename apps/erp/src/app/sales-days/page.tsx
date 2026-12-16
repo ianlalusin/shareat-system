@@ -9,7 +9,7 @@ import { withOrgPrincipal } from '../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Badge, Banner, Button, Input, LinkRow, RowLink, Select } from '@/components/ui';
 import { ListPager } from '@/components/ListPager';
-import { listHref, readListParams, thisMonthRange } from '@/lib/list-params';
+import { listHref, monthRange, readListParams } from '@/lib/list-params';
 
 export const metadata = { title: 'Sales days — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -49,7 +49,7 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
 
   // T-737 S3: paged in SQL, 50 a page. Opens on this month; a status filter ("waiting for verification", ...) looks across all dates unless a range is set.
   const lp = readListParams(sp);
-  const month = thisMonthRange(toBusinessDate());
+  const month = monthRange(toBusinessDate());
   const statusFiltered = Boolean(status) || unverified;
   const from = lp.from ?? (statusFiltered || lp.to ? undefined : month.from);
   const to = lp.to ?? (statusFiltered || lp.from ? undefined : month.to);

@@ -59,7 +59,7 @@ export function TabBar() {
                 <Icon className={`h-5 w-5 ${active ? 'text-primary' : ''}`} />
                 {label}
                 {href === '/cart' && count > 0 ? (
-                  <span key={count} className="motion-pop absolute right-3 top-1.5 min-w-[18px] rounded-full bg-primary px-1 text-center text-[10px] font-bold text-primary-foreground">
+                  <span key={count} className="motion-pop absolute right-3 top-1.5 min-w-[18px] rounded-full bg-primary px-1 text-center text-xs font-bold text-primary-foreground">
                     {count}
                   </span>
                 ) : null}
@@ -77,7 +77,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { session } = useSession();
   const pathname = usePathname();
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col">
       <header className="flex items-center justify-between gap-3 px-4 py-3">
         <Link href="/" className="min-h-[44px] content-center text-lg font-extrabold">
           Shareat

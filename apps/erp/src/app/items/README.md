@@ -9,7 +9,7 @@ Parent blueprint: [up one directory](../README.md).
 ## Interface
 
 - Page route `/items`; dynamic route segments are supplied through App Router params.
-- [lib.ts](./lib.ts) — `StoreSellabilityView`, `sellabilityByStore`, `soldAsLabel`, `listItems`, `listItemsPage`, `lookupExactItem`, `itemKindCounts`, `dismissedPairs`, `variationParentOptions`, `variationsOf`, `unitHistoryExists`, `retireReadout`, `getItem`, `itemPrices`, `pendingRequests`, `duplicateCandidates`, `pendingRequestCodes`, `mayApproveItem`, `peso`, `withOrgPrincipal`, `parseKindFilter`.
+- [lib.ts](./lib.ts) — `StoreSellabilityView`, `sellabilityByStore`, `soldAsLabel`, `listItems`, `listItemsPage`, `lookupExactItem`, `itemKindCounts`, `dismissedPairs`, `variationsOf`, `unitHistoryExists`, `retireReadout`, `getItem`, `itemPrices`, `pendingRequests`, `duplicateCandidates`, `pendingRequestCodes`, `mayApproveItem`, `peso`, `withOrgPrincipal`, `parseKindFilter`.
 - [ItemCodeField.tsx](./ItemCodeField.tsx) — `ItemCodeSuggestionView`, `ItemCodeFieldProps`, `ItemCodeField`.
 - [actions.ts](./actions.ts) — `requestItemAction`, `createItemAction`, `saveItemAction` (T-689: the one save of the item record), `setStoreSellabilityAction`, `clearStoreSellabilityAction`, `setItemStatusAction`.
 - [family.ts](./family.ts) — `FamilyRow`, `arrangeFamilies`, `parseKindFilter`.

@@ -7,7 +7,8 @@ import { Page, PageHeader } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { Banner, Input, Select } from '@/components/ui';
 import { ListPager } from '@/components/ListPager';
-import { listHref, readListParams, thisMonthRange } from '@/lib/list-params';
+import { readQ } from '@/lib/search';
+import { listHref, monthRange, readListParams } from '@/lib/list-params';
 import { manilaDayStart, parseReceiptNo } from './receipt-no';
 
 export const metadata = { title: 'POS receipts — Shareat System' };
@@ -22,16 +23,16 @@ const pad = (n: number, w: number) => String(n).padStart(w, '0');
  */
 export default async function PosReceiptsListPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = await searchParams;
-  const sp = readListParams(raw, ['store', 'find']);
+  const sp = readListParams(raw, ['store']);
   const scope = await reportScope('/sales-days/receipts', 'submit_sales_day', sp.filters.store);
   if ('refusal' in scope) return scope.refusal;
   const { actor, stores } = scope;
   const storeId = sp.filters.store && stores.some((s) => s.id === sp.filters.store) ? sp.filters.store : undefined;
 
-  const find = (sp.filters.find ?? '').slice(0, 40);
+  const find = readQ(raw.find).slice(0, 40);
   const parsed = find ? parseReceiptNo(find) : null;
   const rangeAsked = Boolean(sp.from || sp.to);
-  const month = thisMonthRange(toBusinessDate());
+  const month = monthRange(toBusinessDate());
   // A number looked up searches every month, unless the person set a range too.
   const useRange = !find || rangeAsked;
   const from = useRange ? (sp.from ?? (find ? undefined : month.from)) : undefined;

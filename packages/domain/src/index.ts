@@ -188,6 +188,8 @@ export * from './lobby/purge';
 export * from './diner';
 // T-729 - one-time promo and complaint vouchers.
 export * from './vouchers';
+// T-734 - loyalty (members, rewards, the points ledger, codes).
+export * from './loyalty';
 export * from './lobby/birthday';
 export * from './lobby/claims';
 export { LobbyRefusal, LOBBY_REFUSAL_CODES } from './lobby/refusal';

@@ -44,7 +44,7 @@ vi.mock('@/components/shell/DetailLayout', () => ({
 
 vi.mock('../../src/app/ap/lib', async (orig) => {
   const actual = await orig<typeof import('../../src/app/ap/lib')>();
-  return { ...actual, listSuppliersWithPosition: async () => [], apStoreIds: async () => undefined, listInvoices: async () => [], listInvoicesWithStanding: async () => [], listStores: async () => [] };
+  return { ...actual, listSuppliersWithPosition: async () => [], apStoreIds: async () => undefined, listInvoices: async () => [], listInvoicesWithStanding: async () => ({ rows: [], total: 0, page: 1, pageSize: 50 }), listStores: async () => [], countPendingInvoices: async () => 0 };
 });
 vi.mock('../../src/app/prepaid/lib', async (orig) => {
   const actual = await orig<typeof import('../../src/app/prepaid/lib')>();

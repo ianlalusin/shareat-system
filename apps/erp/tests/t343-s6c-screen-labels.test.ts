@@ -247,7 +247,12 @@ vi.mock('../src/app/items/lib', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/app/items/lib')>();
   return {
     ...actual,
-    listItems: (...a: unknown[]) => itemsListMock(...a),
+    // T-737: the page asks for one page of the catalogue and the scanner exact-match; the rows still come from itemsListMock.
+    listItemsPage: async (...a: unknown[]) => {
+      const rows = ((await itemsListMock(...a)) ?? []) as unknown[];
+      return { rows, total: rows.length, page: 1, pageSize: 50 };
+    },
+    lookupExactItem: async () => undefined,
     pendingRequests: (...a: unknown[]) => pendingRequestsMock(...a),
     // T-386 S4: the page asks for each pending request's render-time code; I1/I2 prove labels only, so an empty answer.
     pendingRequestCodes: async () => new Map(),
@@ -255,7 +260,6 @@ vi.mock('../src/app/items/lib', async (importOriginal) => {
     // T-443: the list page also reads the dismissed pairs, the kind counts and the variation parents; the item page its variations.
     dismissedPairs: async () => [],
     itemKindCounts: async () => ({}),
-    variationParentOptions: async () => [],
     variationsOf: async () => [],
     // T-502: the pages also read the expense-category options, an item's other names, and the admin gate for keeping them.
     expenseCategoryOptions: async () => [],
@@ -292,6 +296,7 @@ vi.mock('../src/app/items/actions', () => ({
   saveItemAction: vi.fn(),
   setItemStatusAction: vi.fn(),
   suggestItemCodeAction: vi.fn(),
+  searchVariationParentsAction: vi.fn(async () => ({ options: [], more: false })),
   // T-443
   dismissDuplicatePairAction: vi.fn(),
   undoDuplicateDismissalAction: vi.fn(),

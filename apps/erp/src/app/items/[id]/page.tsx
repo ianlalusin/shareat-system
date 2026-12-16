@@ -2,7 +2,7 @@ import { ITEMS_RENAME_RULES, ITEMS_UNIT_RULES, mergeFieldRules, nativeAttrs } fr
 import { notFound } from 'next/navigation';
 import { requirePageAccess } from '../../../lib/page-access';
 import { can } from '@shareat/auth';
-import { aliasesOf, expenseCategoryOptions, expenseSubcategoryOptions, getItem, itemPrices, itemPriceToStores, mayDecideItemRequests, peso, retireReadout, sellabilityByStore, soldAsLabel, unitHistoryExists, variationParentOptions, variationsOf, withOrgPrincipal } from '../lib';
+import { aliasesOf, expenseCategoryOptions, expenseSubcategoryOptions, getItem, itemPrices, itemPriceToStores, mayDecideItemRequests, peso, retireReadout, sellabilityByStore, soldAsLabel, unitHistoryExists, variationsOf, withOrgPrincipal } from '../lib';
 import { whoSells } from '../../ap/lib';
 import {
   clearStoreSellabilityAction,
@@ -15,6 +15,7 @@ import { ItemCodeField } from '../ItemCodeField';
 import { ItemPricingFields } from '../ItemPricingFields';
 import { PriceToStoresText } from '../price-to-stores';
 import { SubcategorySelect } from '../SubcategorySelect';
+import { VariationParentPicker } from '../VariationParentPicker';
 import { BASE_UNITS, itemKindLabel } from '@shareat/db';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
@@ -92,9 +93,6 @@ export default async function ItemDetailPage({
   // T-443 R1. The variations of this item, its parent (if it is one), and - for who may group items - the parents it could go under.
   const variations = await variationsOf(actor.orgId, id);
   const parentItem = item.variantOfItemId ? await getItem(actor.orgId, item.variantOfItemId) : undefined;
-  const parentChoices = mayApproveItem && variations.length === 0
-    ? (await variationParentOptions(actor.orgId)).filter((o) => o.id !== item.id && o.kind === item.kind && o.status !== 'merged')
-    : [];
   // T-383 R5/B2.4. Advisory readout for the Retire section: active or retired, never merged, and only for who may use it.
   const readout =
     mayApproveItem && (item.status === 'active' || item.status === 'inactive')
@@ -284,12 +282,8 @@ export default async function ItemDetailPage({
                         )}
                         {may.variant && (
                           <Field width="long" label="Variation of">
-                            <Select id={ITEM_EDIT_FIELD_IDS.variant} name="parentId" defaultValue={item.variantOfItemId ?? ''} className="w-full">
-                              <option value="">(none, a top-level item)</option>
-                              {parentChoices.map((o) => (
-                                <option key={o.id} value={o.id}>{o.name} ({o.code})</option>
-                              ))}
-                            </Select>
+                            {/* T-737 S2: searched in the database as you type; only items of this item's own kind, never itself. */}
+                            <VariationParentPicker id={ITEM_EDIT_FIELD_IDS.variant} name="parentId" kind={item.kind} excludeId={item.id} selected={item.variantOfItemId ? { id: item.variantOfItemId, label: parentItem ? `${parentItem.name} (${parentItem.code})` : 'Chosen item' } : null} />
                           </Field>
                         )}
                       </FormGrid>

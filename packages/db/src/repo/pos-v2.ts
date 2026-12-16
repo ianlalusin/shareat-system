@@ -303,6 +303,8 @@ export interface NewSessionLine {
   addedAtDevice: Date;
   /** Only to give a re-made line the place of the one it replaces (T-527b); normally the server clock at insert. */
   addedAt?: Date;
+  /** Same purpose, exact: copy `added_at` from this existing line IN SQL. A JS Date holds milliseconds and the column holds microseconds, so a Date round trip can drop the re-made line below a sibling made in the same millisecond (the t527b flake). Wins over `addedAt`. */
+  addedAtFromLineId?: string;
   /** T-729: the voucher this free line was redeemed with; absent for every other line. */
   voucherId?: string;
 }
@@ -330,7 +332,9 @@ export async function insertLines(tx: Tx, rows: NewSessionLine[]): Promise<void>
       addedBy: r.addedBy,
       addedOnPairingId: r.addedOnPairingId,
       addedAtDevice: r.addedAtDevice,
-      addedAt: r.addedAt ?? sql`clock_timestamp()`,
+      addedAt: r.addedAtFromLineId
+        ? sql`(select added_at from table_session_lines where id = ${r.addedAtFromLineId} and org_id = ${r.orgId})`
+        : (r.addedAt ?? sql`clock_timestamp()`),
       ...(r.voucherId ? { voucherId: r.voucherId } : {}),
     })),
   );
@@ -2289,7 +2293,7 @@ export interface ListReceiptsPageInput {
  * T-737 S3: the back-office receipts list, paged in SQL (50 a page, newest first). The printed receipt number is not stored (it is
  * <store code>-<till 2 digits>-<seq 6 digits>), so the exact lookup is (till no., sequence): terminal_no via pos_terminals_store_terminal_no_unique,
  * then receipt_seq via pos_sales_receipts_terminal_seq_unique. The date range uses pos_sales_receipts_store_issued_idx (0272, one store) or
- * pos_sales_receipts_org_issued_idx (0340, several stores).
+ * pos_sales_receipts_org_issued_idx (0341, several stores).
  */
 export async function listReceiptsPage(tx: Tx, orgId: string, input: ListReceiptsPageInput): Promise<Paged<ReceiptsPageRow>> {
   const stores = input.storeId ? [input.storeId] : [...input.storeIds];

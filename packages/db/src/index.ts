@@ -257,7 +257,7 @@ export { AR_DOC_STATUSES } from '../schema/ar';
 export type { ArDocStatus } from '../schema/ar';
 export * as itemsRepo from './repo/items';
 // T-737: the shared server-paged list pieces (page size, Paged<T>, clampPage, the search fragment).
-export { LIST_PAGE_SIZE, clampPage, containsPattern, searchCondition, searchWords } from './repo/list-search';
+export { LIST_PAGE_SIZE, clampPage, containsPattern, escapeLike, prefixCondition, searchCondition, searchWords } from './repo/list-search';
 export type { Paged } from './repo/list-search';
 export * as itemCodesRepo from './repo/item-codes';
 export * as masterLinksRepo from './repo/master-links';
@@ -324,7 +324,7 @@ export { DISCREPANCY_DISPOSITION_LABEL, discrepancyDispositionLabel } from '../s
 export { APP_ROLE } from './rls/registry';
 // T-231 / DEF-211 — the ONE Drizzle-shaped principal helper. Replaces the copies in
 // apps/erp/src/app/expenses/lib.ts and packages/domain/src/scheduler/index.ts.
-export { withOrgPrincipal, withActorPrincipal, withSystemOrgPrincipal, withLobbyPrincipal, LOBBY_ROLE, withDinerPrincipal, DINER_ROLE } from './rls/principal';
+export { withOrgPrincipal, withActorPrincipal, withSystemOrgPrincipal, withLobbyPrincipal, LOBBY_ROLE, withDinerPrincipal, withDinerMemberPrincipal, DINER_ROLE } from './rls/principal';
 export * as stockLocationsRepo from './repo/stock-locations';
 // DEF-135 (2026-09-03) — the usage document's and the count session's SQL. Until now the only
 // writers of either table were test fixtures.
@@ -400,6 +400,8 @@ export * as dinerFeedbackRepo from './repo/diner-feedback';
 export * as vouchersRepo from './repo/vouchers';
 export * as dinerOrdersRepo from './repo/diner-orders';
 export * as dinerServiceRepo from './repo/diner-service';
+// T-734 - loyalty (members, rewards, the points ledger, held codes): the only place its SQL is written.
+export * as loyaltyRepo from './repo/loyalty';
 // T-398 S6 - the franchisor's view of a franchisee (sales, stock), its access log and break-glass logging: the only place its SQL is written.
 export * as franchiseRepo from './repo/franchise';
 // T-693 - a licensee company: agreement, dated rate, monthly fee draft and the two SECURITY DEFINER readers.

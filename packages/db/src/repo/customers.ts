@@ -5,10 +5,11 @@
  * and another on `ApSupplierPlain` (DEF-075). Here it is summed from `1210` by party from day one,
  * so there is never a column for T-131 (AR) to have to remove.
  */
-import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import type { Decimal, Money } from '@shareat/core/money';
 import type { Tx } from '../client';
 import type { SafeInsert } from './numeric-input';
+import { LIST_PAGE_SIZE, clampPage, searchCondition, type Paged } from './list-search';
 import { recordGone } from './record-gone';
 import {
   customers,
@@ -119,20 +120,26 @@ function storeList(storeIds: readonly string[]) {
  * T-435 (Ian Q1: no cross-branch customers). The customers a viewer holding `storeIds` may see: any AR row (charge or
  * collection) at one of those stores, or a counterparty store that is one of them, or NO AR rows anywhere.
  */
+/** The WHERE fragment (on `customers c`) of `visibleCustomerIds`, so the register's page query and the id set cannot disagree. */
+function visibleToStores(storeIds: readonly string[]): SQL {
+  const none = storeIds.length === 0;
+  return sql`(
+        ${none ? sql`false` : sql`c.counterparty_store_id in (${storeList(storeIds)})`}
+        or exists (select 1 from ar_charges ch where ch.customer_id = c.id and ${none ? sql`false` : sql`ch.store_id in (${storeList(storeIds)})`})
+        or exists (select 1 from ar_collections co where co.customer_id = c.id and ${none ? sql`false` : sql`co.store_id in (${storeList(storeIds)})`})
+        or (
+          not exists (select 1 from ar_charges ch2 where ch2.customer_id = c.id)
+          and not exists (select 1 from ar_collections co2 where co2.customer_id = c.id)
+        )
+      )`;
+}
+
 export async function visibleCustomerIds(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<Set<string>> {
   const rows = (await tx.execute(sql`
     select c.id as id
     from customers c
     where c.org_id = ${orgId}
-      and (
-        ${(storeIds.length === 0 ? sql`false` : sql`c.counterparty_store_id in (${storeList(storeIds)})`)}
-        or exists (select 1 from ar_charges ch where ch.customer_id = c.id and ${(storeIds.length === 0 ? sql`false` : sql`ch.store_id in (${storeList(storeIds)})`)})
-        or exists (select 1 from ar_collections co where co.customer_id = c.id and ${(storeIds.length === 0 ? sql`false` : sql`co.store_id in (${storeList(storeIds)})`)})
-        or (
-          not exists (select 1 from ar_charges ch2 where ch2.customer_id = c.id)
-          and not exists (select 1 from ar_collections co2 where co2.customer_id = c.id)
-        )
-      )
+      and ${visibleToStores(storeIds)}
   `)) as unknown as Record<string, string>[];
   return new Set(rows.map((r) => String(r.id)));
 }
@@ -237,13 +244,30 @@ export interface CustomerStats {
  * Void orders are left out. The date is the order date, not the day it was typed in.
  */
 export async function statsByCustomer(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<Map<string, CustomerStats>> {
-  const inStores = (col: ReturnType<typeof sql>) => (storeIds.length === 0 ? sql`false` : sql`${col} in (${storeList(storeIds)})`);
   const rows = (await tx.execute(sql`
     select c.id as customer_id,
            coalesce(b.balance, 0)::text as balance,
            coalesce(o.orders, 0)::int as orders,
            o.last_order::text as last_order
     from customers c
+    ${statsJoins(orgId, storeIds)}
+    where c.org_id = ${orgId}
+  `)) as unknown as Record<string, string | number | null>[];
+  const map = new Map<string, CustomerStats>();
+  for (const r of rows) {
+    map.set(String(r.customer_id), {
+      balance: Number(r.balance ?? 0).toFixed(2),
+      orderCount: Number(r.orders ?? 0),
+      lastOrderDate: r.last_order ? String(r.last_order) : null,
+    });
+  }
+  return map;
+}
+
+/** The two grouped sub-selects joined to `customers c` (aliases `b` = ledger balance, `o` = orders). One definition for the stats map and the register page. */
+function statsJoins(orgId: string, storeIds: readonly string[]): SQL {
+  const inStores = (col: SQL) => (storeIds.length === 0 ? sql`false` : sql`${col} in (${storeList(storeIds)})`);
+  return sql`
     left join (
       select jl.party_id, sum(jl.debit - jl.credit) as balance
       from journal_lines jl
@@ -263,37 +287,86 @@ export async function statsByCustomer(tx: Tx, orgId: string, storeIds: readonly 
         and t.status <> 'void'
         and ${inStores(sql`t.store_id`)}
       group by t.customer_id
-    ) o on o.customer_id = c.id
-    where c.org_id = ${orgId}
-  `)) as unknown as Record<string, string | number | null>[];
-  const map = new Map<string, CustomerStats>();
-  for (const r of rows) {
-    map.set(String(r.customer_id), {
-      balance: Number(r.balance ?? 0).toFixed(2),
-      orderCount: Number(r.orders ?? 0),
-      lastOrderDate: r.last_order ? String(r.last_order) : null,
-    });
-  }
-  return map;
+    ) o on o.customer_id = c.id`;
+}
+
+export type RegisterStatus = 'active' | 'retired' | 'all';
+export interface RegisterFilter {
+  /** The search box: every word in the name or the contact number. */
+  q?: string;
+  status?: RegisterStatus;
+  sort?: CustomerSort;
+  page?: number;
+  pageSize?: number;
+}
+export interface RegisterPage extends Paged<CustomerRow & CustomerStats> {
+  /** Customers at the viewer's stores by status, whatever the search says (the chips). */
+  counts: Record<RegisterStatus, number>;
+}
+
+/** The status chip and the search of the register as one WHERE fragment on `customers c` (also what the EXPLAIN test plans). */
+export function registerMatched(filter: Pick<RegisterFilter, 'q' | 'status'>): SQL {
+  const status = filter.status ?? 'active';
+  return sql.join(
+    [
+      status === 'active' ? sql`c.status = 'active'` : status === 'retired' ? sql`c.status <> 'active'` : sql`true`,
+      searchCondition(filter.q ?? '', [sql`lower(c.name)`, sql`lower(c.contact_no)`]) ?? sql`true`,
+    ],
+    sql` and `,
+  );
 }
 
 /**
- * T-715. Order a register. A pure function so one definition serves the page and the test. Ties always fall back to the name, so the order is stable.
- * `owed`: most first. `orders`: most first. `last_order`: newest first, customers with no order last. `newest`: most recently added first.
+ * T-737 S2. One page of the customers register, in SQL: the stores the viewer holds (`visibleToStores`), the status chip, the search
+ * (name / contact number: customers_name_trgm_idx, customers_contact_trgm_idx) and the sort - owed / orders / last order come from
+ * the same grouped sub-selects `statsByCustomer` uses, so the order is true across every page, not just the one shown. A page past the end is the last page.
+ * Ties fall back to the name. ⚠️ Under RLS the app role reads the org's customers through the org btree and filters (spec ruling 6).
  */
-export function sortRegister<T extends { name: string; createdAt: Date } & CustomerStats>(rows: readonly T[], sort: CustomerSort): T[] {
-  const byName = (a: T, b: T) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
-  const cents = (r: T) => Math.round(Number(r.balance) * 100);
-  const lastOrder = (a: T, b: T) =>
-    !a.lastOrderDate ? (b.lastOrderDate ? 1 : 0) : !b.lastOrderDate ? -1 : b.lastOrderDate.localeCompare(a.lastOrderDate); // ISO dates: text order is date order
-  const key: Record<CustomerSort, (a: T, b: T) => number> = {
-    name: byName,
-    owed: (a, b) => cents(b) - cents(a),
-    orders: (a, b) => b.orderCount - a.orderCount,
-    last_order: lastOrder,
-    newest: (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+export async function listRegisterPage(tx: Tx, orgId: string, storeIds: readonly string[], filter: RegisterFilter = {}): Promise<RegisterPage> {
+  const pageSize = filter.pageSize ?? LIST_PAGE_SIZE;
+  const status = filter.status ?? 'active';
+  const sort = filter.sort ?? 'name';
+  const matched = registerMatched({ ...filter, status });
+  const [c] = (await tx.execute(sql`
+    select count(*) filter (where c.status = 'active')::int as active,
+           count(*) filter (where c.status <> 'active')::int as retired,
+           count(*)::int as everyone,
+           count(*) filter (where ${matched})::int as matched
+    from customers c
+    where c.org_id = ${orgId} and ${visibleToStores(storeIds)}
+  `)) as unknown as { active: number; retired: number; everyone: number; matched: number }[];
+  const total = Number(c?.matched ?? 0);
+  const counts = { active: Number(c?.active ?? 0), retired: Number(c?.retired ?? 0), all: Number(c?.everyone ?? 0) };
+  const page = clampPage(filter.page ?? 1, total, pageSize);
+  const order: Record<CustomerSort, SQL> = {
+    name: sql`lower(c.name)`,
+    owed: sql`coalesce(b.balance, 0) desc, lower(c.name)`,
+    orders: sql`coalesce(o.orders, 0) desc, lower(c.name)`,
+    last_order: sql`o.last_order desc nulls last, lower(c.name)`,
+    newest: sql`c.created_at desc, lower(c.name)`,
   };
-  return [...rows].sort((a, b) => key[sort](a, b) || byName(a, b));
+  const picked = (await tx.execute(sql`
+    select c.id as id,
+           coalesce(b.balance, 0)::text as balance,
+           coalesce(o.orders, 0)::int as orders,
+           o.last_order::text as last_order
+    from customers c
+    ${statsJoins(orgId, storeIds)}
+    where c.org_id = ${orgId} and ${visibleToStores(storeIds)} and ${matched}
+    order by ${order[sort]}, c.id
+    limit ${pageSize} offset ${(page - 1) * pageSize}
+  `)) as unknown as { id: string; balance: string; orders: number; last_order: string | null }[];
+  const ids = picked.map((r) => String(r.id));
+  const byId = new Map(
+    ids.length === 0 ? [] : ((await tx.select().from(customers).where(and(eq(customers.orgId, orgId), inArray(customers.id, ids)))) as CustomerRow[]).map((r) => [r.id, r] as const),
+  );
+  const rows = picked.map((r) => ({
+    ...byId.get(String(r.id))!,
+    balance: Number(r.balance ?? 0).toFixed(2),
+    orderCount: Number(r.orders ?? 0),
+    lastOrderDate: r.last_order ? String(r.last_order) : null,
+  }));
+  return { rows, total, page, pageSize, counts };
 }
 
 // -------------------------------------------------------------------------------------

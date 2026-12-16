@@ -8,8 +8,9 @@ import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { FilterRow } from '@/components/FilterRow';
 import { Input } from '@/components/ui';
+import { readQ } from '@/lib/search';
 import { ListPager } from '@/components/ListPager';
-import { listHref, readListParams, thisMonthRange } from '@/lib/list-params';
+import { listHref, monthRange, readListParams } from '@/lib/list-params';
 
 export const metadata = { title: 'Journal Lines — Shareat System' };
 
@@ -63,11 +64,12 @@ export default async function JournalLinesPage({
   const includeYearClose = sp.yearClose === 'exclude' ? false : true;
 
   // T-737 S3: opens on this month when the link carries no dates; 50 lines a page from the database; the totals cover the whole filter.
-  const lp = readListParams(sp, ['source']);
-  const month = thisMonthRange(toBusinessDate());
+  const lp = readListParams(sp);
+  const month = monthRange(toBusinessDate());
   const fromDate = lp.from ?? month.from;
   const toDate = lp.to ?? month.to;
-  const sourceId = lp.filters.source;
+  // journal_entries.source_id is text, not a uuid, so it is read here, not through the uuid-only filter keys.
+  const sourceId = readQ(sp.source).slice(0, 64) || undefined;
   const { rows, ...totals } = await runReport(orgId, (tx) =>
     reportsRepo.getAccountDrillPage(tx, { orgId, storeId, accountId: sp.account!, fromDate, toDate, includeYearClose, sourceId }, lp.page),
   );

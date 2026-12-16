@@ -1,6 +1,6 @@
--- 0335 - T-737 S1: trigram indexes for the menu duplicate check and the /items code search.
+-- 0339 - T-737 S1: trigram indexes for the menu duplicate check and the /items code search.
 -- Spec: docs/tasks/737-server-side-list-search.md (rulings 2, 3, 5). Hand-authored per ADR-012 s5.
--- Journal idx 335; `when` = 0334's 1814931107084 + 1 day = 1815017507084.
+-- Journal idx 339; `when` = 0338's 1815276707084 + 1 day = 1815363107084 (0337 and 0338 are taken by other lanes).
 --
 -- WHY. menu.similarMenuItems and the /items search filtered on similarity(...) / lower(...) expressions no index served. They now use the
 -- pg_trgm `%` operator (default threshold 0.3, rechecked against the real floor) and lower(col) LIKE '%word%'. items_name_trgm_idx (0050)

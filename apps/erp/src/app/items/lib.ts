@@ -97,14 +97,6 @@ export async function dismissedPairs(orgId: string): Promise<DismissalRow[]> {
   return withOrgPrincipal(orgId, (tx) => itemsRepo.listDismissals(tx, orgId));
 }
 
-/** T-443 R1. Top-level, live (not merged) items: what a "Variation of" select offers. */
-export async function variationParentOptions(orgId: string): Promise<Pick<ItemRow, 'id' | 'name' | 'code' | 'kind' | 'status'>[]> {
-  const rows = await listItems(orgId, true);
-  return rows
-    .filter((i) => i.variantOfItemId === null && i.status !== 'merged' && i.kind !== 'service') // T-502 A6: a service is never a variation parent
-    .map((i) => ({ id: i.id, name: i.name, code: i.code, kind: i.kind, status: i.status }));
-}
-
 /** T-443 R1. The variations of one item (any status), for its page. */
 export async function variationsOf(orgId: string, itemId: string): Promise<ItemRow[]> {
   return withOrgPrincipal(orgId, (tx) => itemsRepo.listVariationsOf(tx, orgId, itemId));

@@ -11,6 +11,7 @@ import {
   moneyAccountsRepo,
   treatmentOf,
   type CustomerRow,
+  type Paged,
   type PriceListItemRow,
   type PriceListRow,
 } from '@shareat/db';
@@ -28,7 +29,6 @@ export { listStores, withOrgPrincipal } from '../expenses/lib';
 export type { StoreOption } from '../expenses/lib';
 
 export const CUSTOMER_SORTS = customersRepo.CUSTOMER_SORTS;
-export const sortRegister = customersRepo.sortRegister;
 export type CustomerSort = customersRepo.CustomerSort;
 /** T-715. The words on the Sort by box, in the order they are offered. */
 export const CUSTOMER_SORT_LABEL: Record<CustomerSort, string> = {
@@ -69,22 +69,17 @@ export async function arStoresFor(actor: Actor): Promise<StoreOption[]> {
   return withOrgPrincipal(actor.orgId, (tx) => heldStoresFor(tx, actor, ['record_ar_collection'], { includeRetired: true }));
 }
 
-export async function listRegister(actor: Actor): Promise<CustomerListRow[]> {
+/** T-737 S2: one page of the register (50 rows), searched, filtered by status and sorted in the database; `counts` are the status chips. */
+export async function listRegister(
+  actor: Actor,
+  filter: { q?: string; status?: customersRepo.RegisterStatus; sort?: CustomerSort; page?: number } = {},
+): Promise<Paged<CustomerListRow> & { counts: customersRepo.RegisterPage['counts'] }> {
   const orgId = actor.orgId;
   return withOrgPrincipal(orgId, async (tx) => {
     const storeIds = (await heldArStores(tx, actor)).map((s) => s.id);
-    // T-715: owed, order count and last order date come from ONE grouped query (statsByCustomer), not one per customer.
-    const [rows, stats] = await Promise.all([
-      customersRepo.listCustomersInScope(tx, orgId, storeIds),
-      customersRepo.statsByCustomer(tx, orgId, storeIds),
-    ]);
-    return rows.map((c) => ({
-      ...c,
-      treatment: treatmentOf(c),
-      balance: stats.get(c.id)?.balance ?? '0.00',
-      orderCount: stats.get(c.id)?.orderCount ?? 0,
-      lastOrderDate: stats.get(c.id)?.lastOrderDate ?? null,
-    }));
+    // T-715 / T-737: owed, order count and last order date come from the SAME grouped sub-selects as the sort, not one query per customer.
+    const page = await customersRepo.listRegisterPage(tx, orgId, storeIds, filter);
+    return { ...page, rows: page.rows.map((c) => ({ ...c, treatment: treatmentOf(c) })) };
   });
 }
 
