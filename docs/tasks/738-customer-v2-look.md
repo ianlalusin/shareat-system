@@ -33,7 +33,9 @@ domain rules, migrations or RLS unless a ruling below says so.
    its own order's status line, tagged "refill", and joins the count once served. A cancelled refill never counts.
    Paid add-ons stay normal rows.
 10. Bill: full read-only line list (refills grouped the same way as rule 9) and a cancellable "Request bill". No paying
-    from the phone.
+    from the phone. The staff bill-out workflow (plan decision 11: cashier notified, server checks the table for leftovers, extra
+    charges rung at the cashier) is NEVER shown or described on the diner's screen; show only the request and its
+    state. Drop any "Ask your server to bill out" copy.
 11. Feedback (Ian 17 Dec, plan decision 8): **the Google review link is offered to EVERY diner who sends feedback**, at
     every rating. 1–2 stars still alert the manager. This is the one domain change. Find where T-731 returns
     `googleReviewUrl` only for high ratings (packages/domain, feedback outcome) and return it for every rating when the
@@ -44,11 +46,31 @@ domain rules, migrations or RLS unless a ruling below says so.
 13. Account/loyalty screens (T-734) are restyled to the new theme only; the layout stays as it is (a separate mockup
     comes later).
 
+14. Bill out (Ian 17 Dec, plan decision 11; discovery 17 Dec: today "bill out" is only a Call-staff reason that the
+    server acknowledges, and the cashier gets no alert). S3 builds the smallest change that gives Ian's workflow:
+    a. "Request bill" becomes its own request kind (not a Call-staff reason). Remove `bill_out` from the Call-staff
+       reasons. One open bill request per table session. The diner can cancel it until the bill is paid.
+    b. The CASHIER sees it: on the POS table list/Orders, the table shows a "Settling" tag. On the payment screen
+       for that table, a banner reads "Bill requested HH:MM". The server floor ("From phones") shows it as "Check
+       table" so a server goes to check for leftovers and self-served display items.
+    c. Extra charges stay as they are today: the server tells the cashier, and the cashier adds them with the
+       existing charge sheet (T-627, record_sale). No new server charge route and no "table checked" flag
+       (Ian: the server rings the cashier).
+    d. The request closes by itself when the bill is paid (or voided/cancelled). Staff can also close it by hand
+       with a reason. Audit open/close.
+    e. The diner's screen shows only "Bill requested" plus Cancel, then "Paid" (rule 10). No staff steps.
+    f. Follows T-733's pattern (diner_service tables, the PhoneRequests component, RLS). If it needs a migration,
+       it is hand-authored (ADR-012), takes the next free number at build time, and its journal `when` is after
+       main's newest.
+
 ## Slices (each merges on its own)
 - **S1: shell, theme, join, menu, item sheet, cart.** Theme + fonts (rule 3), app shell, motion-kit additions, join,
   menu, item sheet, cart, and the empty/error/offline states those screens have in the mockup.
 - **S2: orders, bill, feedback.** Rules 9–11, plus their empty/error/offline states and the 768 layout (menu + cart side
   panel, orders + bill). Starts after S1 merges and uses S1's kit.
+- **S2a: logic.** Google link for every rating (rule 11) + `groupRefills` (rule 9). Built 17 Dec.
+- **S3: bill request on POS.** Rule 14, plus the diner-side API change. Independent of S1/S2 screens. S2 wires the diner
+  button to it.
 
 ## Tests
 - Pure function for refill grouping (served only, cancelled excluded, per-item sum, add-ons untouched) with unit tests.
