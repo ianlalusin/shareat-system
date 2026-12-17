@@ -36,10 +36,20 @@ describe('C-02: a failed save to the outbox', () => {
     const drain = vi.fn();
     const unpaired = await submitPosEvent({ enqueue: async () => { throw new Error(NO_PAIRING_BOUND_MESSAGE); }, requestDrain: drain }, event);
     expect(unpaired).toEqual({ ok: false, message: NO_PAIRING_BOUND_MESSAGE });
-    const other = await submitPosEvent({ enqueue: async () => { throw new Error('QuotaExceededError'); }, requestDrain: drain }, event);
+    const other = await submitPosEvent({ enqueue: async () => { throw new Error('disk on fire'); }, requestDrain: drain }, event);
     expect(other).toEqual({ ok: false, message: POS_ENQUEUE_FAILED });
     expect(console.error).toHaveBeenCalledTimes(2);
     expect(drain).not.toHaveBeenCalled();
+  });
+  it('a full tablet (QuotaExceededError) says it is out of storage and nothing was saved; still logged', async () => {
+    const full = await submitPosEvent({ enqueue: async () => { throw new DOMException('quota', 'QuotaExceededError'); }, requestDrain: vi.fn() }, event);
+    expect(full).toEqual({ ok: false, message: 'This tablet is out of storage. Tell a manager; nothing was saved.' });
+    expect(console.error).toHaveBeenCalledTimes(1);
+  });
+  it('a structured-clone failure (DataCloneError) says it is an app error; still logged', async () => {
+    const clone = await submitPosEvent({ enqueue: async () => { throw new DOMException('x', 'DataCloneError'); }, requestDrain: vi.fn() }, event);
+    expect(clone).toEqual({ ok: false, message: 'This sale could not be saved on this tablet (app error). Tell a manager.' });
+    expect(console.error).toHaveBeenCalledTimes(1);
   });
 });
 
