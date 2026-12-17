@@ -240,11 +240,15 @@ describe('A. check-in happy path', () => {
     expect(row.store_id).toBe(s.storeId);
   });
 
-  it('A2 a check-in input that still carries `lines` is accepted and the lines are ignored: no lobby_entry_lines row, nothing priced [kills: order-ahead written again, a refusal for an old client]', async () => {
+  it('A2 a check-in input that carries non-empty `lines` is refused with LOBBY_ORDER_AHEAD_OFF and the order-ahead sentence, nothing is written; `lines: []` and a missing `lines` are accepted [kills: order-ahead silently dropped so an old app\'s order vanishes, a row written before the refusal, a refusal for an empty array]', async () => {
     const f = await orgFixture('a2');
     const s = await f.mkStore();
     const withLines = inp(s, { lines: [{ variantId: f.variantId, qty: 4, lineKind: 'package', optionValueIds: [f.valueId] }, { variantId: 'not-a-uuid', qty: 999 }] } as Partial<CheckInInput>);
-    const r = await asOrg(f.orgId, (tx) => checkIn(tx, withLines));
+    const err = await refusedIn(f.orgId, (tx) => checkIn(tx, withLines));
+    const e = expectRefusal(err, 'LOBBY_ORDER_AHEAD_OFF', 'lines sent');
+    expect(e.userMessage).toBe('Ordering ahead is not available. Please order at the counter when you are seated.');
+    expect(await countEntries(s), 'a refused check-in left a row').toBe(0);
+    const r = await asOrg(f.orgId, (tx) => checkIn(tx, inp(s, { lines: [] } as Partial<CheckInInput>)));
     expect(r.created).toBe(true);
     const lines = await sql<{ n: number }[]>`select count(*)::int as n from lobby_entry_lines where entry_id = ${r.entryId}`;
     expect(lines[0]!.n).toBe(0);

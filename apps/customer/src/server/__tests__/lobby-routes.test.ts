@@ -326,12 +326,16 @@ describe('A. POST /api/lobby/check-in', () => {
     }
   });
 
-  it('A7b a check-in body that still carries `lines` is accepted and the lines are ignored: 200, one entry, no lobby_entry_lines row (W-06) [kills: order-ahead written again, a 400 for an old client]', async () => {
+  it('A7b a check-in body that still carries non-empty `lines` is refused with the order-ahead sentence and writes nothing; `lines: []` is accepted (W-06) [kills: lines silently dropped so an old app\'s order vanishes, a 400 bad-input sentence, a row written before the refusal]', async () => {
     const s = await mkStore();
     const r = await checkIn(s, { body: { lines: [{ variantId: randomUUID(), qty: 2, lineKind: 'a_la_carte' }] } });
-    expect(r.status).toBe(200);
+    expect(r.status).toBe(409);
+    expect(r.body).toEqual({ ok: false, error: 'Ordering ahead is not available. Please order at the counter when you are seated.' });
+    expect(await countEntries(s)).toBe(0);
+    const empty = await checkIn(s, { body: { lines: [] } });
+    expect(empty.status).toBe(200);
     expect(await countEntries(s)).toBe(1);
-    const n = (await sql<{ n: number }[]>`select count(*)::int n from lobby_entry_lines where entry_id = ${r.body.entry.entryId}`)[0]!.n;
+    const n = (await sql<{ n: number }[]>`select count(*)::int n from lobby_entry_lines where entry_id = ${empty.body.entry.entryId}`)[0]!.n;
     expect(n).toBe(0);
   });
 

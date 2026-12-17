@@ -100,6 +100,7 @@ export async function handleCheckIn(req: Request): Promise<Response> {
         partySize: body.partySize as number,
         note: body.note as string | null | undefined,
         clientRequestId: body.clientRequestId as string,
+        lines: body.lines,
       });
     });
     if (!result) return fail(409, SENTENCES.counter);

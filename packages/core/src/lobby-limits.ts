@@ -22,5 +22,3 @@ export const LOBBY_NAME_MAX = 40;
 export const LOBBY_NOTE_MAX = 60;
 export const LOBBY_PARTY_MIN = 1;
 export const LOBBY_PARTY_MAX = 30;
-/** Most order lines on one check-in (also the cap on option values per line). */
-export const LOBBY_LINES_MAX = 20;

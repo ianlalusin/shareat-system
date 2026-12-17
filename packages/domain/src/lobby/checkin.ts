@@ -24,6 +24,8 @@ export interface CheckInInput {
   readonly partySize: number;
   readonly note?: string | null;
   readonly clientRequestId?: string | null;
+  /** Order-ahead is gone (W-06). Only here so an old client's non-empty `lines` is refused, never silently dropped. */
+  readonly lines?: unknown;
 }
 
 export interface CheckInResult {
@@ -82,6 +84,7 @@ async function closeAndExpireClaims(tx: Tx, orgId: string, entryId: string, stat
  * stays usable after one.
  */
 export async function checkIn(tx: Tx, input: CheckInInput, opts?: { randomCode?: () => string }): Promise<CheckInResult> {
+  if (Array.isArray(input.lines) && input.lines.length > 0) throw lobbyRefusal('LOBBY_ORDER_AHEAD_OFF', 'lines sent');
   const party = cleanParty(input);
   if (typeof input.deviceHash !== 'string' || input.deviceHash.length === 0 || typeof input.ipHash !== 'string' || input.ipHash.length === 0) {
     throw lobbyRefusal('LOBBY_BAD_INPUT', 'missing hash');
