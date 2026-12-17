@@ -11,8 +11,7 @@
 import { randomInt } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
-import { lobbyBirthdayRequests, lobbyDiscountClaims, lobbyEntries, lobbyEntryLineOptions, lobbyEntryLines, lobbyStores } from '../../schema/lobby';
-import { menuItemVariants, menuOptionValues } from '../../schema/menu';
+import { lobbyBirthdayRequests, lobbyDiscountClaims, lobbyEntries, lobbyStores } from '../../schema/lobby';
 import { tableSessions } from '../../schema/pos-v2';
 import { stores } from '../../schema/stores';
 
@@ -196,25 +195,6 @@ export async function countLive(tx: Tx, orgId: string, storeId: string): Promise
   return r?.n ?? 0;
 }
 
-/** How many variants of this org exist among `ids` (distinct). */
-export async function countVariants(tx: Tx, orgId: string, ids: readonly string[]): Promise<number> {
-  if (ids.length === 0) return 0;
-  const [r] = await tx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(menuItemVariants)
-    .where(and(eq(menuItemVariants.orgId, orgId), inArray(menuItemVariants.id, [...ids])));
-  return r?.n ?? 0;
-}
-
-export async function countOptionValues(tx: Tx, orgId: string, ids: readonly string[]): Promise<number> {
-  if (ids.length === 0) return 0;
-  const [r] = await tx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(menuOptionValues)
-    .where(and(eq(menuOptionValues.orgId, orgId), inArray(menuOptionValues.id, [...ids])));
-  return r?.n ?? 0;
-}
-
 export interface NewEntry {
   readonly orgId: string;
   readonly storeId: string;
@@ -283,24 +263,6 @@ export async function insertEntryWithCode(tx: Tx, e: NewEntry, randomCode: () =>
     }
   }
   return { kind: 'exhausted' };
-}
-
-export interface NewLine {
-  readonly variantId: string;
-  readonly qty: number;
-  readonly lineKind: 'package' | 'a_la_carte';
-  readonly optionValueIds: readonly string[];
-}
-
-export async function insertLines(tx: Tx, orgId: string, entryId: string, lines: readonly NewLine[]): Promise<void> {
-  for (const l of lines) {
-    const [row] = await tx
-      .insert(lobbyEntryLines)
-      .values({ orgId, entryId, variantId: l.variantId, qty: l.qty, lineKind: l.lineKind })
-      .returning({ id: lobbyEntryLines.id });
-    if (!row || l.optionValueIds.length === 0) continue;
-    await tx.insert(lobbyEntryLineOptions).values(l.optionValueIds.map((optionValueId) => ({ orgId, lineId: row.id, optionValueId })));
-  }
 }
 
 /** Earlier live entries of the SAME store: waiting or called, created before this one (ties broken by the time-ordered id). */

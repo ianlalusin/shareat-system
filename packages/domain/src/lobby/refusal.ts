@@ -8,6 +8,7 @@ import { LOBBY_NAME_MAX, LOBBY_NOTE_MAX, LOBBY_PARTY_MAX, LOBBY_PARTY_MIN } from
 
 export const LOBBY_REFUSAL_CODES = [
   'LOBBY_BAD_INPUT',
+  'LOBBY_ORDER_AHEAD_OFF',
   'LOBBY_IP_LIMIT',
   'LOBBY_FULL',
   'LOBBY_PAUSED',
@@ -46,6 +47,8 @@ const COUNTER_SENTENCE = 'Please check in at the counter.';
 
 const SENTENCES: Record<LobbyRefusalCode, string> = {
   LOBBY_BAD_INPUT: 'Please check the name, party size and order, then try again.',
+  // W-06: an old installed app may still send order-ahead lines; refuse loudly so the diner knows to order at the counter, never drop them silently.
+  LOBBY_ORDER_AHEAD_OFF: 'Ordering ahead is not available. Please order at the counter when you are seated.',
   LOBBY_IP_LIMIT: COUNTER_SENTENCE,
   LOBBY_FULL: COUNTER_SENTENCE,
   LOBBY_PAUSED: COUNTER_SENTENCE,

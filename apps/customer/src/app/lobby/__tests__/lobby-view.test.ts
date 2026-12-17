@@ -21,7 +21,7 @@ import type { LobbyMyEntry } from '@/data/http-lobby-data';
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const good = { displayName: 'Ana', partySize: 4, note: '', lines: [] as unknown[] };
+const good = { displayName: 'Ana', partySize: 4, note: '' };
 const form = (over: Record<string, unknown> = {}) => ({ ...good, ...over }) as Parameters<typeof validateCheckIn>[1];
 const V = (over: Record<string, unknown> = {}, newId = () => '0190aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee') =>
   validateCheckIn('LIPA', form(over), createCheckInAttempt(newId));
@@ -72,14 +72,6 @@ describe('check-in form bounds (3.1: name 1-40, party 1-30, note 60)', () => {
     expect(empty.ok && (empty.value.note ?? null)).toBeNull();
   });
 
-  it('refuses more than 20 lines (server limit, 4.1) and a qty below 1', () => {
-    // kills: no client-side line bound (the diner sees a server error instead of the form hint)
-    const line = (qty: number) => ({ variantId: 'v1', qty, lineKind: 'a_la_carte' as const });
-    expect(V({ lines: Array.from({ length: 20 }, () => line(1)) }).ok).toBe(true);
-    expect(V({ lines: Array.from({ length: 21 }, () => line(1)) }).ok).toBe(false);
-    expect(V({ lines: [line(0)] }).ok).toBe(false);
-  });
-
   it('reports every bad field at once', () => {
     // kills: returning on the first error only
     const r = V({ displayName: '', partySize: 0, note: 'n'.repeat(61) });
@@ -116,7 +108,7 @@ describe('clientRequestId: a uuid generated ONCE per attempt', () => {
 });
 
 describe('payload privacy and no money (4, 3.1)', () => {
-  const allowed = ['clientRequestId', 'displayName', 'lines', 'note', 'partySize', 'storeCode'];
+  const allowed = ['clientRequestId', 'displayName', 'note', 'partySize', 'storeCode'];
   const dirty = {
     phone: '09171234567',
     email: 'a@b.ph',
@@ -138,14 +130,13 @@ describe('payload privacy and no money (4, 3.1)', () => {
     }
   });
 
-  it('each line carries only variantId, qty, lineKind, optionValueIds', () => {
-    // kills: copying the whole line (the menu price rides along)
+  it('ignores a stray `lines` in the form: the payload never carries order-ahead lines (W-06)', () => {
+    // kills: order-ahead lines riding along in the check-in body again
     const r = V(dirty as Record<string, unknown>);
     expect(r.ok).toBe(true);
     if (r.ok) {
-      const line = (r.value.lines ?? [])[0] as unknown as Record<string, unknown>;
-      expect(Object.keys(line).sort()).toEqual(['lineKind', 'optionValueIds', 'qty', 'variantId']);
-      expect(JSON.stringify(r.value)).not.toMatch(/price|amount|total|cost|centavo|peso/i);
+      expect(Object.keys(r.value)).not.toContain('lines');
+      expect(JSON.stringify(r.value)).not.toMatch(/price|amount|total|cost|centavo|peso|variantId/i);
     }
   });
 
