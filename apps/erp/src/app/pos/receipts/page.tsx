@@ -10,7 +10,6 @@ import { peso } from '@/lib/format';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { missingSeqs } from '../_till/receipt-gaps';
 import { effectiveStore, pairingInOrg, storeRefused } from '../lib';
-import { printSettingsOf } from '../_payment/logic';
 import { FindReceipt } from './FindReceipt';
 import { ReceiptTable } from './ReceiptTable';
 import { WalletChecksSection } from './WalletChecks';
@@ -46,12 +45,11 @@ export default async function PosReceiptsPage({ searchParams }: { searchParams: 
     // T-623: the manager's list; `canCheck: false` (no right) hides the section.
     const walletChecks = await listWalletPaymentsToCheck(tx, actor, { storeId });
     const till = pairing ? await posV2Repo.getTerminalForPairing(tx, actor.orgId, storeId, pairing.pairingId) : undefined;
-    // What the receipt dialog and the refund slip need: the issuer header (T-585) and the paper (the till's own; 58 mm when no tablet is paired).
+    // What the receipt dialog and the refund slip need: the issuer header (T-585). The paper is the tablet's own (W-05), read in the browser.
     const store = await storesRepo.getById(tx, actor.orgId, storeId);
     const org = await organizationsRepo.identityOf(tx, actor.orgId);
     const slip = {
       context: { storeName: store?.name ?? 'Store', vatRegistered: (await posV2Repo.getOrgTaxType(tx, actor.orgId)) === 'vat', identity: org && store ? receiptIdentityOf(org, store) : undefined, mode: (await posV2Repo.getPosStore(tx, actor.orgId, storeId))?.mode },
-      layout: printSettingsOf({ receiptPaperMm: till?.receiptPaperMm === 80 ? 80 : 58, receiptCopies: 1 }).layout,
     };
     if (!pairing) return { receipts, tenders, canApprove, paired: false, slip, found, lookupDays, storeId, walletChecks };
     return { receipts: receipts.filter((r) => r.terminalId === till?.id), tenders, canApprove, paired: true, slip, found, lookupDays, storeId, walletChecks };
@@ -86,12 +84,12 @@ export default async function PosReceiptsPage({ searchParams }: { searchParams: 
       {found === null ? null : found.length === 0 ? (
         <Banner tone="info">No receipt numbered {findText} at this store in the last {lookupDays} days. Check the number on the printed receipt.</Banner>
       ) : (
-        <ReceiptTable label="Receipt found" showDate rows={found} paired={paired} storeId={storeId} tenders={tenders} canApprove={canApprove} context={slip.context} layout={slip.layout} />
+        <ReceiptTable label="Receipt found" showDate rows={found} paired={paired} storeId={storeId} tenders={tenders} canApprove={canApprove} context={slip.context} />
       )}
       {receipts.length === 0 ? (
         <p className="text-sm text-muted">No receipts yet since the last close.</p>
       ) : (
-        <ReceiptTable label="Receipts since the last close" rows={receipts} paired={paired} storeId={storeId} tenders={tenders} canApprove={canApprove} context={slip.context} layout={slip.layout} />
+        <ReceiptTable label="Receipts since the last close" rows={receipts} paired={paired} storeId={storeId} tenders={tenders} canApprove={canApprove} context={slip.context} />
       )}
     </Page>
   );

@@ -393,11 +393,11 @@ export function chargeRemovedEvent(i: { personId: string; now: Date; chargeId: s
 // ---------------------------------------------------------------------------------------------------------------------
 export type PrintOutcome = 'printed' | 'fallback' | 'failed';
 /**
- * T-546: the layout and copy count the tablet prints with come from the till's settings in the snapshot (`store.receiptPaperMm`, `store.receiptCopies`),
- * set on Admin > POS tablets. Release 1 prints normal Font A; a font column comes when a store asks.
+ * T-546: the copy count comes from the till's settings in the snapshot (`store.receiptCopies`, set on Admin > POS tablets).
+ * W-05: the paper width and font are the tablet's own saved printer (`layout`, from `layoutOfDevice` / `useDeviceLayout`), never the ERP terminal's.
  */
-export function printSettingsOf(store: { receiptPaperMm: 58 | 80; receiptCopies: number }): { layout: PrintLayout; copies: number } {
-  return { layout: { width: store.receiptPaperMm, font: 'normal' }, copies: store.receiptCopies };
+export function printSettingsOf(store: { receiptCopies: number }, layout: PrintLayout): { layout: PrintLayout; copies: number } {
+  return { layout, copies: store.receiptCopies };
 }
 
 export interface PayDeps {

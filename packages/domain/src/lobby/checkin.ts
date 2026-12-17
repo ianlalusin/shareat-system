@@ -5,18 +5,13 @@
  * `deviceHash` and `ipHash`, already HMAC'd by the customer server (S2 ruling 1). SQL lives only in `lobbyRepo`.
  */
 import { lobbyRepo, type Tx } from '@shareat/db';
+import { LOBBY_CHECKINS_PER_IP_HOUR, LOBBY_CODE_ATTEMPTS, LOBBY_ENTRY_TTL_HOURS, LOBBY_LINES_MAX, LOBBY_POS_STALE_MINUTES } from '@shareat/core/lobby-limits';
 import { cleanParty, LOBBY_CLOSED_RAW, lobbyClosedCode, lobbyRefusal } from './refusal';
 
-/** A phone may start this many check-ins per store per hour (closed ones count). */
-export const LOBBY_CHECKINS_PER_IP_HOUR = 5;
-/** Booking-code attempts IN TOTAL (first try + 4 retries) before the diner is sent to the counter. */
-export const LOBBY_CODE_ATTEMPTS = 5;
-/** A waiting or called entry expires this long after check-in. */
-export const LOBBY_ENTRY_TTL_HOURS = 3;
-/** The diner side refuses when POS has not stamped `pos_seen_at` within this many minutes. */
-export const LOBBY_POS_STALE_MINUTES = 5;
+// The limits live in @shareat/core/lobby-limits (one source); re-exported so every existing import from './checkin' and the domain index keeps working.
+export { LOBBY_CHECKINS_PER_IP_HOUR, LOBBY_CODE_ATTEMPTS, LOBBY_ENTRY_TTL_HOURS, LOBBY_POS_STALE_MINUTES };
 
-const MAX_LINES = 20;
+const MAX_LINES = LOBBY_LINES_MAX;
 const MAX_QTY = 20;
 const MAX_REQUEST_ID = 64;
 

@@ -44,6 +44,7 @@
 import { createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { env } from '@shareat/core/env';
+import { PIN_DIGITS } from '@shareat/core/pin-rules';
 
 const scrypt = promisify(scryptCb) as (
   password: string | Buffer,
@@ -316,5 +317,5 @@ export function hashesMatch(a: string, b: string): boolean {
 /** A 6-digit PIN, and nothing else. Rejected early so a weak or malformed value never reaches
  *  the KDF — and so "0" and "000000" are not quietly the same credential. */
 export function isValidPinFormat(pin: string): boolean {
-  return /^\d{6}$/.test(pin);
+  return new RegExp(`^\\d{${PIN_DIGITS}}$`).test(pin);
 }

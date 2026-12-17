@@ -35,7 +35,7 @@ import { noQuoteSentence, quoteForCustomer, quoteWithReason } from '../customers
 import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { add, compare, money, subtract, toCentavos, ZERO, type Money } from '@shareat/core/money';
-import { bookedReceiptQuantity, confirmReceipt, dispatchOrder, postInternalFreight, type ReceiptLineInput } from '../commissary/transfer';
+import { bookedReceiptQuantity, confirmReceipt, dispatchOrder, postInternalFreight, roomStockKey, type ReceiptLineInput } from '../commissary/transfer';
 import { consume, reverseConsumption } from '../stock/consume';
 import { postConsumption } from '../stock/consumption-posting';
 import type { ConsumedLine } from '../stock/layers';
@@ -573,9 +573,10 @@ export async function dispatchTradeOrder(
       const commissaryDefault = await stockLocationsRepo.defaultLocationFor(trx, order.storeId);
 
       const dispatchLines: {
-        lineId: string; itemId: string; itemKind: string; sourceLocationId: string; fulfilledQuantity: Quantity;
+        lineId: string; itemId: string; itemKind: string; sourceLocationId: string; sourceLocationName?: string; fulfilledQuantity: Quantity;
       }[] = [];
-      const onHandByItem: Record<string, Quantity> = {};
+      // DEF-1034: per item + source ROOM — `consume` draws per room, so the gate must read the room.
+      const onHandByItemRoom: Record<string, Quantity> = {};
       const dispatchItemNames = new Map<string, string>();
       for (const line of lines) {
         const item = await itemsRepo.getItemById(trx, actor.orgId, line.itemId);
@@ -592,14 +593,16 @@ export async function dispatchTradeOrder(
         dispatchItemNames.set(line.itemId, item.name);
         dispatchLines.push({
           lineId: line.id, itemId: line.itemId, itemKind: item.kind, sourceLocationId,
+          sourceLocationName: (await stockLocationsRepo.getLocation(trx, sourceLocationId))?.name,
           fulfilledQuantity: quantity(line.fulfilledQuantity ?? line.quantity),
         });
-        if (!(line.itemId in onHandByItem)) {
-          // ⚠️ An item the commissary has NEVER moved stays ABSENT from the map — that is how
+        const roomKey = roomStockKey(line.itemId, sourceLocationId);
+        if (!(roomKey in onHandByItemRoom)) {
+          // ⚠️ An item the commissary has NEVER moved (in any room) stays ABSENT from the map — that is how
           // `dispatchOrder` tells "untracked" from "zero on hand", and the two get different
           // refusals on purpose (T-172 §9.1: an untracked item is the commissary's data problem).
-          const onHand = await stockLedgerRepo.onHandByItemInStore(trx, order.storeId, line.itemId);
-          if (onHand !== null) onHandByItem[line.itemId] = quantity(onHand);
+          const tracked = await stockLedgerRepo.onHandByItemInStore(trx, order.storeId, line.itemId);
+          if (tracked !== null) onHandByItemRoom[roomKey] = quantity(await stockLedgerRepo.onHand(trx, line.itemId, sourceLocationId));
         }
       }
 
@@ -609,12 +612,12 @@ export async function dispatchTradeOrder(
         orderId: order.id,
         dispatchedOn: order.orderDate,
         dispatchedBy: actor.personId,
-        onHandByItem,
+        onHandByItemRoom,
         lines: dispatchLines,
       });
       if (!dispatched.ok) {
         // The shortfall names each item and its quantities (the raw reason carries ids).
-        const short = dispatchShortfall(dispatchLines, onHandByItem, dispatchItemNames);
+        const short = dispatchShortfall(dispatchLines, onHandByItemRoom, dispatchItemNames);
         if (short.length > 0 && dispatched.reason.startsWith('cannot dispatch more than the commissary holds')) {
           throw refuse(
             `dispatchTradeOrder: ${dispatched.reason}`,

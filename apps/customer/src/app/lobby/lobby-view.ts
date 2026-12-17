@@ -1,16 +1,14 @@
 import type { LobbyBirthday, LobbyClaim, LobbyCheckInInput, LobbyCheckInLine, LobbyMyEntry, LobbyResult } from '@/data/http-lobby-data';
 import type { LobbyStoreView } from '@/data/lobby-data';
+import { LOBBY_LINES_MAX, LOBBY_NAME_MAX, LOBBY_NOTE_MAX, LOBBY_PARTY_MAX, LOBBY_PARTY_MIN } from '@shareat/core/lobby-limits';
 
 /**
  * T-455 S4 - the PURE rules behind the lobby screens (docs/tasks/455-customer-lobby.md 3.1). The screens are thin shells over these functions.
  * Nothing here knows a price, a phone or an email: the check-in payload is built from an allow-list, never by spreading the form.
  */
 
-export const LOBBY_NAME_MAX = 40;
-export const LOBBY_PARTY_MIN = 1;
-export const LOBBY_PARTY_MAX = 30;
-export const LOBBY_NOTE_MAX = 60;
-export const LOBBY_LINES_MAX = 20;
+// One source: the domain lobby limits leaf (db-free, safe in the browser). Re-exported so the screens keep importing from here.
+export { LOBBY_NAME_MAX, LOBBY_PARTY_MIN, LOBBY_PARTY_MAX, LOBBY_NOTE_MAX, LOBBY_LINES_MAX };
 export const COUNTER_NOTICE = 'Please check in at the counter';
 export const CALLED_NOTICE = 'Please come to the counter';
 

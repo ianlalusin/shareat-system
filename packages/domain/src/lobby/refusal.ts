@@ -4,6 +4,7 @@
  * the same sentence; only the `code` differs. No database wording ever reaches `userMessage`.
  */
 import { RefusalError, refuse } from '../shared/refusal';
+import { LOBBY_NAME_MAX, LOBBY_NOTE_MAX, LOBBY_PARTY_MAX, LOBBY_PARTY_MIN } from '@shareat/core/lobby-limits';
 
 export const LOBBY_REFUSAL_CODES = [
   'LOBBY_BAD_INPUT',
@@ -85,10 +86,8 @@ export function lobbyClosedCode(store: { enabled: boolean; paused: boolean; posF
   return null;
 }
 
-export const LOBBY_NAME_MAX = 40;
-export const LOBBY_NOTE_MAX = 60;
-export const LOBBY_PARTY_MIN = 1;
-export const LOBBY_PARTY_MAX = 30;
+// One source: ./limits. Re-exported so existing imports from './refusal' keep working.
+export { LOBBY_NAME_MAX, LOBBY_NOTE_MAX, LOBBY_PARTY_MIN, LOBBY_PARTY_MAX };
 
 /** Shared by the diner check-in and the cashier's park: the name, party size and note, trimmed and bounded. Refuses LOBBY_BAD_INPUT. */
 export function cleanParty(input: { displayName: unknown; partySize: unknown; note?: unknown }): { displayName: string; partySize: number; note: string | null } {

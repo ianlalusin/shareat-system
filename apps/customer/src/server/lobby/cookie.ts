@@ -1,12 +1,13 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
+import { LOBBY_ENTRY_TTL_HOURS } from '@shareat/core/lobby-limits';
 /**
  * T-455 S3 - the diner's device cookie. The only thing that identifies a diner: 32 random bytes, base64url (43 chars). The server keeps
  * only its HMAC. Path-scoped to /api/lobby, no Domain, Secure always (Caddy terminates TLS), HttpOnly, SameSite=Lax.
  */
 
 export const COOKIE_NAME = 'lobby_dev';
-export const COOKIE_MAX_AGE_SECONDS = 3 * 60 * 60;
+export const COOKIE_MAX_AGE_SECONDS = LOBBY_ENTRY_TTL_HOURS * 60 * 60;
 const COOKIE_SHAPE = /^[A-Za-z0-9_-]{43}$/;
 
 export function newCookieValue(): string {

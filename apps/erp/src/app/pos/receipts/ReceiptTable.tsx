@@ -21,6 +21,7 @@ import { receiptPaperAction, reprintReceiptAction, type ListTodaysSalesReceipts,
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { receiptLinesFromPaper } from './receipt-paper-view';
 import type { RefundSlipContext } from './refund-slip';
+import { useDeviceLayout } from '@/lib/pos-print/device-layout';
 
 export const RECEIPT_NEEDS_INTERNET = 'This needs the internet.';
 export const REPRINT_FAILED = 'The receipt did not print. Tap Reprint again.';
@@ -44,14 +45,14 @@ export interface ReceiptTableProps {
   tenders: ListTodaysSalesReceipts['tenders'];
   canApprove: boolean;
   context: RefundSlipContext;
-  layout: PrintLayout;
   /** Test doors. */
   loadPaper?: LoadPaper;
   print?: PrintReceipt;
   recordReprint?: RecordReprint;
 }
 
-export function ReceiptTable({ label, rows, showDate, paired, storeId, tenders, canApprove, context, layout, loadPaper, print, recordReprint }: ReceiptTableProps) {
+export function ReceiptTable({ label, rows, showDate, paired, storeId, tenders, canApprove, context, loadPaper, print, recordReprint }: ReceiptTableProps) {
+  const layout = useDeviceLayout();
   const [openId, setOpenId] = useState<string | null>(null);
   const open = rows.find((r) => r.receiptId === openId) ?? null;
   return (
@@ -97,7 +98,7 @@ export function ReceiptTable({ label, rows, showDate, paired, storeId, tenders, 
 
 type Shown = { state: 'loading' } | { state: 'error'; error: string } | { state: 'ready'; lines: string[]; printText: string[] };
 
-function ReceiptDialog({ row, paired, storeId, tenders, canApprove, context, layout, loadPaper, print, recordReprint, onClose }: Omit<ReceiptTableProps, 'label' | 'showDate' | 'rows'> & { row: Row; onClose: () => void }) {
+function ReceiptDialog({ row, paired, storeId, tenders, canApprove, context, layout, loadPaper, print, recordReprint, onClose }: Omit<ReceiptTableProps, 'label' | 'showDate' | 'rows'> & { row: Row; layout: PrintLayout; onClose: () => void }) {
   const online = usePos()?.online ?? true;
   const [shown, setShown] = useState<Shown>(() => (online ? { state: 'loading' } : { state: 'error', error: RECEIPT_NEEDS_INTERNET }));
   const [notice, setNotice] = useState<string | null>(null);

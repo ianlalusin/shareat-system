@@ -9,6 +9,7 @@ import { standShortLabel } from '@shareat/domain/pos/stand-label';
 import { useEffect, useRef } from 'react';
 import type { PosEvent } from '@/lib/pos-device';
 import { getMeta, setMeta } from '@/lib/pos-device';
+import { loadSavedPrinter } from '@/lib/pos-print/native';
 import type { SnapshotOrdersPart } from '../_shell/use-device-sync';
 import { reportOutage, reportOutageError } from './outage-jobs';
 import { pruneOutagePrinted, pruneOutagePrintedToPending, printUnprinted } from './outage-replay';
@@ -29,10 +30,12 @@ export function useOutageReplay(i: { paired: boolean; online: boolean; snapshot:
   useEffect(() => {
     if (!paired || online || !loaded || pending.length === 0) return;
     const labels = Object.fromEntries(((openStands ?? []) as { sessionId: string; standNumber: number | null; standName?: string | null }[]).map((s) => [s.sessionId, standShortLabel({ number: s.standNumber, name: s.standName })]));
-    const deps = outageDeps({ online, snapshot, tableLabels: labels });
-    if (!deps) return;
-    void printUnprinted(deps, pending)
-      .then(reportOutage)
+    void loadSavedPrinter()
+      .catch(() => null)
+      .then((device) => {
+        const deps = outageDeps({ online, snapshot, tableLabels: labels, device });
+        return deps ? printUnprinted(deps, pending).then(reportOutage) : undefined;
+      })
       .catch(reportOutageError);
   }, [paired, online, loaded, pending, snapshot, openStands]);
 }
