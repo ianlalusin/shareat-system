@@ -50,6 +50,13 @@ describe('C-04: a refused change says why, and the conflict sentence is true', (
     expect(refusalNotices(sent, [{ seq: 3, status: 'quarantined', error: 'pos: line served' }], view)).toEqual(['A cancelled item was refused: pos: line served. A manager will see it.']);
     expect(refusalNotices(sent, [{ seq: 3, status: 'quarantined' }], view)).toEqual(['A cancelled item was refused. A manager will see it.']);
   });
+  it('shows only the sentence, not the code or the stored-without-payload tail', () => {
+    const sent = [{ seq: 4, kind: 'line.cancelled', payload: {} }] as never;
+    const coded = 'POS_EVENT_REFUSED: This line is already served, so it cannot be cancelled.';
+    expect(refusalNotices(sent, [{ seq: 4, status: 'quarantined', error: coded }], view)).toEqual(['A cancelled item was refused: This line is already served, so it cannot be cancelled. A manager will see it.']);
+    const tail = 'POS_EVENT_REFUSED: A number was too large. (stored without its payload: database error 22003)';
+    expect(refusalNotices(sent, [{ seq: 4, status: 'quarantined', error: tail }], view)).toEqual(['A cancelled item was refused: A number was too large. A manager will see it.']);
+  });
   it('the conflict sentence no longer says the sale number was reused', () => {
     expect(POS_CONFLICT_MESSAGE).not.toMatch(/reused/i);
     expect(POS_CONFLICT_MESSAGE).toMatch(/not saved/i);

@@ -372,6 +372,16 @@ const REFUSED_KIND_NOUN: Record<string, string> = {
   'session.voided': 'void',
 };
 
+/** The stored refusal text is "CODE: sentence" (+ " (stored without its payload: database error 22...)"); a cashier reads only the sentence. Display only: the stored text is unchanged. */
+export function plainRefusalReason(stored: string): string {
+  return stored
+    .trim()
+    .replace(/^[A-Z0-9_]+:\s*/, '')
+    .replace(/\s*\(stored without[^)]*\)\s*$/, '')
+    .trim()
+    .replace(/[.\s]+$/, '');
+}
+
 /** One sentence per QUARANTINED result, naming the kind and the stand: "A sale on Stand 5 was refused: <reason>. A manager will see it." `view` is the one computed while the events were still in the outbox. */
 export function refusalNotices(sent: readonly PosEvent[], results: readonly PosEventResult[], view: OrdersView): string[] {
   const notices: string[] = [];
@@ -383,7 +393,7 @@ export function refusalNotices(sent: readonly PosEvent[], results: readonly PosE
     const tile = view.tiles.find((t) => t.sessionId === sessionId);
     const noun = (event && REFUSED_KIND_NOUN[event.kind]) || 'change';
     const where = !tile ? `A ${noun}` : `A ${noun} on ${standLabel({ number: tile.standNumber, name: tile.standName })}`;
-    const reason = r.error && r.error.trim() !== '' ? r.error.trim().replace(/[.\s]+$/, '') : '';
+    const reason = r.error ? plainRefusalReason(r.error) : '';
     notices.push(reason ? `${where} was refused: ${reason}. A manager will see it.` : `${where} was refused. A manager will see it.`);
   }
   return notices;
