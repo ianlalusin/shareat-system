@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import type { Viewport } from 'next';
-import { Baloo_2, Inter } from 'next/font/google';
+import localFont from 'next/font/local';
 import { AppShell, DemoBanner } from '@/components/app-shell';
 import { CustomerProvider } from '@/data/provider';
 import './globals.css';
 
-const display = Baloo_2({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-display', display: 'swap' });
-const body = Inter({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
+// T-496 - fonts are committed woff2 files (./fonts, same as the ERP); the build never calls Google. Latin subset, variable weight.
+const display = localFont({ src: './fonts/baloo-2-latin-wght-normal.woff2', weight: '400 800', variable: '--font-display', display: 'swap' });
+const body = localFont({ src: './fonts/plus-jakarta-sans-latin-wght-normal.woff2', weight: '200 800', variable: '--font-body', display: 'swap' });
 
 export const metadata = {
   title: 'Shareat Customer v2',

@@ -22,9 +22,13 @@ function walk(dir: string, out: string[] = []): string[] {
 
 // Every app with a src tree is scanned, so a new app cannot slip a Google font in unnoticed.
 const apps = readdirSync(join(root, 'apps')).filter((a) => existsSync(join(root, 'apps', a, 'src')));
-// Apps that load fonts themselves, with the families and CSS variables they must keep. An app not listed here (customer) uses system fonts and loads none.
+// Apps that load fonts themselves, with the families and CSS variables they must keep. An app not listed here would load none.
 const expected = {
   erp: [
+    { variable: '--font-display', family: 'baloo' },
+    { variable: '--font-body', family: 'jakarta' },
+  ],
+  customer: [
     { variable: '--font-display', family: 'baloo' },
     { variable: '--font-body', family: 'jakarta' },
   ],

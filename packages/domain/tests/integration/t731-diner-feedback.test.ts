@@ -45,6 +45,7 @@ async function openTable(f: Fx): Promise<string> {
 /** An open table with the app on, and `n` phones joined: their who-records. */
 async function tableWithPhones(f: Fx, n = 2): Promise<{ sessionId: string; phones: { orgId: string; sessionId: string; participantId: string }[] }> {
   const sessionId = await openTable(f);
+  await sql`update table_sessions set heads_cashier = greatest(heads_cashier, ${n}) where id = ${sessionId}`; // seat limit = billed heads (T-721): seat every phone
   const issued = await asOrg(f.orgId, (tx) => issueDinerJoinCode(tx, f.counter, { storeId: f.storeId, sessionId, pairingId: null as string | null }, LINK));
   const phones = [];
   for (let i = 0; i < n; i++) {
