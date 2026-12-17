@@ -131,6 +131,23 @@ describe('openClaimAction: seated heads (W-08)', () => {
     expect(r.ok).toBe(true);
     expect((await rowOf(id)).statutory_diner_ref).toBe(`${session}:31`);
   });
+  it('a 4-head table: diner 5 is refused with the table\'s own count and the claim stays pending; diner 4 is approved [kills: a server that trusts the picker and takes any diner up to 200]', async () => {
+    const f = await fixture();
+    const session = uuid();
+    await asOrg(f.orgId, (tx) => openStand(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: session, mode: 'dine_in', standId: f.stand7, headsCashier: 4, openedAtDevice: nowIso() }));
+    const id = await claim(f, await entry(f, f.storeId, session, 4));
+    const bad = await call('approveClaimAction', f.counter, { claimId: id, sessionId: session, dinerNo: 150, cardSeen: true }, f.pairingToken);
+    expect(bad.ok).toBe(false);
+    expect(bad.error).toBe('This table has 4 diners. Choose a diner from 1 to 4.');
+    const five = await call('approveClaimAction', f.counter, { claimId: id, sessionId: session, dinerNo: 5, cardSeen: true }, f.pairingToken);
+    expect(five.error).toBe('This table has 4 diners. Choose a diner from 1 to 4.');
+    const still = await rowOf(id);
+    expect(still.status).toBe('pending');
+    expect(still.statutory_diner_ref).toBeNull();
+    expect(await audits(id, 'lobby.claim_approve')).toHaveLength(0);
+    expect((await call('approveClaimAction', f.counter, { claimId: id, sessionId: session, dinerNo: 4, cardSeen: true }, f.pairingToken)).ok).toBe(true);
+    expect((await rowOf(id)).statutory_diner_ref).toBe(`${session}:4`);
+  });
   it('no POS session heads known: seatedHeads is null and the lobby party size stays [kills: a made-up head count]', async () => {
     const f = await fixture();
     const unseated = await claim(f, await entry(f, f.storeId));
