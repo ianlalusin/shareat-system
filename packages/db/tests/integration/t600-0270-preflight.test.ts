@@ -6,6 +6,7 @@ import postgres from 'postgres';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * T-600 S6 - migration 0270's pre-flight must FAIL CLOSED. journal_entries is FORCE ROW LEVEL SECURITY, so a role that RLS can
@@ -35,7 +36,7 @@ class Rollback extends Error {}
 async function runPreflightOnDirtyData(role: string | null): Promise<unknown> {
   try {
     await sql.begin(async (q) => {
-      const [org] = await q<{ id: string }[]>`insert into organizations (name, code) values ('P0270 org', ${`p0270-${Date.now()}`}) returning id`;
+      const [org] = await q<{ id: string }[]>`insert into organizations (name, code) values ('P0270 org', ${`p0270-${uniqueStamp()}`}) returning id`;
       const [per] = await q<{ id: string }[]>`insert into fiscal_periods (org_id, starts_on, ends_on, status) values (${org!.id}, '2026-08-01', '2026-08-31', 'open') returning id`;
       await q.unsafe('alter table journal_entries disable trigger journal_entries_entry_date_in_period');
       await q`insert into journal_entries (org_id, entry_date, period_id, source_type, source_id, status) values (${org!.id}, '2026-09-15', ${per!.id}, 'opening_balance', 'p0270', 'draft')`;

@@ -23,6 +23,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import postgres from 'postgres';
 import { toBusinessDate } from '@shareat/core/datetime';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 
@@ -34,7 +35,7 @@ if (!isTestDatabaseUrl(url)) {
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const HOUR = 3_600_000;
 
 vi.mock('../../src/lib/session', () => ({ requireSession: vi.fn() }));

@@ -34,6 +34,7 @@ import * as D from '@shareat/domain';
 import { D1_FIGURES, importTestDay } from './_fixtures/pos-day';
 import { asOrgOn, DAY, insertSalesRecheck, R1_FIGURES, s6Fixture, type S6F } from './_fixtures/pos-s6';
 import { submitThenVerify } from './_fixtures/sales-day-flow';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 type Side = { status: 'ok'; paidTotal: string; receiptCount: number } | { status: 'not_found' } | { status: 'none' };
 interface Recon {
@@ -145,7 +146,7 @@ describe('getPosDayReconciliation', () => {
 
   it('a TYPED day on a store that was never linked has no stored feed: "none" on both sides, the ledger side present and typed', async () => {
     const f = await s6Fixture(sql, 'typed');
-    const [store] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${f.orgId}, ${`ty-${Date.now()}`}, 'Batangas') returning id`;
+    const [store] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${f.orgId}, ${`ty-${uniqueStamp()}`}, 'Batangas') returning id`;
     await sql`insert into person_store_scope (person_id, store_id) values (${f.managerId}, ${store!.id})`;
     await sql`insert into person_store_scope (person_id, store_id) values (${f.adminId}, ${store!.id})`; // T-385: the submitter
     const [ch] = await sql<{ id: string }[]>`

@@ -25,12 +25,13 @@ import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, fixedAssetsRepo, transaction, APP_ROLE, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { createAsset, depreciateAsset, disposeAsset, reverseEntry } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 
 let seq = 0;
 function uid(prefix: string): string {
-  return `${prefix}-${Date.now()}-${++seq}`;
+  return `${prefix}-${uniqueStamp()}-${++seq}`;
 }
 
 interface Fixture {

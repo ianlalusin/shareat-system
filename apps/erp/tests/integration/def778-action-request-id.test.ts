@@ -45,10 +45,11 @@ import { seedChartOfAccounts } from '../../../../packages/db/seed/chart-of-accou
 import { seedExpenseCategories } from '../../../../packages/db/seed/expense-categories';
 import { postEntry } from '../../../../packages/domain/src/ledger/post-entry';
 import { urlOf } from '../helpers/flash-jar';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const STALE = 'This form is out of date. Reload the page and try again.';
 const actorOf = (orgId: string, personId: string): Actor => ({ personId, orgId });
 

@@ -104,7 +104,7 @@ beforeAll(async () => {
 }, 120_000);
 
 beforeEach(() => {
-  usageScreenDataMock.mockResolvedValue({ locations: [{ id: 'loc-1', code: 'MAIN', name: 'Main room' }], departments: [], items: [], records: [] });
+  usageScreenDataMock.mockResolvedValue({ locations: [{ id: 'loc-1', code: 'MAIN', name: 'Main room' }], departments: [], items: [], records: { rows: [], total: 0, page: 1, pageSize: 50, counts: { all: 0, draft: 0, posted: 0, void: 0 } } });
   usageQueueDataMock.mockResolvedValue({
     date: DATE,
     variances: [{ itemId: 'item-pork', itemName: 'Pork', expected: '3', actual: '2', tolerance: '0.1000', withinBand: false }],

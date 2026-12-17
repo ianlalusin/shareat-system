@@ -9,7 +9,7 @@ Parent blueprint: [up one directory](../README.md).
 ## Interface
 
 - Page route `/ap`; dynamic route segments are supplied through App Router params.
-- [lib.ts](./lib.ts) — `listSuppliers`, `getSupplier`, `SupplierWithPosition`, `listSuppliersWithPosition`, `listInvoices`, `getInvoice`, `InvoicePickerOption`, `listOpenInvoicesForPicker`, `listOpenItems`, `getPosition`, `storesWithOpenItems`, `moneyAccountsFor`, `today`, `INVOICE_LINE_ROWS`, `itemPickerFor`, `whoSells`, `invoiceLines`, `maskAccountNumber`, `matchesSupplier`, `VAT_STATUS_LABEL`, `CLASSIFICATION_LABEL`, `peso`, `listStores`, `withOrgPrincipal`, `listCategoriesGrouped`, `StoreOption`.
+- [lib.ts](./lib.ts) — `listSuppliers`, `getSupplier`, `SupplierWithPosition`, `listSuppliersWithPosition`, `listInvoices`, `getInvoice`, `InvoicePickerOption`, `listOpenInvoicesForPicker`, `listOpenItems`, `getPosition`, `storesWithOpenItems`, `moneyAccountsFor`, `today`, `INVOICE_LINE_ROWS`, `itemPickerFor`, `whoSells`, `invoiceLines`, `maskAccountNumber`, `listSuppliersPage`, `countPendingInvoices`, `VAT_STATUS_LABEL`, `CLASSIFICATION_LABEL`, `peso`, `listStores`, `withOrgPrincipal`, `listCategoriesGrouped`, `StoreOption`.
 - [actions.ts](./actions.ts) — `editSupplierAction`, `createSupplierAction`, `recordInvoiceAction`, `setInvoiceLinesAction`, `verifyInvoiceAction`, `voidInvoiceAction`.
 - [page.tsx](./page.tsx) — `ApPage`.
 - [typed-forms.ts](./typed-forms.ts) — `SUPPLIER_EDIT`, `INVOICE_LINES`.

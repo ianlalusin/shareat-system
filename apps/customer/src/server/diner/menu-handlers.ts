@@ -16,7 +16,7 @@ import { COUNTER, STATUS } from './handlers';
  * The same checks as the join (T-721): env missing = 503; no or forged or expired cookie = the "code has ended" sentence (the phone goes back to the join screen); every call re-checks the
  * database (participant not revoked, code version current, table open, app on) inside the domain. A menu is private to one phone: never cached.
  */
-type Route = 'menu' | 'menu-hash' | 'menu-photo' | 'requests-send' | 'requests-list' | 'service-send' | 'service-list' | 'bill';
+type Route = 'menu' | 'menu-hash' | 'menu-photo' | 'requests-send' | 'requests-list' | 'service-send' | 'service-list' | 'bill' | 'bill-request';
 
 export interface Caller {
   readonly cfg: DinerConfig;
@@ -44,7 +44,7 @@ export async function guarded(route: Route, run: () => Promise<Response>): Promi
   try {
     res = await run();
   } catch (err) {
-    if (err instanceof DinerRefusal) res = fail(STATUS[err.code], err.userMessage);
+    if (err instanceof DinerRefusal) res = err.retryAfterMs === undefined ? fail(STATUS[err.code], err.userMessage) : json(STATUS[err.code], { ok: false, error: err.userMessage, retryAfterMs: err.retryAfterMs }); // T-738 S4: a refill cooldown also names the exact wait
     else {
       logger.error({ route, errorName: err instanceof Error ? err.name : 'non-error' }, 'diner unexpected failure');
       res = fail(500, COUNTER);

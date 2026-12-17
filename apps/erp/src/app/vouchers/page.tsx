@@ -10,6 +10,10 @@ import { Button, DataTable, Field, FlashBanner, FormGrid, Input, type DataColumn
 import { NAV_LINK } from '@/components/action-link';
 import { withActorPrincipal } from '../expenses/lib';
 import { IssueForm } from './IssueForm';
+import { FilterRow } from '@/components/FilterRow';
+import { ListPager } from '@/components/ListPager';
+import { ListRangeFields } from '@/components/ListRangeFields';
+import { listHref, lookupRange, monthRange, rangeInstants, readListParams } from '@/lib/list-params';
 
 export const metadata = { title: 'Vouchers - Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -20,19 +24,25 @@ const REASON = { promo: 'Promo', complaint: 'Complaint' } as const;
  * `/vouchers` (T-729 S3): one-time vouchers for ONE free single menu item, given as a promo or to settle a complaint. The batches and what became of them, a button to issue
  * more, and the month's cost. The food cost of a used voucher is booked to Marketing, not to sales (bible row 554).
  */
-export default async function VouchersPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; month?: string }> }) {
+export default async function VouchersPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; month?: string; from?: string; to?: string; q?: string; page?: string }> }) {
   const sp = await withFlash(searchParams);
   const { actor, refusal } = await requirePageAccess('/vouchers');
   if (refusal) return refusal;
   const today = toBusinessDate();
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.month ?? '') ? (sp.month as string) : today.slice(0, 7);
 
-  const { batches, options, summary } = await withActorPrincipal(actor.orgId, actor.personId, async (tx) => ({
-    batches: await listVoucherBatches(tx, actor),
+  // T-737 S4: batches open on this month (the day they were issued), 50 a page, found by name from any month when the box is used.
+  const listMonth = monthRange(today);
+  const lp = readListParams(sp, [], listMonth);
+  const range = lookupRange(lp, listMonth);
+  const { fromAt, toAt } = rangeInstants(range);
+  const { batchPage, options, summary } = await withActorPrincipal(actor.orgId, actor.personId, async (tx) => ({
+    batchPage: await listVoucherBatches(tx, actor, { page: lp.page, ...(lp.q ? { q: lp.q } : {}), ...(fromAt ? { fromAt } : {}), ...(toAt ? { toAt } : {}) }),
     options: await voucherIssueOptions(tx, actor),
     summary: await voucherMonthSummary(tx, actor, month),
   }));
 
+  const batches = batchPage.rows;
   const columns: DataColumn<vouchersRepo.BatchSummary>[] = [
     {
       key: 'name',
@@ -74,7 +84,12 @@ export default async function VouchersPage({ searchParams }: { searchParams: Pro
 
       <FlashBanner flash={sp} />
 
-      <DataTable label="Voucher batches" columns={columns} rows={batches} rowKey={(b) => b.id} emptyWords="No vouchers issued yet. Use Issue vouchers." noun="batches" pagePrefix="vb" />
+      <FilterRow>
+        <ListRangeFields from={lp.from} to={lp.to} q={lp.q} lookupLabel="Batch name" />
+      </FilterRow>
+      <DataTable label="Voucher batches" columns={columns} rows={batches} rowKey={(b) => b.id} emptyWords={lp.q ? 'No voucher batches match that name.' : lp.from || lp.to ? 'No voucher batches in this date range.' : 'No vouchers issued yet. Use Issue vouchers.'} noun="batches" pagePrefix="vb" />
+
+      <ListPager label="Voucher batches" page={batchPage.page} pageSize={batchPage.pageSize} total={batchPage.total} hrefFor={(p) => listHref('/vouchers', { month: sp.month, q: lp.q, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
 
       <section className="space-y-4" data-voucher-month>
         <h2 className="text-lg font-medium">Used in a month</h2>

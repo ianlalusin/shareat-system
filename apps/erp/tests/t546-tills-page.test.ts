@@ -101,7 +101,7 @@ describe('R4 the Tills section', () => {
     expect(input).toMatch(/inputMode="numeric"/);
     expect(input).toMatch(/value="3"/);
     expect(s).toContain('(1 to 99)');
-    expect(s).toContain('Add cash register');
+    expect(s).toContain('Add register');
   });
 
   it('Add cash register defaults to 1 when the store has no till', async () => {

@@ -19,9 +19,8 @@ POS is cashier/server work.
    that refused ("This visit has ended.").
 3. **Low stars (1–2) alert the manager on POS**: a feedback alert on the POS v2 floor/manager view for that
    store (unacknowledged count + list; a manager acknowledges it; audit). No push notifications.
-4. **High stars (≥ threshold) offer the Google review link** after submit. Both values are **business rules
-   with an ERP door** (no hard-coded settings): `customer.google_review_url` (per store, text URL, https only)
-   and `customer.google_review_min_stars` (org, 1–5, default 4) — added to Business rules › Customer app
+4. **High stars (≥ threshold) offer the Google review link** after submit. *(Superseded by T-738 rule 11: the link is offered at every rating, and the star rule `customer.google_review_min_stars` was removed.)* The URL is a **business setting
+   with an ERP door** (no hard-coded settings): `customer.google_review_url` (per store, text URL, https only) — added to Business rules › Customer app
    (the `customer` RULE_GROUP) with field rules, capability `manage_customer_app`, audited like other rules.
    Store-level URL: put it in the store's Customer app settings if the business-rules engine is org-only.
 5. **ERP report**: `/reports/feedback` (or under Customer app): date range, store, stars filter; table of

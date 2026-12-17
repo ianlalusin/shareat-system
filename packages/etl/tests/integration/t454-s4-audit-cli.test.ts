@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import postgres from 'postgres';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * T-454 S4 (TESTER, audit round C/D) - CLI wiring of `scripts/audit.ts --expect-zero`. Real PostgreSQL (landed v1 journal legs in
@@ -34,8 +35,8 @@ async function land(storeCode: string, legs: Array<Record<string, unknown>>): Pr
   const [run] = await sql<{ id: string }[]>`insert into etl_runs (source_system, mode, status) values ('erp_v1', 'capture', 'succeeded') returning id`;
   for (const l of legs) {
     n += 1;
-    const id = `journal:t454-${Date.now()}-${n}:leg`;
-    const payload = { id, storeId: storeCode, sourceType: 'journal', sourceId: `t454-${Date.now()}-${n}`, legKey: 'leg', businessDate: '2026-12-01', supplierId: null, customerId: null, employeeId: null, ...l };
+    const id = `journal:t454-${uniqueStamp()}-${n}:leg`;
+    const payload = { id, storeId: storeCode, sourceType: 'journal', sourceId: `t454-${uniqueStamp()}-${n}`, legKey: 'leg', businessDate: '2026-12-01', supplierId: null, customerId: null, employeeId: null, ...l };
     await sql`
       insert into etl_source_documents (run_id, source_system, collection_path, doc_path, doc_id, store_code, payload, content_hash)
       values (${run!.id}, 'erp_v1', ${`stores/${storeCode}/journal`}, ${`stores/${storeCode}/journal/${id}`}, ${id}, ${storeCode}, ${sql.json(payload as never)}, ${`h-${id}`})`;

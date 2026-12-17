@@ -6,6 +6,7 @@
  * A member is a `person` with a phone identity and a `loyalty_members` row; never a staff role, never a Firebase user (row 273).
  */
 import { createHmac, randomInt } from 'node:crypto';
+import bcrypt from 'bcryptjs';
 import { authorize, hashPin, verifyPin, type Actor } from '@shareat/auth';
 import { env } from '@shareat/core/env';
 import { auditLogRepo, loyaltyRepo, type Tx } from '@shareat/db';
@@ -83,7 +84,7 @@ export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): P
   if (existing) {
     // A parked v1 record with no sign-in yet is CLAIMED by signing up on the same phone (v1's legacy claim); a member that can already sign in is not.
     if (existing.source !== 'v1_legacy_unclaimed' || existing.hasLogin) throw refuse('loyalty: phone already a member', S.PHONE_TAKEN);
-    const epoch = await loyaltyRepo.dinerClaim(tx, existing.memberId, hash, input.consentVersion.trim());
+    const epoch = await loyaltyRepo.dinerClaim(tx, existing.memberId, phone, hash, input.consentVersion.trim());
     // No actor: the diner role may only write an audit row with no actor or its own member's person, and a person it is not yet signed in as is neither.
     await auditLogRepo.appendSystem(tx, who.orgId, {
       action: 'loyalty.member_signed_up',
@@ -97,9 +98,15 @@ export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): P
   }
   if (await loyaltyRepo.dinerPhoneTaken(tx, phone)) throw refuse('loyalty: phone belongs to another person', S.PHONE_TAKEN);
 
-  const made = await loyaltyRepo.dinerSignUp(tx, {
-    name, phone, email: optionalText(input.email, 160), address: optionalText(input.address, 300), birthday, consentVersion: input.consentVersion.trim(), passwordHash: hash,
-  });
+  // The phone identity is unique across the whole database, and sign-up refuses a held phone itself, so a 23505 here IS a taken phone (a race, or a phone held in another organisation): worded, not a 500.
+  const made = await loyaltyRepo
+    .dinerSignUp(tx, {
+      name, phone, email: optionalText(input.email, 160), address: optionalText(input.address, 300), birthday, consentVersion: input.consentVersion.trim(), passwordHash: hash,
+    })
+    .catch((err: unknown) => {
+      if (isUniqueViolation(err)) throw refuse('loyalty: phone belongs to another person', S.PHONE_TAKEN);
+      throw err;
+    });
   await auditLogRepo.appendSystem(tx, who.orgId, {
     action: 'loyalty.member_signed_up',
     storeId: null,
@@ -109,6 +116,12 @@ export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): P
     source: 'customer',
   });
   return { memberId: made.memberId, claimed: false, epoch: made.epoch };
+}
+
+/** A Postgres unique violation (23505), however deep the driver wrapped it. */
+function isUniqueViolation(err: unknown): boolean {
+  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) if ((e as { code?: string }).code === '23505') return true;
+  return false;
 }
 
 export interface SignedIn {
@@ -135,6 +148,23 @@ const DUMMY_HASH = 'scrypt$00000000000000000000000000000000$' + '00'.repeat(64);
  */
 export type SignInResult = (SignedIn & { readonly ok: true }) | { readonly ok: false; readonly sentence: string };
 
+/** Count a miss against the phone and the address, and answer with the one uniform sentence. */
+async function missed(tx: Tx, who: WhoDiner, phoneKey: string, rules: Awaited<ReturnType<typeof readLoyaltyRules>>): Promise<SignInResult> {
+  const rule = { max: rules.loginMaxTries, windowSeconds: rules.loginWindowMinutes * 60, pauseSeconds: rules.loginPauseMinutes * 60 };
+  await loyaltyRepo.recordMiss(tx, who.orgId, 'phone', phoneKey, rule);
+  await loyaltyRepo.recordMiss(tx, who.orgId, 'ip', who.ipHash, rule);
+  return { ok: false, sentence: S.WRONG };
+}
+
+/** v1's bcrypt check. A malformed stored hash is a miss, never a throw. */
+async function verifyV1Bcrypt(plain: string, hash: string): Promise<boolean> {
+  try {
+    return await bcrypt.compare(plain, hash);
+  } catch {
+    return false;
+  }
+}
+
 export async function signInMember(tx: Tx, who: WhoDiner, input: { phone: string; password: string }): Promise<SignInResult> {
   const rules = await readLoyaltyRules(tx, who.orgId);
   const phone = normalizePhone(input.phone);
@@ -150,12 +180,19 @@ export async function signInMember(tx: Tx, who: WhoDiner, input: { phone: string
   const pw = typeof input.password === 'string' ? input.password.slice(0, PASSWORD_MAX) : '';
   const member = phone ? await loyaltyRepo.dinerSignInLookup(tx, phone) : undefined;
   const hash = member && member.status === 'active' ? member.passwordHash : null;
+  // A replayed v1 member with no v2 password yet may sign in with the bcrypt hash v1 kept (definer functions of migration 0342); the first good sign-in swaps it for a v2 hash.
+  const v1Hash = member && member.status === 'active' && !hash && member.hasLogin ? await loyaltyRepo.dinerV1Hash(tx, member.memberId) : null;
+  if (member && v1Hash) {
+    const v1Ok = await verifyV1Bcrypt(pw, v1Hash);
+    const epoch = v1Ok ? await loyaltyRepo.dinerUpgradeV1(tx, member.memberId, v1Hash, await hashPin(pw)) : null;
+    if (epoch === null) return missed(tx, who, phoneKey, rules);
+    await loyaltyRepo.clearAttempts(tx, who.orgId, 'phone', phoneKey);
+    await loyaltyRepo.dinerSignInOk(tx, member.memberId);
+    return { ok: true, memberId: member.memberId, name: member.displayName, mustChange: false, needsConsent: !member.consented, epoch };
+  }
   const verified = await verifyPin(pw, hash ?? DUMMY_HASH);
   if (!verified || !member || !hash || member.epoch === null) {
-    const rule = { max: rules.loginMaxTries, windowSeconds: rules.loginWindowMinutes * 60, pauseSeconds: rules.loginPauseMinutes * 60 };
-    await loyaltyRepo.recordMiss(tx, who.orgId, 'phone', phoneKey, rule);
-    await loyaltyRepo.recordMiss(tx, who.orgId, 'ip', who.ipHash, rule);
-    return { ok: false, sentence: S.WRONG };
+    return missed(tx, who, phoneKey, rules);
   }
   await loyaltyRepo.clearAttempts(tx, who.orgId, 'phone', phoneKey);
   await loyaltyRepo.dinerSignInOk(tx, member.memberId);

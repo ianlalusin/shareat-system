@@ -72,10 +72,11 @@ import { sql as dsql } from 'drizzle-orm';
 import { createStore } from '@shareat/domain';
 import { seedChartOfAccounts } from '../../../../packages/db/seed/chart-of-accounts';
 import { importTestDay, linkTestStore, seedTestTenders } from '../../../../packages/domain/tests/integration/_fixtures/pos-day';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 afterAll(async () => {
   await closeDb();
   await sql.end({ timeout: 5 });
@@ -116,13 +117,15 @@ describe('A1 - items page: the super-admin bypass keeps its verb', () => {
     const labels = formsOf(html).flatMap(submitLabels);
     expect(labels, 'the request button stays').toContain('Request item');
     expect(labels, 'the bypass keeps its verb (a command: no approval)').toContain('Add directly (super-admin)');
+    expect(html, 'its full name stays on hover and for screen readers').toContain('title="Add directly (super-admin)"');
   }, 60_000);
 
   it('source: the label of the button bound to formAction={createItemAction} is "Add directly (super-admin)" (the render shows no action identity)', () => {
     const src = readFileSync(resolve(__dirname, '..', '..', 'src', 'app', 'items', 'page.tsx'), 'utf8');
     const m = /formAction=\{createItemAction\}[\s\S]*?>\s*([^<{]+?)\s*<\/(?:button|Button|SubmitButton)>/.exec(src);
     expect(m, 'a button with formAction={createItemAction}').not.toBeNull();
-    expect(m![1]).toBe('Add directly (super-admin)');
+    expect(m![1]).toBe('Add directly');
+    expect(src).toContain('title="Add directly (super-admin)"');
   });
 });
 

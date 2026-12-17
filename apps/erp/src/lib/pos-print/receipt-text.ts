@@ -78,6 +78,8 @@ export function formatReceipt(view: ReceiptView, layout: PrintLayout): string[] 
   out.push(rule(cols));
   out.push(...justify('SUBTOTAL', printAmount(view.subtotal), cols));
   if (!isZeroAmount(view.discountTotal)) out.push(...justify('DISCOUNTS', `-${printAmount(view.discountTotal)}`, cols));
+  // T-734: a loyalty reward is a bill-level discount after the line discounts: one line each, in the order they were applied.
+  for (const r of view.loyalty?.rewards ?? []) out.push(...justify(`LOYALTY: ${r.name}`, `-${printAmount(r.amount)}`, cols));
   out.push(...justify('TOTAL', printAmount(view.total), cols));
   if (view.vat !== null) {
     const { vat } = view;
@@ -105,6 +107,11 @@ export function formatReceipt(view: ReceiptView, layout: PrintLayout): string[] 
     if (tender.reference !== null) pushWrapped(out, `Ref: ${tender.reference}`, cols, 2);
   }
   out.push(...justify('CHANGE', printAmount(view.change), cols));
+  // T-734: the member's points on this sale (a reprint of the saved receipt; the till's own print works them out the same way from the card's balance it was shown).
+  // the phone is masked (spec F16), and the printer's code page has no bullet dot: * stands in
+  if (view.loyalty?.maskedPhone) pushWrapped(out, `Loyalty card: ${view.loyalty.maskedPhone.replace(/\u2022/g, '*')}`, cols, 0);
+  if (view.loyalty && typeof view.loyalty.pointsEarned === 'number' && view.loyalty.pointsEarned > 0) out.push(...justify('POINTS EARNED', String(view.loyalty.pointsEarned), cols));
+  if (view.loyalty && typeof view.loyalty.balanceAfter === 'number') out.push(...justify('POINTS BALANCE', String(view.loyalty.balanceAfter), cols));
 
   // 7. The senior/PWD diners whose discount is on this bill: the paper is their evidence at the door.
   if (view.diners.length > 0) {

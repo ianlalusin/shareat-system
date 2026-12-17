@@ -2,12 +2,13 @@
 
 ## Overview
 
-The diner's live menu at /menu (T-722, diner app C2): category tabs in ERP order, item cards with an optional square photo, a Refills tab for a table sold a package, and an option sheet for sizes and choice groups.
+The diner's live menu at /menu (T-722, diner app C2): category chips (sticky) with Refills first, item rows with a thumbnail, a live refill countdown, a closable promo card, a cart bar above the tabs, and an item sheet for sizes and choice groups (T-738 S1, the approved look).
 
 ## Interface
 
 - Default Page wraps MenuScreen in RequireSession; `useMenu` (lib/use-menu.ts) loads `getMenu`, then polls `getMenuHash` every 30 seconds while the page is visible and re-reads the menu only when the hash changed.
-- `option-sheet.tsx` is the add sheet: a size, then each choice group with its own minimum and maximum (rules in lib/menu-pick.ts).
+- `item-sheet.tsx` is the bottom item sheet (replaced option-sheet.tsx): a size (pre-picked only where the menu marks `isDefault`), each choice group with its own minimum and maximum (rules in lib/menu-pick.ts), quantity and Add in one row. A refill that must wait shows why and when.
+- The refill countdown starts from the server's own refusal sentence (lib/refill-wait.ts), never a number in the app.
 
 ## Invariants
 

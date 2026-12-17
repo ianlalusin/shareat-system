@@ -61,13 +61,14 @@ import { createSalesDay } from '../../src/sales-days/create';
 import { setSalesChannelActive, updateSalesChannel } from '../../src/sales-channels';
 import { humanDate as humanDateOf } from '../../src/shared/refusal-leaf';
 import { parseBusinessDate } from '@shareat/core/datetime';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /** `humanDate` takes a branded BusinessDate; `parseBusinessDate` is the project's validating constructor. */
 const humanDate = (d: string) => humanDateOf(parseBusinessDate(d));
 
 const sql = postgres(url, { max: 12 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await closeDb();

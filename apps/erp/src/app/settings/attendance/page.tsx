@@ -1,6 +1,8 @@
 import { requirePageAccess } from '../../../lib/page-access';
 import { viewingStoreId } from '@/lib/viewing-store';
 import { addShiftDays, toShiftDay } from '@shareat/domain';
+import { AuthorizationError } from '@shareat/auth';
+import { serverFailureSentence } from '@/lib/server-failure';
 import { addLeaveTypeAction, saveLeaveCapAction, setLeaveTypeActiveAction, updateAttendanceConfigAction } from './actions';
 import { leaveSettingsFor, liveConfigFor, listStores } from './lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -89,7 +91,13 @@ export default async function AttendanceSettingsPage({
 
   const cfg = await liveConfigFor(actor.orgId, storeId);
   const defaultEffectiveFrom = addShiftDays(toShiftDay(), 1);
-  const leave = await leaveSettingsFor(actor, storeId).catch(() => null);
+  // T-663 S-15: no manage_attendance here = no leave panel (normal). Any other failure is logged once and SAID on the page, not shown as an empty panel.
+  let leaveFailure: string | null = null;
+  const leave = await leaveSettingsFor(actor, storeId).catch((err: unknown) => {
+    if (err instanceof AuthorizationError) return null;
+    leaveFailure = serverFailureSentence(err);
+    return null;
+  });
 
   return (
     <Page density="table" title="Attendance & payroll settings" description={DESCRIPTION}>
@@ -276,6 +284,12 @@ export default async function AttendanceSettingsPage({
         </EditableRecord>
       )}
 
+      {leaveFailure && (
+        <p role="alert" className="rounded border border-red-300 p-2 text-sm text-red-700 dark:border-red-800 dark:text-red-300">
+          Leave limits could not be loaded. {leaveFailure}
+        </p>
+      )}
+
       {leave && (
         <section id={`store-${storeId}`} className="space-y-4">
           <h2 className="text-lg font-semibold">Leave limits</h2>
@@ -303,7 +317,7 @@ export default async function AttendanceSettingsPage({
             </ul>
           )}
           <div className="flex justify-end">
-          <FormModal trigger="+ Set leave limit" title="Set a leave limit" size="md">
+          <FormModal trigger="+ Leave limit" triggerLabel="Leave limit (set one)" title="Set a leave limit" size="md">
           <CheckedForm rules={SETTINGS_LEAVE_CAP_RULES} action={saveLeaveCapAction} className="space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
             <FormGrid>
@@ -342,9 +356,7 @@ export default async function AttendanceSettingsPage({
               </Field>
             </FormGrid>
             <DialogActions>
-              <SubmitButton variant="primary">
-                Save leave limit
-              </SubmitButton>
+              <SubmitButton variant="primary" title="Save leave limit" aria-label="Save leave limit">Save</SubmitButton>
             </DialogActions>
           </CheckedForm>
           </FormModal>
@@ -385,7 +397,7 @@ export default async function AttendanceSettingsPage({
             </tbody>
           </Table>
           <div className="flex justify-end">
-          <FormModal trigger="+ Add kind of leave" title="Add a kind of leave" description="Administrators only." size="md">
+          <FormModal trigger="+ Add" triggerLabel="Add kind of leave" title="Add a kind of leave" description="Administrators only." size="md">
           <CheckedForm rules={SETTINGS_LEAVE_KIND_RULES} action={addLeaveTypeAction} className="space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
             <FormGrid>

@@ -155,7 +155,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
             <input type="hidden" name="storeId" value={storeId} />
             <input type="hidden" name="tab" value={tab} />
             <SubmitButton variant="primary">
-              Set up rooms
+              Create rooms
             </SubmitButton>
           </form>
         </section>

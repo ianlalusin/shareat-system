@@ -14,6 +14,10 @@ export const MOTION = {
   checkPop: 'motion-check-pop',
   /** A late arrival (the Google review link): fades in after a short pause. 300 ms. */
   fadeIn: 'motion-fade-in',
+  /** T-738 S1: a wrong PIN: the boxes shake once. 220 ms. */
+  shake: 'motion-shake',
+  /** T-738 S1: the cart bar when its count changes: a 4 px lift and settle. 200 ms. Give it a key so it replays. */
+  bump: 'motion-bump',
 } as const;
 
 export type MotionName = keyof typeof MOTION;
@@ -21,3 +25,12 @@ export type MotionName = keyof typeof MOTION;
 /** The longest and shortest any motion in the kit may run, in milliseconds. */
 export const MOTION_MIN_MS = 150;
 export const MOTION_MAX_MS = 300;
+
+/** T-738 S1: how long each row waits behind the one above it in a list that appears at once (visual only: a tap is never held up). */
+export const STAGGER_STEP_MS = 40;
+export const STAGGER_MAX_ROWS = 5;
+
+/** Inline style for row `i` of a list that uses `motion-item`: a small stepped delay, capped so a long list does not crawl. Extends the kit; it is not a second one. */
+export function stagger(i: number): { animationDelay: string } {
+  return { animationDelay: `${Math.min(Math.max(0, Math.floor(i)), STAGGER_MAX_ROWS) * STAGGER_STEP_MS}ms` };
+}

@@ -1,5 +1,5 @@
 /**
- * T-733 (migration 0332) - the only place SQL is written for the diner's SERVICE requests (`diner_service_requests`: Call staff, Add griller) and for the phone's read-only
+ * T-733 (migration 0332) - the only place SQL is written for the diner's SERVICE requests (`diner_service_requests`: Call staff, Add griller, and T-738's Request bill) and for the phone's read-only
  * views of its own table (the bill inputs, the served progress of its own orders, the griller offer). docs/tasks/733-diner-status-bill-requests.md.
  *
  * Two kinds of caller, the same split as `diner-orders.ts`:
@@ -79,6 +79,12 @@ export async function insertService(
       returning id`),
   );
   return { inserted: rows.length > 0 };
+}
+
+/** open -> cancelled, a bill request of the diner's own table (the RESTRICTIVE update policy of migration 0347 allows exactly this). False = it was no longer open. */
+export async function cancelBillRequestOwn(tx: Tx, orgId: string, id: string): Promise<boolean> {
+  const rows = rowsOf(await tx.execute(sql`update diner_service_requests set status = 'cancelled', handled_at = now() where org_id = ${orgId} and id = ${id} and kind = 'bill_request' and status = 'open' returning id`));
+  return rows.length > 0;
 }
 
 /** The griller charge on offer at the diner's store (the org's active griller charge, switched on there), or undefined. The amount is the store row's, a decimal string. */
@@ -162,6 +168,22 @@ export async function billCharges(tx: Tx, orgId: string, sessionId: string): Pro
       select id, name, unit_amount::text as unit_amount, qty, status
         from diner_bill_charges where org_id = ${orgId} and session_id = ${sessionId} order by added_at_device, id`),
   ).map((r) => ({ id: String(r.id), name: String(r.name), unitAmount: String(r.unit_amount), qty: Number(r.qty), status: String(r.status) }));
+}
+
+export interface BillLoyaltyRow {
+  readonly id: string;
+  readonly name: string;
+  readonly pointsCost: number;
+  readonly kind: 'fixed' | 'percent';
+  readonly value: string;
+}
+/** T-734 (migration 0337): the loyalty codes applied to this phone's own table, as the till prices them (kind and value), plus the name to show. */
+export async function billLoyalty(tx: Tx, orgId: string, sessionId: string): Promise<BillLoyaltyRow[]> {
+  return rowsOf(
+    await tx.execute(sql`
+      select id, reward_name, points_cost, reward_kind, reward_value::text as reward_value
+        from diner_bill_loyalty where org_id = ${orgId} and session_id = ${sessionId} order by id`),
+  ).map((r) => ({ id: String(r.id), name: String(r.reward_name), pointsCost: Number(r.points_cost), kind: r.reward_kind as 'fixed' | 'percent', value: String(r.reward_value) }));
 }
 
 /** Units asked and served of each of this phone's CONFIRMED order requests (a request with no written line has no entry). */
@@ -254,4 +276,36 @@ export async function openCountsBySession(tx: Tx, orgId: string, storeId: string
        group by r.session_id`),
   );
   return new Map(rows.map((r) => [String(r.session_id), Number(r.n)]));
+}
+
+/** T-738 S3: the tables of a store that have an open bill request, and when it was made (the "Settling" tag, the payment banner). */
+export async function openBillRequestsBySession(tx: Tx, orgId: string, storeId: string): Promise<Map<string, Date>> {
+  const rows = rowsOf(
+    await tx.execute(sql`
+      select r.session_id, min(r.created_at) as at from diner_service_requests r
+        join table_sessions s on s.store_id = r.store_id and s.id = r.session_id
+       where r.org_id = ${orgId} and r.store_id = ${storeId} and r.kind = 'bill_request' and r.status = 'open' and s.status = 'open'
+       group by r.session_id`),
+  );
+  return new Map(rows.map((r) => [String(r.session_id), dateOf(r.at)]));
+}
+
+/** open -> closed by a person, with the reason. False = it was no longer open. */
+export async function markBillRequestClosed(tx: Tx, orgId: string, id: string, a: { handledBy: string; reason: string }): Promise<boolean> {
+  const rows = rowsOf(await tx.execute(sql`update diner_service_requests set status = 'closed', handled_by = ${a.handledBy}, handled_at = now(), closed_reason = ${a.reason} where org_id = ${orgId} and id = ${id} and kind = 'bill_request' and status = 'open' returning id`));
+  return rows.length > 0;
+}
+
+/**
+ * The table was paid or voided: its open bill request ends in the same transaction. `paid` -> status paid; a void -> status closed with `closedReason` (the schema needs one for closed).
+ * Returns the ids it closed (none when the table had no open request).
+ */
+export async function closeBillRequestsOfSession(tx: Tx, orgId: string, storeId: string, sessionId: string, a: { status: 'paid' | 'closed'; closedReason: string | null; handledBy: string }): Promise<string[]> {
+  const rows = rowsOf(
+    await tx.execute(sql`
+      update diner_service_requests set status = ${a.status}, handled_by = ${a.handledBy}, handled_at = now(), closed_reason = ${a.closedReason}
+       where org_id = ${orgId} and store_id = ${storeId} and session_id = ${sessionId} and kind = 'bill_request' and status = 'open'
+       returning id`),
+  );
+  return rows.map((r) => String(r.id));
 }

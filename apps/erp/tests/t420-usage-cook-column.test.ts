@@ -80,7 +80,7 @@ const variance = (over: Record<string, unknown>) => ({
 });
 
 beforeEach(() => {
-  usageScreenDataMock.mockResolvedValue({ locations: [{ id: 'loc-1', code: 'MAIN', name: 'Main room' }], departments: [], items: [], records: [] });
+  usageScreenDataMock.mockResolvedValue({ locations: [{ id: 'loc-1', code: 'MAIN', name: 'Main room' }], departments: [], items: [], records: { rows: [], total: 0, page: 1, pageSize: 50, counts: { all: 0, draft: 0, posted: 0, void: 0 } } });
   usageQueueDataMock.mockResolvedValue({
     date: DATE,
     variances: [variance({}), variance({ itemId: 'item-rice', itemName: 'Rice', expected: '10', actual: '10', cooked: '0' })],

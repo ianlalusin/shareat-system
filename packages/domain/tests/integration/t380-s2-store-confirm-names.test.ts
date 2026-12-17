@@ -30,6 +30,7 @@ import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, withOrgPrincipal } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { createAsset, runDepreciationAsSystem, setStoreOpeningDate, CONFIRM_NAMED_ASSETS } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 afterAll(async () => {
@@ -41,12 +42,12 @@ const peso = (n: number) => `\u20b1${n.toLocaleString('en-US', { minimumFraction
 
 describe('S2-R1 - 12 affected assets: names the first 10, counts and totals all 12', () => {
   it('sentence = first 10 by name, "and 2 more", entries and total equal what the confirm then reverses', async () => {
-    const code = `t380s2r1-${Date.now()}`;
+    const code = `t380s2r1-${uniqueStamp()}`;
     const [org] = await sql<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
     const orgId = org!.id;
     await seedChartOfAccounts(sql, orgId);
     const [store] = await sql<{ id: string }[]>`
-      insert into stores (org_id, code, name, opening_date) values (${orgId}, ${`s-${Date.now()}`}, 'Store', '2026-02-01') returning id`;
+      insert into stores (org_id, code, name, opening_date) values (${orgId}, ${`s-${uniqueStamp()}`}, 'Store', '2026-02-01') returning id`;
     const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${orgId}, 'Admin') returning id`;
     await sql`insert into person_roles (person_id, org_id, role) values (${p!.id}, ${orgId}, 'admin')`;
     const admin: Actor = { personId: p!.id, orgId };

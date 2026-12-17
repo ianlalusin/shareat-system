@@ -47,6 +47,8 @@ interface Ctx {
   clearCart(): void;
   notice: Notice | null;
   dismissNotice(): void;
+  /** T-738 rule 6: the clock time until which the server said a refill must wait, or null. Set from the refusal's `retryAfterMs`; never a number written here, never parsed from a sentence. */
+  refillWaitUntil: number | null;
 }
 
 const CustomerContext = createContext<Ctx | null>(null);
@@ -107,7 +109,7 @@ export function CustomerProvider({ children, data: injected }: { children: React
   const fixtureRef = useRef<ReturnType<typeof createFixtureCustomerData> | null>(null);
   // T-721: production never builds the fixture; the real layer answers "Not available yet" for what C2/C3 have not built.
   const useFixture = !injected && customerSource() === 'fixture';
-  if (useFixture && !fixtureRef.current) fixtureRef.current = createFixtureCustomerData();
+  if (useFixture && !fixtureRef.current) fixtureRef.current = createFixtureCustomerData({ refillCooldownMs: 60_000, sampleBanner: true }); // the sample store paces refills so the countdown can be seen
   const httpRef = useRef<CustomerData | null>(null);
   if (!injected && !useFixture && !httpRef.current) httpRef.current = createHttpCustomerData(process.env.NEXT_PUBLIC_DINER_BASE ?? '');
   const source: CustomerData = injected ?? (useFixture ? fixtureRef.current! : httpRef.current!); // safe: each ref is filled by the line above whenever it is chosen
@@ -117,6 +119,7 @@ export function CustomerProvider({ children, data: injected }: { children: React
   const [session, setSessionState] = useState<TableSession | null>(null);
   const [cart, setCart] = useState<Cart>(cartOps.emptyCart);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [refillWaitUntil, setRefillWaitUntil] = useState<number | null>(null);
   const noticeSeq = useRef(0);
 
   const setSession = useCallback((next: TableSession | null) => {
@@ -177,12 +180,18 @@ export function CustomerProvider({ children, data: injected }: { children: React
       getMenu: (id) => guard(id, () => source.getMenu(id)),
       getMenuHash: (id) => guard(id, () => source.getMenuHash(id)),
       getBanners: (id) => source.getBanners(id), // unguarded on purpose: a banner that cannot load must never drop the table session
-      placeOrder: (id, lines, rid) => guard(id, () => source.placeOrder(id, lines, rid)),
+      placeOrder: async (id, lines, rid, kind) => {
+        const r = await guard(id, () => source.placeOrder(id, lines, rid, kind)); // T-738: the kind used to be dropped here, so a refill went as an add-on
+        if (kind === 'refill') setRefillWaitUntil(!r.ok && r.retryAfterMs !== undefined ? Date.now() + r.retryAfterMs : null); // the server's exact wait; any other answer clears it
+        return r;
+      },
       getOrders: (id) => guard(id, () => source.getOrders(id)),
       getBill: (id) => guard(id, () => source.getBill(id)),
       getServiceState: (id) => guard(id, () => source.getServiceState(id)),
       callStaff: (id, rid, reason) => guard(id, () => source.callStaff(id, rid, reason)),
       requestGriller: (id, rid) => guard(id, () => source.requestGriller(id, rid)),
+      requestBill: (id, rid) => guard(id, () => source.requestBill(id, rid)),
+      cancelBillRequest: (id, rid) => guard(id, () => source.cancelBillRequest(id, rid)),
       // Unguarded on purpose (like banners): a feedback that cannot be sent must never drop the table session.
       submitFeedback: (id, pid, rating, text, name) => source.submitFeedback(id, pid, rating, text, name),
       getFeedbackState: (id, pid) => source.getFeedbackState(id, pid),
@@ -222,8 +231,9 @@ export function CustomerProvider({ children, data: injected }: { children: React
       clearCart: () => setCart(cartOps.emptyCart()),
       notice,
       dismissNotice: () => setNotice(null),
+      refillWaitUntil,
     }),
-    [data, demo, deviceId, ready, session, setSession, cart, notice],
+    [data, demo, deviceId, ready, session, setSession, cart, notice, refillWaitUntil],
   );
 
   return <CustomerContext.Provider value={value}>{children}</CustomerContext.Provider>;
@@ -257,4 +267,9 @@ export function useCart() {
 export function useNotice() {
   const { notice, dismissNotice } = useCtx();
   return { notice, dismissNotice };
+}
+
+/** T-738 rule 6: when the server said the next refill may be asked (a clock time), or null. Pair with useCountdown. */
+export function useRefillWaitUntil(): number | null {
+  return useCtx().refillWaitUntil;
 }

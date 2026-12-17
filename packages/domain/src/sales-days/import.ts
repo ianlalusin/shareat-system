@@ -26,6 +26,7 @@ import {
   fetchPosV1Day,
   PosNotConfiguredError,
   PosUnreachableError,
+  type PosFailureKind,
   type FetchPosV1Day,
   type PosV1DayFetcher,
 } from '../pos/v1-feed';
@@ -170,7 +171,14 @@ async function fetchBoth(
       throw withCause(refuse(err.message, "The POS connection isn't set up on this server, so sales can't be imported."), err);
     }
     if (err instanceof PosUnreachableError) {
-      throw withCause(refuse(err.message, `POS couldn't be reached, so ${when} wasn't imported. Try again later — sales only come from POS.`), err);
+      const why: Record<PosFailureKind, string> = {
+        refused: 'The v1 link key was refused',
+        not_found: 'That was not found in v1',
+        unreadable: 'v1 sent an unreadable reply',
+        unreachable: "POS couldn't be reached",
+      };
+      const next = err.kind === 'refused' ? 'Ask the office to check the POS link key.' : 'Try again later — sales only come from POS.';
+      throw withCause(refuse(err.message, `${why[err.kind]}, so ${when} wasn't imported. ${next}`), err);
     }
     throw err;
   }

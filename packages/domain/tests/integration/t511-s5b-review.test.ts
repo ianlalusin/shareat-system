@@ -56,6 +56,7 @@ import {
   LIPA_FP, MALVAR_FP, UUID_RE, asOrg, attempt, auditRows, bookLine, ledgerCount, lineOn, lineRows, loanLineRows, mkLoan, postedSalesDay as salesDay, settlementCount,
   setDestination, stageGrabOctober, synthFoodpanda, upload, world3, type World3,
 } from './_fixtures/t511-s5-world';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 8 });
 beforeEach(() => setStorageDriver(inMemoryDriver()));
@@ -69,7 +70,7 @@ type File = { bytes: Buffer; contentType: string };
 const ingest = (w: World3, actor: Actor, f: File) => asOrg(w.orgId, (tx) => ingestSettlementFile(tx, actor, { bytes: f.bytes, contentType: f.contentType }));
 const zip = (b: Buffer): File => ({ bytes: b, contentType: 'application/zip' });
 let tagSeq = 0;
-const tag = (): string => `s5b-${Date.now()}-${++tagSeq}`;
+const tag = (): string => `s5b-${uniqueStamp()}-${++tagSeq}`;
 
 /** One Foodpanda day, staged by the store's own manager: a one-order synthetic invoice (real vendor code, controllable revenue). */
 async function stageFpDay(w: World3, who: Actor, vendor: string, channelId: string, date: string, revenue: number) {

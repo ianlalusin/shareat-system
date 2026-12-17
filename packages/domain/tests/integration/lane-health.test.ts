@@ -41,10 +41,11 @@ import {
   toShiftDay,
   type TerminalIdentityDriver,
 } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {
@@ -521,6 +522,8 @@ describe('T-183 invariant 8 — nothing here can edit an event', () => {
       'listPosQuarantine',
       'listQuarantine',
       'quarantineSentence',
+      // T-663 C2: files a NEW row for an event a temporary fault stopped five runs in a row; it edits no existing body.
+      'quarantineTransientExhausted',
       'replayQuarantinedEvent',
       'retryQuarantined',
     ]);

@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import postgres from 'postgres';
 import { FLASH_COOKIE, captureRedirect, currentJar, outcomeOf, resetJar } from '../helpers/flash-jar';
 import { seedChartOfAccounts } from '../../../../packages/db/seed/chart-of-accounts';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 
@@ -36,7 +37,7 @@ vi.mock('../../src/app/admin/stores/[id]/SellingSection', () => ({ SellingSectio
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   const { closeDb } = await import('@shareat/db');

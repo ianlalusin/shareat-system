@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
 import { APP_ROLE } from '../../src/rls/registry';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 const url = process.env.TEST_DATABASE_URL;
@@ -35,7 +36,7 @@ type PgErr = Error & { code?: string };
 type Tx = postgres.TransactionSql;
 class Rollback extends Error {}
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now().toString(36)}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp36()}-${++seq}`;
 
 async function run<T>(fn: (tx: Tx) => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; err: PgErr }> {
   let value: T | undefined;

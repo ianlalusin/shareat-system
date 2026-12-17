@@ -67,7 +67,7 @@ describe('T-511 S7b screen - Approve exists only as the action and its form', ()
     expect([...names].sort()).toEqual(['approveDay', 'approveDayAction', 'approveWhy']);
     expect(codeOnly(detail())).toMatch(/action=\{approveDayAction\}/);
     expect(codeOnly(detail())).toContain('Approve and book');
-    expect(codeOnly(detail())).toContain('Book this charge');
+    expect(codeOnly(detail())).toContain('Book charge');
     expect(codeOnly(page())).not.toMatch(/\bApprove\b/);
   });
 });

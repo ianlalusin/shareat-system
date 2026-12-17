@@ -41,6 +41,8 @@ export interface MenuVariant {
   label: string | null;
   price: Money | null;
   soldOut: boolean;
+  /** T-738 rule 7: the store marked this size as the usual one. The item sheet pre-picks it; with no mark nothing is pre-picked. Absent in the sample fixture unless it sets it. */
+  isDefault?: boolean;
   optionGroups: MenuOptionGroup[];
 }
 
@@ -113,20 +115,22 @@ export interface Bill {
   isEstimate: true;
   /** T-733 (live bill, the till's figures): discounts already applied, store charges (an extra griller), VAT inside the total, and what the table pays. Absent in the sample app. */
   discountTotal?: Money;
+  /** T-734: loyalty rewards taken off the table's bill after the discounts (already inside the total). */
+  loyalty?: { name: string; amount: Money }[];
   charges?: { name: string; qty: number; amount: Money }[];
   chargeTotal?: Money;
   vatAmount?: Money;
   amountDue?: Money;
 }
 
-/** T-733: a table's Call staff and Add griller. */
-export type CallReason = 'water' | 'utensils' | 'bill_out' | 'other';
+/** T-733: a table's Call staff and Add griller (T-738 S3: and Request bill). */
+export type CallReason = 'water' | 'utensils' | 'other';
 export interface ServiceRequest {
   id: string;
-  kind: 'call_staff' | 'griller';
+  kind: 'call_staff' | 'griller' | 'bill_request';
   reason: CallReason | null;
-  /** A call is open then acknowledged; a griller is open then confirmed or declined (with the reason). */
-  status: 'open' | 'acknowledged' | 'confirmed' | 'declined';
+  /** A call is open then acknowledged; a griller is open then confirmed or declined (with the reason); a bill request is open, then cancelled, paid or closed by staff. */
+  status: 'open' | 'acknowledged' | 'confirmed' | 'declined' | 'cancelled' | 'paid' | 'closed';
   placedAt: number;
   declineReason: string | null;
 }
@@ -136,6 +140,8 @@ export interface ServiceState {
   callOpen: boolean;
   /** The griller on offer here with its configured price, or null: no Add griller button. */
   griller: { name: string; amount: Money } | null;
+  /** T-738 S3: the table's bill request while it is open ("Bill requested", cancellable) or paid ("Paid"); null otherwise. */
+  billRequest: { id: string; status: 'open' | 'paid'; placedAt: number } | null;
 }
 
 /** T-727: a store's promo banner for the joined table (v1 "flash ad"). `imageUrl` is a short-lived signed link; `linkUrl` is set only when a tap opens a link. */
@@ -147,7 +153,8 @@ export interface PromoBanner {
 }
 
 /** `reason` is plain text meant for the diner to read. */
-export type Result<T> = { ok: true; value: T } | { ok: false; reason: string };
+/** `retryAfterMs`: set only on a refill-cooldown refusal, the server's exact wait in milliseconds (T-738 S4). */
+export type Result<T> = { ok: true; value: T } | { ok: false; reason: string; retryAfterMs?: number };
 
 export interface FeedbackOutcome {
   managerAlerted: boolean;

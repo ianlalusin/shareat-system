@@ -23,6 +23,7 @@ import { currentJar, RedirectSignal } from '../../../../tests/helpers/flash-jar-
 import { outcomeOf } from '../../../../tests/helpers/flash-jar';
 import { closeDb } from '@shareat/db';
 import { hashPin, pinLookupHash, resolveActor, resolvePosTablet, signInWithPin, POS_TABLET_COOKIE } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 vi.mock('next/navigation', async () => {
   const core = await import('../../../../tests/helpers/flash-jar-core');
@@ -43,7 +44,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 let pinSeq = 0;
 
 async function fixture() {

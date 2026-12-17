@@ -5,7 +5,7 @@
  * RLS-principal wrapper, one place to get it wrong.
  */
 import { type Actor, can } from '@shareat/auth';
-import { moneyAccountsRepo, moneyTransfersRepo, type MoneyTransferListRow } from '@shareat/db';
+import { moneyAccountsRepo, moneyTransfersRepo, type MoneyTransferListRow, type Paged } from '@shareat/db';
 import { listStores, withOrgPrincipal } from '../expenses/lib';
 
 export { peso } from '../../lib/format';
@@ -110,9 +110,10 @@ export async function listSettlementPairs(actor: Actor, usable: readonly Account
     .filter((p) => p.fromAccounts.length > 0 && p.toAccounts.length > 0);
 }
 
-export async function listRecentTransfers(orgId: string, storeIds?: readonly string[]): Promise<MoneyTransferListRow[]> {
+/** T-737: one page of the transfers list, searched in the database (it used to read the newest 50, so an older transfer could not be found). */
+export async function listTransfersPage(orgId: string, storeIds: readonly string[] | undefined, filter: { q?: string; page?: number } = {}): Promise<Paged<MoneyTransferListRow>> {
   return withOrgPrincipal(orgId, (tx) =>
-    moneyTransfersRepo.listMoneyTransfers(tx, orgId, { limit: 50, storeIds }),
+    moneyTransfersRepo.listMoneyTransfersPage(tx, orgId, { storeIds, ...filter }),
   );
 }
 

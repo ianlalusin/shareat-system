@@ -11,6 +11,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { config } from 'dotenv';
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 const url = process.env.TEST_DATABASE_URL;
@@ -23,7 +24,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now().toString(36)}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp36()}-${++seq}`;
 const stemStart = Math.floor(Math.random() * 36 ** 4);
 let codeN = 0;
 const code = () => `${((stemStart + ++codeN * 7919) % 36 ** 4).toString(36).toUpperCase().padStart(4, '0')}-001`;

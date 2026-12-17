@@ -11,6 +11,9 @@ import { FilterRow } from '@/components/FilterRow';
 import { withFlash } from '@/lib/flash';
 import { Badge, Banner, DataTable, EmptyState, FlashBanner, FormModal, Input, Tabs } from '@/components/ui';
 import { LinkRowBar, NameLink, OpenLink, pickTab } from '../ui';
+import { ListPager } from '@/components/ListPager';
+import { ListRangeFields } from '@/components/ListRangeFields';
+import { listHref, monthRange, readListParams } from '@/lib/list-params';
 
 export const metadata = { title: 'Usage & wastage — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -19,6 +22,9 @@ interface SearchParams {
   store?: string;
   tab?: string;
   date?: string;
+  from?: string;
+  to?: string;
+  page?: string;
   error?: string;
   ok?: string;
 }
@@ -54,7 +60,15 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
     );
   }
 
-  const { locations, departments, items, records } = await usageScreenData(actor.orgId, storeId);
+  // T-737 S4: the register opens on this month (posted and void by the day used; drafts always show), 50 a page.
+  const tab = pickTab(sp.tab, ['all', 'draft', 'posted', 'void'] as const, 'all');
+  const lp = readListParams(sp, [], monthRange(toBusinessDate()));
+  const { locations, departments, items, records } = await usageScreenData(actor.orgId, storeId, {
+    page: lp.page,
+    ...(tab === 'all' ? {} : { status: tab }),
+    ...(lp.from ? { from: lp.from } : {}),
+    ...(lp.to ? { to: lp.to } : {}),
+  });
   // The band table is for one business date: the one asked for, else yesterday (the day a manager is expected to have posted).
   const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : addDays(toBusinessDate(), -1);
   const queue = await usageQueueData(actor.orgId, actor, storeId, date);
@@ -62,9 +76,8 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
   const perSale = await saleStockNotice(actor, storeId);
   const findingsOpen = perSale && (await canOpenFindings(actor, storeId));
 
-  const tab = pickTab(sp.tab, ['all', 'draft', 'posted', 'void'] as const, 'all');
-  const shownRecords = tab === 'all' ? records : records.filter((r) => r.status === tab);
-  const draftCount = records.filter((r) => r.status === 'draft').length;
+  const shownRecords = records.rows;
+  const draftCount = records.counts.draft;
   const dateParam: Record<string, string> = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? { date: sp.date } : {};
 
   return (
@@ -217,21 +230,27 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         <h2 className="text-lg font-medium">Records</h2>
         <Tabs
           basePath="/inventory/usage"
-          params={{ store: storeId, ...dateParam }}
+          params={{ store: storeId, ...dateParam, from: lp.from ?? '', to: lp.to ?? '' }}
           label="Record status"
           current={tab}
           attentionWords="waiting for a manager"
           items={[
-            { key: 'all', label: 'All', count: records.length },
+            { key: 'all', label: 'All', count: records.counts.all },
             { key: 'draft', label: 'Draft', count: draftCount, attention: draftCount },
-            { key: 'posted', label: 'Posted', count: records.filter((r) => r.status === 'posted').length },
-            { key: 'void', label: 'Void', count: records.filter((r) => r.status === 'void').length },
+            { key: 'posted', label: 'Posted', count: records.counts.posted },
+            { key: 'void', label: 'Void', count: records.counts.void },
           ]}
         />
-        {records.length === 0 ? (
+        <FilterRow>
+          <input type="hidden" name="store" value={storeId} />
+          {tab === 'all' ? null : <input type="hidden" name="tab" value={tab} />}
+          {sp.date ? <input type="hidden" name="date" value={sp.date} /> : null}
+          <ListRangeFields from={lp.from} to={lp.to} q="" />
+        </FilterRow>
+        {records.total === 0 ? (
           <EmptyState
             illustration="truck"
-            title="Nothing recorded yet"
+            title="Nothing recorded in this range"
             body="A draft records what was consumed or spoiled. Posting is the step that moves stock."
           />
         ) : (
@@ -251,6 +270,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
             ]}
           />
         )}
+        <ListPager label="Usage records" page={records.page} pageSize={records.pageSize} total={records.total} hrefFor={(p) => listHref('/inventory/usage', { store: storeId, tab: tab === 'all' ? undefined : tab, date: sp.date, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
       </section>
     </Page>
   );

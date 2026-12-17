@@ -58,10 +58,11 @@ import { receiveDelivery } from '../../../../packages/domain/src/deliveries/rece
 import { quantity } from '../../../../packages/domain/src/stock/quantity';
 import { paramsOf } from '../helpers/flash-jar';
 import { testItemCode } from '../../../../packages/domain/tests/integration/_fixtures/item-code';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await closeDb();
@@ -363,8 +364,8 @@ describe('T6 (control, green on HEAD) — the commissary\'s list is unchanged', 
     const f = await fixture('t6');
     const over = await overTo(f, f.branchId);
     const short = await orderTo(f, f.branchId, '18');
-    const rows = await asOrg(f.orgId, (tx) => lowStockRepo.discrepancyList(tx, f.orgId, f.storeId, false));
+    const rows = (await asOrg(f.orgId, (tx) => lowStockRepo.discrepancyList(tx, f.orgId, f.storeId))).open;
     expect(ids(rows)).toEqual(ids([{ id: over.row.id }, { id: short.row!.id }]));
-    expect(await asOrg(f.orgId, (tx) => lowStockRepo.discrepancyList(tx, f.orgId, f.branchId, false)), 'discrepancyList keys on the dispatching store only').toEqual([]);
+    expect(await asOrg(f.orgId, (tx) => lowStockRepo.discrepancyList(tx, f.orgId, f.branchId)).then((r) => r.open), 'discrepancyList keys on the dispatching store only').toEqual([]);
   });
 });

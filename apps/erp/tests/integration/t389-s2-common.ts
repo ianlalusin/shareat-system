@@ -10,6 +10,7 @@ import { transaction, APP_ROLE, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { seedChartOfAccounts } from '../../../../packages/db/seed/chart-of-accounts';
 import { FLASH_COOKIE, captureRedirect, currentJar, outcomeOf, pageParamsOf, resetJar } from '../helpers/flash-jar';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * T-389 S2 (TESTER) - the shared harness for the sweep-L1 web tests (admin, settings, staff).
@@ -44,7 +45,7 @@ if (!isTestDatabaseUrl(url)) {
 
 export const sql = postgres(url, { max: 5 });
 let seq = 0;
-export const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+export const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   const { closeDb } = await import('@shareat/db');

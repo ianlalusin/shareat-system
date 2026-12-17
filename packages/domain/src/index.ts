@@ -38,6 +38,7 @@ export * from './remittance';
 export * from './till';
 export * from './files';
 export * from './files/backfill-links';
+export * from './files/storage-fault';
 export * from './loans';
 export * from './cash-requests';
 export * from './owners';

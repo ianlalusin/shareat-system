@@ -84,9 +84,13 @@ describe('T-715 sort and filter the customer register', () => {
     for (const col of ['>Name<', '>Type<', '>Price list<', '>Owed<', '>Orders<', '>Last order<']) expect(page).toContain(col);
   });
 
-  it('4c. owed, orders and last order come from ONE grouped query, not one per customer', () => {
+  it('4c. owed, orders and last order come from ONE grouped query, not one per customer (T-737: in the repo, for the page shown)', () => {
     const body = lib.slice(lib.indexOf('export async function listRegister'), lib.indexOf('export async function draftOrdersFor'));
-    expect(body).toContain('customersRepo.statsByCustomer(tx, orgId, storeIds)');
+    expect(body).toContain('customersRepo.listRegisterPage(tx, orgId, storeIds, filter)');
     expect(body).not.toMatch(/balanceOf\(|map\(async/);
+    const repo = readFileSync(join(__dirname, '..', '..', '..', 'packages', 'db', 'src', 'repo', 'customers.ts'), 'utf8');
+    const page = repo.slice(repo.indexOf('export async function listRegisterPage'));
+    expect(page).toContain('${statsJoins(orgId, storeIds)}');
+    expect(page).not.toMatch(/balanceOf\(|map\(async/);
   });
 });

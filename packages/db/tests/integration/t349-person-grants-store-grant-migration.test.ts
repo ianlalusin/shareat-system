@@ -25,6 +25,7 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { config } from 'dotenv';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 
@@ -64,7 +65,7 @@ function scratchUrl(name: string): string {
 }
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 describe('T-349 / DEF-456 S1 M1-M5 — the person_grants store-scoped grant shape', () => {
   const dbName = `shareat_scratch_t349_${Date.now()}`;

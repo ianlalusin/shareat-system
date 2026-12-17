@@ -8,6 +8,7 @@
  */
 import { standLabel as standLabelOf } from '@shareat/domain/pos/stand-label';
 import { Badge } from '@/components/ui';
+import { billAskedClock, SETTLING_TAG } from './bill-asked';
 import { peso } from '@/lib/format';
 import { offlineFor } from '../_shell/status-pill';
 import { HEADS_LOCK_NOTE, POS_READ_ONLY_NOTE } from './payloads';
@@ -42,6 +43,8 @@ export interface OrdersViewProps {
   tableCode?: { onOpen: (sessionId: string) => void; note: string | null };
   /** T-729 S4: the "Voucher" button of an open bill (one-time promo or complaint code). `note` set (offline): drawn off and says why. Absent: no button. */
   voucher?: { onOpen: (sessionId: string) => void; note: string | null };
+  /** T-734 S4: the "Loyalty" button of an open bill, beside Voucher (link a member's card, put a reward code on the bill). `note` set (offline): drawn off and says why. Absent: no button. */
+  loyalty?: { onOpen: (sessionId: string) => void; note: string | null };
 }
 
 // Plain literals: the touch-target census reads them. `min-h-12` is 3rem (POS_TOUCH), `min-h-16` is 4rem; both come from the spacing scale.
@@ -82,6 +85,7 @@ function TileCard({ tile, loaded, selected, nowMs, warnMinutes, onSelect }: { ti
           {tile.headsMismatch ? <Badge tone="warning" label={`Heads ${tile.headsCashier} vs ${tile.headsServer}`} /> : null}
           {tile.pending ? <Badge tone="info" label="Sending" /> : null}
           {tile.paid ? <Badge tone="success" label="Paid, sending" /> : null}
+          {tile.billRequestedAt && !tile.paid ? <Badge tone="warning" label={SETTLING_TAG} /> : null}
         </span>
         {/* One line, never wrapping, so the grid stays even; the full sentence is the accessible label (T-528 Addendum, P1). */}
         <span className="flex min-w-0 items-center gap-2 whitespace-nowrap text-sm text-muted">
@@ -165,9 +169,11 @@ interface PanelProps {
   tableCodeNote?: string | null;
   onVoucher?: () => void;
   voucherNote?: string | null;
+  onLoyalty?: () => void;
+  loyaltyNote?: string | null;
 }
 
-function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLine, onPay, onVoid, voidBlockedNote, onUnlockHeads, unlockNote, onCorrectHeads, correctNote, onTableCode, tableCodeNote, onVoucher, voucherNote }: PanelProps) {
+function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLine, onPay, onVoid, voidBlockedNote, onUnlockHeads, unlockNote, onCorrectHeads, correctNote, onTableCode, tableCodeNote, onVoucher, voucherNote, onLoyalty, loyaltyNote }: PanelProps) {
   const lines = session?.lines.filter((l) => !l.cancelled) ?? [];
   // T-671 S1 (v1 pending_verification): a dine-in package table is not billed until a server has counted the heads.
   const headsLock = tile.needsHeads && tile.paid !== true;
@@ -178,6 +184,7 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLi
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-2xl font-bold">{standLabel(tile)}</h2>
         {tile.headsMismatch ? <Badge tone="warning" label={`Heads ${tile.headsCashier} vs ${tile.headsServer}`} /> : null}
+        {tile.billRequestedAt && !tile.paid ? <Badge tone="warning" label={`${SETTLING_TAG} ${billAskedClock(tile.billRequestedAt)}`.trim()} /> : null}
       </div>
       <div className="mt-2 flex items-center justify-between gap-3">
         <p className="text-sm text-muted">
@@ -232,6 +239,14 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLi
                 Voucher
               </button>
               {voucherNote ? <p className="text-xs text-muted">{voucherNote}</p> : null}
+            </div>
+          ) : null}
+          {onLoyalty && tile.paid !== true ? (
+            <div className="space-y-2">
+              <button type="button" data-erp-size="free" className={SECONDARY} disabled={!!loyaltyNote} aria-disabled={!!loyaltyNote} onClick={onLoyalty}>
+                Loyalty
+              </button>
+              {loyaltyNote ? <p className="text-xs text-muted">{loyaltyNote}</p> : null}
             </div>
           ) : null}
           <button type="button" data-erp-size="free" className={PAY} disabled={!canPay} aria-disabled={!canPay} onClick={onPay}>
@@ -317,6 +332,7 @@ export function OrdersView(p: OrdersViewProps) {
           {...(p.unlockHeads ? { onUnlockHeads: () => p.unlockHeads!.onUnlock(selected.sessionId), unlockNote: p.unlockHeads.note } : {})}
           {...(p.correctHeads ? { onCorrectHeads: () => p.correctHeads!.onCorrect(selected.sessionId), correctNote: p.correctHeads.note } : {})}
           {...(p.voucher ? { onVoucher: () => p.voucher!.onOpen(selected.sessionId), voucherNote: p.voucher.note } : {})}
+          {...(p.loyalty ? { onLoyalty: () => p.loyalty!.onOpen(selected.sessionId), loyaltyNote: p.loyalty.note } : {})}
           {...(p.tableCode ? { onTableCode: () => p.tableCode!.onOpen(selected.sessionId), tableCodeNote: p.tableCode.note } : {})}
           {...(p.voidTable ? { onVoid: () => p.voidTable!.onVoid(selected.sessionId), voidBlockedNote: p.voidTable.blockedNote } : {})}
         />

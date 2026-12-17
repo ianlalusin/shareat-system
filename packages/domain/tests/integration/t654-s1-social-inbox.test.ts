@@ -44,6 +44,7 @@ import {
 import { toBusinessDate } from '@shareat/core/datetime';
 import { logger } from '@shareat/core/logger';
 import { MASTER, asOrg, makeWorld, readyHub, runnerFor, scripted, toolTexts, type Turn, type World } from './t641-ask-world';
+import { uniqueStamp, uniqueStampDigits } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 6 });
 afterAll(async () => {
@@ -64,10 +65,10 @@ const meGraph: HttpClient = async (req) => {
 const deps = { masterKey: MASTER, http: meGraph };
 let seq = 0;
 const secrets = () => {
-  const n = `${Date.now()}-${++seq}`;
+  const n = `${uniqueStamp()}-${++seq}`;
   return { pageToken: `EAAG-page-token-${n}-ABCDEFGHIJKLMNOP`, appSecret: `appsecret${n}abcdef0123456789`, verifyToken: `verify-token-${n}-abc` };
 };
-const uniquePageId = () => `${Date.now()}${String(++seq).padStart(3, '0')}`;
+const uniquePageId = () => `${uniqueStampDigits()}`;
 
 interface Chan {
   id: string;
@@ -101,7 +102,7 @@ function body(pageId: string, events: { psid?: string; text?: string; mid?: stri
             sender: { id: e.psid ?? '5550001' },
             recipient: { id: pageId },
             timestamp: e.ts ?? Date.now(),
-            message: { mid: e.mid ?? `m_${Date.now()}_${++midSeq}`, ...(e.text !== undefined ? { text: e.text } : {}), ...(e.echo ? { is_echo: true } : {}), ...(e.attachments ? { attachments: e.attachments } : {}) },
+            message: { mid: e.mid ?? `m_${uniqueStamp()}_${++midSeq}`, ...(e.text !== undefined ? { text: e.text } : {}), ...(e.echo ? { is_echo: true } : {}), ...(e.attachments ? { attachments: e.attachments } : {}) },
           })),
         },
       ],
@@ -232,7 +233,7 @@ describe('T-654 S1 the inbox: stores, the 24-hour window, sending', () => {
     const convB = await inbound(w, b, 'hi B');
     const run = runnerFor(w.orgId);
     // the manager of store A only
-    const mine = await asOrg(w.orgId, (tx) => listInbox(tx, w.manager));
+    const mine = await asOrg(w.orgId, (tx) => listInbox(tx, w.manager)).then((p) => p.rows);
     expect(mine.map((r) => r.id)).toEqual([convA]);
     await expect(asOrg(w.orgId, (tx) => getConversationView(tx, w.manager, convB))).rejects.toBeInstanceOf(AuthorizationError);
     const sneaky = fakeGraph({ status: 200, body: { message_id: 'x' } });
@@ -242,8 +243,8 @@ describe('T-654 S1 the inbox: stores, the 24-hour window, sending', () => {
     await expect(asOrg(w.orgId, (tx) => setConversationDone(tx, w.manager, { conversationId: convB, done: true }))).rejects.toBeInstanceOf(AuthorizationError);
     await expect(asOrg(w.orgId, (tx) => discardDraft(tx, w.manager, { conversationId: convB }))).rejects.toBeInstanceOf(AuthorizationError);
     // a manager of both stores sees both; staff with no grant sees none and is refused
-    expect((await asOrg(w.orgId, (tx) => listInbox(tx, w.managerBoth))).map((r) => r.id).sort()).toEqual([convA, convB].sort());
-    expect(await asOrg(w.orgId, (tx) => listInbox(tx, w.staff))).toEqual([]);
+    expect((await asOrg(w.orgId, (tx) => listInbox(tx, w.managerBoth))).rows.map((r) => r.id).sort()).toEqual([convA, convB].sort());
+    expect((await asOrg(w.orgId, (tx) => listInbox(tx, w.staff))).rows).toEqual([]);
     await expect(asOrg(w.orgId, (tx) => getConversationView(tx, w.staff, convA))).rejects.toBeInstanceOf(AuthorizationError);
     // another ORGANISATION's person
     await expect(asOrg(w.other.orgId, (tx) => getConversationView(tx, w.other.manager, convA))).rejects.toBeInstanceOf(RefusalError);
@@ -307,7 +308,7 @@ describe('T-654 S1 the inbox: stores, the 24-hour window, sending', () => {
     const conv = await inbound(w, c, 'hello');
     const listed = await asOrg(w.orgId, (tx) => listSocialChannels(tx, w.admin));
     const view = await asOrg(w.orgId, (tx) => getConversationView(tx, w.manager, conv));
-    const inbox = await asOrg(w.orgId, (tx) => listInbox(tx, w.manager));
+    const inbox = await asOrg(w.orgId, (tx) => listInbox(tx, w.manager)).then((p) => p.rows);
     const channel = await asOrg(w.orgId, (tx) => socialRepo.getChannel(tx, w.orgId, c.id));
     const dump = JSON.stringify({ listed, view, inbox, channel });
     for (const secret of Object.values(c.secrets)) expect(dump).not.toContain(secret);

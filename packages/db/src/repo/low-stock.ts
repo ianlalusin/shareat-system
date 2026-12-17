@@ -6,6 +6,7 @@
  * from a real one, so the person reading it cannot tell whether to act.
  */
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { LIST_PAGE_SIZE, clampPage, searchCondition, type Paged } from './list-search';
 import { items } from '../../schema/items';
 import { storeItemThresholds, tradeOrderMessages } from '../../schema/item-thresholds';
 import { stockMovements } from '../../schema/stock-ledger';
@@ -351,6 +352,15 @@ export interface BranchOrderRow {
   readonly messageCount: number;
 }
 
+export interface BranchOrdersPageFilter {
+  /** order_date range, YYYY-MM-DD, both ends included. */
+  from?: string;
+  to?: string;
+  /** The search box: every word is in the commissary's or the branch's store name. */
+  q?: string;
+  page?: number;
+}
+
 /**
  * Every INTERNAL order either side of this store is on.
  *
@@ -358,7 +368,28 @@ export interface BranchOrderRow {
  * branch sees what is coming. ⚠️ Two screens showing "my orders" from opposite ends is how the two
  * sides end up disagreeing about what was sent.
  */
-export async function branchOrders(tx: Tx, orgId: string, storeId: string): Promise<BranchOrderRow[]> {
+/**
+ * T-737 S4: one page (50) of this store's internal orders, newest first, in the database (it was the newest 100, silently). The date range
+ * uses trade_orders_org_store_date_idx (the commissary side) and trade_orders_org_branch_date_idx (0344, the branch side).
+ */
+export async function branchOrdersPage(tx: Tx, orgId: string, storeId: string, f: BranchOrdersPageFilter = {}): Promise<Paged<BranchOrderRow>> {
+  const search = searchCondition(f.q ?? '', [sql`lower(cs.name)`, sql`lower(bs.name)`]);
+  // Open work (not yet received) never hides behind the date range; received / void orders keep it.
+  const dated = f.from || f.to ? sql.join([f.from ? sql`o.order_date >= ${f.from}::date` : sql`true`, f.to ? sql`o.order_date <= ${f.to}::date` : sql`true`], sql` and `) : null;
+  const where = sql`o.org_id = ${orgId}
+      and o.requested_by_store_id is not null
+      and (o.store_id = ${storeId} or o.requested_by_store_id = ${storeId})
+      ${dated ? sql`and (o.status in ('draft', 'confirmed', 'dispatched') or (${dated}))` : sql``}
+      ${search ? sql`and ${search}` : sql``}`;
+  const counted = (await tx.execute(sql`
+    select count(*)::int as n
+    from trade_orders o
+    join stores cs on cs.id = o.store_id
+    left join stores bs on bs.id = o.requested_by_store_id
+    where ${where}
+  `)) as unknown as { n: number }[];
+  const total = Number(counted[0]?.n ?? 0);
+  const page = clampPage(f.page ?? 1, total);
   const rows = (await tx.execute(sql`
     select o.id,
            o.order_date::text                                as "orderDate",
@@ -377,13 +408,11 @@ export async function branchOrders(tx: Tx, orgId: string, storeId: string): Prom
     from trade_orders o
     join stores cs on cs.id = o.store_id
     left join stores bs on bs.id = o.requested_by_store_id
-    where o.org_id = ${orgId}
-      and o.requested_by_store_id is not null
-      and (o.store_id = ${storeId} or o.requested_by_store_id = ${storeId})
-    order by o.order_date desc, o.created_at desc
-    limit 100
+    where ${where}
+    order by o.order_date desc, o.created_at desc, o.id desc
+    limit ${LIST_PAGE_SIZE} offset ${(page - 1) * LIST_PAGE_SIZE}
   `)) as unknown as BranchOrderRow[];
-  return rows;
+  return { rows, total, page, pageSize: LIST_PAGE_SIZE };
 }
 
 export interface BranchOrderDetail {
@@ -458,13 +487,16 @@ export interface DiscrepancyListRow {
   readonly direction: 'short' | 'over';
 }
 
-export async function discrepancyList(
-  tx: Tx,
-  orgId: string,
-  storeId: string,
-  includeResolved: boolean,
-): Promise<DiscrepancyListRow[]> {
-  const rows = (await tx.execute(sql`
+export interface DiscrepancyListFilter {
+  /** Also return the resolved ones, one page of them (50), newest first. */
+  includeResolved?: boolean;
+  /** Raised-at range of the RESOLVED ones, as instants: `fromAt` included, `toAt` excluded. Open ones are never filtered. */
+  fromAt?: Date;
+  toAt?: Date;
+  page?: number;
+}
+
+const DISCREPANCY_SELECT = sql`
     select d.id, d.direction, d.status, d.disposition, d.quantity::text, d.value::text,
            d.deferred_to::text as "deferredTo", d.note,
            i.name as "itemName", l.unit,
@@ -474,13 +506,36 @@ export async function discrepancyList(
     join trade_order_lines l on l.id = d.order_line_id
     join items i on i.id = l.item_id
     join trade_orders o on o.id = d.order_id
-    left join stores bs on bs.id = o.requested_by_store_id
-    where d.org_id = ${orgId} and d.store_id = ${storeId}
-      ${includeResolved ? sql`` : sql`and d.status <> 'resolved'`}
-    order by d.created_at desc
-    limit 200
+    left join stores bs on bs.id = o.requested_by_store_id`;
+
+/**
+ * T-737 S4: a store's transit discrepancies. `open` = every unresolved one, never hidden or capped (they block opening a sales day, and
+ * trade_discrepancies_blocking_idx serves them); `resolved` = one page (50) of the finished ones inside a raised-at range
+ * (trade_discrepancies_store_created_idx, 0345), only when asked for. The old silent `limit 200` is gone.
+ */
+export async function discrepancyList(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+  f: DiscrepancyListFilter = {},
+): Promise<{ open: DiscrepancyListRow[]; resolved: Paged<DiscrepancyListRow> }> {
+  const open = (await tx.execute(sql`${DISCREPANCY_SELECT}
+    where d.org_id = ${orgId} and d.store_id = ${storeId} and d.status <> 'resolved'
+    order by d.created_at desc, d.id desc
   `)) as unknown as DiscrepancyListRow[];
-  return rows;
+  if (!f.includeResolved) return { open, resolved: { rows: [], total: 0, page: 1, pageSize: LIST_PAGE_SIZE } };
+  const where = sql`d.org_id = ${orgId} and d.store_id = ${storeId} and d.status = 'resolved'
+      ${f.fromAt ? sql`and d.created_at >= ${f.fromAt.toISOString()}::timestamptz` : sql``}
+      ${f.toAt ? sql`and d.created_at < ${f.toAt.toISOString()}::timestamptz` : sql``}`;
+  const [c] = (await tx.execute(sql`select count(*)::int as n from trade_discrepancies d where ${where}`)) as unknown as { n: number }[];
+  const total = Number(c?.n ?? 0);
+  const page = clampPage(f.page ?? 1, total);
+  const rows = (await tx.execute(sql`${DISCREPANCY_SELECT}
+    where ${where}
+    order by d.created_at desc, d.id desc
+    limit ${LIST_PAGE_SIZE} offset ${(page - 1) * LIST_PAGE_SIZE}
+  `)) as unknown as DiscrepancyListRow[];
+  return { open, resolved: { rows, total, page, pageSize: LIST_PAGE_SIZE } };
 }
 
 // ---- the branch's own recount list (T-374 S6 / DEF-574) -----------------------------------------

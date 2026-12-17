@@ -2,79 +2,73 @@
 
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import { IconButton } from '@/components/ui';
 import { useCustomerData, useSession } from '@/data/provider';
 import type { PromoBanner } from '@/data/types';
 
-const SEEN_KEY = 'shareat-banner-seen:';
+const CLOSED_KEY = 'shareat-banner-closed:';
 
-/** True once this table session has been shown its banner (sessionStorage: it dies with the tab, so the next table starts fresh). */
-function alreadySeen(sessionId: string): boolean {
+/** True once this table session has closed its banner (sessionStorage: it dies with the tab, so the next table starts fresh). */
+function alreadyClosed(sessionId: string): boolean {
   try {
-    return window.sessionStorage.getItem(SEEN_KEY + sessionId) === '1';
+    return window.sessionStorage.getItem(CLOSED_KEY + sessionId) === '1';
   } catch {
     return false;
   }
 }
-function markSeen(sessionId: string): void {
+function markClosed(sessionId: string): void {
   try {
-    window.sessionStorage.setItem(SEEN_KEY + sessionId, '1');
+    window.sessionStorage.setItem(CLOSED_KEY + sessionId, '1');
   } catch {
-    // private mode: the banner may show again on a reload, which is harmless
+    // private mode: the banner may come back on a reload, which is harmless
   }
 }
 
 /**
- * T-727 rule 5 (v1 FlashAdBadge): the first active promo banner of the store, shown ONCE per table session as a dismissible overlay. No banner, or a failed read, shows nothing.
- * Motion (customer-facing rule): a 200 ms fade and a small scale-up on transform and opacity only; with prefers-reduced-motion the overlay simply appears.
+ * T-727 rule 5 + T-738 rule 6 - the store's first active promo banner, as a gold card at the top of the menu. The X closes it for the rest of the table session (session only; the next visit
+ * shows it again). No banner, or a failed read, shows nothing. The picture is the store's own (a short-lived signed link); a banner set to open a link opens it in a new tab.
+ * Motion: the shared 160 ms rise-in; with prefers-reduced-motion it simply appears.
  */
-export function PromoBannerOverlay() {
+export function PromoBannerCard() {
   const data = useCustomerData();
   const { session } = useSession();
   const sessionId = session?.sessionId ?? null;
   const [banner, setBanner] = useState<PromoBanner | null>(null);
-  const [entered, setEntered] = useState(false);
 
   useEffect(() => {
-    if (!sessionId || alreadySeen(sessionId)) return;
+    if (!sessionId || alreadyClosed(sessionId)) return;
     let alive = true;
     void data.getBanners(sessionId).then((r) => {
-      if (!alive || !r.ok || r.value.length === 0) return;
-      markSeen(sessionId);
-      setBanner(r.value[0] ?? null);
+      if (alive && r.ok && r.value.length > 0) setBanner(r.value[0] ?? null);
     });
     return () => {
       alive = false;
     };
   }, [data, sessionId]);
 
-  useEffect(() => {
-    if (!banner) return;
-    const id = window.requestAnimationFrame(() => setEntered(true));
-    return () => window.cancelAnimationFrame(id);
-  }, [banner]);
-
-  if (!banner) return null;
-  const close = () => setBanner(null);
+  if (!banner || !sessionId) return null;
+  const close = () => {
+    markClosed(sessionId);
+    setBanner(null);
+  };
   const picture = (
     // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link from the server; next/image cannot optimise it
-    <img src={banner.imageUrl} alt="Promotion" className="max-h-[70vh] w-full rounded-xl object-contain" />
+    <img src={banner.imageUrl} alt="Promotion" className="max-h-24 w-full rounded-xl object-cover" />
   );
   return (
-    <div role="dialog" aria-modal="true" aria-label="Promotion" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className={`relative w-full max-w-sm transition duration-200 ease-out motion-reduce:transition-none ${entered ? 'scale-100 opacity-100' : 'scale-95 opacity-0'}`}>
-        <button type="button" aria-label="Close" onClick={close} className="absolute -top-3 -right-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-card text-foreground shadow">
-          <X className="h-5 w-5" />
-        </button>
+    <div className="motion-item mt-2 flex items-center gap-2 rounded-2xl bg-gold p-2 pl-4 text-foreground" role="region" aria-label="Promotion">
+      <div className="min-w-0 flex-1">
         {banner.clickBehavior === 'link' && banner.linkUrl ? (
-          <a href={banner.linkUrl} target="_blank" rel="noopener noreferrer" onClick={close} className="block">
+          <a href={banner.linkUrl} target="_blank" rel="noopener noreferrer" className="block">
             {picture}
           </a>
         ) : (
-          <button type="button" onClick={close} className="block w-full">
-            {picture}
-          </button>
+          picture
         )}
       </div>
+      <IconButton aria-label="Close banner" title="Close banner" onClick={close}>
+        <X className="h-5 w-5" aria-hidden="true" />
+      </IconButton>
     </div>
   );
 }

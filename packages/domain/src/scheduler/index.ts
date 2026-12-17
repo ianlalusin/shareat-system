@@ -44,10 +44,11 @@ import { evaluateDayStartForOrg } from '../stock/auto-sold-out';
 import { classifyHoles } from '../fiscal-periods';
 
 import { money, toBusinessDate } from '@shareat/core';
+import { errorFields, logger } from '@shareat/core/logger';
 import { sql } from 'drizzle-orm';
 import { sweepStore } from '../attendance/sweep';
 import { createPhotoLedger } from '../attendance/face-clock';
-import { drainOutbox, ingestEvents, type IngestReport, type InboxDriver, type MirrorDriver } from '../sync';
+import { drainOutbox, ingestEvents, quarantineTransientExhausted, TRANSIENT_EXHAUSTED, TRANSIENT_PASS_LIMIT, type IngestReport, type InboxDriver, type MirrorDriver } from '../sync';
 import { recordFindingObservations } from '../findings';
 import { dailyReviewDay, isReviewDay, storeDailyReview } from '../daily-review';
 import { hasGap, raiseShortageDiscrepancies, reconcileInterEntity } from '../trade/inter-entity-reconcile';
@@ -472,9 +473,9 @@ export async function runFirestoreRelay(
 
   outcomes.push(...(await runInboxRelayJobs(orgs, period, trigger, drivers.inbox, limit)));
 
-  // ⚠️ Adjudication failures do NOT flip this. They are an expected, benign outcome (a replayed
-  // old punch landing on a day payroll already closed) — visible on the outcome, but not the
-  // thing a cron mailer should page anyone about. Only a genuine ingest/publish failure does.
+  // ⚠️ A FROZEN-day adjudication refusal does NOT flip this: it is an expected, benign outcome (a replayed
+  // old punch landing on a day payroll already closed). Any other adjudication fault is added to the run's
+  // failures (`adjudicationRunFailures`, T-663 S-04) and does flip it.
   return { outcomes, hadFailures: outcomes.some((o) => o.failed > 0 || o.error) };
 }
 
@@ -498,6 +499,11 @@ async function runMirrorPublishJob(
       subjectName: org.name,
       reason: `An outbox row failed to publish (see mirror_outbox.last_error) — failure ${i + 1} of ${report.failed}.`,
     }));
+
+    // T-663 S-05: rows past their attempt cap are not claimed again, so they would vanish from `report.failed` and the job would read green over a stuck queue. One failure line each, every run, until fixed.
+    for (let i = 0; i < report.exhausted; i++) {
+      failures.push({ subjectId: org.id, subjectName: org.name, reason: `An outbox row is out of publish attempts and is no longer retried (see mirror_outbox.last_error) — ${i + 1} of ${report.exhausted}.` });
+    }
 
     return { posted: report.published, skipped: report.skipped, failures };
   });
@@ -556,6 +562,8 @@ async function runInboxRelayJobs(
   }
 
   const outcomes: JobOutcome[] = [];
+  // T-663 C2: a document a temporary fault stopped is counted ONCE per run, however many rounds below read it again.
+  const transientSeen = new Set<string>();
   // T-659 S4 fix pass: the read window is `limit` unordered documents. When a FULL window was drained and something in it was DECIDED (stamped: a stale deferred face event is now
   // quarantined, so it counts), read again, up to MAX_RELAY_PASSES rounds in all, so a pile of stale deferred documents cannot keep a normal punch out of this run. A later round opens a run row
   // only for an org that has documents in it.
@@ -587,7 +595,7 @@ async function runInboxRelayJobs(
     for (const org of orgs) {
       const docs = byOrg.get(org.id) ?? [];
       if (round > 0 && docs.length === 0) continue;
-      outcomes.push(await runInboxRelayForOrg(org, period, trigger, driver, docs, counter));
+      outcomes.push(await runInboxRelayForOrg(org, period, trigger, driver, docs, counter, transientSeen));
     }
 
     if (events.length < limit || counter.stamped === 0) break;
@@ -617,11 +625,12 @@ async function failedInboxRun(
 const MAX_RELAY_PASSES = 5;
 
 /** One ingest + stamp over a batch of one org's inbox documents. `stamped` is how many were decided (and so will not be read again). */
-async function relayPass(
+export async function relayPass(
   org: { id: string },
   driver: InboxDriver,
   events: InboxDoc[],
-): Promise<{ report: IngestReport; stamped: number }> {
+  transientSeen: Set<string> = new Set(),
+): Promise<{ report: IngestReport; stamped: number; transientLeft: TransientLeft[]; exhausted: number }> {
   const photoLedger = createPhotoLedger();
   let report: IngestReport;
   try {
@@ -632,6 +641,8 @@ async function relayPass(
   }
   await photoLedger.commit();
   let stamped = 0;
+  let exhausted = 0;
+  const transientLeft: TransientLeft[] = [];
   // §3 step 5: EVERY event handed to `ingestEvents` gets exactly one outcome — ingested,
   // already-processed, quarantined, or discarded (T-182 invariant 4) — so every one of them is
   // "decided" and is stamped here. Only the unresolved-org group above (never reaching this
@@ -648,6 +659,27 @@ async function relayPass(
     const clientPunchId = eventClientPunchId(doc);
     // T-659 S4 (M6): a face event deferred (a throttle pause, or no key yet to open it) is NOT decided: it stays unprocessed and is read again on the next run.
     if (clientPunchId && report.deferred[clientPunchId] !== undefined) continue;
+    // T-663 S-01 / C2: a transient database fault decided nothing: the event is read again on the next run, but only TRANSIENT_PASS_LIMIT times. The count rides on the inbox document.
+    if (clientPunchId && report.transient[clientPunchId] !== undefined) {
+      // Already counted earlier in THIS run (a later round re-read it): leave it, without a second pass or a second failure line.
+      if (transientSeen.has(doc.docId)) continue;
+      transientSeen.add(doc.docId);
+      const reason = report.transient[clientPunchId]!;
+      const passes = transientPassesOf(doc) + 1;
+      if (passes < TRANSIENT_PASS_LIMIT) {
+        // T-663 C2: writing the count back must not abort this org's pass (the document may have been scrubbed meanwhile): log it and go on; the event is still left for the next run.
+        try {
+          await driver.noteTransient?.({ docId: doc.docId, attempts: passes });
+        } catch (err) {
+          logger.error({ ...errorFields(err), docId: doc.docId }, 'inbox relay: could not write the transient count back; the event is still left for the next run');
+        }
+        transientLeft.push({ clientPunchId, passes, reason });
+        continue;
+      }
+      // Out of passes: quarantine it so a person sees it, then stamp it decided like any other quarantined event (falls through below).
+      await withOrgPrincipal(org.id, (tx) => quarantineTransientExhausted(tx, doc.data, clientPunchId, passes, reason));
+      exhausted++;
+    }
     const punchId = (clientPunchId && report.processed[clientPunchId]) || null;
     // T-659 S4 (H2): the only thing written back about a face punch is the word "recorded". The verdict never goes into a Firestore document.
     const faceRecorded = punchId !== null && (doc.data as { method?: unknown } | null)?.method === 'face';
@@ -655,7 +687,31 @@ async function relayPass(
     stamped++;
   }
 
-  return { report, stamped };
+  return { report, stamped, transientLeft, exhausted };
+}
+
+/** T-663 C2: one event a temporary fault stopped this run, and how many runs in a row it has now been stopped. */
+export interface TransientLeft {
+  clientPunchId: string;
+  passes: number;
+  reason: string;
+}
+
+/** The runs in a row a document has been stopped by a temporary fault (written back by the driver's `noteTransient`). */
+export function transientPassesOf(doc: { data: unknown }): number {
+  const n = (doc.data as { relayTransientAttempts?: unknown } | null)?.relayTransientAttempts;
+  return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0;
+}
+
+/** T-663 C2: the run failures for events still waiting on a temporary fault, and for those that ran out of passes. A non-empty list turns the run amber (`partial`), never green. */
+export function transientRunFailures(org: { id: string; name: string }, left: TransientLeft[], exhausted: number): SchedulerFailure[] {
+  const out: SchedulerFailure[] = left.map((t) => ({
+    subjectId: org.id,
+    subjectName: org.name,
+    reason: `transient: event ${t.clientPunchId} left for the next run (pass ${t.passes} of ${TRANSIENT_PASS_LIMIT}): ${t.reason}`,
+  }));
+  for (let i = 0; i < exhausted; i++) out.push({ subjectId: org.id, subjectName: org.name, reason: `quarantined: ${TRANSIENT_EXHAUSTED}` });
+  return out;
 }
 
 async function runInboxRelayForOrg(
@@ -665,9 +721,10 @@ async function runInboxRelayForOrg(
   driver: InboxDriver,
   events: InboxDoc[],
   counter: { stamped: number },
+  transientSeen?: Set<string>,
 ): Promise<JobOutcome> {
   return runJobForOrg(org, 'inbox_relay', period, trigger, async () => {
-    const { report, stamped } = await relayPass(org, driver, events);
+    const { report, stamped, transientLeft, exhausted } = await relayPass(org, driver, events, transientSeen);
     counter.stamped += stamped;
 
     // ⚠️ Same shape as `mirror_publish` above: `finishRun` derives `failed_count` from
@@ -679,6 +736,10 @@ async function runInboxRelayForOrg(
         failures.push({ subjectId: org.id, subjectName: org.name, reason: `quarantined: ${reason}` });
       }
     }
+    // T-663 S-04: a frozen-day refusal stays quiet; any other recompute fault is a failure of the run, so the lane health shows it.
+    failures.push(...adjudicationRunFailures(org, report.adjudicationFailures));
+    // T-663 C2: transient faults still waiting (or out of passes) are counted in the outcome, so the job is amber while any remain.
+    failures.push(...transientRunFailures(org, transientLeft, exhausted));
 
     return {
       posted: report.ingested,
@@ -687,6 +748,16 @@ async function runInboxRelayForOrg(
       adjudicationFailures: report.adjudicationFailures.length ? report.adjudicationFailures : undefined,
     };
   });
+}
+
+/** T-663 S-04: the unexpected (not frozen-day) adjudication failures, as run failures. Frozen-day refusals are left out on purpose. */
+export function adjudicationRunFailures(
+  org: { id: string; name: string },
+  list: { clientPunchId: string; detail: string; kind?: 'frozen' | 'unexpected' }[],
+): SchedulerFailure[] {
+  return list
+    .filter((f) => f.kind === 'unexpected')
+    .map((f) => ({ subjectId: org.id, subjectName: org.name, reason: `day recompute failed after punch ${f.clientPunchId} was saved: ${f.detail}` }));
 }
 
 // =====================================================================================

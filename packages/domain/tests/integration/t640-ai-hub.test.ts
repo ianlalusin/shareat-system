@@ -22,10 +22,11 @@ import { APP_ROLE, aiHubRepo, closeDb, transaction, RefusalError, type Tx } from
 import { AuthorizationError, SUPER_ADMIN_ONLY_CAPABILITIES, type Actor } from '@shareat/auth';
 import { activateAiModel, deactivateAiModel, getAiHubView, moveAiModel, removeProviderKey, saveAiSettings, saveProviderKey, setAiModelOrder, setAiStoreSwitch, testAiModel, type TxRunner } from '@shareat/domain';
 import { AI_DEFAULTS } from '../../src/ai/shared';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 6 });
 let seq = 0;
-const uniq = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uniq = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 afterAll(async () => {
   await closeDb();
   await sql.end({ timeout: 5 });

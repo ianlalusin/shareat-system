@@ -20,6 +20,7 @@ import { withOrgPrincipal } from '@shareat/db';
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import { franchiseWorld, sql, type FranchiseWorld } from '../../../db/tests/integration/_fixtures/t398-s6-franchise';
 import { createCustomer } from '../../src/customers';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 afterAll(async () => {
   await sql.end({ timeout: 5 });
@@ -30,7 +31,7 @@ const W = (): Promise<FranchiseWorld> => franchiseWorld();
 const actor = (orgId: string, personId: string): Actor => ({ orgId, personId });
 const sentenceOf = (e: unknown): string => String((e as { userMessage?: string }).userMessage ?? (e as Error).message);
 let seq = 0;
-const nm = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const nm = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function customerCount(orgId: string): Promise<number> {
   return (await sql<{ n: number }[]>`select count(*)::int n from customers where org_id = ${orgId}`)[0]!.n;

@@ -309,8 +309,8 @@ function FindingGroup({
                       placeholder="Why is this acceptable for now?"
                       className="w-full min-w-0 flex-1 basis-48"
                     />
-                    <SubmitButton variant="secondary">
-                      Accept for now
+                    <SubmitButton icon={null} title="Accept for now" aria-label="Accept for now" variant="secondary">
+                      Accept
                     </SubmitButton>
                   </form>
                 ) : (
@@ -389,8 +389,8 @@ function MissingPeriodsSection({
                       <Field label="Reason" rule={FINDINGS_MISSING_PERIOD_RULES.reason} className="w-full flex-1 basis-48">
                         <Input {...nativeAttrs(FINDINGS_MISSING_PERIOD_RULES.reason)} placeholder="Why is this being created now?" className="w-full min-w-0" />
                       </Field>
-                      <SubmitButton variant="secondary" icon={null}>
-                        Create the missing month
+                      <SubmitButton title="Create month (the missing month)" aria-label="Create month (the missing month)" variant="secondary" icon={null}>
+                        Create month
                       </SubmitButton>
                     </CheckedForm>
                   ) : (

@@ -131,8 +131,8 @@ export default async function ProductionRecordPage({
               {!record.confirmedAt && record.performedByPersonId !== actor.personId && (
                 <form action={confirmSlicingAction}>
                   <input type="hidden" name="recordId" value={record.id} />
-                  <SubmitButton variant="primary">
-                    Confirm this slicing
+                  <SubmitButton title="Confirm this slicing" aria-label="Confirm this slicing" variant="primary">
+                    Confirm
                   </SubmitButton>
                 </form>
               )}
@@ -142,8 +142,8 @@ export default async function ProductionRecordPage({
               {record.confirmedAt && (
                 <form action={unconfirmSlicingAction}>
                   <input type="hidden" name="recordId" value={record.id} />
-                  <SubmitButton variant="secondary">
-                    Take back confirmation
+                  <SubmitButton icon={null} title="Take back confirmation" aria-label="Take back confirmation" variant="secondary">
+                    Take back
                   </SubmitButton>
                 </form>
               )}

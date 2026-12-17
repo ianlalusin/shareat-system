@@ -466,6 +466,15 @@ const PINNED: PinnedKind[] = [
     expectedHopsFromEntry: 1,
     expectedPathFromEntry: [],
   },
+  {
+    // T-735 S1: the 02:30 Manila v1 drift check. Its own file; the entry calls `runJobForOrg` directly.
+    kind: 'replay_drift_check',
+    entry: 'v1DriftSweep',
+    file: 'packages/domain/src/replay/v1-drift-job.ts',
+    walkFrom: 'v1DriftSweep',
+    expectedHopsFromEntry: 1,
+    expectedPathFromEntry: [],
+  },
 ];
 
 describe('Pass B — every registered SCHEDULER_JOBS kind reaches runJobForOrg, in the REAL repo', () => {
@@ -499,7 +508,7 @@ describe('Pass B — every registered SCHEDULER_JOBS kind reaches runJobForOrg, 
     expect(unreached).toEqual([]); // every one of the 15 must be reached — no exemptions exist
 
     const reachedCount = results.filter((r) => r.reached).length;
-    expect(reachedCount).toBe(16); // T-717 S1: 15 -> 16 (daily_review); T-685: 16 -> 15 (usage_auto_post retired); 16/16 since T-673 S2's sold_out_day_start; 15/15 since T-398 S5e's inter_entity_reconcile; 14/14 since T-472 S2's pos_receipt_bridge; was 10/10 (system32-85); 11/11 since T-276's fiscal_period_seed; 12/12 since T-401 S6's usage_auto_post; 13/13 since T-396 S1's pos_day_import
+    expect(reachedCount).toBe(17); // T-735 S1: 16 -> 17 (replay_drift_check); T-717 S1: 15 -> 16 (daily_review); T-685: 16 -> 15 (usage_auto_post retired); 16/16 since T-673 S2's sold_out_day_start; 15/15 since T-398 S5e's inter_entity_reconcile; 14/14 since T-472 S2's pos_receipt_bridge; was 10/10 (system32-85); 11/11 since T-276's fiscal_period_seed; 12/12 since T-401 S6's usage_auto_post; 13/13 since T-396 S1's pos_day_import
   });
 
   it('⭐ PINNED kinds are exactly SCHEDULER_JOBS, sorted — a new job updates PINNED too, not just KNOWN_JOB_NAMES', () => {

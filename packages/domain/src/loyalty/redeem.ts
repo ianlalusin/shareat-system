@@ -8,8 +8,9 @@
  * `applyRedemptionCode` returns the discount in centavos; putting it on the bill as a bill-level discount line is the POS slice (S4).
  */
 import { authorize, type Actor } from '@shareat/auth';
-import { auditLogRepo, loyaltyRepo, type Tx } from '@shareat/db';
+import { auditLogRepo, loyaltyRepo, posV2Repo, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
+import { loadLiveLines } from '../pos/shared';
 import { cleanLoyaltyCode, LOYALTY_CODE_SHAPE, maskPhone, newLoyaltyCode, normalizePhone, rewardDiscountCentavos, VOUCHER_CODE_SHAPE_LIKE } from './codes';
 import { LOYALTY_SENTENCES as S } from './refusal';
 import { requireCurrentSession, requirePasswordSet } from './members';
@@ -29,6 +30,15 @@ async function requireOn(tx: Tx, orgId: string, storeId: string): Promise<void> 
 
 async function requireOpenTable(tx: Tx, orgId: string, storeId: string, sessionId: string): Promise<void> {
   if (!(await loyaltyRepo.openSessionOfStore(tx, orgId, storeId, sessionId))) throw refuse('loyalty: table not open', S.TABLE_NOT_OPEN);
+}
+
+/**
+ * Audit C1: the table's row is locked FIRST by everything that changes what is on a bill (link, apply, remove) - the same lock `completeSale` and `voidUnpaidSession` take, in the same
+ * order (table, then member, then code). So a sale never prices one set of codes and settles another, and nothing is applied to a table that was paid or voided in between. The status is read AFTER the lock.
+ */
+export async function lockOpenTable(tx: Tx, orgId: string, storeId: string, sessionId: string): Promise<void> {
+  const s = await posV2Repo.lockSession(tx, orgId, storeId, sessionId);
+  if (!s || s.status !== 'open') throw refuse('loyalty: table not open', S.TABLE_NOT_OPEN);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -64,7 +74,10 @@ export async function lookupMembersForCashier(tx: Tx, actor: Actor, input: { sto
 
 async function link(tx: Tx, orgId: string, o: { storeId: string; sessionId: string; memberId: string; linkedBy: 'diner' | 'cashier'; person: string | null; auditActor: string }): Promise<void> {
   await requireOn(tx, orgId, o.storeId);
-  await requireOpenTable(tx, orgId, o.storeId, o.sessionId);
+  // The cashier's link takes the table lock (audit C1). The diner's database role may not lock a table row (it has no UPDATE on table_sessions), so it only checks the table is open: a card linked
+  // at that moment changes who EARNS, never the price or the points spent, which are fixed by the apply (locked) and by the sale's own read.
+  if (o.linkedBy === 'cashier') await lockOpenTable(tx, orgId, o.storeId, o.sessionId);
+  else await requireOpenTable(tx, orgId, o.storeId, o.sessionId);
   const m = await loyaltyRepo.getMember(tx, orgId, o.memberId);
   if (!m) throw refuse('loyalty: link a missing member', S.NO_MEMBER);
   if (m.status === 'deleted') throw refuse('loyalty: link a deleted member', S.MEMBER_GONE);
@@ -191,7 +204,9 @@ export async function applyRedemptionCode(tx: Tx, actor: Actor, input: { storeId
   if (!LOYALTY_CODE_SHAPE.test(code)) throw refuse('loyalty: wrong shape', VOUCHER_CODE_SHAPE_LIKE.test(code) ? S.IS_VOUCHER : S.UNKNOWN);
   if (!Number.isInteger(input.remainingCentavos) || input.remainingCentavos < 0) throw refuse('loyalty: bad remaining amount', 'The bill amount is not valid.');
   await requireOn(tx, actor.orgId, storeId);
-  await requireOpenTable(tx, actor.orgId, storeId, sessionId);
+  await lockOpenTable(tx, actor.orgId, storeId, sessionId);
+  // Ian, 16 Dec: a reward never goes on a bill that carries a senior or PWD discount (checked under the table lock, so a discount added at the same moment queues behind it).
+  if ((await loadLiveLines(tx, actor.orgId, storeId, sessionId)).some((l) => l.discounts.some((d) => d.kind === 'senior' || d.kind === 'pwd'))) throw refuse('loyalty: reward on a senior/PWD bill', S.REWARD_ON_SENIOR_BILL);
 
   const r = await loyaltyRepo.findByCodeForUpdate(tx, actor.orgId, code);
   if (!r) throw refuse('loyalty: unknown code', S.UNKNOWN);

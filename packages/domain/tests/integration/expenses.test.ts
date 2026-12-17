@@ -57,12 +57,13 @@ import { AuthorizationError, type Actor } from '@shareat/auth';
 import { approveExpense, createExpense, deleteExpenseDraft, editExpense, voidExpense, routeExpense, recordInvoice, verifyInvoice, setTillFloat, payReimbursement } from '@shareat/domain';
 import { reimbursablePayableOf, markExpenseVoided } from '../../../db/src/repo/expenses';
 import { grantEverydayPositionAccess } from './_fixtures/staff-everyday-access';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 
 let seq = 0;
 function uid(prefix: string): string {
-  return `${prefix}-${Date.now()}-${++seq}`;
+  return `${prefix}-${uniqueStamp()}-${++seq}`;
 }
 
 // ---------------------------------------------------------------------------------------

@@ -191,6 +191,16 @@ describe('X-reading (R6): the open window, the day is NOT closed', () => {
   });
 });
 
+describe('T-734 audit - the loyalty rewards line makes the paper add up', () => {
+  it('prints LOYALTY REWARDS after TOTAL DISCOUNTS only when there are some [kills: a slip whose gross is short of its lines]', () => {
+    const lines = formatter('formatXSlip')({ ...base(), loyaltyDiscount: money('50.00'), grossTotal: money('2846.71') }, L48);
+    const at = lines.findIndex((l) => l.startsWith('LOYALTY REWARDS'));
+    expect(at).toBeGreaterThan(lines.findIndex((l) => l.startsWith('TOTAL DISCOUNTS')));
+    expect(lines[at]).toMatch(/-50\.00$/);
+    expect(formatter('formatXSlip')({ ...base(), loyaltyDiscount: money('0.00') }, L48).join(chr(10))).not.toContain('LOYALTY REWARDS');
+  });
+});
+
 describe('Z-reading (R6): the closed window', () => {
   it('32 columns: the exact lines (Z-0001, spans two dates, printed by and approved by)', () => {
     expect(formatter('formatZSlip')(zView(), L32)).toEqual(Z_32);

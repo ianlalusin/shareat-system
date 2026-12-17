@@ -38,6 +38,7 @@ import {
 import { CHART_OF_ACCOUNTS } from '../../../db/seed/chart-of-accounts';
 import { EXPENSE_CATEGORY_SEED } from '../../../db/seed/expense-categories';
 import { bootstrapOrganization, createFirstAdmin, createOrganization } from '../../src/organizations';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 const url = process.env.TEST_DATABASE_URL;
@@ -45,7 +46,7 @@ if (!url) throw new Error('TEST_DATABASE_URL is not set. See .env.example.');
 const sql = postgres(url, { max: 3 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 /** ⚠️ Every case here starts from a genuinely empty database, because "zero organizations" is the
  *  precondition the whole screen is gated on — a fixture that left one behind would test nothing. */

@@ -27,6 +27,7 @@ import { sql as dsql } from 'drizzle-orm';
 import { seedChartOfAccounts } from '../../../../packages/db/seed/chart-of-accounts';
 import { postEntry } from '../../../../packages/domain/src/ledger/post-entry';
 import { findingsFor } from '../../src/app/findings/lib';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 3 });
 afterAll(async () => {
@@ -36,7 +37,7 @@ afterAll(async () => {
 
 const PERIOD = '2026-01';
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const asOrg = <T,>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> =>
   transaction(async (tx) => {
     await tx.execute(dsql.raw(`set local role ${APP_ROLE}`));

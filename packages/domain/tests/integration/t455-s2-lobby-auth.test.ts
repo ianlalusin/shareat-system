@@ -30,6 +30,7 @@ import { AuthorizationError, flushSecurityEvents, type Actor } from '@shareat/au
 import { checkIn } from '../../src/lobby/checkin';
 import { callEntry, listLobbyEntries, parkWalkIn, removeEntry, seatEntry } from '../../src/lobby/staff';
 import { LobbyRefusal } from '../../src/lobby/refusal';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 6 });
 afterAll(async () => {
@@ -38,7 +39,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

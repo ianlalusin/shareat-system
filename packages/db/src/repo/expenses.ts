@@ -15,11 +15,12 @@
  * `packages/domain/src/expenses/*.ts` composes these primitives with
  * `packages/domain/src/expenses/routing.ts` and `@shareat/auth`'s `authorize()`.
  */
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { expenseCategories, expensePayments, expenseSubcategories, expenses } from '../../schema';
 import type { Money } from '@shareat/core/money';
 import type { Tx } from '../client';
 import type { SafeInsert, SafeUpdate } from './numeric-input';
+import { LIST_PAGE_SIZE, clampPage, searchCondition, type Paged } from './list-search';
 import { recordGone } from './record-gone';
 
 /** DEF-157: the account `expense/routing.ts` credits for a reimbursable payment. Duplicated as
@@ -474,22 +475,58 @@ export interface ListExpensesInput {
   /** T-603: only these stores' expenses (an empty list matches nothing); omitted = every store. */
   storeIds?: readonly string[];
   status?: ExpenseStatus;
+  /** T-737 S2: one expense category. */
+  categoryId?: string;
+  /** T-737 S2: the expenses recorded against one supplier invoice (the invoice page used to read the newest 500 and filter them). */
+  supplierInvoiceId?: string;
+  /** T-737 S2: the expense date range (`business_date`), YYYY-MM-DD, both ends included. */
+  from?: string;
+  to?: string;
+  /** T-737 S2: the text box: every word in the particulars (payee / note). */
+  q?: string;
   limit?: number;
+  offset?: number;
 }
 
-export async function listExpenses(tx: Tx, input: ListExpensesInput): Promise<ExpenseRow[]> {
+/** The WHERE of the expenses list (also what the EXPLAIN test plans), shared by the rows and their count. */
+export function expensesWhere(input: ListExpensesInput) {
   const conditions = [eq(expenses.orgId, input.orgId)];
   if (input.storeId) conditions.push(eq(expenses.storeId, input.storeId));
   if (input.storeIds) conditions.push(input.storeIds.length ? inArray(expenses.storeId, [...input.storeIds]) : sql`false`);
   if (input.status) conditions.push(eq(expenses.status, input.status));
+  if (input.categoryId) conditions.push(eq(expenses.categoryId, input.categoryId));
+  if (input.supplierInvoiceId) conditions.push(eq(expenses.supplierInvoiceId, input.supplierInvoiceId));
+  if (input.from) conditions.push(gte(expenses.businessDate, input.from));
+  if (input.to) conditions.push(lte(expenses.businessDate, input.to));
+  const search = searchCondition(input.q ?? '', [sql`lower(${expenses.particulars})`]);
+  if (search) conditions.push(search);
+  return and(...conditions);
+}
 
+export async function listExpenses(tx: Tx, input: ListExpensesInput): Promise<ExpenseRow[]> {
   const rows = await tx
     .select(EXPENSE_COLUMNS)
     .from(expenses)
-    .where(and(...conditions))
-    .orderBy(desc(expenses.businessDate), desc(expenses.createdAt))
-    .limit(input.limit ?? 100);
+    .where(expensesWhere(input))
+    .orderBy(desc(expenses.businessDate), desc(expenses.createdAt), desc(expenses.id))
+    .limit(input.limit ?? 100)
+    .offset(input.offset ?? 0);
   return rows as ExpenseRow[];
+}
+
+/**
+ * T-737 S2. One page of the expenses list: store, category, status, date range and a text box on the particulars
+ * (expenses_org_store_date_idx, _org_category_date_idx, expenses_particulars_trgm_idx). It used to be the newest 100 and no way to reach an older one.
+ * `limit` / `offset` are the page's own. A page past the end is the last page.
+ */
+export async function listExpensesPage(tx: Tx, input: Omit<ListExpensesInput, 'limit' | 'offset'> & { page?: number; pageSize?: number }): Promise<Paged<ExpenseRow>> {
+  const { page: askedPage, pageSize: askedSize, ...filter } = input;
+  const pageSize = askedSize ?? LIST_PAGE_SIZE;
+  const [counted] = await tx.select({ n: sql<number>`count(*)::int` }).from(expenses).where(expensesWhere(filter));
+  const total = Number(counted?.n ?? 0);
+  const page = clampPage(askedPage ?? 1, total, pageSize);
+  const rows = await listExpenses(tx, { ...filter, limit: pageSize, offset: (page - 1) * pageSize });
+  return { rows, total, page, pageSize };
 }
 
 /** T-371 C2 — `totalAmount`, when patched, is a `Money` brand ((14,2)), minted by `decimal()`. */

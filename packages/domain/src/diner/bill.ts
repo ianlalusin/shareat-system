@@ -4,7 +4,7 @@
  * The figure is the till's: the lines, discounts and charges of the diner's OWN table are read through the diner views (the role has no grant on a bill table) and priced by `priceBill`,
  * the SAME step `getSessionBill` and `completeSale` use (`priceSession` underneath, the same rates on the same business day). Nothing is calculated here. The live-line rules (a refill is
  * never billed, a fully cancelled line is dropped, a part-cancelled one bills what is left) are `foldLiveLines`, the function the till's loader uses.
- * There is no payment, no tip and no split on the phone: the diner is told to ask their server to bill out.
+ * There is no payment, no tip and no split on the phone: the diner taps "Request bill" (T-738 S3) and the till settles it; the phone only shows the request's state.
  *
  * The two rates and the business-day start hour are the only rules the diner role may read besides customer.*; the reader below asks for exactly those (never the till's wider list, which the role cannot see).
  */
@@ -31,6 +31,8 @@ export interface DinerBillView {
   readonly charges: readonly { readonly name: string; readonly qty: number; readonly amount: string }[];
   readonly subtotal: string;
   readonly discountTotal: string;
+  /** T-734: the loyalty rewards applied to the table (each a bill-level line, taken off AFTER the discounts above; already inside `total`). Empty when none. */
+  readonly loyalty: readonly { readonly name: string; readonly amount: string }[];
   /** The goods after discounts (VAT included on a VAT store, as the till shows it). */
   readonly total: string;
   readonly vatAmount: string;
@@ -66,9 +68,11 @@ export async function loadDinerBill(tx: Tx, a: DinerAccess, deps?: PosDeps): Pro
   const rows = await dinerServiceRepo.billLines(tx, a.orgId, a.sessionId);
   const discounts = await dinerServiceRepo.billDiscounts(tx, a.orgId, a.sessionId);
   const charges = (await dinerServiceRepo.billCharges(tx, a.orgId, a.sessionId)).filter((c) => c.status === 'active');
+  const loyaltyRows = await dinerServiceRepo.billLoyalty(tx, a.orgId, a.sessionId);
   const live = foldLiveLines(rows, discounts.map((d) => ({ ...d, sessionLineId: d.sessionLineId })));
-  const { priced } = await priceBill(tx, a.orgId, ctx.storeId, ctx.taxType, live, charges, deps ?? dinerBillDeps(ctx.lastZBusinessDate), undefined);
+  const { priced } = await priceBill(tx, a.orgId, ctx.storeId, ctx.taxType, live, charges, deps ?? dinerBillDeps(ctx.lastZBusinessDate), undefined, loyaltyRows.map((r) => ({ redemptionId: r.id, kind: r.kind, value: r.value })));
   const byId = new Map(priced.lines.map((l) => [l.lineId, l]));
+  const loyaltyById = new Map(priced.loyalty.map((l) => [l.redemptionId, l]));
   const chargeById = new Map(priced.charges.map((c) => [c.chargeId, c]));
   return {
     lines: live.map((l) => {
@@ -78,6 +82,7 @@ export async function loadDinerBill(tx: Tx, a: DinerAccess, deps?: PosDeps): Pro
     charges: charges.map((c) => ({ name: c.name, qty: c.qty, amount: String(chargeById.get(c.id)?.amount ?? '0.00') })),
     subtotal: String(priced.subtotal),
     discountTotal: String(priced.discountTotal),
+    loyalty: loyaltyRows.map((r) => ({ name: r.name, amount: String(loyaltyById.get(r.id)?.amount ?? '0.00') })),
     total: String(priced.total),
     vatAmount: String(priced.vat.vatAmount),
     chargeTotal: String(priced.chargeTotal),

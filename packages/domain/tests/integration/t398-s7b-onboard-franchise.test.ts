@@ -26,6 +26,7 @@ import { closeDb, systemTransaction, withOrgPrincipal } from '@shareat/db';
 import { sql as dsql } from 'drizzle-orm';
 import { createFirstAdmin, createOrganization } from '../../src/organizations';
 import { parseOnboardingFile, type OnboardingFile } from '../../src/organizations/onboarding-file';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 const url = process.env.TEST_DATABASE_URL!;
 const sql = postgres(url, { max: 6 });
@@ -37,7 +38,7 @@ afterAll(async () => {
 const repoRoot = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', '..');
 const MOCK = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'fixtures', 'onboarding', 'MOCK-padre-garcia.onboarding.json'), 'utf8'));
 let seq = 0;
-const tag = () => `${Date.now().toString(36)}${++seq}`.toUpperCase();
+const tag = () => `${uniqueStamp36()}${++seq}`.toUpperCase();
 
 async function franchisor() {
   const t = tag();

@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BellRing, Flame } from 'lucide-react';
 import { Button, Card, ErrorLine } from '@/components/ui';
 import { useCustomerData, useSession } from '@/data/provider';
@@ -8,6 +9,7 @@ import type { CallReason, ServiceRequest, ServiceState } from '@/data/types';
 import { newId } from '@/lib/ids';
 import { peso } from '@/lib/format';
 import { useLive } from '@/lib/use-live';
+import { useSheetA11y } from '@/lib/use-sheet-a11y';
 
 /**
  * T-733 rules 3 and 4 - "Call staff" and "Add griller" on the diner's phone. One tap on Call staff opens a short sheet of preset reasons (all optional) and sends ONE call for the table;
@@ -17,7 +19,6 @@ import { useLive } from '@/lib/use-live';
 export const CALL_REASONS: { code: CallReason; label: string }[] = [
   { code: 'water', label: 'Water' },
   { code: 'utensils', label: 'Utensils' },
-  { code: 'bill_out', label: 'Bill out' },
   { code: 'other', label: 'Something else' },
 ];
 
@@ -25,6 +26,7 @@ export const STAFF_CALLED = 'Staff has been called.';
 
 /** What the phone says about one request of the table. Pure; exported for the tests. */
 export function serviceLine(r: ServiceRequest): string {
+  if (r.kind === 'bill_request') return r.status === 'paid' ? 'Paid' : r.status === 'open' ? 'Bill requested' : 'Bill request closed';
   if (r.kind === 'call_staff') return r.status === 'open' ? STAFF_CALLED : 'Staff saw your call.';
   if (r.status === 'confirmed') return 'A griller was added to your bill.';
   if (r.status === 'declined') return r.declineReason ? `Griller not added: ${r.declineReason}` : 'Griller not added.';
@@ -33,16 +35,17 @@ export function serviceLine(r: ServiceRequest): string {
 
 type Sheet = 'call' | 'griller' | null;
 
-export function ServicePanel({ presetReason }: { presetReason?: CallReason }) {
+export function ServicePanel() {
   const data = useCustomerData();
   const { session } = useSession();
   const live = useLive<ServiceState>((d, id) => d.getServiceState(id));
   const [sheet, setSheet] = useState<Sheet>(null);
-  const [reason, setReason] = useState<CallReason | null>(presetReason ?? null);
+  const [reason, setReason] = useState<CallReason | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const requestIds = useRef<{ call: string | null; griller: string | null }>({ call: null, griller: null });
+  const sheetRef = useRef<HTMLDivElement>(null);
   const sessionId = session?.sessionId ?? null;
   const state = live.value;
 
@@ -71,6 +74,9 @@ export function ServicePanel({ presetReason }: { presetReason?: CallReason }) {
     setSheet(null);
     setNote('Griller requested. Your server will confirm it.');
   }
+
+  const sheetShown = sheet === 'call' || (sheet === 'griller' && Boolean(state?.griller));
+  useSheetA11y(sheetRef, () => { if (!busy) setSheet(null); }, sheetShown);
 
   const callOpen = state?.callOpen === true;
   const recent = (state?.requests ?? []).slice(0, 3);
@@ -121,8 +127,9 @@ export function ServicePanel({ presetReason }: { presetReason?: CallReason }) {
         </ul>
       ) : null}
 
-      {sheet === 'call' ? (
-        <div className="motion-backdrop fixed inset-0 z-30 flex items-end bg-black/40" role="dialog" aria-modal="true" aria-label="Call staff">
+      {/* The sheets go to <body>: inside <main> (an animated, stacked layer) they would sit under the bottom tabs and hide their own buttons. */}
+      {sheet === 'call' ? createPortal(
+        <div ref={sheetRef} className="motion-backdrop fixed inset-0 z-30 flex items-end bg-black/40" role="dialog" aria-modal="true" aria-label="Call staff">
           <div className="motion-sheet w-full rounded-t-lg border border-border bg-card p-2 text-card-foreground">
             <p className="px-2 py-2 text-base font-semibold">What do you need?</p>
             <div className="space-y-2" role="radiogroup" aria-label="Reason">
@@ -147,11 +154,12 @@ export function ServicePanel({ presetReason }: { presetReason?: CallReason }) {
               </Button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
 
-      {sheet === 'griller' && state?.griller ? (
-        <div className="motion-backdrop fixed inset-0 z-30 flex items-end bg-black/40" role="dialog" aria-modal="true" aria-label="Add griller">
+      {sheet === 'griller' && state?.griller ? createPortal(
+        <div ref={sheetRef} className="motion-backdrop fixed inset-0 z-30 flex items-end bg-black/40" role="dialog" aria-modal="true" aria-label="Add griller">
           <div className="motion-sheet w-full rounded-t-lg border border-border bg-card p-2 text-card-foreground">
             <Card className="border-0 shadow-none">
               <p className="text-base font-semibold">Add a griller to your table?</p>
@@ -171,7 +179,8 @@ export function ServicePanel({ presetReason }: { presetReason?: CallReason }) {
               </div>
             </Card>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </div>
   );

@@ -49,8 +49,8 @@ import { verifyFirebaseIdToken } from '../src/lib/firebase-auth-admin';
 // before them — `const warn = vi.fn(); vi.mock(..., () => ({ logger: { warn } }))` throws
 // "Cannot access 'warn' before initialization" for exactly that reason. `vi.hoisted()` runs its
 // callback in that same hoisted position, which is what makes the reference legal.
-const { warn } = vi.hoisted(() => ({ warn: vi.fn() }));
-vi.mock('@shareat/core/logger', () => ({ logger: { warn } }));
+const { warn, error } = vi.hoisted(() => ({ warn: vi.fn(), error: vi.fn() }));
+vi.mock('@shareat/core/logger', () => ({ logger: { warn, error } }));
 
 /** `env()` validates the WHOLE server contract, so the two non-negotiable secrets must be present
  *  even though nothing on this path reads them. */
@@ -110,6 +110,7 @@ describe('verifyFirebaseIdToken — every refusal is one sentence, and none of t
 describe('authApp() — the production emulator-host guard (T-323 round 5): FIREBASE_AUTH_EMULATOR_HOST accepts UNSIGNED tokens, so this is the highest-stakes assertion in the task', () => {
   it('⛔⛔ (a) NODE_ENV=production + FIREBASE_AUTH_EMULATOR_HOST set: refuses before real token verification is ever attempted', async () => {
     warn.mockClear();
+    error.mockClear();
     process.env = {
       ...BASE,
       NODE_ENV: 'production',
@@ -125,8 +126,10 @@ describe('authApp() — the production emulator-host guard (T-323 round 5): FIRE
       AuthenticationError,
     );
 
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0]![0].err).toMatch(
+    // T-663 S-06: a configuration refusal is logged as an ERROR with reason auth_config (not the token-rejected warning).
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error.mock.calls[0]![0].reason).toBe('auth_config');
+    expect(error.mock.calls[0]![0].err).toMatch(
       /FIREBASE_AUTH_EMULATOR_HOST is set in a production build/,
     );
   });

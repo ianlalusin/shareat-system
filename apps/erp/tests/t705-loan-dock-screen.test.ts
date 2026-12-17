@@ -33,6 +33,7 @@ async function render(detail: Partial<ReviewDayDetail>, dock: { offers: unknown[
 describe('T-705 loan dock on the day detail', () => {
   it('shows the button with the amount and the store when there is an offer [kills: no way in]', async () => {
     const html = await render({}, { offers: [offer], recorded: [] });
+    expect(html).toContain('>Other store<');
     expect(html).toContain('Rest paid by another store');
     expect(html).toContain('383.63');
     expect(html).toContain('Malvar');
@@ -40,9 +41,9 @@ describe('T-705 loan dock on the day detail', () => {
     expect(html).not.toContain('name="amount"');
   });
   it('shows nothing without an offer, with no store to pick, or on a booked day [kills: button always shown]', async () => {
-    expect(await render({}, { offers: [], recorded: [] })).not.toContain('Rest paid by another store');
-    expect(await render({}, { offers: [{ ...offer, stores: [] }], recorded: [] })).not.toContain('Rest paid by another store');
-    expect(await render({ reviewState: 'booked' }, { offers: [offer], recorded: [] })).not.toContain('Rest paid by another store');
+    expect(await render({}, { offers: [], recorded: [] })).not.toContain('>Other store<');
+    expect(await render({}, { offers: [{ ...offer, stores: [] }], recorded: [] })).not.toContain('>Other store<');
+    expect(await render({ reviewState: 'booked' }, { offers: [offer], recorded: [] })).not.toContain('>Other store<');
   });
   it('shows the recorded row with its Reverse [kills: record not shown]', async () => {
     const html = await render({}, { offers: [], recorded: [recorded] });

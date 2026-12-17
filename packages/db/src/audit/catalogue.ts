@@ -241,6 +241,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('ap_invoice.verified_by_replay', 'money', 'high', 'store', 'ap_invoices', 'T-732'),
   def('replay.verify_old_bills_changed', 'data', 'high', 'org', 'v1_replay_settings', 'T-732', ADMIN),
   def('replay.wiped', 'data', 'high', 'org', 'v1_replay_runs', 'T-725', ADMIN),
+  // T-734 S5: a v1 loyalty log row archived by the replay (the R4 archive does not exist yet). Carries the log's type, time and a KEYED HASH of the member - never a phone.
+  def('replay.loyalty_log_archived', 'customer', 'low', 'org', 'loyalty_logs', 'T-734'),
+  // T-735: a person set aside a finding about a v1 record deleted after the replay copied it (with a reason); the finding was only a report, nothing in v2 changed.
+  def('replay.drift_dismissed', 'data', 'normal', 'either', 'v1_drift', 'T-735'),
   // T-698: an administrator booked a day before the earlier days of its channel were decided (only when the day balances to 0.00 on its own); written beside settlement_day.approved in the same transaction.
   def('settlement_day.booked_out_of_order', 'money', 'high', 'store', 'settlement_day_lines', 'T-698'),
   // T-511 S6b: the platform file figure replaced the staff figure for one channel and day through a correcting entry; entity = the correction row (dotted: new).
@@ -335,6 +339,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos.diner_call_acknowledged', 'order', 'low', 'store', 'diner_service_requests', 'T-733'),
   def('pos.diner_griller_confirmed', 'order', 'low', 'store', 'diner_service_requests', 'T-733'),
   def('pos.diner_griller_declined', 'order', 'low', 'store', 'diner_service_requests', 'T-733'),
+  // T-738 S3: a table's bill request. The phone asked for it or took it back (no person: the diner role writes these, the same shape as loyalty.*); staff closed it by hand, or the sale / void closed it (entity = the request; payload: table, outcome, reason).
+  def('diner_bill_request.requested', 'customer', 'normal', 'store', 'diner_service_requests', 'T-738', { actor: 'system' }),
+  def('diner_bill_request.cancelled', 'customer', 'normal', 'store', 'diner_service_requests', 'T-738', { actor: 'system' }),
+  def('pos.bill_request_closed', 'order', 'low', 'store', 'diner_service_requests', 'T-738'),
   def('pos.line_served', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   // T-671 S4: the kitchen put a served line back on the board (who = the audit actor, when = `at`).
   def('pos.discount_added', 'money', 'normal', 'store', 'table_session_line_discounts', 'T-524'),

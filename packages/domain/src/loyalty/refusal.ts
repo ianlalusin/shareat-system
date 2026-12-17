@@ -23,6 +23,9 @@ export const LOYALTY_SENTENCES = {
   NO_MEMBER: 'That member does not exist.',
   MEMBER_GONE: 'That member was deleted.',
   TABLE_NOT_OPEN: 'That table is not open.',
+  /** Ian, 16 Dec: a reward and a senior/PWD discount never share a bill (v1 let both happen and the reward was capped to nothing while its points were spent). */
+  REWARD_ON_SENIOR_BILL: "A reward can't be used on a senior or PWD bill.",
+  SENIOR_ON_REWARD_BILL: "This bill has a reward on it, and a reward can't be used with a senior or PWD discount. Remove the reward first.",
   ALREADY_CARD: 'This table already has a loyalty card.',
   PHONE_BAD: 'Enter a Philippine mobile number, like 0917 123 4567.',
   PHONE_TAKEN: 'That phone number already has a card. Sign in instead.',

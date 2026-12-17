@@ -47,12 +47,13 @@ import { closeDb, transaction } from '@shareat/db';
 import { withSalesDayDerivation } from '../../src/repo/sales-days';
 import { insertDerivedSalesDayRow } from '../../../domain/tests/integration/_fixtures/pos-day';
 import { forceVerifiedSql } from '../../../domain/tests/integration/_fixtures/sales-day-flow';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 8 });
 /** ONE connection: the same pooled session serves consecutive transactions (K6). */
 const one = postgres(url, { max: 1 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await closeDb();

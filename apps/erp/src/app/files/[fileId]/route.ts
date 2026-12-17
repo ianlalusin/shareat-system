@@ -14,7 +14,7 @@
  */
 import { AuthorizationError } from '@shareat/auth';
 import { RefusalError } from '@shareat/db';
-import { authorizeFileRead, FileNotFoundError, signFileRead } from '@shareat/domain';
+import { authorizeFileRead, FileNotFoundError, signFileRead, storageFaultReason } from '@shareat/domain';
 import { logger } from '@shareat/core/logger';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { requireActor } from '../../../lib/session';
@@ -46,7 +46,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
     // configuration fault from a refusal, never an id, path or URL.
     const code = typeof (err as { code?: unknown } | null)?.code === 'string' ? (err as { code: string }).code : undefined;
     logger.error(
-      { kind: err instanceof RefusalError ? 'refusal' : 'fault', errorName: err instanceof Error ? err.name : typeof err, ...(code ? { code } : {}) },
+      { kind: err instanceof RefusalError ? 'refusal' : 'fault', errorName: err instanceof Error ? err.name : typeof err, ...(code ? { code } : {}), storage: storageFaultReason(err) },
       'files: could not open a photo',
     );
     return text(500, 'Something went wrong opening this photo. Try again in a moment.');

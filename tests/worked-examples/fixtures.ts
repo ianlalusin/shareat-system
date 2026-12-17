@@ -518,6 +518,23 @@ export const WORKED_EXAMPLES: readonly WorkedExample[] = [
     trap: 'Never count the deposit as cash collected on the day of the bill: it was already counted on the day it was taken, and counting it again makes the drawer look ₱500.00 richer than it is.',
   },
 
+  {
+    id: 'sale.loyalty-redeem',
+    sourceType: 'sale',
+    title: 'A bill paid partly with a loyalty reward code (T-734)',
+    narrative:
+      'v2-only, POS Z. A ₱1,000.00 à la carte bill; the diner-linked member applies a ₱50.00 reward code, ₱950.00 is paid in cash. The reward is a contra-revenue debit to 4910, not 4900, 4950 or 6650. ' +
+      'Earning points posts nothing.',
+    input: { businessDate: '2026-01-17', gross: '1000.00', cashTendered: '950.00', loyaltyDiscount: '50.00' },
+    expect: [
+      D('1110', '950.00', null, { lineMemo: 'cash tender' }),
+      D('4910', '50.00', null, { lineMemo: 'loyalty rewards (POS)' }),
+      C('4150', '1000.00', null, { lineMemo: 'à la carte (incl. take-out)' }),
+    ],
+    entryDate: '2026-01-17',
+    trap: 'The reward is not 4900, 4950 or 6650 and never touches COGS; earning posts nothing. Putting it on 4900 would leak into the franchise discount line.',
+  },
+
   // =========================================================================================
   // salary_advance — 1,488 legs. leg-mapping.ts FINDING: disbursement and repayment (the
   // common cases) are PURE balance sheet, never P&L — only the rarer "charge" txType touches

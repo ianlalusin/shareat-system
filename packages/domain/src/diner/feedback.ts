@@ -30,7 +30,7 @@ export interface DinerFeedbackWho {
 export interface DinerFeedbackOutcome {
   /** The rating was at or under `customer.feedback_alert_max_stars`: a manager is told on the POS. */
   readonly managerAlerted: boolean;
-  /** Set only when the stars reach `customer.google_review_min_stars` AND the store has a link. */
+  /** The store's Google review link at EVERY rating 1-5 (T-738 rule 11), or null when the store has none. */
   readonly googleReviewUrl: string | null;
 }
 
@@ -66,14 +66,13 @@ export function feedbackRating(raw: unknown): number {
 }
 
 /** The thank-you's two answers, from the rating, the rules and the store's link. */
-export function outcomeOf(rating: number, rules: { alertMaxStars: number; googleMinStars: number }, link: string | null): DinerFeedbackOutcome {
-  return { managerAlerted: rating <= rules.alertMaxStars, googleReviewUrl: link !== null && rating >= rules.googleMinStars ? link : null };
+export function outcomeOf(rating: number, rules: { alertMaxStars: number }, link: string | null): DinerFeedbackOutcome {
+  return { managerAlerted: rating <= rules.alertMaxStars, googleReviewUrl: link };
 }
 
 async function readFeedbackRules(tx: Tx, orgId: string, onDate: string = toBusinessDate()) {
-  const book = await loadRuleBook(tx, orgId, ['customer.google_review_min_stars', 'customer.feedback_alert_max_stars', 'customer.feedback_hours_after_close']);
+  const book = await loadRuleBook(tx, orgId, ['customer.feedback_alert_max_stars', 'customer.feedback_hours_after_close']);
   return {
-    googleMinStars: book.valueOn('customer.google_review_min_stars', onDate).count(),
     alertMaxStars: book.valueOn('customer.feedback_alert_max_stars', onDate).count(),
     hoursAfterClose: book.valueOn('customer.feedback_hours_after_close', onDate).hours(),
   };

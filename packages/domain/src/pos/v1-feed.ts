@@ -14,6 +14,7 @@
  * these calls (I4, T-373 R2), and a failed fetch writes nothing (I5).
  */
 import { env } from '@shareat/core/env';
+import { logger } from '@shareat/core/logger';
 import { POS_V1_FEED_PATHS, POS_V1_PAYMENT_METHODS_PATH, POS_V1_STORES_PATH } from '@shareat/db';
 import type { PosV1FeedKind } from '@shareat/db/schema';
 import { RefusalError } from '../shared/refusal';
@@ -25,11 +26,29 @@ export class PosNotConfiguredError extends RefusalError {
   }
 }
 
+/** S-03 (T-663): WHY v1 did not give us the day, so the screen says the true thing instead of "couldn't be reached". */
+export type PosFailureKind = 'refused' | 'not_found' | 'unreadable' | 'unreachable';
+
+const POS_FAILURE_SENTENCES: Record<PosFailureKind, string> = {
+  refused: 'The v1 link key was refused, so this day was not fetched. Ask the office to check the POS link key.',
+  not_found: "That day or store was not found in v1, so there is nothing to fetch. Check the store's POS link.",
+  unreadable: 'v1 sent an unreadable reply, so this day was not fetched. Try again in a few minutes; if it keeps happening, tell the office.',
+  unreachable: "POS couldn't be reached just now, so this day has to wait. Try again in a few minutes.",
+};
+
 export class PosUnreachableError extends RefusalError {
-  constructor(raw: string) {
-    super(raw, "POS couldn't be reached just now, so this day has to wait. Try again in a few minutes.");
+  readonly kind: PosFailureKind;
+  constructor(raw: string, kind: PosFailureKind = 'unreachable') {
+    super(raw, POS_FAILURE_SENTENCES[kind]);
     this.name = 'PosUnreachableError';
+    this.kind = kind;
   }
+}
+
+function statusKind(status: number): PosFailureKind {
+  if (status === 401 || status === 403) return 'refused';
+  if (status === 404) return 'not_found';
+  return 'unreachable';
 }
 
 export interface FetchPosV1Day {
@@ -68,13 +87,15 @@ async function getText(path: string, query: string): Promise<string> {
   try {
     res = await fetch(target, { headers: { 'x-api-key': key }, cache: 'no-store', signal: AbortSignal.timeout(POS_FETCH_TIMEOUT_MS) });
   } catch (err) {
-    throw new PosUnreachableError(`POS request to ${path} failed: ${err instanceof Error ? err.message : String(err)}`);
+    logger.warn({ err, path }, 'pos v1: request failed (network)');
+    throw new PosUnreachableError(`POS request to ${path} failed: ${err instanceof Error ? err.message : String(err)}`, 'unreachable');
   }
   let text: string;
   try {
     text = await res.text();
   } catch (err) {
-    throw new PosUnreachableError(`POS ${path} response could not be read: ${err instanceof Error ? err.message : String(err)}`);
+    logger.warn({ err, path }, 'pos v1: response body could not be read');
+    throw new PosUnreachableError(`POS ${path} response could not be read: ${err instanceof Error ? err.message : String(err)}`, 'unreadable');
   }
   if (!res.ok) {
     let detail = '';
@@ -84,7 +105,8 @@ async function getText(path: string, query: string): Promise<string> {
     } catch {
       /* not JSON: the status alone is the message */
     }
-    throw new PosUnreachableError(`POS ${path} returned ${res.status}${detail ? `: ${detail}` : ''}`);
+    logger.warn({ path, status: res.status }, 'pos v1: non-2xx reply');
+    throw new PosUnreachableError(`POS ${path} returned ${res.status}${detail ? `: ${detail}` : ''}`, statusKind(res.status));
   }
   return text;
 }
@@ -92,8 +114,9 @@ async function getText(path: string, query: string): Promise<string> {
 function parseJson(path: string, text: string): unknown {
   try {
     return JSON.parse(text) as unknown;
-  } catch {
-    throw new PosUnreachableError(`POS ${path} returned a response that is not JSON`);
+  } catch (err) {
+    logger.warn({ err, path }, 'pos v1: reply was not JSON');
+    throw new PosUnreachableError(`POS ${path} returned a response that is not JSON`, 'unreadable');
   }
 }
 

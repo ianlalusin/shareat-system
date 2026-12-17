@@ -33,9 +33,10 @@ export interface SettledSale {
 
 /**
  * Called when a bill is PAID. Spends the code(s) applied to the session, then earns on `totalCentavos` for the linked card (cashier- or diner-linked: both earn).
+ * `pricedRedemptionIds` are the code ids the bill's discount was priced from; a different set throws (the sale rolls back).
  * Spending happens even if the store's switch was turned off after the code was applied (the discount is already on the bill); earning needs loyalty on at the store.
  */
-export async function finalizeLoyaltyForSale(tx: Tx, actor: Actor, input: { storeId: string; sessionId: string; receiptId: string; totalCentavos: number }): Promise<SettledSale> {
+export async function finalizeLoyaltyForSale(tx: Tx, actor: Actor, input: { storeId: string; sessionId: string; receiptId: string; totalCentavos: number; pricedRedemptionIds: readonly string[] }): Promise<SettledSale> {
   const storeId = id(input.storeId, 'The store');
   const sessionId = id(input.sessionId, 'The table');
   const receiptId = id(input.receiptId, 'The receipt');
@@ -44,6 +45,10 @@ export async function finalizeLoyaltyForSale(tx: Tx, actor: Actor, input: { stor
 
   const link = await loyaltyRepo.getLinkOfSession(tx, actor.orgId, sessionId, true);
   const applied = await loyaltyRepo.appliedOfSession(tx, actor.orgId, sessionId, true);
+  // Audit C1: the codes spent are EXACTLY the codes the bill was priced with. The table lock makes a difference impossible; if one ever appears, the whole sale rolls back rather than
+  // spend points with no discount, or give a discount with no points spent.
+  const priced = [...input.pricedRedemptionIds].sort().join(',');
+  if (applied.map((r) => r.id).sort().join(',') !== priced) throw refuse('loyalty: applied codes differ from the priced codes', 'The reward on this bill changed while it was being paid. Nothing was charged. Try again.');
   if (!link && applied.length === 0) return { memberId: null, earned: 0, spent: 0, balanceAfter: null };
 
   let spent = 0;

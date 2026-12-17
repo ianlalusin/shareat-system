@@ -11,12 +11,13 @@ import { APP_ROLE, schema, transaction, type SettlementDayLineRow, type Tx } fro
 import { createLoan, disburseLoan, updateLoanRepaymentAmount } from '@shareat/domain';
 import type { Actor } from '@shareat/auth';
 import { world, grabStoreIdOf, salesDay, upload, type World } from './t511-s4-world';
+import { uniqueStamp } from '../../../../../tests/helpers/unique-id';
 
 export * from './t511-s4-world';
 export const BANAY_GRAB_ID = grabStoreIdOf('grab-banay-oct-transfers.csv');
 
 let seq = 0;
-const uid = (p: string): string => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string): string => `${p}-${uniqueStamp()}-${++seq}`;
 
 export async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

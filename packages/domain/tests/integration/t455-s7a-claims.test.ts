@@ -47,6 +47,7 @@ import { cancelMyEntry } from '../../src/lobby/checkin';
 import { expireStaleLobbyEntries, runLobbyNightly } from '../../src/lobby/purge';
 import { LobbyRefusal } from '../../src/lobby/refusal';
 import { removeEntry, seatEntry } from '../../src/lobby/staff';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 6 });
 afterAll(async () => {
@@ -56,7 +57,7 @@ afterAll(async () => {
 
 // ------------------------------------------------------------------------------------------------ helpers
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -151,7 +152,7 @@ async function rawClaim(f: Fx, entryId: string, state: State = 'pending', o: { c
   return id;
 }
 const noPii = (o: unknown, what: string) => {
-  const t = JSON.stringify(o);
+  const t = JSON.stringify(o).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>'); // ids are random uuids: 4-hex groups can read as 0042/5566
   expect(t, `${what}: holder name`).not.toContain('Quillfeather');
   expect(t, `${what}: full ID number`).not.toMatch(/0042|5566|00425566/);
 };

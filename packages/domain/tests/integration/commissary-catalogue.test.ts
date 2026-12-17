@@ -25,10 +25,11 @@ import { closeDb, commissaryRepo, transaction, APP_ROLE, type Tx } from '@sharea
 import type { Actor } from '@shareat/auth';
 import { createItem, removeMap, upsertCommissaryLink, upsertMap, upsertOffering } from '@shareat/domain';
 import { testItemCode } from './_fixtures/item-code';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 3 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

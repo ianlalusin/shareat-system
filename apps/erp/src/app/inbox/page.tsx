@@ -7,6 +7,11 @@ import { customerLabel, windowLabel } from './lib';
 import { InboxLive } from './InboxLive';
 import { Page } from '@/components/shell/Page';
 import { Badge, EmptyState, FlashBanner } from '@/components/ui';
+import { toBusinessDate } from '@shareat/core/datetime';
+import { FilterRow } from '@/components/FilterRow';
+import { ListPager } from '@/components/ListPager';
+import { ListRangeFields } from '@/components/ListRangeFields';
+import { listHref, lookupRange, monthRange, rangeInstants, readListParams } from '@/lib/list-params';
 
 export const metadata = { title: 'Inbox — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -15,6 +20,10 @@ interface SearchParams {
   ok?: string;
   error?: string;
   status?: string;
+  q?: string;
+  from?: string;
+  to?: string;
+  page?: string;
 }
 
 const FILTERS: readonly (readonly ['open' | 'done' | 'all', string])[] = [
@@ -32,7 +41,12 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const { actor, refusal } = await requirePageAccess('/inbox');
   if (refusal) return refusal;
   const status = sp.status === 'done' || sp.status === 'all' ? sp.status : 'open';
-  const rows = await withOrgPrincipal(actor.orgId, (tx) => listInbox(tx, actor, { status }));
+  // T-737 S4: 50 a page. Open conversations always show (they wait for an answer); finished ones open on this month; the box finds a customer by name.
+  const month = monthRange(toBusinessDate());
+  const lp = readListParams(sp, [], month);
+  const { fromAt, toAt } = rangeInstants(lookupRange(lp, month));
+  const paged = await withOrgPrincipal(actor.orgId, (tx) => listInbox(tx, actor, { status, page: lp.page, ...(lp.q ? { q: lp.q } : {}), ...(fromAt ? { fromAt } : {}), ...(toAt ? { toAt } : {}) }));
+  const rows = paged.rows;
 
   return (
     <Page density="table" className="space-y-4" title="Inbox" description="Messages from customers on Facebook Messenger. An AI draft is suggested when it can be; nothing is sent until you press Send. Facebook lets us reply only within 24 hours of the customer's last message.">
@@ -54,8 +68,14 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           </Link>
         ))}
       </nav>
+      {status === 'open' ? null : (
+        <FilterRow>
+          <input type="hidden" name="status" value={status} />
+          <ListRangeFields from={lp.from} to={lp.to} q={lp.q} lookupLabel="Customer name" />
+        </FilterRow>
+      )}
       {rows.length === 0 ? (
-        <EmptyState illustration="magnifier" title="No conversations" body={status === 'open' ? 'Nothing is waiting for an answer.' : 'Nothing to show here.'} />
+        <EmptyState illustration="magnifier" title="No conversations" body={status === 'open' ? 'Nothing is waiting for an answer.' : lp.q ? 'No conversation matches that name.' : lp.from || lp.to ? 'No conversations in this date range.' : 'Nothing to show here.'} />
       ) : (
         <ul className="divide-y divide-surface-border rounded-xl border border-surface-border">
           {rows.map((r) => (
@@ -77,6 +97,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           ))}
         </ul>
       )}
+      <ListPager label="Conversations" page={paged.page} pageSize={paged.pageSize} total={paged.total} hrefFor={(p) => listHref('/inbox', { status, q: lp.q, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
     </Page>
   );
 }

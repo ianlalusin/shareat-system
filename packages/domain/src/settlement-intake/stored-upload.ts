@@ -4,7 +4,9 @@
  * lists, so the day detail re-reads the file (docs/designs/channel-settlement-upload.md Component K). Both moved here from ingest.ts, not copied.
  * Reads only: nothing is written.
  */
+import { logger } from '@shareat/core/logger';
 import { filesRepo, settlementIntakeRepo, type Tx } from '@shareat/db';
+import { storageFaultReason } from '../files/storage-fault';
 import { resolveStorageDriver } from '../files/driver';
 import { readFoodpandaInvoice, type FoodpandaInvoice } from './foodpanda-workbook';
 import { readGrabTransactions, type GrabTransactionsFile } from './grab-transactions';
@@ -70,8 +72,30 @@ export async function readStoredUpload(tx: Tx, orgId: string, uploadId: string):
   let bytes: Uint8Array;
   try {
     bytes = await resolveStorageDriver().get(file.storagePath);
-  } catch {
-    return null;
+  } catch (err) {
+    // T-663 S-11: the file being GONE is the old null answer; a storage outage or refused credentials is not 'gone' and is raised as its own typed error (and logged), never swallowed.
+    const reason = storageFaultReason(err);
+    if (reason === 'not_found') {
+      logger.warn({ reason, uploadId }, 'settlement: the stored file is gone from storage');
+      return null;
+    }
+    logger.error({ reason, uploadId }, 'settlement: storage could not give the stored file back');
+    throw new StoredUploadUnavailableError(reason === 'unknown' ? 'storage_unavailable' : reason === 'credentials' ? 'storage_credentials' : 'storage_unavailable');
   }
   return readSettlementBytes(upload.fileKind, Buffer.from(bytes));
+}
+
+/** T-663 S-11: the typed reason a stored file could not be read back. 'file_gone' is the null answer of readStoredUpload; 'reader_refused' is the reader's own typed refusal. */
+export type StoredUploadFailure = 'file_gone' | 'storage_unavailable' | 'storage_credentials' | 'reader_refused';
+
+export class StoredUploadUnavailableError extends Error {
+  constructor(readonly reason: Exclude<StoredUploadFailure, 'file_gone' | 'reader_refused'>) {
+    super(`settlement: storage unavailable (${reason})`);
+    this.name = 'StoredUploadUnavailableError';
+  }
+}
+
+/** The failure of a read-back as a reason word, for a log line or a sentence. */
+export function storedUploadFailureOf(err: unknown): StoredUploadFailure {
+  return err instanceof StoredUploadUnavailableError ? err.reason : 'reader_refused';
 }

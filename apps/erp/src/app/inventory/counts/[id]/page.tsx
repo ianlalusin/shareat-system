@@ -198,7 +198,7 @@ export default async function CountSessionPage({
             when the count is committed.
           </p>
           <div className="mt-4">
-          <FormModal trigger="+ Add item not on sheet" title="Add an item that is not on the sheet" size="md">
+          <FormModal trigger="+ Add item" triggerLabel="Add item not on sheet" title="Add an item that is not on the sheet" size="md">
           <CheckedForm rules={INVENTORY_COUNT_LINE_RULES} action={recordCountAction} className="space-y-4">
             <input type="hidden" name="sessionId" value={detail.id} />
             <FormGrid>
@@ -243,8 +243,8 @@ export default async function CountSessionPage({
           {canAdvance && (
             <form action={advanceCountAction}>
               <input type="hidden" name="sessionId" value={detail.id} />
-              <SubmitButton variant="secondary">
-                Move to reviewing
+              <SubmitButton icon={null} title="Review: move this count to reviewing" aria-label="Review: move this count to reviewing" variant="secondary">
+                Review
               </SubmitButton>
             </form>
           )}

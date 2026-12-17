@@ -266,7 +266,7 @@ async function renderUserAccessPage(
 
 async function renderUsersListPage(): Promise<string> {
   requirePageAccessMock.mockResolvedValueOnce({ actor: OTHER_ACTOR, refusal: null });
-  const element = await UsersPage();
+  const element = await UsersPage({ searchParams: Promise.resolve({}) });
   return renderToStaticMarkup(element);
 }
 
@@ -378,7 +378,7 @@ describe('U5 — role labels: detail page text + role <select>, and the list pag
   });
 
   it('list page: a super-admin row shows "Super admin", not "super admin"', async () => {
-    listUsersMock.mockResolvedValueOnce([
+    listUsersMock.mockResolvedValueOnce({ total: 1, page: 1, pageSize: 50, rolelessTotal: 0, rows: [
       {
         id: SUPER_PERSON_ID,
         displayName: 'Alex Ramirez',
@@ -387,7 +387,7 @@ describe('U5 — role labels: detail page text + role <select>, and the list pag
         storeScopeCount: 0,
         activeGrantCount: 0,
       },
-    ]);
+    ] });
     const html = await renderUsersListPage();
     const visibleText = stripTags(html);
     expect(visibleText).toContain('Super admin');

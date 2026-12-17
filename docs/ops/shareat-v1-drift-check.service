@@ -1,0 +1,26 @@
+# T-735 S1 - the nightly "what changed in v1" check. INSTALL INSTRUCTIONS: docs/ops/README.md
+#
+# What it is for: for every organisation, lists the old ERP (read-only) for each store the replay has copied and compares it with the replay's links: records ADDED in v1 since, EDITED after they were
+# copied, DELETED after they were copied. It stores findings (v1_drift) for the Replay page and nothing else: it lands, voids and posts nothing.
+# OFF until the business rule replay.drift_check_enabled is On: with it Off the run makes no v1 read and says so.
+#
+# Runs as each organisation's own system principal. Exit code is load-bearing: non-zero when any organisation failed or a store could not be read, so the host's mailer speaks up.
+
+[Unit]
+Description=Shareat - 02:30 Manila check of what changed in v1 since the replay copied it (T-735 S1)
+After=network-online.target
+Wants=network-online.target
+# No After=postgresql.service - the database is DO Managed Postgres, off-box (ADR-002 section 1).
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/shareat
+ExecStart=/usr/bin/npm run v1-drift-check
+User=shareat
+Group=shareat
+
+# NEVER build here. This is a small droplet that runs the app; a build OOMs it. This unit runs an already-installed tree shipped by CI - bible 2.10.
+Environment=NODE_ENV=production
+
+StandardOutput=append:/var/log/shareat/v1-drift-check.log
+StandardError=append:/var/log/shareat/v1-drift-check.log

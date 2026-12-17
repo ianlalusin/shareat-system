@@ -38,7 +38,7 @@ import {
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const actor = (orgId: string, personId: string): Actor => ({ personId, orgId });
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -449,6 +449,7 @@ describe('D8 (row 235 + ⛔ guard) — recordAdjustment, chosenAnchorMinute blan
 // =================================================================================================
 
 import { toBusinessDate } from '@shareat/core';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 function neverCalled_rawShiftDayRejectsBusinessDate(): void {
   const businessDate = toBusinessDate(new Date());

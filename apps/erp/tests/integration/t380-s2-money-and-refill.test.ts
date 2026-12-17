@@ -71,10 +71,11 @@ import { seedStatutoryRates } from '../../../../packages/domain/tests/integratio
 import { fundAccount } from '../../../../packages/domain/tests/integration/_fixtures/fund-account';
 import { captureRedirect, outcomeOf, pageParamsOf } from '../helpers/flash-jar';
 import { givePin } from '../helpers/approval-pin';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const actor = (orgId: string, personId: string): Actor => ({ personId, orgId });
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/;
 /** The URL minus its random parts (record ids and the ?f= token), so a figure check cannot trip on random hex. */

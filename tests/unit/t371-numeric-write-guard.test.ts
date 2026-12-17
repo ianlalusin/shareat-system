@@ -39,7 +39,7 @@ import {
 } from './lib/numeric-write-census';
 
 /** Raw-SQL writers, by function name. A new one fails closed. */
-const RAW_SQL_WRITERS: ReadonlySet<string> = new Set(['insertInvoiceLines', 'mergeItemInto', 'recomputePurgeAfter', 'refreshOrderTotal', 'upsertItemPricing', 'insertReward', 'updateReward', 'insertRedemption', 'markApplied', 'markSpent', 'markCancelled', 'markReleased', 'cancelLiveOfMember']);
+const RAW_SQL_WRITERS: ReadonlySet<string> = new Set(['insertInvoiceLines', 'mergeItemInto', 'recomputePurgeAfter', 'refreshOrderTotal', 'upsertItemPricing', 'insertReward', 'updateReward', 'insertRedemption', 'insertReplayRedemption', 'updateReplayRedemption', 'markApplied', 'markSpent', 'markCancelled', 'markReleased', 'cancelLiveOfMember']);
 
 /**
  * A dev-only seed that is OUT of G1's production scope, by `file::function`. The exemption holds only while the file still refuses to run against
@@ -66,6 +66,7 @@ const UNRESOLVED_RAW_SQL: Readonly<Record<string, string>> = {
   'packages/db/src/repo/budgets.ts::consumptionWindow::sql.raw': 'a SQL fragment (a date window) inside a SELECT, not a write',
   'packages/db/src/repo/commissary-kpis.ts::storeScope::sql.raw': 'a SQL fragment (a table alias column name) inside a SELECT, not a write',
   'packages/db/src/repo/commissary-kpis.ts::manilaDateOf::sql.raw': 'a SQL fragment (a column cast to a Manila date) inside a SELECT, not a write',
+  'packages/db/src/repo/social.ts::range::sql.raw': 'a SQL fragment (a literal >= or < operator) inside a SELECT, not a write',
 };
 
 /** The closed list of reasons a comparison may be exempt (C4 (b)); anything else is a G2 failure. */

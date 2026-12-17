@@ -10,9 +10,10 @@ import { seedChartOfAccounts } from '../../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../../db/seed/expense-categories';
 import { postEntry } from '../../../src/ledger/post-entry';
 import { makeSettleableDay } from './sales-day-flow';
+import { uniqueStamp } from '../../../../../tests/helpers/unique-id';
 
 let seq = 0;
-export const uid = (p: string): string => `${p}-${Date.now()}-${++seq}`;
+export const uid = (p: string): string => `${p}-${uniqueStamp()}-${++seq}`;
 
 export async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

@@ -9,10 +9,11 @@ import { APP_ROLE, transaction, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import type { HttpClient } from '@shareat/ai';
 import { activateAiModel, saveProviderKey, testAiModel, type TxRunner } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 export type Sql = ReturnType<typeof postgres>;
 let seq = 0;
-export const uniq = (p: string): string => `${p}-${Date.now()}-${++seq}`;
+export const uniq = (p: string): string => `${p}-${uniqueStamp()}-${++seq}`;
 
 export const KEY = 'sk-test-OOOO0123456789abcdefghijklmnopqrst-O1O2';
 export const MASTER = Buffer.alloc(32, 7);

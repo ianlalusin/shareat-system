@@ -153,7 +153,7 @@ export default async function SalesDayDetailPage({
   if (sp.store) carry.set('store', sp.store);
 
   // T-371 C4: summed and compared as Money (exact centavos), never as floats.
-  const discountsTotal = add(money(day.seniorDiscount), money(day.pwdDiscount), money(day.otherDiscount));
+  const discountsTotal = add(money(day.seniorDiscount), money(day.pwdDiscount), money(day.otherDiscount), money(day.loyaltyDiscount)); // T-734: a loyalty reward (4910) is a discount
   const nonRemitted = channels.filter((c) => !c.isRemittedDaily);
   const nonRemittedTotal = add(ZERO, ...nonRemitted.map((c) => money(c.amount)));
   const isPositive = (v: string) => compare(money(v), ZERO) > 0;
@@ -257,6 +257,7 @@ export default async function SalesDayDetailPage({
           <Row label="Senior" value={formatMoney(money(day.seniorDiscount))} />
           <Row label="PWD" value={formatMoney(money(day.pwdDiscount))} />
           <Row label="Other" value={formatMoney(money(day.otherDiscount))} />
+          {isPositive(day.loyaltyDiscount) && <Row label="Loyalty reward (POS)" value={formatMoney(money(day.loyaltyDiscount))} />}
         </Panel>
 
         <Panel title="Trail">
@@ -393,9 +394,7 @@ export default async function SalesDayDetailPage({
       {isFeedDay && day.status !== 'voided' && can.verify && storeLink && (
         <form action={recheckPosDayAction} className="space-y-2 text-sm">
           {hiddenIds}
-          <SubmitButton variant="secondary">
-            Check POS again
-          </SubmitButton>
+          <SubmitButton variant="secondary" icon={null} title="Check POS again" aria-label="Check POS again">Check POS</SubmitButton>
           <p className="text-neutral-600 dark:text-neutral-400">
             Asks POS what it says about this day now and stores the answer. Nothing is posted by checking.
           </p>
@@ -410,9 +409,7 @@ export default async function SalesDayDetailPage({
       {unverified && can.edit && isFeedDay && !feedStopped && (
         <form action={reimportSalesDayAction} className="space-y-2 text-sm">
           {hiddenIds}
-          <SubmitButton variant="secondary">
-            Re-import from POS
-          </SubmitButton>
+          <SubmitButton variant="secondary" icon={null} title="Re-import from POS" aria-label="Re-import from POS">Re-import</SubmitButton>
           <p className="text-neutral-600 dark:text-neutral-400">
             Brings in whatever POS says now. Platform sales you entered stay as they are.
           </p>
@@ -558,6 +555,8 @@ export default async function SalesDayDetailPage({
             <ConfirmDestructive
               tier="admin-pin"
               label="Void sales day"
+              shortLabel="Void"
+              showLabel
               consequence="Reverses this verified day's posting. An administrator must approve with their own PIN."
             />
           </div>

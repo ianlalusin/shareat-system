@@ -6,6 +6,7 @@ import type { Actor } from '@shareat/auth';
 import { checkField, type FieldRule } from '@shareat/domain/field-rules';
 import { seedChartOfAccounts } from '../../../../db/seed/chart-of-accounts';
 import { testItemCode } from './item-code';
+import { uniqueStamp } from '../../../../../tests/helpers/unique-id';
 
 /**
  * T-371 S0 — shared fixture for the per-module NaN tests (`t371-<module>-nan.test.ts`). `docs/tasks/371-nan-sweep.md` §S0 "Per-module NaN tests".
@@ -19,7 +20,7 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const DB_VOCAB = /23514|violates|constraint|finite_check|numeric field overflow|invalid input syntax|\bsql\b/i;
 
 let seq = 0;
-export const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+export const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 export const actor = (orgId: string, personId: string): Actor => ({ personId, orgId });
 
 export async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {

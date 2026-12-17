@@ -47,3 +47,4 @@ export * from './slicer-pay';
 export * from './ai-hub';
 export * from './social'; // T-654
 export * from './daily-review';
+export * from './replay-drift';

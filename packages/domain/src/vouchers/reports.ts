@@ -1,12 +1,13 @@
 /** T-729 S3 - what the Vouchers page reads. Every function authorizes `manage_vouchers` first. */
 import { authorize, type Actor } from '@shareat/auth';
-import { storesRepo, vouchersRepo, type Tx } from '@shareat/db';
+import { storesRepo, vouchersRepo, type Paged, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
 import { uuidInput } from '../pos/shared';
 
-export async function listVoucherBatches(tx: Tx, actor: Actor): Promise<vouchersRepo.BatchSummary[]> {
+/** T-737 S4: one page (50) of the batches, `f` = the created-at range (instants), the name box and the page. */
+export async function listVoucherBatches(tx: Tx, actor: Actor, f: Omit<vouchersRepo.BatchesFilter, 'id'> = {}): Promise<Paged<vouchersRepo.BatchSummary>> {
   await authorize(tx, actor, 'manage_vouchers', {});
-  return vouchersRepo.listBatches(tx, actor.orgId);
+  return vouchersRepo.listBatches(tx, actor.orgId, f);
 }
 
 export interface VoucherBatchDetail {
@@ -18,7 +19,7 @@ export interface VoucherBatchDetail {
 export async function loadVoucherBatch(tx: Tx, actor: Actor, batchId: string): Promise<VoucherBatchDetail> {
   await authorize(tx, actor, 'manage_vouchers', {});
   const id = uuidInput(batchId, 'The batch');
-  const batch = (await vouchersRepo.listBatches(tx, actor.orgId)).find((b) => b.id === id);
+  const batch = (await vouchersRepo.listBatches(tx, actor.orgId, { id })).rows[0];
   if (!batch) throw refuse('voucher: batch not found', 'That batch of vouchers does not exist.');
   const codes = await vouchersRepo.listCodes(tx, actor.orgId, id);
   const stores = await storesRepo.listForOrg(tx, actor.orgId);

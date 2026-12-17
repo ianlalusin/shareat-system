@@ -7,7 +7,9 @@ import { receiptCheckLine } from './receipt-check';
 import { reportScope } from '../reports/lib';
 import { withOrgPrincipal } from '../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, Button, LinkRow, RowLink, Select } from '@/components/ui';
+import { Badge, Banner, Button, Input, LinkRow, RowLink, Select } from '@/components/ui';
+import { ListPager } from '@/components/ListPager';
+import { listHref, monthRange, openWorkRange, readListParams } from '@/lib/list-params';
 
 export const metadata = { title: 'Sales days — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -15,6 +17,10 @@ export const dynamic = 'force-dynamic';
 interface SearchParams {
   store?: string;
   status?: string;
+  /** T-737: the page (50 a page) and the date range (default: this month). */
+  page?: string;
+  from?: string;
+  to?: string;
 }
 
 export default async function SalesDaysPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -40,9 +46,16 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
   // T-507: the "Waiting for verification" filter is open + submitted, the days that have recognised nothing yet.
   const unverified = sp.status === 'unverified';
 
-  const days = await withOrgPrincipal(orgId, (tx) =>
-    salesDaysRepo.listSalesDays(tx, { orgId, storeId, storeIds: viewerStoreIds, status, unverified, limit: 100 }),
+  // T-737 S3: paged in SQL, 50 a page. Opens on this month. A status filter ("waiting for verification", ...) is looking for work, so it ignores the
+  // default month (the form pre-fills it, so a range that is still exactly the month counts as untouched); a range the person typed is kept.
+  const month = monthRange(toBusinessDate());
+  const lp = readListParams(sp, [], month);
+  const statusFiltered = Boolean(status) || unverified;
+  const { from, to } = openWorkRange(lp, month, statusFiltered);
+  const paged = await withOrgPrincipal(orgId, (tx) =>
+    salesDaysRepo.listSalesDaysPage(tx, { orgId, storeId, storeIds: viewerStoreIds, status, unverified, from, to, page: lp.page }),
   );
+  const days = paged.rows;
   // T-396 S2: the morning POS import's health, only for a person who may submit a sales day, and each line only at the
   // stores they may submit for.
   const submitStoreIds = await withOrgPrincipal(orgId, async (tx) => {
@@ -67,9 +80,11 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
   // ⭐ The create-block, surfaced BEFORE the user tries. Unrecognised revenue is the thing the
   // rule exists to prevent, so the screen should say which day is holding everything up rather
   // than waiting for a refusal on the next form.
-  const oldestUnverified = days
-    .filter((d) => d.status === 'open' || d.status === 'submitted')
-    .sort((a, b) => a.businessDate.localeCompare(b.businessDate))[0];
+  // T-737: read across all dates (the list above opens on this month): the last page of the unverified days, newest first, ends on the oldest.
+  const unverifiedDays = await withOrgPrincipal(orgId, (tx) =>
+    salesDaysRepo.listSalesDaysPage(tx, { orgId, storeId, storeIds: viewerStoreIds, unverified: true, page: Number.MAX_SAFE_INTEGER }),
+  );
+  const oldestUnverified = unverifiedDays.rows.at(-1);
 
   return (
     <Page density="table">
@@ -135,6 +150,8 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
             { v: 'voided', t: 'Voided' },
           ]}
         />
+        <Picker name="from" label="From" value={from ?? ''} options={[]} date />
+        <Picker name="to" label="To" value={to ?? ''} options={[]} date />
         <Button type="submit" variant="secondary">
           Apply
         </Button>
@@ -184,6 +201,14 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
         </div>
       )}
 
+      <ListPager
+        label="Sales days"
+        page={paged.page}
+        pageSize={paged.pageSize}
+        total={paged.total}
+        hrefFor={(p) => listHref('/sales-days', { store: storeId, status: unverified ? 'unverified' : status, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])}
+      />
+
       <p className="text-xs text-neutral-500 dark:text-neutral-400">
         Today is {formatBusinessDayLong(toBusinessDate())}.
       </p>
@@ -196,12 +221,23 @@ function Picker({
   label,
   value,
   options,
+  date,
 }: {
   name: string;
   label: string;
   value: string;
   options: { v: string; t: string }[];
+  /** A date box instead of a list. */
+  date?: boolean;
 }) {
+  if (date) {
+    return (
+      <label className="flex flex-col gap-2">
+        <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">{label}</span>
+        <Input type="date" name={name} defaultValue={value} />
+      </label>
+    );
+  }
   return (
     <label className="flex flex-col gap-1">
       <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">{label}</span>

@@ -19,7 +19,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import {
-  getApAgingReport, getArAgingReport, getBalanceSheet, getIncomeStatement, getSalesRollup, silBalance, usageCheckScorecard,
+  countOpenDrift, getApAgingReport, getArAgingReport, getBalanceSheet, getIncomeStatement, getSalesRollup, silBalance, usageCheckScorecard,
 } from '@shareat/domain';
 import {
   attendanceDaysRepo, cashRequestsRepo, commissaryKpisRepo, leaveRepo, lowStockRepo, posChangeRequestRepo, posV2Repo, remittanceRepo, salesDaysRepo, tillShiftsRepo,
@@ -551,6 +551,17 @@ const waitFloats = tile<{ count: number }>({
 
 // ---- Government payments ----
 type GovData = NonNullable<Awaited<ReturnType<typeof statutoryTileFor>>>;
+// T-735 S2: the nightly v1 check's open findings, for the people who run the replay. Shown only when something is open; no push or SMS (Ian accepted next-morning notice).
+const waitV1Drift = tile<{ count: number }>({
+  id: 'wait-v1-drift', title: 'Changed in v1', needs: ['run_legacy_replay'], scope: 'org', href: '/replay', band: 'wait',
+  async load(ctx) {
+    if (!(await ctx.can('run_legacy_replay'))) return null;
+    const count = await countOpenDrift(ctx.tx, ctx.actor);
+    return count > 0 ? { count } : null;
+  },
+  Render: ({ data: d }) => <OutlineCount href="/replay" count={d.count} label="Changed in v1" hint="records to replay or check" />,
+});
+
 const govPayTile = tile<GovData>({
   id: 'govpay', title: 'Government payments', needs: ['remit_statutory'], scope: 'org', href: '/payroll/statutory-payments', band: 'govpay',
   // T-193 S6: null for anyone who does not hold remit_statutory - the tile is for the accountant, never a manager. `statutoryTileFor` holds that word itself.
@@ -1055,7 +1066,7 @@ const floorLog = tile<{ wastage: boolean; usage: boolean }>({
 export const TILES: readonly AnyTile[] = [
   // The original page, in its original order (S1: no behaviour change).
   salesTile, positionTile, channelsTile, rightNowTile, storesTile,
-  waitFindings, waitLowStock, waitDisputes, waitFloats,
+  waitFindings, waitLowStock, waitDisputes, waitFloats, waitV1Drift,
   govPayTile, usageTile,
   // Own items, then each role's tiles (new, appended after).
   meClock, meWeek, meLeave, meRequests,

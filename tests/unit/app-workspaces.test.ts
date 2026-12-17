@@ -104,8 +104,8 @@ describe.each(names)('T-417 apps/%s is a real workspace', (app) => {
       .filter((f) => /[\/]route\.(ts|js|tsx)$/.test(f))
       // T-455 S3 (spec S3 row, amends ruling 3 for the lobby only): the customer lobby SERVER lives in
       // apps/customer/src/app/api/lobby/** and build:cap stashes it. Every other route stays forbidden.
-      // T-721 diner join (bible row 550): the two diner join-code routes, same exemption shape as the lobby. T-727: + the diner banners route (GET). T-722: + menu, menu/hash, menu-photo (GET). T-723: + requests (GET and POST). T-731: + feedback (GET and POST). T-733: + service, bill. T-734: + member (consent, sign-up, sign-in, sign-out, card, link, code, code/cancel).
-      .filter((f) => !(app === 'customer' && /[\/]app[\/]api[\/](lobby[\/]|diner[\/](join-(code|qr)|banners|menu|menu-photo|requests|feedback|service|bill|member)[\/])/.test(f)));
+      // T-721 diner join (bible row 550): the two diner join-code routes, same exemption shape as the lobby. T-727: + the diner banners route (GET). T-722: + menu, menu/hash, menu-photo (GET). T-723: + requests (GET and POST). T-731: + feedback (GET and POST). T-733: + service, bill. T-734: + member (consent, sign-up, sign-in, sign-out, card, link, code, code/cancel). T-738 S3: + bill-request (POST).
+      .filter((f) => !(app === 'customer' && /[\/]app[\/]api[\/](lobby[\/]|diner[\/](join-(code|qr)|banners|menu|menu-photo|requests|feedback|service|bill|bill-request|member)[\/])/.test(f)));
     expect(routeHandlers).toEqual([]);
     expect(read(dir, 'src/app/page.tsx')).toContain('Shareat Customer v2');
   });

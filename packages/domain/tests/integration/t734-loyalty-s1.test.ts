@@ -76,8 +76,11 @@ const makeCode = (l: L, memberId: string, sessionId: string, rewardId = l.reward
   asOrg(l.f.orgId, async (tx) => createRedemptionCode(tx, await whoM(l, memberId), { storeId: l.f.storeId, sessionId, rewardId }));
 const apply = (l: L, sessionId: string, code: string, remaining = 100_000, who = l.f.counter) =>
   asOrg(l.f.orgId, (tx) => applyRedemptionCode(tx, who, { storeId: l.f.storeId, sessionId, code, remainingCentavos: remaining }));
-const settle = (l: L, sessionId: string, receiptId: string, total: number) =>
-  asOrg(l.f.orgId, (tx) => finalizeLoyaltyForSale(tx, l.f.counter, { storeId: l.f.storeId, sessionId, receiptId, totalCentavos: total }));
+const settle = async (l: L, sessionId: string, receiptId: string, total: number) => {
+  // the sale prices the codes it sees and passes their ids (audit C1): here that is the applied codes of the table
+  const pricedRedemptionIds = (await sql<{ id: string }[]>`select id from loyalty_redemptions where session_id = ${sessionId} and status = 'applied'`).map((r) => r.id);
+  return asOrg(l.f.orgId, (tx) => finalizeLoyaltyForSale(tx, l.f.counter, { storeId: l.f.storeId, sessionId, receiptId, totalCentavos: total, pricedRedemptionIds }));
+};
 const balance = async (memberId: string) => Number((await sql<{ b: string }[]>`select coalesce(sum(points), 0) b from loyalty_ledger where member_id = ${memberId}`)[0]!.b);
 const ledger = (memberId: string) => sql<{ kind: string; points: number; reason: string | null }[]>`select kind, points, reason from loyalty_ledger where member_id = ${memberId} order by created_at, id`;
 

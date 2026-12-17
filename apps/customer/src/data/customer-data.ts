@@ -38,6 +38,10 @@ export interface CustomerData {
   callStaff(sessionId: string, clientRequestId: string, reason: CallReason | null): Promise<Result<{ request: ServiceRequest; alreadyCalled: boolean }>>;
   /** T-733: asks staff to add a griller. The server prices it from the store's griller charge when staff confirm; the phone sends no money. */
   requestGriller(sessionId: string, clientRequestId: string): Promise<Result<ServiceRequest>>;
+  /** T-738 S3: asks for the bill. A table has at most one open bill request (a second tap answers `alreadyRequested`). `clientRequestId` is the retry key. */
+  requestBill(sessionId: string, clientRequestId: string): Promise<Result<{ request: ServiceRequest; alreadyRequested: boolean }>>;
+  /** T-738 S3: takes the open bill request back, until the bill is paid. */
+  cancelBillRequest(sessionId: string, requestId: string): Promise<Result<ServiceRequest>>;
   submitFeedback(
     sessionId: string,
     participantId: string,

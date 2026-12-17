@@ -31,6 +31,7 @@ if (!isTestDatabaseUrl(url)) {
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, getDb } from '@shareat/db';
 import { getTrialBalance, getIncomeStatement } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 const db = getDb();
@@ -41,7 +42,7 @@ const db = getDb();
 
 let seq = 0;
 function uid(prefix: string): string {
-  return `${prefix}-${Date.now()}-${++seq}`;
+  return `${prefix}-${uniqueStamp()}-${++seq}`;
 }
 
 async function insertOrg(hint: string): Promise<string> {

@@ -8,6 +8,7 @@
  * after a year.
  */
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { LIST_PAGE_SIZE, clampPage, searchCondition, type Paged } from './list-search';
 import type { Money, Quantity } from '@shareat/core/money';
 import type { Tx } from '../client';
 import type { SafeInsert } from './numeric-input';
@@ -82,13 +83,33 @@ export interface TradeOrderListRow {
   receivedAt: Date | null;
 }
 
+export interface ListOrdersPageFilter {
+  /** The search box: every word must be in the customer, the reference, or either end's store name. */
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}
+
 /**
  * ⭐ DEF-138. Every order this store is on, from EITHER end — as the seller, or as the branch
  * an internal transfer is going to. Same rule as `lowStockRepo.branchOrders`: two screens each
  * showing "my orders" from opposite ends is how the two sides come to disagree about what was
  * sent. An external sale appears only at the selling store; the buyer is not a store.
+ *
+ * ⭐ T-737 S1. Paged in the database and searched in SQL: this list used to stop at 200 rows, so a search could not find an
+ * older order. Newest first; a page past the end gives the last page.
  */
-export async function listOrders(tx: Tx, orgId: string, storeId: string): Promise<TradeOrderListRow[]> {
+export async function listOrdersPage(tx: Tx, orgId: string, storeId: string, filter: ListOrdersPageFilter = {}): Promise<Paged<TradeOrderListRow>> {
+  const pageSize = filter.pageSize ?? LIST_PAGE_SIZE;
+  const search = searchCondition(filter.q ?? '', [sql`lower(c.name)`, sql`lower(o.reference_no)`, sql`lower(s.name)`, sql`lower(cs.name)`]);
+  const where = sql`o.org_id = ${orgId} and (o.store_id = ${storeId} or c.counterparty_store_id = ${storeId})${search ? sql` and ${search}` : sql``}`;
+  const from = sql`from trade_orders o
+    join customers c on c.id = o.customer_id
+    join stores s on s.id = o.store_id
+    left join stores cs on cs.id = c.counterparty_store_id`;
+  const [counted] = (await tx.execute(sql`select count(*)::int as n ${from} where ${where}`)) as unknown as { n: number }[];
+  const total = Number(counted?.n ?? 0);
+  const page = clampPage(filter.page ?? 1, total, pageSize);
   const rows = (await tx.execute(sql`
     select o.id, o.store_id as "storeId", o.customer_id as "customerId", c.name as "customerName",
            c.counterparty_store_id as "counterpartyStoreId",
@@ -96,14 +117,12 @@ export async function listOrders(tx: Tx, orgId: string, storeId: string): Promis
            o.total_amount::text as "totalAmount",
            (select count(*)::int from trade_order_lines l where l.order_id = o.id) as "lineCount",
            o.dispatched_at as "dispatchedAt", o.received_at as "receivedAt"
-    from trade_orders o
-    join customers c on c.id = o.customer_id
-    where o.org_id = ${orgId}
-      and (o.store_id = ${storeId} or c.counterparty_store_id = ${storeId})
-    order by o.order_date desc, o.created_at desc
-    limit 200
+    ${from}
+    where ${where}
+    order by o.order_date desc, o.created_at desc, o.id desc
+    limit ${pageSize} offset ${(page - 1) * pageSize}
   `)) as unknown as TradeOrderListRow[];
-  return rows;
+  return { rows, total, page, pageSize };
 }
 
 export interface TradeOrderLineRow {

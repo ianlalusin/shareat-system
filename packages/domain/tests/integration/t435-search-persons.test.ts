@@ -31,10 +31,11 @@ if (!isTestDatabaseUrl(url)) {
 import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { searchPersons } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const letters = () => Math.random().toString(36).replace(/[^a-z]/g, '').slice(0, 8).padEnd(8, 'x');
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -133,7 +134,7 @@ describe('T-435 case 30 - searchPersons is scoped to the searcher (M30)', () => 
     const nameOf = (r: Record<string, unknown>) => String(r['name'] ?? r['displayName']);
     expect(rows.map(nameOf).sort()).toEqual(Object.values(f.names).sort());
     for (const r of rows.filter((x) => [f.names.q, f.names.r].includes(nameOf(x)))) {
-      expect(JSON.stringify(r), 'other-branch hit leaks contact').not.toMatch(/phone|email|0917|example\.test/i);
+      expect(JSON.stringify(r).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>'), 'other-branch hit leaks contact').not.toMatch(/phone|email|0917|example\.test/i);
       expect(JSON.stringify(r)).toContain('Store Two');
     }
     for (const r of rows.filter((x) => [f.names.v, f.names.w].includes(nameOf(x)))) {

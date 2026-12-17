@@ -1365,6 +1365,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'T-717: the nightly digest of what one organisation’s stores recorded on a day. Org-scoped; the page filters the hits again to the viewer’s own stores.',
   },
+  v1_drift: {
+    scope: 'org_column',
+    reason: 'T-735: one org’s open findings about v1 records that changed after the replay copied them. Org-scoped; the store and the dismissing person are checked same-org by composite FKs.',
+  },
   settlement_other_lines: {
     scope: 'org_column',
     reason: 'Adjustments, charges and compensation read from a statement (T-511). Org-scoped like the statement they came from.',

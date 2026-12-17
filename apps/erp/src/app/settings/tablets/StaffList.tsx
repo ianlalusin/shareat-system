@@ -75,9 +75,7 @@ function StaffRow({ s, storeId, canClear, viewerId }: { s: StaffRowView; storeId
           <form action={clearLockAction}>
             <input type="hidden" name="personId" value={s.personId} />
             <input type="hidden" name="storeId" value={storeId} />
-            <SubmitButton variant="primary" className="min-h-11">
-              Clear the lock
-            </SubmitButton>
+            <SubmitButton variant="primary" className="min-h-11" title="Clear the lock" aria-label="Clear the lock">Clear</SubmitButton>
           </form>
         ) : null}
       </div>

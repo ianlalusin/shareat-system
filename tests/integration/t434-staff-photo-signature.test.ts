@@ -72,11 +72,12 @@ import {
 import { grantEverydayPositionAccess } from '../../packages/domain/tests/integration/_fixtures/staff-everyday-access';
 import { readFileUrl } from '../../packages/domain/tests/integration/_fixtures/read-file-url';
 import { GET as filesRoute } from '../../apps/erp/src/app/files/[fileId]/route';
+import { uniqueStamp } from '../helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let driver = inMemoryDriver();
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const UUID_G = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const VIEW_CAP = 'view_staff_signature';
 

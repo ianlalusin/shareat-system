@@ -52,6 +52,7 @@ import {
   LIPA_FP, UUID_RE, asOrg, bookLine, closedPeriod, lineById, lineOn, mkLoan, postedSettlementRaw, postedSalesDay as salesDay, setDestination, stageGrabOctober, synthFoodpanda,
   world3, type World3,
 } from './_fixtures/t511-s5-world';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 8 });
 beforeEach(() => setStorageDriver(inMemoryDriver()));
@@ -65,7 +66,7 @@ type File = { bytes: Buffer; contentType: string };
 const ingest = (w: World3, actor: Actor, f: File) => asOrg(w.orgId, (tx) => ingestSettlementFile(tx, actor, { bytes: f.bytes, contentType: f.contentType }));
 const zip = (b: Buffer): File => ({ bytes: b, contentType: 'application/zip' });
 let tagSeq = 0;
-const tag = (): string => `s5bd-${Date.now()}-${++tagSeq}`;
+const tag = (): string => `s5bd-${uniqueStamp()}-${++tagSeq}`;
 const TODAY = '2026-11-05';
 
 const stageFp = async (w: World3, date: string, revenue = 1000): Promise<void> => {

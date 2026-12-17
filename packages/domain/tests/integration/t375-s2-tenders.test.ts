@@ -38,10 +38,11 @@ import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
 import { createTenderByName } from './_fixtures/t629-options';
 import { createPaymentOption } from '../../src/pos/payment-options';
 import { AuthorizationError, type Actor } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 6 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 type Mod = typeof import('../../src/pos/tenders');
 let mod: Mod;

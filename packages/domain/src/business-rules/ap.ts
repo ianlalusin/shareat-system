@@ -290,17 +290,22 @@ export const receiptPhotoCheck = defineCheck<ReceiptFacts | undefined>({
 export interface DraftsFacts {
   /** In posting order. `sentence` null = the draft would post. `liftable` = a CLOSED month the override lifts. */
   drafts: ReadonlyArray<{ particulars: string; sentence: string | null; liftable?: boolean }>;
+  /** T-663 S-14: the preview itself failed. That is NOT "no drafts": the server still re-checks on verify, but the screen says it could not check. */
+  unavailable?: boolean;
 }
 /** The verify form's V5 facts from `previewInvoiceDrafts` rows (oldest first): the blocker's sentence, and whether the closed-month override lifts it. */
 export function buildDraftsFacts(
-  rows: ReadonlyArray<{ particulars: string; verdict: { sentence: string; liftable?: boolean } | null }>,
+  rows: ReadonlyArray<{ particulars: string; verdict: { sentence: string; liftable?: boolean } | null }> | null,
 ): DraftsFacts {
+  if (rows === null) return { drafts: [], unavailable: true };
   return { drafts: rows.map((r) => ({ particulars: r.particulars, sentence: r.verdict?.sentence ?? null, liftable: r.verdict?.liftable === true })) };
 }
+export const DRAFTS_CHECK_FAILED = "Couldn't check drafts.";
 export const draftsWouldPostCheck = defineCheck<DraftsFacts | undefined>({
   id: 'ap.verify.draftsWouldPost',
   watch: ['periodOverrideConfirm'],
   run(facts, values) {
+    if (facts?.unavailable) return warn(DRAFTS_CHECK_FAILED);
     const lifted = values.periodOverrideConfirm === 'on';
     for (const d of facts?.drafts ?? []) {
       if (d.sentence === null) continue;

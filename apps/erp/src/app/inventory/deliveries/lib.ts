@@ -65,8 +65,9 @@ export async function deliveryFormData(orgId: string, storeId: string): Promise<
 }
 
 /** Newest first, for the register. */
-export async function deliveryRegister(orgId: string, storeId: string): Promise<DeliveryListRow[]> {
-  return withOrgPrincipal(orgId, (tx) => deliveriesRepo.listDeliveries(tx, storeId));
+/** T-737 S4: one page (50) of the store's deliveries (date range, reference lookup, status tab) and the tab counts over the whole range. */
+export async function deliveryRegister(orgId: string, storeId: string, filter: deliveriesRepo.DeliveriesPageFilter = {}) {
+  return withOrgPrincipal(orgId, (tx) => deliveriesRepo.listDeliveriesPage(tx, storeId, filter));
 }
 
 export interface DeliveryDetail {

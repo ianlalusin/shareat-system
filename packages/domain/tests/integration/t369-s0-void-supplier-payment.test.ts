@@ -45,7 +45,7 @@ import { grantEverydayPositionAccess } from './_fixtures/staff-everyday-access';
 
 const sql = postgres(url, { max: 10 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 afterAll(async () => {
@@ -633,6 +633,7 @@ describe("T8 (S0·N4) — voiding a payment funded from Malvar's safe", () => {
 
 import { refundSupplierCredit, recordReturn, voidReturn, setInvoiceLines, receiveDelivery, quantity } from '@shareat/domain';
 import { testItemCode } from './_fixtures/item-code';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const succeeded = (s: Settled<unknown>) => s.status === 'fulfilled' && (s.value as { ok?: boolean } | undefined)?.ok !== false;
 

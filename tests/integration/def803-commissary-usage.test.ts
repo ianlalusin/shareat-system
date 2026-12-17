@@ -11,6 +11,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { closeDb, commissaryCatalogueRepo, systemTransaction, withOrgPrincipal } from '@shareat/db';
 import { createFirstAdmin, createOrganization } from '../../packages/domain/src/organizations';
 import { COMMISSARY_NAV_HREFS, commissaryNavAllowed } from '../../apps/erp/src/lib/route-capability';
+import { uniqueStamp36 } from '../helpers/unique-id';
 
 const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 4 });
 afterAll(async () => {
@@ -19,7 +20,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const tag = () => `${Date.now().toString(36)}${++seq}`.toUpperCase();
+const tag = () => `${uniqueStamp36()}${++seq}`.toUpperCase();
 
 async function org() {
   const t = tag();

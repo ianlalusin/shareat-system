@@ -22,11 +22,12 @@ if (!isTestDatabaseUrl(url)) {
 
 import { closeDb, transaction, APP_ROLE, sessionsRepo, type Tx } from '@shareat/db';
 import { assignRoleAsActor, signInWithPin, setPin, resolveActor, AuthenticationError, type Actor, type Role } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const OLD_PIN = '135790';
 const NEW_PIN = '246801';
 

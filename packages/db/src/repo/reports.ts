@@ -247,7 +247,7 @@ export interface AccountEntryLine {
   credit: string;
 }
 
-function accountEntryConditions(filter: DateRangeFilter & { accountId: string }) {
+function accountEntryConditions(filter: DateRangeFilter & { accountId: string; sourceId?: string }) {
   const includeYearClose = filter.includeYearClose ?? true;
 
   const conditions = [
@@ -263,6 +263,7 @@ function accountEntryConditions(filter: DateRangeFilter & { accountId: string })
   if (!includeYearClose) {
     conditions.push(ne(journalEntries.sourceType, 'year_close'));
   }
+  if (filter.sourceId) conditions.push(eq(journalEntries.sourceId, filter.sourceId));
   return and(...conditions);
 }
 
@@ -272,7 +273,7 @@ function accountEntryConditions(filter: DateRangeFilter & { accountId: string })
  */
 async function getAccountEntryTotals(
   ex: Executor,
-  filter: DateRangeFilter & { accountId: string },
+  filter: DateRangeFilter & { accountId: string; sourceId?: string },
 ): Promise<{ debit: string; credit: string; count: number }> {
   const [r] = await ex
     .select({
@@ -294,9 +295,11 @@ async function getAccountEntryTotals(
  */
 export async function getAccountEntries(
   ex: Executor,
-  filter: DateRangeFilter & { accountId: string },
+  filter: DateRangeFilter & { accountId: string; sourceId?: string },
   /** T-615: at most this many rows (the first by date and line). Omit for every row. */
   limit?: number,
+  /** T-737: skip this many rows first (a page). */
+  offset?: number,
 ): Promise<AccountEntryLine[]> {
   const q = ex
     .select({
@@ -319,21 +322,28 @@ export async function getAccountEntries(
     .orderBy(journalEntries.entryDate, journalLines.lineNo, journalLines.id)
     .$dynamic();
 
-  return (limit === undefined ? await q : await q.limit(limit)) as AccountEntryLine[];
+  return (limit === undefined ? await q : await q.limit(limit).offset(offset ?? 0)) as AccountEntryLine[];
 }
 
-/** T-615: the most rows the drill-down loads; its totals still cover every line. */
-export const ACCOUNT_DRILL_ROW_CAP = 500;
+/** T-737 S3: rows of the drill-down per page. */
+export const ACCOUNT_DRILL_PAGE_SIZE = 50;
 
-/** T-615: what the drill-down page shows: at most `cap` rows, plus the totals and line count over the whole filter. */
-export async function getAccountDrill(
+/**
+ * T-737 S3: the drill-down paged in SQL (no silent 500-row cap): the page's rows plus totals and count over the whole filter.
+ * `sourceId` narrows to one source document (journal_entries.source_id, exact). The date range is served by journal_entries_org_id_entry_date_idx (0003).
+ */
+export async function getAccountDrillPage(
   ex: Executor,
-  filter: DateRangeFilter & { accountId: string },
-  cap: number = ACCOUNT_DRILL_ROW_CAP,
-): Promise<{ rows: AccountEntryLine[]; debit: string; credit: string; count: number }> {
-  const rows = await getAccountEntries(ex, filter, cap);
-  return { rows, ...(await getAccountEntryTotals(ex, filter)) };
+  filter: DateRangeFilter & { accountId: string; sourceId?: string },
+  page: number,
+): Promise<{ rows: AccountEntryLine[]; debit: string; credit: string; count: number; page: number; pageSize: number }> {
+  const totals = await getAccountEntryTotals(ex, filter);
+  const pages = Math.max(1, Math.ceil(totals.count / ACCOUNT_DRILL_PAGE_SIZE));
+  const p = Math.min(Math.max(1, Math.floor(page) || 1), pages);
+  const rows = await getAccountEntries(ex, filter, ACCOUNT_DRILL_PAGE_SIZE, (p - 1) * ACCOUNT_DRILL_PAGE_SIZE);
+  return { rows, ...totals, page: p, pageSize: ACCOUNT_DRILL_PAGE_SIZE };
 }
+
 
 // -------------------------------------------------------------------------------------
 // T-210 — sales reporting over the ledger. docs/tasks/210-sales-reporting-over-the-ledger.md.

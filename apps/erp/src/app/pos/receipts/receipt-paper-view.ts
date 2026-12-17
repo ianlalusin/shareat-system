@@ -22,6 +22,16 @@ export function receiptViewFromPaper(p: ReceiptPaper, ctx: RefundSlipContext): R
     lines: p.lines.map((l) => ({ name: l.name, qty: l.qty, unitPrice: money(l.unitPrice), gross: money(l.gross), discounts: l.discounts.map((d) => ({ label: d.label, qty: d.qty, amount: money(d.amount) })), net: money(l.net) })),
     subtotal: money(p.subtotal),
     discountTotal: money(p.discountTotal),
+    ...(p.loyalty
+      ? {
+          loyalty: {
+            rewards: (p.loyalty.rewardAmounts.length > 0 ? p.loyalty.rewardAmounts : []).map((r) => ({ name: r.name, amount: money(r.amount) })),
+            maskedPhone: p.loyalty.maskedPhone,
+            pointsEarned: p.loyalty.pointsEarned,
+            balanceAfter: p.loyalty.balanceAfter,
+          },
+        }
+      : {}),
     total: money(p.total),
     ...(p.charges.length > 0 && p.amountDue ? { charges: p.charges.map((c) => ({ name: c.name, qty: c.qty, amount: money(c.amount) })), amountDue: money(p.amountDue) } : {}),
     ...(p.deposit ? { deposit: money(p.deposit) } : {}),

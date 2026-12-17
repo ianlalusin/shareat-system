@@ -56,7 +56,7 @@ describe('the primary action is in the header and still opens the SAME form', ()
     ['usage/page.tsx', '+ New record', 'action={saveUsageDraftAction}'],
     ['transfers/page.tsx', '+ New transfer', '<NewTransferForm'],
     ['locations/page.tsx', '+ Add room', 'action={createLocationAction}'],
-    ['production/page.tsx', '+ New production record', 'action={saveProductionDraftAction}'],
+    ['production/page.tsx', '+ New record', 'action={saveProductionDraftAction}'],
   ] as const)('%s: "%s" is inside PageHeader actions and holds %s [kills: button left in the page body, other action]', (file, label, needle) => {
     const s = src(file);
     const header = s.slice(s.indexOf('<PageHeader'), s.indexOf('/>', s.indexOf('actions={')));

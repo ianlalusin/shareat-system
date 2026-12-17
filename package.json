@@ -61,6 +61,7 @@
     "lobby-nightly": "tsx scripts/lobby-nightly.ts",
     "inter-entity-reconcile": "tsx scripts/inter-entity-reconcile.ts",
     "daily-review": "tsx scripts/daily-review.ts",
+    "v1-drift-check": "tsx scripts/v1-drift-check.ts",
     "fiscal-period-seed": "tsx scripts/fiscal-period-seed.ts",
     "bootstrap-org": "tsx scripts/bootstrap-org.ts",
     "onboard-franchise": "tsx scripts/onboard-franchise.ts",

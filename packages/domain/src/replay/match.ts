@@ -7,22 +7,37 @@ import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import { buildMatchRows, type MatchRow, type V2Totals } from './match-rows';
 import { REPLAY_KINDS } from './kinds';
 import { accountLinkFor } from './sales-day';
+import { isOrgKind, type ReplayUnit } from './types';
 
 export { buildMatchRows, checkedByOf, type CheckMismatch, type CoveredRun, type MatchRow, type V2Totals } from './match-rows';
 
-/** The match page's rows. Gate first (`run_legacy_replay`, an org capability), then the reads. */
+/**
+ * The match page's rows. Gate first (`run_legacy_replay`, an org capability), then the reads. Store kinds are cut by the date range and the stores; ORG-WIDE kinds (loyalty, T-734 S5) are neither:
+ * they are listed only when asked for by name, and give one row each.
+ */
 export async function loadMatch(
   tx: Tx,
   actor: Actor,
   input: { readonly from: string; readonly to: string; readonly storeIds?: readonly string[]; readonly kinds?: readonly string[] },
 ): Promise<MatchRow[]> {
   await authorize(tx, actor, 'run_legacy_replay');
-  const kinds = input.kinds && input.kinds.length > 0 ? input.kinds : Object.keys(REPLAY_KINDS);
-  const links = await v1ReplayRepo.listLinks(tx, actor.orgId, { kinds, ...(input.storeIds ? { storeIds: input.storeIds } : {}), from: input.from, to: input.to });
+  const kinds = (input.kinds && input.kinds.length > 0 ? input.kinds : Object.keys(REPLAY_KINDS).filter((k) => !isOrgKind(REPLAY_KINDS[k]!))).filter((k) => REPLAY_KINDS[k] !== undefined);
+  const storeKinds = kinds.filter((k) => !isOrgKind(REPLAY_KINDS[k]!));
+  const orgKinds = kinds.filter((k) => isOrgKind(REPLAY_KINDS[k]!));
+  const links = [
+    ...(storeKinds.length > 0 ? await v1ReplayRepo.listLinks(tx, actor.orgId, { kinds: storeKinds, ...(input.storeIds ? { storeIds: input.storeIds } : {}), from: input.from, to: input.to }) : []),
+    ...(orgKinds.length > 0 ? await v1ReplayRepo.listLinks(tx, actor.orgId, { kinds: orgKinds }) : []),
+  ];
   const v2: V2Totals[] = [];
+  const units: Record<string, ReplayUnit | undefined> = {};
   for (const kind of kinds) {
-    const k = REPLAY_KINDS[kind];
-    if (!k) continue;
+    const k = REPLAY_KINDS[kind]!;
+    units[kind] = k.unit ?? 'php';
+    if (isOrgKind(k)) {
+      const t = await k.v2Org(tx, actor.orgId);
+      v2.push({ kind, storeId: null, businessDate: null, count: t.count, amount: t.amount, synced: t.synced });
+      continue;
+    }
     for (const t of await k.v2Totals(tx, actor.orgId, { ...(input.storeIds ? { storeIds: input.storeIds } : {}), from: input.from, to: input.to })) v2.push({ kind, ...t });
   }
   const live = await posV1Repo.listLiveLinks(tx, actor.orgId);
@@ -32,7 +47,7 @@ export async function loadMatch(
   const accountLinks = await masterLinksRepo.linksFor(tx, actor.orgId, 'money_account');
   const accountOf = (storeId: string, v1AccountId: string): string | undefined => accountLinkFor(accountLinks, v1AccountId, v1StoreOf.get(storeId) ?? '')?.v2Id;
   const coveredRuns = await v1ReplayRepo.finishedRunsOverlapping(tx, actor.orgId, input.from, input.to);
-  return buildMatchRows({ links, v2, storeNames, builtKinds: new Set(Object.keys(REPLAY_KINDS)), coveredRuns, accountOf });
+  return buildMatchRows({ links, v2, storeNames, builtKinds: new Set(Object.keys(REPLAY_KINDS)), coveredRuns, accountOf, units, orgKinds: new Set(orgKinds) });
 }
 
 /** The records behind a red cell: every refused or changed link of the store, day and kind, with its v1 path and reason. */

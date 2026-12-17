@@ -103,6 +103,7 @@ import { s6Fixture } from '../../../../packages/domain/tests/integration/_fixtur
 import PosLinkSettingsPage from '../../src/app/settings/pos-link/page';
 import { FLASH_COOKIE, captureRedirect, currentJar, outcomeOf, pageParamsOf, resetJar, seedSearch } from '../helpers/flash-jar';
 import { insertTenderRaw } from '../../../../packages/db/tests/integration/_fixtures/t629-tender';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 6 });
 afterAll(async () => {
@@ -124,7 +125,7 @@ async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
 }
 
 let seq = 0;
-const code = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const code = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 /**
  * Org with THREE stores:
@@ -280,7 +281,7 @@ describe('W1 - a store switches the master options on (T-629)', () => {
     expect(html.indexOf('id="payment-options"'), 'the master section comes before the first store card').toBeGreaterThanOrEqual(0);
     expect(html.indexOf('id="payment-options"')).toBeLessThan(html.indexOf('<details id="store-'));
     const master = html.slice(html.indexOf('id="payment-options"'), html.indexOf('<details id="store-'));
-    expect(plain(master)).toContain('Add payment option');
+    expect(plain(master)).toContain('Payment option');
     const sel = selectOf(master, 'kind')!;
     expect(sel, 'a kind select').not.toBeNull();
     expect(sel).toMatch(/<select\b[^>]*\brequired/);

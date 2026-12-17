@@ -4,6 +4,7 @@ import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
 import postgres from 'postgres';
 import { testItemCode } from '../../../domain/tests/integration/_fixtures/item-code';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * T-373 S3 / DEF-555 (TESTER) - the closed-month stock trigger judges a movement by its MANILA business day.
@@ -28,7 +29,7 @@ if (!isTestDatabaseUrl(url)) {
 
 const sql = postgres(url, { max: 3 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await sql.end({ timeout: 5 });
