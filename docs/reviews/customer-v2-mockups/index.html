@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shareat diner app v2 — mockups (sample data)</title>
+<meta name="claude:search" content="Design mockups of a restaurant table-ordering phone app for diners: join a table by PIN or QR, menu, item sheet, cart, order status, bill and feedback, plus empty, error and offline states and a tablet check. Warm cream and red, sample data, side-by-side phone frames with small motion previews.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --red:#d40909; --red-d:#b00707; --red-t:#fde9e6;
+  --cream:#fbf4e4; --card:#fffdf8; --line:#eadfc6; --ink:#2b2620; --mute:#6c6254;
+  --gold:#ffc20a; --gold-t:#fff1c2; --ok:#1c7a3f; --ok-t:#e3f4e8; --warn:#8a5200; --warn-t:#fff1cf;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --display:'Baloo Thambi 2','Inter',system-ui,sans-serif; --body:'Inter',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--body);background:#e9e1cf;color:var(--ink);-webkit-font-smoothing:antialiased}
+::selection{background:var(--gold);color:var(--ink)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+/* ---------- review page chrome ---------- */
+.page-h{padding:20px 28px 8px;max-width:1100px}
+.page-h h1{font:700 26px/1.2 var(--display)}
+.page-h p{font-size:14px;color:var(--mute);margin-top:4px;max-width:70ch}
+.rail{display:flex;gap:28px;overflow-x:auto;padding:16px 28px 32px;scroll-snap-type:x proximity;align-items:flex-start}
+.col{flex:none;width:375px;scroll-snap-align:start;display:flex;flex-direction:column;gap:14px}
+.col>h2{font:700 18px/1.2 var(--display)}
+.col>h2 small{display:block;font:500 13px/1.4 var(--body);color:var(--mute);margin-top:2px}
+.note{font-size:13px;line-height:1.45;color:var(--mute)}
+.note b{color:var(--ink);font-weight:600}
+.cap{font:600 12px var(--body);color:var(--mute);display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.replay{font:600 12px var(--body);color:var(--ink);padding:6px 10px;border:1px solid #cdbf9f;border-radius:99px;min-height:32px}
+.tabh{padding:8px 28px 4px;font:700 20px var(--display)}
+.tabrail{display:flex;gap:28px;overflow-x:auto;padding:8px 28px 40px;align-items:flex-start}
+
+/* ---------- phone screen ---------- */
+.scr{width:375px;background:var(--cream);border:1px solid #cdbf9f;border-radius:24px;overflow:hidden;position:relative;font-size:15px;line-height:1.4;display:flex;flex-direction:column}
+.scr.tall{height:760px}
+.scr.mini{border-radius:20px}
+.body{flex:1;overflow:hidden;padding:0 16px;position:relative}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 16px;min-height:56px}
+.top .who{display:flex;flex-direction:column;line-height:1.2}
+.top .who b{font:700 17px var(--display)}
+.top .who span{font-size:13px;color:var(--mute);display:flex;gap:5px;align-items:center}
+.top .who svg{width:14px;height:14px}
+h3.t{font:700 22px/1.2 var(--display)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:99px;font:700 15px var(--display);letter-spacing:.01em;transition:transform .12s var(--ease),background .12s}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--red);color:#fff}
+.btn.sec{background:var(--card);border:1.5px solid var(--ink)}
+.btn.out{border:1.5px solid var(--red);color:var(--red);background:transparent}
+.btn.ghost{color:var(--ink)}
+.btn.full{width:100%}
+.btn[disabled],.btn.off{background:#ece4d0;color:#8d8372;border:0;cursor:not-allowed}
+.btn.sm{padding:0 14px}
+.ibtn{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:99px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);min-height:60px}
+.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 12px var(--body);color:var(--mute);min-height:56px;position:relative}
+.tabs button[aria-current]{color:var(--red)}
+.tabs button[aria-current]::before{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;border-radius:0 0 3px 3px;background:var(--red)}
+.dot{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font:700 11px/18px var(--body);text-align:center;padding:0 4px}
+.chip{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);font:600 14px var(--body);white-space:nowrap}
+.chip[aria-current]{background:var(--ink);border-color:var(--ink);color:#fff}
+.chips{display:flex;gap:8px;overflow:hidden;padding:4px 16px 8px;margin:0 -16px}
+.strip{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;font-size:14px;line-height:1.4}
+.strip svg{margin-top:1px}
+.strip.off{background:var(--ink);color:#fff}
+.strip.warn{background:var(--warn-t);color:var(--warn)}
+.strip.ok{background:var(--ok-t);color:var(--ok)}
+.strip.bad{background:var(--red-t);color:#8f0505}
+.promo{display:flex;align-items:center;gap:12px;background:var(--gold);border-radius:16px;padding:12px 6px 12px 16px;margin-top:4px}
+.promo p{flex:1;font:600 14px/1.35 var(--body)}
+.promo p b{font:700 16px var(--display);display:block}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;margin:14px 0 2px}
+.sec-h b{font:700 16px var(--display)}
+.sec-h span{font-size:13px;color:var(--mute)}
+.row{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);min-height:76px}
+.row:last-child{border-bottom:0}
+.thumb{width:56px;height:56px;border-radius:14px;background:#f1e4c3;display:grid;place-items:center;color:#a78a4b;flex:none}
+.row .m{flex:1;min-width:0}
+.row .m b{font:600 15px/1.25 var(--body);display:block}
+.row .m span{font-size:13px;color:var(--mute);display:block;margin-top:1px}
+.price{font:600 14px var(--body);font-variant-numeric:tabular-nums}
+.row.sold{opacity:.55}
+.step{display:flex;align-items:center;gap:2px;background:var(--card);border:1.5px solid var(--ink);border-radius:99px}
+.step button{width:44px;height:44px;display:grid;place-items:center;border-radius:99px}
+.step output{min-width:22px;text-align:center;font:700 16px var(--display);font-variant-numeric:tabular-nums}
+.step.red{background:var(--red);border-color:var(--red);color:#fff}
+.cartbar{position:absolute;left:12px;right:12px;bottom:10px;background:var(--ink);color:#fff;border-radius:99px;display:flex;align-items:center;justify-content:space-between;padding:6px 6px 6px 20px;min-height:56px;z-index:2}
+.cartbar b{font:700 16px var(--display)}
+.cartbar span{font-size:13px;opacity:.85;display:block;line-height:1.1}
+.cartbar .btn{background:var(--red);min-height:44px}
+.pin{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0 8px}
+.pin i{font-style:normal;height:60px;border-radius:14px;background:var(--card);border:1.5px solid #cdbf9f;display:grid;place-items:center;font:700 28px var(--display);font-variant-numeric:slashed-zero tabular-nums;text-transform:uppercase}
+.pin i.on{border-color:var(--ink);box-shadow:0 0 0 3px var(--gold)}
+.pin i.err{border-color:var(--red);background:var(--red-t);color:#8f0505}
+.hint{font-size:14px;color:var(--mute)}
+.err-line{display:flex;gap:8px;font-size:14px;color:#8f0505;font-weight:500;margin:6px 0 0}
+.err-line svg{width:18px;height:18px;margin-top:1px}
+.or{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:13px;margin:14px 0}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.sheetwrap{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end}
+.scrim{position:absolute;inset:0;background:rgba(43,38,32,.5)}
+.sheet{position:relative;background:var(--card);border-radius:24px 24px 0 0;padding:8px 16px 16px;max-height:92%;overflow:hidden}
+.grab{width:40px;height:4px;border-radius:2px;background:#d9ccae;margin:0 auto 8px}
+.hero{height:150px;border-radius:18px;background:#f1e4c3;display:grid;place-items:center;color:#a78a4b;margin:6px 0 12px}
+.hero svg{width:44px;height:44px}
+.opt{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--cream);font-weight:500}
+.opt .r{width:22px;height:22px;border-radius:50%;border:2px solid #b9a97f;margin-left:auto;display:grid;place-items:center}
+.opt.sel{border-color:var(--ink);background:var(--card)}
+.opt.sel .r{border-color:var(--red)}
+.opt.sel .r::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--red)}
+.opts{display:grid;gap:8px;margin:8px 0 12px}
+.field{width:100%;min-height:48px;border-radius:14px;border:1.5px solid #cdbf9f;background:var(--card);padding:12px 14px;font:400 15px var(--body);color:var(--mute)}
+.lbl{font:600 13px var(--body);margin:12px 0 6px;display:block}
+.sum{display:flex;justify-content:space-between;padding:6px 0;font-size:15px}
+.sum.tot{border-top:1.5px solid var(--ink);margin-top:6px;padding-top:12px;font:700 20px var(--display)}
+.sum span:last-child{font-variant-numeric:tabular-nums}
+.stat{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:10px 0 4px;position:relative}
+.stat div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--mute);text-align:center;position:relative}
+.stat div::before{content:"";width:26px;height:26px;border-radius:50%;background:#ece4d0;border:2px solid var(--card);z-index:1}
+.stat div::after{content:"";position:absolute;top:12px;left:-50%;width:100%;height:3px;background:#ece4d0;transform-origin:left}
+.stat div:first-child::after{display:none}
+.stat div.d{color:var(--ink)}
+.stat div.d::before{background:var(--ok)}
+.stat div.d::after{background:var(--ok)}
+.stat div.c{color:var(--ink)}
+.stat div.c::before{background:var(--gold);box-shadow:0 0 0 4px var(--gold-t)}
+.stat div.c::after{background:var(--ok)}
+.ord{padding:14px 0;border-bottom:1px solid var(--line)}
+.ord:last-child{border-bottom:0}
+.ord .hd{display:flex;justify-content:space-between;align-items:baseline}
+.ord .hd b{font:700 16px var(--display)}
+.ord .hd span{font-size:13px;color:var(--mute)}
+.ord ul{list-style:none;padding:0;margin:6px 0 0;font-size:14px;display:grid;gap:2px}
+.ord li{display:flex;justify-content:space-between}
+.tag{font:700 11px var(--body);letter-spacing:.02em;padding:3px 8px;border-radius:99px;background:var(--ok-t);color:var(--ok)}
+.tag.w{background:var(--warn-t);color:var(--warn)}
+.stars{display:flex;justify-content:center;gap:4px;margin:18px 0 6px}
+.stars button{width:56px;height:56px;display:grid;place-items:center;color:#bcae8b}
+.stars button svg{width:40px;height:40px}
+.stars button.on{color:var(--gold)}
+.stars button.on svg{fill:var(--gold);stroke:#b88700}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:28px 12px}
+.empty .ico{width:64px;height:64px;border-radius:50%;background:#f1e4c3;display:grid;place-items:center;color:#a78a4b;margin-bottom:4px}
+.empty .ico svg{width:30px;height:30px}
+.empty b{font:700 18px var(--display)}
+.empty p{font-size:14px;color:var(--mute);max-width:30ch}
+.sk{height:76px;display:flex;gap:12px;align-items:center;padding:10px 0}
+.sk i{display:block;border-radius:12px;background:#efe4c8}
+.toast{position:absolute;left:12px;right:12px;bottom:72px;background:var(--ink);color:#fff;border-radius:16px;padding:12px 16px;display:flex;gap:10px;align-items:center;font-size:14px;z-index:6}
+.check{width:72px;height:72px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center}
+.check svg{width:36px;height:36px;stroke-width:3}
+
+/* ---------- motion kit (transform + opacity only, 150-300 ms, ease-out) ---------- */
+.play .m-enter{animation:enter .22s var(--ease) both}
+.play .m-stag>*{animation:enter .22s var(--ease) both}
+.play .m-stag>*:nth-child(2){animation-delay:40ms}.play .m-stag>*:nth-child(3){animation-delay:80ms}
+.play .m-stag>*:nth-child(4){animation-delay:120ms}.play .m-stag>*:nth-child(5){animation-delay:160ms}
+.play .m-stag>*:nth-child(n+6){animation-delay:200ms}
+.play .scrim{animation:fade .2s var(--ease) both}
+.play .sheet{animation:up .26s var(--ease) both}
+.play .m-pop{animation:pop .18s var(--ease) both}
+.play .m-bump{animation:bump .2s var(--ease) both}
+.play .m-shake{animation:shake .22s var(--ease) both}
+.play .m-fill::after{animation:fill .28s var(--ease) both}
+.play .m-toast{animation:enter .2s var(--ease) both}
+.play .m-check{animation:pop .3s var(--ease) both}
+@keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes pop{0%{transform:scale(.9);opacity:.4}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+@keyframes bump{0%{transform:translateY(0)}40%{transform:translateY(-4px)}100%{transform:none}}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){.play *,.play *::after{animation:none!important}*{transition:none!important}}
+
+/* ---------- tablet (768) ---------- */
+.tab{width:768px;height:560px;background:var(--cream);border:1px solid #cdbf9f;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.tab .split{flex:1;display:grid;grid-template-columns:1fr 300px;min-height:0}
+.tab .split>div{overflow:hidden;padding:0 16px}
+.tab .side{border-left:1px solid var(--line);background:var(--card);padding-top:12px}
+.tab .two{display:block}
+.tab .center{max-width:420px;margin:0 auto;padding-top:28px}
+</style>
+</head>
+<body>
+<header class="page-h">
+  <h1>Shareat diner app v2 — mockups</h1>
+  <p>v1 improved, mobile first. 375px frames, then a 768px check. All names, prices and promos are sample data. Diners only. Games, ghost hunt, guest photos and TV ads are left out on purpose. Press “Replay” under a frame to see its motion. Motion is off when the phone asks for reduced motion.</p>
+</header>
+<main id="rail" class="rail" aria-label="Phone screens"></main>
+<div class="tabh">768px check</div>
+<div id="tabrail" class="tabrail"></div>
+
+<script>
+const I={
+scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/>',
+bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>',
+plus:'<path d="M5 12h14M12 5v14"/>',minus:'<path d="M5 12h14"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',check:'<path d="M20 6 9 17l-5-5"/>',
+menu:'<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+bill:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11"/>',
+orders:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+wifi:'<path d="M12 20h.01M8.5 16.4a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-10-3.7M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2.3-1.8M2 2l20 20"/>',
+star:'<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+alert:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+meat:'<path d="M14.5 4.5c3 0 6 2.4 6 5.5 0 2.600-2.200 4-4 5l-3 4.500c-1 1.500-3 1.500-4 .5l-4-4c-1-1-1-3 .5-4l4.500-3c1-1.800 2.400-3.500 4-3.500Z"/>',
+cup:'<path d="M5 3h14l-1.500 17a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2Z"/><path d="M6 9h12"/>',
+};
+const ic=(n,c='')=>`<svg viewBox="0 0 24 24" aria-hidden="true" class="${c}">${I[n]}</svg>`;
+const peso=n=>'₱'+n.toLocaleString('en-PH');
+
+/* ---------- shared pieces ---------- */
+const topbar=(n=2)=>`<div class="top"><div class="who"><b>Shareat Lipa</b><span>${ic('users')}Table 12 · ${n} at the table</span></div>
+  <button class="btn ghost sm" title="Call a staff member to your table">${ic('bell')}Call staff</button></div>`;
+const tabs=(a,o=0,b=0)=>`<nav class="tabs" aria-label="Main">
+  <button ${a==='menu'?'aria-current="page"':''}>${ic('menu')}Menu</button>
+  <button ${a==='orders'?'aria-current="page"':''}>${ic('orders')}Orders${o?`<span class="dot">${o}</span>`:''}</button>
+  <button ${a==='bill'?'aria-current="page"':''}>${ic('bill')}Bill</button></nav>`;
+const cartbar=(q,t)=>`<div class="cartbar m-bump"><div><b>${q} items</b><span>${peso(t)}</span></div><button class="btn">Cart</button></div>`;
+const frame=(cls,inner,id)=>`<div class="scr ${cls} play" data-f="${id||''}">${inner}</div>`;
+const col=(title,sub,blocks)=>`<section class="col"><h2>${title}<small>${sub}</small></h2>${blocks}</section>`;
+const blk=(cap,html,note)=>`<div><div class="cap"><span>${cap}</span><button class="replay" data-r>Replay</button></div>${html}${note?`<p class="note" style="margin-top:8px">${note}</p>`:''}</div>`;
+const item=(n,sub,p,k={})=>`<div class="row ${k.sold?'sold':''}"><div class="thumb">${ic(k.icon||'meat')}</div>
+  <div class="m"><b>${n}</b><span>${sub}</span></div>
+  ${k.sold?'<span class="tag w">Sold out</span>':k.q?`<div class="step red m-pop"><button aria-label="One less ${n}">${ic('minus')}</button><output>${k.q}</output><button aria-label="One more ${n}">${ic('plus')}</button></div>`
+  :k.btn?`<button class="btn ${k.btn[1]||'out'} sm ${k.btn[2]||''}">${k.btn[0]}</button>`:`<button class="btn out sm" aria-label="Add ${n}">Add</button>`}</div>`;
+
+/* ---------- 1 JOIN ---------- */
+const pin=(v,state)=>`<div class="pin ${state==='err'?'m-shake':''}" role="group" aria-label="Table PIN">${[0,1,2,3,4,5].map(i=>`<i class="${state==='err'?'err':(i===v.length&&state!=='load'?'on':'')}">${v[i]||''}</i>`).join('')}</div>`;
+const joinBody=(v,state,extra='')=>`<div class="body m-stag" style="padding-top:28px">
+  <div style="font:700 15px var(--display);color:var(--red)">SharEat</div>
+  <h3 class="t" style="margin-top:6px">Join your table</h3>
+  <p class="hint" style="margin-top:4px">Type the 6-character PIN from the slip at your table.</p>
+  ${pin(v,state)}${extra}
+  ${state==='load'?`<div style="margin-top:14px"><button class="btn pri full off" disabled>Joining…</button></div>`:`<div style="margin-top:14px"><button class="btn pri full ${v.length<6?'off':''}" ${v.length<6?'disabled':''}>Join</button></div>`}
+  <div class="or">or</div>
+  <button class="btn sec full">${ic('scan')}Scan QR</button>
+  <p class="hint" style="margin-top:18px;font-size:13px">No account. No sign-up. You only see this table’s order.</p></div>`;
+const joinCol=col('Join','Slowest step in v1, smoothest here',
+ blk('Join · PIN',frame('tall',`<div class="body" style="display:flex;flex-direction:column">${joinBody('K7',''  )}</div>`),
+   '<b>Changed:</b> big 6-box PIN with the 0 slashed so 0 and O differ. The sixth character joins by itself. The Join button stays for anyone who wants it. Scan QR sits one tap below. No hidden staff code like v1’s 000000.')
+ +blk('Wrong PIN',frame('mini',`<div class="body" style="padding-bottom:14px">${joinBody('K7R4Q2','err',`<p class="err-line" role="alert">${ic('alert')}That PIN isn’t open. Check the slip, or ask your server.</p>`).replace(/<div class="or">[\s\S]*$/,'')}</div>`),
+   'Boxes shake once (220 ms) and turn red. Typing again clears it. Text says what to do.')
+ +blk('Joining by QR',frame('mini',`<div class="body" style="padding:20px 0 24px"><div class="sk" style="height:auto;flex-direction:column;align-items:stretch;gap:12px"><h3 class="t">Joining Table 12…</h3><i style="height:14px;width:60%"></i><i style="height:48px;border-radius:99px"></i></div></div>`),
+   'Opening the QR link never shows a form. A skeleton, then the menu.')
+ +blk('Table full / PIN locked',frame('mini',`<div class="body" style="padding:6px 0 18px"><div class="strip bad" style="margin:12px 0;border-radius:14px">${ic('users')}<div><b>Table 12 is full.</b><br>Ask your server to add a seat, then try again.</div></div><div class="strip warn" style="border-radius:14px">${ic('lock')}<div><b>Too many wrong tries.</b><br>Try again in 0:30, or scan the QR.</div></div></div>`),
+   'v1 had no limit on wrong PINs. Now: 5 tries, then a 30-second wait, shown as words.'));
+
+/* ---------- 2 MENU ---------- */
+const menuRows=`<div class="m-stag">
+ ${item('Pork Belly','Included · refill','',{btn:['Order refill','out','']})}
+ ${item('Beef Short Plate','Next refill in 0:42','',{btn:['0:42','off','']})}
+ ${item('Chicken Thigh','Included · 2 ordered','',{q:2,btn:null})}
+ ${item('Beef Tongue','','',{sold:true})}</div>`;
+const menu=frame('tall',`${topbar()}
+ <div class="body">
+  <div class="promo m-enter"><p><b>Free iced tea pitcher</b>With any 2 add-ons today</p><button class="ibtn" aria-label="Close banner">${ic('x')}</button></div>
+  <div class="chips" role="tablist" style="margin-top:8px"><span class="chip" aria-current="true">Refills</span><span class="chip">Add-ons</span><span class="chip">Drinks</span><span class="chip">Dessert</span></div>
+  <div class="sec-h"><b>Unlimited Pork &amp; Beef</b><span>4 guests</span></div>
+  ${menuRows}
+  <div class="sec-h"><b>Add-ons</b><span>Billed when confirmed</span></div>
+  ${item('Cheese Dip','Extra · ',peso(60),{icon:'cup',btn:['Add']}).replace('Extra · ','Extra').replace('class="m"><b>Cheese Dip</b><span>Extra</span>',`class="m"><b>Cheese Dip</b><span>${peso(60)}</span>`)}
+ </div>${cartbar(3,60)}${tabs('menu',2)}`);
+const menuCol=col('Menu','Refills first, add-ons second, sticky categories',
+ blk('Menu',menu,'<b>Changed:</b> the package’s refills lead the list, because that is what a table orders most. Cooldown shows as a live countdown on the button, not an error after the tap. Rows have a thumbnail and one clear action. The cart bar is one thumb away. Promo banner can be closed.')
+ +blk('Loading · empty · offline',frame('mini',`<div class="strip off" role="status">${ic('wifi')}<div>No signal. You can still look. Orders send when you’re back.</div></div>
+   <div class="body" style="padding-bottom:12px"><div class="sk"><i style="width:56px;height:56px"></i><div style="flex:1;display:grid;gap:8px"><i style="height:14px;width:55%"></i><i style="height:12px;width:30%"></i></div></div>
+   <div class="sk"><i style="width:56px;height:56px"></i><div style="flex:1;display:grid;gap:8px"><i style="height:14px;width:45%"></i><i style="height:12px;width:25%"></i></div></div>
+   <div class="empty" style="padding:14px"><b>Nothing here yet</b><p>The menu for this category is empty. Try another one.</p></div></div>`),
+   'Skeleton rows while loading (no spinner). Offline bar is plain words. The menu stays readable from the last load.'));
+
+/* ---------- 3 ITEM SHEET ---------- */
+const sheet=frame('tall',`${topbar()}<div class="body" style="opacity:.5">${menuRows}</div>
+ <div class="sheetwrap"><div class="scrim"></div><div class="sheet">
+  <div class="grab"></div>
+  <div style="display:flex;justify-content:space-between;align-items:center"><h3 class="t">Beef Short Plate</h3><button class="ibtn" aria-label="Close">${ic('x')}</button></div>
+  <div class="hero">${ic('meat')}</div>
+  <label class="lbl" style="margin-top:0">Flavor <span class="hint" style="font-weight:400">(pick one)</span></label>
+  <div class="opts m-stag"><div class="opt sel">Plain<span class="r"></span></div><div class="opt">Garlic<span class="r"></span></div><div class="opt">Spicy<span class="r"></span></div></div>
+  <label class="lbl">Note for the kitchen</label>
+  <div class="field">e.g. well done</div>
+  <div style="display:flex;gap:12px;align-items:center;margin-top:16px">
+    <div class="step"><button aria-label="One less">${ic('minus')}</button><output>1</output><button aria-label="One more">${ic('plus')}</button></div>
+    <button class="btn pri" style="flex:1">Add</button></div>
+ </div></div>`);
+const sheetCol=col('Item sheet','Flavor, note, quantity in one bottom sheet',
+ blk('Item sheet',sheet,'<b>Changed:</b> v1 used a two-column refill modal with a list on the left. Now one bottom sheet that rises 260 ms and closes with a swipe down or X. The usual choice (Plain) is already picked. Quantity and Add share one row at the bottom, within thumb reach.')
+ +blk('Refill locked',frame('mini',`<div class="body" style="padding:16px 0 18px"><h3 class="t">Beef Short Plate</h3>
+   <div class="strip warn" style="border-radius:14px;margin:12px 0">${ic('orders')}<div><b>Next refill in 0:42.</b><br>Your last one is on its way to the table.</div></div>
+   <button class="btn full off" disabled>Add in 0:42</button></div>`),
+   'The cooldown rule is a store setting in ERP. The diner sees why and when, never a flat refusal.'));
+
+/* ---------- 4 CART ---------- */
+const cartLine=(n,s,q,p)=>`<div class="row"><div class="m"><b>${n}</b><span>${s}</span></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="price">${p}</span><div class="step"><button aria-label="One less">${ic('minus')}</button><output>${q}</output><button aria-label="One more">${ic('plus')}</button></div></div></div>`;
+const cart=frame('tall',`<div class="top"><h3 class="t">Your order</h3><button class="ibtn" aria-label="Close cart">${ic('x')}</button></div>
+ <div class="body"><p class="hint" style="margin-bottom:4px">Check this over before it goes to the kitchen.</p>
+  <div class="m-stag">${cartLine('Beef Short Plate','Plain · well done',1,'Included')}${cartLine('Chicken Thigh','Garlic',2,'Included')}${cartLine('Cheese Dip','',1,peso(60))}</div>
+  <div style="margin-top:12px"><div class="sum"><span>Add-ons</span><span>${peso(60)}</span></div><div class="sum"><span>Refills</span><span>Included</span></div>
+  <div class="sum tot"><span>To bill</span><span>${peso(60)}</span></div></div>
+  <p class="hint" style="font-size:13px;margin-top:10px">The server confirms it, then it’s on your bill. Final total at the cashier.</p></div>
+ <div style="padding:10px 16px 16px;background:var(--card);border-top:1px solid var(--line)"><button class="btn pri full">Send order</button></div>`);
+const cartCol=col('Cart','One screen, one action',
+ blk('Cart',cart,'<b>Changed:</b> v1’s cart was inside the catalog file; here it is its own screen with a single red button. Refills show “Included” so nobody wonders about price. States what happens next in one line.')
+ +blk('Empty · sending · offline',frame('mini',`<div class="body"><div class="empty"><div class="ico">${ic('menu')}</div><b>Your order is empty</b><p>Add something from the menu and it shows up here.</p><button class="btn sec" style="margin-top:8px">Menu</button></div></div>
+   <div style="padding:0 16px 14px"><div class="strip off" style="border-radius:14px;margin-bottom:10px">${ic('wifi')}<div>No signal. Your order is saved here.</div></div><button class="btn full off" disabled>Send when online</button></div>`),
+   'Empty: one button back. Offline: the cart is kept, the send button explains itself. Retrying never orders twice (the server de-duplicates).'));
+
+/* ---------- 5 ORDERS ---------- */
+const stat=(a,b,c,d)=>`<div class="stat m-fill-wrap">${['Received','Preparing','On its way','Served'].map((s,i)=>`<div class="${[a,b,c,d][i]||''} m-fill">${s}</div>`).join('')}</div>`;
+const orders=frame('tall',`${topbar()}<div class="body">
+  <h3 class="t" style="margin:6px 0 2px">Orders</h3>
+  <div class="strip ok" style="border-radius:14px;margin:6px 0 0;padding:10px 12px">${ic('check')}<div><b>First serving is on its way.</b> Refills open after it arrives.</div></div>
+  <div class="m-stag">
+  <div class="ord"><div class="hd"><b>Order 3</b><span>7:42 pm · you</span></div>${stat('d','d','c','')}<ul><li><span>Cheese Dip ×1</span><span>${peso(60)}</span></li><li><span>Chicken Thigh ×2</span><span>Included</span></li></ul></div>
+  <div class="ord"><div class="hd"><b>Order 2</b><span>7:31 pm · Guest 2</span></div>${stat('d','d','d','d')}<ul><li><span>Pork Belly ×1</span><span>Included</span></li></ul></div>
+  <div class="ord"><div class="hd"><b>Order 1</b><span>7:12 pm · Server</span></div><span class="tag">Served</span><ul><li><span>Unlimited Pork &amp; Beef ×4</span><span>${peso(1596)}</span></li></ul></div></div>
+ </div>${tabs('orders',1)}`);
+const ordersCol=col('Orders','Live status, everyone at the table',
+ blk('Orders',orders,'<b>Changed:</b> v1 polled every 20 seconds and showed one word. Now a four-step line per order that fills in as it moves (280 ms). It shows who at the table ordered. The refill rule that blocks the next order is explained in the green line, not hidden.')
+ +blk('Empty · cancelled',frame('mini',`<div class="body"><div class="empty"><div class="ico">${ic('orders')}</div><b>Nothing ordered yet</b><p>Your server’s package order and your own add-ons show up here.</p><button class="btn pri" style="margin-top:8px">Menu</button></div>
+   <div class="strip bad" style="border-radius:14px;margin:0 0 14px">${ic('alert')}<div><b>Order 4 was cancelled.</b><br>The kitchen is out of Beef Tongue. You were not charged.</div></div></div>`),
+   'Cancelled orders say why and that nothing was charged.'));
+
+/* ---------- 6 BILL ---------- */
+const bill=(req)=>frame('tall',`${topbar()}<div class="body">
+  <h3 class="t" style="margin:6px 0 2px">Your bill</h3><p class="hint">What the table has so far.</p>
+  <div class="m-stag" style="margin-top:6px">
+   <div class="sum"><span>Unlimited Pork &amp; Beef ×4</span><span>${peso(1596)}</span></div>
+   <div class="sum"><span>Cheese Dip ×1</span><span>${peso(60)}</span></div>
+   <div class="sum"><span>Iced Tea Pitcher ×1</span><span>${peso(120)}</span></div>
+   <div class="sum tot"><span>So far</span><span>${peso(1776)}</span></div></div>
+  <p class="hint" style="font-size:13px;margin-top:10px">Discounts, VAT and points are applied by the cashier. Pay at the cashier. Nothing is charged from your phone.</p>
+  ${req?`<div class="strip ok m-toast" style="border-radius:14px;margin-top:16px">${ic('check')}<div><b>Your server knows.</b> They’re bringing the bill.</div></div>`:''}
+  <div style="margin-top:18px">${req?`<button class="btn sec full">Cancel request</button>`:`<button class="btn pri full">Request bill</button>`}</div>
+ </div>${tabs('bill')}`);
+const billCol=col('Bill','Read-only running bill, one request button',
+ blk('Bill',bill(false),'<b>Changed:</b> v1 showed a rough subtotal only. Now the full line list that matches the till, a plain note on what the cashier adds, and a Request bill button that tells the server. No payment on the phone (not planned).')
+ +blk('Bill requested',frame('mini',bill(true).replace('tall','mini').replace('<div class="scr mini play"','<div class="scr mini play"')),
+   'The confirmation arrives as a green strip (200 ms). The same button becomes Cancel request, so a mistake costs nothing.'));
+// trim the mini bill to the interesting part
+</script>
+<script>
+/* ---------- 7 FEEDBACK ---------- */
+const fb=(n)=>`<div class="stars m-stag" role="radiogroup" aria-label="Rating">${[1,2,3,4,5].map(i=>`<button role="radio" aria-checked="${i<=n}" class="${i<=n?'on m-pop':''}" aria-label="${i} star${i>1?'s':''}">${ic('star')}</button>`).join('')}</div>`;
+const feedback=frame('tall',`<div class="top"><h3 class="t">How was tonight?</h3><button class="ibtn" aria-label="Close">${ic('x')}</button></div>
+ <div class="body"><p class="hint">Tap a star. One review per phone per visit.</p>${fb(4)}
+  <p style="text-align:center;font:600 14px var(--body);color:var(--mute)">Good</p>
+  <label class="lbl">Anything we should know? <span class="hint" style="font-weight:400">(optional)</span></label>
+  <div class="field" style="min-height:110px">Tell us what went well or what to fix</div></div>
+ <div style="padding:10px 16px 16px"><button class="btn pri full">Send</button></div>`);
+const thanks=(low)=>frame('mini',`<div class="body"><div class="empty" style="padding:22px 8px"><div class="check m-check">${ic('check')}</div>
+  <b>${low?'Sorry about that.':'Thank you.'}</b>
+  <p>${low?'A manager has been told and may come to your table.':'Glad you enjoyed it. A Google review helps us a lot, if you have a minute.'}</p>
+  ${low?'':'<button class="btn pri" style="margin-top:8px">Google review</button><button class="btn ghost">No thanks</button>'}</div></div>`);
+const fbCol=col('Feedback','One per phone per visit, honest follow-up',
+ blk('Feedback',feedback,'<b>Changed:</b> stars are 56px with a pop on tap; a short word under them confirms the pick. The server now enforces one per phone (v1 only hid the button). Name field dropped.')
+ +blk('After sending · 4–5 stars',thanks(false),'Only 4–5 stars are offered the Google review link.')
+ +blk('After sending · 1–2 stars',thanks(true),'1–2 stars alert the manager on POS. No review link is shown.')
+ +blk('Already sent',frame('mini',`<div class="body"><div class="empty" style="padding:20px 8px"><div class="ico">${ic('check')}</div><b>You’ve already told us</b><p>One review per phone per visit. Thank you. Someone else at the table can still send theirs.</p></div></div>`),'Shown on this phone only.'));
+
+/* ---------- 8 TABLE CLOSED ---------- */
+const closed=frame('tall',`<div class="body" style="display:flex;flex-direction:column;justify-content:center"><div class="empty m-stag"><div class="check m-check">${ic('check')}</div><b style="font-size:22px">Thanks for dining with us</b><p>Table 12 is closed. Your bill was settled at the cashier.</p><button class="btn pri" style="margin-top:12px">Rate us</button><button class="btn ghost">Done</button></div></div>`);
+const lost=frame('mini',`<div class="strip bad" role="alert">${ic('alert')}<div><b>Something went wrong on our side.</b><br>Your order is safe. Try again in a moment.</div></div><div style="padding:12px 16px 16px;display:flex;gap:8px"><button class="btn pri" style="flex:1">Retry</button><button class="btn sec" style="flex:1">Call staff</button></div>`);
+const endCol=col('Closed · errors','Every dead end has a next step',
+ blk('Table closed',closed,'<b>Changed:</b> v1 dropped the diner on a blank page. Now a thank-you, and Rate us only if they haven’t yet.')
+ +blk('Error with a way out',lost,'Errors name the problem and offer Retry or Call staff. Never “check the internet” unless the phone is actually offline.'));
+
+/* ---------- build ---------- */
+document.getElementById('rail').innerHTML=[joinCol,menuCol,sheetCol,cartCol,ordersCol,billCol,fbCol,endCol].join('');
+
+/* ---------- 768 ---------- */
+const tabTop=`<div class="top" style="padding:8px 24px;min-height:56px"><div class="who"><b>Shareat Lipa</b><span>${ic('users')}Table 12 · 2 at the table</span></div><div style="display:flex;gap:6px;align-items:center"><span class="chip" aria-current="true" style="min-height:40px">Menu</span><span class="chip" style="min-height:40px">Orders</span><span class="chip" style="min-height:40px">Bill</span><button class="btn ghost sm">${ic('bell')}Call staff</button></div></div>`;
+const t1=`<div class="tab play">${tabTop.replace(/<div style="display:flex[\s\S]*<\/div><\/div>$/,'</div>')}<div class="body"><div class="center m-stag"><div style="font:700 15px var(--display);color:var(--red)">SharEat</div><h3 class="t" style="margin-top:6px">Join your table</h3><p class="hint" style="margin-top:4px">Type the 6-character PIN from the slip at your table.</p>${pin('K7','')}<div style="margin-top:14px"><button class="btn pri full off" disabled>Join</button></div><div class="or">or</div><button class="btn sec full">${ic('scan')}Scan QR</button></div></div></div>`;
+const t2=`<div class="tab play">${tabTop}<div class="split"><div><div class="chips" style="margin-top:8px"><span class="chip" aria-current="true">Refills</span><span class="chip">Add-ons</span><span class="chip">Drinks</span><span class="chip">Dessert</span></div>
+  <div class="two m-stag">${item('Pork Belly','Included · refill','',{btn:['Order refill']})}${item('Beef Short Plate','Next refill in 0:42','',{btn:['0:42','off']})}${item('Chicken Thigh','Included · 2 ordered','',{q:2})}${item('Cheese Dip',peso(60),'',{icon:'cup'})}</div></div>
+  <div class="side"><h3 class="t" style="font-size:18px">Your order</h3><div class="m-stag">${cartLine('Chicken Thigh','Garlic',2,'Included')}${cartLine('Cheese Dip','',1,peso(60))}</div><div class="sum tot" style="font-size:18px"><span>To bill</span><span>${peso(60)}</span></div><button class="btn pri full" style="margin-top:8px">Send order</button></div></div></div>`;
+const t3=`<div class="tab play">${tabTop}<div class="split" style="grid-template-columns:1fr 1fr"><div><h3 class="t" style="margin:12px 0 2px">Orders</h3><div class="m-stag"><div class="ord"><div class="hd"><b>Order 3</b><span>7:42 pm · you</span></div>${stat('d','d','c','')}</div><div class="ord"><div class="hd"><b>Order 2</b><span>7:31 pm · Guest 2</span></div>${stat('d','d','d','d')}</div></div></div>
+  <div class="side"><h3 class="t" style="font-size:18px">Your bill</h3><div class="m-stag" style="margin-top:6px"><div class="sum"><span>Unlimited Pork &amp; Beef ×4</span><span>${peso(1596)}</span></div><div class="sum"><span>Cheese Dip ×1</span><span>${peso(60)}</span></div><div class="sum tot"><span>So far</span><span>${peso(1656)}</span></div></div><button class="btn pri full" style="margin-top:12px">Request bill</button></div></div></div>`;
+document.getElementById('tabrail').innerHTML=[['Join',t1,'Centered, same width as a big phone.'],['Menu + cart',t2,'One menu column with the cart as a side panel, so there is no cart screen.'],['Orders + bill',t3,'Orders on the left, running bill on the right.']].map(([c,h,n])=>`<div><div class="cap"><span>${c}</span><button class="replay" data-r>Replay</button></div>${h}<p class="note" style="margin-top:8px;max-width:768px">${n}</p></div>`).join('');
+
+/* ---------- replay ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const f=b.closest('div').parentElement.querySelector('.scr,.tab');if(!f)return;f.classList.remove('play');void f.offsetWidth;f.classList.add('play');});
+</script>
+</body>
+</html>
