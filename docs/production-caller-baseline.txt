@@ -47,6 +47,7 @@ formatCoverageReport
 getStoreChannelSettlementConfig
 grantSourceLabel
 grantableCapabilitiesFor
+groupRefills
 hasFingerprint
 hasOtherActiveAdmin
 hasUnroutedFloatsForStore

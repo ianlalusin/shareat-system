@@ -286,7 +286,7 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
       feedbackDone.set(key, rating);
       return succeed({
         managerAlerted: rating <= 2,
-        googleReviewUrl: rating >= 4 ? session.store.googleReviewUrl : null,
+        googleReviewUrl: session.store.googleReviewUrl,
       });
     },
 
@@ -296,7 +296,7 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
       if (![...session.seats.values()].includes(participantId)) return fail(NO_SESSION);
       const rating = feedbackDone.get(`${sessionId}|${participantId}`);
       if (rating === undefined) return succeed({ sent: false, rating: null, outcome: null });
-      return succeed({ sent: true, rating, outcome: { managerAlerted: rating <= 2, googleReviewUrl: rating >= 4 ? session.store.googleReviewUrl : null } });
+      return succeed({ sent: true, rating, outcome: { managerAlerted: rating <= 2, googleReviewUrl: session.store.googleReviewUrl } });
     },
 
     async requestSignUpCode(phone) {

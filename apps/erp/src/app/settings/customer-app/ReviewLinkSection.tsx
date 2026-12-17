@@ -5,7 +5,7 @@ import { setReviewLinkAction } from './actions';
 import type { CustomerAppView } from './lib';
 
 /**
- * T-731 ruling 4: the store's Google review link, offered to a diner who gives enough stars (the stars are the business rule `customer.google_review_min_stars`, in Business rules).
+ * T-731 ruling 4: the store's Google review link, offered to every diner who sends feedback, at any rating (T-738 rule 11).
  * Blank means no link is offered. Also the way into the feedback report.
  */
 export function ReviewLinkSection({ storeId, view, typed }: { storeId: string; view: CustomerAppView; typed: ReturnType<typeof typedFor> }) {

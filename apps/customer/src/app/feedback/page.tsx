@@ -28,7 +28,7 @@ function ThankYou({ done }: { done: Done }) {
       {done.managerAlerted ? <p className="text-sm">We are sorry about your visit. A manager has been told.</p> : null}
       {link ? (
         <div className={`space-y-2 ${MOTION.fadeIn}`}>
-          <p className="text-sm">Glad you enjoyed it. Would you share it on Google?</p>
+          <p className="text-sm">{done.rating >= 4 ? 'Glad you enjoyed it. Would you share it on Google?' : 'You can also review us on Google.'}</p>
           <a
             href={link}
             target="_blank"
