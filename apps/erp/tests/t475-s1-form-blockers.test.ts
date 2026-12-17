@@ -112,8 +112,8 @@ describe('T-475 S1 - blockers and warnings in the check state', () => {
     expect(ctx.failing).toEqual(['name']);
     expect(ctx.blocked).toBe(true);
     const text = ctx.summary!;
-    expect(text.startsWith('To save: fix the field marked above. ')).toBe(true);
-    expect(text.indexOf('fix the field')).toBeLessThan(text.indexOf(BLOCK.sentence));
+    expect(text.startsWith('To save: fill in Name. ')).toBe(true);
+    expect(text.indexOf('fill in Name')).toBeLessThan(text.indexOf(BLOCK.sentence));
   });
 
   it('a form with an EMPTY rule set (the verify form) still blocks on a blocker', async () => {
