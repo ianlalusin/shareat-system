@@ -14,7 +14,7 @@ import { money } from '@shareat/core/money';
 import { Banner, Dialog } from '@/components/ui';
 import { actionFailureSentence } from '@/lib/action-failure';
 import { formatXSlip, printAmount, type PrintLayout } from '@/lib/pos-print';
-import type { PrintResult } from '@/lib/pos-print/adapter';
+import { printFailedNotice, type PrintResult } from '@/lib/pos-print/adapter';
 import { Keypad } from '../_shell/Keypad';
 import { ConvertSection, type ConvertDeps, type ConvertRow, type ConvertTender } from './ConvertSection';
 import { readingSlipView, type ReadingJson } from './slips';
@@ -125,7 +125,7 @@ export function TillPanel({ reading, history, online, isManager, layout, store, 
   const printX = async () => {
     const lines = formatXSlip(readingSlipView(reading, { storeName: store.name, vatRegistered: store.vatRegistered ?? true, printedBy: cashierName, identity: store.identity, mode: store.mode }), layout);
     const result = await deps.print(lines, { copies: 1 });
-    setNotice(result === 'failed' ? 'The slip did not print. Try again.' : null);
+    setNotice(result === 'failed' ? printFailedNotice('The slip did not print. Try again.') : null);
   };
 
   const submit = async () => {
@@ -137,7 +137,7 @@ export function TillPanel({ reading, history, online, isManager, layout, store, 
       if (answer.ok) {
         const slip = answer.slip ?? [];
         const result = slip.length > 0 ? await deps.print(slip, { copies: 1 }) : 'printed';
-        setDone({ zNo: answer.zNo ?? 0, slip, notice: result === 'failed' ? 'The slip did not print. Tap Reprint.' : null });
+        setDone({ zNo: answer.zNo ?? 0, slip, notice: result === 'failed' ? printFailedNotice('The slip did not print. Tap Reprint.') : null });
         closeSheet();
       } else {
         setProblem(answer.error ?? 'The day could not be closed.');
@@ -156,12 +156,12 @@ export function TillPanel({ reading, history, online, isManager, layout, store, 
   const reprintDone = async () => {
     if (!done) return;
     const result = await deps.print(done.slip, { copies: 1 });
-    setDone({ ...done, notice: result === 'failed' ? 'The slip did not print. Tap Reprint.' : null });
+    setDone({ ...done, notice: result === 'failed' ? printFailedNotice('The slip did not print. Tap Reprint.') : null });
   };
   const reprintRow = async (row: TillHistoryRow) => {
     if (!row.slip) return;
     const result = await deps.print(row.slip, { copies: 1 });
-    setNotice(result === 'failed' ? 'The slip did not print. Try again.' : null);
+    setNotice(result === 'failed' ? printFailedNotice('The slip did not print. Try again.') : null);
   };
   const resend = async (row: TillHistoryRow) => {
     setBusy(true);

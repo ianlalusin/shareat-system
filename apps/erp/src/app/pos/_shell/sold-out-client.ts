@@ -5,6 +5,7 @@
  * The server decides everything (the store is the pairing's, `record_sale` is judged there, the business day is the store's): nothing here is trusted.
  */
 import { toBusinessDate } from '@shareat/core/datetime';
+import { statusSentence } from '@/lib/http-failure';
 
 export interface SoldOutMarkLike {
   readonly menuItemId: string;
@@ -55,8 +56,9 @@ export async function postSoldOut(fetchFn: typeof fetch, input: { menuItemId: st
     });
     const body = (await res.json().catch(() => null)) as { ok?: boolean; wrote?: boolean; error?: string } | null;
     if (res.ok && body?.ok === true) return { ok: true, wrote: body.wrote === true };
-    return { ok: false, error: typeof body?.error === 'string' && body.error !== '' ? body.error : GENERIC };
-  } catch {
+    return { ok: false, error: typeof body?.error === 'string' && body.error !== '' ? body.error : statusSentence(res.status) ?? GENERIC };
+  } catch (err) {
+    console.error('[pos sold-out] request failed', err);
     return { ok: false, error: GENERIC };
   }
 }

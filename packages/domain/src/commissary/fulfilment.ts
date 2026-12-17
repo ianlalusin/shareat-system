@@ -46,10 +46,14 @@ import {
 } from './orders';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { COMMISSARY_LINE_EDIT_RULES, COMMISSARY_ORDER_LINE_RULES } from '../field-rules/commissary';
+import { gone } from '../shared/refusal';
 
 function refuseUnless(stage: ReturnType<typeof branchOrderStage>, allowed: readonly string[], verb: string): void {
   if (!allowed.includes(stage)) {
-    throw new Error(`${verb}: the order is ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()}.`);
+    throw refuse(
+      `${verb}: the order is ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()}.`,
+      `The order is ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()}.`,
+    );
   }
 }
 
@@ -63,7 +67,7 @@ async function resolveSourceLocation(
   if (sourceLocationId == null || sourceLocationId === '') return fallback;
   const rooms = await stockLocationsRepo.listActiveLocations(tx, commissaryStoreId);
   if (!rooms.some((r) => r.id === sourceLocationId)) {
-    throw new Error('that source room is not one of the commissary\'s active rooms.');
+    throw refuse('that source room is not one of the commissary\'s active rooms.', 'That source room is not one of the commissary\'s active rooms.');
   }
   return sourceLocationId;
 }
@@ -122,7 +126,7 @@ export async function rejectOrder(
     await authorize(trx, actor, 'fulfil_branch_order', { storeId: order.storeId });
     refuseUnless(branchOrderStage(order), ['submitted', 'accepted', 'ready'], 'rejectOrder');
     const reason = input.reason.trim();
-    if (!reason) throw new Error('rejectOrder: say why — the branch reads this.');
+    if (!reason) throw refuse('rejectOrder: say why — the branch reads this.', 'Say why — the branch reads this.');
 
     await tradeRepo.markRejected(trx, actor.orgId, order.id, { rejectedBy: actor.personId, reason });
     await noteOnThread(trx, actor.orgId, order.id, actor.personId, `Rejected the order: ${reason}`);
@@ -157,11 +161,11 @@ export async function fulfilLine(tx: Tx, actor: Actor, input: FulfilLineInput): 
     refuseUnless(stage, ['accepted'], 'fulfilLine');
 
     const line = await tradeRepo.getLineById(trx, actor.orgId, input.lineId);
-    if (!line || line.orderId !== order.id) throw new Error('fulfilLine: that line is not on this order.');
-    if (line.approval === 'rejected') throw new Error('fulfilLine: the branch declined that line — it is not going.');
+    if (!line || line.orderId !== order.id) throw refuse('fulfilLine: that line is not on this order.', 'That line is not on this order.');
+    if (line.approval === 'rejected') throw refuse('fulfilLine: the branch declined that line — it is not going.', 'The branch declined that line — it is not going.');
 
     const qty: Quantity = parseQuantity(input.quantity, 'fulfilLine');
-    if (qty.startsWith('-')) throw new Error('fulfilLine: a fulfilled quantity cannot be negative.');
+    if (qty.startsWith('-')) throw refuse('fulfilLine: a fulfilled quantity cannot be negative.', 'A fulfilled quantity cannot be negative.');
     const rate = input.rate != null && input.rate.trim() !== '' ? normaliseRate(input.rate, 'fulfilLine') : money(line.rate);
     // DEF-897: a zero quantity sends nothing, so its rate is moot; any quantity that goes needs a rate.
     if (isPositiveQuantity(qty)) {
@@ -207,18 +211,21 @@ export async function proposeLine(tx: Tx, actor: Actor, input: ProposeLineInput)
     refuseUnless(stage, ['accepted'], 'proposeLine');
 
     const item = await itemsRepo.getItemById(trx, actor.orgId, input.itemId);
-    if (!item) throw new Error('proposeLine: that item does not exist.');
+    if (!item) throw gone('proposeLine: that item does not exist.', 'item');
     if (item.status !== 'active') {
       throw refuse(`proposeLine: ${item.name} is ${item.status}, not active.`, notActiveItemSentence(item.status, 'added to an order'));
     }
 
     const lines = await tradeRepo.linesFor(trx, actor.orgId, order.id);
     if (lines.some((l) => l.itemId === item.id && l.approval !== 'rejected')) {
-      throw new Error(`proposeLine: ${item.name} is already on this order — adjust that line instead.`);
+      throw refuse(
+        `proposeLine: ${item.name} is already on this order — adjust that line instead.`,
+        `${item.name} is already on this order — adjust that line instead.`,
+      );
     }
 
     const qty = parseQuantity(input.quantity, item.name);
-    if (!isPositiveQuantity(qty)) throw new Error(`proposeLine: propose more than zero of ${item.name}.`);
+    if (!isPositiveQuantity(qty)) throw refuse(`proposeLine: propose more than zero of ${item.name}.`, `Propose more than zero of ${item.name}.`);
 
     let rate: Money;
     if (input.rate != null && input.rate.trim() !== '') {
@@ -226,7 +233,10 @@ export async function proposeLine(tx: Tx, actor: Actor, input: ProposeLineInput)
     } else {
       const resolved = await resolveBranchRate(trx, actor.orgId, order.storeId, item.id);
       if (!resolved) {
-        throw new Error(`proposeLine: ${item.name} cannot be priced — state a rate, or set one on the catalogue.`);
+        throw refuse(
+          `proposeLine: ${item.name} cannot be priced — state a rate, or set one on the catalogue.`,
+          `${item.name} cannot be priced — state a rate, or set one on the catalogue.`,
+        );
       }
       rate = resolved.rate;
     }
@@ -236,8 +246,8 @@ export async function proposeLine(tx: Tx, actor: Actor, input: ProposeLineInput)
     let replacedName: string | null = null;
     if (input.replacesLineId) {
       const original = lines.find((l) => l.id === input.replacesLineId);
-      if (!original) throw new Error('proposeLine: the line being replaced is not on this order.');
-      if (original.origin !== 'requested') throw new Error('proposeLine: only one of the branch\'s own lines can be replaced.');
+      if (!original) throw refuse('proposeLine: the line being replaced is not on this order.', 'The line being replaced is not on this order.');
+      if (original.origin !== 'requested') throw refuse('proposeLine: only one of the branch\'s own lines can be replaced.', 'Only one of the branch\'s own lines can be replaced.');
       const originalItem = await itemsRepo.getItemById(trx, actor.orgId, original.itemId);
       replacedName = originalItem?.name ?? original.itemId;
       // "Unavailable — replacement proposed": none of the original goes. The branch's ask stays on
@@ -292,17 +302,25 @@ export async function markReady(tx: Tx, actor: Actor, input: { orderId: string }
     const lines = await tradeRepo.linesFor(trx, actor.orgId, order.id);
     const pending = lines.filter((l) => l.approval === 'pending');
     if (pending.length > 0) {
-      throw new Error(
+      throw refuse(
         `markReady: ${pending.length} proposed line${pending.length === 1 ? '' : 's'} still await the branch's ` +
-          'approval or rejection — the order cannot be final until they are answered.',
+            'approval or rejection — the order cannot be final until they are answered.',
+        `${pending.length} proposed line${pending.length === 1 ? '' : 's'} still await the branch's ` +
+            'approval or rejection — the order cannot be final until they are answered.',
       );
     }
     const counted = lines.filter(tradeRepo.lineCounts);
     if (counted.some((l) => l.fulfilledQuantity === null)) {
-      throw new Error('markReady: every line needs a fulfilment quantity first (zero means none).');
+      throw refuse(
+        'markReady: every line needs a fulfilment quantity first (zero means none).',
+        'Every line needs a fulfilment quantity first (zero means none).',
+      );
     }
     if (!counted.some((l) => isPositiveQuantity(quantity(l.fulfilledQuantity!)))) {
-      throw new Error('markReady: nothing would be sent — every line is at zero. Reject the order instead.');
+      throw refuse(
+        'markReady: nothing would be sent — every line is at zero. Reject the order instead.',
+        'Nothing would be sent — every line is at zero. Reject the order instead.',
+      );
     }
     // DEF-897 backstop: a line already saved at ₱0.00 would be received but never enter branch stock.
     for (const l of counted) {

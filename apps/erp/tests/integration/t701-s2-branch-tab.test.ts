@@ -282,3 +282,30 @@ describe('T-701 S2 the item page', () => {
     expect(html).not.toContain('name="pricingMode"');
   }, 60_000);
 });
+
+describe('T-701 S2 /prices opens for either price capability', () => {
+  it('manage_price_lists only: opens, shows only the Branch tab (even when Menu is asked for). set_menu_price only (a manager): only Menu. Neither: refused. MUTANT: page gate back to set_menu_price', async () => {
+    const f = await fixture('either');
+    const id = await insertItem(f, 'Either item');
+    await setRule(f, id, { mode: 'fixed', fixed: '50' });
+    const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${f.orgId}, 'Lists only') returning id`;
+    await sql`insert into person_roles (person_id, org_id, role) values (${p!.id}, ${f.orgId}, 'staff')`;
+    await sql`insert into person_store_scope (person_id, store_id) values (${p!.id}, ${f.storeId})`;
+    await sql`insert into person_grants (person_id, grant_name, granted_by, grant_source) values (${p!.id}, 'manage_price_lists', ${f.admin.personId}, 'grant')`;
+    const listsOnly = { orgId: f.orgId, personId: p!.id };
+
+    for (const sp of [{ tab: 'branch' }, { tab: 'menu' }, {}] as Record<string, string>[]) {
+      const html = await pricesHtml(listsOnly, sp);
+      expect(html, JSON.stringify(sp)).toContain('tab=branch');
+      expect(html, JSON.stringify(sp)).not.toContain('tab=menu');
+      expect(text(html), JSON.stringify(sp)).toContain('Either item');
+    }
+    const menuOnly = await pricesHtml(f.manager, { tab: 'branch' });
+    expect(menuOnly).toContain('tab=menu');
+    expect(menuOnly).not.toContain('tab=branch');
+    const neither = await pricesHtml(f.staff, { tab: 'branch' });
+    expect(neither).not.toContain('tab=branch');
+    expect(neither).not.toContain('tab=menu');
+    expect(text(neither)).not.toContain('Either item');
+  }, 60_000);
+});

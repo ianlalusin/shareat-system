@@ -36,8 +36,9 @@ export async function registerPosServiceWorker(): Promise<void> {
     if (document.readyState !== 'complete') await new Promise<void>((done) => window.addEventListener('load', () => done(), { once: true }));
     const reg = await navigator.serviceWorker.ready;
     reg.active?.postMessage({ type: 'precache', urls: hashedFilesLoaded() });
-  } catch {
-    // no service worker: the app still works online, it just cannot cold-start offline
+  } catch (err) {
+    // no service worker: the app still works online, it just cannot cold-start offline. Nobody waits on this, so it is logged once and not shown.
+    console.error('[pos sw] the offline worker did not register', err instanceof Error ? err.name : 'unknown');
   }
 }
 

@@ -61,17 +61,22 @@ describe('T-526 - 403: access lost', () => {
   });
 });
 
-describe('T-526 - 5xx and network failures stay "offline after 2 in a row"', () => {
-  it('500 then 503: first still online, second offline; no signedOut or forbidden flag', async () => {
+describe('T-526 / C-06 - a 5xx is an answer (online, a server problem); only no response counts toward offline', () => {
+  it('500 then 503: the server answered both times, so online with a server problem and no streak; no signedOut or forbidden flag', async () => {
     const one = await pollPosState(deps(500), had);
-    expect(one).toMatchObject({ failures: 1, online: true });
+    expect(one).toMatchObject({ failures: 0, online: true });
+    expect(one.serverError).toBeTruthy();
     const two = await pollPosState(deps(503), one);
-    expect(two).toMatchObject({ failures: 2, online: false });
+    expect(two).toMatchObject({ failures: 0, online: true });
     expect(two.signedOut).toBeUndefined();
     expect(two.forbidden).toBeUndefined();
   });
-  it('a 401 between two 5xx resets the streak (the server answered)', async () => {
-    const s = await pollPosState(deps(500), await pollPosState(deps(401), await pollPosState(deps(500), had)));
+  it('a network failure still goes offline after 2, and a 401 between two of them resets the streak (the server answered)', async () => {
+    const netDeps = { ...deps(200), fetch: (async () => { throw new TypeError('Failed to fetch'); }) as unknown as typeof fetch };
+    const one = await pollPosState(netDeps, had);
+    expect(one).toMatchObject({ failures: 1, online: true });
+    expect(await pollPosState(netDeps, one)).toMatchObject({ failures: 2, online: false });
+    const s = await pollPosState(netDeps, await pollPosState(deps(401), one));
     expect(s).toMatchObject({ failures: 1, online: true });
   });
 });

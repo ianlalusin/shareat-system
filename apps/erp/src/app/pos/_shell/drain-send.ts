@@ -2,6 +2,7 @@
 import type { PosEvent, SendOutcome } from '@/lib/pos-device';
 
 export function makePosSend(doFetch: typeof fetch): (events: PosEvent[]) => Promise<SendOutcome> {
+  let logged = false; // LOW: the drain retries every 10 s; log a failing stretch once, and again only after a send got through
   return async (events) => {
     // The drain hands over events of one pairing; one with none (made before T-563) is never posted.
     const pairingId = events[0]?.pairingId;
@@ -24,9 +25,12 @@ export function makePosSend(doFetch: typeof fetch): (events: PosEvent[]) => Prom
           ...(typeof error === 'string' && error.trim() ? { message: error.trim() } : {}),
         };
       }
+      logged = false;
       const body = (await res.json()) as { stateVersion: number; results: Extract<SendOutcome, { kind: 'ok' }>['results'] };
       return { kind: 'ok', stateVersion: body.stateVersion, results: body.results };
-    } catch {
+    } catch (err) {
+      if (!logged) console.error('[pos drain] the send did not complete', err);
+      logged = true;
       return { kind: 'network' };
     }
   };

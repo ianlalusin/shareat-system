@@ -69,7 +69,7 @@ async function authorizeEither(
 import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { closedStockPeriodSentence, closedStockPeriodSentenceToday } from '../stock/period-guard';
 import { toBusinessDate } from '@shareat/core/datetime';
-import { refuse } from '../shared/refusal';
+import { gone, internalFault, refuse } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { TRADE_ORDER_RULES } from '../field-rules/trade';
 import { notActiveItemSentence } from '../items/not-active';
@@ -185,7 +185,7 @@ export async function createTradeOrder(
     });
 
     const customer = await customersRepo.getById(trx, actor.orgId, input.customerId);
-    if (!customer) throw new Error(`createTradeOrder: customer ${input.customerId} does not exist.`);
+    if (!customer) throw gone(`createTradeOrder: customer ${input.customerId} does not exist.`, 'customer');
     if (customer.status !== 'active') {
       // T-715: a retired customer is not sold to. Collections on what they already owe still work.
       throw refuse(
@@ -199,22 +199,29 @@ export async function createTradeOrder(
     const treatment = customersRepo.treatmentOf(customer);
 
     if (treatment === 'external' && customer.customerGroup !== 'wholesale' && customer.customerGroup !== 'franchise') {
-      throw new Error(
+      throw refuse(
         `createTradeOrder: ${customer.name} is a ${customer.customerGroup} account, not a ` +
-          'wholesale or franchise buyer.',
+            'wholesale or franchise buyer.',
+        `${customer.name} is a ${customer.customerGroup} account, not a ` +
+            'wholesale or franchise buyer.',
       );
     }
     // ⛔ A store cannot transfer to itself: the four legs would net to nothing while looking
     // like a real movement, and the reciprocal pair would silently balance against itself.
     if (treatment === 'internal' && customer.counterpartyStoreId === input.storeId) {
-      throw new Error(
+      throw refuse(
         `createTradeOrder: ${customer.name} points at the very store dispatching this order. ` +
-          'A store cannot transfer to itself.',
+            'A store cannot transfer to itself.',
+        `${customer.name} points at the very store dispatching this order. ` +
+            'A store cannot transfer to itself.',
       );
     }
 
     if (input.lines.length === 0) {
-      throw new Error('createTradeOrder: an order with no lines is the lump sum this task exists to replace.');
+      throw refuse(
+        'createTradeOrder: an order with no lines is the lump sum this task exists to replace.',
+        'An order with no lines is the lump sum this task exists to replace.',
+      );
     }
 
     const lines: { itemId: string; quantity: Quantity; unit: string; rate: Money; lineTotal: Money }[] = [];
@@ -242,7 +249,7 @@ export async function createTradeOrder(
       // callers that never numbered their rows (existing callers, tests).
       const n = draft.lineNo ?? i + 1;
       const item = await itemsRepo.getItemById(trx, actor.orgId, draft.itemId);
-      if (!item) throw new Error(`createTradeOrder: line ${n} names an item that does not exist.`);
+      if (!item) throw gone(`createTradeOrder: line ${n} names an item that does not exist.`, 'item');
       if (item.status !== 'active') {
         throw refuse(
           `createTradeOrder: line ${n} names ${item.name}, which is ${item.status}.`,
@@ -260,10 +267,13 @@ export async function createTradeOrder(
       if (treatment !== 'internal') {
         const sellability = await itemsRepo.sellabilityAt(trx, actor.orgId, draft.itemId, input.storeId);
         if (!sellability?.sellableWholesale) {
-          throw new Error(
+          throw refuse(
             `createTradeOrder: line ${n} names ${item.name}, which this store does not sell ` +
-              'wholesale. A bento box is sold à la carte and not to a franchisee — mark it sellable ' +
-              'wholesale here first if that is genuinely what you mean.',
+                'wholesale. A bento box is sold à la carte and not to a franchisee — mark it sellable ' +
+                'wholesale here first if that is genuinely what you mean.',
+            `Line ${n} names ${item.name}, which this store does not sell ` +
+                'wholesale. A bento box is sold à la carte and not to a franchisee — mark it sellable ' +
+                'wholesale here first if that is genuinely what you mean.',
           );
         }
       }
@@ -281,7 +291,7 @@ export async function createTradeOrder(
       const quoted = treatment === 'internal' ? undefined : ((await quoteForCustomer(trx, actor.orgId, input.customerId, draft.itemId)) ?? undefined);
       const rawRate = draft.rate ?? derived ?? quoted?.rate;
       if (rawRate === undefined || rawRate === null) {
-        throw new Error(
+        const unpriced =
           treatment === 'internal'
             ? `createTradeOrder: line ${n} names ${item.name}, and nothing can price it — it ` +
               'has no branch price rule, or no purchase history to base one on. Set a pricing ' +
@@ -290,8 +300,8 @@ export async function createTradeOrder(
               ? `createTradeOrder: line ${n} names ${item.name}, and ${customer.name}'s price list prices it as the ` +
                 'delivery cost plus a markup, but it has no delivery cost yet. Receive a delivery first, or state a rate on the line.'
               : `createTradeOrder: line ${n} names ${item.name}, and ${customer.name}'s price ` +
-                'list does not quote it. Add a rate to the price list, or state one on the line.',
-        );
+                'list does not quote it. Add a rate to the price list, or state one on the line.';
+        throw refuse(unpriced, unpriced.replace(/^createTradeOrder: l/, 'L'));
       }
       // T-328 — `rate` and `quantity` each parsed and blamed by their OWN name before they are
       // ever multiplied together. Previously `Number(rate) < 0` / `Number(draft.quantity) <= 0`
@@ -302,14 +312,14 @@ export async function createTradeOrder(
       // is `numeric(14,3)`, a different axis (`parseQuantityInput`, defined above).
       // T-371 — both are branded by the parse and compared in scaled bigint (C4), never as floats.
       const rate = parseMoneyInput(rawRate, `createTradeOrder: line ${n}'s rate`, `Line ${n}'s rate`);
-      if (compare(rate, ZERO) < 0) throw new Error(`createTradeOrder: line ${n} has a negative rate.`);
+      if (compare(rate, ZERO) < 0) throw refuse(`createTradeOrder: line ${n} has a negative rate.`, `Line ${n} has a negative rate.`);
       const parsedQuantity = parseQuantityInput(
         draft.quantity,
         `createTradeOrder: line ${n}'s quantity`,
         `Line ${n}'s quantity`,
       );
       if (!isPositiveQuantity(parsedQuantity)) {
-        throw new Error(`createTradeOrder: line ${n} has a quantity of ${draft.quantity}.`);
+        throw refuse(`createTradeOrder: line ${n} has a quantity of ${draft.quantity}.`, `Line ${n} has a quantity of ${draft.quantity}.`);
       }
 
       // T-328/DEF-272 — this call now STANDS BETWEEN a non-finite `quantity`/`rate` pair and two
@@ -326,7 +336,7 @@ export async function createTradeOrder(
         `Line ${n}'s total`,
       );
       if (compare(lineTotal, ZERO) <= 0) {
-        throw new Error(`createTradeOrder: line ${n} comes to zero, so it bills nothing.`);
+        throw refuse(`createTradeOrder: line ${n} comes to zero, so it bills nothing.`, `Line ${n} comes to zero, so it bills nothing.`);
       }
       total = add(total, lineTotal);
       lines.push({
@@ -343,7 +353,7 @@ export async function createTradeOrder(
     const deliveryFee = parseDecimalInput(input.deliveryFee, '14,2', 'createTradeOrder: the delivery fee', 'The delivery fee', { blank: 'omit' });
     const otherFees = parseDecimalInput(input.otherFees, '14,2', 'createTradeOrder: other fees', 'The other fees', { blank: 'omit' });
     if ((deliveryFee !== undefined && compare(deliveryFee, ZERO) < 0) || (otherFees !== undefined && compare(otherFees, ZERO) < 0)) {
-      throw new Error('createTradeOrder: a fee cannot be negative.');
+      throw refuse('createTradeOrder: a fee cannot be negative.', 'A fee cannot be negative.');
     }
     const goodsTotal = total;
     const fees = add(deliveryFee ?? ZERO, otherFees ?? ZERO);
@@ -377,9 +387,11 @@ export async function createTradeOrder(
         assertTradeTotalReconciles(statedTotal, Number(total));
       } catch (err) {
         if (!Number.isFinite(statedTotal) || !Number.isFinite(Number(total))) throw err;
-        throw new Error(
+        throw refuse(
           `createTradeOrder: the lines come to ₱${goodsTotal} plus ₱${fees} ` +
-            `of fees, so ₱${totalAmount} — but the order says ₱${input.totalAmount}. One of the two is wrong.`,
+              `of fees, so ₱${totalAmount} — but the order says ₱${input.totalAmount}. One of the two is wrong.`,
+          `The lines come to ₱${goodsTotal} plus ₱${fees} ` +
+              `of fees, so ₱${totalAmount} — but the order says ₱${input.totalAmount}. One of the two is wrong.`,
         );
       }
     }
@@ -411,10 +423,10 @@ export async function confirmTradeOrder(
 ): Promise<void> {
   const run = async (trx: Tx) => {
     const order = await tradeRepo.getOrderById(trx, actor.orgId, input.orderId);
-    if (!order) throw new Error(`confirmTradeOrder: order ${input.orderId} does not exist.`);
+    if (!order) throw gone(`confirmTradeOrder: order ${input.orderId} does not exist.`, 'order');
     await authorize(trx, actor, 'approve_buyer', { storeId: order.storeId });
     if (order.status !== 'draft') {
-      throw new Error(`confirmTradeOrder: order is ${order.status}, not draft.`);
+      throw refuse(`confirmTradeOrder: order is ${order.status}, not draft.`, `Order is ${order.status}, not draft.`);
     }
     await tradeRepo.setStatus(trx, actor.orgId, order.id, 'confirmed');
   };
@@ -451,7 +463,7 @@ export async function dispatchTradeOrder(
 ): Promise<DispatchResult> {
   const run = async (trx: Tx): Promise<DispatchResult> => {
     const order = await tradeRepo.getOrderById(trx, actor.orgId, input.orderId, { forUpdate: true });
-    if (!order) throw new Error(`dispatchTradeOrder: order ${input.orderId} does not exist.`);
+    if (!order) throw gone(`dispatchTradeOrder: order ${input.orderId} does not exist.`, 'order');
     // ⭐ T-172. A BRANCH order's dispatch is its own capability — the posting event on the
     // commissary's side, manager+ — and never `approve_buyer`, which is about extending credit to
     // a buyer. A branch is not a buyer.
@@ -472,7 +484,7 @@ export async function dispatchTradeOrder(
         );
       }
       if (!order.journalEntryId) {
-        throw new Error('dispatchTradeOrder: order is dispatched but carries no entry — that is a bug.');
+        throw internalFault('dispatchTradeOrder: order is dispatched but carries no entry — that is a bug.');
       }
       return {
         orderId: order.id,
@@ -487,7 +499,10 @@ export async function dispatchTradeOrder(
       };
     }
     if (order.status !== 'draft' && order.status !== 'confirmed') {
-      throw new Error(`dispatchTradeOrder: order is ${order.status}, so it cannot be dispatched.`);
+      throw refuse(
+        `dispatchTradeOrder: order is ${order.status}, so it cannot be dispatched.`,
+        `Order is ${order.status}, so it cannot be dispatched.`,
+      );
     }
     // T-369 S4b: the dispatch moves stock dated by the ORDER's date, not the day it is pressed. A closed
     // month's stock stays as it was - said in words, before the first write; the trigger stays the backstop.
@@ -497,14 +512,16 @@ export async function dispatchTradeOrder(
     // that the list is final, after the branch has answered every proposal. The trigger (0121)
     // refuses this at the database too; this names the reason.
     if (order.requestedByStoreId && !order.readyAt) {
-      throw new Error(
+      throw refuse(
         'dispatchTradeOrder: a branch order is dispatched only after the commissary marks it ready ' +
-          `(it is ${order.status === 'draft' ? 'still a draft' : order.acceptedAt ? 'being packed' : 'awaiting acceptance'}).`,
+            `(it is ${order.status === 'draft' ? 'still a draft' : order.acceptedAt ? 'being packed' : 'awaiting acceptance'}).`,
+        'A branch order is dispatched only after the commissary marks it ready ' +
+            `(it is ${order.status === 'draft' ? 'still a draft' : order.acceptedAt ? 'being packed' : 'awaiting acceptance'}).`,
       );
     }
 
     const customer = await customersRepo.getById(trx, actor.orgId, order.customerId);
-    if (!customer) throw new Error('dispatchTradeOrder: the order names a customer that no longer exists.');
+    if (!customer) throw gone('dispatchTradeOrder: the order names a customer that no longer exists.', 'customer');
 
     // -----------------------------------------------------------------------------------------
     // ⭐ T-165. The INTERNAL transfer, on the REAL perpetual shape — `dispatchOrder`
@@ -525,20 +542,26 @@ export async function dispatchTradeOrder(
       }
       const allLines = await tradeRepo.linesFor(trx, actor.orgId, order.id);
       if (allLines.length === 0) {
-        throw new Error('dispatchTradeOrder: order has no lines — that is a bug, createTradeOrder refuses this.');
+        throw internalFault('dispatchTradeOrder: order has no lines — that is a bug, createTradeOrder refuses this.');
       }
       // ⭐ T-172 invariant 5. A line the commissary PROPOSED counts toward nothing until the branch
       // approves it — not the total, not this gate, not the truck — and a rejected one never does.
       // `lineCounts` is the ONE predicate the total, the dispatch and the receipt all read. And a
       // line fulfilled at ZERO ("we couldn't fill this") has nothing to relieve.
       if (allLines.some((l) => l.approval === 'pending')) {
-        throw new Error('dispatchTradeOrder: a proposed line still awaits the branch\'s decision.');
+        throw refuse(
+          'dispatchTradeOrder: a proposed line still awaits the branch\'s decision.',
+          'A proposed line still awaits the branch\'s decision.',
+        );
       }
       const lines = allLines.filter(
         (l) => tradeRepo.lineCounts(l) && isPositiveQuantity(quantity(l.fulfilledQuantity ?? l.quantity)),
       );
       if (lines.length === 0) {
-        throw new Error('dispatchTradeOrder: nothing would be sent — every line is at zero or declined.');
+        throw refuse(
+          'dispatchTradeOrder: nothing would be sent — every line is at zero or declined.',
+          'Nothing would be sent — every line is at zero or declined.',
+        );
       }
       // ⭐ T-172's `fulfilLine` sets the source room per line since 2026-09-03; a line that has none
       // — every commissary-initiated transfer, and a branch line the packer left at the default —
@@ -552,12 +575,14 @@ export async function dispatchTradeOrder(
       const onHandByItem: Record<string, Quantity> = {};
       for (const line of lines) {
         const item = await itemsRepo.getItemById(trx, actor.orgId, line.itemId);
-        if (!item) throw new Error('dispatchTradeOrder: a line names an item that no longer exists.');
+        if (!item) throw gone('dispatchTradeOrder: a line names an item that no longer exists.', 'item');
         const sourceLocationId = line.sourceLocationId ?? commissaryDefault?.id;
         if (!sourceLocationId) {
-          throw new Error(
+          throw refuse(
             `dispatchTradeOrder: ${item.name} has no source room, and ${customer.name}'s commissary ` +
-              'has no default location either — set one before dispatching.',
+                'has no default location either — set one before dispatching.',
+            `${item.name} has no source room, and ${customer.name}'s commissary ` +
+                'has no default location either — set one before dispatching.',
           );
         }
         dispatchLines.push({
@@ -582,7 +607,12 @@ export async function dispatchTradeOrder(
         onHandByItem,
         lines: dispatchLines,
       });
-      if (!dispatched.ok) throw new Error(`dispatchTradeOrder: ${dispatched.reason}`);
+      if (!dispatched.ok) {
+        throw refuse(
+          `dispatchTradeOrder: ${dispatched.reason}`,
+          'This order could not be dispatched: the stock on hand or the cost on its lines does not allow it. Check the stock and cost on each line, then try again.',
+        );
+      }
 
       // ⭐ Persisted so `receiveTradeOrder` can relieve `1340` at what the goods actually COST,
       // never at `rate` — the mechanism `commissary/transfer.ts`'s header names as load-bearing.
@@ -659,7 +689,10 @@ export async function dispatchTradeOrder(
     // ---------------------------------------------------------------------------------------
     const sellingLocation = await stockLocationsRepo.defaultLocationFor(trx, order.storeId);
     if (!sellingLocation) {
-      throw new Error(`dispatchTradeOrder: ${order.storeId} has no default stock location to sell from.`);
+      throw refuse(
+        `dispatchTradeOrder: ${order.storeId} has no default stock location to sell from.`,
+        'This store has no default stock location to sell from. Set one for the store, then dispatch again.',
+      );
     }
     const soldLines = await tradeRepo.linesFor(trx, actor.orgId, order.id);
 
@@ -670,10 +703,10 @@ export async function dispatchTradeOrder(
     const itemNameById = new Map<string, string>();
     for (const line of soldLines) {
       const item = await itemsRepo.getItemById(trx, actor.orgId, line.itemId);
-      if (!item) throw new Error('dispatchTradeOrder: a line names an item that no longer exists.');
+      if (!item) throw gone('dispatchTradeOrder: a line names an item that no longer exists.', 'item');
       const inventoryAccount = INVENTORY_ACCOUNT_BY_ITEM_KIND[item.kind];
       if (!inventoryAccount) {
-        throw new Error(`dispatchTradeOrder: item kind "${item.kind}" has no inventory account in COA-ALIGNMENT §4.1.`);
+        throw internalFault(`dispatchTradeOrder: item kind "${item.kind}" has no inventory account in COA-ALIGNMENT §4.1.`);
       }
       // DEF-900 (T-600): one item on two lines (a tiered price, a free portion) is ONE stock withdrawal —
       // a second `consume` for the same order and item hits `stock_movements_source_pair_key` after the AR charge.
@@ -694,7 +727,7 @@ export async function dispatchTradeOrder(
       });
       // ⛔ Validated above, so a refusal here is a real shortfall, not a data problem — thrown
       // rather than returned, since the AR charge above has already posted (T-166 §7.2).
-      if (!consumed.ok) throw new Error(`dispatchTradeOrder: posting refused after billing — ${consumed.reason}`);
+      if (!consumed.ok) throw internalFault(`dispatchTradeOrder: posting refused after billing — ${consumed.reason}`);
       const group = cogsGroups.get(line.inventoryAccount);
       if (group) group.lines.push(...consumed.lines);
       else cogsGroups.set(line.inventoryAccount, { inventoryAccount: line.inventoryAccount, lines: [...consumed.lines] });
@@ -707,7 +740,7 @@ export async function dispatchTradeOrder(
         cogsCategory: 'food', postedBy: actor.personId,
       });
       // ⛔ Stock is already written. Throw so the transaction unwinds — T-166 §7.2's lesson.
-      if (!posted.ok) throw new Error(`dispatchTradeOrder: posting refused after stock moved — ${posted.reason}`);
+      if (!posted.ok) throw internalFault(`dispatchTradeOrder: posting refused after stock moved — ${posted.reason}`);
     }
 
     await tradeRepo.markDispatched(trx, actor.orgId, order.id, {
@@ -786,7 +819,12 @@ async function reverseDispatchStock(
       kind: original.kind as StockMovementKind,
       sourceType: 'trade_order_dispatch_void', sourceId: order.id, createdBy: actor.personId,
     });
-    if (!reversed.ok) throw new Error(`voidTradeOrder: ${reversed.reason}`);
+    if (!reversed.ok) {
+      throw refuse(
+        `voidTradeOrder: ${reversed.reason}`,
+        'The stock movement for this order could not be reversed, so nothing was voided. Try again, or ask for help if it keeps happening.',
+      );
+    }
 
     if (original.kind === 'usage') {
       const item = await itemsRepo.getItemById(tx, actor.orgId, m.itemId);
@@ -817,7 +855,7 @@ export async function voidTradeOrder(
 ): Promise<{ reversedEntryId: string | null }> {
   const run = async (trx: Tx) => {
     const order = await tradeRepo.getOrderById(trx, actor.orgId, input.orderId, { forUpdate: true });
-    if (!order) throw new Error(`voidTradeOrder: order ${input.orderId} does not exist.`);
+    if (!order) throw gone(`voidTradeOrder: order ${input.orderId} does not exist.`, 'order');
     if (order.requestedByStoreId) {
       // ⭐ T-172. Before anything moved, EITHER side may withdraw — the branch its own request, the
       // commissary an order it will not fill (rejectOrder is the same act with a reason column).
@@ -836,7 +874,7 @@ export async function voidTradeOrder(
     if (order.status === 'void') throw refuse('voidTradeOrder: this order is already void.', tradeRepo.ORDER_ALREADY_VOIDED);
 
     const reason = input.reason.trim();
-    if (!reason) throw new Error('voidTradeOrder: say why this order is being voided.');
+    if (!reason) throw refuse('voidTradeOrder: say why this order is being voided.', 'Say why this order is being voided.');
 
     // T-398 S5c (E10/E11/E17). An inter-entity order has a shipment note the buyer can receive against. Void and receive serialise on that
     // ONE row: the lock is taken before the first write, so exactly one wins; a void that loses is refused in words, naming the receipt.
@@ -877,10 +915,13 @@ export async function voidTradeOrder(
     // before receipt (the common case — an order dispatched in error) is single-store and safe,
     // and is what this function builds.
     if (order.status === 'received' && !order.arChargeId) {
-      throw new Error(
+      throw refuse(
         'voidTradeOrder: this internal transfer has already been received at the other store — ' +
-          'voiding it needs a two-store reverse-transfer that is not built yet. Correct it with a ' +
-          'new transfer the other way instead.',
+            'voiding it needs a two-store reverse-transfer that is not built yet. Correct it with a ' +
+            'new transfer the other way instead.',
+        'This internal transfer has already been received at the other store — ' +
+            'voiding it needs a two-store reverse-transfer that is not built yet. Correct it with a ' +
+            'new transfer the other way instead.',
       );
     }
 
@@ -899,7 +940,7 @@ export async function voidTradeOrder(
         // reverseEntry, never a delete: the ledger keeps both halves, and the reciprocal pair
         // nets to zero again the honest way.
         if (!order.journalEntryId) {
-          throw new Error('voidTradeOrder: order is dispatched but carries no entry — that is a bug.');
+          throw internalFault('voidTradeOrder: order is dispatched but carries no entry — that is a bug.');
         }
         const reversal = await reverseEntry(trx, {
           entryId: order.journalEntryId,
@@ -992,7 +1033,7 @@ export async function receiveTradeOrder(
 ): Promise<ReceiveTradeOrderResult> {
   const run = async (trx: Tx): Promise<ReceiveTradeOrderResult> => {
     const order = await tradeRepo.getOrderById(trx, actor.orgId, input.orderId);
-    if (!order) throw new Error(`receiveTradeOrder: order ${input.orderId} does not exist.`);
+    if (!order) throw gone(`receiveTradeOrder: order ${input.orderId} does not exist.`, 'order');
     if (order.requestedByStoreId) {
       // ⭐ T-173 invariant 8, finally wired: BOTH stores are legitimate callers of a branch order's
       // receipt, from opposite grants — the branch cook who signs for the crates, or the commissary
@@ -1006,11 +1047,11 @@ export async function receiveTradeOrder(
       await authorize(trx, actor, 'approve_buyer', { storeId: order.storeId });
     }
     if (order.status !== 'dispatched') {
-      throw new Error(`receiveTradeOrder: order is ${order.status}, not dispatched.`);
+      throw refuse(`receiveTradeOrder: order is ${order.status}, not dispatched.`, `Order is ${order.status}, not dispatched.`);
     }
 
     const customer = await customersRepo.getById(trx, actor.orgId, order.customerId);
-    if (!customer) throw new Error('receiveTradeOrder: the order names a customer that no longer exists.');
+    if (!customer) throw gone('receiveTradeOrder: the order names a customer that no longer exists.', 'customer');
     // T-398 S5c (E22): another company signs for its own goods in its own books. Nothing is written here for it.
     if (customersRepo.treatmentOf(customer) === 'inter_entity') {
       throw refuse(
@@ -1036,7 +1077,7 @@ export async function receiveTradeOrder(
       const commissaryStoreCode = codes.get(order.storeId);
       const branchStoreCode = codes.get(branchStoreId);
       if (!commissaryStoreCode || !branchStoreCode) {
-        throw new Error('receiveTradeOrder: could not resolve both store codes for the receipt.');
+        throw internalFault('receiveTradeOrder: could not resolve both store codes for the receipt.');
       }
       const branchLocation = await stockLocationsRepo.defaultLocationFor(trx, branchStoreId);
 
@@ -1052,7 +1093,7 @@ export async function receiveTradeOrder(
         if (!isPositiveQuantity(dispatchedQuantity)) continue;
 
         const item = await itemsRepo.getItemById(trx, actor.orgId, line.itemId);
-        if (!item) throw new Error('receiveTradeOrder: a line names an item that no longer exists.');
+        if (!item) throw gone('receiveTradeOrder: a line names an item that no longer exists.', 'item');
 
         // ⭐ T-172 invariant 12. A BRANCH order captured its ledger-only decision onto the line at
         // submit (or at approval), and THAT is what the receipt honours — a map edited while the
@@ -1065,20 +1106,25 @@ export async function receiveTradeOrder(
         // ledger-only"), so a missing row is refused rather than guessed at receipt time.
         const map = await commissaryRepo.mapItem(trx, order.storeId, branchStoreId, line.itemId);
         if (!map) {
-          throw new Error(
+          throw refuse(
             `receiveTradeOrder: ${item.name} has no commissary_item_map row for this store pair — ` +
-              'map it (T-171) before confirming receipt.',
+                'map it (T-171) before confirming receipt.',
+            `${item.name} has no commissary_item_map row for this store pair — ` +
+                'map it (T-171) before confirming receipt.',
           );
         }
         if (!order.requestedByStoreId && map.isLedgerOnly) continue;
 
         const branchItem = await itemsRepo.getItemById(trx, actor.orgId, map.branchItemId);
-        if (!branchItem) throw new Error('receiveTradeOrder: the mapped branch item no longer exists.');
+        if (!branchItem) throw gone('receiveTradeOrder: the mapped branch item no longer exists.', 'item');
         if (!line.dispatchCost) {
-          throw new Error(`receiveTradeOrder: ${item.name} carries no dispatch cost — that is a bug.`);
+          throw internalFault(`receiveTradeOrder: ${item.name} carries no dispatch cost — that is a bug.`);
         }
         if (!branchLocation) {
-          throw new Error(`receiveTradeOrder: the branch has no default location to receive into.`);
+          throw refuse(
+            `receiveTradeOrder: the branch has no default location to receive into.`,
+            `The branch has no default location to receive into.`,
+          );
         }
 
         const override = overrides.get(line.id);
@@ -1128,7 +1174,12 @@ export async function receiveTradeOrder(
           receivedBy: actor.personId,
           orderLineIdByLineId,
         });
-        if (!confirmed.ok) throw new Error(`receiveTradeOrder: ${confirmed.reason}`);
+        if (!confirmed.ok) {
+          throw refuse(
+            `receiveTradeOrder: ${confirmed.reason}`,
+            'This receipt could not be posted: check the quantities and costs on its lines, then try again.',
+          );
+        }
         entryId = confirmed.entryId;
         for (const d of confirmed.discrepancies) {
           if (d.direction !== 'over') continue;

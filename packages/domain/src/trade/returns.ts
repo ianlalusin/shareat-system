@@ -34,7 +34,7 @@ import { add, compare, decimal, money, multiply, subtract, ZERO, type Money } fr
 import { logger } from '@shareat/core/logger';
 import { parseMoneyInput } from '../shared/money-input';
 import { perBaseUnit } from '../deliveries/receive';
-import { refuse } from '../shared/refusal';
+import { internalFault, refuse } from '../shared/refusal';
 import { postEntry, type PostEntryLine } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { consume, reverseConsumption } from '../stock/consume';
@@ -413,7 +413,7 @@ async function recordExternalReturn(
       movedOn: input.returnedOn, sourceType: 'customer_return', sourceId: `${returnId}:${key}:unsellable`,
       costLines: group.lines, reason: CUSTOMER_RETURN_UNSELLABLE_REASON, postedBy: input.actor.personId,
     });
-    if (!posted2.ok) throw new Error(`recordCustomerReturn: wastage posting refused after stock moved — ${posted2.reason}`);
+    if (!posted2.ok) throw internalFault(`recordCustomerReturn: wastage posting refused after stock moved — ${posted2.reason}`);
   }
 
   await customerReturnsRepo.createReturn(tx, {
@@ -647,14 +647,24 @@ async function voidCustomerReturnUnbatched(
           kind: original.kind as StockMovementKind,
           sourceType: 'customer_return_void', sourceId: returnId, createdBy: actor.personId,
         });
-        if (!reversed.ok) throw new Error(`voidCustomerReturn: ${reversed.reason}`);
+        if (!reversed.ok) {
+          throw refuse(
+            `voidCustomerReturn: ${reversed.reason}`,
+            'The stock movement for this return could not be reversed, so nothing was voided. Try again, or ask for help if it keeps happening.',
+          );
+        }
       } else {
         const consumedBack = await consume(trx, {
           orgId: ret.orgId, storeId: m.storeId, locationId: m.locationId, itemId: m.itemId,
           quantity: absQty(original.quantity), movedAt: now, kind: original.kind as StockMovementKind,
           sourceType: 'customer_return_void', sourceId: returnId, createdBy: actor.personId,
         });
-        if (!consumedBack.ok) throw new Error(`voidCustomerReturn: ${consumedBack.reason}`);
+        if (!consumedBack.ok) {
+          throw refuse(
+            `voidCustomerReturn: ${consumedBack.reason}`,
+            'The stock for this return could not be taken back out, so nothing was voided. Check the stock on hand, then try again.',
+          );
+        }
       }
     }
 

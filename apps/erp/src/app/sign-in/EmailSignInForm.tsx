@@ -46,7 +46,7 @@ import { Banner, Button, Input } from '@/components/ui';
  * working on. The two cases that get their own sentence are the ones where the visitor's next action
  * is genuinely different — being throttled, and having no network.
  */
-function firebaseSignInMessage(err: unknown): string {
+export function firebaseSignInMessage(err: unknown): string {
   const code = typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : '';
   if (code === 'auth/too-many-requests') {
     return 'Too many attempts. Firebase has paused sign-in for this account for a few minutes — wait, then try again.';
@@ -67,7 +67,10 @@ function firebaseSignInMessage(err: unknown): string {
     return 'The local emulator configuration failed to apply — this is not a wrong credential. Reload and check NEXT_PUBLIC_FIREBASE_EMULATOR_HOST.';
   }
   if (code === 'auth/invalid-email') return 'That does not look like an email address.';
-  return 'Wrong email or password.';
+  // C-15: only a credential refusal says "wrong"; anything else is a fault that is not the person's typing. Log the code only (the whole error carries the email).
+  if (code === 'auth/wrong-password' || code === 'auth/invalid-credential' || code === 'auth/user-not-found') return 'Wrong email or password.';
+  console.error('[email sign-in failed]', code || 'no code');
+  return `Couldn't sign in right now (${code || 'unknown'}).`;
 }
 
 export function EmailSignInForm({ next }: { next: string }) {

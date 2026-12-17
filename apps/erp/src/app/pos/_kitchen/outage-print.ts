@@ -43,6 +43,8 @@ export interface OutageDeps {
   /** The label of a table that is ALREADY open, by session id: a `lines.added` payload only carries the session id. */
   tableLabels: Record<string, string | null>;
   printLines: Printer;
+  /** C-10: why the last print failed (the adapter's reason), said ahead of the Reprint line. */
+  lastPrintFailure?: () => string | null;
   getMeta: MetaGet;
   setMeta: MetaSet;
 }
@@ -85,14 +87,15 @@ async function send(printLines: Printer, job: PrintJob, tally: OutageResult): Pr
   let outcome: 'printed' | 'fallback' | 'failed';
   try {
     outcome = await printLines(job.lines, { copies: job.copies });
-  } catch {
+  } catch (err) {
+    console.error('[pos outage print] the printer threw', err);
     outcome = 'failed';
   }
   if (outcome === 'failed') tally.failed.push(job);
   else tally.printed += 1;
 }
 
-const settle = (t: OutageResult): OutageResult => ({ ...t, message: t.failed.length > 0 ? PRINT_FAILED_NOTE : null });
+const settle = (t: OutageResult, reason?: string | null): OutageResult => ({ ...t, message: t.failed.length > 0 ? [reason, PRINT_FAILED_NOTE].filter(Boolean).join(' ') : null });
 
 export async function printOutageForEvent(deps: OutageDeps, event: { kind: string; payload: Record<string, unknown> }): Promise<OutageResult> {
   const tally: OutageResult = { printed: 0, failed: [], message: null };
@@ -109,7 +112,7 @@ export async function printOutageForEvent(deps: OutageDeps, event: { kind: strin
     if (items.length === 0) return tally;
     const label = (typeof p.sessionId === 'string' ? deps.tableLabels[p.sessionId] : null) ?? '-';
     await send(deps.printLines, { lines: formatRefillSlip({ tableLabel: label, sentAtLocal: deps.sentAtLocal, items, offline: true }, deps.layout), copies: deps.copies }, tally);
-    return settle(tally);
+    return settle(tally, deps.lastPrintFailure?.());
   }
 
   if (event.kind !== 'stand.opened' && event.kind !== 'lines.added') return tally;
@@ -140,12 +143,12 @@ export async function printOutageForEvent(deps: OutageDeps, event: { kind: strin
     jobs.push({ lines: formatKitchenTicket({ stationName: t.name, tableLabel, ticketNo, sentAtLocal: deps.sentAtLocal, items, offline: true }, deps.layout), copies: deps.copies });
   }
   for (const job of jobs) await send(deps.printLines, job, tally);
-  return settle(tally);
+  return settle(tally, deps.lastPrintFailure?.());
 }
 
 /** Prints the same paper again. It uses no ticket number: the number is in the lines already. */
-export async function reprintOutage(deps: { printLines: Printer }, jobs: PrintJob[]): Promise<OutageResult> {
+export async function reprintOutage(deps: { printLines: Printer; lastPrintFailure?: () => string | null }, jobs: PrintJob[]): Promise<OutageResult> {
   const tally: OutageResult = { printed: 0, failed: [], message: null };
   for (const job of jobs) await send(deps.printLines, job, tally);
-  return settle(tally);
+  return settle(tally, deps.lastPrintFailure?.());
 }
