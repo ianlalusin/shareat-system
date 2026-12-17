@@ -16,6 +16,7 @@
 import { recordConstraintRefusal } from '@shareat/domain';
 import { logger } from '@shareat/core/logger';
 import { rethrowNextControlFlow } from './next-control-flow';
+import { stripErrorPrefix } from './refusal-text';
 import { containsIdentifier, hasStringCode, isPresentable, looksLikeADump, UUID_SHAPE } from './error-shape';
 
 const SALES_LOCKED_SENTENCE =
@@ -420,7 +421,7 @@ export function errorMessage(err: unknown): string {
   if (mapped !== undefined) return sanitiseForScreen(mapped, raw, err);
 
   if (hasStringCode(err) && (err as { code: string }).code === APPLICATION_RAISE_SQLSTATE) {
-    return sanitiseForScreen(raw.replace(/^[a-zA-Z][A-Za-z0-9_]*:\s*/, ''), raw, err);
+    return sanitiseForScreen(stripErrorPrefix(raw), raw, err);
   }
 
   if (parseConstraintName(raw)) return sanitiseForScreen(genericConstraintMessage(raw), raw, err);
@@ -433,7 +434,7 @@ export function errorMessage(err: unknown): string {
       );
       return CONFIGURATION_DUMP_FALLBACK;
     }
-    return sanitiseForScreen(raw.replace(/^[a-zA-Z][A-Za-z0-9_]*:\s*/, ''), raw, err);
+    return sanitiseForScreen(stripErrorPrefix(raw), raw, err);
   }
 
   logger.error({ err, raw }, 'database error sanitised for the operator screen');

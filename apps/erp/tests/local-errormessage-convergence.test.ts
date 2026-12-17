@@ -2,7 +2,8 @@
  * T-255 — DEF-257, bible §13 row 189. `docs/tasks/255-def-257-local-errormessage-copies.md`.
  *
  * ⛔ **What this file must prove**: the sanitising prefix-strip that turns a thrown error into a
- * sentence exists in exactly ONE place in the repo — `src/lib/constraint-messages.ts` — and every
+ * sentence exists in exactly ONE place in the repo — `src/lib/refusal-text.ts` (a dependency-free leaf, so the client-bundled POS
+ * refusal notice can share it with `errorMessage()` in `src/lib/constraint-messages.ts`) — and every
  * screen that used to keep its own copy now routes its fallback through it. T-252 sanitised the
  * shared `errorMessage` so an unmapped constraint can never render raw Postgres driver text; 42
  * files had their own copy of the pre-T-252 logic and so never received that fix, including
@@ -32,7 +33,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const srcRoot = resolve(here, '..', 'src');
 
 /** The one file allowed to hold the strip — it IS the shared implementation. */
-const SHARED = 'lib/constraint-messages.ts';
+const SHARED = 'lib/refusal-text.ts';
+/** The module that declares `errorMessage` itself, so it needs no import of it. */
+const ERROR_MESSAGE_HOME = 'lib/constraint-messages.ts';
 
 function posix(absolute: string): string {
   return relative(srcRoot, absolute).split(sep).join('/');
@@ -82,18 +85,18 @@ const IMPORTS_SHARED = /from\s+'(?:\.\.\/)+lib\/constraint-messages'|from\s+'@\/
 const IMPORTS_UNALIASED = /import\s*\{[^}]*\berrorMessage\b(?!\s+as)[^}]*\}\s*from\s+'[^']*lib\/constraint-messages'/;
 
 describe('T-255 — the sanitising fallback exists in exactly one place', () => {
-  it('no file outside constraint-messages.ts strips an error prefix itself', () => {
+  it('no file outside refusal-text.ts strips an error prefix itself', () => {
     const offenders = FILES.filter((f) => f.path !== SHARED && PREFIX_STRIP.test(f.text)).map(
       (f) => f.path,
     );
     expect(
       offenders,
       `${offenders.length} file(s) still carry their own prefix-strip. Each must delegate to ` +
-        `errorMessage() from ${SHARED} instead:\n  ${offenders.join('\n  ')}`,
+        `errorMessage() from ${ERROR_MESSAGE_HOME} instead:\n  ${offenders.join('\n  ')}`,
     ).toEqual([]);
   });
 
-  it('constraint-messages.ts still holds the strip — the guard is not passing by deleting it', () => {
+  it('refusal-text.ts still holds the strip — the guard is not passing by deleting it', () => {
     const shared = FILES.find((f) => f.path === SHARED);
     expect(shared, `${SHARED} not found under src/`).toBeDefined();
     expect(PREFIX_STRIP.test(shared!.text)).toBe(true);
@@ -104,7 +107,7 @@ describe('T-255 — every screen that still has a local translator delegates to 
   it('a file declaring a local errorMessage imports the shared module', () => {
     const offenders = FILES.filter((f) => DECLARES_LOCAL.test(f.text) && !IMPORTS_SHARED.test(f.text))
       .map((f) => f.path)
-      .filter((p) => p !== SHARED);
+      .filter((p) => p !== ERROR_MESSAGE_HOME);
     expect(
       offenders,
       `${offenders.length} file(s) declare their own errorMessage without importing the shared ` +
@@ -116,7 +119,7 @@ describe('T-255 — every screen that still has a local translator delegates to 
     // The one mechanical way this refactor can produce a file that compiles in the wrong
     // direction: the import shadows, or is shadowed by, the local declaration.
     const offenders = FILES.filter(
-      (f) => f.path !== SHARED && DECLARES_LOCAL.test(f.text) && IMPORTS_UNALIASED.test(f.text),
+      (f) => f.path !== ERROR_MESSAGE_HOME && DECLARES_LOCAL.test(f.text) && IMPORTS_UNALIASED.test(f.text),
     ).map((f) => f.path);
     expect(
       offenders,
