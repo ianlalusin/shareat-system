@@ -326,12 +326,20 @@ describe('A. POST /api/lobby/check-in', () => {
     }
   });
 
-  it('A7 bad party input answers 400 with the bad-input sentence and writes nothing (size 0/31/1.5/"4", empty or 41-char name, 61-char note, 21 lines, non-object body, broken json) [kills: no validation, validation after insert, 500 instead of 400, a body that echoes the input]', async () => {
+  it('A7b a check-in body that still carries `lines` is accepted and the lines are ignored: 200, one entry, no lobby_entry_lines row (W-06) [kills: order-ahead written again, a 400 for an old client]', async () => {
     const s = await mkStore();
-    const lines21 = Array.from({ length: 21 }, () => ({ variantId: randomUUID(), qty: 1, lineKind: 'a_la_carte' }));
+    const r = await checkIn(s, { body: { lines: [{ variantId: randomUUID(), qty: 2, lineKind: 'a_la_carte' }] } });
+    expect(r.status).toBe(200);
+    expect(await countEntries(s)).toBe(1);
+    const n = (await sql<{ n: number }[]>`select count(*)::int n from lobby_entry_lines where entry_id = ${r.body.entry.entryId}`)[0]!.n;
+    expect(n).toBe(0);
+  });
+
+  it('A7 bad party input answers 400 with the bad-input sentence and writes nothing (size 0/31/1.5/"4", empty or 41-char name, 61-char note, non-object body, broken json) [kills: no validation, validation after insert, 500 instead of 400, a body that echoes the input]', async () => {
+    const s = await mkStore();
     const cases: Record<string, unknown>[] = [
       { partySize: 0 }, { partySize: 31 }, { partySize: 1.5 }, { partySize: '4' },
-      { displayName: '' }, { displayName: 'N'.repeat(41) }, { note: 'n'.repeat(61) }, { lines: lines21 },
+      { displayName: '' }, { displayName: 'N'.repeat(41) }, { note: 'n'.repeat(61) },
     ];
     for (const c of cases) {
       const r = await checkIn(s, { body: c });

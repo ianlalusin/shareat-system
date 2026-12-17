@@ -1,4 +1,4 @@
-import type { LobbyBirthday, LobbyClaim, LobbyCheckInInput, LobbyCheckInLine, LobbyMyEntry, LobbyResult } from '@/data/http-lobby-data';
+import type { LobbyBirthday, LobbyClaim, LobbyCheckInInput, LobbyMyEntry, LobbyResult } from '@/data/http-lobby-data';
 import type { LobbyStoreView } from '@/data/lobby-data';
 
 /**
@@ -10,7 +10,6 @@ export const LOBBY_NAME_MAX = 40;
 export const LOBBY_PARTY_MIN = 1;
 export const LOBBY_PARTY_MAX = 30;
 export const LOBBY_NOTE_MAX = 60;
-export const LOBBY_LINES_MAX = 20;
 export const COUNTER_NOTICE = 'Please check in at the counter';
 export const CALLED_NOTICE = 'Please come to the counter';
 
@@ -36,10 +35,9 @@ export interface CheckInForm {
   displayName: string;
   partySize: number;
   note: string;
-  lines: ReadonlyArray<{ variantId: string; qty: number; lineKind: 'package' | 'a_la_carte'; optionValueIds?: readonly string[] }>;
 }
 
-export type CheckInErrors = Partial<Record<'displayName' | 'partySize' | 'note' | 'lines', string>>;
+export type CheckInErrors = Partial<Record<'displayName' | 'partySize' | 'note', string>>;
 
 export type CheckInValidation = { ok: true; value: LobbyCheckInInput } | { ok: false; errors: CheckInErrors };
 
@@ -57,25 +55,10 @@ export function validateCheckIn(storeCode: string, form: CheckInForm, attempt: C
   const note = (form.note ?? '').trim();
   if (note.length > LOBBY_NOTE_MAX) errors.note = `Keep the note to ${LOBBY_NOTE_MAX} characters.`;
 
-  const rawLines = form.lines ?? [];
-  const lines: LobbyCheckInLine[] = [];
-  let linesOk = rawLines.length <= LOBBY_LINES_MAX;
-  for (const l of rawLines) {
-    if (typeof l.variantId !== 'string' || l.variantId.length === 0 || !Number.isInteger(l.qty) || l.qty < 1 || (l.lineKind !== 'package' && l.lineKind !== 'a_la_carte')) {
-      linesOk = false;
-      break;
-    }
-    const line: LobbyCheckInLine = { variantId: l.variantId, qty: l.qty, lineKind: l.lineKind };
-    if (l.optionValueIds !== undefined) line.optionValueIds = [...l.optionValueIds];
-    lines.push(line);
-  }
-  if (!linesOk) errors.lines = `Check your order: up to ${LOBBY_LINES_MAX} items, each at least 1.`;
-
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
   const value: LobbyCheckInInput = { storeCode, displayName, partySize, clientRequestId: attempt.id() };
   if (note.length > 0) value.note = note;
-  if (lines.length > 0) value.lines = lines;
   return { ok: true, value };
 }
 

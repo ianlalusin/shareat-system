@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  * T-455 S9a audit item 2 - every DINER branch of the domain runs on the real `shareat_lobby` role (withLobbyPrincipal), not on the owner or shareat_app.
  * The audit asked whether a diner path calls auditLogRepo.append (the lobby role has NO grant on audit_log). Finding: none does - the append calls are in the
  * staff/cashier cores only (core.ts, claims.ts openClaimCore / approve / reject, birthday.ts accept / decline / played). This file proves it by
- * running check-in (with lines and options), my-entry, birthday request / read / cancel, claim submit / list / cancel and entry cancel, under the role,
+ * running check-in, my-entry, birthday request / read / cancel, claim submit / list / cancel and entry cancel, under the role,
  * and by asserting the org's audit_log did not move.
  * Real Postgres via TEST_DATABASE_URL (`_test` guard); nothing here names a lane database.
  */
@@ -60,7 +60,7 @@ beforeAll(async () => {
 });
 
 describe('S9a audit item 2: the diner branches need no audit_log grant', () => {
-  it('D1 check-in with lines, my-entry, birthday request/read/cancel, claim submit/list/cancel and entry cancel all succeed as shareat_lobby, and write no audit row [kills: a diner path that appends to audit_log (42501 on the real role); the role widened to audit_log]', async () => {
+  it('D1 check-in, my-entry, birthday request/read/cancel, claim submit/list/cancel and entry cancel all succeed as shareat_lobby, and write no audit row [kills: a diner path that appends to audit_log (42501 on the real role); the role widened to audit_log]', async () => {
     const auditBefore = (await sql<{ n: number }[]>`select count(*)::int as n from audit_log where org_id = ${orgId}`)[0]!.n;
     const deviceHash = uid('dev');
     const key = { orgId, storeId, deviceHash };
@@ -70,7 +70,6 @@ describe('S9a audit item 2: the diner branches need no audit_log grant', () => {
       expect(who[0]!.u).toBe('shareat_lobby');
       return checkIn(tx, {
         orgId, storeId, deviceHash, ipHash: uid('ip'), displayName: 'Pat', partySize: 3, clientRequestId: crypto.randomUUID(),
-        lines: [{ variantId, qty: 2, lineKind: 'package', optionValueIds: [valueId] }, { variantId, qty: 1, lineKind: 'a_la_carte' }],
       });
     });
     expect(made.created).toBe(true);
@@ -88,7 +87,7 @@ describe('S9a audit item 2: the diner branches need no audit_log grant', () => {
     expect(cancelled.status).toBe('cancelled');
 
     const lines = await sql<{ n: number }[]>`select count(*)::int as n from lobby_entry_lines where entry_id = ${made.entryId}`;
-    expect(lines[0]!.n).toBe(2);
+    expect(lines[0]!.n).toBe(0);
     const auditAfter = (await sql<{ n: number }[]>`select count(*)::int as n from audit_log where org_id = ${orgId}`)[0]!.n;
     expect(auditAfter).toBe(auditBefore);
   });

@@ -240,21 +240,17 @@ describe('A. check-in happy path', () => {
     expect(row.store_id).toBe(s.storeId);
   });
 
-  it('A2 stores the pre-order lines and their option values, and nothing priced [kills: lines dropped, options dropped, qty/kind lost]', async () => {
+  it('A2 a check-in input that still carries `lines` is accepted and the lines are ignored: no lobby_entry_lines row, nothing priced [kills: order-ahead written again, a refusal for an old client]', async () => {
     const f = await orgFixture('a2');
     const s = await f.mkStore();
-    const r = await asOrg(f.orgId, (tx) =>
-      checkIn(tx, inp(s, { lines: [{ variantId: f.variantId, qty: 4, lineKind: 'package', optionValueIds: [f.valueId] }, { variantId: f.variantId, qty: 2, lineKind: 'a_la_carte' }] })),
-    );
-    const lines = await sql<{ id: string; qty: number; line_kind: string }[]>`select id, qty, line_kind from lobby_entry_lines where entry_id = ${r.entryId} order by qty desc`;
-    expect(lines.map((l) => [l.qty, l.line_kind])).toEqual([[4, 'package'], [2, 'a_la_carte']]);
-    const opts = await sql<{ line_id: string; option_value_id: string }[]>`select line_id, option_value_id from lobby_entry_line_options where line_id = ${lines[0]!.id}`;
-    expect(opts).toEqual([{ line_id: lines[0]!.id, option_value_id: f.valueId }]);
-    const none = await sql`select 1 from lobby_entry_line_options where line_id = ${lines[1]!.id}`;
-    expect(none.length).toBe(0);
+    const withLines = inp(s, { lines: [{ variantId: f.variantId, qty: 4, lineKind: 'package', optionValueIds: [f.valueId] }, { variantId: 'not-a-uuid', qty: 999 }] } as Partial<CheckInInput>);
+    const r = await asOrg(f.orgId, (tx) => checkIn(tx, withLines));
+    expect(r.created).toBe(true);
+    const lines = await sql<{ n: number }[]>`select count(*)::int as n from lobby_entry_lines where entry_id = ${r.entryId}`;
+    expect(lines[0]!.n).toBe(0);
   });
 
-  it('A3 input bounds: party 0 / 31, name blank / 41 chars, note 61 chars, 21 lines, qty 0 / 21 refused with LOBBY_BAD_INPUT; the edges 1 / 30 / 40 / 60 / 20 are accepted [kills: a missing or off-by-one bound]', async () => {
+  it('A3 input bounds: party 0 / 31, name blank / 41 chars, note 61 chars refused with LOBBY_BAD_INPUT; the edges 1 / 30 / 40 / 60 are accepted [kills: a missing or off-by-one bound]', async () => {
     const f = await orgFixture('a3');
     const s = await f.mkStore();
     const bad: Array<[string, Partial<CheckInInput>]> = [
@@ -263,9 +259,6 @@ describe('A. check-in happy path', () => {
       ['blank name', { displayName: '   ' }],
       ['name 41', { displayName: 'x'.repeat(41) }],
       ['note 61', { note: 'n'.repeat(61) }],
-      ['21 lines', { lines: Array.from({ length: 21 }, () => ({ variantId: f.variantId, qty: 1, lineKind: 'a_la_carte' as const })) }],
-      ['qty 0', { lines: [{ variantId: f.variantId, qty: 0, lineKind: 'a_la_carte' }] }],
-      ['qty 21', { lines: [{ variantId: f.variantId, qty: 21, lineKind: 'a_la_carte' }] }],
     ];
     for (const [what, o] of bad) {
       const err = await refusedIn(f.orgId, (tx) => checkIn(tx, inp(s, o)));
@@ -274,7 +267,6 @@ describe('A. check-in happy path', () => {
     expect(await countEntries(s), 'a refused input left a row').toBe(0);
     const good: Array<Partial<CheckInInput>> = [
       { partySize: 1 }, { partySize: 30 }, { displayName: 'x'.repeat(40) }, { note: 'n'.repeat(60) },
-      { lines: Array.from({ length: 20 }, () => ({ variantId: f.variantId, qty: 20, lineKind: 'a_la_carte' as const })) },
     ];
     for (const o of good) await asOrg(f.orgId, (tx) => checkIn(tx, inp(s, o)));
     expect(await countEntries(s)).toBe(good.length);

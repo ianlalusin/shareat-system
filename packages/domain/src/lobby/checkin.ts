@@ -16,18 +16,9 @@ export const LOBBY_ENTRY_TTL_HOURS = 3;
 /** The diner side refuses when POS has not stamped `pos_seen_at` within this many minutes. */
 export const LOBBY_POS_STALE_MINUTES = 5;
 
-const MAX_LINES = 20;
-const MAX_QTY = 20;
 const MAX_REQUEST_ID = 64;
 
 export type LobbyEntryStatus = 'waiting' | 'called' | 'seated' | 'cancelled' | 'removed' | 'expired';
-
-export interface CheckInLine {
-  readonly variantId: string;
-  readonly qty: number;
-  readonly lineKind: 'package' | 'a_la_carte';
-  readonly optionValueIds?: readonly string[];
-}
 
 export interface CheckInInput {
   readonly orgId: string;
@@ -38,7 +29,6 @@ export interface CheckInInput {
   readonly partySize: number;
   readonly note?: string | null;
   readonly clientRequestId?: string | null;
-  readonly lines?: readonly CheckInLine[];
 }
 
 export interface CheckInResult {
@@ -68,29 +58,6 @@ export interface MyEntryView {
   readonly handoffUrl: string | null;
 }
 
-interface CleanLine {
-  variantId: string;
-  qty: number;
-  lineKind: 'package' | 'a_la_carte';
-  optionValueIds: string[];
-}
-
-function cleanLines(lines: readonly CheckInLine[] | undefined): CleanLine[] {
-  if (lines === undefined) return [];
-  if (!Array.isArray(lines) || lines.length > MAX_LINES) throw lobbyRefusal('LOBBY_BAD_INPUT', 'line count');
-  return lines.map((l) => {
-    if (typeof l.variantId !== 'string' || l.variantId.length === 0) throw lobbyRefusal('LOBBY_BAD_INPUT', 'line variant');
-    const copies: unknown = l.qty;
-    if (typeof copies !== 'number' || !Number.isInteger(copies) || copies < 1 || copies > MAX_QTY) throw lobbyRefusal('LOBBY_BAD_INPUT', 'line qty');
-    if (l.lineKind !== 'package' && l.lineKind !== 'a_la_carte') throw lobbyRefusal('LOBBY_BAD_INPUT', 'line kind');
-    const opts = l.optionValueIds ?? [];
-    if (!Array.isArray(opts) || opts.length > MAX_LINES || opts.some((o) => typeof o !== 'string' || o.length === 0)) {
-      throw lobbyRefusal('LOBBY_BAD_INPUT', 'line options');
-    }
-    return { variantId: l.variantId, qty: copies, lineKind: l.lineKind, optionValueIds: [...new Set(opts)] };
-  });
-}
-
 async function viewOf(tx: Tx, orgId: string, row: lobbyRepo.EntryRow, status: LobbyEntryStatus, handoffUrl: string | null): Promise<MyEntryView> {
   const live = status === 'waiting' || status === 'called';
   return {
@@ -116,7 +83,7 @@ async function closeAndExpireClaims(tx: Tx, orgId: string, entryId: string, stat
 /**
  * A party checks itself in. Order (S2 ruling 6): validate -> the phone's own live entry (a returning cookie is answered BEFORE any limit;
  * one older than 3 h is expired and a new place is made) -> a replayed `clientRequestId` -> the store must be open -> 5 per network per
- * hour -> the live cap -> a random 4-digit code (5 attempts) -> the pre-order lines. Every refusal is a `LobbyRefusal`; the transaction
+ * hour -> the live cap -> a random 4-digit code (5 attempts). Every refusal is a `LobbyRefusal`; the transaction
  * stays usable after one.
  */
 export async function checkIn(tx: Tx, input: CheckInInput, opts?: { randomCode?: () => string }): Promise<CheckInResult> {
@@ -128,7 +95,6 @@ export async function checkIn(tx: Tx, input: CheckInInput, opts?: { randomCode?:
   if (requestId !== null && (typeof requestId !== 'string' || requestId.length === 0 || requestId.length > MAX_REQUEST_ID)) {
     throw lobbyRefusal('LOBBY_BAD_INPUT', 'request id');
   }
-  const lines = cleanLines(input.lines);
   const { orgId, storeId } = input;
 
   const mine = await lobbyRepo.findLiveByDevice(tx, orgId, storeId, input.deviceHash, LOBBY_ENTRY_TTL_HOURS);
@@ -150,14 +116,6 @@ export async function checkIn(tx: Tx, input: CheckInInput, opts?: { randomCode?:
   if (closed !== null || !store) throw lobbyRefusal(closed ?? 'LOBBY_DISABLED', LOBBY_CLOSED_RAW[closed ?? 'LOBBY_DISABLED']); // `!store` is already `closed`; it only narrows the type
   if ((await lobbyRepo.countFromIp(tx, orgId, storeId, input.ipHash, 60)) >= LOBBY_CHECKINS_PER_IP_HOUR) throw lobbyRefusal('LOBBY_IP_LIMIT', 'network limit');
   if ((await lobbyRepo.countLive(tx, orgId, storeId)) >= store.maxLiveEntries) throw lobbyRefusal('LOBBY_FULL', 'live cap');
-
-  if (lines.length > 0) {
-    const variants = [...new Set(lines.map((l) => l.variantId))];
-    const values = [...new Set(lines.flatMap((l) => l.optionValueIds))];
-    const variantsFound = await lobbyRepo.countVariants(tx, orgId, variants);
-    const valuesFound = await lobbyRepo.countOptionValues(tx, orgId, values);
-    if (variantsFound !== variants.length || valuesFound !== values.length) throw lobbyRefusal('LOBBY_BAD_INPUT', 'unknown menu choice');
-  }
 
   const res = await lobbyRepo.insertEntryWithCode(
     tx,
@@ -184,7 +142,6 @@ export async function checkIn(tx: Tx, input: CheckInInput, opts?: { randomCode?:
     if (!row) throw lobbyRefusal('LOBBY_NOT_FOUND');
     return { entryId: row.id, code: row.code, status: row.status, partiesAhead: await lobbyRepo.partiesAhead(tx, orgId, row.id), created: false };
   }
-  await lobbyRepo.insertLines(tx, orgId, res.id, lines);
   return { entryId: res.id, code: res.code, status: 'waiting', partiesAhead: await lobbyRepo.partiesAhead(tx, orgId, res.id), created: true };
 }
 

@@ -12,7 +12,6 @@ import {
   readMyBirthday,
   requestBirthday,
   submitClaim,
-  type CheckInLine,
   type MyBirthdayView,
   type MyClaimView,
 } from '@shareat/domain';
@@ -101,7 +100,6 @@ export async function handleCheckIn(req: Request): Promise<Response> {
         partySize: body.partySize as number,
         note: body.note as string | null | undefined,
         clientRequestId: body.clientRequestId as string,
-        lines: body.lines as readonly CheckInLine[] | undefined,
       });
     });
     if (!result) return fail(409, SENTENCES.counter);
