@@ -22,7 +22,7 @@ import { Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, u
 import { ruleInputNames, type FieldRuleSetLike } from '@shareat/domain/field-rules';
 import type { TypedView } from '@/lib/keep-typing';
 import { CheckContext } from './context';
-import { Dialog } from '@/components/ui/Dialog';
+import { Dialog, type DialogSize } from '@/components/ui/Dialog';
 import { DialogActions } from '@/components/ui/DialogActions';
 import { ActionIcon } from '@/components/ui/action-icons';
 import { CheckSummary } from './CheckSummary';
@@ -342,6 +342,8 @@ export interface EditableRecordProps {
   editText?: string;
   /** T-631: the locked trigger is a quiet outlined "Edit" (one of many in a list), not the heavy dark button. Same name, same dialog. */
   quiet?: boolean;
+  /** The dialog's width: `sm` (28rem) for a record of one or two fields; the default `md` (44rem) suits a longer form. */
+  size?: DialogSize;
   /**
    * T-389 / DEF-617: `typedFor(sp, DEF, record.id)`. After a refused Save the record reopens in edit mode holding what
    * the user typed, applied in the browser before paint. The page keeps drawing the STORED values as every
@@ -442,6 +444,7 @@ export function EditableRecordView({
   extra,
   editText,
   quiet,
+  size,
   summary,
   saveLabel = 'Save',
 }: EditableRecordViewProps) {
@@ -475,7 +478,7 @@ export function EditableRecordView({
           </span>
         ) : null}
       </span>
-      <Dialog open={editing} onClose={() => onCancel?.()} title={`Edit ${label}`} footer={editing && extra ? extra : undefined}>
+      <Dialog open={editing} onClose={() => onCancel?.()} title={`Edit ${label}`} size={size} footer={editing && extra ? extra : undefined}>
         <form action={action} ref={formRef} onInput={onFormInput} onChange={onFormInput} onSubmit={onFormSubmit}>
           {Object.entries(hidden).map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
