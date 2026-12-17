@@ -129,10 +129,12 @@ const decode = (s: string) => s.replace(/&#x27;/g, "'").replace(/&amp;/g, '&').r
 let ItemDetailPage: typeof import('../../src/app/items/[id]/page').default;
 let CataloguePage: typeof import('../../src/app/commissary/catalogue/page').default;
 let actions: typeof import('../../src/app/items/actions');
+let priceActions: typeof import('../../src/app/prices/actions'); // T-701 S2: the price is set on the Branch tab of /prices
 beforeAll(async () => {
   ItemDetailPage = (await import('../../src/app/items/[id]/page')).default;
   CataloguePage = (await import('../../src/app/commissary/catalogue/page')).default;
   actions = await import('../../src/app/items/actions');
+  priceActions = await import('../../src/app/prices/actions');
 }, 60_000);
 
 async function detailHtml(actor: { orgId: string; personId: string }, id: string): Promise<string> {
@@ -222,18 +224,18 @@ describe('T-638 Commissary catalogue: read-only column', () => {
   }, 60_000);
 });
 
-describe('T-638 setItemPricingAction', () => {
+describe('T-638 the price rule save (setBranchPriceAction)', () => {
   it('a staff member AND a manager are refused, and the field sentence is never said. MUTANTS: assertFieldRules before the gate; authorize back to manage_items', async () => {
     const f = await fixture('auth');
     const id = await insertItem(f, 'Rice', true);
     for (const who of [f.staff, f.manager]) {
       ACTOR_HOLDER.actor = who;
       // A blank figure would read "The markup percent ..." if the field check ran first.
-      const to = await redirectOf(() => actions.setItemPricingAction(form({ itemId: id, pricingMode: 'percent_markup', markupPercent: '' })));
+      const to = await redirectOf(() => priceActions.setBranchPriceAction(form({ itemId: id, pricingMode: 'percent_markup', markupPercent: '' })));
       expect(param(to, 'error')).toBe('Only an admin can set the price to stores.');
       expect(await ruleRow(id)).toBeUndefined();
       // A valid save is refused too: the manager's gate is the capability, not the typed figure.
-      const ok = await redirectOf(() => actions.setItemPricingAction(form({ itemId: id, pricingMode: 'percent_markup', markupPercent: '10' })));
+      const ok = await redirectOf(() => priceActions.setBranchPriceAction(form({ itemId: id, pricingMode: 'percent_markup', markupPercent: '10' })));
       expect(param(ok, 'error')).toBe('Only an admin can set the price to stores.');
       expect(await ruleRow(id)).toBeUndefined();
     }
@@ -244,11 +246,11 @@ describe('T-638 setItemPricingAction', () => {
     const id = await insertItem(f, 'Chicken', true);
     ACTOR_HOLDER.actor = f.admin;
     const ok = await redirectOf(() =>
-      actions.setItemPricingAction(form({ itemId: id, pricingMode: 'percent_markup', markupPercent: '12.5', fixedAmount: '999', fixedMarkupAmount: '5', marginAlertThresholdPct: '10' })),
+      priceActions.setBranchPriceAction(form({ itemId: id, pricingMode: 'percent_markup', markupPercent: '12.5', fixedAmount: '999', fixedMarkupAmount: '5', marginAlertThresholdPct: '10' })),
     );
     expect(param(ok, 'ok')).toMatch(/^Saved/);
     expect(await ruleRow(id)).toEqual({ pricing_mode: 'percent_markup', fixed_amount: null, markup_percent: '12.5000', fixed_markup_amount: null, margin_alert_threshold_pct: '10.0000' });
-    await redirectOf(() => actions.setItemPricingAction(form({ itemId: id, pricingMode: 'fixed', fixedAmount: '180', markupPercent: '12.5' })));
+    await redirectOf(() => priceActions.setBranchPriceAction(form({ itemId: id, pricingMode: 'fixed', fixedAmount: '180', markupPercent: '12.5' })));
     expect(await ruleRow(id)).toMatchObject({ pricing_mode: 'fixed', fixed_amount: '180.00', markup_percent: null, margin_alert_threshold_pct: null });
     const audits = await sql<{ before: Record<string, unknown> | null; after: Record<string, unknown> }[]>`select before, after from audit_log where org_id = ${f.orgId} and entity_id = ${id} and action = 'item_pricing.set' order by id`;
     expect(audits.length).toBe(2);
@@ -262,7 +264,7 @@ describe('T-638 setItemPricingAction', () => {
     const f = await fixture('blank');
     const id = await insertItem(f, 'Fish', true);
     ACTOR_HOLDER.actor = f.admin;
-    const to = await redirectOf(() => actions.setItemPricingAction(form({ itemId: id, pricingMode: 'fixed_markup', fixedMarkupAmount: '' })));
+    const to = await redirectOf(() => priceActions.setBranchPriceAction(form({ itemId: id, pricingMode: 'fixed_markup', fixedMarkupAmount: '' })));
     expect(param(to, 'error')).toMatch(/markup amount/i);
     expect(await ruleRow(id)).toBeUndefined();
   }, 60_000);

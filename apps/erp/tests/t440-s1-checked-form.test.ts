@@ -21,7 +21,7 @@
  *     inactive: { active:false, blocked:false, summary:null, failing:[], result:()=>undefined, touched:()=>false } even if
  *     the stored values would fail. active: every rule of `set` is checked against state.values[name] ?? '' (absent = blank);
  *     failing = names in rule order; blocked = failing.length > 0;
- *     summary = null when nothing fails, else "To save, fix the N field(s) marked above." (T-589 B3a; was a requirements list, then
+ *     summary = null when nothing fails, else "To save, fill in Name." / "To save, fix: A, B." (T-740 R4; was "fix the N field(s) marked above") (T-589 B3a; was a requirements list, then
  *     "and N more" for the rest; exactly "the field" when one fails). result(name) = checkField(rule, value).
  *   CheckContext                      - the React context (value: the object above, or null outside any checked form).
  *   onCheckedSubmit(event, ctx, effects) -> boolean   the submit handler's body. effects = { touch(names: string[]): void;
@@ -151,7 +151,7 @@ describe('checkContextValue', () => {
     expect(c.active).toBe(true);
     expect(c.blocked).toBe(true);
     expect(c.failing).toEqual(['name']);
-    expect(c.summary).toBe('To save, fix the field marked above.');
+    expect(c.summary).toBe('To save, fill in Name.');
     const r = c.result('name');
     expect(r && !r.ok && r.progress).toBe('Required');
   });
@@ -167,11 +167,11 @@ describe('checkContextValue', () => {
     const set = await fourRequired();
     const c = await ctxFor(set, ACTIVE({}));
     expect(c.failing).toEqual(['a', 'b', 'c', 'd']);
-    expect(c.summary).toBe('To save, fix the 4 fields marked above.');
+    expect(c.summary).toBe('To save, fix: First, Second, Third, Fourth.');
     const three = await ctxFor(set, ACTIVE({ d: 'x' }));
-    expect(three.summary).toBe('To save, fix the 3 fields marked above.');
+    expect(three.summary).toBe('To save, fix: First, Second, Third.');
     const one = await ctxFor(set, ACTIVE({ a: 'x', b: 'x', c: 'x' }));
-    expect(one.summary).toBe('To save, fix the field marked above.');
+    expect(one.summary).toBe('To save, fill in Fourth.');
   });
   it('A5: the status line never repeats a typed value', async () => {
     const set = await oneSet();
@@ -196,7 +196,7 @@ describe('T-S1-13 typed reopen (T-389), at the state level - no pilot can show i
     const c = await ctxFor(set, s);
     expect(c.blocked).toBe(true);
     expect(c.touched('name')).toBe(true);
-    expect(c.summary).toBe('To save, fix the field marked above.');
+    expect(c.summary).toBe('To save, fill in Name.');
   });
 });
 
@@ -336,7 +336,7 @@ describe('EditableRecordView under the context (T-S1-8, T-S1-10)', () => {
     expect(status).toMatch(/aria-live="polite"/);
     const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
     expect(html).toContain(esc(c.summary!));
-    expect(html).toMatch(/To save, fix the field marked above\./);
+    expect(html).toMatch(/To save, fill in Name\./);
   });
   it('editing + the saveLabel "Save draft" is disabled the same way', async () => {
     const c = await ctxFor(await oneSet(), ACTIVE({}));

@@ -9,6 +9,7 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { actionFailureSentence } from '@/lib/action-failure';
+import { statusSentence } from '@/lib/http-failure';
 import { money } from '@shareat/core/money';
 import { Banner, Dialog } from '@/components/ui';
 import { printAmount } from '@/lib/pos-print';
@@ -110,7 +111,7 @@ export function CorrectPayment({
         (async (body) => {
           const res = await fetch('/api/pos/tender-corrections', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
           const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-          return { ok: json.ok === true, error: json.error };
+          return { ok: json.ok === true, error: typeof json.error === 'string' && json.error !== '' ? json.error : res.ok ? undefined : (statusSentence(res.status) ?? undefined) };
         });
       const answer = await doPost({ requestId: requestId.current, receiptId, paymentId: payment.paymentId, toTenderId: toId, amount: amountText.replace(/\.$/, ''), referenceNo: reference.trim(), reason: reasonText, pin });
       if (answer.ok) {

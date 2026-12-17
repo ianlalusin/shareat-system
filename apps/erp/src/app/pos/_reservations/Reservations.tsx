@@ -14,7 +14,8 @@ import { actionFailureSentence } from '@/lib/action-failure';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { Banner, DialogActions, Dialog, Field, FormGrid } from '@/components/ui';
 import { enqueue } from '@/lib/pos-device';
-import { printLines } from '@/lib/pos-print/adapter';
+import { printFailedNotice, printLines } from '@/lib/pos-print/adapter';
+import { statusSentence } from '@/lib/http-failure';
 import { formatDepositSlip } from '@/lib/pos-print';
 import { peso } from '@/lib/format';
 import { printSettingsOf } from '../_payment/logic';
@@ -122,6 +123,7 @@ export function Reservations() {
     if (p) return setProblem(p);
     setBusy(true);
     const now = new Date();
+    let slipFailed = false;
     if (await send(depositTakenEvent({ personId, now, depositId: newId(), reservationId: r.id, tenderId, amount, referenceNo: tender?.kind === 'wallet' ? reference : undefined }))) {
       const store = snapshot?.payment?.store;
       if (store) {
@@ -129,9 +131,13 @@ export function Reservations() {
           depositSlipView({ storeName: store.name, vatRegistered: store.vatRegistered, identity: store.identity, mode: store.mode, reservation: r, takenAt: now, amount, tenderName: tender?.name ?? '', referenceNo: tender?.kind === 'wallet' ? reference : null, takenBy: pos.personName ?? '' }),
           printSettingsOf(store).layout,
         );
-        await printLines(slip, { copies: 1 }).catch(() => undefined);
+        // C-11: the deposit is saved either way; a slip that did not print is said, not swallowed.
+        slipFailed = (await printLines(slip, { copies: 1 }).catch((err: unknown) => {
+          console.error('[pos reservations] the deposit slip did not print', err);
+          return 'failed' as const;
+        })) === 'failed';
       }
-      setNotice(`Deposit of ${peso(amount)} taken for ${r.customerName}.`);
+      setNotice(`Deposit of ${peso(amount)} taken for ${r.customerName}.${slipFailed ? ' ' + printFailedNotice('The slip did not print.') : ''}`);
       close();
     } else setBusy(false);
   };
@@ -183,7 +189,7 @@ export function Reservations() {
         setNotice(choice === 'refund' ? `${peso(r.held)} refunded to ${r.customerName}.` : `${peso(r.held)} kept. ${r.customerName} is closed.`);
         close();
       } else {
-        setProblem(typeof json.error === 'string' ? json.error : 'The deposit could not be settled. Try again.');
+        setProblem(typeof json.error === 'string' && json.error !== '' ? json.error : (statusSentence(res.status) ?? 'The deposit could not be settled. Try again.'));
         setBusy(false);
       }
     } catch (err) {

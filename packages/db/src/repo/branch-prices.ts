@@ -1,6 +1,7 @@
 /**
- * T-701 S2 - the rows of the Branch tab on /prices: every item that has a branch price rule (`item_pricing`), plus every item with NO rule that a
- * commissary prices from its manual cost (read only there; the manual cost is the commissary's fallback, not a price). Read only.
+ * T-701 S2 - the rows of the Branch tab on /prices: every item that has a branch price rule (`item_pricing`), every item with NO rule that a
+ * commissary prices from its manual cost (the manual cost is the commissary's fallback, not a price), and every active item sold wholesale
+ * (the item's own flag, or a store's exception) with no rule yet - so the FIRST price of a new item can be set from the tab. Read only.
  * The cost, the final price and the margin are worked out by the caller from `costBasisFor` and `computeBranchPrice` (one function each).
  */
 import { sql } from 'drizzle-orm';
@@ -9,7 +10,7 @@ import type { Tx } from '../client';
 export interface BranchPriceRow {
   itemId: string;
   name: string;
-  /** null = no branch price rule; the item is here only because a commissary prices it from a manual cost. */
+  /** null = no branch price rule yet; the item is here because a commissary prices it from a manual cost, or because it is sold wholesale. */
   rule: {
     pricingMode: 'fixed' | 'fixed_markup' | 'percent_markup';
     fixedAmount: string | null;
@@ -36,6 +37,14 @@ export async function listBranchPriceRows(tx: Tx, orgId: string): Promise<Branch
     where o.org_id = ${orgId} and o.status = 'active' and o.manual_cost is not null and i.status = 'active'
     order by s.name asc
   `)) as unknown as Record<string, string>[];
+  // Sold wholesale = what the item page asks before it offers a price (items.sellable_wholesale, or a store exception that says yes).
+  const wholesale = (await tx.execute(sql`
+    select i.id as item_id, i.name
+    from items i
+    where i.org_id = ${orgId} and i.status = 'active'
+      and (i.sellable_wholesale or exists (
+        select 1 from store_item_sellability o where o.item_id = i.id and o.org_id = ${orgId} and o.sellable_wholesale is true))
+  `)) as unknown as Record<string, string>[];
   const byItem = new Map<string, BranchPriceRow>();
   for (const r of rules) {
     byItem.set(String(r.item_id), {
@@ -50,6 +59,10 @@ export async function listBranchPriceRows(tx: Tx, orgId: string): Promise<Branch
       },
       manual: [],
     });
+  }
+  for (const w of wholesale) {
+    const id = String(w.item_id);
+    if (!byItem.has(id)) byItem.set(id, { itemId: id, name: String(w.name), rule: null, manual: [] });
   }
   for (const m of manuals) {
     const id = String(m.item_id);

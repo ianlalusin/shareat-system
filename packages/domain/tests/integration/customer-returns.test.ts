@@ -41,6 +41,7 @@ import { receiveDelivery } from '../../src/deliveries/receive';
 import { quantity } from '../../src/stock/quantity';
 import { testItemCode } from './_fixtures/item-code';
 import { heldRace } from './_fixtures/held-race';
+import { pairFirst } from './_fixtures/pair-first';
 import { postEntry } from '../../src/ledger/post-entry';
 import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
@@ -568,6 +569,21 @@ describe('internal — §4, T-173 backwards', () => {
     expect(refused && !refused.ok && refused.reason).toBe('only 4.000 of this line is left to return.');
     const [cnt] = await sql<{ n: string }[]>`select count(*)::text as n from customer_return_lines l join customer_returns r on r.id = l.return_id where r.org_id = ${f.orgId}`;
     expect(cnt!.n).toBe('1');
+  });
+
+  it('DEF-943: an internal return, and its void, take the commissary/branch store-pair lock before any order, stock or customer lock - Mutant: drop it from either -> the writer never parks, red', async () => {
+    const f = await fixture('internalpair');
+    const t = await transferAndReceive(f, { qty: '10', rate: '100' });
+    await stock(f, f.otherStoreId, f.otherLocationId, t.itemId, '30');
+    const recorded = await pairFirst(asOrg, f.orgId, [f.storeId, f.otherStoreId], (tx) =>
+      recordCustomerReturn(tx, { tradeOrderId: t.orderId, returnedOn: '2026-01-15', reason: 'Overstocked.', lines: [{ tradeOrderLineId: t.lineId, quantity: '4' }], actor: f.manager }), { sql });
+    expect(recorded.ok).toBe(true);
+    if (!recorded.ok) return;
+    const pair = await sql<{ code: string }[]>`
+      select a.code from journal_lines jl join accounts a on a.id = jl.account_id where jl.entry_id = ${recorded.journalEntryId} and a.code in ('1250', '2150')`;
+    expect(pair.map((p) => p.code).sort()).toEqual(['1250', '2150']);
+    const voided = await pairFirst(asOrg, f.orgId, [f.storeId, f.otherStoreId], (tx) => voidCustomerReturn(tx, f.manager, recorded.returnId, 'Recorded in error.'), { sql });
+    expect(voided.ok).toBe(true);
   });
 
   it('11. ⛔ a store_credit settlement on an internal return is refused BY THE DATABASE', async () => {

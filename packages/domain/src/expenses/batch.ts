@@ -18,6 +18,7 @@ import { apRepo, auditLogRepo, expensesRepo, type Tx } from '@shareat/db';
 import { add, compare, ZERO, type Money } from '@shareat/core/money';
 import { createExpense, parsePaymentAmount, type CreateExpensePaymentInput } from './create';
 import { approveExpense } from './approve';
+import { lockInterStorePairs, pairsForAccounts } from '../ledger/inter-store';
 import { allocateBatchPayments, paymentsDontMatchSentence } from './allocate';
 import {
   ALREADY_RECORDED_SENTENCE,
@@ -134,6 +135,10 @@ export async function recordInvoiceExpensesBatch(
     payments,
   );
 
+  // DEF-943: a posted batch draws on the same accounts for every part, so the store pairs are locked once, in key order, before the first part takes a draw lock.
+  if (locked.status === 'verified') {
+    await lockInterStorePairs(tx, await pairsForAccounts(tx, actor.orgId, input.storeId, payments.map((p) => p.moneyAccountId)));
+  }
   const expenseIds: string[] = [];
   for (const c of live) {
     // allocateBatchPayments returns one entry per group it was given, under the same key.

@@ -24,6 +24,8 @@ import { AuthorizationError, authorize, can } from '@shareat/auth';
 import { ITEMS_PRICING_RULES, MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES } from '@shareat/domain/field-rules';
 import type { MenuChannel, MenuPricingMode } from '@shareat/db/schema';
 import { refuse } from '@shareat/db';
+import { keepTyping } from '@/lib/keep-typing';
+import { ITEM_PRICING } from '../items/typed-forms';
 import { requireActor } from '../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
 import { isUuid, manilaInstant, menuErrorMessage, opt, requireId, str, wholeNumber, withOrgPrincipal } from '../menu/lib';
@@ -179,8 +181,10 @@ export async function setBranchPriceAction(fd: FormData): Promise<void> {
       });
     });
   } catch (err) {
-    if (err instanceof AuthorizationError) return await redirectWithFlash(PATH, BRANCH, { error: 'Only an admin can set the price to stores.' });
-    return await redirectWithFlash(PATH, BRANCH, { error: menuErrorMessage(err) });
+    // T-389: a refused save keeps what was typed, so the Edit reopens with it.
+    const typed = keepTyping(fd, ITEM_PRICING, str(fd, 'itemId'), { actorId: actor.personId });
+    if (err instanceof AuthorizationError) return await redirectWithFlash(PATH, BRANCH, { error: 'Only an admin can set the price to stores.', typed });
+    return await redirectWithFlash(PATH, BRANCH, { error: menuErrorMessage(err), typed });
   }
   return await redirectWithFlash(PATH, BRANCH, { ok: 'Saved. Commissary orders to your stores now use this price.' });
 }

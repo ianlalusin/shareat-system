@@ -2,7 +2,7 @@
 
 ## Overview
 
-The one Prices page, `/prices` (T-701). S1: the Menu tab (the old `/menu/prices` screen, moved whole, with Cost and Margin columns). S2: the Branch tab (`?tab=branch`, manage_price_lists): items with a branch price rule as Item / Base / Rule / Final / Cost / Margin plus a Source column for items priced from the commissary's manual cost (read only); one Edit per item through `setBranchPriceAction` -> `setItemPricing`. The item page keeps a read-only "Branch price ₱X (cost + 10%)" line linking here.
+The one Prices page, `/prices` (T-701). S1: the Menu tab (the old `/menu/prices` screen, moved whole, with Cost and Margin columns). S2: the Branch tab (`?tab=branch`, manage_price_lists): every active item sold wholesale, plus any item with a rule or a commissary manual cost, as Item / Base / Rule / Final / Cost / Margin plus a Source column naming each commissary's manual cost (an item with no rule yet reads "No rule yet"; its Edit sets the first price); one Edit per item through `setBranchPriceAction` -> `setItemPricing`. The item page keeps a read-only "Branch price ₱X (cost + 10%)" line linking here.
 `/menu/prices` redirects here keeping its query string. `tabs.ts` is the tab list; a tab shows only to someone who holds its capability (R8), and the page needs at least one.
 
 ## Interface

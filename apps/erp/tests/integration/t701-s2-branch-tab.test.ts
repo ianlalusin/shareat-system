@@ -10,7 +10,7 @@ import { config } from 'dotenv';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import postgres from 'postgres';
-import { paramsOf } from '../helpers/flash-jar';
+import { FLASH_COOKIE, currentJar, paramsOf, resetJar } from '../helpers/flash-jar';
 import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
@@ -70,11 +70,11 @@ async function fixture(hint: string) {
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
-async function insertItem(f: Fixture, name: string): Promise<string> {
+async function insertItem(f: Fixture, name: string, wholesale = true): Promise<string> {
   const code = `TZ${String(10 + (seq % 80))}-${String(100 + (++seq % 900))}`;
   const [row] = await sql<{ id: string }[]>`
     insert into items (org_id, code, name, kind, base_unit, sellable_wholesale, created_by)
-    values (${f.orgId}, ${code}, ${name}, 'raw_material', 'kg', true, ${f.manager.personId}) returning id`;
+    values (${f.orgId}, ${code}, ${name}, 'raw_material', 'kg', ${wholesale}, ${f.manager.personId}) returning id`;
   return row!.id;
 }
 async function deliver(f: Fixture, itemId: string, unitCost: string): Promise<void> {
@@ -158,8 +158,53 @@ describe('T-701 S2 Branch tab: the rows', () => {
     expect(t).toMatch(/Pork belly₱200\.00Cost \+ 10%₱220\.00₱200\.00₱20\.00 \(9\.1%\)/);
     expect(t).toMatch(/Fresh itemNo cost yetCost \+ 10%No cost yetNo cost yet-/);
     expect(t).toContain('Manual cost');
-    expect(t).toContain('Commissary manual cost (Commissary)');
+    expect(t).toContain('Commissary manual cost: Commissary ₱95.00');
     expect(t).toContain('₱95.00');
+  }, 60_000);
+});
+
+describe('T-701 S2 Branch tab: the first price of an item', () => {
+  it('an active wholesale item with no rule is listed as "No rule yet" and is priced from the tab; a retail-only item is not listed. MUTANT: only items with a rule are listed', async () => {
+    const f = await fixture('first');
+    const fresh = await insertItem(f, 'Brand new sauce');
+    const retailOnly = await insertItem(f, 'Retail only thing', false);
+    const before = text(await pricesHtml(f.admin));
+    expect(before).toContain('Brand new sauce');
+    expect(before).toMatch(/Brand new sauceNo rule yetNo rule yetNo price yetNo cost yet-/);
+    expect(before).not.toContain('Retail only thing');
+    expect(await ruleRow(fresh)).toBeUndefined();
+    // The item page's "Change price" link carries the item's name, so the tab opens on it.
+    const searched = text(await pricesHtml(f.admin, { tab: 'branch', q: 'brand new' }));
+    expect(searched).toContain('Brand new sauce');
+    ACTOR_HOLDER.actor = f.admin;
+    const to = await redirectOf(() => actions.setBranchPriceAction(form({ itemId: fresh, pricingMode: 'fixed', fixedAmount: '75' })));
+    expect(param(to, 'ok')).toMatch(/^Saved/);
+    expect(await ruleRow(fresh)).toMatchObject({ pricing_mode: 'fixed' });
+    const after = text(await pricesHtml(f.admin));
+    expect(after).toMatch(/Brand new sauce-Fixed₱75\.00/);
+    expect(retailOnly).toBeTruthy();
+  }, 60_000);
+
+  it('an item a store (not the item itself) sells wholesale is listed too; an inactive item is not. MUTANT: store exception ignored', async () => {
+    const f = await fixture('store');
+    const viaStore = await insertItem(f, 'Store exception item', false);
+    await sql`insert into store_item_sellability (org_id, store_id, item_id, sellable_wholesale, set_by) values (${f.orgId}, ${f.storeId}, ${viaStore}, true, ${f.admin.personId})`;
+    const gone = await insertItem(f, 'Retired thing');
+    await sql`update items set status = 'inactive' where id = ${gone}`;
+    const t = text(await pricesHtml(f.admin));
+    expect(t).toContain('Store exception item');
+    expect(t).not.toContain('Retired thing');
+  }, 60_000);
+
+  it('two commissaries with different manual costs: Source names each amount', async () => {
+    const f = await fixture('twoman');
+    const [store2] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${f.orgId}, ${uid('twoman2')}, 'Second commissary') returning id`;
+    const id = await insertItem(f, 'Two-cost item');
+    await sql`insert into commissary_item_offerings (org_id, commissary_store_id, item_id, manual_cost, created_by) values (${f.orgId}, ${f.storeId}, ${id}, '95.0000', ${f.manager.personId})`;
+    await sql`insert into commissary_item_offerings (org_id, commissary_store_id, item_id, manual_cost, created_by) values (${f.orgId}, ${store2!.id}, ${id}, '90.0000', ${f.manager.personId})`;
+    const t = text(await pricesHtml(f.admin));
+    expect(t).toContain('Commissary ₱95.00');
+    expect(t).toContain('Second commissary ₱90.00');
   }, 60_000);
 });
 
@@ -191,6 +236,27 @@ describe('T-701 S2 Branch tab: the one Edit', () => {
     expect(a!.n).toBe(1);
   }, 60_000);
 
+  it('a refused save keeps what was typed (T-389): the flash carries the item.pricing form for THIS item. MUTANT: keepTyping dropped from the action', async () => {
+    const f = await fixture('typed');
+    const id = await insertItem(f, 'Typed item');
+    resetJar();
+    ACTOR_HOLDER.actor = f.admin;
+    const to = await redirectOf(() => actions.setBranchPriceAction(form({ itemId: id, pricingMode: 'percent_markup', markupPercent: 'abc' })));
+    expect(param(to, 'tab')).toBe('branch');
+    const raw = currentJar().get(FLASH_COOKIE)?.value;
+    const { decodeFlash } = await import('../../src/lib/flash');
+    const payload = raw ? (decodeFlash(raw) as { t?: { form: string; record: string; fields: Record<string, string> } } | null) : null;
+    expect(payload?.t).toMatchObject({ form: 'item.pricing', record: id, fields: { pricingMode: 'percent_markup', markupPercent: 'abc' } });
+    // A person refused for lack of the right gets their typing back too.
+    resetJar();
+    ACTOR_HOLDER.actor = f.manager;
+    await redirectOf(() => actions.setBranchPriceAction(form({ itemId: id, pricingMode: 'percent_markup', markupPercent: '10' })));
+    const raw2 = currentJar().get(FLASH_COOKIE)?.value;
+    const p2 = raw2 ? (decodeFlash(raw2) as { t?: { fields: Record<string, string> } } | null) : null;
+    expect(p2?.t?.fields).toMatchObject({ markupPercent: '10' });
+    expect(await ruleRow(id)).toBeUndefined();
+  }, 60_000);
+
   it('a blank figure is refused in words and nothing is written', async () => {
     const f = await fixture('blank');
     const id = await insertItem(f, 'Fish');
@@ -214,5 +280,32 @@ describe('T-701 S2 the item page', () => {
     expect(text(html)).toContain('Branch price ₱110.00 (cost + 10%)');
     expect(html).toContain('/prices?tab=branch');
     expect(html).not.toContain('name="pricingMode"');
+  }, 60_000);
+});
+
+describe('T-701 S2 /prices opens for either price capability', () => {
+  it('manage_price_lists only: opens, shows only the Branch tab (even when Menu is asked for). set_menu_price only (a manager): only Menu. Neither: refused. MUTANT: page gate back to set_menu_price', async () => {
+    const f = await fixture('either');
+    const id = await insertItem(f, 'Either item');
+    await setRule(f, id, { mode: 'fixed', fixed: '50' });
+    const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${f.orgId}, 'Lists only') returning id`;
+    await sql`insert into person_roles (person_id, org_id, role) values (${p!.id}, ${f.orgId}, 'staff')`;
+    await sql`insert into person_store_scope (person_id, store_id) values (${p!.id}, ${f.storeId})`;
+    await sql`insert into person_grants (person_id, grant_name, granted_by, grant_source) values (${p!.id}, 'manage_price_lists', ${f.admin.personId}, 'grant')`;
+    const listsOnly = { orgId: f.orgId, personId: p!.id };
+
+    for (const sp of [{ tab: 'branch' }, { tab: 'menu' }, {}] as Record<string, string>[]) {
+      const html = await pricesHtml(listsOnly, sp);
+      expect(html, JSON.stringify(sp)).toContain('tab=branch');
+      expect(html, JSON.stringify(sp)).not.toContain('tab=menu');
+      expect(text(html), JSON.stringify(sp)).toContain('Either item');
+    }
+    const menuOnly = await pricesHtml(f.manager, { tab: 'branch' });
+    expect(menuOnly).toContain('tab=menu');
+    expect(menuOnly).not.toContain('tab=branch');
+    const neither = await pricesHtml(f.staff, { tab: 'branch' });
+    expect(neither).not.toContain('tab=branch');
+    expect(neither).not.toContain('tab=menu');
+    expect(text(neither)).not.toContain('Either item');
   }, 60_000);
 });

@@ -7,7 +7,7 @@
  */
 import { useCallback } from 'react';
 import { getMeta, setMeta } from '@/lib/pos-device';
-import { printLines } from '@/lib/pos-print/adapter';
+import { lastPrintFailure, printLines } from '@/lib/pos-print/adapter';
 import { printSettingsOf } from '../_payment/logic';
 import type { MenuLike } from '../_orders/menu-filter';
 import type { PosContextValue } from '../_shell/pos-context';
@@ -31,6 +31,7 @@ export function outageDeps(i: { online: boolean; snapshot: PosContextValue['orde
     sentAtLocal: clock(new Date()),
     tableLabels: i.tableLabels,
     printLines,
+    lastPrintFailure,
     getMeta,
     setMeta,
   };
@@ -46,7 +47,8 @@ export function useOutagePrint(pos: Pick<PosContextValue, 'paired' | 'online' | 
       if (!deps) return;
       try {
         reportOutage(await printUnprinted(deps, [event]));
-      } catch {
+      } catch (err) {
+        console.error('[pos outage print] the outage print failed', err);
         reportOutageError(); // the order is saved; a paper problem must never turn into a failed send, but it must show
       }
     },

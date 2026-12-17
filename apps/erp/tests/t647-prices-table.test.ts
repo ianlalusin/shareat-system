@@ -105,6 +105,7 @@ const faultOk = (source: string): boolean => {
   const early = source.indexOf('if (!isOn) {');
   return decl !== -1 && early !== -1 && decl < early && offBlock(source).includes('{fault && faultBlock}');
 };
+// setBranchPriceAction: T-701 S2 Branch tab
 const ACTIONS = ['cancelScheduledOptionPriceAction', 'cancelScheduledPriceAction', 'setBranchPriceAction', 'setOptionPriceAction', 'setPriceAction', 'withdrawPriceAction'];
 const exportedActions = (source: string): string[] => [...source.matchAll(/export async function (\w+)/g)].map((m) => m[1] ?? '').sort();
 const actionsOk = (page: string, actions: string): boolean =>

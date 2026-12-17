@@ -20,7 +20,7 @@ import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { advanceToRecover, computePay, type DayInput } from './compute';
 import { refuse } from '../shared/refusal';
-import { advanceOwedAndSuggested, agreedRecoverableSplit, applyDeductionRecovery, planDeductionRecovery, recoveryCreditLines, reopenAfterVoid, saveRunAdvanceAmounts } from './deduction-agreements';
+import { advanceOwedAndSuggested, agreedRecoverableSplit, applyDeductionRecovery, lockLendingPairs, planDeductionRecovery, recoveryCreditLines, reopenAfterVoid, saveRunAdvanceAmounts } from './deduction-agreements';
 import { assertActiveAccount, checkDraw } from '../money-accounts/overdraft';
 import { EXPENSE_FUNDING_ACCOUNTS } from '../expenses/routing';
 import {
@@ -812,6 +812,9 @@ export async function postPayRun(
           'admin paying themselves is exactly the case this block exists for.',
       );
     }
+
+    // DEF-943: the lending stores' pair locks come before the account draw lock below (and before any slip's recovery lock).
+    await lockLendingPairs(trx, actor.orgId, input.storeId, preview.slips.map((s) => s.personId), input.periodEnd);
 
     const account = await moneyAccountsRepo.getById(trx, actor.orgId, input.moneyAccountId);
     if (!account) throw new Error('postPayRun: that money account does not exist.');

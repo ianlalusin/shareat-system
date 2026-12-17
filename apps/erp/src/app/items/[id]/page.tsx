@@ -364,7 +364,7 @@ export default async function ItemDetailPage({
                 {mayPrice ? (
                   <>
                     {' · '}
-                    <Link href="/prices?tab=branch" className="inline-flex min-h-11 items-center underline underline-offset-4">Change price</Link>
+                    <Link href={`/prices?tab=branch&q=${encodeURIComponent(item.name)}`} className="inline-flex min-h-11 items-center underline underline-offset-4">Change price</Link>
                   </>
                 ) : (
                   <span className="text-xs text-neutral-500 dark:text-neutral-400"> · Only an admin can change it.</span>

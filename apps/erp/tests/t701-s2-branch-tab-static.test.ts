@@ -53,11 +53,30 @@ describe('T-701 S2: the page words and layout', () => {
   });
 });
 
+describe('T-701 S2: the first price, typing kept, causes logged', () => {
+  it('the empty state no longer sends people to the retired item dialog', () => {
+    expect(read('prices/BranchTab.tsx')).not.toContain('choose Price to stores');
+  });
+  it('the page gives every Edit its typing from typedFor(ITEM_PRICING); the action keeps it on both refusals; BranchTab never passes null', () => {
+    expect(read('prices/page.tsx')).toContain('typedFor(sp, ITEM_PRICING, id, actor.personId)');
+    expect(read('prices/BranchTab.tsx')).not.toContain('typed={null}');
+    const act = read('prices/actions.ts');
+    expect(act.slice(act.indexOf('export async function setBranchPriceAction'))).toContain('keepTyping(fd, ITEM_PRICING');
+  });
+  it('a price that cannot be worked out is logged with the item, not swallowed', () => {
+    expect(read('prices/BranchTab.tsx')).toMatch(/catch \(err\) \{[^}]*logger\.error\(\{ \.\.\.errorFields\(err\), itemId: row\.itemId \}/);
+  });
+  it('the item page "Change price" link opens the tab on the item by name (q)', () => {
+    expect(read('items/[id]/page.tsx')).toContain('/prices?tab=branch&q=${encodeURIComponent(item.name)}');
+  });
+});
+
 describe('T-701 S2: helpers', () => {
   it('rule text', () => {
     expect(ruleText({ pricingMode: 'percent_markup', fixedAmount: null, fixedMarkupAmount: null, markupPercent: '10.0000', marginAlertThresholdPct: null })).toBe('Cost + 10%');
     expect(ruleText({ pricingMode: 'fixed', fixedAmount: '50.00', fixedMarkupAmount: null, markupPercent: null, marginAlertThresholdPct: null })).toBe('Fixed');
-    expect(ruleText(null)).toBe('Manual cost');
+    expect(ruleText(null)).toBe('No rule yet');
+    expect(ruleText(null, true)).toBe('Manual cost');
   });
   it('a cost is a plain decimal; the centavo rounding is half up in integers', () => {
     expect(hasCost('200.1234')).toBe(true);
@@ -71,5 +90,19 @@ describe('T-701 S2: helpers', () => {
     const base = { from: 'branch_price', basis: '100', basisFrom: 'own', marginAlert: false } as const;
     expect(branchPriceLine({ ...base, price: '110.00', rule: { pricingMode: 'percent_markup', markupPercent: '10.0000', fixedAmount: null, fixedMarkupAmount: null, marginAlertThresholdPct: null, itemId: 'x' } } as never)).toBe('Branch price ₱110.00 (cost + 10%)');
     expect(branchPriceLine({ ...base, price: null, from: null, rule: null } as never)).toBe('Branch price needs a cost');
+  });
+});
+
+describe('T-701 S2: the page opens for either price capability', () => {
+  it('the route map and the nav read the same any-of list; each tab keeps its own gate', async () => {
+    const { capabilitiesForRoute, navHrefAllowed } = await import('../src/lib/route-capability');
+    expect([...capabilitiesForRoute('/prices')].sort()).toEqual(['manage_price_lists', 'set_menu_price']);
+    expect(navHrefAllowed('/prices', new Set(['manage_price_lists']))).toBe(true);
+    expect(navHrefAllowed('/prices', new Set(['set_menu_price']))).toBe(true);
+    expect(navHrefAllowed('/prices', new Set(['view_menu']))).toBe(false);
+    expect(PRICE_TABS.find((t) => t.key === 'menu')?.capability).toBe('set_menu_price');
+    expect(PRICE_TABS.find((t) => t.key === 'branch')?.capability).toBe('manage_price_lists');
+    expect(pickPriceTab('menu', ['branch'])).toBe('branch');
+    expect(pickPriceTab('branch', ['menu'])).toBe('menu');
   });
 });

@@ -25,6 +25,8 @@ import type { Actor } from '@shareat/auth';
 import { post13thMonthRun, postPayRun, postSeparation } from '@shareat/domain';
 import { fundAccount } from './_fixtures/fund-account';
 import { seedStatutoryRates } from './_fixtures/statutory-rates';
+import { pairFirst } from './_fixtures/pair-first';
+import { agree, chargeEntry } from './_fixtures/t519-agreements';
 import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
@@ -237,5 +239,64 @@ describe('DEF-889 - postSeparation', () => {
     await retire(f.officeId);
     expect(await messageOf(post(f, f.officeId))).toMatch(RETIRED);
     await nothingWritten(f);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// DEF-943 - the pay-out writers recover staff charges from pay, one 1230 credit per LENDING store, so a charge lent by ANOTHER store posts a 1250/2150 pair. The store-pair lock
+// comes before the account draw lock and the agreement locks. Mutant: drop `lockLendingPairs` from a writer -> that writer never parks, red.
+describe('DEF-943 - the payroll writers take the lending store pair lock first', () => {
+  /** The worker owes 1,000.00 to ANOTHER store ("the lender"), under a signed agreement the payroll user (the admin, scoped to both stores) recorded. */
+  async function withLender(f: Fixture): Promise<string> {
+    const [lender] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${f.orgId}, ${uid('lender')}, 'Lender') returning id`;
+    await sql`insert into person_store_scope (person_id, store_id) values (${f.adminId}, ${lender!.id})`;
+    const charge = await chargeEntry(sql, { orgId: f.orgId, storeId: lender!.id }, f.workerId, '1000.00');
+    await agree(sql, { orgId: f.orgId, storeId: lender!.id }, f.admin, f.workerId, charge, { amount: '1000.00', perPayrollLimit: '1000.00' });
+    return lender!.id;
+  }
+  const pairOf = async (entryId: string) =>
+    (await sql<{ code: string }[]>`select a.code from journal_lines jl join accounts a on a.id = jl.account_id where jl.entry_id = ${entryId} and a.code in ('1250', '2150')`).map((r) => r.code).sort();
+
+  it('postPayRun', async () => {
+    const f = await fixture('p943-run');
+    await addDay(f);
+    await fund(f);
+    const lender = await withLender(f);
+    // The preview locks the people it pays before the pair is known, so this writer is judged on what matters: the account draw lock is not held yet.
+    const drawNotHeld = async () => {
+      await sql.begin(async (tx) => {
+        await tx`select id from money_accounts where id = ${f.officeId} for no key update nowait`;
+      });
+    };
+    const out = await pairFirst(asOrg, f.orgId, [f.storeId, lender], (tx) =>
+      postPayRun(tx, f.admin, { storeId: f.storeId, periodStart: '2026-01-01', periodEnd: '2026-01-15', moneyAccountId: f.officeId }), { sql, probe: drawNotHeld });
+    expect(out.payslips).toBe(1);
+    const [slip] = await sql<{ journal_entry_id: string }[]>`select journal_entry_id from payslips where person_id = ${f.workerId} and org_id = ${f.orgId}`;
+    expect(await pairOf(slip!.journal_entry_id)).toEqual(['1250', '2150']);
+  });
+
+  it('post13thMonthRun', async () => {
+    const f = await fixture('p943-13th');
+    await postedPeriod(f);
+    await fund(f);
+    const lender = await withLender(f);
+    const out = await pairFirst(asOrg, f.orgId, [f.storeId, lender], (tx) => post13thMonthRun(tx, f.admin, { storeId: f.storeId, year: 2026, moneyAccountId: f.officeId }), { sql });
+    expect(out.payouts).toBe(1);
+    const [payout] = await sql<{ journal_entry_id: string }[]>`select journal_entry_id from thirteenth_month_payouts where person_id = ${f.workerId} and org_id = ${f.orgId}`;
+    expect(await pairOf(payout!.journal_entry_id)).toEqual(['1250', '2150']);
+  });
+
+  it('postSeparation', async () => {
+    const f = await fixture('p943-sep');
+    await postedPeriod(f);
+    await fund(f);
+    const lender = await withLender(f);
+    const out = await pairFirst(asOrg, f.orgId, [f.storeId, lender], (tx) =>
+      postSeparation(tx, f.admin, {
+        storeId: f.storeId, employmentId: f.employmentId, separationDate: '2026-06-30', cause: 'resignation', separationPayAmount: '0',
+        moneyAccountId: f.officeId, clearanceConfirmedBy: f.adminId,
+      }), { sql });
+    const [sep] = await sql<{ journal_entry_id: string }[]>`select journal_entry_id from separations where id = ${out.id}`;
+    expect(await pairOf(sep!.journal_entry_id)).toEqual(['1250', '2150']);
   });
 });

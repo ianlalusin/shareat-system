@@ -11,6 +11,8 @@ import type { OfferInForce } from '@shareat/db';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
+import { typedFor } from '@/lib/keep-typing';
+import { ITEM_PRICING } from '../items/typed-forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { ChevronIcon } from '@/components/shell/icons';
@@ -181,7 +183,7 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
       {!tab ? (
         <p className="text-sm text-muted">You do not hold the right to change prices at any store, so there is no price list for you here.</p>
       ) : tab === 'branch' && branch ? (
-        <BranchTab lines={branch.lines} mayEdit={branch.mayEdit} q={q} />
+        <BranchTab lines={branch.lines} mayEdit={branch.mayEdit} q={q} typedOf={(id) => typedFor(sp, ITEM_PRICING, id, actor.personId)} />
       ) : tab === 'setups' && setups ? (
         <SetupsTab data={setups} errorText={sp.error} typed={sp.setup ? typedFor(sp, PRICE_SETUP_EDIT, sp.setup, actor.personId) : null} />
       ) : !store || !data ? (

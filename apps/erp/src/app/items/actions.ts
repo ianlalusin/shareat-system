@@ -23,7 +23,6 @@ import {
   openItemRequestSentence,
   rejectItemRequest,
   requestItem,
-  setItemPricing,
   computeBranchPrice,
   setItemStatus,
   setStoreSellability,
@@ -35,7 +34,7 @@ import {
   type ItemCodeSuggestion,
   type SaveItemInput,
 } from '@shareat/domain';
-import { ITEMS_PRICING_RULES, ITEMS_REJECT_RULES, ITEMS_REQUEST_RULES } from '@shareat/domain/field-rules';
+import { ITEMS_REJECT_RULES, ITEMS_REQUEST_RULES } from '@shareat/domain/field-rules';
 import { AuthorizationError, can } from '@shareat/auth';
 import { logger } from '@shareat/core/logger';
 import { itemsRepo, type BaseUnit, type ItemKind } from '@shareat/db';
@@ -44,7 +43,7 @@ import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
-import { ITEM_EDIT, ITEM_EDIT_FIELD_IDS, ITEM_PRICING, ITEM_STORE_SELLABILITY } from './typed-forms';
+import { ITEM_EDIT, ITEM_EDIT_FIELD_IDS, ITEM_STORE_SELLABILITY } from './typed-forms';
 import { errorMessage as sharedErrorMessage, resolveConstraintName } from '@/lib/constraint-messages';
 import { isPresentable } from '../../lib/error-shape';
 import { loadDestructiveTarget, retypeRefusalError } from '@/lib/destructive';
@@ -514,37 +513,6 @@ export async function mergeItemPairAction(formData: FormData): Promise<void> {
   fd.set('winnerId', keepId);
   fd.set('loserId', keepId === aId ? bId : aId);
   return mergeItemsAction(fd);
-}
-
-/**
- * ⭐ T-638. Say how the price a commissary charges stores for this item is worked out (the Wholesale row on /items/[id]).
- * `manage_price_lists` (admin only; Ian 25 Nov). T-440 S9 G6: the field check runs only for a caller `setItemPricing`'s own authorize() would let in, so
- * a person without the right is told "you may not", never "your amount is wrong". A figure the chosen rule does not use is
- * not sent on, so a stale amount from another rule never reaches the row.
- */
-export async function setItemPricingAction(formData: FormData): Promise<void> {
-  const actor = await requireActor();
-  const itemId = str(formData, 'itemId');
-  const pricingMode = str(formData, 'pricingMode') as 'fixed' | 'fixed_markup' | 'percent_markup';
-  try {
-    await withOrgPrincipal(actor.orgId, async (tx) => {
-      if (await can(tx, actor, 'manage_price_lists', {})) assertFieldRules(ITEMS_PRICING_RULES, formData);
-      return setItemPricing(tx, actor, {
-        itemId,
-        pricingMode,
-        fixedAmount: pricingMode === 'fixed' ? str(formData, 'fixedAmount') : null,
-        fixedMarkupAmount: pricingMode === 'fixed_markup' ? str(formData, 'fixedMarkupAmount') : null,
-        markupPercent: pricingMode === 'percent_markup' ? str(formData, 'markupPercent') : null,
-        marginAlertThresholdPct: str(formData, 'marginAlertThresholdPct') || null,
-      });
-    });
-  } catch (err) {
-    if (err instanceof AuthorizationError) {
-      return await redirectWithFlash(`/items/${itemId}`, {}, { error: 'Only an admin can set the price to stores.', typed: keepTyping(formData, ITEM_PRICING, itemId, { actorId: actor.personId }) });
-    }
-    return await redirectWithFlash(`/items/${itemId}`, {}, { error: errorMessage(err), typed: keepTyping(formData, ITEM_PRICING, itemId, { actorId: actor.personId }) });
-  }
-  return await redirectWithFlash(`/items/${itemId}`, {}, { ok: 'Saved. Commissary orders to your stores now use this price.' });
 }
 
 /**

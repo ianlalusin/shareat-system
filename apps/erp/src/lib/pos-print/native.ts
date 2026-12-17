@@ -45,9 +45,12 @@ export const savePrinter = (p: SavedPrinter): Promise<void> => setMeta(PRINTER_M
 /** ₱ is not in CP437 (the printer's code page); it would print as a stray glyph. Native path only; the browser keeps ₱. */
 export const forPrinter = (line: string): string => line.replaceAll('₱', 'P');
 
+export const PRINTER_OUT_OF_PAPER = 'Printer is out of paper.';
+
 /** The words a person sees for a failed print. */
 export function printerErrorMessage(e: unknown): string {
   const raw = e instanceof Error ? e.message : typeof e === 'string' ? e : '';
+  if (/out of paper|paper out|no paper|paper end/i.test(raw)) return PRINTER_OUT_OF_PAPER;
   if (!raw || /not connected|connect|bluetooth|socket|timeout|device/i.test(raw)) {
     return "Can't reach the printer. Is it on and paired in Android Bluetooth settings?";
   }

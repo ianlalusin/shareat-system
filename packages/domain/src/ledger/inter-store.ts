@@ -14,7 +14,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { fromCentavos, toCentavos } from '@shareat/core/money';
-import { moneyTransfersRepo, type Tx } from '@shareat/db';
+import { advisoryLocksRepo, moneyAccountsRepo, moneyTransfersRepo, type Tx } from '@shareat/db';
 import { internalFault } from '../shared/refusal-leaf';
 import { lineAmount, type PostEntryLine } from './post-entry';
 
@@ -29,6 +29,47 @@ export interface InterStoreInput {
   lines: PostEntryLine[];
   /** The entry's memo, quoted in the pair's line memos. */
   memo: string;
+}
+
+/** A pair of stores whose 1250/2150 balance a writer is about to move. Unordered. */
+export type StorePair = readonly [string, string];
+
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * DEF-943 - take the store-pair lock for every pair, in key order (the order `lockLoanLegPairs` uses), skipping a "pair" of one store.
+ * Lock order everywhere: pair locks first, then loan rows and account draw locks. A writer that learns its pair only after taking a draw
+ * lock inverts that order and can deadlock against a transfer that holds the pair and wants the same draw lock. Call this at the top of the
+ * writer, inside its transaction, BEFORE its first draw / loan-row lock. A multi-document transaction passes ALL its pairs in one call.
+ */
+export async function lockInterStorePairs(tx: Tx, pairs: Iterable<StorePair>): Promise<void> {
+  const byKey = new Map<string, StorePair>();
+  for (const [a, b] of pairs) if (a !== b) byKey.set([a, b].sort().join(':'), [a, b]);
+  for (const key of [...byKey.keys()].sort((x, y) => x.localeCompare(y))) {
+    const [a, b] = byKey.get(key)!;
+    await advisoryLocksRepo.lockInterStorePair(tx, a, b);
+  }
+}
+
+/** The pairs `owingStoreId` forms with the stores of the named money accounts (plain reads, no lock). A blank or malformed id is skipped - the writer's own checks judge it later. */
+export async function pairsForAccounts(
+  tx: Tx,
+  orgId: string,
+  owingStoreId: string,
+  accountIds: readonly (string | null | undefined)[],
+): Promise<StorePair[]> {
+  const pairs: StorePair[] = [];
+  for (const id of new Set(accountIds)) {
+    if (!id || !UUID_SHAPE.test(id)) continue;
+    const account = await moneyAccountsRepo.getById(tx, orgId, id);
+    if (account && account.storeId !== owingStoreId) pairs.push([owingStoreId, account.storeId]);
+  }
+  return pairs;
+}
+
+/** DEF-943 - `lockInterStorePairs` for a writer whose other store is its money account's store. */
+export async function lockPairForAccount(tx: Tx, orgId: string, owingStoreId: string, accountId: string | null | undefined): Promise<void> {
+  await lockInterStorePairs(tx, await pairsForAccounts(tx, orgId, owingStoreId, [accountId]));
 }
 
 /**
