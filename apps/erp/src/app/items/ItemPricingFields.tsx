@@ -1,6 +1,6 @@
 'use client';
 /**
- * T-638 - the fields of the "Price to stores" dialog on /items/[id]: the pricing rule, the one figure that rule needs, the
+ * T-638 - the fields of the "Price to stores" dialog (T-701 S2: now on the Branch tab of /prices, saved by setBranchPriceAction; the item page keeps a read-only line): the pricing rule, the one figure that rule needs, the
  * optional margin alert, and a live line saying what the figures typed so far would charge against the cost today.
  *
  * All three figure boxes stay in the form (a refused save puts the typing back by name); only the chosen rule's is shown.
@@ -12,7 +12,8 @@ import { EditableRecord, useFormValues, useLookupCheck } from '@/components/form
 import { Field, FormGrid, Input, Select } from '@/components/ui';
 import type { TypedView } from '@/lib/keep-typing';
 import { peso } from '../../lib/format';
-import { previewItemPricingAction, setItemPricingAction } from './actions';
+import { previewItemPricingAction } from './actions';
+import { setBranchPriceAction } from '../prices/actions';
 
 export interface ItemPricingFieldsProps {
   itemId: string;
@@ -34,7 +35,7 @@ const NAMES = ['pricingMode', 'fixedAmount', 'fixedMarkupAmount', 'markupPercent
 export function ItemPricingFields(p: ItemPricingFieldsProps) {
   return (
     <EditableRecord
-      action={setItemPricingAction}
+      action={setBranchPriceAction}
       rules={ITEMS_PRICING_RULES}
       quiet
       label={`${p.itemName} price to stores`}

@@ -300,8 +300,7 @@ vi.mock('../src/app/items/actions', () => ({
   // T-443
   dismissDuplicatePairAction: vi.fn(),
   undoDuplicateDismissalAction: vi.fn(),
-  // T-638: the price-to-stores form's two actions (imported by ItemPricingFields).
-  setItemPricingAction: vi.fn(),
+  // T-638: the price-to-stores form's live preview (imported by ItemPricingFields; the save is setBranchPriceAction, T-701 S2).
   previewItemPricingAction: vi.fn(),
 }));
 

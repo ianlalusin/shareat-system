@@ -42,7 +42,7 @@ import { addDays, parseBusinessDate, type BusinessDate } from '@shareat/core/dat
 import { logger } from '@shareat/core/logger';
 import { postEntry } from '../ledger/post-entry';
 import { postEntryOnce, requireRequestId } from '../ledger/replay';
-import { withInterStoreLegs } from '../ledger/inter-store';
+import { lockPairForAccount, withInterStoreLegs } from '../ledger/inter-store';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { assertActiveAccount, checkDraw } from '../money-accounts/overdraft';
 import { parseDecimalInput, parseMoneyInput } from '../shared/money-input';
@@ -69,7 +69,7 @@ import {
   verifySupplierActiveCheck,
 } from '../business-rules';
 import { CREATE_EXPENSE_CAPABILITIES, createExpense, type CreateExpensePaymentInput } from '../expenses/create';
-import { approveExpense, type ApproveExpenseResult } from '../expenses/approve';
+import { approveExpense, lockApprovalPairs, type ApproveExpenseResult } from '../expenses/approve';
 import { voidExpense } from '../expenses/void';
 import { deleteExpenseDraft } from '../expenses/delete';
 import { validateInvoiceLines, type InvoiceLineDraft } from '../items';
@@ -836,6 +836,8 @@ export async function verifyInvoice(
     // failure here must unwind the verification rather than leaving it verified-with-stuck-drafts.
     const live = await apRepo.liveExpensesForInvoice(trx, actor.orgId, invoiceId);
     const drafts = live.filter((e) => e.status === 'draft');
+    // DEF-943: every draft's store pairs are locked here, in key order, before the first draft takes a draw lock - one draft's lock would otherwise precede the next draft's pair lock.
+    await lockApprovalPairs(trx, actor.orgId, drafts.map((d) => d.id));
     for (const d of drafts) {
       try {
         await approveExpense(trx, actor, d.id, { periodOverride: options?.periodOverride });
@@ -1139,6 +1141,10 @@ export async function recordPayment(
       }
       return { expenseId: a.expenseId, amountApplied };
     });
+
+    // DEF-943: a cash portion drawn from another store's account posts 1250/2150, so the pair lock comes before EVERY other lock here (expenses, credit,
+    // request, account draw) - the order a transfer takes it in. A plain read of the account names the pair.
+    await lockPairForAccount(trx, actor.orgId, input.storeId, input.moneyAccountId);
 
     // ⛔ Lock the named expenses BEFORE reading their balances. `openItems` then decide then
     // write is check-then-act: without this, two payments naming the same open item both read it

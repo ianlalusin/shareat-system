@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { ITEMS_RENAME_RULES, ITEMS_UNIT_RULES, mergeFieldRules, nativeAttrs } from '@shareat/domain/field-rules';
 import { notFound } from 'next/navigation';
 import { requirePageAccess } from '../../../lib/page-access';
@@ -12,14 +13,13 @@ import {
   suggestItemCodeAction,
 } from '../actions';
 import { ItemCodeField } from '../ItemCodeField';
-import { ItemPricingFields } from '../ItemPricingFields';
-import { PriceToStoresText } from '../price-to-stores';
+import { PriceToStoresText, branchPriceLine } from '../price-to-stores';
 import { SubcategorySelect } from '../SubcategorySelect';
 import { VariationParentPicker } from '../VariationParentPicker';
 import { BASE_UNITS, itemKindLabel } from '@shareat/db';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
-import { ITEM_EDIT, ITEM_EDIT_FIELD_IDS, ITEM_PRICING, ITEM_STORE_SELLABILITY } from '../typed-forms';
+import { ITEM_EDIT, ITEM_EDIT_FIELD_IDS, ITEM_STORE_SELLABILITY } from '../typed-forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { ChipListField, EditableRecord, RecordSummary } from '@/components/forms';
@@ -86,7 +86,6 @@ export default async function ItemDetailPage({
     itemPriceToStores(actor.orgId, id),
   ]);
   const soldWholesale = item.sellableWholesale || byStore.some((s) => s.resolved.sellableWholesale);
-  const priceRule = priceToStores.base.rule;
   // T-502 S1/S2. An admin (not only a super-admin) keeps the item's expense category and other names; presentation aid, the domain is the gate.
   const mayKeepCatalogue = await mayDecideItemRequests(actor);
   const [aliases, categoryChoices, subcategoryChoices] = await Promise.all([aliasesOf(actor.orgId, id), expenseCategoryOptions(actor.orgId), expenseSubcategoryOptions(actor.orgId)]);
@@ -359,21 +358,18 @@ export default async function ItemDetailPage({
                   At {m.storeName}: <PriceToStoresText view={m.view} />
                 </p>
               ))}
-              {mayPrice ? (
-                <ItemPricingFields
-                  itemId={item.id}
-                  itemName={item.name}
-                  typed={typedFor(sp, ITEM_PRICING, item.id, actor.personId)}
-                  mode={priceRule?.pricingMode ?? 'percent_markup'}
-                  fixedAmount={priceRule?.fixedAmount ?? ''}
-                  fixedMarkupAmount={priceRule?.fixedMarkupAmount ?? ''}
-                  markupPercent={priceRule?.markupPercent ?? ''}
-                  marginAlertThresholdPct={priceRule?.marginAlertThresholdPct ?? ''}
-                  basis={priceToStores.basis}
-                />
-              ) : (
-                <p className="text-xs text-neutral-500 dark:text-neutral-400">Only an admin can change it.</p>
-              )}
+              {/* T-701 S2: one Edit per record - the price is edited on the Branch tab of /prices; here it is read only. */}
+              <p className="text-sm" data-branch-price-line>
+                {branchPriceLine(priceToStores.base)}
+                {mayPrice ? (
+                  <>
+                    {' · '}
+                    <Link href={`/prices?tab=branch&q=${encodeURIComponent(item.name)}`} className="inline-flex min-h-11 items-center underline underline-offset-4">Change price</Link>
+                  </>
+                ) : (
+                  <span className="text-xs text-neutral-500 dark:text-neutral-400"> · Only an admin can change it.</span>
+                )}
+              </p>
             </>
           ) : (
             <p className="text-sm text-neutral-600 dark:text-neutral-400">

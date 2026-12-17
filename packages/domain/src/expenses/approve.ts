@@ -27,7 +27,7 @@ import {
   type WouldPostFacts,
 } from '../business-rules';
 import { postEntry } from '../ledger/post-entry';
-import { withInterStoreLegs } from '../ledger/inter-store';
+import { lockInterStorePairs, pairsForAccounts, withInterStoreLegs, type StorePair } from '../ledger/inter-store';
 import { routeExpense } from './routing';
 import { capitalizeApprovedExpense } from '../fixed-assets/capitalize';
 import { BELOW_THRESHOLD_CAPEX_ACCOUNT, readPolicyOrRefuse } from '../fixed-assets/policy';
@@ -529,6 +529,23 @@ export async function approveExpense(
   return runApproveExpense(tx, actor, expenseId, options);
 }
 
+/**
+ * DEF-943 - the store-pair locks every posting of these drafts needs, taken together and in key order BEFORE the first invoice, cash-request or
+ * account-draw lock: a draft paid from another store's account posts 1250/2150 between the two stores. Plain reads name the pairs (the drafts' own
+ * payment rows). A caller that approves several drafts in one transaction (the verify cascade) calls this once for all of them; `approveExpense`
+ * calls it for its own draft, which then waits on nothing it already holds.
+ */
+export async function lockApprovalPairs(tx: Tx, orgId: string, expenseIds: readonly string[]): Promise<void> {
+  const pairs: StorePair[] = [];
+  for (const id of expenseIds) {
+    const expense = await expensesRepo.getExpenseById(tx, orgId, id);
+    if (!expense || expense.status !== 'draft') continue;
+    const payments = await expensesRepo.getPaymentsForExpense(tx, id);
+    pairs.push(...(await pairsForAccounts(tx, orgId, expense.storeId, payments.map((p) => p.moneyAccountId))));
+  }
+  await lockInterStorePairs(tx, pairs);
+}
+
 async function runApproveExpense(
   tx: Tx,
   actor: Actor,
@@ -543,6 +560,7 @@ async function runApproveExpense(
   }
 
   await authorize(tx, actor, 'approve_expense', { storeId: found.storeId });
+  await lockApprovalPairs(tx, actor.orgId, [expenseId]);
 
   // Gather (locking, as the inline code did), then judge the gathered facts with the SAME function the verify preview uses.
   const facts = await gatherApprovalFacts(tx, actor, expenseId, { lock: true });

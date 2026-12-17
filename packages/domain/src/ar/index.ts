@@ -14,7 +14,7 @@ import { add, compare, formatMoney, money, subtract, ZERO, type Money } from '@s
 import { logger } from '@shareat/core/logger';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { postEntry } from '../ledger/post-entry';
-import { authorizeOtherStores, withInterStoreLegs } from '../ledger/inter-store';
+import { authorizeOtherStores, lockInterStorePairs, withInterStoreLegs } from '../ledger/inter-store';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { parseDecimalInput, parseMoneyInput } from '../shared/money-input';
 import { refuse } from '../shared/refusal';
@@ -507,6 +507,8 @@ export async function recordCollection(
     const cashMoves = compare(cashPortion, ZERO) > 0;
     if (account.storeId !== input.storeId && cashMoves) {
       await authorize(trx, actor, 'transfer_funds', { storeId: account.storeId });
+      // DEF-943: cash landing in another store's account posts 1250/2150, so the pair lock comes before the customer, charge and every other lock.
+      await lockInterStorePairs(trx, [[input.storeId, account.storeId]]);
     }
     if (compare(creditApplied, ZERO) > 0) {
       // DEF-879 (T-595): the customer row lock BEFORE the balance read, so two collections spending one credit (on different charges, which never
