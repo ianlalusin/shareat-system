@@ -22,7 +22,7 @@ import { postEntryOnce, requireRequestId } from '../ledger/replay';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { checkDraw } from '../money-accounts/overdraft';
 import { parseDecimalInput, parseMoneyInput } from '../shared/money-input';
-import { refuse } from '../shared/refusal';
+import { gone, refuse } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { OWNERS_CLOSE_MONTH_RULES, OWNERS_CONTRIBUTION_RULES, OWNERS_CREATE_RULES, OWNERS_DRAWING_RULES } from '../field-rules/owners';
 
@@ -98,9 +98,10 @@ export async function createOwner(
     const period = input.drawingLimitPeriod ?? null;
     // ⛔ Half a rule is not a rule — DEF-071 is what the second half looks like in production.
     if ((limit === null) !== (period === null)) {
-      throw new Error(
+      throw refuse(
         'createOwner: a drawing limit needs a period and a period needs a limit — one without the ' +
           'other cannot be enforced, which is exactly the defect this replaces.',
+        'A drawing limit needs a period, and a period needs a limit — one without the other cannot be enforced.',
       );
     }
     if (limit !== null && compare(limit, ZERO) <= 0) {
@@ -165,7 +166,7 @@ export async function recordContribution(
 ): Promise<{ entryId: string }> {
   const run = async (trx: Tx) => {
     const owner = await ownersRepo.getById(trx, actor.orgId, input.ownerId);
-    if (!owner) throw new Error(`recordContribution: owner ${input.ownerId} does not exist.`);
+    if (!owner) throw gone(`recordContribution: owner ${input.ownerId} does not exist.`, 'owner');
     await authorize(trx, actor, 'transfer_funds', { storeId: owner.storeId });
     // T-440 S9 (ii): the screen's own rules, only once the gate has passed.
     assertFieldRules(OWNERS_CONTRIBUTION_RULES, { amount: input.amount, intoMoneyAccountId: input.intoMoneyAccountId, on: input.on });
@@ -178,7 +179,7 @@ export async function recordContribution(
       throw refuse('recordContribution: a contribution has to be greater than zero.', 'a contribution has to be greater than zero.');
     }
     const account = await moneyAccountsRepo.getById(trx, actor.orgId, input.intoMoneyAccountId);
-    if (!account) throw new Error('recordContribution: that money account does not exist.');
+    if (!account) throw gone('recordContribution: that money account does not exist.', 'money account');
     // DEF-874: a retired account is not offered by any picker; money put there is stranded (transfers refuse it too).
     if (!account.isActive) {
       throw refuse(
@@ -188,9 +189,10 @@ export async function recordContribution(
     }
     // ⛔ Money lands in ONE store, like every other movement here (rows 152–153).
     if (account.storeId !== owner.storeId) {
-      throw new Error(
+      throw refuse(
         'recordContribution: that account belongs to another store — capital funds the store whose ' +
           'owner is contributing it.',
+        'That account belongs to another store — capital funds the store whose owner is contributing it.',
       );
     }
 
@@ -299,11 +301,12 @@ async function assertMonthOpen(
 ): Promise<void> {
   const close = await ownersRepo.closeFor(tx, orgId, ownerId, monthOf(on));
   if (close) {
-    throw new Error(
+    throw refuse(
       `${context}: ${on.slice(0, 7)} is closed for this owner — it was agreed at ` +
         `₱${close.acknowledgedAmount} on ${close.closedOn}. Post this in an open month, or reopen ` +
         `that one deliberately; back-dating into an agreed month is what makes the agreement stop ` +
         `being true.`,
+      `${on.slice(0, 7)} is closed for this owner — it was agreed at ₱${close.acknowledgedAmount} on ${close.closedOn}. Post this in an open month, or reopen that one deliberately; back-dating into an agreed month is what makes the agreement stop being true.`,
     );
   }
 }
@@ -315,7 +318,7 @@ export async function recordDrawing(
 ): Promise<{ entryId: string; warning?: string }> {
   const run = async (trx: Tx) => {
     const owner = await ownersRepo.getById(trx, actor.orgId, input.ownerId);
-    if (!owner) throw new Error(`recordDrawing: owner ${input.ownerId} does not exist.`);
+    if (!owner) throw gone(`recordDrawing: owner ${input.ownerId} does not exist.`, 'owner');
     await authorize(trx, actor, 'transfer_funds', { storeId: owner.storeId });
     // T-440 S9 (ii): the screen's own rules, only once the gate has passed.
     assertFieldRules(OWNERS_DRAWING_RULES, { amount: input.amount, fromMoneyAccountId: input.fromMoneyAccountId, on: input.on });
@@ -338,10 +341,13 @@ export async function recordDrawing(
     // drawing limit: it is a decision the owners made about themselves, measured against an exact
     // figure.
     const verdict = await judgeDrawingLimit(trx, actor.orgId, fresh, parsed, input.on);
-    if (!verdict.allowed) throw new Error(`recordDrawing: ${verdict.message}`);
+    if (!verdict.allowed) {
+      const { message: limitText = 'This drawing is over the limit.' } = verdict;
+      throw refuse(`recordDrawing: ${limitText}`, limitText.charAt(0).toUpperCase() + limitText.slice(1));
+    }
 
     const account = await moneyAccountsRepo.getById(trx, actor.orgId, input.fromMoneyAccountId);
-    if (!account) throw new Error('recordDrawing: that money account does not exist.');
+    if (!account) throw gone('recordDrawing: that money account does not exist.', 'money account');
     // DEF-874: as above - a drawing from a retired account is refused, as transfers refuse one.
     if (!account.isActive) {
       throw refuse(
@@ -350,7 +356,7 @@ export async function recordDrawing(
       );
     }
     if (account.storeId !== owner.storeId) {
-      throw new Error('recordDrawing: that account belongs to another store.');
+      throw refuse('recordDrawing: that account belongs to another store.', `That account belongs to another store — a drawing has to come from the owner's own store.`);
     }
     // `checkDraw` (money-accounts) takes `Money` and compares exactly (T-371 S4).
     const warning = await checkDraw(trx, actor.orgId, account, parsed, 'recordDrawing');
@@ -403,9 +409,10 @@ async function assertWithinReceivable(
   // float slack has nothing left to absorb.
   const outstanding = money(await ownersRepo.receivableOf(trx, orgId, ownerId));
   if (compare(amount, outstanding) > 0) {
-    throw new Error(
+    throw refuse(
       `${context}: that is more than the ₱${outstanding} this owner still owes. ` +
         `Settling more would turn a receivable into a payable without anyone deciding to.`,
+      `That is more than the ₱${outstanding} this owner still owes. Settling more would turn a receivable into a payable without anyone deciding to.`,
     );
   }
 }
@@ -425,7 +432,7 @@ export async function repayFromOwner(
 ): Promise<{ entryId: string; outstanding: string }> {
   const run = async (trx: Tx) => {
     const owner = await ownersRepo.getById(trx, actor.orgId, input.ownerId);
-    if (!owner) throw new Error(`repayFromOwner: owner ${input.ownerId} does not exist.`);
+    if (!owner) throw gone(`repayFromOwner: owner ${input.ownerId} does not exist.`, 'owner');
     await authorize(trx, actor, 'transfer_funds', { storeId: owner.storeId });
     const requestId = requireRequestId('repayFromOwner', input.requestId);
     // DEF-871: lock BEFORE the receivable is read, as recordDrawing does - two concurrent settlements must not both pass the ceiling.
@@ -436,7 +443,7 @@ export async function repayFromOwner(
     await assertMonthOpen(trx, actor.orgId, owner.id, input.on, 'repayFromOwner');
 
     const account = await moneyAccountsRepo.getById(trx, actor.orgId, input.intoMoneyAccountId);
-    if (!account) throw new Error('repayFromOwner: that money account does not exist.');
+    if (!account) throw gone('repayFromOwner: that money account does not exist.', 'money account');
     // DEF-874: and cash handed back must not land in a retired account.
     if (!account.isActive) {
       throw refuse(
@@ -445,7 +452,7 @@ export async function repayFromOwner(
       );
     }
     if (account.storeId !== owner.storeId) {
-      throw new Error('repayFromOwner: that account belongs to another store.');
+      throw refuse('repayFromOwner: that account belongs to another store.', `That account belongs to another store — a repayment has to go into the owner's own store.`);
     }
 
     const result = await postEntryOnce(trx, {
@@ -510,7 +517,7 @@ export async function recoverFromPay(
 ): Promise<{ entryId: string; outstanding: string }> {
   const run = async (trx: Tx) => {
     const owner = await ownersRepo.getById(trx, actor.orgId, input.ownerId);
-    if (!owner) throw new Error(`recoverFromPay: owner ${input.ownerId} does not exist.`);
+    if (!owner) throw gone(`recoverFromPay: owner ${input.ownerId} does not exist.`, 'owner');
     await authorize(trx, actor, 'approve_expense', { storeId: owner.storeId });
     const requestId = requireRequestId('recoverFromPay', input.requestId);
     await ownersRepo.lockOwnerForUpdate(trx, actor.orgId, owner.id); // DEF-871
@@ -522,9 +529,10 @@ export async function recoverFromPay(
     // not prove they are PAID — nothing can, yet — and the screens say so rather than implying it.
     const employed = await ownersRepo.personHoldsActiveRole(trx, actor.orgId, owner.personId);
     if (!employed) {
-      throw new Error(
+      throw refuse(
         'recoverFromPay: this owner holds no active role, so there is no pay to recover from. ' +
           'Take it back in cash, or write it off deliberately at the monthly close.',
+        'This owner holds no active role, so there is no pay to recover from. Take it back in cash, or write it off deliberately at the monthly close.',
       );
     }
 
@@ -596,7 +604,7 @@ export async function writeOffReceivable(
 ): Promise<{ entryId: string; outstanding: string }> {
   const run = async (trx: Tx) => {
     const owner = await ownersRepo.getById(trx, actor.orgId, input.ownerId);
-    if (!owner) throw new Error(`writeOffReceivable: owner ${input.ownerId} does not exist.`);
+    if (!owner) throw gone(`writeOffReceivable: owner ${input.ownerId} does not exist.`, 'owner');
     // ⚠️ `approve_expense`, not `transfer_funds`. Deciding the business will never see money again
     // is an approval, and the person who took it should not be the one who forgives it.
     await authorize(trx, actor, 'approve_expense', { storeId: owner.storeId });
@@ -605,9 +613,10 @@ export async function writeOffReceivable(
 
     const reason = input.reason.trim();
     if (!reason) {
-      throw new Error(
+      throw refuse(
         'writeOffReceivable: say why. A receivable that becomes a drawing with no reason is ' +
           'indistinguishable from one that was never collected because nobody looked.',
+        'Say why. A receivable that becomes a drawing with no reason is indistinguishable from one that was never collected because nobody looked.',
       );
     }
     const parsed = parseMoneyInput(input.amount, 'writeOffReceivable: the amount', 'The amount settled');
@@ -673,7 +682,7 @@ export async function previewDrawingClose(
 ): Promise<ClosePreview> {
   const run = async (trx: Tx) => {
     const owner = await ownersRepo.getById(trx, actor.orgId, input.ownerId);
-    if (!owner) throw new Error(`previewDrawingClose: owner ${input.ownerId} does not exist.`);
+    if (!owner) throw gone(`previewDrawingClose: owner ${input.ownerId} does not exist.`, 'owner');
     await authorize(trx, actor, 'transfer_funds', { storeId: owner.storeId });
 
     const periodMonth = monthOf(input.month);
@@ -716,7 +725,7 @@ export async function closeDrawingMonth(
 ): Promise<{ closeId: string; acknowledgedAmount: string; adjustmentAmount: string | null }> {
   const run = async (trx: Tx) => {
     const owner = await ownersRepo.getById(trx, actor.orgId, input.ownerId);
-    if (!owner) throw new Error(`closeDrawingMonth: owner ${input.ownerId} does not exist.`);
+    if (!owner) throw gone(`closeDrawingMonth: owner ${input.ownerId} does not exist.`, 'owner');
     // ⚠️ `approve_expense`, not `transfer_funds`: agreeing a month is an approval, and the person
     // who took the money should not be the one who signs it off.
     await authorize(trx, actor, 'approve_expense', { storeId: owner.storeId });
@@ -725,16 +734,18 @@ export async function closeDrawingMonth(
 
     const periodMonth = monthOf(input.month);
     if (await ownersRepo.closeFor(trx, actor.orgId, owner.id, periodMonth)) {
-      throw new Error(
+      throw refuse(
         `closeDrawingMonth: ${periodMonth.slice(0, 7)} is already closed for this owner.`,
+        `${periodMonth.slice(0, 7)} is already closed for this owner.`,
       );
     }
     // ⛔ Closing a month that has not finished would lock out drawings that legitimately belong in
     // it — the cut-off has to be behind the cut-off date.
     if (nextMonthOf(periodMonth) > input.on) {
-      throw new Error(
+      throw refuse(
         `closeDrawingMonth: ${periodMonth.slice(0, 7)} has not ended yet — a month cannot be agreed ` +
           `while drawings can still legitimately land in it.`,
+        `${periodMonth.slice(0, 7)} has not ended yet — a month cannot be agreed while drawings can still legitimately land in it.`,
       );
     }
 
@@ -762,11 +773,12 @@ export async function closeDrawingMonth(
       const reason = input.adjustmentReason?.trim();
       // ⛔ An unexplained difference is not a close. This is the "enforced" half.
       if (!reason) {
-        throw new Error(
+        throw refuse(
           `closeDrawingMonth: the agreed ₱${acknowledged} differs from the ledger's ` +
             `₱${ledger} by ₱${difference} — say why. An unexplained ` +
             `difference cannot be posted, and a close that swallowed it would be a report, not a ` +
             `control.`,
+          `The agreed ₱${acknowledged} differs from the ledger's ₱${ledger} by ₱${difference} — say why. An unexplained difference cannot be posted, and a close that swallowed it would be a report, not a control.`,
         );
       }
       const magnitude = compare(difference, ZERO) < 0 ? negate(difference) : difference;
@@ -839,7 +851,7 @@ export async function reverseOwnerEntry(
 ): Promise<{ entryId: string }> {
   const run = async (trx: Tx) => {
     const owner = await ownersRepo.getById(trx, actor.orgId, input.ownerId);
-    if (!owner) throw new Error(`reverseOwnerEntry: owner ${input.ownerId} does not exist.`);
+    if (!owner) throw gone(`reverseOwnerEntry: owner ${input.ownerId} does not exist.`, 'owner');
     await authorize(trx, actor, 'transfer_funds', { storeId: owner.storeId });
     // DEF-873: `reverseEntry` finds the entry by id alone. Bind it to THIS owner in THIS org (DEF-534's pattern), read only
     // after the gate, or a holder at this store could reverse any posting in the system by naming its id.
@@ -862,7 +874,7 @@ export async function reverseOwnerEntry(
     // The reversal posts on the original's date (no `reversalDate`): a closed month stays agreed, for all six types.
     await assertMonthOpen(trx, actor.orgId, owner.id, String(entry.entryDate).slice(0, 10), 'reverseOwnerEntry');
     const reason = input.reason.trim();
-    if (!reason) throw new Error('reverseOwnerEntry: say why this is being reversed.');
+    if (!reason) throw refuse('reverseOwnerEntry: say why this is being reversed.', 'Say why this is being reversed.');
     const result = await reverseEntry(trx, {
       entryId: input.entryId,
       reason,

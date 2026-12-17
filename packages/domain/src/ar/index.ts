@@ -17,7 +17,7 @@ import { postEntry } from '../ledger/post-entry';
 import { authorizeOtherStores, lockInterStorePairs, withInterStoreLegs } from '../ledger/inter-store';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { parseDecimalInput, parseMoneyInput } from '../shared/money-input';
-import { refuse } from '../shared/refusal';
+import { gone, internalFault, refuse } from '../shared/refusal';
 
 import { allocateOldestFirst, type AllocationItem, type TypedAmount } from '../shared/allocate-oldest-first';
 
@@ -142,14 +142,14 @@ async function loadChargeSubject(
   input: RecordChargeInput,
 ): Promise<{ customer: CustomerRow; totalAmount: Money }> {
   const customer = await customersRepo.getById(trx, actor.orgId, input.customerId);
-  if (!customer) throw new Error(`recordCharge: customer ${input.customerId} does not exist.`);
+  if (!customer) throw gone(`recordCharge: customer ${input.customerId} does not exist.`, 'customer');
   if (customer.status !== 'active' && !input.billsExistingOrder) {
-    throw new Error(`recordCharge: ${customer.name} is ${customer.status}, not active.`);
+    throw refuse(`recordCharge: ${customer.name} is ${customer.status}, not active.`, `${customer.name} is not active, so no charge can be recorded on their account.`);
   }
   const totalAmount = parseMoneyInput(input.totalAmount, 'recordCharge: the charge amount', 'The charge amount');
   // T-371 C4 - ordered in scaled bigint on the branded value, never `Number()` (NaN-blind).
   if (compare(totalAmount, ZERO) <= 0) {
-    throw new Error('recordCharge: a charge has to be greater than zero.');
+    throw refuse('recordCharge: a charge has to be greater than zero.', 'A charge has to be greater than zero.');
   }
   return { customer, totalAmount };
 }
@@ -336,7 +336,7 @@ export async function previewCreditExposure(
   const run = async (trx: Tx) => {
     await authorize(trx, actor, 'approve_buyer', { storeId: input.storeId });
     const customer = await customersRepo.getById(trx, actor.orgId, input.customerId);
-    if (!customer) throw new Error(`previewCreditExposure: customer ${input.customerId} does not exist.`);
+    if (!customer) throw gone(`previewCreditExposure: customer ${input.customerId} does not exist.`, 'customer');
     const total = parseMoneyInput(input.total, 'previewCreditExposure: the order total', 'The order total');
     const paidRaw = input.payNow?.trim();
     const paid = paidRaw ? parseMoneyInput(paidRaw, 'previewCreditExposure: the payment', 'The amount paid now') : ZERO;
@@ -380,10 +380,10 @@ export async function voidCharge(
       }
       throw err;
     }
-    if (charge.status !== 'posted') throw new Error(`voidCharge: charge is ${charge.status}, not posted.`);
-    if (!charge.journalEntryId) throw new Error('voidCharge: posted charge carries no journal entry.');
+    if (charge.status !== 'posted') throw refuse(`voidCharge: charge is ${charge.status}, not posted.`, `This charge is ${charge.status}, not posted.`);
+    if (!charge.journalEntryId) throw internalFault('voidCharge: posted charge carries no journal entry.');
     const reason = input.reason.trim();
-    if (!reason) throw new Error('voidCharge: say why this charge is being voided.');
+    if (!reason) throw refuse('voidCharge: say why this charge is being voided.', 'Say why this charge is being voided.');
 
     // T-433 S1 (ruling 4): a charge with a payment against it cannot be voided, or the payment would stay allocated to a dead
     // charge. Lock first (the same lock a collection takes), so a payment landing now is seen.
@@ -455,7 +455,7 @@ export async function recordCollection(
     await authorize(trx, actor, 'record_ar_collection', { storeId: input.storeId });
 
     const customer = await customersRepo.getById(trx, actor.orgId, input.customerId);
-    if (!customer) throw new Error(`recordCollection: customer ${input.customerId} does not exist.`);
+    if (!customer) throw gone(`recordCollection: customer ${input.customerId} does not exist.`, 'customer');
 
     // T-328/DEF-382 — this file's OWN `recordCharge` (above, `parseMoneyInput` at its own site)
     // already routes through the parser; this function, `recordCollection`, did not: `amount`,
@@ -469,23 +469,25 @@ export async function recordCollection(
       blank: 'omit',
     });
     const fee: Money = parsedFee ?? ZERO;
-    if (compare(amount, ZERO) <= 0) throw new Error('recordCollection: a collection has to be greater than zero.');
-    if (compare(fee, ZERO) < 0) throw new Error('recordCollection: a platform fee cannot be negative.');
+    if (compare(amount, ZERO) <= 0) throw refuse('recordCollection: a collection has to be greater than zero.', 'A collection has to be greater than zero.');
+    if (compare(fee, ZERO) < 0) throw refuse('recordCollection: a platform fee cannot be negative.', 'A platform fee cannot be negative.');
     if (compare(fee, amount) > 0) {
-      throw new Error(
+      throw refuse(
         `recordCollection: a fee of ₱${input.platformFee} exceeds the ₱${input.amount} collected — ` +
           'that would clear the debt while receiving nothing.',
+        `A fee of ₱${input.platformFee} is more than the ₱${input.amount} collected — that would clear the debt while receiving nothing.`,
       );
     }
     if (input.allocations.length === 0) {
-      throw new Error(
+      throw refuse(
         'recordCollection: name at least one charge this settles (bible §16.10 — a collection ' +
           'must never float unallocated).',
+        'Name at least one charge this collection settles — a collection cannot be left unallocated.',
       );
     }
 
     const account = await moneyAccountsRepo.getById(trx, actor.orgId, input.moneyAccountId);
-    if (!account) throw new Error('recordCollection: that money account does not exist.');
+    if (!account) throw gone('recordCollection: that money account does not exist.', 'money account');
     // T-371 — store credit applied is no column (a journal leg only); absent or blank means none applied.
     const creditApplied: Money =
       parseDecimalInput(input.creditApplied, '14,2', 'recordCollection: creditApplied', 'The store credit applied', {
@@ -525,9 +527,10 @@ export async function recordCollection(
     // ⭐ v1's real rule: proof is required when the money arrived online, never for cash. ⚠️ Only
     // when cash is actually moving — a fully credit-funded collection touches no account.
     if (cashMoves && account.instrument !== 'cash' && !input.receiptFileId) {
-      throw new Error(
+      throw refuse(
         'recordCollection: an online collection needs proof of payment — attach the deposit slip ' +
           'or transfer screenshot.',
+        'An online collection needs proof of payment — attach the deposit slip or transfer screenshot.',
       );
     }
 
@@ -560,33 +563,37 @@ export async function recordCollection(
     for (const a of allocations) {
       const item = byCharge.get(a.chargeId);
       if (!item) {
-        throw new Error(
+        throw refuse(
           `recordCollection: charge ${a.chargeId} is not open for this customer at this store — ` +
             'it may belong to another customer or store, already be settled, or not be posted.',
+          'One of the charges you picked is not open for this customer at this store — it may belong to another customer or store, already be settled, or not be posted.',
         );
       }
       const applied = a.amountApplied;
-      if (compare(applied, ZERO) <= 0) throw new Error(`recordCollection: allocation for ${a.chargeId} must be above zero.`);
+      if (compare(applied, ZERO) <= 0) throw refuse(`recordCollection: allocation for ${a.chargeId} must be above zero.`, 'The amount applied to each charge has to be above zero.');
       if (compare(applied, money(item.outstanding)) > 0) {
-        throw new Error(
+        throw refuse(
           `recordCollection: charge ${a.chargeId} has only ₱${item.outstanding} outstanding — ` +
             `₱${a.amountApplied} does not fit.`,
+          `A charge you picked has only ₱${item.outstanding} outstanding — ₱${a.amountApplied} does not fit.`,
         );
       }
       allocatedTotal = add(allocatedTotal, applied);
     }
     if (compare(allocatedTotal, amount) > 0) {
-      throw new Error(
+      throw refuse(
         `recordCollection: allocations total ₱${allocatedTotal}, more than the ` +
           `₱${input.amount} collected.`,
+        `The amounts applied total ₱${allocatedTotal}, more than the ₱${input.amount} collected.`,
       );
     }
 
     const surplus = compare(amount, allocatedTotal) > 0 ? subtract(amount, allocatedTotal) : ZERO;
     if (compare(creditApplied, net) > 0) {
-      throw new Error(
+      throw refuse(
         `recordCollection: creditApplied (₱${input.creditApplied}) cannot exceed the ₱${net} ` +
           'the collection nets after its fee.',
+        `The store credit applied (₱${input.creditApplied}) cannot exceed the ₱${net} the collection nets after its fee.`,
       );
     }
 
@@ -761,10 +768,10 @@ export async function voidCollection(
     // second sees the first's committed status instead of both passing a stale 'posted'. Lock order: customer row only (a void takes no charge lock).
     await customersRepo.lockForCredit(trx, actor.orgId, collection.customerId);
     const locked = await arRepo.getCollectionById(trx, actor.orgId, input.collectionId);
-    if (!locked || locked.status !== 'posted') throw new Error(`voidCollection: it is ${locked?.status ?? 'gone'}, not posted.`);
-    if (!collection.journalEntryId) throw new Error('voidCollection: posted collection carries no journal entry.');
+    if (!locked || locked.status !== 'posted') throw refuse(`voidCollection: it is ${locked?.status ?? 'gone'}, not posted.`, locked ? `This collection is ${locked.status}, not posted.` : 'This collection could not be found.');
+    if (!collection.journalEntryId) throw internalFault('voidCollection: posted collection carries no journal entry.');
     const reason = input.reason.trim();
-    if (!reason) throw new Error('voidCollection: say why this collection is being voided.');
+    if (!reason) throw refuse('voidCollection: say why this collection is being voided.', 'Say why this collection is being voided.');
 
     // DEF-878 (T-595): what this entry left on 2140 is its overpayment (credited) less any credit it SPENT (debited). Reversing it takes that NET out of
     // the customer's credit; if the credit is no longer held (spent on a later collection) the void would drive the balance below zero. The customer
@@ -865,9 +872,10 @@ export async function writeOffCharge(
     // never waits on it ("the charge's own author (X) is refused immediately (without waiting)
     // while A holds the lock", t367-s1-write-off-once.test.ts, pins this).
     if (charge.createdBy === actor.personId) {
-      throw new Error(
+      throw refuse(
         'writeOffCharge: you recorded this charge, so you cannot also write it off. Declaring a ' +
           'debt uncollectible needs a second pair of eyes — ask another admin.',
+        'You recorded this charge, so you cannot also write it off. Declaring a debt uncollectible needs a second pair of eyes — ask another admin.',
       );
     }
 
@@ -885,12 +893,12 @@ export async function writeOffCharge(
       );
     }
 
-    if (locked.status !== 'posted') throw new Error(`writeOffCharge: charge is ${locked.status}, not posted.`);
+    if (locked.status !== 'posted') throw refuse(`writeOffCharge: charge is ${locked.status}, not posted.`, `This charge is ${locked.status}, not posted.`);
 
     const reason = input.reason.trim();
-    if (!reason) throw new Error('writeOffCharge: say why this is uncollectible.');
+    if (!reason) throw refuse('writeOffCharge: say why this is uncollectible.', 'Say why this is uncollectible.');
     const amount = parseMoneyInput(input.amount, 'writeOffCharge: the amount', 'The write-off amount');
-    if (compare(amount, ZERO) <= 0) throw new Error('writeOffCharge: a write-off has to be greater than zero.');
+    if (compare(amount, ZERO) <= 0) throw refuse('writeOffCharge: a write-off has to be greater than zero.', 'A write-off has to be greater than zero.');
 
     // ⛔ T-367 / DEF-201 (R1) — the retry check comes BEFORE the outstanding cap: a double-click of
     // an amount that would now exceed what is left outstanding must still resolve as a retry, not
@@ -904,10 +912,11 @@ export async function writeOffCharge(
 
     const open = await arRepo.openItems(trx, actor.orgId, locked.customerId, locked.storeId);
     const item = open.find((o) => o.chargeId === locked.id);
-    if (!item) throw new Error('writeOffCharge: that charge has nothing left outstanding.');
+    if (!item) throw refuse('writeOffCharge: that charge has nothing left outstanding.', 'This charge has nothing left outstanding.');
     if (compare(amount, money(item.outstanding)) > 0) {
-      throw new Error(
+      throw refuse(
         `writeOffCharge: only ₱${item.outstanding} is outstanding — ₱${input.amount} is more than that.`,
+        `Only ₱${item.outstanding} is outstanding — ₱${input.amount} is more than that.`,
       );
     }
 
@@ -1015,9 +1024,10 @@ export async function suggestCollectionAllocation(
 
     for (const o of open) {
       if (o.storeId !== storeId) {
-        throw new Error(
+        throw refuse(
           `suggestCollectionAllocation: charge ${o.chargeId} belongs to store ${o.storeId}, not ` +
             `${storeId} — refusing to propose an allocation outside the collection's own store.`,
+          'One of the open charges belongs to a different store than this collection, so no allocation can be proposed.',
         );
       }
     }
@@ -1026,7 +1036,7 @@ export async function suggestCollectionAllocation(
     const items: AllocationItem[] = open.map((o) => {
       const key = keyByChargeId.get(o.chargeId);
       if (!key) {
-        throw new Error(
+        throw internalFault(
           `suggestCollectionAllocation: charge ${o.chargeId} is open but has no ordering key — ` +
             'cannot sort it safely.',
         );
