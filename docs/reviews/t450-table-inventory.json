@@ -109,8 +109,8 @@
   },
   {
     "file": "apps/erp/src/app/channel-settlements/page.tsx",
-    "tables": 2,
-    "sharedTables": 1,
+    "tables": 1,
+    "sharedTables": 2,
     "headerless": 0
   },
   {
