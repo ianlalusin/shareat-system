@@ -257,9 +257,15 @@ asql "select id, code, name from stores where name ilike '%lipa%'"
 
 Write down the id and the code. The code is what goes in the QR link (`?s=<code>`).
 
-## Step 9 - switch Lipa on
+## Step 9 - switch Lipa on (Ian runs this one SQL line)
 
-In the ERP open Settings > This store > Customer app, pick Lipa in the top bar, press Edit in the "Lobby check-in" panel, turn Check-in on and press Save. The first Save creates the store's lobby record (no SQL). Do not use the old runbook SQL line.
+**Ian runs** this, nobody else. It makes the lobby open for Lipa. Replace `<org id>` with the id from step 3 and `<store id>` with the id from step 8. It cannot be run twice by mistake (a second run says it is already there):
+
+```
+asql "insert into lobby_stores (org_id, store_id, enabled) values ('<org id>', '<store id>', true)"
+```
+
+Or, from 2026-12 on: ERP > Settings > Customer app > Lobby check-in (T-741), which creates the row.
 
 The lobby only accepts diners while the POS has been seen in the last 5 minutes. The POS tablet sets that by itself.
 
