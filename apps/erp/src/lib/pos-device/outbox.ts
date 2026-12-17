@@ -30,6 +30,11 @@ import {
 /** T-563: said when a till action is queued before the first snapshot told this tablet which pairing it is. */
 export const NO_PAIRING_BOUND_MESSAGE = 'This tablet has no pairing on record yet. Connect it to the internet and open the POS once, then sell.';
 
+/** C-02/C-03: the sentence for a failed save to the outbox. The unpaired tablet is told to connect and open the POS once; every other cause keeps the caller's own sentence (the real reason is logged by the caller). */
+export function saveFailureMessage(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message === NO_PAIRING_BOUND_MESSAGE ? NO_PAIRING_BOUND_MESSAGE : fallback;
+}
+
 /** The server's protocol limit for one `POST /api/pos/events` batch. */
 export const MAX_BATCH_SIZE = 100;
 

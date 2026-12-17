@@ -21,7 +21,7 @@ import { printAmount } from '@/lib/pos-print/layout';
 import type { PrintLayout, ReceiptView } from '@/lib/pos-print/types';
 import { claimHint, type ApprovedClaimView } from '../_lobby/claims';
 import { AmountPad } from './AmountPad';
-import { lookupSeniorRepeat, repeatWarning } from './senior-repeat';
+import { lookupSeniorRepeat, repeatWarning, SENIOR_CHECK_FAILED } from './senior-repeat';
 import { receiptLinesOf, statutoryDiners, toPriceCharges, toPriceLines, toPriceLoyalty, type BillLineRow, type ChargePresetLike, type PresetLike, type ProjectedBill } from './bill';
 import { ChargeSheet, type ChargeAdd } from './ChargeSheet';
 import { DiscountSheet, type SheetTarget } from './DiscountSheet';
@@ -49,6 +49,12 @@ const chosen = 'border-surface-border bg-warning-soft text-ink';
 const idle = 'border-surface-border bg-surface text-ink hover:bg-canvas';
 const HOLDER_ATTRS = Object.fromEntries(rulesOf(POS_STATUTORY_HOLDER_RULES).map((r) => [r.name, nativeAttrs(r)]));
 
+/** C-08/C-09: said when this table's lines could not be read; never "nothing on this table". */
+export const BILL_LOAD_FAILED = "This table's bill could not be loaded. Tap Retry; if it keeps happening, tell a manager.";
+
+/** C-09: the manager-approved lobby claims could not be read; the cashier is told (and can Retry) instead of seeing no offers. */
+export const CLAIMS_LOAD_FAILED = "The discounts a manager approved at the lobby could not be loaded. Tap Retry; if it keeps happening, tell a manager.";
+
 export interface PaymentPanelProps {
   sessionId: string;
   /** "Stand 7" or "Take-out". */
@@ -59,6 +65,9 @@ export interface PaymentPanelProps {
   /** T-738 S3: when this table's diner asked for the bill (ISO); the banner "Bill requested HH:MM" shows while it is set. */
   billRequestedAt?: string | null;
   bill: ProjectedBill;
+  /** C-08/C-09: this table's bill could not be read from the server. An empty bill then means "not loaded", never "nothing on this table". */
+  loadFailed?: boolean;
+  onRetryLoad?: () => void;
   presets: readonly PresetLike[];
   /** T-627: the store's charges from the snapshot (empty in an old cached one: a custom charge still works). */
   chargePresets?: readonly ChargePresetLike[];
@@ -173,6 +182,8 @@ export function PaymentPanel(p: PaymentPanelProps) {
   const [repeats, setRepeats] = useState<Record<number, { id: string; text: string }>>({});
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
   const [lobbyClaims, setLobbyClaims] = useState<readonly ApprovedClaimView[]>([]);
+  const [claimsFailed, setClaimsFailed] = useState(false); // C-09
+  const [claimsTry, setClaimsTry] = useState(0);
   const [chargeSheet, setChargeSheet] = useState(false); // T-627
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -255,16 +266,27 @@ export function PaymentPanel(p: PaymentPanelProps) {
   useEffect(() => {
     if (!loadLobbyClaims || !claimOnline) return;
     let live = true;
-    void loadLobbyClaims(claimSession).then((c) => live && setLobbyClaims(c), () => undefined);
+    void loadLobbyClaims(claimSession).then(
+      (c) => {
+        if (!live) return;
+        setLobbyClaims(c);
+        setClaimsFailed(false);
+      },
+      (err) => {
+        console.error('[pos pay] could not load the lobby claims', err);
+        if (live) setClaimsFailed(true);
+      },
+    );
     return () => {
       live = false;
     };
-  }, [loadLobbyClaims, claimSession, claimOnline]);
+  }, [loadLobbyClaims, claimSession, claimOnline, claimsTry]);
 
   const askRepeat = async (dinerNo: number, raw: string) => {
     const id = raw.trim();
-    const check = await lookupSeniorRepeat({ idNumber: id, online: p.online, fetch: (...a) => fetch(...a) });
-    const text = check ? repeatWarning(check, Date.now()) : null;
+    let failed = false;
+    const check = await lookupSeniorRepeat({ idNumber: id, online: p.online, fetch: (...a) => fetch(...a), onFailed: () => (failed = true) });
+    const text = check ? repeatWarning(check, Date.now()) : failed ? SENIOR_CHECK_FAILED : null;
     setRepeats((r) => ({ ...r, [dinerNo]: { id, text: text ?? '' } }));
   };
 
@@ -273,7 +295,8 @@ export function PaymentPanel(p: PaymentPanelProps) {
   const priced = useMemo<PricedSession | null>(() => {
     try {
       return priceBill({ lines: toPriceLines(p.bill.lines), charges: toPriceCharges(billCharges), loyalty: toPriceLoyalty(billLoyalty), rules: p.rules, vatRegistered: p.vatRegistered });
-    } catch {
+    } catch (err) {
+      console.error('[pos pay] could not price the bill', err);
       return null;
     }
   }, [p.bill.lines, billCharges, billLoyalty, p.rules, p.vatRegistered]);
@@ -288,7 +311,8 @@ export function PaymentPanel(p: PaymentPanelProps) {
   const deposit = p.deposit && depositCents > 0n ? { reservationId: p.deposit.reservationId, amount: fromCentavos(depositCents) } : undefined;
   const total = fromCentavos(amountCents(fullDue) - depositCents);
   const summary = paymentSummary({ total, rows, tenders: p.tenders });
-  const billProblem = p.bill.problem ?? (priced === null ? 'This bill could not be priced. Check the lines and try again.' : p.bill.lines.length === 0 ? 'There is nothing on this table to pay for.' : null);
+  const notLoaded = p.loadFailed === true && p.bill.lines.length === 0;
+  const billProblem = notLoaded ? BILL_LOAD_FAILED : p.bill.problem ?? (priced === null ? 'This bill could not be priced. Check the lines and try again.' : p.bill.lines.length === 0 ? 'There is nothing on this table to pay for.' : null);
   const detail = billProblem ? null : payBlockerDetail({ total, rows, tenders: p.tenders, diners, holders });
   const blocker = billProblem ?? detail?.message ?? null;
   const scLabel = rateLabel(p.rules.scPwdPercentBasisPoints);
@@ -705,9 +729,26 @@ export function PaymentPanel(p: PaymentPanelProps) {
             <span>{changeCents > 0n ? 'Change to give (cash)' : 'Balance'}</span>
             <span className="tabular-nums">{peso(changeCents > 0n ? summary.change : summary.balance)}</span>
           </p>
+          {claimsFailed ? (
+            <div role="alert" data-region="claims-load-failed" className="flex items-center justify-between gap-4 rounded-2xl bg-warning-soft px-4 py-2 text-sm font-semibold text-warning-ink">
+              <span>{CLAIMS_LOAD_FAILED}</span>
+              <button type="button" data-erp-size="free" className={SECONDARY} onClick={() => setClaimsTry((n) => n + 1)}>
+                Retry
+              </button>
+            </div>
+          ) : null}
           {rewardExcess > 0n ? <p role="status" className="rounded-2xl bg-warning-soft px-4 py-2 text-base font-semibold text-warning-ink">This reward is worth {peso(fromCentavos(rewardExcess))} more than the bill. The rest is not kept.</p> : null}
           <div data-region="pay-reason-slot" className="min-h-12">
-            {blocker && rows.length + diners.length + p.bill.lines.length > 0 ? (
+            {notLoaded ? (
+              <div role="alert" className="flex min-h-12 items-center justify-between gap-4 rounded-2xl bg-warning-soft px-4 py-2 text-base font-semibold text-warning-ink">
+                <span>{BILL_LOAD_FAILED}</span>
+                {p.onRetryLoad ? (
+                  <button type="button" data-erp-size="free" className={SECONDARY} onClick={p.onRetryLoad}>
+                    Retry
+                  </button>
+                ) : null}
+              </div>
+            ) : blocker && rows.length + diners.length + p.bill.lines.length > 0 ? (
               detail ? (
                 <button type="button" data-erp-size="free" className={REASON} onClick={goToBlocker}>
                   {blocker}

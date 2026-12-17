@@ -12,7 +12,7 @@ import {
   POS_PIN_MISS_LIMIT,
   POS_PIN_PAUSE_MS,
 } from './constants';
-import { POS_OFFLINE_SIGN_IN_EXPIRED, POS_PIN_PAUSED, POS_WRONG_ID_OR_PIN } from './messages';
+import { POS_NO_OFFLINE_PIN, POS_OFFLINE_SIGN_IN_EXPIRED, POS_PIN_PAUSED, POS_WRONG_ID_OR_PIN } from './messages';
 import type { SnapshotStaff } from './verifier-expiry';
 
 export interface MetaPort {
@@ -22,7 +22,7 @@ export interface MetaPort {
 
 export type OfflineSwitchResult =
   | { ok: true; personId: string; displayName: string; posCapabilities: string[] }
-  | { ok: false; reason: 'wrong' | 'paused' | 'snapshot_unusable'; message: string };
+  | { ok: false; reason: 'wrong' | 'paused' | 'snapshot_unusable' | 'no_verifier'; message: string };
 
 interface Misses {
   misses: number;
@@ -59,6 +59,8 @@ export async function attemptOfflineSwitch(input: {
 
   const staff = ((snapshot.body as { staff?: SnapshotStaff[] }).staff ?? []).find((s) => s.employeeId === employeeId);
   const verifier = await getVerifierByEmployeeId(employeeId);
+  // C-16: a person the snapshot knows but whose PIN this tablet has never stored is NOT a wrong PIN: no miss is counted and the message says what to do.
+  if (staff && !verifier) return { ok: false, reason: 'no_verifier', message: POS_NO_OFFLINE_PIN };
   const matched = !!staff && !!verifier && verifier.personId === staff.personId && (await verifyPin(input.pin, verifier));
 
   if (!matched) {
