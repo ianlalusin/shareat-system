@@ -88,9 +88,11 @@ function fd(fields: Record<string, string | string[]>): FormData {
 }
 
 let actions: typeof import('../../src/app/items/actions');
+let priceActions: typeof import('../../src/app/prices/actions'); // T-701 S2: the price rule is saved from the Branch tab
 let ItemDetailPage: typeof import('../../src/app/items/[id]/page').default;
 beforeAll(async () => {
   actions = await import('../../src/app/items/actions');
+  priceActions = await import('../../src/app/prices/actions');
   ItemDetailPage = (await import('../../src/app/items/[id]/page')).default;
 }, 60_000);
 
@@ -335,7 +337,7 @@ describe('T4 - the separate actions stay separate', () => {
       // A failing price save (no figure) leaves the item as saved.
       resetJar();
       h.actor = f.superAdmin;
-      const signal = await captureRedirect(() => actions.setItemPricingAction(fd({ itemId: id, pricingMode: 'fixed', fixedAmount: '' })));
+      const signal = await captureRedirect(() => priceActions.setBranchPriceAction(fd({ itemId: id, pricingMode: 'fixed', fixedAmount: '' })));
       expect(outcomeOf(signal).flash.error).toBeTruthy();
       expect(await rowOf(id)).toMatchObject({ is_purchasable: true, sellable_retail: true });
 

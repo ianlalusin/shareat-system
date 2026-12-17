@@ -2,12 +2,14 @@
 // T-701 S2: the Branch tab of /prices - what the commissary charges the company's own stores, as Item | Base | Rule | Final | Cost | Margin.
 import Link from 'next/link';
 import { can, type Actor } from '@shareat/auth';
+import { errorFields, logger } from '@shareat/core/logger';
 import { itemsRepo, listBranchPriceRows, type BranchPriceRow, type Tx } from '@shareat/db';
 import { computeBranchPrice } from '@shareat/domain';
 import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { Table, Td, Th } from '@/components/ui';
 import { clearSearchHref, matchesQuery } from '@/lib/search';
+import type { TypedView } from '@/lib/keep-typing';
 import { peso } from '@/lib/format';
 import { ItemPricingFields } from '../items/ItemPricingFields';
 import { marginOf } from './margin';
@@ -35,22 +37,25 @@ export async function loadBranchLines(tx: Tx, actor: Actor): Promise<{ lines: Br
       if (basis !== null || row.rule.pricingMode === 'fixed') {
         try {
           final = computeBranchPrice(row.rule, basis ?? '0').price;
-        } catch {
+        } catch (err) {
+          // T-663: shown as "No cost yet" (the screen cannot say more), but never silently - the cause goes to the log with the item.
+          logger.error({ ...errorFields(err), itemId: row.itemId }, 'prices branch: could not work out the price');
           final = null;
         }
       }
     } else if (row.manual[0]) {
       final = row.manual[0].manualCost;
-      source = `Commissary manual cost (${row.manual.map((m) => m.storeName).join(', ')})`;
+      // Two commissaries can hold different manual costs: every amount is named, so the one in Final is not mistaken for the only one.
+      source = `Commissary manual cost: ${row.manual.map((m) => `${m.storeName} ${peso(m.manualCost)}`).join(', ')}`;
     }
     lines.push({ row, cost: basis, final, source });
   }
   return { lines, mayEdit };
 }
 
-/** Rule in words: "Fixed", "Cost + 10%", "Cost + ₱5.00", or the manual-cost fallback. */
-export function ruleText(rule: BranchPriceRow['rule']): string {
-  if (!rule) return 'Manual cost';
+/** Rule in words: "Fixed", "Cost + 10%", "Cost + ₱5.00"; no rule is "Manual cost" (a commissary prices it) or "No rule yet". */
+export function ruleText(rule: BranchPriceRow['rule'], hasManual = false): string {
+  if (!rule) return hasManual ? 'Manual cost' : 'No rule yet';
   if (rule.pricingMode === 'fixed') return 'Fixed';
   if (rule.pricingMode === 'percent_markup') return `Cost + ${trimZeros(rule.markupPercent)}%`;
   return `Cost + ${peso(rule.fixedMarkupAmount ?? '0')}`;
@@ -64,7 +69,7 @@ function trimZeros(v: string | null): string {
 /** Base is Cost for a cost rule (R3); a typed Fixed price has none. */
 function baseText(line: BranchLine): string {
   if (line.row.rule?.pricingMode === 'fixed') return '-';
-  if (!line.row.rule) return 'Manual cost';
+  if (!line.row.rule) return line.row.manual.length > 0 ? 'Manual cost' : 'No rule yet';
   return line.cost === null ? 'No cost yet' : peso(line.cost);
 }
 
@@ -76,7 +81,7 @@ export function hasCost(cost: string | null): cost is string {
 /** A cost at the centavo, rounded half up in integers (never floats), so the Margin can be taken as money. */
 export function costAsMoney(cost: string): string {
   const [whole = '0', frac = ''] = cost.split('.');
-  const cents = BigInt(whole) * 100n + BigInt(frac.padEnd(3, '0').slice(0, 2)) + (frac.length > 2 && Number(frac[2]) >= 5 ? 1n : 0n);
+  const cents = BigInt(whole) * 100n + BigInt(frac.padEnd(3, '0').slice(0, 2)) + ('56789'.includes(frac[2] ?? '0') ? 1n : 0n);
   return `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`;
 }
 
@@ -85,22 +90,22 @@ function view(line: BranchLine) {
   const m = hasCost(line.cost) ? marginOf(line.final, costAsMoney(line.cost)) : null;
   return {
     base: baseText(line),
-    rule: ruleText(line.row.rule),
-    final: line.final === null ? 'No cost yet' : peso(line.final),
+    rule: ruleText(line.row.rule, line.row.manual.length > 0),
+    final: line.final === null ? (line.row.rule ? 'No cost yet' : 'No price yet') : peso(line.final),
     cost: hasCost(line.cost) ? peso(line.cost) : 'No cost yet',
     margin: m ? `${peso(m.amount)} (${m.percent}%)` : '-',
     negative: m?.negative === true,
   };
 }
 
-function EditButton({ line, mayEdit }: { line: BranchLine; mayEdit: boolean }) {
+function EditButton({ line, mayEdit, typed }: { line: BranchLine; mayEdit: boolean; typed: TypedView | null }) {
   if (!mayEdit) return null;
   const rule = line.row.rule;
   return (
     <ItemPricingFields
       itemId={line.row.itemId}
       itemName={line.row.name}
-      typed={null}
+      typed={typed}
       mode={rule?.pricingMode ?? 'percent_markup'}
       fixedAmount={rule?.fixedAmount ?? ''}
       fixedMarkupAmount={rule?.fixedMarkupAmount ?? ''}
@@ -111,7 +116,8 @@ function EditButton({ line, mayEdit }: { line: BranchLine; mayEdit: boolean }) {
   );
 }
 
-export function BranchTab({ lines, mayEdit, q }: { lines: BranchLine[]; mayEdit: boolean; q: string }) {
+/** `typedOf` is `(id) => typedFor(sp, ITEM_PRICING, id, personId)` from the page (T-389): a refused save brings the typing back. */
+export function BranchTab({ lines, mayEdit, q, typedOf }: { lines: BranchLine[]; mayEdit: boolean; q: string; typedOf: (itemId: string) => TypedView | null }) {
   const shown = lines.filter((l) => matchesQuery(q, l.row.name));
   return (
     <>
@@ -125,7 +131,7 @@ export function BranchTab({ lines, mayEdit, q }: { lines: BranchLine[]; mayEdit:
       </p>
       <SearchCount q={q} shown={shown.length} total={lines.length} />
       {q && lines.length > 0 && shown.length === 0 && <NoMatches q={q} clearHref={clearSearchHref('/prices', { tab: 'branch' })} />}
-      {lines.length === 0 && <p className="text-sm text-muted">No item has a branch price yet. Open an item and choose Price to stores.</p>}
+      {lines.length === 0 && <p className="text-sm text-muted">No item is sold to branches yet. Turn on Wholesale on an item and it shows here to be priced.</p>}
       {shown.length > 0 && (
         <>
           <div className="hidden md:block">
@@ -154,7 +160,7 @@ export function BranchTab({ lines, mayEdit, q }: { lines: BranchLine[]; mayEdit:
                       <Td className="align-top text-right tabular-nums">{v.cost}</Td>
                       <Td className={`align-top text-right tabular-nums ${v.negative ? 'text-danger' : ''}`}>{v.margin}</Td>
                       <Td className="align-top text-muted">{l.source ?? ''}</Td>
-                      {mayEdit && <Td className="align-top"><EditButton line={l} mayEdit={mayEdit} /></Td>}
+                      {mayEdit && <Td className="align-top"><EditButton line={l} mayEdit={mayEdit} typed={typedOf(l.row.itemId)} /></Td>}
                     </tr>
                   );
                 })}
@@ -175,7 +181,7 @@ export function BranchTab({ lines, mayEdit, q }: { lines: BranchLine[]; mayEdit:
                     <dt className="text-muted">Margin</dt><dd className={`text-right tabular-nums ${v.negative ? 'text-danger' : ''}`}>{v.margin}</dd>
                     {l.source && (<><dt className="text-muted">Source</dt><dd className="text-right">{l.source}</dd></>)}
                   </dl>
-                  {mayEdit && <EditButton line={l} mayEdit={mayEdit} />}
+                  {mayEdit && <EditButton line={l} mayEdit={mayEdit} typed={typedOf(l.row.itemId)} />}
                 </div>
               );
             })}
