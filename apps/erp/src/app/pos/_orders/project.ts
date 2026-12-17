@@ -374,9 +374,11 @@ const REFUSED_KIND_NOUN: Record<string, string> = {
 
 /** The stored refusal text is "CODE: sentence" (+ " (stored without its payload: database error 22...)"); a cashier reads only the sentence. Display only: the stored text is unchanged. */
 export function plainRefusalReason(stored: string): string {
+  // Parsed, not delegated to errorMessage(): that module value-imports the server-only domain barrel and logger, which this client-bundled file must not pull in.
+  const code = /^[A-Z0-9_]+:\s*/.exec(stored.trim());
   return stored
     .trim()
-    .replace(/^[A-Z0-9_]+:\s*/, '')
+    .slice(code ? code[0].length : 0)
     .replace(/\s*\(stored without[^)]*\)\s*$/, '')
     .trim()
     .replace(/[.\s]+$/, '');
