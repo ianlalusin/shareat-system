@@ -15,7 +15,7 @@ import { authorize, can, type Actor } from '@shareat/auth';
 import { parseMoneyInput } from '../shared/money-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { PAYROLL_PAY_RATE_RULES } from '../field-rules/payroll';
-import { withInterStoreLegs } from '../ledger/inter-store';
+import { lockPairsOfEntries, withInterStoreLegs } from '../ledger/inter-store';
 import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { advanceToRecover, computePay, type DayInput } from './compute';
@@ -997,6 +997,12 @@ export async function voidPayRun(
 
     const reason = input.reason.trim();
     if (!reason) throw new Error('voidPayRun: voiding a run needs a reason.');
+    // DEF-1032: lock order is the posting's own - the people, then the store pairs the slips' 1250/2150 legs name, then the run (`postPayRun` and the repayment take
+    // people before pairs; a statutory payment takes pairs before the run). A posted run's slips never change, so reading them before the run lock is safe.
+    const slips = await payrollRepo.listPayslips(trx, input.runId);
+    // ⛔ T-190: lock every affected person (id order) BEFORE the status changes, so a concurrent post's month-to-date sees this void.
+    await statutoryRepo.lockPersons(trx, actor.orgId, slips.map((x) => x.personId));
+    await lockPairsOfEntries(trx, slips.map((x) => x.journalEntryId));
     // T-193: hold the run before judging it, so a statutory payment in flight finishes first and a payment that starts after waits for us.
     const payRun = (await payrollRepo.lockPayRun(trx, actor.orgId, input.runId)) ?? found;
     if (payRun.status !== 'posted') {
@@ -1012,9 +1018,6 @@ export async function voidPayRun(
       );
     }
 
-    const slips = await payrollRepo.listPayslips(trx, input.runId);
-    // ⛔ T-190: lock every affected person (id order) BEFORE the status changes, so a concurrent post's month-to-date sees this void.
-    await statutoryRepo.lockPersons(trx, actor.orgId, slips.map((x) => x.personId));
     let reversed = 0;
     const reversedEntryIds: string[] = [];
     for (const slip of slips) {

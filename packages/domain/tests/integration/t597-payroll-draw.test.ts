@@ -22,7 +22,7 @@ if (!isTestDatabaseUrl(url)) {
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
-import { post13thMonthRun, postPayRun, postSeparation } from '@shareat/domain';
+import { post13thMonthRun, postPayRun, postSeparation, void13thMonthRun, voidPayRun, voidSeparation } from '@shareat/domain';
 import { fundAccount } from './_fixtures/fund-account';
 import { seedStatutoryRates } from './_fixtures/statutory-rates';
 import { pairFirst } from './_fixtures/pair-first';
@@ -298,5 +298,72 @@ describe('DEF-943 - the payroll writers take the lending store pair lock first',
       }), { sql });
     const [sep] = await sql<{ journal_entry_id: string }[]>`select journal_entry_id from separations where id = ${out.id}`;
     expect(await pairOf(sep!.journal_entry_id)).toEqual(['1250', '2150']);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// DEF-1032 - the voids of those three writers reverse the same 1250/2150, so each takes the pair lock first (voidPayRun after the people, the order the posting takes them in).
+// Mutant: drop `lockPairsOfEntries` from a void -> that void never parks, red.
+describe('DEF-1032 - the payroll voids take the lending store pair lock first', () => {
+  async function withLender(f: Fixture): Promise<string> {
+    const [lender] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${f.orgId}, ${uid('lender')}, 'Lender') returning id`;
+    await sql`insert into person_store_scope (person_id, store_id) values (${f.adminId}, ${lender!.id})`;
+    const charge = await chargeEntry(sql, { orgId: f.orgId, storeId: lender!.id }, f.workerId, '1000.00');
+    await agree(sql, { orgId: f.orgId, storeId: lender!.id }, f.admin, f.workerId, charge, { amount: '1000.00', perPayrollLimit: '1000.00' });
+    return lender!.id;
+  }
+  /** The entry that reverses `entryId` carries one 1250/2150 pair. */
+  const reversalPair = async (entryId: string) => {
+    const rows = await sql<{ code: string }[]>`
+      select a.code from journal_entries r join journal_lines jl on jl.entry_id = r.id join accounts a on a.id = jl.account_id
+      where r.reversal_of_entry_id = ${entryId} and a.code in ('1250', '2150')`;
+    return rows.map((r) => r.code).sort();
+  };
+
+  it('voidPayRun', async () => {
+    const f = await fixture('v1032-run');
+    await addDay(f);
+    await fund(f);
+    const lender = await withLender(f);
+    const posted = await asOrg(f.orgId, (tx) => postPayRun(tx, f.admin, { storeId: f.storeId, periodStart: '2026-01-01', periodEnd: '2026-01-15', moneyAccountId: f.officeId }));
+    const [slip] = await sql<{ journal_entry_id: string }[]>`select journal_entry_id from payslips where person_id = ${f.workerId} and org_id = ${f.orgId}`;
+    // The people are locked first (the posting's order), so this void is judged on the next lock: the run row is not held yet when it parks on the pair.
+    const runNotHeld = async () => {
+      await sql.begin(async (tx) => {
+        await tx`select id from pay_runs where id = ${posted.runId} for update nowait`;
+      });
+    };
+    const out = await pairFirst(asOrg, f.orgId, [f.storeId, lender], (tx) => voidPayRun(tx, f.admin, { runId: posted.runId, reason: 'DEF-1032 race test' }), { sql, probe: runNotHeld });
+    expect(out.reversed).toBe(1);
+    expect(await reversalPair(slip!.journal_entry_id)).toEqual(['1250', '2150']);
+  });
+
+  it('void13thMonthRun', async () => {
+    const f = await fixture('v1032-13th');
+    await postedPeriod(f);
+    await fund(f);
+    const lender = await withLender(f);
+    const posted = await asOrg(f.orgId, (tx) => post13thMonthRun(tx, f.admin, { storeId: f.storeId, year: 2026, moneyAccountId: f.officeId }));
+    const [payout] = await sql<{ journal_entry_id: string }[]>`select journal_entry_id from thirteenth_month_payouts where person_id = ${f.workerId} and org_id = ${f.orgId}`;
+    const out = await pairFirst(asOrg, f.orgId, [f.storeId, lender], (tx) => void13thMonthRun(tx, f.admin, { runId: posted.runId, reason: 'DEF-1032 race test' }), { sql });
+    expect(out.reversed).toBe(1);
+    expect(await reversalPair(payout!.journal_entry_id)).toEqual(['1250', '2150']);
+  });
+
+  it('voidSeparation', async () => {
+    const f = await fixture('v1032-sep');
+    await postedPeriod(f);
+    await fund(f);
+    const lender = await withLender(f);
+    const posted = await asOrg(f.orgId, (tx) =>
+      postSeparation(tx, f.admin, {
+        storeId: f.storeId, employmentId: f.employmentId, separationDate: '2026-06-30', cause: 'resignation', separationPayAmount: '0',
+        moneyAccountId: f.officeId, clearanceConfirmedBy: f.adminId,
+      }),
+    );
+    const [sep] = await sql<{ journal_entry_id: string }[]>`select journal_entry_id from separations where id = ${posted.id}`;
+    const out = await pairFirst(asOrg, f.orgId, [f.storeId, lender], (tx) => voidSeparation(tx, f.admin, { id: posted.id, reason: 'DEF-1032 race test' }), { sql });
+    expect(out.reversed).toBe(true);
+    expect(await reversalPair(sep!.journal_entry_id)).toEqual(['1250', '2150']);
   });
 });

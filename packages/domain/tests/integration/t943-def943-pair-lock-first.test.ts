@@ -15,6 +15,9 @@ import { sql as dsql } from 'drizzle-orm';
  *   Mutant: drop the lock from the writer           -> the writer never parks, the call throws
  *   Mutant: move the lock after the draw/loan lock  -> the writer parks already holding a row lock, the call throws
  *
+ * DEF-1032 (second describe, below): the VOIDS of those writers reverse the same 1250/2150, so each takes the pair lock first too, and the two readers that name
+ * their pairs from changeable rows (the approval's payments, a person's agreements) re-read after the lock and refuse to retry when the set grew.
+ *
  * Writers here: recordPayment (AP), recordCollection (AR), payReimbursement, approveExpense, the verify-invoice cascade, disburseLoan, recordLoanPayment, recordStatutoryPayment,
  * recordSalaryAdvanceRepayment. The payroll trio and the internal return live beside their own worlds (t597-payroll-draw, customer-returns).
  */
@@ -48,9 +51,16 @@ import {
   recordSalaryAdvance,
   recordSalaryAdvanceRepayment,
   recordStatutoryPayment,
+  reverseLoanEntry,
   seedCanonicalPositions,
   verifyInvoice,
+  voidCollection,
+  voidExpense,
+  voidInvoice,
+  voidPayment,
+  voidStatutoryPayment,
 } from '@shareat/domain';
+import { lockLendingPairs } from '../../src/payroll/deduction-agreements';
 import { postEntry } from '../../src/ledger/post-entry';
 import { pairFirst } from './_fixtures/pair-first';
 import { mkWorld as mkStatutoryWorld } from './_fixtures/t193-s3-world';
@@ -296,5 +306,168 @@ describe('DEF-943 - the pair lock comes first in every inter-store writer', () =
         lines: [{ storeId: w.malvar, amount: '3180.00' }],
       } as never), { sql });
     await expectOnePairBalanced(r.entryId, 'recordStatutoryPayment');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// DEF-1032 - the voids. Each test posts the cross-store original with the pair lock FREE, then voids it beside a plain taker holding the pair.
+//   Mutant: drop `lockPairsOfEntries` / the pair lock from a void           -> the void never parks, the call throws
+//   Mutant: take it after the supplier-credit / customer / loan-row lock    -> the void parks already holding a lock, the call throws
+describe('DEF-1032 - the voids of the inter-store writers take the pair lock first', () => {
+  const REASON = 'DEF-1032 race test';
+
+  it('voidPayment (a Lipa bill paid from Malvar\'s safe)', async () => {
+    const f = await fixture('v-ap');
+    const invoiceId = await bill(f, '1000.00');
+    await verify(f, invoiceId);
+    const exp = await asOrg(f.orgId, (tx) =>
+      recordExpenseForInvoice(tx, f.manager, {
+        requireItemised: false, storeId: f.lipaId, supplierId: f.supplierId, supplierInvoiceId: invoiceId, categoryId: f.categoryId,
+        particulars: 'Stock purchase', payments: [{ method: 'credit', amount: '1000.00' }],
+      }),
+    );
+    const paid = await asOrg(f.orgId, (tx) =>
+      recordPayment(tx, f.admin, {
+        requestId: crypto.randomUUID(), storeId: f.lipaId, supplierId: f.supplierId, businessDate: '2026-01-15', amount: '1000.00', moneyAccountId: f.malvarSafe.id,
+        allocations: [{ expenseId: exp.expenseId, amountApplied: '1000.00' }],
+      }),
+    );
+    const r = await pairFirst(asOrg, f.orgId, [f.lipaId, f.malvarId], (tx) => voidPayment(tx, f.admin, { paymentId: paid.paymentId, reason: REASON }), { sql });
+    await expectOnePairBalanced(r.entryId, 'voidPayment');
+  });
+
+  it('voidCollection (a Lipa charge collected into Malvar\'s safe)', async () => {
+    const f = await fixture('v-ar');
+    const customer = await asOrg(f.orgId, (tx) => createCustomer(tx, f.admin, { name: `Resto ${uid('c')}` }));
+    const ch = await asOrg(f.orgId, (tx) =>
+      recordCharge(tx, f.manager, { storeId: f.lipaId, customerId: customer.id, chargeDate: '2026-01-10', dueDate: null, totalAmount: '2000.00', revenueAccountCode: '4150' }),
+    );
+    const got = await asOrg(f.orgId, (tx) =>
+      recordCollection(tx, f.admin, {
+        storeId: f.lipaId, customerId: customer.id, collectionDate: '2026-01-16', amount: '2000.00', moneyAccountId: f.malvarSafe.id,
+        allocations: [{ chargeId: ch.chargeId, amountApplied: '2000.00' }],
+      }),
+    );
+    const r = await pairFirst(asOrg, f.orgId, [f.lipaId, f.malvarId], (tx) => voidCollection(tx, f.admin, { collectionId: got.collectionId, reason: REASON }), { sql });
+    await expectOnePairBalanced(r.entryId, 'voidCollection');
+  });
+
+  it('reverseLoanEntry (a Lipa loan drawn into Malvar\'s safe)', async () => {
+    const f = await fixture('v-loan');
+    const loan = await asOrg(f.orgId, (tx) =>
+      createLoan(tx, f.admin, {
+        storeId: f.lipaId, lenderName: 'Grab', name: `Grab advance ${uid('l')}`, principalAmount: '200000.00', interestRate: '2', ratePeriod: 'month',
+        interestMethod: 'straight', paymentFrequency: 'daily', termPeriods: 90, startDate: '2026-01-11',
+      }),
+    );
+    const drawn = await asOrg(f.orgId, (tx) =>
+      disburseLoan(tx, f.admin, { requestId: crypto.randomUUID(), loanId: loan.id, amount: '50000.00', intoMoneyAccountId: f.malvarSafe.id, on: '2026-01-11' }),
+    );
+    const r = await pairFirst(asOrg, f.orgId, [f.lipaId, f.malvarId], (tx) => reverseLoanEntry(tx, f.admin, { loanId: loan.id, entryId: drawn.entryId, reason: REASON }), { sql });
+    await expectOnePairBalanced(r.reversalEntryId, 'reverseLoanEntry');
+  });
+
+  /** A Lipa expense with 400.00 of it paid from Malvar's safe, posted (a pending invoice's draft, posted by the verify cascade). */
+  async function postedSplitExpense(f: Fixture, hint: string): Promise<{ invoiceId: string; expenseId: string }> {
+    const invoiceId = await bill(f, '1000.00');
+    const created = await asOrg(f.orgId, (tx) =>
+      createExpense(tx, f.admin, {
+        requireItemised: false, storeId: f.lipaId, supplierId: f.supplierId, supplierInvoiceId: invoiceId, businessDate: '2026-01-10', categoryId: f.categoryId, particulars: `Split-funded ${hint}`,
+        payments: [
+          { method: 'cash', amount: '600.00', moneyAccountId: f.lipaCash.id },
+          { method: 'cash', amount: '400.00', moneyAccountId: f.malvarSafe.id },
+        ] as never,
+      }),
+    );
+    await asOrg(f.orgId, (tx) => verifyInvoice(tx, f.admin, invoiceId, { supplier: true, invoice: true, items: true, price: true }));
+    return { invoiceId, expenseId: created.id };
+  }
+
+  it('voidExpense (a Lipa expense, 400.00 of it paid from Malvar\'s safe)', async () => {
+    const f = await fixture('v-exp');
+    const { expenseId } = await postedSplitExpense(f, 'void');
+    const r = await pairFirst(asOrg, f.orgId, [f.lipaId, f.malvarId], (tx) => voidExpense(tx, f.admin, expenseId, REASON), { sql });
+    await expectOnePairBalanced(r.reversalEntryId, 'voidExpense');
+  });
+
+  it('voidInvoice (the cascade voids a posted cross-store expense; the pair is locked before its expense row lock)', async () => {
+    const f = await fixture('v-inv');
+    const { invoiceId, expenseId } = await postedSplitExpense(f, 'invoice void');
+    // The invoice row is locked first (the order `verifyInvoice` took it in), so the probe judges the next lock: the expense row is not held yet.
+    const expenseNotLocked = async () => {
+      await sql.begin(async (tx) => {
+        await tx`select id from expenses where id = ${expenseId} for update nowait`;
+      });
+    };
+    await pairFirst(asOrg, f.orgId, [f.lipaId, f.malvarId], (tx) => voidInvoice(tx, f.admin, { invoiceId, reason: REASON }), { sql, probe: expenseNotLocked });
+    const [row] = await sql<{ status: string; entry: string }[]>`select status, journal_entry_id as entry from expenses where id = ${expenseId}`;
+    expect(row!.status).toBe('voided');
+    const reversal = await sql<{ id: string }[]>`select id from journal_entries where reversal_of_entry_id = ${row!.entry}`;
+    expect(reversal).toHaveLength(1);
+    await expectOnePairBalanced(reversal[0]!.id, 'voidInvoice cascade');
+  });
+
+  it('voidStatutoryPayment (Malvar\'s SSS month paid from Lipa\'s office safe)', async () => {
+    const w = await mkStatutoryWorld(sql, 'v1032');
+    const paymentId = crypto.randomUUID();
+    await asOrg(w.orgId, (tx) =>
+      recordStatutoryPayment(tx, w.admin, {
+        paymentId, agency: 'sss', month: '2026-10-01', paidOn: '2026-11-10', moneyAccountId: w.lipaOffice, referenceNo: uid('PRN'),
+        lines: [{ storeId: w.malvar, amount: '3180.00' }],
+      } as never),
+    );
+    const r = await pairFirst(asOrg, w.orgId, [w.lipa, w.malvar], (tx) => voidStatutoryPayment(tx, w.admin, { paymentId, reason: REASON }), { sql });
+    await expectOnePairBalanced(r.reversalEntryId, 'voidStatutoryPayment');
+  });
+});
+
+// DEF-1032 (AUDIT LOW) - the two readers that NAME their pairs from changeable rows read again after the lock. Option taken: REFUSE with a retry sentence (not "take the extra
+// locks"): the pair locks already held may sit above the new pair's key, and taking it out of order can deadlock; nothing else is held yet, so the refusal costs nothing.
+describe('DEF-1032 - a pair that appears while the pair lock waits is refused, not left unlocked', () => {
+  const RETRY = { userMessage: expect.stringMatching(/Something changed while this was being saved\. Please try again\./) };
+
+  it('approveExpense (a draft\'s payment moves to a third store\'s safe while the lock waits)', async () => {
+    const f = await fixture('stable-approve');
+    const [rosario] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${f.orgId}, ${uid('rosario')}, 'Rosario') returning id`;
+    await sql`insert into person_store_scope (person_id, store_id) values (${f.adminId}, ${rosario!.id})`;
+    const rosarioSafe = await foundation(rosario!.id, 'cash', 'office');
+    const invoiceId = await bill(f, '1000.00');
+    await verify(f, invoiceId);
+    const created = await asOrg(f.orgId, (tx) =>
+      createExpense(tx, f.admin, {
+        requireItemised: false, storeId: f.lipaId, supplierId: f.supplierId, supplierInvoiceId: invoiceId, businessDate: '2026-01-10', categoryId: f.categoryId, particulars: 'Stable approve',
+        payments: [{ method: 'cash', amount: '400.00', moneyAccountId: f.malvarSafe.id }] as never,
+      }),
+    );
+    const moveToRosario = async () => {
+      await sql`update expense_payments set money_account_id = ${rosarioSafe.id} where expense_id = ${created.id}`;
+    };
+    await expect(
+      pairFirst(asOrg, f.orgId, [f.lipaId, f.malvarId], (tx) => approveExpense(tx, f.admin, created.id), { sql, probe: moveToRosario }),
+    ).rejects.toMatchObject(RETRY);
+    const [row] = await sql<{ status: string }[]>`select status from expenses where id = ${created.id}`;
+    expect(row!.status, 'the refused approval must leave the draft a draft').toBe('draft');
+  });
+
+  it('lockLendingPairs (a charge lent by a third store is signed for while the lock waits)', async () => {
+    const f = await fixture('stable-lending');
+    const [rosario] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${f.orgId}, ${uid('rosario')}, 'Rosario') returning id`;
+    await sql`insert into person_store_scope (person_id, store_id) values (${f.adminId}, ${rosario!.id})`;
+    const [x] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${f.orgId}, 'Fifo Five') returning id`;
+    const personId = x!.id;
+    await asOrg(f.orgId, (tx) => seedCanonicalPositions(tx, f.orgId));
+    for (const [storeId, since] of [[f.lipaId, '2025-01-01'], [f.malvarId, '2026-01-01'], [rosario!.id, '2026-01-01']] as const) {
+      await asOrg(f.orgId, (tx) => createEmployment(tx, f.admin, { storeId, personId, employmentStatus: 'regular', startedOn: since }));
+    }
+    await asOrg(f.orgId, (tx) =>
+      recordSalaryAdvance(tx, f.admin, { storeId: f.lipaId, personId, amount: '300.00', reason: 'Tuition for a child', moneyAccountId: f.lipaCash.id, requestId: crypto.randomUUID() } as never),
+    );
+    const lentByRosario = async () => {
+      await sql`update staff_deduction_agreements set store_id = ${rosario!.id} where person_id = ${personId}`;
+    };
+    // Malvar collects; the one agreement is Lipa's at the first read, Rosario's at the second.
+    await expect(
+      pairFirst(asOrg, f.orgId, [f.lipaId, f.malvarId], (tx) => lockLendingPairs(tx, f.orgId, f.malvarId, [personId], '2099-12-31'), { sql, probe: lentByRosario }),
+    ).rejects.toMatchObject(RETRY);
   });
 });

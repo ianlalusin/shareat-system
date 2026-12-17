@@ -20,7 +20,7 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { ZERO, add, compare, fromCentavos, money, subtract, toCentavos, type Money } from '@shareat/core/money';
 import { parseMoneyInput } from '../shared/money-input';
 import type { PostEntryLine } from '../ledger/post-entry';
-import { lockInterStorePairs } from '../ledger/inter-store';
+import { lockPairsStable, type StorePair } from '../ledger/inter-store';
 import { refuse } from '../shared/refusal';
 
 /**
@@ -220,13 +220,16 @@ export async function planDeductionRecovery(
  * that the recovery then does not use only makes a transfer between those two stores wait.
  */
 export async function lockLendingPairs(tx: Tx, orgId: string, collectingStoreId: string, personIds: readonly string[], on: string): Promise<void> {
-  const pairs: [string, string][] = [];
-  for (const personId of new Set(personIds)) {
-    for (const a of await deductionAgreementsRepo.listActiveForPerson(tx, orgId, personId, false, on)) {
-      if (a.chargeLive) pairs.push([collectingStoreId, a.storeId]);
+  // DEF-1032: read again after the lock; an agreement signed while the lock waited names a pair that was not locked, so the payout refuses to retry.
+  await lockPairsStable(tx, async () => {
+    const pairs: StorePair[] = [];
+    for (const personId of new Set(personIds)) {
+      for (const a of await deductionAgreementsRepo.listActiveForPerson(tx, orgId, personId, false, on)) {
+        if (a.chargeLive) pairs.push([collectingStoreId, a.storeId]);
+      }
     }
-  }
-  await lockInterStorePairs(tx, pairs);
+    return pairs;
+  });
 }
 
 /**

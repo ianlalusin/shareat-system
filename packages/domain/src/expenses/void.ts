@@ -16,7 +16,7 @@ import { reverseEntry } from '../ledger/reverse-entry';
 import { retireAssetFromVoidedExpense } from '../fixed-assets/capitalize';
 import { refuse, gone, internalFault, humanDate } from '../shared/refusal';
 import { capAuditText } from '../shared/audit-text';
-import { authorizeOtherStores } from '../ledger/inter-store';
+import { authorizeOtherStores, lockPairsOfEntries } from '../ledger/inter-store';
 import { EXPENSE_FUNDING_ACCOUNTS } from './routing';
 
 export interface VoidExpenseResult {
@@ -64,6 +64,10 @@ async function runVoidExpense(tx: Tx, actor: Actor, expenseId: string, reason: s
       documentStoreId: expense.storeId,
     });
   }
+
+  // DEF-1032: an expense paid from another store's account posted 1250/2150, so the void takes the pair locks the approval took, before the expense row lock
+  // and every lock after it (a `voidInvoice` cascade has taken them already: a no-op here).
+  await lockPairsOfEntries(tx, [expense.journalEntryId]);
 
   // ⭐ T-367 S2 / R6 (DEF-519) — the SAME row lock `recordPayment` takes (`ap/index.ts:883`) on this
   // expense, so a payment allocating to it and a void of it serialise here; whichever waits re-reads
