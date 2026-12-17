@@ -20,9 +20,9 @@ const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : us
 export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'receipt' | 'sheet';
 /* `sheet` (T-672 S3): a small bottom sheet sized to its content (max 60vh), never the full-height phone panel. */
 
-/* Ian, 15 Dec 2026: "add padding to header" - the 24px corners need more room than the 8/16/32 scale gives. Keep in step with .erp-dialog-* in globals.css. */
-const HEADER_PAD = 'px-6 pt-5 pb-4'; // spacing-ok: Ian 15 Dec 2026, header room against the 24px rounded corners
-const BODY_PAD = 'px-6 py-5'; // spacing-ok: same as the header, so the text lines up
+/* Ian, 17 Dec 2026: ONE side padding for the header, body and footer (--erp-dialog-pad in globals.css: 24px, 16px under 640px), so the title, fields and buttons share a left edge. Only the vertical room is set here. */
+const HEADER_PAD = 'pt-5 pb-4'; // spacing-ok: Ian 15 Dec 2026, header room above and below the title
+const BODY_PAD = 'py-5'; // spacing-ok: same as the header, so the text lines up
 
 export interface DialogProps {
   readonly open: boolean;
@@ -71,7 +71,7 @@ export function Dialog({ open, onClose, title, description, size = 'md', childre
     >
       <div className="flex h-full max-h-[inherit] flex-col">
         {size === 'sheet' ? <div data-sheet-handle aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-surface-border" /> : null}
-        <div className={`flex shrink-0 items-start justify-between gap-4 border-b border-surface-border ${HEADER_PAD}`}>
+        <div className={`erp-dialog-head flex shrink-0 items-start justify-between gap-4 border-b border-surface-border ${HEADER_PAD}`}>
           <div className="min-w-0">
             <h2 id={titleId} className="text-base font-semibold text-ink">{title}</h2>
             {description ? <p className="mt-0.5 text-xs text-muted">{description}</p> : null}

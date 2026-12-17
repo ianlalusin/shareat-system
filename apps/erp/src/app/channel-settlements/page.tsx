@@ -280,6 +280,7 @@ export default async function ChannelSettlementsPage({
                               <EditableRecord
                                 action={setPayoutDestinationAction}
                                 label={`${c.name} payout account`}
+                                size="sm"
                                 hidden={{ channelId: c.id }}
                                 typed={typedFor(sp, PAYOUT_DESTINATION_EDIT, c.id, actor.personId)}
                                 rules={CHANNEL_PAYOUT_DESTINATION_RULES}
@@ -297,7 +298,7 @@ export default async function ChannelSettlementsPage({
                                     )}
                                     {storeAccounts.map((a) => (
                                       <option key={a.id} value={a.id}>
-                                        {a.name} ({a.custodian} · {accountLabel(a.glAccountCode)})
+                                        {a.name} ({a.custodian})
                                       </option>
                                     ))}
                                   </Select>

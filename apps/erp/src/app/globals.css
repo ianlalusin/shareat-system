@@ -412,6 +412,8 @@
 .erp-field-date, .erp-form-fields > .erp-field-date { flex-basis: 11rem; max-width: min(100%, 11rem); }
 .erp-field-long, .erp-form-fields > .erp-field-long { flex-basis: 32rem; max-width: min(100%, 32rem); }
 .erp-field-name, .erp-form-fields > .erp-field-name { flex-basis: 16rem; max-width: min(100%, 16rem); }
+/* A bare Field straight inside an edit dialog (no FormGrid) fills the dialog: the 16rem / 32rem caps above are for the flex rows, not a dialog's one column. */
+.erp-record-fields > :is(.erp-field-name, .erp-field-long) { max-width: none; }
 .erp-form-fields > .erp-field-full, .erp-form-fields > .col-span-full { flex-basis: 100%; }
 .erp-form-section {
   min-width: 0;
@@ -639,11 +641,13 @@
   max-height: calc(100dvh - 2rem);
   padding: 0;
   border: 1px solid var(--surface-border);
-  border-radius: 24px;
+  border-radius: 0; /* Ian 15 Dec: square, like the ERP tables */
+  --erp-dialog-pad: 1.5rem; /* Ian 17 Dec: ONE side padding for header, body, footer and the pinned action band; 1rem on a phone (below) */
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 20px 50px rgb(0 0 0 / 0.18);
 }
+.erp-dialog-head, .erp-dialog-body { padding-inline: var(--erp-dialog-pad); }
 .erp-dialog::backdrop { background: rgb(20 16 12 / 0.45); }
 .erp-dialog[data-size="sm"] { --erp-dialog-width: 28rem; }
 .erp-dialog[data-size="lg"] { --erp-dialog-width: 64rem; }
@@ -665,18 +669,18 @@ html { scrollbar-gutter: stable; }
   position: sticky;
   bottom: -1.25rem; /* spacing-ok: the body's py-5 */
   z-index: 10;
-  margin: 1.25rem -1.5rem -1.25rem; /* spacing-ok: the body's py-5 / px-6 */
+  margin: 1.25rem calc(-1 * var(--erp-dialog-pad)) -1.25rem; /* spacing-ok: the body's py-5, and its side padding */
 }
 .erp-dialog-body [data-dialog-actions],
 .erp-dialog-footer {
-  padding: 1rem 1.5rem; /* spacing-ok: Ian 15 Dec 2026, same side room as the header and body */
+  padding: 1rem var(--erp-dialog-pad); /* the same side room as the header and body */
   border-top: 1px solid var(--surface-border);
   background: var(--surface);
 }
 /* T-548: the band sits 1.25rem below the body's edge (bottom: -1.25rem), so it adds that back as padding. */
 .erp-dialog-body [data-dialog-actions] { padding-bottom: calc(1rem + 1.25rem); /* spacing-ok: 1rem + the body's py-5 */ }
 @media (max-width: 639px) {
-  .erp-dialog { width: 100vw; max-width: 100vw; max-height: 100dvh; height: 100dvh; margin: 0; border-radius: 0; }
+  .erp-dialog { --erp-dialog-pad: 1rem; width: 100vw; max-width: 100vw; max-height: 100dvh; height: 100dvh; margin: 0; border-radius: 0; }
   .erp-dialog-footer { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
   .erp-dialog-body [data-dialog-actions] { padding-bottom: calc(1.25rem + max(1rem, env(safe-area-inset-bottom))); /* spacing-ok: the body's py-5 + the band's own 1rem */ }
 }
