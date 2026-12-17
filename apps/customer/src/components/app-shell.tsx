@@ -3,66 +3,55 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { ClipboardList, Receipt, ShoppingCart, Star, User, Utensils } from 'lucide-react';
-import { useCart, useNotice, useSession } from '@/data/provider';
-import { cartCount } from '@/lib/cart';
+import { Receipt, Timer, User, Utensils, type LucideIcon } from 'lucide-react';
+import { useNotice, useSession } from '@/data/provider';
 import { showDemoBanner } from '@/lib/demo-banner';
-import { PromoBannerOverlay } from './promo-banner';
-import { Card } from './ui';
+import { useOnline } from '@/lib/use-online';
+import { CallStaffButton } from './call-staff';
+import { buttonClass, EmptyState, SkeletonRows, Strip } from './ui';
 
 export function DemoBanner() {
   if (!showDemoBanner(usePathname())) return null;
-  return (
-    <div className="bg-accent px-4 py-1.5 text-center text-xs font-medium text-accent-foreground">
-      Demo - sample data, nothing is sent to the store
-    </div>
-  );
+  return <div className="bg-accent p-2 text-center text-xs font-medium text-accent-foreground">Demo - sample data, nothing is sent to the store</div>;
 }
 
 export function NoticeStrip() {
   const { notice, dismissNotice } = useNotice();
   if (!notice) return null;
   return (
-    <div role="status" className="flex items-center justify-between gap-3 bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+    <div role="status" className="motion-item flex items-center justify-between gap-2 bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
       <span>{notice.text}</span>
-      <button type="button" onClick={dismissNotice} className="min-h-[44px] px-2 text-xs underline">
+      <button type="button" onClick={dismissNotice} className="min-h-[44px] px-2 text-sm underline">
         Dismiss
       </button>
     </div>
   );
 }
 
-const TABS = [
+/** Mockup: three tabs. The cart is its own screen, reached from the cart bar on the menu; feedback is offered when the visit ends (S2). */
+const TABS: readonly { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/menu', label: 'Menu', icon: Utensils },
-  { href: '/cart', label: 'Cart', icon: ShoppingCart },
-  { href: '/orders', label: 'Orders', icon: ClipboardList },
+  { href: '/orders', label: 'Orders', icon: Timer },
   { href: '/bill', label: 'Bill', icon: Receipt },
-  { href: '/feedback', label: 'Feedback', icon: Star },
-] as const;
+];
 
 export function TabBar() {
   const pathname = usePathname() ?? '';
-  const { cart } = useCart();
-  const count = cartCount(cart);
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card">
-      <ul className="mx-auto flex max-w-md">
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
+      <ul className="mx-auto grid max-w-md grid-cols-3 md:max-w-2xl">
         {TABS.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname === `${href}/`;
           return (
-            <li key={href} className="flex-1">
+            <li key={href}>
               <Link
                 href={href}
                 aria-current={active ? 'page' : undefined}
-                className={`relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-xs ${active ? 'font-bold text-foreground' : 'text-muted-foreground'}`}
+                className={`relative flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors duration-150 ease-out motion-reduce:transition-none ${active ? 'text-primary' : 'text-muted-foreground'}`}
               >
-                <Icon className={`h-5 w-5 ${active ? 'text-primary' : ''}`} />
+                {active ? <span aria-hidden="true" className="absolute inset-x-8 top-0 h-1 rounded-b-full bg-primary" /> : null}
+                <Icon className="h-5 w-5" aria-hidden="true" />
                 {label}
-                {href === '/cart' && count > 0 ? (
-                  <span key={count} className="motion-pop absolute right-3 top-1.5 min-w-[18px] rounded-full bg-primary px-1 text-center text-xs font-bold text-primary-foreground">
-                    {count}
-                  </span>
-                ) : null}
               </Link>
             </li>
           );
@@ -72,35 +61,54 @@ export function TabBar() {
   );
 }
 
-/** Page frame: brand header, notice strip, one centred phone-width column, bottom tabs once a table is joined. */
+/** The store and table, with Call staff beside them (mockup top bar). Before a table is joined it is just the brand. */
+function TopBar() {
+  const { session } = useSession();
+  return (
+    <header className="flex min-h-14 items-center justify-between gap-2 py-2 pl-4 pr-2">
+      {session ? (
+        <div className="min-w-0 leading-tight">
+          <Link href="/menu" className="block truncate font-display text-lg font-bold">
+            {session.store.name}
+          </Link>
+          <span className="block truncate text-sm text-muted-foreground">{session.tableLabel}</span>
+        </div>
+      ) : (
+        <Link href="/" className="flex min-h-[44px] items-center font-display text-lg font-bold text-primary">
+          SharEat
+        </Link>
+      )}
+      <div className="flex shrink-0 items-center">
+        {session ? <CallStaffButton /> : null}
+        <Link href="/account" aria-label="Account" title="Account" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-muted">
+          <User className="h-5 w-5" aria-hidden="true" />
+        </Link>
+      </div>
+    </header>
+  );
+}
+
+/** Page frame: top bar, offline strip, notice strip, one centred column (phone width; a little wider on a tablet), bottom tabs once a table is joined. */
 export function AppShell({ children }: { children: ReactNode }) {
   const { session } = useSession();
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '';
+  const online = useOnline();
+  const inCart = pathname === '/cart' || pathname === '/cart/';
+  const onJoin = pathname === '/' || pathname === '/join' || pathname === '/join/';
+  const tabs = session && !inCart;
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col">
-      <header className="flex items-center justify-between gap-3 px-4 py-3">
-        <Link href="/" className="min-h-[44px] content-center text-lg font-extrabold">
-          Shareat
-        </Link>
-        <div className="flex items-center gap-3">
-          {session ? (
-            <span className="text-right text-xs text-muted-foreground">
-              {session.store.name}
-              <br />
-              {session.tableLabel}
-            </span>
-          ) : null}
-          <Link href="/account" aria-label="Account" className="flex h-11 w-11 items-center justify-center rounded-full border border-border">
-            <User className="h-5 w-5" />
-          </Link>
-        </div>
-      </header>
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col md:max-w-2xl">
+      {inCart || (!session && onJoin) ? null : <TopBar />}
+      {online || inCart ? null : (
+        <Strip tone="off" className="rounded-none">
+          No signal. You can still look. Send your order when you are back online.
+        </Strip>
+      )}
       <NoticeStrip />
-      <main key={pathname} className={`motion-screen flex-1 px-4 pt-2 ${session ? 'pb-24' : 'pb-8'}`}>
+      <main key={pathname} className={`motion-screen flex-1 ${inCart ? '' : `px-4 pt-2 ${tabs ? 'pb-32' : 'pb-8'}`}`}>
         {children}
       </main>
-      {session ? <TabBar /> : null}
-      {session ? <PromoBannerOverlay /> : null}
+      {tabs ? <TabBar /> : null}
     </div>
   );
 }
@@ -108,18 +116,14 @@ export function AppShell({ children }: { children: ReactNode }) {
 /** Shows the screen only for a joined table; otherwise a friendly pointer back to the join screen. */
 export function RequireSession({ children }: { children: ReactNode }) {
   const { session, ready } = useSession();
-  if (!ready) return <p className="py-8 text-center text-sm text-muted-foreground">Loading...</p>;
+  if (!ready) return <SkeletonRows rows={3} label="Loading" />;
   if (!session) {
     return (
-      <Card className="mt-4 text-center">
-        <p className="font-semibold">Join a table first</p>
-        <p className="mt-1 text-sm text-muted-foreground">Enter the 6-digit PIN on your table, or scan the table QR code.</p>
-        <Link href="/" className="mt-4 inline-block">
-          <span className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">
-            Go to join screen
-          </span>
+      <EmptyState icon={<Utensils aria-hidden="true" />} title="Join a table first" hint="Enter the 6-character PIN from your table, or scan the table QR code.">
+        <Link href="/" className={buttonClass()}>
+          Join
         </Link>
-      </Card>
+      </EmptyState>
     );
   }
   return <>{children}</>;

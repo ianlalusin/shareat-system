@@ -44,3 +44,13 @@ export function displayTotal(variant: Pick<MenuVariant, 'price' | 'optionGroups'
 export function needsSheet(variants: readonly MenuVariant[]): boolean {
   return variants.length > 1 || variants.some((v) => v.optionGroups.length > 0);
 }
+
+/**
+ * T-738 rule 7 - which size the item sheet has picked when it opens. The usual choice is pre-picked ONLY where the menu data marks one (`isDefault`); a lone size is the only choice there is.
+ * Nothing is ever invented: with several sizes and no mark, nothing is picked and the diner chooses. A sold-out size is never pre-picked.
+ */
+export function initialVariantId(variants: readonly MenuVariant[]): string | null {
+  const open = variants.filter((v) => !v.soldOut);
+  if (variants.length === 1) return open[0]?.id ?? null;
+  return open.find((v) => v.isDefault === true)?.id ?? null;
+}
