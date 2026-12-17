@@ -218,7 +218,7 @@ async function checkRefills(tx: Tx, a: DinerAccess, storeId: string, menu: Diner
     if (waitingItems.has(l.itemId)) throw refuseOrder(`${card.name} is already waiting for staff to confirm.`, 'same refill already pending');
     longest = Math.max(longest, refillWaitMs(pacing, l.itemId, timings, now));
   }
-  if (longest > 0) throw refuseOrder(minutesSentence(longest), 'refill pacing');
+  if (longest > 0) throw dinerOrderRefusal(minutesSentence(longest), 'refill pacing', Math.ceil(longest));
 }
 
 /** The phone's own requests of this table, newest first, each with the status the clock implies (a pending request past its life reads as expired). */
