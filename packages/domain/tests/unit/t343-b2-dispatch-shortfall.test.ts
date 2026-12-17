@@ -23,14 +23,20 @@ describe('T-343 N1 — the dispatch shortfall is summed per item', () => {
   });
 });
 
-describe('T-343 N2 — service and untracked lines are never "no stock record yet"', () => {
-  it('a service line and an untracked item are left out; a real shortfall still shows', () => {
+describe('T-343 N2 — only service lines are skipped; an untracked stock item is listed', () => {
+  it('a service line is not listed', () => {
+    expect(dispatchShortfall([line('fee', '1', 'service')], {}, names)).toEqual([]);
+  });
+
+  it('an untracked non-service item is listed; the service line is not; a real shortfall still shows', () => {
     const short = dispatchShortfall(
       [line('fee', '1', 'service'), line('sauce', '5'), line('pork', '30')],
       { pork: q('20'), fee: q('0') },
       names,
     );
-    expect(short).toEqual(['Pork belly (needs 30.000, has 20.000)']);
-    expect(short.join(' ')).not.toMatch(/no stock record/);
+    expect(short).toEqual([
+      "Sauce (no stock record yet — set the commissary's inventory first)",
+      'Pork belly (needs 30.000, has 20.000)',
+    ]);
   });
 });
