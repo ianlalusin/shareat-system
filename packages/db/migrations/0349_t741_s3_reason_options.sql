@@ -62,6 +62,8 @@ GRANT SELECT, INSERT ON "reason_options" TO "shareat_app";
 GRANT UPDATE ("label", "sort_order", "active", "updated_by", "updated_at") ON "reason_options" TO "shareat_app";
 --> statement-breakpoint
 
+SET LOCAL row_security = off;
+--> statement-breakpoint
 INSERT INTO "reason_options" ("org_id", "kind", "label", "sort_order")
 SELECT o."id", s."kind", s."label", s."sort_order"
 FROM "organizations" o
@@ -86,3 +88,7 @@ CROSS JOIN (VALUES
 	('claim_reject', 'This card cannot be used for the discount.', 30),
 	('claim_reject', 'This card was already used for this table.', 40)
 ) AS s ("kind", "label", "sort_order");
+--> statement-breakpoint
+SET LOCAL row_security = on;
+--> statement-breakpoint
+RESET lock_timeout;

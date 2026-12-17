@@ -346,7 +346,7 @@ export const auditRows = (f: Fx, action: string) => sql<{ action: string; actor_
  */
 export async function seedReasonOptions(orgId: string): Promise<Record<string, { id: string; label: string }[]>> {
   const file = readFileSync(join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', '..', 'db', 'migrations', '0349_t741_s3_reason_options.sql'), 'utf8').replace(/\r\n/g, '\n');
-  const insert = file.slice(file.lastIndexOf('--> statement-breakpoint') + '--> statement-breakpoint'.length).trim();
+  const insert = file.split('--> statement-breakpoint').map((c) => c.trim()).find((c) => c.startsWith('INSERT INTO "reason_options"')) ?? '';
   const tail = 'AS s ("kind", "label", "sort_order");';
   if (!insert.startsWith('INSERT INTO "reason_options"') || !insert.endsWith(tail)) throw new Error('0349: the seed statement moved; update seedReasonOptions');
   await sql.unsafe(insert.slice(0, -1) + ` WHERE o."id" = '${orgId}';`);

@@ -42,6 +42,11 @@ export async function getActiveOfKind(tx: Tx, orgId: string, kind: ReasonKind, i
   return row;
 }
 
+/** Locks every row of one list FOR UPDATE, so two admins switching off the last two reasons at once take turns (the keep-one count then sees the first one's commit). */
+export async function lockKind(tx: Tx, orgId: string, kind: ReasonKind): Promise<void> {
+  await tx.select({ id: reasonOptions.id }).from(reasonOptions).where(and(eq(reasonOptions.orgId, orgId), eq(reasonOptions.kind, kind))).for('update');
+}
+
 /** How many ACTIVE rows the list has. */
 export async function countActiveOfKind(tx: Tx, orgId: string, kind: ReasonKind): Promise<number> {
   const [row] = await tx

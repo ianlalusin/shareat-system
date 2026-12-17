@@ -108,8 +108,11 @@ export async function updateReasonOption(tx: Tx, actor: Actor, input: { id: unkn
   if (input.active !== undefined && typeof input.active !== 'boolean') throw refuse('reason options: active is not a boolean', 'Choose on or off.');
   const active = input.active === undefined ? before.active : input.active;
   if (clean.label === before.label && clean.sortOrder === before.sortOrder && active === before.active) return { outcome: 'unchanged', id };
-  if (before.active && !active && (REASON_KEEP_ONE_KINDS as readonly string[]).includes(before.kind) && (await reasonOptionsRepo.countActiveOfKind(tx, actor.orgId, before.kind)) <= 1) {
-    throw refuse(`reason options: ${before.kind} would have no active reason`, REASON_KEEP_ONE);
+  if (before.active && !active && (REASON_KEEP_ONE_KINDS as readonly string[]).includes(before.kind)) {
+    await reasonOptionsRepo.lockKind(tx, actor.orgId, before.kind); // race: two admins switching off the last two reasons at once would both pass the count
+    if ((await reasonOptionsRepo.countActiveOfKind(tx, actor.orgId, before.kind)) <= 1) {
+      throw refuse(`reason options: ${before.kind} would have no active reason`, REASON_KEEP_ONE);
+    }
   }
   if (clean.label.toLowerCase() !== before.label.trim().toLowerCase() && (await reasonOptionsRepo.findSameLabel(tx, actor.orgId, before.kind, clean.label, before.id))) {
     throw refuse(`reason options: ${before.kind} already has "${clean.label}"`, REASON_DUPLICATE);
