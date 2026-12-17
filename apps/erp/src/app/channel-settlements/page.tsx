@@ -263,7 +263,7 @@ export default async function ChannelSettlementsPage({
                       <Td className="font-medium">{c.name}</Td>
                       <Td>{c.storeCode}</Td>
                       <Td>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-muted">
                             {c.destinationAccountName ?? 'no payout account'}
                             {currentRetired && ' (retired)'}
