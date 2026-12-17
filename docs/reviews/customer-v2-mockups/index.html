@@ -139,6 +139,15 @@ h3.t{font:700 22px/1.2 var(--display)}
 .ord .hd span{font-size:13px;color:var(--mute)}
 .ord ul{list-style:none;padding:0;margin:6px 0 0;font-size:14px;display:grid;gap:2px}
 .ord li{display:flex;justify-content:space-between}
+.refgrp{border-top:1px solid var(--line)}
+.refbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;font:700 16px var(--display)}
+.refbtn .cnt{font:700 16px var(--display);font-variant-numeric:tabular-nums;color:var(--mute)}
+.refbtn .chev{margin-left:auto;display:grid;place-items:center;width:44px;height:44px;transition:transform .2s var(--ease)}
+.refbtn[aria-expanded=true] .chev{transform:rotate(180deg)}
+.refl{list-style:none;padding:0 0 12px;display:grid;gap:2px}
+.refl[hidden]{display:none}
+.refl li{display:flex;justify-content:space-between;font-size:15px;padding:6px 0;min-height:32px;animation:enter .2s var(--ease) both}
+.refl li:nth-child(2){animation-delay:40ms}
 .tag{font:700 11px var(--body);letter-spacing:.02em;padding:3px 8px;border-radius:99px;background:var(--ok-t);color:var(--ok)}
 .tag.w{background:var(--warn-t);color:var(--warn)}
 .stars{display:flex;justify-content:center;gap:4px;margin:18px 0 6px}
@@ -210,6 +219,7 @@ wifi:'<path d="M12 20h.01M8.5 16.4a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.6M22 8.
 star:'<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
 users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
 lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+chev:'<path d="m6 9 6 6 6-6"/>',
 alert:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
 meat:'<path d="M14.5 4.5c3 0 6 2.4 6 5.5 0 2.600-2.200 4-4 5l-3 4.500c-1 1.500-3 1.500-4 .5l-4-4c-1-1-1-3 .5-4l4.500-3c1-1.800 2.400-3.500 4-3.500Z"/>',
 cup:'<path d="M5 3h14l-1.500 17a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2Z"/><path d="M6 9h12"/>',
@@ -315,16 +325,21 @@ const cartCol=col('Cart','One screen, one action',
 
 /* ---------- 5 ORDERS ---------- */
 const stat=(a,b,c,d)=>`<div class="stat m-fill-wrap">${['Received','Preparing','On its way','Served'].map((s,i)=>`<div class="${[a,b,c,d][i]||''} m-fill">${s}</div>`).join('')}</div>`;
+const refGrp=(open,id)=>`<div class="refgrp"><button class="refbtn" aria-expanded="${open}" aria-controls="${id}" title="Free package refills, counted"><span>Refills</span><span class="cnt">×8</span><span class="chev">${ic('chev')}</span></button>
+  <ul class="refl" id="${id}" ${open?'':'hidden'}><li><span>Pork</span><span>×5</span></li><li><span>Beef</span><span>×3</span></li></ul></div>`;
+const doneRows=`<div class="ord"><div class="hd"><b>Order 2</b><span>7:31 pm · Guest 2</span></div><span class="tag">Served</span><ul><li><span>Iced Tea Pitcher ×1</span><span>${peso(120)}</span></li></ul></div>
+  <div class="ord"><div class="hd"><b>Order 1</b><span>7:12 pm · Server</span></div><span class="tag">Served</span><ul><li><span>Unlimited Pork &amp; Beef ×4</span><span>${peso(1596)}</span></li></ul></div>`;
 const orders=frame('tall',`${topbar()}<div class="body">
   <h3 class="t" style="margin:6px 0 2px">Orders</h3>
   <div class="strip ok" style="border-radius:14px;margin:6px 0 0;padding:10px 12px">${ic('check')}<div><b>First serving is on its way.</b> Refills open after it arrives.</div></div>
-  <div class="m-stag">
-  <div class="ord"><div class="hd"><b>Order 3</b><span>7:42 pm · you</span></div>${stat('d','d','c','')}<ul><li><span>Cheese Dip ×1</span><span>${peso(60)}</span></li><li><span>Chicken Thigh ×2</span><span>Included</span></li></ul></div>
-  <div class="ord"><div class="hd"><b>Order 2</b><span>7:31 pm · Guest 2</span></div>${stat('d','d','d','d')}<ul><li><span>Pork Belly ×1</span><span>Included</span></li></ul></div>
-  <div class="ord"><div class="hd"><b>Order 1</b><span>7:12 pm · Server</span></div><span class="tag">Served</span><ul><li><span>Unlimited Pork &amp; Beef ×4</span><span>${peso(1596)}</span></li></ul></div></div>
+  <div class="sec-h"><b>In progress</b></div>
+  <div class="ord m-enter" style="padding-top:2px"><div class="hd"><b>Order 3</b><span>7:42 pm · you</span></div>${stat('d','d','c','')}<ul><li><span>Cheese Dip ×1</span><span>${peso(60)}</span></li><li><span>Chicken Thigh ×2 · refill</span><span>Included</span></li></ul></div>
+  <div class="sec-h"><b>Done</b></div>
+  <div class="m-stag">${doneRows}${refGrp(false,'rg1')}</div>
  </div>${tabs('orders',1)}`);
 const ordersCol=col('Orders','Live status, everyone at the table',
- blk('Orders',orders,'<b>Changed:</b> v1 polled every 20 seconds and showed one word. Now a four-step line per order that fills in as it moves (280 ms). It shows who at the table ordered. The refill rule that blocks the next order is explained in the green line, not hidden.')
+ blk('Orders',orders,'<b>Changed:</b> v1 polled every 20 seconds and showed one word. Now a four-step line per order that fills in as it moves (280 ms). It shows who at the table ordered. The refill rule that blocks the next order is explained in the green line, not hidden. <b>Free refills are grouped</b> into one count row at the bottom of Done (Ian, 17 Dec). A refill still being made stays in its own order’s status line, and joins the count when served.')
+ +blk('Refills expanded',frame('mini',`<div class="body" style="padding-bottom:12px"><div class="sec-h"><b>Done</b></div>${doneRows}${refGrp(true,'rg2')}</div>`),'Tap the row to open, tap again to close (44px tall, chevron icon, items fade in 200 ms). Totals per item, summed over all refill orders. Count only, no prices. Tap it here to try.')
  +blk('Empty · cancelled',frame('mini',`<div class="body"><div class="empty"><div class="ico">${ic('orders')}</div><b>Nothing ordered yet</b><p>Your server’s package order and your own add-ons show up here.</p><button class="btn pri" style="margin-top:8px">Menu</button></div>
    <div class="strip bad" style="border-radius:14px;margin:0 0 14px">${ic('alert')}<div><b>Order 4 was cancelled.</b><br>The kitchen is out of Beef Tongue. You were not charged.</div></div></div>`),
    'Cancelled orders say why and that nothing was charged.'));
@@ -382,9 +397,12 @@ const t1=`<div class="tab play">${tabTop.replace(/<div style="display:flex[\s\S]
 const t2=`<div class="tab play">${tabTop}<div class="split"><div><div class="chips" style="margin-top:8px"><span class="chip" aria-current="true">Refills</span><span class="chip">Add-ons</span><span class="chip">Drinks</span><span class="chip">Dessert</span></div>
   <div class="two m-stag">${item('Pork Belly','Included · refill','',{btn:['Order refill']})}${item('Beef Short Plate','Next refill in 0:42','',{btn:['0:42','off']})}${item('Chicken Thigh','Included · 2 ordered','',{q:2})}${item('Cheese Dip',peso(60),'',{icon:'cup'})}</div></div>
   <div class="side"><h3 class="t" style="font-size:18px">Your order</h3><div class="m-stag">${cartLine('Chicken Thigh','Garlic',2,'Included')}${cartLine('Cheese Dip','',1,peso(60))}</div><div class="sum tot" style="font-size:18px"><span>To bill</span><span>${peso(60)}</span></div><button class="btn pri full" style="margin-top:8px">Send order</button></div></div></div>`;
-const t3=`<div class="tab play">${tabTop}<div class="split" style="grid-template-columns:1fr 1fr"><div><h3 class="t" style="margin:12px 0 2px">Orders</h3><div class="m-stag"><div class="ord"><div class="hd"><b>Order 3</b><span>7:42 pm · you</span></div>${stat('d','d','c','')}</div><div class="ord"><div class="hd"><b>Order 2</b><span>7:31 pm · Guest 2</span></div>${stat('d','d','d','d')}</div></div></div>
+const t3=`<div class="tab play">${tabTop}<div class="split" style="grid-template-columns:1fr 1fr"><div><h3 class="t" style="margin:12px 0 2px">Orders</h3><div class="m-stag"><div class="ord"><div class="hd"><b>Order 3</b><span>7:42 pm · you</span></div>${stat('d','d','c','')}</div>${doneRows}${refGrp(true,'rg3')}</div></div>
   <div class="side"><h3 class="t" style="font-size:18px">Your bill</h3><div class="m-stag" style="margin-top:6px"><div class="sum"><span>Unlimited Pork &amp; Beef ×4</span><span>${peso(1596)}</span></div><div class="sum"><span>Cheese Dip ×1</span><span>${peso(60)}</span></div><div class="sum tot"><span>So far</span><span>${peso(1656)}</span></div></div><button class="btn pri full" style="margin-top:12px">Request bill</button></div></div></div>`;
 document.getElementById('tabrail').innerHTML=[['Join',t1,'Centered, same width as a big phone.'],['Menu + cart',t2,'One menu column with the cart as a side panel, so there is no cart screen.'],['Orders + bill',t3,'Orders on the left, running bill on the right.']].map(([c,h,n])=>`<div><div class="cap"><span>${c}</span><button class="replay" data-r>Replay</button></div>${h}<p class="note" style="margin-top:8px;max-width:768px">${n}</p></div>`).join('');
+
+/* ---------- refill group toggle ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('.refbtn');if(!b)return;const o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',String(!o));document.getElementById(b.getAttribute('aria-controls')).hidden=o;});
 
 /* ---------- replay ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const f=b.closest('div').parentElement.querySelector('.scr,.tab');if(!f)return;f.classList.remove('play');void f.offsetWidth;f.classList.add('play');});
