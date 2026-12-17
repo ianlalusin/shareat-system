@@ -1,5 +1,5 @@
-import { can, isStoreManagerOrAbove, type Actor } from '@shareat/auth';
-import { accessRepo, organizationsRepo, personsRepo, posV1Repo, posV2Repo, storesRepo } from '@shareat/db';
+import { can, type Actor } from '@shareat/auth';
+import { organizationsRepo, personsRepo, posV1Repo, posV2Repo, storesRepo } from '@shareat/db';
 import { listDayCloses, listOpenConversions, receiptIdentityOf, xReading } from '@shareat/domain';
 import { requirePageAccess, StoreNotAvailable } from '@/lib/page-access';
 import { formatZSlip } from '@/lib/pos-print';
@@ -29,7 +29,7 @@ async function loadTill(actor: Actor, requested: string | undefined) {
     const tenders = (await posV1Repo.listTendersByStore(tx, actor.orgId, storeId)).filter((t) => t.isActive).map((t) => ({ id: t.id, name: t.name, kind: t.kind as 'cash' | 'wallet' }));
     const store = await storesRepo.getById(tx, actor.orgId, storeId);
     const me = await personsRepo.getPersonById(tx, actor.orgId, actor.personId);
-    const isManager = isStoreManagerOrAbove((await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId))?.role) && (await can(tx, actor, 'approve_pos_correction', at));
+    const isManager = await can(tx, actor, 'approve_pos_correction', at); // the same test the Orders and Reservations tabs use (the capability); no second role test
     const taxType = await posV2Repo.getOrgTaxType(tx, actor.orgId);
     const org = await organizationsRepo.identityOf(tx, actor.orgId);
     const identity = org && store ? receiptIdentityOf(org, store) : undefined; // T-585: the issuer on every slip, read once per page load

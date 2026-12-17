@@ -11,6 +11,7 @@
  */
 import { useRef, useState } from 'react';
 import { money } from '@shareat/core/money';
+import { CLOSE_TOO_MANY_DAYS_CODE } from '@shareat/domain/pos/rules-leaf';
 import { Banner, Dialog } from '@/components/ui';
 import { actionFailureSentence } from '@/lib/action-failure';
 import { formatXSlip, printAmount, type PrintLayout } from '@/lib/pos-print';
@@ -20,7 +21,6 @@ import { ConvertSection, type ConvertDeps, type ConvertRow, type ConvertTender }
 import { readingSlipView, type ReadingJson } from './slips';
 
 export const CLOSE_NEEDS_INTERNET = 'Closing the day needs the internet.';
-export const MORE_THAN_TWO_DAYS = 'This close would cover more than 2 days. Call a manager.';
 const NOT_SENT = 'Not yet sent to v1. Tap Resend.';
 const EMPLOYEE_ID_MAX = 20;
 const PIN_MAX = 12;
@@ -38,6 +38,8 @@ export interface TillHistoryRow {
 export interface CloseAnswer {
   ok: boolean;
   error?: string;
+  /** The refusal's machine code (day-close routes), so the screen never reads the wording. */
+  code?: string;
   dayCloseId?: string;
   zNo?: number;
   slip?: string[];
@@ -141,7 +143,7 @@ export function TillPanel({ reading, history, online, isManager, layout, store, 
         closeSheet();
       } else {
         setProblem(answer.error ?? 'The day could not be closed.');
-        setTooMany(answer.error === MORE_THAN_TWO_DAYS);
+        setTooMany(answer.code === CLOSE_TOO_MANY_DAYS_CODE);
         setPin('');
         setField('pin');
       }

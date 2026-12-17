@@ -410,7 +410,7 @@ const EXEMPT: Record<string, string> = {
   ingestSettlementFile:
     'INTERNAL — T-511 S8a: `ingestSettlementUpload` (packages/domain/src/settlement-intake/ingest-many.ts) calls it once per invoice, each in its own transaction, after its own capability check; the upload screen action calls `ingestSettlementUpload`, so this is no longer a screen action of its own.',
   readingFor:
-    'INTERNAL — T-531: `xReading` (the X-reading, route GET /api/pos/x-reading and the Till tab) and `closeDay` / `closeBacklog` (packages/domain/src/pos/day-close.ts) call it after their own capability check; it is exported only so a test can read a window at a chosen time, so it is not a screen action of its own.',
+    'INTERNAL — T-531: `xReading` (the X-reading: the Till page reads it on the server; the GET door was removed 17 Dec 2026) and `closeDay` / `closeBacklog` (packages/domain/src/pos/day-close.ts) call it after their own capability check; it is exported only so a test can read a window at a chosen time, so it is not a screen action of its own.',
   postConversionsForZ:
     'INTERNAL — T-534 S2: `closeDay` and `closeBacklog` (packages/domain/src/pos/day-close.ts) call it inside the close transaction for each Z of a LIVE store, after the capability check and the manager approval, to book the Converts of the Z; the routes POST /api/pos/day-close and /api/pos/day-close/backlog call those, so it is not a screen action of its own.',
   postSaleApprover:

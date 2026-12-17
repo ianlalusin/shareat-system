@@ -89,6 +89,7 @@ export {
   NO_SALES_TO_CLOSE,
   CLOSE_RACE,
   MORE_THAN_TWO_DAYS,
+  CloseTooManyDaysRefusal,
   DIFFERENT_MANAGER,
 } from './day-close';
 export type { Reading, TenderLine, CloseDayInput, CloseDayResult, CloseBacklogInput, BacklogClose, DayCloseListItem, V1BridgeWriter, V1BridgeStatus, V1HistoryStatus, CloseApproval } from './day-close';

@@ -33,7 +33,7 @@ async function post(url: string, body: unknown): Promise<{ status: number; json:
   const said = !res.ok && typeof json.error !== 'string' ? statusSentence(res.status) : null;
   return { status: res.status, json: said ? { ...json, error: said } : json };
 }
-const failed = (json: Record<string, unknown>, fallback: string): CloseAnswer => ({ ok: false, error: typeof json.error === 'string' ? json.error : fallback });
+const failed = (json: Record<string, unknown>, fallback: string): CloseAnswer => ({ ok: false, error: typeof json.error === 'string' ? json.error : fallback, ...(typeof json.code === 'string' ? { code: json.code } : {}) });
 
 export function TillView({ reading, history, isManager, store, cashierName, tillCountsHref, tenders, conversions }: Props) {
   const router = useRouter();

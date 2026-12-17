@@ -17,6 +17,7 @@ import { enqueue } from '@/lib/pos-device';
 import { printFailedNotice, printLines } from '@/lib/pos-print/adapter';
 import { statusSentence } from '@/lib/http-failure';
 import { formatDepositSlip } from '@/lib/pos-print';
+import { PARTY_SIZE_MAX } from '@shareat/domain/pos/rules-leaf';
 import { peso } from '@/lib/format';
 import { printSettingsOf } from '../_payment/logic';
 import { makeIdGenerator } from '../_orders/ids';
@@ -143,6 +144,7 @@ export function Reservations() {
   };
 
   const saveSeat = async (r: ReservationRow, standId: string) => {
+    if (r.partySize > PARTY_SIZE_MAX) return setProblem(SENTENCES.partyMax); // booked before the 200 limit: say so, never seat a cut-down party
     setBusy(true);
     const now = new Date();
     const sessionId = newId();

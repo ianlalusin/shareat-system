@@ -185,7 +185,7 @@ describe('Close day (Z)', () => {
 
 describe('R11 - more than 2 days: Close day by day', () => {
   const REFUSAL = 'This close would cover more than 2 days. Call a manager.';
-  const tooMany = () => d.postClose.mockResolvedValueOnce({ ok: false, error: REFUSAL } as never);
+  const tooMany = () => d.postClose.mockResolvedValueOnce({ ok: false, error: REFUSAL, code: 'POS_CLOSE_TOO_MANY_DAYS' } as never);
 
   it('the refusal sentence is shown with a "Close day by day" button that only a manager can use (disabled for a cashier)', async () => {
     tooMany();
@@ -197,6 +197,17 @@ describe('R11 - more than 2 days: Close day by day', () => {
     expect(host.textContent).toContain(REFUSAL);
     expect(button('Close day by day'), 'the button is there').toBeDefined();
     expect(button('Close day by day')!.disabled).toBe(true);
+  });
+
+  it('W-09: the door is keyed on the refusal CODE - the same words with no code do not open it [kills: matching the sentence]', async () => {
+    d.postClose.mockResolvedValueOnce({ ok: false, error: REFUSAL } as never);
+    await render({ isManager: true });
+    await click(button('Close day (Z)'));
+    await type('Employee ID', 'SE-007');
+    await type('PIN', PIN);
+    await click(button('Close day'));
+    expect(host.textContent).toContain(REFUSAL);
+    expect(button('Close day by day')).toBeUndefined();
   });
 
   it('a manager can use it: it posts { closeRunId, approval } to postBacklog, not to postClose again', async () => {

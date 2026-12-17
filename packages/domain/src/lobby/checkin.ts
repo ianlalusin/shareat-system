@@ -113,6 +113,15 @@ async function closeAndExpireClaims(tx: Tx, orgId: string, entryId: string, stat
   await lobbyRepo.expireBirthdayOfEntry(tx, orgId, entryId);
 }
 
+const LOBBY_CLOSED_RAW = { LOBBY_DISABLED: 'store switched off', LOBBY_PAUSED: 'store paused', LOBBY_POS_STALE: 'pos not seen' } as const;
+/** THE rule for "the line is open": switched on, not paused, the POS seen lately. null = open; otherwise the reason. The check-in refuses with it and the customer app's store screen reads it, so the two can never disagree. */
+export function lobbyClosedCode(store: { enabled: boolean; paused: boolean; posFresh: boolean } | null | undefined): keyof typeof LOBBY_CLOSED_RAW | null {
+  if (!store || !store.enabled) return 'LOBBY_DISABLED';
+  if (store.paused) return 'LOBBY_PAUSED';
+  if (!store.posFresh) return 'LOBBY_POS_STALE';
+  return null;
+}
+
 /**
  * A party checks itself in. Order (S2 ruling 6): validate -> the phone's own live entry (a returning cookie is answered BEFORE any limit;
  * one older than 3 h is expired and a new place is made) -> a replayed `clientRequestId` -> the store must be open -> 5 per network per
@@ -146,9 +155,8 @@ export async function checkIn(tx: Tx, input: CheckInInput, opts?: { randomCode?:
   }
 
   const store = await lobbyRepo.getLobbyStore(tx, orgId, storeId, LOBBY_POS_STALE_MINUTES, true);
-  if (!store || !store.enabled) throw lobbyRefusal('LOBBY_DISABLED', 'store switched off');
-  if (store.paused) throw lobbyRefusal('LOBBY_PAUSED', 'store paused');
-  if (!store.posFresh) throw lobbyRefusal('LOBBY_POS_STALE', 'pos not seen');
+  const closed = lobbyClosedCode(store);
+  if (closed !== null || !store) throw lobbyRefusal(closed ?? 'LOBBY_DISABLED', LOBBY_CLOSED_RAW[closed ?? 'LOBBY_DISABLED']); // `!store` is already `closed`; it only narrows the type
   if ((await lobbyRepo.countFromIp(tx, orgId, storeId, input.ipHash, 60)) >= LOBBY_CHECKINS_PER_IP_HOUR) throw lobbyRefusal('LOBBY_IP_LIMIT', 'network limit');
   if ((await lobbyRepo.countLive(tx, orgId, storeId)) >= store.maxLiveEntries) throw lobbyRefusal('LOBBY_FULL', 'live cap');
 
