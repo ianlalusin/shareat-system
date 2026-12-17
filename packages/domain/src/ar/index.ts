@@ -14,7 +14,7 @@ import { add, compare, formatMoney, money, subtract, ZERO, type Money } from '@s
 import { logger } from '@shareat/core/logger';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { postEntry } from '../ledger/post-entry';
-import { authorizeOtherStores, lockInterStorePairs, withInterStoreLegs } from '../ledger/inter-store';
+import { authorizeOtherStores, lockInterStorePairs, pairsOfLines, withInterStoreLegs } from '../ledger/inter-store';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { parseDecimalInput, parseMoneyInput } from '../shared/money-input';
 import { refuse } from '../shared/refusal';
@@ -757,6 +757,8 @@ export async function voidCollection(
     if (collection.journalEntryId) {
       await authorizeOtherStores(trx, actor, { lines: entryLines, documentStoreId: collection.storeId });
     }
+    // DEF-1032: a collection that landed in another store's account posted 1250/2150, so the void takes the pair lock the collection took, before the customer row lock.
+    await lockInterStorePairs(trx, pairsOfLines(entryLines));
     // LOW (T-595 audit): the customer lock BEFORE the status check, and the collection re-read under it, so two voids of one collection queue and the
     // second sees the first's committed status instead of both passing a stale 'posted'. Lock order: customer row only (a void takes no charge lock).
     await customersRepo.lockForCredit(trx, actor.orgId, collection.customerId);

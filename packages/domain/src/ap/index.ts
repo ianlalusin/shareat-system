@@ -42,7 +42,7 @@ import { addDays, parseBusinessDate, type BusinessDate } from '@shareat/core/dat
 import { logger } from '@shareat/core/logger';
 import { postEntry } from '../ledger/post-entry';
 import { postEntryOnce, requireRequestId } from '../ledger/replay';
-import { lockPairForAccount, withInterStoreLegs } from '../ledger/inter-store';
+import { lockPairForAccount, lockPairsOfEntries, withInterStoreLegs } from '../ledger/inter-store';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { assertActiveAccount, checkDraw } from '../money-accounts/overdraft';
 import { parseDecimalInput, parseMoneyInput } from '../shared/money-input';
@@ -945,6 +945,11 @@ export async function voidInvoice(
     if (!reason) throw refuse('voidInvoice: say why this invoice is being voided.', 'Say why this invoice is being voided.');
 
     const live = await apRepo.liveExpensesForInvoice(trx, actor.orgId, input.invoiceId);
+    // DEF-1032: the posted expenses reverse their 1250/2150 in the cascade below, so every pair is locked here, in key order, before the first expense row lock
+    // (invoice, then pairs, then expenses: the order `verifyInvoice` took them in when it posted them).
+    const postedEntries: (string | null)[] = [];
+    for (const e of live) if (e.status !== 'draft') postedEntries.push((await expensesRepo.getExpenseById(trx, actor.orgId, e.id))?.journalEntryId ?? null);
+    await lockPairsOfEntries(trx, postedEntries);
     // ⛔ R4 — lock every live expense BEFORE the cascade, in id order (lockExpensesForAllocation's
     // own ordering rule), so a concurrent recordPayment/voidExpense on one of these rows serialises
     // instead of racing the cascade below.
@@ -1519,6 +1524,9 @@ export async function voidPayment(
     if (account.storeId !== first.storeId) {
       await authorize(trx, actor, 'transfer_funds', { storeId: account.storeId });
     }
+
+    // DEF-1032: a payment drawn on another store's account posted 1250/2150, so reversing it takes the same pair lock the payment took, before the supplier-credit lock and everything after.
+    await lockPairsOfEntries(trx, [first.journalEntryId]);
 
     // S0·N3: serialise on the supplier's credit, THEN read the payment's status again. A double
     // submit queues here behind the first void; reading the status before the lock would hand it a
