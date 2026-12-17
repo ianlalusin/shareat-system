@@ -5,7 +5,7 @@ import { money } from '@shareat/core/money';
 import { closeDb, tradeDiscrepanciesRepo, withOrgPrincipal } from '@shareat/db';
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { receiveDelivery } from '../../src/deliveries/receive';
-import { confirmReceipt, dispatchOrder } from '../../src/commissary/transfer';
+import { confirmReceipt, dispatchOrder, roomStockKey } from '../../src/commissary/transfer';
 import { deferDiscrepancy, resolveDiscrepancy } from '../../src/commissary/discrepancy';
 import { quantity } from '../../src/stock/quantity';
 import type { LocationLike } from '../../src/stock-locations/rules';
@@ -61,7 +61,7 @@ async function shipAndReceive(received: string): Promise<string | null> {
   await withOrgPrincipal(orgA, (tx) =>
     dispatchOrder(tx, {
       orgId: orgA, commissaryStoreId: commissary, orderId, dispatchedOn: '2026-08-20',
-      dispatchedBy: personA, onHandByItem: { [itemA]: quantity('100') },
+      dispatchedBy: personA, onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('100') },
       lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('100') }],
     }),
   );
