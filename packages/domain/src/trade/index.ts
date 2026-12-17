@@ -70,6 +70,7 @@ import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { closedStockPeriodSentence, closedStockPeriodSentenceToday } from '../stock/period-guard';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { gone, internalFault, refuse } from '../shared/refusal';
+import { dispatchShortfall } from './dispatch-shortfall';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { TRADE_ORDER_RULES } from '../field-rules/trade';
 import { notActiveItemSentence } from '../items/not-active';
@@ -611,15 +612,7 @@ export async function dispatchTradeOrder(
       });
       if (!dispatched.ok) {
         // The shortfall names each item and its quantities (the raw reason carries ids).
-        const short = dispatchLines
-          .filter((l) => onHandByItem[l.itemId] === undefined || toThousandths(l.fulfilledQuantity) > toThousandths(onHandByItem[l.itemId]!))
-          .map((l) => {
-            const name = dispatchItemNames.get(l.itemId) ?? 'an item on this order';
-            const held = onHandByItem[l.itemId];
-            return held === undefined
-              ? `${name} (no stock record yet — set the commissary's inventory first)`
-              : `${name} (needs ${l.fulfilledQuantity}, has ${held})`;
-          });
+        const short = dispatchShortfall(dispatchLines, onHandByItem, dispatchItemNames);
         if (short.length > 0 && dispatched.reason.startsWith('cannot dispatch more than the commissary holds')) {
           throw refuse(
             `dispatchTradeOrder: ${dispatched.reason}`,
