@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Banner, Checkbox, Dialog } from '@/components/ui';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { approveClaimAction, claimStatusAction, openClaimAction, rejectClaimAction } from '../lobby/actions';
-import { CLAIM_REJECT_REASONS, DINER_NO_MAX, claimApproveBlock, decideWithRecheck, type OpenedClaimView } from './claims';
+import { DINER_NO_MAX, claimApproveBlock, decideWithRecheck, type OpenedClaimView } from './claims';
 
 // Plain literals: the touch-target census reads them.
 const PRIMARY = 'min-h-16 inline-flex w-full items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
@@ -19,7 +19,7 @@ const DINER = 'min-h-12 min-w-12 shrink-0 rounded-2xl border px-3 text-lg font-s
 const idle = 'border-surface-border bg-surface text-ink hover:bg-canvas';
 
 /** `changed` is true after an approve or a reject, so the strip re-reads at once; `notice` is the sentence for the strip. */
-export function ClaimDialog({ claimId, onClose }: { claimId: string; onClose: (changed: boolean, notice?: string) => void }) {
+export function ClaimDialog({ claimId, reasons, onClose }: { claimId: string; /** The company's reject reasons (id and sentence) from the snapshot; empty in a snapshot cached before they existed. */ reasons: readonly { id: string; label: string }[]; onClose: (changed: boolean, notice?: string) => void }) {
   const [opened, setOpened] = useState<OpenedClaimView | null>(null);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
@@ -77,9 +77,9 @@ export function ClaimDialog({ claimId, onClose }: { claimId: string; onClose: (c
     const sessionId = opened.sessionRef;
     void run('approved', () => approveClaimAction({ claimId, sessionId, dinerNo, cardSeen: true }));
   };
-  const reject = (reasonCode: string) => {
+  const reject = (reasonId: string) => {
     if (!opened) return;
-    void run('rejected', () => rejectClaimAction({ claimId, reasonCode }));
+    void run('rejected', () => rejectClaimAction({ claimId, reasonId }));
   };
 
   return (
@@ -120,8 +120,8 @@ export function ClaimDialog({ claimId, onClose }: { claimId: string; onClose: (c
           </button>
           <div className="flex flex-col gap-2 border-t border-surface-border pt-3">
             <p className="text-sm text-muted">Or decline. The diner reads the sentence you pick.</p>
-            {CLAIM_REJECT_REASONS.map((r) => (
-              <button key={r.code} type="button" className={CHIP} disabled={busy} onClick={() => reject(r.code)}>
+            {reasons.map((r) => (
+              <button key={r.id} type="button" className={CHIP} disabled={busy} onClick={() => reject(r.id)}>
                 {r.label}
               </button>
             ))}

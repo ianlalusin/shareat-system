@@ -1,13 +1,11 @@
 /**
- * T-644 S3 - the pure half of the birthday-song prompt: the shapes the server actions answer with, the three fixed decline reasons, the "HH:MM" time, which
+ * T-644 S3 - the pure half of the birthday-song prompt: the shapes the server actions answer with, the decline reasons (the company's list, read from the snapshot), the "HH:MM" time, which
  * request is asked next, what the prompt looks like (dialog or banner), and the poller's single-flight rule. No React, no clock, no network: every dependency
  * arrives in an argument. docs/tasks/644-lobby-in-erp-pos.md, S3. Ported as REQUIREMENTS from apps/pos (BirthdayPrompt.tsx, birthdayPresets.ts, lobbyBirthday.ts);
  * the state rules themselves live in `packages/domain/src/lobby/birthday.ts`.
  */
 import { createPollGuard, type LobbyResult } from './logic';
 
-/** The only decline reasons the cashier can send (no free typing). The domain takes any trimmed 1..80 characters; the server action refuses anything not on this list. */
-export const BIRTHDAY_DECLINE_PRESETS: readonly string[] = ['Too busy right now', 'Not available today', 'We cannot play it at this time'];
 export const BAD_BIRTHDAY = 'Choose a birthday request from the list.';
 export const BAD_BIRTHDAY_REASON = 'Choose a reason to decline.';
 

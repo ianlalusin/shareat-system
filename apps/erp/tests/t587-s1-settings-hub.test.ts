@@ -48,6 +48,7 @@ const ROWS: Row[] = [
   { section: 'Company', label: 'Organisation', href: '/settings/organization' },
   { section: 'Company', label: 'Expense categories', href: '/settings/expense-categories' },
   { section: 'Company', label: 'Business rules', href: '/settings/business-rules' },
+  { section: 'Company', label: 'Reason lists', href: '/settings/reasons' }, // T-741 S3
   { section: 'Company', label: 'Inbox pages', href: '/settings/social' }, // T-654
   { section: 'Company', label: 'Payroll rates', href: '/payroll/rates' },
   { section: 'Company', label: 'Usage tolerance', href: '/settings/usage-tolerance' },

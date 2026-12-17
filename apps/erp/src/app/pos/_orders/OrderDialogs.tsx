@@ -11,7 +11,7 @@ import { Dialog } from '@/components/ui';
 import { ItemsSoFar, ItemsSoFarTotal } from './ItemsSoFar';
 import { MenuPicker } from './MenuPicker';
 import type { MenuLike } from './menu-filter';
-import { CANCEL_REASONS, VOID_TABLE_REASONS, HEADS_UNLOCK_REASONS, CANCEL_REASON_MAX, CANCEL_REASON_MIN, HEADS_CORRECT_REASON_MIN, HEADS_MAX, HEADS_MIN, TAKE_OUT_NAME_MAX, type CartLine } from './payloads';
+import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, HEADS_CORRECT_REASON_MIN, HEADS_MAX, HEADS_MIN, TAKE_OUT_NAME_MAX, type CartLine } from './payloads';
 import { seatStandChoices, type Tile } from './project';
 import { useHoldSheetOpen } from '../_lobby/sheet-open';
 import { LineApprovalField } from '../_shell/LineApprovalField';
@@ -193,7 +193,7 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
 }
 
 /** T-576: `approvalMode` pin = the store asks for a manager PIN (it goes with the reason); review = offline, goes ahead with a "needs manager review" note. */
-export function CancelLineDialog({ lineName, approvalMode = 'none', onClose, onConfirm }: { lineName: string; approvalMode?: LineApprovalMode; onClose: () => void; onConfirm: (reason: string, pin: string) => Promise<string | null> }) {
+export function CancelLineDialog({ lineName, reasons, approvalMode = 'none', onClose, onConfirm }: { lineName: string; /** The company's cancel-a-line reasons, "Other" last (`reasonsOf`). */ reasons: readonly string[]; approvalMode?: LineApprovalMode; onClose: () => void; onConfirm: (reason: string, pin: string) => Promise<string | null> }) {
   const [pin, setPin] = useState('');
   const [pick, setPick] = useState<string | null>(null);
   const [other, setOther] = useState('');
@@ -227,7 +227,7 @@ export function CancelLineDialog({ lineName, approvalMode = 'none', onClose, onC
       }
     >
       <div className="space-y-2" role="group" aria-label="Reason">
-        {CANCEL_REASONS.map((r) => (
+        {reasons.map((r) => (
           <button key={r} type="button" data-erp-size="free" aria-pressed={pick === r} className={`${REASON} ${pick === r ? chosen : idle}`} onClick={() => setPick(r)}>
             {r}
           </button>
@@ -248,7 +248,7 @@ export function CancelLineDialog({ lineName, approvalMode = 'none', onClose, onC
  * T-620 / T-671 S2: void a whole unpaid table with a reason only (Ian: "Like v1: reason only") - any cashier, online or offline, no PIN. The server's refusal sentence (table already paid)
  * comes back from `onConfirm` and the table stays.
  */
-export function VoidStandDialog({ label, onClose, onConfirm }: { label: string; onClose: () => void; onConfirm: (reason: string) => Promise<string | null> }) {
+export function VoidStandDialog({ label, reasons, onClose, onConfirm }: { label: string; /** The company's void-a-table reasons, "Other" last (`reasonsOf`). */ reasons: readonly string[]; onClose: () => void; onConfirm: (reason: string) => Promise<string | null> }) {
   const [pick, setPick] = useState<string | null>(null);
   const [other, setOther] = useState('');
   const [busy, setBusy] = useState(false);
@@ -281,7 +281,7 @@ export function VoidStandDialog({ label, onClose, onConfirm }: { label: string; 
       }
     >
       <div className="space-y-2" role="group" aria-label="Reason">
-        {VOID_TABLE_REASONS.map((r) => (
+        {reasons.map((r) => (
           <button key={r} type="button" data-erp-size="free" aria-pressed={pick === r} className={`${REASON} ${pick === r ? chosen : idle}`} onClick={() => setPick(r)}>
             {r}
           </button>
@@ -301,7 +301,7 @@ export function VoidStandDialog({ label, onClose, onConfirm }: { label: string; 
  * T-671 S1: a manager opens the bill of a table no server has counted heads for (v1's bill lock has no way round; this one is audited). A reason from a short list, and the manager's PIN
  * unless the signed-in person may approve. The server's sentence (wrong PIN, no internet) comes back from `onConfirm` and the dialog stays.
  */
-export function UnlockHeadsDialog({ label, needsPin, onClose, onConfirm }: { label: string; needsPin: boolean; onClose: () => void; onConfirm: (reason: string, pin: string) => Promise<string | null> }) {
+export function UnlockHeadsDialog({ label, reasons, needsPin, onClose, onConfirm }: { label: string; /** The company's unlock-a-bill reasons, "Other" last (`reasonsOf`). */ reasons: readonly string[]; needsPin: boolean; onClose: () => void; onConfirm: (reason: string, pin: string) => Promise<string | null> }) {
   const [pin, setPin] = useState('');
   const [pick, setPick] = useState<string | null>(null);
   const [other, setOther] = useState('');
@@ -334,7 +334,7 @@ export function UnlockHeadsDialog({ label, needsPin, onClose, onConfirm }: { lab
       }
     >
       <div className="space-y-2" role="group" aria-label="Reason">
-        {HEADS_UNLOCK_REASONS.map((r) => (
+        {reasons.map((r) => (
           <button key={r} type="button" data-erp-size="free" aria-pressed={pick === r} className={`${REASON} ${pick === r ? chosen : idle}`} onClick={() => setPick(r)}>
             {r}
           </button>

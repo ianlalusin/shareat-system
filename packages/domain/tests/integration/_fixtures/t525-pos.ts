@@ -339,3 +339,19 @@ export const sessionRow = async (sessionId: string) =>
   (await sql<{ status: string; heads_cashier: number; void_reason: string | null }[]>`select status, heads_cashier, void_reason from table_sessions where id = ${sessionId}`)[0];
 export const auditRows = (f: Fx, action: string) => sql<{ action: string; actor_person_id: string | null; store_id: string | null; entity_id: string; before: unknown; after: unknown }[]>`
   select action, actor_person_id, store_id, entity_id, before, after from audit_log where org_id = ${f.orgId} and action = ${action} order by recorded_at, id`;
+
+/**
+ * T-741 S3: give the org the six reason lists the REAL migration 0349 seeds (its own INSERT statement, run for this org only). A fixture org is born after the migration ran, so it has no
+ * reasons until a test asks. Returns the rows by list, in the order the POS shows them.
+ */
+export async function seedReasonOptions(orgId: string): Promise<Record<string, { id: string; label: string }[]>> {
+  const file = readFileSync(join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', '..', 'db', 'migrations', '0349_t741_s3_reason_options.sql'), 'utf8').replace(/\r\n/g, '\n');
+  const insert = file.slice(file.lastIndexOf('--> statement-breakpoint') + '--> statement-breakpoint'.length).trim();
+  const tail = 'AS s ("kind", "label", "sort_order");';
+  if (!insert.startsWith('INSERT INTO "reason_options"') || !insert.endsWith(tail)) throw new Error('0349: the seed statement moved; update seedReasonOptions');
+  await sql.unsafe(insert.slice(0, -1) + ` WHERE o."id" = '${orgId}';`);
+  const rows = await sql<{ id: string; kind: string; label: string }[]>`select id, kind, label from reason_options where org_id = ${orgId} order by kind, sort_order, label`;
+  const by: Record<string, { id: string; label: string }[]> = {};
+  for (const r of rows) (by[r.kind] ??= []).push({ id: r.id, label: r.label });
+  return by;
+}

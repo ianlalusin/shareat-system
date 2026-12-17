@@ -118,6 +118,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('price_list.default_set', 'settings', 'normal', 'org', 'price_lists', 'T-649'),
   def('price_list.renamed', 'settings', 'normal', 'org', 'price_lists', 'T-718'),
   def('price_list.default_rule_set', 'settings', 'normal', 'org', 'price_lists', 'T-701'),
+  def('reason_option.created', 'settings', 'normal', 'org', 'reason_options', 'T-741'),
+  def('reason_option.updated', 'settings', 'normal', 'org', 'reason_options', 'T-741'),
   def('item.imported', 'stock', 'normal', 'org', 'items', 'T-502'),
   def('expense_subcategory.created', 'settings', 'normal', 'org', 'expense_subcategories', 'T-502'),
   def('expense_subcategory.renamed', 'settings', 'normal', 'org', 'expense_subcategories', 'T-502'),

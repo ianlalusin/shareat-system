@@ -33,7 +33,7 @@ import { redeemVoucherAction } from '../vouchers/actions';
 import { applyLoyaltyCodeAction, findLoyaltyMembersAction, linkLoyaltyCardAction, readLoyaltyBillAction, removeLoyaltyCardAction, removeLoyaltyRewardAction } from '../loyalty/actions';
 import { ApprovalQueue, type ChangeRequestRow } from './ApprovalQueue';
 import { PhoneRequests } from './PhoneRequests';
-import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, HEADS_MAX, HEADS_MIN, HEADS_UNLOCK_OFFLINE, HEADS_CORRECT_OFFLINE } from './payloads';
+import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, HEADS_MAX, HEADS_MIN, HEADS_UNLOCK_OFFLINE, HEADS_CORRECT_OFFLINE, reasonsOf } from './payloads';
 import { projectOrders, type GhostLine, type ServerStand, type SessionBody } from './project';
 import { droppedEvents, SETTLE_MAX_MS, stillSettling, type Settling } from './settle';
 import { depositForSession, type ReservationRow } from '../_reservations/logic';
@@ -379,6 +379,7 @@ export function Orders() {
       {unlocking && pos.storeId ? (
         <UnlockHeadsDialog
           label={unlocking.label}
+          reasons={reasonsOf(snapshot, 'heads_unlock')}
           needsPin={pos.held?.has('approve_pos_correction') !== true}
           onClose={() => setUnlocking(null)}
           onConfirm={async (reason, pin) => {
@@ -442,10 +443,11 @@ export function Orders() {
         />
       ) : null}
       {tableCode && storeId ? <TableCodeDialog storeId={storeId} sessionId={tableCode.sessionId} label={tableCode.label} online={pos.online} layout={deviceLayout} onClose={() => setTableCode(null)} /> : null}
-      {voiding ? <VoidStandDialog label={voiding.label} onClose={() => setVoiding(null)} onConfirm={(reason) => confirmVoid(voiding, reason)} /> : null}
+      {voiding ? <VoidStandDialog label={voiding.label} reasons={reasonsOf(snapshot, 'table_void')} onClose={() => setVoiding(null)} onConfirm={(reason) => confirmVoid(voiding, reason)} /> : null}
       {cancelling ? (
         <CancelLineDialog
           lineName={cancelling.name}
+          reasons={reasonsOf(snapshot, 'line_cancel')}
           onClose={() => setCancelling(null)}
           approvalMode={approvalMode}
           onConfirm={async (reason, pin) => {

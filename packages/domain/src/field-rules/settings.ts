@@ -164,3 +164,9 @@ export const SETTINGS_BUSINESS_RULE_RULES = defineFieldRules('settings.setBusine
 export const LICENSEE_FEE_VOID_RULES = defineFieldRules('licensees.voidFee', {
   reason: { label: 'The reason', kind: 'text', min: 8 },
 });
+
+/** /settings/reasons (T-741 S3): a reason's words (1-80) and its place in the list (0-999). The same set the form shows live and `createReasonOption` / `updateReasonOption` judge. */
+export const SETTINGS_REASON_RULES = defineFieldRules('settings.reasonOption', {
+  label: { label: 'The reason', kind: 'text', plainText: true, max: 80, requires: 'A reason needs words, up to 80 characters.' },
+  sortOrder: { label: 'The order', kind: 'number', integer: true, min: 0, max: 999, requires: 'Order must be a whole number from 0 to 999.' },
+});

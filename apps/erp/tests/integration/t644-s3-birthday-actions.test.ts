@@ -30,7 +30,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { parkWalkIn } from '../../../../packages/domain/src/lobby/staff';
-import { asOrg, closeAll, fixture, sql, uuid, type Fx } from '../../../../packages/domain/tests/integration/_fixtures/t525-pos';
+import { asOrg, closeAll, fixture, seedReasonOptions, sql, uuid, type Fx } from '../../../../packages/domain/tests/integration/_fixtures/t525-pos';
 
 afterAll(closeAll);
 afterEach(() => {
@@ -174,10 +174,12 @@ describe('acceptBirthdayAction', () => {
 });
 
 describe('declineBirthdayAction', () => {
-  it('one of the three fixed reasons declines: the row is declined with that reason and one audit row is written [kills: a decline that answers ok without writing]', async () => {
+  it('one of the company birthday_decline reasons declines (sent by reasonId): the row is declined with that reason and one audit row is written [kills: a decline that answers ok without writing]', async () => {
     const f = await fixture();
+    const rs = await seedReasonOptions(f.orgId);
+    const busy = rs.birthday_decline![0]!.id; // 'Too busy right now'
     const id = await request(f, f.storeId);
-    const r = await call('declineBirthdayAction', f.counter, { requestId: id, reason: 'Too busy right now' }, f.pairingToken);
+    const r = await call('declineBirthdayAction', f.counter, { requestId: id, reasonId: busy }, f.pairingToken);
     expect(r).toEqual({ ok: true });
     expect(await rowOf(id)).toMatchObject({ status: 'declined', decline_reason: 'Too busy right now' });
     expect(await auditCount(id, 'lobby.birthday_decline')).toBe(1);
@@ -185,10 +187,13 @@ describe('declineBirthdayAction', () => {
 
   it('a reason typed by hand is refused with a sentence before the database is touched, blank too [kills: a free-text decline reason reaching the database]', async () => {
     const f = await fixture();
+    const rs = await seedReasonOptions(f.orgId);
+    const busy = rs.birthday_decline![0]!.id; // 'Too busy right now'
     const id = await request(f, f.storeId);
-    for (const reason of ['The kitchen is on fire', '', '   ', 'too busy right now', 'Too busy right now ']) {
-      const r = await call('declineBirthdayAction', f.counter, { requestId: id, reason }, f.pairingToken);
-      expect(r, JSON.stringify(reason)).toEqual({ ok: false, error: 'Choose a reason to decline.' });
+    await sql`update reason_options set active = false where id = ${rs.birthday_decline![2]!.id}`;
+    for (const reasonId of ['The kitchen is on fire', '', '   ', 'Too busy right now', uuid(), rs.birthday_decline![2]!.id, rs.claim_reject![0]!.id]) {
+      const r = await call('declineBirthdayAction', f.counter, { requestId: id, reasonId }, f.pairingToken);
+      expect(r, JSON.stringify(reasonId)).toEqual({ ok: false, error: 'Choose a reason to decline.' });
     }
     expect(await call('declineBirthdayAction', f.counter, { requestId: id }, f.pairingToken)).toEqual({ ok: false, error: 'Choose a reason to decline.' });
     expect(await rowOf(id)).toMatchObject({ status: 'requested', decline_reason: null });
@@ -196,9 +201,11 @@ describe('declineBirthdayAction', () => {
 
   it('no record_sale + bad reason gives the access refusal, not the reason one [kills: a preset check before authorize]', async () => {
     const f = await fixture();
+    const rs = await seedReasonOptions(f.orgId);
+    const busy = rs.birthday_decline![0]!.id; // 'Too busy right now'
     const id = await request(f, f.storeId);
-    const good = await call('declineBirthdayAction', f.kitchen, { requestId: id, reason: 'Too busy right now' }, f.pairingToken);
-    const bad = await call('declineBirthdayAction', f.kitchen, { requestId: id, reason: 'The kitchen is on fire' }, f.pairingToken);
+    const good = await call('declineBirthdayAction', f.kitchen, { requestId: id, reasonId: busy }, f.pairingToken);
+    const bad = await call('declineBirthdayAction', f.kitchen, { requestId: id, reasonId: 'The kitchen is on fire' }, f.pairingToken);
     expect(good.ok).toBe(false);
     expect(bad).toEqual(good);
     expect(bad.error).not.toBe('Choose a reason to decline.');
@@ -207,14 +214,16 @@ describe('declineBirthdayAction', () => {
 
   it('a request of ANOTHER store, a person without record_sale and a browser with no pairing are all refused and the request stays requested [kills: a decline across stores, without the capability, or without the pairing]', async () => {
     const f = await fixture();
+    const rs = await seedReasonOptions(f.orgId);
+    const busy = rs.birthday_decline![0]!.id; // 'Too busy right now'
     const other = await request(f, f.store2Id);
     const mine = await request(f, f.storeId);
-    const reason = 'Not available today';
-    const across = await call('declineBirthdayAction', f.admin, { requestId: other, reason }, f.pairingToken);
-    const ghost = await call('declineBirthdayAction', f.admin, { requestId: uuid(), reason }, f.pairingToken);
+    const reason = rs.birthday_decline![1]!.id;
+    const across = await call('declineBirthdayAction', f.admin, { requestId: other, reasonId: reason }, f.pairingToken);
+    const ghost = await call('declineBirthdayAction', f.admin, { requestId: uuid(), reasonId: reason }, f.pairingToken);
     expect(across.ok).toBe(false);
     expect(across.error).toBe(ghost.error);
-    for (const r of [await call('declineBirthdayAction', f.kitchen, { requestId: mine, reason }, f.pairingToken), await call('declineBirthdayAction', f.counter, { requestId: mine, reason }, null)]) {
+    for (const r of [await call('declineBirthdayAction', f.kitchen, { requestId: mine, reasonId: reason }, f.pairingToken), await call('declineBirthdayAction', f.counter, { requestId: mine, reasonId: reason }, null)]) {
       expect(r.ok).toBe(false);
       oneSentence(r.error);
     }

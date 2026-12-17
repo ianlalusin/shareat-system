@@ -36,6 +36,7 @@ import { useOfflineXSlip } from './use-offline-xslip';
 import { useOutageReplay } from '../_kitchen/use-outage-replay';
 import { AppSwitch } from '../../../components/shell/AppSwitch';
 import { BirthdayPrompt } from '../_lobby/BirthdayPrompt';
+import { reasonRowsOf } from '../_orders/payloads';
 import { songGutterClass } from '../_lobby/song-gutter';
 import { useLobbyPoll } from '../_lobby/use-lobby-poll';
 import { useFeedbackCount } from '../_feedback/use-feedback-count';
@@ -394,7 +395,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
         </main>
       </div>
       {/* T-644 S3: birthday-song requests, on every tab of the store tablet. The scheduler runs for anyone who holds record_sale there (an offline sign-in too); the poll and the answers need the internet and the signed-in person. */}
-      <BirthdayPrompt storeId={songShown ? storeId : null} online={state.online && !actor} />
+      <BirthdayPrompt storeId={songShown ? storeId : null} online={state.online && !actor} reasons={reasonRowsOf(sync.ordersSnapshot, 'birthday_decline')} />
       <SwitchCashierDialog open={switching} onClose={() => setSwitching(false)} onSwitched={sync.setOfflineActor} />
     </>
   );

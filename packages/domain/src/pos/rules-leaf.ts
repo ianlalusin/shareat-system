@@ -19,3 +19,29 @@ export const PARTY_SIZE_MAX_SENTENCE = `A reservation can hold at most ${PARTY_S
 
 /** The machine code on the refusal "this close would cover more than 2 days", so the Till screen keys on the code and not on the wording. */
 export const CLOSE_TOO_MANY_DAYS_CODE = 'POS_CLOSE_TOO_MANY_DAYS';
+
+/**
+ * T-741 S3 - the six company reason lists the POS offers (table `reason_options`, screen /settings/reasons). The list a reason belongs to, the title the screen shows, and which lists also
+ * take a typed "Other" (the four cancel / void / unlock lists). birthday_decline and claim_reject never take free text: a claim reject sentence is read by the diner. The database CHECK holds the same six keys.
+ */
+export const REASON_KINDS = ['line_cancel', 'table_void', 'kitchen_cancel', 'heads_unlock', 'birthday_decline', 'claim_reject'] as const;
+export type ReasonKindKey = (typeof REASON_KINDS)[number];
+export const REASON_LIST_TITLES: Record<ReasonKindKey, string> = {
+  line_cancel: 'Cancel a line',
+  table_void: 'Void a table',
+  kitchen_cancel: 'Kitchen cancel',
+  heads_unlock: 'Unlock a bill',
+  birthday_decline: 'Decline a birthday song',
+  claim_reject: 'Reject a discount claim',
+};
+/** The lists that also offer a typed "Other". "Other" is a constant here, never a stored row. */
+export const REASON_TYPED_KINDS: readonly ReasonKindKey[] = ['line_cancel', 'table_void', 'kitchen_cancel', 'heads_unlock'];
+export const REASON_OTHER = 'Other';
+/** The lists where the last active reason cannot be switched off (the cashier has no typed way out). */
+export const REASON_KEEP_ONE_KINDS: readonly ReasonKindKey[] = ['birthday_decline', 'claim_reject'];
+/** One reason as the tablet holds it in the snapshot (`body.reasons`). */
+export interface SnapshotReason {
+  id: string;
+  kind: ReasonKindKey;
+  label: string;
+}
