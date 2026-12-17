@@ -104,7 +104,7 @@ export function ClaimDialog({ claimId, onClose }: { claimId: string; onClose: (c
           ) : (
             <section aria-label="Diner" className="flex flex-col gap-2">
               <h3 className="text-sm font-semibold text-muted">Diner number at the table</h3>
-              <div className="flex flex-nowrap gap-2 overflow-x-auto pb-2 [scrollbar-width:thin]">
+              <div className="relative flex flex-nowrap gap-2 overflow-x-auto pb-2 [scrollbar-width:thin]">
                 {diners.map((n) => (
                   <button key={n} type="button" className={`${DINER} ${dinerNo === n ? 'border-ink bg-ink text-canvas' : idle}`} aria-pressed={dinerNo === n} aria-label={`Diner ${n}`} disabled={busy} onClick={() => setDinerNo(n)}>
                     {n}

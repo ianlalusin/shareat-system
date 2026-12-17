@@ -23,7 +23,7 @@ import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { ConfirmDestructive, FlashBanner, FormModal, Input, Select, DialogActions } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
-import { LIABILITY_CHARGE_RULES, LIABILITY_PAY_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
+import { LIABILITY_CHARGE_RULES, LIABILITY_PAY_RULES, LIABILITY_REVERSE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Liability — Shareat System' };
@@ -204,7 +204,7 @@ export default async function LiabilityPage({
       <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <h2 className="font-medium">Movements</h2>
         {liability.entries.length > 0 ? (
-          <div className="overflow-x-auto rounded border border-neutral-200 dark:border-neutral-800">
+          <div className="relative overflow-x-auto rounded border border-neutral-200 dark:border-neutral-800">
             <table className="w-full min-w-[680px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
@@ -237,18 +237,17 @@ export default async function LiabilityPage({
                       {e.paid === '0.00' ? '—' : peso(e.paid)}
                     </td>
                     <td className="px-4 py-2">
-                      <form action={reverseAction} className="flex items-center gap-2">
+                      <CheckedForm rules={LIABILITY_REVERSE_RULES} action={reverseAction} className="flex items-center gap-2">
                         <input type="hidden" name="liabilityId" value={liability.id} />
                         <input type="hidden" name="entryId" value={e.entryId} />
-                        <Input name="reason" placeholder="Reason…" className="w-32" />
                         <ConfirmDestructive
                           tier="admin-pin"
                           label="Reverse liability entry"
                           shortLabel="Reverse"
                           showLabel
-                          consequence="Reverses this entry; both stay on the ledger. An administrator must approve with their own PIN."
+                          consequence="Reverses this entry; both stay on the ledger. An administrator must approve with their own PIN." reason={{ rule: LIABILITY_REVERSE_RULES.reason }}
                         />
-                      </form>
+                      </CheckedForm>
                     </td>
                   </tr>
                 ))}

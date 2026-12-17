@@ -340,11 +340,9 @@ export default async function ExpenseDetailPage({
             visible, and both sides remain in the ledger. A reason is required.
           </p>
           <div className="flex gap-2">
-            <Field label={<span className="sr-only">Reason</span>} rule={EXPENSE_VOID_RULES.reason} className="flex-1">
-              <Input {...nativeAttrs(EXPENSE_VOID_RULES.reason)} placeholder="Why is this being voided?" />
-            </Field>
             <ConfirmDestructive
               tier="admin-pin"
+              reason={{ rule: EXPENSE_VOID_RULES.reason, label: "Why void it?" }}
               label="Void expense"
               consequence="Reverses this posted expense. An administrator must approve with their own PIN."
             />
@@ -366,7 +364,7 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 
 function LedgerTable({ lines }: { lines: EntryLineWithAccountCode[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+    <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
       <table className="w-full min-w-[560px] border-collapse text-sm">
         <thead>
           <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">

@@ -277,7 +277,7 @@ export default async function SalesDayDetailPage({
       {channels.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-medium">Channels</h2>
-          <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+          <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
             <table className="w-full min-w-[520px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
@@ -340,7 +340,7 @@ export default async function SalesDayDetailPage({
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
           <h2 className="font-medium">Corrections</h2>
           {corrections.length > 0 && (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[520px] border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-neutral-200 text-left dark:border-neutral-800">
@@ -527,14 +527,12 @@ export default async function SalesDayDetailPage({
             date again afterwards.
           </p>
           <div className="flex flex-wrap gap-2">
-            <Field label={<span className="sr-only">Reason</span>} rule={SALES_DAY_VOID_RULES.reason} className="min-w-[12rem] flex-1">
-              <Input {...nativeAttrs(SALES_DAY_VOID_RULES.reason)} placeholder="Why is this being withdrawn?" />
-            </Field>
             <ConfirmDestructive
               tier="confirm"
               showLabel
               label="Withdraw day"
               consequence="Takes this unverified day off the books. Nothing was posted, so nothing is reversed. A manager can enter this date again afterwards."
+              reason={{ rule: SALES_DAY_VOID_RULES.reason }}
             />
           </div>
         </CheckedForm>
@@ -549,15 +547,13 @@ export default async function SalesDayDetailPage({
             visible and both sides remain in the ledger. A reason is required.
           </p>
           <div className="flex flex-wrap gap-2">
-            <Field label={<span className="sr-only">Reason</span>} rule={SALES_DAY_VOID_RULES.reason} className="min-w-[12rem] flex-1">
-              <Input {...nativeAttrs(SALES_DAY_VOID_RULES.reason)} placeholder="Why is this being voided?" />
-            </Field>
             <ConfirmDestructive
               tier="admin-pin"
               label="Void sales day"
               shortLabel="Void"
               showLabel
               consequence="Reverses this verified day's posting. An administrator must approve with their own PIN."
+              reason={{ rule: SALES_DAY_VOID_RULES.reason }}
             />
           </div>
         </CheckedForm>
@@ -620,7 +616,7 @@ type EntryLine = Awaited<ReturnType<typeof journalRepo.findLinesForEntryWithAcco
 
 function LedgerTable({ lines }: { lines: EntryLine[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+    <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
       <table className="w-full min-w-[560px] border-collapse text-sm">
         <thead>
           <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">

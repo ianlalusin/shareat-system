@@ -155,7 +155,7 @@ function ReceiptDialog({ row, paired, storeId, tenders, canApprove, context, lay
       {shown.state === 'loading' ? <p className="p-3 text-sm text-muted">Loading the receipt…</p> : null}
       {shown.state === 'error' ? <p role="alert" className="p-3 text-base text-danger">{shown.error}</p> : null}
       {shown.state === 'ready' ? (
-        <pre aria-label="Receipt" className="overflow-x-auto whitespace-pre pb-2 pr-3 font-mono text-xs leading-tight text-ink">
+        <pre aria-label="Receipt" className="relative overflow-x-auto whitespace-pre pb-2 pr-3 font-mono text-xs leading-tight text-ink">
           {shown.lines.join('\n')}
         </pre>
       ) : null}

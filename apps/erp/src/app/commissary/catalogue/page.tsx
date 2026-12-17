@@ -191,7 +191,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
         {links.length === 0 ? (
           <p className="text-sm text-neutral-600 dark:text-neutral-400">No store is linked yet.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+          <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
             <table aria-label="Linked stores" className="w-full min-w-[480px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
@@ -267,7 +267,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
         ) : offeringsShown.length === 0 ? (
           <NoMatches q={q} clearHref={clearSearchHref('/commissary/catalogue', { commissary: commissaryStoreId, branch: sp.branch })} />
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+          <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
             <table aria-label="What this commissary offers" className="w-full min-w-[720px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
@@ -419,7 +419,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
                 No items mapped to {storeName.get(branchStoreId) ?? '—'} yet.
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+              <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
                 <table aria-label="Item map" className="w-full min-w-[720px] border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">

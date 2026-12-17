@@ -213,7 +213,7 @@ function sheetCss(margin: string, sheet: boolean): string {
 export function DocumentSheet({ page, legacyHeader, children, voided }: { page: DocPage | null; legacyHeader?: ReactNode; children: ReactNode; voided?: boolean }) {
   const margins: PageMargin = page?.margins && page.margins in PAGE_MARGINS ? page.margins : 'normal';
   return (
-    <div className="doc-print-root max-w-full overflow-x-auto bg-neutral-200 p-3 print:overflow-visible print:bg-white print:p-0 dark:bg-neutral-800">
+    <div className="doc-print-root relative max-w-full overflow-x-auto bg-neutral-200 p-3 print:overflow-visible print:bg-white print:p-0 dark:bg-neutral-800">
       <style>{sheetCss(PAGE_MARGINS[margins], true)}</style>
       <div className="doc-sheet relative">
         {voided && (

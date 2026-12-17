@@ -46,4 +46,6 @@ and one other swept page, on a throwaway _test DB.
 
 ## Slices
 - S1: ConfirmDestructive `reason` + modal (R2, R3), check-state summary (R4), /channel-settlements (R6), guard at the current count.
-- S2: the sweep (R5), guard ratchet to 0.
+- S2: the sweep (R5), guard ratchet to 0. Also (AUDIT #568 LOW): every hand-rolled `overflow-x-auto` / `overflow-auto`
+  box that holds table rows gets `relative` (or moves to the kit Table), with a guard so a new unpositioned one fails —
+  the blank-band cause is any unpositioned overflow box with sr-only (absolute) children.

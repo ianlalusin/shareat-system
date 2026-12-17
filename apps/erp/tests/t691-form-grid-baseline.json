@@ -21,31 +21,31 @@
       "hygiene": 4
     },
     "daily": {
-      "violations": 51,
+      "violations": 40,
       "hygiene": 3
     },
     "people": {
-      "violations": 38,
+      "violations": 31,
       "hygiene": 12
     },
     "inventory": {
-      "violations": 67,
+      "violations": 58,
       "hygiene": 13
     },
     "money": {
-      "violations": 77,
+      "violations": 72,
       "hygiene": 10
     },
     "trade": {
-      "violations": 32,
+      "violations": 20,
       "hygiene": 3
     },
     "setup": {
-      "violations": 61,
+      "violations": 58,
       "hygiene": 13
     },
     "shared": {
-      "violations": 18,
+      "violations": 14,
       "hygiene": 6
     }
   }

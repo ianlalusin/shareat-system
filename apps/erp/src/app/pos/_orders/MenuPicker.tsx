@@ -224,7 +224,7 @@ export function MenuPicker({ menu, packageOpen, hidePackages, heads, cart, onCha
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-4 md:flex-row">
-        <nav aria-label="Menu categories" className="flex gap-2 overflow-x-auto md:w-48 md:shrink-0 md:flex-col">
+        <nav aria-label="Menu categories" className="relative flex gap-2 overflow-x-auto md:w-48 md:shrink-0 md:flex-col">
           {catalog.map((c) => (
             <button key={c.id} type="button" data-erp-size="free" aria-pressed={c.id === active?.id} className={`${CATEGORY} ${c.id === active?.id ? 'border-ink bg-ink text-canvas' : idle}`} onClick={() => (setActiveId(c.id), setSheet(null))}>
               {c.name}

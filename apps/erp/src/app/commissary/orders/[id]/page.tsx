@@ -398,12 +398,10 @@ export default async function BranchOrderPage({
       {stage === 'dispatched' && commissarySide && !receiving && (
         <CheckedForm rules={COMMISSARY_WITHDRAW_RULES} action={withdrawOrderAction} className="flex flex-wrap items-end gap-4">
           <input type="hidden" name="orderId" value={order.id} />
-          <Field label="Void the dispatch — say why" className={`${LABEL} min-w-[14rem] flex-1`} rule={COMMISSARY_WITHDRAW_RULES.reason}>
-            <Input {...nativeAttrs(COMMISSARY_WITHDRAW_RULES.reason)} placeholder="truck never left" className="w-full" />
-          </Field>
           <ConfirmDestructive
             tier="admin-pin"
             label="Void dispatch"
+            reason={{ rule: COMMISSARY_WITHDRAW_RULES.reason, label: 'Void the dispatch, say why' }}
             consequence="Reverses the dispatch posting and puts the stock back. An administrator must approve with their own PIN."
           />
           <span className="text-xs text-neutral-500 dark:text-neutral-400">

@@ -81,10 +81,7 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
             <input type="hidden" name="storeId" value={store.id} />
             <input type="hidden" name="personId" value={sp.person ?? ''} />
             <input type="hidden" name="advanceId" value={r.advanceId} />
-            <Field label="Why void it?" rule={SALARY_ADVANCE_VOID_RULES.reason}>
-              <Input {...nativeAttrs(SALARY_ADVANCE_VOID_RULES.reason)} className="w-full" />
-            </Field>
-            <ConfirmDestructive tier="confirm" label="Void advance" consequence="This puts the cash back on the books and stops it being taken from pay. It only works while nothing has been paid back yet." />
+            <ConfirmDestructive tier="confirm" label="Void advance" shortLabel="Void" consequence="This puts the cash back on the books and stops it being taken from pay. It only works while nothing has been paid back yet." reason={{ rule: SALARY_ADVANCE_VOID_RULES.reason, label: 'Why void it?' }} />
           </CheckedForm>
         ) : null,
     },

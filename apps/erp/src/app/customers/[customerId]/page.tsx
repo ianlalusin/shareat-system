@@ -394,7 +394,7 @@ export default async function CustomerDetailPage({
           <ListRangeFields from={lp.from} to={lp.to} q={lp.q} lookupLabel="Reference no." lookupPlaceholder="Charge or payment reference" />
         </FilterRow>
         {charges.length > 0 ? (
-          <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+          <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
             <table aria-label="Charges" className="w-full min-w-[720px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
@@ -474,7 +474,7 @@ export default async function CustomerDetailPage({
             write-off is allowed and leaves the remainder outstanding. <strong>Void</strong> is a
             different act: it says the charge should never have existed, and reverses its entry.
           </p>
-          <Table label="Charges that can be written off or voided">
+          <Table dense label="Charges that can be written off or voided">
             <thead>
               <tr>
                 <Th>Charge</Th>
@@ -507,11 +507,9 @@ export default async function CustomerDetailPage({
                         className="w-full"
                       />
                     </Field>
-                    <Field label="Why is it uncollectible?" className="min-w-[14rem] flex-[2]" rule={CHARGE_WRITE_OFF_RULES.reason}>
-                      <Input {...nativeAttrs(CHARGE_WRITE_OFF_RULES.reason)} className="w-full" />
-                    </Field>
                     <ConfirmDestructive
                       tier="admin-pin"
+                      reason={{ rule: CHARGE_WRITE_OFF_RULES.reason, label: 'Why is it uncollectible?' }}
                       label="Write off as bad debt"
                       shortLabel="Write off"
                       showLabel
@@ -524,11 +522,9 @@ export default async function CustomerDetailPage({
                     <input type="hidden" name="customerId" value={customerId} />
                     <input type="hidden" name="storeId" value={storeId} />
                     <input type="hidden" name="chargeId" value={c.chargeId} />
-                    <Field label="Void this charge — why?" className="min-w-[14rem] flex-[2]" rule={CHARGE_VOID_RULES.reason}>
-                      <Input {...nativeAttrs(CHARGE_VOID_RULES.reason)} className="w-full" />
-                    </Field>
                     <ConfirmDestructive
                       tier="admin-pin"
+                      reason={{ rule: CHARGE_VOID_RULES.reason, label: 'Why void this charge?' }}
                       label="Void charge"
                       consequence="Voids this charge and reverses its entry. An administrator must approve with their own PIN."
                     />
@@ -546,7 +542,7 @@ export default async function CustomerDetailPage({
       <section className="space-y-2">
         <h2 className="font-medium">Collections</h2>
         {collections.length > 0 ? (
-          <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+          <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
             <table aria-label="Collections" className="w-full min-w-[720px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
@@ -614,15 +610,9 @@ export default async function CustomerDetailPage({
                             <input type="hidden" name="customerId" value={customerId} />
                             <input type="hidden" name="storeId" value={storeId} />
                             <input type="hidden" name="collectionId" value={c.collectionId} />
-                            <Field label={<span className="sr-only">Why is this collection being voided?</span>} rule={COLLECTION_VOID_RULES.reason}>
-                              <Input
-                                {...nativeAttrs(COLLECTION_VOID_RULES.reason)}
-                                placeholder="why?"
-                                className="w-28 text-xs"
-                              />
-                            </Field>
                             <ConfirmDestructive
                               tier="admin-pin"
+                              reason={{ rule: COLLECTION_VOID_RULES.reason, label: 'Why void this collection?' }}
                               label="Void collection"
                               consequence="Voids this collection and reverses its entry; the charges it settled open again. An administrator must approve with their own PIN."
                             />

@@ -218,7 +218,7 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
             one row here.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[56rem] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
@@ -258,15 +258,13 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
                           <input type="hidden" name="storeId" value={carry.storeId} />
                           <input type="hidden" name="from" value={carry.from} />
                           <input type="hidden" name="to" value={carry.to} />
-                          <Field label={<span className="sr-only">Reason</span>} rule={STATUTORY_DISCOUNT_VOID_RULES.voidReason}>
-                            <Input {...nativeAttrs(STATUTORY_DISCOUNT_VOID_RULES.voidReason)} placeholder="Reason" className="w-28 text-xs" />
-                          </Field>
                           <ConfirmDestructive
                             tier="admin-pin"
                             label="Void statutory discount"
                             shortLabel="Void"
                             showLabel
                             consequence="Voids this statutory discount. An administrator must approve with their own PIN."
+                            reason={{ rule: STATUTORY_DISCOUNT_VOID_RULES.voidReason }}
                           />
                         </CheckedForm>
                       )}

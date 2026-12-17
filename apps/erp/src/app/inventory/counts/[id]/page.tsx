@@ -151,7 +151,7 @@ export default async function CountSessionPage({
 
       <FlashBanner flash={sp} />
 
-      <section className="overflow-x-auto">
+      <section className="relative overflow-x-auto">
         <h2 className="font-medium">
           Count sheet
           <span className="ml-2 text-xs font-normal text-neutral-500 dark:text-neutral-400">
@@ -161,7 +161,7 @@ export default async function CountSessionPage({
         {rows.length === 0 ? (
           <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">This room currently holds no tracked stock.</p>
         ) : (
-          <div className="min-w-0 overflow-x-auto">
+          <div className="relative min-w-0 overflow-x-auto">
           <table className="mt-4 w-full min-w-[640px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">

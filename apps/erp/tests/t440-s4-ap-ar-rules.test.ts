@@ -126,6 +126,7 @@ const ROWS: Record<string, Row> = {
   'liabilities.payLiability.amount': moneyPos('The payment amount must be an amount greater than zero.'),
   'liabilities.payLiability.fromMoneyAccountId': req('Choose the account the payment comes from.'),
   'liabilities.payLiability.on': date('The payment date'),
+  'liabilities.reverseEntry.reason': { ok: 'Wrong entry', bad: [['  ', 'The reason is required.']], blank: 'The reason is required.' },
   // ---- loans
   'loans.createLoan.name': reqMax('The loan name', 120),
   'loans.createLoan.lenderName': reqMax('The lender', 120),

@@ -292,7 +292,7 @@ function ClosedShift({
 
 function CountTable({ counts }: { counts: TillCountRow[] }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[34rem] text-sm">
         <thead>
           <tr className="text-left text-xs uppercase tracking-wide text-neutral-500">

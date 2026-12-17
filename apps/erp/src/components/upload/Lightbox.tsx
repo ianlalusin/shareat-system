@@ -80,7 +80,7 @@ export function Lightbox({
             </button>
           </div>
           {src && kind === 'image' && (
-            <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
+            <div className="relative min-h-0 flex-1 overflow-auto overscroll-contain">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={src} alt={label} className="block mx-auto h-auto w-auto max-w-full max-h-[calc(95dvh-5.5rem)] object-contain" />
             </div>

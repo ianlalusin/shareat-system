@@ -291,16 +291,10 @@ export default async function UserAccessPage({
                           >
                             <input type="hidden" name="personId" value={personId} />
                             <input type="hidden" name="credentialId" value={c.id} />
-                            <Field label="Reason to unlink" rule={ADMIN_UNLINK_RULES.reason} className="flex-1">
-                              <Input
-                                {...nativeAttrs(ADMIN_UNLINK_RULES.reason)}
-                                placeholder="Reason to unlink"
-                                className="w-full"
-                              />
-                            </Field>
                             <ConfirmDestructive
                               tier="retype"
                               label="Unlink sign-in"
+                              reason={{ rule: ADMIN_UNLINK_RULES.reason, label: 'Reason to unlink' }}
                               consequence="Unlinks this sign-in account and signs the person out of every live session."
                               expectedName={person.displayName}
                             />

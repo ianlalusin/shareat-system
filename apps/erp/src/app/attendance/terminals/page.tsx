@@ -7,9 +7,9 @@ import { RepairButton } from './RepairButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { ConfirmDestructive, Field, FlashBanner, Input } from '@/components/ui';
+import { ConfirmDestructive, FlashBanner } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
-import { ATTENDANCE_TERMINAL_REVOKE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { ATTENDANCE_TERMINAL_REVOKE_RULES } from '@shareat/domain/field-rules';
 
 export const metadata = { title: 'Clock terminals — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -107,7 +107,7 @@ export default async function TerminalsPage({
             No terminal is set up here yet.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-surface-border">
+          <div className="relative overflow-x-auto rounded-lg border border-surface-border">
             <table aria-label="Terminals" className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-surface-border bg-canvas text-left">
@@ -144,12 +144,10 @@ export default async function TerminalsPage({
                           <CheckedForm rules={ATTENDANCE_TERMINAL_REVOKE_RULES} action={revokeTerminalAction} className="flex flex-wrap items-center gap-2">
                             <input type="hidden" name="terminalId" value={t.id} />
                             <input type="hidden" name="storeId" value={storeId} />
-                            <Field label="Reason to revoke" rule={ATTENDANCE_TERMINAL_REVOKE_RULES.reason}>
-                              <Input {...nativeAttrs(ATTENDANCE_TERMINAL_REVOKE_RULES.reason)} placeholder="Reason to revoke" />
-                            </Field>
                             <ConfirmDestructive
                               tier="retype"
                               label="Revoke terminal"
+                              reason={{ rule: ATTENDANCE_TERMINAL_REVOKE_RULES.reason, label: 'Reason to revoke' }}
                               consequence="Revokes this terminal. It can no longer punch, and it cannot be revived."
                               expectedName={t.label}
                             />

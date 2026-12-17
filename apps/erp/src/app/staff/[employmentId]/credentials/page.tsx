@@ -127,14 +127,12 @@ export default async function CredentialsPage({
                 <CheckedForm rules={STAFF_CREDENTIAL_REVOKE_RULES} action={revokeCredentialAction} className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:min-w-64 sm:flex-1 sm:justify-end">
                   <input type="hidden" name="credentialId" value={c.id} />
                   <input type="hidden" name="employmentId" value={employmentId} />
-                  <Field label="Reason to revoke" rule={STAFF_CREDENTIAL_REVOKE_RULES.reason} className="w-full sm:w-auto sm:min-w-48 sm:flex-1">
-                    <Input {...nativeAttrs(STAFF_CREDENTIAL_REVOKE_RULES.reason)} placeholder="Reason to revoke" className="w-full" />
-                  </Field>
                   <ConfirmDestructive
                     tier="retype"
                     label="Revoke credential"
                     consequence="Revokes this credential."
                     expectedName={personName ?? ''}
+                    reason={{ rule: STAFF_CREDENTIAL_REVOKE_RULES.reason, label: 'Reason to revoke' }}
                   />
                 </CheckedForm>
               </li>

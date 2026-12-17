@@ -346,7 +346,7 @@ return (
       {existingLines.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-medium">Lines</h2>
-          <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+          <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
             <table aria-label="Invoice lines" className="w-full min-w-[560px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
@@ -532,9 +532,6 @@ return (
                               The payment is reversed, not deleted, and the bills it paid are owed again.
                               {p.otherBills.length > 0 && ` This also re-opens ${p.otherBills.map(billName).join(', ')}.`}
                             </p>
-                            <Field label="Reason" rule={PAYMENT_VOID_RULES.reason}>
-                              <Input {...nativeAttrs(PAYMENT_VOID_RULES.reason)} className="w-full" />
-                            </Field>
                             {!p.periodOpen && (
                               <Field
                                 label="Reversal date"
@@ -548,6 +545,7 @@ return (
                             <ConfirmDestructive
                               tier="admin-pin"
                               label="Void payment"
+                              reason={{ rule: PAYMENT_VOID_RULES.reason }}
                               consequence="Reverses this payment, and the bills it paid are owed again. An administrator must approve with their own PIN."
                             />
                           </CheckedForm>
@@ -633,12 +631,10 @@ return (
       {invoice.status !== 'voided' && (
         <CheckedForm rules={INVOICE_VOID_RULES} action={voidInvoiceAction} quietSummary className="flex flex-wrap items-end gap-4 rounded-lg border border-danger p-4 text-sm gap-y-2">
           <input type="hidden" name="invoiceId" value={invoice.id} />
-          <Field label="Void reason" rule={INVOICE_VOID_RULES.reason}>
-            <Input {...nativeAttrs(INVOICE_VOID_RULES.reason)} className="w-full" />
-          </Field>
           <ConfirmDestructive
             tier="admin-pin"
             label="Void invoice"
+            reason={{ rule: INVOICE_VOID_RULES.reason, label: 'Void reason' }}
             consequence="Voids this invoice and reverses every linked expense. An administrator must approve with their own PIN."
           />
         </CheckedForm>

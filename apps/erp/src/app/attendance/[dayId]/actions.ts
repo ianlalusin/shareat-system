@@ -22,7 +22,8 @@
  * `recordAdjustment` after `authorize()` (T-360 / DEF-488).
  */
 import { redirectWithFlash } from '@/lib/flash';
-import { recordAdjustment } from '@shareat/domain';
+import { assertFieldRules, recordAdjustment } from '@shareat/domain';
+import { ATTENDANCE_DAY_VOID_RULES } from '@shareat/domain/field-rules';
 import { requireSession } from '../../../lib/session';
 import { withOrgPrincipal } from '../lib';
 import { errorMessage } from '@/lib/constraint-messages';
@@ -154,6 +155,7 @@ export async function voidDayAction(formData: FormData): Promise<void> {
   try {
     const { actor } = await requireSession();
     const target = await loadDestructiveTarget(actor, 'attendance_day', dayId, ['manage_attendance']);
+    assertFieldRules(ATTENDANCE_DAY_VOID_RULES, formData);
     storeOfDay = target.storeId;
     approval = await verifyAdminApproval(null, { actor, storeId: target.storeId, pin: str(formData, 'adminPin'), capability: 'manage_attendance' });
   } catch (err) {

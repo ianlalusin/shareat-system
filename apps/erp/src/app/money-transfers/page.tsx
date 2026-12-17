@@ -11,9 +11,9 @@ import { listAccountBalances, listSettlementPairs, listStores, listTransfersPage
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Badge, Banner, ConfirmDestructive, Field, FlashBanner, Input, FormModal, NumTd, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, FlashBanner, FormModal, NumTd, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
-import { TRANSFER_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { TRANSFER_VOID_RULES } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
 import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox } from '@/components/SearchBox';
@@ -325,8 +325,8 @@ export default async function MoneyTransfersPage({
           {transfers.total === 0 ? (
             <NoMatches q={q} clearHref={clearSearchHref('/money-transfers', {})} />
           ) : (
-          <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-            <table className="w-full min-w-[820px] border-collapse text-sm">
+          <div className="relative overflow-x-auto border border-neutral-200 dark:border-neutral-800">
+            <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
                   <th className="px-4 py-2 font-medium">Date</th>
@@ -383,17 +383,14 @@ export default async function MoneyTransfersPage({
                       {t.status === 'posted' && !t.inRemittance && (
                         <CheckedForm rules={TRANSFER_VOID_RULES} action={voidMoneyTransferAction} className="flex justify-end gap-1">
                           <input type="hidden" name="moneyTransferId" value={t.id} />
-                          {/* A reversal without a reason is a gap, so the reason is part of the
-                              same control rather than a confirmation step that can be skipped. */}
-                          <Field label={<span className="sr-only">Reason</span>} rule={TRANSFER_VOID_RULES.reason}>
-                            <Input {...nativeAttrs(TRANSFER_VOID_RULES.reason)} placeholder="Reason…" className="w-28" />
-                          </Field>
+                          {/* T-740: a reversal without a reason is a gap, so the reason is asked inside the confirm modal. */}
                           <ConfirmDestructive
                             tier="admin-pin"
                             label="Reverse money transfer"
                             shortLabel="Reverse"
                             showLabel
                             consequence="Reverses this money transfer. An administrator must approve with their own PIN."
+                            reason={{ rule: TRANSFER_VOID_RULES.reason }}
                           />
                         </CheckedForm>
                       )}

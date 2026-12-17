@@ -61,7 +61,7 @@ describe('whole-row tap target — T-258 / DEF-244', () => {
   });
 
   it('the void button is the T-412 ConfirmDestructive (DEF-654), no longer a bare ACTION_LINK button', () => {
-    expect(content).toMatch(/<ConfirmDestructive\s+tier="admin-pin"\s+label="Void collection"/);
+    expect(content).toMatch(/<ConfirmDestructive\s+tier="admin-pin"\s+reason=\{\{[^}]*\}\}\s+label="Void collection"/);
     expect(content).not.toMatch(/<button type="submit" className="underline underline-offset-2">/);
   });
 });

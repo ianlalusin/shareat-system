@@ -55,7 +55,7 @@ export function PlatformAgingSection({
       {rows.length === 0 ? (
         <p className="text-sm text-neutral-500">No platform money is owed.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+        <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
           <table className="w-full min-w-[760px] border-collapse text-sm">
             <thead>
               <tr className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-neutral-500 dark:bg-neutral-900">

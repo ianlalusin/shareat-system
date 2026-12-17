@@ -11,10 +11,10 @@ import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, ConfirmDestructive, DataTable, Field, FlashBanner, FormModal, Input, RowActions, Tabs } from '@/components/ui';
+import { Badge, ConfirmDestructive, DataTable, FlashBanner, FormModal, RowActions, Tabs } from '@/components/ui';
 import { LinkRowBar, pickTab } from '../ui';
 import { CheckedForm } from '@/components/forms';
-import { INVENTORY_TRANSFER_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { INVENTORY_TRANSFER_VOID_RULES } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -183,12 +183,10 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                             <input type="hidden" name="transferId" value={t.id} />
                             <input type="hidden" name="storeId" value={storeId} />
                             <input type="hidden" name="tab" value={tab} />
-                            <Field label="Void reason" rule={INVENTORY_TRANSFER_VOID_RULES.reason}>
-                              <Input {...nativeAttrs(INVENTORY_TRANSFER_VOID_RULES.reason)} placeholder="void reason" className="w-full" />
-                            </Field>
                             <ConfirmDestructive
                               tier="admin-pin"
                               label="Void transfer"
+                              reason={{ rule: INVENTORY_TRANSFER_VOID_RULES.reason, label: 'Void reason' }}
                               consequence="Reverses this stock transfer. An administrator must approve with their own PIN."
                             />
                           </CheckedForm>

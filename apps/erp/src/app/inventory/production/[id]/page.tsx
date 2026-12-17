@@ -164,11 +164,9 @@ export default async function ProductionRecordPage({
         {record.status === 'posted' && (
           <CheckedForm rules={INVENTORY_PRODUCTION_VOID_RULES} action={voidProductionAction} className="flex flex-wrap items-end gap-2 gap-y-2">
             <input type="hidden" name="recordId" value={record.id} />
-            <Field label={<span className="text-neutral-600 dark:text-neutral-400">Void reason</span>} className="text-sm" rule={INVENTORY_PRODUCTION_VOID_RULES.reason}>
-              <Input {...nativeAttrs(INVENTORY_PRODUCTION_VOID_RULES.reason)} />
-            </Field>
             <ConfirmDestructive
               tier="admin-pin"
+              reason={{ rule: INVENTORY_PRODUCTION_VOID_RULES.reason, label: "Void reason" }}
               label="Void production"
               consequence="Reverses this production record and restores the stock. An administrator must approve with their own PIN."
             />
@@ -189,7 +187,7 @@ function LineTable({
 }) {
   if (lines.length === 0) return <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">None.</p>;
   return (
-    <div className="mt-2 overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+    <div className="relative mt-2 overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">

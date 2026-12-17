@@ -6,7 +6,8 @@
  * Both take the actor from the session and hand the form's figures to the domain, which authorizes `remit_statutory`, judges
  * every figure and writes. Nothing is written here. A refusal comes back as the domain's own sentence on the form's page.
  */
-import { recordStatutoryPayment, voidStatutoryPayment } from '@shareat/domain';
+import { assertFieldRules, recordStatutoryPayment, voidStatutoryPayment } from '@shareat/domain';
+import { PAYROLL_VOID_RULES } from '@shareat/domain/field-rules';
 import { withOrgPrincipal, isAgency, agencyLabel } from './lib';
 import { requireActor } from '../../../lib/session';
 import { errorMessage } from '../../../lib/constraint-messages';
@@ -100,6 +101,7 @@ export async function voidStatutoryPaymentAction(formData: FormData): Promise<vo
     // T-412 Tier P: an administrator's PIN, verified on the server before the domain call. The payment spans stores, so the approval
     // is the organisation's own (the record has no store of its own).
     const target = await loadDestructiveTarget(actor, 'statutory_payment', paymentId, ['remit_statutory']);
+    assertFieldRules(PAYROLL_VOID_RULES, formData);
     const approval = await verifyAdminApproval(null, { actor, storeId: target.storeId, pin: str(formData, 'adminPin'), capability: 'remit_statutory' });
     id = await withOrgPrincipal(actor.orgId, async (tx) => {
       const voided = await voidStatutoryPayment(tx, actor, { paymentId, reason: str(formData, 'reason'), ...(on ? { on } : {}) });

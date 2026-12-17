@@ -7,6 +7,8 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { Badge, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, Select, type DataColumn } from '@/components/ui';
+import { CheckedForm } from '@/components/forms';
+import { LICENSEE_FEE_VOID_RULES } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
 import { withActorPrincipal } from '../expenses/lib';
 import { prepareFeeAction, setBillingDayAction, setRateAction, voidFeeAction } from './actions';
@@ -95,13 +97,10 @@ export default async function LicenseesPage({ searchParams }: { searchParams: Pr
             searchable: false,
             cell: (r) =>
               r.status === 'draft' ? (
-                <form action={voidFeeAction} className="space-y-2">
+                <CheckedForm rules={LICENSEE_FEE_VOID_RULES} action={voidFeeAction} className="space-y-2">
                   <input type="hidden" name="invoiceId" value={r.id} />
-                  <Field label="Why void it?">
-                    <Input name="reason" className="w-full" />
-                  </Field>
-                  <ConfirmDestructive tier="confirm" label="Void draft" consequence="This voids the draft. That month can then be prepared again." />
-                </form>
+                  <ConfirmDestructive tier="confirm" label="Void draft" consequence="This voids the draft. That month can then be prepared again." reason={{ rule: LICENSEE_FEE_VOID_RULES.reason }} />
+                </CheckedForm>
               ) : (
                 r.voidReason
               ),

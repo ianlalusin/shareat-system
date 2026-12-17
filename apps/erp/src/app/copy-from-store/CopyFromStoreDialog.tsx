@@ -99,7 +99,7 @@ export function CopyFromStoreDialog({ kind, currentStoreId, stores }: { kind: Co
                   {p.lines.length > 0 && (
                     <details>
                       <summary className="inline-flex min-h-6 cursor-pointer items-center underline underline-offset-2">See the list</summary>
-                      <ul className="mt-1 max-h-60 space-y-1 overflow-auto">
+                      <ul className="relative mt-1 max-h-60 space-y-1 overflow-auto">
                         {p.lines.map((l, i) => (
                           <li key={i}>
                             <span className="font-medium">{MARK[l.status]}</span> {l.what}

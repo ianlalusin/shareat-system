@@ -64,7 +64,7 @@ export function AddItemsHost({ categories, items, tab, store, children }: { cate
               <input key={id} type="hidden" name="itemId" value={id} />
             ))}
             <Input type="search" aria-label="Search items" placeholder="Search items" value={q} onChange={(e) => setQ(e.target.value)} />
-            <ul aria-label="Items to move" className="max-h-80 divide-y divide-surface-border overflow-auto">
+            <ul aria-label="Items to move" className="relative max-h-80 divide-y divide-surface-border overflow-auto">
               {shown.map((i) => (
                 <li key={i.id}>
                   <Checkbox

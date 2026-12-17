@@ -286,7 +286,7 @@ export default async function OwnerPage({
         )}
 
         {owner.closes.length > 0 && (
-          <div className="overflow-x-auto rounded border border-neutral-200 dark:border-neutral-800">
+          <div className="relative overflow-x-auto rounded border border-neutral-200 dark:border-neutral-800">
             <table className="w-full min-w-[560px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">

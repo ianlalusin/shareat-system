@@ -4,7 +4,9 @@
  * Server actions for `/licensees`. T-693. The gates and every refusal sentence live in the domain (`setLicenceRate` and friends); an action only reads the form, calls once inside one
  * transaction and redirects AFTER its `try`.
  */
-import { prepareLicenceFee, setLicenceBillingDay, setLicenceRate, voidLicenceFeeDraft } from '@shareat/domain';
+import { authorize } from '@shareat/auth';
+import { assertFieldRules, prepareLicenceFee, setLicenceBillingDay, setLicenceRate, voidLicenceFeeDraft } from '@shareat/domain';
+import { LICENSEE_FEE_VOID_RULES } from '@shareat/domain/field-rules';
 import { revalidatePath } from 'next/cache';
 import { requireActor } from '../../lib/session';
 import { errorMessage } from '../../lib/constraint-messages';
@@ -58,7 +60,11 @@ export async function prepareFeeAction(fd: FormData): Promise<void> {
 export async function voidFeeAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PAGE);
   try {
-    await withActorPrincipal(actor.orgId, actor.personId, (tx) => voidLicenceFeeDraft(tx, actor, { invoiceId: str(fd, 'invoiceId'), reason: str(fd, 'reason') }));
+    await withActorPrincipal(actor.orgId, actor.personId, async (tx) => {
+      await authorize(tx, actor, 'manage_licensee_agreements');
+      assertFieldRules(LICENSEE_FEE_VOID_RULES, fd);
+      await voidLicenceFeeDraft(tx, actor, { invoiceId: str(fd, 'invoiceId'), reason: str(fd, 'reason') });
+    });
   } catch (err) {
     return await redirectWithFlash(PAGE, {}, { error: errorMessage(err) });
   }

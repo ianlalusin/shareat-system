@@ -134,10 +134,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           <p className="text-sm text-muted">Use this when it was issued by mistake. It stays in the register marked void, and its print says VOID. It cannot be changed or signed afterwards.</p>
           <CheckedForm rules={DOCUMENT_REASON_RULES} action={voidDocumentAction} className="space-y-4 text-sm">
             <input type="hidden" name="documentId" value={doc.id} />
-            <Field label="Why is it void?" span="full" hint="At most 500 characters." rule={DOCUMENT_REASON_RULES.reason}>
-              <Textarea {...nativeAttrs(DOCUMENT_REASON_RULES.reason)} rows={2} defaultValue="" className="w-full" />
-            </Field>
-            <ConfirmDestructive tier="retype" label="Void document" consequence={`${doc.number} will be marked void everywhere. This cannot be undone.`} expectedName={doc.number} />
+            <ConfirmDestructive tier="retype" label="Void document" reason={{ rule: DOCUMENT_REASON_RULES.reason, label: "Why is it void?" }} consequence={`${doc.number} will be marked void everywhere. This cannot be undone.`} expectedName={doc.number} />
           </CheckedForm>
         </section>
       )}

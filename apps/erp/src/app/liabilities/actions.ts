@@ -6,6 +6,7 @@
  * ⛔ The gates live in the services, not here. A gate in a server action protects one caller.
  */
 import {
+  assertFieldRules,
   chargeLiability,
   createLiability,
   payLiability,
@@ -13,6 +14,7 @@ import {
   reverseLiabilityEntry,
 } from '@shareat/domain';
 import type { LiabilityCategory } from '@shareat/db/schema';
+import { LIABILITY_REVERSE_RULES } from '@shareat/domain/field-rules';
 import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
 import { errorMessage } from '@/lib/constraint-messages';
@@ -105,9 +107,9 @@ export async function reverseAction(formData: FormData): Promise<void> {
   const id = str(formData, 'liabilityId');
   try {
     const reason = str(formData, 'reason');
-    if (!reason) throw new Error('Say why this is being reversed.');
     // T-412 Tier P: an administrator's PIN, verified on the server against the RECORD's store.
     const target = await loadDestructiveTarget(actor, 'liability', id, ['approve_expense']);
+    assertFieldRules(LIABILITY_REVERSE_RULES, formData);
     const approval = await verifyAdminApproval(null, { actor, storeId: target.storeId, pin: str(formData, 'adminPin'), capability: 'approve_expense' });
     const entryId = str(formData, 'entryId');
     await withOrgPrincipal(actor.orgId, async (tx) => {

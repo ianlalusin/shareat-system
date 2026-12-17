@@ -10,9 +10,9 @@ import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
-import { ConfirmDestructive, Field, FlashBanner, Input, LinkRow, RowLink, statusLabel } from '@/components/ui';
+import { ConfirmDestructive, FlashBanner, Input, LinkRow, RowLink, statusLabel } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
-import { INVENTORY_USAGE_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { INVENTORY_USAGE_VOID_RULES } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Usage record — Shareat System' };
@@ -70,7 +70,7 @@ export default async function UsageRecordPage({
 
       <FlashBanner flash={sp} />
 
-      <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+      <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
         <table className="w-full min-w-[480px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
@@ -148,12 +148,10 @@ export default async function UsageRecordPage({
       {canVoid && (
         <CheckedForm rules={INVENTORY_USAGE_VOID_RULES} action={voidUsageAction} className="flex flex-wrap items-end gap-4">
           <input type="hidden" name="recordId" value={record.id} />
-          <Field label="Void — say why" className="flex min-w-0 grow flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400" rule={INVENTORY_USAGE_VOID_RULES.reason}>
-            <Input {...nativeAttrs(INVENTORY_USAGE_VOID_RULES.reason)} placeholder="reason" className="w-full" />
-          </Field>
           <ConfirmDestructive
             tier="admin-pin"
             label="Void usage"
+            reason={{ rule: INVENTORY_USAGE_VOID_RULES.reason, label: 'Void reason' }}
             consequence="Reverses this usage record and restores the stock. An administrator must approve with their own PIN."
           />
           <span className="max-w-xs text-xs text-neutral-500 dark:text-neutral-400">
