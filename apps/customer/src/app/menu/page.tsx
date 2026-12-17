@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Utensils } from 'lucide-react';
 import { RequireSession } from '@/components/app-shell';
 import { CallStaffButton } from '@/components/call-staff';
+import { CartView } from '@/components/cart-view';
 import { PromoBannerCard } from '@/components/promo-banner';
 import { Button, EmptyState, SkeletonRows, Stepper, Strip } from '@/components/ui';
 import { useCart, useRefillWaitUntil } from '@/data/provider';
@@ -47,7 +48,8 @@ function MenuScreen() {
   const summary = cartSummary(cart.lines, byId);
 
   return (
-    <div>
+    <div className="md:grid md:grid-cols-[minmax(0,1fr)_300px] md:gap-4">
+      <div className="min-w-0">
       <PromoBannerCard />
       {menu.error && menu.value === null ? (
         <Strip tone="bad" className="mt-4">
@@ -158,7 +160,7 @@ function MenuScreen() {
       ) : null}
 
       {summary.count > 0 ? (
-        <div className="fixed inset-x-0 bottom-16 z-20 pb-[env(safe-area-inset-bottom)]">
+        <div className="fixed inset-x-0 bottom-16 md:hidden z-20 pb-[env(safe-area-inset-bottom)]">
           <div className="mx-auto max-w-md px-2 md:max-w-2xl">
             <div key={summary.count} className={`${MOTION.bump} flex min-h-14 items-center justify-between gap-4 rounded-full bg-foreground py-2 pl-4 pr-2 text-background`}>
               <div className="leading-tight">
@@ -174,6 +176,13 @@ function MenuScreen() {
           </div>
         </div>
       ) : null}
+
+      </div>
+      <aside aria-label="Your order" className="hidden border-l border-border md:block">
+        <div className="sticky top-0">
+          <CartView panel />
+        </div>
+      </aside>
 
       {sheet ? (
         <ItemSheet

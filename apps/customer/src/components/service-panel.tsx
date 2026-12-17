@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BellRing, Flame } from 'lucide-react';
 import { Button, Card, ErrorLine } from '@/components/ui';
 import { useCustomerData, useSession } from '@/data/provider';
@@ -33,7 +34,7 @@ export function serviceLine(r: ServiceRequest): string {
 
 type Sheet = 'call' | 'griller' | null;
 
-export function ServicePanel({ presetReason }: { presetReason?: CallReason }) {
+export function ServicePanel({ presetReason, onRequested }: { presetReason?: CallReason; onRequested?: () => void }) {
   const data = useCustomerData();
   const { session } = useSession();
   const live = useLive<ServiceState>((d, id) => d.getServiceState(id));
@@ -56,6 +57,8 @@ export function ServicePanel({ presetReason }: { presetReason?: CallReason }) {
     if (!r.ok) return setError(r.reason);
     requestIds.current.call = null;
     setSheet(null);
+    // The Bill screen says "Bill requested" itself (T-738 rule 10), so a bill request leaves no staff wording here.
+    if (reason === 'bill_out') return onRequested?.();
     setNote(r.value.alreadyCalled ? STAFF_CALLED : 'Staff has been called. They will come to your table.');
   }
 
@@ -73,7 +76,7 @@ export function ServicePanel({ presetReason }: { presetReason?: CallReason }) {
   }
 
   const callOpen = state?.callOpen === true;
-  const recent = (state?.requests ?? []).slice(0, 3);
+  const recent = (state?.requests ?? []).filter((r) => !(presetReason === 'bill_out' && r.reason === 'bill_out')).slice(0, 3);
 
   return (
     <div className="mb-4">
@@ -121,7 +124,8 @@ export function ServicePanel({ presetReason }: { presetReason?: CallReason }) {
         </ul>
       ) : null}
 
-      {sheet === 'call' ? (
+      {/* The sheets go to <body>: inside <main> (an animated, stacked layer) they would sit under the bottom tabs and hide their own buttons. */}
+      {sheet === 'call' ? createPortal(
         <div className="motion-backdrop fixed inset-0 z-30 flex items-end bg-black/40" role="dialog" aria-modal="true" aria-label="Call staff">
           <div className="motion-sheet w-full rounded-t-lg border border-border bg-card p-2 text-card-foreground">
             <p className="px-2 py-2 text-base font-semibold">What do you need?</p>
@@ -147,10 +151,11 @@ export function ServicePanel({ presetReason }: { presetReason?: CallReason }) {
               </Button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
 
-      {sheet === 'griller' && state?.griller ? (
+      {sheet === 'griller' && state?.griller ? createPortal(
         <div className="motion-backdrop fixed inset-0 z-30 flex items-end bg-black/40" role="dialog" aria-modal="true" aria-label="Add griller">
           <div className="motion-sheet w-full rounded-t-lg border border-border bg-card p-2 text-card-foreground">
             <Card className="border-0 shadow-none">
@@ -171,7 +176,8 @@ export function ServicePanel({ presetReason }: { presetReason?: CallReason }) {
               </div>
             </Card>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </div>
   );
