@@ -63,7 +63,8 @@ async function serverSentence(res: Response): Promise<string> {
   try {
     const j = (await res.json()) as { error?: unknown };
     return typeof j?.error === 'string' ? ` - ${j.error.slice(0, 160)}` : '';
-  } catch {
+  } catch (err) {
+    console.error('[pos snapshot] the error body was not readable', err);
     return '';
   }
 }

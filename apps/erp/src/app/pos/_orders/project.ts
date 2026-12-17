@@ -6,6 +6,7 @@
 import type { ProjectedStoreMenu, StoreMenuV2 } from '@shareat/domain';
 import type { PosEvent, PosEventResult } from '@/lib/pos-device';
 import { standLabel } from '@shareat/domain/pos/stand-label';
+import { stripUppercaseCode } from '@/lib/refusal-text';
 import { offlineFor } from '../_shell/status-pill';
 import { asStoreMenu, pendingPrice, storeAnswer, whenOf } from './menu-filter';
 
@@ -352,7 +353,35 @@ export function tileClock(openedAtDevice: string, nowMs: number, warnMinutes: nu
   return { minutes, label: offlineFor(ms), warn: warnMinutes !== null && minutes > warnMinutes };
 }
 
-/** One sentence per QUARANTINED result, naming the stand. `view` is the one computed while the events were still in the outbox. */
+/** C-04: what a refused event was, in a word, so the notice says WHAT was refused and not just "a change". */
+const REFUSED_KIND_NOUN: Record<string, string> = {
+  'sale.completed': 'sale',
+  'stand.opened': 'table opening',
+  'lines.added': 'order',
+  'heads.set': 'head count',
+  'refill.requested': 'refill',
+  'line.cancelled': 'cancelled item',
+  'discount.added': 'discount',
+  'discount.removed': 'discount removal',
+  'discount.applied_to_all': 'discount',
+  'charge.added': 'charge',
+  'charge.removed': 'charge removal',
+  'reservation.created': 'reservation',
+  'deposit.taken': 'deposit',
+  'reservation.seated': 'reservation seating',
+  'reservation.status_set': 'reservation change',
+  'session.voided': 'void',
+};
+
+/** The stored refusal text is "CODE: sentence" (+ " (stored without its payload: database error 22...)"); a cashier reads only the sentence. Display only: the stored text is unchanged. */
+export function plainRefusalReason(stored: string): string {
+  return stripUppercaseCode(stored.trim())
+    .replace(/\s*\(stored without[^)]*\)\s*$/, '')
+    .trim()
+    .replace(/[.\s]+$/, '');
+}
+
+/** One sentence per QUARANTINED result, naming the kind and the stand: "A sale on Stand 5 was refused: <reason>. A manager will see it." `view` is the one computed while the events were still in the outbox. */
 export function refusalNotices(sent: readonly PosEvent[], results: readonly PosEventResult[], view: OrdersView): string[] {
   const notices: string[] = [];
   for (const r of results) {
@@ -361,8 +390,10 @@ export function refusalNotices(sent: readonly PosEvent[], results: readonly PosE
     const p = (event?.payload ?? {}) as Payload;
     const sessionId = str(p.sessionId) ?? Object.keys(view.sessions).find((id) => view.sessions[id]!.lines.some((l) => l.id === str(p.lineId)));
     const tile = view.tiles.find((t) => t.sessionId === sessionId);
-    const where = !tile ? 'A change' : `A change to ${standLabel({ number: tile.standNumber, name: tile.standName })}`;
-    notices.push(`${where} was refused. A manager will see it.`);
+    const noun = (event && REFUSED_KIND_NOUN[event.kind]) || 'change';
+    const where = !tile ? `A ${noun}` : `A ${noun} on ${standLabel({ number: tile.standNumber, name: tile.standName })}`;
+    const reason = r.error ? plainRefusalReason(r.error) : '';
+    notices.push(reason ? `${where} was refused: ${reason}. A manager will see it.` : `${where} was refused. A manager will see it.`);
   }
   return notices;
 }
