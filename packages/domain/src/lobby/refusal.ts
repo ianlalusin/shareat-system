@@ -4,7 +4,7 @@
  * the same sentence; only the `code` differs. No database wording ever reaches `userMessage`.
  */
 import { RefusalError, refuse } from '../shared/refusal';
-import { LOBBY_NAME_MAX, LOBBY_NOTE_MAX, LOBBY_PARTY_MAX, LOBBY_PARTY_MIN } from './limits';
+import { LOBBY_NAME_MAX, LOBBY_NOTE_MAX, LOBBY_PARTY_MAX, LOBBY_PARTY_MIN } from '@shareat/core/lobby-limits';
 
 export const LOBBY_REFUSAL_CODES = [
   'LOBBY_BAD_INPUT',

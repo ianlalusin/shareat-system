@@ -1,6 +1,6 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
-import { LOBBY_ENTRY_TTL_HOURS } from '@shareat/domain/lobby/limits';
+import { LOBBY_ENTRY_TTL_HOURS } from '@shareat/core/lobby-limits';
 /**
  * T-455 S3 - the diner's device cookie. The only thing that identifies a diner: 32 random bytes, base64url (43 chars). The server keeps
  * only its HMAC. Path-scoped to /api/lobby, no Domain, Secure always (Caddy terminates TLS), HttpOnly, SameSite=Lax.

@@ -1,6 +1,6 @@
 import 'server-only';
 import { createHmac, randomBytes } from 'node:crypto';
-import { LOBBY_READ_LIMIT, LOBBY_READ_WINDOW_MS } from '@shareat/domain/lobby/limits';
+import { LOBBY_READ_LIMIT, LOBBY_READ_WINDOW_MS } from '@shareat/core/lobby-limits';
 
 /**
  * T-455 S9a item 3 - a small in-process limiter for the PUBLIC lobby reads (docs/tasks/455-customer-lobby.md "S9 rulings"). Stock Caddy has no `limit_req`, and

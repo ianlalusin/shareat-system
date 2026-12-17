@@ -1,8 +1,8 @@
 /**
  * Every hard-coded lobby limit, defined ONCE (W-03, wiring audit 2026-12-14).
  *
- * A db-free LEAF with no imports: the domain (checkin, refusal), the customer server (cookie, rate limit) and the customer
- * browser code (lobby-view, via `@shareat/domain/lobby/limits`) all read these. Do not import anything here.
+ * A db-free LEAF (in core so client code may import it) with no imports: the domain (checkin, refusal), the customer server (cookie, rate limit) and the customer
+ * browser code (lobby-view, via `@shareat/core/lobby-limits`) all read these. Do not import anything here.
  */
 
 /** A phone may start this many check-ins per store per hour (closed ones count). */

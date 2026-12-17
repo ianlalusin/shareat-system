@@ -1,6 +1,6 @@
 import type { LobbyBirthday, LobbyClaim, LobbyCheckInInput, LobbyCheckInLine, LobbyMyEntry, LobbyResult } from '@/data/http-lobby-data';
 import type { LobbyStoreView } from '@/data/lobby-data';
-import { LOBBY_LINES_MAX, LOBBY_NAME_MAX, LOBBY_NOTE_MAX, LOBBY_PARTY_MAX, LOBBY_PARTY_MIN } from '@shareat/domain/lobby/limits';
+import { LOBBY_LINES_MAX, LOBBY_NAME_MAX, LOBBY_NOTE_MAX, LOBBY_PARTY_MAX, LOBBY_PARTY_MIN } from '@shareat/core/lobby-limits';
 
 /**
  * T-455 S4 - the PURE rules behind the lobby screens (docs/tasks/455-customer-lobby.md 3.1). The screens are thin shells over these functions.

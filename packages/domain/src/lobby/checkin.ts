@@ -5,10 +5,10 @@
  * `deviceHash` and `ipHash`, already HMAC'd by the customer server (S2 ruling 1). SQL lives only in `lobbyRepo`.
  */
 import { lobbyRepo, type Tx } from '@shareat/db';
-import { LOBBY_CHECKINS_PER_IP_HOUR, LOBBY_CODE_ATTEMPTS, LOBBY_ENTRY_TTL_HOURS, LOBBY_LINES_MAX, LOBBY_POS_STALE_MINUTES } from './limits';
+import { LOBBY_CHECKINS_PER_IP_HOUR, LOBBY_CODE_ATTEMPTS, LOBBY_ENTRY_TTL_HOURS, LOBBY_LINES_MAX, LOBBY_POS_STALE_MINUTES } from '@shareat/core/lobby-limits';
 import { cleanParty, LOBBY_CLOSED_RAW, lobbyClosedCode, lobbyRefusal } from './refusal';
 
-// The limits live in ./limits (one source); re-exported so every existing import from './checkin' and the domain index keeps working.
+// The limits live in @shareat/core/lobby-limits (one source); re-exported so every existing import from './checkin' and the domain index keeps working.
 export { LOBBY_CHECKINS_PER_IP_HOUR, LOBBY_CODE_ATTEMPTS, LOBBY_ENTRY_TTL_HOURS, LOBBY_POS_STALE_MINUTES };
 
 const MAX_LINES = LOBBY_LINES_MAX;
