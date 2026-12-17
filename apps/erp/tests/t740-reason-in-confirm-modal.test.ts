@@ -196,3 +196,16 @@ describe('guard: no new reason input beside a ConfirmDestructive (ratchet; S2 ta
     expect(reasonBesideDestructive('<ConfirmDestructive reason={{ rule: R.reason }} />')).toBe(false);
   });
 });
+
+describe('the shared table scroll wrapper is positioned', () => {
+  // sr-only children are position:absolute; in an unpositioned overflow box they escape its clip and grow the page (blank band at the bottom).
+  it('kit Table wrapper carries `relative` (mutant: removed)', () => {
+    expect(readFileSync(join(SRC, 'components/ui/Table.tsx'), 'utf8')).toMatch(/<div data-table-wrap className="relative /);
+  });
+  it('every raw overflow-x-auto table wrapper on /channel-settlements carries `relative`', () => {
+    const src = readFileSync(join(SRC, 'app/channel-settlements/page.tsx'), 'utf8');
+    const wraps = src.match(/className="[^"]*overflow-x-auto[^"]*"/g) ?? [];
+    expect(wraps.length).toBeGreaterThan(0);
+    for (const w of wraps) expect(w).toMatch(/\brelative\b/);
+  });
+});

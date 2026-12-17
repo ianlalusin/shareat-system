@@ -337,7 +337,7 @@ export default async function ChannelSettlementsPage({
           </p>
         ) : (
           <>
-            <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+            <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
               <table aria-label="Days to settle" className="w-full min-w-[640px] border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">

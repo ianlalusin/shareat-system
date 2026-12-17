@@ -33,10 +33,11 @@ export interface TableCardSummary {
 /**
  * T-687: cell sides are 16 px (`px-4`). `dense` makes them 8 px for a wide table (reports and aging tables with 6+ columns), without touching its cells: the
  * `[&_th]`/`[&_td]` variants out-rank the cells' own `px-4` (class + element beats one class).
+ * T-740: the scroll box is `relative` on purpose. A row's sr-only children (position:absolute) must position against THIS box; in an unpositioned overflow box they escape its clip and grow the page (a blank band at the bottom).
  */
 export function Table({ className, children, card, label, dense = false }: { readonly className?: string; readonly children?: ReactNode; readonly card?: TableCardSummary; readonly label?: string; readonly dense?: boolean }) {
   return (
-    <div data-table-wrap className="min-w-0 overflow-x-auto rounded-[20px] border border-surface-border">
+    <div data-table-wrap className="relative min-w-0 overflow-x-auto rounded-[20px] border border-surface-border">
       {/*
         T-543 — `label` is the table's accessible name. A screen reader announces only "table"
         for an unnamed one, and this ERP has ~108 of them. Omitted (`undefined`) means the
