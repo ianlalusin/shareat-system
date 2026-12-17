@@ -224,7 +224,8 @@ describe('T9 — "Payments against this bill"', () => {
     const panels = voidPanels(html);
     expect(panels, 'exactly one void panel for one posted payment').toHaveLength(1);
     const panel = panels[0]!;
-    expect(panel).toMatch(/name="reason"[^>]*required|required[^>]*name="reason"/);
+    // T-740 S2: the reason box (required) is inside the confirm modal that the Void payment button opens, not in the page.
+    expect(panel, 'the reason box moved into the modal').not.toMatch(/name="reason"/);
     for (const name of ['paymentId', 'supplierId', 'invoiceId']) {
       expect(panel, `hidden ${name}`).toMatch(new RegExp(`<input[^>]*type="hidden"[^>]*name="${name}"|<input[^>]*name="${name}"[^>]*type="hidden"`));
     }
