@@ -70,6 +70,7 @@ import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { closedStockPeriodSentence, closedStockPeriodSentenceToday } from '../stock/period-guard';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { gone, internalFault, refuse } from '../shared/refusal';
+import { dispatchShortfall } from './dispatch-shortfall';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { TRADE_ORDER_RULES } from '../field-rules/trade';
 import { notActiveItemSentence } from '../items/not-active';
@@ -575,6 +576,7 @@ export async function dispatchTradeOrder(
         lineId: string; itemId: string; itemKind: string; sourceLocationId: string; fulfilledQuantity: Quantity;
       }[] = [];
       const onHandByItem: Record<string, Quantity> = {};
+      const dispatchItemNames = new Map<string, string>();
       for (const line of lines) {
         const item = await itemsRepo.getItemById(trx, actor.orgId, line.itemId);
         if (!item) throw gone('dispatchTradeOrder: a line names an item that no longer exists.', 'item');
@@ -587,6 +589,7 @@ export async function dispatchTradeOrder(
                 'has no default location either — set one before dispatching.',
           );
         }
+        dispatchItemNames.set(line.itemId, item.name);
         dispatchLines.push({
           lineId: line.id, itemId: line.itemId, itemKind: item.kind, sourceLocationId,
           fulfilledQuantity: quantity(line.fulfilledQuantity ?? line.quantity),
@@ -610,6 +613,14 @@ export async function dispatchTradeOrder(
         lines: dispatchLines,
       });
       if (!dispatched.ok) {
+        // The shortfall names each item and its quantities (the raw reason carries ids).
+        const short = dispatchShortfall(dispatchLines, onHandByItem, dispatchItemNames);
+        if (short.length > 0 && dispatched.reason.startsWith('cannot dispatch more than the commissary holds')) {
+          throw refuse(
+            `dispatchTradeOrder: ${dispatched.reason}`,
+            `The commissary does not hold enough stock to dispatch this order: ${short.join('; ')}. Receive or count the stock first, or lower the quantity.`,
+          );
+        }
         throw refuse(
           `dispatchTradeOrder: ${dispatched.reason}`,
           'This order could not be dispatched: the stock on hand or the cost on its lines does not allow it. Check the stock and cost on each line, then try again.',
@@ -729,7 +740,13 @@ export async function dispatchTradeOrder(
       });
       // ⛔ Validated above, so a refusal here is a real shortfall, not a data problem — thrown
       // rather than returned, since the AR charge above has already posted (T-166 §7.2).
-      if (!consumed.ok) throw internalFault(`dispatchTradeOrder: posting refused after billing — ${consumed.reason}`);
+      if (!consumed.ok) {
+        const name = itemNameById.get(line.itemId) ?? 'an item on this order';
+        throw refuse(
+          `dispatchTradeOrder: posting refused after billing — ${consumed.reason}`,
+          `There is not enough ${name} in stock to complete this dispatch, so nothing was sent or billed. Check the stock, then try again.`,
+        );
+      }
       const group = cogsGroups.get(line.inventoryAccount);
       if (group) group.lines.push(...consumed.lines);
       else cogsGroups.set(line.inventoryAccount, { inventoryAccount: line.inventoryAccount, lines: [...consumed.lines] });
@@ -1111,8 +1128,8 @@ export async function receiveTradeOrder(
           throw refuse(
             `receiveTradeOrder: ${item.name} has no commissary_item_map row for this store pair — ` +
                 'map it (T-171) before confirming receipt.',
-            `${item.name} has no commissary_item_map row for this store pair — ` +
-                'map it (T-171) before confirming receipt.',
+            `${item.name} has not been matched to a branch item for this pair of stores — ` +
+                'match it on the commissary item mapping before confirming receipt.',
           );
         }
         if (!order.requestedByStoreId && map.isLedgerOnly) continue;
