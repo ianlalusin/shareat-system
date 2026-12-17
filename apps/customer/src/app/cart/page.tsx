@@ -3,32 +3,48 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Check, Minus, Plus, Trash2 } from 'lucide-react';
+import { Check, Utensils, X } from 'lucide-react';
 import { RequireSession } from '@/components/app-shell';
-import { Button, Card, ErrorLine, PageTitle } from '@/components/ui';
-import { useCart, useCustomerData, useSession } from '@/data/provider';
+import { Button, buttonClass, EmptyState, Stepper, Strip } from '@/components/ui';
+import { useCart, useCustomerData, useRefillWaitUntil, useSession } from '@/data/provider';
 import type { MenuItem, OrderLine } from '@/data/types';
-import { newId } from '@/lib/ids';
-import { peso } from '@/lib/format';
+import { cartSummary, lineUnit } from '@/lib/cart-view';
 import { lineKey, toOrderLines } from '@/lib/cart';
+import { peso } from '@/lib/format';
+import { newId } from '@/lib/ids';
+import { MOTION, stagger } from '@/lib/motion';
+import { clock, refillWaitMs } from '@/lib/refill-wait';
+import { useCountdown } from '@/lib/use-countdown';
 import { useLive } from '@/lib/use-live';
+import { useOnline } from '@/lib/use-online';
 
 type Kind = 'addon' | 'refill';
-const SECTION: Record<Kind, string> = { addon: 'Add-ons', refill: 'Refills' };
 /** After a send the "Sent" card shows this long, then the Orders screen opens (a tap on its button goes sooner). */
 const SENT_HOLD_MS = 1600;
 
+/** The size and choices of a line in words ("Large, Spicy"), from the menu the phone already holds. Empty when there is nothing to say. */
+function lineNote(item: MenuItem | undefined, line: OrderLine): string {
+  const v = item?.variants?.find((x) => x.id === line.variantId);
+  if (!v) return '';
+  const picked = new Set(line.optionIds ?? []);
+  const names = v.optionGroups.flatMap((g) => g.values.filter((o) => picked.has(o.id)).map((o) => o.name));
+  return [(item?.variants?.length ?? 0) > 1 ? v.label : null, ...names].filter((x): x is string => !!x).join(', ');
+}
+
 /**
- * T-723 - the cart. Sending does NOT order food: it ASKS the store. A server confirms the request at the table (it is added to the bill when they do); until then it is "Waiting for staff" on
- * the Orders screen. Add-ons and refills go as two separate requests (the store handles them differently). One id per kind per attempt: a retry after a bad connection reuses it, so the
- * store never gets two orders (a kind that already went through is simply recognised again). A refill meat is one at a time (the store says so too); the phone never sends or shows a price it decided.
+ * T-723 + T-738 rule 8 - the cart, its own screen with ONE red button and a line saying what happens next. Sending does NOT order food: it ASKS the store. A server confirms the request at the table
+ * (it is added to the bill when they do); until then it is "Waiting for staff" on Orders. Add-ons and refills go as two separate requests (the store handles them differently). One id per kind per
+ * attempt: a retry after a bad connection reuses it, so the store never gets two orders. A refill meat is one at a time. The phone never sends or shows a price it decided: the figures are the menu's, display only.
  */
 function CartScreen() {
   const router = useRouter();
   const data = useCustomerData();
+  const online = useOnline();
   const { session } = useSession();
-  const { cart, addToCart, setCartQty, removeFromCart, clearCart } = useCart();
+  const { cart, addToCart, setCartQty, clearCart } = useCart();
   const menu = useLive<MenuItem[]>((d, id) => d.getMenu(id), false);
+  const waitUntil = useRefillWaitUntil();
+  const waitMs = useCountdown(waitUntil);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -46,6 +62,9 @@ function CartScreen() {
   const byId = new Map((menu.value ?? []).map((m) => [m.id, m]));
   const kindOf = (l: OrderLine): Kind => byId.get(l.itemId)?.kind ?? 'addon';
   const sections = (['addon', 'refill'] as const).map((kind) => ({ kind, lines: cart.lines.filter((l) => kindOf(l) === kind) })).filter((s) => s.lines.length > 0);
+  const summary = cartSummary(cart.lines, byId);
+  const refillOnly = sections.length === 1 && sections[0]?.kind === 'refill';
+  const refillWaiting = waitMs > 0 && sections.some((s) => s.kind === 'refill');
 
   async function send() {
     if (!session || busy || cart.lines.length === 0) return;
@@ -70,76 +89,128 @@ function CartScreen() {
 
   if (sent) {
     return (
-      <Card className="motion-pop mt-4 text-center" aria-live="polite">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <Check className="h-6 w-6" />
-        </span>
-        <p className="mt-2 font-semibold">Sent to your server</p>
-        <p className="mt-2 text-sm text-muted-foreground">They will confirm it at your table. You can follow it on Orders.</p>
-        <Button className="mt-4 w-full" onClick={() => router.push('/orders')}>
-          See my orders
-        </Button>
-      </Card>
-    );
-  }
-
-  if (cart.lines.length === 0) {
-    return (
-      <Card className="mt-4 text-center">
-        <p className="font-semibold">Your cart is empty</p>
-        <p className="mt-1 text-sm text-muted-foreground">Add something from the menu.</p>
-        <Link href="/menu" className="mt-4 inline-block">
-          <span className="inline-flex min-h-[44px] items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">Back to the menu</span>
-        </Link>
-      </Card>
+      <div className="pt-4">
+        <div className="flex flex-col items-center gap-2 px-4 py-8 text-center" aria-live="polite">
+          <span className={`${MOTION.checkPop} flex h-20 w-20 items-center justify-center rounded-full bg-ok text-primary-foreground`}>
+            <Check className="h-10 w-10" strokeWidth={3} aria-hidden="true" />
+          </span>
+          <p className="mt-2 font-display text-2xl font-bold">Sent to your server</p>
+          <p className="max-w-[30ch] text-sm text-muted-foreground">They will confirm it at your table. You can follow it on Orders.</p>
+          <Button className="mt-4" title="See your orders" onClick={() => router.push('/orders')}>
+            Orders
+          </Button>
+        </div>
+      </div>
     );
   }
 
   return (
-    <div>
-      <PageTitle hint="Your server confirms it at the table. It is added to your bill when they do.">Your cart</PageTitle>
-      {sections.map((s) => (
-        <section key={s.kind} aria-label={SECTION[s.kind]} className="mb-4">
-          {sections.length > 1 ? <h3 className="px-1 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{SECTION[s.kind]}</h3> : null}
-          <div className="space-y-2">
-            {s.lines.map((line) => {
-              const item = byId.get(line.itemId);
-              const oneOnly = item?.kind === 'refill' && item.side !== true; // a meat refill is one at a time
-              return (
-                <Card key={lineKey(line)} className="motion-item flex items-center justify-between gap-3 p-3">
-                  <div>
-                    <p className="font-medium">{item?.name ?? 'Item'}</p>
-                    <p className="text-sm text-muted-foreground">{item ? (item.kind === 'refill' ? 'Included' : peso(item.price)) : ''}</p>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Button variant="secondary" aria-label="One less" className="w-11 px-0" onClick={() => setCartQty(line.itemId, line.qty - 1, line)}>
-                      <Minus className="h-4 w-4" />
-                    </Button>
-                    <span key={line.qty} className="motion-pop w-6 text-center font-semibold">
-                      {line.qty}
-                    </span>
-                    <Button variant="secondary" aria-label="One more" className="w-11 px-0" disabled={oneOnly && line.qty >= 1} onClick={() => addToCart(line.itemId, line)}>
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" aria-label="Remove" className="w-11 px-0" onClick={() => removeFromCart(line.itemId, line)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-        </section>
-      ))}
-      <p className="mt-3 text-sm text-muted-foreground">Prices are set by the store when your server confirms.</p>
-      {error ? (
-        <div className="motion-item mt-3">
-          <ErrorLine>{error}</ErrorLine>
+    <div className="flex min-h-dvh flex-col">
+      <header className="flex min-h-14 items-center justify-between gap-2 py-2 pl-4 pr-2">
+        <h1 className="font-display text-2xl font-bold leading-tight">Your order</h1>
+        <Link href="/menu" aria-label="Close cart" title="Close cart" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <X className="h-5 w-5" aria-hidden="true" />
+        </Link>
+      </header>
+
+      {cart.lines.length === 0 ? (
+        <div className="flex-1">
+          {!online ? (
+            <Strip tone="off" className="mb-4">
+              No signal. Your order is saved here.
+            </Strip>
+          ) : null}
+          <EmptyState icon={<Utensils aria-hidden="true" />} title="Your order is empty" hint="Add something from the menu and it shows up here.">
+            <Link href="/menu" className={buttonClass('secondary')}>
+              Menu
+            </Link>
+          </EmptyState>
         </div>
-      ) : null}
-      <Button className="mt-4 w-full" onClick={() => void send()} disabled={busy}>
-        {busy ? 'Sending...' : sections.length > 1 ? 'Send to my server' : sections[0]?.kind === 'refill' ? 'Ask for a refill' : 'Send to my server'}
-      </Button>
+      ) : (
+        <>
+          <div className="flex-1 px-4 pb-4">
+            <p className="text-sm text-muted-foreground">Check this over before it goes to the kitchen.</p>
+            <ul className="mt-2">
+              {cart.lines.map((line, i) => {
+                const item = byId.get(line.itemId);
+                const unit = lineUnit(item, line);
+                const oneOnly = item?.kind === 'refill' && item.side !== true; // a meat refill is one at a time
+                const note = lineNote(item, line);
+                return (
+                  <li key={lineKey(line)} style={stagger(i)} className="motion-item flex min-h-20 items-center justify-between gap-4 border-b border-border py-2 last:border-b-0">
+                    <div className="min-w-0">
+                      <p className="font-semibold leading-tight">{item?.name ?? 'Item'}</p>
+                      {note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
+                    </div>
+                    <div className="flex flex-col items-end gap-1">
+                      <span className="text-sm font-semibold tabular-nums">{item ? (unit === null ? 'Included' : peso(unit)) : ''}</span>
+                      <Stepper value={line.qty} label={item?.name ?? 'item'} moreDisabled={oneOnly && line.qty >= 1} onLess={() => setCartQty(line.itemId, line.qty - 1, line)} onMore={() => addToCart(line.itemId, line)} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <dl className="mt-4 text-base">
+              {summary.addOns > 0 ? (
+                <div className="flex justify-between py-1">
+                  <dt>Add-ons</dt>
+                  <dd className="tabular-nums">{peso(summary.total)}</dd>
+                </div>
+              ) : null}
+              {summary.refills > 0 ? (
+                <div className="flex justify-between py-1">
+                  <dt>Refills</dt>
+                  <dd>Included</dd>
+                </div>
+              ) : null}
+              <div className="mt-2 flex justify-between border-t-2 border-foreground pt-2 font-display text-xl font-bold">
+                <dt>To bill</dt>
+                <dd className="tabular-nums">{peso(summary.total)}</dd>
+              </div>
+            </dl>
+
+            {refillWaiting ? (
+              <Strip tone="warn" className="mt-4">
+                <b>Next refill in {clock(waitMs)}.</b>
+                <br />
+                Your last one is on its way to the table.
+              </Strip>
+            ) : null}
+            {error && refillWaitMs(error) === null ? (
+              <div className="motion-item mt-4">
+                <Strip tone="bad">
+                  <b>Your order was not sent.</b>
+                  <br />
+                  {error}
+                </Strip>
+              </div>
+            ) : null}
+            {error && refillWaitMs(error) !== null && !refillWaiting ? (
+              <Strip tone="warn" className="mt-4">
+                {error}
+              </Strip>
+            ) : null}
+          </div>
+
+          <div className="sticky bottom-0 border-t border-border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            {!online ? (
+              <Strip tone="off" className="mb-4">
+                No signal. Your order is saved here.
+              </Strip>
+            ) : null}
+            <p className="mb-4 text-sm text-muted-foreground">Your server confirms it, then it is on your bill. Final total at the cashier.</p>
+            <Button
+              className="w-full"
+              title={online ? 'Send your order to your server' : 'Send when you are back online'}
+              onClick={() => void send()}
+              disabled={busy || !online || (refillOnly && refillWaiting)}
+            >
+              {busy ? 'Sending...' : 'Send order'}
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

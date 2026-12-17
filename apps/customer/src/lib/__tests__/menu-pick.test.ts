@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { money } from '@shareat/core/money';
-import { displayTotal, flatChoices, missingGroups, needsSheet, ruleText, toggleChoice } from '../menu-pick';
+import { displayTotal, flatChoices, initialVariantId, missingGroups, needsSheet, ruleText, toggleChoice } from '../menu-pick';
 import type { MenuOptionGroup, MenuVariant } from '@/data/types';
 
 /** T-722 rule 5: the option sheet's rules, enforced on the phone. Each test names the rule it kills. */
@@ -52,5 +52,20 @@ describe('T-722 option sheet rules', () => {
     expect(needsSheet([v([])])).toBe(false);
     expect(needsSheet([v([g()])])).toBe(true);
     expect(needsSheet([v([]), { ...v([]), id: 'w' }])).toBe(true);
+  });
+});
+
+describe('initialVariantId (T-738 rule 7)', () => {
+  const size = (id: string, over: Partial<MenuVariant> = {}): MenuVariant => ({ id, label: id, price: money('10'), soldOut: false, optionGroups: [], ...over });
+  it('picks the size the menu marks as usual [kills: ignoring the mark]', () => {
+    expect(initialVariantId([size('a'), size('b', { isDefault: true })])).toBe('b');
+  });
+  it('picks nothing when several sizes and no mark [kills: an invented default]', () => {
+    expect(initialVariantId([size('a'), size('b')])).toBeNull();
+  });
+  it('a lone open size is the only choice; a lone sold-out size is none; a sold-out mark is skipped', () => {
+    expect(initialVariantId([size('a')])).toBe('a');
+    expect(initialVariantId([size('a', { soldOut: true })])).toBeNull();
+    expect(initialVariantId([size('a', { isDefault: true, soldOut: true }), size('b')])).toBeNull();
   });
 });

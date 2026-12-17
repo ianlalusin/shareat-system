@@ -10,7 +10,7 @@ export default {
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: { DEFAULT: 'hsl(var(--card))', foreground: 'hsl(var(--card-foreground))' },
-        primary: { DEFAULT: 'hsl(var(--primary))', foreground: 'hsl(var(--primary-foreground))' },
+        primary: { DEFAULT: 'hsl(var(--primary))', foreground: 'hsl(var(--primary-foreground))', tint: 'hsl(var(--primary-tint))' },
         secondary: { DEFAULT: 'hsl(var(--secondary))', foreground: 'hsl(var(--secondary-foreground))' },
         muted: { DEFAULT: 'hsl(var(--muted))', foreground: 'hsl(var(--muted-foreground))' },
         accent: { DEFAULT: 'hsl(var(--accent))', foreground: 'hsl(var(--accent-foreground))' },
@@ -18,6 +18,15 @@ export default {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
+        gold: { DEFAULT: 'hsl(var(--gold))', tint: 'hsl(var(--gold-tint))' },
+        ok: { DEFAULT: 'hsl(var(--ok))', tint: 'hsl(var(--ok-tint))' },
+        warn: { DEFAULT: 'hsl(var(--warn))', tint: 'hsl(var(--warn-tint))' },
+        thumb: { DEFAULT: 'hsl(var(--thumb))', foreground: 'hsl(var(--thumb-foreground))' },
+      },
+      fontFamily: {
+        // T-738 rule 3: Baloo 2 for headings, Inter for body, both self-hosted by next/font at build time (no runtime call to Google).
+        display: ['var(--font-display)', 'Inter', 'system-ui', 'sans-serif'],
+        body: ['var(--font-body)', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
         lg: 'var(--radius)',

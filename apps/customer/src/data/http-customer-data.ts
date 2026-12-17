@@ -23,7 +23,7 @@ interface WireItem {
   side?: boolean;
   soldOut: boolean;
   photoUrl: string | null;
-  variants: { id: string; label: string | null; price: string | null; soldOut: boolean; optionGroups: { id: string; name: string; mode: 'single' | 'multi'; min: number; max: number; values: { id: string; name: string; priceDelta: string }[] }[] }[];
+  variants: { id: string; label: string | null; price: string | null; soldOut: boolean; isDefault?: boolean; optionGroups: { id: string; name: string; mode: 'single' | 'multi'; min: number; max: number; values: { id: string; name: string; priceDelta: string }[] }[] }[];
 }
 interface WireMenu {
   categories: { id: string; name: string }[];
@@ -36,7 +36,7 @@ export function menuItemsFromWire(menu: WireMenu): MenuItem[] {
   const nameOf = new Map(menu.categories.map((c) => [c.id, c.name]));
   const order = new Map(menu.categories.map((c, i) => [c.id, i]));
   const card = (w: WireItem, category: string): MenuItem => {
-    const variants: MenuVariant[] = w.variants.map((v) => ({ id: v.id, label: v.label, price: v.price === null ? null : money(v.price), soldOut: v.soldOut, optionGroups: v.optionGroups.map((g) => ({ ...g, values: g.values.map((o) => ({ ...o, priceDelta: money(o.priceDelta) })) })) }));
+    const variants: MenuVariant[] = w.variants.map((v) => ({ id: v.id, label: v.label, price: v.price === null ? null : money(v.price), soldOut: v.soldOut, ...(v.isDefault === true ? { isDefault: true } : {}), optionGroups: v.optionGroups.map((g) => ({ ...g, values: g.values.map((o) => ({ ...o, priceDelta: money(o.priceDelta) })) })) }));
     const show = variants.find((v) => !v.soldOut) ?? variants[0];
     return { id: w.id, name: w.name, category, kind: w.kind, ...(w.kind === 'refill' ? { side: w.side === true } : {}), price: show?.price ?? money('0'), description: w.description, soldOut: w.soldOut, photoUrl: w.photoUrl, variants };
   };

@@ -1,106 +1,187 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { Minus, Plus } from 'lucide-react';
+import { Utensils } from 'lucide-react';
 import { RequireSession } from '@/components/app-shell';
-import { Button, ErrorLine, PageTitle } from '@/components/ui';
-import { useCart, useSession } from '@/data/provider';
+import { CallStaffButton } from '@/components/call-staff';
+import { PromoBannerCard } from '@/components/promo-banner';
+import { Button, EmptyState, SkeletonRows, Stepper, Strip } from '@/components/ui';
+import { useCart, useRefillWaitUntil } from '@/data/provider';
 import type { MenuItem } from '@/data/types';
+import { cartSummary } from '@/lib/cart-view';
 import { peso } from '@/lib/format';
 import { needsSheet } from '@/lib/menu-pick';
+import { MOTION, stagger } from '@/lib/motion';
+import { clock } from '@/lib/refill-wait';
+import { useCountdown } from '@/lib/use-countdown';
 import { useMenu } from '@/lib/use-menu';
-import { OptionSheet } from './option-sheet';
+import { ItemSheet } from './item-sheet';
+
+const REFILLS = 'Refills';
+
+/** Refills lead (rule 6: it is what a table orders most), every other category keeps the store's order. */
+function orderGroups(items: readonly MenuItem[]): [string, MenuItem[]][] {
+  const map = new Map<string, MenuItem[]>();
+  for (const item of items) map.set(item.category, [...(map.get(item.category) ?? []), item]);
+  const all = [...map.entries()];
+  return [...all.filter(([n]) => n === REFILLS), ...all.filter(([n]) => n !== REFILLS)];
+}
 
 /**
- * T-722 - the live menu (v1's layout): category tabs, item cards with an optional square photo, an option sheet. The store's own menu, kept fresh by a 30-second hash check.
- * A sold-out item stays on the list, greyed, and cannot be added. A card with no photo is a clean text card. Prices are display only.
+ * T-722 + T-738 rule 6 - the live menu. Package refills first, with a live countdown on the refill button while the server's refill wait runs (never a number written here); category chips
+ * stay on screen while the list scrolls; the promo banner closes for the session; the cart bar sits above the tabs, in thumb reach. Rows have a thumbnail and one clear action. A sold-out
+ * item stays on the list, greyed, and cannot be added. Prices are display only (the server prices from its own menu).
  */
 function MenuScreen() {
-  const { session } = useSession();
   const { cart, addToCart, setCartQty } = useCart();
   const menu = useMenu();
+  const waitUntil = useRefillWaitUntil();
+  const waitMs = useCountdown(waitUntil);
   const [tab, setTab] = useState<string | null>(null);
   const [sheet, setSheet] = useState<MenuItem | null>(null);
 
-  const groups = useMemo(() => {
-    const map = new Map<string, MenuItem[]>();
-    for (const item of menu.value ?? []) map.set(item.category, [...(map.get(item.category) ?? []), item]);
-    return [...map.entries()];
-  }, [menu.value]);
+  const groups = useMemo(() => orderGroups(menu.value ?? []), [menu.value]);
+  const byId = useMemo(() => new Map((menu.value ?? []).map((m) => [m.id, m])), [menu.value]);
   const current = groups.find(([name]) => name === tab) ?? groups[0];
+  const summary = cartSummary(cart.lines, byId);
 
   return (
     <div>
-      <PageTitle hint={session ? `${session.store.name} - ${session.tableLabel}` : undefined}>Menu</PageTitle>
-      {menu.error ? <ErrorLine>{menu.error}</ErrorLine> : null}
-      {menu.loading ? <p className="py-4 text-center text-sm text-muted-foreground">Loading the menu...</p> : null}
-      {!menu.loading && !menu.error && groups.length === 0 ? <p className="py-4 text-center text-sm text-muted-foreground">Nothing to order from here right now. Ask your server.</p> : null}
-      {groups.length > 0 ? (
-        <div className="sticky top-0 z-10 -mx-1 mb-2 flex gap-2 overflow-x-auto bg-background px-2 py-2" role="tablist" aria-label="Menu categories">
-          {groups.map(([name]) => (
-            <button
-              key={name}
-              type="button"
-              role="tab"
-              aria-selected={current?.[0] === name}
-              onClick={() => setTab(name)}
-              className={`min-h-[44px] shrink-0 rounded-md border px-2 text-sm font-semibold ${current?.[0] === name ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-secondary text-secondary-foreground'}`}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
+      <PromoBannerCard />
+      {menu.error && menu.value === null ? (
+        <Strip tone="bad" className="mt-4">
+          <b>Something went wrong on our side.</b>
+          <br />
+          {menu.error}
+          <div className="mt-4 flex gap-2">
+            <Button className="flex-1" onClick={menu.reload}>
+              Retry
+            </Button>
+            <CallStaffButton />
+          </div>
+        </Strip>
       ) : null}
-      {current ? (
-        <section aria-label={current[0]} className="space-y-2">
-          {current[1].map((item) => {
-            const plain = !needsSheet(item.variants ?? []);
-            const only = item.variants?.[0];
-            const pick = only ? { variantId: only.id } : undefined;
-            const qty = plain ? (cart.lines.find((l) => l.itemId === item.id && (l.variantId ?? '') === (pick?.variantId ?? '') && !l.optionIds?.length)?.qty ?? 0) : 0;
+      {menu.error && menu.value !== null ? (
+        <Strip tone="warn" className="mt-4">
+          {menu.error} The menu below is from the last time it loaded.
+        </Strip>
+      ) : null}
+      {menu.loading && menu.value === null ? <div className="mt-4"><SkeletonRows rows={5} label="Loading the menu" /></div> : null}
+      {!menu.loading && !menu.error && groups.length === 0 ? (
+        <EmptyState icon={<Utensils aria-hidden="true" />} title="Nothing here yet" hint="The menu is empty right now. Ask your server." />
+      ) : null}
+
+      {groups.length > 0 ? (
+        <div className="sticky top-0 z-10 -mx-4 mb-2 mt-2 flex gap-2 overflow-x-auto bg-background px-4 py-2" role="tablist" aria-label="Menu categories">
+          {groups.map(([name]) => {
+            const on = current?.[0] === name;
             return (
-              <article key={item.id} aria-label={item.name} className={`motion-item flex items-center gap-2 rounded-lg border border-border bg-card p-2 text-card-foreground ${item.soldOut ? 'opacity-60' : ''}`}>
-                {item.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed redirect from our own route; next/image would cache and proxy it
-                  <img src={item.photoUrl} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-md object-cover" />
-                ) : null}
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">{item.name}</p>
-                  {item.description ? <p className="line-clamp-2 text-xs text-muted-foreground">{item.description}</p> : null}
-                  <p className="text-sm text-muted-foreground">{item.soldOut ? 'Sold out' : item.kind === 'refill' ? 'Included' : `${(item.variants?.length ?? 0) > 1 ? 'From ' : ''}${peso(item.price)}`}</p>
-                </div>
-                {item.soldOut ? (
-                  <Button variant="secondary" disabled aria-label={`${item.name} is sold out`}>
-                    Sold out
-                  </Button>
-                ) : plain && qty > 0 ? (
-                  <div className="flex items-center gap-2">
-                    <Button variant="secondary" aria-label={`One less ${item.name}`} className="w-11 px-0" onClick={() => setCartQty(item.id, qty - 1, pick)}>
-                      <Minus className="h-4 w-4" />
-                    </Button>
-                    <span key={qty} className="motion-pop w-6 text-center font-semibold">
-                      {qty}
-                    </span>
-                    <Button aria-label={`One more ${item.name}`} className="w-11 px-0" onClick={() => addToCart(item.id, pick)}>
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ) : (
-                  <Button aria-label={`Add ${item.name}`} onClick={() => (plain ? addToCart(item.id, pick) : setSheet(item))}>
-                    Add
-                  </Button>
-                )}
-              </article>
+              <button
+                key={name}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setTab(name)}
+                className={`min-h-[44px] shrink-0 rounded-full border-2 px-4 text-sm font-semibold transition-colors duration-150 ease-out motion-reduce:transition-none ${on ? 'border-foreground bg-foreground text-background' : 'border-border bg-card text-card-foreground'}`}
+              >
+                {name}
+              </button>
             );
           })}
+        </div>
+      ) : null}
+
+      {current ? (
+        <section aria-label={current[0]}>
+          <div className="flex items-baseline justify-between pb-2 pt-2">
+            <h2 className="font-display text-lg font-bold">{current[0]}</h2>
+            <span className="text-sm text-muted-foreground">{current[0] === REFILLS ? 'Included in your package' : 'Billed when confirmed'}</span>
+          </div>
+          <ul>
+            {current[1].map((item, i) => {
+              const sheetOnly = needsSheet(item.variants ?? []);
+              const only = item.variants?.[0];
+              const pick = only ? { variantId: only.id } : undefined;
+              const inCart = cart.lines.filter((l) => l.itemId === item.id).reduce((n, l) => n + l.qty, 0);
+              const qty = !sheetOnly ? (cart.lines.find((l) => l.itemId === item.id && (l.variantId ?? '') === (pick?.variantId ?? '') && !l.optionIds?.length)?.qty ?? 0) : 0;
+              const refill = item.kind === 'refill';
+              const waiting = refill && waitMs > 0 && inCart === 0;
+              const oneOnly = refill && item.side !== true;
+              const sub = item.soldOut
+                ? ''
+                : waiting
+                  ? `Next refill in ${clock(waitMs)}`
+                  : refill
+                    ? `Included${inCart > 0 ? ` · ${inCart} ordered` : ' · refill'}`
+                    : `${(item.variants?.length ?? 0) > 1 ? 'From ' : ''}${peso(item.price)}${inCart > 0 ? ` · ${inCart} in cart` : ''}`;
+              return (
+                <li key={item.id} aria-label={item.name} style={stagger(i)} className={`motion-item flex min-h-20 items-center gap-4 border-b border-border py-2 last:border-b-0 ${item.soldOut ? 'opacity-60' : ''}`}>
+                  {item.photoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed redirect from our own route; next/image would cache and proxy it
+                    <img src={item.photoUrl} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-2xl object-cover" />
+                  ) : (
+                    <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-thumb text-thumb-foreground">
+                      <Utensils className="h-5 w-5" />
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold leading-tight">{item.name}</p>
+                    {sub ? <p className="text-sm text-muted-foreground">{sub}</p> : null}
+                    {item.description && !item.soldOut ? <p className="line-clamp-1 text-sm text-muted-foreground">{item.description}</p> : null}
+                  </div>
+                  {item.soldOut ? (
+                    <span className="rounded-full bg-warn-tint p-2 text-xs font-bold text-warn">Sold out</span>
+                  ) : waiting ? (
+                    <Button variant="secondary" disabled title={`Next refill in ${clock(waitMs)}`} aria-label={`${item.name}: next refill in ${clock(waitMs)}`} className="tabular-nums">
+                      {clock(waitMs)}
+                    </Button>
+                  ) : !sheetOnly && qty > 0 ? (
+                    <span className={MOTION.bump} key={qty}>
+                      <Stepper red value={qty} label={item.name} moreDisabled={oneOnly && qty >= 1} onLess={() => setCartQty(item.id, qty - 1, pick)} onMore={() => addToCart(item.id, pick)} />
+                    </span>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      title={refill ? `Order a refill of ${item.name}` : `Add ${item.name}`}
+                      aria-label={refill ? `Order a refill of ${item.name}` : `Add ${item.name}`}
+                      onClick={() => (sheetOnly ? setSheet(item) : addToCart(item.id, pick))}
+                    >
+                      {refill ? 'Order refill' : 'Add'}
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </section>
       ) : null}
+
+      {summary.count > 0 ? (
+        <div className="fixed inset-x-0 bottom-16 z-20 pb-[env(safe-area-inset-bottom)]">
+          <div className="mx-auto max-w-md px-2 md:max-w-2xl">
+            <div key={summary.count} className={`${MOTION.bump} flex min-h-14 items-center justify-between gap-4 rounded-full bg-foreground py-2 pl-4 pr-2 text-background`}>
+              <div className="leading-tight">
+                <b className="font-display text-base">
+                  {summary.count} item{summary.count === 1 ? '' : 's'}
+                </b>
+                <span className="block text-sm opacity-90">{summary.addOns > 0 ? peso(summary.total) : 'Included'}</span>
+              </div>
+              <Link href="/cart" aria-label="Open your cart" title="Open your cart" className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-primary px-4 font-display text-base font-bold text-primary-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                Cart
+              </Link>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {sheet ? (
-        <OptionSheet
+        <ItemSheet
           item={sheet}
+          waitMs={waitMs}
           onClose={() => setSheet(null)}
-          onAdd={(p) => {
-            addToCart(sheet.id, p);
+          onAdd={(p, n) => {
+            for (let i = 0; i < n; i++) addToCart(sheet.id, p);
             setSheet(null);
           }}
         />
