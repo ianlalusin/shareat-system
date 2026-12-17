@@ -7,13 +7,6 @@ import type { LobbyData, LobbyStoreView } from './lobby-data';
 
 export type LobbyStatus = 'waiting' | 'called' | 'seated' | 'cancelled' | 'removed' | 'expired';
 
-export interface LobbyCheckInLine {
-  variantId: string;
-  qty: number;
-  lineKind: 'package' | 'a_la_carte';
-  optionValueIds?: string[];
-}
-
 export interface LobbyCheckInInput {
   storeCode: string;
   displayName: string;
@@ -21,7 +14,6 @@ export interface LobbyCheckInInput {
   note?: string | null;
   /** A fresh uuid per check-in attempt (kept across retries of the SAME attempt so a replay returns the same place). */
   clientRequestId: string;
-  lines?: LobbyCheckInLine[];
 }
 
 export interface LobbyEntrySummary {

@@ -106,7 +106,7 @@ export const lobbyEntries = pgTable(
   ],
 );
 
-/** One pre-order choice. No price column: the phone never prices. */
+/** One pre-order choice. No price column: the phone never prices. Unused since W-06 (order-ahead removed); drop with a later migration if Ian does not revive it. */
 export const lobbyEntryLines = pgTable(
   'lobby_entry_lines',
   {

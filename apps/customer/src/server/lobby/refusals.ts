@@ -6,6 +6,7 @@ import { LobbyRefusal, type LobbyRefusalCode } from '@shareat/domain';
  */
 const STATUS: Record<LobbyRefusalCode, number> = {
   LOBBY_BAD_INPUT: 400,
+  LOBBY_ORDER_AHEAD_OFF: 409,
   LOBBY_IP_LIMIT: 409,
   LOBBY_FULL: 409,
   LOBBY_PAUSED: 409,
