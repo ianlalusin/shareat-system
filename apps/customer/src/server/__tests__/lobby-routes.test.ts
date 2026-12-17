@@ -326,12 +326,24 @@ describe('A. POST /api/lobby/check-in', () => {
     }
   });
 
-  it('A7 bad party input answers 400 with the bad-input sentence and writes nothing (size 0/31/1.5/"4", empty or 41-char name, 61-char note, 21 lines, non-object body, broken json) [kills: no validation, validation after insert, 500 instead of 400, a body that echoes the input]', async () => {
+  it('A7b a check-in body that still carries non-empty `lines` is refused with the order-ahead sentence and writes nothing; `lines: []` is accepted (W-06) [kills: lines silently dropped so an old app\'s order vanishes, a 400 bad-input sentence, a row written before the refusal]', async () => {
     const s = await mkStore();
-    const lines21 = Array.from({ length: 21 }, () => ({ variantId: randomUUID(), qty: 1, lineKind: 'a_la_carte' }));
+    const r = await checkIn(s, { body: { lines: [{ variantId: randomUUID(), qty: 2, lineKind: 'a_la_carte' }] } });
+    expect(r.status).toBe(409);
+    expect(r.body).toEqual({ ok: false, error: 'Ordering ahead is not available. Please order at the counter when you are seated.' });
+    expect(await countEntries(s)).toBe(0);
+    const empty = await checkIn(s, { body: { lines: [] } });
+    expect(empty.status).toBe(200);
+    expect(await countEntries(s)).toBe(1);
+    const n = (await sql<{ n: number }[]>`select count(*)::int n from lobby_entry_lines where entry_id = ${empty.body.entry.entryId}`)[0]!.n;
+    expect(n).toBe(0);
+  });
+
+  it('A7 bad party input answers 400 with the bad-input sentence and writes nothing (size 0/31/1.5/"4", empty or 41-char name, 61-char note, non-object body, broken json) [kills: no validation, validation after insert, 500 instead of 400, a body that echoes the input]', async () => {
+    const s = await mkStore();
     const cases: Record<string, unknown>[] = [
       { partySize: 0 }, { partySize: 31 }, { partySize: 1.5 }, { partySize: '4' },
-      { displayName: '' }, { displayName: 'N'.repeat(41) }, { note: 'n'.repeat(61) }, { lines: lines21 },
+      { displayName: '' }, { displayName: 'N'.repeat(41) }, { note: 'n'.repeat(61) },
     ];
     for (const c of cases) {
       const r = await checkIn(s, { body: c });

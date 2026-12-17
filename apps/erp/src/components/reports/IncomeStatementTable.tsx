@@ -117,7 +117,7 @@ export function IncomeStatementTable({
   const filter: DrillFilter = { storeId, fromDate, toDate, includeYearClose };
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+    <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
       <table data-card-columns="Account|Amount" className="w-full min-w-[560px] border-collapse text-sm">
         <tbody>
           <tr className="bg-neutral-50 dark:bg-neutral-900">

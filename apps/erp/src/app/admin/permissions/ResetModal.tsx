@@ -66,7 +66,7 @@ export function ResetModal({
                     Select none
                   </Button>
                 </div>
-                <ul className="max-h-72 divide-y divide-surface-border overflow-auto rounded-[14px] border border-surface-border">
+                <ul className="relative max-h-72 divide-y divide-surface-border overflow-auto rounded-[14px] border border-surface-border">
                   {rows.map((r) => (
                     <li key={r.key} className="px-2">
                       <Checkbox
@@ -108,7 +108,7 @@ export function ResetModal({
                     Select none
                   </Button>
                 </div>
-                <ul className="max-h-72 divide-y divide-surface-border overflow-auto rounded-[14px] border border-surface-border">
+                <ul className="relative max-h-72 divide-y divide-surface-border overflow-auto rounded-[14px] border border-surface-border">
                   {rows.map((r) => (
                     <li key={r.key} className="px-2">
                       <Checkbox

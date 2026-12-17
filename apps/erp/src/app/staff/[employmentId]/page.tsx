@@ -433,14 +433,12 @@ export default async function EmploymentDetailPage({
                   <FormModal trigger="Suspend" triggerVariant="danger" triggerIcon={null} title="Suspend account" size="md">
                     <CheckedForm rules={STAFF_SUSPEND_RULES} action={suspendAccountAction} className="space-y-3">
                       <input type="hidden" name="employmentId" value={employmentId} />
-                      <Field label="Reason" rule={STAFF_SUSPEND_RULES.reason}>
-                        <Input {...nativeAttrs(STAFF_SUSPEND_RULES.reason)} placeholder="Why is this account being suspended?" className="w-full" />
-                      </Field>
                       <ConfirmDestructive
                         tier="retype"
                         label="Suspend account"
                         consequence="Signs them out now and blocks sign-in. Their role and access are kept, paused; Reinstate restores them exactly."
                         expectedName={detail.personName}
+                        reason={{ rule: STAFF_SUSPEND_RULES.reason }}
                       />
                     </CheckedForm>
                   </FormModal>

@@ -48,3 +48,8 @@ export const ATTENDANCE_LEAVE_RECORD_RULES = defineFieldRules('attendance.record
 export const ATTENDANCE_LEAVE_VOID_RULES = defineFieldRules('attendance.voidLeave', {
   reason: { label: 'The reason', kind: 'text' },
 });
+
+/** T-740: void a whole attendance day: the reason is asked inside the confirm modal. */
+export const ATTENDANCE_DAY_VOID_RULES = defineFieldRules('attendance.voidDay', {
+  reason: { label: 'The reason', kind: 'text' },
+});

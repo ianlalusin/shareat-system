@@ -91,6 +91,7 @@ const ROWS: Record<string, Row> = {
   'settings.setBusinessRule.value': { ok: '12.5', bad: [['abc', BRULE], ['1.234', BRULE], ['-1', BRULE]], blank: BRULE },
   'settings.setBusinessRule.effectiveFrom': { ok: '2999-12-31', bad: [['soon', 'The start day must be a real date.'], ['2000-01-01', "The start day can't be before today."]] },
   'settings.setBusinessRule.reason': { ok: 'The platform changed its fee', bad: [[BLANK, BRULE_WHY], ['q'.repeat(501), BRULE_WHY]], blank: BRULE_WHY },
+  'licensees.voidFee.reason': { ok: 'Wrong month', bad: [['  ', 'The reason is required.']] },
   'findings.createMissingClosedPeriod.reason': { ok: 'Books were never opened', bad: [[BLANK, 'Say why this month is being created now.']], blank: 'Say why this month is being created now.' },
   'findings.bookMissedMonth.reason': { ok: 'Charge was missed', bad: [[BLANK, 'Say why this month is being booked now.']], blank: 'Say why this month is being booked now.' },
   'reports.recordDualRunDisposition.ref': { ok: 'DEF-123', bad: [['def-1', REF], ['BUG-9', REF], ['321', REF], ['DEF-12x', REF]], blank: REF },

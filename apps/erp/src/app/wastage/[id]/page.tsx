@@ -17,9 +17,9 @@ import {
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Banner, ConfirmDestructive, FlashBanner, Field, Input, Select } from '@/components/ui';
+import { Banner, ConfirmDestructive, FlashBanner, Input, Select } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
-import { WASTAGE_REVERSE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { WASTAGE_REVERSE_RULES } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
 import { personName } from '@/lib/person-name';
 
@@ -190,15 +190,13 @@ export default async function WastageDetailPage({
             <CheckedForm rules={WASTAGE_REVERSE_RULES} action={reverseAutoChargeAction} className="mt-4 space-y-2 text-sm">
               <input type="hidden" name="id" value={row.id} />
               <input type="hidden" name="storeId" value={row.storeId} />
-              <Field label="Reason" rule={WASTAGE_REVERSE_RULES.reason}>
-                <Input {...nativeAttrs(WASTAGE_REVERSE_RULES.reason)} placeholder="Why is this being reversed?" className="w-full" />
-              </Field>
               <ConfirmDestructive
                 tier="admin-pin"
                 label="Reverse auto charge"
                 shortLabel="Reverse"
                 showLabel
                 consequence="Reverses this auto-charge so it can be resolved again. An administrator must approve with their own PIN."
+                reason={{ rule: WASTAGE_REVERSE_RULES.reason }}
               />
             </CheckedForm>
           ) : (

@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
  * T-455 S4 - the read-only menu on the lobby screen, from the customer app's existing menu data layer (the same getMenu the /menu screen reads).
  * That layer is keyed by a joined table; a diner still in the line has none, so until a lobby menu read exists the section says so instead of guessing.
  */
-export function useLobbyMenu(): { items: MenuItem[] | null; loading: boolean } {
+function useLobbyMenu(): { items: MenuItem[] | null; loading: boolean } {
   const data = useCustomerData();
   const { session } = useSession();
   const sessionId = session?.sessionId ?? null;

@@ -23,7 +23,7 @@ export function TabsStrip({ label, children }: { label: string; children: ReactN
   }, []);
   return (
     <div className="relative">
-      <nav ref={nav} aria-label={label} className="flex overflow-x-auto border-b border-surface-border">
+      <nav ref={nav} aria-label={label} className="relative flex overflow-x-auto border-b border-surface-border">
         {children}
       </nav>
       {!atEnd && <span data-tabs-fade aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-surface to-transparent md:hidden" />}

@@ -126,6 +126,8 @@ const ROWS: Record<string, Row> = {
     bad: [['abc', 'The paid-until minute must be a whole number from 0 to 99999.'], ['100000', 'The paid-until minute must be a whole number from 0 to 99999.']],
   },
   'attendance.discardEvent.reason': { ok: 'Duplicate tap', bad: [['  ', REQ('The reason')]] },
+  'attendance.voidDay.reason': { ok: 'Duplicate tap', bad: [['  ', REQ('The reason')]] },
+  'payroll.void.reason': { ok: 'Posted twice', bad: [['  ', REQ('The reason')]] },
   'attendance.revokeTerminal.reason': { ok: 'Device lost', bad: [['  ', REQ('The reason')]] },
   'attendance.publishFaceNotice.body': { ok: 'We use your face to confirm clock-ins.', bad: [['  ', REQ('The notice text')]] },
   'attendance.requestLeave.from': { ok: DATE, bad: [['soon', REAL('The first day')]] },

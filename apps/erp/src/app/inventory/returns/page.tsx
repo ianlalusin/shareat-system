@@ -266,14 +266,12 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                             <CheckedForm rules={INVENTORY_RETURN_VOID_RULES} action={voidReturnAction} className="flex flex-col gap-2">
                               <input type="hidden" name="returnId" value={r.id} />
                               <input type="hidden" name="store" value={storeId} />
-                              <Field label="Void reason" rule={INVENTORY_RETURN_VOID_RULES.reason}>
-                                <Input {...nativeAttrs(INVENTORY_RETURN_VOID_RULES.reason)} placeholder="void reason" className="w-full" />
-                              </Field>
                               <ConfirmDestructive
                                 tier="admin-pin"
                                 label="Void supplier return"
                                 shortLabel="Void"
                                 showLabel
+                                reason={{ rule: INVENTORY_RETURN_VOID_RULES.reason, label: 'Void reason' }}
                                 consequence="Gives the stock back and reverses the credit. An administrator must approve with their own PIN."
                               />
                             </CheckedForm>

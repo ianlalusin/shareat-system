@@ -138,7 +138,7 @@ describe('T-584 issue, sign, revise, void screens - wiring', () => {
 
   it('the revise and void reasons are limited by the shared rule set on the screen, and the void form is a CheckedForm [kills: a 500-character cap that only the server knew]', () => {
     const p = code('[id]/page.tsx');
-    expect(p.match(/nativeAttrs\(DOCUMENT_REASON_RULES\.reason\)/g)).toHaveLength(2);
+    expect(p.match(/nativeAttrs\(DOCUMENT_REASON_RULES\.reason\)/g)).toHaveLength(1);
     expect(p).toMatch(/rules=\{DOCUMENT_REASON_RULES\}\s+action=\{voidDocumentAction\}/);
     expect(p).toMatch(/rules=\{DOCUMENT_REASON_RULES\}\s+typed=/);
   });

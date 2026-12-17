@@ -121,7 +121,7 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
         {seat ? (
           <section aria-label="Table" className="space-y-3">
             <h3 className="text-sm font-semibold text-muted">Table</h3>
-            <div className="flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:thin]" onKeyDown={walkStands}>
+            <div className="relative flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:thin]" onKeyDown={walkStands}>
               {seatStandChoices(stands, tiles).map((s) => (
                 <button
                   key={s.id}

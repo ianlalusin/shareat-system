@@ -6,7 +6,7 @@ import { postSeparationAction, voidSeparationAction } from './actions';
 import { cashAccountsFor, payrollStoresFor, peso, preview, separationsFor, worklistFor } from './lib';
 import { Page } from '@/components/shell/Page';
 import { CheckedForm } from '@/components/forms';
-import { PAYROLL_SEPARATION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { PAYROLL_SEPARATION_RULES, PAYROLL_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Badge, Banner, Button, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
@@ -226,16 +226,15 @@ export default async function SeparationsPage({
                 {s.status === 'posted' && (
                   <tr>
                     <Td colSpan={7} className="bg-canvas">
-                      <form action={voidSeparationAction} className="flex flex-wrap items-end gap-2">
+                      <CheckedForm rules={PAYROLL_VOID_RULES} action={voidSeparationAction} className="flex flex-wrap items-end gap-2">
                         <input type="hidden" name="storeId" value={storeId} />
                         <input type="hidden" name="id" value={s.id} />
-                        <Input name="reason" placeholder="Why void it?" className="min-w-0 flex-1 basis-48" />
                         <ConfirmDestructive
                           tier="admin-pin"
                           label="Void separation"
-                          consequence="Voids this separation and reverses its entries. An administrator must approve with their own PIN."
+                          consequence="Voids this separation and reverses its entries. An administrator must approve with their own PIN." reason={{ rule: PAYROLL_VOID_RULES.reason }}
                         />
-                      </form>
+                      </CheckedForm>
                     </Td>
                   </tr>
                 )}

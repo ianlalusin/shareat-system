@@ -158,7 +158,7 @@ export function InvoiceBatchRecord({
         </p>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-left">
           <thead>
             <tr className="text-xs text-neutral-500 dark:text-neutral-400">

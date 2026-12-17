@@ -65,3 +65,8 @@ export const PAYROLL_DEDUCTION_AGREEMENT_RULES = defineFieldRules('payroll.recor
   employeeExplanation: { label: 'The explanation', kind: 'text', requires: 'Write down what the employee said when they were given the chance to explain (or "none given").' },
   signedOn: { label: 'The signing date', kind: 'date' },
 });
+
+/** T-740: void a pay run, a separation, a 13th-month run or a statutory payment: the reason is asked inside the confirm modal. */
+export const PAYROLL_VOID_RULES = defineFieldRules('payroll.void', {
+  reason: { label: 'The reason', kind: 'text' },
+});

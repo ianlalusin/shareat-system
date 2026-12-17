@@ -147,12 +147,13 @@ const r3Sentence = (store: string, dates: string[]) =>
 
 // =====================================================================================================
 describe('W1 - who sees the Unlink section', () => {
-  it('a super admin sees "Unlink from POS" with the confirm sentence (store, POS store name, imported-day count), a reason box, a checkbox and the button', async () => {
+  it('a super admin sees "Unlink from POS" with the confirm sentence (store, POS store name, imported-day count), the button (its reason box is in the modal)', async () => {
     const f = await fixture('w1', { verified: 2 });
     const { html, text } = await renderAs(f.superAdmin);
     expect(text).toContain('Unlink from POS');
     expect(text, 'the confirm sentence, word for word (REV-9 ending)').toContain(confirmSentence('Lipa', 'Test POS store', 2));
-    expect(html, 'a reason box with the 500 limit').toMatch(/<textarea[^>]*maxLength="500"|<textarea[^>]*maxlength="500"/i);
+    // T-740 S2: the reason box (500 limit) is inside the confirm modal that the Unlink button opens, not in the page.
+    expect(html, 'the reason box moved into the modal').not.toMatch(/<textarea/i);
     // T-412: the tick box became a retype-the-name confirmation (<ConfirmDestructive tier="retype">): one button first.
     expect(text, 'the one danger button (visible words)').toContain('Unlink store');
     expect(html, 'its full name on hover and for screen readers').toContain('Unlink store from POS');

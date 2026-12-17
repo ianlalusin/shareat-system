@@ -156,7 +156,7 @@ export function DesktopGrid({
   openCapability?: Capability;
 }) {
   return (
-    <div className="hidden overflow-x-auto rounded-lg border border-surface-border md:block">
+    <div className="relative hidden overflow-x-auto rounded-lg border border-surface-border md:block">
       <table aria-label="Position access defaults" className="w-full min-w-[640px] table-fixed border-collapse text-sm">
         <GridColgroup positionCount={positions.length} />
         <thead className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
@@ -208,7 +208,7 @@ export function DesktopGrid({
                     <span className="font-medium">{area.label}</span> · {area.capabilities.length}
                     <OnByPosition positions={positions} capabilities={area.capabilities} activeDefaults={activeDefaults} />
                   </summary>
-                  <div className="min-w-0 overflow-x-auto">
+                  <div className="relative min-w-0 overflow-x-auto">
                   <table aria-label={area.label} className="w-full min-w-[640px] table-fixed border-collapse text-sm">
                     <GridColgroup positionCount={positions.length} />
                     <thead className="border-b border-surface-border bg-surface text-left text-ink">

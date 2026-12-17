@@ -119,7 +119,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
       ) : orders.total === 0 ? (
         <NoMatches q={q} clearHref={clearSearchHref('/trade/orders', { store: sp.store })} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+        <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">

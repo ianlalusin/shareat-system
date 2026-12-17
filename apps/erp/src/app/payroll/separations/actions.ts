@@ -8,7 +8,7 @@
  * caller.
  */
 import { assertFieldRules, postSeparation, voidSeparation } from '@shareat/domain';
-import { PAYROLL_SEPARATION_RULES } from '@shareat/domain/field-rules';
+import { PAYROLL_SEPARATION_RULES, PAYROLL_VOID_RULES } from '@shareat/domain/field-rules';
 import type { SeparationCause } from '@shareat/db/schema';
 import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../../lib/session';
@@ -69,6 +69,7 @@ export async function voidSeparationAction(formData: FormData): Promise<void> {
     // T-412 Tier P: an administrator's PIN, verified on the server against the RECORD's store (not the page's `storeId` field).
     const separationId = str(formData, 'id');
     const target = await loadDestructiveTarget(actor, 'separation', separationId, ['run_payroll']);
+    assertFieldRules(PAYROLL_VOID_RULES, formData);
     const approval = await verifyAdminApproval(null, { actor, storeId: target.storeId, pin: str(formData, 'adminPin'), capability: 'run_payroll' });
     await withOrgPrincipal(actor.orgId, async (tx) => {
       await voidSeparation(tx, actor, { id: separationId, reason: str(formData, 'reason') });

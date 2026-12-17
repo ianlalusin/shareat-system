@@ -159,3 +159,8 @@ export const SETTINGS_BUSINESS_RULE_RULES = defineFieldRules('settings.setBusine
   effectiveFrom: { label: 'The start day', kind: 'date', notBeforeToday: true },
   reason: { label: 'The reason', kind: 'text', plainText: true, max: 500, requires: 'Say why the rule is changing, in under 500 characters.' },
 });
+
+/** T-740: void a draft licence fee: the reason is asked inside the confirm modal (voidFeeAction reads `reason`). */
+export const LICENSEE_FEE_VOID_RULES = defineFieldRules('licensees.voidFee', {
+  reason: { label: 'The reason', kind: 'text', min: 8 },
+});

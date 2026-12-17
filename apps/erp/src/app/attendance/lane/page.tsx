@@ -137,7 +137,7 @@ export default async function LanePage({
           <h2 className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
             Recently resolved
           </h2>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table aria-label="Recently resolved" className="w-full min-w-[36rem] text-left text-sm">
               <thead className="text-xs text-neutral-500 dark:text-neutral-500">
                 <tr>
@@ -375,7 +375,7 @@ function StuckEvent({
         <summary className="cursor-pointer text-xs text-neutral-600 dark:text-neutral-400">
           Show the raw event
         </summary>
-        <pre className="mt-2 overflow-x-auto rounded border border-surface-border bg-canvas p-4 text-xs">
+        <pre className="relative mt-2 overflow-x-auto rounded border border-surface-border bg-canvas p-4 text-xs">
           {rawJson(row.rawEvent)}
         </pre>
       </details>

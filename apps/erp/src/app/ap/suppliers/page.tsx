@@ -119,7 +119,7 @@ export default async function SuppliersPage({
           {q ? `Nothing matches “${q}”.` : 'No suppliers yet.'}
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table aria-label="Suppliers" className="w-full min-w-[58rem] text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-neutral-500">

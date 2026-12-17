@@ -24,7 +24,7 @@ import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { Badge, Banner, Button, ConfirmDestructive, Field, FlashBanner, DialogActions, DisclosureCard, FormGrid, FormModal, HelpTip, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
-import { PAYROLL_PAY_RATE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { PAYROLL_PAY_RATE_RULES, PAYROLL_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { chargeRepaymentLabel } from '../staff/deduction-labels';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -514,21 +514,20 @@ export default async function PayrollPage({
               )}
 
               {run.status === 'posted' && (
-                <form action={voidPayRunAction} className="flex flex-wrap items-end gap-2">
+                <CheckedForm rules={PAYROLL_VOID_RULES} action={voidPayRunAction} className="flex flex-wrap items-end gap-2">
                   <input type="hidden" name="storeId" value={storeId} />
                   <input type="hidden" name="runId" value={run.id} />
-                  <Input name="reason" placeholder="Why void it?" className="min-w-0 flex-1 basis-48" />
                   <ConfirmDestructive
                     tier="admin-pin"
                     label="Void pay run"
                     shortLabel="Void"
                     showLabel
-                    consequence="Voids this pay run and reverses its entries. An administrator must approve with their own PIN."
+                    consequence="Voids this pay run and reverses its entries. An administrator must approve with their own PIN." reason={{ rule: PAYROLL_VOID_RULES.reason }}
                   />
                   <span className="text-xs text-neutral-500">
                     Reverses the entries and unfreezes the days, so the period is payable again.
                   </span>
-                </form>
+                </CheckedForm>
               )}
                     </Td>
                   </tr>

@@ -166,7 +166,7 @@ export default async function LoanPage({
       {loan.payments.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-medium">Payments</h2>
-          <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+          <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
@@ -195,12 +195,10 @@ export default async function LoanPage({
                       <CheckedForm rules={LOAN_REVERSE_RULES} action={reverseEntryAction} className="flex justify-end gap-1">
                         <input type="hidden" name="loanId" value={loan.id} />
                         <input type="hidden" name="entryId" value={p.entryId} />
-                        <Field label={<span className="sr-only">Reason for reversing this entry</span>} rule={LOAN_REVERSE_RULES.reason}>
-                          <Input {...nativeAttrs(LOAN_REVERSE_RULES.reason)} placeholder="Reason…" className="w-28" />
-                        </Field>
                         <ConfirmDestructive
                           tier="admin-pin"
                           label="Reverse loan entry"
+                          reason={{ rule: LOAN_REVERSE_RULES.reason }}
                           shortLabel="Reverse"
                           showLabel
                           consequence="Reverses this entry; the debt goes back to what it was. An administrator must approve with their own PIN."

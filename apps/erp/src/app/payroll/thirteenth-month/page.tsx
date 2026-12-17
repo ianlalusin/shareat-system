@@ -9,6 +9,8 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
+import { CheckedForm } from '@/components/forms';
+import { PAYROLL_VOID_RULES } from '@shareat/domain/field-rules';
 import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, Input, Select, Table, Td, Th } from '@/components/ui';
 
 export const metadata = { title: '13th-month pay — Shareat System' };
@@ -112,7 +114,7 @@ export default async function ThirteenthMonthPage({
               Nobody has posted basic pay for {year} at this store yet.
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[42rem] text-sm">
                 <thead>
                   <tr className="text-left text-xs uppercase tracking-wide text-neutral-500">
@@ -208,22 +210,21 @@ export default async function ThirteenthMonthPage({
                           </ul>
                         )}
                         {run.status === 'posted' && (
-                          <form action={void13thMonthRunAction} className="flex flex-wrap items-end gap-2">
+                          <CheckedForm rules={PAYROLL_VOID_RULES} action={void13thMonthRunAction} className="flex flex-wrap items-end gap-2">
                             <input type="hidden" name="storeId" value={storeId} />
                             <input type="hidden" name="year" value={run.year} />
                             <input type="hidden" name="runId" value={run.id} />
-                            <Input name="reason" placeholder="Why void it?" className="min-w-0 flex-1 basis-48" />
                             <ConfirmDestructive
                               tier="admin-pin"
                               label="Void 13th-month run"
                               shortLabel="Void"
                               showLabel
-                              consequence="Voids this 13th-month run and reverses its entries. An administrator must approve with their own PIN."
+                              consequence="Voids this 13th-month run and reverses its entries. An administrator must approve with their own PIN." reason={{ rule: PAYROLL_VOID_RULES.reason }}
                             />
                             <span className="text-xs text-neutral-500">
                               Reverses the entries, so the year is payable again.
                             </span>
-                          </form>
+                          </CheckedForm>
                         )}
                       </Td>
                     </tr>

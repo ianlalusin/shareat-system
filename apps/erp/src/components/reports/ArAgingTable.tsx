@@ -88,7 +88,7 @@ function Row({ row }: { row: ArAgingTableRow }) {
 
 export function ArAgingTable({ rows, totals }: { rows: ArAgingTableRow[]; totals: ArAgingTotals }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+    <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
       <table className="w-full min-w-[760px] border-collapse text-sm">
         <thead>
           <tr className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-neutral-500 dark:bg-neutral-900">

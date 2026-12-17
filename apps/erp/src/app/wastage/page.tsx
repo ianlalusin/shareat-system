@@ -212,7 +212,7 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
       {open.length === 0 ? (
         <p className="text-sm text-neutral-600 dark:text-neutral-400">Nothing open at this store.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+        <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
           <table aria-label="Open wastage" className="w-full min-w-[640px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
@@ -248,7 +248,7 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
       {resolvedHistory.length > 0 && (
         <section>
           <h2 className="font-medium">Recent history</h2>
-          <div className="mt-2 overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+          <div className="relative mt-2 overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
             <table aria-label="Recent history" className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">

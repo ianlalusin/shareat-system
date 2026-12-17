@@ -275,13 +275,17 @@ describe('the payment detail', () => {
     expect(plain(html)).toMatch(/\bSSS\b/);
     expect(plain(html)).toMatch(/Posted/i);
     expect(html, 'the void form carries this payment id').toMatch(new RegExp(`<input[^>]*name="paymentId"[^>]*value="${p.id}"|<input[^>]*value="${p.id}"[^>]*name="paymentId"`));
-    expect(html, 'the void form asks for a reason').toMatch(/name="reason"/);
+    // T-740 S2: the reason box lives in the confirm modal (opened from the button), so the page carries the button, not the field.
+    expect(html, 'the Void button opens the confirm modal that asks for the reason').toMatch(/>Void payment</);
+    expect(html, 'the reason field is no longer in the page').not.toMatch(/name="reason"/);
+    const voidBlank = asOrg(w.orgId, (tx: Tx) => (voidStatutoryPayment as unknown as (t: Tx, a: unknown, i: unknown) => Promise<unknown>)(tx, w.admin, { paymentId: p.id, reason: '' }));
+    await expect(voidBlank, 'the action still refuses a blank reason').rejects.toThrow();
 
     await voidIt(w, p.id);
     html = await render(detailPage, w.admin, { params: { id: p.id } });
     expect(plain(html)).toMatch(/Voided/i);
     expectPresent(html, 'voided detail', 'Wrong receipt', 'PRN-DETAIL-77');
-    expect(html, 'no void form on a voided payment').not.toMatch(/name="reason"/);
+    expect(html, 'no void form on a voided payment').not.toMatch(/>Void payment</);
   });
 
   it('a non-uuid id, an unknown uuid and another organization\'s payment are all notFound (kills: detail trusts the id; detail loads another org\'s payment)', async () => {

@@ -78,7 +78,7 @@ export default async function PosReceiptsListPage({ searchParams }: { searchPara
       {result.total === 0 ? (
         <p className="text-sm text-muted">No receipts match.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-surface-border">
+        <div className="relative overflow-x-auto rounded-lg border border-surface-border">
           <table className="w-full min-w-[640px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-surface-border bg-canvas text-left">
