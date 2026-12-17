@@ -31,7 +31,7 @@ import { assertFiguresReconcile } from '../shared/reconcile';
 import { parseQuantityInput } from '../shared/quantity-input';
 import { CHARGE_HAS_CREDIT_SENTENCE, recordCharge, recordChargeWithCollection, voidCharge, type PayNowInput } from '../ar';
 import { branchPriceFor } from '../items';
-import { quoteForCustomer, quoteWithReason } from '../customers/quote';
+import { noQuoteSentence, quoteForCustomer, quoteWithReason } from '../customers/quote';
 import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { add, compare, money, subtract, toCentavos, ZERO, type Money } from '@shareat/core/money';
@@ -296,11 +296,13 @@ export async function createTradeOrder(
             ? `createTradeOrder: line ${n} names ${item.name}, and nothing can price it — it ` +
               'has no branch price rule, or no purchase history to base one on. Set a pricing ' +
               'rule, or state a rate on the line.'
-            : (await quoteWithReason(trx, actor.orgId, input.customerId, draft.itemId)).reason === 'no_delivery_cost'
-              ? `createTradeOrder: line ${n} names ${item.name}, and ${customer.name}'s price list prices it as the ` +
-                'delivery cost plus a markup, but it has no delivery cost yet. Receive a delivery first, or state a rate on the line.'
-              : `createTradeOrder: line ${n} names ${item.name}, and ${customer.name}'s price ` +
-                'list does not quote it. Add a rate to the price list, or state one on the line.';
+            : await (async () => {
+                // T-701 S3: refuse in the resolver's own words (no row and no default rule; or a cost rule on an item with no cost yet).
+                const why = await quoteWithReason(trx, actor.orgId, input.customerId, draft.itemId);
+                const listId = why.quote ? null : why.listId;
+                const listName = listId ? ((await customersRepo.getPriceList(trx, actor.orgId, listId))?.name ?? 'its price list') : 'its price list';
+                return `createTradeOrder: line ${n}: ${noQuoteSentence(why.reason ?? 'not_on_list', item.name, listName)} Or state a rate on the line.`;
+              })();
         throw refuse(unpriced, unpriced.replace(/^createTradeOrder: l/, 'L'));
       }
       // T-328 — `rate` and `quantity` each parsed and blamed by their OWN name before they are

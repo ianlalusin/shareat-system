@@ -152,7 +152,6 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
     links: [
       { href: '/ap/suppliers', label: 'Suppliers' },
       { href: '/customers', label: 'Customers' },
-      { href: '/customers/price-lists', label: 'Price lists' },
       // T-734: the points programme and its members; gated by ROUTE_CAPABILITY (manage_loyalty, view_loyalty_members).
       { href: '/loyalty', label: 'Loyalty' },
       { href: '/loyalty/members', label: 'Loyalty members' },

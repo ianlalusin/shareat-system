@@ -9,8 +9,8 @@ export const CUSTOMER_PRICE_LIST = defineTypedForm({
   fields: ['priceListId'],
 });
 
-/** T-718: the price list page's rename. The record is the price list id. */
-export const PRICE_LIST_RENAME = defineTypedForm({
-  form: 'priceList.rename',
-  fields: ['name'],
+/** T-701 S3 (it was T-718's rename): the setup's one Edit - name and rule. The record is the price list id. */
+export const PRICE_SETUP_EDIT = defineTypedForm({
+  form: 'priceSetup.edit',
+  fields: ['name', 'defaultMode', 'defaultRate'],
 });
