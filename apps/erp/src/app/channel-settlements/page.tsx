@@ -28,7 +28,7 @@ import { typedFor } from '@/lib/keep-typing';
 import { PAYOUT_DESTINATION_EDIT } from './typed-forms';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { CHANNEL_PAYOUT_DESTINATION_RULES, CHANNEL_SETTLEMENT_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { ConfirmDestructive, Field, FlashBanner, Input, LinkRow, RowLink, Select } from '@/components/ui';
+import { ConfirmDestructive, Field, FlashBanner, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th } from '@/components/ui';
 
 export const metadata = { title: 'Channel settlements — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -236,35 +236,35 @@ export default async function ChannelSettlementsPage({
           </p>
         ) : (
           <>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {channels.map((c) => (
-                <div
-                  key={c.id}
-                  className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
-                >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-medium">{c.name}</span>
-                    <span
-                      className={`font-mono text-sm tabular-nums ${
-                        compare(money(c.outstanding), ZERO) < 0 ? 'text-warning-ink' : ''
-                      }`}
-                    >
-                      {peso(c.outstanding)}
-                    </span>
-                  </div>
-                  {(() => {
-                    const storeAccounts = accounts.filter((a) => a.storeId === c.storeId);
-                    // T-350 S2 (F1) — `accounts` is active-only (`listDestinationAccounts`), so a
-                    // retired current account is absent from it. Naming it here, and never
-                    // pre-selecting a real option for it, is what stops Save silently repointing
-                    // to whichever account happens to render first.
-                    const currentRetired =
-                      c.destinationMoneyAccountId !== null &&
-                      !storeAccounts.some((a) => a.id === c.destinationMoneyAccountId);
-                    return (
-                      <>
-                        <div className="text-xs text-neutral-500 dark:text-neutral-400">
-                          {c.storeCode} · {c.destinationAccountName ?? 'no payout account'}
+            <Table
+              label="What the platforms owe us"
+              card={{ title: 'Channel', subtitle: 'Store', keys: ['Payout account', 'Owed'] }}
+            >
+              <thead>
+                <tr>
+                  <Th>Channel</Th>
+                  <Th>Store</Th>
+                  <Th>Payout account</Th>
+                  <Th numeric>Owed</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {channels.map((c) => {
+                  const storeAccounts = accounts.filter((a) => a.storeId === c.storeId);
+                  // T-350 S2 (F1) — `accounts` is active-only (`listDestinationAccounts`), so a
+                  // retired current account is absent from it. Naming it here, and never
+                  // pre-selecting a real option for it, is what stops Save silently repointing
+                  // to whichever account happens to render first.
+                  const currentRetired =
+                    c.destinationMoneyAccountId !== null &&
+                    !storeAccounts.some((a) => a.id === c.destinationMoneyAccountId);
+                  return (
+                    <tr key={c.id}>
+                      <Td className="font-medium">{c.name}</Td>
+                      <Td>{c.storeCode}</Td>
+                      <Td>
+                        <div className="text-muted">
+                          {c.destinationAccountName ?? 'no payout account'}
                           {currentRetired && ' (retired)'}
                           {!c.isActive && ' · retired'}
                         </div>
@@ -273,7 +273,7 @@ export default async function ChannelSettlementsPage({
                             {storeAccounts.length === 0 ? (
                               // T-350 S2 (F6) — nothing to pick, so no picker is offered as if
                               // choosable. Same sentinel idiom as the unwired panel's own gaps.
-                              <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                              <span className="text-xs text-muted">
                                 No active account at this store to change into.
                               </span>
                             ) : (
@@ -306,12 +306,19 @@ export default async function ChannelSettlementsPage({
                             )}
                           </div>
                         )}
-                      </>
-                    );
-                  })()}
-                </div>
-              ))}
-            </div>
+                      </Td>
+                      <NumTd
+                        className={`font-mono ${
+                          compare(money(c.outstanding), ZERO) < 0 ? 'text-warning-ink' : ''
+                        }`}
+                      >
+                        {peso(c.outstanding)}
+                      </NumTd>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
               {peso(owed)} outstanding across every channel. A negative would mean more was settled
               than was ever owed.

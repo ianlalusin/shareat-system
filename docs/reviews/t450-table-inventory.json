@@ -110,7 +110,7 @@
   {
     "file": "apps/erp/src/app/channel-settlements/page.tsx",
     "tables": 2,
-    "sharedTables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
