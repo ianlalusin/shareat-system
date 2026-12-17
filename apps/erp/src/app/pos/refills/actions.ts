@@ -6,7 +6,7 @@
  * The tablet does NOT use these: it sends `refill.requested` through the outbox. A domain refusal comes back as a RESULT, never a thrown error.
  */
 import { can } from '@shareat/auth';
-import { acknowledgeDinerCall, addLines, confirmDinerGriller, confirmDinerRequest, declineDinerGriller, dinerServiceCounts, listDinerServiceForPos, confirmHeads, correctHeads, declineDinerRequest, decideChange, dinerRequestCounts, listChangePackages, listDinerRequestsForPos, previewChange, loadStoreMenu, requestChange, requestRefill, unlockHeads } from '@shareat/domain';
+import { acknowledgeDinerCall, addLines, closeDinerBillRequest, confirmDinerGriller, confirmDinerRequest, declineDinerGriller, dinerServiceCounts, listDinerServiceForPos, confirmHeads, correctHeads, declineDinerRequest, decideChange, dinerRequestCounts, listChangePackages, listDinerRequestsForPos, previewChange, loadStoreMenu, requestChange, requestRefill, unlockHeads } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
 import { actionErrorMessage } from '@/lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
@@ -203,7 +203,7 @@ export async function declinePhoneRequestAction(input: { storeId: string; reques
 }
 
 /** T-733 - the table service requests of the "From phones" queue: a table's Call staff and Add griller, plus the griller's configured amount (what GrillerConfirm shows) and how many wait per table. */
-export type PhoneServiceRow = { id: string; sessionId: string; tableLabel: string; kind: 'call_staff' | 'griller'; reasonLabel: string | null; createdAt: string };
+export type PhoneServiceRow = { id: string; sessionId: string; tableLabel: string; kind: 'call_staff' | 'griller' | 'bill_request'; reasonLabel: string | null; createdAt: string };
 export async function listPhoneServiceAction(input: { storeId: string }): Promise<{ ok: true; rows: PhoneServiceRow[]; grillerAmount: string | null; counts: Record<string, number> } | { ok: false; error: string }> {
   const actor = await requireActor(ROUTE);
   try {
@@ -255,5 +255,18 @@ export async function declinePhoneGrillerAction(input: { storeId: string; reques
     return { ok: true, wrote: r.wrote };
   } catch (err) {
     return { ok: false, error: actionErrorMessage(err, 'declinePhoneGrillerAction') };
+  }
+}
+
+/** T-738 S3 - close a table's bill request by hand, with a reason. Audited. (The sale or a void closes it by itself.) */
+export async function closePhoneBillRequestAction(input: { storeId: string; requestId: string; reason: string }): Promise<WriteResult> {
+  const actor = await requireActor(ROUTE);
+  try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
+    const r = await withOrgPrincipal(actor.orgId, (tx) => closeDinerBillRequest(tx, actor, { storeId: store.storeId, pairingId: null, requestId: input.requestId, reason: input.reason }));
+    return { ok: true, wrote: r.wrote };
+  } catch (err) {
+    return { ok: false, error: actionErrorMessage(err, 'closePhoneBillRequestAction') };
   }
 }

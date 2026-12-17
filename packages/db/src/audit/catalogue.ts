@@ -339,6 +339,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos.diner_call_acknowledged', 'order', 'low', 'store', 'diner_service_requests', 'T-733'),
   def('pos.diner_griller_confirmed', 'order', 'low', 'store', 'diner_service_requests', 'T-733'),
   def('pos.diner_griller_declined', 'order', 'low', 'store', 'diner_service_requests', 'T-733'),
+  // T-738 S3: a table's bill request. The phone asked for it or took it back (no person: the diner role writes these, the same shape as loyalty.*); staff closed it by hand, or the sale / void closed it (entity = the request; payload: table, outcome, reason).
+  def('diner_bill_request.requested', 'customer', 'normal', 'store', 'diner_service_requests', 'T-738', { actor: 'system' }),
+  def('diner_bill_request.cancelled', 'customer', 'normal', 'store', 'diner_service_requests', 'T-738', { actor: 'system' }),
+  def('pos.bill_request_closed', 'order', 'low', 'store', 'diner_service_requests', 'T-738'),
   def('pos.line_served', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   // T-671 S4: the kitchen put a served line back on the board (who = the audit actor, when = `at`).
   def('pos.discount_added', 'money', 'normal', 'store', 'table_session_line_discounts', 'T-524'),

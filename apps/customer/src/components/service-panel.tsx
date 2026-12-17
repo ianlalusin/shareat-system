@@ -18,7 +18,6 @@ import { useLive } from '@/lib/use-live';
 export const CALL_REASONS: { code: CallReason; label: string }[] = [
   { code: 'water', label: 'Water' },
   { code: 'utensils', label: 'Utensils' },
-  { code: 'bill_out', label: 'Bill out' },
   { code: 'other', label: 'Something else' },
 ];
 
@@ -26,6 +25,7 @@ export const STAFF_CALLED = 'Staff has been called.';
 
 /** What the phone says about one request of the table. Pure; exported for the tests. */
 export function serviceLine(r: ServiceRequest): string {
+  if (r.kind === 'bill_request') return r.status === 'paid' ? 'Paid' : r.status === 'open' ? 'Bill requested' : 'Bill request closed';
   if (r.kind === 'call_staff') return r.status === 'open' ? STAFF_CALLED : 'Staff saw your call.';
   if (r.status === 'confirmed') return 'A griller was added to your bill.';
   if (r.status === 'declined') return r.declineReason ? `Griller not added: ${r.declineReason}` : 'Griller not added.';
@@ -34,12 +34,12 @@ export function serviceLine(r: ServiceRequest): string {
 
 type Sheet = 'call' | 'griller' | null;
 
-export function ServicePanel({ presetReason, onRequested }: { presetReason?: CallReason; onRequested?: () => void }) {
+export function ServicePanel() {
   const data = useCustomerData();
   const { session } = useSession();
   const live = useLive<ServiceState>((d, id) => d.getServiceState(id));
   const [sheet, setSheet] = useState<Sheet>(null);
-  const [reason, setReason] = useState<CallReason | null>(presetReason ?? null);
+  const [reason, setReason] = useState<CallReason | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -57,8 +57,6 @@ export function ServicePanel({ presetReason, onRequested }: { presetReason?: Cal
     if (!r.ok) return setError(r.reason);
     requestIds.current.call = null;
     setSheet(null);
-    // The Bill screen says "Bill requested" itself (T-738 rule 10), so a bill request leaves no staff wording here.
-    if (reason === 'bill_out') return onRequested?.();
     setNote(r.value.alreadyCalled ? STAFF_CALLED : 'Staff has been called. They will come to your table.');
   }
 
@@ -76,7 +74,7 @@ export function ServicePanel({ presetReason, onRequested }: { presetReason?: Cal
   }
 
   const callOpen = state?.callOpen === true;
-  const recent = (state?.requests ?? []).filter((r) => !(presetReason === 'bill_out' && r.reason === 'bill_out')).slice(0, 3);
+  const recent = (state?.requests ?? []).slice(0, 3);
 
   return (
     <div className="mb-4">

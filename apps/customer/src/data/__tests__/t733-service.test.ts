@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { stepOf } from '../../lib/order-steps';
+import { stepOf4 } from '../../lib/order-steps';
 import { createFixtureCustomerData } from '../fixture-data';
 
 describe('T-733 customer service', () => {
-  it('stepOf maps statuses to the three steps, none for dead orders', () => {
-    expect(stepOf('waiting')).toBe(0);
-    expect(stepOf('preparing')).toBe(1);
-    expect(stepOf('partly_served')).toBe(1);
-    expect(stepOf('served')).toBe(2);
-    expect(stepOf('declined')).toBeNull();
+  it('stepOf4 maps statuses to the four steps, none for dead orders', () => {
+    expect(stepOf4('waiting')).toBe(0);
+    expect(stepOf4('preparing')).toBe(1);
+    expect(stepOf4('partly_served')).toBe(2);
+    expect(stepOf4('served')).toBe(3);
+    expect(stepOf4('declined')).toBeNull();
   });
   it('fixture: an unknown session is refused, not thrown', async () => {
     const d = createFixtureCustomerData();

@@ -76,7 +76,7 @@ export function orderFromWire(w: WireRequest): Order {
 /** The wire shape of one service request (packages/domain/src/diner/service.ts DinerServiceView). */
 export interface WireService {
   id: string;
-  kind: 'call_staff' | 'griller';
+  kind: 'call_staff' | 'griller' | 'bill_request';
   reason: CallReason | null;
   status: ServiceRequest['status'];
   createdAt: string;
@@ -176,12 +176,20 @@ export function createHttpCustomerData(base: string): CustomerData {
     getServiceState: () =>
       call<ServiceState>('GET', '/api/diner/service', null, (j) =>
         Array.isArray(j.requests)
-          ? { requests: (j.requests as WireService[]).map(serviceFromWire), callOpen: j.callOpen === true, griller: j.griller ? { name: String((j.griller as { name: string }).name), amount: money(String((j.griller as { amount: string }).amount)) } : null }
+          ? {
+              requests: (j.requests as WireService[]).map(serviceFromWire),
+              callOpen: j.callOpen === true,
+              griller: j.griller ? { name: String((j.griller as { name: string }).name), amount: money(String((j.griller as { amount: string }).amount)) } : null,
+              billRequest: j.billRequest ? { id: String((j.billRequest as { id: string }).id), status: (j.billRequest as { status: 'open' | 'paid' }).status, placedAt: Date.parse(String((j.billRequest as { createdAt: string }).createdAt)) } : null,
+            }
           : null,
       ),
     callStaff: (_session, clientRequestId, reason) =>
       call<{ request: ServiceRequest; alreadyCalled: boolean }>('POST', '/api/diner/service', { kind: 'call_staff', requestId: clientRequestId, reason }, (j) => (j.request ? { request: serviceFromWire(j.request as WireService), alreadyCalled: j.alreadyCalled === true } : null)),
     requestGriller: (_session, clientRequestId) => call<ServiceRequest>('POST', '/api/diner/service', { kind: 'griller', requestId: clientRequestId }, (j) => (j.request ? serviceFromWire(j.request as WireService) : null)),
+    requestBill: (_session, clientRequestId) =>
+      call<{ request: ServiceRequest; alreadyRequested: boolean }>('POST', '/api/diner/bill-request', { action: 'request', requestId: clientRequestId }, (j) => (j.request ? { request: serviceFromWire(j.request as WireService), alreadyRequested: j.alreadyRequested === true } : null)),
+    cancelBillRequest: (_session, requestId) => call<ServiceRequest>('POST', '/api/diner/bill-request', { action: 'cancel', requestId }, (j) => (j.request ? serviceFromWire(j.request as WireService) : null)),
     // The table and the phone come from the signed cookie the server set, never from these arguments.
     submitFeedback: (_sessionId, _participantId, rating, text, name) => sendFeedback(rating, text, name),
     getFeedbackState: () => get<FeedbackState>(`${base}/api/diner/feedback`, 'state'),

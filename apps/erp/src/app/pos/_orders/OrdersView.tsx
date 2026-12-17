@@ -8,6 +8,7 @@
  */
 import { standLabel as standLabelOf } from '@shareat/domain/pos/stand-label';
 import { Badge } from '@/components/ui';
+import { billAskedClock, SETTLING_TAG } from './bill-asked';
 import { peso } from '@/lib/format';
 import { offlineFor } from '../_shell/status-pill';
 import { HEADS_LOCK_NOTE, POS_READ_ONLY_NOTE } from './payloads';
@@ -84,6 +85,7 @@ function TileCard({ tile, loaded, selected, nowMs, warnMinutes, onSelect }: { ti
           {tile.headsMismatch ? <Badge tone="warning" label={`Heads ${tile.headsCashier} vs ${tile.headsServer}`} /> : null}
           {tile.pending ? <Badge tone="info" label="Sending" /> : null}
           {tile.paid ? <Badge tone="success" label="Paid, sending" /> : null}
+          {tile.billRequestedAt && !tile.paid ? <Badge tone="warning" label={SETTLING_TAG} /> : null}
         </span>
         {/* One line, never wrapping, so the grid stays even; the full sentence is the accessible label (T-528 Addendum, P1). */}
         <span className="flex min-w-0 items-center gap-2 whitespace-nowrap text-sm text-muted">
@@ -182,6 +184,7 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLi
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-2xl font-bold">{standLabel(tile)}</h2>
         {tile.headsMismatch ? <Badge tone="warning" label={`Heads ${tile.headsCashier} vs ${tile.headsServer}`} /> : null}
+        {tile.billRequestedAt && !tile.paid ? <Badge tone="warning" label={`${SETTLING_TAG} ${billAskedClock(tile.billRequestedAt)}`.trim()} /> : null}
       </div>
       <div className="mt-2 flex items-center justify-between gap-3">
         <p className="text-sm text-muted">

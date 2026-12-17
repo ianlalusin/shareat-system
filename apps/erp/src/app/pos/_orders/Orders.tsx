@@ -262,6 +262,7 @@ export function Orders() {
             label={labelOf(paying)}
             heads={Math.max(session?.headsCashier ?? 0, session?.headsServer ?? 0)}
             isTakeOut={payingTile.mode === 'take_out'}
+            billRequestedAt={payingTile.billRequestedAt ?? null}
             bill={draftBill}
             presets={payment.discountPresets}
             chargePresets={payment.chargePresets}

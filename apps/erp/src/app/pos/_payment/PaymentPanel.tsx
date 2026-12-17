@@ -12,7 +12,9 @@ import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { fromCentavos, money, toCentavos } from '@shareat/core/money';
 import { nativeAttrs, POS_STATUTORY_HOLDER_RULES, rulesOf } from '@shareat/domain/field-rules';
 import type { PricedSession } from '@shareat/domain/pos/price';
+import { Banner } from '@/components/ui';
 import { peso } from '@/lib/format';
+import { billAskedBanner } from '../_orders/bill-asked';
 import type { NewPosEvent } from '@/lib/pos-device';
 import { receiptHeaderOf } from '@/lib/pos-print/header';
 import { printAmount } from '@/lib/pos-print/layout';
@@ -54,6 +56,8 @@ export interface PaymentPanelProps {
   /** The billed heads: the larger of the cashier's and the server's count. */
   heads: number;
   isTakeOut: boolean;
+  /** T-738 S3: when this table's diner asked for the bill (ISO); the banner "Bill requested HH:MM" shows while it is set. */
+  billRequestedAt?: string | null;
   bill: ProjectedBill;
   presets: readonly PresetLike[];
   /** T-627: the store's charges from the snapshot (empty in an old cached one: a custom charge still works). */
@@ -484,6 +488,11 @@ export function PaymentPanel(p: PaymentPanelProps) {
             </button>
           </span>
         </div>
+        {billAskedBanner(p.billRequestedAt) ? (
+          <div className="shrink-0 px-4 pb-2">
+            <Banner tone="info">{billAskedBanner(p.billRequestedAt)}</Banner>
+          </div>
+        ) : null}
         <div ref={billScrollRef} data-region="bill-scroll" className="min-h-0 flex-1 px-4 pb-2 [overflow-anchor:none] lg:overflow-y-auto">
           {p.bill.notices.map((n) => (
             <p key={n} role="status" className="mb-2 rounded-2xl bg-warning-soft px-4 py-3 text-sm font-semibold text-warning-ink">

@@ -19,9 +19,9 @@ export { listDinerRequestsForPos, dinerRequestCounts, confirmDinerRequest, decli
 export type { QueuedRequestView } from './order-staff';
 export { loadDinerBill } from './bill';
 export type { DinerBillView, DinerBillLine } from './bill';
-export { submitDinerCall, submitDinerGriller, listDinerService, DINER_CALL_REASON_CODES, DINER_CALL_REASON_LABELS, STAFF_CALLED_SENTENCE } from './service';
+export { submitDinerCall, submitDinerGriller, submitDinerBillRequest, cancelDinerBillRequest, listDinerService, DINER_CALL_REASON_CODES, DINER_CALL_REASON_LABELS, STAFF_CALLED_SENTENCE } from './service';
 export type { DinerServiceView, DinerServiceState, DinerCallReasonCode } from './service';
-export { listDinerServiceForPos, dinerServiceCounts, acknowledgeDinerCall, confirmDinerGriller, declineDinerGriller, dinerGrillerChargeId } from './service-staff';
+export { listDinerServiceForPos, dinerServiceCounts, acknowledgeDinerCall, confirmDinerGriller, declineDinerGriller, closeDinerBillRequest, dinerGrillerChargeId } from './service-staff';
 export type { QueuedServiceView } from './service-staff';
 export { createDinerBanner, updateDinerBanner, deactivateDinerBanner, loadDinerBanners, DINER_BANNER_LINK_MAX } from './banners';
 export type { DinerBannerView } from './banners';

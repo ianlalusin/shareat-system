@@ -419,6 +419,8 @@ const EXEMPT: Record<string, string> = {
     'INTERNAL — T-729 S1: `cancelLine` and `cancelLineRemaining` (via `cancelRemaining`, packages/domain/src/pos/order.ts) call it inside their own transaction when an unpaid bill drops a line that was redeemed with a voucher, to give the voucher back; the POS order screen and the kitchen action call those, so it is not a screen action of its own.',
   freeVouchersOfSession:
     'INTERNAL — T-729 S1: `voidUnpaidSession` (packages/domain/src/pos/sale.ts) calls it inside its own transaction when an unpaid table is voided, to give every voucher redeemed on it back; the offline inbox of the POS tablet (packages/domain/src/pos/inbox.ts, route POST /api/pos/*) runs `voidUnpaidSession` for a void-table event, so it is not a screen action of its own.',
+  closeBillRequestsOfSession:
+    'INTERNAL — T-738 S3: `completeSale` (outcome paid) and `voidUnpaidSession` (outcome voided) in packages/domain/src/pos/sale.ts call it inside their own transaction to end the table\'s open bill request after their own capability check; the POS pay screen and the table void (route POST /api/pos/*, the offline inbox) run those, so it is not a screen action of its own.',
   lookupMembersForCashier:
     'UNWIRED — T-734 S1 (spec docs/tasks/734-loyalty-c8.md, slice S4): finds a loyalty member by phone or name for the cashier (phone shown masked). The domain half is built and tested (packages/domain/tests/integration/t734-loyalty-s1.test.ts); the other half is the POS /pos module and its offline inbox, which slice S4 adds. Until then no screen calls it, on purpose: nothing may sell with it before the POS refusal rules (offline, store switch) exist.',
   linkCardByCashier:

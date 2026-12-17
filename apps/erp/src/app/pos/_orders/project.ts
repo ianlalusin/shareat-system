@@ -19,6 +19,8 @@ export interface ServerStand {
   headsCashier: number;
   headsServer: number | null;
   openedAtDevice: string;
+  /** T-738 S3: when this table's diner asked for the bill (an older server list lacks it): the "Settling" tag and the payment banner. */
+  billRequestedAt?: string | null;
 }
 export interface ServerLine {
   id: string;
@@ -95,6 +97,8 @@ export interface Tile {
   headsMismatch: boolean;
   /** The tile exists ONLY because of a pending stand.opened. */
   pending: boolean;
+  /** T-738 S3: set while the table's diner has asked for the bill (from the server list). */
+  billRequestedAt?: string | null;
   /** T-528: a sale.completed for this table is still in the outbox: "Paid, sending". Present only then. */
   paid?: true;
 }
