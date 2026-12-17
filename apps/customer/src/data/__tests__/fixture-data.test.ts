@@ -604,3 +604,20 @@ describe('rule 8 - advanceOrderForDemo and subscribe', () => {
     expect(calls).toBe(0);
   });
 });
+
+describe('T-738 S4: refill cooldown carries the exact wait', () => {
+  it('a too-soon refill refuses with retryAfterMs = the real wait left, not rounded up to a minute [kills: sentence-only refusal, rounded wait]', async () => {
+    const clock = { t: 1_000_000 };
+    const data = createFixtureCustomerData({ now: () => clock.t, refillCooldownMs: 60_000 });
+    const s = ok(await data.joinByPin(T0.pin, 'dev-s4'));
+    const line = [{ itemId: 'r-rice', qty: 1 }];
+    ok(await data.placeOrder(s.sessionId, line, 'rq-1', 'refill'));
+    clock.t += 20_000;
+    const r = await data.placeOrder(s.sessionId, line, 'rq-2', 'refill');
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.reason).toBe('Your next refill can be asked in 1 min.');
+      expect(r.retryAfterMs).toBe(40_000);
+    }
+  });
+});

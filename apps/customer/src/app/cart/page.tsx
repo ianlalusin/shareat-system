@@ -13,7 +13,7 @@ import { lineKey, toOrderLines } from '@/lib/cart';
 import { peso } from '@/lib/format';
 import { newId } from '@/lib/ids';
 import { MOTION, stagger } from '@/lib/motion';
-import { clock, refillWaitMs } from '@/lib/refill-wait';
+import { clock } from '@/lib/refill-wait';
 import { useCountdown } from '@/lib/use-countdown';
 import { useLive } from '@/lib/use-live';
 import { useOnline } from '@/lib/use-online';
@@ -177,7 +177,7 @@ function CartScreen() {
                 Your last one is on its way to the table.
               </Strip>
             ) : null}
-            {error && refillWaitMs(error) === null ? (
+            {error && waitUntil === null ? (
               <div className="motion-item mt-4">
                 <Strip tone="bad">
                   <b>Your order was not sent.</b>
@@ -186,7 +186,7 @@ function CartScreen() {
                 </Strip>
               </div>
             ) : null}
-            {error && refillWaitMs(error) !== null && !refillWaiting ? (
+            {error && waitUntil !== null && !refillWaiting ? (
               <Strip tone="warn" className="mt-4">
                 {error}
               </Strip>

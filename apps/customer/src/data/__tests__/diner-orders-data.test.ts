@@ -50,6 +50,16 @@ describe('T-723 requests on the phone', () => {
     expect((await createHttpCustomerData('').placeOrder('s', [], 'req-1')).ok).toBe(false);
   });
 
+  it('T-738 S4: retryAfterMs from the refusal reaches the result; a bad value is dropped [kills: sentence parsing, NaN/negative wait]', async () => {
+    const reply = (retryAfterMs: unknown) => vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ ok: false, error: 'Your next refill can be asked in 1 min.', retryAfterMs }), { status: 422 }));
+    vi.stubGlobal('fetch', reply(41_250));
+    expect(await createHttpCustomerData('').placeOrder('s', [], 'req-1', 'refill')).toEqual({ ok: false, reason: 'Your next refill can be asked in 1 min.', retryAfterMs: 41_250 });
+    vi.stubGlobal('fetch', reply(-5));
+    expect(await createHttpCustomerData('').placeOrder('s', [], 'req-1', 'refill')).toEqual({ ok: false, reason: 'Your next refill can be asked in 1 min.' });
+    vi.stubGlobal('fetch', reply('41250'));
+    expect(await createHttpCustomerData('').placeOrder('s', [], 'req-1', 'refill')).toEqual({ ok: false, reason: 'Your next refill can be asked in 1 min.' });
+  });
+
   it('getOrders maps every request the server lists [kills: list not mapped]', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true, requests: [wire(), wire({ id: 'r2', status: 'confirmed' })] }), { status: 200 })));
     const r = await createHttpCustomerData('').getOrders('s');

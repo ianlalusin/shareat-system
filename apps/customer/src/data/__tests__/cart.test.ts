@@ -1,27 +1,20 @@
 import { describe, it, expect } from 'vitest';
-import { emptyCart, addItem, removeItem, setQty, cartCount, toOrderLines } from '@/lib/cart';
+import { emptyCart, addItem, removeItem, setQty, toOrderLines } from '@/lib/cart';
 
 /**
  * T-437 slice T: pure cart helpers. Assumed names (builder must match): emptyCart(), addItem(cart, itemId) (+1),
- * removeItem(cart, itemId) (drops the whole line), setQty(cart, itemId, qty) (<=0 removes), cartCount(cart) (sum of qty),
+ * removeItem(cart, itemId) (drops the whole line), setQty(cart, itemId, qty) (<=0 removes),
  * toOrderLines(cart) -> [{itemId, qty}]. Helpers never mutate their input.
  */
 
 describe('cart helpers', () => {
   it('starts empty. Kills: non-empty initial cart', () => {
-    expect(cartCount(emptyCart())).toBe(0);
     expect(toOrderLines(emptyCart())).toEqual([]);
   });
 
   it('addItem twice merges into one line with qty 2. Kills: duplicate lines', () => {
     const c = addItem(addItem(emptyCart(), 'a'), 'a');
     expect(toOrderLines(c)).toEqual([{ itemId: 'a', qty: 2 }]);
-    expect(cartCount(c)).toBe(2);
-  });
-
-  it('cartCount sums qty across lines. Kills: counts lines instead of qty', () => {
-    const c = setQty(addItem(addItem(emptyCart(), 'a'), 'b'), 'a', 5);
-    expect(cartCount(c)).toBe(6);
   });
 
   it('setQty sets exactly; setQty 0 removes the line. Kills: adds instead of sets / zero-qty line left behind', () => {
