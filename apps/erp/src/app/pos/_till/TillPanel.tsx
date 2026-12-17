@@ -11,6 +11,7 @@
  */
 import { useRef, useState } from 'react';
 import { money } from '@shareat/core/money';
+import { CLOSE_TOO_MANY_DAYS_CODE } from '@shareat/domain/pos/rules-leaf';
 import { Banner, Dialog } from '@/components/ui';
 import { actionFailureSentence } from '@/lib/action-failure';
 import { formatXSlip, printAmount, type PrintLayout } from '@/lib/pos-print';
@@ -20,7 +21,6 @@ import { ConvertSection, type ConvertDeps, type ConvertRow, type ConvertTender }
 import { readingSlipView, type ReadingJson } from './slips';
 
 export const CLOSE_NEEDS_INTERNET = 'Closing the day needs the internet.';
-export const MORE_THAN_TWO_DAYS = 'This close would cover more than 2 days. Call a manager.';
 const NOT_SENT = 'Not yet sent to v1. Tap Resend.';
 const EMPLOYEE_ID_MAX = 20;
 const PIN_MAX = 12;
@@ -38,6 +38,8 @@ export interface TillHistoryRow {
 export interface CloseAnswer {
   ok: boolean;
   error?: string;
+  /** The refusal's machine code (day-close routes), so the screen never reads the wording. */
+  code?: string;
   dayCloseId?: string;
   zNo?: number;
   slip?: string[];
@@ -58,7 +60,10 @@ export interface TillPanelProps {
   history: TillHistoryRow[];
   online: boolean;
   /** A store manager or above who may approve corrections: only they can use Close day by day and Resend. */
-  isManager: boolean;
+  /** Resend to v1: the server asks `approve_pos_correction`. */
+  canResend: boolean;
+  /** Close day by day: the server asks the manager ROLE (`mayCloseBacklog`). */
+  canCloseBacklog: boolean;
   layout: PrintLayout;
   store: { name: string; vatRegistered?: boolean; identity?: unknown; mode?: string };
   cashierName: string;
@@ -84,7 +89,7 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 }
 const amount = (m: string): string => printAmount(money(m));
 
-export function TillPanel({ reading, history, online, isManager, layout, store, cashierName, tillCountsHref, tenders = [], conversions = [], deps }: TillPanelProps) {
+export function TillPanel({ reading, history, online, canResend, canCloseBacklog, layout, store, cashierName, tillCountsHref, tenders = [], conversions = [], deps }: TillPanelProps) {
   const [sheet, setSheet] = useState<null | 'z' | 'backlog'>(null);
   const [employeeId, setEmployeeId] = useState('');
   const [pin, setPin] = useState('');
@@ -141,7 +146,7 @@ export function TillPanel({ reading, history, online, isManager, layout, store, 
         closeSheet();
       } else {
         setProblem(answer.error ?? 'The day could not be closed.');
-        setTooMany(answer.error === MORE_THAN_TWO_DAYS);
+        setTooMany(answer.code === CLOSE_TOO_MANY_DAYS_CODE);
         setPin('');
         setField('pin');
       }
@@ -251,12 +256,12 @@ export function TillPanel({ reading, history, online, isManager, layout, store, 
                   {status === 'failed' ? <p className="text-base font-semibold text-danger">{NOT_SENT}</p> : null}
                 </div>
                 <div className="flex gap-2">
-                  {status === 'failed' && isManager ? (
+                  {status === 'failed' && canResend ? (
                     <button type="button" data-erp-size="free" className={SECONDARY} disabled={busy} onClick={() => void resend(row)}>
                       Resend
                     </button>
                   ) : null}
-                  {status === 'failed' && !isManager ? (
+                  {status === 'failed' && !canResend ? (
                     <button type="button" data-erp-size="free" className={SECONDARY} disabled aria-disabled>
                       Resend
                     </button>
@@ -314,11 +319,11 @@ export function TillPanel({ reading, history, online, isManager, layout, store, 
           </div>
           {problem ? <Banner tone="error">{problem}</Banner> : null}
           {tooMany ? (
-            <button type="button" data-erp-size="free" className={SECONDARY} disabled={!isManager || busy} aria-disabled={!isManager || busy} onClick={() => openSheet('backlog')}>
+            <button type="button" data-erp-size="free" className={SECONDARY} disabled={!canCloseBacklog || busy} aria-disabled={!canCloseBacklog || busy} onClick={() => openSheet('backlog')}>
               Close day by day
             </button>
           ) : null}
-          {tooMany && !isManager ? <p className="text-base text-muted">Only a store manager can close the days one by one.</p> : null}
+          {tooMany && !canCloseBacklog ? <p className="text-base text-muted">Only a store manager can close the days one by one.</p> : null}
           <Keypad onDigit={onDigit} onBack={onBack} onClear={onClear} disabled={busy} />
           <button type="button" data-erp-size="free" className={PRIMARY} disabled={!ready || busy} aria-disabled={!ready || busy} onClick={() => void submit()}>
             Close day

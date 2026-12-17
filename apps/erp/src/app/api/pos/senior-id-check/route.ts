@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * T-575 (bible row 462) - "has this senior/PWD card number been used at this store lately?", asked by the payment screen when the ID box loses focus. A person session AND the
- * paired tablet are required (the x-reading pair); the store is the pairing's, never a request value; capability `record_sale` (the domain judges it). Online only: the tablet skips the
+ * paired tablet are required (the day-close pair); the store is the pairing's, never a request value; capability `record_sale` (the domain judges it). Online only: the tablet skips the
  * question offline.
  *
  * POST with a JSON body, never GET: a card number is personal data and must not sit in a URL, a log line or a browser history. A method the file does not export is 405 (Next).

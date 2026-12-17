@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
  * docs/tasks/531-pos-day-close.md R7, R8 "Screens: the PIN never appears in any request log or audit row".
  *
  * ASSUMED CONTRACT (the builder matches these or says why not):
- *   GET  /api/pos/x-reading   (apps/erp/src/app/api/pos/x-reading/route.ts)  tablet cookie + person session (record_sale); the store is the paired tablet's.
+ *   (GET /api/pos/x-reading was removed 17 Dec 2026: nothing called it; the Till page reads xReading on the server.)
  *        200 { ok: true, reading: { receiptCount, grossTotal, ... } } ; 401 without a session; 403 for a person without record_sale. Writes nothing.
  *   POST /api/pos/day-close   (.../day-close/route.ts)  tablet cookie AND person session; body { closeId, approval: { employeeId, pin } };
  *        200 { ok: true, wrote, dayCloseId, zNo, salesDayId, reading, v1?: ... } ; 409 { ok: false, error: <the refusal sentence> } ; 401 / 403 (the spec says "401 or 403").
@@ -54,12 +54,11 @@ beforeEach(() => {
 });
 
 const ROUTES = {
-  'x-reading': '../../src/app/api/pos/x-reading/route',
   'day-close': '../../src/app/api/pos/day-close/route',
   'resend-v1': '../../src/app/api/pos/day-close/resend-v1/route',
 } as const;
 type Route = keyof typeof ROUTES;
-const PATHS: Record<Route, string> = { 'x-reading': '/api/pos/x-reading', 'day-close': '/api/pos/day-close', 'resend-v1': '/api/pos/day-close/resend-v1' };
+const PATHS: Record<Route, string> = { 'day-close': '/api/pos/day-close', 'resend-v1': '/api/pos/day-close/resend-v1' };
 const SESSION_COOKIE = 'shareat_session';
 const NO_SALES = 'There are no sales to close since the last Z.';
 
@@ -116,28 +115,6 @@ describe('fixture sanity (runs now)', () => {
     state.cookie = Object.entries(counterCookies).map(([k, v]) => `${k}=${v}`).join('; ');
     const { currentSession } = await import('../../src/lib/session');
     expect((await currentSession())?.actor).toEqual({ personId: w.counterId, orgId: w.orgId });
-  });
-});
-
-describe('GET /api/pos/x-reading (R7)', () => {
-  it('200 with the open window\'s figures for the paired tablet\'s store; writes nothing', async () => {
-    const { w, counterCookies } = await today();
-    const was = await dayCounts(w);
-    const res = await call('x-reading', 'GET', { cookies: counterCookies });
-    expect(res.status).toBe(200);
-    noStore(res);
-    const j = (await res.json()) as { ok: boolean; reading: { receiptCount: number; grossTotal: string } };
-    expect(j.ok).toBe(true);
-    expect(j.reading).toMatchObject({ receiptCount: 1, grossTotal: '250.00' });
-    expect(await dayCounts(w)).toEqual(was);
-    expect((await auditsOf(w, 'pos.day_closed')).length).toBe(0);
-  });
-
-  it('401 with no person session and with no tablet; 403 for a person without record_sale (the kitchen)', async () => {
-    const { w, kitchenCookies, counterCookies } = await today();
-    await expectFailure(await call('x-reading', 'GET', { cookies: { [POS_TABLET_COOKIE]: w.pairingToken } }), 401);
-    await expectFailure(await call('x-reading', 'GET', { cookies: { [SESSION_COOKIE]: counterCookies[SESSION_COOKIE] } }), [401, 403]);
-    await expectFailure(await call('x-reading', 'GET', { cookies: kitchenCookies }), 403);
   });
 });
 

@@ -6,6 +6,7 @@
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { fromCentavos, money, toCentavos } from '@shareat/core/money';
 import { checkAll, POS_PAYMENT_REFERENCE_RULES, POS_RESERVATION_RULES } from '@shareat/domain/field-rules';
+import { PARTY_SIZE_MAX, PARTY_SIZE_MAX_SENTENCE } from '@shareat/domain/pos/rules-leaf';
 import type { NewPosEvent } from '@/lib/pos-device';
 import { receiptHeaderOf, type DepositSlipView } from '@/lib/pos-print';
 
@@ -33,7 +34,8 @@ export interface DepositTender {
 export const DEPOSIT_MAX_CENTAVOS = 100_000_000n;
 export const SENTENCES = {
   name: 'Enter the customer name (up to 60 characters).',
-  party: 'The party size must be a whole number from 1 to 500.',
+  party: `The party size must be a whole number from 1 to ${PARTY_SIZE_MAX}.`,
+  partyMax: PARTY_SIZE_MAX_SENTENCE,
   time: 'Pick the date and time of the reservation.',
   amount: 'The deposit must be more than zero.',
   amountMax: 'A single deposit can be at most 1,000,000 pesos.',
@@ -57,7 +59,8 @@ export function sortReservations(rows: readonly ReservationRow[]): ReservationRo
 export function checkReservation(i: { name: string; phone: string; partySize: number; reservedFor: string; note: string }): string | null {
   const c = checkAll(POS_RESERVATION_RULES, { customerName: i.name, phone: i.phone, note: i.note });
   if (!c.ok) return c.requirement;
-  if (!Number.isInteger(i.partySize) || i.partySize < 1 || i.partySize > 500) return SENTENCES.party;
+  if (Number.isInteger(i.partySize) && i.partySize > PARTY_SIZE_MAX) return SENTENCES.partyMax;
+  if (!Number.isInteger(i.partySize) || i.partySize < 1) return SENTENCES.party;
   if (Number.isNaN(Date.parse(i.reservedFor))) return SENTENCES.time;
   return null;
 }
@@ -134,7 +137,7 @@ export function reservationSeatedEvent(i: { personId: string; now: Date; reserva
 /** The table opens as usual (heads = the party), with no items yet; `reservation.seated` links it right after, in the same outbox order. */
 export function seatTableEvent(i: { personId: string; now: Date; sessionId: string; standId: string; heads: number }): NewPosEvent {
   const at = i.now.toISOString();
-  return { kind: 'stand.opened', personId: i.personId, occurredAtDevice: at, payload: { sessionId: i.sessionId, mode: 'dine_in', standId: i.standId, headsCashier: Math.max(1, Math.min(200, i.heads)), openedAtDevice: at } };
+  return { kind: 'stand.opened', personId: i.personId, occurredAtDevice: at, payload: { sessionId: i.sessionId, mode: 'dine_in', standId: i.standId, headsCashier: i.heads, openedAtDevice: at } };
 }
 
 export function reservationStatusEvent(i: { personId: string; now: Date; reservationId: string; status: 'cancelled' | 'no_show' }): NewPosEvent {

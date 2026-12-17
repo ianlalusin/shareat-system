@@ -13,15 +13,9 @@ import { loadStoreMenuWithVersions } from '../menu/load-store-menu';
 import { correctHeads, droppedLine, isUniqueViolation, lockOpenSession, missingRequiredChoice, swapPackage } from './order';
 import { audit, billedHeads, loadLiveLines, requireContext, uuidInput, wholeNumber } from './shared';
 
-/** v1's five fixed reasons (request-change-dialog.tsx:29-35), in v1's order. */
-export const CHANGE_REASON_LABELS = {
-  guest_request: 'Guest Request',
-  guest_left: 'Guest Left',
-  additional_guest: 'Additional Guest Arrived',
-  item_unavailable: 'Item Unavailable',
-  other: 'Other',
-} as const;
-export type ChangeReasonKey = keyof typeof CHANGE_REASON_LABELS;
+/** v1's five fixed reasons: ONE copy, in the client-safe leaf the Request Change sheet also reads. */
+import { CHANGE_REASON_LABELS, type ChangeReasonKey } from './rules-leaf';
+export { CHANGE_REASON_LABELS, type ChangeReasonKey };
 export type ChangeKind = 'heads' | 'package';
 
 const NOTE_MAX = 200;

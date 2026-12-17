@@ -3,7 +3,7 @@ import { buildSalePayload, payBlockerDetail, receiptViewOf, type PayInput } from
 import { priceBill } from '../_payment/logic';
 import {
   checkDeposit, checkReservation, depositForSession, depositTakenEvent, needsSettling, projectReservations, reasonProblem, reservationCreatedEvent, reservationSeatedEvent, reservationStatusEvent,
-  seatTableEvent, sortReservations, type ReservationRow,
+  seatTableEvent, SENTENCES, sortReservations, type ReservationRow,
 } from './logic';
 
 /**
@@ -18,7 +18,16 @@ const cash = { id: 'c0', name: 'Cash', kind: 'cash' };
 const gcash = { id: 'g0', name: 'GCash', kind: 'wallet' };
 
 describe('T-628 checks', () => {
-  it('a reservation needs a name, 1 to 500 guests and a time [kills: the name or party rule dropped]', () => {
+  it('W-N1: 200 guests are accepted, 201 are REFUSED with the split-it sentence and never cut to 200 [kills: a silent cap]', () => {
+    const at = NOW.toISOString();
+    expect(checkReservation({ name: 'Santos', phone: '', partySize: 200, reservedFor: at, note: '' })).toBeNull();
+    expect(checkReservation({ name: 'Santos', phone: '', partySize: 201, reservedFor: at, note: '' })).toBe('A reservation can hold at most 200 people. Split it into two bookings.');
+    expect(checkReservation({ name: 'Santos', phone: '', partySize: 500, reservedFor: at, note: '' })).toBe(SENTENCES.partyMax);
+    // seating passes the party through untouched (the old Math.min(200) is gone)
+    expect(seatTableEvent({ personId: 'p', now: NOW, sessionId: 's1', standId: 'st', heads: 201 }).payload).toMatchObject({ headsCashier: 201 });
+  });
+
+  it('a reservation needs a name, 1 to 200 guests and a time [kills: the name or party rule dropped]', () => {
     expect(checkReservation({ name: 'Santos', phone: '', partySize: 4, reservedFor: NOW.toISOString(), note: '' })).toBeNull();
     expect(checkReservation({ name: '  ', phone: '', partySize: 4, reservedFor: NOW.toISOString(), note: '' })).not.toBeNull();
     expect(checkReservation({ name: 'Santos', phone: '', partySize: 0, reservedFor: NOW.toISOString(), note: '' })).toMatch(/party size/i);

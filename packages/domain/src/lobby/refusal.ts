@@ -75,6 +75,16 @@ export function lobbyRefusal(code: LobbyRefusalCode, detail?: string): LobbyRefu
   return new LobbyRefusal(code, r.message, r.userMessage);
 }
 
+/** Why the lobby line is closed, as the reason text. Kept here, not in checkin.ts: t455 requires every checkin.ts export to take `tx`. */
+export const LOBBY_CLOSED_RAW = { LOBBY_DISABLED: 'store switched off', LOBBY_PAUSED: 'store paused', LOBBY_POS_STALE: 'pos not seen' } as const;
+/** THE rule for "the line is open": switched on, not paused, the POS seen lately. null = open; otherwise the reason. The check-in refuses with it and the customer app's store screen reads it, so the two can never disagree. */
+export function lobbyClosedCode(store: { enabled: boolean; paused: boolean; posFresh: boolean } | null | undefined): keyof typeof LOBBY_CLOSED_RAW | null {
+  if (!store || !store.enabled) return 'LOBBY_DISABLED';
+  if (store.paused) return 'LOBBY_PAUSED';
+  if (!store.posFresh) return 'LOBBY_POS_STALE';
+  return null;
+}
+
 export const LOBBY_NAME_MAX = 40;
 export const LOBBY_NOTE_MAX = 60;
 export const LOBBY_PARTY_MIN = 1;
