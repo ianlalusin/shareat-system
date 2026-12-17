@@ -9,7 +9,8 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { refuse, type Tx } from '@shareat/db';
-import { acceptBirthday, approveClaim, approvedClaimsForSession, callEntry, claimStatus, declineBirthday, joinUrlForSeat, listBirthdayRequests, listClaimRequests, listLobby, markBirthdayPlayed, openClaim, parkWalkIn, rejectClaim, removeEntry, seatEntry, setLobbyPaused } from '@shareat/domain';
+import { POS_CLAIM_DINER_RULES } from '@shareat/domain/field-rules';
+import { acceptBirthday, approveClaim, approvedClaimsForSession, assertFieldRules, callEntry, claimStatus, declineBirthday, joinUrlForSeat, listBirthdayRequests, listClaimRequests, listLobby, markBirthdayPlayed, openClaim, parkWalkIn, rejectClaim, removeEntry, seatEntry, setLobbyPaused } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
 import { tabletPairing } from '@/lib/pos-api';
 import { actionErrorMessage } from '@/lib/constraint-messages';
@@ -263,7 +264,7 @@ export async function openClaimAction(input: { claimId: string }): Promise<Lobby
     {},
     async (tx, actor, storeId) => {
       const r = await openClaim(tx, actor, claimId, { onlyStoreId: storeId });
-      return { claim: { claimId: r.claimId, kind: r.kind, holderName: r.holderName, idNumber: r.idNumber, code: r.code, standLabel: r.standLabel, partySize: r.partySize, sessionRef: r.sessionRef } };
+      return { claim: { claimId: r.claimId, kind: r.kind, holderName: r.holderName, idNumber: r.idNumber, code: r.code, standLabel: r.standLabel, partySize: r.partySize, seatedHeads: r.seatedHeads, sessionRef: r.sessionRef } };
     },
     true,
   );
@@ -300,6 +301,7 @@ export async function approveClaimAction(input: { claimId: string; sessionId: st
       const sessionId = typeof input.sessionId === 'string' && UUID.test(input.sessionId) ? input.sessionId.toLowerCase() : null;
       const dinerNo = input.dinerNo;
       if (sessionId === null || typeof dinerNo !== 'number' || !Number.isInteger(dinerNo) || dinerNo < 1 || dinerNo > DINER_NO_MAX) throw refuse('claim session or diner number is not valid', BAD_CLAIM_DINER);
+      assertFieldRules(POS_CLAIM_DINER_RULES, { dinerNo: String(dinerNo) });
       await approveClaim(tx, actor, { claimId, cardSeen: input.cardSeen === true, sessionRef: sessionId, statutoryDinerRef: dinerRefOf(sessionId, dinerNo) }, { onlyStoreId: storeId });
       return {};
     },

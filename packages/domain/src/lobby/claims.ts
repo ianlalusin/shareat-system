@@ -16,7 +16,7 @@ import { auditLogRepo, lobbyRepo, type Tx } from '@shareat/db';
 import { authorize, type Actor } from '@shareat/auth';
 import { LOBBY_ENTRY_TTL_HOURS, type MyEntryKey } from './checkin';
 import type { MoveCtx, StoreGuard } from './core';
-import { lobbyRefusal, LOBBY_NAME_MAX } from './refusal';
+import { lobbyRefusal, lobbyDinerRangeRefusal, LOBBY_NAME_MAX } from './refusal';
 
 /** The ID number is 4..40 characters after trimming (4 so a last-4 exists; 40 so no image can ride in a text field, 4.4). */
 export const LOBBY_CLAIM_ID_MIN = 4;
@@ -84,6 +84,8 @@ export interface OpenClaimView {
   readonly idLast4: string;
   readonly ocrAssisted: boolean;
   readonly partySize: number;
+  /** W-08: heads on the seated table's POS session, or null when not seated / unknown (the picker then uses `partySize`). */
+  readonly seatedHeads: number | null;
   readonly standLabel: string | null;
   readonly sessionRef: string | null;
 }
@@ -237,6 +239,7 @@ export async function openClaimCore(tx: Tx, ctx: MoveCtx, claimId: string, guard
     after: withCashier(ctx, { code: row.code, kind: row.kind, idLast4: row.idLast4 }),
     source: 'pos',
   });
+  const seatedHeads = row.entrySessionRef === null ? null : await lobbyRepo.getSeatedHeads(tx, ctx.orgId, row.storeId, row.entrySessionRef);
   return {
     claimId: row.id,
     entryId: row.entryId,
@@ -247,6 +250,7 @@ export async function openClaimCore(tx: Tx, ctx: MoveCtx, claimId: string, guard
     idLast4: row.idLast4,
     ocrAssisted: row.ocrAssisted,
     partySize: row.partySize,
+    seatedHeads,
     standLabel: row.standLabel,
     sessionRef: row.entrySessionRef,
   };
@@ -271,6 +275,10 @@ export async function approveClaimCore(
   if (input.cardSeen !== true) throw lobbyRefusal('LOBBY_CLAIM_NEEDS_CARD');
   const ref = typeof input.statutoryDinerRef === 'string' ? input.statutoryDinerRef.trim() : '';
   if (ref.length < 1 || ref.length > LOBBY_CLAIM_REF_MAX) throw lobbyRefusal('LOBBY_BAD_INPUT', 'statutory diner ref');
+  // W-08: the diner in `${sessionRef}:${dinerNo}` must be one of the heads seated on that session (heads unknown: only the caller's 1..200 bound applies).
+  const seatedHeads = await lobbyRepo.getSeatedHeads(tx, ctx.orgId, row.storeId, sessionRef);
+  const dinerTail = ref.startsWith(`${sessionRef}:`) ? ref.slice(sessionRef.length + 1) : '';
+  if (seatedHeads !== null && /^[0-9]{1,4}$/.test(dinerTail) && Math.max(Number(dinerTail), seatedHeads) !== seatedHeads) throw lobbyDinerRangeRefusal(seatedHeads);
   if (await lobbyRepo.dinerRefTakenInEntry(tx, ctx.orgId, row.entryId, ref, row.id)) throw lobbyRefusal('LOBBY_CLAIM_DINER_TAKEN');
   await lobbyRepo.approveClaimRow(tx, ctx.orgId, row.id, { sessionRef, statutoryDinerRef: ref, personId: ctx.personId });
   await auditLogRepo.append(tx, ctx.orgId, {
