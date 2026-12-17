@@ -1,6 +1,8 @@
 /**
  * T-733 - the POS side of the diner's service requests: the Call staff acknowledge, and the Add griller confirm (through the POS GrillerConfirm) or decline. docs/tasks/733-diner-status-bill-requests.md
  * rulings 3 and 4, slice S3. Runs as the staff principal (`shareat_app`).
+ * T-738 S3 adds the table's bill request: it shows in the same queue as "Check table" (a server goes to look for leftovers), a person may close it by hand with a reason, and the sale (paid) or the void
+ * (closed) ends it in their own transaction (`closeBillRequestsOfSession`). Extra charges stay as they are: the server tells the cashier, who adds them with the charge sheet.
  *
  * WHO: a person who holds `record_sale` (cashier, manager, admin) or `confirm_pos_heads` (the Server position) at the store. A person holding neither - a kitchen-only person, nobody, another store's
  * manager, the diner role - is refused. This is stricter than T-723's phone-order queue on purpose: kitchen staff hold `request_pos_refill` and must not answer a table's service call.
@@ -26,7 +28,7 @@ export interface QueuedServiceView {
   readonly id: string;
   readonly sessionId: string;
   readonly tableLabel: string;
-  readonly kind: 'call_staff' | 'griller';
+  readonly kind: 'call_staff' | 'griller' | 'bill_request';
   /** The preset reason's words ("Water"); null on a call sent without one and on a griller. */
   readonly reasonLabel: string | null;
   readonly createdAt: string;
@@ -68,9 +70,9 @@ export async function dinerServiceCounts(tx: Tx, actor: Actor, input: { storeId:
   return Object.fromEntries(await dinerServiceRepo.openCountsBySession(tx, actor.orgId, storeId));
 }
 
-async function lockOne(tx: Tx, actor: Actor, storeId: string, requestId: string, kind: 'call_staff' | 'griller') {
+async function lockOne(tx: Tx, actor: Actor, storeId: string, requestId: string, kind: 'call_staff' | 'griller' | 'bill_request') {
   const row = await dinerServiceRepo.lockService(tx, actor.orgId, storeId, requestId);
-  if (!row || row.kind !== kind) throw gone(`diner service request ${requestId} not found`, kind === 'call_staff' ? 'call' : 'griller request');
+  if (!row || row.kind !== kind) throw gone(`diner service request ${requestId} not found`, kind === 'call_staff' ? 'call' : kind === 'griller' ? 'griller request' : 'bill request');
   return row;
 }
 
@@ -132,4 +134,33 @@ export async function declineDinerGriller(tx: Tx, actor: Actor, input: { storeId
   await audit(tx, actor, 'pos.diner_griller_declined', { storeId, entityId: requestId, pairingId, at: new Date(), after: { sessionId: row.sessionId, reason } });
   await posV2Repo.bumpStateVersion(tx, actor.orgId, storeId);
   return { wrote: true };
+}
+
+/**
+ * Staff close a table's bill request by hand (a diner who asked by mistake and walked off, a request that dangles). A reason is needed. A second close is a no-op; a request already cancelled by the diner or
+ * ended by the sale is refused in plain words. Audited `pos.bill_request_closed`.
+ */
+export async function closeDinerBillRequest(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; requestId: string; reason: string }): Promise<{ wrote: boolean }> {
+  const storeId = uuidInput(input.storeId, 'The store id');
+  const requestId = uuidInput(input.requestId, 'The request id');
+  await authorizeAnswer(tx, actor, storeId);
+  const pairingId = await requireContext(tx, actor, storeId, input.pairingId, true);
+  const reason = assertFieldRules(POS_REASON_RULES, { reason: input.reason }).reason;
+  if (!reason) throw refuse('diner bill request: no reason', 'Give a reason for closing it.');
+  const row = await lockOne(tx, actor, storeId, requestId, 'bill_request');
+  if (row.status === 'closed') return { wrote: false };
+  if (row.status !== 'open') throw refuse(`diner bill request is ${row.status}`, row.status === 'paid' ? 'This table is already paid.' : 'The table took this request back.');
+  if (!(await dinerServiceRepo.markBillRequestClosed(tx, actor.orgId, requestId, { handledBy: actor.personId, reason }))) throw refuse('diner bill request no longer open', 'This request was already finished.');
+  await audit(tx, actor, 'pos.bill_request_closed', { storeId, entityId: requestId, pairingId, at: new Date(), after: { tableId: row.sessionId, outcome: 'closed', reason } });
+  await posV2Repo.bumpStateVersion(tx, actor.orgId, storeId);
+  return { wrote: true };
+}
+
+/**
+ * The table's bill was paid, or the table was voided: its open bill request ends in the SAME transaction (called by `completeSale` and `voidUnpaidSession`, which already authorized the person).
+ * Paid -> status paid; voided -> status closed ('table voided'). Audited `pos.bill_request_closed`. Does nothing when the table has none open. The caller bumps the state version.
+ */
+export async function closeBillRequestsOfSession(tx: Tx, actor: Actor, input: { storeId: string; sessionId: string; pairingId: string | null; outcome: 'paid' | 'voided'; at: Date }): Promise<void> {
+  const ids = await dinerServiceRepo.closeBillRequestsOfSession(tx, actor.orgId, input.storeId, input.sessionId, input.outcome === 'paid' ? { status: 'paid', closedReason: null, handledBy: actor.personId } : { status: 'closed', closedReason: 'table voided', handledBy: actor.personId });
+  for (const id of ids) await audit(tx, actor, 'pos.bill_request_closed', { storeId: input.storeId, entityId: id, pairingId: input.pairingId, at: input.at, after: { tableId: input.sessionId, outcome: input.outcome } });
 }

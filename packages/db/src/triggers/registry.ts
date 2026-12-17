@@ -1575,6 +1575,12 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     kind: 'derivation',
     reason: 'After a table\'s Call staff or Add griller request is inserted, adds 1 to the state_version of the request\'s own store (SECURITY DEFINER, trigger function only) so the POS poll sees "From phones" at once. It enqueues a side effect; a replay or restore must not re-run it (0332, T-733).',
   },
+  diner_service_requests_bump_state_cancel_trg: {
+    table: 'diner_service_requests',
+    mode: 'origin',
+    kind: 'derivation',
+    reason: 'After a diner cancels its table\'s bill request (status set to cancelled), adds 1 to the state_version of the request\'s own store (SECURITY DEFINER, trigger function only) so the POS poll sees "From phones" at once. It enqueues a side effect; a replay or restore must not re-run it (0347, T-738).',
+  },
   table_session_lines_guard: {
     table: 'table_session_lines',
     mode: 'always',

@@ -171,9 +171,9 @@ describe('T-733 rule 3 - Call staff', () => {
   it('✅ staff acknowledge: it closes, is audited, and the table can call again; a second acknowledge is a no-op [kills: ack not closing, unaudited]', async () => {
     const x = await openTable();
     const a = await join(x.sessionId, x.code, 'a');
-    const { request } = await call(a, 'bill_out');
+    const { request } = await call(a, 'water');
     const q = await staff((tx) => listDinerServiceForPos(tx, f.counter, ctx({ sessionId: x.sessionId })));
-    expect(q.rows).toEqual([expect.objectContaining({ id: request.id, kind: 'call_staff', reasonLabel: 'Bill out', sessionId: x.sessionId })]);
+    expect(q.rows).toEqual([expect.objectContaining({ id: request.id, kind: 'call_staff', reasonLabel: 'Water', sessionId: x.sessionId })]);
     expect((await staff((tx) => dinerServiceCounts(tx, f.counter, { storeId: f.storeId })))[x.sessionId]).toBe(1);
     const before = await auditCount('pos.diner_call_acknowledged');
     expect(await staff((tx) => acknowledgeDinerCall(tx, f.counter, ctx({ requestId: request.id })))).toEqual({ wrote: true });
@@ -367,7 +367,9 @@ describe('T-733 rule 1 - order status moves from sent to served', () => {
         await tx.execute(`select set_config('app.diner_participant', '${participantId}', true)` as never);
         await tx.execute(statement as never);
       });
-    await expect(as(a.participantId, `update diner_service_requests set status = 'acknowledged' where id = '${request.id}'`)).rejects.toThrow();
+    // T-738 0347: the diner may update ONLY its own open bill request (to cancelled). A call is not one: the update policy admits no row, so nothing changes (and a status it may not set is refused, see t738-s3).
+    await as(a.participantId, `update diner_service_requests set status = 'acknowledged' where id = '${request.id}'`);
+    expect((await sql<{ status: string }[]>`select status from diner_service_requests where id = ${request.id}`)[0]!.status, 'a call cannot be decided by the phone').toBe('open');
     await expect(as(a.participantId, `delete from diner_service_requests where id = '${request.id}'`)).rejects.toThrow();
     const ins = (participant: string, status: string) =>
       as(a.participantId, `insert into diner_service_requests (org_id, store_id, session_id, participant_id, kind, status) values ('${f.orgId}', '${f.storeId}', '${x.sessionId}', '${participant}', 'griller', '${status}')`);
