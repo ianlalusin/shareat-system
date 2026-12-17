@@ -102,6 +102,7 @@ removeUsageLine
 replayQuarantinedEvent
 resetLobbyReadLimiterForTests
 resetSignUpLimiterForTests
+resetStandInWarningForTests
 resetWrongTriesForTests
 resolveFingerprintMatchToken
 resolvePosTerminalLink
