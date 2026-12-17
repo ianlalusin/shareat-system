@@ -48,10 +48,17 @@ function maxLiveInput(raw: unknown): number {
   return Number(assertFieldRules(SETTINGS_LOBBY_RULES, { maxLiveEntries: typed }).maxLiveEntries);
 }
 
+const KEYS = ['enabled', 'paused', 'maxLiveEntries', 'birthdayEnabled', 'claimsEnabled'] as const;
+
+/**
+ * `original` is what the form showed when it loaded. A key whose submitted value equals its original was not touched by the user, so it is left as the locked row has it
+ * (the POS Pause button writes `paused` too: a stale copy must not undo it). No `original`, or a key missing from it, means the key counts as touched (all keys, as before).
+ * Every submitted value is judged either way.
+ */
 export async function setLobbySettings(
   tx: Tx,
   actor: Actor,
-  input: { storeId: unknown; enabled: unknown; paused: unknown; maxLiveEntries: unknown; birthdayEnabled: unknown; claimsEnabled: unknown },
+  input: { storeId: unknown; enabled: unknown; paused: unknown; maxLiveEntries: unknown; birthdayEnabled: unknown; claimsEnabled: unknown; original?: Partial<Record<(typeof KEYS)[number], unknown>> },
 ): Promise<{ outcome: 'changed' | 'unchanged' }> {
   const storeId = uuidInput(input.storeId, 'That store');
   await authorize(tx, actor, CAPABILITY, { storeId });
@@ -65,10 +72,11 @@ export async function setLobbySettings(
   await lobbyRepo.ensureLobbyStoreRow(tx, actor.orgId, storeId);
   const row = await lobbyRepo.getLobbyStore(tx, actor.orgId, storeId, 0, true);
   if (!row) throw refuse('lobby: settings row missing after ensure', 'That store has no lobby record.');
-  const keys = ['enabled', 'paused', 'maxLiveEntries', 'birthdayEnabled', 'claimsEnabled'] as const;
-  const changed = keys.filter((k) => row[k] !== next[k]);
+  const orig = input.original;
+  const touched = KEYS.filter((k) => orig?.[k] === undefined || (k === 'maxLiveEntries' ? Number(orig[k]) : orig[k]) !== next[k]);
+  const changed = touched.filter((k) => row[k] !== next[k]);
   if (changed.length === 0) return { outcome: 'unchanged' };
-  await lobbyRepo.updateLobbySettings(tx, actor.orgId, storeId, next);
+  await lobbyRepo.updateLobbySettings(tx, actor.orgId, storeId, Object.fromEntries(changed.map((k) => [k, next[k]])));
   const before: Record<string, unknown> = {};
   const after: Record<string, unknown> = {};
   for (const k of changed) {

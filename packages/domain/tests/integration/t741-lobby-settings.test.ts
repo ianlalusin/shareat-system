@@ -79,4 +79,38 @@ describe('T-741 S1 - lobby settings', () => {
     await expect(asOrg(f.orgId, (tx) => setLobbyPaused(tx, f.counter, { storeId: f.storeId, paused: false }))).resolves.toEqual({ paused: false });
     expect((await rowOf(f))!.paused).toBe(false);
   });
+
+  // C1: the ERP form posts what it loaded as `original`; a key the user did not touch must not overwrite a POS Pause/Resume made after the page loaded.
+  it('C1: the POS pauses after the ERP loaded; the ERP saves maxLive 60 to 80 with originals: paused stays true, only maxLiveEntries is written and audited', async () => {
+    const f = await fixture();
+    await save(f, f.admin, { paused: false, maxLiveEntries: 60 });
+    const original = { enabled: true, paused: false, maxLiveEntries: '60', birthdayEnabled: false, claimsEnabled: true };
+    await asOrg(f.orgId, (tx) => setLobbyPaused(tx, f.counter, { storeId: f.storeId, paused: true }));
+    expect(await save(f, f.admin, { paused: false, maxLiveEntries: 80, original })).toEqual({ outcome: 'changed' });
+    expect(await rowOf(f)).toMatchObject({ paused: true, max_live_entries: 80, enabled: true });
+    const [a] = await sql<{ before: unknown; after: unknown }[]>`select before, after from audit_log where org_id = ${f.orgId} and action = 'lobby.settings_set' order by occurred_at desc, id desc limit 1`;
+    expect(a!.before).toEqual({ maxLiveEntries: 60 });
+    expect(a!.after).toEqual({ maxLiveEntries: 80 });
+  });
+
+  it('C1 reverse: the POS resumes after the ERP loaded paused=true; the ERP saves another field: paused stays false', async () => {
+    const f = await fixture();
+    await save(f, f.admin, { paused: true });
+    const original = { ...ALL, paused: true, maxLiveEntries: '25' };
+    await asOrg(f.orgId, (tx) => setLobbyPaused(tx, f.counter, { storeId: f.storeId, paused: false }));
+    expect(await save(f, f.admin, { paused: true, claimsEnabled: false, original })).toEqual({ outcome: 'changed' });
+    expect(await rowOf(f)).toMatchObject({ paused: false, claims_enabled: false });
+  });
+
+  it('C1: nothing touched is unchanged with no audit even when the row moved; a touched key is still judged and a bad submitted value writes nothing', async () => {
+    const f = await fixture();
+    await save(f, f.admin);
+    const before = await audits(f);
+    await asOrg(f.orgId, (tx) => setLobbyPaused(tx, f.counter, { storeId: f.storeId, paused: true }));
+    expect(await save(f, f.admin, { original: { ...ALL, maxLiveEntries: '25' } })).toEqual({ outcome: 'unchanged' });
+    expect(await audits(f)).toBe(before);
+    expect(await sentence(save(f, f.admin, { maxLiveEntries: 0, original: { ...ALL, maxLiveEntries: '25' } }))).toBe('Most waiting parties must be a whole number from 1 to 500.');
+    expect(await sentence(save(f, f.admin, { claimsEnabled: 'yes', original: { ...ALL, maxLiveEntries: '25' } }))).toBe('Choose on or off.');
+    expect((await rowOf(f))!.paused).toBe(true);
+  });
 });

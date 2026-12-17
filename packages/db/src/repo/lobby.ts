@@ -476,19 +476,20 @@ export async function ensureLobbyStoreRow(tx: Tx, orgId: string, storeId: string
   await tx.insert(lobbyStores).values({ orgId, storeId }).onConflictDoNothing();
 }
 
+/** Only the keys present are written (drizzle skips undefined): a key the user did not touch keeps whatever the locked row has. */
 export interface LobbySettingsPatch {
-  readonly enabled: boolean;
-  readonly paused: boolean;
-  readonly maxLiveEntries: number;
-  readonly birthdayEnabled: boolean;
-  readonly claimsEnabled: boolean;
+  readonly enabled?: boolean;
+  readonly paused?: boolean;
+  readonly maxLiveEntries?: number;
+  readonly birthdayEnabled?: boolean;
+  readonly claimsEnabled?: boolean;
 }
 
-/** T-741 S1: write the store's five lobby settings (sets `updated_at`). Returns false when the store has no row. */
+/** T-741 S1: write the given lobby settings (sets `updated_at`). Returns false when the store has no row. */
 export async function updateLobbySettings(tx: Tx, orgId: string, storeId: string, v: LobbySettingsPatch): Promise<boolean> {
   const rows = await tx
     .update(lobbyStores)
-    .set({ enabled: v.enabled, paused: v.paused, maxLiveEntries: v.maxLiveEntries, birthdayEnabled: v.birthdayEnabled, claimsEnabled: v.claimsEnabled, updatedAt: sql`now()` })
+    .set({ ...v, updatedAt: sql`now()` })
     .where(and(eq(lobbyStores.orgId, orgId), eq(lobbyStores.storeId, storeId)))
     .returning({ storeId: lobbyStores.storeId });
   return rows.length > 0;

@@ -18,6 +18,7 @@ import { withOrgPrincipal } from './lib';
 import { DINER_BANNER_EDIT, DINER_REVIEW_LINK_EDIT, DINER_STORE_SWITCH_EDIT, LOBBY_SETTINGS_EDIT } from './typed-forms';
 
 const PAGE = '/settings/customer-app';
+const LOBBY_KEYS = ['enabled', 'paused', 'maxLiveEntries', 'birthdayEnabled', 'claimsEnabled'] as const;
 
 function str(fd: FormData, key: string): string {
   const v = fd.get(key);
@@ -47,7 +48,7 @@ export async function setStoreDinerAppAction(fd: FormData): Promise<void> {
   });
 }
 
-/** T-741 S1: save the store's lobby check-in record. One Save writes all five values or none. */
+/** T-741 S1: save the store's lobby check-in record. One Save writes the values the user changed, or none. */
 export async function setLobbySettingsAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PAGE);
   const storeId = str(fd, 'storeId');
@@ -61,6 +62,8 @@ export async function setLobbySettingsAction(fd: FormData): Promise<void> {
         maxLiveEntries: str(fd, 'maxLiveEntries'),
         birthdayEnabled: str(fd, 'birthdayEnabled') === 'on',
         claimsEnabled: str(fd, 'claimsEnabled') === 'on',
+        // What the page showed when it loaded: the domain writes only what differs, so a stale switch cannot undo a POS Pause/Resume.
+        original: Object.fromEntries(LOBBY_KEYS.flatMap((k) => (fd.has(`orig_${k}`) ? [[k, k === 'maxLiveEntries' ? str(fd, `orig_${k}`) : str(fd, `orig_${k}`) === 'true']] : []))),
       }),
     );
   } catch (err) {

@@ -6,9 +6,11 @@ import type { typedFor } from '@/lib/keep-typing';
 import { setLobbySettingsAction } from './actions';
 import { LOBBY_NO_ROW_NOTE, lobbyRows } from './lib';
 
+const pickLobby = ({ enabled, paused, maxLiveEntries, birthdayEnabled, claimsEnabled }: LobbySettingsView) => ({ enabled, paused, maxLiveEntries, birthdayEnabled, claimsEnabled });
+
 /**
  * T-741 S1: the store's lobby check-in record, in one Edit. Until now it was set only by runbook SQL; the POS Pause/Resume stays on the POS and writes the same Paused value.
- * Save is all-or-nothing. A store with no record shows the defaults and the note below; the first Save creates the record.
+ * Save is all-or-nothing, and writes only the values changed here (the Paused value the page loaded with is posted back so a POS Pause in between is not undone). A store with no record shows the defaults and the note below; the first Save creates the record.
  */
 export function LobbySection({ storeId, lobby, canManage, typed }: { storeId: string; lobby: LobbySettingsView; canManage: boolean; typed: ReturnType<typeof typedFor> }) {
   return (
@@ -24,10 +26,13 @@ export function LobbySection({ storeId, lobby, canManage, typed }: { storeId: st
         ))}
       </dl>
       {canManage && (
-        <EditableRecord action={setLobbySettingsAction} label="Lobby check-in" hidden={{ storeId }} typed={typed} rules={SETTINGS_LOBBY_RULES} quiet>
+        <EditableRecord action={setLobbySettingsAction} label="Lobby check-in" hidden={{ storeId, ...Object.fromEntries(Object.entries(pickLobby(lobby)).map(([k, v]) => [`orig_${k}`, String(v)])) }} typed={typed} rules={SETTINGS_LOBBY_RULES} quiet>
           <FormGrid>
             <SwitchField name="enabled" defaultOn={lobby.enabled} label="Check-in on at this store" />
-            <SwitchField name="paused" defaultOn={lobby.paused} label="Paused (no new check-ins)" />
+            <div>
+              <SwitchField name="paused" defaultOn={lobby.paused} label="Paused (no new check-ins)" />
+              <p className="text-xs text-muted">The POS Pause button changes this too.</p>
+            </div>
             <Field size="S" label="Most waiting parties" hint="A whole number from 1 to 500." rule={SETTINGS_LOBBY_RULES.maxLiveEntries}>
               <Input {...nativeAttrs(SETTINGS_LOBBY_RULES.maxLiveEntries)} defaultValue={String(lobby.maxLiveEntries)} className="w-full text-right" />
             </Field>
