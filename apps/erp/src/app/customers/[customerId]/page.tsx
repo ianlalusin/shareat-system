@@ -261,11 +261,11 @@ export default async function CustomerDetailPage({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <span className="font-medium">Price list</span>
         {ownList ? (
-          <Link href={`/customers/price-lists/${ownList.id}`} className={NAV_LINK}>{ownList.name}</Link>
+          <Link href={`/prices?tab=setups&setup=${ownList.id}`} className={NAV_LINK}>{ownList.name}</Link>
         ) : defaultList ? (
           <span>
             Default list:{' '}
-            <Link href={`/customers/price-lists/${defaultList.id}`} className={NAV_LINK}>{defaultList.name}</Link>
+            <Link href={`/prices?tab=setups&setup=${defaultList.id}`} className={NAV_LINK}>{defaultList.name}</Link>
           </span>
         ) : (
           <span className="text-neutral-600 dark:text-neutral-400">No price list &mdash; rates are typed on each order</span>

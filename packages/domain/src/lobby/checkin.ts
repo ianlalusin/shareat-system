@@ -5,7 +5,7 @@
  * `deviceHash` and `ipHash`, already HMAC'd by the customer server (S2 ruling 1). SQL lives only in `lobbyRepo`.
  */
 import { lobbyRepo, type Tx } from '@shareat/db';
-import { cleanParty, lobbyRefusal } from './refusal';
+import { cleanParty, LOBBY_CLOSED_RAW, lobbyClosedCode, lobbyRefusal } from './refusal';
 
 /** A phone may start this many check-ins per store per hour (closed ones count). */
 export const LOBBY_CHECKINS_PER_IP_HOUR = 5;
@@ -146,9 +146,8 @@ export async function checkIn(tx: Tx, input: CheckInInput, opts?: { randomCode?:
   }
 
   const store = await lobbyRepo.getLobbyStore(tx, orgId, storeId, LOBBY_POS_STALE_MINUTES, true);
-  if (!store || !store.enabled) throw lobbyRefusal('LOBBY_DISABLED', 'store switched off');
-  if (store.paused) throw lobbyRefusal('LOBBY_PAUSED', 'store paused');
-  if (!store.posFresh) throw lobbyRefusal('LOBBY_POS_STALE', 'pos not seen');
+  const closed = lobbyClosedCode(store);
+  if (closed !== null || !store) throw lobbyRefusal(closed ?? 'LOBBY_DISABLED', LOBBY_CLOSED_RAW[closed ?? 'LOBBY_DISABLED']); // `!store` is already `closed`; it only narrows the type
   if ((await lobbyRepo.countFromIp(tx, orgId, storeId, input.ipHash, 60)) >= LOBBY_CHECKINS_PER_IP_HOUR) throw lobbyRefusal('LOBBY_IP_LIMIT', 'network limit');
   if ((await lobbyRepo.countLive(tx, orgId, storeId)) >= store.maxLiveEntries) throw lobbyRefusal('LOBBY_FULL', 'live cap');
 

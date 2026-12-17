@@ -18,7 +18,7 @@ const TABLE_RULE_FILE = 'components/ui/Table.tsx';
 
 /** Files whose rows open a record. Paths relative to `apps/erp/src`. */
 const ROW_LINK: readonly string[] = [
-  'app/customers/price-lists/page.tsx', // table batch 3: a price list row opens the list
+  'app/prices/SetupsTab.tsx', // T-701 S3 (was customers/price-lists/page.tsx): a setup row opens the setup
   'app/documents/templates/page.tsx', // table batch 3: a template row opens its editor
   'app/admin/stores/page.tsx',
   'app/commissary/discrepancies/page.tsx', // view order link; the decide forms sit in a second full-width row
@@ -128,7 +128,6 @@ const NO_ROW_TARGET: readonly string[] = [
   // Read-only detail lines with nowhere to go (16)
   'app/admin/prerequisite-refusals/page.tsx',
   'app/admin/users/[personId]/page.tsx', // store access, sign-in and grant tables: each row's own buttons, no row destination
-  'app/customers/price-lists/[id]/page.tsx',
   'app/opening-balances/stock-count/page.tsx', // T-591 B: a count table; the row's one action is its own Edit, no row destination
   'app/opening-balances/stock-count/sheet/page.tsx',
   'app/expenses/[id]/page.tsx',

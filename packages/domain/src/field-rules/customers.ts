@@ -24,6 +24,16 @@ export const PRICE_LIST_ADD_RULES = defineFieldRules('customers.createPriceList'
 });
 
 /**
+ * T-701 S3: a price SETUP (a price list) is a name + a rule: how an item with no row of its own is priced. The form needs all three; a negative figure is allowed on a
+ * markup (a discount) and refused on a fixed price by the domain.
+ */
+export const PRICE_SETUP_RULES = defineFieldRules('customers.priceSetup', {
+  name: { label: 'The setup name', kind: 'text', requires: 'A price setup needs a name.' },
+  defaultMode: { label: 'The rule', kind: 'text', requires: 'Choose how the setup prices an item.' },
+  defaultRate: { label: 'The amount or percent', kind: 'number', requires: 'Type the amount or percent for the rule.' },
+});
+
+/**
  * "Set a rate" on a price list (setPriceAction). T-649: the price is a fixed rate, the delivery cost + an amount, or the delivery cost + a percent; only the figure the chosen
  * way uses is judged (a figure of another way is ignored, as on the item pricing screen). Zero is allowed: a sample is genuinely free. A form that sends no
  * `pricingMode` is a fixed price.

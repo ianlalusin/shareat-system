@@ -357,6 +357,9 @@ export interface PriceListRow {
   retiredAt: Date | null;
   /** T-649. The list a customer with no list of its own uses. */
   isDefault: boolean;
+  /** T-701 S3. The list default rule: both set or both null (CHECK). `defaultRate` is pesos, or a percent for percent_markup. */
+  defaultMode: PricingMode | null;
+  defaultRate: string | null;
   createdBy: string;
   createdAt: Date;
 }
@@ -381,7 +384,7 @@ export interface PriceListItemRow {
 
 export async function insertPriceList(
   tx: Tx,
-  input: { orgId: string; name: string; description: string | null; createdBy: string },
+  input: { orgId: string; name: string; description: string | null; createdBy: string; defaultMode?: PricingMode | null; defaultRate?: Decimal<'14,4'> | null },
 ): Promise<{ id: string }> {
   const [row] = await tx.insert(priceLists).values(input).returning({ id: priceLists.id });
   return row!;
@@ -391,6 +394,14 @@ export async function insertPriceList(
 export async function priceListNameTaken(tx: Tx, orgId: string, name: string, exceptId: string): Promise<boolean> {
   const rows = await tx.select({ id: priceLists.id }).from(priceLists).where(and(eq(priceLists.orgId, orgId), eq(priceLists.name, name), ne(priceLists.id, exceptId))).limit(1);
   return rows.length > 0;
+}
+
+/** T-701 S3. Set (or clear, both null) a list's default rule. The caller has validated the figure. */
+export async function setPriceListDefaultRule(tx: Tx, orgId: string, id: string, rule: { mode: PricingMode; rate: Decimal<'14,4'> } | null): Promise<void> {
+  await tx
+    .update(priceLists)
+    .set({ defaultMode: rule?.mode ?? null, defaultRate: rule?.rate ?? null, updatedAt: sql`now()` })
+    .where(and(eq(priceLists.orgId, orgId), eq(priceLists.id, id)));
 }
 
 /** T-718. Change a price list's name. The caller has already read the list and checked the name. */

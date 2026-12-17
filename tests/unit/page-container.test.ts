@@ -105,6 +105,10 @@ const OWNS_ITS_LAYOUT: Record<string, string> = {
     'T-680: a redirect to /menu (Categories tab, or the tab the old Type filter named). It renders nothing, so there is no layout to wrap; old links and bookmarks keep working.',
   '/menu/prices':
     'T-701 S1: a redirect to the Menu tab of /prices (keeps the store and search). It renders nothing, so there is no layout to wrap; old links and bookmarks keep working.',
+  '/customers/price-lists':
+    'T-701 S3: a redirect to the Price setups tab of /prices. It renders nothing, so there is no layout to wrap; old links and bookmarks keep working.',
+  '/customers/price-lists/[id]':
+    'T-701 S3: a redirect to one setup on the Price setups tab (?tab=setups&setup=<id>). It renders nothing, so there is no layout to wrap; old links and bookmarks keep working.',
   '/menu/hours':
     'T-672 S5: a redirect to the Hours tab of /menu. It renders nothing, so there is no layout to wrap; old links, the soak checks and bookmarks keep working.',
   '/kitchen':

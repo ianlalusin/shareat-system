@@ -507,7 +507,7 @@ describe('F1 (DEF-470) — ap invoice line1_conversionFactor="1,5" — ⛔ green
     fd.set('line1_unitPrice', '100');
     fd.set('line1_conversionFactor', '1,5');
     const to = await expectRedirectTo(() => setInvoiceLinesAction(fd));
-    expect(errorOf(to), `redirect URL was: ${to}`).toBe('line 1 (Probe Item) needs a conversion factor above zero.');
+    expect(errorOf(to), `redirect URL was: ${to}`).toBe('Line 1 (Probe Item) needs a conversion factor above zero.');
     expect(await invoiceLineCountFor(f.invoiceId), 'no lines should have been saved').toBe(0);
   });
 

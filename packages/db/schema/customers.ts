@@ -58,6 +58,9 @@ export const priceLists = pgTable(
     retiredAt: timestamp('retired_at', { withTimezone: true }),
     /** T-649 (migration 0289). The list a customer with no list of its own uses. At most one per org among lists not retired (partial unique index); a retired list can never hold it (CHECK). */
     isDefault: boolean('is_default').notNull().default(false),
+    /** T-701 S3 (migration 0348). The LIST DEFAULT rule: what an item with no row on this list costs. `defaultMode` + `defaultRate` (the one figure the mode uses: pesos, or a percent for percent_markup); both set or both NULL. */
+    defaultMode: text('default_mode', { enum: PRICING_MODES }),
+    defaultRate: numeric('default_rate', { precision: 14, scale: 4 }),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => persons.id, { onDelete: 'restrict' }),
@@ -70,6 +73,13 @@ export const priceLists = pgTable(
     // T-649 (migration 0289): one default per org among non-retired lists, and a retired list is never the default.
     uniqueIndex('price_lists_one_default_per_org_key').on(t.orgId).where(sql`${t.isDefault} and ${t.retiredAt} is null`),
     check('price_lists_default_not_retired_check', sql`not ${t.isDefault} or ${t.retiredAt} is null`),
+    // T-701 S3 (migration 0348).
+    check('price_lists_default_rule_all_or_none_check', sql`(${t.defaultMode} is null) = (${t.defaultRate} is null)`),
+    check('price_lists_default_rate_finite_check', sql`${t.defaultRate} > '-Infinity'::numeric and ${t.defaultRate} < 'Infinity'::numeric`),
+    check(
+      'price_lists_default_rule_shape_check',
+      sql`${t.defaultMode} is null or (${t.defaultMode} in ('fixed', 'fixed_markup', 'percent_markup') and (${t.defaultMode} <> 'fixed' or ${t.defaultRate} >= 0) and (${t.defaultMode} = 'percent_markup' or ${t.defaultRate} = round(${t.defaultRate}, 2)))`,
+    ),
     // T-398 S1 / DEF-491, migration 0194 - same-org twins of the single-column persons/stores FKs
     // above: RLS checks only this row's own org_id and the FK check runs as the table owner, so a
     // cross-org person/store was accepted. They reference `persons_org_id_id_unique` /

@@ -31,7 +31,7 @@ import { assertFiguresReconcile } from '../shared/reconcile';
 import { parseQuantityInput } from '../shared/quantity-input';
 import { CHARGE_HAS_CREDIT_SENTENCE, recordCharge, recordChargeWithCollection, voidCharge, type PayNowInput } from '../ar';
 import { branchPriceFor } from '../items';
-import { quoteForCustomer, quoteWithReason } from '../customers/quote';
+import { noQuoteSentence, quoteForCustomer, quoteWithReason } from '../customers/quote';
 import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { add, compare, money, subtract, toCentavos, ZERO, type Money } from '@shareat/core/money';
@@ -70,6 +70,7 @@ import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { closedStockPeriodSentence, closedStockPeriodSentenceToday } from '../stock/period-guard';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { gone, internalFault, refuse } from '../shared/refusal';
+import { dispatchShortfall } from './dispatch-shortfall';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { TRADE_ORDER_RULES } from '../field-rules/trade';
 import { notActiveItemSentence } from '../items/not-active';
@@ -296,11 +297,13 @@ export async function createTradeOrder(
             ? `createTradeOrder: line ${n} names ${item.name}, and nothing can price it — it ` +
               'has no branch price rule, or no purchase history to base one on. Set a pricing ' +
               'rule, or state a rate on the line.'
-            : (await quoteWithReason(trx, actor.orgId, input.customerId, draft.itemId)).reason === 'no_delivery_cost'
-              ? `createTradeOrder: line ${n} names ${item.name}, and ${customer.name}'s price list prices it as the ` +
-                'delivery cost plus a markup, but it has no delivery cost yet. Receive a delivery first, or state a rate on the line.'
-              : `createTradeOrder: line ${n} names ${item.name}, and ${customer.name}'s price ` +
-                'list does not quote it. Add a rate to the price list, or state one on the line.';
+            : await (async () => {
+                // T-701 S3: refuse in the resolver's own words (no row and no default rule; or a cost rule on an item with no cost yet).
+                const why = await quoteWithReason(trx, actor.orgId, input.customerId, draft.itemId);
+                const listId = why.quote ? null : why.listId;
+                const listName = listId ? ((await customersRepo.getPriceList(trx, actor.orgId, listId))?.name ?? 'its price list') : 'its price list';
+                return `createTradeOrder: line ${n}: ${noQuoteSentence(why.reason ?? 'not_on_list', item.name, listName)} Or state a rate on the line.`;
+              })();
         throw refuse(unpriced, unpriced.replace(/^createTradeOrder: l/, 'L'));
       }
       // T-328 — `rate` and `quantity` each parsed and blamed by their OWN name before they are
@@ -574,6 +577,7 @@ export async function dispatchTradeOrder(
       }[] = [];
       // DEF-1034: per item + source ROOM — `consume` draws per room, so the gate must read the room.
       const onHandByItemRoom: Record<string, Quantity> = {};
+      const dispatchItemNames = new Map<string, string>();
       for (const line of lines) {
         const item = await itemsRepo.getItemById(trx, actor.orgId, line.itemId);
         if (!item) throw gone('dispatchTradeOrder: a line names an item that no longer exists.', 'item');
@@ -586,6 +590,7 @@ export async function dispatchTradeOrder(
                 'has no default location either — set one before dispatching.',
           );
         }
+        dispatchItemNames.set(line.itemId, item.name);
         dispatchLines.push({
           lineId: line.id, itemId: line.itemId, itemKind: item.kind, sourceLocationId,
           sourceLocationName: (await stockLocationsRepo.getLocation(trx, sourceLocationId))?.name,
@@ -611,6 +616,14 @@ export async function dispatchTradeOrder(
         lines: dispatchLines,
       });
       if (!dispatched.ok) {
+        // The shortfall names each item and its quantities (the raw reason carries ids).
+        const short = dispatchShortfall(dispatchLines, onHandByItemRoom, dispatchItemNames);
+        if (short.length > 0 && dispatched.reason.startsWith('cannot dispatch more than the commissary holds')) {
+          throw refuse(
+            `dispatchTradeOrder: ${dispatched.reason}`,
+            `The commissary does not hold enough stock to dispatch this order: ${short.join('; ')}. Receive or count the stock first, or lower the quantity.`,
+          );
+        }
         throw refuse(
           `dispatchTradeOrder: ${dispatched.reason}`,
           'This order could not be dispatched: the stock on hand or the cost on its lines does not allow it. Check the stock and cost on each line, then try again.',
@@ -730,7 +743,13 @@ export async function dispatchTradeOrder(
       });
       // ⛔ Validated above, so a refusal here is a real shortfall, not a data problem — thrown
       // rather than returned, since the AR charge above has already posted (T-166 §7.2).
-      if (!consumed.ok) throw internalFault(`dispatchTradeOrder: posting refused after billing — ${consumed.reason}`);
+      if (!consumed.ok) {
+        const name = itemNameById.get(line.itemId) ?? 'an item on this order';
+        throw refuse(
+          `dispatchTradeOrder: posting refused after billing — ${consumed.reason}`,
+          `There is not enough ${name} in stock to complete this dispatch, so nothing was sent or billed. Check the stock, then try again.`,
+        );
+      }
       const group = cogsGroups.get(line.inventoryAccount);
       if (group) group.lines.push(...consumed.lines);
       else cogsGroups.set(line.inventoryAccount, { inventoryAccount: line.inventoryAccount, lines: [...consumed.lines] });
@@ -1112,8 +1131,8 @@ export async function receiveTradeOrder(
           throw refuse(
             `receiveTradeOrder: ${item.name} has no commissary_item_map row for this store pair — ` +
                 'map it (T-171) before confirming receipt.',
-            `${item.name} has no commissary_item_map row for this store pair — ` +
-                'map it (T-171) before confirming receipt.',
+            `${item.name} has not been matched to a branch item for this pair of stores — ` +
+                'match it on the commissary item mapping before confirming receipt.',
           );
         }
         if (!order.requestedByStoreId && map.isLedgerOnly) continue;

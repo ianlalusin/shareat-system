@@ -68,9 +68,8 @@ describe('T-435 S2 customers - case 12: a cashier sees no customer data', () => 
 describe('T-435 S2 customers - case 13: price lists stay open (Ian Q3)', () => {
   it('C /customers/price-lists renders (M13: remove the null entry and the /customers prefix closes it)', async () => {
     const w = await world();
-    const html = await render(priceListsPage, w.C);
-    expect(plain(html)).toContain('Price lists');
-    expect(plain(html)).not.toContain(M.refusedCard);
+    // T-701 S3: the route stays open to everyone (null entry) and now forwards to the Price setups tab; the tab gates itself (manage_price_lists).
+    await expect(render(priceListsPage, w.C)).rejects.toThrow(/NEXT_REDIRECT \/prices\?tab=setups/);
   });
 });
 

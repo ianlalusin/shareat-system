@@ -44,7 +44,7 @@ import {
 } from '../../src/field-rules/ap';
 import {
   CHARGE_VOID_RULES, CHARGE_WRITE_OFF_RULES, COLLECTION_RECORD_RULES, COLLECTION_VOID_RULES, CUSTOMER_ADD_RULES,
-  CUSTOMER_RECONCILE_RULES, PRICE_LIST_ADD_RULES, PRICE_SET_RULES,
+  CUSTOMER_RECONCILE_RULES, PRICE_SETUP_RULES, PRICE_SET_RULES,
 } from '../../src/field-rules/customers';
 import { LIABILITY_ADD_RULES, LIABILITY_CHARGE_RULES, LIABILITY_PAY_RULES } from '../../src/field-rules/liabilities';
 import { LOAN_ADD_RULES, LOAN_DRAW_RULES, LOAN_PAYMENT_RULES, LOAN_REVERSE_RULES } from '../../src/field-rules/loans';
@@ -163,7 +163,7 @@ const CASES: Case[] = [
   { title: 'customers voidChargeAction: a blank reason', mod: 'customers/actions', action: 'voidChargeAction', set: CHARGE_VOID_RULES, rule: 'reason', value: '  ', table: 'ar_charges', extra: { customerId: FAKE(), chargeId: FAKE() } },
   { title: 'customers writeOffChargeAction: a write-off of 0', mod: 'customers/actions', action: 'writeOffChargeAction', set: CHARGE_WRITE_OFF_RULES, rule: 'amount', value: '0', table: 'ar_charges', extra: { customerId: FAKE(), chargeId: FAKE() }, mutant: 'min 0.01 loosened to 0' },
   { title: 'customers writeOffChargeAction: a blank reason', mod: 'customers/actions', action: 'writeOffChargeAction', set: CHARGE_WRITE_OFF_RULES, rule: 'reason', value: '  ', table: 'ar_charges', extra: { customerId: FAKE(), chargeId: FAKE() } },
-  { title: 'customers createPriceListAction: a blank name', mod: 'customers/actions', action: 'createPriceListAction', set: PRICE_LIST_ADD_RULES, rule: 'name', value: '  ', table: 'price_lists' },
+  { title: 'customers createPriceListAction: a blank setup name', mod: 'customers/actions', action: 'createPriceListAction', set: PRICE_SETUP_RULES, rule: 'name', value: '  ', table: 'price_lists', good: { defaultMode: 'fixed', defaultRate: '10' } },
   { title: 'customers setPriceAction: a negative rate', mod: 'customers/actions', action: 'setPriceAction', set: PRICE_SET_RULES, rule: 'rate', value: '-1', table: 'price_list_items', extra: { priceListId: FAKE() }, good: { pricingMode: 'fixed' }, mutant: 'rate min 0 dropped' },
   { title: 'customers setPriceAction: no item picked', mod: 'customers/actions', action: 'setPriceAction', set: PRICE_SET_RULES, rule: 'itemId', value: '  ', table: 'price_list_items', extra: { priceListId: FAKE() }, good: { pricingMode: 'fixed' } },
   // ---- liabilities

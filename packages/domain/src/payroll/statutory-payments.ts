@@ -25,7 +25,7 @@ import { parseMoneyInput } from '../shared/money-input';
 import { RefusalError, refuse, humanDate } from '../shared/refusal';
 import { PAYROLL_STATUTORY_PAYMENT_RULES } from '../field-rules/payroll';
 import { requireRequestId, postEntryOnce, UUID_SHAPE } from '../ledger/replay';
-import { lockInterStorePairs, withInterStoreLegs } from '../ledger/inter-store';
+import { lockInterStorePairs, lockPairsOfEntries, withInterStoreLegs } from '../ledger/inter-store';
 import { reverseEntry } from '../ledger/reverse-entry';
 import type { PostEntryLine } from '../ledger/post-entry';
 import { assertActiveAccount, checkDraw } from '../money-accounts/overdraft';
@@ -393,6 +393,10 @@ export async function voidStatutoryPayment(
       throw refuse(`voidStatutoryPayment: on ${String(input.on)} is not a date.`, 'The date to void on must be a date, like 2026-12-05.');
     }
   }
+
+  // DEF-1032: the payment posted 1250/2150 between the account's store and the runs' stores, so the void takes the pair locks first, before the payment row lock
+  // (the order `recordStatutoryPayment` takes them in). A plain read names the entry; a posted payment's entry never changes.
+  await lockPairsOfEntries(tx, [(await statutoryPaymentsRepo.getById(tx, actor.orgId, input.paymentId))?.journalEntryId]);
 
   // The lock comes before the status read: a second void waits here and then finds the first one's result.
   const row = await statutoryPaymentsRepo.lockById(tx, actor.orgId, input.paymentId);

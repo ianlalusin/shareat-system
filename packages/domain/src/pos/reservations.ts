@@ -30,6 +30,7 @@ import { buildPeriodFacts, periodRefusal } from '../business-rules';
 import { postEntry, type PostEntryLine } from '../ledger/post-entry';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { gone, refuse } from '../shared/refusal';
+import { PARTY_SIZE_MAX, PARTY_SIZE_MAX_SENTENCE } from './rules-leaf';
 import { parseMoneyInput } from '../shared/money-input';
 import { POS_PAYMENT_REFERENCE_RULES, POS_REASON_RULES, POS_RESERVATION_RULES } from '../field-rules/pos';
 import { usableTender } from './convert';
@@ -158,7 +159,9 @@ export async function createReservation(tx: Tx, actor: Actor, input: CreateReser
   const pairingId = await requireContext(tx, actor, storeId, input.pairingId, false);
   const id = uuidInput(input.reservationId, 'The reservation id');
   const f = assertFieldRules(POS_RESERVATION_RULES, { customerName: input.customerName ?? '', phone: input.phone ?? '', note: input.note ?? '' });
-  const partySize = wholeNumber(input.partySize, { what: 'The party size', min: 1, max: 500 });
+  // Ian 17 Dec 2026: a party over the cap is REFUSED (the table it opens holds at most PARTY_SIZE_MAX heads), never cut down to it.
+  if (typeof input.partySize === 'number' && Number.isInteger(input.partySize) && input.partySize > PARTY_SIZE_MAX) throw refuse('pos: reservation party over the cap', PARTY_SIZE_MAX_SENTENCE);
+  const partySize = wholeNumber(input.partySize, { what: 'The party size', min: 1, max: PARTY_SIZE_MAX });
   const reservedFor = deviceTime(input.reservedFor, 'The reservation time');
   const at = deviceTime(input.createdAtDevice, 'The time of the booking');
   const standId = input.standId ? uuidInput(input.standId, 'The table') : null;
