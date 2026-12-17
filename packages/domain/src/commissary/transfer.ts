@@ -101,7 +101,7 @@ import type { Outcome } from './outcome';
 import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { lineCost } from '../stock/layers';
 import { postEntry, type PostEntryLine } from '../ledger/post-entry';
-import { quantity, subtractQuantity, toThousandths, type Quantity } from '../stock/quantity';
+import { addQuantity, quantity, subtractQuantity, toThousandths, type Quantity } from '../stock/quantity';
 import { internalFault } from '../shared/refusal';
 import { recordMovement, withSoldOutBatch } from '../stock/record-movement';
 
@@ -175,8 +175,13 @@ export interface DispatchLineInput {
    */
   readonly itemKind: string;
   readonly sourceLocationId: string;
+  /** DEF-1034: the room's name, for the refusal sentence. Falls back to the room id when absent. */
+  readonly sourceLocationName?: string;
   readonly fulfilledQuantity: Quantity;
 }
+
+/** DEF-1034: the key of `DispatchInput.onHandByItemRoom` — stock is drawn per ROOM, so the gate reads per item + room. */
+export const roomStockKey = (itemId: string, locationId: string): string => `${itemId}:${locationId}`;
 
 export interface DispatchInput {
   readonly orgId: string;
@@ -185,8 +190,11 @@ export interface DispatchInput {
   readonly dispatchedOn: string;
   readonly lines: readonly DispatchLineInput[];
   readonly dispatchedBy: string;
-  /** On-hand per item, for the gate. ⚠️ An item ABSENT here is untracked. */
-  readonly onHandByItem: Readonly<Record<string, Quantity>>;
+  /**
+   * On-hand per item AND source room (`roomStockKey`), for the gate — `consume` draws per room, so a store-wide
+   * total lets a short room through (DEF-1034). ⚠️ An entry ABSENT here is untracked.
+   */
+  readonly onHandByItemRoom: Readonly<Record<string, Quantity>>;
 }
 
 /**
@@ -232,13 +240,26 @@ async function dispatchOrderUnbatched(
         reason: `item kind "${line.itemKind}" has no inventory account in COA-ALIGNMENT §4.1`,
       };
     }
-    const onHand = input.onHandByItem[line.itemId];
+  }
+  // DEF-1034: sum what is asked per item + ROOM, and compare each sum with THAT room's balance.
+  const asked = new Map<string, { itemId: string; room: string; quantity: Quantity }>();
+  for (const line of input.lines) {
+    const key = roomStockKey(line.itemId, line.sourceLocationId);
+    const seen = asked.get(key);
+    asked.set(key, {
+      itemId: line.itemId,
+      room: line.sourceLocationName ?? line.sourceLocationId,
+      quantity: seen ? addQuantity(seen.quantity, line.fulfilledQuantity) : line.fulfilledQuantity,
+    });
+  }
+  for (const [key, want] of asked) {
+    const onHand = input.onHandByItemRoom[key];
     if (onHand === undefined) {
-      short.push(`${line.itemId} (no tracked balance — set the commissary's inventory first)`);
+      short.push(`${want.itemId} in ${want.room} (no tracked balance — set the commissary's inventory first)`);
       continue;
     }
-    if (toThousandths(line.fulfilledQuantity) > toThousandths(onHand)) {
-      short.push(`${line.itemId} (${line.fulfilledQuantity} of ${onHand})`);
+    if (toThousandths(want.quantity) > toThousandths(onHand)) {
+      short.push(`${want.itemId} in ${want.room} (${want.quantity} of ${onHand})`);
     }
   }
   if (short.length > 0) {

@@ -36,7 +36,7 @@ config({ path: '.env.local' });
 import { transaction } from '../packages/db/src/client';
 import { lowStockRepo } from '../packages/db/src/index';
 import { receiveDelivery } from '../packages/domain/src/deliveries/receive';
-import { confirmReceipt, dispatchOrder } from '../packages/domain/src/commissary/transfer';
+import { confirmReceipt, dispatchOrder, roomStockKey } from '../packages/domain/src/commissary/transfer';
 import { quantity } from '../packages/domain/src/stock/quantity';
 import { decimal, money } from '../packages/core/src/money';
 import type { LocationLike } from '../packages/domain/src/stock-locations/rules';
@@ -197,7 +197,7 @@ async function main(): Promise<void> {
         orderId: order!.id,
         dispatchedOn: today,
         dispatchedBy: person.id,
-        onHandByItem: { [comPork]: quantity('100') },
+        onHandByItemRoom: { [roomStockKey(comPork, rooms.get(commissary.id)!)]: quantity('100') },
         lines: [
           {
             lineId: '1',
