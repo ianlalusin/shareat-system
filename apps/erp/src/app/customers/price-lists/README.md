@@ -9,7 +9,7 @@ Parent blueprint: [up one directory](../README.md).
 ## Interface
 
 - Page route `/customers/price-lists`; dynamic route segments are supplied through App Router params.
-- [page.tsx](./page.tsx) — `PriceListsPage`.
+- [page.tsx](./page.tsx) — `PriceListsRedirect`: forwards to `/prices?tab=setups` (T-701 S3).
 - [[id]](./[id]/README.md) — Price list at `/customers/price-lists/[id]`. Customer credit, receivables, collections and wholesale price lists.
 
 ## Invariants

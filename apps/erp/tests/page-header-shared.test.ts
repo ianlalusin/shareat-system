@@ -38,8 +38,6 @@ const HAND_ROLLED: readonly string[] = [
   'commissary/orders/page.tsx',
   'customers/[customerId]/page.tsx',
   'customers/page.tsx',
-  'customers/price-lists/[id]/page.tsx',
-  'customers/price-lists/page.tsx',
   'documents/[id]/page.tsx',
   'documents/new/page.tsx',
   'documents/page.tsx',

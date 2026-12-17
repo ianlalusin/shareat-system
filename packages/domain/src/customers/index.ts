@@ -19,7 +19,7 @@ import { authorize, type Actor } from '@shareat/auth';
 import { gone, refuse } from '../shared/refusal';
 import { parseDecimalInput, parseMoneyInput } from '../shared/money-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
-import { CUSTOMER_ADD_RULES, CUSTOMER_RECONCILE_RULES, PRICE_LIST_ADD_RULES, PRICE_SET_RULES } from '../field-rules/customers';
+import { CUSTOMER_ADD_RULES, CUSTOMER_RECONCILE_RULES, PRICE_LIST_ADD_RULES, PRICE_SET_RULES, PRICE_SETUP_RULES } from '../field-rules/customers';
 import { compare, isZero, money, ZERO } from '@shareat/core/money';
 
 export { treatmentOf } from '@shareat/db';
@@ -288,22 +288,87 @@ export async function reconcileCustomer(
 // Price lists
 // -------------------------------------------------------------------------------------
 
+/** T-701 S3. A list's default rule as typed: how, and the ONE figure that way uses (pesos, or a percent for percent_markup). */
+export interface DefaultRuleInput {
+  mode: PricingMode | string;
+  figure: string;
+}
+
+/** Judge a typed default rule; the stored figure, or a refusal in words. Negative is allowed on a markup (a discount: Ian's R4), never on a fixed price. */
+function parseDefaultRule(input: DefaultRuleInput | null | undefined, who: string): { mode: PricingMode; rate: string } {
+  if (!input || (input.mode !== 'fixed' && input.mode !== 'fixed_markup' && input.mode !== 'percent_markup')) {
+    throw refuse(`${who}: a price list needs a rule.`, 'Choose how the list prices an item with no row of its own: a fixed price, cost + an amount, or cost + a percent.');
+  }
+  const mode = input.mode;
+  if (mode === 'percent_markup') {
+    return { mode, rate: parseDecimalInput(input.figure, '8,4', `${who}: the percent over the cost`, 'The percent over the cost') };
+  }
+  const rate = parseMoneyInput(input.figure, `${who}: the ${mode === 'fixed' ? 'price' : 'amount over the cost'}`, mode === 'fixed' ? 'The price' : 'The amount over the cost');
+  if (mode === 'fixed' && compare(rate, ZERO) < 0) throw refuse(`${who}: a fixed price cannot be negative.`, 'A fixed price cannot be negative.');
+  return { mode, rate };
+}
+
 export async function createPriceList(
   tx: Tx,
   actor: Actor,
-  input: { name: string; description?: string | null },
+  /** T-701 S3: `defaultRule` is what a NEW setup is made with (the form requires it, so a new list never leaves an item unpriced). Omitted = a list with no rule yet (item rows only). */
+  input: { name: string; description?: string | null; defaultRule?: DefaultRuleInput | null },
 ): Promise<{ id: string }> {
   const run = async (trx: Tx) => {
     await authorize(trx, actor, 'manage_chart_of_accounts', {});
     // T-440 / S9: the screen's own rule judges the box(es) AFTER the gate (T-364 order). Moved here from the action.
-    assertFieldRules(PRICE_LIST_ADD_RULES, { name: input.name });
+    // T-701 S3: a list made WITH a rule is judged by the setup form's rules (name + rule); one made without (item rows only) by the name rule alone.
+    if (input.defaultRule === undefined) assertFieldRules(PRICE_LIST_ADD_RULES, { name: input.name });
+    else assertFieldRules(PRICE_SETUP_RULES, { name: input.name, defaultMode: input.defaultRule?.mode ?? '', defaultRate: input.defaultRule?.figure ?? '' });
     const name = input.name.trim();
     if (!name) throw refuse('createPriceList: a price list needs a name.', 'A price list needs a name.');
-    return customersRepo.insertPriceList(trx, {
+    const rule = input.defaultRule === undefined ? null : parseDefaultRule(input.defaultRule, 'createPriceList');
+    const created = await customersRepo.insertPriceList(trx, {
       orgId: actor.orgId,
       name,
       description: input.description?.trim() || null,
       createdBy: actor.personId,
+      defaultMode: rule?.mode ?? null,
+      defaultRate: rule?.rate ?? null,
+    });
+    if (rule) {
+      await auditLogRepo.append(trx, actor.orgId, {
+        actorPersonId: actor.personId,
+        action: 'price_list.default_rule_set',
+        storeId: null,
+        entityId: created.id,
+        before: { defaultMode: null, defaultRate: null },
+        after: { defaultMode: rule.mode, defaultRate: rule.rate },
+        source: 'web',
+      });
+    }
+    return created;
+  };
+  return run(tx);
+}
+
+/**
+ * T-701 S3 (R5, R9). Set or change a price list's DEFAULT rule: what an item with no row of its own on the list is charged. `rule: null` clears it (the list then
+ * prices only the items with a row). Gate `manage_price_lists` (the Price setups tab's own right). Audited with before and after; a change to the same rule writes nothing.
+ */
+export async function setPriceListDefaultRule(tx: Tx, actor: Actor, input: { priceListId: string; rule: DefaultRuleInput | null }): Promise<void> {
+  const run = async (trx: Tx) => {
+    await authorize(trx, actor, 'manage_price_lists', {});
+    const list = await customersRepo.getPriceList(trx, actor.orgId, input.priceListId);
+    if (!list) throw gone(`setPriceListDefaultRule: price list ${input.priceListId} does not exist.`, 'price list');
+    if (list.retiredAt) throw refuse(`setPriceListDefaultRule: ${list.name} is retired.`, `${list.name} is retired, so its rule cannot change.`);
+    const next = input.rule === null ? null : parseDefaultRule(input.rule, 'setPriceListDefaultRule');
+    const before = { defaultMode: list.defaultMode, defaultRate: list.defaultRate };
+    if (before.defaultMode === (next?.mode ?? null) && (before.defaultRate === null ? null : Number(before.defaultRate)) === (next ? Number(next.rate) : null)) return;
+    await customersRepo.setPriceListDefaultRule(trx, actor.orgId, list.id, next);
+    await auditLogRepo.append(trx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'price_list.default_rule_set',
+      storeId: null,
+      entityId: list.id,
+      before,
+      after: { defaultMode: next?.mode ?? null, defaultRate: next?.rate ?? null },
+      source: 'web',
     });
   };
   return run(tx);
