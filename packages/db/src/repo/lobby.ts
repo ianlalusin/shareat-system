@@ -27,6 +27,9 @@ export interface LobbyStoreRow {
   readonly enabled: boolean;
   readonly paused: boolean;
   readonly maxLiveEntries: number;
+  /** T-741 S1: the birthday-song and discount-claim switches (the ERP lobby panel reads and writes them). */
+  readonly birthdayEnabled: boolean;
+  readonly claimsEnabled: boolean;
   /** POS stamped `pos_seen_at` within the window, judged on the database clock. */
   readonly posFresh: boolean;
 }
@@ -38,6 +41,8 @@ export async function getLobbyStore(tx: Tx, orgId: string, storeId: string, posW
       enabled: lobbyStores.enabled,
       paused: lobbyStores.paused,
       maxLiveEntries: lobbyStores.maxLiveEntries,
+      birthdayEnabled: lobbyStores.birthdayEnabled,
+      claimsEnabled: lobbyStores.claimsEnabled,
       posFresh: sql<boolean>`coalesce(${lobbyStores.posSeenAt} > now() - make_interval(mins => ${posWindowMinutes}), false)`,
     })
     .from(lobbyStores)
@@ -462,6 +467,30 @@ export async function setPaused(tx: Tx, orgId: string, storeId: string, paused: 
   const rows = await tx
     .update(lobbyStores)
     .set({ paused, updatedAt: sql`now()` })
+    .where(and(eq(lobbyStores.orgId, orgId), eq(lobbyStores.storeId, storeId)))
+    .returning({ storeId: lobbyStores.storeId });
+  return rows.length > 0;
+}
+
+/** T-741 S1: make sure the store has a `lobby_stores` row (column defaults: off, not paused, 60, songs on, claims on). A row already there is left untouched. */
+export async function ensureLobbyStoreRow(tx: Tx, orgId: string, storeId: string): Promise<void> {
+  await tx.insert(lobbyStores).values({ orgId, storeId }).onConflictDoNothing();
+}
+
+/** Only the keys present are written (drizzle skips undefined): a key the user did not touch keeps whatever the locked row has. */
+export interface LobbySettingsPatch {
+  readonly enabled?: boolean;
+  readonly paused?: boolean;
+  readonly maxLiveEntries?: number;
+  readonly birthdayEnabled?: boolean;
+  readonly claimsEnabled?: boolean;
+}
+
+/** T-741 S1: write the given lobby settings (sets `updated_at`). Returns false when the store has no row. */
+export async function updateLobbySettings(tx: Tx, orgId: string, storeId: string, v: LobbySettingsPatch): Promise<boolean> {
+  const rows = await tx
+    .update(lobbyStores)
+    .set({ ...v, updatedAt: sql`now()` })
     .where(and(eq(lobbyStores.orgId, orgId), eq(lobbyStores.storeId, storeId)))
     .returning({ storeId: lobbyStores.storeId });
   return rows.length > 0;

@@ -164,3 +164,8 @@ export const SETTINGS_BUSINESS_RULE_RULES = defineFieldRules('settings.setBusine
 export const LICENSEE_FEE_VOID_RULES = defineFieldRules('licensees.voidFee', {
   reason: { label: 'The reason', kind: 'text', min: 8 },
 });
+
+/** /settings/customer-app, the lobby check-in record (T-741 S1): the most parties that may wait at once (the DB check is 1..500). */
+export const SETTINGS_LOBBY_RULES = defineFieldRules('settings.setLobbySettings', {
+  maxLiveEntries: { label: 'Most waiting parties', kind: 'number', integer: true, min: 1, max: 500, requires: 'Most waiting parties must be a whole number from 1 to 500.' },
+});

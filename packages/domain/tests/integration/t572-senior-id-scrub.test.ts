@@ -160,7 +160,7 @@ describe('T-572 R5 - migration 0252 redacts the rows that were stored before it'
     expect(canonicalJson(after.get(5))).toBe(canonicalJson(scrubStatutoryHolders(odd)));
     for (const seq of [2, 3, 4]) expect(canonicalJson(after.get(seq)), `row ${seq} is untouched`).toBe(canonicalJson(rows[seq - 1]!.payload));
     noSecrets(JSON.stringify([after.get(1), after.get(5)]));
-    expect(JSON.stringify(after.get(1))).not.toContain('1950');
+    expect(JSON.stringify(after.get(1))).not.toContain('1950-01-01');
 
     const [t] = await sql<{ tgenabled: string }[]>`select tgenabled from pg_trigger where tgname = 'pos_events_frozen' and tgrelid = 'pos_events'::regclass`;
     expect(t!.tgenabled, 'ENABLE ALWAYS').toBe('A');

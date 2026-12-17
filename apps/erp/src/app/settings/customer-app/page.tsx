@@ -8,8 +8,9 @@ import { listStores, loadCustomerApp } from './lib';
 import { StoreSwitchSection } from './StoreSwitchSection';
 import { BannersSection } from './BannersSection';
 import { TableCodesSection } from './TableCodesSection';
+import { LobbySection } from './LobbySection';
 import { ReviewLinkSection } from './ReviewLinkSection';
-import { DINER_BANNER_EDIT, DINER_REVIEW_LINK_EDIT, DINER_STORE_SWITCH_EDIT } from './typed-forms';
+import { DINER_BANNER_EDIT, DINER_REVIEW_LINK_EDIT, DINER_STORE_SWITCH_EDIT, LOBBY_SETTINGS_EDIT } from './typed-forms';
 
 export const metadata = { title: 'Customer app — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -34,7 +35,7 @@ export default async function CustomerAppPage({ searchParams }: { searchParams: 
   if (refusal) return refusal;
   const stores = await listStores(actor.orgId);
   const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
-  const description = 'The phone ordering app for diners at this store: switch it on, show a promo banner, and end a table code.';
+  const description = 'The phone ordering app for diners at this store: switch it on, set its lobby check-in, show a promo banner, and end a table code.';
   if (!storeId) {
     return (
       <Page density="table" title="Customer app" description={description}>
@@ -48,6 +49,7 @@ export default async function CustomerAppPage({ searchParams }: { searchParams: 
     <Page density="table" title="Customer app" description={description}>
       <FlashBanner flash={sp} />
       <StoreSwitchSection storeId={storeId} storeName={store?.name ?? 'this store'} view={view} typed={typedFor(sp, DINER_STORE_SWITCH_EDIT, storeId, actor.personId)} />
+      <LobbySection storeId={storeId} lobby={view.lobby} canManage={view.canManage} typed={typedFor(sp, LOBBY_SETTINGS_EDIT, storeId, actor.personId)} />
       <BannersSection
         storeId={storeId}
         banners={view.banners}

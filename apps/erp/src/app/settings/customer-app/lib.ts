@@ -7,7 +7,7 @@
 import type { Actor } from '@shareat/auth';
 import { can } from '@shareat/auth';
 import { dinerBannersRepo, posV2Repo } from '@shareat/db';
-import { listDinerCodes, orgDinerAppOn, type DinerCodeView } from '@shareat/domain';
+import { LOBBY_SETTINGS_DEFAULTS, getLobbySettings, listDinerCodes, orgDinerAppOn, type DinerCodeView, type LobbySettingsView } from '@shareat/domain';
 import { withOrgPrincipal } from '../../expenses/lib';
 
 export { listStores, withOrgPrincipal } from '../../expenses/lib';
@@ -25,12 +25,15 @@ export interface CustomerAppView {
   readonly reviewLink: string | null;
   readonly banners: BannerRow[];
   readonly codes: DinerCodeView[];
+  /** T-741 S1: the store's lobby check-in record, or the defaults when it has none. */
+  readonly lobby: LobbySettingsView;
   readonly canManage: boolean;
 }
 
 export async function loadCustomerApp(actor: Actor, storeId: string): Promise<CustomerAppView> {
   return withOrgPrincipal(actor.orgId, async (tx) => {
     const pos = await posV2Repo.getPosStore(tx, actor.orgId, storeId);
+    const canManage = await can(tx, actor, 'manage_customer_app', { storeId });
     return {
       orgOn: await orgDinerAppOn(tx, actor.orgId),
       storeOn: pos?.dinerAppEnabled ?? false,
@@ -38,7 +41,8 @@ export async function loadCustomerApp(actor: Actor, storeId: string): Promise<Cu
       reviewLink: pos?.googleReviewUrl ?? null,
       banners: await dinerBannersRepo.listForStore(tx, actor.orgId, storeId),
       codes: await listDinerCodes(tx, actor, { storeId }),
-      canManage: await can(tx, actor, 'manage_customer_app', { storeId }),
+      lobby: canManage ? await getLobbySettings(tx, actor, { storeId }) : { ...LOBBY_SETTINGS_DEFAULTS, hasRow: false },
+      canManage,
     };
   });
 }
@@ -57,3 +61,17 @@ export function statusSentence(v: Pick<CustomerAppView, 'orgOn' | 'storeOn' | 'p
   if (v.posMode !== 'test' && v.posMode !== 'live') return 'Switched on here, but the POS at this store is not running yet, so diners cannot join.';
   return 'On. Diners can join a table here.';
 }
+
+/** T-741 S1: the lobby record as the read view's label / value pairs, in screen order. */
+export function lobbyRows(l: LobbySettingsView): { label: string; value: string }[] {
+  const onOff = (b: boolean) => (b ? 'On' : 'Off');
+  return [
+    { label: 'Check-in', value: onOff(l.enabled) },
+    { label: 'Paused', value: l.paused ? 'Yes' : 'No' },
+    { label: 'Most waiting parties', value: String(l.maxLiveEntries) },
+    { label: 'Birthday songs', value: onOff(l.birthdayEnabled) },
+    { label: 'Discount claims', value: onOff(l.claimsEnabled) },
+  ];
+}
+
+export const LOBBY_NO_ROW_NOTE = 'Check-in has not been set up at this store yet.';
