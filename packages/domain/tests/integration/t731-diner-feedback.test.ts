@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 /**
  * T-731 (diner app C5) - diner feedback on real PostgreSQL. docs/tasks/731-diner-feedback.md "Tests". Every test names the ruling it kills.
  * MUTANT INDEX: the unique index diner_feedback_one_per_device_key dropped or keyed on the session alone; the closed window not read (or read from a constant); the alert flag hard-coded;
- * the Google link offered below customer.google_review_min_stars or with no link; a participant of another table accepted (the restrictive insert policy dropped); the diner role granted
+ * the Google link withheld at any rating while the store has one, or offered with no link; a participant of another table accepted (the restrictive insert policy dropped); the diner role granted
  * suggestion or name; authorize removed from listFeedbackAlerts / acknowledgeFeedbackAlert / listFeedback / setStoreReviewLink; the purge not unlinking the participant; the report not filtering by store.
  */
 import { AuthorizationError } from '@shareat/auth';
@@ -45,6 +45,7 @@ async function openTable(f: Fx): Promise<string> {
 /** An open table with the app on, and `n` phones joined: their who-records. */
 async function tableWithPhones(f: Fx, n = 2): Promise<{ sessionId: string; phones: { orgId: string; sessionId: string; participantId: string }[] }> {
   const sessionId = await openTable(f);
+  await sql`update table_sessions set heads_cashier = greatest(heads_cashier, ${n}) where id = ${sessionId}`; // seat limit = billed heads (T-721): seat every phone
   const issued = await asOrg(f.orgId, (tx) => issueDinerJoinCode(tx, f.counter, { storeId: f.storeId, sessionId, pairingId: null as string | null }, LINK));
   const phones = [];
   for (let i = 0; i < n; i++) {
@@ -233,20 +234,21 @@ describe('ruling 3: low stars alert a manager', () => {
 });
 
 describe('ruling 4: the Google link', () => {
-  it('offered at or above the rule\'s stars and only when the store has a link; the link is https only [kills: offered below the threshold / with no link / http accepted]', async () => {
+  it('offered at EVERY rating 1-5 when the store has a link, null when it has none; the link is https only; the alert stays at 1-2 (T-738 rule 11) [kills: a star threshold back / link with no link / http accepted / alert widened]', async () => {
     const f = await fixture();
     await appOn(f);
-    const { phones } = await tableWithPhones(f, 4);
-    expect((await submitDinerFeedback(phones[0]!, { rating: 5 })).googleReviewUrl).toBeNull(); // no link yet
+    const { phones } = await tableWithPhones(f, 10);
+    for (const [i, rating] of [1, 2, 3, 4, 5].entries()) expect((await submitDinerFeedback(phones[i]!, { rating })).googleReviewUrl, `no link, ${rating} stars`).toBeNull(); // no link yet
     for (const bad of ['http://g.page/x', 'g.page/x', 'https://has space.test/x', `https://x.test/${'a'.repeat(500)}`]) {
       await expect(asOrg(f.orgId, (tx) => setStoreReviewLink(tx, f.admin, { storeId: f.storeId, url: bad }))).rejects.toBeInstanceOf(RefusalError);
     }
     expect(await asOrg(f.orgId, (tx) => setStoreReviewLink(tx, f.admin, { storeId: f.storeId, url: ` ${GOOGLE} ` }))).toEqual({ outcome: 'changed', url: GOOGLE });
-    expect((await submitDinerFeedback(phones[1]!, { rating: 5 })).googleReviewUrl).toBe(GOOGLE);
-    expect((await submitDinerFeedback(phones[2]!, { rating: 3 })).googleReviewUrl).toBeNull(); // default threshold is 4
-    await setRule(f, 'customer.google_review_min_stars', '3');
-    expect((await submitDinerFeedback(phones[3]!, { rating: 3 })).googleReviewUrl).toBe(GOOGLE);
-    expect((await getDinerFeedbackState(phones[1]!)).outcome?.googleReviewUrl).toBe(GOOGLE);
+    for (const [i, rating] of [1, 2, 3, 4, 5].entries()) {
+      const out = await submitDinerFeedback(phones[5 + i]!, { rating });
+      expect(out.googleReviewUrl, `link, ${rating} stars`).toBe(GOOGLE);
+      expect(out.managerAlerted, `alert, ${rating} stars`).toBe(rating <= 2);
+    }
+    expect((await getDinerFeedbackState(phones[5]!)).outcome?.googleReviewUrl).toBe(GOOGLE); // a 1-star phone that reloads still sees the link
   });
 
   it('setting the link is gated by manage_customer_app, audited, and a repeat writes nothing [kills: authorize removed / unaudited]', async () => {

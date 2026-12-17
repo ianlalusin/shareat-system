@@ -353,13 +353,13 @@ const bill=(req)=>frame('tall',`${topbar()}<div class="body">
    <div class="sum"><span>Iced Tea Pitcher ×1</span><span>${peso(120)}</span></div>
    <div class="sum tot"><span>So far</span><span>${peso(1776)}</span></div></div>
   <p class="hint" style="font-size:13px;margin-top:10px">Discounts, VAT and points are applied by the cashier. Pay at the cashier. Nothing is charged from your phone.</p>
-  ${req?`<div class="strip ok m-toast" style="border-radius:14px;margin-top:16px">${ic('check')}<div><b>Your server knows.</b> They’re bringing the bill.</div></div>`:''}
+  ${req?`<div class="strip ok m-toast" style="border-radius:14px;margin-top:16px">${ic('check')}<div><b>Bill requested.</b> Pay at the cashier when you’re ready.</div></div>`:''}
   <div style="margin-top:18px">${req?`<button class="btn sec full">Cancel request</button>`:`<button class="btn pri full">Request bill</button>`}</div>
  </div>${tabs('bill')}`);
 const billCol=col('Bill','Read-only running bill, one request button',
  blk('Bill',bill(false),'<b>Changed:</b> v1 showed a rough subtotal only. Now the full line list that matches the till, a plain note on what the cashier adds, and a Request bill button that tells the server. No payment on the phone (not planned).')
  +blk('Bill requested',frame('mini',bill(true).replace('tall','mini').replace('<div class="scr mini play"','<div class="scr mini play"')),
-   'The confirmation arrives as a green strip (200 ms). The same button becomes Cancel request, so a mistake costs nothing.'));
+   'The confirmation arrives as a green strip (200 ms). The same button becomes Cancel request, so a mistake costs nothing. <b>By design the app shows none of the staff steps behind it</b> (cashier alert, leftover check, extra charges), so there is no “ask your server” or “we’re checking your table” copy anywhere on this screen (Ian, 17 Dec).'));
 // trim the mini bill to the interesting part
 </script>
 <script>

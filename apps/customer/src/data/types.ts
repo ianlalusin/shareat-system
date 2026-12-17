@@ -41,6 +41,8 @@ export interface MenuVariant {
   label: string | null;
   price: Money | null;
   soldOut: boolean;
+  /** T-738 rule 7: the store marked this size as the usual one. The item sheet pre-picks it; with no mark nothing is pre-picked. Absent in the sample fixture unless it sets it. */
+  isDefault?: boolean;
   optionGroups: MenuOptionGroup[];
 }
 
