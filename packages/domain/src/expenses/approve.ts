@@ -563,6 +563,9 @@ async function runApproveExpense(
   }
 
   await authorize(tx, actor, 'approve_expense', { storeId: found.storeId });
+  // DEF-1032 (AUDIT 17 Dec): ONE lock order everywhere - the invoice row, then the store pairs, then the draws. `voidInvoice` and `verifyInvoice` hold the invoice
+  // before they take pairs, so an approval that took pairs first could deadlock against them. The cascade already holds the invoice: a no-op re-lock there.
+  if (found.supplierInvoiceId) await apRepo.lockInvoiceForRecording(tx, actor.orgId, found.supplierInvoiceId);
   await lockApprovalPairs(tx, actor.orgId, [expenseId]);
 
   // Gather (locking, as the inline code did), then judge the gathered facts with the SAME function the verify preview uses.

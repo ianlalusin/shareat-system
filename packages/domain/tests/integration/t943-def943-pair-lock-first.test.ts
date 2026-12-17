@@ -31,7 +31,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
-import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { advisoryLocksRepo, closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import {
   approveExpense,
@@ -207,7 +207,13 @@ describe('DEF-943 - the pair lock comes first in every inter-store writer', () =
         ] as never,
       }),
     );
-    const r = await pairFirst(asOrg, f.orgId, [f.lipaId, f.malvarId], (tx) => approveExpense(tx, f.admin, created.id), { sql });
+    // DEF-1032: the invoice row is locked before the pairs (one order everywhere), so this writer is judged on the next lock: Malvar's safe is not drawn yet when it parks on the pair.
+    const notDrawnYet = async () => {
+      await sql.begin(async (tx) => {
+        await tx`select id from money_accounts where id = ${f.malvarSafe.id} for no key update nowait`;
+      });
+    };
+    const r = await pairFirst(asOrg, f.orgId, [f.lipaId, f.malvarId], (tx) => approveExpense(tx, f.admin, created.id), { sql, probe: notDrawnYet });
     await expectOnePairBalanced(r.journalEntryId, 'approveExpense');
   });
 
@@ -368,8 +374,8 @@ describe('DEF-1032 - the voids of the inter-store writers take the pair lock fir
   });
 
   /** A Lipa expense with 400.00 of it paid from Malvar's safe, posted (a pending invoice's draft, posted by the verify cascade). */
-  async function postedSplitExpense(f: Fixture, hint: string): Promise<{ invoiceId: string; expenseId: string }> {
-    const invoiceId = await bill(f, '1000.00');
+  async function postedSplitExpense(f: Fixture, hint: string, invoiceTotal = '1000.00'): Promise<{ invoiceId: string; expenseId: string }> {
+    const invoiceId = await bill(f, invoiceTotal);
     const created = await asOrg(f.orgId, (tx) =>
       createExpense(tx, f.admin, {
         requireItemised: false, storeId: f.lipaId, supplierId: f.supplierId, supplierInvoiceId: invoiceId, businessDate: '2026-01-10', categoryId: f.categoryId, particulars: `Split-funded ${hint}`,
@@ -405,6 +411,92 @@ describe('DEF-1032 - the voids of the inter-store writers take the pair lock fir
     const reversal = await sql<{ id: string }[]>`select id from journal_entries where reversal_of_entry_id = ${row!.entry}`;
     expect(reversal).toHaveLength(1);
     await expectOnePairBalanced(reversal[0]!.id, 'voidInvoice cascade');
+  });
+
+  /** Wait until backend `pid` is waiting on a lock of one of `kinds` (pg_stat_activity wait_event), or fail. */
+  async function waitFor(pid: Promise<number>, kinds: string[], what: string): Promise<string> {
+    const backend = await pid;
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline) {
+      const [row] = await sql<{ wait_event: string | null }[]>`select wait_event from pg_stat_activity where pid = ${backend} and wait_event_type = 'Lock'`;
+      if (row?.wait_event && kinds.includes(row.wait_event)) return row.wait_event;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    throw new Error(`${what}: never waited on ${kinds.join(' / ')}`);
+  }
+  /** Run `fn` in its own org transaction and resolve its backend pid as soon as it starts. */
+  function started<T>(orgId: string, fn: (tx: Tx) => Promise<T>): { pid: Promise<number>; done: Promise<T> } {
+    const pid = Promise.withResolvers<number>();
+    const done = asOrg(orgId, async (tx) => {
+      const rows = (await tx.execute(dsql`select pg_backend_pid() as pid`)) as unknown as { pid: number }[];
+      pid.resolve(Number(rows[0]?.pid));
+      return fn(tx);
+    });
+    done.catch(() => pid.resolve(0));
+    return { pid: pid.promise, done };
+  }
+  /** A plain taker holding the pair; `release()` lets it go. */
+  function holdPair(orgId: string, a: string, b: string) {
+    const held = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const done = asOrg(orgId, async (tx) => {
+      await advisoryLocksRepo.lockInterStorePair(tx, a, b);
+      held.resolve();
+      await release.promise;
+    });
+    done.catch(() => held.resolve());
+    return { held: held.promise, release: () => release.resolve(), done };
+  }
+  /** A verified invoice carrying one POSTED cross-store expense and one cross-store DRAFT (400.00 from Malvar's safe each). */
+  async function invoiceWithDraft(f: Fixture, hint: string) {
+    const { invoiceId } = await postedSplitExpense(f, hint, '1400.00');
+    const draft = await asOrg(f.orgId, (tx) =>
+      createExpense(tx, f.admin, {
+        requireItemised: false, storeId: f.lipaId, supplierId: f.supplierId, supplierInvoiceId: invoiceId, businessDate: '2026-01-10', categoryId: f.categoryId, particulars: `Draft ${hint}`,
+        payments: [{ method: 'cash', amount: '400.00', moneyAccountId: f.malvarSafe.id }] as never,
+      }),
+    );
+    return { invoiceId, draftId: draft.id };
+  }
+
+  it('approveExpense parks on the invoice lock a voidInvoice holds, with NO pair lock taken (invoice, then pairs: one order)', async () => {
+    const f = await fixture('v-order-a');
+    const { invoiceId, draftId } = await invoiceWithDraft(f, 'order a');
+    const taker = holdPair(f.orgId, f.lipaId, f.malvarId);
+    await taker.held;
+    // The void takes the invoice row, then parks on the pair the taker holds.
+    const voiding = started(f.orgId, (tx) => voidInvoice(tx, f.admin, { invoiceId, reason: REASON }));
+    expect(await waitFor(voiding.pid, ['advisory'], 'voidInvoice')).toBe('advisory');
+    const approving = started(f.orgId, (tx) => approveExpense(tx, f.admin, draftId));
+    // The approval must queue on the INVOICE ROW (not on the pair) and hold no advisory lock: it took the invoice first and nothing else.
+    const approver = await approving.pid;
+    const wait = await waitFor(approving.pid, ['transactionid', 'tuple'], 'approveExpense');
+    expect(['transactionid', 'tuple']).toContain(wait);
+    const advisory = await sql<{ locktype: string }[]>`select locktype from pg_locks where pid = ${approver} and granted and locktype = 'advisory'`;
+    expect(advisory, 'the approval held a pair lock while waiting for the invoice').toEqual([]);
+    taker.release();
+    const settled = await Promise.allSettled([taker.done, voiding.done, approving.done]);
+    expect(settled.map((x) => (x.status === 'rejected' ? String((x.reason as Error).message) : 'ok'))).not.toContain('deadlock detected');
+    // The void ran first and took the invoice; the approval then finds its draft voided with the invoice (a refusal), or approved before: either way no deadlock and one decided order.
+    expect(settled[1]!.status, 'voidInvoice').toBe('fulfilled');
+  });
+
+  it('approveExpense and voidInvoice racing on one invoice never deadlock (approval waits on the pair, void on the invoice)', async () => {
+    const f = await fixture('v-order-b');
+    const { invoiceId, draftId } = await invoiceWithDraft(f, 'order b');
+    const taker = holdPair(f.orgId, f.lipaId, f.malvarId);
+    await taker.held;
+    // The approval goes first: invoice row, then it waits on the pair the taker holds.
+    const approving = started(f.orgId, (tx) => approveExpense(tx, f.admin, draftId));
+    expect(await waitFor(approving.pid, ['advisory'], 'approveExpense')).toBe('advisory');
+    // The void starts now: it must queue on the invoice row the approval holds, not take the pair ahead of it.
+    const voiding = started(f.orgId, (tx) => voidInvoice(tx, f.admin, { invoiceId, reason: REASON }));
+    await waitFor(voiding.pid, ['transactionid', 'tuple', 'advisory'], 'voidInvoice');
+    taker.release();
+    const settled = await Promise.allSettled([taker.done, approving.done, voiding.done]);
+    expect(settled.map((x) => (x.status === 'rejected' ? String((x.reason as Error).message) : 'ok')), 'no deadlock, no refusal').toEqual(['ok', 'ok', 'ok']);
+    const rows = await sql<{ status: string }[]>`select status from expenses where supplier_invoice_id = ${invoiceId}`;
+    expect(rows.map((r) => r.status), 'the approval landed first, then the void reversed both').toEqual(['voided', 'voided']);
   });
 
   it('voidStatutoryPayment (Malvar\'s SSS month paid from Lipa\'s office safe)', async () => {
