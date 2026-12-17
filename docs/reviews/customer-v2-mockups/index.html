@@ -192,7 +192,7 @@ h3.t{font:700 22px/1.2 var(--display)}
 <body>
 <header class="page-h">
   <h1>Shareat diner app v2 — mockups</h1>
-  <p>v1 improved, mobile first. 375px frames, then a 768px check. All names, prices and promos are sample data. Diners only. Games, ghost hunt, guest photos and TV ads are left out on purpose. Press “Replay” under a frame to see its motion. Motion is off when the phone asks for reduced motion.</p>
+  <p>v1 improved, mobile first. 375px frames, then a 768px check. All names, prices and promos are sample data. Diners only. Games, ghost hunt, guest photos and TV ads are left out on purpose. Press “Replay” under a frame to see its motion. Motion is off when the phone asks for reduced motion. Light only for now (Ian, 17 Dec).</p>
 </header>
 <main id="rail" class="rail" aria-label="Phone screens"></main>
 <div class="tabh">768px check</div>
@@ -358,12 +358,12 @@ const feedback=frame('tall',`<div class="top"><h3 class="t">How was tonight?</h3
  <div style="padding:10px 16px 16px"><button class="btn pri full">Send</button></div>`);
 const thanks=(low)=>frame('mini',`<div class="body"><div class="empty" style="padding:22px 8px"><div class="check m-check">${ic('check')}</div>
   <b>${low?'Sorry about that.':'Thank you.'}</b>
-  <p>${low?'A manager has been told and may come to your table.':'Glad you enjoyed it. A Google review helps us a lot, if you have a minute.'}</p>
-  ${low?'':'<button class="btn pri" style="margin-top:8px">Google review</button><button class="btn ghost">No thanks</button>'}</div></div>`);
+  <p>${low?'A manager has been told and may come to your table. If you want, you can also review us on Google.':'Glad you enjoyed it. A Google review helps us a lot, if you have a minute.'}</p>
+  <button class="btn pri" style="margin-top:8px">Google review</button><button class="btn ghost">No thanks</button></div></div>`);
 const fbCol=col('Feedback','One per phone per visit, honest follow-up',
  blk('Feedback',feedback,'<b>Changed:</b> stars are 56px with a pop on tap; a short word under them confirms the pick. The server now enforces one per phone (v1 only hid the button). Name field dropped.')
- +blk('After sending · 4–5 stars',thanks(false),'Only 4–5 stars are offered the Google review link.')
- +blk('After sending · 1–2 stars',thanks(true),'1–2 stars alert the manager on POS. No review link is shown.')
+ +blk('After sending · 4–5 stars',thanks(false),'Every diner who sends feedback is offered the Google review link, whatever the stars (Ian, 17 Dec).')
+ +blk('After sending · 1–2 stars',thanks(true),'1–2 stars also alert the manager on POS. The Google link is still offered.')
  +blk('Already sent',frame('mini',`<div class="body"><div class="empty" style="padding:20px 8px"><div class="ico">${ic('check')}</div><b>You’ve already told us</b><p>One review per phone per visit. Thank you. Someone else at the table can still send theirs.</p></div></div>`),'Shown on this phone only.'));
 
 /* ---------- 8 TABLE CLOSED ---------- */
