@@ -13,7 +13,7 @@ const CODE_LENGTH = 6;
 const BOXES = [0, 1, 2, 3, 4, 5] as const;
 
 /**
- * T-738 rule 5 - Join. Six big boxes, a slashed zero (so 0 and O differ), the sixth character joins by itself, the Join button stays for anyone who wants it, "Scan QR" one tap below.
+ * Shareat Customer v2 root page. T-738 rule 5 - Join. Six big boxes, a slashed zero (so 0 and O differ), the sixth character joins by itself, the Join button stays for anyone who wants it, "Scan QR" one tap below.
  * The wrong-try limits are the server's (T-721): whatever it answers ("Too many tries" included) is shown as it is. There is NO client-side try counter and no staff shortcut.
  */
 export default function Page() {
