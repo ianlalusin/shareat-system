@@ -4,6 +4,7 @@
  * in a browser it says printing uses the print dialog. The choice is saved on THIS device (device store `meta`), not on the server.
  */
 import { useEffect, useState } from 'react';
+import { BUSINESS_TIMEZONE } from '@shareat/core/datetime';
 import { Banner, Button } from '@/components/ui';
 import {
   installPrinterBridge,
@@ -63,7 +64,7 @@ export function PrinterScreen() {
     setError(null);
     setNote(null);
     if (!saved) return setError('No printer chosen yet. Pick one above.');
-    const time = new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila' });
+    const time = new Date().toLocaleString('en-PH', { timeZone: BUSINESS_TIMEZONE });
     const lines = testSlipLines('SharEat POS', time, saved.widthMm, saved.font);
     const plugin = thermalPlugin();
     if (!plugin) return;

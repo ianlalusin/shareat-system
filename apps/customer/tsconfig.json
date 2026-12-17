@@ -9,6 +9,7 @@
       "@shareat/db": ["../../packages/db/src/index.ts"],
       "@shareat/db/schema": ["../../packages/db/schema/index.ts"],
       "@shareat/db/client": ["../../packages/db/src/client.ts"],
+      "@shareat/domain/lobby/limits": ["../../packages/domain/src/lobby/limits.ts"],
       "@shareat/domain": ["../../packages/domain/src/index.ts"]
     }
   },

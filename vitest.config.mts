@@ -35,6 +35,7 @@ const alias = {
   '@shareat/core/face-seal': `${root}packages/core/src/face-seal.ts`,
   '@shareat/core/face-constants': `${root}packages/core/src/face-constants.ts`,
   '@shareat/core/production-hosts': `${root}packages/core/src/production-hosts.ts`,
+  '@shareat/core/pin-rules': `${root}packages/core/src/pin-rules.ts`,
   '@shareat/core': `${root}packages/core/src/index.ts`,
   '@shareat/db/pos-v1/wire': `${root}packages/db/src/pos-v1/wire.ts`,
   '@shareat/db/schema': `${root}packages/db/schema/index.ts`,
@@ -49,6 +50,7 @@ const alias = {
   // T-502 S4 - the item import caps (db-free leaf for the upload screen); exact entry before the bare name.
   '@shareat/domain/item-import-limits': `${root}packages/domain/src/items/import-limits.ts`,
   // T-441 - the upload control's db-free limits leaf (browser import); exact entry before the bare name.
+  '@shareat/domain/lobby/limits': `${root}packages/domain/src/lobby/limits.ts`,
   '@shareat/domain/files/limits': `${root}packages/domain/src/files/limits.ts`,
   // T-343 S5.0 — mirrors the two subpaths above: `refusal-leaf.ts` has no `@shareat/db` import
   // deliberately (a `'use client'` component may reach for `humanDate`/`internalFault` directly),
