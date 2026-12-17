@@ -196,7 +196,7 @@ describe('T-440 S9 behaviour - a caller without the capability is refused, not c
   });
   it('price parser: fractional bundle heads + no capability => authorization refusal, one denial', async () => {
     const f = await fixture('menu-price');
-    const { setPriceAction } = await import('../../src/app/menu/prices/actions');
+    const { setPriceAction } = await import('../../src/app/prices/actions');
     const form = (heads: string) => {
       const fd = new FormData();
       fd.set('storeId', f.storeId);

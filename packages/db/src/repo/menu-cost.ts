@@ -1,0 +1,66 @@
+/**
+ * T-701 S1 - what one SALE of a menu variant costs, for the Cost and Margin columns of /prices (Menu tab). Read only, advisory display.
+ *
+ * Source of every figure: `costBasisFor` (items repo; labour included for made items). A variant reaches stock through its depletion rule in force:
+ *   direct     -> the item's cost basis x quantity per sale (the quantity is in the item's base unit, like the basis).
+ *   recipe     -> (sum of each line's quantity x that line item's cost basis, plus the recipe's standard labour) / the recipe's output quantity.
+ *                 One sale = one unit of the recipe's output. Any line with no cost makes the whole variant "no cost yet" (never a partial sum).
+ *   no_stock / no rule -> no cost.
+ * Display arithmetic only (JS numbers, rounded to centavos at the end); nothing here posts or stores a figure.
+ */
+import { inArray } from 'drizzle-orm';
+import { compareDecimal, decimal } from '@shareat/core/money';
+import type { Tx } from '../client';
+import { productionRecipeLines, productionRecipes } from '../../schema/production';
+import { costBasisFor } from './items';
+import { rulesInForce } from './menu';
+
+export type VariantCost = { cost: string } | { cost: null; why: 'no_rule' | 'no_stock' | 'no_cost' };
+
+const centavos = (n: number): string => (Math.round(n * 100) / 100).toFixed(2);
+
+export async function variantCostsFor(tx: Tx, orgId: string, variantIds: readonly string[]): Promise<Map<string, VariantCost>> {
+  const out = new Map<string, VariantCost>();
+  if (variantIds.length === 0) return out;
+  const rules = await rulesInForce(tx, orgId, variantIds);
+  const basisMemo = new Map<string, number | null>();
+  const basisOf = async (itemId: string): Promise<number | null> => {
+    if (!basisMemo.has(itemId)) {
+      const b = await costBasisFor(tx, orgId, itemId);
+      basisMemo.set(itemId, b ? Number(b.basis) : null);
+    }
+    return basisMemo.get(itemId) ?? null;
+  };
+  const recipeIds = [...new Set([...rules.values()].filter((r) => r.mode === 'recipe' && r.recipeId).map((r) => r.recipeId as string))];
+  const recipes = recipeIds.length
+    ? await tx.select({ id: productionRecipes.id, outputQuantity: productionRecipes.outputQuantity, labour: productionRecipes.standardLabourCost }).from(productionRecipes).where(inArray(productionRecipes.id, recipeIds))
+    : [];
+  const lines = recipeIds.length
+    ? await tx.select({ recipeId: productionRecipeLines.recipeId, itemId: productionRecipeLines.itemId, quantity: productionRecipeLines.quantity }).from(productionRecipeLines).where(inArray(productionRecipeLines.recipeId, recipeIds))
+    : [];
+  const recipeCost = new Map<string, number | null>();
+  for (const rec of recipes) {
+    let total = Number(rec.labour ?? 0);
+    let complete = true;
+    for (const l of lines.filter((x) => x.recipeId === rec.id)) {
+      const b = await basisOf(l.itemId);
+      if (b === null) { complete = false; break; }
+      total += b * Number(l.quantity);
+    }
+    const yieldQty = decimal(rec.outputQuantity, '14,3');
+    recipeCost.set(rec.id, complete && compareDecimal(yieldQty, decimal(0, '14,3')) > 0 ? total / Number(yieldQty) : null);
+  }
+  for (const id of variantIds) {
+    const rule = rules.get(id);
+    if (!rule) { out.set(id, { cost: null, why: 'no_rule' }); continue; }
+    if (rule.mode === 'no_stock') { out.set(id, { cost: null, why: 'no_stock' }); continue; }
+    if (rule.mode === 'direct' && rule.itemId && rule.quantityPerSale) {
+      const b = await basisOf(rule.itemId);
+      out.set(id, b === null ? { cost: null, why: 'no_cost' } : { cost: centavos(b * Number(rule.quantityPerSale)) });
+      continue;
+    }
+    const c = rule.recipeId ? recipeCost.get(rule.recipeId) ?? null : null;
+    out.set(id, c === null ? { cost: null, why: 'no_cost' } : { cost: centavos(c) });
+  }
+  return out;
+}

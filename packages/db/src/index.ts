@@ -458,3 +458,6 @@ export * as expenseItemsRepo from './repo/expense-items';
 export * as aiHubRepo from './repo/ai-hub';
 export * as socialRepo from './repo/social';
 export * as soldOutRepo from './repo/menu-sold-out';
+// T-701 S1 - the per-variant cost behind the Cost and Margin columns of /prices.
+export { variantCostsFor } from './repo/menu-cost';
+export type { VariantCost } from './repo/menu-cost';
