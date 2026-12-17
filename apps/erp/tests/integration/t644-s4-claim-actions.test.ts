@@ -251,11 +251,20 @@ describe('approveClaimAction', () => {
     expect((await rowOf(id)).status).toBe('pending');
   });
 
-  it('a diner number or session the reference could not hold is refused with one sentence before anything is written [kills: a diner 0, 31, 1.5 or "2", or a session that is not a uuid, reaching the database]', async () => {
+  it('a diner past 30 is accepted at a big table: diner 31 of a 45-head party (the limit is PARTY_SIZE_MAX, not the lobby 30) [kills: a claim cap of 30]', async () => {
     const f = await fixture();
     const session = uuid();
     const id = await claim(f, await entry(f, f.storeId, session));
-    for (const bad of [{ dinerNo: 0 }, { dinerNo: 31 }, { dinerNo: 1.5 }, { dinerNo: '2' }, { dinerNo: undefined }, { sessionId: 'not-a-uuid' }, { sessionId: undefined }, { sessionId: `${session}:1` }]) {
+    const r = await call('approveClaimAction', f.counter, { claimId: id, sessionId: session, dinerNo: 31, cardSeen: true }, f.pairingToken);
+    expect(r).toEqual({ ok: true });
+    expect((await rowOf(id)).statutory_diner_ref).toBe(`${session}:31`);
+  });
+
+  it('a diner number or session the reference could not hold is refused with one sentence before anything is written [kills: a diner 0, 201, 1.5 or "2", or a session that is not a uuid, reaching the database]', async () => {
+    const f = await fixture();
+    const session = uuid();
+    const id = await claim(f, await entry(f, f.storeId, session));
+    for (const bad of [{ dinerNo: 0 }, { dinerNo: 201 }, { dinerNo: 1.5 }, { dinerNo: '2' }, { dinerNo: undefined }, { sessionId: 'not-a-uuid' }, { sessionId: undefined }, { sessionId: `${session}:1` }]) {
       const r = await call('approveClaimAction', f.counter, { claimId: id, sessionId: session, dinerNo: 1, cardSeen: true, ...bad }, f.pairingToken);
       expect(r, JSON.stringify(bad)).toEqual({ ok: false, error: 'Choose the diner number, and seat the party first.' });
     }

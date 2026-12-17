@@ -66,9 +66,9 @@ describe('ruling 6: the statutory-diner reference is `${sessionId}:${dinerNo}`',
     }
   });
 
-  it('a reference of another session, a malformed tail or a number out of range is not read as a diner [kills: the claim of another table offered on this bill, a diner 0, 31 or "01"]', () => {
+  it('a reference of another session, a malformed tail or a number out of range is not read as a diner [kills: the claim of another table offered on this bill, a diner 0, 201 or "01"]', () => {
     const other = '0192a3b4-c5d6-7e8f-9a0b-ffffffffffff';
-    for (const ref of [`${other}:2`, `${SESSION}:0`, `${SESSION}:31`, `${SESSION}:01`, `${SESSION}:1a`, `${SESSION}:`, SESSION, `${SESSION}:-1`, `${SESSION}:1.5`, `${SESSION}:2:3`, '']) {
+    for (const ref of [`${other}:2`, `${SESSION}:0`, `${SESSION}:201`, `${SESSION}:01`, `${SESSION}:1a`, `${SESSION}:`, SESSION, `${SESSION}:-1`, `${SESSION}:1.5`, `${SESSION}:2:3`, '']) {
       expect(dinerNoOfRef(SESSION, ref), JSON.stringify(ref)).toBeNull();
     }
   });
@@ -260,5 +260,14 @@ describe('the wiring', () => {
     expect(offer).not.toMatch(/onAdd|confirm\(/);
     expect(read('_orders/Orders.tsx')).toContain('loadLobbyClaims={pos.lobby?.approvedClaims}');
     expect(read('_lobby/use-lobby-poll.ts')).toContain('approvedClaimsForSessionAction');
+  });
+});
+
+describe('W-08: the claim diner limit is the heads limit, not the lobby one', () => {
+  it('diner 31 of a 45-head table reads back, diner 201 does not [kills: a claim cap of 30]', () => {
+    expect(DINER_NO_MAX).toBe(200);
+    expect(dinerNoOfRef(SESSION, dinerRefOf(SESSION, 31))).toBe(31);
+    expect(dinerNoOfRef(SESSION, dinerRefOf(SESSION, 200))).toBe(200);
+    expect(dinerNoOfRef(SESSION, dinerRefOf(SESSION, 201))).toBeNull();
   });
 });
