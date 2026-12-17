@@ -224,11 +224,11 @@ describe('T9 - one item-record EditableRecord on the page', () => {
 
   it('none of the deleted per-block actions is imported or called, here or in actions.ts. Mutant: one is brought back', () => {
     const actions = src('app', 'items', 'actions.ts');
-    for (const gone of ['updateItemFlagsAction', 'renameItemAction', 'changeItemUnitAction', 'setItemVariantOfAction', 'setItemExpenseCategoryAction', 'addItemAliasAction', 'removeItemAliasAction']) {
+    for (const gone of ['updateItemFlagsAction', 'renameItemAction', 'changeItemUnitAction', 'setItemVariantOfAction', 'setItemExpenseCategoryAction', 'addItemAliasAction', 'removeItemAliasAction', 'setItemPricingAction']) {
       expect(page, gone).not.toContain(gone);
       expect(actions, gone).not.toMatch(new RegExp(`export async function ${gone}\\b`));
     }
-    for (const kept of ['setItemPricingAction', 'setStoreSellabilityAction', 'clearStoreSellabilityAction', 'setItemStatusAction']) {
+    for (const kept of ['setStoreSellabilityAction', 'clearStoreSellabilityAction', 'setItemStatusAction']) {
       expect(actions, kept).toMatch(new RegExp(`export async function ${kept}\\b`));
     }
   });
