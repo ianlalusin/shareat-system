@@ -18,12 +18,13 @@
  * false and this is a plain submit button.
  */
 import { useFormStatus } from 'react-dom';
-import { useContext, type ReactNode } from 'react';
+import { useContext, useEffect, type ReactNode } from 'react';
 import { CheckContext } from '@/components/forms/context';
 import { Button } from '@/components/ui/Button';
 import type { ButtonVariant } from '@/components/ui/Button';
 import { actionIconFor } from '@/components/ui/action-icons';
 import { submitButtonState } from './submit-button-state';
+import { submitWordOf } from '@/components/forms/check-state';
 
 export interface SubmitButtonProps {
   /** Words: a string, or strings and values side by side (`Pay {name}`). The pending label replaces them while the action runs. */
@@ -69,8 +70,13 @@ export function SubmitButton({ children, pendingLabel, className, disabled, vari
   const { pending } = useFormStatus();
   // T-440: inside a checked form, a failing rule makes Save truly `disabled`. It must be read here, not set imperatively:
   // this button re-renders when `pending` ends and would otherwise undo an imperative change. No provider = unchanged.
-  const blocked = useContext(CheckContext)?.blocked === true;
+  const check = useContext(CheckContext);
+  const blocked = check?.blocked === true;
   const words = Array.isArray(children) ? children.filter((c) => typeof c === 'string' || typeof c === 'number').join('') : typeof children === 'string' ? children : '';
+  const setWord = check?.setSubmitWord;
+  useEffect(() => {
+    if (words) setWord?.(submitWordOf(words));
+  }, [setWord, words]);
   const state = submitButtonState({ pending, label: words, pendingLabel });
   const shown = pending ? state.label : children;
   const resolvedIcon = icon === null ? null : actionIconFor(words);
