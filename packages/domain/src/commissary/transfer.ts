@@ -95,6 +95,7 @@
 import { add, compare, decimal, fromCentavos, isZero, subtract, toCentavos, ZERO, type Money } from '@shareat/core/money';
 import { advisoryLocksRepo, deliveriesRepo, stockLayersRepo, tradeDiscrepanciesRepo, type Tx } from '@shareat/db';
 import type { ShortageReason } from '@shareat/db/schema';
+import { roomStockKey } from './room-stock-key';
 import { consume } from '../stock/consume';
 import { repeatedItemSentence } from '../stock/usage';
 import type { Outcome } from './outcome';
@@ -180,8 +181,8 @@ export interface DispatchLineInput {
   readonly fulfilledQuantity: Quantity;
 }
 
-/** DEF-1034: the key of `DispatchInput.onHandByItemRoom` — stock is drawn per ROOM, so the gate reads per item + room. */
-export const roomStockKey = (itemId: string, locationId: string): string => `${itemId}:${locationId}`;
+/** DEF-1034: moved to a zero-import leaf; re-exported so every existing importer keeps working. */
+export { roomStockKey };
 
 export interface DispatchInput {
   readonly orgId: string;
