@@ -17,7 +17,7 @@ import { closeDb, commissaryKpisRepo, withOrgPrincipal } from '@shareat/db';
 import { seedChartOfAccounts } from '../../packages/db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../packages/db/seed/expense-categories';
 import { receiveDelivery } from '../../packages/domain/src/deliveries/receive';
-import { confirmReceipt, dispatchOrder } from '../../packages/domain/src/commissary/transfer';
+import { confirmReceipt, dispatchOrder, roomStockKey } from '../../packages/domain/src/commissary/transfer';
 import { quantity } from '../../packages/domain/src/stock/quantity';
 import type { LocationLike } from '../../packages/domain/src/stock-locations/rules';
 import { testItemCode } from '../../packages/domain/tests/integration/_fixtures/item-code';
@@ -370,7 +370,7 @@ describe('T-212 — openDisputes, and the AGE that was never on a screen', () =>
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId,
         dispatchedOn: '2026-08-20', dispatchedBy: personA,
-        onHandByItem: { [itemA]: quantity('100') },
+        onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('100') },
         lines: [{ lineId, itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('100') }],
       }),
     );
