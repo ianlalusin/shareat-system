@@ -42,7 +42,7 @@ vi.mock('../src/app/admin/pos-tablets/lib', async (orig) => {
     loadPosTablets: vi.fn(async () => ({ active: null, revoked: [], terminals: [] })), // T-655: the approval logins render on this page too
     loadTills: vi.fn(async (_actor: unknown, storeId: string) => {
       H.loadedFor.push(storeId);
-      return { terminals: [{ id: 'till-1', terminalNo: 1, pairingId: null, pairingLabel: null, receiptPaperMm: 58, receiptCopies: 1 }], freePairings: [] };
+      return { terminals: [{ id: 'till-1', terminalNo: 1, pairingId: null, pairingLabel: null, receiptCopies: 1 }], freePairings: [] };
     }),
   };
 });

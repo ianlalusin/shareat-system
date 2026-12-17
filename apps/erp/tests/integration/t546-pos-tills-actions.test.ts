@@ -9,7 +9,7 @@ import postgres from 'postgres';
  * ASSUMED API (apps/erp/src/app/admin/pos-tablets/actions.ts, form actions that redirect back with a flash):
  *   createTillAction(fd: storeId, terminalNo)
  *   linkTillAction(fd: storeId, terminalId, pairingId)          pairingId '' = no tablet
- *   setTillPrinterAction(fd: storeId, terminalId, receiptPaperMm, receiptCopies)
+ *   setTillPrinterAction(fd: storeId, terminalId, receiptCopies)
  *
  *   - the store's manager and an admin run all three; each lands in the database and in the audit log, and the page is told "ok";
  *   - a refusal is shown in the domain's own sentence (duplicate number, a tablet that already acts as a till, another store's tablet);
@@ -102,8 +102,8 @@ async function run(action: (fd: FormData) => Promise<void>, fd: FormData) {
   throw new Error('expected a redirect');
 }
 const actions = () => import('../../src/app/admin/pos-tablets/actions');
-const tills = (f: Fx) => sql<{ id: string; terminal_no: number; pairing_id: string | null; receipt_paper_mm: number; receipt_copies: number }[]>`
-  select id, terminal_no, pairing_id, receipt_paper_mm, receipt_copies from pos_terminals where org_id = ${f.orgId} order by terminal_no`;
+const tills = (f: Fx) => sql<{ id: string; terminal_no: number; pairing_id: string | null; receipt_copies: number }[]>`
+  select id, terminal_no, pairing_id, receipt_copies from pos_terminals where org_id = ${f.orgId} order by terminal_no`;
 const audited = async (f: Fx, action: string) => (await sql`select 1 from audit_log where org_id = ${f.orgId} and action = ${action}`).length;
 
 beforeEach(() => {
@@ -121,15 +121,15 @@ describe('the whole round trip as the store manager', () => {
     expect(a.flash.ok, 'a sentence of success').toBe('Added cash register 1. Choose its tablet and printer below.'); // T-582: cash register, not till
     expect(a.flash.error).toBeUndefined();
     const [t] = await tills(f);
-    expect(t).toMatchObject({ terminal_no: 1, pairing_id: null, receipt_paper_mm: 58, receipt_copies: 1 });
+    expect(t).toMatchObject({ terminal_no: 1, pairing_id: null, receipt_copies: 1 });
 
     const b = await run(linkTillAction, form({ storeId: f.storeA, terminalId: t!.id, pairingId: f.tablet1 }));
     expect(b.flash.ok).toBe('Tablet chosen for the cash register.');
     expect((await tills(f))[0]!.pairing_id).toBe(f.tablet1);
 
-    const c = await run(setTillPrinterAction, form({ storeId: f.storeA, terminalId: t!.id, receiptPaperMm: '80', receiptCopies: '2' }));
+    const c = await run(setTillPrinterAction, form({ storeId: f.storeA, terminalId: t!.id, receiptCopies: '2' }));
     expect(c.flash.ok).toBeTruthy();
-    expect((await tills(f))[0]).toMatchObject({ receipt_paper_mm: 80, receipt_copies: 2 });
+    expect((await tills(f))[0]).toMatchObject({ receipt_copies: 2 });
 
     expect(await audited(f, 'pos.terminal_created')).toBe(1);
     expect(await audited(f, 'pos.terminal_linked')).toBe(1);
@@ -193,18 +193,17 @@ describe('refusals show the domain\'s own sentence and write nothing', () => {
     expect((await tills(f))[1]!.pairing_id).toBeNull();
   });
 
-  it('paper 70 or copies 4, and a forged non-uuid till id, are refused in words', async () => {
+  it('copies 4, and a forged non-uuid till id, are refused in words', async () => {
     const { createTillAction, setTillPrinterAction } = await actions();
     const f = await fixture();
     await f.signedInAs(f.managerA);
     await run(createTillAction, form({ storeId: f.storeA, terminalNo: '1' }));
     const t = (await tills(f))[0]!;
-    expect((await run(setTillPrinterAction, form({ storeId: f.storeA, terminalId: t.id, receiptPaperMm: '70', receiptCopies: '1' }))).flash.error).toBe('Paper width must be 58 mm or 80 mm.');
-    expect((await run(setTillPrinterAction, form({ storeId: f.storeA, terminalId: t.id, receiptPaperMm: '80', receiptCopies: '4' }))).flash.error).toBe('Copies must be a whole number from 1 to 3.');
-    const forged = await run(setTillPrinterAction, form({ storeId: f.storeA, terminalId: 'not-a-uuid', receiptPaperMm: '80', receiptCopies: '1' }));
+    expect((await run(setTillPrinterAction, form({ storeId: f.storeA, terminalId: t.id, receiptCopies: '4' }))).flash.error).toBe('Copies must be a whole number from 1 to 3.');
+    const forged = await run(setTillPrinterAction, form({ storeId: f.storeA, terminalId: 'not-a-uuid', receiptCopies: '1' }));
     expect(forged.flash.error).toBeTruthy();
     expect(forged.flash.error).not.toMatch(/invalid input syntax|uuid/i);
-    expect((await tills(f))[0]).toMatchObject({ receipt_paper_mm: 58, receipt_copies: 1 });
+    expect((await tills(f))[0]).toMatchObject({ receipt_copies: 1 });
   });
 });
 
@@ -219,11 +218,11 @@ describe('who may not', () => {
       await f.signedInAs(who);
       const make = await run(createTillAction, form({ storeId: f.storeA, terminalNo: '2' }));
       expect(make.flash.error, 'a refusal in words').toBeTruthy();
-      const set = await run(setTillPrinterAction, form({ storeId: f.storeA, terminalId: t.id, receiptPaperMm: '80', receiptCopies: '3' }));
+      const set = await run(setTillPrinterAction, form({ storeId: f.storeA, terminalId: t.id, receiptCopies: '3' }));
       expect(set.flash.error).toBeTruthy();
     }
     expect(await tills(f)).toHaveLength(1);
-    expect((await tills(f))[0]).toMatchObject({ receipt_paper_mm: 58, receipt_copies: 1 });
+    expect((await tills(f))[0]).toMatchObject({ receipt_copies: 1 });
     expect(await audited(f, 'pos.terminal_created')).toBe(1);
     expect(await audited(f, 'pos.terminal_printer_set')).toBe(0);
   });
@@ -240,10 +239,10 @@ describe('from /settings/pos-tablet (the manager page)', () => {
     expect(a.flash.ok).toBeTruthy();
     const t = (await tills(f))[0]!;
     expect((await run(linkTillAction, form({ storeId: f.storeA, terminalId: t.id, pairingId: f.tablet1, ...back }))).path).toBe('/settings/tablets');
-    const c = await run(setTillPrinterAction, form({ storeId: f.storeA, terminalId: t.id, receiptPaperMm: '80', receiptCopies: '3', ...back }));
+    const c = await run(setTillPrinterAction, form({ storeId: f.storeA, terminalId: t.id, receiptCopies: '3', ...back }));
     expect(c.path).toBe('/settings/tablets');
-    expect((await tills(f))[0]).toMatchObject({ pairing_id: f.tablet1, receipt_paper_mm: 80, receipt_copies: 3 });
-    const odd = await run(setTillPrinterAction, form({ storeId: f.storeA, terminalId: t.id, receiptPaperMm: '58', receiptCopies: '1', returnTo: 'https://evil.example/x' }));
+    expect((await tills(f))[0]).toMatchObject({ pairing_id: f.tablet1, receipt_copies: 3 });
+    const odd = await run(setTillPrinterAction, form({ storeId: f.storeA, terminalId: t.id, receiptCopies: '1', returnTo: 'https://evil.example/x' }));
     expect(odd.path).toBe('/settings/tablets'); // T-655: returnTo is no longer read; always the one tablets page
   });
 

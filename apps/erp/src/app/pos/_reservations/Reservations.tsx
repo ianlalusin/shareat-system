@@ -15,11 +15,12 @@ import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { Banner, DialogActions, Dialog, Field, FormGrid } from '@/components/ui';
 import { enqueue } from '@/lib/pos-device';
 import { printFailedNotice, printLines } from '@/lib/pos-print/adapter';
+import { layoutOfDevice } from '@/lib/pos-print/device-layout';
+import { loadSavedPrinter } from '@/lib/pos-print/native';
 import { statusSentence } from '@/lib/http-failure';
 import { formatDepositSlip } from '@/lib/pos-print';
 import { PARTY_SIZE_MAX } from '@shareat/domain/pos/rules-leaf';
 import { peso } from '@/lib/format';
-import { printSettingsOf } from '../_payment/logic';
 import { makeIdGenerator } from '../_orders/ids';
 import { actingPersonId, submitPosEvent } from '../_orders/payloads';
 import { usePos } from '../_shell/pos-context';
@@ -130,7 +131,7 @@ export function Reservations() {
       if (store) {
         const slip = formatDepositSlip(
           depositSlipView({ storeName: store.name, vatRegistered: store.vatRegistered, identity: store.identity, mode: store.mode, reservation: r, takenAt: now, amount, tenderName: tender?.name ?? '', referenceNo: tender?.kind === 'wallet' ? reference : null, takenBy: pos.personName ?? '' }),
-          printSettingsOf(store).layout,
+          layoutOfDevice(await loadSavedPrinter().catch(() => null)),
         );
         // C-11: the deposit is saved either way; a slip that did not print is said, not swallowed.
         slipFailed = (await printLines(slip, { copies: 1 }).catch((err: unknown) => {

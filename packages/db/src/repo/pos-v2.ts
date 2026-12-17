@@ -1172,7 +1172,6 @@ export interface TillRow {
   readonly terminalNo: number;
   readonly pairingId: string | null;
   readonly pairingLabel: string | null;
-  readonly receiptPaperMm: number;
   readonly receiptCopies: number;
   readonly autoPrintReceipt: boolean;
 }
@@ -1185,7 +1184,6 @@ export async function listTillsForStore(tx: Tx, orgId: string, storeId: string):
       terminalNo: posTerminals.terminalNo,
       pairingId: posTerminals.pairingId,
       pairingLabel: posTabletPairings.label,
-      receiptPaperMm: posTerminals.receiptPaperMm,
       receiptCopies: posTerminals.receiptCopies,
       autoPrintReceipt: posTerminals.autoPrintReceipt,
     })
@@ -1257,10 +1255,10 @@ export async function setTillPairing(tx: Tx, orgId: string, storeId: string, ter
     .where(and(eq(posTerminals.id, terminalId), eq(posTerminals.orgId, orgId), eq(posTerminals.storeId, storeId)));
 }
 
-export async function setTillPrinter(tx: Tx, orgId: string, storeId: string, terminalId: string, receiptPaperMm: number, receiptCopies: number, autoPrintReceipt: boolean): Promise<void> {
+export async function setTillPrinter(tx: Tx, orgId: string, storeId: string, terminalId: string, receiptCopies: number, autoPrintReceipt: boolean): Promise<void> {
   await tx
     .update(posTerminals)
-    .set({ receiptPaperMm, receiptCopies, autoPrintReceipt, updatedAt: sql`now()` })
+    .set({ receiptCopies, autoPrintReceipt, updatedAt: sql`now()` })
     .where(and(eq(posTerminals.id, terminalId), eq(posTerminals.orgId, orgId), eq(posTerminals.storeId, storeId)));
 }
 
