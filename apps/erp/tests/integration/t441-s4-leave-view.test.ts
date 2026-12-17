@@ -60,10 +60,11 @@ vi.mock('next/navigation', () => ({
 import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { approveLeave, attachLeaveDocument, inMemoryDriver, requestLeave, setStorageDriver } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 let driver = inMemoryDriver();
 beforeEach(() => {
   driver = inMemoryDriver();

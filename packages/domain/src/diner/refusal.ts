@@ -9,10 +9,13 @@ export type DinerRefusalCode = (typeof DINER_REFUSAL_CODES)[number];
 
 export class DinerRefusal extends RefusalError {
   readonly code: DinerRefusalCode;
-  constructor(code: DinerRefusalCode, message: string, userMessage: string) {
+  /** T-738 S4: for a refill cooldown, the exact wait left in milliseconds (not rounded), so the phone never parses the sentence. Absent on every other refusal. */
+  readonly retryAfterMs?: number;
+  constructor(code: DinerRefusalCode, message: string, userMessage: string, retryAfterMs?: number) {
     super(message, userMessage);
     this.name = 'DinerRefusal';
     this.code = code;
+    if (retryAfterMs !== undefined) this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -34,9 +37,9 @@ export const DINER_SENTENCES: Record<DinerRefusalCode, string> = {
 };
 
 /** T-723: a phone's order refused by a rule, in the rule's own plain sentence (an item sold out, a refill too soon, too many waiting). `detail` goes to the log only. */
-export function dinerOrderRefusal(userMessage: string, detail: string): DinerRefusal {
+export function dinerOrderRefusal(userMessage: string, detail: string, retryAfterMs?: number): DinerRefusal {
   const r = refuse(`DINER_ORDER_REFUSED: ${detail}`, userMessage);
-  return new DinerRefusal('DINER_ORDER_REFUSED', r.message, r.userMessage);
+  return new DinerRefusal('DINER_ORDER_REFUSED', r.message, r.userMessage, retryAfterMs);
 }
 
 /** `detail` goes to the log message only, never to the diner. */

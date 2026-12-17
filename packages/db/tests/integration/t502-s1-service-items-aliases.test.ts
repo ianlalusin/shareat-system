@@ -22,6 +22,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { APP_ROLE, transaction, type Tx } from '@shareat/db';
 import { ITEM_KINDS, itemKindLabel } from '@shareat/db/schema';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 const url = process.env.TEST_DATABASE_URL;
@@ -34,7 +35,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now().toString(36)}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp36()}-${++seq}`;
 // Item-code shape: 4 alphanumerics, dash, 3 digits, never 000. A fresh stem per call (36^4 space, stepped by a prime).
 const stemStart = Math.floor(Math.random() * 36 ** 4);
 let codeN = 0;

@@ -43,6 +43,7 @@ if (!isTestDatabaseUrl(url)) {
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, withOrgPrincipal } from '@shareat/db';
 import { postEntry } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * Every real caller reaches postEntry() through an API-layer wrapper that has already
@@ -63,7 +64,7 @@ const sql = postgres(url, { max: 5 });
 
 let seq = 0;
 function uid(prefix: string): string {
-  return `${prefix}-${Date.now()}-${++seq}`;
+  return `${prefix}-${uniqueStamp()}-${++seq}`;
 }
 
 async function insertOrg(hint: string): Promise<string> {

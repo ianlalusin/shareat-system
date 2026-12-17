@@ -15,6 +15,7 @@ import {
   tradeRepo,
   treatmentOf,
   type CustomerRow,
+  type Paged,
   type TradeOrderLineRow,
   type TradeOrderListRow,
   type TradeOrderRow,
@@ -185,8 +186,9 @@ export async function canSeeCreditLimit(actor: Actor, storeId: string): Promise<
   );
 }
 
-export async function orderRegister(orgId: string, storeId: string): Promise<TradeOrderListRow[]> {
-  return withOrgPrincipal(orgId, (tx) => tradeRepo.listOrders(tx, orgId, storeId));
+/** T-737: one page of the register, searched in the database (it used to stop at the newest 200, so older orders could not be found). */
+export async function orderRegister(orgId: string, storeId: string, filter: { q?: string; page?: number } = {}): Promise<Paged<TradeOrderListRow>> {
+  return withOrgPrincipal(orgId, (tx) => tradeRepo.listOrdersPage(tx, orgId, storeId, filter));
 }
 
 export interface OrderLineView extends TradeOrderLineRow {

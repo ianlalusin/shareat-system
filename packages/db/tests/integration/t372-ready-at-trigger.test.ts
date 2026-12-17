@@ -3,6 +3,7 @@ import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
 import postgres from 'postgres';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * T-372 S2 (DEF-511 DB backstop + DEF-127 R5 fee CHECK) — migration `0175` (0173 = T-367,
@@ -39,7 +40,7 @@ if (!isTestDatabaseUrl(url)) {
 
 const sql = postgres(url, { max: 10 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await sql.end({ timeout: 5 });

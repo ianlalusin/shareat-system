@@ -283,6 +283,8 @@ describe('T-603 S2 - an org-wide admin with no scope rows is never store-filtere
 // expenses, recurring expenses, findings, scorecard)
 // ---------------------------------------------------------------------------------------------------------------------
 
+// T-737 S2: /expenses opens on the current month; the fixtures are older, so ask for every month. Other lists ignore from / to.
+const ALL_TIME = { search: { from: '', to: '' } };
 const N = {
   loan: { s1: 'Loan Zinnia One', s2: 'Loan Yarrow Two' },
   liability: { s1: 'Liability Zinnia One', s2: 'Liability Yarrow Two' },
@@ -398,10 +400,10 @@ describe('T-603 S3 - the "all my stores" lists show only the viewer\'s stores', 
       // owners: the person picker lists every person by name, so the row is told apart by its link (the record id)
       const f = await finance();
       const mark = l.mark === 'ids' ? f.owner : l.mark;
-      const m1 = await render(l.load, w.M1);
+      const m1 = await render(l.load, w.M1, ALL_TIME);
       expectPresent(m1, `M1 ${l.name}`, mark.s1);
       expectAbsent(m1, `M1 ${l.name}`, mark.s2);
-      for (const [who, actor] of [['G', w.G], ['A', w.A]] as const) expectPresent(await render(l.load, actor), `${who} ${l.name}`, mark.s1, mark.s2);
+      for (const [who, actor] of [['G', w.G], ['A', w.A]] as const) expectPresent(await render(l.load, actor, ALL_TIME), `${who} ${l.name}`, mark.s1, mark.s2);
     });
   }
 

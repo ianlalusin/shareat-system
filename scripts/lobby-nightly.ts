@@ -12,7 +12,7 @@
  */
 import { config } from 'dotenv';
 import { closeDb } from '@shareat/db';
-import { runLobbyNightlyJob } from '@shareat/domain';
+import { runLobbyNightlyJob, storageFaultReason } from '@shareat/domain';
 
 config({ path: '.env.local' });
 
@@ -52,7 +52,7 @@ main()
   })
   .catch(async (err) => {
     // Only the error class: a database message can echo a row value.
-    console.error('lobby-nightly: crashed -', err instanceof Error ? err.name : 'unknown error');
+    console.error('lobby-nightly: crashed -', err instanceof Error ? err.name : 'unknown error', '- storage:', storageFaultReason(err));
     await closeDb();
     process.exit(1);
   });

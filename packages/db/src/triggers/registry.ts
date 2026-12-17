@@ -56,6 +56,12 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
       'A line on a posted entry cannot be inserted, updated or deleted (0003, INSERT leg added ' +
       '0004/DEF-031). Decides only from its parent entry\'s status.',
   },
+  loyalty_ledger_append_only_trg: {
+    table: 'loyalty_ledger',
+    mode: 'always',
+    kind: 'history_guard',
+    reason: 'The loyalty points ledger is append-only (0335, T-734): an UPDATE or DELETE is refused, a correction is a new opposite row. Decides only from TG_OP.',
+  },
   stock_movements_append_only_trg: {
     table: 'stock_movements',
     mode: 'always',
@@ -1568,6 +1574,12 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     mode: 'origin',
     kind: 'derivation',
     reason: 'After a table\'s Call staff or Add griller request is inserted, adds 1 to the state_version of the request\'s own store (SECURITY DEFINER, trigger function only) so the POS poll sees "From phones" at once. It enqueues a side effect; a replay or restore must not re-run it (0332, T-733).',
+  },
+  diner_service_requests_bump_state_cancel_trg: {
+    table: 'diner_service_requests',
+    mode: 'origin',
+    kind: 'derivation',
+    reason: 'After a diner cancels its table\'s bill request (status set to cancelled), adds 1 to the state_version of the request\'s own store (SECURITY DEFINER, trigger function only) so the POS poll sees "From phones" at once. It enqueues a side effect; a replay or restore must not re-run it (0347, T-738).',
   },
   table_session_lines_guard: {
     table: 'table_session_lines',

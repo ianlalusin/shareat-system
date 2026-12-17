@@ -25,11 +25,12 @@ import { APP_ROLE, cutoverRepo, journalRepo, transaction, type Tx } from '@share
 import type { Actor } from '@shareat/auth';
 import * as domain from '@shareat/domain';
 import { seedChartOfAccounts } from '../../packages/db/seed/chart-of-accounts';
+import { uniqueStamp } from '../helpers/unique-id';
 
 export const sql = postgres(url, { max: 5 });
 export const CONVERSION = '2027-01-01';
 let seq = 0;
-export const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+export const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 export async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

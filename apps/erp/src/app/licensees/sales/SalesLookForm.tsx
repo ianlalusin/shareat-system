@@ -41,8 +41,8 @@ export function LicenseeSalesLookForm({ choices, selected, from, to }: { choices
           </Field>
         </FormGrid>
         <p className="text-sm text-muted">You see their sales only: not their staff, costs or stock. Each press is kept in your activity log.</p>
-        <Button type="submit" disabled={pending}>
-          Look at sales
+        <Button icon={null} type="submit" disabled={pending}>
+          View sales
         </Button>
       </form>
       {result}

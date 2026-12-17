@@ -122,6 +122,11 @@ const serverSchema = z.object({
    * v1 ERP's typed Grab/Foodpanda daily totals with it. A PATH, never the key itself. Absent = the pull is off and the POS import is unchanged.
    */
   V1_ERP_FIRESTORE_KEY_PATH: blankAsAbsent(),
+  /**
+   * T-734/T-735. PATH to a READ-ONLY (Cloud Datastore Viewer) service-account JSON for the v1 POS / loyalty Firebase project `shareat-hub-v2`. The loyalty replay and the
+   * nightly drift check read customers, rewards, ledgers and logs with it. A PATH, never the key itself. Absent or unreadable = "no v1 loyalty reader" and nothing else changes.
+   */
+  V1_POS_FIRESTORE_KEY_PATH: blankAsAbsent(),
 
   /**
    * T-640. The MASTER KEY that encrypts the AI provider keys a super admin types on Settings > AI hub (AES-256-GCM): 32 random bytes as 64 hex characters or as

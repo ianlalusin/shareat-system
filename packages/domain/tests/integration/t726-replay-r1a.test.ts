@@ -19,6 +19,7 @@ import { seedTestTenders, stubFetchers } from './_fixtures/pos-day';
 import { RefusalError } from '../../src/shared/refusal';
 import { editSalesDay } from '../../src/sales-days/edit';
 import { livePorts, loadGaps, loadMatch, replayRun, wipeReplay, REPLAY_ACTOR_NAME, type V1Doc } from '../../src/replay';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 4 });
 afterAll(async () => {
@@ -27,7 +28,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (h: string) => `${h}-${Date.now().toString(36)}${++seq}`;
+const uid = (h: string) => `${h}-${uniqueStamp36()}${++seq}`;
 
 async function world() {
   const code = uid('t726');

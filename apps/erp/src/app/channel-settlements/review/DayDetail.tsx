@@ -161,8 +161,8 @@ function ChargeTable({ charges, filters, lineId, label }: { readonly charges: re
                     <input type="hidden" name="otherLineId" value={c.otherLineId} />
                     {lineId ? <input type="hidden" name="lineId" value={lineId} /> : null}
                     <FilterFields filters={filters} />
-                    <SubmitButton variant="secondary" pendingLabel="Booking…">
-                      Book this charge
+                    <SubmitButton icon={null} title="Book charge (this charge)" aria-label="Book charge (this charge)" variant="secondary" pendingLabel="Booking…">
+                      Book charge
                     </SubmitButton>
                   </form>
                 ) : null}
@@ -383,7 +383,8 @@ export function DayDetail({
                 .map((o) => (
                   <FormModal
                     key={o.loanId}
-                    trigger="Rest paid by another store"
+                    trigger="Other store"
+                    triggerLabel="Other store pays the rest"
                     triggerVariant="secondary"
                     triggerIcon={null}
                     title="Rest paid by another store"
@@ -478,8 +479,8 @@ export function DayDetail({
                     </FormGrid>
                     <p className="text-xs text-muted">The reason is saved with the day and shown to the owner.</p>
                     <DialogActions>
-                      <SubmitButton pendingLabel="Booking…" icon={null}>
-                        Book this day now
+                      <SubmitButton title="Book day (this day now)" aria-label="Book day (this day now)" pendingLabel="Booking…" icon={null}>
+                        Book day
                       </SubmitButton>
                     </DialogActions>
                   </CheckedForm>
@@ -515,16 +516,16 @@ export function DayDetail({
                   <Field label="Why do you accept this difference?" rule={SETTLEMENT_DIFFERENCE_RULES.reason}>
                     <Textarea {...nativeAttrs(SETTLEMENT_DIFFERENCE_RULES.reason)} className="w-full" />
                   </Field>
-                  <SubmitButton pendingLabel="Booking…" icon={null}>
-                    Approve and book
+                  <SubmitButton title="Approve and book" aria-label="Approve and book" pendingLabel="Booking…" icon={null}>
+                    Approve
                   </SubmitButton>
                 </CheckedForm>
               ) : (
                 <form action={approveDayAction} className="space-y-1">
                   <input type="hidden" name="lineId" value={detail.lineId} />
                   <FilterFields filters={filters} />
-                  <SubmitButton pendingLabel="Booking…" icon={null}>
-                    Approve and book
+                  <SubmitButton title="Approve and book" aria-label="Approve and book" pendingLabel="Booking…" icon={null}>
+                    Approve
                   </SubmitButton>
                   <p className="text-sm">Approving puts this day&apos;s payout on the books. If it is wrong, an administrator can cancel it on the Overview tab.</p>
                 </form>

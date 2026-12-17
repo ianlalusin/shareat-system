@@ -63,7 +63,7 @@ export default async function UsageToleranceSettingsPage({ searchParams }: { sea
             <h2 className="text-sm font-medium">One item&apos;s own tolerance</h2>
           </div>
           <FormModal
-            trigger="+ Set item tolerance"
+            trigger="+ Item tolerance" triggerLabel="Item tolerance (set one)"
             title="Set an item's own tolerance"
             description="Leave the box empty to remove an item's own setting, so the organisation-wide one applies to it again."
             size="md"

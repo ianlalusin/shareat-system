@@ -48,8 +48,8 @@ export function UploadForm() {
     <div className="space-y-4">
       <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-4">
         <CsvFileInput name="files" label="Grab CSV files and Foodpanda zips" accept=".csv,.zip,text/csv,application/zip" multiple />
-        <Button type="submit" variant="primary" disabled={pending}>
-          Upload the files
+        <Button type="submit" variant="primary" title="Upload the files" aria-label="Upload the files" disabled={pending}>
+          Upload
         </Button>
         {pending ? <span role="status" className="text-sm">Reading the files…</span> : null}
       </form>

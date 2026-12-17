@@ -41,10 +41,11 @@ import * as D from '@shareat/domain';
 import { grantEverydayPositionAccess } from './_fixtures/staff-everyday-access';
 import { submitThenVerify } from './_fixtures/sales-day-flow';
 import { tickMissingChannels } from './_fixtures/no-sales-ticks';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 10 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 afterAll(async () => {

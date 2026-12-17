@@ -45,13 +45,26 @@ export async function cashRequestStoreIds(actor: Actor): Promise<readonly string
   return withOrgPrincipal(actor.orgId, (tx) => heldStoreIdsOrAll(tx, actor, CASH_REQUEST_CAPABILITIES));
 }
 
-export async function listRegister(orgId: string, storeIds?: readonly string[]): Promise<CashRequestListRow[]> {
+/** T-737 S4: one page (50) of the register for a date range, newest first, with each row's float. */
+export async function listRegister(
+  orgId: string,
+  storeIds: readonly string[] | undefined,
+  filter: { page: number; from?: string; to?: string },
+): Promise<{ rows: CashRequestListRow[]; total: number; page: number; pageSize: number }> {
   return withOrgPrincipal(orgId, async (tx) => {
-    const [rows, floats] = await Promise.all([
-      cashRequestsRepo.listRequests(tx, orgId),
+    const [found, floats] = await Promise.all([
+      cashRequestsRepo.listRequestsPage(tx, orgId, { ...filter, ...(storeIds ? { storeIds } : {}) }),
       cashRequestsRepo.floatsByRequest(tx, orgId),
     ]);
-    return rows.filter((r) => !storeIds || storeIds.includes(r.storeId)).map((r) => ({ ...r, float: floats.get(r.id) ?? ZERO }));
+    return { ...found, rows: found.rows.map((r) => ({ ...r, float: floats.get(r.id) ?? ZERO })) };
+  });
+}
+
+/** The requests still open at the viewer's stores, whatever their date: cash still held by staff and requests waiting on a decision. */
+export async function openRegister(orgId: string, storeIds?: readonly string[]): Promise<CashRequestListRow[]> {
+  return withOrgPrincipal(orgId, async (tx) => {
+    const [rows, floats] = await Promise.all([cashRequestsRepo.listOpenRequests(tx, orgId, storeIds), cashRequestsRepo.floatsByRequest(tx, orgId)]);
+    return rows.map((r) => ({ ...r, float: floats.get(r.id) ?? ZERO }));
   });
 }
 

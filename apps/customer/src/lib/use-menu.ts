@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCustomerData, useSession } from '@/data/provider';
 import type { MenuItem } from '@/data/types';
 import type { LiveState } from './use-live';
@@ -12,12 +12,18 @@ export const MENU_POLL_MS = 30_000;
  * The joined table's menu, kept fresh. The hash is read BEFORE the menu, so a change made between the two reads is caught by the next beat (one extra read, never a stale screen).
  * A poll is skipped while the page is hidden and made at once when it shows again. No push channel: this is the whole mechanism.
  */
-export function useMenu(pollMs: number = MENU_POLL_MS): LiveState<MenuItem[]> {
+export function useMenu(pollMs: number = MENU_POLL_MS): LiveState<MenuItem[]> & { reload: () => void } {
   const data = useCustomerData();
   const { session } = useSession();
   const sessionId = session?.sessionId ?? null;
   const [state, setState] = useState<LiveState<MenuItem[]>>({ value: null, error: null, loading: true });
   const known = useRef<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  /** T-738: the Retry button on the error strip. Shows the skeleton again while it asks. */
+  const reload = useCallback(() => {
+    setState((s) => ({ ...s, error: null, loading: s.value === null }));
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -46,7 +52,7 @@ export function useMenu(pollMs: number = MENU_POLL_MS): LiveState<MenuItem[]> {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onShow);
     };
-  }, [data, sessionId, pollMs]);
+  }, [data, sessionId, pollMs, attempt]);
 
-  return state;
+  return { ...state, reload };
 }

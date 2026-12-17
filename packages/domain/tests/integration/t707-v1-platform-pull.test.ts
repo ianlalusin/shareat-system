@@ -35,10 +35,11 @@ import { applyV1Platform, buildPlatformRows } from '../../src/sales-days/v1-plat
 import { saveV1ErpLink } from '../../src/pos/v1-erp-link';
 import { V1ErpUnavailableError, type V1ErpReader, type V1ErpSalesDay } from '../../src/pos/v1-erp-feed';
 import { linkTestStore, seedTestTenders, stubFetchers } from './_fixtures/pos-day';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 8 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await closeDb();

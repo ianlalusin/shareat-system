@@ -40,6 +40,7 @@ import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import * as domain from '@shareat/domain';
 import { line, makeFixture, seedDisposition, seedReport, type S5Fixture, type SeedLine } from './t392-s5-fixture';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
@@ -184,7 +185,7 @@ describe('50. staleness and the whole-org authorization', () => {
     async () => {
       const f = await makeFixture(sql, '50c');
       await seedPack(f);
-      await sql`insert into stores (org_id, code, name) values (${f.orgId}, ${`ZZ${Date.now()}`}, 'Padre') `;
+      await sql`insert into stores (org_id, code, name) values (${f.orgId}, ${`ZZ${uniqueStamp()}`}, 'Padre') `;
       await expect(pack(f)).rejects.toBeInstanceOf(AuthorizationError);
     },
     60_000,
@@ -198,7 +199,7 @@ describe('53. the per-store rule covers EVERY dual-running store (active ones), 
       const f = await makeFixture(sql, '53a');
       await seedPack(f);
       expect((await pack(f)).signable, 'premise: signable with the two reporting stores').toBe(true);
-      const [s] = await sql<{ id: string }[]>`insert into stores (org_id, code, name, is_active) values (${f.orgId}, ${`ZA${Date.now()}`}, 'Padre', true) returning id`;
+      const [s] = await sql<{ id: string }[]>`insert into stores (org_id, code, name, is_active) values (${f.orgId}, ${`ZA${uniqueStamp()}`}, 'Padre', true) returning id`;
       await sql`insert into person_store_scope (person_id, store_id) values (${f.admin.personId}, ${s!.id})`;
       const p = await pack(f);
       expect(p.signable).toBe(false);
@@ -212,7 +213,7 @@ describe('53. the per-store rule covers EVERY dual-running store (active ones), 
     async () => {
       const f = await makeFixture(sql, '53b');
       await seedPack(f);
-      await sql`insert into stores (org_id, code, name, is_active) values (${f.orgId}, ${`ZB${Date.now()}`}, 'Test Commissary', false)`;
+      await sql`insert into stores (org_id, code, name, is_active) values (${f.orgId}, ${`ZB${uniqueStamp()}`}, 'Test Commissary', false)`;
       const p = await pack(f);
       expect(p.reasons).toEqual([]);
       expect(p.signable).toBe(true);

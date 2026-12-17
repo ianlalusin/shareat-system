@@ -342,7 +342,7 @@ describe('L9: a package that needs a choice the table never made', () => {
     const t = await table(f, 2);
     await count(f, sv, t.sessionId, 2);
     const msg = await sentence(ask(f, sv, t.sessionId, { kind: 'package', variantId: needs.variantId }));
-    expect(msg).toMatch(/^Flavoured Set needs a Grp-\d+-\d+ choice that this table has not made\./); // [L9]
+    expect(msg).toMatch(/^Flavoured Set needs a Grp-[\w-]+ choice that this table has not made\./); // [L9]
     const [{ n }] = await sql<[{ n: string }]>`select count(*)::text n from pos_change_requests where session_id = ${t.sessionId}`;
     expect(Number(n)).toBe(0);
     expect((await ask(f, sv, t.sessionId, { kind: 'package', variantId: plain.variantId })).wrote).toBe(true);

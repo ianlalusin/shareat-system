@@ -41,6 +41,7 @@ if (!isTestDatabaseUrl(url)) {
 import { checkFiscalCoverage, checkLiveness, checkPostPurge, snapshotStart } from '../../scripts/lib/rehearsal/checks';
 import { CUTOVER_CLASSIFICATION } from '../../packages/db/src/cutover/classification';
 import { PURGE_AS_OF, performersForAllOrgs, realPurge } from './t390-real-purge';
+import { uniqueStamp } from '../helpers/unique-id';
 
 // The lane database is NEVER written: every test here (including the real purge, which truncates the whole database, and the C2
 // rows performersForAllOrgs adds to every org) runs on a private CLONE of it, created in beforeAll and dropped in afterAll.
@@ -69,7 +70,7 @@ beforeAll(async () => {
   sql = postgres(cloneUrl, { max: 1, onnotice: () => {} });
 }, 180_000);
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const repoRoot = path.resolve(__dirname, '../..');
 
 async function mkOrg(tag: string): Promise<{ orgId: string; personId: string }> {

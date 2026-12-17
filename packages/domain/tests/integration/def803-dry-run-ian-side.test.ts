@@ -14,6 +14,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { closeDb, systemTransaction } from '@shareat/db';
 import { createFirstAdmin, createOrganization, onboardFranchiseOrganization } from '../../src/organizations';
 import { parseOnboardingFile } from '../../src/organizations/onboarding-file';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 4 });
 afterAll(async () => {
@@ -24,7 +25,7 @@ afterAll(async () => {
 const repoRoot = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', '..');
 const MOCK = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'fixtures', 'onboarding', 'MOCK-padre-garcia.onboarding.json'), 'utf8'));
 let seq = 0;
-const tag = () => `${Date.now().toString(36)}${++seq}`.toUpperCase();
+const tag = () => `${uniqueStamp36()}${++seq}`.toUpperCase();
 const itemCode = () => `${Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'A')}-${String(1 + Math.floor(Math.random() * 998)).padStart(3, '0')}`;
 
 async function world() {

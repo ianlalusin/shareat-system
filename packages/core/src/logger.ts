@@ -97,6 +97,27 @@ export const logger = pino({
 });
 
 /**
+ * What to log about a caught error INSTEAD of the error object: a drizzle error's message carries the failed query's parameters, and a pino `err` serializer prints it whole.
+ * The name, the DEEPEST message (the driver's own, with no query text) and the SQLSTATE when there is one. Spread it: `logger.error({ ...errorFields(err), id }, 'what failed')`.
+ */
+export function errorFields(err: unknown): { errName: string; errMessage: string; sqlState?: string } {
+  let deepest: unknown = err;
+  let sqlState: string | undefined;
+  for (let depth = 0; depth < 6 && deepest && typeof deepest === 'object'; depth++) {
+    const code = (deepest as { code?: unknown }).code;
+    if (sqlState === undefined && typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) sqlState = code;
+    const next = (deepest as { cause?: unknown }).cause;
+    if (!next) break;
+    deepest = next;
+  }
+  const raw = deepest instanceof Error ? deepest.message : String(deepest);
+  // T-663: a drizzle message carries "params: ..." (row values); cut from there, on the same line or a new one.
+  const paramsAt = raw.search(/params:|\nparams/);
+  const message = paramsAt >= 0 ? raw.slice(0, paramsAt) : raw;
+  return { errName: err instanceof Error ? err.name : typeof err, errMessage: message.slice(0, 500), ...(sqlState ? { sqlState } : {}) };
+}
+
+/**
  * A logger bound to one request or job, so every line can be traced back.
  * Pass the id through the whole call chain rather than generating a new one per layer.
  */

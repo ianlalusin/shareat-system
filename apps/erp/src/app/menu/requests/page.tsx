@@ -128,8 +128,8 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                 </Field>
               </FormGrid>
               <DialogActions>
-                <SubmitButton variant="primary" name={showAnyway ? 'confirmed' : undefined} value={showAnyway ? confirmTokenFor(one('name')) : undefined}>
-                  {showAnyway ? 'Send request anyway' : 'Request item'}
+                <SubmitButton variant="primary" title={showAnyway ? 'Send anyway (send the request anyway)' : undefined} name={showAnyway ? 'confirmed' : undefined} value={showAnyway ? confirmTokenFor(one('name')) : undefined}>
+                  {showAnyway ? 'Send anyway' : 'Request item'}
                 </SubmitButton>
               </DialogActions>
               </CheckedForm>

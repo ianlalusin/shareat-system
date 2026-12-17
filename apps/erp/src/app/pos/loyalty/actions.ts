@@ -1,0 +1,85 @@
+'use server';
+
+/**
+ * T-734 S4 - the till's "Loyalty" button: find a member, link their card (earn only), put a reward code on the bill, take it off again. Online only: a code is checked against the one
+ * shared list so it can never be spent twice. Every call is the domain's (`record_sale` at the store FIRST, every rule and sentence there); nothing is decided here. A refusal comes
+ * back as a RESULT, never a thrown error. Each answer carries the table's loyalty bill as it stands, so the dialog shows the new line at once; the tablets' bills follow at their next state read.
+ * The code the cashier types is never echoed back and never logged.
+ */
+import { applyLoyaltyCodeToBill, findLoyaltyMembers, linkLoyaltyCard, readLoyaltyBill, removeLoyaltyCardFromBill, removeLoyaltyRewardFromBill, type LoyaltyBill, type MemberHit } from '@shareat/domain';
+import { requireActor } from '@/lib/session';
+import { actionErrorMessage } from '@/lib/constraint-messages';
+import { withOrgPrincipal } from '../../expenses/lib';
+import { actionStore } from '../_shell/action-store';
+
+const ROUTE = '/pos';
+const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+export type LoyaltyBillResult = { ok: true; bill: LoyaltyBill } | { ok: false; error: string };
+export type FindMembersResult = { ok: true; members: MemberHit[] } | { ok: false; error: string };
+
+export async function readLoyaltyBillAction(input: { storeId: string; sessionId: string }): Promise<LoyaltyBillResult> {
+  const actor = await requireActor(ROUTE);
+  try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
+    return { ok: true, bill: await withOrgPrincipal(actor.orgId, (tx) => readLoyaltyBill(tx, actor, { storeId: store.storeId, sessionId: text(input?.sessionId) })) };
+  } catch (err) {
+    return { ok: false, error: actionErrorMessage(err, 'readLoyaltyBillAction') };
+  }
+}
+
+export async function findLoyaltyMembersAction(input: { storeId: string; query: string }): Promise<FindMembersResult> {
+  const actor = await requireActor(ROUTE);
+  try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
+    return { ok: true, members: await withOrgPrincipal(actor.orgId, (tx) => findLoyaltyMembers(tx, actor, { storeId: store.storeId, query: text(input?.query) })) };
+  } catch (err) {
+    return { ok: false, error: actionErrorMessage(err, 'findLoyaltyMembersAction') };
+  }
+}
+
+export async function linkLoyaltyCardAction(input: { storeId: string; sessionId: string; memberId: string }): Promise<LoyaltyBillResult> {
+  const actor = await requireActor(ROUTE);
+  try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
+    return { ok: true, bill: await withOrgPrincipal(actor.orgId, (tx) => linkLoyaltyCard(tx, actor, { storeId: store.storeId, sessionId: text(input?.sessionId), memberId: text(input?.memberId) })) };
+  } catch (err) {
+    return { ok: false, error: actionErrorMessage(err, 'linkLoyaltyCardAction') };
+  }
+}
+
+export async function applyLoyaltyCodeAction(input: { storeId: string; sessionId: string; code: string }): Promise<LoyaltyBillResult> {
+  const actor = await requireActor(ROUTE);
+  try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
+    return { ok: true, bill: await withOrgPrincipal(actor.orgId, (tx) => applyLoyaltyCodeToBill(tx, actor, { storeId: store.storeId, sessionId: text(input?.sessionId), code: text(input?.code) })) };
+  } catch (err) {
+    return { ok: false, error: actionErrorMessage(err, 'applyLoyaltyCodeAction') };
+  }
+}
+
+export async function removeLoyaltyRewardAction(input: { storeId: string; sessionId: string; redemptionId: string }): Promise<LoyaltyBillResult> {
+  const actor = await requireActor(ROUTE);
+  try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
+    return { ok: true, bill: await withOrgPrincipal(actor.orgId, (tx) => removeLoyaltyRewardFromBill(tx, actor, { storeId: store.storeId, sessionId: text(input?.sessionId), redemptionId: text(input?.redemptionId) })) };
+  } catch (err) {
+    return { ok: false, error: actionErrorMessage(err, 'removeLoyaltyRewardAction') };
+  }
+}
+
+export async function removeLoyaltyCardAction(input: { storeId: string; sessionId: string }): Promise<LoyaltyBillResult> {
+  const actor = await requireActor(ROUTE);
+  try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
+    return { ok: true, bill: await withOrgPrincipal(actor.orgId, (tx) => removeLoyaltyCardFromBill(tx, actor, { storeId: store.storeId, sessionId: text(input?.sessionId) })) };
+  } catch (err) {
+    return { ok: false, error: actionErrorMessage(err, 'removeLoyaltyCardAction') };
+  }
+}

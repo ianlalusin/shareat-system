@@ -48,12 +48,13 @@ import {
   InternalFaultError,
 } from '@shareat/domain';
 import { testItemCode } from './_fixtures/item-code';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 
 let seq = 0;
 function uid(prefix: string): string {
-  return `${prefix}-${Date.now()}-${++seq}`;
+  return `${prefix}-${uniqueStamp()}-${++seq}`;
 }
 
 // ---------------------------------------------------------------------------------------

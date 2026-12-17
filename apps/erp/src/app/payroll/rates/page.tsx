@@ -65,7 +65,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
       <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-medium">Contributions (SSS, PhilHealth, Pag-IBIG)</h2>
-          <FormModal trigger="+ Add row" triggerIcon={null} triggerVariant="secondary" triggerLabel="Add a contribution row" title="Add a contribution row" size="lg">
+          <FormModal trigger="+ Add row" triggerIcon={null} triggerVariant="secondary" triggerLabel="Add row (a contribution row)" title="Add a contribution row" size="lg">
             <StatutoryRateForm />
           </FormModal>
         </div>
@@ -112,7 +112,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
       <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-medium">Withholding tax tables</h2>
-          <FormModal trigger="+ Add table" triggerIcon={null} triggerVariant="secondary" triggerLabel="Add a withholding table" title="Add a withholding table" size="md">
+          <FormModal trigger="+ Add table" triggerIcon={null} triggerVariant="secondary" triggerLabel="Add table (a withholding table)" title="Add a withholding table" size="md">
             <CheckedForm rules={PAYROLL_BRACKET_SET_RULES} action={addWithholdingBracketSetAction}>
               <FormGrid layout="fields">
                 <Field label="Pay frequency" width="code">
@@ -190,7 +190,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
               for a store refuses until it has a confirmed minimum wage.
             </HelpTip>
           </div>
-          <FormModal trigger="+ Add wage" triggerIcon={null} triggerVariant="secondary" triggerLabel="Add a minimum wage" title="Add a minimum wage" size="sm">
+          <FormModal trigger="+ Add wage" triggerIcon={null} triggerVariant="secondary" triggerLabel="Add wage (a minimum wage)" title="Add a minimum wage" size="sm">
             <CheckedForm rules={PAYROLL_MIN_WAGE_RULES} action={addMinimumWageAction}>
               <FormGrid layout="fields">
                 <Field label="Store" width="name">

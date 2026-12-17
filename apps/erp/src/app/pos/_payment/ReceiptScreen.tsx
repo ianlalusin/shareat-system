@@ -19,7 +19,7 @@ export function ReceiptScreen({ printed = true, lines, receiptNo, notice, onRepr
     <Dialog
       open
       onClose={onDone}
-      title={`Paid · receipt ${receiptNo}`}
+      title={<>Paid · receipt <span className="font-mono tabular-nums">{receiptNo}</span></>}
       description="The sale is saved. This is what the customer's paper says."
       size="receipt"
       footer={

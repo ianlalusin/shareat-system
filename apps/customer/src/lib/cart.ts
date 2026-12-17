@@ -41,10 +41,6 @@ export function removeItem(cart: Cart, itemId: string, pick?: Pick): Cart {
   return { lines: cart.lines.filter((l) => !sameLine(l, itemId, pick)) };
 }
 
-export function cartCount(cart: Cart): number {
-  return cart.lines.reduce((sum, l) => sum + l.qty, 0);
-}
-
 export function toOrderLines(cart: Cart): OrderLine[] {
   return cart.lines.map((l) => ({ itemId: l.itemId, qty: l.qty, ...(l.variantId ? { variantId: l.variantId } : {}), ...(l.optionIds ? { optionIds: [...l.optionIds] } : {}) }));
 }

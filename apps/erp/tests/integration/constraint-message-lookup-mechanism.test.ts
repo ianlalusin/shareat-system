@@ -35,10 +35,11 @@ if (!isTestDatabaseUrl(url)) {
 import { CONSTRAINT_MESSAGES, errorMessage } from '../../src/lib/constraint-messages';
 import { isUnfitForAStranger } from '../../src/lib/pre-session-message';
 import { testItemCode } from '../../../../packages/domain/tests/integration/_fixtures/item-code';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await sql.end();

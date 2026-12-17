@@ -61,11 +61,12 @@ import { seedChartOfAccounts } from '../../../../packages/db/seed/chart-of-accou
 import { seedExpenseCategories } from '../../../../packages/db/seed/expense-categories';
 import { grantEverydayPositionAccess } from '../../../../packages/domain/tests/integration/_fixtures/staff-everyday-access';
 import { captureRedirect, outcomeOf, resetJar } from '../helpers/flash-jar';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 import { itemiseLegacy } from '../../../../packages/domain/tests/integration/_fixtures/legacy-itemise'; // T-502 s12: web tests need an itemised invoice
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const actor = (orgId: string, personId: string): Actor => ({ personId, orgId });
 
 afterAll(async () => {
@@ -213,7 +214,7 @@ describe('M7b - a refused typed amount stays out of the address and nothing is w
     expect(seen.out.path, 'back on the bill page').toBe(`/ap/invoices/${invoice}`);
     expect(seen.out.nav.get('store')).toBe(f.storeId);
     expect(seen.out.flash.error, 'the person is told').toBeTruthy();
-    expect(decoded(seen.raw), `no typed amount, no sentence in the address (saw: ${seen.raw})`).not.toMatch(/2,50|250|error=/);
+    expect(decoded(seen.raw).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>'), `no typed amount, no sentence in the address (saw: ${seen.raw})`).not.toMatch(/2,50|250|error=/);
     expect(await expenseCount(f.orgId), 'a refusal writes nothing').toBe(before);
   });
 });

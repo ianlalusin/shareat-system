@@ -44,6 +44,8 @@ export type {
 export { receiptPaperOf, recordReceiptReprint, maskIdNumber, type ReceiptPaper } from './receipt-paper';
 export { voidUnpaidSession, completeSale, currentBusinessDate, getSessionBill, listOpenStands, listRefillableTables, listKitchenQueue, listRecentlyServed, listRefillQueue, listTodaysSalesReceipts, findSalesReceiptByNo } from './sale';
 export type { CompleteSaleInput, VoidInput } from './sale';
+// T-734 S4 - the till's loyalty button.
+export { readLoyaltyBill, findLoyaltyMembers, linkLoyaltyCard, applyLoyaltyCodeToBill, removeLoyaltyRewardFromBill, removeLoyaltyCardFromBill, LOYALTY_EMPTY_BILL } from './loyalty-bill';
 export { grantLineApproval, LINE_ACTION_NEEDS_PIN } from './line-approval';
 export type { LineApprovalGrant } from './line-approval';
 export { checkSeniorIdRepeat } from './senior-repeat';

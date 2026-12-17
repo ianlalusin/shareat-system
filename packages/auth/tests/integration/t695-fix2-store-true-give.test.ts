@@ -17,10 +17,11 @@ if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDb
 
 import { transaction, APP_ROLE, type Tx } from '@shareat/db';
 import { assertMayGiveCapability, AuthorizationError, CAPABILITIES, CAPABILITY_MATRIX, CAPABILITY_SCOPE, grantCapabilityAsActor, grantsConfer, type Actor, type Capability } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {
     await tx.execute(dsql.raw(`set local role ${APP_ROLE}`));

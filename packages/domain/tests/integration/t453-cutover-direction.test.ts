@@ -25,10 +25,11 @@ import { addOpeningFigure } from '@shareat/domain';
 import { CUTOVER_FIGURE_RULES } from '@shareat/domain/field-rules';
 import { expectRuleSentence } from '../../../../tests/helpers/rule-sentence';
 import { realPurge } from '../../../../tests/integration/t390-real-purge';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const DATE = '2027-01-01';
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {

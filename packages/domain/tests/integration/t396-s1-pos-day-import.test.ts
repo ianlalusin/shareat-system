@@ -59,6 +59,7 @@ import { v1LastDaySentence } from '../../src/pos/v1-last-day';
 import { posV1SalesBody, posV1SoldItemsBody, type PosV1SalesFigures } from '../../../db/src/pos-v1/fixtures';
 import { mkSubmitter, submitThenVerify } from './_fixtures/sales-day-flow';
 import { D1_FIGURES, D2B_FIGURES, D1_SOLD_ITEMS, importTestDay, linkTestStore, seedTestTenders, type FeedCall } from './_fixtures/pos-day';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
@@ -69,7 +70,7 @@ const mentions = (text: string, iso: string): boolean =>
 
 const sql = postgres(url, { max: 12 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 afterAll(async () => {

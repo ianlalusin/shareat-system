@@ -297,7 +297,8 @@ export default async function PrepaidItemPage({
             <DialogActions>
               <ConfirmDestructive
                 tier="admin-pin"
-                label="Write it off"
+                label="Write off"
+                showLabel
                 consequence="Writes off what is left of this prepaid item. An administrator must approve with their own PIN."
               />
             </DialogActions>

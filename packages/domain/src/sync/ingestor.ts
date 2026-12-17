@@ -15,8 +15,9 @@
  * retries forever.
  */
 import { toBusinessDate } from '@shareat/core/datetime';
-import { logger } from '@shareat/core/logger';
+import { errorFields, logger } from '@shareat/core/logger';
 import { humanDate } from '../shared/refusal';
+import { isDeterministicDbFault, isTransientDbFault, realReasonOf } from '../shared/pg-fault';
 import { sql } from 'drizzle-orm';
 import {
   attendanceConfigRepo,
@@ -58,7 +59,7 @@ import { recordPunch } from '../attendance/punches';
 import { faceEventErrors, openFaceEvent, recordFacePunchOutcome, type PhotoLedger, redactFaceEvent, resolveFacePasscodes, type FaceVia } from '../attendance/face-clock';
 import type { StorageDriver } from '../files/driver';
 import { toShiftDay } from '../attendance/shift-day';
-import { adjudicateDay } from '../attendance/adjudicate';
+import { adjudicateDay, FrozenDayError } from '../attendance/adjudicate';
 
 /**
  * What a Lane B transport must do. T-204/DEF-132 — this is the missing half T-182's own Contract
@@ -83,6 +84,8 @@ export interface InboxDriver {
    * project). Returns how many. Optional so a test driver need not implement it.
    */
   scrubExpired?(input: { limit: number }): Promise<number>;
+  /** T-663 C2: record how many runs in a row a temporary database fault has stopped this document (written back so the count survives between runs). Optional so a test driver need not implement it. */
+  noteTransient?(input: { docId: string; attempts: number }): Promise<void>;
 }
 
 /**
@@ -141,6 +144,11 @@ export interface IngestReport {
    * must NOT stamp these processed.
    */
   deferred: Record<string, string>;
+  /**
+   * T-663 S-01: events a TRANSIENT database fault (dropped connection, deadlock, busy lock, out of resources) stopped. Not quarantined and
+   * not decided - the relay must not stamp them processed, so the next run reads them again. Keyed by clientPunchId.
+   */
+  transient: Record<string, string>;
   /** T-659 S4: ONLINE face punches the server refused for a definite reason (a wrong passcode) and did not quarantine: `clientPunchId` -> the sentence for the person. */
   refused: Record<string, string>;
   /**
@@ -154,7 +162,33 @@ export interface IngestReport {
    * never thrown, never silently dropped (bible §15.6).
    */
   adjudicationFailed: number;
-  adjudicationFailures: { clientPunchId: string; detail: string }[];
+  /** `kind: 'frozen'` is the quiet, expected refusal; `'unexpected'` was logged and is raised in the lane health (T-663 S-04). */
+  adjudicationFailures: { clientPunchId: string; detail: string; kind: AdjudicationFailureKind }[];
+}
+
+/**
+ * T-663 S-13: `store_mismatch` has two different causes with different fixes (the check constraint on `reason_code` allows no third code without a migration, so the cause rides in the
+ * detail): the TERMINAL is at another store than the event claims, or the PERSON's employment is at another store than the terminal. The lane health reads this marker.
+ */
+export const EMPLOYMENT_OTHER_STORE_DETAIL = 'The credential this event names belongs to an employment at a different store.';
+
+/**
+ * T-663 C3: an `internal_error` that Retry cannot cure (a data fault that fails identically every time, or a store with no attendance config for the day) keeps its code (the check
+ * constraint allows no new one without a migration) and starts its detail with this marker. The lane health reads it: no Retry button, its own sentence, the marker not shown.
+ */
+export const INTERNAL_FINAL_MARK = '[will not pass on retry] ';
+
+export type AdjudicationFailureKind = 'frozen' | 'unexpected';
+
+/**
+ * T-663 S-04: the punch is saved, only the recompute failed. A frozen-day refusal stays quiet (a replayed old punch on a paid day). Any other exception is a real fault
+ * (a deadlock, a lost connection, a bug): it is logged here and the scheduler raises it as a failure of the run.
+ */
+export function describeAdjudicationFailure(err: unknown, clientPunchId: string): { detail: string; kind: AdjudicationFailureKind } {
+  const detail = String(err).slice(0, 300);
+  if (err instanceof FrozenDayError) return { detail, kind: 'frozen' };
+  logger.error({ ...errorFields(err), clientPunchId }, 'ingest: day recompute failed after the punch was saved');
+  return { detail, kind: 'unexpected' };
 }
 
 /** Ordinary device clock skew; beyond it the device is broken, not imprecise. Matches T-156. */
@@ -196,6 +230,7 @@ export async function ingestEvents(
     processed: {},
     faceVerdicts: {},
     deferred: {},
+    transient: {},
     refused: {},
     adjudicated: 0,
     adjudicationFailed: 0,
@@ -226,7 +261,8 @@ export async function ingestEvents(
           report.adjudicationFailed++;
           report.adjudicationFailures.push({
             clientPunchId: outcome.clientPunchId,
-            detail: outcome.adjudicationFailure,
+            detail: outcome.adjudicationFailure.detail,
+            kind: outcome.adjudicationFailure.kind,
           });
         }
       } else if (outcome.kind === 'already') {
@@ -251,12 +287,23 @@ export async function ingestEvents(
       // The savepoint rolled back: a photo copied to its canonical path inside it has no row behind it. Remove the copy; the intake object stays.
       await deps.photoLedger?.abandonFrom(photoMark);
       const event = raw as Partial<InboxEvent>;
+      const failedPunchId = String(event?.clientPunchId ?? `unparseable-${Date.now()}-${Math.random()}`);
+      // T-663 S-01: a fault that will pass on its own is NOT a verdict on the event. Quarantining it would stamp it processed and a good punch
+      // would sit in the manager's queue for a database hiccup. Leave it undecided, say so, and let the next run read it again.
+      // An event whose id cannot be read cannot be matched back to its document on the next run: it is quarantined below, never left (and never stamped processed with no trace).
+      if (isTransientDbFault(error) && typeof event?.clientPunchId === 'string' && event.clientPunchId !== '') {
+        logger.warn({ ...errorFields(error), clientPunchId: failedPunchId }, 'ingest: transient database fault, event left for the next run');
+        report.transient[failedPunchId] = realReasonOf(error);
+        continue;
+      }
+      logger.error({ ...errorFields(error), clientPunchId: failedPunchId }, 'ingest: event failed, quarantined as internal_error');
       await quarantine(tx, {
         // T-659 S2: a face event is stored without its passcodes and embedding.
         raw: redactFaceEvent(raw),
-        clientPunchId: String(event?.clientPunchId ?? `unparseable-${Date.now()}-${Math.random()}`),
+        clientPunchId: failedPunchId,
         reason: 'internal_error',
-        detail: String(error).slice(0, 500),
+        // T-663 C3: a database fault that fails the same way every time (a bad value, a constraint) will not pass on Retry: the marker tells the lane health not to offer it.
+        detail: `${isDeterministicDbFault(error) ? INTERNAL_FINAL_MARK : ''}${realReasonOf(error)}`.slice(0, 500),
       });
       report.quarantined++;
       report.byReason.internal_error = (report.byReason.internal_error ?? 0) + 1;
@@ -275,7 +322,7 @@ type Outcome =
       /** T-204/DEF-134 — see `IngestReport.adjudicated`. */
       adjudicated: boolean;
       /** Set only when the recompute failed. See `IngestReport.adjudicationFailed`. */
-      adjudicationFailure: string | null;
+      adjudicationFailure: { detail: string; kind: AdjudicationFailureKind } | null;
       /** T-659 S2: set for a new face punch. */
       faceVerdict?: FaceVerdictWord;
     }
@@ -412,7 +459,7 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
   }
   if (employment.storeId !== terminal.storeId) {
     return quarantineAnd(tx, raw, clientPunchId, 'store_mismatch',
-      'The credential this event names belongs to an employment at a different store.',
+      EMPLOYMENT_OTHER_STORE_DETAIL,
       terminal.storeId, terminal.id);
   }
 
@@ -425,7 +472,7 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
   const config = await attendanceConfigRepo.findForDay(tx, terminal.storeId, shiftDay);
   if (!config) {
     return quarantineAnd(tx, raw, clientPunchId, 'internal_error',
-      `No attendance config governed ${shiftDay} at this store, so no punch can be judged against it.`,
+      `${INTERNAL_FINAL_MARK}No attendance config governed ${shiftDay} at this store, so no punch can be judged against it.`,
       terminal.storeId, terminal.id);
   }
   const method = event.method as PunchMethod;
@@ -494,7 +541,7 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
   // payroll has already closed — it must just quietly do nothing more, exactly like the rest of
   // this function's replay handling.
   let adjudicated = false;
-  let adjudicationFailure: string | null = null;
+  let adjudicationFailure: { detail: string; kind: AdjudicationFailureKind } | null = null;
   if (!alreadyProcessed) {
     try {
       // ⭐ ANOTHER SAVEPOINT — same reasoning as the outer loop's own comment in `ingestEvents`:
@@ -510,8 +557,8 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
       adjudicated = true;
     } catch (error) {
       // Not fatal to the punch — it is already safely recorded. Counted, not thrown, not
-      // silently dropped either (bible §15.6).
-      adjudicationFailure = String(error).slice(0, 300);
+      // silently dropped either (bible §15.6). Frozen = quiet; anything else is logged (T-663 S-04).
+      adjudicationFailure = describeAdjudicationFailure(error, clientPunchId);
     }
   }
 
@@ -641,4 +688,19 @@ async function quarantine(
 async function currentOrg(tx: Tx): Promise<string> {
   const r = (await tx.execute(sql`select app_current_org() as org`)) as unknown as { org: string }[];
   return String(r[0]!.org);
+}
+
+/**
+ * T-663 C2: an event a TEMPORARY database fault has stopped on `TRANSIENT_PASS_LIMIT` runs in a row is not going to pass on its own. It is quarantined (reason `internal_error`:
+ * the check constraint on `reason_code` allows no new code without a migration) with a detail that begins `transient_exhausted`, so a manager sees it and the relay stops re-reading it.
+ */
+export const TRANSIENT_PASS_LIMIT = 5;
+export const TRANSIENT_EXHAUSTED = 'transient_exhausted';
+export async function quarantineTransientExhausted(tx: Tx, raw: unknown, clientPunchId: string, passes: number, lastReason: string): Promise<void> {
+  await quarantine(tx, {
+    raw: redactFaceEvent(raw),
+    clientPunchId,
+    reason: 'internal_error',
+    detail: `${TRANSIENT_EXHAUSTED}: the database was temporarily unavailable on ${passes} runs in a row (last: ${lastReason})`.slice(0, 500),
+  });
 }

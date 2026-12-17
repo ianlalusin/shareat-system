@@ -7,7 +7,8 @@
  */
 import { isZero, money, toCentavos } from '@shareat/core/money';
 import { authorize, type Actor } from '@shareat/auth';
-import { posV2Repo, type Tx } from '@shareat/db';
+import { loyaltyRepo, posV2Repo, type Tx } from '@shareat/db';
+import { LOYALTY_SENTENCES } from '../loyalty/refusal';
 import { refuse, gone } from '../shared/refusal';
 import { parseDecimalInput } from '../shared/money-input';
 import { lockOpenSession } from './order';
@@ -110,6 +111,8 @@ export async function addLineDiscount(tx: Tx, actor: Actor, input: AddLineDiscou
   if (qty > free) throw refuse('pos: over coverage', freeSentence(line.name, free));
 
   if (statutory) {
+    // Ian, 16 Dec: the other half of the rule - a senior/PWD discount is refused on a bill that already has a reward (the table is locked above, so the two cannot both slip in).
+    if ((await loyaltyRepo.appliedOfSession(tx, actor.orgId, session.id)).length > 0) throw refuse('pos: senior/PWD on a bill with a reward', LOYALTY_SENTENCES.SENIOR_ON_REWARD_BILL);
     const all = live.flatMap((l) => l.discounts.map((d) => ({ ...d, lineKind: l.kind })));
     const sameDiner = all.filter((d) => (d.kind === 'senior' || d.kind === 'pwd') && d.dinerNo === dinerNo);
     if (sameDiner.some((d) => d.kind !== input.kind)) throw refuse('pos: diner has another card kind', `Diner ${dinerNo} already has a ${sameDiner[0]!.kind === 'pwd' ? 'PWD' : 'senior'} discount: one card per diner.`);

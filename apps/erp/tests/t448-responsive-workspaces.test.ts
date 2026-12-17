@@ -54,7 +54,8 @@ describe('T-448 responsive dashboards and record details', () => {
     // T-650 S3: 29 -> 30, new detail page app/inventory/cookbook/[id]/page.tsx
     // T-654 S1: 30 -> 31, new detail page app/inbox/[id]/page.tsx
     // T-729 S3: 31 -> 32, new detail page app/vouchers/[batchId]/page.tsx
-    expect(details.length).toBe(32);
+    // T-734 S2: 32 -> 33, new detail page app/loyalty/members/[memberId]/page.tsx
+    expect(details.length).toBe(33);
     for (const p of details) {
       const src = readFileSync(p, 'utf8');
       expect(src, p).toContain('view="detail"');

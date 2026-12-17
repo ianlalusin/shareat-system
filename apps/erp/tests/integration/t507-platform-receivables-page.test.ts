@@ -179,7 +179,8 @@ describe('DEF-809: /sales-days is gated by submit_sales_day and scoped to the vi
   };
   it('Batangas manager does not see Lipa days (no Lipa dates), even with a forged ?store=<Lipa>', async () => {
     const w = await world();
-    for (const search of [{} as Record<string, string>, { store: w.lipa }]) {
+    // T-737 S3: /sales-days opens on the current month; these days are dated 2027, so ask for every month (else the Lipa NOT-list is vacuous).
+    for (const search of [{ from: '', to: '' } as Record<string, string>, { store: w.lipa, from: '', to: '' }]) {
       const html = await daysFor(w.mgrBat, search);
       expect(html, 'must list a Batangas day').toContain(day('2027-02-20'));
       for (const d of ['2027-03-28', '2027-03-20', '2027-03-10', '2027-01-05', '2026-12-15']) {

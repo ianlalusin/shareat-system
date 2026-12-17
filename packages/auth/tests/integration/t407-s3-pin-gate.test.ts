@@ -37,10 +37,11 @@ if (!isTestDatabaseUrl(url)) {
 
 import { closeDb, transaction, APP_ROLE, accessRepo, storesRepo, type Tx } from '@shareat/db';
 import { AuthenticationError, flushSecurityEvents, hashPin, pinLookupHash, signInWithPin } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const BAD_PIN = 'Sign-in failed: that PIN is not valid.';
 
 afterAll(async () => {

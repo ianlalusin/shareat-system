@@ -41,10 +41,11 @@ import { postEntry } from '../../src/ledger/post-entry';
 // the barrel (the orchestrator's own file) is not wired to it yet, and `postEntry` above is
 // already imported the same direct way by every other integration test in this package.
 import { distributeServiceCharge } from '../../src/service-charge';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const PERIOD_START = '2026-01-01';
 const PERIOD_END = '2026-01-31';
 

@@ -63,6 +63,15 @@ describe('T-723 request routes', () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
+  it('T-738 S4: a refill cooldown refusal also carries the exact retryAfterMs; other refusals do not [kills: dropped field, field on every refusal]', async () => {
+    submit.mockRejectedValueOnce(dinerOrderRefusal('Your next refill can be asked in 1 min.', 'cooldown', 41_250));
+    const res = await handleRequestSend(post({ requestId: REQ, kind: 'refill', lines: [] }));
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({ ok: false, error: 'Your next refill can be asked in 1 min.', retryAfterMs: 41_250 });
+    submit.mockRejectedValueOnce(dinerOrderRefusal('Rice is sold out.', 'sold out'));
+    expect(await (await handleRequestSend(post({ requestId: REQ, kind: 'refill', lines: [] }))).json()).toEqual({ ok: false, error: 'Rice is sold out.' });
+  });
+
   it('a refusal (for example a refill too soon) is its one sentence with status 422, no code [kills: leaking a machine code]', async () => {
     submit.mockRejectedValue(dinerOrderRefusal('Your next refill can be asked in 3 min.', 'cooldown'));
     const res = await handleRequestSend(post({ requestId: REQ, kind: 'refill', lines: [] }));

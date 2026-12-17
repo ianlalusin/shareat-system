@@ -24,6 +24,7 @@ import { closeDb, RefusalError } from '@shareat/db';
 import type { HttpClient } from '@shareat/ai';
 import { canCopyAppSecrets, connectSocialChannel, inboxPulse, receiveWebhook, sendReply, setConversationDone, setSocialChannelStatus } from '@shareat/domain';
 import { MASTER, asOrg, makeWorld, readyHub, runnerFor, type World } from './t641-ask-world';
+import { uniqueStamp, uniqueStampDigits } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 4 });
 afterAll(async () => {
@@ -41,9 +42,9 @@ const meGraph: HttpClient = async (req) => {
 };
 const deps = { masterKey: MASTER, http: meGraph };
 let seq = 0;
-const uniquePageId = () => `${Date.now()}${String(++seq).padStart(3, '0')}`;
+const uniquePageId = () => `${uniqueStampDigits()}`;
 const secrets = () => {
-  const n = `${Date.now()}-${++seq}`;
+  const n = `${uniqueStamp()}-${++seq}`;
   return { pageToken: `EAAG-page-token-${n}-ABCDEFGHIJKLMNOP`, appSecret: `appsecret${n}abcdef0123456789`, verifyToken: `verify-token-${n}-abc` };
 };
 async function world(tag: string): Promise<World> {
@@ -53,7 +54,7 @@ async function world(tag: string): Promise<World> {
 }
 const sign = (raw: Buffer, secret: string): string => `sha256=${createHmac('sha256', secret).update(raw).digest('hex')}`;
 function body(pageId: string, text: string, psid: string): Buffer {
-  return Buffer.from(JSON.stringify({ object: 'page', entry: [{ id: pageId, time: Date.now(), messaging: [{ sender: { id: psid }, recipient: { id: pageId }, timestamp: Date.now(), message: { mid: `m_${Date.now()}_${++seq}`, text } }] }] }));
+  return Buffer.from(JSON.stringify({ object: 'page', entry: [{ id: pageId, time: Date.now(), messaging: [{ sender: { id: psid }, recipient: { id: pageId }, timestamp: Date.now(), message: { mid: `m_${uniqueStamp()}_${++seq}`, text } }] }] }));
 }
 interface Chan {
   id: string;
@@ -191,7 +192,7 @@ describe('T-665 S0b the inbox pulse', () => {
     // no message text anywhere in it
     expect(JSON.stringify(mine)).not.toMatch(/A one|A two|B one/);
     // answering one: the count drops [kills: unanswered counting answered conversations]
-    const graph: HttpClient = async () => ({ status: 200, body: JSON.stringify({ recipient_id: '5550001', message_id: `m_out_${Date.now()}` }) });
+    const graph: HttpClient = async () => ({ status: 200, body: JSON.stringify({ recipient_id: '5550001', message_id: `m_out_${uniqueStamp()}` }) });
     await sendReply(runnerFor(w.orgId), w.manager, { conversationId: convA1, body: 'Hello po' }, { ...deps, http: graph });
     expect((await asOrg(w.orgId, (tx) => inboxPulse(tx, w.manager)))!.unanswered).toBe(1);
     // marking one done drops it too

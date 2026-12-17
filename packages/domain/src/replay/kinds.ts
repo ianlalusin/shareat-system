@@ -4,14 +4,17 @@ import { remittanceKind } from './remittance';
 import { salesDayKind } from './sales-day';
 import { supplierInvoiceKind } from './supplier-invoice';
 import { supplierPaymentKind } from './supplier-payment';
-import type { ReplayKind } from './types';
+import { LOYALTY_KINDS } from './loyalty';
+import type { AnyReplayKind } from './types';
 
-export const REPLAY_KINDS: Readonly<Record<string, ReplayKind>> = {
+/** Every kind the harness knows. A command runs only the kinds it is told to (DEFAULT_REPLAY_KINDS is just sales days): the loyalty kinds (T-734 S5, org-wide) run by explicit choice. */
+export const REPLAY_KINDS: Readonly<Record<string, AnyReplayKind>> = {
   [salesDayKind.kind]: salesDayKind,
   [remittanceKind.kind]: remittanceKind,
   [supplierInvoiceKind.kind]: supplierInvoiceKind,
   [expenseKind.kind]: expenseKind,
   [supplierPaymentKind.kind]: supplierPaymentKind,
+  ...LOYALTY_KINDS,
 };
 
 /** What a replay runs when no kind is chosen: sales days only. Remittances, supplier invoices and the other money kinds move money or post to the books, so they run only by an explicit choice (the ERP button never offers them until Ian approves). */

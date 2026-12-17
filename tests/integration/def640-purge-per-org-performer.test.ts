@@ -13,6 +13,7 @@ if (!isTestDatabaseUrl(url)) {
 }
 
 import { planPurge, applyPurge } from '../../packages/db/src/cutover/purge';
+import { uniqueStamp } from '../helpers/unique-id';
 
 /**
  * DEF-640 - the purge records C2 once per organization, each by a person OF THAT ORG (0194's same-org FK refuses anything else).
@@ -20,7 +21,7 @@ import { planPurge, applyPurge } from '../../packages/db/src/cutover/purge';
  */
 const sql = postgres(url, { max: 2 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const AS_OF = '2027-01-01';
 
 async function mkOrg(): Promise<{ orgId: string; personId: string }> {

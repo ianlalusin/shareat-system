@@ -138,9 +138,7 @@ export default async function TradeOrderPage({
           <span>
             {detail.interEntity.buyerName} received less than was billed: {peso(detail.interEntity.creditDue)} is still to be credited.
           </span>
-          <SubmitButton variant="primary">
-            Post credit note
-          </SubmitButton>
+          <SubmitButton variant="primary" title="Credit note (post it)" aria-label="Credit note (post it)">Credit note</SubmitButton>
         </form>
       )}
 
@@ -390,6 +388,8 @@ export default async function TradeOrderPage({
           <ConfirmDestructive
             tier="admin-pin"
             label="Void trade order"
+            shortLabel="Void"
+            showLabel
             consequence="Voids this order and reverses any posting. An administrator must approve with their own PIN."
           />
           {order.status !== 'draft' && order.status !== 'confirmed' && (

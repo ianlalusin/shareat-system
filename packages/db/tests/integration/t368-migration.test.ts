@@ -4,6 +4,7 @@ import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
 import postgres from 'postgres';
 import { seedChartOfAccounts } from '../../seed/chart-of-accounts';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * T-368 S0 (DEF-424, DEF-426, DEF-435, DEF-436 backstops) — migration `0174` (T-367 took 0173;
@@ -28,7 +29,7 @@ if (!isTestDatabaseUrl(url)) {
 
 const sql = postgres(url, { max: 10 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await sql.end({ timeout: 5 });

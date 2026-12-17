@@ -29,6 +29,7 @@ import { createFirstAdmin, createOrganization } from '../../packages/domain/src/
 import { parseOnboardingFile } from '../../packages/domain/src/organizations/onboarding-file';
 import { applyPurge, planPurge } from '../../packages/db/src/cutover/purge';
 import { PURGE_AS_OF } from './t390-real-purge';
+import { uniqueStamp36 } from '../helpers/unique-id';
 
 const url = process.env.TEST_DATABASE_URL!;
 const sql = postgres(url, { max: 4 });
@@ -40,7 +41,7 @@ afterAll(async () => {
 const repoRoot = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
 const MOCK = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'fixtures', 'onboarding', 'MOCK-padre-garcia.onboarding.json'), 'utf8'));
 let seq = 0;
-const tag = () => `${Date.now().toString(36)}${++seq}`.toUpperCase();
+const tag = () => `${uniqueStamp36()}${++seq}`.toUpperCase();
 
 async function twoCompanies() {
   const t = tag();

@@ -33,10 +33,11 @@ import { seedChartOfAccounts } from '../../../../packages/db/seed/chart-of-accou
 import { CONSTRAINT_MESSAGES, errorMessage } from '../../src/lib/constraint-messages';
 import { insertDerivedSalesDayRow } from '../../../../packages/domain/tests/integration/_fixtures/pos-day';
 import { testItemCode } from '../../../../packages/domain/tests/integration/_fixtures/item-code';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await sql.end();

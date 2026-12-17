@@ -6,11 +6,12 @@ import type postgres from 'postgres';
 import { addDays, toBusinessDate } from '@shareat/core/datetime';
 import type { Actor } from '@shareat/auth';
 import { randomBytes } from 'node:crypto';
+import { uniqueStamp } from '../../../../../tests/helpers/unique-id';
 
 export { asOrg, attempt } from './t511-s5-world';
 
 let seq = 0;
-const uid = (p: string): string => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string): string => `${p}-${uniqueStamp()}-${++seq}`;
 
 export interface RuleWorld {
   orgId: string;

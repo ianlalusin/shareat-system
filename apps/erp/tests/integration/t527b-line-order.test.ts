@@ -32,6 +32,9 @@ describe('T-527b - line order round trip', () => {
     await asOrg(f.orgId, (tx) => setHeadsCashier(tx, f.counter, { ...base, sessionId, headsCashier: 5 }));
     const after = await asOrg(f.orgId, (tx) => getSessionBill(tx, f.counter, { storeId: f.storeId, sessionId }));
     expect(after.lines.find((l) => l.menuItemId === f.menu.unli.itemId)?.qty).toBe(5); // the package line was re-made
+    // The re-made line takes the replaced line's added_at to the MICROSECOND (a JS Date round trip cut it to the millisecond, which could drop it below a sibling made in the same ms: the flake).
+    const pkgRows = await sql<{ same: boolean }[]>`select (n.added_at = o.added_at) same from table_session_lines o, table_session_lines n where o.session_id = ${sessionId} and n.session_id = ${sessionId} and o.kind = 'package' and n.kind = 'package' and o.cancelled_qty > 0 and n.cancelled_qty = 0`;
+    expect(pkgRows).toEqual([{ same: true }]);
     try {
       expect(after.lines.map((l) => l.menuItemId)).toEqual(cart); // and it is still in the same place
     } catch (err) {

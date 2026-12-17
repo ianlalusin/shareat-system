@@ -31,18 +31,23 @@ export interface RegisterSessionRow {
 
 export interface CountsRegister {
   readonly locations: readonly RegisterLocation[];
-  readonly sessions: readonly RegisterSessionRow[];
+  /** Counts in progress: always all of them, whatever their date. */
+  readonly inProgress: readonly RegisterSessionRow[];
+  /** Finished counts: one page (50) of the date range. */
+  readonly finished: { readonly rows: readonly RegisterSessionRow[]; readonly total: number; readonly page: number; readonly pageSize: number };
 }
 
 /** The register: this store's active rooms (with a live "frozen" badge) and its count sessions,
  *  newest first. `orgId` is the ACTOR's org (never derived from the store row itself) — the same
  *  RLS-principal shape every other T-172-era screen uses. */
-export async function countsRegister(orgId: string, storeId: string): Promise<CountsRegister> {
+export async function countsRegister(orgId: string, storeId: string, filter: { page: number; from?: string; to?: string }): Promise<CountsRegister> {
   return withOrgPrincipal(orgId, async (tx) => {
-    const [active, sessions] = await Promise.all([
+    const [active, progress, done] = await Promise.all([
       countSessionsRepo.listActiveLocationsLike(tx, storeId),
-      countSessionsRepo.listCountSessions(tx, storeId),
+      countSessionsRepo.listCountSessionsPage(tx, storeId, { group: 'progress' }),
+      countSessionsRepo.listCountSessionsPage(tx, storeId, { group: 'finished', ...filter }),
     ]);
+    const sessions = [...progress.rows, ...done.rows];
 
     const locationIds = active.map((l) => l.id);
     const freezing = await countSessionsRepo.freezingSessionsFor(tx, locationIds);
@@ -50,18 +55,20 @@ export async function countsRegister(orgId: string, storeId: string): Promise<Co
 
     const names = await countSessionsRepo.personNamesById(tx, sessions.map((s) => s.openedBy));
 
+    const shape = (s: (typeof sessions)[number]): RegisterSessionRow => ({
+      id: s.id,
+      status: s.status,
+      countedOn: s.countedOn,
+      note: s.note,
+      openedByName: names.get(s.openedBy) ?? 'Someone',
+      openedAt: s.openedAt,
+      locations: s.locations,
+      lineCount: s.lineCount,
+    });
     return {
       locations,
-      sessions: sessions.map((s) => ({
-        id: s.id,
-        status: s.status,
-        countedOn: s.countedOn,
-        note: s.note,
-        openedByName: names.get(s.openedBy) ?? 'Someone',
-        openedAt: s.openedAt,
-        locations: s.locations,
-        lineCount: s.lineCount,
-      })),
+      inProgress: progress.rows.map(shape),
+      finished: { rows: done.rows.map(shape), total: done.total, page: done.page, pageSize: done.pageSize },
     };
   });
 }

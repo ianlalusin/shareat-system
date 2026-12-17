@@ -48,11 +48,21 @@ async function repliableStores(tx: Tx, actor: Actor): Promise<string[]> {
 }
 
 /** Conversations of the stores the person may answer for. A person who may answer for none gets an empty list (the page itself is gated by its route capability). */
-export async function listInbox(tx: Tx, actor: Actor, opts: { status?: 'open' | 'done' | 'all'; now?: Date } = {}): Promise<InboxRow[]> {
+export async function listInbox(
+  tx: Tx,
+  actor: Actor,
+  opts: { status?: 'open' | 'done' | 'all'; now?: Date; fromAt?: Date; toAt?: Date; q?: string; page?: number } = {},
+): Promise<{ rows: InboxRow[]; total: number; page: number; pageSize: number }> {
   const stores = await repliableStores(tx, actor);
   const now = opts.now ?? new Date();
-  const rows = await socialRepo.listConversations(tx, actor.orgId, stores, opts.status ?? 'open');
-  return rows.map((r) => ({ ...r, ...windowState(r.windowEndsAt, now) }));
+  const paged = await socialRepo.listConversations(tx, actor.orgId, stores, {
+    status: opts.status ?? 'open',
+    ...(opts.fromAt ? { fromAt: opts.fromAt } : {}),
+    ...(opts.toAt ? { toAt: opts.toAt } : {}),
+    ...(opts.q ? { q: opts.q } : {}),
+    ...(opts.page ? { page: opts.page } : {}),
+  });
+  return { ...paged, rows: paged.rows.map((r) => ({ ...r, ...windowState(r.windowEndsAt, now) })) };
 }
 
 /**

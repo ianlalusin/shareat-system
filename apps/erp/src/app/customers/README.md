@@ -27,7 +27,7 @@ Parent blueprint: [up one directory](../README.md).
 
 - Submitted forms invoke `reconcileCustomerAction`, `createCustomerAction`; these adapters perform the authorized workflow and return feedback/navigation.
 - Invokes `createCustomer`, `recordCollection`, `claimUpload`, `voidCharge`, `voidCollection`, `recordApproval`, `createCustomerAction`; persistence or external operations belong to those called services.
-- Repository calls: `customersRepo.listCustomersInScope`, `customersRepo.balancesByCustomer`, `customersRepo.listPriceLists`, `customersRepo.getPriceList`, `customersRepo.listPriceListItems`, `customersRepo.getByIdInScope`, `arRepo.positionOf`, `arRepo.creditBalanceOf`, `arRepo.listChargesForCustomer`, `arRepo.listCollectionsForCustomer`, `arRepo.openItems`, `moneyAccountsRepo.listMoneyAccounts`, `moneyAccountsRepo.balanceOf`, `customersRepo.otherOrgs`. These execute through the surrounding transaction context.
+- Repository calls: `customersRepo.balancesByCustomer`, `customersRepo.listPriceLists`, `customersRepo.getPriceList`, `customersRepo.listPriceListItems`, `customersRepo.getByIdInScope`, `arRepo.positionOf`, `arRepo.creditBalanceOf`, `arRepo.listChargesForCustomer`, `arRepo.listCollectionsForCustomer`, `arRepo.openItems`, `moneyAccountsRepo.listMoneyAccounts`, `moneyAccountsRepo.balanceOf`, `customersRepo.otherOrgs`. These execute through the surrounding transaction context.
 - Action/navigation helpers redirect responses and, where used, carry safe flash feedback or retained form values.
 
 ## Verification

@@ -45,13 +45,14 @@ import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { closeDb, withOrgPrincipal } from '@shareat/db';
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import { parseStoreMap } from '../../../etl/src/master-data/store-map';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}${Date.now().toString(36)}${++seq}`.toUpperCase();
+const uid = (p: string) => `${p}${uniqueStamp36()}${++seq}`.toUpperCase();
 
 const L = 'b9DzsnPbr1BUnY88lyT4';
 const M = 'dZUyvX4q824JBSVDAfE9';

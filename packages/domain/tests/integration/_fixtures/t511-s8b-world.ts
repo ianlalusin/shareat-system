@@ -8,6 +8,7 @@
 import type postgres from 'postgres';
 import { zipBytes, xlsxBytes, fpWorkbook, FPB_HEADERS, FPC_HEADERS, day as isoDay, fp34Order, fpChargeRow, type Cell } from '../../unit/t511-s3-helpers';
 import { LIPA_FP } from './t511-s5-world';
+import { uniqueStamp } from '../../../../../tests/helpers/unique-id';
 
 export * from './t511-s7a-world';
 
@@ -17,7 +18,7 @@ export const TEST_DOCS = { original: '2999999900000001', reversal: '399999990000
 export const TEST_INVOICES = { original: '299999000001', reversal: '299999000002', rebill: '299999000003' } as const;
 
 let seq = 0;
-export const stamp = (p: string): string => `${p}-${Date.now()}-${++seq}`;
+export const stamp = (p: string): string => `${p}-${uniqueStamp()}-${++seq}`;
 
 export interface SmallInvoice {
   invoice: string;

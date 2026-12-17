@@ -34,6 +34,7 @@ import { AuthorizationError, type Actor } from '@shareat/auth';
 import * as domain from '@shareat/domain';
 import { createItem, mergeItems, requestItem } from '@shareat/domain';
 import { approveWithCategory } from './_fixtures/item-category';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 type BaseUnit = 'kg' | 'pcs';
 type Kind = 'raw_material' | 'retail';
@@ -51,7 +52,7 @@ const suggestItemCode = (domain as unknown as {
 
 const sql = postgres(url, { max: 12 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

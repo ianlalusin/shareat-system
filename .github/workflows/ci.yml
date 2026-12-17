@@ -134,6 +134,27 @@ jobs:
   # (typecheck 72 s, unit 307 s, integration 1499 s on 2 workers, build 63 s). The jobs share nothing, so wall time is
   # now the slowest of them. The env block is repeated in `unit`, `integration` and `build` on purpose:
   # tests/unit/ci-env-contract.test.ts reads it by text and pins that the three copies agree.
+  # Drizzle's migrator skips any migration whose journal `when` is not newer than the newest one already
+  # applied, so a PR's new migration older than one merged to main after it branched is silently skipped in
+  # production. Standalone (not in `verify`'s needs, whose text is pinned); add it as a required check in branch protection.
+  migration-when:
+    name: migration journal when is newest
+    if: github.event_name == 'pull_request'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}  # see the note on `changes`
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Refuse a new migration that would be silently skipped
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags origin "$GITHUB_BASE_REF"
+          node scripts/check-migration-when.mjs
+
   typecheck:
     name: typecheck
     needs: changes

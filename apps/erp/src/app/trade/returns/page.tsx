@@ -157,6 +157,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
           Nothing dispatched at this store has any quantity left to return.
         </p>
       ) : (
+        <div className="min-w-0 overflow-x-auto">
         <table className="mt-4 w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
@@ -210,12 +211,14 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
             ))}
           </tbody>
         </table>
+        </div>
       )}
 
       <h2 className="mt-8 text-lg font-medium">Recent</h2>
       {recent.length === 0 ? (
         <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">No returns recorded yet at this store.</p>
       ) : (
+        <div className="min-w-0 overflow-x-auto">
         <table className="mt-4 w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
@@ -248,6 +251,8 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
                       <ConfirmDestructive
                         tier="admin-pin"
                         label="Void customer return"
+                        shortLabel="Void"
+                        showLabel
                         consequence="Reverses this return and its posting. An administrator must approve with their own PIN."
                       />
                     </CheckedForm>
@@ -257,6 +262,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </Page>
   );

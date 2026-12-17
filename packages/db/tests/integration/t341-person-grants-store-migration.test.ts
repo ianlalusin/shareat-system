@@ -23,6 +23,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from 'dotenv';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 
@@ -103,7 +104,7 @@ async function applyTarget(sql: ReturnType<typeof postgres>): Promise<void> {
 }
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 describe('T-341 / DEF-414 M1-M4 — the person_grants store backfill migration', () => {
   const dbName = `shareat_scratch_t341_${Date.now()}`;

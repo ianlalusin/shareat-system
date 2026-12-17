@@ -30,6 +30,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { APP_ROLE, closeDb, transaction, type Tx } from '../../src';
 import * as repo from '../../src/repo/audit-log';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 3 });
 afterAll(async () => {
@@ -122,7 +123,7 @@ describe('the scanner itself (so a green scan means something)', () => {
 
 describe('Invariant 18 - one scan of ALL of audit_log', () => {
   it('LIVE WRITE (mutant: raw PIN in `after`): a payload full of secrets through the real writer leaves none of them in the table', async () => {
-    const code = `t402scan-${Date.now()}`;
+    const code = `t402scan-${uniqueStamp()}`;
     const [org] = await sql<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
     const [store] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${org!.id}, ${code}, 'S') returning id`;
     const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${org!.id}, 'Actor') returning id`;

@@ -17,6 +17,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import postgres from 'postgres';
 import { DOCUMENT_KIND_SEED, seedDocumentKinds } from '../../seed/document-kinds';
 import { APP_ROLE } from '../../src/rls/registry';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 
@@ -36,7 +37,7 @@ const BACKFILL = FILE.slice(FILE.indexOf('DO $do$'), FILE.indexOf('$do$;') + '$d
 const SEED_SQL = FILE.slice(FILE.indexOf('INSERT INTO "document_kinds"'), FILE.indexOf(') AS v("name", "sort_order");') + ') AS v("name", "sort_order");'.length);
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 class Rollback extends Error {}
 type Tx = postgres.TransactionSql;
 

@@ -10,6 +10,7 @@
  * it is why every number below is a query.
  */
 import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { LIST_PAGE_SIZE, clampPage, escapeLike, type Paged } from './list-search';
 import { money, type Money } from '@shareat/core/money';
 import type { Tx } from '../client';
 import type { SafeInsert } from './numeric-input';
@@ -736,18 +737,36 @@ export interface ArChargeListRow {
  * reversed, so nothing is owed on it — reporting the remainder would show a debt that does not
  * exist and would not tie to `1210`.
  */
-export async function listChargesForCustomer(
-  tx: Tx,
-  orgId: string,
-  customerId: string,
-  opts: { storeId?: string; storeIds?: readonly string[]; limit?: number } = {},
-): Promise<ArChargeListRow[]> {
+export interface ArRegisterFilter {
+  storeId?: string;
+  storeIds?: readonly string[];
+  limit?: number;
+  offset?: number;
+  /** Charge date range, YYYY-MM-DD, both ends included. */
+  from?: string;
+  to?: string;
+  /** The number lookup: the charge's reference no., prefix, case-insensitive. When set, `alsoOpen` is ignored. */
+  q?: string;
+  /** Also return every posted charge that still has an outstanding balance, whatever its date (an unpaid invoice is never hidden by the range). */
+  alsoOpen?: boolean;
+}
+
+/** The charges of one customer with their settled/outstanding figures, filtered but not ordered or paged (the list and its count share it). */
+function chargesQuery(orgId: string, customerId: string, opts: ArRegisterFilter) {
   const storeFilter = opts.storeId
     ? sql`and ch.store_id = ${opts.storeId}`
     : opts.storeIds
       ? sql`and ${(opts.storeIds.length === 0 ? sql`false` : sql`ch.store_id in (${storeList(opts.storeIds)})`)}`
       : sql``;
-  const rows = (await tx.execute(sql`
+  const typed = (opts.q ?? '').trim();
+  const inRange = and(opts.from ? sql`t.charge_date::date >= ${opts.from}::date` : undefined, opts.to ? sql`t.charge_date::date <= ${opts.to}::date` : undefined);
+  const pick = typed
+    ? and(sql`upper(t.reference_no) like upper(${`${escapeLike(typed)}%`})`, inRange)
+    : opts.alsoOpen && inRange
+      ? sql`(${inRange} or (t.status = 'posted' and t.outstanding::numeric > 0))`
+      : inRange;
+  return sql`
+    select t.* from (
     with allocated as (
       select a.ar_charge_id, sum(a.amount_applied) as amt
       from ar_collection_allocations a
@@ -771,14 +790,20 @@ export async function listChargesForCustomer(
            (case when ch.status = 'posted'
                  then ch.total_amount - coalesce(al.amt, 0) - coalesce(w.amt, 0) - coalesce(cr.amt, 0)
                  else 0 end)::text as outstanding,
-           ch.status, ch.journal_entry_id, ch.created_by
+           ch.status, ch.journal_entry_id, ch.created_by, ch.created_at
     from ar_charges ch
     left join allocated al on al.ar_charge_id = ch.id
     left join written w on w.ar_charge_id = ch.id
     left join credited cr on cr.ar_charge_id = ch.id
     where ch.org_id = ${orgId} and ch.customer_id = ${customerId} ${storeFilter}
-    order by ch.charge_date desc, ch.created_at desc
-    limit ${opts.limit ?? 200}
+    ) t
+    ${pick ? sql`where ${pick}` : sql``}`;
+}
+
+export async function listChargesForCustomer(tx: Tx, orgId: string, customerId: string, opts: ArRegisterFilter = {}): Promise<ArChargeListRow[]> {
+  const rows = (await tx.execute(sql`${chargesQuery(orgId, customerId, opts)}
+    order by t.charge_date desc, t.created_at desc, t.charge_id desc
+    limit ${opts.limit ?? 200} offset ${opts.offset ?? 0}
   `)) as unknown as Record<string, string>[];
   return rows.map((r) => ({
     chargeId: String(r.charge_id),
@@ -796,6 +821,15 @@ export async function listChargesForCustomer(
     journalEntryId: r.journal_entry_id ? String(r.journal_entry_id) : null,
     createdBy: String(r.created_by),
   }));
+}
+
+/** T-737 S4: one page (50) of a customer's charges: the date range (and any unpaid charge, whatever its date) or the reference-no lookup, newest first. */
+export async function listChargesPage(tx: Tx, orgId: string, customerId: string, f: ArRegisterFilter & { page?: number }): Promise<Paged<ArChargeListRow>> {
+  const [c] = (await tx.execute(sql`select count(*)::int as n from (${chargesQuery(orgId, customerId, f)}) x`)) as unknown as { n: number }[];
+  const total = Number(c?.n ?? 0);
+  const page = clampPage(f.page ?? 1, total);
+  const rows = await listChargesForCustomer(tx, orgId, customerId, { ...f, limit: LIST_PAGE_SIZE, offset: (page - 1) * LIST_PAGE_SIZE });
+  return { rows, total, page, pageSize: LIST_PAGE_SIZE };
 }
 
 export interface ArCollectionAllocationView {
@@ -828,17 +862,30 @@ export interface ArCollectionListRow {
  * ⭐ The allocations are aggregated in the same statement rather than fetched per row. A follow-up
  * query per collection is an N+1 on a page whose entire purpose is showing many rows.
  */
+/** The WHERE (on `ar_collections co`) of a customer's collections: store scope, collection-date range, reference-no prefix lookup. */
+function collectionsWhere(orgId: string, customerId: string, opts: ArRegisterFilter) {
+  const storeFilter = opts.storeId
+    ? sql`co.store_id = ${opts.storeId}`
+    : opts.storeIds
+      ? opts.storeIds.length === 0 ? sql`false` : sql`co.store_id in (${storeList(opts.storeIds)})`
+      : undefined;
+  const typed = (opts.q ?? '').trim();
+  return and(
+    sql`co.org_id = ${orgId}`,
+    sql`co.customer_id = ${customerId}`,
+    storeFilter,
+    opts.from ? sql`co.collection_date >= ${opts.from}::date` : undefined,
+    opts.to ? sql`co.collection_date <= ${opts.to}::date` : undefined,
+    typed ? sql`upper(co.reference_no) like upper(${`${escapeLike(typed)}%`})` : undefined,
+  );
+}
+
 export async function listCollectionsForCustomer(
   tx: Tx,
   orgId: string,
   customerId: string,
-  opts: { storeId?: string; storeIds?: readonly string[]; limit?: number } = {},
+  opts: ArRegisterFilter = {},
 ): Promise<ArCollectionListRow[]> {
-  const storeFilter = opts.storeId
-    ? sql`and co.store_id = ${opts.storeId}`
-    : opts.storeIds
-      ? sql`and ${(opts.storeIds.length === 0 ? sql`false` : sql`co.store_id in (${storeList(opts.storeIds)})`)}`
-      : sql``;
   const rows = (await tx.execute(sql`
     select co.id as collection_id, co.store_id, co.collection_date::text as collection_date,
            co.amount::text as amount, co.platform_fee::text as platform_fee,
@@ -857,9 +904,9 @@ export async function listCollectionsForCustomer(
              '[]'::json) as allocations
     from ar_collections co
     left join money_accounts ma on ma.id = co.money_account_id
-    where co.org_id = ${orgId} and co.customer_id = ${customerId} ${storeFilter}
-    order by co.collection_date desc, co.created_at desc
-    limit ${opts.limit ?? 200}
+    where ${collectionsWhere(orgId, customerId, opts)}
+    order by co.collection_date desc, co.created_at desc, co.id desc
+    limit ${opts.limit ?? 200} offset ${opts.offset ?? 0}
   `)) as unknown as Record<string, unknown>[];
   return rows.map((r) => ({
     collectionId: String(r.collection_id),
@@ -881,6 +928,15 @@ export async function listCollectionsForCustomer(
       amountApplied: Number(a.amountApplied).toFixed(2),
     })),
   }));
+}
+
+/** T-737 S4: one page (50) of a customer's collections inside a date range, or found by reference no., newest first. */
+export async function listCollectionsPage(tx: Tx, orgId: string, customerId: string, f: ArRegisterFilter & { page?: number }): Promise<Paged<ArCollectionListRow>> {
+  const [c] = (await tx.execute(sql`select count(*)::int as n from ar_collections co where ${collectionsWhere(orgId, customerId, f)}`)) as unknown as { n: number }[];
+  const total = Number(c?.n ?? 0);
+  const page = clampPage(f.page ?? 1, total);
+  const rows = await listCollectionsForCustomer(tx, orgId, customerId, { ...f, limit: LIST_PAGE_SIZE, offset: (page - 1) * LIST_PAGE_SIZE });
+  return { rows, total, page, pageSize: LIST_PAGE_SIZE };
 }
 
 export interface ArWriteOffView {

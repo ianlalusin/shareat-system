@@ -122,7 +122,7 @@ export function DocumentEditor({ initialDoc, onChange, fields = true, label, com
     <div ref={wrap} className="space-y-2">
       <DocumentStyles />
       <Toolbar editor={editor} fields={fields} />
-      <div className="doc-sheet doc-inline overflow-x-auto rounded-lg border border-field-border" style={{ minHeight: compact ? '6rem' : '20rem' }}>
+      <div className="doc-sheet doc-inline overflow-x-auto rounded-lg border border-field-border focus-within:ring-2 focus-within:ring-ink" style={{ minHeight: compact ? '6rem' : '20rem' }}>
         <EditorContent editor={editor} />
       </div>
       {pop && (

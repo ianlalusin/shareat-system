@@ -15,6 +15,7 @@ import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
 import { closeDb } from '@shareat/db';
 import { posDayImportSweep } from '../../src/pos/day-import-job';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 const url = process.env.TEST_DATABASE_URL;
@@ -27,7 +28,7 @@ afterAll(async () => {
   await sql.end({ timeout: 5 });
 });
 
-const tag = Date.now().toString(36);
+const tag = uniqueStamp36();
 const mkOrg = async (n: string) =>
   (await sql<{ id: string }[]>`insert into organizations (name, code) values (${`S7E sweeps ${n} ${tag}`}, ${`s7e-sw-${n}-${tag}`}) returning id`)[0]!.id;
 const runs = (orgId: string, job: string) =>

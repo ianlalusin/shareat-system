@@ -29,6 +29,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { APP_ROLE, transaction, type Tx } from '@shareat/db';
 import { authorize, AuthorizationError, type Capability, type Role } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 3 });
 afterAll(async () => {
@@ -39,7 +40,7 @@ const CAP = 'unlink_store_from_pos' as string as Capability;
 const FOUR = ['approve_item', 'post_journal_entry', 'cross_org_access', 'view_franchise_sales'];
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function asPerson<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

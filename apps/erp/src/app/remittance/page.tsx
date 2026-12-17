@@ -318,9 +318,7 @@ export default async function RemittancePage({
                     <Input name="reason" className="w-full" />
                   </label>
                   </FormGrid>
-                  <SubmitButton variant="secondary" className="text-xs" name="action" value="recognise_income">
-                    Recognise as other income
-                  </SubmitButton>
+                  <SubmitButton variant="secondary" icon={null} className="text-xs" name="action" value="recognise_income" title="Recognise income (as other income)" aria-label="Recognise income (as other income)">Recognise income</SubmitButton>
                 </>
               )}
             </form>

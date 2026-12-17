@@ -47,10 +47,11 @@ import * as statutoryActions from '../../src/app/statutory-discounts/actions';
 import { seedChartOfAccounts } from '../../../../packages/db/seed/chart-of-accounts';
 import { postEntry } from '../../../../packages/domain/src/ledger/post-entry';
 import { captureRedirect, outcomeOf, resetJar, type Outcome } from '../helpers/flash-jar';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const actor = (orgId: string, personId: string): Actor => ({ personId, orgId });
 
 afterAll(async () => {

@@ -80,7 +80,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
           </>}
         actions={
           locations.length === 0 || cookNeedsRecipe ? null : (
-          <FormModal trigger="+ New production record" title={`New production record — ${KIND_LABEL[kind]}`} size="lg">
+          <FormModal trigger="+ New record" triggerLabel="New record (a production record)" title={`New production record — ${KIND_LABEL[kind]}`} size="lg">
           <CheckedForm rules={INVENTORY_PRODUCTION_RULES} action={saveProductionDraftAction} className="mt-4 space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
             <input type="hidden" name="tab" value={tab} />

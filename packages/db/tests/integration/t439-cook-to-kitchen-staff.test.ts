@@ -24,13 +24,14 @@ if (!isTestDatabaseUrl(url)) {
 
 import { APP_ROLE, transaction, type Tx } from '@shareat/db';
 import { seedCanonicalPositions } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 4 });
 afterAll(async () => {
   await sql.end({ timeout: 5 });
 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function newOrg(hint: string): Promise<string> {
   const code = uid(`t439-${hint}`);

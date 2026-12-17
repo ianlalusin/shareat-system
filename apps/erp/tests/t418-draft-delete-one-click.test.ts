@@ -20,7 +20,7 @@ const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(
 
 const pages = [
   { file: 'app/expenses/[id]/page.tsx', action: 'deleteDraftAction', label: 'Delete draft' },
-  { file: 'app/inventory/usage/[id]/page.tsx', action: 'deleteUsageDraftAction', label: 'Delete usage draft' },
+  { file: 'app/inventory/usage/[id]/page.tsx', action: 'deleteUsageDraftAction', label: 'Delete draft' },
   { file: 'app/expenses/recurring/page.tsx', action: 'deleteTemplateAction', label: 'Delete template' },
 ];
 

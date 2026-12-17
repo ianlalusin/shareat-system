@@ -55,6 +55,7 @@ vi.mock('@shareat/db', async (importOriginal) => {
 import { APP_ROLE, closeDb, pinAttemptsRepo, transaction, type Tx } from '@shareat/db';
 import * as auth from '@shareat/auth';
 import { AuthorizationError, flushSecurityEvents, hashPin, pinLookupHash, signInWithPin } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 8 });
 
@@ -78,7 +79,7 @@ const resetCap = (): Reset => {
 };
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 let pinSeq = 0;
 const nextPin = () => String(300000 + ++pinSeq * 17);
 

@@ -1,4 +1,5 @@
 import { rethrowNextControlFlow } from './next-control-flow';
+import { SERVER_FAILED_SENTENCE } from './server-failure';
 import { isStaleActionError, STALE_ACTION_SENTENCE } from './stale-action';
 
 /**
@@ -7,7 +8,7 @@ import { isStaleActionError, STALE_ACTION_SENTENCE } from './stale-action';
  * is not handled here: it is shown as it is (R3).
  */
 export const OFFLINE_SENTENCE = 'That did not send. Check the internet and try again.';
-export const SERVER_FAILED_SENTENCE = 'Something went wrong on our side. Try again; if it keeps happening, tell a manager.';
+export { SERVER_FAILED_SENTENCE };
 
 /** R2: some actions answer with a navigation (a redirect to sign-in). The screen has nothing to show: it is leaving. Use as `if (isNavigating(r)) return;` right after the await. */
 export function isNavigating(result: unknown): result is undefined {

@@ -3,9 +3,8 @@ import { requirePageAccess } from '@/lib/page-access';
 import {
   CLASSIFICATION_LABEL,
   apStoreIds,
-  listSuppliersWithPosition,
+  listSuppliersPage,
   maskAccountNumber,
-  matchesSupplier,
   peso,
   VAT_STATUS_LABEL,
 } from '../lib';
@@ -16,7 +15,8 @@ import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { SUPPLIER_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
-import { readQ } from '@/lib/search';
+import { listHref, readListParams } from '@/lib/list-params';
+import { ListPager } from '@/components/ListPager';
 import { createSupplierAction } from '../actions';
 
 export const metadata = { title: 'Suppliers — Shareat System' };
@@ -24,6 +24,7 @@ export const dynamic = 'force-dynamic';
 
 interface SearchParams {
   q?: string;
+  page?: string;
   show?: string;
   ok?: string;
   error?: string;
@@ -44,15 +45,12 @@ export default async function SuppliersPage({
   const { actor, refusal } = await requirePageAccess('/ap/suppliers');
   if (refusal) return refusal;
 
-  const all = await listSuppliersWithPosition(actor.orgId, await apStoreIds(actor)); // T-577: balances at the viewer's stores only
-  const q = readQ(sp.q); // T-645
+  // T-645 / T-737 S2: the database searches (name, contact no., TIN typed whole) and pages (50 a page); the balance is read for the rows shown.
+  const { q, page } = readListParams(sp);
   const includeInactive = sp.show === 'all';
-
-  const rows = all
-    .filter((s) => (includeInactive ? true : s.status === 'active'))
-    .filter((s) => matchesSupplier(s, q));
-
-  const inactiveCount = all.filter((s) => s.status !== 'active').length;
+  const suppliersPage = await listSuppliersPage(actor.orgId, await apStoreIds(actor), { q, includeInactive, page }); // T-577: balances at the viewer's stores only
+  const rows = suppliersPage.rows;
+  const inactiveCount = suppliersPage.inactiveCount;
 
   return (
     <Page density="table">
@@ -102,7 +100,7 @@ export default async function SuppliersPage({
       <form className="flex flex-wrap items-end gap-4">
         <label className="flex min-w-0 flex-col gap-1 erp-field-long">
           <span className={LABEL}>Search</span>
-          <Input name="q" defaultValue={q} placeholder="Name, TIN, contact, bank…" className="w-full" />
+          <Input name="q" defaultValue={q} placeholder="Name, contact no. or TIN" className="w-full" />
         </label>
         <span className="pb-2">
           <SwitchField name="show" value="all" defaultOn={includeInactive} label={`Include inactive (${inactiveCount})`} />
@@ -113,7 +111,7 @@ export default async function SuppliersPage({
       </form>
 
       <p className="text-xs text-neutral-500">
-        {rows.length} of {all.length} shown
+        {suppliersPage.total} {suppliersPage.total === 1 ? 'supplier' : 'suppliers'}
       </p>
 
       {rows.length === 0 ? (
@@ -178,6 +176,13 @@ export default async function SuppliersPage({
           </table>
         </div>
       )}
+      <ListPager
+        label="Suppliers"
+        page={suppliersPage.page}
+        pageSize={suppliersPage.pageSize}
+        total={suppliersPage.total}
+        hrefFor={(p) => listHref('/ap/suppliers', { q, show: includeInactive ? 'all' : undefined }, p)}
+      />
     </Page>
   );
 }

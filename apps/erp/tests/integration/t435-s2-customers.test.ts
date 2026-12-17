@@ -83,7 +83,7 @@ describe('T-435 S2 customers - case 14: the loader refuses on its own (M14)', ()
   it('listRegister(M1) returns Y and Z, not X, and Y at 1,000.00 (positive control, loader level)', async () => {
     const w = await world();
     const listRegister = await fn('listRegister');
-    const rows = (await listRegister(w.M1)) as { id: string; balance: string }[];
+    const rows = ((await listRegister(w.M1)) as { rows: { id: string; balance: string }[] }).rows;
     const ids = rows.map((r) => r.id);
     expect(ids).toContain(w.y);
     expect(ids).toContain(w.z);

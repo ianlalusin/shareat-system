@@ -431,21 +431,21 @@ describe('rule 5 + acceptance 6 - feedback', () => {
     }
   });
 
-  it('google review URL only for 4-5 when the store has one. Kills: threshold off-by-one, URL leaked on low ratings', async () => {
+  it('google review URL at every rating 1-5 when the store has one (T-738 rule 11). Kills: a star threshold put back, URL dropped on low ratings', async () => {
     const withUrl = await tableWithUrl(true);
     expect(withUrl, 'fixture must have at least one store WITH a googleReviewUrl').toBeGreaterThanOrEqual(0);
     for (const rating of [1, 2, 3, 4, 5]) {
       const { data, s } = await fresh(withUrl);
       const v = ok(await data.submitFeedback(s.sessionId, s.participantId, rating, ''));
-      expect(v.googleReviewUrl).toBe(rating >= 4 ? s.store.googleReviewUrl : null);
-      if (rating >= 4) expect(s.store.googleReviewUrl).toMatch(/^https?:\/\//);
+      expect(v.googleReviewUrl).toBe(s.store.googleReviewUrl);
+      expect(s.store.googleReviewUrl).toMatch(/^https?:\/\//);
     }
   });
 
-  it('rating 4-5 with a store that has no URL gives null. Kills: undefined/placeholder URL invented', async () => {
+  it('any rating with a store that has no URL gives null. Kills: undefined/placeholder URL invented', async () => {
     const noUrl = await tableWithUrl(false);
     expect(noUrl, 'fixture must have at least one store-less (null googleReviewUrl) table').toBeGreaterThanOrEqual(0);
-    for (const rating of [4, 5]) {
+    for (const rating of [1, 2, 3, 4, 5]) {
       const { data, s } = await fresh(noUrl);
       expect(ok(await data.submitFeedback(s.sessionId, s.participantId, rating, '')).googleReviewUrl).toBeNull();
     }
@@ -602,5 +602,22 @@ describe('rule 8 - advanceOrderForDemo and subscribe', () => {
     data.subscribe(other.sessionId, () => void calls++);
     await data.advanceOrderForDemo(order.orderId);
     expect(calls).toBe(0);
+  });
+});
+
+describe('T-738 S4: refill cooldown carries the exact wait', () => {
+  it('a too-soon refill refuses with retryAfterMs = the real wait left, not rounded up to a minute [kills: sentence-only refusal, rounded wait]', async () => {
+    const clock = { t: 1_000_000 };
+    const data = createFixtureCustomerData({ now: () => clock.t, refillCooldownMs: 60_000 });
+    const s = ok(await data.joinByPin(T0.pin, 'dev-s4'));
+    const line = [{ itemId: 'r-rice', qty: 1 }];
+    ok(await data.placeOrder(s.sessionId, line, 'rq-1', 'refill'));
+    clock.t += 20_000;
+    const r = await data.placeOrder(s.sessionId, line, 'rq-2', 'refill');
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.reason).toBe('Your next refill can be asked in 1 min.');
+      expect(r.retryAfterMs).toBe(40_000);
+    }
   });
 });

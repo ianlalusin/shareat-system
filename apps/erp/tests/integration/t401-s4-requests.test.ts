@@ -86,12 +86,12 @@ describe('request -> duplicate shown -> submit (manager)', () => {
     expect(await reqs(w.c), 'nothing written before the manager has seen the match').toHaveLength(0);
   });
 
-  it('the page then draws the warning with the match and a "Send request anyway" button; without the warning there is no such button', async () => {
+  it('the page then draws the warning with the match and a "Send anyway" button; without the warning there is no such button', async () => {
     const w = await world('dup-page');
     const out = await run(ACTIONS, 'submitItemRequestAction', w.c.managerA, asked(w.c, { name: 'Samgyupsal Set' }));
     const withWarning = await render(PAGE, w.c.managerA, { flashFrom: out.url });
     expect(plainL(withWarning)).toContain('Samgyupsal Set');
-    expect(plainL(withWarning)).toContain('Send request anyway');
+    expect(plainL(withWarning)).toContain('Send anyway');
     const token = confirmToken(withWarning);
     expect(token, 'a per-name token, never the bare "1"').not.toBe('1');
     expect(token.length).toBeGreaterThanOrEqual(8);
@@ -99,7 +99,7 @@ describe('request -> duplicate shown -> submit (manager)', () => {
     const other = await run(ACTIONS, 'submitItemRequestAction', w.c.managerA, asked(w.c, { name: 'Pork Belly Set' }));
     expect(confirmToken(await render(PAGE, w.c.managerA, { flashFrom: other.url })), 'a different name carries a different token').not.toBe(token);
     const plainPage = await render(PAGE, w.c.managerA, {});
-    expect(plainL(plainPage)).not.toContain('Send request anyway');
+    expect(plainL(plainPage)).not.toContain('Send anyway');
   });
 
   it('step 2: the same form with confirmed=1 creates the open request for that manager and store ("Request sent."); name, type, category hint and note are kept', async () => {

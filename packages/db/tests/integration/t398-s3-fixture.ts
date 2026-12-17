@@ -25,6 +25,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 export type Q = postgres.Sql | postgres.TransactionSql;
 
@@ -217,7 +218,7 @@ export async function isNullable(q: Q, table: string, col: string): Promise<bool
 }
 
 export async function insertOrg(q: Q, hint: string): Promise<string> {
-  const code = `t398s3-${hint}-${Date.now()}-${++counter}`;
+  const code = `t398s3-${hint}-${uniqueStamp()}-${++counter}`;
   const [o] = await q<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
   return o!.id;
 }

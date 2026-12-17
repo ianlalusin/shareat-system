@@ -9,6 +9,7 @@ import {
   type ItemKind,
   type ItemRequestRow,
   type ItemRow,
+  type Paged,
   type PriceObservation,
   type PriceMonth,
   type RetireReadout,
@@ -19,6 +20,7 @@ import {
 import { type Actor, can } from '@shareat/auth';
 import { priceToStores, suggestItemCode, type ItemCodeSuggestion, type PriceToStores } from '@shareat/domain';
 import { listStores, withOrgPrincipal } from '../expenses/lib';
+import { findExactItem } from './scan';
 
 export { peso } from '../../lib/format';
 export { withOrgPrincipal };
@@ -65,6 +67,20 @@ export async function listItems(orgId: string, includeInactive = true, kind?: It
   return withOrgPrincipal(orgId, (tx) => itemsRepo.listItems(tx, orgId, { includeInactive, ...(kind ? { kind } : {}), ...(stockedOnly ? { stockedOnly } : {}) }));
 }
 
+/** T-737 S1: one page of the catalogue, filtered and searched in the database (name, code, barcode; kind; expense category). */
+export async function listItemsPage(
+  orgId: string,
+  filter: { kind?: ItemKind; categoryId?: string; q?: string; page?: number },
+): Promise<Paged<ItemRow>> {
+  return withOrgPrincipal(orgId, (tx) => itemsRepo.listItemsPage(tx, orgId, { includeInactive: true, ...filter }));
+}
+
+/** T-728 S3 / T-737: the one item whose barcode or code equals what a scanner typed (any kind, any status), or undefined. */
+export async function lookupExactItem(orgId: string, q: string): Promise<ItemRow | undefined> {
+  const hits = await withOrgPrincipal(orgId, (tx) => itemsRepo.listItemsByCodeOrBarcode(tx, orgId, q));
+  return findExactItem(hits, q);
+}
+
 export { parseKindFilter } from './family';
 export { findExactItem } from './scan'; // T-728 S3
 
@@ -79,14 +95,6 @@ export async function itemKindCounts(orgId: string, includeInactive = true): Pro
 /** T-443 R2. The pairs a super-admin said are different items (for the collapsed list with Undo). */
 export async function dismissedPairs(orgId: string): Promise<DismissalRow[]> {
   return withOrgPrincipal(orgId, (tx) => itemsRepo.listDismissals(tx, orgId));
-}
-
-/** T-443 R1. Top-level, live (not merged) items: what a "Variation of" select offers. */
-export async function variationParentOptions(orgId: string): Promise<Pick<ItemRow, 'id' | 'name' | 'code' | 'kind' | 'status'>[]> {
-  const rows = await listItems(orgId, true);
-  return rows
-    .filter((i) => i.variantOfItemId === null && i.status !== 'merged' && i.kind !== 'service') // T-502 A6: a service is never a variation parent
-    .map((i) => ({ id: i.id, name: i.name, code: i.code, kind: i.kind, status: i.status }));
 }
 
 /** T-443 R1. The variations of one item (any status), for its page. */

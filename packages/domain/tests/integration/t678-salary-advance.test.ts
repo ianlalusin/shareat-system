@@ -40,10 +40,11 @@ import {
   voidSalaryAdvance,
 } from '@shareat/domain';
 import { RefusalError } from '../../src/shared/refusal';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 8 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const actor = (orgId: string, personId: string): Actor => ({ personId, orgId });
 const TODAY = toBusinessDate();
 const MONTH_START = `${TODAY.slice(0, 8)}01`;

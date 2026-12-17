@@ -441,7 +441,7 @@ async function followHeads(tx: Tx, actor: Actor, ctx: { storeId: string; pairing
       if (extraUnit === null) throw refuse('pos: no extra-head amount', 'There is no price for extra heads here yet.');
     }
   }
-  const mk = (from: (typeof pkg)[number], qty: number, unit: Money, name: string, id?: string, place?: { addedAtDevice: Date; addedAt: Date }): posV2Repo.NewSessionLine => ({
+  const mk = (from: (typeof pkg)[number], qty: number, unit: Money, name: string, id?: string, place?: { id: string; addedAtDevice: Date }): posV2Repo.NewSessionLine => ({
     id: id ?? randomUUID(),
     orgId: actor.orgId,
     storeId: ctx.storeId,
@@ -460,7 +460,7 @@ async function followHeads(tx: Tx, actor: Actor, ctx: { storeId: string; pairing
     addedBy: actor.personId,
     addedOnPairingId: ctx.pairingId,
     addedAtDevice: place?.addedAtDevice ?? at,
-    ...(place ? { addedAt: place.addedAt } : {}),
+    ...(place ? { addedAtFromLineId: place.id } : {}), // exact, in SQL: a Date would cut the microseconds
   });
   const extraName = bundle ? `${bundle.name} - extra head` : '';
   const extraLine = (from: (typeof pkg)[number], qty: number): posV2Repo.NewSessionLine => ({

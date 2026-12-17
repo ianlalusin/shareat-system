@@ -15,7 +15,7 @@
  *
  * The transactions, the v1 lister, the kinds and the repo are PORTS (`ReplayPorts`) so the state machine is proved with in-memory fakes; `livePorts` wires the real ones.
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { authorize, type Actor } from '@shareat/auth';
 import { auditLogRepo, canonicalJson, posV1Repo, v1ReplayRepo, withOrgPrincipal, type Tx } from '@shareat/db';
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
@@ -25,7 +25,7 @@ import { refuse, RefusalError } from '../shared/refusal';
 import { ensureReplayActor } from './actor';
 import { CHANGED_IN_V1 } from './constants';
 import { REPLAY_KINDS } from './kinds';
-import { emptyCounts, type ReplayContext, type ReplayCounts, type ReplayKind, type ReplayStore, type V1Doc, type V1Lister } from './types';
+import { emptyCounts, isOrgKind, type AnyReplayKind, type OrgReplayKind, type ReplayContext, type ReplayCounts, type ReplayKind, type ReplayStore, type V1Doc, type V1Lister } from './types';
 
 /** The widest range one command may cover: a replay reads v1 and POS once per day per store. */
 export const MAX_REPLAY_DAYS = 92;
@@ -46,7 +46,7 @@ export interface ReplayPorts {
   /** One org-level audit row for a wipe, by the operator. */
   auditWipe(tx: Tx, orgId: string, operatorId: string, runId: string, detail: Record<string, unknown>): Promise<void>;
   lister: V1Lister;
-  kinds: Readonly<Record<string, ReplayKind>>;
+  kinds: Readonly<Record<string, AnyReplayKind>>;
   ctx: ReplayContext;
 }
 
@@ -115,7 +115,7 @@ class RollBack extends Error {
   }
 }
 
-function validate(input: ReplayInput, kinds: Readonly<Record<string, ReplayKind>>): ReplayKind[] {
+function validate(input: ReplayInput, kinds: Readonly<Record<string, AnyReplayKind>>): AnyReplayKind[] {
   for (const d of [input.from, input.to]) {
     try {
       parseBusinessDate(d);
@@ -125,7 +125,7 @@ function validate(input: ReplayInput, kinds: Readonly<Record<string, ReplayKind>
   }
   if (input.from.localeCompare(input.to) > 0) throw refuse('replay: from is after to', 'The first day is after the last day.');
   if (input.kinds.length === 0) throw refuse('replay: no kinds', 'Pick at least one kind of record to replay.');
-  const out: ReplayKind[] = [];
+  const out: AnyReplayKind[] = [];
   for (const name of input.kinds) {
     const k = kinds[name];
     if (!k) throw refuse(`replay: unknown kind ${JSON.stringify(name)}`, `"${name}" is not a kind this replay knows.`);
@@ -167,6 +167,11 @@ export async function replayRun(input: ReplayInput, ports: ReplayPorts): Promise
 
   const counts = emptyCounts();
   for (const kind of kinds) {
+    // T-734 S5: an org-wide kind (loyalty) runs ONCE: no store, no date range, no "Last day on v1".
+    if (isOrgKind(kind)) {
+      await runOrgKind(ports, begun.actor, begun.runId, kind, counts);
+      continue;
+    }
     for (const store of begun.stores) {
       const lastDay = begun.lastDays.get(store.storeId) ?? null;
       // Rule 6: only dates on or before the store's Last day on v1; a store whose last day is before the range has nothing to replay.
@@ -267,8 +272,20 @@ export async function wipeReplay(input: ReplayInput, ports: ReplayPorts): Promis
   const counts = emptyCounts();
   // Highest order first: a record is removed before what it depends on.
   for (const kind of [...kinds].sort((a, b) => b.order - a.order)) {
+    // T-734 ruling 14: an org-wide kind may refuse to be wiped at all (v2 holds records of its own). Asked once, before this kind removes anything.
+    if (isOrgKind(kind) && kind.wipeGuard) {
+      const guard = kind.wipeGuard;
+      const stop = await ports.inTx(orgId, (tx) => guard(tx, orgId));
+      if (stop) {
+        note(counts, `${kind.label}: ${stop}`);
+        continue;
+      }
+    }
+    // An org-wide kind's links carry no store and no date: the command's range does not select them.
     const links = await ports.inTx(orgId, (tx) =>
-      ports.repo.listLinks(tx, orgId, { kinds: [kind.kind], ...(input.storeIds ? { storeIds: input.storeIds } : {}), from: input.from, to: input.to }),
+      isOrgKind(kind)
+        ? ports.repo.listLinks(tx, orgId, { kinds: [kind.kind] })
+        : ports.repo.listLinks(tx, orgId, { kinds: [kind.kind], ...(input.storeIds ? { storeIds: input.storeIds } : {}), from: input.from, to: input.to }),
     );
     for (const link of links) {
       counts.seen += 1;
@@ -296,7 +313,7 @@ export async function wipeReplay(input: ReplayInput, ports: ReplayPorts): Promis
   return { runId: begun.runId, status, counts };
 }
 
-async function wipeOne(ports: ReplayPorts, actor: Actor, runId: string, kind: ReplayKind, link: V1ReplayLinkRow, counts: ReplayCounts): Promise<void> {
+async function wipeOne(ports: ReplayPorts, actor: Actor, runId: string, kind: AnyReplayKind, link: V1ReplayLinkRow, counts: ReplayCounts): Promise<void> {
   const { orgId } = actor;
   if (link.state === 'refused') {
     // Nothing was made for a refused record: its link is simply forgotten, so the next replay judges it afresh.
@@ -317,4 +334,94 @@ async function wipeOne(ports: ReplayPorts, actor: Actor, runId: string, kind: Re
     if (e instanceof RefusalError) throw new RollBack(`${link.v1Path} was kept: ${e.userMessage}`);
     throw e;
   }
+}
+
+/** T-734 S5: the whole of an org-wide kind in one run: list, judge each record, then the kind's settle step. */
+async function runOrgKind(ports: ReplayPorts, actor: Actor, runId: string, kind: OrgReplayKind, counts: ReplayCounts): Promise<void> {
+  let docs: V1Doc[];
+  try {
+    docs = await kind.listOrg(ports.ctx, actor.orgId);
+  } catch (e) {
+    note(counts, `${kind.label}: ${sentenceOf(e)}`);
+    return;
+  }
+  for (const doc of docs) {
+    counts.seen += 1;
+    try {
+      await judgeOrg(ports, actor, runId, kind, doc, counts);
+    } catch (e) {
+      logger.warn({ path: doc.path, err: e instanceof Error ? e.message : String(e) }, 'replay: a loyalty record stopped on an error');
+      note(counts, `${doc.path}: ${sentenceOf(e)}`);
+    }
+  }
+  if (kind.settle) {
+    try {
+      const out = await kind.settle({ orgId: actor.orgId, actor, ctx: ports.ctx, inTx: (fn) => ports.inTx(actor.orgId, fn) });
+      if (out.notes.length > 0) logger.info({ kind: kind.kind, notes: out.notes }, 'replay: a settle step changed balances');
+    } catch (e) {
+      note(counts, `${kind.label}: ${sentenceOf(e)}`);
+    }
+  }
+}
+
+/** The org-wide twin of `judge`: no store, no date; the link id is chosen first so the rows a kind makes carry it; a changed document of a MUTABLE kind is updated, not red (ruling 13). */
+async function judgeOrg(ports: ReplayPorts, actor: Actor, runId: string, kind: OrgReplayKind, doc: V1Doc, counts: ReplayCounts): Promise<void> {
+  const { orgId } = actor;
+  const hash = v1ContentHash(doc.data);
+  const facts = { runId, storeId: null, businessDate: null, v1Hash: hash, v1Amount: kind.v1Amount(doc), v1Checks: null };
+  const existing = await ports.inTx(orgId, (tx) => ports.repo.getLink(tx, orgId, kind.kind, doc.path));
+
+  if (existing?.state === 'landed') {
+    const changed = existing.v1Hash !== hash;
+    if (!changed) {
+      if (existing.reason === CHANGED_IN_V1) await ports.inTx(orgId, (tx) => ports.repo.setLinkReason(tx, orgId, existing.id, null));
+      counts.alreadyLanded += 1;
+      return;
+    }
+    if (kind.mutable && kind.update) {
+      let sentence: string | null = null;
+      try {
+        await ports.inTx(orgId, async (tx) => {
+          const out = await kind.update!(tx, actor, doc, existing, ports.ctx);
+          if (out !== 'updated') throw new RollBack(out.refused);
+          await ports.repo.rewriteLink(tx, orgId, existing.id, { ...facts, state: 'landed', v2Table: existing.v2Table, v2Id: existing.v2Id, reason: null });
+        });
+        counts.landed += 1;
+        return;
+      } catch (e) {
+        if (e instanceof RollBack) sentence = e.sentence;
+        else if (e instanceof RefusalError) sentence = e.userMessage;
+        else throw e;
+      }
+      // The change could not be applied: it is red on the match (the old v2 record stays), with the sentence in the log.
+      logger.warn({ path: doc.path, sentence }, 'replay: a changed loyalty record could not be updated');
+    }
+    if (existing.reason !== CHANGED_IN_V1) await ports.inTx(orgId, (tx) => ports.repo.setLinkReason(tx, orgId, existing.id, CHANGED_IN_V1));
+    counts.changedInV1 += 1;
+    return;
+  }
+
+  const linkId = existing?.id ?? randomUUID();
+  let refusal: string | null = null;
+  try {
+    await ports.inTx(orgId, async (tx) => {
+      const out = await kind.land(tx, actor, doc, ports.ctx, { linkId });
+      if ('refused' in out) throw new RollBack(out.refused);
+      const landed = { ...facts, state: 'landed' as const, v2Table: out.v2Table, v2Id: out.v2Id, reason: null };
+      if (existing) await ports.repo.rewriteLink(tx, orgId, existing.id, landed);
+      else await ports.repo.insertLink(tx, orgId, kind.kind, doc.path, { ...landed, id: linkId });
+    });
+    counts.landed += 1;
+    return;
+  } catch (e) {
+    if (e instanceof RollBack) refusal = e.sentence;
+    else if (e instanceof RefusalError) refusal = e.userMessage;
+    else throw e;
+  }
+  const refused = { ...facts, state: 'refused' as const, v2Table: null, v2Id: null, reason: refusal };
+  await ports.inTx(orgId, async (tx) => {
+    if (existing) await ports.repo.rewriteLink(tx, orgId, existing.id, refused);
+    else await ports.repo.insertLink(tx, orgId, kind.kind, doc.path, refused);
+  });
+  counts.refused += 1;
 }

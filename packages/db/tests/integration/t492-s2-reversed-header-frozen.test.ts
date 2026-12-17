@@ -13,6 +13,7 @@ import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
 import postgres from 'postgres';
 import { seedChartOfAccounts } from '../../seed/chart-of-accounts';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 
@@ -28,7 +29,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function fixture(hint: string, finalStatus: 'posted' | 'reversed') {
   const code = uid(`t492s2-${hint}`);

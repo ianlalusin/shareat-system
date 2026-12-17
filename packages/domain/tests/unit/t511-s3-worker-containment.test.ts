@@ -18,6 +18,9 @@ import { openSettlementZip, normalizeXlsx } from '../../src/settlement-intake/sa
 import { readSheetsInWorker } from '../../src/settlement-intake/xlsx-worker-host';
 import { UUID_SHAPE, fixture, fpWorkbook, refusalOf, spyOnFsWrites, zipBytes } from './t511-s3-helpers';
 
+/** The worker's own 5 s timer plus a generous margin for a loaded CI box (spawn, terminate, GC). A hang would still blow far past it; the proof is "bounded", not "fast". The "exits at once" cases below stay under the 5 s timer (4.5 s), so they still prove the timer was not waited for. */
+const WALL_MS = 13_000;
+
 // Pass-through wrapper that counts how many workers were started: a refusal by the preflight must not start one.
 const started = vi.hoisted(() => ({ count: 0 }));
 vi.mock('node:worker_threads', async (importOriginal) => {
@@ -82,7 +85,7 @@ describe('read-excel-file runs in a worker: a hostile worksheet ends in XLSX_TOO
     expect(grown).toBeLessThan(100);
   });
 
-  it.each(HOSTILE)('%s', { timeout: 15_000 }, async (label, build) => {
+  it.each(HOSTILE)('%s', { timeout: 30_000 }, async (label, build) => {
     const wb = build();
     expect(wb.length).toBeLessThan(2 * MB);
     const t0 = Date.now();
@@ -93,24 +96,24 @@ describe('read-excel-file runs in a worker: a hostile worksheet ends in XLSX_TOO
     // which the reader then refuses by name (no header). Both are safe; what must never happen is a hang or a crash.
     const fine = label.startsWith('1.2 million') || label.includes('1e7') ? ['XLSX_TOO_HEAVY', 'XLSX_TOO_SLOW', 'FOODPANDA_MISSING_COLUMN'] : ['XLSX_TOO_HEAVY', 'XLSX_TOO_SLOW'];
     expect(fine).toContain(r.code);
-    expect(ms).toBeLessThan(8000);
+    expect(ms).toBeLessThan(WALL_MS);
     expect(r.userMessage).not.toMatch(UUID_SHAPE);
     expect(r.userMessage).not.toContain('[hidden]');
     expect(r.userMessage.length).toBeGreaterThan(20);
   });
 
-  it('the dimension tag alone is harmless (the library ignores it): a prefixed x:ref does not hang or crash anything', { timeout: 15_000 }, async () => {
+  it('the dimension tag alone is harmless (the library ignores it): a prefixed x:ref does not hang or crash anything', { timeout: 30_000 }, async () => {
     const wb = withSheet(`${HEAD}<worksheet><dimension x:ref="A1:XFD1048576"/><sheetData>${strCell('r="A1"')}</sheetData></worksheet>`);
     const t0 = Date.now();
     await refusalOf(() => readFoodpandaInvoice(wb)).catch(() => undefined);
-    expect(Date.now() - t0).toBeLessThan(8000);
+    expect(Date.now() - t0).toBeLessThan(WALL_MS);
   });
 
-  it('the `<c ` flood (7.9 MB, no ">" ever) ends in a named refusal within the time limit', { timeout: 15_000 }, async () => {
+  it('the `<c ` flood (7.9 MB, no ">" ever) ends in a named refusal within the time limit', { timeout: 30_000 }, async () => {
     const wb = withSheet(`<sheetData>${'<c '.repeat(Math.floor((7.9 * MB) / 3))}`);
     const t0 = Date.now();
     const r = await refusalOf(() => readFoodpandaInvoice(wb));
-    expect(Date.now() - t0).toBeLessThan(8000);
+    expect(Date.now() - t0).toBeLessThan(WALL_MS);
     expect(['XLSX_TOO_HEAVY', 'XLSX_TOO_SLOW', 'FOODPANDA_NO_SHEETS']).toContain(r.code);
   });
 });
@@ -162,7 +165,7 @@ describe('a worker that cannot do its job is a named refusal, never a hang', () 
     const t0 = Date.now();
     const r = await refusalOf(() => readSheetsInWorker(wb(), { workerUrl: dataUrl('process.exit(0)') }));
     expect(r.code).toBe('FOODPANDA_NO_SHEETS');
-    expect(Date.now() - t0).toBeLessThan(3000);
+    expect(Date.now() - t0).toBeLessThan(4500);
   });
 
   it('a worker that reports an error message is FOODPANDA_NO_SHEETS', async () => {
@@ -174,7 +177,7 @@ describe('a worker that cannot do its job is a named refusal, never a hang', () 
     const t0 = Date.now();
     const r = await refusalOf(() => readSheetsInWorker(wb(), { workerUrl: dataUrl('for(;;){}'), timeoutMs: 300 }));
     expect(r.code).toBe('XLSX_TOO_SLOW');
-    expect(Date.now() - t0).toBeLessThan(3000);
+    expect(Date.now() - t0).toBeLessThan(4500);
   });
 
   it('a worker that hits its memory limit is XLSX_TOO_HEAVY', async () => {

@@ -27,6 +27,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from 'dotenv';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 
@@ -131,7 +132,7 @@ async function applyThroughTag(sql: ReturnType<typeof postgres>, targetTag: stri
 }
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 /** `@shareat/db`'s `APP_ROLE` — an ordinary, FORCE-RLS-filterable role, deliberately never `doadmin`
  *  (the one role 0166's own header names as exempt). Not imported from `@shareat/db` to keep this

@@ -43,10 +43,11 @@ import { withOrgPrincipal as dbWithOrgPrincipal } from '@shareat/db';
 import { withOrgPrincipal, recordingRefusalsFor } from '../../src/app/expenses/lib';
 import { seedChartOfAccounts } from '../../../../packages/db/seed/chart-of-accounts';
 import { testItemCode } from '../../../../packages/domain/tests/integration/_fixtures/item-code';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 /** Minimal fixture: an org/store/person, plus the employment + session rows §B7.1(b)'s
  *  `attendance_adjustments` insert needs for its own NOT NULL foreign keys. */

@@ -63,8 +63,8 @@ export function SalesLookForm({ choices, selected, from, to }: { choices: Franch
           </Field>
         </FormGrid>
         <Notice name={name} />
-        <Button type="submit" disabled={pending}>
-          Look at sales
+        <Button icon={null} type="submit" disabled={pending}>
+          View sales
         </Button>
       </form>
       {result}
@@ -85,8 +85,8 @@ export function StockLookForm({ choices, selected }: { choices: FranchiseeChoice
           </Field>
         </FormGrid>
         <Notice name={name} />
-        <Button type="submit" disabled={pending}>
-          Look at stock
+        <Button icon={null} type="submit" disabled={pending}>
+          View stock
         </Button>
       </form>
       {result}

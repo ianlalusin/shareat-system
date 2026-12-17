@@ -11,6 +11,7 @@ import { receiveDelivery } from '../../src/deliveries/receive';
 import { quantity } from '../../src/stock/quantity';
 import { testItemCode } from './_fixtures/item-code';
 import { api, asOrg, buyer, dispatch, fixture, freezeClock, payNow, sayOf, thawClock, uid, type Fx } from './_fixtures/t433-b2b';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * T-398 S5c (TESTER) - the SELLER side of the Padre Garcia (inter-entity) sale.
@@ -381,7 +382,7 @@ describe('E25 the booklet number rides the shipment', () => {
   it('an order with a bir_invoice_no -> the shipment carries it; without -> NULL (mutant: never copy it)', async () => {
     const w = await world('e25');
     const customerId = await pgCustomer(w);
-    const withNo = await makeOrder(w.f, customerId, { birInvoiceNo: `BIR-${Date.now()}` });
+    const withNo = await makeOrder(w.f, customerId, { birInvoiceNo: `BIR-${uniqueStamp()}` });
     const withoutNo = await makeOrder(w.f, customerId);
     const [stored] = await sql<{ b: string }[]>`select bir_invoice_no as b from trade_orders where id = ${withNo.orderId}`;
     await dispatch(w.f, w.f.manager, withNo.orderId);
@@ -396,12 +397,12 @@ describe('E25 the booklet number rides the shipment', () => {
     const order = await makeOrder(w.f, customerId);
     await dispatch(w.f, w.f.manager, order.orderId);
     expect((await shipOf(w.f, order.orderId))!.birInvoiceNo).toBeNull();
-    const n1 = `BIR-${Date.now()}-1`;
+    const n1 = `BIR-${uniqueStamp()}-1`;
     await asOrg(w.f.orgId, (tx) => api.setBirInvoiceNo(tx, w.f.manager, { orderId: order.orderId, value: n1 }));
     const ship = (await shipOf(w.f, order.orderId))!;
     expect(ship.birInvoiceNo).toBe(n1);
     await pgReceivesAll(w, ship.id);
-    const n2 = `BIR-${Date.now()}-2`;
+    const n2 = `BIR-${uniqueStamp()}-2`;
     await asOrg(w.f.orgId, (tx) => api.setBirInvoiceNo(tx, w.f.manager, { orderId: order.orderId, value: n2 }));
     const after = (await shipOf(w.f, order.orderId))!;
     expect(after.birInvoiceNo).toBe(n2);
@@ -674,7 +675,7 @@ describe('S5c audit', () => {
   it('V2. voiding a dispatched Padre Garcia order that carried a booklet number frees it on the note too: the void shipment bir_invoice_no is NULL', async () => {
     const w = await world('v2');
     const customerId = await pgCustomer(w);
-    const order = await makeOrder(w.f, customerId, { birInvoiceNo: `BIR-${Date.now()}` });
+    const order = await makeOrder(w.f, customerId, { birInvoiceNo: `BIR-${uniqueStamp()}` });
     await dispatch(w.f, w.f.manager, order.orderId);
     expect((await shipOf(w.f, order.orderId))!.birInvoiceNo).not.toBeNull();
     await asOrg(w.f.orgId, (tx) => voidTradeOrder(tx, w.f.manager, { orderId: order.orderId, reason: 'Wrong buyer.' }));

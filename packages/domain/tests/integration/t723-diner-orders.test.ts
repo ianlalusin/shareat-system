@@ -113,7 +113,10 @@ describe('T-723 sending a request (the phone)', () => {
     expect(request.lines).toEqual([{ itemId: f.menu.pork.itemId, variantId: f.menu.pork.variantId, optionValueIds: [], name: 'Pork belly', variantLabel: null, optionNames: [], qty: 1 }]);
     expect(await linesOf(t.sessionId)).toEqual([]);
     const [row] = await sql<{ lines: unknown }[]>`select lines from diner_order_requests where id = ${request.id}`;
-    expect(JSON.stringify(row!.lines)).not.toMatch(/price|amount|250/i);
+    // keys and values only: ids are random hex, so a bare '250' could match an id by chance
+    const stored = JSON.stringify(row!.lines);
+    expect(stored).not.toMatch(/"[^"]*(price|amount)[^"]*"\s*:/i);
+    expect(stored).not.toMatch(/:\s*"?250(\.0+)?"?[,}]/);
     expect(await stateVersionOf(f), 'the POS polls state_version: a new request bumps it').toBeGreaterThan(before);
   });
 
@@ -223,6 +226,8 @@ describe('T-723 refills: HARD for a diner, advisory for staff', () => {
     const e = await refused(send(s, { kind: 'refill', lines: [rice()] }));
     expect(e.userMessage).toMatch(/^Your next refill can be asked in \d+ min\.$/);
     expect(Number(/in (\d+) min/.exec(e.userMessage)![1])).toBeGreaterThanOrEqual(19);
+    expect((e as { retryAfterMs?: number }).retryAfterMs, 'T-738 S4: exact wait, about 20 min').toBeGreaterThan(19 * 60_000);
+    expect((e as { retryAfterMs?: number }).retryAfterMs).toBeLessThanOrEqual(20 * 60_000 + 2_000);
     // staff stay advisory: the same table, the same refill, no block
     const staff = await asOrg(f.orgId, (tx) => requestRefill(tx, f.kitchen, { storeId: f.storeId, pairingId: f.pairingId, sessionId: x.sessionId, lines: [{ lineId: uuid(), menuItemId: f.menu.refillRice.itemId, qty: 1, addedAtDevice: nowIso() }] }));
     expect(staff.wrote).toBe(true);
@@ -237,10 +242,14 @@ describe('T-723 refills: HARD for a diner, advisory for staff', () => {
     await sql`insert into table_session_lines (id, org_id, store_id, session_id, kind, menu_item_id, menu_item_variant_id, name, qty, unit_price, added_by, added_at_device)
               values (${refillId}, ${f.orgId}, ${f.storeId}, ${x.sessionId}, 'refill', ${f.menu.refillRice.itemId}, ${f.menu.refillRice.variantId}, 'Rice refill', 1, 0, ${f.counterId}, now() - interval '2 minutes')`;
     await setTimings(0, 10, 20);
-    expect((await refused(send(s, { kind: 'refill', lines: [rice()] }))).userMessage, 'in the kitchen for 2 of 10 minutes').toMatch(/in (7|8) min\./);
+    const kitchen = await refused(send(s, { kind: 'refill', lines: [rice()] }));
+    expect(kitchen.userMessage, 'in the kitchen for 2 of 10 minutes').toMatch(/in (7|8) min\./);
+    expect(Math.abs(((kitchen as { retryAfterMs?: number }).retryAfterMs ?? -1) - 8 * 60_000), 'T-738 S4: the real remaining wait, not rounded up, +-2 s').toBeLessThanOrEqual(2_000);
     await sql`update table_session_lines set served_qty = 1, served_at_device = now() - interval '20 seconds', kitchen_status = 'served' where id = ${refillId}`;
     await setTimings(60, 10, 20);
-    expect((await refused(send(s, { kind: 'refill', lines: [rice()] }))).userMessage, 'served 20 s ago, cooldown 60 s').toBe('Your next refill can be asked in 1 min.');
+    const cool = await refused(send(s, { kind: 'refill', lines: [rice()] }));
+    expect(cool.userMessage, 'served 20 s ago, cooldown 60 s').toBe('Your next refill can be asked in 1 min.');
+    expect(Math.abs(((cool as { retryAfterMs?: number }).retryAfterMs ?? -1) - 40_000), 'T-738 S4: 40 s left, not the rounded 60 s, +-2 s').toBeLessThanOrEqual(2_000);
     await setTimings(0, 10, 20);
     expect((await send(s, { kind: 'refill', lines: [rice()] })).request.status, 'cooldown 0 = no pacing').toBe('pending');
   });

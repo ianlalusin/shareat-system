@@ -250,6 +250,8 @@ export const salesDays = pgTable(
     refunds: numeric('refunds', { precision: 14, scale: 2 }).notNull().default('0'),
     /** T-628 (migration 0276): the reservation deposits the Z applied to bills (posts as Dr 2170, a tender of the sale). A day derived from POS receipts only. */
     depositsApplied: numeric('deposits_applied', { precision: 14, scale: 2 }).notNull().default('0'),
+    /** T-734 (migration 0337): loyalty rewards taken off the day's bills (the Z's sum of the receipts' loyalty_discount); routeSalesDay debits 4910 for it. Only on a source = 'pos_receipts' day. */
+    loyaltyDiscount: numeric('loyalty_discount', { precision: 14, scale: 2 }).notNull().default('0'),
 
     // ── Revenue: the POSTING split (which account), not the channel split ──────────────
     totalSales: numeric('total_sales', { precision: 14, scale: 2 }).notNull(),
@@ -370,6 +372,9 @@ export const salesDays = pgTable(
     check('sales_days_deposits_applied_check', sql`${t.depositsApplied} >= 0`),
     check('sales_days_deposits_applied_finite_check', sql`${t.depositsApplied} > '-Infinity'::numeric and ${t.depositsApplied} < 'Infinity'::numeric`),
     check('sales_days_deposits_only_on_pos_receipts_check', sql`${t.source} = 'pos_receipts' or ${t.depositsApplied} = 0`),
+    check('sales_days_loyalty_discount_check', sql`${t.loyaltyDiscount} >= 0`),
+    check('sales_days_loyalty_discount_finite_check', sql`${t.loyaltyDiscount} > '-Infinity'::numeric and ${t.loyaltyDiscount} < 'Infinity'::numeric`),
+    check('sales_days_loyalty_only_on_pos_receipts_check', sql`${t.source} = 'pos_receipts' or ${t.loyaltyDiscount} = 0`),
     index('sales_days_pos_v1_day_feed_id_idx').on(t.posV1DayFeedId),
     check('sales_days_total_sales_finite_check', sql`${t.totalSales} > '-Infinity'::numeric and ${t.totalSales} < 'Infinity'::numeric`),
     check('sales_days_unli_sales_finite_check', sql`${t.unliSales} > '-Infinity'::numeric and ${t.unliSales} < 'Infinity'::numeric`),

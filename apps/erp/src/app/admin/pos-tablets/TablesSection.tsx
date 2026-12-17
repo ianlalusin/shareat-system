@@ -86,7 +86,7 @@ export function TablesSection({
         {canManage && (
           <div className="flex flex-wrap items-center gap-2">
             {active.length > 0 && (
-              <FormModal trigger="Retire a table" triggerIcon={null} triggerVariant="secondary" title="Retire a table" size="sm">
+              <FormModal trigger="Retire" triggerLabel="Retire a table" triggerIcon={null} triggerVariant="secondary" title="Retire a table" size="sm">
                 <form action={retireTableAction} className="space-y-4 text-sm">
                   <input type="hidden" name="storeId" value={store.id} />
                   <label className="flex flex-col gap-1">

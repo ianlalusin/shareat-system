@@ -29,6 +29,7 @@ if (!isTestDatabaseUrl(url)) {
 }
 
 import { RULE_REGISTRY } from '../../src/business-rules/registry';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 3 });
 afterAll(async () => {
@@ -48,7 +49,7 @@ describe('T-512 seed - one row per existing org per key at 2000-01-01, equal to 
       .filter((s) => /insert\s+into\s+"?business_rule_values"?/i.test(s));
     expect(statements.length, 'the migration holds no INSERT INTO business_rule_values seed').toBeGreaterThanOrEqual(1);
 
-    const code = `t512seed-${Date.now()}`;
+    const code = `t512seed-${uniqueStamp()}`;
     const rollback = new Error('rollback');
     let rows: { key: string; value: string; effective_from: string; set_by: string | null; reason: string }[] = [];
     await sql

@@ -32,11 +32,12 @@ import {
   reverseEntry,
   reverseLoanEntry,
 } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function newOrg(hint: string) {
   const code = uid(`ln-${hint}`);
@@ -722,7 +723,7 @@ describe('T-593 audit follow-ups - carried interest and the payment replay', () 
     const f = await drawn('audit-store');
     const requestId = crypto.randomUUID();
     await payWith(f, requestId, '500.00', '2026-05-12');
-    const [other] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${f.orgId}, ${`other-${Date.now()}`}, 'Other store') returning id`;
+    const [other] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${f.orgId}, ${`other-${uniqueStamp()}`}, 'Other store') returning id`;
     await sql`insert into person_store_scope (person_id, store_id) values (${f.adminId}, ${other!.id})`;
     const [farSafe] = await sql<{ id: string }[]>`
       select id from money_accounts where store_id = ${other!.id} and instrument = 'cash' and custodian = 'office' and is_foundation

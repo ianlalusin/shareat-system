@@ -10,14 +10,19 @@ export interface LiveState<T> {
   error: string | null;
   loading: boolean;
 }
+export interface RefreshableLive<T> extends LiveState<T> {
+  /** Reads it again now (after the phone itself changed something, so it need not wait for the next push). */
+  refresh: () => void;
+}
 
 /** Loads something for the joined table and reloads it whenever the store pushes an order change. */
-export function useLive<T>(load: (data: CustomerData, sessionId: string) => Promise<Result<T>>, live = true): LiveState<T> {
+export function useLive<T>(load: (data: CustomerData, sessionId: string) => Promise<Result<T>>, live = true): RefreshableLive<T> {
   const data = useCustomerData();
   const { session } = useSession();
   const loadRef = useRef(load);
   loadRef.current = load;
   const [state, setState] = useState<LiveState<T>>({ value: null, error: null, loading: true });
+  const [tick, setTick] = useState(0);
   const sessionId = session?.sessionId ?? null;
 
   useEffect(() => {
@@ -35,7 +40,7 @@ export function useLive<T>(load: (data: CustomerData, sessionId: string) => Prom
       alive = false;
       off?.();
     };
-  }, [data, sessionId, live]);
+  }, [data, sessionId, live, tick]);
 
-  return state;
+  return { ...state, refresh: () => setTick((n) => n + 1) };
 }

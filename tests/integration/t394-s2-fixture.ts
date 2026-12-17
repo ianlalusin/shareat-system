@@ -178,7 +178,7 @@ export interface OrgFx {
 }
 
 let seq = 0;
-export const uid = (p: string): string => `${p}${Date.now().toString(36)}${++seq}`;
+export const uid = (p: string): string => `${p}${uniqueStamp36()}${++seq}`;
 
 export async function mkOrg(s: postgres.Sql, o: { periods?: boolean; personName?: string } = {}): Promise<OrgFx> {
   const code = uid('t394s2');
@@ -262,6 +262,7 @@ export async function step(s: postgres.Sql, fx: OrgFx, code: 'C2' | 'C5'): Promi
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { journalPath } from '../../scripts/lib/rehearsal/journal';
+import { uniqueStamp36 } from '../helpers/unique-id';
 
 export const minutesAgo = (m: number): string => new Date(Date.now() - m * 60_000).toISOString();
 

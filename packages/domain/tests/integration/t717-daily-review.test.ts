@@ -25,6 +25,7 @@ import { world, type World } from './_fixtures/t511-s4-world';
 import { asOrg } from './_fixtures/t511-s5-world';
 import { rawDayLine } from './_fixtures/t511-s6b-world';
 import { agree, chargeEntry } from './_fixtures/t519-agreements';
+import { uniqueStamp, uniqueStampDigits } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 8 });
 afterAll(async () => {
@@ -33,7 +34,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function today(): Promise<string> {
   return asOrg((await w()).orgId, (tx) => manilaToday(tx));
@@ -597,7 +598,7 @@ describe('rule 9 - daily_missing', () => {
     const worker = async (name: string, shiftDay: string, anomalies: string[]) => {
       const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${x.orgId}, ${name}) returning id`;
       const [emp] = await sql<{ id: string }[]>`
-        insert into employments (org_id, person_id, store_id, staff_code, started_on, employment_status, created_by) values (${x.orgId}, ${p!.id}, ${x.storeA}, ${`SE-${Date.now()}${++seq}`}, '2020-01-01', 'regular', ${x.admin.personId}) returning id`;
+        insert into employments (org_id, person_id, store_id, staff_code, started_on, employment_status, created_by) values (${x.orgId}, ${p!.id}, ${x.storeA}, ${`SE-${uniqueStampDigits()}${++seq}`}, '2020-01-01', 'regular', ${x.admin.personId}) returning id`;
       await sql`
         insert into attendance_days (org_id, store_id, person_id, employment_id, shift_day, attendance_config_id, anchor_mode, status, computed_minutes, is_half_day, pending_ot_minutes, night_diff_minutes, holiday_minutes, is_holiday, anomalies)
         values (${x.orgId}, ${x.storeA}, ${p!.id}, ${emp!.id}, ${shiftDay}, ${cfg!.id}, 'exact', 'open', 0, false, 0, 0, 0, false, ${anomalies})`;

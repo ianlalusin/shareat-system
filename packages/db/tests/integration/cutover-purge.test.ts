@@ -3,6 +3,7 @@ import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
 import postgres from 'postgres';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * DEF-079 — the cutover purge could never have run.
@@ -25,7 +26,7 @@ if (!isTestDatabaseUrl(url)) {
 
 const sql = postgres(url, { max: 2 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 /**
  * A posted entry, in its own org, left behind for the assertions to work against.

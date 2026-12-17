@@ -49,11 +49,9 @@ export default async function ArAgingPage({
   }
 
   const { report, customerNames } = await runReport(orgId, async (tx) => {
-    const [report, customers] = await Promise.all([
-      getArAgingReport(tx, { orgId, storeId, asOfDate }),
-      customersRepo.listCustomers(tx, orgId),
-    ]);
-    return { report, customerNames: new Map(customers.map((c) => [c.id, c.name])) };
+    // T-737 S4: name only the customers the report lists, never the whole customer table.
+    const report = await getArAgingReport(tx, { orgId, storeId, asOfDate });
+    return { report, customerNames: await customersRepo.customerNames(tx, orgId, report.rows.map((r) => r.customerId)) };
   });
 
   const rows: ArAgingTableRow[] = report.rows.map((r) => ({

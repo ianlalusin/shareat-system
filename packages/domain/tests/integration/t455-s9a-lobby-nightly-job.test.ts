@@ -32,6 +32,7 @@ process.env.DATABASE_URL = url;
 
 import { closeDb } from '@shareat/db';
 import { runLobbyNightlyJob } from '../../src/scheduler/lobby-nightly';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 4 });
 afterAll(async () => {
@@ -40,7 +41,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now().toString(36)}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp36()}-${++seq}`;
 let codeSeq = Math.floor(Math.random() * 4000);
 const nextCode = () => String(1000 + (codeSeq++ % 9000));
 

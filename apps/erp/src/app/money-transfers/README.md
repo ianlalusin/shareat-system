@@ -9,7 +9,7 @@ Parent blueprint: [up one directory](../README.md).
 ## Interface
 
 - Page route `/money-transfers`; dynamic route segments are supplied through App Router params.
-- [lib.ts](./lib.ts) — `AccountOption`, `listAccountBalances`, `listTransferableAccounts`, `SettlementPair`, `listSettlementPairs`, `listRecentTransfers`, `peso`, `listStores`, `withOrgPrincipal`, `StoreOption`, `CUSTODIAN_LABEL`, `INSTRUMENT_LABEL`.
+- [lib.ts](./lib.ts) — `AccountOption`, `listAccountBalances`, `listTransferableAccounts`, `SettlementPair`, `listSettlementPairs`, `listTransfersPage`, `peso`, `listStores`, `withOrgPrincipal`, `StoreOption`, `CUSTODIAN_LABEL`, `INSTRUMENT_LABEL`.
 - [RecordTransferForm.tsx](./RecordTransferForm.tsx) — `RecordTransferForm`.
 - [SettleBetweenStoresForm.tsx](./SettleBetweenStoresForm.tsx) — `SettlePairOption`, `SettleBetweenStoresForm`.
 - [actions.ts](./actions.ts) — `createMoneyTransferAction`, `settleBetweenStoresAction`, `voidMoneyTransferAction`.
@@ -28,7 +28,7 @@ Parent blueprint: [up one directory](../README.md).
 
 - Submitted forms invoke `createMoneyTransferAction`, `settleBetweenStoresAction`, `voidMoneyTransferAction`; these adapters perform the authorized workflow and return feedback/navigation.
 - Invokes `createMoneyTransferAction`, `settleBetweenStoresAction`, `createMoneyTransfer`, `settleBetweenStores`, `voidMoneyTransfer`, `recordApproval`, `voidMoneyTransferAction`; persistence or external operations belong to those called services.
-- Repository calls: `moneyAccountsRepo.listMoneyAccounts`, `moneyAccountsRepo.balanceOf`, `moneyTransfersRepo.interStorePositions`, `moneyTransfersRepo.listMoneyTransfers`, `moneyAccountsRepo.getById`. These execute through the surrounding transaction context.
+- Repository calls: `moneyAccountsRepo.listMoneyAccounts`, `moneyAccountsRepo.balanceOf`, `moneyTransfersRepo.interStorePositions`, `moneyTransfersRepo.listMoneyTransfersPage`, `moneyAccountsRepo.getById`. These execute through the surrounding transaction context.
 - Action/navigation helpers redirect responses and, where used, carry safe flash feedback or retained form values.
 
 ## Verification

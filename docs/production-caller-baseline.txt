@@ -21,6 +21,7 @@ checkValuesMatch
 childLogger
 closeAsLateReceipt
 closeYear
+codeHint
 confirmTradeOrder
 convertSpecimen
 countedVariances
@@ -54,6 +55,7 @@ isHeaderCode
 isStartDecisionMaterial
 jobResult
 listAdjustments
+listApPaymentsPage
 listAvailableCommissaries
 listCategoryLives
 listLiveForStore
@@ -99,6 +101,7 @@ remainingOf
 removeUsageLine
 replayQuarantinedEvent
 resetLobbyReadLimiterForTests
+resetSignUpLimiterForTests
 resetWrongTriesForTests
 resolveFingerprintMatchToken
 resolvePosTerminalLink

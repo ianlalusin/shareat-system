@@ -174,6 +174,7 @@ export * from './settlement-loan-statements';
 export * from './daily-reviews';
 export * from './diner-join';
 export * from './vouchers';
+export * from './loyalty';
 export * from './diner-banners';
 export * from './diner-feedback';
 export * from './diner-orders';
@@ -199,3 +200,4 @@ export * from './person-capability-blocks';
 
 // T-693 - a licensee company: the agreement, the dated rate and the monthly draft fee (migration 0316).
 export * from './licence';
+export * from './v1-drift';

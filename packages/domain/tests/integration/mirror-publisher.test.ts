@@ -30,10 +30,11 @@ import {
   type MirrorDocument,
   type MirrorDriver,
 } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {
@@ -283,7 +284,8 @@ describe('T-181 invariants 7 & 10 — failure, and emptiness', () => {
     const [failedRow] = await sql<{ attempts: number; last_error: string; published_at: Date | null }[]>`
       select attempts, last_error, published_at from mirror_outbox
       where org_id = ${f.orgId} and published_at is null order by id limit 1`;
-    expect(failedRow!.attempts).toBe(1);
+    // T-663 C1: 'unavailable' is a TEMPORARY fault: the reason is kept, the attempt is not counted.
+    expect(failedRow!.attempts).toBe(0);
     expect(failedRow!.last_error).toMatch(/unavailable/);
     expect(failedRow!.published_at).toBeNull();
   });

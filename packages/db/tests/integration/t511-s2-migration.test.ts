@@ -26,6 +26,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { CAPABILITIES } from '../../../auth/src/capabilities';
 import { APP_ROLE } from '../../src/rls/registry';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 const url = process.env.TEST_DATABASE_URL;
@@ -46,7 +47,7 @@ type PgErr = Error & { code?: string; constraint_name?: string };
 type Tx = postgres.TransactionSql;
 type Row = Record<string, string | number | boolean | Date | null>;
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now().toString(36)}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp36()}-${++seq}`;
 
 const CHECK = '23514';
 const UNIQUE = '23505';

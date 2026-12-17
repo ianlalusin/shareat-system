@@ -9,7 +9,7 @@ import { accessRepo, auditLogRepo, posV2Repo, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { readPosRules } from '../business-rules/pos-rules';
 import { refuse } from '../shared/refusal';
-import type { PriceDiscountInput, PriceLineInput, PriceSnapshot } from './price';
+import type { PriceDiscountInput, PriceLineInput, PriceLoyaltyInput, PriceSnapshot } from './price';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Business rules (BOSS ruling 6 Nov): percents travel as basis points (12% = 1200n); the day starts at an integer hour.
@@ -216,8 +216,9 @@ export const headsLocked = (session: { mode: string; headsServer: number | null 
 
 export const billedHeads = (headsCashier: number, headsServer: number | null): number => Math.max(headsCashier, headsServer ?? 0);
 
-export function snapshotOf(lines: readonly BillableLine[], vatRegistered: boolean, rules: Pick<PosRules, 'vatPercentBasisPoints' | 'scPwdPercentBasisPoints'>, charges: readonly { readonly id: string; readonly unitAmount: string; readonly qty: number }[] = []): PriceSnapshot {
+export function snapshotOf(lines: readonly BillableLine[], vatRegistered: boolean, rules: Pick<PosRules, 'vatPercentBasisPoints' | 'scPwdPercentBasisPoints'>, charges: readonly { readonly id: string; readonly unitAmount: string; readonly qty: number }[] = [], loyalty: readonly PriceLoyaltyInput[] = []): PriceSnapshot {
   return {
+    ...(loyalty.length > 0 ? { loyalty } : {}),
     charges: charges.map((c) => ({ chargeId: c.id, unitAmount: c.unitAmount, qty: c.qty })),
     vatRegistered,
     vatPercentBasisPoints: rules.vatPercentBasisPoints,

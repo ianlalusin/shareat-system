@@ -2,7 +2,10 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { listUsers } from './lib';
 import { ROLE_LABEL } from '@shareat/auth';
 import { Page } from '@/components/shell/Page';
-import { Banner, LinkRow, NumTd, RowLink, Table, Td, Th } from '@/components/ui';
+import { Banner, Input, LinkRow, NumTd, RowLink, Table, Td, Th } from '@/components/ui';
+import { FilterRow } from '@/components/FilterRow';
+import { ListPager } from '@/components/ListPager';
+import { listHref, readListParams } from '@/lib/list-params';
 
 export const metadata = { title: 'Users and roles — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -15,12 +18,15 @@ export const dynamic = 'force-dynamic';
  * shipped PIN issuance, a hired person can sign in and then do nothing at all. This page is the
  * only place that says so.
  */
-export default async function UsersPage() {
+export default async function UsersPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
   const { actor, refusal } = await requirePageAccess('/admin/users');
   // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
   if (refusal) return refusal;
-  const users = await listUsers(actor.orgId);
-  const roleless = users.filter((u) => u.role === null).length;
+  // T-737 S4: 50 people a page, name search in the database (a person has no date, so no range).
+  const lp = readListParams(await searchParams);
+  const paged = await listUsers(actor.orgId, { q: lp.q, page: lp.page });
+  const users = paged.rows;
+  const roleless = paged.rolelessTotal;
 
   return (
     <Page
@@ -38,6 +44,13 @@ export default async function UsersPage() {
         </Banner>
       )}
 
+      <FilterRow>
+        <label className="flex flex-col gap-2 text-sm">
+          <span className="text-muted">Search by name</span>
+          <Input name="q" defaultValue={lp.q} autoComplete="off" />
+        </label>
+      </FilterRow>
+
       <Table label="Users and roles" card={{ title: 'Name', subtitle: 'Role', keys: ['Stores', 'Extra grants'] }}>
         <thead>
           <tr>
@@ -52,7 +65,7 @@ export default async function UsersPage() {
           {users.length === 0 && (
             <tr>
               <Td colSpan={5} className="py-4 text-muted">
-                Nobody in this organisation yet. People are created by hiring them on{' '}
+                {lp.q ? 'Nobody matches that name.' : 'Nobody in this organisation yet.'} People are created by hiring them on{' '}
                 <a href="/staff" className="underline underline-offset-4">
                   Staff
                 </a>
@@ -86,6 +99,8 @@ export default async function UsersPage() {
           ))}
         </tbody>
       </Table>
+
+      <ListPager label="Users" page={paged.page} pageSize={paged.pageSize} total={paged.total} hrefFor={(p) => listHref('/admin/users', { q: lp.q }, p)} />
 
       <p className="text-xs text-neutral-500 dark:text-neutral-400">
         Only a super-admin can appoint an admin. Nobody can change their own role, and the

@@ -38,6 +38,7 @@ import postgres from 'postgres';
 import { closeDb, withOrgPrincipal } from '@shareat/db';
 import { listFindings } from '@shareat/domain';
 import { derivePeriods, payoutDateFor, type PayoutConfig, type PeriodConfig } from '../../src/payroll/periods';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 const url = process.env.TEST_DATABASE_URL;
@@ -48,7 +49,7 @@ if (!isTestDatabaseUrl(url)) {
 const sql = postgres(url, { max: 3 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const PERIOD = '2026-01';
 
 beforeEach(async () => {

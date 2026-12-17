@@ -127,10 +127,10 @@ export function SetupForm({ nextMonthStart }: { nextMonthStart: string }) {
         </FormGrid>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" name="intent" value="plan" variant="secondary" icon={null} disabled={pending}>
-            Show the plan
+            Show plan
           </Button>
-          <Button type="submit" name="intent" value="confirm" variant="primary" disabled={pending || !planned}>
-            Confirm and set up
+          <Button title="Confirm and set up" aria-label="Confirm and set up" type="submit" name="intent" value="confirm" variant="primary" disabled={pending || !planned}>
+            Confirm
           </Button>
         </div>
         {!planned && <p className="text-sm text-muted">Show the plan first. Nothing is written until you confirm it.</p>}

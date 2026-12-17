@@ -1686,6 +1686,10 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     class: 'purge',
     reason: 'T-717: a nightly digest of what the stores recorded on one day. It is derived from the books and holds nothing the cutover must carry; the pilot days it describes are purged, so it goes too and the job rebuilds the new days.',
   },
+  v1_drift: {
+    class: 'purge',
+    reason: 'T-735: the nightly list of v1 records added, edited or deleted since the replay copied them. It is derived from v1 and the replay links and holds nothing the cutover must carry; the replayed days it describes are purged, so it goes too and the check rebuilds the new ones.',
+  },
   settlement_other_lines: {
     class: 'purge',
     reason: 'Child of settlement_uploads and settlement_day_lines (adjustments and charges read from a statement); purges with them.',
@@ -1770,6 +1774,42 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
   vouchers: {
     class: 'purge',
     reason: 'T-729: the codes of the pilot vouchers and where each was used. Born in v2; purged with the pilot sessions and receipts they point at.',
+  },
+  loyalty_members: {
+    class: 'keep',
+    reason: 'T-734 ruling 17: loyalty members are real data in the live v2 (replayed after the 1 Jan clean start), so they are kept; only the replay\'s own wipe removes them before the switch.',
+  },
+  loyalty_member_logins: {
+    class: 'keep',
+    reason: 'T-734 ruling 17: the sign-in secrets of the kept members; kept with them.',
+  },
+  loyalty_login_attempts: {
+    class: 'keep',
+    reason: 'T-734: failed sign-in counters (hashed keys); small and harmless, kept with the members so a lockout survives the cutover.',
+  },
+  loyalty_rewards: {
+    class: 'keep',
+    reason: 'T-734 ruling 17: the reward catalogue is configuration owned by the business and replayed from v1; kept.',
+  },
+  loyalty_reward_stores: {
+    class: 'keep',
+    reason: 'T-734 ruling 17: which stores offer a reward; configuration, kept with the catalogue.',
+  },
+  loyalty_store_switches: {
+    class: 'keep',
+    reason: 'T-734: the per-store loyalty on/off is configuration; kept.',
+  },
+  loyalty_redemptions: {
+    class: 'keep',
+    reason: 'T-734 ruling 17: reward codes and what they cost are part of the kept points history; no foreign key to sessions or receipts, so the cutover purge of those does not touch them.',
+  },
+  loyalty_ledger: {
+    class: 'keep',
+    reason: 'T-734 ruling 17: the points ledger is the members\' balance; losing it loses their points. Kept.',
+  },
+  loyalty_session_links: {
+    class: 'keep',
+    reason: 'T-734: a card linked to a table session; no foreign key to the session (purged at cutover), kept so a ledger row can be explained.',
   },
   diner_order_requests: {
     class: 'purge',
@@ -1933,6 +1973,8 @@ export const PURGE_ORDER_HINT: readonly string[] = [
   'finding_acknowledgements',
   // T-717: a digest cites nothing but its organisation.
   'daily_reviews',
+  // T-735: a finding cites only its organisation, a store and a person, all kept.
+  'v1_drift',
   // T-215. ⚠️ Self-referencing (`reissued_from_id`), so a reissued row points at its parent and
   // the whole table has to go in one DELETE rather than in FK order — listed early for that
   // reason, and because nothing else references it at all.

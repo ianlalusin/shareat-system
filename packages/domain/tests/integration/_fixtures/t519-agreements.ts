@@ -3,6 +3,7 @@ import type postgres from 'postgres';
 import { transaction, APP_ROLE, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { recordDeductionAgreement } from '@shareat/domain';
+import { uniqueStamp } from '../../../../../tests/helpers/unique-id';
 
 /**
  * T-519 - test-only fixture. Since T-519 payroll, 13th month and separation recover a staff charge ONLY under a signed agreement, so a test that
@@ -10,7 +11,7 @@ import { recordDeductionAgreement } from '@shareat/domain';
  * itself, recorded through the domain function by a payroll user who is not the charged person.
  */
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 export async function asOrgT519<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

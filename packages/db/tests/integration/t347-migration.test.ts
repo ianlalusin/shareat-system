@@ -28,6 +28,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 
@@ -68,7 +69,7 @@ function scratchUrl(name: string): string {
 }
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 describe('T-347 M1 — migration 0164 adds the pending_valuation branch to fixed_assets_disposal_pair_check', () => {
   const dbName = `shareat_scratch_0164_disposal_pair_${Date.now()}`;

@@ -17,7 +17,7 @@ export function TillsSection({ store, tills, returnTo }: { store: { id: string; 
     <section data-tills className="space-y-4 rounded-lg border border-surface-border p-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="font-medium">Cash registers</h2>
-        <FormModal trigger="+ Add cash register" title="Add a cash register" size="md">
+        <FormModal trigger="+ Add register" triggerLabel="Add register (a new cash register)" title="Add a cash register" size="md">
           <CheckedForm rules={POS_TILL_ADD_RULES} action={createTillAction} className="space-y-4 text-sm">
             <input type="hidden" name="storeId" value={store.id} />
             <input type="hidden" name="returnTo" value={returnTo} />
@@ -27,8 +27,8 @@ export function TillsSection({ store, tills, returnTo }: { store: { id: string; 
               </Field>
             </FormGrid>
             <DialogActions>
-              <SubmitButton variant="primary">
-                Add cash register
+              <SubmitButton title="Add register (a new cash register)" aria-label="Add register (a new cash register)" variant="primary">
+                Add register
               </SubmitButton>
             </DialogActions>
           </CheckedForm>

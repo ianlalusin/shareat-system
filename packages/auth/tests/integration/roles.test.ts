@@ -55,6 +55,7 @@ import {
   type Capability,
   type Role,
 } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 
@@ -69,7 +70,7 @@ async function asPerson<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T
 }
 
 let seq = 0;
-const uid = (prefix: string) => `${prefix}-${Date.now()}-${++seq}`;
+const uid = (prefix: string) => `${prefix}-${uniqueStamp()}-${++seq}`;
 
 async function insertOrg(hint: string): Promise<string> {
   const code = uid(`roles-${hint}`);

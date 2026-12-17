@@ -24,6 +24,9 @@ export interface FixtureCustomerData extends CustomerData {
   cancelOrderForDemo(orderId: string): Promise<void>;
 }
 
+/** A made-up promo picture (an inline drawing, no file, no network) so the menu's closable banner can be seen in the sample. Off unless the app asks for it. */
+const SAMPLE_BANNER = `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="120"><rect width="600" height="120" fill="gold"/><text x="24" y="56" font-family="sans-serif" font-size="30" font-weight="700" fill="rgb(43,38,32)">Free iced tea pitcher</text><text x="24" y="92" font-family="sans-serif" font-size="22" fill="rgb(43,38,32)">With any 2 add-ons today (sample)</text></svg>')}`;
+
 const NOT_FOUND_PIN = 'That PIN did not match a table. Please check the 6 digits on your table.';
 const BAD_PIN = 'A table PIN is 6 digits.';
 const LOCKED_PIN = 'Too many wrong tries on this phone. Please wait a few minutes, or scan the table QR code instead.';
@@ -56,8 +59,10 @@ interface Throttle {
   lockedUntil: number;
 }
 
-export function createFixtureCustomerData(options?: { now?: () => number }): FixtureCustomerData {
+export function createFixtureCustomerData(options?: { now?: () => number; refillCooldownMs?: number; sampleBanner?: boolean }): FixtureCustomerData {
   const now = options?.now ?? (() => Date.now());
+  const refillCooldownMs = options?.refillCooldownMs ?? 0; // 0 = no pacing (the default); the app turns it on so the countdown shows in the sample
+  const lastRefillAt = new Map<string, number>(); // sessionId -> when its last refill request was sent
 
   const sessions = new Map<string, Session>();
   const sessionByTable = new Map<DemoTable, Session>();
@@ -119,6 +124,7 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
     lines: o.lines.map((l) => ({ itemId: l.itemId, qty: l.qty })),
     status: o.status,
     placedAt: o.placedAt,
+    ...(o.kind === 'refill' ? { kind: 'refill' as const } : {}),
   });
 
   /** A lock that has run out starts a fresh count. */
@@ -164,7 +170,7 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
     // T-727: the demo has no promo banner; the real one comes from the store's Customer app settings in the ERP.
     async getBanners(sessionId) {
       if (!sessions.has(sessionId)) return fail(NO_SESSION);
-      return succeed([]);
+      return succeed(options?.sampleBanner ? [{ id: 'sample-banner', imageUrl: SAMPLE_BANNER, clickBehavior: 'close' as const, linkUrl: null }] : []);
     },
 
     async getMenu(sessionId) {
@@ -177,7 +183,7 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
       return succeed('fixture');
     },
 
-    async placeOrder(sessionId, lines, clientRequestId) { // the sample app ignores the kind (add-ons and refills are one order here)
+    async placeOrder(sessionId, lines, clientRequestId, kind) { // add-ons and refills share one order shape here; kind only drives the optional refill pacing
       if (!sessions.has(sessionId)) return fail(NO_SESSION);
       if (typeof clientRequestId !== 'string' || clientRequestId.length === 0) {
         return fail('Something went wrong sending your order. Please try again.');
@@ -196,6 +202,11 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
         // Only the item id and the quantity are kept. Any price a client sends is dropped here.
         clean.push({ itemId: item.id, qty });
       }
+      if (kind === 'refill' && refillCooldownMs > 0) {
+        const left = (lastRefillAt.get(sessionId) ?? -Infinity) + refillCooldownMs - now();
+        if (left > 0) return { ok: false, reason: `Your next refill can be asked in ${Math.max(1, Math.ceil(left / 60_000))} min.`, retryAfterMs: left };
+        lastRefillAt.set(sessionId, now());
+      }
       const order = {
         orderId: nextId('order'),
         clientRequestId,
@@ -203,6 +214,7 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
         status: 'preparing' as OrderStatus,
         placedAt: now(),
         sessionId,
+        ...(kind === 'refill' ? { kind: 'refill' as const } : {}),
       };
       orders.set(order.orderId, order);
       orderIdByRequest.set(`${sessionId}|${clientRequestId}`, order.orderId);
@@ -247,7 +259,34 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
     async getServiceState(sessionId) {
       if (!sessions.has(sessionId)) return fail(NO_SESSION);
       const requests = serviceOf(sessionId);
-      return succeed<ServiceState>({ requests: [...requests].reverse(), callOpen: requests.some((r) => r.kind === 'call_staff' && r.status === 'open'), griller: { name: 'Extra griller', amount: money('150.00') } });
+      const bill = requests.find((r) => r.kind === 'bill_request' && r.status === 'open');
+      return succeed<ServiceState>({
+        requests: [...requests].reverse(),
+        callOpen: requests.some((r) => r.kind === 'call_staff' && r.status === 'open'),
+        griller: { name: 'Extra griller', amount: money('150.00') },
+        billRequest: bill ? { id: bill.id, status: 'open', placedAt: bill.placedAt } : null,
+      });
+    },
+
+    // T-738 S3: the sample app's Request bill. One open request per table, cancellable, as the server holds it.
+    async requestBill(sessionId, clientRequestId) {
+      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      const requests = serviceOf(sessionId);
+      const seen = requests.find((r) => r.id === clientRequestId);
+      if (seen) return succeed({ request: { ...seen }, alreadyRequested: false });
+      const open = requests.find((r) => r.kind === 'bill_request' && r.status === 'open');
+      if (open) return succeed({ request: { ...open }, alreadyRequested: true });
+      const request: ServiceRequest = { id: clientRequestId, kind: 'bill_request', reason: null, status: 'open', placedAt: now(), declineReason: null };
+      requests.push(request);
+      return succeed({ request: { ...request }, alreadyRequested: false });
+    },
+
+    async cancelBillRequest(sessionId, requestId) {
+      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      const request = serviceOf(sessionId).find((r) => r.id === requestId && r.kind === 'bill_request');
+      if (!request) return fail('That request could not be sent. Try again.');
+      if (request.status === 'open') request.status = 'cancelled';
+      return succeed({ ...request });
     },
 
     async callStaff(sessionId, clientRequestId, reason: CallReason | null) {
@@ -286,7 +325,7 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
       feedbackDone.set(key, rating);
       return succeed({
         managerAlerted: rating <= 2,
-        googleReviewUrl: rating >= 4 ? session.store.googleReviewUrl : null,
+        googleReviewUrl: session.store.googleReviewUrl,
       });
     },
 
@@ -296,7 +335,7 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
       if (![...session.seats.values()].includes(participantId)) return fail(NO_SESSION);
       const rating = feedbackDone.get(`${sessionId}|${participantId}`);
       if (rating === undefined) return succeed({ sent: false, rating: null, outcome: null });
-      return succeed({ sent: true, rating, outcome: { managerAlerted: rating <= 2, googleReviewUrl: rating >= 4 ? session.store.googleReviewUrl : null } });
+      return succeed({ sent: true, rating, outcome: { managerAlerted: rating <= 2, googleReviewUrl: session.store.googleReviewUrl } });
     },
 
     async requestSignUpCode(phone) {

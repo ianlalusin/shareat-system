@@ -6,10 +6,11 @@ import type postgres from 'postgres';
 import { hashPin, pinLookupHash } from '@shareat/auth';
 import type { Actor } from '@shareat/auth';
 import { seedDocumentKinds } from '../../../../db/seed/document-kinds';
+import { uniqueStamp } from '../../../../../tests/helpers/unique-id';
 
 let seq = 0;
 let pinSeq = 0;
-export const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+export const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 /** Distinct, well-formed, never a repeated-digit run. */
 export const nextPin = () => String(300000 + ++pinSeq * 17);
 

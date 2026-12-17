@@ -35,6 +35,7 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
       // T-654 S1: customers writing to the Facebook pages. Shown to whoever may answer for a store (`reply_social_messages`).
       { href: '/inbox', label: 'Inbox' },
       { href: '/sales-days', label: 'Sales days' },
+      { href: '/sales-days/receipts', label: 'POS receipts' },
       // ⭐ DEF-137 — `recordChannelSettlement` shipped 2026-08-28 with no screen and no nav entry,
       // so the `1220` receivable every verified Foodpanda/Grab day raises had nothing that ever
       // cleared it. Beside Sales days on purpose: that screen creates the receivable, this one
@@ -152,6 +153,9 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
       { href: '/ap/suppliers', label: 'Suppliers' },
       { href: '/customers', label: 'Customers' },
       { href: '/customers/price-lists', label: 'Price lists' },
+      // T-734: the points programme and its members; gated by ROUTE_CAPABILITY (manage_loyalty, view_loyalty_members).
+      { href: '/loyalty', label: 'Loyalty' },
+      { href: '/loyalty/members', label: 'Loyalty members' },
       // ⭐ DEF-138 — the entry point to the whole wholesale / inter-entity feature had no screen
       // until 2026-09-03; returns (T-179) shipped a day before the orders they return against.
       { href: '/trade/orders', label: 'Trade orders' },

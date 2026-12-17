@@ -1,0 +1,15 @@
+# T-735 S1 - DAILY, 02:30 Manila.
+#
+# 02:30 Manila, not UTC. `Persistent=true`: a missed run (a reboot, an outage) runs at boot, and a skipped night is harmless: the check compares v1 with the replay's links, not with "last night",
+# so the next run finds everything the missed one would have (`npm run v1-drift-check -- --manual` runs it by hand).
+
+[Unit]
+Description=Shareat - 02:30 Manila v1 drift check, daily (T-735 S1)
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Asia/Manila
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

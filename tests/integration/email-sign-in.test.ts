@@ -28,6 +28,7 @@ import { closeDb, transaction, systemTransaction } from '@shareat/db';
 import { resolveActor, BROWSER_SESSION_TTL_MS } from '@shareat/auth';
 import { bootstrapOrganization } from '@shareat/domain';
 import { NOT_LINKED_MESSAGE, resolveVerifiedSignIn } from '../../apps/erp/src/app/sign-in/lib';
+import { uniqueStamp } from '../helpers/unique-id';
 
 config({ path: '.env.local' });
 const url = process.env.TEST_DATABASE_URL;
@@ -35,7 +36,7 @@ if (!url) throw new Error('TEST_DATABASE_URL is not set. See .env.example.');
 const sql = postgres(url, { max: 3 });
 
 let seq = 0;
-const unique = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const unique = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 /** ⚠️ Every case starts from a genuinely empty database, because "zero organizations" is the fact
  *  the whole first-run branch turns on — a fixture that left one behind would test the wrong branch

@@ -51,6 +51,9 @@ export function RepairButton({
       <Button
         type="button"
         variant="secondary"
+        icon={null}
+        title="Re-pair (new token)"
+        aria-label="Re-pair (new token)"
         disabled={pending}
         onClick={() =>
           startTransition(async () => {
@@ -61,7 +64,7 @@ export function RepairButton({
           })
         }
       >
-        {pending ? 'Making token…' : 'Re-pair (new token)'}
+        {pending ? 'Making token…' : 'Re-pair'}
       </Button>
       {error && <p className="max-w-xs text-xs text-danger">{error}</p>}
     </div>

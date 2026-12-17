@@ -38,6 +38,7 @@ import { closeDb, transaction, withOrgPrincipal } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { addOpeningFigure, attestStep } from '@shareat/domain';
 import { realPurge } from '../../../../tests/integration/t390-real-purge';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /** Admin/bypass connection, for fixture seeding only — same shape as every other integration
  * test file's own `sql` (e.g. `packages/domain/tests/integration/cutover.test.ts:38`). Never used
@@ -45,7 +46,7 @@ import { realPurge } from '../../../../tests/integration/t390-real-purge';
 const admin = postgres(url, { max: 3 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function fixture() {
   const code = uid('t342');

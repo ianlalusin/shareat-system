@@ -35,9 +35,9 @@ export interface GrantWithSource extends GrantRow {
   positionSource: PositionDefaultSource | null;
 }
 
-/** Everyone in the org with their role, store-scope count and active-grant count. */
-export async function listUsers(orgId: string): Promise<PersonWithAccessRow[]> {
-  return withOrgPrincipal(orgId, (tx) => personsRepo.listWithAccessForOrg(tx, orgId));
+/** T-737 S4: one page (50) of the org's people with their role, store-scope count and active-grant count; `q` searches the name in the database. */
+export async function listUsers(orgId: string, opts: { q?: string; page?: number } = {}) {
+  return withOrgPrincipal(orgId, (tx) => personsRepo.listWithAccessPage(tx, orgId, opts));
 }
 
 export interface UserDetail {

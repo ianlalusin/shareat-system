@@ -103,7 +103,7 @@ describe('Button — T-334 slice 2 contract', () => {
   // and the new `ghost` variant. The focus idiom is Amendment 6 (`ring-ink`) and is unchanged.
   // T-448: text buttons are PILLS (rounded-full, was rounded-[12px]); a word that names an action becomes a round icon button (tests below).
   const BASE_SNAPSHOT =
-    'inline-flex items-center gap-2 min-h-11 rounded-full px-4 py-2 text-sm font-semibold disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+    'inline-flex items-center gap-2 min-h-11 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
   const VARIANT_SNAPSHOT = {
     primary: 'border border-transparent bg-brand text-white hover:bg-brand-hover',
     secondary: 'border border-surface-border bg-surface text-ink hover:bg-canvas',
@@ -176,10 +176,9 @@ describe('Button — T-334 slice 2 contract', () => {
   });
 
   // T-448: the round icon button - words become the accessible name + hover tip, never visible text.
-  it('icon buttons: Edit/Delete (not primary) render a round white-on-red or white-on-ink icon with the words as aria-label and data-tip, and no visible text', () => {
+  it('icon buttons: Edit (not primary, not danger) renders a round white-on-red or white-on-ink icon with the words as aria-label and data-tip, and no visible text', () => {
     const cases: Array<[string, 'primary' | 'secondary' | 'danger', string, string]> = [
       ['Edit', 'secondary', 'Edit', 'bg-ink'],
-      ['Delete', 'danger', 'Delete', 'bg-brand'],
     ];
     for (const [words, variant, name, fill] of cases) {
       const html = renderToStaticMarkup(createElement(Button, { variant, children: words }));
@@ -213,10 +212,12 @@ describe('Button — T-334 slice 2 contract', () => {
   });
 
   // T-448: Ian's explicit request supersedes ADR-013's outlined danger FOR ICON BUTTONS; text danger stays outlined (test above).
-  it('danger ICON button is solid brand red (white icon), never border-danger/text-danger; the same words as text (icon={null}) keep the outline', () => {
-    const icon = classTokens(renderToStaticMarkup(createElement(Button, { variant: 'danger', children: 'Delete' })));
-    expect(icon.has('bg-brand') && icon.has('text-white')).toBe(true);
-    expect(icon.has('border-danger') || icon.has('text-danger')).toBe(false);
+  it('a danger button is never icon-only (Ian 16 Dec): a red outlined pill with its words visible, never the round solid-red icon', () => {
+    const pill = renderToStaticMarkup(createElement(Button, { variant: 'danger', children: 'Delete' }));
+    const t = classTokens(pill);
+    expect(pill).toContain('>Delete</button>');
+    expect(t.has('erp-icon-btn') || t.has('bg-brand')).toBe(false);
+    expect(t.has('border-danger') && t.has('text-danger')).toBe(true);
     const text = classTokens(renderToStaticMarkup(createElement(Button, { variant: 'danger', icon: null, children: 'Delete' })));
     expect(text.has('border-danger') && !text.has('bg-brand')).toBe(true);
   });

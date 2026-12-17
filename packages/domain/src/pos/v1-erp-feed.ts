@@ -169,7 +169,7 @@ export interface V1ErpDocLister {
 }
 
 /** Firestore Timestamp -> milliseconds, recursively, so `JSON` and the content hash see plain values. */
-function plain(v: unknown): unknown {
+export function plain(v: unknown): unknown {
   if (v && typeof v === 'object') {
     const t = v as { toMillis?: unknown };
     if (typeof t.toMillis === 'function') return (t.toMillis as () => number).call(v);

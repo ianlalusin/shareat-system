@@ -222,6 +222,9 @@ export function createFirestoreInboxDriver(): InboxDriver {
         faceCipher: FieldValue.delete(),
       });
     },
+    async noteTransient({ docId, attempts }) {
+      await db().collection('inbox').doc(docId).update({ relayTransientAttempts: attempts });
+    },
     async scrubExpired({ limit }) {
       // T-659 S4 (M3): the backstop under the Firestore TTL policy on `expireAt`. A face punch document that is still here past its expiry (never resolved: an unknown terminal, a
       // sealed blob the server could not open, a pause that outlived it) is deleted outright, decided or not. Single-field range query: served by the automatic index.

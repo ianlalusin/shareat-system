@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { requirePageAccess } from '@/lib/page-access';
 import { recordInvoiceAction } from './actions';
-import { apStoreIds, listSuppliersWithPosition, listInvoicesWithStanding, standingPills, listStores, peso, today } from './lib';
+import { apStoreIds, countPendingInvoices, listSuppliersWithPosition, listInvoicesWithStanding, standingPills, listStores, peso, today } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { Badge, Field, FieldGroup, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, DialogActions } from '@/components/ui';
@@ -14,8 +14,9 @@ import { InvoiceNumberCheck } from './InvoiceNumberCheck';
 import { SUPPLIER_INVOICE_LOG_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { FILTER_CHIP, NAV_LINK } from '@/components/action-link';
 import { FilterRow } from '@/components/FilterRow';
-import { KeepParams, NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
-import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
+import { KeepParams, NoMatches, SearchBox } from '@/components/SearchBox';
+import { listHref, monthRange, readListParams } from '@/lib/list-params';
+import { ListPager } from '@/components/ListPager';
 
 export const metadata = { title: 'Accounts payable — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -28,7 +29,14 @@ interface SearchParams {
   selfVerified?: string;
   /** T-520: `pending` lists only invoices not verified yet. A flag; nothing typed in the URL. */
   status?: string;
+  /** T-737 S2: the invoice-number lookup (starts with). */
   q?: string;
+  /** T-737 S2: one supplier. */
+  supplier?: string;
+  /** T-737 S2: the invoice date range (YYYY-MM-DD); neither given = this month, both blank = all time. */
+  from?: string;
+  to?: string;
+  page?: string;
 }
 
 export default async function ApPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -37,25 +45,33 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
   if (refusal) return refusal;
 
   const onlySelfVerified = sp.selfVerified === '1';
-  const onlyPending = sp.status === 'pending';
+  // T-737 S2: the database filters and pages. Open on this month; the lookup box finds an invoice by the start of its number.
+  const { q, page, from, to, rangeDefaulted, filters } = readListParams(sp, ['supplier'], monthRange(today()));
+  const status = sp.status === 'pending' || sp.status === 'verified' || sp.status === 'voided' ? sp.status : undefined;
   // T-577 (DEF-834): only the viewer's stores' invoices and balances (undefined = every store, e.g. an admin).
   const storeIds = await apStoreIds(actor);
-  const [suppliers, allInvoices, allStores] = await Promise.all([
+  const [suppliers, invoicesPage, allStores, pendingCount] = await Promise.all([
     listSuppliersWithPosition(actor.orgId, storeIds),
-    listInvoicesWithStanding(actor.orgId, { storeIds }),
+    listInvoicesWithStanding(actor.orgId, {
+      ...(storeIds ? { storeIds } : {}),
+      ...(filters.supplier ? { supplierId: filters.supplier } : {}),
+      ...(status ? { status } : {}),
+      ...(onlySelfVerified ? { selfVerified: true as const } : {}),
+      ...(from ? { from } : {}),
+      ...(to ? { to } : {}),
+      q,
+      page,
+    }),
     listStores(actor.orgId),
+    countPendingInvoices(actor.orgId, storeIds),
   ]);
+  const invoices = invoicesPage.rows;
   const stores = allStores.filter((s) => !storeIds || storeIds.includes(s.id));
   const supplierName = new Map(suppliers.map((s) => [s.id, s.name]));
   // T-475: the facts the live business-rule lines read (each supplier's status and vatStatus), built by the SAME function the domain uses; no status or VAT rule is derived here.
   const supplierFacts = buildSupplierFacts(suppliers);
   const supplierNames = Object.fromEntries(supplierName);
-  // One load; both filters and the Not verified count read these same rows (newest first, as the repo orders them).
-  const pendingCount = allInvoices.filter((i) => i.status === 'pending').length;
-  const beforeSearch = allInvoices.filter((i) => (onlySelfVerified ? i.selfVerified : onlyPending ? i.status === 'pending' : true));
-  // T-645: supplier name, invoice no., and the notes line (an invoice has no separate reference field).
-  const q = readQ(sp.q);
-  const invoices = beforeSearch.filter((i) => matchesQuery(q, supplierName.get(i.supplierId), i.invoiceNo, i.notes));
+  const otherFilters = Boolean(q || filters.supplier || from || to);
 
   return (
     <Page density="table">
@@ -179,26 +195,55 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-medium">Invoices</h2>
-          {/* Plain GET links: each filter is a flag, so no typing is read from the URL. */}
+          {/* Plain GET links: each filter is a flag, so no typing is read from the URL. A blank from/to means every date, so these look back past this month. */}
           <span className="flex flex-wrap items-center gap-2">
-            {onlySelfVerified || onlyPending ? (
-              <Link href="/ap" className={FILTER_CHIP}>Show all invoices</Link>
+            {onlySelfVerified || status === 'pending' ? (
+              <Link href="/ap" className={FILTER_CHIP}>Show this month</Link>
             ) : (
               <>
-                {pendingCount > 0 && <Link href="/ap?status=pending" className={FILTER_CHIP}>Not verified ({pendingCount})</Link>}
-                <Link href="/ap?selfVerified=1" className={FILTER_CHIP}>Self-verified only</Link>
+                {pendingCount > 0 && <Link href="/ap?status=pending&from=&to=" className={FILTER_CHIP}>Not verified ({pendingCount})</Link>}
+                <Link href="/ap?selfVerified=1&from=&to=" className={FILTER_CHIP}>Self-verified only</Link>
               </>
             )}
           </span>
         </div>
-        {/* T-645: the search keeps whichever filter chip is on (both are flags, so they ride along as hidden fields). */}
+        {/* T-645 / T-737: the lookup is the start of an invoice number; supplier, status and the date range narrow it. The self-verified chip rides along as a hidden field. */}
         <FilterRow submitLabel="Search">
-          <SearchBox q={q} placeholder="Supplier, invoice no., notes…" />
-          <KeepParams params={{ status: sp.status, selfVerified: sp.selfVerified }} />
+          <SearchBox q={q} label="Invoice no." placeholder="Starts with…" />
+          <label className="flex min-w-0 flex-col gap-2">
+            <span className="text-sm text-neutral-600 dark:text-neutral-400">Supplier</span>
+            <Select name="supplier" defaultValue={filters.supplier ?? ''} aria-label="Supplier">
+              <option value="">All suppliers</option>
+              {suppliers.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </Select>
+          </label>
+          <label className="flex min-w-0 flex-col gap-2">
+            <span className="text-sm text-neutral-600 dark:text-neutral-400">Status</span>
+            <Select name="status" defaultValue={status ?? ''} aria-label="Status">
+              <option value="">All</option>
+              <option value="pending">Not verified</option>
+              <option value="verified">Verified</option>
+              <option value="voided">Voided</option>
+            </Select>
+          </label>
+          <label className="flex min-w-0 flex-col gap-2">
+            <span className="text-sm text-neutral-600 dark:text-neutral-400">From</span>
+            <Input type="date" name="from" defaultValue={from ?? ''} aria-label="From date" />
+          </label>
+          <label className="flex min-w-0 flex-col gap-2">
+            <span className="text-sm text-neutral-600 dark:text-neutral-400">To</span>
+            <Input type="date" name="to" defaultValue={to ?? ''} aria-label="To date" />
+          </label>
+          <KeepParams params={{ selfVerified: sp.selfVerified }} />
         </FilterRow>
-        <SearchCount q={q} shown={invoices.length} total={beforeSearch.length} />
-        {q && beforeSearch.length > 0 && invoices.length === 0 ? (
-          <NoMatches q={q} clearHref={clearSearchHref('/ap', { status: sp.status, selfVerified: sp.selfVerified })} />
+        <p className="text-xs text-muted" data-list-scope>
+          {invoicesPage.total} {invoicesPage.total === 1 ? 'invoice' : 'invoices'}
+          {rangeDefaulted ? ' this month. Clear the dates and press Search to see every month.' : from || to ? ` from ${from ?? 'the start'} to ${to ?? 'today'}.` : ', every month.'}
+        </p>
+        {q && invoicesPage.total === 0 ? (
+          <NoMatches q={q} clearHref={listHref('/ap', { status, selfVerified: sp.selfVerified, supplier: filters.supplier, from: from ?? '', to: to ?? '' }, 1, ['from', 'to'])} />
         ) : invoices.length > 0 ? (
           <Table dense card={{ title: 'Supplier', subtitle: 'Date', keys: ['Verified'] }}>
             <caption className="sr-only">Supplier invoices</caption>
@@ -261,8 +306,15 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
             </tbody>
           </Table>
         ) : (
-          <p className="text-sm text-muted">{onlySelfVerified ? 'No invoice has been self-verified.' : onlyPending ? 'Every invoice has been verified.' : 'No invoices logged yet.'}</p>
+          <p className="text-sm text-muted">{onlySelfVerified ? 'No invoice has been self-verified.' : status === 'pending' && !otherFilters ? 'Every invoice has been verified.' : otherFilters || status ? 'No invoices match. Widen the dates or clear a filter.' : 'No invoices logged yet.'}</p>
         )}
+        <ListPager
+          label="Invoices"
+          page={invoicesPage.page}
+          pageSize={invoicesPage.pageSize}
+          total={invoicesPage.total}
+          hrefFor={(p) => listHref('/ap', { q, supplier: filters.supplier, status, selfVerified: sp.selfVerified, from: from ?? '', to: to ?? '' }, p, ['from', 'to'])}
+        />
       </section>
     </Page>
   );

@@ -12,7 +12,7 @@ Feedback form at /feedback (T-731): stars, an optional note (up to 1000 letters)
 ## Invariants
 
 - A rating must be chosen; the text controls cap input at the database's limits and the submitted text is trimmed.
-- The Google review button shows only when the server returned a link (the store has one AND the stars reach the business rule `customer.google_review_min_stars`) and the link is https.
+- The Google review button shows only when the server returned a link (the store has one; any rating 1-5, T-738 rule 11) and the link is https.
 - The manager alert is decided by the server (`customer.feedback_alert_max_stars`); this screen only tells the diner a manager has been told.
 - Motion comes from the shared kit (`src/lib/motion.ts`): sheet slide-up, star pop, success check, Google link fade-in. All of it is off under `prefers-reduced-motion`.
 

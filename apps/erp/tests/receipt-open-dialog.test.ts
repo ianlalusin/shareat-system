@@ -18,7 +18,7 @@ import { receiptLinesFromPaper, splitPaper } from '../src/app/pos/receipts/recei
 const PAPER = {
   receiptNo: 'SL-01-000007', issuedAt: '2026-11-20T04:30:00.000Z', tableLabel: 'Table 4', heads: 2, cashierName: 'Cara Counter',
   lines: [{ name: 'Pork belly', qty: 2, unitPrice: '250.00', gross: '500.00', net: '500.00', discounts: [] }],
-  subtotal: '500.00', discountTotal: '0.00', total: '500.00', charges: [], amountDue: null, deposit: null,
+  subtotal: '500.00', discountTotal: '0.00', loyaltyDiscount: '0.00', loyalty: null, total: '500.00', charges: [], amountDue: null, deposit: null,
   tenders: [{ name: 'Cash', amount: '500.00', reference: null, toCheck: false }], change: '0.00', diners: [], offline: false, vat: null,
 };
 const CONTEXT = { storeName: 'Shareat Lipa', vatRegistered: false };

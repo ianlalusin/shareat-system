@@ -14,7 +14,7 @@ const group = (tone: Tone, values: readonly string[]): ReadonlyArray<readonly [s
   values.map((v) => [v, tone] as const);
 
 export const STATUS_TONE: Readonly<Record<string, Tone>> = Object.fromEntries([
-  ...group('info', ['draft', 'open', 'planned', 'reserved', 'queued', 'rules_only']), // T-717: a daily review with no AI summary yet
+  ...group('info', ['draft', 'open', 'planned', 'reserved', 'queued', 'rules_only', 'held']), // T-717: a daily review with no AI summary yet; T-734: a loyalty code that holds points
   ...group('warning', ['duplicate', 'submitted', 'requested', 'pending', 'waiting', 'needs_review', 'deferred', 'pending_valuation', 'paused', 'disputed', 'quarantined']),
   ...group('success', [
     'approved', 'posted', 'confirmed', 'accepted', 'seated', 'played', 'released', 'received', 'verified', 'computed', 'finalized',
@@ -24,7 +24,7 @@ export const STATUS_TONE: Readonly<Record<string, Tone>> = Object.fromEntries([
   ...group('danger', ['void', 'voided', 'overdue', 'rejected', 'declined', 'failed', 'ai_failed', 'aborted', 'defaulted', 'written_off', 'suspended', 'no_show']),
   ...group('closed', [
     'closed', 'done', 'cancelled', 'removed', 'expired', 'reversed', 'disposed', 'merged', 'archived', 'inactive', 'locked', 'charged', 'income',
-    'used', 'resigned', 'terminated', 'retired', 'withdrawn', 'superseded_by_work', 'gone', 'ended',
+    'used', 'resigned', 'terminated', 'retired', 'withdrawn', 'superseded_by_work', 'gone', 'ended', 'deleted',
   ]),
 ]);
 

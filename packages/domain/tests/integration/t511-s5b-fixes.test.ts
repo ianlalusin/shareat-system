@@ -42,6 +42,7 @@ import { ingestSettlementFile } from '../../src/settlement-intake/ingest';
 import { getReviewDayDetail, listReviewDays, overrideLoanAllocation, rejectDay } from '../../src/settlement-intake/review';
 import { readFpFixture } from '../unit/t511-s4-helpers';
 import { LIPA_FP, UUID_RE, asOrg, attempt, auditRows, lineOn, loanLineRows, mkLoan, salesDay, stageGrabOctober, synthFoodpanda, upload, world3, type World3 } from './_fixtures/t511-s5-world';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 8 });
 beforeEach(() => {
@@ -176,7 +177,7 @@ describe('P2-4 overrideLoanAllocation: active loans only, each loan once', () =>
 describe('P3-13 a reject reason that is too long says so', () => {
   let n = 0;
   async function pendingLine(w: World3) {
-    await ingest(w, w.managerA, { bytes: synthFoodpanda([{ date: '2026-10-12', revenue: 1000 }], LIPA_FP, `fix-${Date.now()}-${++n}`), contentType: 'application/zip' });
+    await ingest(w, w.managerA, { bytes: synthFoodpanda([{ date: '2026-10-12', revenue: 1000 }], LIPA_FP, `fix-${uniqueStamp()}-${++n}`), contentType: 'application/zip' });
     return lineOn(sql, w.orgId, w.fpA, '2026-10-12');
   }
   const reject = (w: World3, who: Actor, lineId: string, reason: string) => asOrg(w.orgId, (tx) => rejectDay(tx, who, { lineId, reason }));

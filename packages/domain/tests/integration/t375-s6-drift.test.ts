@@ -49,6 +49,7 @@ import { humanDate as humanDateOf } from '../../src/shared/refusal-leaf';
 import { D1_FIGURES, importTestDay, stubFetchers } from './_fixtures/pos-day';
 import { asOrgOn, DAY, insertSalesRecheck, R1_FIGURES, s6Fixture, type S6F } from './_fixtures/pos-s6';
 import { submitThenVerify } from './_fixtures/sales-day-flow';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const hd = (d: string) => humanDateOf(parseBusinessDate(d));
 const sql = postgres(url, { max: 8 });
@@ -179,7 +180,7 @@ describe('R3 - a recheck of a day imported under an earlier link refuses (T-382 
     const f = await s6Fixture(sql, 'r3');
     const oldDay = await importVerified(f, DAY);
 
-    const newPosId = `pos-new-${Date.now()}`;
+    const newPosId = `pos-new-${uniqueStamp()}`;
     await sql`update pos_v1_store_links set pos_store_id = ${newPosId} where store_id = ${f.storeId}`;
 
     const stubOld = stubFetchers({ figures: R1_FIGURES });

@@ -3,6 +3,7 @@ import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
 import postgres from 'postgres';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * T-600 S6 / DEF-902 - migration 0270: a journal entry's date must fall inside its fiscal period. The period-open triggers
@@ -18,7 +19,7 @@ if (!isTestDatabaseUrl(url)) {
 
 const sql = postgres(url, { max: 3 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function fixture() {
   const code = uid('t600d');

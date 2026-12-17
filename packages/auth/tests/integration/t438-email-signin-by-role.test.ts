@@ -29,10 +29,11 @@ if (!isTestDatabaseUrl(url)) {
 
 import { accessRepo, authTransaction, closeDb } from '@shareat/db';
 import { AuthenticationError, flushSecurityEvents, hashPin, pinLookupHash, signInWithFirebase, signInWithPin, verifyAdminApproval } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 let pinSeq = 0;
 const nextPin = () => String(300000 + ++pinSeq * 17);
 
