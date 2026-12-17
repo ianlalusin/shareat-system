@@ -23,7 +23,7 @@ describe('the bill page', () => {
   it('shows a reward line from the bill [kills: page ignoring bill.loyalty]', async () => {
     const { readFileSync } = await import('node:fs');
     const { resolve } = await import('node:path');
-    const src = readFileSync(resolve(__dirname, '../../app/bill/page.tsx'), 'utf8');
+    const src = readFileSync(resolve(__dirname, '../../components/bill-view.tsx'), 'utf8');
     expect(src).toContain('b.loyalty');
     expect(src).toContain('Loyalty reward');
   });

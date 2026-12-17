@@ -124,6 +124,7 @@ export function createFixtureCustomerData(options?: { now?: () => number; refill
     lines: o.lines.map((l) => ({ itemId: l.itemId, qty: l.qty })),
     status: o.status,
     placedAt: o.placedAt,
+    ...(o.kind === 'refill' ? { kind: 'refill' as const } : {}),
   });
 
   /** A lock that has run out starts a fresh count. */
@@ -213,6 +214,7 @@ export function createFixtureCustomerData(options?: { now?: () => number; refill
         status: 'preparing' as OrderStatus,
         placedAt: now(),
         sessionId,
+        ...(kind === 'refill' ? { kind: 'refill' as const } : {}),
       };
       orders.set(order.orderId, order);
       orderIdByRequest.set(`${sessionId}|${clientRequestId}`, order.orderId);

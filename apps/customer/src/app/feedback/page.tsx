@@ -1,54 +1,72 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Check, X } from 'lucide-react';
 import { RequireSession } from '@/components/app-shell';
-import { Button, Card, ErrorLine, PageTitle, Stars } from '@/components/ui';
+import { Button, buttonClass, ErrorLine, SkeletonRows, Stars } from '@/components/ui';
 import { useCustomerData, useSession } from '@/data/provider';
 import type { FeedbackOutcome } from '@/data/types';
 import { MOTION } from '@/lib/motion';
+import { useOnline } from '@/lib/use-online';
 
-/** The same limits as the database (T-731): a note up to 1000 letters, a name up to 80. */
+/** The same limit as the database (T-731): a note up to 1000 letters. The name field is gone (mockup); the API still accepts one. */
 const SUGGESTION_MAX = 1000;
-const NAME_MAX = 80;
 
 type Done = FeedbackOutcome & { rating: number };
 
 /** Only an https link is ever offered, whatever the server sent. */
 const safeLink = (url: string | null): string | null => (url !== null && /^https:\/\/\S+$/.test(url) ? url : null);
 
-function ThankYou({ done }: { done: Done }) {
+/** The word under the stars. */
+const WORD = ['', 'Poor', 'Fair', 'Okay', 'Good', 'Great'] as const;
+
+/**
+ * T-738 rule 11 - after sending. The Google link is offered at EVERY rating (the server returns it whenever the store has one); the split is on whether the manager was alerted (the server's call: 1-2 stars),
+ * never on a rating number written here. `already` = this phone sent one earlier for the visit.
+ */
+function ThankYou({ done, already, onClose }: { done: Done; already: boolean; onClose: () => void }) {
   const link = safeLink(done.googleReviewUrl);
+  const sorry = done.managerAlerted;
   return (
-    <Card className={`mt-4 space-y-4 text-center ${MOTION.sheetUp}`}>
-      <div className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground ${MOTION.checkPop}`} aria-hidden="true">
+    <div className={`flex flex-col items-center gap-2 px-4 py-8 text-center ${MOTION.sheetUp}`}>
+      <div className={`flex h-16 w-16 items-center justify-center rounded-full bg-ok text-primary-foreground ${MOTION.checkPop}`} aria-hidden="true">
         <Check className="h-8 w-8" />
       </div>
-      <p className="text-lg font-bold">Thank you!</p>
-      {done.managerAlerted ? <p className="text-sm">We are sorry about your visit. A manager has been told.</p> : null}
+      <p className="font-display text-2xl font-bold">{already ? "You've already told us" : sorry ? 'Sorry about that.' : 'Thank you.'}</p>
+      <p className="max-w-[32ch] text-sm text-muted-foreground">
+        {already
+          ? 'One review per phone per visit. Thank you. Someone else at the table can still send theirs.'
+          : sorry
+            ? 'A manager has been told and may come to your table. You can also review us on Google.'
+            : 'Glad you enjoyed it. A Google review helps us a lot, if you have a minute.'}
+      </p>
       {link ? (
-        <div className={`space-y-2 ${MOTION.fadeIn}`}>
-          <p className="text-sm">{done.rating >= 4 ? 'Glad you enjoyed it. Would you share it on Google?' : 'You can also review us on Google.'}</p>
-          <a
-            href={link}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Leave us a Google review
-          </a>
-        </div>
+        <a
+          href={link}
+          target="_blank"
+          rel="noreferrer"
+          title="Leave us a Google review"
+          className={`${buttonClass('primary', 'mt-2 w-full')} ${MOTION.fadeIn}`}
+        >
+          Google review
+        </a>
       ) : null}
-    </Card>
+      <Button variant="ghost" className="w-full" title="Back to your table" onClick={onClose}>
+        {link ? 'No thanks' : 'Done'}
+      </Button>
+    </div>
   );
 }
 
 function FeedbackScreen() {
   const data = useCustomerData();
+  const router = useRouter();
+  const online = useOnline();
   const { session } = useSession();
   const [rating, setRating] = useState(0);
   const [text, setText] = useState('');
-  const [name, setName] = useState('');
+  const [already, setAlready] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
@@ -63,6 +81,7 @@ function FeedbackScreen() {
     void data.getFeedbackState(sessionId, participantId).then((r) => {
       if (!live) return;
       if (r.ok && r.value.sent && r.value.rating !== null) {
+        setAlready(true);
         setDone({ rating: r.value.rating, managerAlerted: r.value.outcome?.managerAlerted ?? false, googleReviewUrl: r.value.outcome?.googleReviewUrl ?? null });
       }
       setChecked(true);
@@ -80,46 +99,49 @@ function FeedbackScreen() {
     }
     setBusy(true);
     setError(null);
-    const r = await data.submitFeedback(session.sessionId, session.participantId, rating, text.trim(), name.trim() === '' ? undefined : name.trim());
+    const r = await data.submitFeedback(session.sessionId, session.participantId, rating, text.trim(), undefined);
     setBusy(false);
     if (r.ok) setDone({ ...r.value, rating });
     else setError(r.reason);
   }
 
-  if (done) return <ThankYou done={done} />;
-  if (!checked) return <p className="mt-4 text-center text-sm text-muted-foreground">One moment...</p>;
+  if (done) return <ThankYou done={done} already={already} onClose={() => router.push('/menu')} />;
+  if (!checked) return <SkeletonRows rows={2} label="One moment" />;
 
   return (
     <div className={MOTION.sheetUp}>
-      <PageTitle hint="How was your visit today?">Feedback</PageTitle>
-      <Card className="space-y-4">
-        <Stars value={rating} onChange={setRating} disabled={busy} />
-        <label className="block text-sm font-medium">
-          Anything you want to tell us? (optional)
-          <textarea
-            value={text}
-            maxLength={SUGGESTION_MAX}
-            onChange={(e) => setText(e.target.value)}
-            rows={4}
-            className="mt-1 w-full rounded-md border border-input bg-background p-3 text-base"
-          />
-        </label>
-        <label className="block text-sm font-medium">
-          Your name (optional)
-          <input
-            type="text"
-            value={name}
-            maxLength={NAME_MAX}
-            autoComplete="given-name"
-            onChange={(e) => setName(e.target.value)}
-            className="mt-2 min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-base"
-          />
-        </label>
-        {error ? <ErrorLine>{error}</ErrorLine> : null}
-        <Button className="w-full" onClick={() => void send()} disabled={busy}>
-          {busy ? 'Sending...' : 'Send feedback'}
-        </Button>
-      </Card>
+      <div className="flex min-h-14 items-center justify-between gap-2 pb-2">
+        <h2 className="font-display text-2xl font-bold leading-tight">How was tonight?</h2>
+        <button type="button" aria-label="Close" title="Close" onClick={() => router.push('/menu')} className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+      <p className="text-sm text-muted-foreground">Tap a star. One review per phone per visit.</p>
+      <div className="mt-4">
+        <Stars big value={rating} onChange={setRating} disabled={busy} />
+        <p aria-live="polite" className="mt-2 min-h-6 text-center text-sm font-semibold text-muted-foreground">
+          {WORD[rating]}
+        </p>
+      </div>
+      <label className="mt-4 block text-sm font-semibold">
+        Anything we should know? <span className="font-normal text-muted-foreground">(optional)</span>
+        <textarea
+          value={text}
+          maxLength={SUGGESTION_MAX}
+          onChange={(e) => setText(e.target.value)}
+          rows={4}
+          placeholder="Tell us what went well or what to fix"
+          className="mt-2 w-full rounded-2xl border-2 border-border bg-card p-4 text-base focus:border-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+      </label>
+      {error ? (
+        <div className="mt-4">
+          <ErrorLine>{error}</ErrorLine>
+        </div>
+      ) : null}
+      <Button className="mt-4 w-full" title={online ? 'Send your feedback' : 'Send when you are back online'} onClick={() => void send()} disabled={busy || !online}>
+        {busy ? 'Sending...' : online ? 'Send' : 'Send online'}
+      </Button>
     </div>
   );
 }

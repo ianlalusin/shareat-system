@@ -39,7 +39,7 @@ export function TabBar() {
   const pathname = usePathname() ?? '';
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto grid max-w-md grid-cols-3 md:max-w-2xl">
+      <ul className="mx-auto grid max-w-md grid-cols-3 md:max-w-3xl">
         {TABS.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname === `${href}/`;
           return (
@@ -97,7 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const onJoin = pathname === '/' || pathname === '/join' || pathname === '/join/';
   const tabs = session && !inCart;
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col md:max-w-2xl">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col md:max-w-3xl">
       {inCart || (!session && onJoin) ? null : <TopBar />}
       {online || inCart ? null : (
         <Strip tone="off" className="rounded-none">

@@ -4,7 +4,7 @@
  * The figure is the till's: the lines, discounts and charges of the diner's OWN table are read through the diner views (the role has no grant on a bill table) and priced by `priceBill`,
  * the SAME step `getSessionBill` and `completeSale` use (`priceSession` underneath, the same rates on the same business day). Nothing is calculated here. The live-line rules (a refill is
  * never billed, a fully cancelled line is dropped, a part-cancelled one bills what is left) are `foldLiveLines`, the function the till's loader uses.
- * There is no payment, no tip and no split on the phone: the diner is told to ask their server to bill out.
+ * There is no payment, no tip and no split on the phone: the diner taps "Request bill" (T-738 S3) and the till settles it; the phone only shows the request's state.
  *
  * The two rates and the business-day start hour are the only rules the diner role may read besides customer.*; the reader below asks for exactly those (never the till's wider list, which the role cannot see).
  */

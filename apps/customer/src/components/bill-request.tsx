@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Button, ErrorLine } from '@/components/ui';
+import { Button, ErrorLine, Strip } from '@/components/ui';
 import { useCustomerData, useSession } from '@/data/provider';
 import type { ServiceState } from '@/data/types';
 import { newId } from '@/lib/ids';
@@ -10,8 +10,10 @@ import { useLive } from '@/lib/use-live';
 /**
  * T-738 S3 - "Request bill" on the diner's phone. The phone shows only the request and its state: "Request bill", then "Bill requested" with Cancel, then "Paid".
  * What staff do about it is never shown here (rule 10). The request carries its own id, kept until the server answers, so a retry never makes a second one.
- * No payment from the phone. S2 restyles this to the approved look.
+ * No payment from the phone. The wording is the approved look's: the BILL_REQUESTED line, then Cancel.
  */
+export const BILL_REQUESTED = "Bill requested. Pay at the cashier when you're ready.";
+
 export function BillRequest() {
   const data = useCustomerData();
   const { session } = useSession();
@@ -51,11 +53,11 @@ export function BillRequest() {
           Paid
         </p>
       ) : asked ? (
-        <div className="flex items-center justify-between gap-2">
-          <p role="status" className="motion-item text-base font-semibold">
-            Bill requested
-          </p>
-          <Button variant="secondary" onClick={() => void cancel()} disabled={busy}>
+        <div className="space-y-2">
+          <Strip tone="ok" className="motion-item">
+            {BILL_REQUESTED}
+          </Strip>
+          <Button variant="secondary" className="w-full" onClick={() => void cancel()} disabled={busy}>
             Cancel
           </Button>
         </div>

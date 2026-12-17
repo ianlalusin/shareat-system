@@ -44,7 +44,7 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
   return <section className={`rounded-2xl border border-border bg-card p-4 text-card-foreground ${className}`}>{children}</section>;
 }
 
-export function Stars({ value, onChange, disabled }: { value: number; onChange: (n: number) => void; disabled?: boolean }) {
+export function Stars({ value, onChange, disabled, big = false }: { value: number; onChange: (n: number) => void; disabled?: boolean; big?: boolean }) {
   return (
     <div className="flex justify-center gap-1" role="radiogroup" aria-label="Rating">
       {[1, 2, 3, 4, 5].map((n) => (
@@ -56,10 +56,10 @@ export function Stars({ value, onChange, disabled }: { value: number; onChange: 
           aria-label={`${n} star${n === 1 ? '' : 's'}`}
           disabled={disabled}
           onClick={() => onChange(n)}
-          className="flex h-12 w-12 items-center justify-center rounded-md transition-transform duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-90 disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100"
+          className={`flex items-center justify-center rounded-md transition-transform duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-90 disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100 ${big ? 'h-14 w-14' : 'h-12 w-12'}`}
         >
           {/* T-731: the star just tapped pops (keyed on the value so a new tap replays it); the others stay still. */}
-          <Star key={n === value ? `on-${value}` : 'rest'} className={`h-9 w-9 ${n <= value ? 'fill-gold text-gold' : 'text-muted-foreground'} ${n === value ? MOTION.starPop : ''}`} />
+          <Star key={n === value ? `on-${value}` : 'rest'} className={`${big ? 'h-10 w-10' : 'h-9 w-9'} ${n <= value ? 'fill-gold text-gold' : 'text-muted-foreground'} ${n === value ? MOTION.starPop : ''}`} />
         </button>
       ))}
     </div>

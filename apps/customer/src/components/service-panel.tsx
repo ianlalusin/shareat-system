@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BellRing, Flame } from 'lucide-react';
 import { Button, Card, ErrorLine } from '@/components/ui';
 import { useCustomerData, useSession } from '@/data/provider';
@@ -121,7 +122,8 @@ export function ServicePanel() {
         </ul>
       ) : null}
 
-      {sheet === 'call' ? (
+      {/* The sheets go to <body>: inside <main> (an animated, stacked layer) they would sit under the bottom tabs and hide their own buttons. */}
+      {sheet === 'call' ? createPortal(
         <div className="motion-backdrop fixed inset-0 z-30 flex items-end bg-black/40" role="dialog" aria-modal="true" aria-label="Call staff">
           <div className="motion-sheet w-full rounded-t-lg border border-border bg-card p-2 text-card-foreground">
             <p className="px-2 py-2 text-base font-semibold">What do you need?</p>
@@ -147,10 +149,11 @@ export function ServicePanel() {
               </Button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
 
-      {sheet === 'griller' && state?.griller ? (
+      {sheet === 'griller' && state?.griller ? createPortal(
         <div className="motion-backdrop fixed inset-0 z-30 flex items-end bg-black/40" role="dialog" aria-modal="true" aria-label="Add griller">
           <div className="motion-sheet w-full rounded-t-lg border border-border bg-card p-2 text-card-foreground">
             <Card className="border-0 shadow-none">
@@ -171,7 +174,8 @@ export function ServicePanel() {
               </div>
             </Card>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </div>
   );
