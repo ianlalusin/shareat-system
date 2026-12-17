@@ -111,7 +111,7 @@ describe('IssueAdminPinForm confirmation', () => {
     expect(delivered).toBe(0);
     // T-589 B3a: the summary points at the field; the requirement is the field's own line (progress words).
     expect(host.textContent).toContain('4 more digits needed');
-    expect(host.textContent).toContain('To save, fix the field marked above.');
+    expect(host.textContent).toContain('To issue, fix PIN.');
   });
 
   it('no second question or send while an issue is in flight', () => {

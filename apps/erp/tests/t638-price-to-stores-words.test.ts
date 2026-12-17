@@ -74,11 +74,14 @@ describe('T-638 T1c/T1d - where it is edited', () => {
     expect(page).toContain('/items/${o.itemId}#price-to-stores');
     expect(page).not.toMatch(/setItemPricing|ItemPricingFields|ITEMS_PRICING_RULES/);
   });
-  it('the item page edits it on the Wholesale row, gated on wholesale, with the hint otherwise', () => {
+  it('the item page shows it read-only on the Wholesale row (T-701 S2: edited on the Branch tab), gated on wholesale, with the hint otherwise', () => {
     const page = read('items/[id]/page.tsx');
     // The form (and its action) now lives in ItemPricingFields so its fields sit inside their own EditableRecord (T-440 S2 G2).
-    expect(page).toContain('ItemPricingFields');
-    expect(read('items/ItemPricingFields.tsx')).toContain('setItemPricingAction');
+    expect(page).not.toContain('ItemPricingFields');
+    expect(page).toContain('branchPriceLine');
+    expect(page).toContain('/prices?tab=branch');
+    expect(read('items/ItemPricingFields.tsx')).toContain('setBranchPriceAction');
+    expect(read('prices/BranchTab.tsx')).toContain('ItemPricingFields');
     expect(page).toContain('soldWholesale ?');
     expect(page).toContain('Applies once');
     expect(page).toContain('Diner (retail) prices are set under Menu');

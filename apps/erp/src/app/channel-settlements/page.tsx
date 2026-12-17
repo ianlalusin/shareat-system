@@ -28,7 +28,7 @@ import { typedFor } from '@/lib/keep-typing';
 import { PAYOUT_DESTINATION_EDIT } from './typed-forms';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { CHANNEL_PAYOUT_DESTINATION_RULES, CHANNEL_SETTLEMENT_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { ConfirmDestructive, Field, FlashBanner, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th } from '@/components/ui';
+import { ConfirmDestructive, Field, FlashBanner, LinkRow, NumTd, RowLink, Select, Table, Td, Th } from '@/components/ui';
 
 export const metadata = { title: 'Channel settlements — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -337,7 +337,7 @@ export default async function ChannelSettlementsPage({
           </p>
         ) : (
           <>
-            <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+            <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
               <table aria-label="Days to settle" className="w-full min-w-[640px] border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
@@ -408,100 +408,67 @@ export default async function ChannelSettlementsPage({
       {settlements.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-medium">Recent settlements</h2>
-          <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-            <table aria-label="Recent settlements" className="w-full min-w-[900px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-2 py-2 font-medium">Day</th>
-                  <th className="px-2 py-2 font-medium">Channel</th>
-                  <th className="px-2 py-2 text-right font-medium">Cleared</th>
-                  <th className="px-2 py-2 text-right font-medium">Deductions</th>
-                  <th className="px-2 py-2 text-right font-medium">Loan</th>
-                  <th className="px-2 py-2 text-right font-medium">Variance</th>
-                  <th className="px-2 py-2 text-right font-medium">Banked</th>
-                  <th className="px-2 py-2" />
+          {/* T-740 R6: compact. Day over its settled date, channel over its reference, deductions over the loan taken from them; one line a row, the void button in the row. */}
+          <Table label="Recent settlements" dense>
+            <thead>
+              <tr>
+                <Th>Day</Th>
+                <Th>Channel</Th>
+                <Th numeric>Cleared</Th>
+                <Th numeric>Deductions</Th>
+                <Th numeric>Variance</Th>
+                <Th numeric>Banked</Th>
+                <Th>
+                  <span className="sr-only">Actions</span>
+                </Th>
+              </tr>
+            </thead>
+            <tbody>
+              {settlements.map((s) => (
+                <tr key={s.id} className={s.status === 'voided' ? 'opacity-50' : ''}>
+                  <Td className="whitespace-nowrap">
+                    {formatBusinessDayLong(s.businessDate)}
+                    <div className="text-xs text-muted">settled {formatBusinessDayLong(s.settledOn)}</div>
+                  </Td>
+                  <Td>
+                    {s.storeName} — {s.channelName}
+                    {s.status === 'voided' && <span className="ml-2 border border-surface-border px-1 text-xs font-medium text-muted">Voided</span>}
+                    {(s.reference || s.voidReason) && <div className="text-xs text-muted">{[s.reference, s.voidReason].filter(Boolean).join(' · ')}</div>}
+                  </Td>
+                  <NumTd className="font-mono">{peso(s.outstandingCleared)}</NumTd>
+                  <NumTd className="font-mono">
+                    {peso(s.feesTotal)}
+                    {Number(s.loanDeduction) !== 0 && <div className="text-xs text-muted">loan {peso(s.loanDeduction)}</div>}
+                  </NumTd>
+                  <NumTd className="font-mono">
+                    {Number(s.variance) !== 0 ? (
+                      <span className="text-warning-ink">−{peso(s.variance)}</span>
+                    ) : Number(s.settlementGain) !== 0 ? (
+                      <span className="text-success">+{peso(s.settlementGain)}</span>
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
+                  </NumTd>
+                  <NumTd className="font-mono">{peso(s.netDeposited)}</NumTd>
+                  <Td className="text-right">
+                    {s.status === 'posted' && (
+                      <CheckedForm rules={CHANNEL_SETTLEMENT_VOID_RULES} action={voidSettlementAction} className="flex justify-end">
+                        <input type="hidden" name="settlementId" value={s.id} />
+                        {/* T-740: the page shows only the button; the reason is asked inside the confirm modal and the server still refuses a void without one. */}
+                        <ConfirmDestructive
+                          tier="admin-pin"
+                          shortLabel="Void"
+                          label="Void settlement"
+                          consequence="Reverses this settlement. An administrator must approve with their own PIN."
+                          reason={{ rule: CHANNEL_SETTLEMENT_VOID_RULES.reason }}
+                        />
+                      </CheckedForm>
+                    )}
+                  </Td>
                 </tr>
-              </thead>
-              <tbody>
-                {settlements.map((s) => (
-                  <tr
-                    key={s.id}
-                    className={`border-b border-neutral-100 last:border-0 dark:border-neutral-900 ${
-                      s.status === 'voided' ? 'opacity-50' : ''
-                    }`}
-                  >
-                    <td className="px-2 py-2 whitespace-nowrap">
-                      {formatBusinessDayLong(s.businessDate)}
-                      <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-400">
-                        settled {formatBusinessDayLong(s.settledOn)}
-                      </span>
-                    </td>
-                    <td className="px-2 py-2">
-                      {s.storeName} — {s.channelName}
-                      {s.status === 'voided' && (
-                        <span className="ml-2 rounded bg-neutral-200 px-2 py-0.5 text-xs font-medium text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
-                          Voided
-                        </span>
-                      )}
-                      {(s.reference || s.voidReason) && (
-                        <div className="text-xs text-neutral-500 dark:text-neutral-400">
-                          {[s.reference, s.voidReason].filter(Boolean).join(' · ')}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-2 py-2 text-right font-mono tabular-nums">
-                      {peso(s.outstandingCleared)}
-                    </td>
-                    <td className="px-2 py-2 text-right font-mono tabular-nums">
-                      {peso(s.feesTotal)}
-                    </td>
-                    <td className="px-2 py-2 text-right font-mono tabular-nums">
-                      {Number(s.loanDeduction) !== 0 ? (
-                        peso(s.loanDeduction)
-                      ) : (
-                        <span className="text-neutral-500 dark:text-neutral-400">—</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2 text-right font-mono tabular-nums">
-                      {Number(s.variance) !== 0 ? (
-                        <span className="text-warning-ink">
-                          −{peso(s.variance)}
-                        </span>
-                      ) : Number(s.settlementGain) !== 0 ? (
-                        <span className="text-success">
-                          +{peso(s.settlementGain)}
-                        </span>
-                      ) : (
-                        <span className="text-neutral-500 dark:text-neutral-400">—</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2 text-right font-mono tabular-nums">
-                      {peso(s.netDeposited)}
-                    </td>
-                    <td className="px-2 py-2 text-right">
-                      {s.status === 'posted' && (
-                        <CheckedForm rules={CHANNEL_SETTLEMENT_VOID_RULES} action={voidSettlementAction} className="flex items-start justify-end gap-2">
-                          <input type="hidden" name="settlementId" value={s.id} />
-                          {/* A void without a reason is a gap, so the reason is part of the same
-                              control rather than a confirmation step that can be skipped. */}
-                          <Field label={<span className="sr-only">Reason</span>} rule={CHANNEL_SETTLEMENT_VOID_RULES.reason}>
-                            <Input {...nativeAttrs(CHANNEL_SETTLEMENT_VOID_RULES.reason)} placeholder="Reason…" className="w-28" />
-                          </Field>
-                          <ConfirmDestructive
-                            tier="admin-pin"
-                            shortLabel="Void"
-                            showLabel
-                            label="Void settlement"
-                            consequence="Reverses this settlement. An administrator must approve with their own PIN."
-                          />
-                        </CheckedForm>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </Table>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
             Voiding cancels a settlement and puts the amount back on what the platform owes. To correct
             one, void it and record it again.

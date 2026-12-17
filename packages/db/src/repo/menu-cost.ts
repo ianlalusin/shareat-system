@@ -8,7 +8,7 @@
  *   no_stock / no rule -> no cost.
  * Display arithmetic only (JS numbers, rounded to centavos at the end); nothing here posts or stores a figure.
  */
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { compareDecimal, decimal } from '@shareat/core/money';
 import type { Tx } from '../client';
 import { productionRecipeLines, productionRecipes } from '../../schema/production';
@@ -33,7 +33,7 @@ export async function variantCostsFor(tx: Tx, orgId: string, variantIds: readonl
   };
   const recipeIds = [...new Set([...rules.values()].filter((r) => r.mode === 'recipe' && r.recipeId).map((r) => r.recipeId as string))];
   const recipes = recipeIds.length
-    ? await tx.select({ id: productionRecipes.id, outputQuantity: productionRecipes.outputQuantity, labour: productionRecipes.standardLabourCost }).from(productionRecipes).where(inArray(productionRecipes.id, recipeIds))
+    ? await tx.select({ id: productionRecipes.id, outputQuantity: productionRecipes.outputQuantity, labour: productionRecipes.standardLabourCost }).from(productionRecipes).where(and(inArray(productionRecipes.id, recipeIds), eq(productionRecipes.status, 'active')))
     : [];
   const lines = recipeIds.length
     ? await tx.select({ recipeId: productionRecipeLines.recipeId, itemId: productionRecipeLines.itemId, quantity: productionRecipeLines.quantity }).from(productionRecipeLines).where(inArray(productionRecipeLines.recipeId, recipeIds))

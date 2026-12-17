@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { captureRedirect } from '../helpers/flash-jar';
 import { testItemCode } from '../../../../packages/domain/tests/integration/_fixtures/item-code';
-import { cast, ensureRoute, expectAccessRefused, fd, plain, rawItem, render, run, session, sql, type Cast } from './t401-s4-common';
+import { cast, ensureRoute, fd, plain, rawItem, render, run, session, sql, type Cast } from './t401-s4-common';
 
 /**
  * T-701 S1 - the one Prices page, Menu tab. The old /menu/prices redirects here keeping its query; the Menu tab needs set_menu_price (R8);
@@ -71,7 +71,10 @@ describe('T-701 S1: who sees the Menu tab', () => {
     const mgr = plain(await render(PAGE, c.manager, { search: { tab: 'menu', store: c.storeA } }));
     expect(mgr).toContain('Prices');
     const staff = await render(PAGE, c.staff, { search: { tab: 'menu', store: c.storeA } });
-    expectAccessRefused(staff, 'set_menu_price');
+    const refused = plain(staff);
+    expect(refused).toContain('You do not have access to this screen');
+    expect(refused).toContain('This screen is for people who can set menu prices or manage price lists.');
+    expect(refused).not.toContain('set_menu_price');
   });
   it('a manager at Lipa cannot price Batangas through the new route, and nothing is stored', async () => {
     const c = await cast('t701-scope');

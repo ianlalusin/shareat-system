@@ -26,6 +26,7 @@ vi.mock('@shareat/auth', async () => {
 const approveExpense = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 vi.mock('../src/expenses/approve', () => ({
   approveExpense: (...args: unknown[]) => approveExpense(...args),
+  lockApprovalPairs: vi.fn(async () => undefined), // DEF-943: the cascade locks every draft's store pairs before approving; this test mocks the approval
 }));
 
 // DEF-533: ap/index.ts reads this list at import time, so the mock must carry it.

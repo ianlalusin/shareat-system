@@ -44,9 +44,12 @@ export function CheckedForm({ rules, action, quietSummary, pointerSummary, child
     setBands((n) => n + 1);
     return () => setBands((n) => n - 1);
   }, []);
+  // T-740 R4: the first SubmitButton in the form names itself ("Void settlement" -> "void"); shortcut: the first one wins, a form with two differently-named submits says the first.
+  const [word, setWord] = useState<string | null>(null);
+  const setSubmitWord = useCallback((w: string) => setWord((prev) => prev ?? w), []);
   const ctx = useMemo(
-    () => ({ ...checkContextValue(rules, state, pointerSummary === true), setVerdict: host.setVerdict, track: host.track, inBand: bands > 0, registerBand }),
-    [rules, state, pointerSummary, host.setVerdict, host.track, bands, registerBand],
+    () => ({ ...checkContextValue(rules, state, pointerSummary === true, word ?? undefined), setVerdict: host.setVerdict, track: host.track, inBand: bands > 0, registerBand, setSubmitWord }),
+    [rules, state, pointerSummary, word, host.setVerdict, host.track, bands, registerBand, setSubmitWord],
   );
 
   const reread = useCallback(() => {

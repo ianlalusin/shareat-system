@@ -109,8 +109,8 @@
   },
   {
     "file": "apps/erp/src/app/channel-settlements/page.tsx",
-    "tables": 2,
-    "sharedTables": 1,
+    "tables": 1,
+    "sharedTables": 2,
     "headerless": 0
   },
   {
@@ -478,6 +478,12 @@
     "tables": 0,
     "sharedTables": 1,
     "headerless": 0
+  },
+  {
+    "file": "apps/erp/src/app/prices/BranchTab.tsx",
+    "tables": 0,
+    "headerless": 0,
+    "sharedTables": 1
   },
   {
     "file": "apps/erp/src/app/prices/page.tsx",
