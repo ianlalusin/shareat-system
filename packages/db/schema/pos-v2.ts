@@ -185,7 +185,8 @@ export const posTerminals = pgTable(
     /** The tablet currently acting as this terminal. Receipts key on the TERMINAL, events on the PAIRING: a replaced tablet keeps the receipt series (DEF-587). */
     /** Composite FK (store_id, pairing_id) -> pos_tablet_pairings, hand-added in migration 0238 (no single-column FK). */
     pairingId: uuid('pairing_id'),
-    /** T-546 (0246): the receipt roll in this till's printer, 58 or 80 mm. The tablet prints with it (snapshot R3); a replaced tablet inherits it. */
+    /** T-546 (0246): the receipt roll, 58 or 80 mm. */
+    // unused since W-05; drop in a later migration
     receiptPaperMm: smallint('receipt_paper_mm').notNull().default(58),
     /** T-546 (0246): customer copies per receipt, 1 to 3. */
     receiptCopies: smallint('receipt_copies').notNull().default(1),

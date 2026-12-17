@@ -55,7 +55,7 @@ function TabletRow({ t, storeId }: { t: TabletRowView; storeId: string }) {
               <input type="hidden" name="returnTo" value={PAGE} />
               <input type="hidden" name="storeId" value={storeId} />
               <input type="hidden" name="terminalId" value={t.register.terminalId} />
-              <PaperFields paperMm={t.register.paperMm} copies={t.register.copies} autoPrint={t.register.autoPrint} />
+              <PaperFields copies={t.register.copies} autoPrint={t.register.autoPrint} />
               <DialogActions>
                 <SubmitButton variant="primary">
                   Save
@@ -82,7 +82,7 @@ function TabletRow({ t, storeId }: { t: TabletRowView; storeId: string }) {
         <span className="font-semibold">Signed in now:</span> {t.signedIn ? `${t.signedIn.name} since ${when(t.signedIn.since)}` : 'Nobody'}
       </p>
       <p className="text-xs text-muted">
-        {t.register ? `Cash register ${t.register.terminalNo} · ${t.register.paperMm} mm · ${t.register.copies} ${t.register.copies === 1 ? 'copy' : 'copies'} · ${t.register.autoPrint ? 'prints at payment' : 'prints on tap'}` : 'No cash register yet'}
+        {t.register ? `Cash register ${t.register.terminalNo} · ${t.register.copies} ${t.register.copies === 1 ? 'copy' : 'copies'} · ${t.register.autoPrint ? 'prints at payment' : 'prints on tap'}` : 'No cash register yet'}
         {' · '}Last used {t.lastUsedAt ? when(t.lastUsedAt) : 'never'}
         {t.state === 'unused' ? <span className="text-warning-ink"> · Staff cannot sign in on it. Set it up again on the tablet.</span> : null}
       </p>
@@ -90,18 +90,10 @@ function TabletRow({ t, storeId }: { t: TabletRowView; storeId: string }) {
   );
 }
 
-/** Paper size and copies; `setTerminalPrinter` authorizes `pair_pos_tablet` at the store and owns every rule. */
-function PaperFields({ paperMm, copies, autoPrint }: { paperMm: number; copies: number; autoPrint: boolean }) {
+/** Copies and print-at-payment (paper is the tablet's own, W-05); `setTerminalPrinter` authorizes `pair_pos_tablet` at the store and owns every rule. */
+function PaperFields({ copies, autoPrint }: { copies: number; autoPrint: boolean }) {
   return (
     <>
-      <div role="radiogroup" aria-label="Paper" className="flex flex-wrap gap-x-4">
-        {([58, 80] as const).map((mm) => (
-          <label key={mm} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
-            <input type="radio" name="receiptPaperMm" value={mm} defaultChecked={paperMm === mm} className="h-4 w-4 accent-ink" />
-            {mm} mm
-          </label>
-        ))}
-      </div>
       <label className="inline-flex items-center gap-2 text-sm text-ink">
         Copies
         <Select name="receiptCopies" defaultValue={String(copies)} aria-label="Copies">

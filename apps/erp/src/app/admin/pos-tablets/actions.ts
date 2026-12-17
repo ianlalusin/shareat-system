@@ -148,14 +148,14 @@ export async function linkTillAction(fd: FormData): Promise<void> {
   return await redirectWithFlash(tillPage(fd), { store: storeId }, { ok });
 }
 
-/** T-546: the till's receipt paper (58 or 80 mm) and copies (1 to 3). The tablet picks them up with its next snapshot. */
+/** T-546: the till's receipt copies (1 to 3). W-05: paper width and font are the tablet's own (Printer screen). The tablet picks them up with its next snapshot. */
 export async function setTillPrinterAction(fd: FormData): Promise<void> {
   const actor = await requireActor(tillPage(fd));
   const storeId = str(fd, 'storeId');
   let ok: string;
   try {
     await withOrgPrincipal(actor.orgId, (tx) =>
-      setTerminalPrinter(tx, actor, { storeId, terminalId: str(fd, 'terminalId'), receiptPaperMm: Number(str(fd, 'receiptPaperMm')), receiptCopies: Number(str(fd, 'receiptCopies')), ...(fd.has('autoPrintReceipt') || fd.has('autoPrintReceiptSent') ? { autoPrintReceipt: str(fd, 'autoPrintReceipt') === 'on' } : {}) }), // absent = unchanged, as in the domain
+      setTerminalPrinter(tx, actor, { storeId, terminalId: str(fd, 'terminalId'), receiptCopies: Number(str(fd, 'receiptCopies')), ...(fd.has('autoPrintReceipt') || fd.has('autoPrintReceiptSent') ? { autoPrintReceipt: str(fd, 'autoPrintReceipt') === 'on' } : {}) }), // absent = unchanged, as in the domain
     );
     ok = 'Printer settings saved. The tablet uses them after its next refresh.';
   } catch (err) {

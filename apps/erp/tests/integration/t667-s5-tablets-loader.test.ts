@@ -47,7 +47,7 @@ describe('S5 the Tablets page reads', () => {
     const v = view.stores[0]!;
     expect(v.tablets).toHaveLength(1);
     expect(v.tablets[0]).toMatchObject({ id: f.pairingId, state: 'ready' });
-    expect(v.tablets[0]!.register, 'its cash register and paper ride on the row').toMatchObject({ terminalNo: 1, paperMm: 58, copies: 1 });
+    expect(v.tablets[0]!.register, 'its cash register rides on the row').toMatchObject({ terminalNo: 1, copies: 1 });
     const byId = new Map((v.staff ?? []).map((s) => [s.personId, s]));
     expect(byId.get(f.counterId), 'mutant: record_sale check dropped / status read from the wrong person').toMatchObject({ status: 'ready', jobs: ['Cashier'] });
     expect(byId.get(f.kitchenId), 'a position without record_sale').toMatchObject({ status: 'cannot', jobs: [] });

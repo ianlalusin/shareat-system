@@ -62,7 +62,7 @@ afterEach(async () => {
 });
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
 
-const SNAP = { stands: [{ id: STORE, number: 7 }], menu: MENU, payment: { store: { storeId: STORE, name: 'Lipa', terminalNo: 2, vatRegistered: true, receiptPaperMm: 58, receiptCopies: 1 }, tenders: [], discountPresets: [], rules: { vatPercentBasisPoints: 1200, scPwdPercentBasisPoints: 2000 }, staff: [] } };
+const SNAP = { stands: [{ id: STORE, number: 7 }], menu: MENU, payment: { store: { storeId: STORE, name: 'Lipa', terminalNo: 2, vatRegistered: true, receiptCopies: 1 }, tenders: [], discountPresets: [], rules: { vatPercentBasisPoints: 1200, scPwdPercentBasisPoints: 2000 }, staff: [] } };
 const ORDER = (seq: number) => ({ seq, kind: 'lines.added' as const, personId: 'p', occurredAtDevice: '2026-11-07T11:59:00.000Z', payload: { sessionId: 's1', lines: [{ lineId: `l${seq}`, menuItemId: MENU.items[0]!.id, qty: 1, addedAtDevice: '2026-11-07T11:59:00.000Z' }] } });
 
 type ReplayProps = Parameters<typeof useOutageReplay>[0];

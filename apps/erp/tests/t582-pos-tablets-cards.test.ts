@@ -53,7 +53,7 @@ beforeEach(() => {
 
 describe('T-582 cash registers say cash register, as cards', () => {
   it('words a person reads', async () => {
-    H.tills = { terminals: [{ id: 'till-1', terminalNo: 1, pairingId: null, pairingLabel: null, receiptPaperMm: 58, receiptCopies: 1 }], freePairings: [] };
+    H.tills = { terminals: [{ id: 'till-1', terminalNo: 1, pairingId: null, pairingLabel: null, receiptCopies: 1 }], freePairings: [] };
     const html = await render();
     const s = html.slice(html.indexOf('data-tills') + 'data-tills'.length); // the data-tills hook is a code name and stays
     expect(s).toContain('Cash register 1');

@@ -47,7 +47,7 @@ const staff = (over: Partial<StaffRowView> = {}): StaffRowView => ({
 });
 const tablet = (over: Record<string, unknown> = {}) => ({
   id: 'tab-1', label: 'Counter 1', state: 'ready' as const, lastUsedAt: new Date('2026-12-01T01:12:00Z'), pairedAt: new Date('2026-11-01T01:00:00Z'), pairedByName: 'Admin', signedIn: null as { name: string; since: Date } | null,
-  register: { terminalId: 'reg-1', terminalNo: 1, paperMm: 58, copies: 1, autoPrint: false }, ...over,
+  register: { terminalId: 'reg-1', terminalNo: 1, copies: 1, autoPrint: false }, ...over,
 });
 const store = (over: Partial<StoreTabletsView> = {}): StoreTabletsView => ({
   store: STORE, tablets: [tablet()], earlier: [], staff: [staff()], tills: { terminals: [], freePairings: [] } as never, cashierLimit: 1, canSetLimit: true, clock: null, ...over,
@@ -109,7 +109,7 @@ describe('S5 the page', () => {
     const t = text(await render());
     expect(t).toContain('Counter 1');
     expect(t).toContain('Cashier');
-    expect(t).toContain('Cash register 1 · 58 mm · 1 copy');
+    expect(t).toContain('Cash register 1 · 1 copy');
     expect(t).toContain('Last used');
     for (const b of ['Rename', 'Printer paper', 'Remove tablet']) expect(t, b).toContain(b);
     expect(t).toContain('In use');
@@ -230,7 +230,7 @@ describe('S5 the page', () => {
 
 describe('T-676 R7 the page shows who is signed in on each tablet, and the per-store limit', () => {
   it('each tablet says "Signed in now: <name> since <time>" or "Nobody"', async () => {
-    H.view = view([store({ tablets: [tablet({ id: 'tab-1', label: 'Tablet 1', signedIn: { name: 'Ana Reyes', since: new Date('2026-12-01T03:05:00Z') } }), tablet({ id: 'tab-2', label: 'Tablet 2', register: { terminalId: 'reg-2', terminalNo: 2, paperMm: 58, copies: 1, autoPrint: false } })] })]);
+    H.view = view([store({ tablets: [tablet({ id: 'tab-1', label: 'Tablet 1', signedIn: { name: 'Ana Reyes', since: new Date('2026-12-01T03:05:00Z') } }), tablet({ id: 'tab-2', label: 'Tablet 2', register: { terminalId: 'reg-2', terminalNo: 2, copies: 1, autoPrint: false } })] })]);
     const html = await render();
     const rows = html.split('data-signed-in').slice(1).map((r) => text(r.slice(0, r.indexOf('</p>'))));
     expect(rows, 'mutant: the line is not drawn per tablet').toHaveLength(2);
@@ -273,7 +273,7 @@ describe('S5 plain words (spec section 5): no terminal, till, pair or approval l
     H.view = view(
       [
         store({
-          tablets: [tablet(), tablet({ id: 'tab-2', label: 'Counter 2', state: 'unused', register: { terminalId: 'reg-2', terminalNo: 2, paperMm: 80, copies: 2 } })],
+          tablets: [tablet(), tablet({ id: 'tab-2', label: 'Counter 2', state: 'unused', register: { terminalId: 'reg-2', terminalNo: 2, copies: 2 } })],
           staff: [
             staff({ employmentId: 'e1', status: 'ready' }),
             staff({ employmentId: 'e2', status: 'no_pin' }),
