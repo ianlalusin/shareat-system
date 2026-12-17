@@ -6,6 +6,7 @@
  * The wrong-PIN and pause sentences come from the check itself; nothing here decides who may sign in.
  */
 import { useState } from 'react';
+import { PIN_DIGITS, TABLET_EMPLOYEE_ID_MAX_DIGITS } from '@shareat/core/pin-rules';
 import { getMeta, setMeta } from '@/lib/pos-device';
 import { Banner, Button, Dialog } from '@/components/ui';
 import { Keypad } from './Keypad';
@@ -13,8 +14,7 @@ import { POS_SIGN_IN_BUTTON } from './touch';
 import { attemptOfflineSwitch } from './offline-switch';
 import type { OfflineActor } from './use-device-sync';
 
-const ID_DIGITS = 3;
-const PIN_DIGITS = 6;
+const ID_DIGITS = TABLET_EMPLOYEE_ID_MAX_DIGITS;
 const FIELD = 'min-h-12 flex w-full items-center justify-center rounded-2xl border bg-field px-4 text-2xl font-semibold tabular-nums tracking-widest';
 
 const meta = { get: (k: string) => getMeta(k), set: (k: string, v: unknown) => setMeta(k, v) };

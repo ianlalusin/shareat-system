@@ -16,6 +16,8 @@
     "./csv": "./src/csv.ts",
     "./face-seal": "./src/face-seal.ts",
     "./face-constants": "./src/face-constants.ts",
+    "./pin-rules": "./src/pin-rules.ts",
+    "./lobby-limits": "./src/lobby-limits.ts",
     "./production-hosts": "./src/production-hosts.ts"
   },
   "dependencies": {

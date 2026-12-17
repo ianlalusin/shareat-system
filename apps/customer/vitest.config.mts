@@ -23,6 +23,8 @@ export default defineConfig({
       '@shareat/core/face-seal': `${repo}packages/core/src/face-seal.ts`,
       '@shareat/core/face-constants': `${repo}packages/core/src/face-constants.ts`,
       '@shareat/core/production-hosts': `${repo}packages/core/src/production-hosts.ts`,
+      '@shareat/core/pin-rules': `${repo}packages/core/src/pin-rules.ts`,
+      '@shareat/core/lobby-limits': `${repo}packages/core/src/lobby-limits.ts`,
       '@shareat/core': `${repo}packages/core/src/index.ts`,
       '@shareat/db/pos-v1/wire': `${repo}packages/db/src/pos-v1/wire.ts`,
       '@shareat/db/schema': `${repo}packages/db/schema/index.ts`,
