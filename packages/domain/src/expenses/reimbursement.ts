@@ -20,7 +20,7 @@ import { compare, equals, money, ZERO } from '@shareat/core/money';
 import type { PeriodOverrideReason } from '@shareat/db/schema';
 import { checkDraw } from '../money-accounts/overdraft';
 import { postEntry } from '../ledger/post-entry';
-import { withInterStoreLegs } from '../ledger/inter-store';
+import { lockInterStorePairs, withInterStoreLegs } from '../ledger/inter-store';
 import { parseMoneyInput } from '../shared/money-input';
 import { EXPENSE_FUNDING_ACCOUNTS } from './routing';
 import { refuse, gone } from '../shared/refusal';
@@ -102,6 +102,8 @@ export async function payReimbursement(
     // move money THERE — the same gate `approve.ts` and `ap/index.ts` apply to their cross-store draws.
     if (account.storeId !== input.storeId) {
       await authorize(trx, actor, 'transfer_funds', { storeId: account.storeId });
+      // DEF-943: the payout posts 1250/2150 between the two stores, so the pair lock comes before the payee lock and the account draw lock.
+      await lockInterStorePairs(trx, [[input.storeId, account.storeId]]);
     }
 
     // N3: serialise per payee BEFORE the first cap read, so the second payout reads what the

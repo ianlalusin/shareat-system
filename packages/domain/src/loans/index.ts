@@ -19,7 +19,7 @@ import { gone, refuse } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { LOAN_ADD_RULES, LOAN_DRAW_RULES, LOAN_PAYMENT_RULES, LOAN_REPAYMENT_RULES } from '../field-rules/loans';
 import { postEntryOnce, requireRequestId } from '../ledger/replay';
-import { authorizeOtherStores, withInterStoreLegs } from '../ledger/inter-store';
+import { authorizeOtherStores, lockPairForAccount, withInterStoreLegs } from '../ledger/inter-store';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { accruedInterest, interestDue, splitPayment, type PaymentSplit } from './interest';
 
@@ -122,6 +122,8 @@ export async function disburseLoan(
     const seen = await loansRepo.getById(trx, actor.orgId, input.loanId);
     if (!seen) throw gone(`disburseLoan: loan ${input.loanId} does not exist.`, 'loan');
     await authorize(trx, actor, 'record_ap_payment', { storeId: seen.storeId });
+    // DEF-943: a draw into another store's account posts 1250/2150, so the pair lock comes before the loan row lock (pair, loan rows, draws - the T-618 order).
+    await lockPairForAccount(trx, actor.orgId, seen.storeId, input.intoMoneyAccountId);
     // T-573: serialise on the loan BEFORE its position is read - after authorize, so a non-holder learns nothing.
     // Re-read UNDER the lock: a writer that queued ahead may have changed `status`, and `FOR UPDATE` returns its committed row.
     const loan = await loansRepo.lockForPayment(trx, actor.orgId, seen.id);
@@ -220,6 +222,8 @@ export async function recordLoanPayment(
     const seen = await loansRepo.getById(trx, actor.orgId, input.loanId);
     if (!seen) throw gone(`recordLoanPayment: loan ${input.loanId} does not exist.`, 'loan');
     await authorize(trx, actor, 'record_ap_payment', { storeId: seen.storeId });
+    // DEF-943: paying from another store's account posts 1250/2150, so the pair lock comes before the loan row lock and the account draw lock.
+    await lockPairForAccount(trx, actor.orgId, seen.storeId, input.fromMoneyAccountId);
     // T-573 (DEF-840): two payments at once must not read the same balance and the same "since" date. The lock is held to
     // commit, so the second waits, then reads the first's payment. After authorize (DEF-556 order), before positionOf.
     // Re-read UNDER the lock: a writer that queued ahead may have changed `status`, and `FOR UPDATE` returns its committed row.

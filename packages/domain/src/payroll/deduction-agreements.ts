@@ -20,6 +20,7 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { ZERO, add, compare, fromCentavos, money, subtract, toCentavos, type Money } from '@shareat/core/money';
 import { parseMoneyInput } from '../shared/money-input';
 import type { PostEntryLine } from '../ledger/post-entry';
+import { lockInterStorePairs } from '../ledger/inter-store';
 import { refuse } from '../shared/refusal';
 
 /**
@@ -210,6 +211,22 @@ export async function planDeductionRecovery(
     );
   }
   return takes;
+}
+
+/**
+ * DEF-943 - the store-pair locks a payout that recovers from these people's pay needs, taken BEFORE the payout's account draw lock: a recovery posts one
+ * `Cr 1230` per LENDING store, and a lending store other than the collecting one gets a 1250/2150 pair. The exact stores are only known slip by slip, so this
+ * locks the superset - every store with a live agreement for any of these people signed by `on` - in key order. A plain read, no row lock; locking a pair
+ * that the recovery then does not use only makes a transfer between those two stores wait.
+ */
+export async function lockLendingPairs(tx: Tx, orgId: string, collectingStoreId: string, personIds: readonly string[], on: string): Promise<void> {
+  const pairs: [string, string][] = [];
+  for (const personId of new Set(personIds)) {
+    for (const a of await deductionAgreementsRepo.listActiveForPerson(tx, orgId, personId, false, on)) {
+      if (a.chargeLive) pairs.push([collectingStoreId, a.storeId]);
+    }
+  }
+  await lockInterStorePairs(tx, pairs);
 }
 
 /**

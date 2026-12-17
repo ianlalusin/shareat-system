@@ -5,7 +5,7 @@ The only write path to `journal_entries` and `journal_lines`. `postEntry` and `r
 ## Interface
 - `post-entry.ts`: `postEntry(tx | null, input)`, `lineAmount`, types `PostEntryLine`, `PeriodOverride`, `PostEntryInput`, `PostEntryResult`.
 - `reverse-entry.ts`: `reverseEntry`, types `ReverseEntryInput`, `ReverseEntryResult`.
-- `inter-store.ts`: `withInterStoreLegs`, `authorizeOtherStores`, type `InterStoreInput`.
+- `inter-store.ts`: `withInterStoreLegs`, `authorizeOtherStores`, `lockInterStorePairs`, `pairsForAccounts`, `lockPairForAccount` (DEF-943: the store-pair lock, taken first), types `InterStoreInput`, `StorePair`.
 - `legacy-adapter.ts`: `inferLegacyAccountNature`, `adaptLegacyLegs`, types `LegDirection`, `LegacyLeg`, `NormalBalance`, `ResolvedAccount`, `AdaptedLine`, `Finding`, `AdaptResult`.
 
 ## Invariants
