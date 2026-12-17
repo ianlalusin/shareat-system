@@ -2,7 +2,6 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { newId } from '@/lib/ids';
-import { refillWaitMs } from '@/lib/refill-wait';
 import * as cartOps from '@/lib/cart';
 import type { Cart, Pick } from '@/lib/cart';
 import type { CustomerData } from './customer-data';
@@ -48,7 +47,7 @@ interface Ctx {
   clearCart(): void;
   notice: Notice | null;
   dismissNotice(): void;
-  /** T-738 rule 6: the clock time until which the server said a refill must wait, or null. Set from the server's own refusal sentence; never a number written here. */
+  /** T-738 rule 6: the clock time until which the server said a refill must wait, or null. Set from the refusal's `retryAfterMs`; never a number written here, never parsed from a sentence. */
   refillWaitUntil: number | null;
 }
 
@@ -183,10 +182,7 @@ export function CustomerProvider({ children, data: injected }: { children: React
       getBanners: (id) => source.getBanners(id), // unguarded on purpose: a banner that cannot load must never drop the table session
       placeOrder: async (id, lines, rid, kind) => {
         const r = await guard(id, () => source.placeOrder(id, lines, rid, kind)); // T-738: the kind used to be dropped here, so a refill went as an add-on
-        if (!r.ok && kind === 'refill') {
-          const wait = refillWaitMs(r.reason);
-          if (wait !== null) setRefillWaitUntil(Date.now() + wait);
-        }
+        if (kind === 'refill') setRefillWaitUntil(!r.ok && r.retryAfterMs !== undefined ? Date.now() + r.retryAfterMs : null); // the server's exact wait; any other answer clears it
         return r;
       },
       getOrders: (id) => guard(id, () => source.getOrders(id)),

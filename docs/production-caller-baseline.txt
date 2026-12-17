@@ -16,7 +16,6 @@ buildCoverageReport
 canRevokeHere
 cancelScheduledDepletionRule
 capitalizeFromExpense
-cartCount
 catalogueProblems
 checkValuesMatch
 childLogger

@@ -133,7 +133,8 @@ export function createHttpCustomerData(base: string): CustomerData {
       const value = pick(json);
       if (value !== null) return { ok: true, value };
     }
-    return { ok: false, reason: typeof json?.error === 'string' && json.error.length > 0 ? json.error : UNREACHABLE };
+    const retryAfterMs = typeof json?.retryAfterMs === 'number' && Number.isFinite(json.retryAfterMs) && json.retryAfterMs > 0 ? json.retryAfterMs : undefined;
+    return { ok: false, reason: typeof json?.error === 'string' && json.error.length > 0 ? json.error : UNREACHABLE, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) };
   }
   const post = (path: string, body: Record<string, unknown>) => call<TableSession>('POST', path, body, (j) => (j.session as TableSession | undefined) ?? null);
   async function get<T>(url: string, key: string): Promise<Result<T>> {

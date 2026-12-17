@@ -204,7 +204,7 @@ export function createFixtureCustomerData(options?: { now?: () => number; refill
       }
       if (kind === 'refill' && refillCooldownMs > 0) {
         const left = (lastRefillAt.get(sessionId) ?? -Infinity) + refillCooldownMs - now();
-        if (left > 0) return fail(`Your next refill can be asked in ${Math.max(1, Math.ceil(left / 60_000))} min.`);
+        if (left > 0) return { ok: false, reason: `Your next refill can be asked in ${Math.max(1, Math.ceil(left / 60_000))} min.`, retryAfterMs: left };
         lastRefillAt.set(sessionId, now());
       }
       const order = {

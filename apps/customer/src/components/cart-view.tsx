@@ -12,7 +12,7 @@ import { lineKey, toOrderLines } from '@/lib/cart';
 import { peso } from '@/lib/format';
 import { newId } from '@/lib/ids';
 import { MOTION, stagger } from '@/lib/motion';
-import { clock, refillWaitMs } from '@/lib/refill-wait';
+import { clock } from '@/lib/refill-wait';
 import { useCountdown } from '@/lib/use-countdown';
 import { useLive } from '@/lib/use-live';
 import { useOnline } from '@/lib/use-online';
@@ -44,7 +44,8 @@ export function CartView({ panel = false }: { panel?: boolean }) {
   const menu = useLive<MenuItem[]>((d, id) => d.getMenu(id), false);
   const waitUntil = useRefillWaitUntil();
   const waitMs = useCountdown(waitUntil);
-  const [error, setError] = useState<string | null>(null);
+  // `cooldown` travels with the error: the boxes below follow the error itself, never the running countdown (which belongs to an earlier try).
+  const [error, setError] = useState<{ text: string; cooldown: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const requestIds = useRef<Partial<Record<Kind, string>>>({});
@@ -75,7 +76,7 @@ export function CartView({ panel = false }: { panel?: boolean }) {
       const id = (requestIds.current[s.kind] ??= newId('req'));
       const r = await data.placeOrder(session.sessionId, toOrderLines({ lines: s.lines }), id, s.kind);
       if (!r.ok) {
-        setError(r.reason);
+        setError({ text: r.reason, cooldown: r.retryAfterMs !== undefined });
         allSent = false;
         break;
       }
@@ -179,18 +180,18 @@ export function CartView({ panel = false }: { panel?: boolean }) {
                 Your last one is on its way to the table.
               </Strip>
             ) : null}
-            {error && refillWaitMs(error) === null ? (
+            {error && !error.cooldown ? (
               <div className="motion-item mt-4">
                 <Strip tone="bad">
                   <b>Your order was not sent.</b>
                   <br />
-                  {error}
+                  {error.text}
                 </Strip>
               </div>
             ) : null}
-            {error && refillWaitMs(error) !== null && !refillWaiting ? (
+            {error?.cooldown && !refillWaiting ? (
               <Strip tone="warn" className="mt-4">
-                {error}
+                {error.text}
               </Strip>
             ) : null}
           </div>

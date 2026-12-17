@@ -44,7 +44,7 @@ export async function guarded(route: Route, run: () => Promise<Response>): Promi
   try {
     res = await run();
   } catch (err) {
-    if (err instanceof DinerRefusal) res = fail(STATUS[err.code], err.userMessage);
+    if (err instanceof DinerRefusal) res = err.retryAfterMs === undefined ? fail(STATUS[err.code], err.userMessage) : json(STATUS[err.code], { ok: false, error: err.userMessage, retryAfterMs: err.retryAfterMs }); // T-738 S4: a refill cooldown also names the exact wait
     else {
       logger.error({ route, errorName: err instanceof Error ? err.name : 'non-error' }, 'diner unexpected failure');
       res = fail(500, COUNTER);

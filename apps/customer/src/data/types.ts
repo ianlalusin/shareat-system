@@ -153,7 +153,8 @@ export interface PromoBanner {
 }
 
 /** `reason` is plain text meant for the diner to read. */
-export type Result<T> = { ok: true; value: T } | { ok: false; reason: string };
+/** `retryAfterMs`: set only on a refill-cooldown refusal, the server's exact wait in milliseconds (T-738 S4). */
+export type Result<T> = { ok: true; value: T } | { ok: false; reason: string; retryAfterMs?: number };
 
 export interface FeedbackOutcome {
   managerAlerted: boolean;
