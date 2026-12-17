@@ -264,50 +264,50 @@ export default async function ChannelSettlementsPage({
                       <Td>{c.storeCode}</Td>
                       <Td>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="text-muted">
-                          {c.destinationAccountName ?? 'no payout account'}
-                          {currentRetired && ' (retired)'}
-                          {!c.isActive && ' · retired'}
-                        </span>
-                        {c.destinationMoneyAccountId && canSetChannelPayoutAt(c.storeId) && (
-                          <div>
-                            {storeAccounts.length === 0 ? (
-                              // T-350 S2 (F6) — nothing to pick, so no picker is offered as if
-                              // choosable. Same sentinel idiom as the unwired panel's own gaps.
-                              <span className="text-xs text-muted">
-                                No active account at this store to change into.
-                              </span>
-                            ) : (
-                              <EditableRecord
-                                action={setPayoutDestinationAction}
-                                label={`${c.name} payout account`}
-                                size="sm"
-                                hidden={{ channelId: c.id }}
-                                typed={typedFor(sp, PAYOUT_DESTINATION_EDIT, c.id, actor.personId)}
-                                rules={CHANNEL_PAYOUT_DESTINATION_RULES}
-                              >
-                                <Field label="Payout account" rule={CHANNEL_PAYOUT_DESTINATION_RULES.moneyAccountId}>
-                                  <Select
-                                    {...nativeAttrs(CHANNEL_PAYOUT_DESTINATION_RULES.moneyAccountId)}
-                                    defaultValue={currentRetired ? '' : c.destinationMoneyAccountId}
-                                    className="w-full"
-                                  >
-                                    {currentRetired && (
-                                      <option value="" disabled>
-                                        — choose the new account —
-                                      </option>
-                                    )}
-                                    {storeAccounts.map((a) => (
-                                      <option key={a.id} value={a.id}>
-                                        {a.name} ({a.custodian})
-                                      </option>
-                                    ))}
-                                  </Select>
-                                </Field>
-                              </EditableRecord>
-                            )}
-                          </div>
-                        )}
+                          <span className="text-muted">
+                            {c.destinationAccountName ?? 'no payout account'}
+                            {currentRetired && ' (retired)'}
+                            {!c.isActive && ' · retired'}
+                          </span>
+                          {c.destinationMoneyAccountId && canSetChannelPayoutAt(c.storeId) && (
+                            <div>
+                              {storeAccounts.length === 0 ? (
+                                // T-350 S2 (F6) — nothing to pick, so no picker is offered as if
+                                // choosable. Same sentinel idiom as the unwired panel's own gaps.
+                                <span className="text-xs text-muted">
+                                  No active account at this store to change into.
+                                </span>
+                              ) : (
+                                <EditableRecord
+                                  action={setPayoutDestinationAction}
+                                  label={`${c.name} payout account`}
+                                  size="sm"
+                                  hidden={{ channelId: c.id }}
+                                  typed={typedFor(sp, PAYOUT_DESTINATION_EDIT, c.id, actor.personId)}
+                                  rules={CHANNEL_PAYOUT_DESTINATION_RULES}
+                                >
+                                  <Field label="Payout account" rule={CHANNEL_PAYOUT_DESTINATION_RULES.moneyAccountId}>
+                                    <Select
+                                      {...nativeAttrs(CHANNEL_PAYOUT_DESTINATION_RULES.moneyAccountId)}
+                                      defaultValue={currentRetired ? '' : c.destinationMoneyAccountId}
+                                      className="w-full"
+                                    >
+                                      {currentRetired && (
+                                        <option value="" disabled>
+                                          — choose the new account —
+                                        </option>
+                                      )}
+                                      {storeAccounts.map((a) => (
+                                        <option key={a.id} value={a.id}>
+                                          {a.name} ({a.custodian})
+                                        </option>
+                                      ))}
+                                    </Select>
+                                  </Field>
+                                </EditableRecord>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </Td>
                       <NumTd
