@@ -447,17 +447,7 @@ export const RULE_REGISTRY = {
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'customer',
   },
-  // T-731 (diner app C5) - what a diner's feedback does. The Google review LINK is per store (a text, so not a rule): Settings > Customer app, the store's own record.
-  'customer.google_review_min_stars': {
-    label: 'Stars from which a diner is offered the Google review link (stars)',
-    help: 'After a diner sends feedback with at least this many stars, and the store has a Google review link set (Settings > Customer app), the thank-you screen offers the link. 4 means 4 and 5 stars are offered it.',
-    unit: 'count',
-    default: '4',
-    min: '1',
-    max: '5',
-    capability: RULE_ADMIN_CAPABILITY,
-    namespace: 'customer',
-  },
+  // T-731 (diner app C5) - what a diner's feedback does. The Google review LINK is per store (a text, so not a rule): Settings > Customer app, the store's own record, offered at every rating (T-738 rule 11, so no star rule).
   'customer.feedback_alert_max_stars': {
     label: 'Stars up to which feedback alerts the manager (stars)',
     help: 'Feedback with this many stars or fewer shows on the store’s POS (Feedback tab) until a manager acknowledges it. 2 means 1 and 2 stars raise an alert. It never blocks anything; the diner is only told a manager has been told.',

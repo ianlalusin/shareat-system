@@ -431,21 +431,21 @@ describe('rule 5 + acceptance 6 - feedback', () => {
     }
   });
 
-  it('google review URL only for 4-5 when the store has one. Kills: threshold off-by-one, URL leaked on low ratings', async () => {
+  it('google review URL at every rating 1-5 when the store has one (T-738 rule 11). Kills: a star threshold put back, URL dropped on low ratings', async () => {
     const withUrl = await tableWithUrl(true);
     expect(withUrl, 'fixture must have at least one store WITH a googleReviewUrl').toBeGreaterThanOrEqual(0);
     for (const rating of [1, 2, 3, 4, 5]) {
       const { data, s } = await fresh(withUrl);
       const v = ok(await data.submitFeedback(s.sessionId, s.participantId, rating, ''));
-      expect(v.googleReviewUrl).toBe(rating >= 4 ? s.store.googleReviewUrl : null);
-      if (rating >= 4) expect(s.store.googleReviewUrl).toMatch(/^https?:\/\//);
+      expect(v.googleReviewUrl).toBe(s.store.googleReviewUrl);
+      expect(s.store.googleReviewUrl).toMatch(/^https?:\/\//);
     }
   });
 
-  it('rating 4-5 with a store that has no URL gives null. Kills: undefined/placeholder URL invented', async () => {
+  it('any rating with a store that has no URL gives null. Kills: undefined/placeholder URL invented', async () => {
     const noUrl = await tableWithUrl(false);
     expect(noUrl, 'fixture must have at least one store-less (null googleReviewUrl) table').toBeGreaterThanOrEqual(0);
-    for (const rating of [4, 5]) {
+    for (const rating of [1, 2, 3, 4, 5]) {
       const { data, s } = await fresh(noUrl);
       expect(ok(await data.submitFeedback(s.sessionId, s.participantId, rating, '')).googleReviewUrl).toBeNull();
     }
