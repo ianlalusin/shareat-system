@@ -103,7 +103,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
           <Link href="/menu" className={NAV_LINK}>
             Back to the menu
           </Link>
-          <Link href="/menu/prices" className={NAV_LINK}>
+          <Link href="/prices" className={NAV_LINK}>
             Prices
           </Link>
         </div>
@@ -233,7 +233,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
           </Table>
         )}
         <p className="text-sm">
-          <Link href="/menu/prices" className={NAV_LINK}>
+          <Link href="/prices" className={NAV_LINK}>
             Set or change prices
           </Link>
         </p>

@@ -25,9 +25,9 @@ afterAll(async () => {
   await sql.end({ timeout: 5 });
 });
 
-const PRICES = () => import('../../src/app/menu/prices/actions');
+const PRICES = () => import('../../src/app/prices/actions');
 const STORES = () => import('../../src/app/admin/stores/actions');
-const PRICES_PAGE = () => import('../../src/app/menu/prices/page');
+const PRICES_PAGE = () => import('../../src/app/prices/page');
 const STORE_PAGE = () => import('../../src/app/admin/stores/[id]/page');
 const HOURS_PAGE = () => import('../../src/app/menu/hours/page');
 const MENU_PAGE = () => import('../../src/app/menu/page');

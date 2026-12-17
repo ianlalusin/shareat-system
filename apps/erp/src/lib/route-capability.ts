@@ -170,6 +170,8 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   // --- T-401 S4: the menu and catalog master. The prefix covers /menu/items/[id] and /menu/prices; the longer /menu/requests wins
   //     and needs the (store-scoped) request word instead, which a manager holds. The writes check their own words in the domain.
   '/menu': 'view_menu',
+  // T-701 S1: the one Prices page. A tab shows only to someone who holds that tab's word (R8); the Menu tab's is set_menu_price, held at any store. The domain gates every write again.
+  '/prices': 'set_menu_price',
   '/menu/requests': 'request_menu_item',
 
   // --- T-435 / bible row 353: personal data is read only by people whose job needs it, for their own stores. The page also

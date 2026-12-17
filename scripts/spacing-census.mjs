@@ -44,7 +44,7 @@ export const AREAS = [
   ['kit', (p) => compDirs(['ui', 'shell', 'forms', 'feedback'])(p) || p === `${ERP}/app/globals.css`],
   ['reports', (p) => appDirs(['reports', 'findings'])(p) || compDirs(['reports'])(p)],
   ['pos', appDirs(['pos', 'pos-reservations'])],
-  ['menu', appDirs(['menu'])],
+  ['menu', appDirs(['menu', 'prices'])],
   ['daily', appDirs(['sales-days', 'till', 'channel-settlements', 'wastage', 'remittance', 'ap', 'expenses', 'cash-requests', 'inbox', 'kitchen'])],
   ['people', appDirs(['attendance', 'documents', 'payroll', 'statutory-discounts'])],
   ['inventory', appDirs(['inventory', 'commissary', 'items'])],

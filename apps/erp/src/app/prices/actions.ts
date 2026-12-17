@@ -1,7 +1,7 @@
 'use server';
 
 /**
- * Server actions for /menu/prices (T-401 S4). docs/tasks/401-erp-menu-catalog-master.md section 5, R5, R15.
+ * Server actions for /prices, Menu tab (T-401 S4). docs/tasks/401-erp-menu-catalog-master.md section 5, R5, R15.
  *
  * A price is never typed into a URL (T-380): the store rides as the nav value, nothing else. The gate (`set_menu_price`, scoped
  * to the store) lives INSIDE the domain function. Money, percent and quantity stay TEXT all the way to the domain.
@@ -23,17 +23,18 @@ import { authorize, can } from '@shareat/auth';
 import { MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES } from '@shareat/domain/field-rules';
 import type { MenuChannel, MenuPricingMode } from '@shareat/db/schema';
 import { refuse } from '@shareat/db';
-import { requireActor } from '../../../lib/session';
+import { requireActor } from '../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
-import { isUuid, manilaInstant, menuErrorMessage, opt, requireId, str, wholeNumber, withOrgPrincipal } from '../lib';
+import { isUuid, manilaInstant, menuErrorMessage, opt, requireId, str, wholeNumber, withOrgPrincipal } from '../menu/lib';
 
-const PATH = '/menu/prices';
+const PATH = '/prices';
+const TAB = { tab: 'menu' } as const;
 const CHOOSE_STORE = 'Choose a store.';
 
 export async function setPriceAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PATH);
   const storeId = str(fd, 'storeId');
-  if (!isUuid(storeId)) return await redirectWithFlash(PATH, {}, { error: CHOOSE_STORE });
+  if (!isUuid(storeId)) return await redirectWithFlash(PATH, TAB, { error: CHOOSE_STORE });
   const scheduled = opt(fd, 'effectiveFrom') !== undefined;
   try {
     // Raw whole-number/date parsers can refuse before the later rule check; use setMenuOffer's gate first.
@@ -73,15 +74,15 @@ export async function setPriceAction(fd: FormData): Promise<void> {
       );
     });
   } catch (err) {
-    return await redirectWithFlash(PATH, { store: storeId }, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { error: menuErrorMessage(err) });
   }
-  return await redirectWithFlash(PATH, { store: storeId }, { ok: scheduled ? 'Price scheduled.' : 'Price saved.' });
+  return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { ok: scheduled ? 'Price scheduled.' : 'Price saved.' });
 }
 
 export async function withdrawPriceAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PATH);
   const storeId = str(fd, 'storeId');
-  if (!isUuid(storeId)) return await redirectWithFlash(PATH, {}, { error: CHOOSE_STORE });
+  if (!isUuid(storeId)) return await redirectWithFlash(PATH, TAB, { error: CHOOSE_STORE });
   try {
     const variantId = requireId(fd, 'variantId', 'Choose a variant.');
     const effectiveFrom = manilaInstant(opt(fd, 'effectiveFrom'));
@@ -94,29 +95,29 @@ export async function withdrawPriceAction(fd: FormData): Promise<void> {
       ),
     );
   } catch (err) {
-    return await redirectWithFlash(PATH, { store: storeId }, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { error: menuErrorMessage(err) });
   }
-  return await redirectWithFlash(PATH, { store: storeId }, { ok: 'Price withdrawn.' });
+  return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { ok: 'Price withdrawn.' });
 }
 
 export async function cancelScheduledPriceAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PATH);
   const storeId = str(fd, 'storeId');
-  if (!isUuid(storeId)) return await redirectWithFlash(PATH, {}, { error: CHOOSE_STORE });
+  if (!isUuid(storeId)) return await redirectWithFlash(PATH, TAB, { error: CHOOSE_STORE });
   try {
     const id = requireId(fd, 'offerId', 'Choose which scheduled price to cancel.');
     await withOrgPrincipal(actor.orgId, (tx) => cancelScheduledOffer(actor, { id, storeId }, tx));
   } catch (err) {
-    return await redirectWithFlash(PATH, { store: storeId }, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { error: menuErrorMessage(err) });
   }
-  return await redirectWithFlash(PATH, { store: storeId }, { ok: 'Scheduled price cancelled.' });
+  return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { ok: 'Scheduled price cancelled.' });
 }
 
 /** `priceDelta` is signed text. Blank WITHOUT `withdraw=1` is an error, never a silent withdrawal. */
 export async function setOptionPriceAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PATH);
   const storeId = str(fd, 'storeId');
-  if (!isUuid(storeId)) return await redirectWithFlash(PATH, {}, { error: CHOOSE_STORE });
+  if (!isUuid(storeId)) return await redirectWithFlash(PATH, TAB, { error: CHOOSE_STORE });
   const withdrawing = str(fd, 'withdraw') === '1';
   try {
     await withOrgPrincipal(actor.orgId, (tx) => authorize(tx, actor, 'set_menu_price', { storeId }));
@@ -134,20 +135,20 @@ export async function setOptionPriceAction(fd: FormData): Promise<void> {
       return setOptionOffer(actor, { storeId, optionValueId, channel: str(fd, 'channel') as MenuChannel, priceDelta, ...(effectiveFrom !== undefined ? { effectiveFrom } : {}) }, tx);
     });
   } catch (err) {
-    return await redirectWithFlash(PATH, { store: storeId }, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { error: menuErrorMessage(err) });
   }
-  return await redirectWithFlash(PATH, { store: storeId }, { ok: withdrawing ? 'Option price withdrawn.' : 'Option price saved.' });
+  return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { ok: withdrawing ? 'Option price withdrawn.' : 'Option price saved.' });
 }
 
 export async function cancelScheduledOptionPriceAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PATH);
   const storeId = str(fd, 'storeId');
-  if (!isUuid(storeId)) return await redirectWithFlash(PATH, {}, { error: CHOOSE_STORE });
+  if (!isUuid(storeId)) return await redirectWithFlash(PATH, TAB, { error: CHOOSE_STORE });
   try {
     const id = requireId(fd, 'optionOfferId', 'Choose which scheduled price to cancel.');
     await withOrgPrincipal(actor.orgId, (tx) => cancelScheduledOptionOffer(actor, { id, storeId }, tx));
   } catch (err) {
-    return await redirectWithFlash(PATH, { store: storeId }, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { error: menuErrorMessage(err) });
   }
-  return await redirectWithFlash(PATH, { store: storeId }, { ok: 'Scheduled price cancelled.' });
+  return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { ok: 'Scheduled price cancelled.' });
 }

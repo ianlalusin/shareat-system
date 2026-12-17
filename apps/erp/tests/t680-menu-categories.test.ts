@@ -82,7 +82,7 @@ describe('what the catalogue carried is wired on /menu', () => {
     expect(page).toContain("held.has('set_menu_depletion') ? await countPackageRefillVariantsNeedingNoStock");
   });
   it('the header links: Prices, Arrange order (manage_menu), Request an item [kills: link dropped / ungated]', () => {
-    expect(page).toContain('href="/menu/prices"');
+    expect(page).toContain('href="/prices"');
     expect(page).toMatch(/data\.canManage && \(\s*<Link href="\/menu\/arrange"/);
     expect(page).toContain('href="/menu/requests"');
   });

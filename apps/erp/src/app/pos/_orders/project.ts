@@ -6,6 +6,7 @@
 import type { ProjectedStoreMenu, StoreMenuV2 } from '@shareat/domain';
 import type { PosEvent, PosEventResult } from '@/lib/pos-device';
 import { standLabel } from '@shareat/domain/pos/stand-label';
+import { stripUppercaseCode } from '@/lib/refusal-text';
 import { offlineFor } from '../_shell/status-pill';
 import { asStoreMenu, pendingPrice, storeAnswer, whenOf } from './menu-filter';
 
@@ -374,9 +375,7 @@ const REFUSED_KIND_NOUN: Record<string, string> = {
 
 /** The stored refusal text is "CODE: sentence" (+ " (stored without its payload: database error 22...)"); a cashier reads only the sentence. Display only: the stored text is unchanged. */
 export function plainRefusalReason(stored: string): string {
-  return stored
-    .trim()
-    .replace(/^[A-Z0-9_]+:\s*/, '')
+  return stripUppercaseCode(stored.trim())
     .replace(/\s*\(stored without[^)]*\)\s*$/, '')
     .trim()
     .replace(/[.\s]+$/, '');

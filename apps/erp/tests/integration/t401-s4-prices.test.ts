@@ -5,7 +5,7 @@ import { asOrg, cast, ensureRoute, expectSentenceError, fd, plain, rawItem, rawO
 
 /**
  * T-401 S4 (TESTER) - /menu/prices: the price form round trip, the Manila-midnight case, the online % rule, the store picker.
- * Contract: header of t401-s4-common.ts. Red today: `apps/erp/src/app/menu/prices/{actions.ts,page.tsx}` do not exist.
+ * Contract: header of t401-s4-common.ts. Red today: `apps/erp/src/app/prices/{actions.ts,page.tsx}` do not exist.
  *
  * Mutants these kill (S2 audit ruling, task doc "S4 note"):
  *   - a scheduled time parsed as UTC instead of Asia/Manila  -> "Manila midnight" test (2030-12-01T00:00 must store 2030-11-30T16:00Z)
@@ -26,8 +26,8 @@ afterAll(async () => {
   await sql.end({ timeout: 5 });
 });
 
-const ACTIONS = () => import('../../src/app/menu/prices/actions');
-const PAGE = () => import('../../src/app/menu/prices/page');
+const ACTIONS = () => import('../../src/app/prices/actions');
+const PAGE = () => import('../../src/app/prices/page');
 
 interface OfferRow {
   id: string;
@@ -58,12 +58,12 @@ const PRICE = (c: Cast, variantId: string, extra: Record<string, string> = {}) =
   fd({ storeId: c.storeA, variantId, channel: 'store', amount: '85.50', ...extra });
 
 describe('price form round trip', () => {
-  it('a manager scoped to store A prices store A: row stored, "Price saved.", back on /menu/prices?store=A, and the amount is NOT in the URL', async () => {
+  it('a manager scoped to store A prices store A: row stored, "Price saved.", back on /prices?tab=menu&store=A, and the amount is NOT in the URL', async () => {
     const w = await world('rt');
     const out = await run(ACTIONS, 'setPriceAction', w.c.managerA, PRICE(w.c, w.variantId));
     expect(out.flash.error).toBeUndefined();
     expect(out.flash.ok).toBe('Price saved.');
-    expect(out.path).toBe('/menu/prices');
+    expect(out.path).toBe('/prices');
     expect(out.nav.get('store')).toBe(w.c.storeA);
     expect(out.url, 'T-380: nothing typed rides in the address').not.toMatch(/85\.50|amount=/);
     const rows = await offers(w.c.storeA, w.variantId);

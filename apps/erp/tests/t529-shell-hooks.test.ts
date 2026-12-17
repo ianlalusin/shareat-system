@@ -32,7 +32,7 @@ vi.mock('@/lib/pos-device', async (orig) => ({
   readSnapshot: async () => null,
   listVerifiers: async () => [],
 }));
-vi.mock('@/lib/pos-print/adapter', () => ({ printLines: (...a: [string[], { copies: number }]) => DEVICE.print(...a), printerMode: () => 'browser' }));
+vi.mock('@/lib/pos-print/adapter', () => ({ printLines: (...a: [string[], { copies: number }]) => DEVICE.print(...a), printerMode: () => 'browser', lastPrintFailure: () => null, printFailedNotice: (base: string) => base }));
 
 import { outageNotice, reportOutage } from '../src/app/pos/_kitchen/outage-jobs';
 import { useOutageReplay } from '../src/app/pos/_kitchen/use-outage-replay';
