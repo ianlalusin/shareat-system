@@ -9,6 +9,7 @@
  * read-then-write race.
  */
 import { and, eq, gt, or, sql } from 'drizzle-orm';
+import { STAFF_CODE_LOCK_COOLDOWN_SECONDS, STAFF_CODE_MISS_THRESHOLD, STAFF_CODE_MISS_WINDOW_SECONDS } from '@shareat/core/pin-rules';
 import type { Tx } from '../client';
 import { pinAttemptThrottle } from '../../schema/pin-attempts';
 
@@ -37,9 +38,7 @@ export const APPROVAL_CAP_AUTO_LIFT_MINUTES = 1440;
  * T-464: the per-Employee-ID bucket of a paired POS tablet. 5 wrong PINs for one Employee ID within 5 minutes pause THAT ID for 5 minutes;
  * a success clears it; an unknown code pauses the same. It has no daily budget (a stop would need a manager to reopen a code that may not exist).
  */
-export const STAFF_CODE_MISS_THRESHOLD = 5;
-export const STAFF_CODE_MISS_WINDOW_SECONDS = 300;
-export const STAFF_CODE_LOCK_COOLDOWN_SECONDS = 300;
+export { STAFF_CODE_MISS_THRESHOLD, STAFF_CODE_MISS_WINDOW_SECONDS, STAFF_CODE_LOCK_COOLDOWN_SECONDS };
 /** T-395 R11: rows older than this are purged lazily, 500 per charge. */
 export const ATTEMPT_RETENTION_DAYS = 90;
 const PURGE_BATCH = 500;

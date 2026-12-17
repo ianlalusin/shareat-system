@@ -641,8 +641,10 @@ async function priceListFixture(hint: string) {
   ACTOR_HOLDER.actor = f.admin;
   const fd = new FormData();
   fd.set('name', 'Test List');
+  fd.set('defaultMode', 'fixed'); // T-701 S3: a new setup needs a rule
+  fd.set('defaultRate', '10');
   const to = await expectRedirectTo(() => createPriceListAction(fd));
-  const priceListId = to.match(/price-lists\/([^?]+)/)![1]!;
+  const priceListId = to.match(/setup=([0-9a-f-]{36})/)![1]!;
   return { ...f, itemId: item.id, priceListId };
 }
 

@@ -2,12 +2,10 @@ import { can, type Actor } from '@shareat/auth';
 import { organizationsRepo, personsRepo, posV1Repo, posV2Repo, storesRepo } from '@shareat/db';
 import { listDayCloses, listOpenConversions, mayCloseBacklog, receiptIdentityOf, xReading } from '@shareat/domain';
 import { requirePageAccess, StoreNotAvailable } from '@/lib/page-access';
-import { formatZSlip } from '@/lib/pos-print';
 import { logger } from '@shareat/core/logger';
 import { Banner } from '@/components/ui';
 import { Page } from '@/components/shell/Page';
 import { withOrgPrincipal } from '../../expenses/lib';
-import { printSettingsOf } from '../_payment/logic';
 import { TillView } from '../_till/TillView';
 import { zSlipView, type ReadingJson } from '../_till/slips';
 import { tillLogFields, tillSentenceFor } from './refusal';
@@ -37,7 +35,7 @@ async function loadTill(actor: Actor, requested: string | undefined) {
     const identity = org && store ? receiptIdentityOf(org, store) : undefined; // T-585: the issuer on every slip, read once per page load
     const till = await posV2Repo.getTerminalForPairing(tx, actor.orgId, storeId, pairing.pairingId);
     const mode = (await posV2Repo.getPosStore(tx, actor.orgId, storeId))?.mode; // T-601 S4: a TEST store prints TEST - NOT A SALE on its slips
-    return { storeId, mode, reading, closes, conversions, tenders, receiptPaperMm: till?.receiptPaperMm === 80 ? (80 as const) : (58 as const), receiptCopies: till?.receiptCopies ?? 1, storeName: store?.name ?? 'Store', vatRegistered: taxType === 'vat', identity, cashierName: me?.displayName?.trim() || 'Signed in', canResend, canCloseBacklog };
+    return { storeId, mode, reading, closes, conversions, tenders, receiptCopies: till?.receiptCopies ?? 1, storeName: store?.name ?? 'Store', vatRegistered: taxType === 'vat', identity, cashierName: me?.displayName?.trim() || 'Signed in', canResend, canCloseBacklog };
   });
 }
 
@@ -72,7 +70,6 @@ export default async function PosTillPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const print = printSettingsOf({ receiptPaperMm: data.receiptPaperMm, receiptCopies: data.receiptCopies });
   const ctx = { storeName: data.storeName, vatRegistered: data.vatRegistered, identity: data.identity, mode: data.mode, printedBy: data.cashierName };
   const history = data.closes.map((c) => ({
     id: c.id,
@@ -81,7 +78,7 @@ export default async function PosTillPage({ searchParams }: { searchParams: Prom
     grossTotal: c.grossTotal,
     tenders: c.byTender.map((t) => ({ name: t.name, amount: t.amount })),
     v1Status: c.v1Status,
-    slip: formatZSlip(zSlipView(JSON.parse(JSON.stringify(c.reading)) as ReadingJson, { ...ctx, printedBy: c.closedByName }, { zNo: c.zNo, businessDate: c.businessDate, approvedBy: c.approvedByName, reprint: true }), print.layout),
+    zView: zSlipView(JSON.parse(JSON.stringify(c.reading)) as ReadingJson, { ...ctx, printedBy: c.closedByName }, { zNo: c.zNo, businessDate: c.businessDate, approvedBy: c.approvedByName, reprint: true }),
   }));
   return (
     <Page density="table">
@@ -90,7 +87,7 @@ export default async function PosTillPage({ searchParams }: { searchParams: Prom
         history={history}
         canResend={data.canResend}
         canCloseBacklog={data.canCloseBacklog}
-        store={{ name: data.storeName, vatRegistered: data.vatRegistered, identity: data.identity, mode: data.mode, receiptPaperMm: data.receiptPaperMm, receiptCopies: data.receiptCopies }}
+        store={{ name: data.storeName, vatRegistered: data.vatRegistered, identity: data.identity, mode: data.mode, receiptCopies: data.receiptCopies }}
         cashierName={data.cashierName}
         tillCountsHref={`/till?store=${encodeURIComponent(data.storeId)}`}
         tenders={data.tenders}

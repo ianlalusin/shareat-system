@@ -11,7 +11,7 @@ import { ReceiptScreen } from '@/app/pos/_payment/ReceiptScreen';
 import { paymentPartOf } from '@/app/pos/_shell/payment-part';
 
 const body = (store: Record<string, unknown>) => ({
-  store: { storeId: 's', name: 'Lipa', terminalNo: 1, vatRegistered: true, receiptPaperMm: 58, receiptCopies: 1, ...store },
+  store: { storeId: 's', name: 'Lipa', terminalNo: 1, vatRegistered: true, receiptCopies: 1, ...store },
   rules: { vatPercentBasisPoints: 1200, scPwdPercentBasisPoints: 2000 },
   tenders: [],
   discountPresets: [],

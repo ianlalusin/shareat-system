@@ -164,9 +164,9 @@ export async function fulfilLine(tx: Tx, actor: Actor, input: FulfilLineInput): 
     if (!line || line.orderId !== order.id) throw refuse('fulfilLine: that line is not on this order.', 'That line is not on this order.');
     if (line.approval === 'rejected') throw refuse('fulfilLine: the branch declined that line — it is not going.', 'The branch declined that line — it is not going.');
 
-    const qty: Quantity = parseQuantity(input.quantity, 'fulfilLine');
+    const qty: Quantity = parseQuantity(input.quantity, 'Quantity');
     if (qty.startsWith('-')) throw refuse('fulfilLine: a fulfilled quantity cannot be negative.', 'A fulfilled quantity cannot be negative.');
-    const rate = input.rate != null && input.rate.trim() !== '' ? normaliseRate(input.rate, 'fulfilLine') : money(line.rate);
+    const rate = input.rate != null && input.rate.trim() !== '' ? normaliseRate(input.rate, 'Rate') : money(line.rate);
     // DEF-897: a zero quantity sends nothing, so its rate is moot; any quantity that goes needs a rate.
     if (isPositiveQuantity(qty)) {
       const lineItem = await itemsRepo.getItemById(trx, actor.orgId, line.itemId);

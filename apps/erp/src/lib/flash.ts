@@ -118,6 +118,8 @@ const NAV_SHAPES = {
   // T-651: the category and item the Arrange menu screen was showing, so a Save returns to the same lists.
   category: UUID,
   menuItem: UUID,
+  // T-701 S3: the price setup open on the Prices page's Price setups tab.
+  setup: UUID,
   // The tab a save (or a refused save) returns to. A SHAPE, not a list: a closed list went stale twice (daily_review and customer were
   // dropped, so a save on those tabs landed on the first tab). Every page still checks the value against its own tab keys and falls back
   // to its first tab, so any lowercase word is safe here; only a path or an odd character is refused.

@@ -35,6 +35,8 @@ import { NAV_LINK } from '@/components/action-link';
 import { marginOf } from './margin';
 import { PRICE_TABS, pickPriceTab, type PriceTabKey } from './tabs';
 import { BranchTab, loadBranchLines, type BranchLine } from './BranchTab';
+import { PRICE_SETUP_EDIT } from '../customers/typed-forms';
+import { SetupsTab, loadSetups, type SetupsData } from './SetupsTab';
 import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';
 import { copyChoicesFor } from '../copy-from-store/lib';
 
@@ -42,6 +44,8 @@ export const metadata = { title: 'Prices - Shareat System' };
 export const dynamic = 'force-dynamic';
 
 interface SearchParams {
+  error?: string;
+  setup?: string;
   tab?: string;
   store?: string;
   q?: string;
@@ -128,11 +132,16 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
     // T-701 S2: the Branch tab is org-wide (no store); it reads its own rows and never the Menu tab's.
     if (pickPriceTab(sp.tab, allowedTabs) === 'branch') {
       const b = await loadBranchLines(tx, actor);
-      return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), canPrice: false, canPair: false, canHours: false, copyStores: null, branch: b };
+      return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), canPrice: false, canPair: false, canHours: false, copyStores: null, branch: b, setups: null as SetupsData | null };
+    }
+    // T-701 S3: the Price setups tab is org-wide too: wholesale customers and the franchise, one setup open at a time (?setup=<id>).
+    if (pickPriceTab(sp.tab, allowedTabs) === 'setups') {
+      const setups = await loadSetups(tx, actor, sp.setup);
+      return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), canPrice: false, canPair: false, canHours: false, copyStores: null, branch: null as { lines: BranchLine[]; mayEdit: boolean } | null, setups: setups as SetupsData | null };
     }
     const viewing = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
     const store = stores.find((s) => s.id === viewing) ?? null;
-    if (!store) return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), canPrice: false, canPair: false, canHours: false, copyStores: null, branch: null as { lines: BranchLine[]; mayEdit: boolean } | null };
+    if (!store) return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), canPrice: false, canPair: false, canHours: false, copyStores: null, branch: null as { lines: BranchLine[]; mayEdit: boolean } | null, setups: null as SetupsData | null };
     const data = await loadPricesPage(tx, actor.orgId, store.id);
     const canPrice = await mayPrice(tx, actor, store.id);
     // T-701 S1: the cost of one sale of each variant (from costBasisFor), for the Cost and Margin columns.
@@ -142,9 +151,9 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
     const canHours = await can(tx, actor, 'manage_store_settings', { storeId: store.id });
     // T-611 S1: the copy button, for an administrator who can price this store (presentation only; the domain and a PIN gate the write).
     const copyStores = canPrice ? await copyChoicesFor(tx, actor, store.id) : null;
-    return { allowedTabs, stores, store, data, costs, canPrice, canPair, canHours, copyStores, branch: null as { lines: BranchLine[]; mayEdit: boolean } | null };
+    return { allowedTabs, stores, store, data, costs, canPrice, canPair, canHours, copyStores, branch: null as { lines: BranchLine[]; mayEdit: boolean } | null, setups: null as SetupsData | null };
   });
-  const { allowedTabs, store, data, costs, canPrice, canPair, canHours, copyStores, branch } = loaded;
+  const { allowedTabs, store, data, costs, canPrice, canPair, canHours, copyStores, branch, setups } = loaded;
   const tab = pickPriceTab(sp.tab, allowedTabs);
   const q = readQ(sp.q); // T-645
 
@@ -174,6 +183,8 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
         <p className="text-sm text-muted">You do not hold the right to change prices at any store, so there is no price list for you here.</p>
       ) : tab === 'branch' && branch ? (
         <BranchTab lines={branch.lines} mayEdit={branch.mayEdit} q={q} typedOf={(id) => typedFor(sp, ITEM_PRICING, id, actor.personId)} />
+      ) : tab === 'setups' && setups ? (
+        <SetupsTab data={setups} errorText={sp.error} typed={sp.setup ? typedFor(sp, PRICE_SETUP_EDIT, sp.setup, actor.personId) : null} />
       ) : !store || !data ? (
         <p className="text-sm text-muted">You are not assigned to any store, so there are no prices for you to see here.</p>
       ) : (

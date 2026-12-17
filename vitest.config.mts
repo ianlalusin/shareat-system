@@ -35,6 +35,8 @@ const alias = {
   '@shareat/core/face-seal': `${root}packages/core/src/face-seal.ts`,
   '@shareat/core/face-constants': `${root}packages/core/src/face-constants.ts`,
   '@shareat/core/production-hosts': `${root}packages/core/src/production-hosts.ts`,
+  '@shareat/core/pin-rules': `${root}packages/core/src/pin-rules.ts`,
+  '@shareat/core/lobby-limits': `${root}packages/core/src/lobby-limits.ts`,
   '@shareat/core': `${root}packages/core/src/index.ts`,
   '@shareat/db/pos-v1/wire': `${root}packages/db/src/pos-v1/wire.ts`,
   '@shareat/db/schema': `${root}packages/db/schema/index.ts`,

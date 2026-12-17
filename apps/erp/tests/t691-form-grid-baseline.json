@@ -38,10 +38,10 @@
     },
     "trade": {
       "violations": 32,
-      "hygiene": 3
+      "hygiene": 2
     },
     "setup": {
-      "violations": 61,
+      "violations": 59,
       "hygiene": 13
     },
     "shared": {

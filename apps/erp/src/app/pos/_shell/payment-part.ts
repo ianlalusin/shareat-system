@@ -4,7 +4,7 @@
  * "has not loaded its price list yet" banner and Pay stays blocked. T-546 adds the till's receipt printer settings to that list.
  */
 export interface SnapshotPaymentPart {
-  store: { storeId: string; /** T-601 S5: the store code of the receipt number; absent in a snapshot cached before it existed. */ code?: string; name: string; terminalNo: number; vatRegistered: boolean; receiptPaperMm: 58 | 80; receiptCopies: number; /** T-671 S3: print at payment; absent in a snapshot cached before it existed (= off, like v1). */ autoPrintReceipt?: boolean; /** T-585: the issuer identity; absent in a snapshot cached before it existed (the receipt then prints the store name only). */ identity?: unknown; /** T-601 S4: the POS mode of the store at the last fetch; `test` puts TEST - NOT A SALE on the receipt. */ mode?: string };
+  store: { storeId: string; /** T-601 S5: the store code of the receipt number; absent in a snapshot cached before it existed. */ code?: string; name: string; terminalNo: number; vatRegistered: boolean; receiptCopies: number; /** T-671 S3: print at payment; absent in a snapshot cached before it existed (= off, like v1). */ autoPrintReceipt?: boolean; /** T-585: the issuer identity; absent in a snapshot cached before it existed (the receipt then prints the store name only). */ identity?: unknown; /** T-601 S4: the POS mode of the store at the last fetch; `test` puts TEST - NOT A SALE on the receipt. */ mode?: string };
   tenders: { id: string; name: string; kind: string }[];
   discountPresets: { id: string; name: string; valueType: string; value: string }[];
   /** T-627: the store's charges; empty in a snapshot cached before they existed (the till then offers a custom charge only). */
@@ -17,8 +17,7 @@ export function paymentPartOf(b: Record<string, unknown>): SnapshotPaymentPart |
   const store = b.store as Partial<SnapshotPaymentPart['store']> | undefined;
   const rules = b.rules as Partial<SnapshotPaymentPart['rules']> | undefined;
   if (!store || typeof store.terminalNo !== 'number' || typeof store.vatRegistered !== 'boolean' || typeof store.name !== 'string') return null;
-  // The closed lists of the server (T-546): paper 58 or 80, copies a whole 1 to 3. Anything else is a snapshot this build cannot print from.
-  if (store.receiptPaperMm !== 58 && store.receiptPaperMm !== 80) return null;
+  // The closed list of the server (T-546): copies a whole 1 to 3. Anything else is a snapshot this build cannot print from.
   if (typeof store.receiptCopies !== 'number' || !Number.isInteger(store.receiptCopies) || store.receiptCopies < 1 || store.receiptCopies > 3) return null;
   if (!rules || typeof rules.vatPercentBasisPoints !== 'number' || typeof rules.scPwdPercentBasisPoints !== 'number') return null;
   if (!Array.isArray(b.tenders) || !Array.isArray(b.discountPresets)) return null;
@@ -29,7 +28,6 @@ export function paymentPartOf(b: Record<string, unknown>): SnapshotPaymentPart |
       name: store.name,
       terminalNo: store.terminalNo,
       vatRegistered: store.vatRegistered,
-      receiptPaperMm: store.receiptPaperMm,
       receiptCopies: store.receiptCopies,
       autoPrintReceipt: (store as { autoPrintReceipt?: unknown }).autoPrintReceipt === true,
       identity: (store as { identity?: unknown }).identity,

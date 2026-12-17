@@ -33,7 +33,7 @@ describe('X and Z slips', () => {
 
 describe('the offline snapshot cache', () => {
   const body = (store: Record<string, unknown> = {}): Record<string, unknown> => ({
-    store: { storeId: 's1', name: 'Acme Lipa', mode: 'live', terminalNo: 2, vatRegistered: true, receiptPaperMm: 58, receiptCopies: 1, ...store },
+    store: { storeId: 's1', name: 'Acme Lipa', mode: 'live', terminalNo: 2, vatRegistered: true, receiptCopies: 1, ...store },
     tenders: [], discountPresets: [], rules: { vatPercentBasisPoints: 1200, scPwdPercentBasisPoints: 2000 }, staff: [], stands: [], menu: {},
   });
 

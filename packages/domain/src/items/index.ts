@@ -226,7 +226,7 @@ export async function createItem(tx: Tx, actor: Actor, input: CreateItemInput): 
   const run = async (trx: Tx) => {
     await authorize(trx, actor, 'approve_item', {});
     const name = normaliseItemName(input.name);
-    if (!name) throw new Error('createItem: an item needs a name people will recognise.');
+    if (!name) throw refuse('createItem: an item needs a name people will recognise.', 'An item needs a name people will recognise.');
     // T-386 R5: the name must yield a stem even when a code is typed - the name rule is independent of the code.
     const stem = requireItemCodeStem(name);
     // T-443 R5: refuse a taken name BEFORE a code is allocated (a late unique violation would burn a number).
@@ -295,7 +295,7 @@ export async function updateItem(
       throw refuse(sentence, sentence);
     }
     const item = await itemsRepo.getItemById(trx, actor.orgId, itemId);
-    if (!item) throw new Error(`updateItem: item ${itemId} does not exist.`);
+    if (!item) throw gone(`updateItem: item ${itemId} does not exist.`, 'item');
     // T-502 (gap 5): the kind cannot cross the service line once the item has history. The database trigger items_service_kind_has_history
     // is the rule; this speaks first.
     if (values.kind !== undefined && (values.kind === 'service') !== (item.kind === 'service') && (await itemsRepo.hasServiceKindHistory(trx, itemId))) {
@@ -658,7 +658,7 @@ export async function validateInvoiceLines(
 
   for (const [i, l] of lines.entries()) {
     const item = await itemsRepo.getItemById(trx, orgId, l.itemId);
-    if (!item) throw new Error(`validateInvoiceLines: line ${i + 1} names item ${l.itemId}, which does not exist.`);
+    if (!item) throw refuse(`validateInvoiceLines: line ${i + 1} names item ${l.itemId}, which does not exist.`, `Line ${i + 1} names an item that could not be found.`);
     if (item.status !== 'active') {
       throw refuse(
         `validateInvoiceLines: line ${i + 1} names ${item.name}, which is inactive.`,
@@ -671,10 +671,11 @@ export async function validateInvoiceLines(
     const resolved = storeId ? await itemsRepo.sellabilityAt(trx, orgId, l.itemId, storeId) : undefined;
     const purchasableHere = resolved ? resolved.isPurchasable : item.isPurchasable;
     if (!purchasableHere) {
-      throw new Error(
+      throw refuse(
         `validateInvoiceLines: line ${i + 1} names ${item.name}, which this store does not buy — ` +
           'it is made here, not purchased. Either the wrong item was picked, or this store should ' +
           'be marked as buying it.',
+        `Line ${i + 1} names ${item.name}, which this store does not buy — it is made here, not purchased. Either the wrong item was picked, or this store should be marked as buying it.`,
       );
     }
 
@@ -691,9 +692,9 @@ export async function validateInvoiceLines(
     const factor = factorValue(l.conversionFactor);
 
     if (!isPositiveQuantity(quantityText)) {
-      throw new Error(`validateInvoiceLines: line ${i + 1} (${item.name}) needs a quantity above zero.`);
+      throw refuse(`validateInvoiceLines: line ${i + 1} (${item.name}) needs a quantity above zero.`, `Line ${i + 1} (${item.name}) needs a quantity above zero.`);
     }
-    if (!factor.positive) throw new Error(`validateInvoiceLines: line ${i + 1} (${item.name}) needs a conversion factor above zero.`);
+    if (!factor.positive) throw refuse(`validateInvoiceLines: line ${i + 1} (${item.name}) needs a conversion factor above zero.`, `Line ${i + 1} (${item.name}) needs a conversion factor above zero.`);
     // S5.5w Amendment A1 item 2 — moved before the format/magnitude checks below: a same-unit line
     // demands factor === 1 regardless of what shape the typed value takes, so a malformed factor on
     // a same-unit line gets the "must be 1" sentence, not the six-decimal/too-large one.
@@ -832,7 +833,7 @@ export async function declareSupplierItem(
   const run = async (trx: Tx) => {
     await authorize(trx, actor, 'manage_items', {});
     const item = await itemsRepo.getItemById(trx, actor.orgId, input.itemId);
-    if (!item) throw new Error(`declareSupplierItem: item ${input.itemId} does not exist.`);
+    if (!item) throw gone(`declareSupplierItem: item ${input.itemId} does not exist.`, 'item');
     if (item.status !== 'active') {
       throw refuse(
         `declareSupplierItem: ${item.name} is inactive.`,
@@ -936,7 +937,7 @@ export async function requestItem(
     await authorize(trx, actor, 'manage_items', {});
     assertFieldRules(ITEMS_REQUEST_RULES, { name: input.name, kind: input.kind, baseUnit: input.baseUnit });
     const name = normaliseItemName(input.name);
-    if (!name) throw new Error('requestItem: an item needs a name people will recognise.');
+    if (!name) throw refuse('requestItem: an item needs a name people will recognise.', 'An item needs a name people will recognise.');
     // T-443 R4 (guard 1): refuse a name an item already has, and a name someone has already asked for.
     await assertItemNameFree(trx, actor.orgId, name);
     const open = await itemsRepo.findOpenRequestByName(trx, actor.orgId, name);
@@ -1012,9 +1013,9 @@ export async function approveItemRequest(
     await authorize(trx, actor, 'approve_item_request', {});
     assertFieldRules(ITEMS_APPROVE_RULES, { code: input.code, baseUnit: input.baseUnit });
     const req = await itemsRepo.getItemRequestById(trx, actor.orgId, input.requestId);
-    if (!req) throw new Error(`approveItemRequest: request ${input.requestId} does not exist.`);
+    if (!req) throw gone(`approveItemRequest: request ${input.requestId} does not exist.`, 'item request');
     if (req.status !== 'requested') {
-      throw new Error(`approveItemRequest: request is already ${req.status}.`);
+      throw refuse(`approveItemRequest: request is already ${req.status}.`, `This request is already ${req.status}.`);
     }
     // T-502 R1: nobody approves what they asked for, unless they hold super-admin authority.
     if (req.requestedBy === actor.personId && !(await isSuperAdminAuthority(trx, actor))) {
@@ -1122,7 +1123,7 @@ export async function rejectItemRequest(
     await authorize(trx, actor, 'approve_item_request', {}); // T-502 S2: any admin decides a request
     const note = input.note.trim();
     // A rejection with no reason teaches the requester nothing, and they will simply ask again.
-    if (!note) throw new Error('rejectItemRequest: say why, so the requester knows what to do instead.');
+    if (!note) throw refuse('rejectItemRequest: say why, so the requester knows what to do instead.', 'Say why, so the requester knows what to do instead.');
     await itemsRepo.decideItemRequest(trx, actor.orgId, input.requestId, {
       status: 'rejected',
       decidedBy: actor.personId,
@@ -1150,15 +1151,15 @@ export async function mergeItems(
 ): Promise<MergeReport> {
   const run = async (trx: Tx) => {
     await authorize(trx, actor, 'approve_item', {});
-    if (input.loserId === input.winnerId) throw new Error('mergeItems: an item cannot merge into itself.');
+    if (input.loserId === input.winnerId) throw refuse('mergeItems: an item cannot merge into itself.', 'An item cannot merge into itself.');
 
     const loser = await itemsRepo.getItemById(trx, actor.orgId, input.loserId);
     const winner = await itemsRepo.getItemById(trx, actor.orgId, input.winnerId);
-    if (!loser) throw new Error(`mergeItems: item ${input.loserId} does not exist.`);
-    if (!winner) throw new Error(`mergeItems: item ${input.winnerId} does not exist.`);
-    if (loser.status === 'merged') throw new Error(`mergeItems: ${loser.name} is already merged.`);
+    if (!loser) throw gone(`mergeItems: item ${input.loserId} does not exist.`, 'item');
+    if (!winner) throw gone(`mergeItems: item ${input.winnerId} does not exist.`, 'item');
+    if (loser.status === 'merged') throw refuse(`mergeItems: ${loser.name} is already merged.`, `${loser.name} is already merged.`);
     if (winner.status === 'merged') {
-      throw new Error(`mergeItems: ${winner.name} is itself merged — merge into the surviving item.`);
+      throw refuse(`mergeItems: ${winner.name} is itself merged — merge into the surviving item.`, `${winner.name} is itself merged — merge into the surviving item.`);
     }
     // T-502 A5: a service has no stock, so merging it with a stocked item would silently give history to the wrong kind of thing.
     if ((loser.kind === 'service') !== (winner.kind === 'service')) {
@@ -1176,10 +1177,11 @@ export async function mergeItems(
     // kg and `Beans Sprout` is pcs, and combining those turns the ratio into a number with no
     // meaning. Refuse, and make someone fix the unit first.
     if (loser.baseUnit !== winner.baseUnit) {
-      throw new Error(
+      throw refuse(
         `mergeItems: ${loser.name} is measured in ${loser.baseUnit} and ${winner.name} in ` +
           `${winner.baseUnit}. Fix the unit on one of them first — merging now would make every ` +
           'past price incomparable.',
+        `${loser.name} is measured in ${loser.baseUnit} and ${winner.name} in ${winner.baseUnit}. Fix the unit on one of them first — merging now would make every past price incomparable.`,
       );
     }
     const report = await itemsRepo.mergeItemInto(trx, actor.orgId, input.loserId, input.winnerId);
@@ -1512,7 +1514,7 @@ export async function setStoreSellability(
     await authorize(trx, actor, 'manage_items', {});
     await assertHoldsStore(trx, actor, input.storeId, 'setStoreSellability'); // T-696 R9
     const item = await itemsRepo.getItemById(trx, actor.orgId, input.itemId);
-    if (!item) throw new Error(`setStoreSellability: item ${input.itemId} does not exist.`);
+    if (!item) throw gone(`setStoreSellability: item ${input.itemId} does not exist.`, 'item');
     // T-502 A2: a service is only bought and never sold, at any store. The database refuses it too (service_item_never_stocked).
     if (item.kind === 'service') {
       const s = `"${item.name}" is a service (rent, power, water...). It is only bought, so it has no per-store selling setting.`;
@@ -1524,9 +1526,10 @@ export async function setStoreSellability(
     const w = input.sellableWholesale ?? null;
     if (p === null && r === null && w === null) {
       // The DB refuses this too; saying it here explains WHY rather than quoting a constraint.
-      throw new Error(
+      throw refuse(
         'setStoreSellability: an override that overrides nothing is noise that looks like a ' +
           'decision. Clear it instead if this store should follow the organisation.',
+        'An override that overrides nothing is noise that looks like a decision. Clear it instead if this store should follow the organisation.',
       );
     }
     const before = await sellabilityPicture(trx, actor.orgId, input.storeId, input.itemId);
@@ -1592,7 +1595,7 @@ export async function setItemPricing(
   const run = async (trx: Tx) => {
     await authorize(trx, actor, 'manage_price_lists', {}); // admin-only, like customer price lists (Ian 25 Nov)
     const item = await itemsRepo.getItemById(trx, actor.orgId, input.itemId);
-    if (!item) throw new Error(`setItemPricing: item ${input.itemId} does not exist.`);
+    if (!item) throw gone(`setItemPricing: item ${input.itemId} does not exist.`, 'item');
     if (item.status !== 'active') {
       throw refuse(
         `setItemPricing: ${item.name} is not active (${item.status}).`,
@@ -1673,23 +1676,24 @@ export async function setCostBasisItem(
   const run = async (trx: Tx) => {
     await authorize(trx, actor, 'manage_items', {});
     const item = await itemsRepo.getItemById(trx, actor.orgId, input.itemId);
-    if (!item) throw new Error(`setCostBasisItem: item ${input.itemId} does not exist.`);
+    if (!item) throw gone(`setCostBasisItem: item ${input.itemId} does not exist.`, 'item');
 
     if (input.costBasisItemId) {
       if (input.costBasisItemId === input.itemId) {
-        throw new Error('setCostBasisItem: an item cannot price off itself.');
+        throw refuse('setCostBasisItem: an item cannot price off itself.', 'An item cannot price off itself.');
       }
       const basis = await itemsRepo.getItemById(trx, actor.orgId, input.costBasisItemId);
-      if (!basis) throw new Error('setCostBasisItem: the cost-basis item does not exist.');
+      if (!basis) throw gone('setCostBasisItem: the cost-basis item does not exist.', 'cost-basis item');
       // A chain that loops would resolve forever, or resolve to whichever link happened to be
       // read first. Refused outright rather than depth-limited.
       const seen = new Set<string>([input.itemId]);
       let cursor: string | null = input.costBasisItemId;
       while (cursor) {
         if (seen.has(cursor)) {
-          throw new Error(
+          throw refuse(
             'setCostBasisItem: that link would form a cycle, and a cycle prices off itself ' +
               'eventually. Point it at something that has its own purchase history.',
+            'That link would form a cycle, and a cycle prices off itself eventually. Point it at something that has its own purchase history.',
           );
         }
         seen.add(cursor);

@@ -69,14 +69,6 @@ export function TillsSection({ store, tills, returnTo }: { store: { id: string; 
               </div>
               <div className="space-y-2 border-t border-surface-border pt-4">
                 <p className="text-xs font-medium text-muted">Receipt printer</p>
-                <div role="radiogroup" aria-label={`Paper for cash register ${t.terminalNo}`} className="flex flex-wrap gap-x-4">
-                  {([58, 80] as const).map((mm) => (
-                    <label key={mm} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
-                      <input type="radio" name="receiptPaperMm" value={mm} form={`printer-${t.id}`} defaultChecked={t.receiptPaperMm === mm} className="h-4 w-4 accent-ink" />
-                      {mm} mm
-                    </label>
-                  ))}
-                </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="inline-flex items-center gap-2 text-sm text-ink">
                     Copies

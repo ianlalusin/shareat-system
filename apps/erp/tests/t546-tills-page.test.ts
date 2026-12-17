@@ -123,15 +123,11 @@ describe('R4 the Tills section', () => {
     expect(selects[1]).toMatch(/<option[^>]*value=""[^>]*selected/);
   });
 
-  it('Printer: paper is a 58 mm / 80 mm radio pair with the till\'s value checked; copies is 1 to 3 with the till\'s value selected', async () => {
+  it('Printer: no paper radios (W-05, the tablet owns paper); copies is 1 to 3 with the till\'s value selected', async () => {
     const s = tillsSection(await render());
     const row2 = s.slice(s.indexOf('Cash register 2'));
-    const radios = row2.match(/<input[^>]*type="radio"[^>]*name="receiptPaperMm"[^>]*>/g)!;
-    expect(radios.length).toBeGreaterThanOrEqual(2);
-    expect(radios.find((r) => /value="80"/.test(r))).toMatch(/checked/);
-    expect(radios.find((r) => /value="58"/.test(r))).not.toMatch(/checked/);
-    expect(row2).toContain('58 mm');
-    expect(row2).toContain('80 mm');
+    expect(row2).not.toContain('receiptPaperMm');
+    expect(row2).not.toMatch(/\b(58|80) mm/);
     const copies = row2.match(/<select[^>]*name="receiptCopies"[\s\S]*?<\/select>/)![0];
     expect([...copies.matchAll(/<option[^>]*value="(\d)"/g)].map((m) => m[1])).toEqual(['1', '2', '3']);
     expect(copies).toMatch(/<option[^>]*value="2"[^>]*selected/);

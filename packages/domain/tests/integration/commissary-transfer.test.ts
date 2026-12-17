@@ -6,7 +6,7 @@ import { closeDb, withOrgPrincipal } from '@shareat/db';
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { receiveDelivery } from '../../src/deliveries/receive';
-import { confirmReceipt, dispatchOrder } from '../../src/commissary/transfer';
+import { confirmReceipt, dispatchOrder, roomStockKey } from '../../src/commissary/transfer';
 import { quantity } from '../../src/stock/quantity';
 import type { LocationLike } from '../../src/stock-locations/rules';
 import { testItemCode } from './_fixtures/item-code';
@@ -127,7 +127,7 @@ describe('T-172 — dispatch, and the gate that fails CLOSED', () => {
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId: crypto.randomUUID(),
         dispatchedOn: '2026-08-20', dispatchedBy: personA,
-        onHandByItem: { [itemA]: quantity('100') },
+        onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('100') },
         lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('100') }],
       }),
     );
@@ -150,7 +150,7 @@ describe('T-172 — dispatch, and the gate that fails CLOSED', () => {
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId: crypto.randomUUID(),
         dispatchedOn: '2026-08-20', dispatchedBy: personA,
-        onHandByItem: { [itemA]: quantity('50') },
+        onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('50') },
         lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('80') }],
       }),
     );
@@ -164,7 +164,7 @@ describe('T-172 — dispatch, and the gate that fails CLOSED', () => {
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId: crypto.randomUUID(),
         dispatchedOn: '2026-08-20', dispatchedBy: personA,
-        onHandByItem: {}, // no tracked balance at all
+        onHandByItemRoom: {}, // no tracked balance at all
         lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('1') }],
       }),
     );
@@ -181,7 +181,7 @@ describe('T-173 — ⭐ the one event where both stores move', () => {
     await withOrgPrincipal(orgA, (tx) =>
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId, dispatchedOn: '2026-08-20',
-        dispatchedBy: personA, onHandByItem: { [itemA]: quantity('100') },
+        dispatchedBy: personA, onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('100') },
         lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('100') }],
       }),
     );
@@ -233,7 +233,7 @@ describe('T-173 — ⭐ the one event where both stores move', () => {
     await withOrgPrincipal(orgA, (tx) =>
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId, dispatchedOn: '2026-08-20',
-        dispatchedBy: personA, onHandByItem: { [itemA]: quantity('100') },
+        dispatchedBy: personA, onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('100') },
         lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('100') }],
       }),
     );
@@ -271,7 +271,7 @@ describe('T-173 — ⭐ the one event where both stores move', () => {
     await withOrgPrincipal(orgA, (tx) =>
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId, dispatchedOn: '2026-08-20',
-        dispatchedBy: personA, onHandByItem: { [itemA]: quantity('100') },
+        dispatchedBy: personA, onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('100') },
         lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('100') }],
       }),
     );
@@ -294,7 +294,7 @@ describe('T-173 — ⭐ the one event where both stores move', () => {
     await withOrgPrincipal(orgA, (tx) =>
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId, dispatchedOn: '2026-08-20',
-        dispatchedBy: personA, onHandByItem: { [itemA]: quantity('100') },
+        dispatchedBy: personA, onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('100') },
         lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('100') }],
       }),
     );
@@ -334,7 +334,7 @@ describe('T-173 — ⭐ the one event where both stores move', () => {
     await withOrgPrincipal(orgA, (tx) =>
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId, dispatchedOn: '2026-08-20',
-        dispatchedBy: personA, onHandByItem: { [itemA]: quantity('100') },
+        dispatchedBy: personA, onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('100') },
         lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('100') }],
       }),
     );
@@ -389,7 +389,7 @@ describe('⭐ a MIXED transfer — two item kinds, two asset accounts, one order
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId, dispatchedOn: '2026-08-20',
         dispatchedBy: personA,
-        onHandByItem: { [itemA]: quantity('100'), [sup!.id]: quantity('50') },
+        onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('100'), [roomStockKey(sup!.id, comKitchen)]: quantity('50') },
         lines: [
           { lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('100') },
           { lineId: '2', itemId: sup!.id, itemKind: 'supply', sourceLocationId: comKitchen, fulfilledQuantity: quantity('50') },
@@ -452,7 +452,7 @@ describe('⭐ a MIXED transfer — two item kinds, two asset accounts, one order
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId: crypto.randomUUID(),
         dispatchedOn: '2026-08-20', dispatchedBy: personA,
-        onHandByItem: { [itemA]: quantity('100') },
+        onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('100') },
         lines: [{ lineId: '1', itemId: itemA, itemKind: 'sorcery', sourceLocationId: comKitchen, fulfilledQuantity: quantity('10') }],
       }),
     );
@@ -471,7 +471,7 @@ describe('T-173 — the branch’s own delivery record', () => {
     await withOrgPrincipal(orgA, (tx) =>
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId, dispatchedOn: '2026-08-20',
-        dispatchedBy: personA, onHandByItem: { [itemA]: quantity('100') },
+        dispatchedBy: personA, onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('100') },
         lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('100') }],
       }),
     );
@@ -542,7 +542,7 @@ describe('T-172/T-173 — the invariants that must survive', () => {
     await withOrgPrincipal(orgA, (tx) =>
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId, dispatchedOn: '2026-08-20',
-        dispatchedBy: personA, onHandByItem: { [itemA]: quantity('100') },
+        dispatchedBy: personA, onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('100') },
         lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('100') }],
       }),
     );
@@ -566,7 +566,7 @@ describe('T-172/T-173 — the invariants that must survive', () => {
     await withOrgPrincipal(orgA, (tx) =>
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId, dispatchedOn: '2026-08-20',
-        dispatchedBy: personA, onHandByItem: { [itemA]: quantity('10') },
+        dispatchedBy: personA, onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('10') },
         lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('10') }],
       }),
     );
@@ -591,7 +591,7 @@ describe('T-172/T-173 — the invariants that must survive', () => {
     await withOrgPrincipal(orgA, (tx) =>
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId, dispatchedOn: '2026-08-20',
-        dispatchedBy: personA, onHandByItem: { [itemA]: quantity('100') },
+        dispatchedBy: personA, onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('100') },
         lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('100') }],
       }),
     );
@@ -672,7 +672,7 @@ describe('T-536 (audit CR-9) - dispatch refuses one item on two lines of the sam
       dispatchOrder(tx, {
         orgId: orgA, commissaryStoreId: commissary, orderId: crypto.randomUUID(),
         dispatchedOn: '2026-08-20', dispatchedBy: personA,
-        onHandByItem: { [itemA]: quantity('100') },
+        onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('100') },
         lines: [
           { lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('10') },
           { lineId: '2', itemId: itemA, itemKind: 'raw_material', sourceLocationId: comKitchen, fulfilledQuantity: quantity('5') },
@@ -685,5 +685,43 @@ describe('T-536 (audit CR-9) - dispatch refuses one item on two lines of the sam
     expect(await onHand(itemA, comKitchen)).toBe(before);
     const [e] = await sql<{ n: string }[]>`select count(*)::text as n from journal_entries where source_type = 'trade_order_dispatch'`;
     expect(e!.n).toBe('0');
+  });
+});
+
+describe('DEF-1034 — the gate reads per item AND room', () => {
+  it('⛔ a short room is refused in words even when the store total is enough, and nothing is consumed', async () => {
+    await stockCommissary('100'); // Kitchen holds 100
+    const [t] = await sql<{ id: string }[]>`select id from location_types where org_id = ${orgA} limit 1`;
+    const [r] = await sql<{ id: string }[]>`insert into stock_locations (org_id, store_id, code, name, type_id, role, is_default, created_by) values (${orgA},${commissary},'COLD','Cold Room',${t!.id},'operating',false,${personA}) returning id`;
+    const cold = r!.id;
+    const [d] = await sql<{ id: string }[]>`
+      insert into deliveries (org_id, store_id, kind, delivered_on, proof_file_id, created_by)
+      values (${orgA},${commissary},'purchase','2026-08-02',${fileA},${personA}) returning id`;
+    await withOrgPrincipal(orgA, (tx) =>
+      receiveDelivery(tx, {
+        orgId: orgA, storeId: commissary, deliveryId: d!.id, deliveredOn: '2026-08-02',
+        locations: [...comLocations(), { id: cold, role: 'operating', purpose: 'normal', isDefault: false, status: 'active' }],
+        receivedBy: personA,
+        lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', receivedQuantity: quantity('10'), conversionFactor: '1', unitCost: '300.0000', locationId: cold }],
+      }),
+    );
+    const before = await sql`select count(*)::int as n from stock_movements where org_id = ${orgA}`;
+    const res = await withOrgPrincipal(orgA, (tx) =>
+      dispatchOrder(tx, {
+        orgId: orgA, commissaryStoreId: commissary, orderId: crypto.randomUUID(),
+        dispatchedOn: '2026-08-20', dispatchedBy: personA,
+        // Store total 110 covers the 30 asked, but the Cold Room holds only 10.
+        onHandByItemRoom: { [roomStockKey(itemA, comKitchen)]: quantity('100'), [roomStockKey(itemA, cold)]: quantity('10') },
+        lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', sourceLocationId: cold, sourceLocationName: 'Cold Room', fulfilledQuantity: quantity('30') }],
+      }),
+    );
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.reason).toContain('cannot dispatch more than the commissary holds');
+    expect(res.reason).toContain('in Cold Room (30.000 of 10.000)');
+    const after = await sql`select count(*)::int as n from stock_movements where org_id = ${orgA}`;
+    expect(after[0]!.n).toBe(before[0]!.n);
+    expect(await onHand(itemA, cold)).toBe('10.000');
+    expect(await onHand(itemA, comKitchen)).toBe('100.000');
   });
 });

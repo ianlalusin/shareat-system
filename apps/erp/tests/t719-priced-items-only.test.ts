@@ -76,12 +76,12 @@ describe('T-719 a sale lists only priced items', () => {
 describe('T-719 the "item missing" door', () => {
   it('3a. an editor is sent to the applied list’s page', async () => {
     const html = await render();
-    expect(html).toMatch(/Item missing\?.*<a [^>]*href="\/customers\/price-lists\/list-a"[^>]*>Set up its price here<\/a>/);
+    expect(html).toMatch(/Item missing\?.*<a [^>]*href="\/prices\?tab=setups&amp;setup=list-a"[^>]*>Set up its price here<\/a>/);
   });
 
   it('3b. with no list applying, to the price-lists index; the empty state says why', async () => {
     const html = await render({ initialCustomerId: 'c2', quotes: {} });
-    expect(html).toContain('href="/customers/price-lists"');
+    expect(html).toContain('href="/prices?tab=setups"');
     expect(html).toContain('No price list applies to Customer c2 yet, so no item has a price.');
   });
 
@@ -89,7 +89,7 @@ describe('T-719 the "item missing" door', () => {
     const html = await render({ canEditPriceList: false });
     expect(html).toContain('Item missing? Ask a manager to set its price.');
     expect(html).not.toContain('Set up its price here');
-    expect(html).not.toContain('href="/customers/price-lists');
+    expect(html).not.toContain('href="/prices?tab=setups');
   });
 
   it('3d. when nothing on the list is priced the empty state names the list, and the door stays', async () => {
@@ -121,6 +121,6 @@ describe('T-719 wiring', () => {
 
   it('4c. the server already refuses a line no list quotes (a blank rate), so the picker and the server agree', () => {
     const trade = readFileSync(join(__dirname, '..', '..', '..', 'packages', 'domain', 'src', 'trade', 'index.ts'), 'utf8');
-    expect(trade).toContain('list does not quote it. Add a rate to the price list');
+    expect(trade).toContain('noQuoteSentence(why.reason'); // T-701 S3: the resolver's own words ("has no price on <List>. Add it to the list or set the list's default rule.")
   });
 });

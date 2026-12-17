@@ -6,9 +6,10 @@
  * Nothing here logs or keeps the manager's PIN: it goes straight into the request body of the one call.
  */
 import { useRouter } from 'next/navigation';
-import { formatZSlip } from '@/lib/pos-print';
+import { useMemo } from 'react';
+import { formatZSlip, type ZSlipView } from '@/lib/pos-print';
+import { useDeviceLayout } from '@/lib/pos-print/device-layout';
 import { printLines } from '@/lib/pos-print/adapter';
-import { printSettingsOf } from '../_payment/logic';
 import { usePos } from '../_shell/pos-context';
 import type { ConvertRow, ConvertTender } from './ConvertSection';
 import { TillPanel, type CloseAnswer, type TillDeps, type TillHistoryRow } from './TillPanel';
@@ -17,10 +18,11 @@ import { statusSentence } from '@/lib/http-failure';
 
 interface Props {
   reading: ReadingJson;
-  history: TillHistoryRow[];
+  /** W-05: the server sends each Z as data; the slip lines are laid out here, with this tablet's paper. */
+  history: (Omit<TillHistoryRow, 'slip'> & { zView: ZSlipView })[];
   canResend: boolean;
   canCloseBacklog: boolean;
-  store: { name: string; vatRegistered: boolean; receiptPaperMm: 58 | 80; receiptCopies: number; identity?: unknown; /** T-601 S4 */ mode?: string };
+  store: { name: string; vatRegistered: boolean; receiptCopies: number; identity?: unknown; /** T-601 S4 */ mode?: string };
   cashierName: string;
   tillCountsHref: string;
   tenders: ConvertTender[];
@@ -39,7 +41,8 @@ const failed = (json: Record<string, unknown>, fallback: string): CloseAnswer =>
 export function TillView({ reading, history, canResend, canCloseBacklog, store, cashierName, tillCountsHref, tenders, conversions }: Props) {
   const router = useRouter();
   const pos = usePos();
-  const { layout } = printSettingsOf(store);
+  const layout = useDeviceLayout();
+  const rows = useMemo(() => history.map(({ zView, ...row }) => ({ ...row, slip: formatZSlip(zView, layout) })), [history, layout]);
   const deps: TillDeps = {
     postClose: async (body) => {
       const { json } = await post('/api/pos/day-close', body);
@@ -74,5 +77,5 @@ export function TillView({ reading, history, canResend, canCloseBacklog, store, 
     print: (lines, opts) => printLines(lines, opts), // X/Z/Reprint slips: TillPanel asks for 1 copy (cash-control slips, not receipts)
     newId: () => globalThis.crypto.randomUUID(),
   };
-  return <TillPanel reading={reading} history={history} online={pos?.online ?? true} canResend={canResend} canCloseBacklog={canCloseBacklog} layout={layout} store={store} cashierName={cashierName} tillCountsHref={tillCountsHref} tenders={tenders} conversions={conversions} deps={deps} />;
+  return <TillPanel reading={reading} history={rows} online={pos?.online ?? true} canResend={canResend} canCloseBacklog={canCloseBacklog} layout={layout} store={store} cashierName={cashierName} tillCountsHref={tillCountsHref} tenders={tenders} conversions={conversions} deps={deps} />;
 }

@@ -5,16 +5,17 @@
  *
  * ⛔ The gates live in the services, not here. A gate in a server action protects one caller.
  */
-import { arRepo, itemsRepo } from '@shareat/db';
+import { arRepo, customersRepo, itemsRepo } from '@shareat/db';
 import { parseDecimalInput, parseMoneyInput } from '@shareat/domain/money-input';
 import { logger } from '@shareat/core/logger';
 import { compare, money, ZERO } from '@shareat/core/money';
-import { CHARGE_VOID_RULES, CHARGE_WRITE_OFF_RULES, COLLECTION_RECORD_RULES, COLLECTION_VOID_RULES, CUSTOMER_ADD_RULES } from '@shareat/domain/field-rules';
+import { CHARGE_VOID_RULES, CHARGE_WRITE_OFF_RULES, COLLECTION_RECORD_RULES, COLLECTION_VOID_RULES, CUSTOMER_ADD_RULES, PRICE_SETUP_RULES } from '@shareat/domain/field-rules';
 import {
   assertFieldRules,
   createCustomer,
   createPriceList,
   renamePriceList,
+  setPriceListDefaultRule,
   reactivateCustomer,
   reconcileCustomer,
   recordCollection,
@@ -34,7 +35,7 @@ import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
-import { CUSTOMER_PRICE_LIST, PRICE_LIST_RENAME } from './typed-forms';
+import { CUSTOMER_PRICE_LIST, PRICE_SETUP_EDIT } from './typed-forms';
 import { errorMessage } from '@/lib/constraint-messages';
 import { can, verifyAdminApproval } from '@shareat/auth';
 import { loadDestructiveTarget, recordApproval } from '@/lib/destructive';
@@ -346,25 +347,37 @@ export async function createPriceListAction(formData: FormData): Promise<void> {
       createPriceList(tx, actor, {
         name: str(formData, 'name'),
         description: str(formData, 'description') || null,
+        // T-701 S3: a NEW setup is a name + a rule, so it can never leave an item unpriced. The rule is required here.
+        defaultRule: { mode: str(formData, 'defaultMode'), figure: str(formData, 'defaultRate') },
       }),
     );
     id = created.id;
   } catch (err) {
-    return await redirectWithFlash('/customers/price-lists', {}, { error: errorMessage(err) });
+    return await redirectWithFlash('/prices', { tab: 'setups' }, { error: errorMessage(err) });
   }
-  return await redirectWithFlash(`/customers/price-lists/${id}`, {}, { ok: 'Created. Add rates to it below.' });
+  return await redirectWithFlash('/prices', { tab: 'setups', setup: id }, { ok: 'Setup created. Add exceptions to it below.' });
 }
 
-/** T-718. Rename a price list. `renamePriceList` authorizes and owns the name rule, the duplicate check and the audit row; a refusal reopens the Edit holding what was typed. */
-export async function renamePriceListAction(formData: FormData): Promise<void> {
+/**
+ * T-701 S3. The Price setups tab's ONE Edit per setup: its name and its rule together. The name goes through `renamePriceList` (only when it changed), the rule
+ * through `setPriceListDefaultRule`; each authorizes first and owns its own refusals and audit row.
+ */
+export async function updatePriceSetupAction(formData: FormData): Promise<void> {
   const actor = await requireActor();
   const priceListId = str(formData, 'priceListId');
   try {
-    await withOrgPrincipal(actor.orgId, (tx) => renamePriceList(tx, actor, { priceListId, name: str(formData, 'name') }));
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      // T-440 S9: the field check runs only for a caller the rule setter's own gate would let in (a refused person is told "you may not", never "your figure is wrong").
+      if (await can(tx, actor, 'manage_price_lists', {})) assertFieldRules(PRICE_SETUP_RULES, formData);
+      const current = await customersRepo.getPriceList(tx, actor.orgId, priceListId);
+      const name = str(formData, 'name');
+      if (current && name.trim() !== current.name) await renamePriceList(tx, actor, { priceListId, name });
+      await setPriceListDefaultRule(tx, actor, { priceListId, rule: { mode: str(formData, 'defaultMode'), figure: str(formData, 'defaultRate') } });
+    });
   } catch (err) {
-    return await redirectWithFlash(`/customers/price-lists/${priceListId}`, {}, { error: errorMessage(err), typed: keepTyping(formData, PRICE_LIST_RENAME, priceListId, { actorId: actor.personId }) });
+    return await redirectWithFlash('/prices', { tab: 'setups', setup: priceListId }, { error: errorMessage(err), typed: keepTyping(formData, PRICE_SETUP_EDIT, priceListId, { actorId: actor.personId }) });
   }
-  return await redirectWithFlash(`/customers/price-lists/${priceListId}`, {}, { ok: 'Price list renamed.' });
+  return await redirectWithFlash('/prices', { tab: 'setups', setup: priceListId }, { ok: 'Setup saved.' });
 }
 
 export async function setPriceAction(formData: FormData): Promise<void> {
@@ -387,9 +400,9 @@ export async function setPriceAction(formData: FormData): Promise<void> {
       }),
     );
   } catch (err) {
-    return await redirectWithFlash(`/customers/price-lists/${priceListId}`, {}, { error: errorMessage(err) });
+    return await redirectWithFlash('/prices', { tab: 'setups', setup: priceListId }, { error: errorMessage(err) });
   }
-  return await redirectWithFlash(`/customers/price-lists/${priceListId}`, {}, {
+  return await redirectWithFlash('/prices', { tab: 'setups', setup: priceListId }, {
     // ⚠️ Says "replaced", because re-quoting an item does not add a second row.
     ok: 'Rate saved. Re-quoting an item replaces its rate — a list holds one price per item.',
   });
@@ -405,9 +418,9 @@ export async function setDefaultPriceListAction(formData: FormData): Promise<voi
   try {
     await withOrgPrincipal(actor.orgId, (tx) => setDefaultPriceList(tx, actor, { priceListId: priceListId || null }));
   } catch (err) {
-    return await redirectWithFlash('/customers/price-lists', {}, { error: errorMessage(err) });
+    return await redirectWithFlash('/prices', { tab: 'setups' }, { error: errorMessage(err) });
   }
-  return await redirectWithFlash('/customers/price-lists', {}, {
+  return await redirectWithFlash('/prices', { tab: 'setups' }, {
     ok: priceListId
       ? 'Default list set. Customers with no list of their own are now priced from it.'
       : 'No default list now. A customer with no list of their own has rates typed on each order.',

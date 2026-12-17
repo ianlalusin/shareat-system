@@ -11,7 +11,8 @@ import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { getMeta, setMeta, type PosEvent } from '@/lib/pos-device';
 import { formatOfflineXSlip, receiptHeaderOf } from '@/lib/pos-print';
 import { printLines } from '@/lib/pos-print/adapter';
-import { printSettingsOf } from '../_payment/logic';
+import { layoutOfDevice } from '@/lib/pos-print/device-layout';
+import { loadSavedPrinter } from '@/lib/pos-print/native';
 import { checkOfflineXSlip, OFFLINE_XSLIP_META_KEY, offlineXSlipFigures, offlineXSlipView, type OfflineXSlipMeta } from './offline-xslip';
 import type { SnapshotPaymentPart } from './payment-part';
 
@@ -53,7 +54,7 @@ export function useOfflineXSlip(i: { paired: boolean; online: boolean; offlineSi
             printedAtLocal: local(Date.now()),
             waitingCount: now.pendingEvents.length,
           });
-          const lines = formatOfflineXSlip(view, printSettingsOf(store).layout);
+          const lines = formatOfflineXSlip(view, layoutOfDevice(await loadSavedPrinter().catch(() => null)));
           if (now.printer === 'plugin' && (await printLines(lines, { copies: 1 })) === 'printed') return true;
           setOnScreen(lines); // no printer, or it failed: show it, with Print
           return true;

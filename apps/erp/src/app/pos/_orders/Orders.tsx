@@ -12,6 +12,7 @@ import type { PosEvent } from '@/lib/pos-device';
 import { Banner } from '@/components/ui';
 import { enqueue, reserveTerminalSeq } from '@/lib/pos-device';
 import { lastPrintFailure, printFailedNotice, printLines, type PrintResult } from '@/lib/pos-print/adapter';
+import { useDeviceLayout } from '@/lib/pos-print/device-layout';
 import { formatReceipt } from '@/lib/pos-print/receipt-text';
 import type { PrintLayout, ReceiptView } from '@/lib/pos-print/types';
 import { projectBill } from '../_payment/bill';
@@ -256,6 +257,7 @@ export function Orders() {
     build(() => voidSessionEvent({ personId, sessionId: v.sessionId, reason, now: new Date(), offline: !pos.online }));
 
   const payment = snapshot?.payment ?? null;
+  const deviceLayout = useDeviceLayout();
   const payingTile = paying ? tileOf(paying) : undefined;
   const reprint = async () => {
     if (!lastReceipt) return;
@@ -298,8 +300,8 @@ export function Orders() {
             online={pos.online}
             approvalMode={approvalMode}
             loadLobbyClaims={pos.lobby?.approvedClaims}
-            layout={printSettingsOf(payment.store).layout}
-            copies={printSettingsOf(payment.store).copies}
+            layout={deviceLayout}
+            copies={printSettingsOf(payment.store, deviceLayout).copies}
             autoPrint={payment.store.autoPrintReceipt === true}
             deps={{ reserveTerminalSeq, newId: newDeviceId, enqueue, requestDrain: pos.requestDrain, print: printLines, lastPrintFailure }}
             sendEvent={async (event) => (await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, event).then((r) => (r.ok ? null : r.message)))}
@@ -439,7 +441,7 @@ export function Orders() {
           }}
         />
       ) : null}
-      {tableCode && storeId ? <TableCodeDialog storeId={storeId} sessionId={tableCode.sessionId} label={tableCode.label} online={pos.online} layout={payment ? printSettingsOf(payment.store).layout : { width: 58, font: 'normal' }} onClose={() => setTableCode(null)} /> : null}
+      {tableCode && storeId ? <TableCodeDialog storeId={storeId} sessionId={tableCode.sessionId} label={tableCode.label} online={pos.online} layout={deviceLayout} onClose={() => setTableCode(null)} /> : null}
       {voiding ? <VoidStandDialog label={voiding.label} onClose={() => setVoiding(null)} onConfirm={(reason) => confirmVoid(voiding, reason)} /> : null}
       {cancelling ? (
         <CancelLineDialog

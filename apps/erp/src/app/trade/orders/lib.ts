@@ -22,7 +22,7 @@ import {
 } from '@shareat/db';
 import type { CustomerTreatment, TradeOrderStatus } from '@shareat/db/schema';
 import { AuthorizationError, can, type Actor } from '@shareat/auth';
-import { branchPriceFor, costBasisReader, previewCreditExposure, priceOfRow } from '@shareat/domain';
+import { branchPriceFor, costBasisReader, previewCreditExposure, priceOfDefault, priceOfRow } from '@shareat/domain';
 import { compare, money, subtract, ZERO } from '@shareat/core/money';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { listStores, withOrgPrincipal, type StoreOption } from '../../expenses/lib';
@@ -114,6 +114,16 @@ export async function orderFormData(orgId: string, storeIds: readonly string[] =
       for (const row of await customersRepo.listPriceListItems(tx, orgId, listId)) {
         const priced = await priceOfRow(row, costOf);
         if (priced) rates[row.itemId] = priced.rate;
+      }
+      // T-701 S3: an item with no row of its own is priced by the list's DEFAULT rule (an item row, even one that cannot be priced today, beats it). shortcut: one cost read per item for a cost rule; batch if the catalogue grows.
+      const list = allLists.find((l) => l.id === listId);
+      if (list?.defaultMode) {
+        const hasRow = new Set((await customersRepo.listPriceListItems(tx, orgId, listId)).map((r) => r.itemId));
+        for (const it of itemRows) {
+          if (hasRow.has(it.id)) continue;
+          const priced = await priceOfDefault(list, it.id, costOf);
+          if (priced) rates[it.id] = priced.rate;
+        }
       }
       ratesByList.set(listId, rates);
       return rates;
