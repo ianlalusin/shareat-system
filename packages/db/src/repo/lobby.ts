@@ -13,6 +13,7 @@ import { and, asc, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { lobbyBirthdayRequests, lobbyDiscountClaims, lobbyEntries, lobbyEntryLineOptions, lobbyEntryLines, lobbyStores } from '../../schema/lobby';
 import { menuItemVariants, menuOptionValues } from '../../schema/menu';
+import { tableSessions } from '../../schema/pos-v2';
 import { stores } from '../../schema/stores';
 
 export const LIVE_STATUSES = ['waiting', 'called'] as const;
@@ -827,6 +828,17 @@ export async function getClaimPii(tx: Tx, orgId: string, claimId: string): Promi
     .where(and(eq(lobbyDiscountClaims.orgId, orgId), eq(lobbyDiscountClaims.id, claimId)))
     .limit(1);
   return row;
+}
+
+/** W-08: the heads on the POS session a party was seated on: the billed count, the larger of the cashier's and the server's. NULL when the session is not found or has no heads (take-out is 0), so the caller falls back to the lobby party size. */
+export async function getSeatedHeads(tx: Tx, orgId: string, storeId: string, sessionRef: string): Promise<number | null> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionRef)) return null;
+  const [row] = await tx
+    .select({ heads: sql<number>`greatest(${tableSessions.headsCashier}, coalesce(${tableSessions.headsServer}, 0))::int` })
+    .from(tableSessions)
+    .where(and(eq(tableSessions.orgId, orgId), eq(tableSessions.storeId, storeId), eq(tableSessions.id, sessionRef.toLowerCase())))
+    .limit(1);
+  return row && row.heads >= 1 ? row.heads : null;
 }
 
 /** True when another APPROVED claim of the same entry already carries this statutory diner reference. */

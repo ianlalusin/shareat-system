@@ -84,6 +84,8 @@ export interface OpenClaimView {
   readonly idLast4: string;
   readonly ocrAssisted: boolean;
   readonly partySize: number;
+  /** W-08: heads on the seated table's POS session, or null when not seated / unknown (the picker then uses `partySize`). */
+  readonly seatedHeads: number | null;
   readonly standLabel: string | null;
   readonly sessionRef: string | null;
 }
@@ -237,6 +239,7 @@ export async function openClaimCore(tx: Tx, ctx: MoveCtx, claimId: string, guard
     after: withCashier(ctx, { code: row.code, kind: row.kind, idLast4: row.idLast4 }),
     source: 'pos',
   });
+  const seatedHeads = row.entrySessionRef === null ? null : await lobbyRepo.getSeatedHeads(tx, ctx.orgId, row.storeId, row.entrySessionRef);
   return {
     claimId: row.id,
     entryId: row.entryId,
@@ -247,6 +250,7 @@ export async function openClaimCore(tx: Tx, ctx: MoveCtx, claimId: string, guard
     idLast4: row.idLast4,
     ocrAssisted: row.ocrAssisted,
     partySize: row.partySize,
+    seatedHeads,
     standLabel: row.standLabel,
     sessionRef: row.entrySessionRef,
   };

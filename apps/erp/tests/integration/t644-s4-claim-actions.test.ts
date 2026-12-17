@@ -33,7 +33,8 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { parkWalkIn, seatEntry } from '../../../../packages/domain/src/lobby/staff';
-import { asOrg, closeAll, fixture, sql, uuid, type Fx } from '../../../../packages/domain/tests/integration/_fixtures/t525-pos';
+import { openStand } from '../../../../packages/domain/src/pos';
+import { asOrg, closeAll, fixture, nowIso, sql, uuid, type Fx } from '../../../../packages/domain/tests/integration/_fixtures/t525-pos';
 
 afterAll(closeAll);
 afterEach(() => {
@@ -117,6 +118,30 @@ describe('listClaimsAction', () => {
   });
 });
 
+describe('openClaimAction: seated heads (W-08)', () => {
+  it('a 45-head table: open reports seatedHeads 45 and diner 31 is approved [kills: a picker limited by the lobby party size or 30]', async () => {
+    const f = await fixture();
+    const session = uuid();
+    await asOrg(f.orgId, (tx) => openStand(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: session, mode: 'dine_in', standId: f.stand7, headsCashier: 45, openedAtDevice: nowIso() }));
+    const id = await claim(f, await entry(f, f.storeId, session, 4)); // the lobby party typed 4
+    const o = await call('openClaimAction', f.counter, { claimId: id }, f.pairingToken);
+    expect(o.ok).toBe(true);
+    expect(o.claim).toMatchObject({ partySize: 4, seatedHeads: 45 });
+    const r = await call('approveClaimAction', f.counter, { claimId: id, sessionId: session, dinerNo: 31, cardSeen: true }, f.pairingToken);
+    expect(r.ok).toBe(true);
+    expect((await rowOf(id)).statutory_diner_ref).toBe(`${session}:31`);
+  });
+  it('no POS session heads known: seatedHeads is null and the lobby party size stays [kills: a made-up head count]', async () => {
+    const f = await fixture();
+    const unseated = await claim(f, await entry(f, f.storeId));
+    const a = await call('openClaimAction', f.counter, { claimId: unseated }, f.pairingToken);
+    expect(a.claim).toMatchObject({ partySize: 4, seatedHeads: null });
+    const noSession = await claim(f, await entry(f, f.storeId, uuid()));
+    const b = await call('openClaimAction', f.counter, { claimId: noSession }, f.pairingToken);
+    expect(b.claim).toMatchObject({ partySize: 4, seatedHeads: null });
+  });
+});
+
 describe('openClaimAction', () => {
   it('opens a claim of this store: name, ID number and the seated session come back and ONE audit row is written with no name or ID number [kills: an open with no audit row, an audit that carries the name or number]', async () => {
     const f = await fixture();
@@ -124,7 +149,7 @@ describe('openClaimAction', () => {
     const id = await claim(f, await entry(f, f.storeId, session));
     const r = await call('openClaimAction', f.counter, { claimId: id }, f.pairingToken);
     expect(r.ok).toBe(true);
-    expect(r.claim).toMatchObject({ claimId: id, kind: 'senior', holderName: NAME, idNumber: IDNO, sessionRef: session, standLabel: '7', partySize: 4 });
+    expect(r.claim).toMatchObject({ claimId: id, kind: 'senior', holderName: NAME, idNumber: IDNO, sessionRef: session, standLabel: '7', partySize: 4, seatedHeads: null });
     const a = await audits(id, 'lobby.claim_open');
     expect(a).toHaveLength(1);
     noPersonalData(a, 'the open audit row');

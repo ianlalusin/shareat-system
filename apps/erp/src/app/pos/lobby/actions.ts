@@ -263,7 +263,7 @@ export async function openClaimAction(input: { claimId: string }): Promise<Lobby
     {},
     async (tx, actor, storeId) => {
       const r = await openClaim(tx, actor, claimId, { onlyStoreId: storeId });
-      return { claim: { claimId: r.claimId, kind: r.kind, holderName: r.holderName, idNumber: r.idNumber, code: r.code, standLabel: r.standLabel, partySize: r.partySize, sessionRef: r.sessionRef } };
+      return { claim: { claimId: r.claimId, kind: r.kind, holderName: r.holderName, idNumber: r.idNumber, code: r.code, standLabel: r.standLabel, partySize: r.partySize, seatedHeads: r.seatedHeads, sessionRef: r.sessionRef } };
     },
     true,
   );

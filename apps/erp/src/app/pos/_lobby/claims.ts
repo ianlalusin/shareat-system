@@ -59,6 +59,8 @@ export interface OpenedClaimView {
   code: string;
   standLabel: string | null;
   partySize: number;
+  /** W-08: heads on the seated table's POS session; null when not known yet (the picker falls back to `partySize`). */
+  seatedHeads: number | null;
   /** The POS session the party was seated on, or null when the party is not seated yet (approve is blocked until it is). */
   sessionRef: string | null;
 }
@@ -94,6 +96,15 @@ export function claimLine(c: Pick<ClaimView, 'code' | 'standLabel' | 'kind' | 'i
 }
 
 /** Why Approve is not allowed yet, in plain words, or null when it is. The tick always starts OFF: the cashier sees the card every time. */
+/** W-08: how many diners the picker offers: the seated table's heads when known, else the lobby party size; always 1..DINER_NO_MAX. */
+export function dinerCount(i: { seatedHeads: number | null; partySize: number }): number {
+  const n = i.seatedHeads !== null && i.seatedHeads >= 1 ? i.seatedHeads : i.partySize;
+  return Math.min(Math.max(1, Math.trunc(n) || 1), DINER_NO_MAX);
+}
+
+/** W-08: up to this many diners the picker shows one button each; above it, a number box with Less / More. */
+export const DINER_BUTTONS_MAX = 30;
+
 export function claimApproveBlock(i: { sessionRef: string | null; dinerNo: number | null; cardSeen: boolean }): string | null {
   if (i.sessionRef === null || i.sessionRef.trim() === '') return 'Seat the party first, then approve the claim.';
   if (i.dinerNo === null) return 'Choose which diner this card is for.';

@@ -9,7 +9,9 @@ import {
   CLAIM_REJECT_REASONS,
   CLAIM_UNSURE,
   CLAIMS_NOT_LOADED,
+  DINER_BUTTONS_MAX,
   DINER_NO_MAX,
+  dinerCount,
   claimApproveBlock,
   claimHint,
   claimLine,
@@ -83,6 +85,32 @@ describe('the list line', () => {
   it('a masked field that is not ****last4 prints as **** so a full ID number never reaches the screen [kills: a list line that prints a full ID number]', () => {
     for (const bad of ['OSCA-9990042', '99900421187', '', '****', '*****1187']) expect(claimLine({ ...row, idMasked: bad }), bad).not.toMatch(/OSCA|9990042|11871/);
     expect(claimLine({ ...row, idMasked: 'OSCA-9990042' })).toBe('4821 · Stand 7 · Senior · ****');
+  });
+});
+
+describe('W-08: how many diners the picker offers', () => {
+  it('follows the seated table heads, so diner 31 of a 45-head table is selectable [kills: a picker capped by the lobby party size or by 30]', () => {
+    const n = dinerCount({ seatedHeads: 45, partySize: 4 });
+    expect(n).toBe(45);
+    expect(n).toBeGreaterThan(DINER_BUTTONS_MAX);
+    expect(31 <= n).toBe(true);
+    expect(claimApproveBlock({ sessionRef: SESSION, dinerNo: 31, cardSeen: true })).toBeNull();
+  });
+  it('falls back to the lobby party size when the seated heads are not known, and stays within 1..PARTY_SIZE_MAX [kills: no fallback, a 0-diner picker, a picker past the cap]', () => {
+    expect(dinerCount({ seatedHeads: null, partySize: 4 })).toBe(4);
+    expect(dinerCount({ seatedHeads: 0, partySize: 6 })).toBe(6);
+    expect(dinerCount({ seatedHeads: null, partySize: 0 })).toBe(1);
+    expect(dinerCount({ seatedHeads: 9999, partySize: 4 })).toBe(DINER_NO_MAX);
+  });
+  it('one button per diner up to 30, a number box with Less / More above, 44px targets, no arrows [kills: 45 buttons, an unbounded number box, a small target, an arrow label]', () => {
+    expect(DINER_BUTTONS_MAX).toBe(30);
+    const dialog = code('_lobby/ClaimDialog.tsx');
+    expect(dialog).toContain('dinerCount(opened)');
+    expect(dialog).toMatch(/type="number"[^>]*min=\{1\} max=\{dinerMax\}/);
+    expect(dialog).toMatch(/>\s*Less\s*</);
+    expect(dialog).toMatch(/>\s*More\s*</);
+    expect(dialog).not.toMatch(/[←→↑↓▲▼‹›]/);
+    for (const k of ['DINER', 'STEP', 'NUMBOX']) expect(dialog).toMatch(new RegExp(`const ${k} = '[^']*min-h-12`)); // 48px, over the 44px floor
   });
 });
 
@@ -222,7 +250,7 @@ describe('the wiring', () => {
     }
     const dialog = code('_lobby/ClaimDialog.tsx');
     expect(dialog).toContain('setOpened(null)'); // closing drops the opened claim
-    expect([...dialog.matchAll(/<(?:input|Checkbox)\b[^>]*/g)].map((m) => m[0])).toHaveLength(1); // only the "I have seen the card" tick: no typed field at all
+    expect([...dialog.matchAll(/<(?:input|Checkbox)\b[^>]*/g)].map((m) => m[0])).toHaveLength(2); // the "I have seen the card" tick, and W-08's bounded diner number box (type=number, min 1, max = the table's heads) above 30 diners
     expect(dialog).not.toMatch(/<textarea|maxLength=|pattern=/i);
     expect(dialog).toMatch(/CLAIM_REJECT_REASONS\.map/);
     expect(code('_lobby/ClaimsStrip.tsx')).not.toMatch(/holderName|idNumber/);
