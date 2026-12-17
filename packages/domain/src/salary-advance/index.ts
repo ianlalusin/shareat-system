@@ -26,7 +26,7 @@ import { withInterStoreLegs } from '../ledger/inter-store';
 import { postEntryOnce, requireRequestId } from '../ledger/replay';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { checkDraw, assertActiveAccount } from '../money-accounts/overdraft';
-import { applyDeductionRecovery, cancelSalaryAdvanceAgreement, planDeductionRecovery, recoveryCreditLines, recordSalaryAdvanceAgreement } from '../payroll/deduction-agreements';
+import { applyDeductionRecovery, cancelSalaryAdvanceAgreement, lockLendingPairs, planDeductionRecovery, recoveryCreditLines, recordSalaryAdvanceAgreement } from '../payroll/deduction-agreements';
 import { assertPayrollMoneyAccount, payrollMoneyParty } from '../payroll';
 import { parseMoneyInput } from '../shared/money-input';
 import { refuse } from '../shared/refusal';
@@ -364,9 +364,11 @@ export async function recordSalaryAdvanceRepayment(
   assertActiveAccount(account, fn);
   assertPayrollMoneyAccount(account, fn);
 
-  await statutoryRepo.lockPersons(tx, actor.orgId, [input.personId]);
-  const owed = await advanceBalanceOf(tx, actor.orgId, input.personId);
   const today = toBusinessDate();
+  // DEF-943: lock order is person, then store pair, then agreements (the order `postPayRun` takes them in, whose preview locks the people first); the credit goes to whichever store lent the advance.
+  await statutoryRepo.lockPersons(tx, actor.orgId, [input.personId]);
+  await lockLendingPairs(tx, actor.orgId, input.storeId, [input.personId], today);
+  const owed = await advanceBalanceOf(tx, actor.orgId, input.personId);
   const key = `salary-advance:${requestId}:repay`;
   // Judged BEFORE the post (a retry of an already-posted repayment is let through to the replay answer below).
   const earlier = await journalRepo.findEntryByIdempotencyKey(tx, actor.orgId, key);

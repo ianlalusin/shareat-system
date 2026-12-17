@@ -35,6 +35,7 @@ import { logger } from '@shareat/core/logger';
 import { parseMoneyInput } from '../shared/money-input';
 import { perBaseUnit } from '../deliveries/receive';
 import { internalFault, refuse } from '../shared/refusal';
+import { lockInterStorePairs } from '../ledger/inter-store';
 import { postEntry, type PostEntryLine } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { consume, reverseConsumption } from '../stock/consume';
@@ -187,6 +188,12 @@ async function recordCustomerReturnUnbatched(
     for (const line of input.lines) assertFieldRules(RETURN_RECORD_RULES, { quantity: line.quantity, reason: input.reason });
     const closed = await closedStockPeriodSentence(trx, input.orgId, input.returnedOn, 'returned');
     if (closed) return { ok: false, reason: closed };
+    // DEF-943: an internal return posts 1250/2150 between the commissary and the branch (`recordInternalReturn`), so the store-pair lock comes before the
+    // order-level locks below, the order a transfer takes it in. A plain read of the customer names the branch.
+    const counterparty = await customersRepo.getById(trx, input.orgId, order.customerId);
+    if (counterparty && customersRepo.treatmentOf(counterparty) === 'internal' && counterparty.counterpartyStoreId) {
+      await lockInterStorePairs(trx, [[order.storeId, counterparty.counterpartyStoreId]]);
+    }
     // ⛔ T-494 (F27): the order's charge is locked BEFORE stock or the outstanding is touched - the lock `recordCollection`, the write-off and the
     // franchise shortage credit take - so a collection or credit committing meanwhile cannot leave this return splitting on a stale figure. Lock
     // order everywhere: the charge row first, then shipment / discrepancy / stock rows. (Without a charge - an internal transfer - nothing to lock.)
@@ -588,6 +595,12 @@ async function voidCustomerReturnUnbatched(
       const uniform = new AuthorizationError(`voidCustomerReturn: ${err.message}`, 'void_customer_return', RETURN_VOID_OUT_OF_REACH);
       uniform.cause = err;
       throw uniform;
+    }
+    // DEF-943: voiding an internal return reverses its 1250/2150, so it takes the same store-pair lock the return took, before the customer row lock.
+    const returnedOrder = await tradeRepo.getOrderById(trx, ret.orgId, ret.tradeOrderId);
+    const returnedBy = await customersRepo.getById(trx, ret.orgId, ret.customerId);
+    if (returnedOrder && returnedBy && customersRepo.treatmentOf(returnedBy) === 'internal' && returnedBy.counterpartyStoreId) {
+      await lockInterStorePairs(trx, [[returnedOrder.storeId, returnedBy.counterpartyStoreId]]);
     }
     // DEF-880 (T-595 audit): the customer row lock first (same order as applyCredit and recordCollection: customer, then the rest), and the return re-read
     // under it, so a concurrent spend of this return's credit or a second void queues instead of reading a stale balance.

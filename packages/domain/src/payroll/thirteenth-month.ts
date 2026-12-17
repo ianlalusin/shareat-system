@@ -23,7 +23,7 @@ import { refuse } from '../shared/refusal';
 import { advanceToRecover } from './compute';
 import { assertPayrollMoneyAccount, payrollMoneyParty } from './index';
 import { assertActiveAccount, checkDraw } from '../money-accounts/overdraft';
-import { agreedRecoverable, applyDeductionRecovery, planDeductionRecovery, recoveryCreditLines, reopenAfterVoid } from './deduction-agreements';
+import { agreedRecoverable, applyDeductionRecovery, lockLendingPairs, planDeductionRecovery, recoveryCreditLines, reopenAfterVoid } from './deduction-agreements';
 
 /** `6140 13th month pay` — provisioned in Phase 1, unused until now. */
 export const THIRTEENTH_MONTH_ACCOUNT = '6140';
@@ -177,6 +177,9 @@ export async function post13thMonthRun(
           'an admin paying themselves is exactly the case this block exists for.',
       );
     }
+
+    // DEF-943: the lending stores' pair locks come before the account draw lock below (and before any payout's recovery lock).
+    await lockLendingPairs(trx, actor.orgId, input.storeId, preview.payouts.map((p) => p.personId), `${input.year}-12-31`);
 
     const account = await moneyAccountsRepo.getById(trx, actor.orgId, input.moneyAccountId);
     if (!account) throw new Error('post13thMonthRun: that money account does not exist.');
