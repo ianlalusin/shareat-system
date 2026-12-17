@@ -3,7 +3,7 @@
  * T-531 R6 (TESTER) - the Till tab, rendered for real in happy-dom (the t528c pattern). docs/tasks/531-pos-day-close.md R6, R11, R8 "Screens".
  *
  * ASSUMED API (apps/erp/src/app/pos/_till/TillPanel.tsx, a client component; the page `app/pos/till/page.tsx` loads the data and renders it):
- *   TillPanel({ reading, history, online, isManager, layout, store: { name }, cashierName, tillCountsHref, deps })
+ *   TillPanel({ reading, history, online, canResend, canCloseBacklog, layout, store: { name }, cashierName, tillCountsHref, deps })
  *     reading  = the xReading figures as JSON { receiptCount, grossTotal, subtotal, discountTotal, discounts: {senior,pwd,other}, byTender: { name, amount }[], toCheckCount, lateCount, spansTwoDates, ... }
  *     history  = [{ id, zNo, businessDate, grossTotal, tenders: { name, amount }[], v1Status: 'sent' | 'failed' | 'pending' | 'not_applicable', slip?: string[] }]
  *     deps     = { postClose(body: { closeId, approval: { employeeId, pin } }) -> { ok: true, dayCloseId, zNo, slip: string[] } | { ok: false, error },
@@ -64,7 +64,7 @@ async function render(over: Record<string, unknown> = {}) {
   await act(async () => {
     root.render(
       createElement(mod.TillPanel as never, {
-        reading: READING, history: HISTORY, online: true, isManager: false, layout: { width: 58, font: 'normal' }, store: { name: 'Shareat Lipa' }, cashierName: 'Cara Counter',
+        reading: READING, history: HISTORY, online: true, canResend: false, canCloseBacklog: false, layout: { width: 58, font: 'normal' }, store: { name: 'Shareat Lipa' }, cashierName: 'Cara Counter',
         tillCountsHref: '/till?storeId=lipa', deps: d, ...over,
       } as never),
     );
@@ -189,7 +189,7 @@ describe('R11 - more than 2 days: Close day by day', () => {
 
   it('the refusal sentence is shown with a "Close day by day" button that only a manager can use (disabled for a cashier)', async () => {
     tooMany();
-    await render({ isManager: false });
+    await render({ canCloseBacklog: false });
     await click(button('Close day (Z)'));
     await type('Employee ID', 'SE-007');
     await type('PIN', PIN);
@@ -201,7 +201,7 @@ describe('R11 - more than 2 days: Close day by day', () => {
 
   it('W-09: the door is keyed on the refusal CODE - the same words with no code do not open it [kills: matching the sentence]', async () => {
     d.postClose.mockResolvedValueOnce({ ok: false, error: REFUSAL } as never);
-    await render({ isManager: true });
+    await render({ canCloseBacklog: true });
     await click(button('Close day (Z)'));
     await type('Employee ID', 'SE-007');
     await type('PIN', PIN);
@@ -210,9 +210,32 @@ describe('R11 - more than 2 days: Close day by day', () => {
     expect(button('Close day by day')).toBeUndefined();
   });
 
+  it('W-11: Close day by day follows the manager ROLE, Resend follows the capability - one without the other opens only its own door [kills: one flag for both doors]', async () => {
+    // a per-person approve_pos_correction grant without the manager role: Resend yes, day by day no
+    tooMany();
+    await render({ canResend: true, canCloseBacklog: false });
+    await click(button('Close day (Z)'));
+    await type('Employee ID', 'SE-007');
+    await type('PIN', PIN);
+    await click(button('Close day'));
+    expect(button('Close day by day')!.disabled).toBe(true);
+    expect(button('Resend')!.disabled).toBe(false);
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    // a manager without the grant: day by day yes, Resend no
+    tooMany();
+    await render({ canResend: false, canCloseBacklog: true });
+    await click(button('Close day (Z)'));
+    await type('Employee ID', 'SE-007');
+    await type('PIN', PIN);
+    await click(button('Close day'));
+    expect(button('Close day by day')!.disabled).toBe(false);
+    expect(button('Resend')!.disabled).toBe(true);
+  });
+
   it('a manager can use it: it posts { closeRunId, approval } to postBacklog, not to postClose again', async () => {
     tooMany();
-    await render({ isManager: true });
+    await render({ canCloseBacklog: true });
     await click(button('Close day (Z)'));
     await type('Employee ID', 'SE-009');
     await type('PIN', PIN);
@@ -231,13 +254,13 @@ describe('R11 - more than 2 days: Close day by day', () => {
 
 describe('History and Resend', () => {
   it('lists the Z (number, business date, gross) and says "Not yet sent to v1. Tap Resend." for a failed send; Resend is offered to a manager only', async () => {
-    await render({ isManager: false });
+    await render({ canResend: false });
     const text = host.textContent ?? '';
     for (const s of ['Z-0001', '2026-11-02', '2,896.71', 'Not yet sent to v1. Tap Resend.']) expect(text).toContain(s);
     expect(button('Resend')?.disabled ?? true).toBe(true);
     await act(async () => root.unmount());
     root = createRoot(host);
-    await render({ isManager: true });
+    await render({ canResend: true });
     expect(button('Resend')!.disabled).toBe(false);
     await click(button('Resend'));
     expect(d.postResend).toHaveBeenCalledWith('2026-11-02');

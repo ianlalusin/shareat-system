@@ -526,13 +526,18 @@ export interface BacklogClose {
  * receipts whose business day it is, and derives its own sales day; a day with no receipts gets no Z; z_no keeps counting. One transaction: a day that cannot derive
  * its sales day rolls the whole run back.
  */
+/** The role test `closeBacklog` applies (manager or above). The Till page reads this same function for its "Close day by day" door, so the door and the server cannot disagree. */
+export async function mayCloseBacklog(tx: Tx, actor: Actor): Promise<boolean> {
+  return isStoreManagerOrAbove((await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId))?.role);
+}
+
 export async function closeBacklog(tx: Tx, actor: Actor, input: CloseBacklogInput, deps?: PosDeps): Promise<{ wrote: boolean; closes: BacklogClose[] }> {
   const { storeId } = input;
   const orgId = actor.orgId;
   await authorize(tx, actor, 'record_sale', { storeId });
   const till = await tillOf(tx, actor, input);
   const runId = uuidInput(input.closeRunId, 'The run id');
-  if (!isStoreManagerOrAbove((await accessRepo.activeRoleForPerson(tx, actor.personId, orgId))?.role)) throw refuse('pos: backlog close by a non-manager', NOT_A_MANAGER);
+  if (!(await mayCloseBacklog(tx, actor))) throw refuse('pos: backlog close by a non-manager', NOT_A_MANAGER);
   const approverId = await approve(tx, actor, storeId, input.approval);
   await advisoryLocksRepo.lockPosDayClose(tx, storeId);
 

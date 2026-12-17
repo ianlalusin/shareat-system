@@ -42,11 +42,23 @@ describe('W-09 the 2-day Z limit is keyed on the refusal code', () => {
   });
 });
 
-describe('W-11 one manager test on the Till page', () => {
-  it('the page asks the capability only, like the Orders and Reservations tabs; no second role test [kills: the role check back]', () => {
+describe('W-11 each Till door follows its own server gate', () => {
+  it('Resend asks the capability (as resendV1Bridge does); Close day by day asks the role through the SAME function closeBacklog uses; no copy of the role test [kills: one flag for both doors]', () => {
     const page = read('apps/erp/src/app/pos/till/page.tsx');
     expect(page).not.toContain('isStoreManagerOrAbove');
-    expect(page).toContain("can(tx, actor, 'approve_pos_correction', at)");
+    expect(page).toContain("const canResend = await can(tx, actor, 'approve_pos_correction', at)");
+    expect(page).toContain('const canCloseBacklog = await mayCloseBacklog(tx, actor)');
+    const dc = read('packages/domain/src/pos/day-close.ts');
+    expect(dc).toContain('if (!(await mayCloseBacklog(tx, actor))) throw refuse(');
+    expect(dc.match(/isStoreManagerOrAbove\(/g)).toHaveLength(1);
+    expect(dc).toMatch(/resendV1Bridge[\s\S]{0,400}authorize\(tx, actor, 'approve_pos_correction'/);
+  });
+});
+
+describe('one copy of 200 guests', () => {
+  it('the order cap and the seat dialog cap come from PARTY_SIZE_MAX [kills: a second literal 200]', () => {
+    expect(read('packages/domain/src/pos/order.ts')).toContain('const HEADS_MAX = PARTY_SIZE_MAX');
+    expect(read('apps/erp/src/app/pos/_orders/payloads.ts')).toContain('export const HEADS_MAX = PARTY_SIZE_MAX');
   });
 });
 

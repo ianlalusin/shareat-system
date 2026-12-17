@@ -53,7 +53,7 @@ async function render(over: Record<string, unknown> = {}) {
   await act(async () => {
     root.render(
       createElement(TillPanel as never, {
-        reading: READING, history: [], online: true, isManager: false, layout: { width: 58, font: 'normal' }, store: { name: 'Shareat Lipa' }, cashierName: 'Cara Counter',
+        reading: READING, history: [], online: true, canResend: false, canCloseBacklog: false, layout: { width: 58, font: 'normal' }, store: { name: 'Shareat Lipa' }, cashierName: 'Cara Counter',
         tillCountsHref: '/till?storeId=lipa', tenders: TENDERS, conversions: ROWS, deps: d, ...over,
       } as never),
     );
