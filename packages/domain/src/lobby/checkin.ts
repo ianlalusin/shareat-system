@@ -5,7 +5,7 @@
  * `deviceHash` and `ipHash`, already HMAC'd by the customer server (S2 ruling 1). SQL lives only in `lobbyRepo`.
  */
 import { lobbyRepo, type Tx } from '@shareat/db';
-import { cleanParty, lobbyRefusal } from './refusal';
+import { cleanParty, LOBBY_CLOSED_RAW, lobbyClosedCode, lobbyRefusal } from './refusal';
 
 /** A phone may start this many check-ins per store per hour (closed ones count). */
 export const LOBBY_CHECKINS_PER_IP_HOUR = 5;
@@ -111,15 +111,6 @@ async function closeAndExpireClaims(tx: Tx, orgId: string, entryId: string, stat
   await lobbyRepo.expirePendingClaimsOfEntry(tx, orgId, entryId);
   // T-455 S6a: an entry closed unseated leaves no live birthday request behind.
   await lobbyRepo.expireBirthdayOfEntry(tx, orgId, entryId);
-}
-
-const LOBBY_CLOSED_RAW = { LOBBY_DISABLED: 'store switched off', LOBBY_PAUSED: 'store paused', LOBBY_POS_STALE: 'pos not seen' } as const;
-/** THE rule for "the line is open": switched on, not paused, the POS seen lately. null = open; otherwise the reason. The check-in refuses with it and the customer app's store screen reads it, so the two can never disagree. */
-export function lobbyClosedCode(store: { enabled: boolean; paused: boolean; posFresh: boolean } | null | undefined): keyof typeof LOBBY_CLOSED_RAW | null {
-  if (!store || !store.enabled) return 'LOBBY_DISABLED';
-  if (store.paused) return 'LOBBY_PAUSED';
-  if (!store.posFresh) return 'LOBBY_POS_STALE';
-  return null;
 }
 
 /**
