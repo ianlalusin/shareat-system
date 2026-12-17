@@ -18,3 +18,9 @@ export const DINER_BANNER_EDIT = defineTypedForm({
   form: 'dinerBanner.edit',
   fields: ['clickBehavior', 'linkUrl', 'sortOrder', 'active'],
 });
+
+/** T-741 S1: the store's lobby check-in record. The record is the store id. */
+export const LOBBY_SETTINGS_EDIT = defineTypedForm({
+  form: 'lobby.settings',
+  fields: ['enabled', 'paused', 'maxLiveEntries', 'birthdayEnabled', 'claimsEnabled'],
+});

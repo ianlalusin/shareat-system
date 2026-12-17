@@ -264,6 +264,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-455 S5: the POS lobby card pauses / resumes the store's diner check-in (entity = the store; payload: paused + the cashier's name).
   def('lobby.pause', 'order', 'normal', 'store', 'stores', 'T-455'),
   def('lobby.resume', 'order', 'normal', 'store', 'stores', 'T-455'),
+  // T-741 S1: the ERP saves the store's lobby check-in record (on, paused, most waiting, birthday songs, discount claims). Entity = the store (lobby_stores has no id column); before/after hold only the changed fields.
+  def('lobby.settings_set', 'settings', 'normal', 'store', 'lobby_stores', 'T-741'),
   // T-455 S6a: the cashier / tablet answers the diner's birthday-song request (entity = the request; payload: code, status, time, reason, cashier - no name).
   def('lobby.birthday_accept', 'order', 'low', 'store', 'lobby_birthday_request', 'T-455'),
   def('lobby.birthday_decline', 'order', 'low', 'store', 'lobby_birthday_request', 'T-455'),

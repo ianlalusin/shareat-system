@@ -3,19 +3,19 @@
 /**
  * Server actions for `/settings/customer-app`. T-727.
  *
- * ⛔ The gate is `authorize(manage_customer_app)` INSIDE each domain function (`setStoreDinerApp`, `createDinerBanner`, `updateDinerBanner`, `deactivateDinerBanner`,
+ * ⛔ The gate is `authorize(manage_customer_app)` INSIDE each domain function (`setStoreDinerApp`, `setLobbySettings`, `createDinerBanner`, `updateDinerBanner`, `deactivateDinerBanner`,
  * `endDinerJoinCode`): a gate here would protect only this caller. These read the form, call the domain and show its sentence. The banner image goes through the shared upload path
  * (`resolveUploadedFile` -> `uploadFile`, purpose `diner_banner`, which authorizes `manage_customer_app` too), then the domain claims it.
  */
 import { revalidatePath } from 'next/cache';
-import { createDinerBanner, deactivateDinerBanner, endDinerJoinCode, setStoreDinerApp, setStoreReviewLink, updateDinerBanner } from '@shareat/domain';
+import { createDinerBanner, deactivateDinerBanner, endDinerJoinCode, setLobbySettings, setStoreDinerApp, setStoreReviewLink, updateDinerBanner } from '@shareat/domain';
 import { requireActor } from '../../../lib/session';
 import { errorMessage } from '../../../lib/constraint-messages';
 import { resolveUploadedFile } from '@/lib/uploaded-file';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
 import { withOrgPrincipal } from './lib';
-import { DINER_BANNER_EDIT, DINER_REVIEW_LINK_EDIT, DINER_STORE_SWITCH_EDIT } from './typed-forms';
+import { DINER_BANNER_EDIT, DINER_REVIEW_LINK_EDIT, DINER_STORE_SWITCH_EDIT, LOBBY_SETTINGS_EDIT } from './typed-forms';
 
 const PAGE = '/settings/customer-app';
 
@@ -45,6 +45,29 @@ export async function setStoreDinerAppAction(fd: FormData): Promise<void> {
   return await redirectWithFlash(PAGE, { store: storeId }, {
     ok: r.outcome === 'unchanged' ? 'Nothing changed.' : enabled ? 'The diner app is on at this store.' : 'The diner app is off at this store. Phones already joined are signed out on their next tap.',
   });
+}
+
+/** T-741 S1: save the store's lobby check-in record. One Save writes all five values or none. */
+export async function setLobbySettingsAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(PAGE);
+  const storeId = str(fd, 'storeId');
+  let r: { outcome: 'changed' | 'unchanged' };
+  try {
+    r = await withOrgPrincipal(actor.orgId, (tx) =>
+      setLobbySettings(tx, actor, {
+        storeId,
+        enabled: str(fd, 'enabled') === 'on',
+        paused: str(fd, 'paused') === 'on',
+        maxLiveEntries: str(fd, 'maxLiveEntries'),
+        birthdayEnabled: str(fd, 'birthdayEnabled') === 'on',
+        claimsEnabled: str(fd, 'claimsEnabled') === 'on',
+      }),
+    );
+  } catch (err) {
+    return await redirectWithFlash(PAGE, { store: storeId }, { error: errorMessage(err), typed: keepTyping(fd, LOBBY_SETTINGS_EDIT, storeId, { actorId: actor.personId, stale: false }) });
+  }
+  revalidatePath(PAGE);
+  return await redirectWithFlash(PAGE, { store: storeId }, { ok: r.outcome === 'unchanged' ? 'Nothing changed.' : 'Lobby check-in saved.' });
 }
 
 /** T-731 ruling 4: set, change or clear the store's Google review link. */
