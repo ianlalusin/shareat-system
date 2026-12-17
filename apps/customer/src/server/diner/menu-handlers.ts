@@ -16,7 +16,7 @@ import { COUNTER, STATUS } from './handlers';
  * The same checks as the join (T-721): env missing = 503; no or forged or expired cookie = the "code has ended" sentence (the phone goes back to the join screen); every call re-checks the
  * database (participant not revoked, code version current, table open, app on) inside the domain. A menu is private to one phone: never cached.
  */
-type Route = 'menu' | 'menu-hash' | 'menu-photo' | 'requests-send' | 'requests-list' | 'service-send' | 'service-list' | 'bill';
+type Route = 'menu' | 'menu-hash' | 'menu-photo' | 'requests-send' | 'requests-list' | 'service-send' | 'service-list' | 'bill' | 'bill-request';
 
 export interface Caller {
   readonly cfg: DinerConfig;

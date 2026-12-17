@@ -1,7 +1,7 @@
 'use client';
 
 import { RequireSession } from '@/components/app-shell';
-import { ServicePanel } from '@/components/service-panel';
+import { BillRequest } from '@/components/bill-request';
 import { Card, ErrorLine, PageTitle } from '@/components/ui';
 import type { Bill } from '@/data/types';
 import { peso } from '@/lib/format';
@@ -9,7 +9,7 @@ import { useLive } from '@/lib/use-live';
 
 /**
  * T-733 rule 2 - the running bill, read-only: the table's bill as the till shows it (lines, package heads, discounts already applied, store charges, VAT, the total). The phone calculates nothing
- * and takes no payment, tip or split: it tells the diner to ask their server to bill out. The sample app's bill carries only the add-ons served so far (its fields are a subset).
+ * and takes no payment, tip or split. T-738 S3: "Request bill" (BillRequest) asks for it and shows only the request's state. The sample app's bill carries only the add-ons served so far (its fields are a subset).
  */
 function BillScreen() {
   const bill = useLive<Bill>((d, id) => d.getBill(id));
@@ -17,7 +17,7 @@ function BillScreen() {
 
   return (
     <div>
-      <PageTitle hint="This is your table's bill so far. Ask your server to bill out.">Your bill so far</PageTitle>
+      <PageTitle hint="This is your table's bill so far.">Your bill so far</PageTitle>
       {bill.error ? <ErrorLine>{bill.error}</ErrorLine> : null}
       {b ? (
         <Card className="motion-item">
@@ -72,9 +72,7 @@ function BillScreen() {
         </Card>
       ) : null}
       <p className="mt-4 text-xs text-muted-foreground">Refills are included in your package and are not added here. You pay at the till, not on your phone.</p>
-      <div className="mt-4">
-        <ServicePanel presetReason="bill_out" />
-      </div>
+      <BillRequest />
     </div>
   );
 }

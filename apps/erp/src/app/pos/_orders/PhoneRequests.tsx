@@ -7,12 +7,16 @@
  *
  * T-733: the same queue also carries a table's "Call staff" (Acknowledge closes it) and "Add griller" (Review opens the POS GrillerConfirm with the store's griller amount; "Griller is set" adds it to the bill,
  * Decline needs a reason the table reads). Each table shows how many requests it has waiting. Calls come first: a table is waiting on a person.
+ *
+ * T-738 S3: a table's bill request shows here as "Check table" (the server goes to look for leftovers and self-served display items, then tells the cashier, who adds any extra charge with the charge sheet).
+ * "Close" ends the request by hand and needs a reason (the sale or a void closes it by itself). Nothing here adds a charge.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { Banner } from '@/components/ui';
 import { GrillerConfirm } from '../_payment/GrillerConfirm';
-import { acknowledgePhoneCallAction, confirmPhoneGrillerAction, confirmPhoneRequestAction, declinePhoneGrillerAction, declinePhoneRequestAction, listPhoneRequestsAction, listPhoneServiceAction, type PhoneRequestRow, type PhoneServiceRow } from '../refills/actions';
+import { billAskedClock, CHECK_TABLE_LABEL } from './bill-asked';
+import { acknowledgePhoneCallAction, closePhoneBillRequestAction, confirmPhoneGrillerAction, confirmPhoneRequestAction, declinePhoneGrillerAction, declinePhoneRequestAction, listPhoneRequestsAction, listPhoneServiceAction, type PhoneRequestRow, type PhoneServiceRow } from '../refills/actions';
 
 const POLL_MS = 10_000;
 const REASON_MIN = 3;
@@ -92,18 +96,25 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
       <ul className="space-y-2">
         {service.map((r) => (
           <li key={r.id} data-service={r.id} className="space-y-2 rounded-2xl border border-surface-border bg-canvas p-4">
-            <p className="text-base font-bold">{`${r.tableLabel} · ${r.kind === 'call_staff' ? 'Call staff' : 'Add griller'}`}</p>
+            <p className="text-base font-bold">{`${r.tableLabel} · ${r.kind === 'call_staff' ? 'Call staff' : r.kind === 'bill_request' ? CHECK_TABLE_LABEL : 'Add griller'}`}</p>
             {r.kind === 'call_staff' && r.reasonLabel ? <p className="text-sm">{r.reasonLabel}</p> : null}
+            {r.kind === 'bill_request' ? <p className="text-sm">{`Asked for the bill ${billAskedClock(r.createdAt)}. Check the table, then tell the cashier.`}</p> : null}
             {problem?.id === r.id ? <Banner tone="error">{problem.text}</Banner> : null}
             {declining === r.id ? (
               <div className="space-y-2">
                 <label className="block text-sm font-semibold" htmlFor={`why-${r.id}`}>
-                  Why? The table reads this on their phone.
+                  {r.kind === 'bill_request' ? 'Why close it?' : 'Why? The table reads this on their phone.'}
                 </label>
                 <input id={`why-${r.id}`} className={FIELD} value={reason} onChange={(e) => setReason(e.target.value)} />
                 <div className="flex gap-2">
-                  <button type="button" data-erp-size="free" className={NO} disabled={busy || !online || reason.trim().length < REASON_MIN} onClick={() => void run(r.id, () => declinePhoneGrillerAction({ storeId, requestId: r.id, reason: reason.trim() }))}>
-                    Decline
+                  <button
+                    type="button"
+                    data-erp-size="free"
+                    className={NO}
+                    disabled={busy || !online || reason.trim().length < REASON_MIN}
+                    onClick={() => void run(r.id, () => (r.kind === 'bill_request' ? closePhoneBillRequestAction({ storeId, requestId: r.id, reason: reason.trim() }) : declinePhoneGrillerAction({ storeId, requestId: r.id, reason: reason.trim() })))}
+                  >
+                    {r.kind === 'bill_request' ? 'Close' : 'Decline'}
                   </button>
                   <button type="button" data-erp-size="free" className={GO} disabled={busy} onClick={() => setDeclining(null)}>
                     Keep it
@@ -114,6 +125,12 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
               <div className="flex gap-2">
                 <button type="button" data-erp-size="free" className={GO} disabled={busy || !online} aria-label={`Acknowledge, ${r.tableLabel}`} onClick={() => void run(r.id, () => acknowledgePhoneCallAction({ storeId, requestId: r.id }))}>
                   Acknowledge
+                </button>
+              </div>
+            ) : r.kind === 'bill_request' ? (
+              <div className="flex gap-2">
+                <button type="button" data-erp-size="free" className={NO} disabled={busy || !online} aria-label={`Close bill request, ${r.tableLabel}`} onClick={() => (setProblem(null), setReason(''), setDeclining(r.id))}>
+                  Close
                 </button>
               </div>
             ) : (

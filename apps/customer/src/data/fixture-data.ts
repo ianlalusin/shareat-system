@@ -247,7 +247,34 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
     async getServiceState(sessionId) {
       if (!sessions.has(sessionId)) return fail(NO_SESSION);
       const requests = serviceOf(sessionId);
-      return succeed<ServiceState>({ requests: [...requests].reverse(), callOpen: requests.some((r) => r.kind === 'call_staff' && r.status === 'open'), griller: { name: 'Extra griller', amount: money('150.00') } });
+      const bill = requests.find((r) => r.kind === 'bill_request' && r.status === 'open');
+      return succeed<ServiceState>({
+        requests: [...requests].reverse(),
+        callOpen: requests.some((r) => r.kind === 'call_staff' && r.status === 'open'),
+        griller: { name: 'Extra griller', amount: money('150.00') },
+        billRequest: bill ? { id: bill.id, status: 'open', placedAt: bill.placedAt } : null,
+      });
+    },
+
+    // T-738 S3: the sample app's Request bill. One open request per table, cancellable, as the server holds it.
+    async requestBill(sessionId, clientRequestId) {
+      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      const requests = serviceOf(sessionId);
+      const seen = requests.find((r) => r.id === clientRequestId);
+      if (seen) return succeed({ request: { ...seen }, alreadyRequested: false });
+      const open = requests.find((r) => r.kind === 'bill_request' && r.status === 'open');
+      if (open) return succeed({ request: { ...open }, alreadyRequested: true });
+      const request: ServiceRequest = { id: clientRequestId, kind: 'bill_request', reason: null, status: 'open', placedAt: now(), declineReason: null };
+      requests.push(request);
+      return succeed({ request: { ...request }, alreadyRequested: false });
+    },
+
+    async cancelBillRequest(sessionId, requestId) {
+      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      const request = serviceOf(sessionId).find((r) => r.id === requestId && r.kind === 'bill_request');
+      if (!request) return fail('That request could not be sent. Try again.');
+      if (request.status === 'open') request.status = 'cancelled';
+      return succeed({ ...request });
     },
 
     async callStaff(sessionId, clientRequestId, reason: CallReason | null) {

@@ -1,5 +1,5 @@
 import 'server-only';
-import { listDinerService, loadDinerBill, STAFF_CALLED_SENTENCE, submitDinerCall, submitDinerGriller } from '@shareat/domain';
+import { cancelDinerBillRequest, listDinerService, loadDinerBill, STAFF_CALLED_SENTENCE, submitDinerBillRequest, submitDinerCall, submitDinerGriller } from '@shareat/domain';
 import { withDinerPrincipal } from '@shareat/db';
 import { BodyTooLarge, fail, json, readJsonObject, SENTENCES } from '../lobby/http';
 import { argsOf, caller, guarded } from './menu-handlers';
@@ -29,6 +29,31 @@ export async function handleServiceSend(req: Request): Promise<Response> {
     if (body.kind === 'griller') {
       const sent = await withDinerPrincipal(c.cfg.orgId, (tx) => submitDinerGriller(tx, argsOf(c), { requestId: body.requestId as string }));
       return json(200, { ok: true, request: sent.request, replay: sent.replay, alreadyCalled: false });
+    }
+    return fail(422, 'That request could not be sent. Try again.');
+  });
+}
+
+/** T-738 S3: "Request bill" and its Cancel. One open request per table; the phone sends only its own retry id, never a price or a table. */
+export async function handleBillRequest(req: Request): Promise<Response> {
+  return guarded('bill-request', async () => {
+    const c = caller(req);
+    if (c instanceof Response) return c;
+    let body: Record<string, unknown> | null;
+    try {
+      body = await readJsonObject(req);
+    } catch (err) {
+      if (err instanceof BodyTooLarge) return fail(413, SENTENCES.tooLarge);
+      throw err;
+    }
+    if (!body) return fail(422, 'That request could not be sent. Try again.');
+    if (body.action === 'request') {
+      const sent = await withDinerPrincipal(c.cfg.orgId, (tx) => submitDinerBillRequest(tx, argsOf(c), { requestId: body.requestId as string }));
+      return json(200, { ok: true, request: sent.request, replay: sent.replay, alreadyRequested: sent.alreadyRequested });
+    }
+    if (body.action === 'cancel') {
+      const done = await withDinerPrincipal(c.cfg.orgId, (tx) => cancelDinerBillRequest(tx, argsOf(c), { requestId: body.requestId as string }));
+      return json(200, { ok: true, request: done.request, wrote: done.wrote });
     }
     return fail(422, 'That request could not be sent. Try again.');
   });

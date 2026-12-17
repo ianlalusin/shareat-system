@@ -102,7 +102,8 @@ const REGISTRY_BEFORE_S4 = 100;
 // T-733 0332 (diner service requests): +1 (diner_service_requests_bump_state_trg derivation): 106 -> 107; registry size 261 -> 262.
 // T-732 (PR #526): +2 (supplier_invoices_replay_verify_requires_actor, supplier_invoices_replay_verified_immutable): 107 -> 109; registry size 262 -> 264.
 // T-734 0335 (loyalty): +1 (loyalty_ledger_append_only_trg history guard): 109 -> 110; registry size 264 -> 265.
-const REGISTRY_ADDED_AFTER_S4 = 110;
+// T-738 S3 0347 (bill request): +1 (diner_service_requests_bump_state_cancel_trg derivation): 110 -> 111; registry size 265 -> 266.
+const REGISTRY_ADDED_AFTER_S4 = 111;
 
 function pinMismatch(keys: readonly string[], pin: { count: number; sha256: string }): string | null {
   if (keys.length !== pin.count) return `count ${keys.length} != pinned ${pin.count}`;

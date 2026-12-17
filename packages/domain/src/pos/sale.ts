@@ -10,7 +10,7 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { readReceiptLookupDays } from '../business-rules/pos-rules';
 import { add, compare, fromCentavos, money, subtract, toCentavos, type Money } from '@shareat/core/money';
 import { authorize, can, type Actor } from '@shareat/auth';
-import { advisoryLocksRepo, loyaltyRepo, posChangeRequestRepo, posV1Repo, posV2Repo, statutoryDiscountsRepo, type Tx } from '@shareat/db';
+import { advisoryLocksRepo, dinerServiceRepo, loyaltyRepo, posChangeRequestRepo, posV1Repo, posV2Repo, statutoryDiscountsRepo, type Tx } from '@shareat/db';
 import { refuse, gone } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { parseMoneyInput } from '../shared/money-input';
@@ -23,6 +23,7 @@ import { earlierUsesOfCard } from './senior-repeat';
 import { standLabel } from './stand-label';
 import { lowerStockForSale } from './sale-usage';
 import { freeVouchersOfSession } from '../vouchers/free';
+import { closeBillRequestsOfSession } from '../diner/service-staff';
 import { finalizeLoyaltyForSale, releaseLoyaltyForVoidedSession } from '../loyalty/settle';
 import { loyaltyBillOf } from '../loyalty/bill';
 import { evaluateAfterSale } from '../stock/auto-sold-out';
@@ -91,6 +92,7 @@ export async function voidUnpaidSession(tx: Tx, actor: Actor, input: VoidInput):
   await posV2Repo.markLinesCancelled(tx, actor.orgId, input.storeId, queued);
   await posV2Repo.markSessionVoided(tx, actor.orgId, input.storeId, session.id, { voidedBy: approverId, voidedAtDevice: at, voidReason: reason!, voidedOffline: offline });
   await posChangeRequestRepo.closePendingOfSession(tx, actor.orgId, input.storeId, session.id, actor.personId); // T-681 audit L6: no request dangles on a voided table
+  await closeBillRequestsOfSession(tx, actor, { storeId: input.storeId, sessionId: session.id, pairingId, outcome: 'voided', at }); // T-738 S3: the table's bill request ends with it
   // T-729 ruling 5: an UNPAID void gives every voucher redeemed on the table back (a paid bill never reaches here).
   await freeVouchersOfSession(tx, actor, { sessionId: session.id, pairingId, at });
   // T-734 (v1 void-session.ts:158-164): an UNPAID void releases the loyalty codes applied to the table (the held points come back, nothing was ever spent) and detaches its card.
@@ -412,6 +414,8 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   await finalizeLoyaltyForSale(tx, actor, { storeId, sessionId, receiptId, totalCentavos: Number(toCentavos(money(priced.amountDue))), pricedRedemptionIds: loyalty.map((l) => l.redemptionId) });
   // T-681 audit L6: a change request still waiting for this table can no longer be decided; it closes with the sale, in this transaction.
   await posChangeRequestRepo.closePendingOfSession(tx, actor.orgId, storeId, sessionId, actor.personId);
+  // T-738 S3: the table's bill request (the diner asked for the bill) ends with the sale, in this transaction.
+  await closeBillRequestsOfSession(tx, actor, { storeId, sessionId, pairingId, outcome: 'paid', at: issuedAt });
   // T-671 S4 (v1: paying a table clears its tickets): whatever of this table is still on the kitchen board is marked served now, so no ticket for a paid table is left to cook. Online and inbox replay both come through here.
   await serveLeftoverLines(tx, actor, { storeId, pairingId, sessionId, at: issuedAt });
   // T-628: the deposit event, written in the sale's own transaction (consume-once: the partial uniques refuse a second one, a race included), then the reservation closes when nothing is left held.
@@ -518,9 +522,11 @@ async function stateVersionOf(tx: Tx, actor: Actor, storeId: string): Promise<nu
 export async function listOpenStands(tx: Tx, actor: Actor, input: { storeId: string }) {
   await requireStoreScope(tx, actor, input.storeId);
   const rows = await posV2Repo.listOpenSessionsWithStand(tx, actor.orgId, input.storeId);
+  // T-738 S3: a table whose diner asked for the bill is "Settling" (the tag on the list, the banner on the payment screen); null when none is open.
+  const billAsked = await dinerServiceRepo.openBillRequestsBySession(tx, actor.orgId, input.storeId);
   return {
     stateVersion: await stateVersionOf(tx, actor, input.storeId),
-    stands: rows.map((r) => ({ sessionId: r.session.id, standId: r.session.standId, standNumber: r.standNumber, standName: r.standName, mode: r.session.mode, headsCashier: r.session.headsCashier, headsServer: r.session.headsServer, openedAtDevice: r.session.openedAtDevice })),
+    stands: rows.map((r) => ({ sessionId: r.session.id, standId: r.session.standId, standNumber: r.standNumber, standName: r.standName, mode: r.session.mode, headsCashier: r.session.headsCashier, headsServer: r.session.headsServer, openedAtDevice: r.session.openedAtDevice, billRequestedAt: billAsked.get(r.session.id)?.toISOString() ?? null })),
   };
 }
 
