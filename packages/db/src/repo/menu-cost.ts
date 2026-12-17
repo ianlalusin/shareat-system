@@ -9,6 +9,7 @@
  * Display arithmetic only (JS numbers, rounded to centavos at the end); nothing here posts or stores a figure.
  */
 import { inArray } from 'drizzle-orm';
+import { compareDecimal, decimal } from '@shareat/core/money';
 import type { Tx } from '../client';
 import { productionRecipeLines, productionRecipes } from '../../schema/production';
 import { costBasisFor } from './items';
@@ -46,8 +47,8 @@ export async function variantCostsFor(tx: Tx, orgId: string, variantIds: readonl
       if (b === null) { complete = false; break; }
       total += b * Number(l.quantity);
     }
-    const yieldQty = Number(rec.outputQuantity);
-    recipeCost.set(rec.id, complete && yieldQty > 0 ? total / yieldQty : null);
+    const yieldQty = decimal(rec.outputQuantity, '14,3');
+    recipeCost.set(rec.id, complete && compareDecimal(yieldQty, decimal(0, '14,3')) > 0 ? total / Number(yieldQty) : null);
   }
   for (const id of variantIds) {
     const rule = rules.get(id);
