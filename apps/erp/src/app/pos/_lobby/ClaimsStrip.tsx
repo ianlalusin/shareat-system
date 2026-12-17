@@ -9,6 +9,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Badge, Banner } from '@/components/ui';
 import { listClaimsAction } from '../lobby/actions';
 import { ClaimDialog } from './ClaimDialog';
+import { usePos } from '../_shell/pos-context';
+import { reasonRowsOf } from '../_orders/payloads';
 import { claimLine, createClaimsPoller, type ClaimView } from './claims';
 import { LOBBY_POLL_MS } from './logic';
 
@@ -16,6 +18,7 @@ import { LOBBY_POLL_MS } from './logic';
 const SECONDARY = 'min-h-12 min-w-12 inline-flex items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 
 export function ClaimsStrip({ ready }: { ready: boolean }) {
+  const pos = usePos();
   const [claims, setClaims] = useState<ClaimView[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -53,6 +56,7 @@ export function ClaimsStrip({ ready }: { ready: boolean }) {
       {openId ? (
         <ClaimDialog
           claimId={openId}
+          reasons={reasonRowsOf(pos?.ordersSnapshot, 'claim_reject')}
           onClose={(changed, said) => {
             setOpenId(null);
             if (said) setNotice(said);

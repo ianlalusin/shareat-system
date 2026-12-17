@@ -34,7 +34,7 @@ vi.mock('next/navigation', () => ({
 
 import { parkWalkIn, seatEntry } from '../../../../packages/domain/src/lobby/staff';
 import { openStand } from '../../../../packages/domain/src/pos';
-import { asOrg, closeAll, fixture, nowIso, sql, uuid, type Fx } from '../../../../packages/domain/tests/integration/_fixtures/t525-pos';
+import { asOrg, closeAll, fixture, nowIso, seedReasonOptions, sql, uuid, type Fx } from '../../../../packages/domain/tests/integration/_fixtures/t525-pos';
 
 afterAll(closeAll);
 afterEach(() => {
@@ -341,10 +341,12 @@ describe('approveClaimAction', () => {
 });
 
 describe('rejectClaimAction', () => {
-  it('one of the four fixed reasons rejects: the row is rejected with that sentence, name and ID number are gone, and one audit row is written [kills: a reject that answers ok without writing, a name kept after a reject]', async () => {
+  it('one of the company claim_reject reasons rejects (sent by reasonId): the row is rejected with that sentence, name and ID number are gone, and one audit row is written [kills: a reject that answers ok without writing, a name kept after a reject]', async () => {
     const f = await fixture();
+    const rs = await seedReasonOptions(f.orgId);
+    const mismatch = rs.claim_reject![1]!.id; // 'The ID number did not match the card.'
     const id = await claim(f, await entry(f, f.storeId));
-    const r = await call('rejectClaimAction', f.counter, { claimId: id, reasonCode: 'id_mismatch' }, f.pairingToken);
+    const r = await call('rejectClaimAction', f.counter, { claimId: id, reasonId: mismatch }, f.pairingToken);
     expect(r).toEqual({ ok: true });
     expect(await rowOf(id)).toMatchObject({ status: 'rejected', reject_reason: 'The ID number did not match the card.', holder_name: null, id_number: null });
     const a = await audits(id, 'lobby.claim_reject');
@@ -354,17 +356,23 @@ describe('rejectClaimAction', () => {
 
   it('free text is refused in every shape, with one sentence, and the claim stays pending [kills: a free-text reject reason reaching the database, a label accepted for a code]', async () => {
     const f = await fixture();
+    const rs = await seedReasonOptions(f.orgId);
+    const mismatch = rs.claim_reject![1]!.id; // 'The ID number did not match the card.'
     const id = await claim(f, await entry(f, f.storeId));
+    await sql`update reason_options set active = false where id = ${rs.claim_reject![3]!.id}`;
     const bad: Record<string, unknown>[] = [
-      { reasonCode: 'The ID is fake' },
-      { reasonCode: 'The ID number did not match the card.' },
-      { reasonCode: '' },
-      { reasonCode: 'ID_MISMATCH' },
+      { reasonId: 'The ID is fake' },
+      { reasonId: 'The ID number did not match the card.' },
+      { reasonId: '' },
+      { reasonId: uuid() }, // unknown
+      { reasonId: rs.claim_reject![3]!.id }, // switched off
+      { reasonId: rs.birthday_decline![0]!.id }, // another list's reason
+      { reasonCode: 'id_mismatch' }, // the old code is not an id
       {},
-      { reasonCode: 'id_mismatch', reason: 'typed by hand' },
-      { reasonCode: 'id_mismatch', note: 'typed by hand' },
-      { reasonCode: 'id_mismatch', text: 'typed by hand' },
-      { reasonCode: 'id_mismatch', message: 'typed by hand' },
+      { reasonId: mismatch, reason: 'typed by hand' },
+      { reasonId: mismatch, note: 'typed by hand' },
+      { reasonId: mismatch, text: 'typed by hand' },
+      { reasonId: mismatch, message: 'typed by hand' },
     ];
     for (const b of bad) {
       const r = await call('rejectClaimAction', f.counter, { claimId: id, ...b }, f.pairingToken);
@@ -375,19 +383,21 @@ describe('rejectClaimAction', () => {
 
   it('a person who may not act gets the access refusal for a bad reason, not the reason rule; another store, no pairing and a bad id are refused [kills: a reason check before authorize, a reject across stores or without the pairing]', async () => {
     const f = await fixture();
+    const rs = await seedReasonOptions(f.orgId);
+    const mismatch = rs.claim_reject![1]!.id; // 'The ID number did not match the card.'
     const mine = await claim(f, await entry(f, f.storeId));
     const other = await claim(f, await entry(f, f.store2Id));
-    const good = await call('rejectClaimAction', f.kitchen, { claimId: mine, reasonCode: 'id_mismatch' }, f.pairingToken);
-    const bad = await call('rejectClaimAction', f.kitchen, { claimId: mine, reasonCode: 'free text' }, f.pairingToken);
+    const good = await call('rejectClaimAction', f.kitchen, { claimId: mine, reasonId: mismatch }, f.pairingToken);
+    const bad = await call('rejectClaimAction', f.kitchen, { claimId: mine, reasonId: 'free text' }, f.pairingToken);
     expect(good.ok).toBe(false);
     expect(bad).toEqual(good);
     expect(bad.error).not.toBe('Choose one of the reasons.');
-    const across = await call('rejectClaimAction', f.admin, { claimId: other, reasonCode: 'id_mismatch' }, f.pairingToken);
-    const ghost = await call('rejectClaimAction', f.admin, { claimId: uuid(), reasonCode: 'id_mismatch' }, f.pairingToken);
+    const across = await call('rejectClaimAction', f.admin, { claimId: other, reasonId: mismatch }, f.pairingToken);
+    const ghost = await call('rejectClaimAction', f.admin, { claimId: uuid(), reasonId: mismatch }, f.pairingToken);
     expect(across.ok).toBe(false);
     expect(across.error).toBe(ghost.error);
-    expect((await call('rejectClaimAction', f.counter, { claimId: mine, reasonCode: 'id_mismatch' }, null)).ok).toBe(false);
-    expect(await call('rejectClaimAction', f.counter, { claimId: 'nope', reasonCode: 'id_mismatch' }, f.pairingToken)).toEqual({ ok: false, error: 'Choose a claim from the list.' });
+    expect((await call('rejectClaimAction', f.counter, { claimId: mine, reasonId: mismatch }, null)).ok).toBe(false);
+    expect(await call('rejectClaimAction', f.counter, { claimId: 'nope', reasonId: mismatch }, f.pairingToken)).toEqual({ ok: false, error: 'Choose a claim from the list.' });
     expect((await rowOf(mine)).status).toBe('pending');
     expect((await rowOf(other)).status).toBe('pending');
   });

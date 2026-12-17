@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BIRTHDAY_DECLINE_PRESETS, createBirthdayPoller, nextToAnswer, promptView, strictIso, timeToEpoch, type BirthdayListResult, type BirthdayView } from '../src/app/pos/_lobby/birthday';
+import { createBirthdayPoller, nextToAnswer, promptView, strictIso, timeToEpoch, type BirthdayListResult, type BirthdayView } from '../src/app/pos/_lobby/birthday';
 import { BIRTHDAY_PLAYLIST, createBirthdayPlayer, type AudioLike } from '../src/app/pos/_lobby/birthday-player';
 import { createBirthdayScheduler, type SchedulerDeps, type SchedulerStorage } from '../src/app/pos/_lobby/birthday-scheduler';
 
@@ -385,13 +385,9 @@ describe('the prompt rules', () => {
     expect(promptView({ hasRequest: true, sheetOpen: true, mode: 'open' })).toBe('dialog');
   });
 
-  it('the three decline reasons are fixed, distinct and inside the domain 1 to 80 character rule [kills: a preset the domain would refuse, a changed reason list]', () => {
-    expect(BIRTHDAY_DECLINE_PRESETS).toEqual(['Too busy right now', 'Not available today', 'We cannot play it at this time']);
-    for (const p of BIRTHDAY_DECLINE_PRESETS) {
-      expect(p.trim().length).toBeGreaterThanOrEqual(1);
-      expect(p.length).toBeLessThanOrEqual(80);
-    }
-    expect(new Set(BIRTHDAY_DECLINE_PRESETS).size).toBe(3);
+  it('the decline reasons are the company list from the snapshot, not a constant [kills: a hard-coded decline list coming back]', () => {
+    expect(read('_lobby/birthday.ts')).not.toMatch(/BIRTHDAY_DECLINE_PRESETS|Too busy right now/);
+    expect(read('_lobby/BirthdayPrompt.tsx')).not.toMatch(/Too busy right now|BIRTHDAY_DECLINE_PRESETS/);
   });
 });
 
@@ -510,7 +506,7 @@ describe('the player: a plain audio element, no native plugin', () => {
 describe('wiring', () => {
   it('the prompt is mounted by the shell for every tab, not by the Lobby tab, and the order sheet holds the flag that turns the dialog into a banner [kills: a birthday poll mounted on one tab only, a dialog over an open sheet]', () => {
     const shell = read('_shell/PosShell.tsx');
-    expect(shell).toMatch(/<BirthdayPrompt storeId=\{songShown \? storeId : null\} online=\{state\.online && !actor\} \/>/);
+    expect(shell).toMatch(/<BirthdayPrompt storeId=\{songShown \? storeId : null\} online=\{state\.online && !actor\} reasons=\{reasonRowsOf\(sync\.ordersSnapshot, 'birthday_decline'\)\} \/>/);
     expect(read('_lobby/Lobby.tsx')).not.toContain('BirthdayPrompt');
     expect(read('lobby/page.tsx')).not.toContain('BirthdayPrompt');
     expect(read('_orders/OrderDialogs.tsx')).toMatch(/useHoldSheetOpen\(\)/);
@@ -531,12 +527,12 @@ describe('wiring', () => {
     expect(read('_lobby/BirthdaySongButton.tsx')).toContain('subscribeGaveUp');
   });
 
-  it('the prompt has no free-text field and no native plugin: the only input is the time, and the decline buttons come from the three fixed reasons [kills: a free-typed decline reason, a native plugin]', () => {
+  it('the prompt has no free-text field and no native plugin: the only input is the time, and the decline buttons come from the company reasons [kills: a free-typed decline reason, a native plugin]', () => {
     const prompt = read('_lobby/BirthdayPrompt.tsx');
     expect(prompt).not.toMatch(/<textarea/i);
     expect([...prompt.matchAll(/<input\b[^>]*/g)].map((m) => m[0])).toHaveLength(1);
     expect(prompt).toContain('type="time"');
-    expect(prompt).toMatch(/BIRTHDAY_DECLINE_PRESETS\.map/);
+    expect(prompt).toMatch(/reasons\.map/);
     for (const f of ['_lobby/birthday-player.ts', '_lobby/BirthdayPrompt.tsx', '_lobby/BirthdaySongButton.tsx', '_lobby/birthday-scheduler.ts']) {
       expect(read(f), f).not.toMatch(/capacitor|registerPlugin/i);
     }

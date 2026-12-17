@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { VoidStandDialog } from '@/app/pos/_orders/OrderDialogs';
 import { OrdersView } from '@/app/pos/_orders/OrdersView';
-import { VOID_TABLE_REASONS, voidSessionEvent } from '@/app/pos/_orders/payloads';
+import { voidSessionEvent } from '@/app/pos/_orders/payloads';
 import { projectOrders, seatStandChoices } from '@/app/pos/_orders/project';
 import { IDS, SNAPSHOT, id, PERSON } from './helpers/t527-menu';
 
@@ -46,14 +46,16 @@ describe('T-620 the projection', () => {
   });
 });
 
+/** What `reasonsOf(snapshot, 'table_void')` hands the dialog (T-741 S3): the company's list, then "Other". */
+const VOID_REASONS = ['Customer left', 'Wrong table', 'Test', 'Other'];
+
 describe('T-620 / T-671 S2 the void dialog and button', () => {
-  const dialog = () => renderToStaticMarkup(createElement(VoidStandDialog, { label: 'Stand 5', onClose: () => undefined, onConfirm: async () => null }));
+  const dialog = () => renderToStaticMarkup(createElement(VoidStandDialog, { label: 'Stand 5', reasons: VOID_REASONS, onClose: () => undefined, onConfirm: async () => null }));
   it('names the table, says it cannot be undone, offers the four reasons and has NO PIN box [kills: a PIN field on the void dialog]', () => {
     const html = dialog();
     expect(html).toContain('Void Stand 5?');
     expect(html).toContain('This cannot be undone.');
-    expect(VOID_TABLE_REASONS).toEqual(['Customer left', 'Wrong table', 'Test', 'Other']);
-    for (const r of VOID_TABLE_REASONS) expect(html).toContain(r);
+    for (const r of VOID_REASONS) expect(html).toContain(r);
     expect(html).not.toContain('Manager PIN');
     expect(html).not.toContain('type="password"');
   });

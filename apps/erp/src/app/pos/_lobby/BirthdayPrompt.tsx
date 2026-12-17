@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Banner, Dialog } from '@/components/ui';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { acceptBirthdayAction, declineBirthdayAction, listBirthdaysAction, markBirthdayPlayedAction } from '../lobby/actions';
-import { BIRTHDAY_DECLINE_PRESETS, createBirthdayPoller, nextToAnswer, promptView, timeToEpoch, type BirthdayView, type PromptMode } from './birthday';
+import { createBirthdayPoller, nextToAnswer, promptView, timeToEpoch, type BirthdayView, type PromptMode } from './birthday';
 import { createBirthdayPlayer } from './birthday-player';
 import { createBirthdayScheduler, type Scheduler, type SchedulerState } from './birthday-scheduler';
 import { BirthdaySongButton } from './BirthdaySongButton';
@@ -39,7 +39,7 @@ function tabletStorage() {
 }
 
 /** `storeId` is the paired store when this tablet may take requests (null: nothing runs); `online` gates the poll and the answers. */
-export function BirthdayPrompt({ storeId, online }: { storeId: string | null; online: boolean }) {
+export function BirthdayPrompt({ storeId, online, reasons }: { storeId: string | null; online: boolean; /** The company's decline reasons (id and words) from the snapshot; empty in a snapshot cached before they existed. */ reasons: readonly { id: string; label: string }[] }) {
   const sheetOpen = useSheetOpen();
   const [rows, setRows] = useState<BirthdayView[]>([]);
   const [answered, setAnswered] = useState<string[]>([]);
@@ -132,12 +132,12 @@ export function BirthdayPrompt({ storeId, online }: { storeId: string | null; on
     }
   };
 
-  const decline = async (reason: string) => {
+  const decline = async (reasonId: string) => {
     if (!current) return;
     setBusy(true);
     setProblem(null);
     try {
-      const r = await declineBirthdayAction({ requestId: current.requestId, reason });
+      const r = await declineBirthdayAction({ requestId: current.requestId, reasonId });
       if (isNavigating(r)) return;
       if (!r.ok) return fail(r);
       setAnswered((a) => [...a, current.requestId]);
@@ -204,9 +204,9 @@ export function BirthdayPrompt({ storeId, online }: { storeId: string | null; on
           declining ? (
             <div className="flex flex-col gap-2">
               {problem ? <Banner tone="error">{problem}</Banner> : null}
-              {BIRTHDAY_DECLINE_PRESETS.map((p) => (
-                <button key={p} type="button" className={SECONDARY} disabled={busy || !online} onClick={() => void decline(p)}>
-                  {p}
+              {reasons.map((p) => (
+                <button key={p.id} type="button" className={SECONDARY} disabled={busy || !online} onClick={() => void decline(p.id)}>
+                  {p.label}
                 </button>
               ))}
               <button type="button" className={SECONDARY} disabled={busy} onClick={() => setDeclining(false)}>

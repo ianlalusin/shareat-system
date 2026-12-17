@@ -121,7 +121,7 @@ describe('T-576 till - the PIN never reaches the outbox (IndexedDB)', () => {
 });
 
 describe('T-576 till - the dialogs', () => {
-  const cancel = (mode: 'none' | 'pin' | 'review') => renderToStaticMarkup(createElement(CancelLineDialog, { lineName: '2 × Pork belly', approvalMode: mode, onClose: () => undefined, onConfirm: async () => null }));
+  const cancel = (mode: 'none' | 'pin' | 'review') => renderToStaticMarkup(createElement(CancelLineDialog, { lineName: '2 × Pork belly', reasons: ['Wrong item', 'Other'], approvalMode: mode, onClose: () => undefined, onConfirm: async () => null }));
   it('the cancel dialog: a PIN box in pin mode, the review note in review mode, neither when the rule is off', () => {
     expect(cancel('pin')).toContain('Manager PIN');
     expect(cancel('pin')).toContain('type="password"');

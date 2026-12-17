@@ -9,10 +9,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { UnlockHeadsDialog } from '@/app/pos/_orders/OrderDialogs';
 import { OrdersView } from '@/app/pos/_orders/OrdersView';
-import { HEADS_LOCK_NOTE, HEADS_UNLOCK_OFFLINE, HEADS_UNLOCK_REASONS } from '@/app/pos/_orders/payloads';
+import { HEADS_LOCK_NOTE, HEADS_UNLOCK_OFFLINE } from '@/app/pos/_orders/payloads';
 import { projectOrders } from '@/app/pos/_orders/project';
 import { IDS, SNAPSHOT, id } from './helpers/t527-menu';
 
+/** What `reasonsOf(snapshot, 'heads_unlock')` hands the dialog (T-741 S3): the company's list, then "Other". */
+const UNLOCK_REASONS = ['Server is busy', 'Server cannot count', 'Count already agreed', 'Other'];
 const NOW = new Date('2026-11-21T09:00:00.000Z');
 const S = id(100);
 const stand = (headsServer: number | null) => ({ openStands: [{ sessionId: S, standId: IDS.stand5, standNumber: 5, mode: 'dine_in', headsCashier: 2, headsServer, openedAtDevice: '2026-11-21T08:00:00.000Z' }], sessions: {} });
@@ -62,9 +64,8 @@ describe('T-671 S1 the till locks the bill until the heads are counted', () => {
     expect(view({ headsServer: 2, unlock: { note: null } })).not.toContain('Manager unlock');
   });
   it('the unlock dialog asks for a reason from a short list, and a PIN only when the person cannot approve', () => {
-    const d = (needsPin: boolean) => renderToStaticMarkup(createElement(UnlockHeadsDialog, { label: 'Stand 5', needsPin, onClose: () => undefined, onConfirm: async () => null }));
-    expect(HEADS_UNLOCK_REASONS).toEqual(['Server is busy', 'Server cannot count', 'Count already agreed', 'Other']);
-    for (const r of HEADS_UNLOCK_REASONS) expect(d(true)).toContain(r);
+    const d = (needsPin: boolean) => renderToStaticMarkup(createElement(UnlockHeadsDialog, { label: 'Stand 5', reasons: UNLOCK_REASONS, needsPin, onClose: () => undefined, onConfirm: async () => null }));
+    for (const r of UNLOCK_REASONS) expect(d(true)).toContain(r);
     expect(d(true)).toContain('Unlock the bill for Stand 5?');
     expect(d(true)).toContain('type="password"');
     expect(d(false)).not.toContain('type="password"');

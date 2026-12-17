@@ -6,7 +6,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import {
   CLAIM_CLOSED_NOW,
-  CLAIM_REJECT_REASONS,
   CLAIM_UNSURE,
   CLAIMS_NOT_LOADED,
   DINER_BUTTONS_MAX,
@@ -16,7 +15,6 @@ import {
   claimHint,
   claimLine,
   claimOfferLabel,
-  claimRejectText,
   createClaimsPoller,
   decideWithRecheck,
   dinerNoOfRef,
@@ -44,17 +42,10 @@ const read = (rel: string) => readFileSync(resolve(SRC, rel), 'utf8').replace(/\
 const code = (rel: string) => read(rel).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const SESSION = '0192a3b4-c5d6-7e8f-9a0b-1c2d3e4f5a6b';
 
-describe('the four fixed reject reasons', () => {
-  it('each code gives its sentence, every sentence fits the domain cap of 80, and anything else is null [kills: a free-text or label accepted as a code, a sentence the domain would refuse]', () => {
-    expect(CLAIM_REJECT_REASONS.map((r) => r.code)).toEqual(['card_not_shown', 'id_mismatch', 'card_not_valid', 'already_claimed']);
-    for (const r of CLAIM_REJECT_REASONS) {
-      expect(claimRejectText(r.code)).toBe(r.label);
-      expect(r.label.length).toBeGreaterThan(10);
-      expect(r.label.length).toBeLessThanOrEqual(80);
-    }
-    for (const bad of ['The ID is fake', '', '   ', 'CARD_NOT_SHOWN', 'card_not_shown ', CLAIM_REJECT_REASONS[0].label, undefined, null, 7, {}]) {
-      expect(claimRejectText(bad), JSON.stringify(bad)).toBeNull();
-    }
+describe('the reject reasons', () => {
+  it('are the company list from the snapshot, not a constant [kills: a hard-coded reject list or a code-to-sentence table coming back]', () => {
+    expect(read('_lobby/claims.ts')).not.toMatch(/CLAIM_REJECT_REASONS|claimRejectText|card_not_shown|We could not see your ID card/);
+    expect(read('_lobby/ClaimDialog.tsx')).not.toMatch(/CLAIM_REJECT_REASONS|reasonCode|card_not_shown/);
   });
 });
 
@@ -253,7 +244,7 @@ describe('the wiring', () => {
     expect(dialog).toContain('setOpened(null)'); // closing drops the opened claim
     expect([...dialog.matchAll(/<(?:input|Checkbox)\b[^>]*/g)].map((m) => m[0])).toHaveLength(2); // the "I have seen the card" tick, and W-08's bounded diner number box (type=number, min 1, max = the table's heads) above 30 diners
     expect(dialog).not.toMatch(/<textarea|maxLength=|pattern=/i);
-    expect(dialog).toMatch(/CLAIM_REJECT_REASONS\.map/);
+    expect(dialog).toMatch(/reasons\.map/);
     expect(code('_lobby/ClaimsStrip.tsx')).not.toMatch(/holderName|idNumber/);
     const claims = code('_lobby/claims.ts');
     expect(claims.slice(claims.indexOf('export interface ClaimView'), claims.indexOf('export type ClaimListResult'))).not.toMatch(/holderName|idNumber/);

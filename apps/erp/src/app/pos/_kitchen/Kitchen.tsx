@@ -20,6 +20,7 @@ import { RecentlyServed } from './RecentlyServed';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { createSound, newTicketLineIds } from './new-ticket-sound';
 import { CancelLineDialog, ServeQtyDialog } from './KitchenDialogs';
+import { reasonsOf } from '../_orders/payloads';
 import { useMenuMeta } from './use-menu-meta';
 import { readStationFilter, saveStationFilter } from './station-filter';
 import { StationChips } from './StationChips';
@@ -225,7 +226,7 @@ export function Kitchen() {
         />
       ) : null}
       {cancelDialog && cancelTicket ? (
-        <CancelLineDialog key={cancelDialog.lineId} name={cancelTicket.name} left={cancelTicket.qty} needsPin={cancelDialog.needsPin} onClose={() => setCancelDialog(null)} onConfirm={(reason, pin) => cancel(cancelDialog.lineId, reason, pin)} />
+        <CancelLineDialog key={cancelDialog.lineId} name={cancelTicket.name} left={cancelTicket.qty} reasons={reasonsOf(pos?.ordersSnapshot, 'kitchen_cancel')} needsPin={cancelDialog.needsPin} onClose={() => setCancelDialog(null)} onConfirm={(reason, pin) => cancel(cancelDialog.lineId, reason, pin)} />
       ) : null}
     </div>
   );
