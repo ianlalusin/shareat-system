@@ -5,7 +5,6 @@
  *
  * ⛔ Nothing here repeats a typed value in a sentence (government numbers are personal data, Audit A5).
  */
-import { countOf } from '@shareat/core/sentence';
 import { checkField, ruleApplies, rulesOf, ruleHint, type FieldCheck, type FieldRule, type FieldRuleSetLike } from '@shareat/domain/field-rules';
 
 export interface CheckedFormState {
@@ -80,7 +79,7 @@ export interface CheckCtx {
   active: boolean;
   /** Some rule fails: Save is truly `disabled`. */
   blocked: boolean;
-  /** "To save, fix the 2 fields marked above." or null when nothing fails. Save's only explanation, so it is shown wherever Save is disabled. */
+  /** T-740 R4: "To void, fill in Reason." / "To save, fix: Amount, Date." or null when nothing fails. The disabled submit's only explanation. */
   summary: string | null;
   /** Names of the failing rules, in rule order. */
   failing: string[];
@@ -99,6 +98,8 @@ export interface CheckCtx {
   /** T-548: a `DialogActions` band inside the form registered itself, so the summary renders in the band, not after the form. */
   inBand: boolean;
   registerBand(): () => void;
+  /** T-740 R4: a SubmitButton tells the form its first word ("Void settlement" -> "void"), so the summary names the button that is disabled. */
+  setSubmitWord(word: string): void;
 }
 
 const INACTIVE: CheckCtx = {
@@ -116,13 +117,26 @@ const INACTIVE: CheckCtx = {
   applies: () => true,
   inBand: false,
   registerBand: () => () => {},
+  setSubmitWord: () => {},
 };
 
+/** T-740 R4: the field's name for a sentence, from its rule label ("The reason" -> "Reason", "The SSS number" -> "SSS number"). */
+export function fieldName(rule: FieldRule): string {
+  const bare = rule.label.replace(/^(the|a|an)\s+/i, '');
+  return bare.charAt(0).toUpperCase() + bare.slice(1);
+}
+
+/** T-740 R4: a submit label's first word, lower-cased ("Void settlement" -> "void"); the default is "save". */
+export function submitWordOf(label: string): string {
+  return label.trim().split(/\s+/)[0]?.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') || 'save';
+}
+
 /** `pointerOnly` (T-589 B5): a page that already prints every business-rule sentence beside its controls gets a pointer, never the sentences again. */
-export function checkContextValue(set: FieldRuleSetLike, state: CheckedFormState, pointerOnly = false): CheckCtx {
+export function checkContextValue(set: FieldRuleSetLike, state: CheckedFormState, pointerOnly = false, submitWord = 'save'): CheckCtx {
   if (!state.active) return INACTIVE;
   const results = new Map<string, FieldCheck>();
   const failing: string[] = [];
+  const failingRules: FieldRule[] = [];
   const applicable = new Map<string, boolean>();
   for (const rule of rulesOf(set)) {
     const applies = ruleApplies(rule, state.values);
@@ -131,20 +145,23 @@ export function checkContextValue(set: FieldRuleSetLike, state: CheckedFormState
     results.set(rule.name, c);
     if (!c.ok) {
       failing.push(rule.name);
+      failingRules.push(rule);
     }
   }
   const blockerSentences = Object.values(state.blockers ?? NONE);
-  // Every failing field already shows its own line under it, so the summary only POINTS at them (no wall of requirements).
-  // A business-rule blocker has no field under it, so its sentence prints in full, after the pointer (never hidden behind a count).
-  const fieldPart = failing.length === 0 ? '' : `fix the ${failing.length === 1 ? 'field' : countOf(failing.length, 'field')} marked above.`;
+  // Every failing field already shows its own line under it; the summary names them and the button they hold off (T-740 R4).
+  // A business-rule blocker has no field under it, so its sentence prints in full, after the field part (never hidden behind a count).
+  const names = failingRules.map(fieldName);
+  const blank = failingRules.length === 1 && (state.values[failingRules[0]!.name] ?? '').trim() === '';
+  const fieldPart = failing.length === 0 ? '' : failing.length === 1 ? `${blank ? 'fill in' : 'fix'} ${names[0]}.` : `fix: ${names.join(', ')}.`;
   const summary =
     failing.length === 0 && blockerSentences.length === 0
       ? null
       : blockerSentences.length === 0
-        ? `To save, ${fieldPart}`
+        ? `To ${submitWord}, ${fieldPart}`
         : pointerOnly
-          ? 'To save, fix what is marked above.'
-          : `To save: ${[fieldPart, ...blockerSentences].filter(Boolean).join(' ')}`;
+          ? `To ${submitWord}, fix what is marked above.`
+          : `To ${submitWord}: ${[fieldPart, ...blockerSentences].filter(Boolean).join(' ')}`;
   return {
     active: true,
     blocked: failing.length > 0 || blockerSentences.length > 0,
@@ -160,6 +177,7 @@ export function checkContextValue(set: FieldRuleSetLike, state: CheckedFormState
     applies: (name) => applicable.get(name) !== false,
     inBand: false,
     registerBand: () => () => {},
+    setSubmitWord: () => {},
   };
 }
 
