@@ -45,7 +45,8 @@ function CartScreen() {
   const menu = useLive<MenuItem[]>((d, id) => d.getMenu(id), false);
   const waitUntil = useRefillWaitUntil();
   const waitMs = useCountdown(waitUntil);
-  const [error, setError] = useState<string | null>(null);
+  // `cooldown` travels with the error: the boxes below follow the error itself, never the running countdown (which belongs to an earlier try).
+  const [error, setError] = useState<{ text: string; cooldown: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const requestIds = useRef<Partial<Record<Kind, string>>>({});
@@ -75,7 +76,7 @@ function CartScreen() {
       const id = (requestIds.current[s.kind] ??= newId('req'));
       const r = await data.placeOrder(session.sessionId, toOrderLines({ lines: s.lines }), id, s.kind);
       if (!r.ok) {
-        setError(r.reason);
+        setError({ text: r.reason, cooldown: r.retryAfterMs !== undefined });
         allSent = false;
         break;
       }
@@ -177,18 +178,18 @@ function CartScreen() {
                 Your last one is on its way to the table.
               </Strip>
             ) : null}
-            {error && waitUntil === null ? (
+            {error && !error.cooldown ? (
               <div className="motion-item mt-4">
                 <Strip tone="bad">
                   <b>Your order was not sent.</b>
                   <br />
-                  {error}
+                  {error.text}
                 </Strip>
               </div>
             ) : null}
-            {error && waitUntil !== null && !refillWaiting ? (
+            {error?.cooldown && !refillWaiting ? (
               <Strip tone="warn" className="mt-4">
-                {error}
+                {error.text}
               </Strip>
             ) : null}
           </div>
