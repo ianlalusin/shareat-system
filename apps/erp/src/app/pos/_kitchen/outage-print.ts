@@ -147,7 +147,7 @@ export async function printOutageForEvent(deps: OutageDeps, event: { kind: strin
 }
 
 /** Prints the same paper again. It uses no ticket number: the number is in the lines already. */
-export async function reprintOutage(deps: { printLines: Printer }, jobs: PrintJob[]): Promise<OutageResult> {
+export async function reprintOutage(deps: { printLines: Printer; lastPrintFailure?: () => string | null }, jobs: PrintJob[]): Promise<OutageResult> {
   const tally: OutageResult = { printed: 0, failed: [], message: null };
   for (const job of jobs) await send(deps.printLines, job, tally);
   return settle(tally, deps.lastPrintFailure?.());
