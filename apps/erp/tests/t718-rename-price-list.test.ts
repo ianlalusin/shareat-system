@@ -7,38 +7,43 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const APP = join(__dirname, '..', 'src', 'app', 'customers');
+const APP = join(__dirname, '..', 'src', 'app');
 const read = (p: string) => readFileSync(join(APP, p), 'utf8');
 
-describe('T-718 the price list page has an Edit for the name', () => {
-  const page = read('price-lists/[id]/page.tsx');
+// T-701 S3: the setup's header Edit moved from /customers/price-lists/[id] to the Price setups tab; it now holds the name AND the rule (one Edit per record)
+// and saves through updatePriceSetupAction (which renames through renamePriceList, still the domain's name rule).
+describe('T-718 (moved by T-701 S3) the setup has one Edit for its name and rule', () => {
+  const tab = read('prices/SetupsTab.tsx');
+  const page = read('prices/page.tsx');
 
-  it('1a. the header holds an EditableRecord saving through renamePriceListAction, with the name field', () => {
-    expect(page).toMatch(/<EditableRecord[\s\S]*action=\{renamePriceListAction\}[\s\S]*hidden=\{\{ priceListId: list\.id \}\}/);
-    expect(page).toContain('defaultValue={list.name}');
+  it('1a. the header holds an EditableRecord saving through updatePriceSetupAction, with the name field', () => {
+    expect(tab).toMatch(/<EditableRecord[\s\S]*action=\{updatePriceSetupAction\}[\s\S]*hidden=\{\{ priceListId: list\.id \}\}/);
+    expect(tab).toContain('defaultValue={list.name}');
   });
 
-  it('1b. the Edit sits behind manage_chart_of_accounts', () => {
-    expect(page).toContain("can(tx, actor, 'manage_chart_of_accounts', {})");
-    const gate = page.indexOf('{canEdit && (');
+  it('1b. the Edit sits behind manage_price_lists', () => {
+    expect(tab).toContain("can(tx, actor, 'manage_price_lists', {})");
+    const gate = tab.indexOf('{data.mayRule && (');
     expect(gate).toBeGreaterThan(-1);
-    expect(gate).toBeLessThan(page.indexOf('<EditableRecord'));
+    expect(gate).toBeLessThan(tab.indexOf('<EditableRecord'));
   });
 
   it('1c. a refused save reopens the Edit holding what was typed', () => {
-    expect(page).toContain('typed={typedFor(sp, PRICE_LIST_RENAME, list.id, actor.personId)}');
+    expect(tab).toContain('typed={typed}');
+    expect(page).toContain('typedFor(sp, PRICE_SETUP_EDIT, sp.setup, actor.personId)');
   });
 });
 
 describe('T-718 the action', () => {
-  const actions = read('actions.ts');
-  const body = actions.slice(actions.indexOf('export async function renamePriceListAction'), actions.indexOf('export async function setPriceAction'));
+  const actions = read('customers/actions.ts');
+  const body = actions.slice(actions.indexOf('export async function updatePriceSetupAction'), actions.indexOf('export async function setPriceAction'));
 
-  it('2a. calls the domain function and nothing else writes', () => {
-    expect(body).toContain('renamePriceList(tx, actor, { priceListId, name: str(formData, \'name\') })');
+  it('2a. renames through the domain function and sets the rule through the domain function', () => {
+    expect(body).toContain('renamePriceList(tx, actor, { priceListId, name })');
+    expect(body).toContain('setPriceListDefaultRule(tx, actor,');
   });
 
   it('2b. a refusal keeps the typing', () => {
-    expect(body).toContain('keepTyping(formData, PRICE_LIST_RENAME, priceListId');
+    expect(body).toContain('keepTyping(formData, PRICE_SETUP_EDIT, priceListId');
   });
 });

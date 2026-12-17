@@ -104,29 +104,6 @@ export async function listLists(orgId: string): Promise<PriceListRow[]> {
   return withOrgPrincipal(orgId, (tx) => customersRepo.listPriceLists(tx, orgId));
 }
 
-/** T-649: a list row with what it charges TODAY. `today` is null when a markup row has no delivery cost yet; `cost` is the delivery cost a markup adds to. */
-export interface PriceListItemView extends PriceListItemRow {
-  today: string | null;
-  cost: string | null;
-}
-
-export interface PriceListDetail extends PriceListRow {
-  items: PriceListItemView[];
-}
-
-export async function getListDetail(orgId: string, id: string): Promise<PriceListDetail | null> {
-  return withOrgPrincipal(orgId, async (tx) => {
-    const row = await customersRepo.getPriceList(tx, orgId, id);
-    if (!row) return null;
-    const costOf = costBasisReader(tx, orgId);
-    const items: PriceListItemView[] = [];
-    for (const r of await customersRepo.listPriceListItems(tx, orgId, id)) {
-      items.push({ ...r, today: (await priceOfRow(r, costOf))?.rate ?? null, cost: r.pricingMode === 'fixed' ? null : (await costOf(r.itemId)) ?? null });
-    }
-    return { ...row, items };
-  });
-}
-
 // -------------------------------------------------------------------------------------
 // The customer detail page — T-226 / DEF-190
 //

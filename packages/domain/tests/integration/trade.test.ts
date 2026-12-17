@@ -271,7 +271,7 @@ describe('the rate is captured, not live-joined', () => {
           storeId: f.storeId, customerId, orderDate: '2026-01-10', lines: [{ itemId, quantity: '1' }],
         }),
       ),
-    ).rejects.toThrow(/does not quote it/);
+    ).rejects.toThrow(/has no price on .*default rule/); // T-701 S3: the resolver's own words
   });
 
   it('a stated rate overrides the price list, and is what gets captured', async () => {
@@ -333,7 +333,7 @@ describe('T-649: the order line captures what the list rule works out to', () =>
     const customerId = await buyer(f); // no list of its own
     const attempt = () =>
       asOrg(f.orgId, (tx) => createTradeOrder(tx, f.manager, { storeId: f.storeId, customerId, orderDate: '2026-01-10', lines: [{ itemId, quantity: '2' }] }));
-    await expect(attempt()).rejects.toThrow(/does not quote it/); // no default list yet: the person must type a rate
+    await expect(attempt()).rejects.toThrow(/no price list/); // T-701 S3 wording; no default list yet: the person must type a rate
     await asOrg(f.orgId, (tx) => setDefaultPriceList(tx, f.admin, { priceListId: list.id }));
     expect((await attempt()).totalAmount).toBe('340.00'); // (120 + 50) x 2
   });
@@ -347,7 +347,7 @@ describe('T-649: the order line captures what the list rule works out to', () =>
     const lines = [{ itemId, quantity: '1' }];
     await expect(
       asOrg(f.orgId, (tx) => createTradeOrder(tx, f.manager, { storeId: f.storeId, customerId, orderDate: '2026-01-10', lines })),
-    ).rejects.toThrow(/has no delivery cost yet/);
+    ).rejects.toThrow(/has no cost yet\. Type a price/); // T-701 S3 wording (R6)
     // a stated rate still wins
     const order = await asOrg(f.orgId, (tx) =>
       createTradeOrder(tx, f.manager, { storeId: f.storeId, customerId, orderDate: '2026-01-10', lines: [{ itemId, quantity: '1', rate: '99.00' }] }),
@@ -1288,5 +1288,69 @@ describe('the trade-orders screen’s reads (DEF-138)', () => {
     expect(rules.map((r) => r.itemId)).toContain(ruled);
     expect(rules.map((r) => r.itemId)).not.toContain(plain);
     expect(rules.find((r) => r.itemId === ruled)).toMatchObject({ pricingMode: 'fixed', fixedAmount: '120.00' });
+  });
+});
+
+describe('T-701 S3: the list default rule on the order line', () => {
+  async function landCost(f: Fixture, itemId: string, price: string, on = '2026-01-05'): Promise<void> {
+    const [sup] = await sql<{ id: string }[]>`insert into suppliers (org_id, name, created_by) values (${f.orgId}, ${uid('sup')}, ${f.superAdmin.personId}) returning id`;
+    const [inv] = await sql<{ id: string }[]>`
+      insert into supplier_invoices (org_id, store_id, supplier_id, invoice_date, total_amount, created_by)
+      values (${f.orgId}, ${f.storeId}, ${sup!.id}, ${on}, ${price}, ${f.superAdmin.personId}) returning id`;
+    await sql`
+      insert into supplier_invoice_lines (supplier_invoice_id, line_no, item_id, quantity, purchase_unit, conversion_factor, unit_price, line_total)
+      values (${inv!.id}, 1, ${itemId}, '1', 'kg', '1', ${price}, ${price})`;
+  }
+  const order = (f: Fixture, customerId: string, itemId: string, quantity = '10') =>
+    asOrg(f.orgId, (tx) => createTradeOrder(tx, f.manager, { storeId: f.storeId, customerId, orderDate: '2026-01-10', lines: [{ itemId, quantity }] }));
+  const sentence = async (p: Promise<unknown>): Promise<string> => {
+    try {
+      await p;
+    } catch (e) {
+      return (e as { userMessage?: string }).userMessage ?? (e as Error).message;
+    }
+    return '(did not refuse)';
+  };
+
+  it('an item with no row is priced by the list default rule, and the line freezes that number when the cost then moves', async () => {
+    const f = await fixture('t701def');
+    const list = await asOrg(f.orgId, (tx) => createPriceList(tx, f.admin, { name: `List ${uid('l')}`, defaultRule: { mode: 'percent_markup', figure: '10' } }));
+    const itemId = await wholesaleItem(f, 'No row');
+    await landCost(f, itemId, '100.00');
+    const customerId = await buyer(f, { priceListId: list.id });
+    const first = await order(f, customerId, itemId);
+    expect(first.totalAmount).toBe('1100.00'); // 100 x 1.10 x 10
+    await landCost(f, itemId, '200.00', '2026-01-08'); // the cost moves: a NEW quote follows it, the old line does not
+    const lines = await asOrg(f.orgId, (tx) => tradeRepo.linesFor(tx, f.orgId, first.orderId));
+    expect(Number(lines[0]!.rate)).toBe(110);
+    expect((await order(f, customerId, itemId)).totalAmount).toBe('2200.00');
+    expect(Number((await asOrg(f.orgId, (tx) => tradeRepo.linesFor(tx, f.orgId, first.orderId)))[0]!.rate)).toBe(110); // mutant: freeze broken (live-joined rate) -> 220
+  });
+
+  it("the item's own row beats the default; no row and no default refuses in words", async () => {
+    const f = await fixture('t701row');
+    const list = await asOrg(f.orgId, (tx) => createPriceList(tx, f.admin, { name: `List ${uid('l')}`, defaultRule: { mode: 'fixed', figure: '50' } }));
+    const bare = await asOrg(f.orgId, (tx) => createPriceList(tx, f.admin, { name: `Bare ${uid('l')}` }));
+    const itemId = await wholesaleItem(f, 'Beef');
+    const customerId = await buyer(f, { priceListId: list.id });
+    expect((await order(f, customerId, itemId, '2')).totalAmount).toBe('100.00'); // the default, 50 x 2
+    await asOrg(f.orgId, (tx) => setPrice(tx, f.admin, { priceListId: list.id, itemId, rate: '80.00' }));
+    expect((await order(f, customerId, itemId, '2')).totalAmount).toBe('160.00'); // the row, not the default (mutant: item row ignored)
+    const bareBuyer = await buyer(f, { priceListId: bare.id });
+    const said = await sentence(order(f, bareBuyer, itemId));
+    expect(said).toMatch(/has no price on Bare /);
+    expect(said).toContain("set the list's default rule");
+  });
+
+  it('a cost rule on an item with no cost yet refuses; a typed price on the line still works', async () => {
+    const f = await fixture('t701nocost');
+    const list = await asOrg(f.orgId, (tx) => createPriceList(tx, f.admin, { name: `List ${uid('l')}`, defaultRule: { mode: 'fixed_markup', figure: '5' } }));
+    const itemId = await wholesaleItem(f, 'Fresh');
+    const customerId = await buyer(f, { priceListId: list.id });
+    expect(await sentence(order(f, customerId, itemId))).toContain('has no cost yet. Type a price, or produce or buy it first.');
+    const typed = await asOrg(f.orgId, (tx) =>
+      createTradeOrder(tx, f.manager, { storeId: f.storeId, customerId, orderDate: '2026-01-10', lines: [{ itemId, quantity: '1', rate: '70.00' }] }),
+    );
+    expect(typed.totalAmount).toBe('70.00');
   });
 });

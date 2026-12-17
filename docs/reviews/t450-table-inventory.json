@@ -162,18 +162,6 @@
     "headerless": 0
   },
   {
-    "file": "apps/erp/src/app/customers/price-lists/[id]/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
-    "headerless": 0
-  },
-  {
-    "file": "apps/erp/src/app/customers/price-lists/page.tsx",
-    "tables": 0,
-    "sharedTables": 1,
-    "headerless": 0
-  },
-  {
     "file": "apps/erp/src/app/dashboard/tiles.tsx",
     "tables": 1,
     "sharedTables": 0,
@@ -490,6 +478,12 @@
     "tables": 0,
     "sharedTables": 2,
     "headerless": 0
+  },
+  {
+    "file": "apps/erp/src/app/prices/SetupsTab.tsx",
+    "tables": 0,
+    "headerless": 0,
+    "sharedTables": 2
   },
   {
     "file": "apps/erp/src/app/remittance/page.tsx",
