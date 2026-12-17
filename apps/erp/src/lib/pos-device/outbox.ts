@@ -30,9 +30,18 @@ import {
 /** T-563: said when a till action is queued before the first snapshot told this tablet which pairing it is. */
 export const NO_PAIRING_BOUND_MESSAGE = 'This tablet has no pairing on record yet. Connect it to the internet and open the POS once, then sell.';
 
-/** C-02/C-03: the sentence for a failed save to the outbox. The unpaired tablet is told to connect and open the POS once; every other cause keeps the caller's own sentence (the real reason is logged by the caller). */
+export const STORAGE_FULL_MESSAGE = 'This tablet is out of storage. Tell a manager; nothing was saved.';
+export const CLONE_ERROR_MESSAGE = 'This sale could not be saved on this tablet (app error). Tell a manager.';
+
+const errName = (err: unknown): string => (typeof err === 'object' && err !== null && typeof (err as { name?: unknown }).name === 'string' ? (err as { name: string }).name : '');
+
+/** C-02/C-03: the sentence for a failed save to the outbox. The unpaired tablet is told to connect and open the POS once; a full tablet and a structured-clone (DataCloneError) failure each get their own sentence; every other cause keeps the caller's own sentence (the real reason is logged by the caller). */
 export function saveFailureMessage(err: unknown, fallback: string): string {
-  return err instanceof Error && err.message === NO_PAIRING_BOUND_MESSAGE ? NO_PAIRING_BOUND_MESSAGE : fallback;
+  if (err instanceof Error && err.message === NO_PAIRING_BOUND_MESSAGE) return NO_PAIRING_BOUND_MESSAGE;
+  const name = errName(err);
+  if (name === 'QuotaExceededError') return STORAGE_FULL_MESSAGE;
+  if (name === 'DataCloneError') return CLONE_ERROR_MESSAGE;
+  return fallback;
 }
 
 /** The server's protocol limit for one `POST /api/pos/events` batch. */
