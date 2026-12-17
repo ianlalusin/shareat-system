@@ -37,6 +37,7 @@ import { gateLineAction, type LineApprovalInput } from './line-approval';
 import { postSaleApprover } from './tender-correction';
 import { isSoldOut, soldOutSentence, soldOutToday } from './sold-out';
 import { freeVouchersForLines } from '../vouchers/free';
+import { PARTY_SIZE_MAX } from './rules-leaf';
 
 type SessionRow = posV2Repo.TableSessionRow;
 
@@ -55,7 +56,7 @@ export interface LineInput {
 export const LINE_QTY_MAX = 999;
 export const LINES_PER_ORDER_MAX = 100;
 const EXTRA_HEADS = 'extra-heads';
-const HEADS_MAX = 200;
+const HEADS_MAX = PARTY_SIZE_MAX; // one copy of 200 (rules-leaf.ts)
 /** T-672 S3: a refill request queued on a tablet before a side became a meat is still honoured for this long (the item's kind is not versioned by time, so we cannot ask what it was when the tablet queued it). */
 const KIND_FLIP_GRACE_SECONDS = 10 * 60;
 

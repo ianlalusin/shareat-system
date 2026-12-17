@@ -20,7 +20,8 @@ interface Props {
   reading: ReadingJson;
   /** W-05: the server sends each Z as data; the slip lines are laid out here, with this tablet's paper. */
   history: (Omit<TillHistoryRow, 'slip'> & { zView: ZSlipView })[];
-  isManager: boolean;
+  canResend: boolean;
+  canCloseBacklog: boolean;
   store: { name: string; vatRegistered: boolean; receiptCopies: number; identity?: unknown; /** T-601 S4 */ mode?: string };
   cashierName: string;
   tillCountsHref: string;
@@ -35,9 +36,9 @@ async function post(url: string, body: unknown): Promise<{ status: number; json:
   const said = !res.ok && typeof json.error !== 'string' ? statusSentence(res.status) : null;
   return { status: res.status, json: said ? { ...json, error: said } : json };
 }
-const failed = (json: Record<string, unknown>, fallback: string): CloseAnswer => ({ ok: false, error: typeof json.error === 'string' ? json.error : fallback });
+const failed = (json: Record<string, unknown>, fallback: string): CloseAnswer => ({ ok: false, error: typeof json.error === 'string' ? json.error : fallback, ...(typeof json.code === 'string' ? { code: json.code } : {}) });
 
-export function TillView({ reading, history, isManager, store, cashierName, tillCountsHref, tenders, conversions }: Props) {
+export function TillView({ reading, history, canResend, canCloseBacklog, store, cashierName, tillCountsHref, tenders, conversions }: Props) {
   const router = useRouter();
   const pos = usePos();
   const layout = useDeviceLayout();
@@ -76,5 +77,5 @@ export function TillView({ reading, history, isManager, store, cashierName, till
     print: (lines, opts) => printLines(lines, opts), // X/Z/Reprint slips: TillPanel asks for 1 copy (cash-control slips, not receipts)
     newId: () => globalThis.crypto.randomUUID(),
   };
-  return <TillPanel reading={reading} history={rows} online={pos?.online ?? true} isManager={isManager} layout={layout} store={store} cashierName={cashierName} tillCountsHref={tillCountsHref} tenders={tenders} conversions={conversions} deps={deps} />;
+  return <TillPanel reading={reading} history={rows} online={pos?.online ?? true} canResend={canResend} canCloseBacklog={canCloseBacklog} layout={layout} store={store} cashierName={cashierName} tillCountsHref={tillCountsHref} tenders={tenders} conversions={conversions} deps={deps} />;
 }

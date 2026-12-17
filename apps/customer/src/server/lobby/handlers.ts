@@ -7,6 +7,7 @@ import {
   checkIn,
   getMyEntry,
   listMyClaims,
+  lobbyClosedCode,
   LOBBY_POS_STALE_MINUTES,
   readMyBirthday,
   requestBirthday,
@@ -352,7 +353,7 @@ export async function handleStore(req: Request): Promise<Response> {
       const storeId = await lobbyRepo.getStoreIdByCode(tx, orgId, storeCode);
       if (!storeId) return null;
       const sw = await lobbyRepo.getLobbyStore(tx, orgId, storeId, LOBBY_POS_STALE_MINUTES, false);
-      if (!sw || !sw.enabled || sw.paused || !sw.posFresh) return null;
+      if (lobbyClosedCode(sw) !== null) return null;
       const storeName = await lobbyRepo.getStoreName(tx, orgId, storeId);
       if (storeName === undefined) return null;
       return { storeName };

@@ -12,6 +12,7 @@
     "./pos/refill-flavours": "./src/pos/refill-flavours.ts",
     "./pos/refill-pacing": "./src/pos/refill-pacing.ts",
     "./pos/id-mask": "./src/pos/id-mask.ts",
+    "./pos/rules-leaf": "./src/pos/rules-leaf.ts",
     "./menu/order": "./src/menu/order.ts",
     "./menu/online-price-rule": "./src/menu/online-price-rule.ts",
     "./money-lines": "./src/shared/money-lines.ts",

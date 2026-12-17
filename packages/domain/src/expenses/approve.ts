@@ -27,7 +27,7 @@ import {
   type WouldPostFacts,
 } from '../business-rules';
 import { postEntry } from '../ledger/post-entry';
-import { lockInterStorePairs, pairsForAccounts, withInterStoreLegs, type StorePair } from '../ledger/inter-store';
+import { lockPairsStable, pairsForAccounts, withInterStoreLegs, type StorePair } from '../ledger/inter-store';
 import { routeExpense } from './routing';
 import { capitalizeApprovedExpense } from '../fixed-assets/capitalize';
 import { BELOW_THRESHOLD_CAPEX_ACCOUNT, readPolicyOrRefuse } from '../fixed-assets/policy';
@@ -536,14 +536,17 @@ export async function approveExpense(
  * calls it for its own draft, which then waits on nothing it already holds.
  */
 export async function lockApprovalPairs(tx: Tx, orgId: string, expenseIds: readonly string[]): Promise<void> {
-  const pairs: StorePair[] = [];
-  for (const id of expenseIds) {
-    const expense = await expensesRepo.getExpenseById(tx, orgId, id);
-    if (!expense || expense.status !== 'draft') continue;
-    const payments = await expensesRepo.getPaymentsForExpense(tx, id);
-    pairs.push(...(await pairsForAccounts(tx, orgId, expense.storeId, payments.map((p) => p.moneyAccountId))));
-  }
-  await lockInterStorePairs(tx, pairs);
+  // DEF-1032: read again after the lock; a draft edited while the lock waited names a pair that was not locked, so the approval refuses to retry.
+  await lockPairsStable(tx, async () => {
+    const pairs: StorePair[] = [];
+    for (const id of expenseIds) {
+      const expense = await expensesRepo.getExpenseById(tx, orgId, id);
+      if (!expense || expense.status !== 'draft') continue;
+      const payments = await expensesRepo.getPaymentsForExpense(tx, id);
+      pairs.push(...(await pairsForAccounts(tx, orgId, expense.storeId, payments.map((p) => p.moneyAccountId))));
+    }
+    return pairs;
+  });
 }
 
 async function runApproveExpense(
@@ -560,6 +563,9 @@ async function runApproveExpense(
   }
 
   await authorize(tx, actor, 'approve_expense', { storeId: found.storeId });
+  // DEF-1032 (AUDIT 17 Dec): ONE lock order everywhere - the invoice row, then the store pairs, then the draws. `voidInvoice` and `verifyInvoice` hold the invoice
+  // before they take pairs, so an approval that took pairs first could deadlock against them. The cascade already holds the invoice: a no-op re-lock there.
+  if (found.supplierInvoiceId) await apRepo.lockInvoiceForRecording(tx, actor.orgId, found.supplierInvoiceId);
   await lockApprovalPairs(tx, actor.orgId, [expenseId]);
 
   // Gather (locking, as the inline code did), then judge the gathered facts with the SAME function the verify preview uses.

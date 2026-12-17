@@ -14,8 +14,9 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { fromCentavos, toCentavos } from '@shareat/core/money';
-import { advisoryLocksRepo, moneyAccountsRepo, moneyTransfersRepo, type Tx } from '@shareat/db';
+import { advisoryLocksRepo, journalRepo, moneyAccountsRepo, moneyTransfersRepo, type Tx } from '@shareat/db';
 import { internalFault } from '../shared/refusal-leaf';
+import { refuse } from '../shared/refusal';
 import { lineAmount, type PostEntryLine } from './post-entry';
 
 /** Inter-store due-from / due-to, both `requires_party` with `party_type = 'store'`. */
@@ -49,6 +50,52 @@ export async function lockInterStorePairs(tx: Tx, pairs: Iterable<StorePair>): P
     const [a, b] = byKey.get(key)!;
     await advisoryLocksRepo.lockInterStorePair(tx, a, b);
   }
+}
+
+const pairKey = (a: string, b: string) => [a, b].sort().join(':');
+
+/**
+ * DEF-1032 - a writer whose pairs are named by rows that can change (a draft's payments, a person's agreements) reads them, locks them, then reads them
+ * AGAIN: the first lock may have waited behind a transfer for a long time. A pair that only shows up on the second read cannot be locked now (the pair
+ * locks already held may sit above its key, and taking it out of order can deadlock), so the writer refuses with a retry sentence. Nothing else is held
+ * yet, so the refusal costs nothing.
+ */
+export async function lockPairsStable(tx: Tx, find: () => Promise<StorePair[]>): Promise<void> {
+  const first = await find();
+  await lockInterStorePairs(tx, first);
+  if (first.length === 0) return;
+  const held = new Set(first.map(([a, b]) => pairKey(a, b)));
+  for (const [a, b] of await find()) {
+    if (a !== b && !held.has(pairKey(a, b))) {
+      throw refuse('lockPairsStable: the set of store pairs changed while the pair lock was awaited.', 'Something changed while this was being saved. Please try again.');
+    }
+  }
+}
+
+/**
+ * DEF-1032 - the pairs an ORIGINAL entry's 1250/2150 legs sit between: every pair among the stores those legs name, so never short of one (a three-store
+ * entry also yields the one pair that has no leg; locking it only makes a transfer between those two stores wait). Posted lines never change, so one read is final.
+ */
+export function pairsOfLines(lines: readonly { accountCode: string; storeId?: string | null }[]): StorePair[] {
+  const stores = [
+    ...new Set(lines.filter((l) => (l.accountCode === DUE_FROM_STORE || l.accountCode === DUE_TO_STORE) && l.storeId).map((l) => l.storeId as string)),
+  ].sort();
+  const pairs: StorePair[] = [];
+  for (const [i, a] of stores.entries()) for (const b of stores.slice(i + 1)) pairs.push([a, b]);
+  return pairs;
+}
+
+/**
+ * DEF-1032 - a VOID reverses 1250/2150 the original posted, so it takes the same pair locks the writer took (`lockInterStorePairs`, key order), read from
+ * the original entries' own legs. Call it at the top of the void, inside its transaction, before its first draw / row lock (the order the writer used, so a
+ * void and a transfer cannot wait on each other). A same-store entry has no legs and locks nothing.
+ */
+export async function lockPairsOfEntries(tx: Tx, entryIds: readonly (string | null | undefined)[]): Promise<void> {
+  const pairs: StorePair[] = [];
+  for (const id of new Set(entryIds)) {
+    if (id) pairs.push(...pairsOfLines(await journalRepo.findLinesForEntryWithAccountCodes(tx, id)));
+  }
+  await lockInterStorePairs(tx, pairs);
 }
 
 /** The pairs `owingStoreId` forms with the stores of the named money accounts (plain reads, no lock). A blank or malformed id is skipped - the writer's own checks judge it later. */

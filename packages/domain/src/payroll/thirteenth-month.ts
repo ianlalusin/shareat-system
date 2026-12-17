@@ -16,7 +16,7 @@
 import { ZERO, add, compare, formatMoney, divideMoney, money, subtract, type Money } from '@shareat/core/money';
 import { thirteenthMonthRepo, payrollRepo, moneyAccountsRepo, type Tx } from '@shareat/db';
 import { authorize, type Actor } from '@shareat/auth';
-import { withInterStoreLegs } from '../ledger/inter-store';
+import { lockPairsOfEntries, withInterStoreLegs } from '../ledger/inter-store';
 import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { refuse } from '../shared/refusal';
@@ -287,6 +287,8 @@ export async function void13thMonthRun(
     }
 
     const payouts = await thirteenthMonthRepo.listThirteenthMonthPayouts(trx, input.runId);
+    // DEF-1032: a payout's recovery posted 1250/2150 for a charge another store lent, so the void takes the pair locks first (key order, all payouts at once).
+    await lockPairsOfEntries(trx, payouts.map((p) => p.journalEntryId));
     let reversed = 0;
     const reversedEntryIds: string[] = [];
     for (const payout of payouts) {
