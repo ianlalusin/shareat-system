@@ -26,7 +26,7 @@ import { signInFirebase, prepareSignInPersistence } from './firebase-client';
 import { verifyTerminalAction, signInWithTerminalPinAction } from './actions';
 import { Banner, Button, Input } from '@/components/ui';
 
-const CREDENTIAL_CODES = new Set(['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-login-credentials', 'auth/missing-password']);
+const CREDENTIAL_CODES = new Set(['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found']);
 
 export function firebaseSignInMessage(err: unknown): string {
   const code = typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : '';
@@ -52,8 +52,9 @@ export function firebaseSignInMessage(err: unknown): string {
   // C-15: only a credential refusal says "wrong". A fault that is not the person's typing (a disabled account, a blocked key, a script error) must not blame their password.
   if (code === 'auth/user-disabled') return 'This terminal account is disabled. Tell a manager.';
   if (CREDENTIAL_CODES.has(code)) return 'Wrong email or password.';
-  console.error('[terminal sign-in failed]', err);
-  return 'Sign-in did not work. Try again; if it keeps happening, tell a manager.';
+  // Only the Firebase code is logged: the whole error carries `customData` (the email address).
+  console.error('[terminal sign-in failed]', code || 'no code');
+  return `Couldn't sign in right now (${code || 'unknown'}). Try again; if it keeps happening, tell a manager.`;
 }
 
 type Step = 'terminal' | 'pin';

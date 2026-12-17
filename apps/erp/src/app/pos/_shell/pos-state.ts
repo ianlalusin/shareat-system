@@ -2,6 +2,8 @@
  * T-526 R3 - usePosState as a pure reducer plus an injected `fetch` (the hook in `use-pos-state.ts` only schedules it).
  * Two failures in a row flip to Offline; a 304 keeps the body as it was; a hidden tab makes no request.
  */
+import { SERVER_FAILED_SENTENCE } from '@/lib/action-failure';
+
 export interface PosStateBody {
   stateVersion: number;
   openStands: unknown[] | null;
@@ -35,6 +37,8 @@ export interface PosState {
   serverError?: string;
   /** Any other 4xx: the server answered (so online, state kept) but refused the request. The code, for the shell's banner. */
   httpError?: number;
+  /** C-20: that 4xx's own `{ error }` sentence, when it sent one. */
+  httpMessage?: string;
 }
 export type PosStateEvent =
   | { type: 'ok'; body: PosStateBody }
@@ -43,7 +47,7 @@ export type PosStateEvent =
   | { type: 'unauthorized'; reason?: 'superseded'; byTablet?: string | null }
   | { type: 'forbidden'; message?: string }
   | { type: 'server_error'; message: string }
-  | { type: 'http_error'; status: number };
+  | { type: 'http_error'; status: number; message?: string };
 
 export const initialPosState: PosState = { body: null, failures: 0, online: true };
 
@@ -59,7 +63,7 @@ export function reducePosState(state: PosState, event: PosStateEvent): PosState 
   }
   if (event.type === 'forbidden') return { body: state.body, failures: 0, online: true, forbidden: true, ...(event.message ? { forbiddenMessage: event.message } : {}) };
   if (event.type === 'server_error') return { body: state.body, failures: 0, online: true, serverError: event.message };
-  if (event.type === 'http_error') return { body: state.body, failures: 0, online: true, httpError: event.status };
+  if (event.type === 'http_error') return { body: state.body, failures: 0, online: true, httpError: event.status, ...(event.message ? { httpMessage: event.message } : {}) };
   const failures = state.failures + 1;
   const since = state.failingSinceMs ?? event.atMs;
   return { body: state.body, failures, online: failures < OFFLINE_AFTER_FAILURES, ...(since === undefined ? {} : { failingSinceMs: since }) };
@@ -85,15 +89,19 @@ export async function pollPosState(
       return reducePosState(state, message ? { type: 'forbidden', message } : { type: 'forbidden' });
     }
     // Only a network failure or a 5xx means the server is not usable; any other 4xx is an answer, so the state is kept and the shell says so.
-    if (res.status >= 400 && res.status < 500) return reducePosState(state, { type: 'http_error', status: res.status });
+    if (res.status >= 400 && res.status < 500) {
+      const message = await serverSentence(res);
+      return reducePosState(state, message ? { type: 'http_error', status: res.status, message } : { type: 'http_error', status: res.status });
+    }
     if (!res.ok) {
-      // C-06: a 5xx that carries the server's own `{error}` is an ANSWER (the server is up and said what broke): not offline. A body that is not JSON (a proxy page, a dead upstream) is still a failed poll.
-      const message = res.status >= 500 ? await serverSentence(res) : null;
-      return message ? reducePosState(state, { type: 'server_error', message }) : failure();
+      // C-06: ANY 5xx (the server's own `{error}`, or a proxy 502/504 HTML page) is an ANSWER: the server is reachable and has a problem, so online-with-a-server-problem, never "No internet". Only no response at all is offline.
+      if (res.status >= 500) return reducePosState(state, { type: 'server_error', message: (await serverSentence(res)) ?? SERVER_FAILED_SENTENCE });
+      return failure();
     }
     return reducePosState(state, { type: 'ok', body: (await res.json()) as PosStateBody });
   } catch (err) {
-    console.error('[pos state poll failed]', err);
+    // LOW: the poll runs every 3 s; log once per streak (its first failure), not on every tick of an outage.
+    if (state.failures === 0) console.error('[pos state poll failed]', err);
     return failure();
   }
 }

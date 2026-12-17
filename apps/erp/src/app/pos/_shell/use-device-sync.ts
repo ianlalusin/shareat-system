@@ -232,7 +232,10 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
       setUsable(isSnapshotUsable(snap, Date.now(), POS_OFFLINE_SNAPSHOT_MAX_AGE_MS));
       if (first) {
         first = false;
-        await promoteAfterTabletSignIn({ storage: window.sessionStorage, jar: browserPromoteJar(), staff: staffOf(snap), personId, nowMs: Date.now() }).catch(() => undefined);
+        await promoteAfterTabletSignIn({ storage: window.sessionStorage, jar: browserPromoteJar(), staff: staffOf(snap), personId, nowMs: Date.now() }).catch((err: unknown) => {
+          // C-23: a failed promotion leaves the offline sign-in list as it was. Logged once with the error name (never the staff list); nobody waits on this call, so there is no sentence.
+          console.error('[pos sync] the offline sign-in refresh failed', err instanceof Error ? err.name : 'unknown');
+        });
       }
     });
     refreshRef.current = run;

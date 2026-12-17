@@ -381,8 +381,19 @@ const RECEIPT_LINES = [
   { name: 'Kimchi fried rice', qty: 1, unitPrice: '150.00', gross: '150.00', discounts: [{ label: 'Birthday promo 10%', qty: 1, amount: '15.00' }], net: '135.00' },
 ];
 
+/** A Date whose toISOString works once (while the receipt view is built) and throws on the next call (while the sale event is built): a bug in the event, not in storage. */
+const flakyNow = (): Date => {
+  const d = new Date(NOW.getTime());
+  let calls = 0;
+  d.toISOString = () => {
+    if (++calls > 1) throw new RangeError('event build bug');
+    return NOW.toISOString();
+  };
+  return d;
+};
+
 describe('paySale (R3): one tap, local-first', () => {
-  const setup = async (over: { reserve?: () => Promise<number>; lastPrintFailure?: () => string | null; enqueue?: () => Promise<unknown>; print?: () => Promise<string>; online?: boolean; storeCode?: string; autoPrint?: boolean } = {}) => {
+  const setup = async (over: { reserve?: () => Promise<number>; lastPrintFailure?: () => string | null; enqueue?: () => Promise<unknown>; print?: () => Promise<string>; online?: boolean; storeCode?: string; autoPrint?: boolean; badNow?: boolean } = {}) => {
     const { paySale, priceBill } = await logic();
     const order: string[] = [];
     const enqueue = vi.fn(async (e: unknown) => {
@@ -407,7 +418,7 @@ describe('paySale (R3): one tap, local-first', () => {
       print,
     };
     const input = {
-      personId: id(40), sessionId: SESSION, online: over.online ?? true, ...(over.storeCode ? { storeCode: over.storeCode } : {}), terminalNo: 1, now: NOW, priced: priceBill({ lines: BILL_LINES, rules: RULES, vatRegistered: true }),
+      personId: id(40), sessionId: SESSION, online: over.online ?? true, ...(over.storeCode ? { storeCode: over.storeCode } : {}), terminalNo: 1, now: over.badNow ? flakyNow() : NOW, priced: priceBill({ lines: BILL_LINES, rules: RULES, vatRegistered: true }),
       rows: ROWS, tenders: TENDERS, seniors: SENIORS, vatRateLabel: '12%', layout: { width: 58, font: 'normal' }, copies: 1, autoPrint: over.autoPrint ?? true,
       receipt: {
         header: { businessName: 'Shareat Lipa', addressLines: ['Lipa City, Batangas'], tin: '123-456-789-000', vatRegistered: true },
@@ -473,6 +484,19 @@ describe('paySale (R3): one tap, local-first', () => {
     const other = await setup({ enqueue: () => Promise.reject(new Error('QuotaExceededError')) });
     expect(other.result).toMatchObject({ ok: false, message: 'This tablet could not save the sale. Nothing was charged. Try again.' });
     expect(log).toHaveBeenCalledTimes(3);
+    log.mockRestore();
+  });
+
+  it('C-03: a bug while BUILDING the sale event is not told as a storage failure: its own sentence, nothing enqueued, logged [fails on the old code, which said "could not save ... Try again"]', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result, deps } = await setup({ badNow: true });
+    expect(result).toMatchObject({ ok: false });
+    const message = (result as { message: string }).message;
+    expect(message).not.toMatch(/Try again/);
+    expect(message).not.toMatch(/could not save/);
+    expect(message).toMatch(/Nothing was charged/);
+    expect(deps.enqueue).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledTimes(1);
     log.mockRestore();
   });
 

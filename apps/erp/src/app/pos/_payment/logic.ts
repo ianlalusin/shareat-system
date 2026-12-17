@@ -66,6 +66,7 @@ export const SENTENCES = {
   onlyCash: 'Only cash can give change.',
   unknownTender: 'That way of paying is not available at this store.',
   reserveFailed: 'This tablet could not reserve a receipt number. Nothing was charged. Try again.',
+  eventFailed: 'This tablet could not prepare the sale. Nothing was charged. Tell a manager.',
   receiptFailed: 'This tablet could not build the receipt. Nothing was charged. Tell a manager.',
   enqueueFailed: 'This tablet could not save the sale. Nothing was charged. Try again.',
   printFailed: 'Receipt did not print. Tap Reprint.',
@@ -470,8 +471,16 @@ export async function paySale(deps: PayDeps, input: PayInput): Promise<PayResult
     console.error('[pos pay] could not build the receipt', err);
     return { ok: false, message: SENTENCES.receiptFailed };
   }
+  let saleEvent: NewPosEvent;
   try {
-    await deps.enqueue(saleCompletedEvent({ ...input, receiptId, terminalSeq }));
+    saleEvent = saleCompletedEvent({ ...input, receiptId, terminalSeq });
+  } catch (err) {
+    // C-03: a bug in building the event is not a storage failure: "Try again" would only repeat it.
+    console.error('[pos pay] could not build the sale event', err);
+    return { ok: false, message: SENTENCES.eventFailed };
+  }
+  try {
+    await deps.enqueue(saleEvent);
   } catch (err) {
     console.error('[pos pay] could not save the sale to the outbox', err);
     return { ok: false, message: saveFailureMessage(err, SENTENCES.enqueueFailed) };

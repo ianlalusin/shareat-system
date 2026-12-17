@@ -10,7 +10,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { submitPosEvent, POS_ENQUEUE_FAILED } from '@/app/pos/_orders/payloads';
 import { refusalNotices, type OrdersView } from '@/app/pos/_orders/project';
-import { POS_CONFLICT_MESSAGE, POS_STORE_ACCESS_LOST } from '@/app/pos/_shell/messages';
+import { POS_CONFLICT_MESSAGE, POS_STORE_ACCESS_LOST, posHttpErrorMessage } from '@/app/pos/_shell/messages';
 import { initialPosState, pollPosState } from '@/app/pos/_shell/pos-state';
 import { PaymentPanel, BILL_LOAD_FAILED, type PaymentPanelProps } from '@/app/pos/_payment/PaymentPanel';
 import { NO_PAIRING_BOUND_MESSAGE } from '@/lib/pos-device/outbox';
@@ -47,8 +47,8 @@ describe('C-04: a refused change says why, and the conflict sentence is true', (
   const view = { tiles: [], sessions: {} } as unknown as OrdersView;
   it('keeps the server reason; with none it keeps the old line', () => {
     const sent = [{ seq: 3, kind: 'line.cancelled', payload: {} }] as never;
-    expect(refusalNotices(sent, [{ seq: 3, status: 'quarantined', error: 'pos: line served' }], view)).toEqual(['A change was refused (pos: line served). A manager will see it.']);
-    expect(refusalNotices(sent, [{ seq: 3, status: 'quarantined' }], view)).toEqual(['A change was refused. A manager will see it.']);
+    expect(refusalNotices(sent, [{ seq: 3, status: 'quarantined', error: 'pos: line served' }], view)).toEqual(['A cancelled item was refused: pos: line served. A manager will see it.']);
+    expect(refusalNotices(sent, [{ seq: 3, status: 'quarantined' }], view)).toEqual(['A cancelled item was refused. A manager will see it.']);
   });
   it('the conflict sentence no longer says the sale number was reused', () => {
     expect(POS_CONFLICT_MESSAGE).not.toMatch(/reused/i);
@@ -62,10 +62,30 @@ describe('C-06: the state poll tells a 5xx and a 403 apart from being offline', 
     const next = await poll(reply(500, { error: 'The price list could not be read.' }));
     expect(next).toMatchObject({ online: true, failures: 0, serverError: 'The price list could not be read.' });
   });
-  it('a 502 with a proxy page (no {error}) is still a failed poll', async () => {
-    const next = await poll(reply(502));
-    expect(next.serverError).toBeUndefined();
-    expect(next.failures).toBe(1);
+  it('a 502/504 with a proxy HTML page (no {error}) is also an answer: online with a server problem, never "No internet"; no response at all is the only offline', async () => {
+    for (const status of [500, 502, 504]) {
+      const next = await poll(reply(status));
+      expect(next, String(status)).toMatchObject({ online: true, failures: 0, serverError: SERVER_FAILED_SENTENCE });
+      expect(next.failingSinceMs).toBeUndefined();
+    }
+    const dead = await pollPosState({ fetch: (async () => { throw new TypeError('Failed to fetch'); }) as unknown as typeof fetch, storeId: 's', visibilityState: () => 'visible' }, initialPosState);
+    expect(dead.failures).toBe(1);
+    expect(dead.serverError).toBeUndefined();
+  });
+  it('LOW: the poll logs a network failure once per streak, not every 3 s', async () => {
+    const net = { fetch: (async () => { throw new TypeError('Failed to fetch'); }) as unknown as typeof fetch, storeId: 's', visibilityState: () => 'visible' as const };
+    let st = initialPosState;
+    for (let i = 0; i < 5; i++) st = await pollPosState(net, st);
+    expect(console.error).toHaveBeenCalledTimes(1);
+  });
+  it('C-20: a 4xx other than 403 gets a plain sentence, never "HTTP 409"', async () => {
+    expect(posHttpErrorMessage(409)).toBe('This changed on another device. Refresh the page.');
+    expect(posHttpErrorMessage(404)).toMatch(/not found/);
+    expect(posHttpErrorMessage(422, 'Pick a table first.')).toBe('Pick a table first.');
+    expect(posHttpErrorMessage(422)).toMatch(/did not accept/);
+    for (const st of [400, 404, 409, 422]) expect(posHttpErrorMessage(st, st === 422 ? 'x' : undefined)).not.toMatch(/HTTP/);
+    const next = await poll(reply(422, { error: 'Pick a table first.' }));
+    expect(next).toMatchObject({ httpError: 422, httpMessage: 'Pick a table first.', online: true });
   });
   it('a 403 keeps its own sentence: the server one when it gave one, else the store-access line', async () => {
     expect((await poll(reply(403, { error: 'This till is closed to you.' }))).forbiddenMessage).toBe('This till is closed to you.');
@@ -181,4 +201,68 @@ describe('C-17: upload-xhr - a 413 is a size sentence and a 5xx a server sentenc
   it('413 (proxy page, not JSON)', async () => expect(await send(413, '<html>too big</html>')).toBe(TOO_LARGE_SENTENCE));
   it('502 (proxy page, not JSON)', async () => expect(await send(502, '<html>bad gateway</html>')).toBe(SERVER_FAILED_SENTENCE));
   it('401 is still the sign-in sentence', async () => expect(await send(401, '{}')).toMatch(/session ended/i));
+});
+
+describe('audit round 2: causes told apart', () => {
+  it('C-04: the refused notice names the KIND: a sale and a head count on the same stand read differently, with the reason after a colon', () => {
+    const view = { tiles: [{ sessionId: 's1', standNumber: 5, standName: null }], sessions: {} } as unknown as OrdersView;
+    const sent = [{ seq: 1, kind: 'sale.completed', payload: { sessionId: 's1' } }, { seq: 2, kind: 'heads.set', payload: { sessionId: 's1' } }] as never;
+    const out = refusalNotices(sent, [{ seq: 1, status: 'quarantined', error: 'pos: total mismatch' }, { seq: 2, status: 'quarantined', error: 'below senior count' }], view);
+    expect(out[0]).toBe('A sale on Stand 5 was refused: pos: total mismatch. A manager will see it.');
+    expect(out[1]).toBe('A head count on Stand 5 was refused: below senior count. A manager will see it.');
+  });
+
+  it('C-12: 401, 403, 409, 413 and 5xx each get their own sentence, never one shared line', async () => {
+    const { statusSentence: s, CONFLICT_SENTENCE } = await import('@/lib/http-failure');
+    const all = [401, 403, 409, 413, 500, 502].map((c) => s(c));
+    expect(all.every((x) => typeof x === 'string')).toBe(true);
+    expect(new Set([s(401), s(403), s(409), s(413), s(500)]).size).toBe(5);
+    expect(s(409)).toBe(CONFLICT_SENTENCE);
+    expect(s(404)).toBeNull();
+  });
+
+  it('C-10: the outage ticket notice carries the printer reason ahead of the Reprint line; the adapter clears the reason after a good print', async () => {
+    const { printOutageForEvent, PRINT_FAILED_NOTE } = await import('@/app/pos/_kitchen/outage-print');
+    const deps = {
+      online: false, menu: { items: [], stations: [] }, stands: [], terminalNo: 1, layout: { width: 58, font: 'normal' }, copies: 1, sentAtLocal: 'x', tableLabels: {},
+      printLines: async () => 'failed' as const, lastPrintFailure: () => 'Printer is out of paper.', getMeta: async () => null, setMeta: async () => undefined,
+    };
+    const r = await printOutageForEvent(deps as never, { kind: 'refill.requested', payload: { sessionId: 's', lines: [{ menuItemId: 'm', qty: 1 }] } });
+    if (r.failed.length > 0) expect(r.message).toBe(`Printer is out of paper. ${PRINT_FAILED_NOTE}`);
+    const adapter = await import('@/lib/pos-print/adapter');
+    const w = window as unknown as { print: () => void };
+    w.print = () => { throw new Error('no printer'); };
+    expect(await adapter.printLines(['x'], { copies: 1 })).toBe('failed');
+    expect(adapter.lastPrintFailure()).toBeTruthy();
+    w.print = () => undefined;
+    expect(await adapter.printLines(['x'], { copies: 1 })).toBe('fallback');
+    expect(adapter.lastPrintFailure()).toBeNull();
+  });
+
+  it('C-21: an ID check that was asked and not answered says so once and logs; offline and a blank box stay silent', async () => {
+    const { lookupSeniorRepeat, SENIOR_CHECK_FAILED } = await import('@/app/pos/_payment/senior-repeat');
+    const onFailed = vi.fn();
+    const bad = (async () => new Response('{}', { status: 500 })) as typeof fetch;
+    expect(await lookupSeniorRepeat({ idNumber: 'A1', online: true, fetch: bad, onFailed })).toBeNull();
+    expect(onFailed).toHaveBeenCalledTimes(1);
+    expect(console.error).toHaveBeenCalledTimes(1);
+    expect(SENIOR_CHECK_FAILED).toMatch(/still continue/);
+    await lookupSeniorRepeat({ idNumber: 'A1', online: false, fetch: bad, onFailed });
+    await lookupSeniorRepeat({ idNumber: ' ', online: true, fetch: bad, onFailed });
+    expect(onFailed).toHaveBeenCalledTimes(1);
+  });
+
+  it('LOW: the drain logs a failing stretch once, not every 10 s, and again after a send gets through', async () => {
+    const { makePosSend } = await import('@/app/pos/_shell/drain-send');
+    let up = false;
+    const send = makePosSend((async () => { if (!up) throw new TypeError('Failed to fetch'); return new Response(JSON.stringify({ stateVersion: 1, results: [] }), { status: 200 }); }) as typeof fetch);
+    const ev = [{ seq: 1, pairingId: 'P', kind: 'heads.set', personId: 'p', occurredAtDevice: 'x', payload: {} }] as never;
+    for (let i = 0; i < 4; i++) await send(ev);
+    expect(console.error).toHaveBeenCalledTimes(1);
+    up = true;
+    await send(ev);
+    up = false;
+    await send(ev);
+    expect(console.error).toHaveBeenCalledTimes(2);
+  });
 });

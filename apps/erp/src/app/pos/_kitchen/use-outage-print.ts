@@ -7,7 +7,7 @@
  */
 import { useCallback } from 'react';
 import { getMeta, setMeta } from '@/lib/pos-device';
-import { printLines } from '@/lib/pos-print/adapter';
+import { lastPrintFailure, printLines } from '@/lib/pos-print/adapter';
 import { printSettingsOf } from '../_payment/logic';
 import type { MenuLike } from '../_orders/menu-filter';
 import type { PosContextValue } from '../_shell/pos-context';
@@ -31,6 +31,7 @@ export function outageDeps(i: { online: boolean; snapshot: PosContextValue['orde
     sentAtLocal: clock(new Date()),
     tableLabels: i.tableLabels,
     printLines,
+    lastPrintFailure,
     getMeta,
     setMeta,
   };

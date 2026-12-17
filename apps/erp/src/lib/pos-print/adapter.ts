@@ -85,8 +85,11 @@ function browserPrint(lines: string[]): PrintResult {
   timer = setTimeout(cleanup, PRINT_VIEW_FALLBACK_MS);
   try {
     window.print();
+    lastFailure = null; // C-10: a print that went out clears the last reason, so a later notice never repeats an old one
     return 'fallback';
-  } catch {
+  } catch (err) {
+    console.error('[pos print] the browser print failed', err);
+    lastFailure = printerErrorMessage(err);
     cleanup();
     return 'failed';
   }

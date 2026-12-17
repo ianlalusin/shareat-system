@@ -12,7 +12,15 @@ export const POS_STORE_ACCESS_LOST = "You no longer have access to this store's 
 /** T-563 R4: sales made under another store's pairing that the server will not take under this one. They stay on the tablet. */
 export const posHeldSalesMessage = (n: number): string =>
   `${n} ${n === 1 ? 'sale from another store is' : 'sales from another store are'} waiting on this tablet. Pair it back to that store to send them, or ask a manager.`;
-export const posHttpErrorMessage = (status: number): string => `Something went wrong (HTTP ${status}). Tell a manager.`;
+/**
+ * C-20: a plain sentence for a 4xx the shell did not expect, never "HTTP 409". 409 and 404 have their own; any other uses the server's own `{ error }` when it sent one.
+ */
+export const posHttpErrorMessage = (status: number, serverMessage?: string | null): string => {
+  if (status === 409) return 'This changed on another device. Refresh the page.';
+  if (status === 404) return 'That was not found. Refresh the page; if it keeps happening, tell a manager.';
+  if (serverMessage && serverMessage.trim() !== '') return serverMessage.trim();
+  return 'The server did not accept that request. Refresh the page; if it keeps happening, tell a manager.';
+};
 /** T-601 S3: the band every /pos screen shows while the store is in TEST mode, so nobody mistakes practice for a real sale. */
 export const POS_TEST_BAND = 'TEST MODE — practice only. Nothing here is a real sale.';
 /** The band's sentence for a store's mode: only `test` has one. */

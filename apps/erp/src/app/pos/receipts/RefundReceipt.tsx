@@ -13,6 +13,7 @@ import { actionFailureSentence } from '@/lib/action-failure';
 import { Banner, Dialog, Switch } from '@/components/ui';
 import { formatRefundSlip, printAmount, type PrintLayout } from '@/lib/pos-print';
 import { printLines, type PrintResult } from '@/lib/pos-print/adapter';
+import { statusSentence } from '@/lib/http-failure';
 import { money } from '@shareat/core/money';
 import { AmountPad } from '../_payment/AmountPad';
 import { amountCents, appendAmountKey } from '../_payment/logic';
@@ -144,7 +145,7 @@ export function RefundReceipt({ receiptId, receiptNo, lines, chargesLeft, paymen
         (async (body) => {
           const res = await fetch('/api/pos/refunds', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
           const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; slip?: RefundSlipJson };
-          return { ok: json.ok === true, error: json.error, slip: json.slip };
+          return { ok: json.ok === true, error: typeof json.error === 'string' && json.error !== '' ? json.error : res.ok ? undefined : (statusSentence(res.status) ?? undefined), slip: json.slip };
         });
       const answer = await doPost({
         requestId: requestId.current,

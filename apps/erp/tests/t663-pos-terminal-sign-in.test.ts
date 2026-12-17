@@ -54,7 +54,17 @@ describe('C-15: only a credential refusal says wrong email or password', () => {
   it.each(['auth/internal-error', 'auth/operation-not-allowed', 'auth/web-storage-unsupported', ''])('%s is NOT a wrong password', (code) => {
     const m = firebaseSignInMessage(code === '' ? new Error('x is not a function') : { code });
     expect(m).not.toMatch(/wrong email or password/i);
-    expect(m).toMatch(/tell a manager/i);
+    expect(m).toMatch(/Couldn't sign in right now/);
+    if (code !== '') expect(m).toContain(`(${code})`);
+  });
+  it('the email form says the same: three codes are "wrong", the rest are not; the log carries the code only, never the error (customData has the email)', async () => {
+    const { firebaseSignInMessage: emailMessage } = await import('@/app/sign-in/EmailSignInForm');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const code of ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found']) expect(emailMessage({ code })).toBe('Wrong email or password.');
+    expect(emailMessage({ code: 'auth/internal-error', customData: { email: 'a@b.c' } })).toBe("Couldn't sign in right now (auth/internal-error).");
+    firebaseSignInMessage({ code: 'auth/internal-error', customData: { email: 'a@b.c' } });
+    for (const call of log.mock.calls) expect(JSON.stringify(call)).not.toContain('a@b.c');
+    log.mockRestore();
   });
   it('a disabled account has its own sentence', () => {
     expect(firebaseSignInMessage({ code: 'auth/user-disabled' })).toMatch(/disabled/i);

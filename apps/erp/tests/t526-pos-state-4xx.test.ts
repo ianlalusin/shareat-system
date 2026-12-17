@@ -24,13 +24,18 @@ describe('T-526 audit - any other 4xx keeps the state and says so', () => {
     }
   });
   it('the sentence is exact and the shell shows it in a Banner', () => {
-    expect(posHttpErrorMessage(404)).toBe('Something went wrong (HTTP 404). Tell a manager.');
+    expect(posHttpErrorMessage(404)).toBe('That was not found. Refresh the page; if it keeps happening, tell a manager.');
+    expect(posHttpErrorMessage(409)).toBe('This changed on another device. Refresh the page.');
+    expect(posHttpErrorMessage(429, 'Slow down.')).toBe('Slow down.');
+    for (const st of [400, 404, 409, 429]) expect(posHttpErrorMessage(st)).not.toMatch(/HTTP/);
     expect(readFileSync('apps/erp/src/app/pos/_shell/PosShell.tsx', 'utf8')).toMatch(/state\.httpError[\s\S]{0,80}posHttpErrorMessage/);
   });
-  it('control: a 5xx is still a failure (offline after 2), and a 200 clears the code', async () => {
+  it('control: a 5xx is an answer (online, a server problem; C-06), no-response is offline after 2, and a 200 clears the code', async () => {
     const one = await pollPosState(deps(500), had);
     expect(one.httpError).toBeUndefined();
-    expect((await pollPosState(deps(503), one)).online).toBe(false);
+    expect(one.online).toBe(true);
+    expect(one.serverError).toBeTruthy();
+    expect((await pollPosState(deps(503), one)).online).toBe(true);
     expect((await pollPosState(deps(200), await pollPosState(deps(404), had))).httpError).toBeUndefined();
   });
 });
