@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dispatchShortfall } from '../../src/trade/dispatch-shortfall';
-import { roomStockKey } from '../../src/commissary/transfer';
+import { roomStockKey } from '../../src/commissary/room-stock-key';
 import { quantity } from '../../src/stock/quantity';
 
 const q = quantity;

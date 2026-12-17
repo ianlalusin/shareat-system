@@ -1,4 +1,4 @@
-import { roomStockKey } from '../commissary/transfer';
+import { roomStockKey } from '../commissary/room-stock-key';
 import { fromThousandths, toThousandths, type Quantity } from '../stock/quantity';
 
 /**
