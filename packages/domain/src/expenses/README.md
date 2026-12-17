@@ -6,7 +6,7 @@ Owns the expense document lifecycle: capture a draft, edit or delete it while a 
 - `routing.ts`: `routeExpense`, `RoutingInput`, `RoutingResult`, `RoutingLine`, `RoutingLineSide`, `RoutingPayment`, `PersonalExpenseOwner`, `ExpensePaymentMethod`, `ExpenseGroup`, `EXPENSE_GROUPS`, `EXPENSE_FUNDING_ACCOUNTS`, `OWNER_DRAWINGS_CODE`, `DUE_FROM_OWNER_CODE`, `retiredPaymentMethodSentence`, `assertLivePaymentMethod`
 - `create.ts`: `createExpense`, `parsePaymentAmount`, `CreateExpenseInput`, `CreateExpensePaymentInput`, `CreateExpenseResult`
 - `edit.ts`: `editExpense`, `EditExpenseInput`, `EDIT_WINDOW_MS`
-- `approve.ts`: `approveExpense`, `ApproveExpenseResult`
+- `approve.ts`: `approveExpense`, `lockApprovalPairs` (DEF-943: the drafts' store-pair locks, taken before any draw lock), `ApproveExpenseResult`
 - `void.ts`: `voidExpense`, `VoidExpenseResult`
 - `delete.ts`: `deleteExpenseDraft`
 - `reimbursement.ts`: `payReimbursement`, `PayReimbursementInput`, `PayReimbursementResult`

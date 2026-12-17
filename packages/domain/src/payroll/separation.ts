@@ -24,7 +24,7 @@ import { reverseEntry } from '../ledger/reverse-entry';
 import { advanceToRecover } from './compute';
 import { assertPayrollMoneyAccount, outstandingAdvance, payrollMoneyParty } from './index';
 import { assertActiveAccount, checkDraw } from '../money-accounts/overdraft';
-import { agreedRecoverable, applyDeductionRecovery, planDeductionRecovery, recoveryCreditLines, reopenAfterVoid } from './deduction-agreements';
+import { agreedRecoverable, applyDeductionRecovery, lockLendingPairs, planDeductionRecovery, recoveryCreditLines, reopenAfterVoid } from './deduction-agreements';
 import { THIRTEENTH_MONTH_ACCOUNT } from './thirteenth-month';
 // T-436: unused Service Incentive Leave is paid in final pay when this is the person's last job (spec D12).
 import { releaseSilOfSeparation, settleSilAtSeparation } from '../leave/payroll';
@@ -155,6 +155,9 @@ export async function postSeparation(
     const grossTotal = add(preview.thirteenthMonthGross, separationPay);
     const advanceRecovered = advanceToRecover(grossTotal, preview.agreedRecoverable);
     const netPay = subtract(grossTotal, advanceRecovered);
+
+    // DEF-943: the lending stores' pair locks come before the account draw lock below (and before the recovery's agreement locks).
+    if (compare(advanceRecovered, ZERO) > 0) await lockLendingPairs(trx, actor.orgId, input.storeId, [employment.personId], input.separationDate);
 
     const account = await moneyAccountsRepo.getById(trx, actor.orgId, input.moneyAccountId);
     if (!account) throw new Error('postSeparation: that money account does not exist.');

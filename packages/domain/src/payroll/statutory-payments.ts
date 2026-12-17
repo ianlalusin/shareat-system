@@ -25,7 +25,7 @@ import { parseMoneyInput } from '../shared/money-input';
 import { RefusalError, refuse, humanDate } from '../shared/refusal';
 import { PAYROLL_STATUTORY_PAYMENT_RULES } from '../field-rules/payroll';
 import { requireRequestId, postEntryOnce, UUID_SHAPE } from '../ledger/replay';
-import { withInterStoreLegs } from '../ledger/inter-store';
+import { lockInterStorePairs, withInterStoreLegs } from '../ledger/inter-store';
 import { reverseEntry } from '../ledger/reverse-entry';
 import type { PostEntryLine } from '../ledger/post-entry';
 import { assertActiveAccount, checkDraw } from '../money-accounts/overdraft';
@@ -238,6 +238,10 @@ export async function recordStatutoryPayment(
   if (blocked) {
     throw refuse(`recordStatutoryPayment: the fiscal period covering ${n.paidOn} is ${blocked.kind}.`, blocked.sentence);
   }
+
+  // DEF-943: the payable debits sit at each run's store and the cash credit at the account's, so every store that is not the account's gets a 1250/2150 pair
+  // with it. The pair locks come before the month-run lock and the account draw lock, in key order.
+  await lockInterStorePairs(tx, n.lines.map((l) => [account.storeId, l.storeId] as const));
 
   // One payment per month's runs at a time: a run voided while we waited drops out of what is owed.
   await statutoryPaymentsRepo.lockMonthRuns(tx, actor.orgId, n.month, n.lines.map((l) => l.storeId));
