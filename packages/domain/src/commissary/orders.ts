@@ -42,6 +42,7 @@ import { lineCost } from '../stock/layers';
 import { isPositiveQuantity, quantity, type Quantity } from '../stock/quantity';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { COMMISSARY_LINE_EDIT_RULES, COMMISSARY_ORDER_LINE_RULES, COMMISSARY_ORDER_NEW_RULES } from '../field-rules/commissary';
+import { gone } from '../shared/refusal';
 
 // -----------------------------------------------------------------------------------------------
 // The derived stage
@@ -123,11 +124,12 @@ export async function loadBranchOrder(
   opts: { forUpdate?: boolean } = {},
 ): Promise<TradeOrderRow & { requestedByStoreId: string }> {
   const order = await tradeRepo.getOrderById(tx, orgId, orderId, opts);
-  if (!order) throw new Error(`branch order ${orderId} does not exist.`);
+  if (!order) throw gone(`branch order ${orderId} does not exist.`, 'order');
   if (!order.requestedByStoreId) {
-    throw new Error(
+    throw refuse(
       `order ${orderId} was entered at the selling store, not requested by a branch — it has no ` +
         'ordering conversation. Use the trade-orders screen for it.',
+      'This order was entered at the selling store, not requested by a branch, so it has no ordering conversation. Use the trade-orders screen for it.',
     );
   }
   return order as TradeOrderRow & { requestedByStoreId: string };
@@ -137,7 +139,7 @@ export function parseQuantity(raw: string, what: string): Quantity {
   try {
     return quantity(raw.trim());
   } catch {
-    throw new Error(`${what}: "${raw}" is not a quantity (up to three decimal places).`);
+    throw refuse(`${what}: "${raw}" is not a quantity (up to three decimal places).`, `${what}: "${raw}" is not a quantity (up to three decimal places).`);
   }
 }
 
@@ -149,7 +151,10 @@ export function parseQuantity(raw: string, what: string): Quantity {
 export function normaliseRate(raw: string, what: string): Money {
   const trimmed = raw.trim();
   if (!/^\d+(\.\d{1,4})?$/.test(trimmed)) {
-    throw new Error(`${what}: "${raw}" is not a rate (a non-negative amount, up to four decimals).`);
+    throw refuse(
+      `${what}: "${raw}" is not a rate (a non-negative amount, up to four decimals).`,
+      `${what}: "${raw}" is not a rate (a non-negative amount, up to four decimals).`,
+    );
   }
   const [whole, frac = ''] = trimmed.split('.');
   const tenThousandths = BigInt(whole!) * 10_000n + BigInt(frac.padEnd(4, '0'));
@@ -351,7 +356,7 @@ async function buildBranchLine(
   existing: readonly TradeOrderLineRow[],
 ): Promise<{ id: string }> {
   const item = await itemsRepo.getItemById(tx, orgId, draft.itemId);
-  if (!item) throw new Error('that item does not exist.');
+  if (!item) throw gone('that item does not exist.', 'item');
   if (item.status !== 'active') {
     throw refuse(`${item.name} is ${item.status}, not active.`, notActiveItemSentence(item.status, 'ordered'));
   }
@@ -361,23 +366,31 @@ async function buildBranchLine(
   const offered = await lowStockRepo.offeringCost(tx, orgId, order.storeId, item.id);
   const catalogue = await commissaryRepo.orderableCatalogue(tx, orgId, order.storeId, order.requestedByStoreId);
   if (offered === null && !catalogue.some((c) => c.commissaryItemId === item.id)) {
-    throw new Error(`${item.name} is not on the commissary's catalogue — it offers nothing by that name.`);
+    throw refuse(
+      `${item.name} is not on the commissary's catalogue — it offers nothing by that name.`,
+      `${item.name} is not on the commissary's catalogue — it offers nothing by that name.`,
+    );
   }
 
   // One live line per item — the partial unique index refuses it too; this names the item.
   if (existing.some((l) => l.itemId === item.id && l.approval !== 'rejected')) {
-    throw new Error(`${item.name} is already on this order — change its quantity instead.`);
+    throw refuse(
+      `${item.name} is already on this order — change its quantity instead.`,
+      `${item.name} is already on this order — change its quantity instead.`,
+    );
   }
 
   const qty = parseQuantity(draft.quantity, item.name);
-  if (!isPositiveQuantity(qty)) throw new Error(`${item.name}: a quantity must be more than zero.`);
+  if (!isPositiveQuantity(qty)) throw refuse(`${item.name}: a quantity must be more than zero.`, `${item.name}: a quantity must be more than zero.`);
 
   const resolved = await resolveBranchRate(tx, orgId, order.storeId, item.id);
   if (!resolved) {
     // ⛔ Never a silent zero — T-171 §5. A ₱0 line becomes a ₱0 order becomes a ₱0 transfer.
-    throw new Error(
+    throw refuse(
       `${item.name} cannot be priced: it has no branch-price rule and the commissary set no manual ` +
-        'cost for it. Ask the commissary to set its price on the catalogue.',
+          'cost for it. Ask the commissary to set its price on the catalogue.',
+      `${item.name} cannot be priced: it has no branch-price rule and the commissary set no manual ` +
+          'cost for it. Ask the commissary to set its price on the catalogue.',
     );
   }
   const rate = resolved.rate; // never <= 0: `resolveBranchRate` treats a ₱0.00 price as unpriced (DEF-897)
@@ -433,37 +446,46 @@ export async function saveBranchOrderDraft(
     assertFieldRules(COMMISSARY_ORDER_NEW_RULES, { orderDate: input.orderDate });
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.orderDate)) {
-      throw new Error('saveBranchOrderDraft: the order date must be YYYY-MM-DD.');
+      throw refuse('saveBranchOrderDraft: the order date must be YYYY-MM-DD.', 'The order date must be YYYY-MM-DD.');
     }
     if (input.commissaryStoreId === input.branchStoreId) {
-      throw new Error('saveBranchOrderDraft: a store cannot order from itself.');
+      throw refuse('saveBranchOrderDraft: a store cannot order from itself.', 'A store cannot order from itself.');
     }
     const linked = await commissaryRepo.activeLinkExists(trx, actor.orgId, input.commissaryStoreId, input.branchStoreId);
     if (!linked) {
-      throw new Error(
+      throw refuse(
         'saveBranchOrderDraft: this branch is not linked to that commissary. Link them under ' +
-          'Inventory › Commissary catalogue first.',
+            'Inventory › Commissary catalogue first.',
+        'This branch is not linked to that commissary. Link them under ' +
+            'Inventory › Commissary catalogue first.',
       );
     }
     const customer = await commissaryRepo.internalCustomerFor(trx, actor.orgId, input.branchStoreId);
     if (!customer) {
-      throw new Error(
+      throw refuse(
         'saveBranchOrderDraft: this branch has no internal customer record, so an order cannot name ' +
-          'it as the receiving party. Re-save the commissary link — it creates one.',
+            'it as the receiving party. Re-save the commissary link — it creates one.',
+        'This branch has no internal customer record, so an order cannot name ' +
+            'it as the receiving party. Re-save the commissary link — it creates one.',
       );
     }
     if (customer.status !== 'active') {
-      throw new Error(`saveBranchOrderDraft: the branch's customer record (${customer.name}) is ${customer.status}.`);
+      throw refuse(
+        `saveBranchOrderDraft: the branch's customer record (${customer.name}) is ${customer.status}.`,
+        `The branch's customer record (${customer.name}) is ${customer.status}.`,
+      );
     }
     if (input.lines.length === 0) {
-      throw new Error('saveBranchOrderDraft: an order needs at least one line.');
+      throw refuse('saveBranchOrderDraft: an order needs at least one line.', 'An order needs at least one line.');
     }
 
     const open = await lowStockRepo.openOrderFor(trx, actor.orgId, input.branchStoreId, input.commissaryStoreId);
     if (open) {
-      throw new Error(
+      throw refuse(
         `saveBranchOrderDraft: this branch already has an open order with that commissary (${open.status}). ` +
-          'One at a time — add to it, or wait until it is received.',
+            'One at a time — add to it, or wait until it is received.',
+        `This branch already has an open order with that commissary (${open.status}). ` +
+            'One at a time — add to it, or wait until it is received.',
       );
     }
 
@@ -501,7 +523,10 @@ export async function addBranchOrderLine(
     assertFieldRules(COMMISSARY_ORDER_LINE_RULES, { itemId: input.itemId, quantity: input.quantity });
     const stage = branchOrderStage(order);
     if (stage !== 'draft') {
-      throw new Error(`addBranchOrderLine: the order is ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()} — only a draft takes new lines.`);
+      throw refuse(
+        `addBranchOrderLine: the order is ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()} — only a draft takes new lines.`,
+        `The order is ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()} — only a draft takes new lines.`,
+      );
     }
     const existing = await tradeRepo.linesFor(trx, actor.orgId, order.id);
     const { id } = await buildBranchLine(trx, actor.orgId, order, input, existing);
@@ -523,13 +548,19 @@ export async function updateBranchOrderLine(
     assertFieldRules(COMMISSARY_LINE_EDIT_RULES, { quantity: input.quantity });
     const stage = branchOrderStage(order);
     if (stage !== 'draft') {
-      throw new Error(`updateBranchOrderLine: the order is ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()} — the ask is frozen after submit.`);
+      throw refuse(
+        `updateBranchOrderLine: the order is ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()} — the ask is frozen after submit.`,
+        `The order is ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()} — the ask is frozen after submit.`,
+      );
     }
     const line = await tradeRepo.getLineById(trx, actor.orgId, input.lineId);
-    if (!line || line.orderId !== order.id) throw new Error('updateBranchOrderLine: that line is not on this order.');
+    if (!line || line.orderId !== order.id) throw refuse('updateBranchOrderLine: that line is not on this order.', 'That line is not on this order.');
 
     const qty = parseQuantity(input.quantity, 'quantity');
-    if (!isPositiveQuantity(qty)) throw new Error('updateBranchOrderLine: a quantity must be more than zero — remove the line instead.');
+    if (!isPositiveQuantity(qty)) throw refuse(
+      'updateBranchOrderLine: a quantity must be more than zero — remove the line instead.',
+      'A quantity must be more than zero — remove the line instead.',
+    );
     const rate = requirePositiveRate(
       money(line.rate), (await itemsRepo.getItemById(trx, actor.orgId, line.itemId))?.name ?? 'this item', 'updateBranchOrderLine',
     );
@@ -555,10 +586,13 @@ export async function removeBranchOrderLine(
     await authorize(trx, actor, 'place_branch_order', { storeId: order.requestedByStoreId });
     const stage = branchOrderStage(order);
     if (stage !== 'draft') {
-      throw new Error(`removeBranchOrderLine: the order is ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()} — lines cannot be removed after submit.`);
+      throw refuse(
+        `removeBranchOrderLine: the order is ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()} — lines cannot be removed after submit.`,
+        `The order is ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()} — lines cannot be removed after submit.`,
+      );
     }
     const line = await tradeRepo.getLineById(trx, actor.orgId, input.lineId);
-    if (!line || line.orderId !== order.id) throw new Error('removeBranchOrderLine: that line is not on this order.');
+    if (!line || line.orderId !== order.id) throw refuse('removeBranchOrderLine: that line is not on this order.', 'That line is not on this order.');
     await tradeRepo.deleteLine(trx, actor.orgId, line.id);
     await lowStockRepo.refreshOrderTotal(trx, order.id);
   };
@@ -577,11 +611,14 @@ export async function submitOrder(tx: Tx, actor: Actor, input: { orderId: string
     await authorize(trx, actor, 'place_branch_order', { storeId: order.requestedByStoreId });
     const stage = branchOrderStage(order);
     if (stage !== 'draft') {
-      throw new Error(`submitOrder: the order is already ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()}.`);
+      throw refuse(
+        `submitOrder: the order is already ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()}.`,
+        `The order is already ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()}.`,
+      );
     }
 
     const lines = await tradeRepo.linesFor(trx, actor.orgId, order.id);
-    if (lines.length === 0) throw new Error('submitOrder: an order with no lines asks for nothing.');
+    if (lines.length === 0) throw refuse('submitOrder: an order with no lines asks for nothing.', 'An order with no lines asks for nothing.');
 
     const maps = await commissaryRepo.mapItems(
       trx, order.storeId, order.requestedByStoreId, lines.map((l) => l.itemId),
@@ -610,8 +647,9 @@ export async function submitOrder(tx: Tx, actor: Actor, input: { orderId: string
       });
     }
     if (unresolved.length > 0) {
-      throw new Error(
+      throw refuse(
         `submitOrder: cannot submit — fix these under Inventory › Commissary catalogue first: ${unresolved.join('; ')}.`,
+        `Cannot submit — fix these under Inventory › Commissary catalogue first: ${unresolved.join('; ')}.`,
       );
     }
 
@@ -639,15 +677,21 @@ export async function decideProposedLine(
     // (`markReady` refuses pending lines; `proposeLine` is refused at ready), so this refuses too.
     refuseIfReady(stage, order, 'decideProposedLine');
     if (stage !== 'accepted') {
-      throw new Error(`decideProposedLine: the order is ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()} — there is nothing to decide.`);
+      throw refuse(
+        `decideProposedLine: the order is ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()} — there is nothing to decide.`,
+        `The order is ${BRANCH_ORDER_STAGE_LABEL[stage].toLowerCase()} — there is nothing to decide.`,
+      );
     }
     if (input.decision !== 'approved' && input.decision !== 'rejected') {
-      throw new Error('decideProposedLine: the decision is "approved" or "rejected".');
+      throw refuse('decideProposedLine: the decision is "approved" or "rejected".', 'The decision is "approved" or "rejected".');
     }
     const line = await tradeRepo.getLineById(trx, actor.orgId, input.lineId);
-    if (!line || line.orderId !== order.id) throw new Error('decideProposedLine: that line is not on this order.');
+    if (!line || line.orderId !== order.id) throw refuse('decideProposedLine: that line is not on this order.', 'That line is not on this order.');
     if (line.origin !== 'commissary_added' || line.approval !== 'pending') {
-      throw new Error('decideProposedLine: that line is not a commissary proposal awaiting a decision.');
+      throw refuse(
+        'decideProposedLine: that line is not a commissary proposal awaiting a decision.',
+        'That line is not a commissary proposal awaiting a decision.',
+      );
     }
     const item = await itemsRepo.getItemById(trx, actor.orgId, line.itemId);
     const name = item?.name ?? line.itemId;
@@ -655,13 +699,18 @@ export async function decideProposedLine(
     if (input.decision === 'approved') {
       const map = await commissaryRepo.mapItem(trx, order.storeId, order.requestedByStoreId, line.itemId);
       if (!map) {
-        throw new Error(
+        throw refuse(
           `decideProposedLine: map ${name} to one of this branch's items (or mark it ledger-only) under ` +
-            'Inventory › Commissary catalogue before approving it.',
+              'Inventory › Commissary catalogue before approving it.',
+          `Map ${name} to one of this branch's items (or mark it ledger-only) under ` +
+              'Inventory › Commissary catalogue before approving it.',
         );
       }
       if (!map.isLedgerOnly && !map.expenseCategoryId) {
-        throw new Error(`decideProposedLine: ${name}'s map has no expense category — set one before approving it.`);
+        throw refuse(
+          `decideProposedLine: ${name}'s map has no expense category — set one before approving it.`,
+          `${name}'s map has no expense category — set one before approving it.`,
+        );
       }
       await tradeRepo.updateLine(trx, actor.orgId, line.id, {
         approval: 'approved',
