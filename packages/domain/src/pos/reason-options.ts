@@ -102,6 +102,11 @@ export async function createReasonOption(tx: Tx, actor: Actor, input: { kind: un
 export async function updateReasonOption(tx: Tx, actor: Actor, input: { id: unknown; label?: unknown; sortOrder?: unknown; active?: unknown }): Promise<{ outcome: 'changed' | 'unchanged'; id: string }> {
   await authorize(tx, actor, CAPABILITY, {});
   const id = uuidInput(input.id, 'That reason');
+  if (input.active === false) {
+    // Lock the whole kind first, so two admins can't deadlock (each switching off a different row of the same list).
+    const peek = await reasonOptionsRepo.getById(tx, actor.orgId, id);
+    if (peek && (REASON_KEEP_ONE_KINDS as readonly string[]).includes(peek.kind)) await reasonOptionsRepo.lockKind(tx, actor.orgId, peek.kind);
+  }
   const before = await reasonOptionsRepo.getById(tx, actor.orgId, id, true);
   if (!before) throw gone(`reason options: ${id} not in org`, 'reason');
   const clean = cleanFields(input.label === undefined ? before.label : input.label, input.sortOrder === undefined ? before.sortOrder : input.sortOrder);
@@ -109,7 +114,6 @@ export async function updateReasonOption(tx: Tx, actor: Actor, input: { id: unkn
   const active = input.active === undefined ? before.active : input.active;
   if (clean.label === before.label && clean.sortOrder === before.sortOrder && active === before.active) return { outcome: 'unchanged', id };
   if (before.active && !active && (REASON_KEEP_ONE_KINDS as readonly string[]).includes(before.kind)) {
-    await reasonOptionsRepo.lockKind(tx, actor.orgId, before.kind); // race: two admins switching off the last two reasons at once would both pass the count
     if ((await reasonOptionsRepo.countActiveOfKind(tx, actor.orgId, before.kind)) <= 1) {
       throw refuse(`reason options: ${before.kind} would have no active reason`, REASON_KEEP_ONE);
     }

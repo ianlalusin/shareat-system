@@ -29,6 +29,7 @@ export const LOBBY_REFUSAL_CODES = [
   'LOBBY_CLAIM_NEEDS_CARD',
   'LOBBY_CLAIM_DUPLICATE',
   'LOBBY_CLAIM_DINER_TAKEN',
+  'LOBBY_CLAIM_DINER_RANGE',
 ] as const;
 export type LobbyRefusalCode = (typeof LOBBY_REFUSAL_CODES)[number];
 
@@ -70,6 +71,7 @@ const SENTENCES: Record<LobbyRefusalCode, string> = {
   LOBBY_CLAIM_NEEDS_CARD: 'Please check the card first, then tick that you have seen it.',
   LOBBY_CLAIM_DUPLICATE: 'That ID has already been entered for your table.',
   LOBBY_CLAIM_DINER_TAKEN: 'This senior / PWD diner is already linked to another claim on this table.',
+  LOBBY_CLAIM_DINER_RANGE: 'Choose a diner who is seated at this table.', // the real refusal is lobbyDinerRangeRefusal, which names the table's diner count
 };
 
 /** `detail` goes to the log message only (never to the diner). It must carry no name, phone or ID number. */
@@ -77,6 +79,13 @@ export function lobbyRefusal(code: LobbyRefusalCode, detail?: string): LobbyRefu
   const sentence = SENTENCES[code];
   const r = refuse(detail ? `${code}: ${detail}` : code, sentence);
   return new LobbyRefusal(code, r.message, r.userMessage);
+}
+
+/** W-08: a claim for a diner number above the heads seated at the table. The sentence carries the table's real diner count (a number only: no name, ID or UUID). */
+export function lobbyDinerRangeRefusal(heads: number): LobbyRefusal {
+  const n = Math.trunc(heads);
+  const r = refuse(`LOBBY_CLAIM_DINER_RANGE: diner above ${n} heads`, `This table has ${n} diners. Choose a diner from 1 to ${n}.`);
+  return new LobbyRefusal('LOBBY_CLAIM_DINER_RANGE', r.message, r.userMessage);
 }
 
 /** Why the lobby line is closed, as the reason text. Kept here, not in checkin.ts: t455 requires every checkin.ts export to take `tx`. */

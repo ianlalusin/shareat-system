@@ -265,6 +265,8 @@ Write down the id and the code. The code is what goes in the QR link (`?s=<code>
 asql "insert into lobby_stores (org_id, store_id, enabled) values ('<org id>', '<store id>', true)"
 ```
 
+Or, from 2026-12 on: ERP > Settings > Customer app > Lobby check-in (T-741), which creates the row.
+
 The lobby only accepts diners while the POS has been seen in the last 5 minutes. The POS tablet sets that by itself.
 
 ## Step 10 - the first real check

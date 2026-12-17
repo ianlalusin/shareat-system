@@ -78,8 +78,19 @@ export function lobbyReadAllowed(req: Request): boolean {
   return limiter.hit(createHmac('sha256', processKey).update(addressBucket(ip)).digest('hex'));
 }
 
-/** Tests only: a fresh table and a fresh key. */
+/**
+ * W-15 / C1: the limit for the cookie-owned routes, keyed by the diner's device (`dev:` + the keyed device hash, never the cookie or an address). A SEPARATE table from the
+ * address limiter above, so the two never share counts. Call only after the cookie is read and the store code is present.
+ */
+let deviceLimiter = createFixedWindowLimiter({ limit: LOBBY_READ_LIMIT, windowMs: LOBBY_READ_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
+
+export function lobbyDeviceAllowed(deviceHash: string): boolean {
+  return deviceLimiter.hit(`dev:${deviceHash}`);
+}
+
+/** Tests only: a fresh table and a fresh key, for both limiters. */
 export function resetLobbyReadLimiterForTests(): void {
   processKey = randomBytes(32);
   limiter = createFixedWindowLimiter({ limit: LOBBY_READ_LIMIT, windowMs: LOBBY_READ_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
+  deviceLimiter = createFixedWindowLimiter({ limit: LOBBY_READ_LIMIT, windowMs: LOBBY_READ_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
 }

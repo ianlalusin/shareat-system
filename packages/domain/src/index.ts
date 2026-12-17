@@ -194,6 +194,8 @@ export * from './vouchers';
 export * from './loyalty';
 export * from './lobby/birthday';
 export * from './lobby/claims';
+// T-741 S1 - the ERP door for the store's lobby check-in record.
+export * from './lobby/settings';
 export { LobbyRefusal, LOBBY_REFUSAL_CODES, lobbyClosedCode } from './lobby/refusal';
 export type { LobbyRefusalCode } from './lobby/refusal';
 // T-398 S6 - the franchisor view of a franchisee: sales per day, stock on hand, and the franchisee-side access log. Callers arrive with the S6d screens.

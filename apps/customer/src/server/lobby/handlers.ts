@@ -18,7 +18,7 @@ import {
 import { newCookieValue, readCookie, setCookieHeader } from './cookie';
 import { BodyTooLarge, fail, json, MAX_BODY_BYTES, readJsonObject, SENTENCES } from './http';
 import { logFault, logMissingIp, logReply } from './log';
-import { lobbyReadAllowed } from './rate-limit';
+import { lobbyDeviceAllowed, lobbyReadAllowed } from './rate-limit';
 import { COOKIE_NEEDED_SENTENCE, COOKIE_NEEDED_STATUS, LOBBY_COOKIE_NEEDED, refusalReply } from './refusals';
 import { clientIp, hmacHex, isUuid, readConfig, type LobbyConfig } from './secrets';
 
@@ -114,12 +114,18 @@ export async function handleCheckIn(req: Request): Promise<Response> {
   });
 }
 
-/** The cookie owner's key at one store, or the reply that stops the request. */
+/**
+ * The cookie owner's key at one store, or the reply that stops the request. W-15 / C1: the cookie-owned routes are limited PER DEVICE (60 a minute), counted only
+ * here, after a well-formed cookie and a store code are in hand, so an anonymous request never consumes a bucket. They are NOT limited per IP: diners on one store
+ * Wi-Fi or carrier NAT share an address and the wait screen polls every 10 s.
+ */
 async function ownerKey(cfg: LobbyConfig, req: Request, storeCode: string | null): Promise<{ deviceHash: string } | { stop: Response }> {
   const cookie = readCookie(req);
   if (!cookie) return { stop: fail(401, SENTENCES.notFound) };
   if (!storeCode) return { stop: fail(404, SENTENCES.notFound) };
-  return { deviceHash: hmacHex(cfg.secret, cookie) };
+  const deviceHash = hmacHex(cfg.secret, cookie);
+  if (!lobbyDeviceAllowed(deviceHash)) return { stop: fail(429, SENTENCES.counter) };
+  return { deviceHash };
 }
 
 export async function handleMe(req: Request): Promise<Response> {

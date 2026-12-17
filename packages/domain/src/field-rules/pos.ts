@@ -1,4 +1,5 @@
 /** T-524 field rules for the POS v2 floor and till (docs/tasks/524-pos-v2-domain.md). One set per input; the reasons are 3 to 200 characters (R5, R8). */
+import { PARTY_SIZE_MAX } from '../pos/rules-leaf';
 import { defineFieldRules } from './check';
 
 export const POS_REASON_RULES = defineFieldRules('pos.reason', {
@@ -46,6 +47,19 @@ export const POS_LOBBY_WALKIN_RULES = defineFieldRules('pos.lobbyWalkIn', {
 /** T-644 S2: the stand label recorded on a seated lobby entry (the diner's phone shows it): a stand number, so a short text. */
 export const POS_LOBBY_SEAT_RULES = defineFieldRules('pos.lobbySeat', {
   standLabel: { label: 'The stand', kind: 'text', max: 20, requires: 'Choose a stand (up to 20 characters).' },
+});
+
+/** W-08: the diner number a cashier picks for an approved senior or PWD claim: a whole number from 1 to the heads limit. The table's own head count is the tighter ceiling, held by the screen and the claim check. */
+export const POS_CLAIM_DINER_RULES = defineFieldRules('pos.claimDiner', {
+  dinerNo: {
+    label: 'The diner number',
+    kind: 'number',
+    integer: true,
+    min: 1,
+    max: PARTY_SIZE_MAX,
+    requires: 'Enter the diner number as a whole number.',
+    rangeSays: `The diner number must be a whole number from 1 to ${PARTY_SIZE_MAX}.`,
+  },
 });
 
 /** T-655: a table's optional name as typed in the Tables section (the `pos_stands_name_check` CHECK: 1-20 characters when set; blank clears it). */

@@ -170,3 +170,8 @@ export const SETTINGS_REASON_RULES = defineFieldRules('settings.reasonOption', {
   label: { label: 'The reason', kind: 'text', plainText: true, max: 80, requires: 'A reason needs words, up to 80 characters.' },
   sortOrder: { label: 'The order', kind: 'number', integer: true, min: 0, max: 999, requires: 'Order must be a whole number from 0 to 999.' },
 });
+
+/** /settings/customer-app, the lobby check-in record (T-741 S1): the most parties that may wait at once (the DB check is 1..500). */
+export const SETTINGS_LOBBY_RULES = defineFieldRules('settings.setLobbySettings', {
+  maxLiveEntries: { label: 'Most waiting parties', kind: 'number', integer: true, min: 1, max: 500, requires: 'Most waiting parties must be a whole number from 1 to 500.' },
+});

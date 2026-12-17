@@ -4,6 +4,7 @@
  * arrives in an argument. docs/tasks/644-lobby-in-erp-pos.md, S4. Ported as REQUIREMENTS from apps/pos (lobbyClaims.ts); the state rules live in `packages/domain/src/lobby/claims.ts`.
  * ⛔ A claim's name and ID number exist only in `OpenedClaimView`, the answer of the one "open" call, which the dialog keeps in its own memory. No list view, summary or log carries them.
  */
+import { PARTY_SIZE_MAX } from '@shareat/domain/pos/rules-leaf';
 import { standLabelFromShort } from '@shareat/domain/pos/stand-label';
 import { createPollGuard, type LobbyResult } from './logic';
 
@@ -19,8 +20,8 @@ export const CLAIMS_NOT_LOADED = 'Discount claims could not be loaded. They will
 export const CLAIM_CLOSED_NOW = 'That discount claim can no longer be changed.';
 export const CLAIM_UNSURE = 'No answer came back. Check the claim before trying again.';
 
-/** The largest diner number: a party is at most 30 (LOBBY_PARTY_MAX in the domain), so `${sessionId}:${n}` stays far under the 80-character reference cap. */
-export const DINER_NO_MAX = 30;
+/** The largest diner number. It follows the heads/payment limit (PARTY_SIZE_MAX), NOT the 1..30 walk-in waitlist limit (LOBBY_PARTY_MAX): a seated table can hold more than 30 heads. `${sessionId}:${n}` stays far under the 80-character reference cap. */
+export const DINER_NO_MAX = PARTY_SIZE_MAX;
 
 /** One pending claim of the list, JSON-safe. The ID is masked (`****1187`); there is no name and no full number. */
 export interface ClaimView {
@@ -46,6 +47,8 @@ export interface OpenedClaimView {
   code: string;
   standLabel: string | null;
   partySize: number;
+  /** W-08: heads on the seated table's POS session; null when not known yet (the picker falls back to `partySize`). */
+  seatedHeads: number | null;
   /** The POS session the party was seated on, or null when the party is not seated yet (approve is blocked until it is). */
   sessionRef: string | null;
 }
@@ -81,6 +84,15 @@ export function claimLine(c: Pick<ClaimView, 'code' | 'standLabel' | 'kind' | 'i
 }
 
 /** Why Approve is not allowed yet, in plain words, or null when it is. The tick always starts OFF: the cashier sees the card every time. */
+/** W-08: how many diners the picker offers: the seated table's heads when known, else the lobby party size; always 1..DINER_NO_MAX. */
+export function dinerCount(i: { seatedHeads: number | null; partySize: number }): number {
+  const n = i.seatedHeads !== null && i.seatedHeads >= 1 ? i.seatedHeads : i.partySize;
+  return Math.min(Math.max(1, Math.trunc(n) || 1), DINER_NO_MAX);
+}
+
+/** W-08: up to this many diners the picker shows one button each; above it, a number box with Less / More. */
+export const DINER_BUTTONS_MAX = 30;
+
 export function claimApproveBlock(i: { sessionRef: string | null; dinerNo: number | null; cardSeen: boolean }): string | null {
   if (i.sessionRef === null || i.sessionRef.trim() === '') return 'Seat the party first, then approve the claim.';
   if (i.dinerNo === null) return 'Choose which diner this card is for.';
