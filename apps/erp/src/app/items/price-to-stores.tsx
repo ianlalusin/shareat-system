@@ -77,3 +77,17 @@ export function PriceToStoresText({ view }: { view: PriceToStores }) {
     </span>
   );
 }
+
+/**
+ * T-701 S2. The read-only line the item page keeps now that the price is edited in ONE place (the Branch tab of /prices):
+ * "Branch price ₱245.00 (cost + 10%)". Never ₱0: no price says "Branch price needs a cost".
+ */
+export function branchPriceLine(v: PriceToStores): string {
+  if (v.price === null) return 'Branch price needs a cost';
+  const price = peso(v.price);
+  const rule = v.rule;
+  if (v.from === 'manual_cost' || !rule) return `Branch price ${price} (manual cost)`;
+  if (rule.pricingMode === 'fixed') return `Branch price ${price} (fixed)`;
+  if (rule.pricingMode === 'fixed_markup') return `Branch price ${price} (cost + ${peso(rule.fixedMarkupAmount ?? '0')})`;
+  return `Branch price ${price} (cost + ${plain(rule.markupPercent ?? '0')}%)`;
+}

@@ -32,6 +32,7 @@ import { dayName, time12, windowText } from '../menu/daypart-text';
 import { NAV_LINK } from '@/components/action-link';
 import { marginOf } from './margin';
 import { PRICE_TABS, pickPriceTab, type PriceTabKey } from './tabs';
+import { BranchTab, loadBranchLines, type BranchLine } from './BranchTab';
 import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';
 import { copyChoicesFor } from '../copy-from-store/lib';
 
@@ -117,13 +118,19 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
     const allowedTabs: PriceTabKey[] = [];
     for (const t of PRICE_TABS) {
       let ok = false;
-      for (const s of stores) if (!ok && (await can(tx, actor, t.capability, { storeId: s.id }))) ok = true;
+      if (t.scope === 'org') ok = await can(tx, actor, t.capability, {});
+      else for (const s of stores) if (!ok && (await can(tx, actor, t.capability, { storeId: s.id }))) ok = true;
       if (ok) allowedTabs.push(t.key);
     }
     // A store outside the person's scope is never drawn: an unknown or foreign ?store= falls back to their first store.
+    // T-701 S2: the Branch tab is org-wide (no store); it reads its own rows and never the Menu tab's.
+    if (pickPriceTab(sp.tab, allowedTabs) === 'branch') {
+      const b = await loadBranchLines(tx, actor);
+      return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), canPrice: false, canPair: false, canHours: false, copyStores: null, branch: b };
+    }
     const viewing = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
     const store = stores.find((s) => s.id === viewing) ?? null;
-    if (!store) return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), canPrice: false, canPair: false, canHours: false, copyStores: null };
+    if (!store) return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), canPrice: false, canPair: false, canHours: false, copyStores: null, branch: null as { lines: BranchLine[]; mayEdit: boolean } | null };
     const data = await loadPricesPage(tx, actor.orgId, store.id);
     const canPrice = await mayPrice(tx, actor, store.id);
     // T-701 S1: the cost of one sale of each variant (from costBasisFor), for the Cost and Margin columns.
@@ -133,9 +140,9 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
     const canHours = await can(tx, actor, 'manage_store_settings', { storeId: store.id });
     // T-611 S1: the copy button, for an administrator who can price this store (presentation only; the domain and a PIN gate the write).
     const copyStores = canPrice ? await copyChoicesFor(tx, actor, store.id) : null;
-    return { allowedTabs, stores, store, data, costs, canPrice, canPair, canHours, copyStores };
+    return { allowedTabs, stores, store, data, costs, canPrice, canPair, canHours, copyStores, branch: null as { lines: BranchLine[]; mayEdit: boolean } | null };
   });
-  const { allowedTabs, store, data, costs, canPrice, canPair, canHours, copyStores } = loaded;
+  const { allowedTabs, store, data, costs, canPrice, canPair, canHours, copyStores, branch } = loaded;
   const tab = pickPriceTab(sp.tab, allowedTabs);
   const q = readQ(sp.q); // T-645
 
@@ -163,6 +170,8 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
 
       {!tab ? (
         <p className="text-sm text-muted">You do not hold the right to change prices at any store, so there is no price list for you here.</p>
+      ) : tab === 'branch' && branch ? (
+        <BranchTab lines={branch.lines} mayEdit={branch.mayEdit} q={q} />
       ) : !store || !data ? (
         <p className="text-sm text-muted">You are not assigned to any store, so there are no prices for you to see here.</p>
       ) : (

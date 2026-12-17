@@ -145,7 +145,7 @@ const text = (h: string) => h.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
 const priceBlock = (html: string) => html.slice(html.indexOf('id="price-to-stores"'), html.indexOf('id="price-to-stores"') + 5000);
 
 describe('T-638 the item page, Wholesale row', () => {
-  it('a wholesale item shows the price now with how it was worked out, and an Edit button for an admin only. MUTANTS: block dropped; basis ignored; edit not gated; edit gate back to manage_items', async () => {
+  it('a wholesale item shows the price now with how it was worked out, and, for an admin only, a link to the Branch tab (T-701 S2). MUTANTS: block dropped; basis ignored; edit not gated; edit gate back to manage_items', async () => {
     const f = await fixture('page');
     const id = await insertItem(f, 'Pork belly', true);
     await deliver(f, id, '200.00', '2026-11-01');
@@ -155,10 +155,13 @@ describe('T-638 the item page, Wholesale row', () => {
     const block = priceBlock(html);
     expect(block).toContain('Price to stores (wholesale)');
     expect(block).toContain('₱245.00 = last delivery ₱213.04 + 15%');
-    expect(block).toMatch(/aria-label="Edit Pork belly price to stores"/);
+    // T-701 S2: the edit moved to the Branch tab of /prices; the item page keeps a read-only line and a link.
+    expect(text(block)).toContain('Branch price ₱245.00 (cost + 15%)');
+    expect(block).toContain('/prices?tab=branch');
+    expect(block).not.toMatch(/aria-label="Edit Pork belly price to stores"/);
     expect(block).toContain('Diner (retail) prices are set under Menu');
-    expect(html).toContain('name="pricingMode"');
-    expect(html).toContain('name="markupPercent"');
+    expect(html).not.toContain('name="pricingMode"');
+    expect(html).not.toContain('name="markupPercent"');
     expect(block).toContain("Franchise prices (e.g. Padre Garcia) come from their own price list under Customers → Price lists and don't follow this price.");
     // A manager still SEES the price, but gets no form and is told who can change it.
     const mgr = await detailHtml(f.manager, id);

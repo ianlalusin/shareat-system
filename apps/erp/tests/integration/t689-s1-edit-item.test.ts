@@ -124,15 +124,15 @@ describe('T1 - one Edit button per record, drawn from what this person may chang
       const id = await insertItem(f, 'Pork belly', 'PBEL-001', { wholesale: true });
       await addAlias(f, id, 'liempo');
       const html = await pageAs(f.superAdmin, id);
-      // The item record has ONE Edit button; the price to stores keeps its own (a different capability, spec section 3).
-      expect(editButtons(html), 'the item Edit button, and the separate price control').toEqual(['Edit Pork belly', 'Edit Pork belly price to stores']);
+      // The item record has ONE Edit button; the price to stores moved to the Branch tab of /prices (T-701 S2), leaving a read-only line.
+      expect(editButtons(html), 'only the item Edit button').toEqual(['Edit Pork belly']);
       const n = names(html);
       for (const want of ['isPurchasable', 'sellableRetail', 'sellableWholesale', 'name', 'code', 'aliasSent', 'aliasDraft', 'expenseCategoryId', 'expenseSubcategoryId', 'parentId', 'baseUnit']) {
         expect(n.has(want), `the form carries ${want}`).toBe(true);
       }
       expect(n.has('aliasId'), 'no per-name Remove form').toBe(false);
       expect(html).not.toMatch(/>Remove</);
-      expect(html, 'the price control stays its own').toMatch(/name="pricingMode"/);
+      expect(html, 'the price is read-only here').not.toMatch(/name="pricingMode"/);
       expect(html, 'the store row stays its own').toContain('Set for this store');
       expect(html, 'Retire stays its own section').toContain('id="retire"');
       // The two cards only read: nothing editable sits in them.

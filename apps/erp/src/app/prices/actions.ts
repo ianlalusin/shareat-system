@@ -1,7 +1,7 @@
 'use server';
 
 /**
- * Server actions for /prices, Menu tab (T-401 S4). docs/tasks/401-erp-menu-catalog-master.md section 5, R5, R15.
+ * Server actions for /prices, Menu tab (T-401 S4) and Branch tab (T-701 S2: setBranchPriceAction at the end). docs/tasks/401-erp-menu-catalog-master.md section 5, R5, R15.
  *
  * A price is never typed into a URL (T-380): the store rides as the nav value, nothing else. The gate (`set_menu_price`, scoped
  * to the store) lives INSIDE the domain function. Money, percent and quantity stay TEXT all the way to the domain.
@@ -15,12 +15,13 @@ import {
   assertVariantHasKitchenToSwitchOn,
   cancelScheduledOffer,
   cancelScheduledOptionOffer,
+  setItemPricing,
   setMenuOffer,
   setOptionOffer,
   withdrawMenuOffer,
 } from '@shareat/domain';
-import { authorize, can } from '@shareat/auth';
-import { MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES } from '@shareat/domain/field-rules';
+import { AuthorizationError, authorize, can } from '@shareat/auth';
+import { ITEMS_PRICING_RULES, MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES } from '@shareat/domain/field-rules';
 import type { MenuChannel, MenuPricingMode } from '@shareat/db/schema';
 import { refuse } from '@shareat/db';
 import { requireActor } from '../../lib/session';
@@ -151,4 +152,35 @@ export async function cancelScheduledOptionPriceAction(fd: FormData): Promise<vo
     return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { error: menuErrorMessage(err) });
   }
   return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { ok: 'Scheduled price cancelled.' });
+}
+
+/**
+ * T-701 S2 - the Branch tab's one Edit per record: set the branch price rule of ONE item through the existing `setItemPricing`
+ * (manage_price_lists, admin only). It authorizes FIRST, before any figure is read or checked, so a person without the right is told
+ * "you may not", never "your amount is wrong". A figure the chosen rule does not use is not sent on. Returns to /prices?tab=branch.
+ */
+export async function setBranchPriceAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(PATH);
+  const BRANCH = { tab: 'branch' } as const;
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) => authorize(tx, actor, 'manage_price_lists', {}));
+    const itemId = requireId(fd, 'itemId', 'Choose an item.');
+    const mode = str(fd, 'pricingMode');
+    if (mode !== 'fixed' && mode !== 'fixed_markup' && mode !== 'percent_markup') throw refuse('setBranchPrice: unknown rule.', 'Choose how the price is worked out.');
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      assertFieldRules(ITEMS_PRICING_RULES, fd);
+      return setItemPricing(tx, actor, {
+        itemId,
+        pricingMode: mode,
+        fixedAmount: mode === 'fixed' ? str(fd, 'fixedAmount') : null,
+        fixedMarkupAmount: mode === 'fixed_markup' ? str(fd, 'fixedMarkupAmount') : null,
+        markupPercent: mode === 'percent_markup' ? str(fd, 'markupPercent') : null,
+        marginAlertThresholdPct: str(fd, 'marginAlertThresholdPct') || null,
+      });
+    });
+  } catch (err) {
+    if (err instanceof AuthorizationError) return await redirectWithFlash(PATH, BRANCH, { error: 'Only an admin can set the price to stores.' });
+    return await redirectWithFlash(PATH, BRANCH, { error: menuErrorMessage(err) });
+  }
+  return await redirectWithFlash(PATH, BRANCH, { ok: 'Saved. Commissary orders to your stores now use this price.' });
 }
