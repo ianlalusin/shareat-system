@@ -263,13 +263,14 @@ export default async function ChannelSettlementsPage({
                       <Td className="font-medium">{c.name}</Td>
                       <Td>{c.storeCode}</Td>
                       <Td>
-                        <div className="text-muted">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="text-muted">
                           {c.destinationAccountName ?? 'no payout account'}
                           {currentRetired && ' (retired)'}
                           {!c.isActive && ' · retired'}
-                        </div>
+                        </span>
                         {c.destinationMoneyAccountId && canSetChannelPayoutAt(c.storeId) && (
-                          <div className="mt-2">
+                          <div>
                             {storeAccounts.length === 0 ? (
                               // T-350 S2 (F6) — nothing to pick, so no picker is offered as if
                               // choosable. Same sentinel idiom as the unwired panel's own gaps.
@@ -307,6 +308,7 @@ export default async function ChannelSettlementsPage({
                             )}
                           </div>
                         )}
+                        </div>
                       </Td>
                       <NumTd
                         className={`font-mono ${
