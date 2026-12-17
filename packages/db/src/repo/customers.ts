@@ -384,7 +384,7 @@ export interface PriceListItemRow {
 
 export async function insertPriceList(
   tx: Tx,
-  input: { orgId: string; name: string; description: string | null; createdBy: string; defaultMode?: PricingMode | null; defaultRate?: string | null },
+  input: { orgId: string; name: string; description: string | null; createdBy: string; defaultMode?: PricingMode | null; defaultRate?: Decimal<'14,4'> | null },
 ): Promise<{ id: string }> {
   const [row] = await tx.insert(priceLists).values(input).returning({ id: priceLists.id });
   return row!;
@@ -397,7 +397,7 @@ export async function priceListNameTaken(tx: Tx, orgId: string, name: string, ex
 }
 
 /** T-701 S3. Set (or clear, both null) a list's default rule. The caller has validated the figure. */
-export async function setPriceListDefaultRule(tx: Tx, orgId: string, id: string, rule: { mode: PricingMode; rate: string } | null): Promise<void> {
+export async function setPriceListDefaultRule(tx: Tx, orgId: string, id: string, rule: { mode: PricingMode; rate: Decimal<'14,4'> } | null): Promise<void> {
   await tx
     .update(priceLists)
     .set({ defaultMode: rule?.mode ?? null, defaultRate: rule?.rate ?? null, updatedAt: sql`now()` })

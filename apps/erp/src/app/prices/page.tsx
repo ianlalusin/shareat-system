@@ -35,7 +35,6 @@ import { NAV_LINK } from '@/components/action-link';
 import { marginOf } from './margin';
 import { PRICE_TABS, pickPriceTab, type PriceTabKey } from './tabs';
 import { BranchTab, loadBranchLines, type BranchLine } from './BranchTab';
-import { typedFor } from '@/lib/keep-typing';
 import { PRICE_SETUP_EDIT } from '../customers/typed-forms';
 import { SetupsTab, loadSetups, type SetupsData } from './SetupsTab';
 import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';

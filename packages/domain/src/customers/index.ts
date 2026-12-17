@@ -20,7 +20,7 @@ import { gone, refuse } from '../shared/refusal';
 import { parseDecimalInput, parseMoneyInput } from '../shared/money-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { CUSTOMER_ADD_RULES, CUSTOMER_RECONCILE_RULES, PRICE_LIST_ADD_RULES, PRICE_SET_RULES, PRICE_SETUP_RULES } from '../field-rules/customers';
-import { compare, isZero, money, ZERO } from '@shareat/core/money';
+import { compare, decimal, isZero, money, ZERO, type Decimal } from '@shareat/core/money';
 
 export { treatmentOf } from '@shareat/db';
 export * from './quote';
@@ -295,17 +295,17 @@ export interface DefaultRuleInput {
 }
 
 /** Judge a typed default rule; the stored figure, or a refusal in words. Negative is allowed on a markup (a discount: Ian's R4), never on a fixed price. */
-function parseDefaultRule(input: DefaultRuleInput | null | undefined, who: string): { mode: PricingMode; rate: string } {
+function parseDefaultRule(input: DefaultRuleInput | null | undefined, who: string): { mode: PricingMode; rate: Decimal<'14,4'> } {
   if (!input || (input.mode !== 'fixed' && input.mode !== 'fixed_markup' && input.mode !== 'percent_markup')) {
     throw refuse(`${who}: a price list needs a rule.`, 'Choose how the list prices an item with no row of its own: a fixed price, cost + an amount, or cost + a percent.');
   }
   const mode = input.mode;
   if (mode === 'percent_markup') {
-    return { mode, rate: parseDecimalInput(input.figure, '8,4', `${who}: the percent over the cost`, 'The percent over the cost') };
+    return { mode, rate: decimal(parseDecimalInput(input.figure, '8,4', `${who}: the percent over the cost`, 'The percent over the cost'), '14,4') };
   }
   const rate = parseMoneyInput(input.figure, `${who}: the ${mode === 'fixed' ? 'price' : 'amount over the cost'}`, mode === 'fixed' ? 'The price' : 'The amount over the cost');
   if (mode === 'fixed' && compare(rate, ZERO) < 0) throw refuse(`${who}: a fixed price cannot be negative.`, 'A fixed price cannot be negative.');
-  return { mode, rate };
+  return { mode, rate: decimal(rate, '14,4') };
 }
 
 export async function createPriceList(
