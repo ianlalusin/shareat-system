@@ -120,7 +120,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /menu/hours | apps/erp/src/app/menu/hours/page.tsx | 2026-11-15 | minor | G2 | T-589 B3c, #287 | good: Clear empty state with one obvious Add hours button. |
 | /menu/refill-rules | apps/erp/src/app/menu/refill-rules/page.tsx | 2026-12-01 | not reviewed | not captured | T-669 S2 | New page: three numbers per store and Copy from another store. |
 | /menu/items/[id] | apps/erp/src/app/menu/items/[id]/page.tsx | 2026-11-15 | fix | G2 | #278, T-589 B3c, #287, #279, T-589 B4b, #294, T-599 S5 | could improve: Long stacked page; the variant save icon is disabled with little explanation. |
-| /menu/prices | apps/erp/src/app/menu/prices/page.tsx | 2026-11-15 | minor | G2 | T-589 B3c, #287, T-589 B4b, #294 | good: Clear at both widths; each price slot and Set price button is obvious. |
+| /menu/prices | apps/erp/src/app/menu/prices/page.tsx | - | not reviewed | - | - | redirects to /prices?tab=menu (T-701 S1) |
 | /menu/requests | apps/erp/src/app/menu/requests/page.tsx | 2026-11-15 | minor | G2 | T-589 B3c, #287, T-589 B4b, #294 | good: Clean at both widths; empty states read clearly. |
 | /menu/stores/[storeId] | apps/erp/src/app/menu/stores/[storeId]/page.tsx |  | not reviewed | T-632 |  | not captured: new page, not yet seen in a browser |
 | /money-accounts | apps/erp/src/app/money-accounts/page.tsx | 2026-11-15 | fix | G4 | T-589 B3d, #289, #288 | could improve: Desktop tables are dense; phone needs chevron taps to see details. |
@@ -202,6 +202,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /wastage/[id] | apps/erp/src/app/wastage/[id]/page.tsx | 2026-11-15 | not captured | G2 | T-589 B3c, #287 | not captured: no record in the synthetic data |
 | /pos/reservations | apps/erp/src/app/pos/reservations/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /pos-reservations | apps/erp/src/app/pos-reservations/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /prices | apps/erp/src/app/prices/page.tsx | - | not reviewed | - | - | new page (T-701 S1: the Menu prices screen moved here), not reviewed |
 | /documents/templates/new | apps/erp/src/app/documents/templates/new/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /documents/templates/[id] | apps/erp/src/app/documents/templates/[id]/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /pos/lobby | apps/erp/src/app/pos/lobby/page.tsx | - | not reviewed | - | - | new page, not reviewed |

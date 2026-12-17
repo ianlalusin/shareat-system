@@ -113,7 +113,7 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
     icon: 'menu',
     links: [
       { href: '/menu', label: 'Menu' },
-      { href: '/menu/prices', label: 'Prices' },
+      { href: '/prices', label: 'Prices' },
       { href: '/admin/stores', label: 'Tables' },
       { href: '/menu/refill-rules', label: 'Refill rules' },
       { href: '/menu/requests', label: 'Requests' },

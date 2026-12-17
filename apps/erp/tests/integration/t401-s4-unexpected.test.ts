@@ -33,7 +33,7 @@ afterAll(async () => {
 });
 
 const MENU = () => import('../../src/app/menu/actions');
-const PRICES = () => import('../../src/app/menu/prices/actions');
+const PRICES = () => import('../../src/app/prices/actions');
 const REQUESTS = () => import('../../src/app/menu/requests/actions');
 
 type C = Awaited<ReturnType<typeof cast>>;

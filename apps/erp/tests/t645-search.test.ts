@@ -110,7 +110,7 @@ describe('pages keep their params while searching', () => {
 
   it.each([
     ['ap/page.tsx', ['status', 'selfVerified']],
-    ['menu/prices/page.tsx', ['store']],
+    ['prices/page.tsx', ['store']],
     ['commissary/catalogue/page.tsx', ['commissary', 'branch']],
     ['commissary/orders/page.tsx', ['store']],
     ['trade/orders/page.tsx', ['store']],
@@ -133,7 +133,7 @@ describe('pages keep their params while searching', () => {
 
   const PAGES = [
     'items/page.tsx',
-    'menu/prices/page.tsx',
+    'prices/page.tsx',
     'customers/page.tsx',
     'ap/page.tsx',
     'staff/page.tsx',

@@ -1,5 +1,5 @@
 /**
- * T-647 - /menu/prices is a table from lg up (each price is the button that opens its form), cards below lg.
+ * T-647 - /menu/prices is a table from tablet (md) up (each price is the button that opens its form), cards at phone width.
  *
  * Page-level checks read the page SOURCE (the data layer needs a database; the shape does not). Every check is a function of
  * the source; each mutant runs THE SAME function on the source with one keep removed and must get the opposite answer, so a
@@ -12,12 +12,12 @@ import { describe, expect, it } from 'vitest';
 const APP = resolve(__dirname, '..', 'src', 'app');
 // Windows checkouts are CRLF; the source regexes below are written for LF.
 const src = (rel: string) => readFileSync(resolve(APP, rel), 'utf8').replace(/\r\n/g, '\n');
-const s = src('menu/prices/page.tsx');
+const s = src('prices/page.tsx');
 
-/** The wide-screen block: from the `hidden lg:block` wrapper to the `lg:hidden` cards. */
-const tableBlock = (source: string): string => source.match(/<div className="hidden lg:block">[\s\S]*?<div className="space-y-4 lg:hidden">/)?.[0] ?? '';
-/** The card block: from the `lg:hidden` wrapper to the end of the category section. */
-const cardBlock = (source: string): string => source.match(/<div className="space-y-4 lg:hidden">[\s\S]*?<\/section>/)?.[0] ?? '';
+/** The wide-screen block: from the `hidden md:block` wrapper to the `md:hidden` cards. */
+const tableBlock = (source: string): string => source.match(/<div className="hidden md:block">[\s\S]*?<div className="space-y-4 md:hidden">/)?.[0] ?? '';
+/** The card block: from the `md:hidden` wrapper to the end of the category section. */
+const cardBlock = (source: string): string => source.match(/<div className="space-y-4 md:hidden">[\s\S]*?<\/section>/)?.[0] ?? '';
 /** The links row: the flex wrapper holding the store link, the hours link and the copy dialog. */
 const linksRow = (source: string): string => source.match(/<div className="flex[^"]*">\s*<Link href=\{`\/menu\/stores\/[\s\S]*?<CopyFromStoreDialog[^>]*\/>\s*\}?\s*<\/div>/)?.[0] ?? '';
 
@@ -115,18 +115,18 @@ const gapOk = (source: string): boolean => {
 };
 
 describe('T-647 menu prices table', () => {
-  it('a table shows only from lg up, with the three headers', () => {
+  it('a table shows only from tablet (md) up, with the three headers', () => {
     expect(tableOk(s)).toBe(true);
-    // mutant: the table loses its lg-only wrapper -> it would show on phones too
-    expect(tableOk(s.replace('<div className="hidden lg:block">', '<div className="block">'))).toBe(false);
+    // mutant: the table loses its md-only wrapper -> it would show on phones too
+    expect(tableOk(s.replace('<div className="hidden md:block">', '<div className="block">'))).toBe(false);
     // mutant: a header dropped
     expect(tableOk(s.replace('<Th>Item / variant</Th>', ''))).toBe(false);
   });
 
-  it('the card layout is hidden from lg up and still draws a Panel per channel', () => {
+  it('the card layout is hidden from tablet (md) up and still draws a Panel per channel', () => {
     expect(cardsOk(s)).toBe(true);
     // mutant: cards left visible on wide screens beside the table
-    expect(cardsOk(s.replace('space-y-4 lg:hidden', 'space-y-4'))).toBe(false);
+    expect(cardsOk(s.replace('space-y-4 md:hidden', 'space-y-4'))).toBe(false);
     // mutant: the cards draw the cell layout
     expect(cardsOk(s.replace('<Panel key={ch} label', '<Panel cell key={ch} label'))).toBe(false);
   });
@@ -214,7 +214,7 @@ describe('T-647 menu prices table', () => {
   });
 
   it('Sell online adds no server action and no schema import', () => {
-    const actions = src('menu/prices/actions.ts');
+    const actions = src('prices/actions.ts');
     expect(actionsOk(s, actions)).toBe(true);
     // mutant: a new action appears
     expect(actionsOk(s, `${actions}\nexport async function sellOnlineAction() {}`)).toBe(false);

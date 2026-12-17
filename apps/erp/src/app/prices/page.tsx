@@ -1,0 +1,847 @@
+// busiest-first: exempt (peer panels, one identical card per channel). (T-683)
+// T-701 S1: this is the Menu tab of the one Prices page (it was /menu/prices). The tab bar grows in S2 (Branch) and S3 (Price setups).
+import Link from 'next/link';
+import { viewingStoreId } from '@/lib/viewing-store';
+import type { ReactNode } from 'react';
+import { can, type Actor } from '@shareat/auth';
+import { variantCostsFor, type Tx, type VariantCost } from '@shareat/db';
+import type { LiveOfferFault } from '@shareat/domain';
+import { resolveOfferPrice } from '@shareat/domain';
+import type { OfferInForce } from '@shareat/db';
+import { formatBusinessDateTime } from '@shareat/core/datetime';
+import { requirePageAccess } from '@/lib/page-access';
+import { withFlash } from '@/lib/flash';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { Page, PageHeader } from '@/components/shell/Page';
+import { ChevronIcon } from '@/components/shell/icons';
+import { FilterRow } from '@/components/FilterRow';
+import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
+import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
+import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Tabs, Td, Th } from '@/components/ui';
+import { CheckedForm } from '@/components/forms';
+import { MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import {
+  cancelScheduledOptionPriceAction,
+  cancelScheduledPriceAction,
+  setOptionPriceAction,
+  setPriceAction,
+  withdrawPriceAction,
+} from './actions';
+import { loadPricesPage, storesInScope, withOrgPrincipal, type DaypartView, type PricesPageData, type ScheduledOffer } from '../menu/lib';
+import { dayName, time12, windowText } from '../menu/daypart-text';
+import { NAV_LINK } from '@/components/action-link';
+import { marginOf } from './margin';
+import { PRICE_TABS, pickPriceTab, type PriceTabKey } from './tabs';
+import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';
+import { copyChoicesFor } from '../copy-from-store/lib';
+
+export const metadata = { title: 'Prices - Shareat System' };
+export const dynamic = 'force-dynamic';
+
+interface SearchParams {
+  tab?: string;
+  store?: string;
+  q?: string;
+}
+
+type Channel = 'store' | 'online';
+const CHANNELS: readonly Channel[] = ['store', 'online'];
+const CHANNEL_LABEL: Record<Channel, string> = { store: 'Store (counter and tables)', online: 'Online' };
+const CHANNEL_SHORT: Record<Channel, string> = { store: 'Store', online: 'Online' };
+// T-647: a price in a table cell is a text-style button (24px target, no pill), so a long rule figure wraps like text.
+const FIGURE_TRIGGER = '!min-h-6 !gap-0 !rounded-md !px-1 !py-0.5 text-right font-medium tabular-nums underline-offset-4 hover:underline';
+// The "Sell online" switch is the trigger of a modal: on = a price is live, off = none. Its track and knob are drawn, the words stay real text.
+const SWITCH_TRIGGER = '!min-h-6 !gap-2 !rounded-md !px-1 !py-0.5 text-sm font-medium';
+const SET_PRICE_TRIGGER = '!min-h-6 !gap-0 !rounded-md !px-1 !py-0.5 text-sm font-medium underline underline-offset-4';
+
+/** A percent figure without its trailing zeros: 7.5000 reads 7.5. */
+const plainPercent = (v: string): string => (v.includes('.') ? v.replace(/0+$/, '').replace(/\.$/, '') : v);
+const signed = (v: string): string => (v.startsWith('-') ? v : `+${v}`);
+
+interface PriceShape {
+  withdrawn: boolean;
+  pricingMode: 'fixed' | 'fixed_markup' | 'percent_markup';
+  amount: string | null;
+  bundleHeads?: number | null;
+  extraHeadAmount?: string | null;
+  markupPercent: string | null;
+  fixedMarkupAmount: string | null;
+}
+
+/** The figure a row carries, as a person reads it. A rule reads as the rule; the resolved price is shown beside it. */
+function figureText(r: PriceShape): string {
+  if (r.withdrawn) return 'Withdrawn';
+  if (r.pricingMode === 'percent_markup') return `${signed(plainPercent(r.markupPercent ?? '0'))}% over the store price`;
+  if (r.pricingMode === 'fixed_markup') return `${signed(r.fixedMarkupAmount ?? '0.00')} over the store price`;
+  if (r.amount === null) return 'Offered (no price)';
+  if (r.bundleHeads != null) return `${r.amount} for ${r.bundleHeads} guests, ${r.extraHeadAmount ?? '0.00'} each extra`;
+  return r.amount;
+}
+
+/** The price fields an online rule follows: the store row live now. */
+const basisOf = (r: OfferInForce): NonNullable<OfferInForce['basis']> => ({
+  withdrawn: r.withdrawn,
+  pricingMode: r.pricingMode,
+  amount: r.amount,
+  bundleHeads: r.bundleHeads,
+  extraHeadAmount: r.extraHeadAmount,
+  markupPercent: r.markupPercent,
+  fixedMarkupAmount: r.fixedMarkupAmount,
+});
+
+function resolvedText(row: OfferInForce): string | null {
+  if (row.pricingMode === 'fixed' || row.withdrawn) return null;
+  const r = resolveOfferPrice(row);
+  if ('notOffered' in r) {
+    if (r.notOffered === 'rule_below_zero') return 'Not offered online: the rule gives a price below zero. Change the rule.';
+    if (r.notOffered === 'no_basis') return 'Not offered online: no counter price (the store has no price to follow).';
+    return 'Not offered online: the store price is withdrawn.';
+  }
+  const bundle = r.bundleHeads != null ? ` for ${r.bundleHeads} guests, ${r.extraHeadAmount ?? '0.00'} each extra` : '';
+  return `Online price: ${r.amount ?? ''}${bundle}`;
+}
+
+/** Presentation only: whether to draw the price forms at this store. The domain's own `set_menu_price` gate is the control. */
+async function mayPrice(tx: Tx, actor: Actor, storeId: string): Promise<boolean> {
+  return can(tx, actor, 'set_menu_price', { storeId });
+}
+
+export default async function PricesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const sp = await withFlash(searchParams);
+  const { actor, refusal } = await requirePageAccess('/prices');
+  if (refusal) return refusal;
+
+  const loaded = await withOrgPrincipal(actor.orgId, async (tx) => {
+    const stores = await storesInScope(tx, actor);
+    // R8: a tab shows only to someone who holds its word (the Menu tab: set_menu_price at one of their stores). Presentation; every write is gated again in the domain.
+    const allowedTabs: PriceTabKey[] = [];
+    for (const t of PRICE_TABS) {
+      let ok = false;
+      for (const s of stores) if (!ok && (await can(tx, actor, t.capability, { storeId: s.id }))) ok = true;
+      if (ok) allowedTabs.push(t.key);
+    }
+    // A store outside the person's scope is never drawn: an unknown or foreign ?store= falls back to their first store.
+    const viewing = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+    const store = stores.find((s) => s.id === viewing) ?? null;
+    if (!store) return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), canPrice: false, canPair: false, canHours: false, copyStores: null };
+    const data = await loadPricesPage(tx, actor.orgId, store.id);
+    const canPrice = await mayPrice(tx, actor, store.id);
+    // T-701 S1: the cost of one sale of each variant (from costBasisFor), for the Cost and Margin columns.
+    const costs = await variantCostsFor(tx, actor.orgId, data.items.flatMap((i) => i.variants.map((v) => v.id)));
+    // T-510 R8, presentation only: the pairing controls (which price belongs to lunch, dinner or all day). The domain gates every write.
+    const canPair = canPrice && (await can(tx, actor, 'pair_menu_dayparts', {}));
+    const canHours = await can(tx, actor, 'manage_store_settings', { storeId: store.id });
+    // T-611 S1: the copy button, for an administrator who can price this store (presentation only; the domain and a PIN gate the write).
+    const copyStores = canPrice ? await copyChoicesFor(tx, actor, store.id) : null;
+    return { allowedTabs, stores, store, data, costs, canPrice, canPair, canHours, copyStores };
+  });
+  const { allowedTabs, store, data, costs, canPrice, canPair, canHours, copyStores } = loaded;
+  const tab = pickPriceTab(sp.tab, allowedTabs);
+  const q = readQ(sp.q); // T-645
+
+  return (
+    <Page density="table" className="space-y-4">
+      <PageHeader title="Prices" description={<>
+            What each variant sells for at one store, on the counter and online. A new price starts right now unless you pick a date and
+            time (Manila time). An online price can follow the store price by a rule, so it moves when the store price moves.
+          </>} actions={
+        <Link href="/menu" className={NAV_LINK}>
+          Back to the menu
+        </Link>
+      } />
+
+      <FlashBanner flash={sp} />
+      {sp.ok && <Banner tone="success">{sp.ok}</Banner>}
+
+      <Tabs
+        basePath="/prices"
+        label="Price lists"
+        current={tab ?? 'menu'}
+        params={store ? { store: store.id } : {}}
+        items={PRICE_TABS.filter((t) => allowedTabs.includes(t.key)).map((t) => ({ key: t.key, label: t.label }))}
+      />
+
+      {!tab ? (
+        <p className="text-sm text-muted">You do not hold the right to change prices at any store, so there is no price list for you here.</p>
+      ) : !store || !data ? (
+        <p className="text-sm text-muted">You are not assigned to any store, so there are no prices for you to see here.</p>
+      ) : (
+        <>
+          <FilterRow>
+            <input type="hidden" name="tab" value="menu" />
+            <input type="hidden" name="store" value={store.id} />
+            <SearchBox q={q} placeholder="Item or variant…" />
+          </FilterRow>
+          {!canPrice && <p className="text-sm text-muted">You can read these prices but not change them at this store.</p>}
+          {canPrice && !canPair && data.slots.some((r) => r.daypartId !== null) && (
+            <p className="text-sm text-muted">Only a super admin can change which prices belong to menu hours. You can still change a price.</p>
+          )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Link href={`/menu/stores/${store.id}`} className={NAV_LINK}>
+              What this store sells: switch items on or off
+            </Link>
+            {canHours && (
+              <Link href={`/menu?store=${store.id}&tab=hours`} className={NAV_LINK}>
+                Change the menu hours
+              </Link>
+            )}
+            {copyStores && <CopyFromStoreDialog kind="prices" currentStoreId={store.id} stores={copyStores} />}
+          </div>
+          <Grid data={data} costs={costs} storeId={store.id} canPrice={canPrice} canPair={canPair} q={q} clearHref={clearSearchHref('/prices', { tab: 'menu', store: store.id })} />
+          <OptionPrices data={data} storeId={store.id} canPrice={canPrice} />
+        </>
+      )}
+    </Page>
+  );
+}
+
+/** The Cost cell (T-701 R2): one sale's cost from costBasisFor, or "No cost yet". */
+function CostCell({ cost }: { cost: VariantCost | undefined }) {
+  if (!cost || cost.cost === null) return <span className="text-muted">{cost && cost.why === 'no_stock' ? 'Not stock-tracked' : 'No cost yet'}</span>;
+  return <span className="tabular-nums">{cost.cost}</span>;
+}
+
+/** The Margin cell: the store price now minus the cost, in pesos and as a percent of the price. */
+function MarginCell({ cost, storePrice }: { cost: VariantCost | undefined; storePrice: string | null }) {
+  if (!cost || cost.cost === null) return <span className="text-muted">-</span>;
+  const m = marginOf(storePrice, cost.cost);
+  if (!m) return <span className="text-muted">No store price</span>;
+  return <span className={`tabular-nums ${m.negative ? 'text-danger' : ''}`}>{`${m.amount} (${m.percent}%)`}</span>;
+}
+
+/** The store price live now as a plain figure (a fixed, unwithdrawn, non-bundle row); a rule or bundle has no single figure to subtract from. */
+function storePriceOf(data: PricesPageData, variantId: string): string | null {
+  const r = data.inForce.find((x) => x.variantId === variantId && x.channel === 'store');
+  return r && !r.withdrawn && r.pricingMode === 'fixed' && r.bundleHeads == null ? r.amount : null;
+}
+
+function Grid({ data, costs, storeId, canPrice, canPair, q, clearHref }: { data: PricesPageData; costs: Map<string, VariantCost>; storeId: string; canPrice: boolean; canPair: boolean; q: string; clearHref: string }) {
+  const byCategory = data.categories
+    .map((c) => ({ c, items: data.items.filter((i) => i.categoryId === c.id && i.variants.length > 0) }))
+    .filter((x) => x.items.length > 0);
+  // T-645: search by item name or variant label; a variant row shows only if it matches.
+  const variantsOf = (i: { name: string; variants: PricesPageData['items'][number]['variants'] }) =>
+    i.variants.filter((v) => matchesQuery(q, i.name, v.label));
+  const total = byCategory.reduce((n, x) => n + x.items.reduce((m, i) => m + i.variants.length, 0), 0);
+  const shown = byCategory.reduce((n, x) => n + x.items.reduce((m, i) => m + variantsOf(i).length, 0), 0);
+  return (
+    <>
+      <SearchCount q={q} shown={shown} total={total} />
+      {q && total > 0 && shown === 0 && <NoMatches q={q} clearHref={clearHref} />}
+      {byCategory.filter(({ items }) => items.some((i) => variantsOf(i).length > 0)).map(({ c, items }) => (
+        <section key={c.id} className="space-y-4">
+          <h2 className="text-lg font-semibold">{c.name}</h2>
+          {/* T-647 / T-701: a table from tablet up (each price is the button that opens its form); the cards only at phone width. */}
+          <div className="hidden md:block">
+            <Table label={`${c.name} prices`}>
+              <thead>
+                <tr>
+                  <Th>Item / variant</Th>
+                  {CHANNELS.map((ch) => (
+                    <Th key={ch} numeric>
+                      {CHANNEL_LABEL[ch]}
+                    </Th>
+                  ))}
+                  <Th numeric>Cost</Th>
+                  <Th numeric>Margin</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.flatMap((i) =>
+                  variantsOf(i).map((v) => (
+                    <tr key={v.id}>
+                      <Td className="align-top">
+                        <span className="font-medium">{i.name}</span>
+                        {i.variants.length > 1 && v.label ? <span className="block text-muted">{v.label}</span> : null}
+                      </Td>
+                      {CHANNELS.map((ch) => (
+                        <Td key={ch} className="align-top text-right tabular-nums">
+                          <Panel cell label={v.label && i.variants.length > 1 ? `${i.name} ${v.label}` : i.name} data={data} storeId={storeId} canPrice={canPrice} canPair={canPair} variantId={v.id} channel={ch} itemType={i.itemType} />
+                        </Td>
+                      ))}
+                      <Td className="align-top text-right">
+                        <CostCell cost={costs.get(v.id)} />
+                      </Td>
+                      <Td className="align-top text-right">
+                        <MarginCell cost={costs.get(v.id)} storePrice={storePriceOf(data, v.id)} />
+                      </Td>
+                    </tr>
+                  )),
+                )}
+              </tbody>
+            </Table>
+          </div>
+          <div className="space-y-4 md:hidden">
+            {items.flatMap((i) =>
+              variantsOf(i).map((v) => (
+                <div key={v.id} className="space-y-4 rounded-[14px] border border-surface-border p-4">
+                  <div className="flex flex-wrap items-baseline gap-4">
+                    <Link href={`/menu/items/${i.id}`} className="inline-flex min-h-6 items-center font-medium underline underline-offset-4">
+                      {i.name}
+                    </Link>
+                    {v.label ? <span className="text-muted">{v.label}</span> : null}
+                  </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                    <span><span className="font-medium">Cost </span><CostCell cost={costs.get(v.id)} /></span>
+                    <span><span className="font-medium">Margin </span><MarginCell cost={costs.get(v.id)} storePrice={storePriceOf(data, v.id)} /></span>
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {CHANNELS.map((ch) => (
+                      <Panel key={ch} label={v.label ? `${i.name} ${v.label}` : i.name} data={data} storeId={storeId} canPrice={canPrice} canPair={canPair} variantId={v.id} channel={ch} itemType={i.itemType} />
+                    ))}
+                  </div>
+                </div>
+              )),
+            )}
+          </div>
+        </section>
+      ))}
+      {byCategory.length === 0 && (
+        <p className="text-sm text-muted">
+          There are no items to price yet. Add items on the{' '}
+          <Link href="/menu" className={NAV_LINK}>
+            menu
+          </Link>
+          ; each one appears here, ready for a counter and an online price.
+        </p>
+      )}
+    </>
+  );
+}
+
+const FAULT_SENTENCE: Record<LiveOfferFault['reason'], string> = {
+  mixed_all_day_and_daypart: 'This package has an all-day price and prices by time of day at the same time, so no price can be shown. A super admin needs to withdraw one of them.',
+  overlapping_dayparts: 'Two time-of-day prices for this package cover the same hours, so no price can be shown. A super admin needs to withdraw one of them.',
+  tied_offers: 'Two prices for this package were saved at the exact same moment, so no price can be shown. A super admin needs to set the price again.',
+  unknown_daypart: 'A price here points to hours that are missing or retired, so no price can be shown. Check this store’s menu hours.',
+  invalid_daypart: 'A price here points to hours that are not valid, so no price can be shown. Check this store’s menu hours.',
+  invalid_time_zone: 'This store’s time zone cannot be read, so no price can be shown. Ask an administrator to correct it on the store page.',
+  invalid_instant: 'The time could not be read, so no price can be shown. Reload the page; if it stays, tell an administrator.',
+};
+
+/** "Not offered now, from 5:00 PM"; "from Monday 11:00 AM" when the next opening is more than a day away. */
+function notOfferedText(n: { availableFrom: string | null; availableAt: Date | null; availableDay: number | null }, now: Date): string {
+  if (n.availableFrom === null) return 'Not offered now.';
+  const far = n.availableAt !== null && n.availableDay !== null && n.availableAt.getTime() - now.getTime() > 24 * 3600 * 1000;
+  return `Not offered now, from ${far ? `${dayName(n.availableDay as number)} ` : ''}${time12(n.availableFrom)}`;
+}
+
+/** The "When" box of the price form: All day, or one of the store's windows. */
+function WhenSelect({ choices, initial }: { choices: DaypartView[]; initial: string }) {
+  return (
+    <Field label="When" className="text-sm" hint="All day, or only during one of the store's menu hours.">
+      <Select name="daypartId" defaultValue={initial} className="w-full">
+        <option value="">All day</option>
+        {choices.map((d) => (
+          <option key={d.id} value={d.id}>
+            {`${d.name} (${windowText(d.start, d.end)})`}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+}
+
+/** The drawn switch (track and knob) and its words. Decoration only: the button around it carries role=switch and the name. */
+function SwitchFace({ on, text }: { on: boolean; text: string }) {
+  return (
+    <>
+      <SwitchTrack on={on} />
+      <span>{text}</span>
+    </>
+  );
+}
+
+/** The price form. `fixedDaypartId` (a slot's own "Change price") posts that daypart; `whenChoices` (super admin only) draws the When select. */
+function PriceForm({
+  channel,
+  itemType,
+  hidden,
+  trigger,
+  triggerLabel,
+  title,
+  fixedDaypartId,
+  whenChoices,
+  defaultWhen,
+  triggerClassName,
+  triggerVariant = 'secondary',
+  triggerAttrs,
+}: {
+  channel: Channel;
+  itemType: 'a_la_carte' | 'package' | 'refill';
+  hidden: ReactNode;
+  trigger: ReactNode;
+  /** The accessible name when it says more than the visible words. */
+  triggerLabel?: string;
+  /** T-647: the trigger is a switch. */
+  triggerAttrs?: { role: 'switch'; 'aria-checked': boolean };
+  title: string;
+  fixedDaypartId?: string;
+  whenChoices?: DaypartView[];
+  /** The When select starts on this daypart id ('' = all day). */
+  defaultWhen?: string;
+  /** T-647: styles the trigger when it is a price figure in a table cell. */
+  triggerClassName?: string;
+  triggerVariant?: 'secondary' | 'ghost';
+}) {
+  const accessibleName = triggerLabel ?? (typeof trigger === 'string' ? trigger : undefined);
+  return (
+    <FormModal trigger={trigger} triggerIcon={null} triggerVariant={triggerVariant} {...(triggerClassName ? { triggerClassName } : {})} {...(accessibleName ? { triggerLabel: accessibleName } : {})} {...(triggerAttrs ? { triggerAttrs } : {})} title={title} size="md">
+      <CheckedForm rules={MENU_PRICE_RULES} action={setPriceAction} className="space-y-4">
+        {hidden}
+        {fixedDaypartId !== undefined && <input type="hidden" name="daypartId" value={fixedDaypartId} />}
+        <FormGrid>
+          {whenChoices && whenChoices.length > 0 && <WhenSelect choices={whenChoices} initial={defaultWhen ?? ''} />}
+          {channel === 'online' && (
+            <Field label="Online price is" className="text-sm">
+              <Select name="pricingMode" defaultValue="fixed" className="w-full">
+                <option value="fixed">A fixed price</option>
+                <option value="percent_markup">% over the store price</option>
+                <option value="fixed_markup">Pesos over the store price</option>
+              </Select>
+            </Field>
+          )}
+          {itemType !== 'refill' && (
+            <Field label={channel === 'online' ? 'Fixed price' : 'New price'} className="text-sm" rule={MENU_PRICE_RULES.amount}>
+              <Input {...nativeAttrs(MENU_PRICE_RULES.amount)} className="w-full" />
+            </Field>
+          )}
+          {channel === 'online' && (
+            <>
+              <Field label="Percent over" className="text-sm" rule={MENU_PRICE_RULES.markupPercent}>
+                <Input {...nativeAttrs(MENU_PRICE_RULES.markupPercent)} className="w-full" />
+              </Field>
+              <Field label="Pesos over" className="text-sm" rule={MENU_PRICE_RULES.fixedMarkupAmount}>
+                <Input {...nativeAttrs(MENU_PRICE_RULES.fixedMarkupAmount)} className="w-full" />
+              </Field>
+            </>
+          )}
+          {itemType === 'package' && channel === 'store' && (
+            <>
+              <Field label="Bundle covers (guests)" className="text-sm" rule={MENU_PRICE_RULES.bundleHeads}>
+                <Input {...nativeAttrs(MENU_PRICE_RULES.bundleHeads)} className="w-full" />
+              </Field>
+              <Field label="Each extra guest" className="text-sm" rule={MENU_PRICE_RULES.extraHeadAmount}>
+                <Input {...nativeAttrs(MENU_PRICE_RULES.extraHeadAmount)} className="w-full" />
+              </Field>
+            </>
+          )}
+          <details className="text-sm">
+            <summary className="inline-flex min-h-6 cursor-pointer items-center gap-1 underline"><ChevronIcon aria-hidden="true" className="h-4 w-4 -rotate-90 transition-transform [details[open]_&]:rotate-0" />Schedule for later</summary>
+            <Field label="From (Manila time, empty = now)" className="text-sm">
+              <Input type="datetime-local" name="effectiveFrom" className="w-full" />
+            </Field>
+          </details>
+        </FormGrid>
+        {(whenChoices || fixedDaypartId !== undefined) && (
+          <p className="text-xs text-muted">
+            A new price cannot start earlier than a change already saved or scheduled for this package, store and channel. Lunch, Dinner and all day count together.
+            If you see &ldquo;a later change is already scheduled&rdquo;, clear the scheduled change or pick a later time.
+            {whenChoices && ' To move a package from an all-day price to time-of-day prices, withdraw the all-day price first.'}
+          </p>
+        )}
+        <DialogActions>
+          <SubmitButton variant="primary">
+            Save
+          </SubmitButton>
+        </DialogActions>
+      </CheckedForm>
+    </FormModal>
+  );
+}
+
+function Panel({
+  data,
+  storeId,
+  canPrice,
+  canPair,
+  variantId,
+  channel,
+  itemType,
+  label,
+  cell = false,
+}: {
+  data: PricesPageData;
+  storeId: string;
+  canPrice: boolean;
+  canPair: boolean;
+  variantId: string;
+  channel: Channel;
+  itemType: 'a_la_carte' | 'package' | 'refill';
+  /** The item (and variant) in words, for accessible names. */
+  label: string;
+  /** T-647: a table cell. The price figure is the button that opens the price form, and there is no panel chrome. */
+  cell?: boolean;
+}) {
+  const row = data.inForce.find((r) => r.variantId === variantId && r.channel === channel);
+  const later = data.scheduled.filter((r: ScheduledOffer) => r.variantId === variantId && r.channel === channel);
+  const resolved = row ? resolvedText(row) : null;
+  // T-510: the raw live rows of this variant and channel. A variant with any dayparted row is drawn slot by slot; otherwise exactly as before.
+  const dayOf = new Map(data.dayparts.map((d, i) => [d.id, { d, i }]));
+  const slots = data.slots
+    .filter((r) => r.variantId === variantId && r.channel === channel && r.daypartId !== null)
+    .sort((a, b) => (dayOf.get(a.daypartId as string)?.i ?? 0) - (dayOf.get(b.daypartId as string)?.i ?? 0));
+  const dayparted = slots.length > 0;
+  const storeLive = channel === 'online' ? data.inForce.find((r) => r.variantId === variantId && r.channel === 'store') : undefined;
+  const fault = data.faults.find((f) => f.variantId === variantId && f.channel === channel);
+  const notNow = data.notOfferedNow.find((n) => n.variantId === variantId && n.channel === channel);
+  const activeDayparts = data.dayparts.filter((d) => d.status === 'active');
+  // Windows with no live price yet: the only ones an "Add price" can still fill (a window that has one is changed, not added).
+  const freeWindows = activeDayparts.filter((d) => !slots.some((x) => x.daypartId === d.id && !x.withdrawn));
+  // Slots exist but every one belongs to retired hours: only an all-day price can be set (anyone who may price can).
+  const noActiveHours = dayparted && activeDayparts.length === 0;
+  const canAdd = canPrice && (!dayparted ? true : noActiveHours || (canPair && freeWindows.length > 0));
+  // In a cell the price figure itself opens the form of an all-day price, so the separate "Set price" button is not drawn.
+  const showAdd = canAdd && !(cell && !dayparted);
+  const whenChoices = canPair && activeDayparts.length > 0 ? (dayparted ? freeWindows : activeDayparts) : [];
+  const scheduledLabel = (s: ScheduledOffer): string => (s.daypartId === null ? '' : `${dayOf.get(s.daypartId)?.d.name ?? 'Hours'}: `);
+  const hidden = (
+    <>
+      <input type="hidden" name="storeId" value={storeId} />
+      <input type="hidden" name="variantId" value={variantId} />
+      <input type="hidden" name="channel" value={channel} />
+    </>
+  );
+  const figure = row ? figureText(row) : 'Not set';
+  // T-647 "Sell online": there is no separate flag. Online is ON while a price row is live and not withdrawn (all-day or by time of day).
+  const sellOnline = channel === 'online';
+  const isOn = !sellOnline || (row !== undefined && !row.withdrawn) || data.slots.some((r) => r.variantId === variantId && r.channel === 'online' && !r.withdrawn);
+  const soldText = isOn ? 'Sold online' : 'Not sold online';
+  const sellName = `Sell online: ${label}`;
+  // Turning ON = the ordinary Set price form for Online, opened by the switch itself (saving it is the ON; closing it leaves OFF).
+  const switchOn = sellOnline && !isOn && canAdd && (
+    <PriceForm
+      channel="online"
+      itemType={itemType}
+      hidden={hidden}
+      trigger={<SwitchFace on={false} text="Sell online" />}
+      triggerLabel={sellName}
+      triggerAttrs={{ role: 'switch', 'aria-checked': false }}
+      triggerVariant="ghost"
+      triggerClassName={SWITCH_TRIGGER}
+      title={`Set price — ${CHANNEL_LABEL.online}`}
+      {...(whenChoices.length > 0 ? { whenChoices } : {})}
+      {...(dayparted ? { defaultWhen: freeWindows[0]?.id ?? '' } : {})}
+    />
+  );
+  // Turning OFF = the existing Withdraw form for the all-day online price, behind a confirm. With time-of-day prices each one is withdrawn below.
+  const switchOff = sellOnline && isOn && canPrice && !dayparted && (
+    <form action={withdrawPriceAction} className="w-full min-w-0 text-sm">
+      {hidden}
+      <ConfirmDestructive
+        tier="confirm"
+        label="Stop selling online"
+        consequence={`Stop selling ${label} online? Its online price is not kept; you will type it again to turn it back on.`}
+        toggle={{ name: sellName, face: <SwitchFace on text="Sell online" />, className: SWITCH_TRIGGER }}
+      />
+    </form>
+  );
+  // Who cannot flip it (or whose ON state is by time of day) sees the state as words, never a dead switch.
+  const soldLine = sellOnline && !switchOn && !switchOff && (
+    <span className="inline-flex min-h-6 items-center text-sm font-medium">{soldText}</span>
+  );
+  const laterLines = later.map((s) => (
+    <div key={s.id} className="flex flex-wrap items-center gap-2 text-sm">
+      <Badge tone="info" label="Scheduled" />
+      <span>{`${formatBusinessDateTime(s.effectiveFrom, { dateStyle: 'long', timeStyle: 'short' })}: ${scheduledLabel(s)}${figureText(s)}`}</span>
+      {canPrice && (s.daypartId === null ? !dayparted || canPair : canPair) && (
+        <form action={cancelScheduledPriceAction}>
+          <input type="hidden" name="storeId" value={storeId} />
+          <input type="hidden" name="offerId" value={s.id} />
+          <SubmitButton variant="ghost" aria-label="Cancel the scheduled price">
+            Clear
+          </SubmitButton>
+        </form>
+      )}
+    </div>
+  ));
+  const faultBlock = fault && (
+        <div className="space-y-2">
+          <Badge tone="danger" label="Check this price" />
+          <p role="alert" className="text-sm text-danger">
+            {FAULT_SENTENCE[fault.reason]}
+          </p>
+          {canPrice && canPair && (
+            <ul className="space-y-1 text-sm">
+              {data.slots
+                .filter((r) => r.variantId === variantId && r.channel === channel && !r.withdrawn)
+                .map((r) => {
+                  const label = r.daypartId === null ? 'All day' : (dayOf.get(r.daypartId)?.d.name ?? 'Hours');
+                  return (
+                    <li key={r.id} className="flex flex-wrap items-center justify-between gap-2">
+                      <span>{label}</span>
+                      <form action={withdrawPriceAction}>
+                        {hidden}
+                        {r.daypartId !== null && <input type="hidden" name="daypartId" value={r.daypartId} />}
+                        <ConfirmDestructive
+                          tier="confirm"
+                          quiet
+                          label="Withdraw"
+                          name={`Withdraw the ${label} price`}
+                          consequence={`Stops offering this item at the ${label} price. It is not sold at that price until you set a new one.`}
+                        />
+                      </form>
+                    </li>
+                  );
+                })}
+            </ul>
+          )}
+        </div>
+  );
+  const frame = cell ? 'flex flex-col items-end gap-2' : 'space-y-4 rounded-[10px] bg-canvas p-4';
+  // OFF: only the switch, plus any future-dated price (so nothing is hidden). No "Not set", no Withdraw.
+  if (!isOn) {
+    return (
+      <div className={frame}>
+        {!cell && <h3 className="text-sm font-semibold">{CHANNEL_LABEL[channel]}</h3>}
+        {switchOn || soldLine}
+        {fault && faultBlock}
+        {laterLines}
+      </div>
+    );
+  }
+  const isStatus = row !== undefined && (row.withdrawn || (row.pricingMode === 'fixed' && row.amount === null));
+  const cellForm = (trigger: string, triggerLabel: string, triggerClassName: string) => (
+    <PriceForm
+      channel={channel}
+      itemType={itemType}
+      hidden={hidden}
+      trigger={trigger}
+      triggerLabel={triggerLabel}
+      triggerVariant="ghost"
+      triggerClassName={triggerClassName}
+      title={`Set price — ${CHANNEL_LABEL[channel]}`}
+      {...(whenChoices.length > 0 ? { whenChoices } : {})}
+    />
+  );
+  return (
+    <div className={frame}>
+      {!cell && <h3 className="text-sm font-semibold">{CHANNEL_LABEL[channel]}</h3>}
+      {switchOff || soldLine}
+      {fault ? (
+        faultBlock
+      ) : dayparted ? (
+        <ul className={`divide-y divide-surface-border${cell ? ' w-full text-left' : ''}`}>
+          {slots.map((slot) => {
+            const info = dayOf.get(slot.daypartId as string)?.d;
+            // An online rule follows the STORE price live now, not the raw per-window join: the on-now slot uses the domain-resolved row, a
+            // closed window re-links to the store row live now (resolveStoreOffers' rule), and with no store row there is no line, never a wrong one.
+            const slotResolved =
+              channel !== 'online' ? null : row?.id === slot.id ? resolvedText(row) : storeLive ? resolvedText({ ...slot, basis: basisOf(storeLive) }) : null;
+            return (
+              <li key={slot.id} className="space-y-2 py-2 first:pt-0 last:pb-0">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <span className="min-w-0">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{info ? `${info.name}${info.status === 'retired' ? ' (retired)' : ''}` : 'Hours'}</span>
+                      {row?.id === slot.id && <Badge tone="success" label="On now" />}
+                    </span>
+                    {info && <span className="block text-xs text-muted tabular-nums">{windowText(info.start, info.end)}</span>}
+                  </span>
+                  <span className={`tabular-nums ${slot.withdrawn ? 'text-muted' : 'font-medium'}`}>{figureText(slot)}</span>
+                </div>
+                {slotResolved && <p className="text-sm">{slotResolved}</p>}
+                {canPrice && !slot.withdrawn && info?.status !== 'retired' && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <PriceForm
+                      channel={channel}
+                      itemType={itemType}
+                      hidden={hidden}
+                      trigger="Change price"
+                      title={`Change ${info?.name ?? 'price'} price — ${CHANNEL_LABEL[channel]}`}
+                      fixedDaypartId={slot.daypartId as string}
+                    />
+                    {canPair && (
+                      <form action={withdrawPriceAction}>
+                        {hidden}
+                        <input type="hidden" name="daypartId" value={slot.daypartId as string} />
+                        <ConfirmDestructive
+                          tier="confirm"
+                          quiet
+                          label="Withdraw"
+                          name={`Withdraw the ${info?.name ?? ''} price`}
+                          consequence={`Stops offering this item at the ${info?.name ?? 'hours'} price. It is not sold in those hours until you set a new price.`}
+                        />
+                      </form>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div>
+          {cell && canAdd ? (
+            // A priced figure is itself the button. A status (withdrawn, offered with no price) stays plain text beside a small "Set price".
+            isStatus ? (
+              <span className="inline-flex flex-wrap items-center justify-end gap-x-2">
+                <span className="text-muted">{figure}</span>
+                {cellForm('Set price', `Set price — ${CHANNEL_SHORT[channel]}, ${label}`, SET_PRICE_TRIGGER)}
+              </span>
+            ) : (
+              cellForm(figure, `${figure} — set the ${CHANNEL_SHORT[channel]} price for ${label}`, FIGURE_TRIGGER)
+            )
+          ) : row ? (
+            <span className="font-medium tabular-nums">{figureText(row)}</span>
+          ) : (
+            <span className="text-muted">Not set</span>
+          )}
+          {row && resolved && <span className="block text-sm">{resolved}</span>}
+        </div>
+      )}
+      {!fault && notNow && <p className="text-sm text-muted">{notOfferedText(notNow, data.now)}</p>}
+
+      {laterLines}
+
+      {canPrice && noActiveHours && (
+        <p className="text-sm text-muted">This store has no active menu hours, so only an all-day price can be set here. Add hours first to price by time of day.</p>
+      )}
+      {canPrice && canPair && dayparted && !noActiveHours && freeWindows.length === 0 && (
+        <p className="text-sm text-muted">Every set of hours already has a price. Change a price above, or withdraw one first.</p>
+      )}
+      {canPrice && (showAdd || (!dayparted && row && !row.withdrawn && !switchOff)) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {showAdd && (
+            <PriceForm
+              channel={channel}
+              itemType={itemType}
+              hidden={hidden}
+              trigger={dayparted && !noActiveHours ? 'Add price' : 'Set price'}
+              {...(dayparted && !noActiveHours ? { triggerLabel: 'Add price for another time' } : {})}
+              title={dayparted && !noActiveHours ? `Add a price — ${CHANNEL_LABEL[channel]}` : `Set price — ${CHANNEL_LABEL[channel]}`}
+              {...(whenChoices.length > 0 ? { whenChoices } : {})}
+              // On a variant that already has time-of-day prices, "all day" would be refused: start on the first window with no price yet.
+              {...(dayparted ? { defaultWhen: freeWindows[0]?.id ?? '' } : {})}
+            />
+          )}
+          {!dayparted && row && !row.withdrawn && !switchOff && (
+            <form action={withdrawPriceAction}>
+              {hidden}
+              <ConfirmDestructive
+                tier="confirm"
+                quiet
+                label="Withdraw"
+                name={`Withdraw the ${CHANNEL_SHORT[channel]} price for ${label}`}
+                consequence={`Stops offering ${label} at the ${CHANNEL_SHORT[channel]} price. It is not sold at that price until you set a new one.`}
+              />
+            </form>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OptionPrices({ data, storeId, canPrice }: { data: PricesPageData; storeId: string; canPrice: boolean }) {
+  if (data.optionValues.length === 0) return null;
+  return (
+    <section className="space-y-4">
+      <h2 className="text-lg font-semibold">Option prices</h2>
+      <p className="text-sm text-muted">
+        What picking an option adds to (or, with a minus sign, takes off) the price. An option with no price here is not offered at this store.
+        {canPrice ? ' Tap a price to change it.' : ''}
+      </p>
+      {/* One row per option, like the item prices above: the price is the button that opens its form (Table turns into cards on a phone). */}
+      <Table label="Option prices">
+        <thead>
+          <tr>
+            <Th>Option</Th>
+            {CHANNELS.map((ch) => (
+              <Th key={ch} numeric>
+                {CHANNEL_LABEL[ch]}
+              </Th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {data.optionValues.map((o) => (
+            <tr key={o.id}>
+              <Td className="align-top font-medium">{o.label}</Td>
+              {CHANNELS.map((ch) => {
+                const row = data.optionInForce.find((r) => r.optionValueId === o.id && r.channel === ch);
+                const later = data.optionScheduled.filter((r) => r.optionValueId === o.id && r.channel === ch);
+                const figure = row ? row.priceDelta : 'Not offered';
+                const hidden = (
+                  <>
+                    <input type="hidden" name="storeId" value={storeId} />
+                    <input type="hidden" name="optionValueId" value={o.id} />
+                    <input type="hidden" name="channel" value={ch} />
+                  </>
+                );
+                return (
+                  <Td key={ch} className="align-top text-right tabular-nums">
+                    <div className="flex flex-col items-end gap-2">
+                      {canPrice ? (
+                        <FormModal
+                          trigger={figure}
+                          triggerIcon={null}
+                          triggerVariant="ghost"
+                          triggerClassName={row ? FIGURE_TRIGGER : SET_PRICE_TRIGGER}
+                          triggerLabel={`${figure}: set the ${CHANNEL_SHORT[ch]} price of ${o.label}`}
+                          title={`Price of ${o.label}: ${CHANNEL_LABEL[ch]}`}
+                          size="md"
+                        >
+                          <CheckedForm rules={MENU_OPTION_PRICE_RULES} action={setOptionPriceAction} className="space-y-4">
+                            {hidden}
+                            <FormGrid>
+                              <Field label="Price change" className="text-sm" rule={MENU_OPTION_PRICE_RULES.priceDelta}>
+                                <Input {...nativeAttrs(MENU_OPTION_PRICE_RULES.priceDelta)} className="w-full" />
+                              </Field>
+                              <details className="text-sm">
+                                <summary className="inline-flex min-h-6 cursor-pointer items-center gap-1 underline"><ChevronIcon aria-hidden="true" className="h-4 w-4 -rotate-90 transition-transform [details[open]_&]:rotate-0" />Schedule for later</summary>
+                                <Field label="From (Manila time, empty = now)" className="text-sm">
+                                  <Input type="datetime-local" name="effectiveFrom" className="w-full" />
+                                </Field>
+                              </details>
+                            </FormGrid>
+                            <DialogActions>
+                              <SubmitButton variant="primary">
+                                Save
+                              </SubmitButton>
+                            </DialogActions>
+                          </CheckedForm>
+                        </FormModal>
+                      ) : (
+                        <span className={row ? 'font-medium' : 'text-muted'}>{figure}</span>
+                      )}
+                      {later.map((s) => (
+                        <div key={s.id} className="flex flex-wrap items-center justify-end gap-2 text-sm">
+                          <Badge tone="info" label="Scheduled" />
+                          <span>{`${formatBusinessDateTime(s.effectiveFrom, { dateStyle: 'long', timeStyle: 'short' })}: ${s.withdrawn ? 'Withdrawn' : (s.priceDelta ?? '')}`}</span>
+                          {canPrice && (
+                            <form action={cancelScheduledOptionPriceAction}>
+                              <input type="hidden" name="storeId" value={storeId} />
+                              <input type="hidden" name="optionOfferId" value={s.id} />
+                              <SubmitButton variant="ghost" aria-label="Cancel the scheduled price">
+                                Clear
+                              </SubmitButton>
+                            </form>
+                          )}
+                        </div>
+                      ))}
+                      {/* UX-P1b: Withdraw asks first, like the other Withdraw buttons on this page. Same action, withdraw=1. */}
+                      {canPrice && row && (
+                        <form action={setOptionPriceAction}>
+                          {hidden}
+                          <input type="hidden" name="withdraw" value="1" />
+                          <ConfirmDestructive
+                            tier="confirm"
+                            quiet
+                            label="Withdraw"
+                            name={`Withdraw the ${CHANNEL_LABEL[ch]} price of ${o.label}`}
+                            consequence={`Stops offering ${o.label} at the ${CHANNEL_LABEL[ch]} price. It is not offered there until you set a new price.`}
+                          />
+                        </form>
+                      )}
+                    </div>
+                  </Td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+    </section>
+  );
+}

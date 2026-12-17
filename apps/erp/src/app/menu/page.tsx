@@ -198,7 +198,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
         }
       />
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        <Link href="/menu/prices" className={NAV_LINK}>
+        <Link href="/prices" className={NAV_LINK}>
           Prices
         </Link>
         {data.canManage && (

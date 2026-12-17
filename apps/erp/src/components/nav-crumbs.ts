@@ -165,6 +165,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/pos-reservations',
   '/prepaid',
   '/prepaid/[id]',
+  '/prices',
   '/remittance',
   '/reports/ap-aging',
   '/reports/ar-aging',

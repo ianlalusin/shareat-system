@@ -13,7 +13,7 @@ const APP = resolve(__dirname, '..', 'src', 'app');
 // Windows checkouts are CRLF; the source regexes below are written for LF.
 const src = (rel: string) => readFileSync(resolve(APP, rel), 'utf8').replace(/\r\n/g, '\n');
 
-const PAGES = ['menu/items/[id]/page.tsx', 'menu/prices/page.tsx'];
+const PAGES = ['menu/items/[id]/page.tsx', 'prices/page.tsx'];
 const LABEL = 'From (Manila time, empty = now)';
 // The summary carries a chevron (aria-hidden, rotates open) before its words.
 const WRAPPED = String.raw`<details className="text-sm">\s*<summary className="[^"]*"><ChevronIcon aria-hidden="true" [^>]*/>Schedule for later</summary>\s*<Field label="From \(Manila time, empty = now\)"[^>]*>[\s\S]*?</Field>\s*</details>`;
@@ -31,7 +31,7 @@ describe('T-646 schedule-later disclosure', () => {
     }
   });
   it('mutant: a field whose details wrapper is removed fails the wrapper check', () => {
-    const text = src('menu/prices/page.tsx');
+    const text = src('prices/page.tsx');
     const unwrapped = text.replace('<details className="text-sm">', '<div className="text-sm">');
     expect(countWrapped(unwrapped)).not.toBe(countLabels(unwrapped));
   });
@@ -45,6 +45,6 @@ describe('T-646 schedule-later disclosure', () => {
     }
   });
   it('mutant: a details block with `open` is caught', () => {
-    expect(src('menu/prices/page.tsx').replace('<details className="text-sm">', '<details className="text-sm" open>')).toMatch(OPEN);
+    expect(src('prices/page.tsx').replace('<details className="text-sm">', '<details className="text-sm" open>')).toMatch(OPEN);
   });
 });

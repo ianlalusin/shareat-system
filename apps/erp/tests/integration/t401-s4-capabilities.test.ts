@@ -75,7 +75,7 @@ interface Ctx {
 
 const MENU_ACTIONS = () => import('../../src/app/menu/actions');
 const ITEM_ACTIONS = () => import('../../src/app/menu/items/[id]/actions');
-const PRICE_ACTIONS = () => import('../../src/app/menu/prices/actions');
+const PRICE_ACTIONS = () => import('../../src/app/prices/actions');
 const REQUEST_ACTIONS = () => import('../../src/app/menu/requests/actions');
 /** Mirrors `confirmTokenFor` in src/app/menu/lib.ts (not imported: this file loads app modules only after its mocks). */
 const confirmToken = (name: string) =>
@@ -151,7 +151,7 @@ function ctx(): Promise<Ctx> {
 
 const P_MENU = () => '/menu';
 const P_ITEM = (x: Ctx) => `/menu/items/${x.itemId}`;
-const P_PRICES = () => '/menu/prices';
+const P_PRICES = () => '/prices';
 const P_REQ = () => '/menu/requests';
 const orgCount = (table: string) => async (x: Ctx) => n(sql`select count(*)::int as n from ${sql(table)} where org_id = ${x.c.orgId}`);
 

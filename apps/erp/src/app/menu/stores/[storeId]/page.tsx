@@ -129,7 +129,7 @@ export default async function StoreSellsPage({ params, searchParams }: { params:
             <option value="station">On, no kitchen station</option>
           </Select>
         </label>
-        <Link href={`/menu/prices?store=${store.id}`} className={NAV_LINK}>
+        <Link href={`/prices?tab=menu&store=${store.id}`} className={NAV_LINK}>
           Online prices: Menu &gt; Prices
         </Link>
       </FilterRow>
