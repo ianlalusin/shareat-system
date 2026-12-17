@@ -11,8 +11,8 @@ import { PRICE_SET_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, useFormValues, useLookupCheck } from '@/components/forms';
 import { DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
-import { peso } from '../../../../lib/format';
-import { previewListRateAction, setPriceAction } from '../../actions';
+import { peso } from '../../lib/format';
+import { previewListRateAction, setPriceAction } from '../customers/actions';
 
 export interface RateItemOption {
   id: string;

@@ -91,7 +91,7 @@ export default async function CustomersPage({
         <PageDescription>
           Who the business sells to <strong>on terms</strong>. A diner who pays at the counter is
           not listed here.{' '}
-          <Link href="/customers/price-lists" className="underline underline-offset-2">
+          <Link href="/prices?tab=setups" className="underline underline-offset-2">
             Price lists
           </Link>
           .

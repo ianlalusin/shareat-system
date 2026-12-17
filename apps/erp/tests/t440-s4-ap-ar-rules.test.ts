@@ -102,6 +102,10 @@ const ROWS: Record<string, Row> = {
   },
   'customers.reconcileCustomer.asOf': dateReq('Say which date they were verified at zero.'),
   'customers.createPriceList.name': req('A price list needs a name.'),
+  // T-701 S3: the price setup's name + rule (create form and the one Edit).
+  'customers.priceSetup.name': req('A price setup needs a name.'),
+  'customers.priceSetup.defaultMode': req('Choose how the setup prices an item.'),
+  'customers.priceSetup.defaultRate': { ok: '10', bad: [['abc', 'Type the amount or percent for the rule.']], blank: 'Type the amount or percent for the rule.' },
   'customers.setPrice.itemId': req('Choose an item.'),
   'customers.setPrice.pricingMode': req('Choose how the price is worked out.'),
   'customers.setPrice.rate': { ...money0('The rate'), bad: [MONEY_BAD('The rate'), ['-1', 'A rate cannot be negative. A negative price is a discount.']], given: { pricingMode: 'fixed' } },

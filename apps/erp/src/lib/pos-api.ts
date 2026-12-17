@@ -56,7 +56,10 @@ export async function guarded(route: string, run: () => Promise<Response>): Prom
     return await run();
   } catch (err) {
     if (err instanceof BodyTooLarge) return fail(413, 'That request is too large.');
-    if (err instanceof RefusalError) return fail(409, err.userMessage);
+    if (err instanceof RefusalError) {
+      const code = (err as { code?: unknown }).code;
+      return typeof code === 'string' ? json(409, { ok: false, error: err.userMessage, code }) : fail(409, err.userMessage);
+    }
     // T-663 S-07: an AuthorizationError is a 403 even with no sentence of its own (it used to fall through to a logged 500).
     if (err instanceof AuthorizationError) return fail(403, err.userMessage ?? POS_NOT_ALLOWED);
     // T-531: a wrong manager PIN, or a PIN the cap has locked out: the sentence is the one approval sentence (never the PIN).

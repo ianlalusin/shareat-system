@@ -39,11 +39,11 @@ const AT = manila(D1, '22:30');
 const nowIso = () => new Date().toISOString();
 
 // ---------------------------------------------------------------------------------------------------------------------
-async function book(w: World, o: { name?: string } = {}): Promise<string> {
+async function book(w: World, o: { name?: string; partySize?: number } = {}): Promise<string> {
   const id = uuid();
   await asOrg(w.orgId, (tx) =>
     createReservation(tx, w.counter, {
-      storeId: w.storeId, pairingId: w.pairingId, reservationId: id, customerName: o.name ?? 'Santos', phone: '0917 123 4567', partySize: 8, reservedFor: manila(D1, '19:00'), createdAtDevice: nowIso(),
+      storeId: w.storeId, pairingId: w.pairingId, reservationId: id, customerName: o.name ?? 'Santos', phone: '0917 123 4567', partySize: o.partySize ?? 8, reservedFor: manila(D1, '19:00'), createdAtDevice: nowIso(),
     }));
   return id;
 }
@@ -325,6 +325,17 @@ describe('T-628 audit fixes - apply needs a seated reservation, two days, the ke
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
+describe('W-N1 (17 Dec 2026) - a party over 200 is refused, never cut down', () => {
+  it('200 is booked as asked; 201 is refused with the split-it sentence and no row is written [kills: the silent cut to 200; the cap dropped]', async () => {
+    const w = await world();
+    const ok = await book(w, { partySize: 200 });
+    expect((await sql<{ n: number }[]>`select party_size n from pos_reservations where id = ${ok}`)[0]!.n).toBe(200);
+    const before = (await sql<{ c: number }[]>`select count(*)::int c from pos_reservations where store_id = ${w.storeId}`)[0]!.c;
+    expect(await refusal(book(w, { partySize: 201 }))).toBe('A reservation can hold at most 200 people. Split it into two bookings.');
+    expect((await sql<{ c: number }[]>`select count(*)::int c from pos_reservations where store_id = ${w.storeId}`)[0]!.c).toBe(before);
+  });
+});
+
 describe('T-628 test 3 - void needs the manager PIN, is online only and is refused once applied', () => {
   it('a cashier alone is refused; with the manager\'s PIN (or as the manager) it works; a wrong PIN is refused [kills: the approver is not asked (cashier allowed)]', async () => {
     const w = await world();

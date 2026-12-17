@@ -6,18 +6,14 @@
  * cashier approves. A kind already waiting is said so and cannot be sent again (the database holds the same rule).
  */
 import { useEffect, useState } from 'react';
+import { CHANGE_REASON_LABELS } from '@shareat/domain/pos/rules-leaf';
 import { Banner } from '@/components/ui';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { peso } from '@/lib/format';
 import { changePackagesAction, requestChangeAction } from '../refills/actions';
 
-export const CHANGE_REASONS: readonly { key: string; label: string }[] = [
-  { key: 'guest_request', label: 'Guest Request' },
-  { key: 'guest_left', label: 'Guest Left' },
-  { key: 'additional_guest', label: 'Additional Guest Arrived' },
-  { key: 'item_unavailable', label: 'Item Unavailable' },
-  { key: 'other', label: 'Other' },
-];
+/** The domain's list, in its order (one source: `packages/domain/src/pos/rules-leaf.ts`). */
+export const CHANGE_REASONS: readonly { key: string; label: string }[] = Object.entries(CHANGE_REASON_LABELS).map(([key, label]) => ({ key, label }));
 // Plain literals: the touch-target census reads them.
 const TAB = 'min-h-12 flex-1 inline-flex items-center justify-center rounded-full border px-4 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const STEP = 'min-h-14 min-w-14 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface text-2xl font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';

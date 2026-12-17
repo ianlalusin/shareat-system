@@ -78,6 +78,7 @@ const alias = {
   '@shareat/domain/pos/refill-flavours': `${root}packages/domain/src/pos/refill-flavours.ts`,
   '@shareat/domain/pos/refill-pacing': `${root}packages/domain/src/pos/refill-pacing.ts`,
   '@shareat/domain/pos/id-mask': `${root}packages/domain/src/pos/id-mask.ts`,
+  '@shareat/domain/pos/rules-leaf': `${root}packages/domain/src/pos/rules-leaf.ts`,
   // T-651 - the menu order rule, a db-free leaf the POS tablet bundle imports; exact entry before the bare name.
   '@shareat/domain/menu/order': `${root}packages/domain/src/menu/order.ts`,
   '@shareat/domain/menu/online-price-rule': `${root}packages/domain/src/menu/online-price-rule.ts`,

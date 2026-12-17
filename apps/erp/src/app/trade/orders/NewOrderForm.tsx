@@ -107,7 +107,7 @@ export function NewOrderForm({
   const missingDoor = !priceFiltered ? null : canEditPriceList ? (
     <p className="text-xs">
       Item missing?{' '}
-      <Link href={appliedList ? `/customers/price-lists/${appliedList.id}` : '/customers/price-lists'} className={NAV_LINK}>
+      <Link href={appliedList ? `/prices?tab=setups&setup=${appliedList.id}` : '/prices?tab=setups'} className={NAV_LINK}>
         Set up its price here
       </Link>
     </p>

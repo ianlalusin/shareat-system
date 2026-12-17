@@ -18,7 +18,7 @@ import { parseDecimalInput } from '../shared/money-input';
 import { employmentRepo, moneyAccountsRepo, separationsRepo, thirteenthMonthRepo, type Tx } from '@shareat/db';
 import type { SeparationCause } from '@shareat/db/schema';
 import { authorize, type Actor } from '@shareat/auth';
-import { withInterStoreLegs } from '../ledger/inter-store';
+import { lockPairsOfEntries, withInterStoreLegs } from '../ledger/inter-store';
 import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { advanceToRecover } from './compute';
@@ -260,6 +260,8 @@ export async function voidSeparation(
 
     let reversed = false;
     if (separation.journalEntryId) {
+      // DEF-1032: the recovery inside the final pay posted 1250/2150 for a charge another store lent, so the void takes the same pair lock first.
+      await lockPairsOfEntries(trx, [separation.journalEntryId]);
       await reverseEntry(trx, {
         orgId: actor.orgId,
         entryId: separation.journalEntryId,

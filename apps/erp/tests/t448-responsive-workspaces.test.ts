@@ -45,7 +45,7 @@ describe('T-448 responsive dashboards and record details', () => {
   });
   it('covers the dashboard and every entity detail, excluding the weekly report drilldown', () => {
     expect(readFileSync(join(root, 'app/page.tsx'), 'utf8')).toContain('view="dashboard"');
-    const details = pages(join(root, 'app')).filter((p) => /\[[^/\\]+\][\\/]page\.tsx$/.test(p) && !p.includes(`${join('reports', 'dual-run')}`) && !p.includes(`${join('menu', 'stores')}`) && !p.includes(`${join('documents', 'templates')}`));
+    const details = pages(join(root, 'app')).filter((p) => /\[[^/\\]+\][\\/]page\.tsx$/.test(p) && !p.includes(`${join('reports', 'dual-run')}`) && !p.includes(`${join('menu', 'stores')}`) && !p.includes(`${join('customers', 'price-lists')}`) && !p.includes(`${join('documents', 'templates')}`));
     // T-632: app/menu/stores/[storeId] is a per-store LIST (every menu item, grouped by category), not an entity record; its category sections must stack, so it is not a detail page.
     // T-637: app/documents/templates/[id] is the template EDITOR workspace (one full-width editor and its preview), not an entity record with sections, so it is not a detail page.
     // T-398 S5: 26 -> 27, new detail page app/inventory/deliveries/inbound/[shipmentId]/page.tsx
@@ -55,7 +55,8 @@ describe('T-448 responsive dashboards and record details', () => {
     // T-654 S1: 30 -> 31, new detail page app/inbox/[id]/page.tsx
     // T-729 S3: 31 -> 32, new detail page app/vouchers/[batchId]/page.tsx
     // T-734 S2: 32 -> 33, new detail page app/loyalty/members/[memberId]/page.tsx
-    expect(details.length).toBe(33);
+        // T-701 S3: 33 -> 32 detail pages counted: app/customers/price-lists/[id] became a redirect (excluded above).
+    expect(details.length).toBe(32);
     for (const p of details) {
       const src = readFileSync(p, 'utf8');
       expect(src, p).toContain('view="detail"');

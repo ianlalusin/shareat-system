@@ -2122,6 +2122,13 @@
       "when": 1816054307084,
       "tag": "0347_t738_s3_bill_request",
       "breakpoints": true
+    },
+    {
+      "idx": 348,
+      "version": "7",
+      "when": 1816140707084,
+      "tag": "0348_t701_s3_price_list_default_rule",
+      "breakpoints": true
     }
   ]
 }
