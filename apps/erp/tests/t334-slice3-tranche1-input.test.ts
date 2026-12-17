@@ -163,7 +163,7 @@ const TRANCHE1_FILES: readonly TrancheFile[] = [
   },
   {
     rel: 'apps/erp/src/app/staff/[employmentId]/credentials/page.tsx',
-    convertingInputs: ['reason', 'cardId'],
+    convertingInputs: ['cardId'],
     nonConvertedSelects: [],
     constantSurvives: false,
   },

@@ -113,7 +113,7 @@ export function EmailSignInForm({ next }: { next: string }) {
          * server side of this form. T-235 replaced `emailSignInMessage` with those two.
          */}
         {process.env.NODE_ENV !== 'production' ? (
-          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap font-mono">{configError}</pre>
+          <pre className="relative mt-2 overflow-x-auto whitespace-pre-wrap font-mono">{configError}</pre>
         ) : (
           <span className="mt-2 block">
             An administrator can compare this deployment&apos;s Firebase values against

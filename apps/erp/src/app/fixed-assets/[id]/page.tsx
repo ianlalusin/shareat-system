@@ -302,7 +302,7 @@ export default async function AssetDetailPage({
                   : 'No schedule — this asset has no cost or in-service date yet.'}
               </p>
             ) : (
-              <div className="max-h-80 min-w-0 overflow-auto">
+              <div className="relative max-h-80 min-w-0 overflow-auto">
                 <table className="w-full border-collapse text-sm">
                   <thead className="sticky top-0 bg-surface">
                     <tr className="border-b border-neutral-200 text-left dark:border-neutral-800">
@@ -356,13 +356,11 @@ export default async function AssetDetailPage({
                       className="w-full"
                     />
                   </Field>
-                  <Field label="Reason" size="M" hint="Required, so there is a record of why" rule={ASSET_DISPOSE_RULES.reason}>
-                    <Input {...nativeAttrs(ASSET_DISPOSE_RULES.reason)} placeholder="Compressor failed" className="w-full" />
-                  </Field>
                 </FormGrid>
                 <ConfirmDestructive
                   tier="admin-pin"
                   label="Dispose this asset"
+                  reason={{ rule: ASSET_DISPOSE_RULES.reason }}
                   shortLabel="Dispose"
                   showLabel
                   consequence="Disposes of this asset and posts the disposal. An administrator must approve with their own PIN."

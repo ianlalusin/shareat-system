@@ -10,6 +10,8 @@ import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
+import { CheckedForm } from '@/components/forms';
+import { PAYROLL_VOID_RULES } from '@shareat/domain/field-rules';
 import { Badge, Banner, ConfirmDestructive, FlashBanner, Input, NumTd, Table, Td, Th } from '@/components/ui';
 
 export const metadata = { title: 'Government payment — Shareat System' };
@@ -127,12 +129,8 @@ export default async function StatutoryPaymentPage({
             Use this if the payment was recorded by mistake. Its ledger entry is reversed and the month is owed again. A voided payment cannot be
             brought back; record a new one instead.
           </p>
-          <form action={voidStatutoryPaymentAction} className="flex flex-wrap items-end gap-4">
+          <CheckedForm rules={PAYROLL_VOID_RULES} action={voidStatutoryPaymentAction} className="flex flex-wrap items-end gap-4">
             <input type="hidden" name="paymentId" value={payment.id} />
-            <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
-              <span className={LABEL}>Why is it being voided?</span>
-              <Input name="reason" className="w-full" />
-            </label>
             <label className="flex min-w-0 basis-40 flex-col gap-1">
               <span className={LABEL}>Void on (only if that month is closed)</span>
               <Input name="on" placeholder="2026-12-05" className="w-full" />
@@ -140,9 +138,9 @@ export default async function StatutoryPaymentPage({
             <ConfirmDestructive
               tier="admin-pin"
               label="Void payment"
-              consequence="Voids this payment, reverses its ledger entry and makes the month owed again. An administrator must approve with their own PIN."
+              consequence="Voids this payment, reverses its ledger entry and makes the month owed again. An administrator must approve with their own PIN." reason={{ rule: PAYROLL_VOID_RULES.reason }}
             />
-          </form>
+          </CheckedForm>
         </section>
       )}
     </Page>

@@ -178,7 +178,7 @@ export default async function PrepaidItemPage({
           missed run is just running it again.
         </p>
 
-        <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+        <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
           <table className="w-full min-w-[560px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
@@ -218,13 +218,11 @@ export default async function PrepaidItemPage({
                       <CheckedForm rules={PREPAID_MONTH_REVERSE_RULES} action={reverseMonthAction} className="flex justify-end gap-1">
                         <input type="hidden" name="prepaidItemId" value={item.id} />
                         <input type="hidden" name="period" value={p.period} />
-                        <Field label={<span className="sr-only">Reason for reversing this month</span>} rule={PREPAID_MONTH_REVERSE_RULES.reason}>
-                          <Input {...nativeAttrs(PREPAID_MONTH_REVERSE_RULES.reason)} placeholder="Reason…" className="w-28 text-xs" />
-                        </Field>
                         <ConfirmDestructive
                           tier="admin-pin"
                           label="Reverse month"
                           consequence="Reverses this month's release. An administrator must approve with their own PIN."
+                          reason={{ rule: PREPAID_MONTH_REVERSE_RULES.reason }}
                         />
                       </CheckedForm>
                     )}

@@ -162,7 +162,7 @@ export function DiscountSheet({ target, bill, heads, presets, approvalMode = 'no
         {statutory ? (
           <section aria-label="Diner" className="space-y-2">
             <h3 className="text-sm font-semibold text-muted">Diner number</h3>
-            <div className="flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:thin]">
+            <div className="relative flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:thin]">
               {Array.from({ length: Math.max(1, heads) }, (_, n) => n + 1).map((n) => (
                 <button key={n} type="button" data-erp-size="free" aria-pressed={dinerNo === n} aria-label={`Diner ${n}`} className={`min-h-12 min-w-12 shrink-0 snap-start rounded-2xl border px-3 text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${dinerNo === n ? 'border-ink bg-ink text-canvas' : idle}`} onClick={() => setDinerNo(n)}>
                   {n}

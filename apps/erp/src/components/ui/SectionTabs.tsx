@@ -26,7 +26,7 @@ const TAB_OTHER = 'inline-flex min-h-11 shrink-0 items-center whitespace-nowrap 
 export function SectionTabs({ items, current, label }: SectionTabsProps) {
   return (
     <div className="relative">
-    <nav aria-label={label} className="flex overflow-x-auto border-b border-surface-border">
+    <nav aria-label={label} className="relative flex overflow-x-auto border-b border-surface-border">
       {items.map((item) => {
         const isCurrent = item.href === current;
         return (

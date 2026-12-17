@@ -21,7 +21,7 @@ import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { Banner, Button, ConfirmDestructive, Field, FlashBanner, Input, Select, statusLabel } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
-import { ATTENDANCE_EARLY_OUT_RULES, ATTENDANCE_OVERTIME_RULES, ATTENDANCE_START_ANCHOR_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { ATTENDANCE_EARLY_OUT_RULES, ATTENDANCE_OVERTIME_RULES, ATTENDANCE_START_ANCHOR_RULES, ATTENDANCE_DAY_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
 
 /**
@@ -450,17 +450,13 @@ function VerifyVoid({ day, locked }: { day: Day; locked: boolean }) {
         </SubmitButton>
       </form>
 
-      <form action={voidDayAction} className="space-y-1 border-t border-surface-border pt-2">
+      <CheckedForm rules={ATTENDANCE_DAY_VOID_RULES} action={voidDayAction} className="space-y-1 border-t border-surface-border pt-2">
         <Ident day={day} />
         <p className="text-xs text-neutral-500">
           A voided day contributes nothing to payroll. The punches survive — the evidence outlives
           the decision.
         </p>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="flex flex-1 flex-col gap-1 text-xs uppercase tracking-wide text-neutral-500">
-            Reason (required)
-            <Input name="reason" className="w-full" placeholder="Duplicate tap, etc." />
-          </label>
           {locked || day.status === 'voided' ? (
             <Button type="button" variant="secondary" disabled>
               {day.status === 'voided' ? 'Voided' : 'Void'}
@@ -469,11 +465,11 @@ function VerifyVoid({ day, locked }: { day: Day; locked: boolean }) {
             <ConfirmDestructive
               tier="admin-pin"
               label="Void day"
-              consequence="Voids this day so it pays nothing in payroll. The punches stay. An administrator must approve with their own PIN."
+              consequence="Voids this day so it pays nothing in payroll. The punches stay. An administrator must approve with their own PIN." reason={{ rule: ATTENDANCE_DAY_VOID_RULES.reason }}
             />
           )}
         </div>
-      </form>
+      </CheckedForm>
     </div>
   );
 }

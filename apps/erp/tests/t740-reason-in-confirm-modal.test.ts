@@ -174,17 +174,41 @@ const walk = (dir: string): string[] =>
 export const reasonBesideDestructive = (src: string): boolean =>
   src.includes('<ConfirmDestructive') && /placeholder="[^"]*[Rr]eason|name="[a-zA-Z]*[Rr]eason"|name=\{?"?[a-zA-Z]*[Rr]eason|nativeAttrs\([A-Za-z_.]*[Rr]eason/.test(src);
 
-/** The pages S2 still has to move. S1 took /channel-settlements out (37 -> 36); S2 moves the rest and sets this to 0. */
-const CEILING = 36;
+/**
+ * Pages whose reason box is a REAL form field (typed with other fields, or posted by a SubmitButton that is not a ConfirmDestructive), or
+ * whose ConfirmDestructive has no reason at all while a sibling form on the same page does. Each is exempt for one stated reason.
+ * S2 took every destructive-button reason into the modal: nothing else may sit beside a ConfirmDestructive.
+ */
+export const EXEMPT: Record<string, string> = {
+  'app/admin/permissions/PersonTable.tsx': 'the reason belongs to a custom save panel (plain Save button); its ConfirmDestructive posts no reason',
+  'app/admin/stores/[id]/page.tsx': 'the close-store ConfirmDestructive has no reason; the hidden reason belongs to the POS-link form',
+  'app/attendance/[dayId]/page.tsx': 'overtime / start-anchor / early-out reasons are real fields on save forms; void-day moved into the modal',
+  'app/commissary/orders/[id]/page.tsx': 'withdraw / cancel / reject reasons post through a SubmitButton, not a ConfirmDestructive; void-dispatch moved',
+  'app/documents/[id]/page.tsx': '"Why is it changing?" is a field of the edit form; void moved',
+  'app/fixed-assets/[id]/page.tsx': 'the edit form\'s optional reason is a real field; dispose moved',
+  'app/inventory/returns/page.tsx': 'the record-return reason is a real field; void moved',
+  'app/inventory/usage/[id]/page.tsx': 'the post form\'s optional reason is a real field; void moved',
+  'app/owners/[id]/page.tsx': '"Difference because" is a field of the close-month form',
+  'app/prepaid/[id]/page.tsx': 'the write-off reason is typed with the refund and date fields; reverse-month moved',
+  'app/remittance/page.tsx': 'the variance forms\' reasons post through a SubmitButton; reverse moved',
+  'app/replay/page.tsx': 'the set-aside reason feeds a SubmitButton, not a ConfirmDestructive',
+  'app/salary-advances/page.tsx': 'the "what it is for" reason is a field of the record form; void moved',
+  'app/sales-days/[id]/page.tsx': 'the correction reason is a real field of its form; void / withdraw moved',
+  'app/trade/orders/[id]/page.tsx': 'the credit-override reason is a field of the order form; void moved',
+  'app/trade/returns/page.tsx': 'the record-return reason is a real field; void moved',
+};
 
-describe('guard: no new reason input beside a ConfirmDestructive (ratchet; S2 takes it to 0)', () => {
+describe('guard: no reason input beside a ConfirmDestructive unless exempted with a reason (ratchet at 0)', () => {
   const offenders = walk(SRC)
     .filter((f) => !f.endsWith('ConfirmDestructive.tsx'))
     .filter((f) => reasonBesideDestructive(readFileSync(f, 'utf8')))
     .map((f) => relative(SRC, f).replace(/\\/g, '/'));
-  it(`there are at most ${CEILING} such pages, and the ceiling is never stale`, () => {
-    expect(offenders.length, offenders.join('\n')).toBeLessThanOrEqual(CEILING);
-    expect(offenders.length, 'a page was fixed: lower CEILING to the new count').toBe(CEILING);
+  it('every such page is in EXEMPT, so none is left to move', () => {
+    expect(offenders.filter((o) => !(o in EXEMPT)), 'move the reason into ConfirmDestructive\'s reason prop, or exempt the page with a reason').toEqual([]);
+  });
+  it('the exemption list is never stale: every entry is still a page the detector flags', () => {
+    expect(Object.keys(EXEMPT).filter((k) => !offenders.includes(k))).toEqual([]);
+    for (const why of Object.values(EXEMPT)) expect(why.length).toBeGreaterThan(10);
   });
   it('/channel-settlements is clean: its reason lives in the modal', () => {
     expect(offenders).not.toContain('app/channel-settlements/page.tsx');
@@ -207,5 +231,19 @@ describe('the shared table scroll wrapper is positioned', () => {
     const wraps = src.match(/className="[^"]*overflow-x-auto[^"]*"/g) ?? [];
     expect(wraps.length).toBeGreaterThan(0);
     for (const w of wraps) expect(w).toMatch(/\brelative\b/);
+  });
+});
+
+describe('every hand-rolled overflow scroll box is positioned', () => {
+  // sr-only children are position:absolute; an unpositioned overflow box lets them escape its clip and stretch the page (blank band at the bottom).
+  const unpositioned = (src: string): string[] =>
+    (src.match(/className="[^"{}]*"/g) ?? []).filter((c) => /(^|[\s"])overflow-(x-)?auto(\s|")/.test(c) && !/(^|[\s"])(relative|absolute|fixed|sticky)(\s|")/.test(c));
+  it('no className with overflow-auto / overflow-x-auto lacks relative (or another position)', () => {
+    const bad = walk(SRC).flatMap((f) => unpositioned(readFileSync(f, 'utf8')).map((c) => `${relative(SRC, f)}: ${c}`));
+    expect(bad).toEqual([]);
+  });
+  it('the detector bites', () => {
+    expect(unpositioned('<div className="overflow-x-auto rounded">')).toHaveLength(1);
+    expect(unpositioned('<div className="relative overflow-x-auto">')).toHaveLength(0);
   });
 });

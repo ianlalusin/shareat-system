@@ -582,7 +582,7 @@ export default async function ItemDetailPage({
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
               The average is total spent ÷ total {item.baseUnit} bought, so a big cheap purchase counts for more than a small dear one.
             </p>
-            <div className="overflow-x-auto space-y-1">
+            <div className="relative overflow-x-auto space-y-1">
               {movement.map((m) => (
                 <div key={m.month} className="flex min-w-[30rem] items-center gap-2 text-sm">
                   <span className="w-28 shrink-0 text-xs">{formatBusinessDateTime(new Date(`${m.month}-01T00:00:00+08:00`), { month: 'long', year: 'numeric' })}</span>
@@ -606,7 +606,7 @@ export default async function ItemDetailPage({
           {bySupplier.length > 1 && (
             <section className="space-y-2">
               <h2 className="font-medium">By supplier — cheapest first</h2>
-              <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+              <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
                 <table className="w-full min-w-[520px] border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
@@ -636,7 +636,7 @@ export default async function ItemDetailPage({
 
           <section className="space-y-2">
             <h2 className="font-medium">Every price paid</h2>
-            <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+            <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
               <table className="w-full min-w-[640px] border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">

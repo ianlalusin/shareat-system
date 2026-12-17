@@ -418,11 +418,6 @@ function UnlinkSection({ row, posStoreName }: { row: PosLinkStoreRow; posStoreNa
             {row.importedDays} days already imported from POS stay exactly as they are. They can&apos;t be edited, re-imported or corrected from POS. A
             manager can still withdraw an imported day and type it again. An admin can link the store again later.
           </p>
-          <FormGrid>
-            <Field label={`Why is ${store} being unlinked?`} span="full" rule={SETTINGS_POS_UNLINK_RULES.reason}>
-              <Textarea {...nativeAttrs(SETTINGS_POS_UNLINK_RULES.reason)} rows={3} className="mt-1 w-full" />
-            </Field>
-          </FormGrid>
           <ConfirmDestructive
             tier="retype"
             label="Unlink store from POS"
@@ -430,6 +425,7 @@ function UnlinkSection({ row, posStoreName }: { row: PosLinkStoreRow; posStoreNa
             showLabel
             consequence="Unlinks this store from POS. Its sales days are typed from now on."
             expectedName={store}
+            reason={{ rule: SETTINGS_POS_UNLINK_RULES.reason, label: `Why is ${store} being unlinked?` }}
           />
         </CheckedForm>
       )}
@@ -644,7 +640,7 @@ function TendersSection({
           </p>
         )}
         {mapping.length > 0 && (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-neutral-200 text-neutral-600 dark:border-neutral-800 dark:text-neutral-400">

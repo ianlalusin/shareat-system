@@ -6,7 +6,8 @@
  * ⛔ Every gate is `authorize()` inside the service (`run_payroll`) — same shape as
  * `payroll/actions.ts`. A gate in a server action protects one caller.
  */
-import { post13thMonthRun, void13thMonthRun } from '@shareat/domain';
+import { assertFieldRules, post13thMonthRun, void13thMonthRun } from '@shareat/domain';
+import { PAYROLL_VOID_RULES } from '@shareat/domain/field-rules';
 import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../../lib/session';
 import { errorMessage } from '../../../lib/constraint-messages';
@@ -52,6 +53,7 @@ export async function void13thMonthRunAction(formData: FormData): Promise<void> 
     // T-412 Tier P: an administrator's PIN, verified on the server against the RECORD's store (not the page's `storeId` field).
     const runId = str(formData, 'runId');
     const target = await loadDestructiveTarget(actor, 'thirteenth_month_run', runId, ['run_payroll']);
+    assertFieldRules(PAYROLL_VOID_RULES, formData);
     const approval = await verifyAdminApproval(null, { actor, storeId: target.storeId, pin: str(formData, 'adminPin'), capability: 'run_payroll' });
     out = await withOrgPrincipal(actor.orgId, async (tx) => {
       const voided = await void13thMonthRun(tx, actor, { runId, reason: str(formData, 'reason') });

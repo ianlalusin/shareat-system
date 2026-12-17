@@ -24,3 +24,8 @@ export const LIABILITY_PAY_RULES = defineFieldRules('liabilities.payLiability', 
   fromMoneyAccountId: { label: 'The account it is paid from', kind: 'text', requires: 'Choose the account the payment comes from.' },
   on: { label: 'The payment date', kind: 'date' },
 });
+
+/** T-740: the reason asked inside the "Reverse" confirm modal (reverseAction reads `reason`). */
+export const LIABILITY_REVERSE_RULES = defineFieldRules('liabilities.reverseEntry', {
+  reason: { label: 'The reason', kind: 'text' },
+});

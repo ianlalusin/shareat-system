@@ -96,7 +96,7 @@ export default async function CookbookRecipePage({
         <>
           <section>
             <h2 className="text-lg font-medium">Ingredients</h2>
-            <div className="mt-4 overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+            <div className="relative mt-4 overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
               <table className="w-full min-w-[320px] border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">

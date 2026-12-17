@@ -34,7 +34,7 @@ export default async function PrerequisiteRefusalsPage() {
           Nobody has been stopped this way yet.
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table aria-label="Prerequisite walls" className="w-full min-w-[560px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">

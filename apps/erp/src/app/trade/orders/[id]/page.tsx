@@ -205,7 +205,7 @@ export default async function TradeOrderPage({
       <CheckedForm id="receive-trade-order-form" rules={TRADE_RECEIVE_RULES} action={receiveOrderAction} className="space-y-4">
         <PendingFormMirror forId="receive-trade-order-form" />
         <input type="hidden" name="orderId" value={order.id} />
-        <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+        <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
           <table className="w-full min-w-[640px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
@@ -382,15 +382,13 @@ export default async function TradeOrderPage({
       {canVoid && (
         <CheckedForm rules={TRADE_VOID_RULES} action={voidOrderAction} className="flex flex-wrap items-end gap-4">
           <input type="hidden" name="orderId" value={order.id} />
-          <Field label="Void — say why" rule={TRADE_VOID_RULES.reason} className="min-w-[14rem] flex-1">
-            <Input {...nativeAttrs(TRADE_VOID_RULES.reason)} placeholder="reason" className="w-full" />
-          </Field>
           <ConfirmDestructive
             tier="admin-pin"
             label="Void trade order"
             shortLabel="Void"
             showLabel
             consequence="Voids this order and reverses any posting. An administrator must approve with their own PIN."
+            reason={{ rule: TRADE_VOID_RULES.reason }}
           />
           {order.status !== 'draft' && order.status !== 'confirmed' && (
             <span className="text-xs text-neutral-500 dark:text-neutral-400">

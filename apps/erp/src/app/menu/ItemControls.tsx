@@ -481,7 +481,7 @@ export function BatchBar({ storeId, rows, lockedBecause, moveTo = [], moveLocked
             </Button>
           </div>
           {parsed.ok && (
-            <ul aria-label="Preview" className="max-h-32 space-y-0.5 overflow-auto text-xs">
+            <ul aria-label="Preview" className="relative max-h-32 space-y-0.5 overflow-auto text-xs">
               {lines.map((l) => (
                 <li key={l.id} className={l.problem ? 'text-danger' : 'text-muted'}>
                   {l.text}

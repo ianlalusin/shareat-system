@@ -358,7 +358,7 @@ export function TillPanel({ reading, history, online, canResend, canCloseBacklog
         }
       >
         {done && done.slip.length > 0 ? (
-          <pre aria-label="Z-reading" className="overflow-x-auto whitespace-pre pb-6 pr-3 font-mono text-sm leading-snug text-ink">
+          <pre aria-label="Z-reading" className="relative overflow-x-auto whitespace-pre pb-6 pr-3 font-mono text-sm leading-snug text-ink">
             {done.slip.join('\n')}
           </pre>
         ) : null}

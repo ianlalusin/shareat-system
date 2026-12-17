@@ -620,7 +620,7 @@ const usageTile = tile<{ rows: UsageRows; rangeText: string }>({
     return (
       <section className="flex flex-col gap-2">
         {sectionHead('Usage check', `POS usage drafts · ${rangeText}`)}
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table aria-label="POS usage drafts" className="w-full text-sm">
             <thead>
               <tr className="text-left text-muted">

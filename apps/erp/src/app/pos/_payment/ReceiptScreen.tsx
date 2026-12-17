@@ -36,7 +36,7 @@ export function ReceiptScreen({ printed = true, lines, receiptNo, notice, onRepr
         </div>
       }
     >
-      <pre aria-label="Receipt" className="overflow-x-auto whitespace-pre pb-4 pr-3 font-mono text-xs leading-tight text-ink">
+      <pre aria-label="Receipt" className="relative overflow-x-auto whitespace-pre pb-4 pr-3 font-mono text-xs leading-tight text-ink">
         {lines.join('\n')}
       </pre>
     </Dialog>

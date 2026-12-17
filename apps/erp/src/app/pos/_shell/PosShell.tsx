@@ -353,7 +353,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
           {/* T-621 S4: no printer (or it failed): the offline X-slip on screen, with Print. Selling goes on around it. */}
           {xslip.onScreen ? (
             <section aria-label="Offline X-slip" className="rounded-2xl border border-surface-border bg-surface p-4">
-              <pre className="overflow-x-auto font-mono text-xs leading-snug text-ink">{xslip.onScreen.join('\n')}</pre>
+              <pre className="relative overflow-x-auto font-mono text-xs leading-snug text-ink">{xslip.onScreen.join('\n')}</pre>
               <div className="mt-3 flex gap-2">
                 <Button icon={null} className="min-h-12" onClick={xslip.printOnScreen}>
                   Print

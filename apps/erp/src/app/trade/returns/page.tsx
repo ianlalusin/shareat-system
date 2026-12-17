@@ -157,7 +157,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
           Nothing dispatched at this store has any quantity left to return.
         </p>
       ) : (
-        <div className="min-w-0 overflow-x-auto">
+        <div className="relative min-w-0 overflow-x-auto">
         <table className="mt-4 w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
@@ -218,7 +218,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
       {recent.length === 0 ? (
         <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">No returns recorded yet at this store.</p>
       ) : (
-        <div className="min-w-0 overflow-x-auto">
+        <div className="relative min-w-0 overflow-x-auto">
         <table className="mt-4 w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
@@ -245,15 +245,13 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
                     <CheckedForm rules={RETURN_VOID_RULES} action={voidReturnAction} className="flex items-center gap-1">
                       <input type="hidden" name="returnId" value={r.id} />
                       <input type="hidden" name="store" value={storeId} />
-                      <Field label={<span className="sr-only">Why this return is being voided</span>} rule={RETURN_VOID_RULES.reason}>
-                        <Input {...nativeAttrs(RETURN_VOID_RULES.reason)} placeholder="void reason" className="w-28 text-xs" />
-                      </Field>
                       <ConfirmDestructive
                         tier="admin-pin"
                         label="Void customer return"
                         shortLabel="Void"
                         showLabel
                         consequence="Reverses this return and its posting. An administrator must approve with their own PIN."
+                        reason={{ rule: RETURN_VOID_RULES.reason }}
                       />
                     </CheckedForm>
                   )}

@@ -131,7 +131,7 @@ export default async function CustomersPage({
       {q && customers.total === 0 ? (
         <NoMatches q={q} clearHref={hrefWith({ q: '' })} />
       ) : customers.rows.length > 0 ? (
-        <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+        <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
           <table aria-label="Customers" className="w-full min-w-[1000px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
