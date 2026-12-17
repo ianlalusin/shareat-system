@@ -319,8 +319,9 @@ describe('T-735 D6 the switch and the nightly job', () => {
     expect(v1.state.calls).toBeGreaterThan(0);
     expect(on.hadFailures).toBe(false);
     expect(on.outcomes[0]!.detail).toMatch(/deleted 1/);
-    const runs = await sql<{ job: string; trigger: string; outcome: string }[]>`select job, trigger, outcome from scheduler_runs where org_id = ${w.orgId} and job = 'replay_drift_check' order by started_at`;
-    expect(runs.map((r) => r.trigger)).toEqual(['cron', 'manual', 'cron']);
+    const runs = await sql<{ job: string; trigger: string; outcome: string }[]>`select job, trigger, outcome from scheduler_runs where org_id = ${w.orgId} and job = 'replay_drift_check'`;
+    // No order asserted: all three sweeps share one injected `now`, which runJobForOrg stores as started_at, so the rows tie and any order is legal. Each run's own facts are asserted above.
+    expect(runs.map((r) => r.trigger).sort()).toEqual(['cron', 'cron', 'manual']);
     expect(runs.every((r) => r.outcome === 'ok')).toBe(true);
   });
 
