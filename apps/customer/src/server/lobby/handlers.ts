@@ -125,6 +125,7 @@ async function ownerKey(cfg: LobbyConfig, req: Request, storeCode: string | null
 
 export async function handleMe(req: Request): Promise<Response> {
   return guarded('me', async (noteEntry) => {
+    if (!lobbyReadAllowed(req)) return fail(429, SENTENCES.counter);
     const cfg = readConfig();
     if (!cfg) return notConfigured();
     const storeCode = storeCodeOf(new URL(req.url).searchParams.get('s'));
@@ -157,6 +158,7 @@ export async function handleMe(req: Request): Promise<Response> {
 
 export async function handleCancel(req: Request): Promise<Response> {
   return guarded('cancel', async (noteEntry) => {
+    if (!lobbyReadAllowed(req)) return fail(429, SENTENCES.counter);
     const cfg = readConfig();
     if (!cfg) return notConfigured();
     const body = await readJsonObject(req);
@@ -188,6 +190,7 @@ const birthdayView = (v: MyBirthdayView) => ({
 /** POST /api/lobby/birthday - the owner of a live entry asks for the birthday song. T-455 S6a. The cookie is the only identity; the name never reaches a log. */
 export async function handleBirthdayRequest(req: Request): Promise<Response> {
   return guarded('birthday', async () => {
+    if (!lobbyReadAllowed(req)) return fail(429, SENTENCES.counter);
     const cfg = readConfig();
     if (!cfg) return notConfigured();
     const body = await readJsonObject(req);
@@ -211,6 +214,7 @@ export async function handleBirthdayRequest(req: Request): Promise<Response> {
 /** GET /api/lobby/birthday?s=CODE - what became of my request. null = nothing asked yet; a cookie with no place in line at this store is 404. */
 export async function handleBirthdayRead(req: Request): Promise<Response> {
   return guarded('birthday', async () => {
+    if (!lobbyReadAllowed(req)) return fail(429, SENTENCES.counter);
     const cfg = readConfig();
     if (!cfg) return notConfigured();
     const storeCode = storeCodeOf(new URL(req.url).searchParams.get('s'));
@@ -230,6 +234,7 @@ export async function handleBirthdayRead(req: Request): Promise<Response> {
 /** POST /api/lobby/birthday/cancel - the owner withdraws the request (requested or accepted only). */
 export async function handleBirthdayCancel(req: Request): Promise<Response> {
   return guarded('birthday-cancel', async () => {
+    if (!lobbyReadAllowed(req)) return fail(429, SENTENCES.counter);
     const cfg = readConfig();
     if (!cfg) return notConfigured();
     const body = await readJsonObject(req);
@@ -263,6 +268,7 @@ const claimsView = (claims: readonly MyClaimView[]) =>
  */
 export async function handleClaimSubmit(req: Request): Promise<Response> {
   return guarded('discount', async () => {
+    if (!lobbyReadAllowed(req)) return fail(429, SENTENCES.counter);
     const cfg = readConfig();
     if (!cfg) return notConfigured();
     const body = await readJsonObject(req);
@@ -291,6 +297,7 @@ export async function handleClaimSubmit(req: Request): Promise<Response> {
 /** GET /api/lobby/discount?s=CODE - my claims ([] = nothing claimed yet); a cookie with no place in line at this store is 404. */
 export async function handleClaimRead(req: Request): Promise<Response> {
   return guarded('discount', async () => {
+    if (!lobbyReadAllowed(req)) return fail(429, SENTENCES.counter);
     const cfg = readConfig();
     if (!cfg) return notConfigured();
     const storeCode = storeCodeOf(new URL(req.url).searchParams.get('s'));
@@ -310,6 +317,7 @@ export async function handleClaimRead(req: Request): Promise<Response> {
 /** POST /api/lobby/discount/cancel - the owner withdraws one of her pending claims (it becomes expired). */
 export async function handleClaimCancel(req: Request): Promise<Response> {
   return guarded('discount-cancel', async () => {
+    if (!lobbyReadAllowed(req)) return fail(429, SENTENCES.counter);
     const cfg = readConfig();
     if (!cfg) return notConfigured();
     const body = await readJsonObject(req);

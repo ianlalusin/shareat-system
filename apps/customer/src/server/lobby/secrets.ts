@@ -37,5 +37,20 @@ export function clientIp(req: Request, env: Record<string, string | undefined> =
   const v = (req.headers.get('x-real-ip') ?? '').trim();
   if (v.length > 0 && v.length <= 64) return v;
   const standIn = (env.LOBBY_TEST_IP_STANDIN ?? '').trim();
+  if (env.NODE_ENV === 'production') {
+    // W-15: never honoured in production. One warning per process, without the value.
+    if (standIn.length > 0 && !standInWarned) {
+      standInWarned = true;
+      console.warn('[lobby] LOBBY_TEST_IP_STANDIN is set in production and is ignored; remove it from the environment.');
+    }
+    return null;
+  }
   return standIn.length > 0 && standIn.length <= 64 ? standIn : null;
+}
+
+let standInWarned = false;
+
+/** Tests only: allow the one-time production warning to fire again. */
+export function resetStandInWarningForTests(): void {
+  standInWarned = false;
 }
