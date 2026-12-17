@@ -7,6 +7,7 @@
  * discount itself is added at payment, where the claim is offered to the cashier (`DiscountSheet`). A lost answer is checked with the server before anything is said.
  */
 import { useEffect, useRef, useState } from 'react';
+import { nativeAttrs, POS_CLAIM_DINER_RULES } from '@shareat/domain/field-rules';
 import { Banner, Checkbox, Dialog } from '@/components/ui';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { approveClaimAction, claimStatusAction, openClaimAction, rejectClaimAction } from '../lobby/actions';
@@ -17,7 +18,9 @@ const PRIMARY = 'min-h-16 inline-flex w-full items-center justify-center rounded
 const CHIP = 'min-h-12 inline-flex w-full items-center justify-start rounded-2xl border border-surface-border bg-surface px-4 py-2 text-left text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const DINER = 'min-h-12 min-w-12 shrink-0 rounded-2xl border px-3 text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const STEP = 'min-h-12 min-w-12 shrink-0 rounded-2xl border border-surface-border bg-surface px-4 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
-const NUMBOX = 'min-h-12 w-24 rounded-2xl border border-surface-border bg-surface px-3 text-center text-lg font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
+const NUMBOX = 'min-h-12 w-24 rounded-2xl border border-surface-border bg-surface px-2 text-center text-lg font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
+/** The diner number box's live check (the ceiling is the server's; the clamp in setDiner holds it to this table's heads). */
+const DINER_ATTRS = nativeAttrs(POS_CLAIM_DINER_RULES.dinerNo);
 const idle = 'border-surface-border bg-surface text-ink hover:bg-canvas';
 
 /** `changed` is true after an approve or a reject, so the strip re-reads at once; `notice` is the sentence for the strip. */
@@ -121,7 +124,7 @@ export function ClaimDialog({ claimId, onClose }: { claimId: string; onClose: (c
                   <button type="button" className={STEP} disabled={busy || (dinerNo ?? 1) <= 1} onClick={() => setDiner((dinerNo ?? 2) - 1)}>
                     Less
                   </button>
-                  <input type="number" inputMode="numeric" min={1} max={dinerMax} step={1} className={NUMBOX} aria-label={`Diner number, 1 to ${dinerMax}`} value={dinerNo ?? ''} disabled={busy} onChange={(e) => (e.target.value === '' ? setDinerNo(null) : setDiner(Number(e.target.value)))} />
+                  <input {...DINER_ATTRS} className={NUMBOX} aria-label={`Diner number, 1 to ${dinerMax}`} value={dinerNo ?? ''} disabled={busy} onChange={(e) => (e.target.value === '' ? setDinerNo(null) : setDiner(Number(e.target.value)))} />
                   <button type="button" className={STEP} disabled={busy || (dinerNo ?? 0) >= dinerMax} onClick={() => setDiner((dinerNo ?? 0) + 1)}>
                     More
                   </button>

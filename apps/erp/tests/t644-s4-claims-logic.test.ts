@@ -106,7 +106,8 @@ describe('W-08: how many diners the picker offers', () => {
     expect(DINER_BUTTONS_MAX).toBe(30);
     const dialog = code('_lobby/ClaimDialog.tsx');
     expect(dialog).toContain('dinerCount(opened)');
-    expect(dialog).toMatch(/type="number"[^>]*min=\{1\} max=\{dinerMax\}/);
+    expect(dialog).toContain('{...DINER_ATTRS}'); // the live-check rule (T-440), not a hand-ruled number box
+    expect(dialog).toMatch(/Math\.min\(Math\.max\(1, Math\.trunc\(v\)\), dinerMax\)/); // the box is clamped to this table's heads
     expect(dialog).toMatch(/>\s*Less\s*</);
     expect(dialog).toMatch(/>\s*More\s*</);
     expect(dialog).not.toMatch(/[←→↑↓▲▼‹›]/);
