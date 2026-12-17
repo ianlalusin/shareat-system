@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shareat dine-in guest journey (17 Dec 2026)</title>
+<meta name="claude:search" content="One-page journey map of a restaurant dine-in guest, from arriving to feedback, with three lanes: what the guest does, what the phone app shows, and what staff do. Marks each step as live, planned or being checked, and marks the bill-out staff steps as never shown in the app.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--red:#d40909;--red-t:#fde9e6;--cream:#fbf4e4;--card:#fffdf8;--line:#eadfc6;--ink:#2b2620;--mute:#6c6254;--gold-t:#fff1c2;--ok:#1c7a3f;--ok-t:#e3f4e8;--warn:#8a5200;--warn-t:#fff1cf;--blue:#1d4f8f;--blue-t:#e4eefb}
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,system-ui,sans-serif;background:var(--cream);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.4}
+header{padding:20px 28px 6px;max-width:1100px}
+h1{font:700 26px/1.2 'Baloo Thambi 2',Inter,sans-serif}
+header p{font-size:14px;color:var(--mute);margin-top:4px;max-width:75ch}
+.legend{display:flex;gap:10px;flex-wrap:wrap;padding:12px 28px 0;font-size:13px;align-items:center}
+.pill{display:inline-block;font:700 11px Inter,sans-serif;letter-spacing:.02em;padding:5px 10px;border-radius:99px;white-space:nowrap}
+.live{background:var(--ok-t);color:var(--ok)}
+.plan{background:var(--warn-t);color:var(--warn)}
+.chk{background:var(--blue-t);color:var(--blue)}
+.build{background:#efe4fb;color:#5b2a91}
+.floor{background:#ece4d0;color:var(--mute)}
+.rule{margin:14px 28px 0;max-width:1100px;background:var(--red-t);border-radius:14px;padding:12px 16px;font-size:14px;color:#6e0404}
+.rule b{font-weight:700}
+.wrap{overflow-x:auto;padding:16px 28px 40px}
+.grid{display:grid;grid-template-columns:110px repeat(11,176px);gap:0;min-width:2100px;font-size:13px}
+.lane{position:sticky;left:0;z-index:2;background:var(--cream);font:700 14px 'Baloo Thambi 2',Inter,sans-serif;padding:12px 8px 12px 0;display:flex;align-items:flex-start}
+.h{font:700 14px/1.2 'Baloo Thambi 2',Inter,sans-serif;padding:0 10px 10px 0}
+.h i{font-style:normal;display:block;font:600 12px Inter,sans-serif;color:var(--mute)}
+.c{padding:10px 12px 12px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.c p{max-width:20ch}
+.app{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin:8px 10px 8px 0;display:flex;flex-direction:column;gap:6px;align-items:flex-start;border-top:1px solid var(--line)}
+.noapp{color:var(--mute);font-style:italic;padding-top:12px}
+.wall{grid-column:1/-1;position:relative;border-top:2px dashed var(--red);margin:6px 0 0;padding:10px 0 4px;color:#8f0505;font:700 12px Inter,sans-serif;letter-spacing:.02em}
+.staffbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin:4px 10px 8px 0;display:flex;flex-direction:column;gap:6px;align-items:flex-start;width:100%}
+.bill .staffbox{border-color:var(--red)}
+ol.sub{list-style:none;padding:0;display:grid;gap:10px;width:100%}
+ol.sub li{display:grid;gap:4px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+ol.sub li:last-child{border-bottom:0;padding-bottom:0}
+.n{font:700 13px 'Baloo Thambi 2',Inter,sans-serif}
+.bill{background:#fffaf0;padding-left:12px}
+.foot{padding:0 28px 40px;max-width:1100px;font-size:13px;color:var(--mute)}
+.foot li{margin:3px 0 3px 18px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Dine-in guest journey</h1>
+  <p>From arriving to feedback. The top lane is the guest, the middle is what the diner’s phone shows, the bottom is what staff do. Updated 17 Dec 2026 with BOSS’s status corrections. The customer app goes live at Lipa with the February switch (C7). The new look on every diner screen is in build (T-738).</p>
+</header>
+<div class="legend"><span class="pill live">LIVE</span> on main today <span class="pill build">IN BUILD</span> being built now <span class="pill plan">PLANNED</span> not started <span class="pill floor">ON THE FLOOR</span> done by people, no screen</div>
+<div class="rule"><b>Rule (Ian, 17 Dec):</b> the customer app shows none of the staff steps. Below the red dashed line is staff work. The diner’s phone never mentions it: no “your server is checking the table”, no “ask your server”. The bill screen shows only the request, that it can be cancelled, and its state.</div>
+
+<div class="wrap"><div class="grid" role="table" aria-label="Guest journey">
+  <div class="lane"></div>
+  <div class="h">1. Arrive<i>Front of the shop</i></div>
+  <div class="h">2. Check in and wait<i>Lobby</i></div>
+  <div class="h">3. Seated<i>At the table</i></div>
+  <div class="h">4. Join<i>Phone meets table</i></div>
+  <div class="h">5. Menu<i>Browse</i></div>
+  <div class="h">6. Order<i>Add-ons and refills</i></div>
+  <div class="h">7. Orders<i>Status</i></div>
+  <div class="h">8. Need help<i>Any time</i></div>
+  <div class="h">9. Bill out<i>Request to charges</i></div>
+  <div class="h">10. Pay<i>Cashier</i></div>
+  <div class="h">11. Feedback<i>After paying</i></div>
+
+  <div class="lane">Guest</div>
+  <div class="c"><p>Walks in with the group.</p></div>
+  <div class="c"><p>Checks in, sees the live wait.</p></div>
+  <div class="c"><p>Gets seated. Gets a slip with the table code.</p></div>
+  <div class="c"><p>Types the 6-character code, or scans the QR.</p></div>
+  <div class="c"><p>Looks at refills first, then add-ons.</p></div>
+  <div class="c"><p>Orders refills and add-ons for the table. Sends.</p></div>
+  <div class="c"><p>Watches each order move. Sees refills as one count.</p></div>
+  <div class="c"><p>Taps Call staff, or Add griller.</p></div>
+  <div class="c bill"><p>Taps Request bill. Can cancel it.</p></div>
+  <div class="c"><p>Pays at the cashier. Nothing is paid on the phone.</p></div>
+  <div class="c"><p>Rates the visit. Offered the Google review link, whatever the stars.</p></div>
+
+  <div class="lane">Diner app</div>
+  <div class="c noapp">No app yet</div>
+  <div class="c"><div class="app"><b>Lobby</b><span class="pill live">LIVE</span></div></div>
+  <div class="c noapp">The app does not show this</div>
+  <div class="c"><div class="app"><b>Join</b><span>PIN boxes, Scan QR</span><span class="pill live">LIVE (C1)</span></div></div>
+  <div class="c"><div class="app"><b>Menu, item sheet</b><span class="pill live">LIVE (C2)</span></div></div>
+  <div class="c"><div class="app"><b>Cart</b><span class="pill live">LIVE (C3)</span></div></div>
+  <div class="c"><div class="app"><b>Orders</b><span>Status is live (C4). Done list ends with “Refills ×8”.</span><span class="pill live">LIVE (C4)</span><span class="pill build">Refill grouping IN BUILD (T-738 S2a)</span></div></div>
+  <div class="c"><div class="app"><b>Call staff, Add griller</b><span>Header button</span><span class="pill live">LIVE (C4, T-733)</span></div></div>
+  <div class="c bill"><div class="app" style="border-color:var(--red)"><b>Bill</b><span>Running bill is live (C4). Request bill, cancellable, shows only “Bill requested”.</span><span class="pill live">Bill LIVE</span><span class="pill plan">Own request PLANNED (T-738 S3)</span></div></div>
+  <div class="c noapp">The app does not show this</div>
+  <div class="c"><div class="app"><b>Feedback</b><span>Feedback is live (C5, T-731). Google link for every diner.</span><span class="pill live">LIVE (C5)</span><span class="pill build">Google link for all IN BUILD (T-738 S2a)</span></div></div>
+
+  <div class="wall">Below this line: staff work. Never shown on the diner’s phone.</div>
+
+  <div class="lane">Staff</div>
+  <div class="c"><p>Host greets.</p><span class="pill floor">ON THE FLOOR</span></div>
+  <div class="c"><p>Host runs the queue on the lobby screen.</p><span class="pill live">LIVE</span></div>
+  <div class="c"><p>Server seats the group. Issues the table code slip and QR.</p><span class="pill live">LIVE (C1, T-721)</span></div>
+  <div class="c"><p>Cashier can close or renew a table code.</p><span class="pill live">LIVE (C1)</span></div>
+  <div class="c noapp">Nothing</div>
+  <div class="c"><p>Server confirms the order on POS. It is billed when confirmed. Kitchen prepares.</p><span class="pill live">LIVE (C3)</span></div>
+  <div class="c"><p>Kitchen and server serve it. Cancelled orders say why.</p><span class="pill live">LIVE (C4)</span></div>
+  <div class="c"><p>The request shows on the POS floor. A server answers.</p><span class="pill live">LIVE (C4, T-733)</span></div>
+  <div class="c bill"><div class="staffbox"><ol class="sub">
+    <li><span class="n">9a. Cashier sees “Settling” on the table and “Bill requested HH:MM” on the payment screen. The server floor sees “Check table”.</span><span class="pill plan">PLANNED (T-738 S3)</span></li>
+    <li><span class="n">9b. Server checks the table for leftovers and self-served display items that are not on the bill</span><span class="pill floor">ON THE FLOOR</span></li>
+    <li><span class="n">9c. Server tells the cashier, who adds the extras with the charge sheet (T-627)</span><span class="pill live">LIVE on POS v2</span></li>
+  </ol></div></div>
+  <div class="c"><p>Cashier takes payment (and applies discounts and points). The bill request closes by itself when paid.</p><span class="pill live">Payment LIVE</span><span class="pill plan">Auto-close PLANNED (T-738 S3)</span></div>
+  <div class="c"><p>1–2 stars alert the manager on POS. Feedback report in ERP.</p><span class="pill live">LIVE (C5)</span></div>
+</div></div>
+
+<ul class="foot">
+  <li>Step 9 is the new part (Ian, 17 Dec). The diner sees only the first box: Request bill. Everything under the red line is the staff workflow.</li>
+  <li>Live on main: lobby, table join, menu, orders to POS, status, running bill, Call staff, Add griller, feedback, ERP controls, loyalty sign-in and redeem, POS v2 charges. There is no “table checked” flag: the server tells the cashier.</li>
+  <li>Off at Lipa and left out: games, ghost hunt, guest photos, TV ads.</li>
+  <li>The mockup page shows the screens in the Diner app lane.</li>
+</ul>
+</body>
+</html>
