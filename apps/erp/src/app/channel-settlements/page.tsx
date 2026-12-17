@@ -269,7 +269,7 @@ export default async function ChannelSettlementsPage({
                           {!c.isActive && ' · retired'}
                         </div>
                         {c.destinationMoneyAccountId && canSetChannelPayoutAt(c.storeId) && (
-                          <div className="mt-1">
+                          <div className="mt-2">
                             {storeAccounts.length === 0 ? (
                               // T-350 S2 (F6) — nothing to pick, so no picker is offered as if
                               // choosable. Same sentinel idiom as the unwired panel's own gaps.
