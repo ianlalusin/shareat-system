@@ -75,11 +75,12 @@ describe('T-741 S3 reason options', () => {
     const by = await seedReasonOptions(f.orgId);
     const id = by.line_cancel![0]!.id;
     for (const who of [f.manager, f.counter]) {
-      for (const call of [
-        (tx: Parameters<Parameters<typeof asOrg>[1]>[0]) => listReasonOptions(tx, who),
-        (tx: Parameters<Parameters<typeof asOrg>[1]>[0]) => createReasonOption(tx, who, { kind: 'line_cancel', label: 'Nope' }),
-        (tx: Parameters<Parameters<typeof asOrg>[1]>[0]) => updateReasonOption(tx, who, { id, label: 'Nope' }),
-      ]) {
+      const calls: Array<(tx: Parameters<Parameters<typeof asOrg>[1]>[0]) => Promise<unknown>> = [
+        (tx) => listReasonOptions(tx, who),
+        (tx) => createReasonOption(tx, who, { kind: 'line_cancel', label: 'Nope' }),
+        (tx) => updateReasonOption(tx, who, { id, label: 'Nope' }),
+      ];
+      for (const call of calls) {
         await expect(asOrg(f.orgId, call)).rejects.toBeInstanceOf(AuthorizationError);
       }
     }

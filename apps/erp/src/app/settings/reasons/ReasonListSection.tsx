@@ -86,7 +86,7 @@ export function ReasonListSection({
               <Input {...nativeAttrs(SETTINGS_REASON_RULES.sortOrder)} defaultValue={String(Math.min(rows.reduce((m, r) => Math.max(m, r.sortOrder), 0) + 10, 999))} autoComplete="off" />
             </Field>
           </FormGrid>
-          <SubmitButton variant="primary">Add reason</SubmitButton>
+          <SubmitButton variant="primary">Save</SubmitButton>
         </CheckedForm>
       )}
     </section>
