@@ -15,6 +15,7 @@ import {
   type MyBirthdayView,
   type MyClaimView,
 } from '@shareat/domain';
+import { SETTINGS_LOBBY_RULES } from '@shareat/domain/field-rules';
 import { newCookieValue, readCookie, setCookieHeader } from './cookie';
 import { BodyTooLarge, fail, json, MAX_BODY_BYTES, readJsonObject, SENTENCES } from './http';
 import { logFault, logMissingIp, logReply } from './log';
@@ -60,8 +61,8 @@ async function guarded(route: Route, run: (noteEntry: (id: string) => void) => P
   return res;
 }
 
-/** What a store with no lobby row keeps a waiting party for (the column default, migration 0350). */
-const DEFAULT_ENTRY_TTL_HOURS = 3;
+/** The device cookie's life: the ceiling of `entry_ttl_hours` (migration 0350 CHECK, the one place the range lives is SETTINGS_LOBBY_RULES), in seconds. */
+const LOBBY_COOKIE_MAX_AGE_SECONDS = SETTINGS_LOBBY_RULES.entryTtlHours.max * 60 * 60;
 
 const notConfigured = (): Response => fail(503, SENTENCES.counter);
 
@@ -84,16 +85,12 @@ export async function handleCheckIn(req: Request): Promise<Response> {
     // hands out a fresh cookie and the client retries the same request once. Nothing is written here.
     const cookie = readCookie(req);
     if (!cookie) {
-      // T-741 S2: the cookie lives as long as THIS store keeps a waiting party; a store with no row (or an unknown code) uses the 3 h default.
-      const ttlHours = await withLobbyPrincipal(cfg.orgId, async (tx) => {
-        const sid = await lobbyRepo.getStoreIdByCode(tx, cfg.orgId, storeCode);
-        const sw = sid ? await lobbyRepo.getLobbyStore(tx, cfg.orgId, sid, 0, false) : undefined;
-        return sw?.entryTtlHours ?? DEFAULT_ENTRY_TTL_HOURS;
-      });
+      // T-741 S2: this branch is unauthenticated and not rate-limited, so it stays database-free. The cookie lives for the CEILING of a store's wait limit;
+      // the server expires entries by the store's own entry_ttl_hours, so a longer cookie only ever finds nothing.
       return json(
         COOKIE_NEEDED_STATUS,
         { ok: false, error: COOKIE_NEEDED_SENTENCE, code: LOBBY_COOKIE_NEEDED },
-        { 'set-cookie': setCookieHeader(newCookieValue(), ttlHours * 60 * 60) },
+        { 'set-cookie': setCookieHeader(newCookieValue(), LOBBY_COOKIE_MAX_AGE_SECONDS) },
       );
     }
 

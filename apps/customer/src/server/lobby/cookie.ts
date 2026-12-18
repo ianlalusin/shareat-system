@@ -26,7 +26,7 @@ export function readCookie(req: Request): string | null {
   return null;
 }
 
-/** `maxAgeSeconds` is the store's wait limit (`lobby_stores.entry_ttl_hours` x 3600, T-741 S2): the cookie lives as long as a waiting party is kept. */
+/** `maxAgeSeconds` is the ceiling of the stores' wait limit (`entry_ttl_hours` max x 3600, T-741 S2): the server expires entries by each store's own limit. */
 export function setCookieHeader(value: string, maxAgeSeconds: number): string {
   return `${COOKIE_NAME}=${value}; Max-Age=${maxAgeSeconds}; Path=/api/lobby; HttpOnly; Secure; SameSite=Lax`;
 }
