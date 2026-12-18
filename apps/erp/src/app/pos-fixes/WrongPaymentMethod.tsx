@@ -6,7 +6,7 @@
  * right (`canApprove` is always true here) and the server refuses anyone else.
  */
 import { FilterRow } from '@/components/FilterRow';
-import { Table, Td, Th } from '@/components/ui';
+import { Input, Table, Td, Th } from '@/components/ui';
 import { peso } from '@/lib/format';
 import { CorrectPayment, type CorrectionPayment, type CorrectionTender, type PostCorrection } from '../pos/receipts/CorrectPayment';
 import { recordTenderCorrectionFixAction } from './actions';
@@ -34,7 +34,7 @@ export function WrongPaymentMethod({ storeId, find, receipts, tenders, post }: {
       <FilterRow submitLabel="Find">
         <label className="space-y-2">
           <span className="block text-sm font-semibold">Receipt number</span>
-          <input type="text" name="find" defaultValue={find} maxLength={40} autoComplete="off" className="min-h-11 w-full max-w-xs rounded-2xl border border-field-border bg-field px-4 font-mono text-base text-ink" />
+          <Input type="text" name="find" defaultValue={find} maxLength={40} autoComplete="off" className="w-full font-mono sm:min-w-48" />
         </label>
       </FilterRow>
       {receipts === null ? null : receipts.length === 0 ? (

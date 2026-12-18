@@ -7,6 +7,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Banner, Table, Td, Th } from '@/components/ui';
+import { actionFailureSentence } from '@/lib/action-failure';
 import { peso } from '@/lib/format';
 import { resendV1FixAction, type FixResult } from './actions';
 
@@ -35,8 +36,8 @@ export function DaysNotSent({ storeId, days, resend }: { storeId: string; days: 
       const answer = await (resend ?? resendV1FixAction)({ storeId, businessDate: d.businessDate });
       if (answer.ok) router.refresh();
       else setProblem(answer.error);
-    } catch {
-      setProblem('The day could not be sent. Check the internet and try again.');
+    } catch (err) {
+      setProblem(actionFailureSentence(err));
     } finally {
       setBusy(null);
     }
