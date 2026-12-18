@@ -29,12 +29,12 @@ import { advisoryLocksRepo, journalRepo, moneyAccountsRepo, posV1Repo, posV2Repo
 import { buildPeriodFacts, periodRefusal } from '../business-rules';
 import { postEntry, type PostEntryLine } from '../ledger/post-entry';
 import { assertFieldRules } from '../shared/field-rules-assert';
-import { gone, refuse } from '../shared/refusal';
+import { gone, refuse, RefusalError } from '../shared/refusal';
 import { PARTY_SIZE_MAX, PARTY_SIZE_MAX_SENTENCE } from './rules-leaf';
 import { parseMoneyInput } from '../shared/money-input';
 import { POS_PAYMENT_REFERENCE_RULES, POS_REASON_RULES, POS_RESERVATION_RULES } from '../field-rules/pos';
 import { usableTender } from './convert';
-import { postSaleApprover, postSaleApproval } from './tender-correction';
+import { APPROVAL_USED, postSaleApprover, postSaleApproval } from './tender-correction';
 import { depositPayloadHash } from './approval-payload';
 import { audit, deviceTime, recordedDifferently, requireContext, requireStoreScope, uuidInput, uuidv5, wholeNumber, type PosDeps } from './shared';
 
@@ -407,7 +407,18 @@ export async function refundDeposit(tx: Tx, actor: Actor, input: RefundDepositIn
   }
   const tender = usableTender(await posV1Repo.listTendersByStore(tx, orgId, storeId), tenderId);
   const referenceNo = referenceOf(tender.kind, input.referenceNo);
-  const { approverId, approvalRequestId } = consumed ?? (await postSaleApproval(tx, actor, storeId, input.approval?.pin, input.approval?.remote === true ? { kind: 'deposit_refund', requestId: head.id, payloadHash: depositPayloadHash({ reservationId: head.reservationId, choice: 'refund', tenderId, amount: String(amount), eventId: head.id }) } : undefined));
+  // T-742 audit N2: a retry racing the first completion finds the approval 'used'; when that same event is already written, replay it.
+  let approval: ConsumedApproval;
+  try {
+    approval = consumed ?? (await postSaleApproval(tx, actor, storeId, input.approval?.pin, input.approval?.remote === true ? { kind: 'deposit_refund', requestId: head.id, payloadHash: depositPayloadHash({ reservationId: head.reservationId, choice: 'refund', tenderId, amount: String(amount), eventId: head.id, reason: head.reason }) } : undefined));
+  } catch (e) {
+    if (e instanceof RefusalError && e.userMessage === APPROVAL_USED) {
+      const d = await posV2Repo.getDeposit(tx, orgId, storeId, head.id);
+      if (d && d.kind === 'refunded' && d.reservationId === head.reservationId && d.tenderId === tenderId && toCentavos(money(d.amount)) === toCentavos(amount)) return { wrote: false, id: head.id };
+    }
+    throw e;
+  }
+  const { approverId, approvalRequestId } = approval;
   await lockedReservation(tx, actor, storeId, head.reservationId);
   const held = money(await posV2Repo.heldOfReservation(tx, orgId, storeId, head.reservationId));
   if (compare(amount, held) > 0) throw refuse(`pos: refund ${amount} over the ${held} held`, `${DEPOSIT_MORE_THAN_HELD} It holds ₱${held}.`);
@@ -438,7 +449,18 @@ export async function keepDeposit(tx: Tx, actor: Actor, input: KeepDepositInput,
     if (prior.kind === 'kept' && prior.reservationId === head.reservationId && toCentavos(money(prior.amount)) === toCentavos(amount)) return { wrote: false, id: head.id };
     throw recordedDifferently();
   }
-  const { approverId, approvalRequestId } = consumed ?? (await postSaleApproval(tx, actor, storeId, input.approval?.pin, input.approval?.remote === true ? { kind: 'deposit_keep', requestId: head.id, payloadHash: depositPayloadHash({ reservationId: head.reservationId, choice: 'keep', tenderId: null, amount: String(amount), eventId: head.id }) } : undefined));
+  // T-742 audit N2: a retry racing the first completion finds the approval 'used'; when that same event is already written, replay it.
+  let approval: ConsumedApproval;
+  try {
+    approval = consumed ?? (await postSaleApproval(tx, actor, storeId, input.approval?.pin, input.approval?.remote === true ? { kind: 'deposit_keep', requestId: head.id, payloadHash: depositPayloadHash({ reservationId: head.reservationId, choice: 'keep', tenderId: null, amount: String(amount), eventId: head.id, reason: head.reason }) } : undefined));
+  } catch (e) {
+    if (e instanceof RefusalError && e.userMessage === APPROVAL_USED) {
+      const d = await posV2Repo.getDeposit(tx, orgId, storeId, head.id);
+      if (d && d.kind === 'kept' && d.reservationId === head.reservationId && toCentavos(money(d.amount)) === toCentavos(amount)) return { wrote: false, id: head.id };
+    }
+    throw e;
+  }
+  const { approverId, approvalRequestId } = approval;
   await lockedReservation(tx, actor, storeId, head.reservationId);
   const held = money(await posV2Repo.heldOfReservation(tx, orgId, storeId, head.reservationId));
   if (compare(amount, held) > 0) throw refuse(`pos: keep ${amount} over the ${held} held`, `${DEPOSIT_MORE_THAN_HELD} It holds ₱${held}.`);
@@ -491,10 +513,16 @@ export async function closeReservation(tx: Tx, actor: Actor, input: CloseReserva
       heldBefore = String(held);
       const eventId = uuidInput(remoteRes.eventId, 'The deposit id');
       const refund = remoteRes.choice === 'refund';
-      consumed = await postSaleApproval(tx, actor, storeId, undefined, {
-        kind: refund ? 'deposit_refund' : 'deposit_keep', requestId: eventId,
-        payloadHash: depositPayloadHash({ reservationId, choice: remoteRes.choice, tenderId: refund ? uuidInput(remoteRes.tenderId, 'The payment method') : null, amount: heldBefore, eventId }),
-      });
+      try {
+        consumed = await postSaleApproval(tx, actor, storeId, undefined, {
+          kind: refund ? 'deposit_refund' : 'deposit_keep', requestId: eventId,
+          payloadHash: depositPayloadHash({ reservationId, choice: remoteRes.choice, tenderId: refund ? uuidInput(remoteRes.tenderId, 'The payment method') : null, amount: heldBefore, eventId, reason: assertFieldRules(POS_REASON_RULES, { reason: remoteRes.reason }).reason! }),
+        });
+      } catch (e) {
+        // T-742 audit N2: the first completion of this same close already finished (the approval is 'used' and the reservation is closed): answer with the replay.
+        if (e instanceof RefusalError && e.userMessage === APPROVAL_USED && (await posV2Repo.getReservation(tx, orgId, storeId, reservationId))?.status === 'closed') return { wrote: false };
+        throw e;
+      }
     }
   }
   await lockedReservation(tx, actor, storeId, reservationId);

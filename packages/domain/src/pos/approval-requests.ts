@@ -13,7 +13,7 @@
  *  - Lock order: the request row (FOR UPDATE) comes BEFORE the store's Z lock, everywhere. `decidePostSaleApproval` takes no Z lock; the refund consumes the row before its Z lock;
  *    `closeReservation` consumes it before `lockedReservation` (the Z lock, then the reservation row).
  *  - The PIN path and the signed-in-manager path are untouched: a person who can approve here is their own approver, a PIN is judged as before.
- *  - The summary carries ids, counts, amounts and the reason, never a card number (row 353); a deposit shows the reservation's name so the manager knows which one.
+ *  - The summary carries ids, counts, amounts and the reason, never a card number (row 353); a deposit shows the reservation's booked-for time and party size so the manager knows which one. NO person name is ever stored here: the table is permanent (no DELETE).
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { compare, fromCentavos, money, ZERO } from '@shareat/core/money';
@@ -98,8 +98,8 @@ async function prepareDeposit(tx: Tx, orgId: string, storeId: string, kind: 'dep
   return {
     requestId: eventId,
     subjectId: reservationId,
-    payloadHash: depositPayloadHash({ reservationId, choice: kind === 'deposit_refund' ? 'refund' : 'keep', tenderId, amount: String(held), eventId }),
-    summary: { amount: String(held), reservationName: reservation.customerName, lineCount: 0, tenderNames, reason: reason ?? '' },
+    payloadHash: depositPayloadHash({ reservationId, choice: kind === 'deposit_refund' ? 'refund' : 'keep', tenderId, amount: String(held), eventId, reason: reason ?? '' }),
+    summary: { amount: String(held), reservedFor: reservation.reservedFor.toISOString(), partySize: reservation.partySize, lineCount: 0, tenderNames, reason: reason ?? '' },
   };
 }
 

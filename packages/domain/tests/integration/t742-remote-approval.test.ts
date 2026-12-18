@@ -115,6 +115,16 @@ describe('T-742 - a refund approved remotely', () => {
     await expect(complete(w, m, { requestId, qty: 1, amount: '250.00' })).resolves.toMatchObject({ wrote: true });
   });
 
+  it('the reason the manager approved is the one recorded: a different reason at completion is refused as a changed document [kills: reason not in the hash] (T-742 audit N1)', async () => {
+    const w = await world();
+    const m = await sale(w);
+    const requestId = uuid();
+    await decide(w, (await ask(w, m, { requestId, reason: 'Customer returned it' })).id, 'approve');
+    expect(await refusal(complete(w, m, { requestId, reason: 'Manager said ok, staff meal' }))).toBe(APPROVAL_CHANGED);
+    expect(await refundRows(w)).toHaveLength(0);
+    await expect(complete(w, m, { requestId, reason: 'Customer returned it' })).resolves.toMatchObject({ wrote: true });
+  });
+
   it('waiting and no approval at all are refused in words; nothing is written [kills: remote falls back to no approval]', async () => {
     const w = await world();
     const m = await sale(w);
@@ -196,9 +206,9 @@ describe('T-742 - concurrency', () => {
     await decide(w, (await ask(w, m, { requestId })).id, 'approve');
     const results = await Promise.allSettled([complete(w, m, { requestId }), complete(w, m, { requestId })]);
     expect(await refundRows(w)).toHaveLength(1);
-    const ok = results.filter((r) => r.status === 'fulfilled');
-    expect(ok.length).toBeGreaterThanOrEqual(1);
-    for (const r of results) if (r.status === 'rejected') expect((r.reason as RefusalError).userMessage).toBe(APPROVAL_USED);
+    // T-742 audit N2: the loser finds the approval 'used' and the same refund already written - it REPLAYS (wrote:false), it is not refused.
+    expect(results.every((r) => r.status === 'fulfilled')).toBe(true);
+    expect(results.map((r) => (r as PromiseFulfilledResult<{ wrote: boolean }>).value.wrote).sort()).toEqual([false, true]);
     expect((await requestRow(w, requestId))?.status).toBe('used');
   });
 });
@@ -232,6 +242,20 @@ describe('T-742 - a deposit settled remotely', () => {
     expect(await eventOf(eventId)).toEqual({ kind: 'refunded', amount: '500.00', approved_by: w.managerId });
     expect(await statusOf(reservationId)).toBe('closed');
     expect((await requestRow(w, eventId))?.status).toBe('used');
+  });
+
+  it('a deposit request stores the booked-for time and party size, never the customer name; a different reason at close is refused [kills: name in the permanent summary; reason not in the deposit hash] (T-742 audit C1, N1)', async () => {
+    const w = await world();
+    const reservationId = await heldReservation(w);
+    const eventId = uuid();
+    const asked = await askDeposit(w, 'deposit_keep', reservationId, eventId);
+    const raw = (await sql<{ summary: unknown }[]>`select summary from pos_approval_requests where id = ${asked.id}`)[0]!.summary;
+    expect(JSON.stringify(raw)).not.toMatch(/Santos/);
+    expect(raw).toMatchObject({ partySize: 8, reservedFor: manila(D1, '19:00').toISOString() });
+    expect(raw).not.toHaveProperty('reservationName');
+    await decide(w, asked.id, 'approve');
+    expect(await refusal(asOrg(w.orgId, (tx) => closeReservation(tx, w.counter, { storeId: w.storeId, pairingId: w.pairingId, reservationId, resolution: { choice: 'keep', eventId, reason: 'A different reason' }, approval: { remote: true } })))).toBe(APPROVAL_CHANGED);
+    expect(await statusOf(reservationId)).toBe('cancelled');
   });
 
   it('deposit_keep: the same, kept as other income [kills: keep not wired to the remote path]', async () => {

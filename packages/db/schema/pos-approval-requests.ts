@@ -24,8 +24,9 @@ export interface ApprovalSummary {
   amount: string;
   /** A refund: the printed receipt number. */
   receiptNo?: string;
-  /** A deposit: the reservation's name (a label, not a person's contact data). */
-  reservationName?: string;
+  /** A deposit: the reservation's booked-for time (ISO) and party size. Never the customer's name: this table is permanent. */
+  reservedFor?: string;
+  partySize?: number;
   lineCount: number;
   tenderNames: string[];
   reason: string;

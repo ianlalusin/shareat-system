@@ -5,7 +5,7 @@
 -- (capability-gated, audited), and the cashier then pays it out at the till. The row is the hand-off: pending -> approved | declined -> used (consumed once by the refund or the deposit close).
 --
 -- WHAT IT ADDS: one table. `payload_hash` is sha256 of the canonical refund / deposit input, computed by the domain (never taken from a device); consuming the approval re-computes it, so a changed refund cannot ride an old approval.
--- `summary` is what the approver sees (amount, receipt no or reservation name, line count, tender names, reason): no person names, no card numbers (bible row 353).
+-- `summary` is what the approver sees (amount, receipt no or the reservation's time and party size, line count, tender names, reason): no person names, no card numbers (bible row 353).
 -- GRANTS (ADR-012 s5 4a): shareat_app SELECT, INSERT, and UPDATE on status, decided_by, decided_at, decline_reason, used_at only. No DELETE.
 -- RLS: ENABLE + FORCE, policy pos_approval_requests_org_isolation through app_current_org() with a WITH CHECK.
 -- LOCK BUDGET: lock_timeout 5s first; one new empty table, no backfill.

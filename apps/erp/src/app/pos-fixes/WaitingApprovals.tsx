@@ -13,7 +13,7 @@ import { decideApprovalFixAction, type FixResult } from './actions';
 export interface WaitingApproval {
   id: string;
   kind: 'refund' | 'deposit_refund' | 'deposit_keep';
-  /** The receipt number (a refund) or the reservation's name (a deposit). */
+  /** The receipt number (a refund) or the reservation's booked-for time and party size (a deposit). Never a person's name. */
   subject: string;
   amount: string;
   reason: string;

@@ -53,7 +53,7 @@ const type = async (el: Element | null, value: string) => {
 
 const WAITING: WaitingApproval[] = [
   { id: 'req-1', kind: 'refund', subject: 'SL-01-000007', amount: '250.00', reason: 'Customer returned it', askedAt: 'Dec 18, 2026, 1:05 PM' },
-  { id: 'req-2', kind: 'deposit_keep', subject: 'Santos', amount: '500.00', reason: 'No-show', askedAt: 'Dec 18, 2026, 1:10 PM' },
+  { id: 'req-2', kind: 'deposit_keep', subject: 'Booked for Dec 18, 2026, 7:00 PM · 8 guests', amount: '500.00', reason: 'No-show', askedAt: 'Dec 18, 2026, 1:10 PM' },
 ];
 
 describe('T-742 - Waiting approvals (the ERP section)', () => {
@@ -63,7 +63,7 @@ describe('T-742 - Waiting approvals (the ERP section)', () => {
     expect(host.textContent).toContain('Refund');
     expect(host.textContent).toContain('Deposit kept');
     expect(host.textContent).toContain('SL-01-000007');
-    expect(host.textContent).toContain('Santos');
+    expect(host.textContent).toContain('Booked for Dec 18, 2026, 7:00 PM · 8 guests');
     expect(host.textContent).toContain('Customer returned it');
     expect(Array.from(host.querySelectorAll('td button')).filter((b) => (b.textContent ?? '').trim() === 'Approve')).toHaveLength(2);
     await draw(createElement(WaitingApprovals, { storeId: 'store-1', items: [] }));

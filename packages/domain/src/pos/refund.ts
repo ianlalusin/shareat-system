@@ -24,10 +24,10 @@ import { authorize, type Actor } from '@shareat/auth';
 import { compare, fromCentavos, money, toCentavos, ZERO, type Money } from '@shareat/core/money';
 import { advisoryLocksRepo, posV1Repo, posV2Repo, type Tx } from '@shareat/db';
 import { assertFieldRules } from '../shared/field-rules-assert';
-import { gone, refuse } from '../shared/refusal';
+import { gone, refuse, RefusalError } from '../shared/refusal';
 import { parseMoneyInput } from '../shared/money-input';
 import { POS_PAYMENT_REFERENCE_RULES, POS_REASON_RULES } from '../field-rules/pos';
-import { keptOf, postSaleApproval } from './tender-correction';
+import { APPROVAL_USED, keptOf, postSaleApproval } from './tender-correction';
 import { refundPayloadHash } from './approval-payload';
 import { reverseLoyaltyForRefund } from '../loyalty/settle';
 import { audit, recordedDifferently, requireContext, uuidInput } from './shared';
@@ -252,7 +252,7 @@ export async function normaliseRefundInput(tx: Tx, orgId: string, input: Pick<Re
 }
 
 /** The hash a remote approval of this refund carries (T-742): of the refund as normalised, never of anything a device sends. */
-export const refundHashOf = (n: NormalisedRefund): string => refundPayloadHash({ receiptId: n.receiptId, lines: n.wantLines, payments: n.wantPays, refundCharges: n.wantCharges });
+export const refundHashOf = (n: NormalisedRefund): string => refundPayloadHash({ receiptId: n.receiptId, lines: n.wantLines, payments: n.wantPays, refundCharges: n.wantCharges, reason: n.reason });
 
 export async function recordRefund(tx: Tx, actor: Actor, input: RecordRefundInput): Promise<RecordRefundResult> {
   const { storeId } = input;
@@ -280,7 +280,18 @@ export async function recordRefund(tx: Tx, actor: Actor, input: RecordRefundInpu
   if (prior) return replay(prior);
 
   // The request row lock (a remote approval) is taken here, BEFORE the Z lock below, as everywhere.
-  const { approverId, approvalRequestId } = await postSaleApproval(tx, actor, storeId, input.approval?.pin, input.approval?.remote === true ? { kind: 'refund', requestId, payloadHash: refundHashOf(norm) } : undefined);
+  // T-742 audit N2: a lost-answer retry racing the first completion waits on the request row, then finds it 'used'. The document it carried is by then written: answer with the replay, not a refusal.
+  let approval: Awaited<ReturnType<typeof postSaleApproval>>;
+  try {
+    approval = await postSaleApproval(tx, actor, storeId, input.approval?.pin, input.approval?.remote === true ? { kind: 'refund', requestId, payloadHash: refundHashOf(norm) } : undefined);
+  } catch (e) {
+    if (e instanceof RefusalError && e.userMessage === APPROVAL_USED) {
+      const done = await posV2Repo.getRefundByRequestId(tx, orgId, requestId);
+      if (done) return replay(done);
+    }
+    throw e;
+  }
+  const { approverId, approvalRequestId } = approval;
 
   // The Z's own lock, then the receipt's: a refund can never slip into a Z that already read its figures, and two refunds of one receipt take turns. Then the request id again.
   await advisoryLocksRepo.lockPosDayClose(tx, storeId);
