@@ -12,7 +12,7 @@
  *
  * **Read-only.** Every decision goes through `recordAdjustment` (T-158), unchanged.
  */
-import { attendanceDaysRepo, attendancePunchesRepo, type Tx } from '@shareat/db';
+import { attendanceAdjustmentsRepo, attendanceDaysRepo, attendancePunchesRepo, type Tx } from '@shareat/db';
 import type { QueuedDay, ReviewDayRow, ReviewReason } from '@shareat/db';
 import { authorize, type Actor } from '@shareat/auth';
 import type { AttendancePunchRow } from '@shareat/db';
@@ -50,6 +50,8 @@ export interface DayReviewDetail {
    * the failure mode DEF-113's own root cause (an invisible gap) is made of.
    */
   lockedReason: string | null;
+  /** T-743: the written reason on the live `overtime_approved` decision, or null. */
+  overtimeReason: string | null;
 }
 
 /** The days waiting on a human. T-195 §3.1. */
@@ -105,5 +107,6 @@ export async function attendanceDayDetail(
       ? 'This is your own attendance day. Nobody adjudicates their own record.'
       : null;
 
-  return { day, punches, frozen: day.frozenAt !== null, lockedReason };
+  const ot = await attendanceAdjustmentsRepo.findLiveOfKind(tx, { employmentId: day.employmentId, shiftDay: day.shiftDay, kind: 'overtime_approved' });
+  return { day, punches, frozen: day.frozenAt !== null, lockedReason, overtimeReason: ot?.reason ?? null };
 }

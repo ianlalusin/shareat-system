@@ -278,7 +278,7 @@ describe('⛔ green, must stay unedited — a typed 0 or a real minute is still 
       where employment_id = ${f.employment.id} and kind = 'overtime_approved' and superseded_by_adjustment_id is null`;
     expect(row!.approved_ot_minutes).toBe(0);
 
-    const to30 = await expectRedirectTo(() => approveOvertimeAction(dayFormData(f, { approvedOtMinutes: '30' })));
+    const to30 = await expectRedirectTo(() => approveOvertimeAction(dayFormData(f, { approvedOtMinutes: '30', reason: 'Errand for the store' })));
     expect(errorOf(to30), `redirect URL was: ${to30}`).toBeNull();
     [row] = await sql<{ approved_ot_minutes: number }[]>`
       select approved_ot_minutes from attendance_adjustments
@@ -671,7 +671,7 @@ describe('M5 (S5.5w Amendment A2 item 2) — leading zeros: shape must test the 
       ACTOR_HOLDER.actor = f.admin;
       ACTOR_HOLDER.sessionId = f.sessionId;
       const { approveOvertimeAction } = await import('../../src/app/attendance/[dayId]/actions');
-      const to = await expectRedirectTo(() => approveOvertimeAction(dayFormData(f, { approvedOtMinutes: '000030' })));
+      const to = await expectRedirectTo(() => approveOvertimeAction(dayFormData(f, { approvedOtMinutes: '000030', reason: 'Errand for the store' })));
       expect(errorOf(to), `redirect URL was: ${to}`).toBeNull();
       const [row] = await sql<{ approved_ot_minutes: number }[]>`
         select approved_ot_minutes from attendance_adjustments
@@ -689,7 +689,7 @@ describe('M5 (S5.5w Amendment A2 item 2) — leading zeros: shape must test the 
       ACTOR_HOLDER.actor = f.admin;
       ACTOR_HOLDER.sessionId = f.sessionId;
       const { approveOvertimeAction } = await import('../../src/app/attendance/[dayId]/actions');
-      const to = await expectRedirectTo(() => approveOvertimeAction(dayFormData(f, { approvedOtMinutes: '00030' })));
+      const to = await expectRedirectTo(() => approveOvertimeAction(dayFormData(f, { approvedOtMinutes: '00030', reason: 'Errand for the store' })));
       expect(errorOf(to), `redirect URL was: ${to}`).toBeNull();
       const [row] = await sql<{ approved_ot_minutes: number }[]>`
         select approved_ot_minutes from attendance_adjustments

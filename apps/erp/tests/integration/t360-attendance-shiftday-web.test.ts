@@ -172,7 +172,7 @@ describe('W1 — approveOvertimeAction, admin, shiftDay="not-a-date"', () => {
     const before = await totalAdjustmentCountFor(f.employment.id);
 
     const to = await expectRedirectTo(() =>
-      approveOvertimeAction(dayFormData(f, { shiftDay: 'not-a-date', approvedOtMinutes: '30' })),
+      approveOvertimeAction(dayFormData(f, { shiftDay: 'not-a-date', approvedOtMinutes: '30', reason: 'Errand for the store' })),
     );
     expect(errorOf(to), `redirect URL was: ${to}`).toBe(D1_SENTENCE('not-a-date'));
     expect(await totalAdjustmentCountFor(f.employment.id), 'nothing written').toBe(before);
@@ -201,10 +201,10 @@ describe('W3 (green, guard; the ordering leg) — approveOvertimeAction, staff n
     ACTOR_HOLDER.sessionId = f.staffSessionId;
     const before = await totalAdjustmentCountFor(f.employment.id);
 
-    const toValid = await expectRedirectTo(() => approveOvertimeAction(dayFormData(f, { approvedOtMinutes: '30' })));
+    const toValid = await expectRedirectTo(() => approveOvertimeAction(dayFormData(f, { approvedOtMinutes: '30', reason: 'Errand for the store' })));
     const baseline = errorOf(toValid); // one jar slot: read each redirect as it happens (T-380)
     const toMalformed = await expectRedirectTo(() =>
-      approveOvertimeAction(dayFormData(f, { shiftDay: 'not-a-date', approvedOtMinutes: '30' })),
+      approveOvertimeAction(dayFormData(f, { shiftDay: 'not-a-date', approvedOtMinutes: '30', reason: 'Errand for the store' })),
     );
     const malformed = errorOf(toMalformed);
     expect(baseline, `no error at all on the baseline submission — redirect URL was: ${toValid}`).not.toBeNull();
@@ -242,7 +242,7 @@ describe('W5 (green, guard) — approveOvertimeAction, admin, the valid DAY, min
     ACTOR_HOLDER.actor = f.admin;
     ACTOR_HOLDER.sessionId = f.adminSessionId;
 
-    const to = await expectRedirectTo(() => approveOvertimeAction(dayFormData(f, { approvedOtMinutes: '30' })));
+    const to = await expectRedirectTo(() => approveOvertimeAction(dayFormData(f, { approvedOtMinutes: '30', reason: 'Errand for the store' })));
     expect(errorOf(to), `redirect URL was: ${to}`).toBeNull();
     expect(okOf(to), `redirect URL was: ${to}`).not.toBeNull();
     expect(await liveAdjustmentCountForDay(f.employment.id, DAY, 'overtime_approved')).toBe(1);
