@@ -65,10 +65,10 @@ describe('T-742 - Waiting approvals (the ERP section)', () => {
     expect(host.textContent).toContain('SL-01-000007');
     expect(host.textContent).toContain('Santos');
     expect(host.textContent).toContain('Customer returned it');
-    expect(buttons().filter((b) => (b.textContent ?? '').trim() === 'Approve')).toHaveLength(2);
+    expect(Array.from(host.querySelectorAll('td button')).filter((b) => (b.textContent ?? '').trim() === 'Approve')).toHaveLength(2);
     await draw(createElement(WaitingApprovals, { storeId: 'store-1', items: [] }));
     expect(host.textContent).toContain('Nothing waiting.');
-    expect(button('Approve')).toBeUndefined();
+    expect(host.querySelector('td button')).toBeNull();
   });
 
   it('Approve asks for a confirmation first, then sends approve for THAT request and refreshes [kills: a one-tap approval; the wrong request]', async () => {

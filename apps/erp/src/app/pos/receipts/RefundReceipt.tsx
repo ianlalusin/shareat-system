@@ -147,7 +147,7 @@ export function RefundReceipt({ receiptId, receiptNo, lines, chargesLeft, paymen
     requestId: id,
     receiptId,
     lines: open.filter((l) => (qtys[l.lineId] ?? 0) > 0).map((l) => ({ receiptLineId: l.lineId, qty: qtys[l.lineId]! })),
-    payments: order.filter((p) => amountCents(split[p.slotId]) > 0n).map((p) => ({ paymentId: p.paymentId, tenderId: p.tenderId, amount: split[p.slotId]!.replace(/.$/, ''), referenceNo: (references[p.slotId] ?? '').trim() })),
+    payments: order.filter((p) => amountCents(split[p.slotId]) > 0n).map((p) => ({ paymentId: p.paymentId, tenderId: p.tenderId, amount: split[p.slotId]!.replace(/\.$/, ''), referenceNo: (references[p.slotId] ?? '').trim() })),
     reason: reasonText,
     ...(withCharges && itemsCents > 0n ? { refundCharges: true } : {}),
   });

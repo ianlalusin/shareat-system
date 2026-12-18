@@ -171,10 +171,12 @@ export async function decidePostSaleApproval(tx: Tx, actor: Actor, input: Decide
   if (await posApprovalRequestRepo.zSince(tx, orgId, storeId, row.requestedAt)) throw refuse('pos: approval request is from a closed day', APPROVAL_STALE);
   const status = input.decision === 'approve' ? 'approved' : 'declined';
   if (!(await posApprovalRequestRepo.decide(tx, orgId, id, { status, decidedBy: actor.personId, declineReason }))) throw refuse('pos: approval request raced', APPROVAL_ALREADY_DECIDED);
-  await audit(tx, actor, status === 'approved' ? 'pos.approval_approved' : 'pos.approval_declined', {
+  const trail = {
     storeId, entityId: id, pairingId: null, at: new Date(), before: { status: 'pending' },
     after: { status, kind: row.kind, requestId: row.requestId, subjectId: row.subjectId, amount: row.summary.amount, ...(declineReason ? { reason: declineReason } : {}) },
-  });
+  };
+  if (status === 'approved') await audit(tx, actor, 'pos.approval_approved', trail);
+  else await audit(tx, actor, 'pos.approval_declined', trail);
   return { status };
 }
 

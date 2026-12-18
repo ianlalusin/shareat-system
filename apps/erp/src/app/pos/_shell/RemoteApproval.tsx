@@ -16,7 +16,7 @@ export type RemoteState = 'idle' | 'asking' | 'waiting' | 'approved' | 'declined
 export const REMOTE_POLL_MS = 5000;
 
 // Plain literals: the touch-target census reads them.
-const PRIMARY = 'min-h-16 inline-flex w-full items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
+const PRIMARY = 'min-h-16 inline-flex w-full items-center justify-center rounded-full border border-transparent bg-brand px-4 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
 const SECONDARY = 'min-h-12 min-w-12 inline-flex items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 
 export interface RemoteApprovalControl {
@@ -75,10 +75,9 @@ export function useRemoteApproval(online: boolean): RemoteApprovalControl {
         const res = await fetch(`/api/pos/approval-requests?kind=${encodeURIComponent(k.kind)}&requestId=${encodeURIComponent(k.requestId)}`, { cache: 'no-store' });
         const json = (await res.json().catch(() => ({}))) as { ok?: boolean; status?: string; declineReason?: string | null };
         if (!live || json.ok !== true) return;
-        if (json.status === 'approved') setState('approved');
-        else if (json.status === 'declined') {
-          setDeclineReason(typeof json.declineReason === 'string' ? json.declineReason : '');
-          setState('declined');
+        if (json.status === 'approved' || json.status === 'declined') {
+          if (json.status === 'declined') setDeclineReason(typeof json.declineReason === 'string' ? json.declineReason : '');
+          setState(json.status);
         }
       } catch {
         // a missed poll is not an answer: try again in 5 seconds

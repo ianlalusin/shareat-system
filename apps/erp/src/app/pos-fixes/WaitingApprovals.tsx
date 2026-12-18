@@ -109,7 +109,7 @@ export function WaitingApprovals({ storeId, items, decide }: { storeId: string; 
         description={asking ? `${KIND_WORDS[asking.item.kind]} of ${peso(asking.item.amount)} for ${asking.item.subject}. ${declining ? 'The cashier sees your reason.' : 'The cashier can then pay it out at the till.'}` : ''}
         size="sm"
       >
-        <div className="space-y-4 p-5">
+        <div className="space-y-4 p-4">
           {declining ? (
             <label className="block space-y-2">
               <span className="block text-sm font-semibold">Reason</span>
