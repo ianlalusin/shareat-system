@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 /**
  * T-546 R4 (TESTER, written FIRST) - the Tills section (T-655: now rendered by `/settings/pos-tablet`). docs/tasks/546-pos-terminal-printer-settings.md R4, R5 "Screen".
  * Data layer mocked, markup asserted. ASSUMED API:
- *   apps/erp/src/app/admin/pos-tablets/lib.ts   loadTills(actor, storeId) -> { terminals: [{ id, terminalNo, pairingId, pairingLabel, receiptPaperMm, receiptCopies }], freePairings: [{ id, label }] }
+ *   apps/erp/src/app/admin/pos-tablets/lib.ts   loadTills(actor, storeId) -> { terminals: [{ id, terminalNo, pairingId, pairingLabel, receiptCopies }], freePairings: [{ id, label }] }
  *   apps/erp/src/app/admin/pos-tablets/actions.ts   createTillAction, linkTillAction, setTillPrinterAction (form actions; the integration file runs them for real)
  * The section (`data-tills`) sits under the existing pairings list; a person without the capability still gets the refusal, not the page.
  */
@@ -60,7 +60,7 @@ async function render(): Promise<string> {
   const Page = (await import('../src/app/settings/tablets/page')).default;
   return renderToStaticMarkup((await Page({ searchParams: Promise.resolve({}) })) as never);
 }
-const till = (over: Record<string, unknown> = {}) => ({ id: 'till-1', terminalNo: 1, pairingId: 'pair-1', pairingLabel: 'Counter tablet', receiptPaperMm: 58, receiptCopies: 1, ...over });
+const till = (over: Record<string, unknown> = {}) => ({ id: 'till-1', terminalNo: 1, pairingId: 'pair-1', pairingLabel: 'Counter tablet', receiptCopies: 1, ...over });
 const tillsSection = (html: string): string => {
   const i = html.indexOf('data-tills');
   expect(i, 'the Tills section is on the page').toBeGreaterThan(-1);
@@ -70,7 +70,7 @@ const tillsSection = (html: string): string => {
 beforeEach(() => {
   H.allowed = true;
   H.calls = 0;
-  H.tills = { terminals: [till(), till({ id: 'till-2', terminalNo: 2, pairingId: null, pairingLabel: null, receiptPaperMm: 80, receiptCopies: 2 })], freePairings: [{ id: 'pair-9', label: 'Spare tablet' }] };
+  H.tills = { terminals: [till(), till({ id: 'till-2', terminalNo: 2, pairingId: null, pairingLabel: null, receiptCopies: 2 })], freePairings: [{ id: 'pair-9', label: 'Spare tablet' }] };
 });
 
 describe('R4 the Tills section', () => {
@@ -126,7 +126,7 @@ describe('R4 the Tills section', () => {
   it('Printer: no paper radios (W-05, the tablet owns paper); copies is 1 to 3 with the till\'s value selected', async () => {
     const s = tillsSection(await render());
     const row2 = s.slice(s.indexOf('Cash register 2'));
-    expect(row2).not.toContain('receiptPaperMm');
+    expect(row2).not.toContain('PaperMm');
     expect(row2).not.toMatch(/\b(58|80) mm/);
     const copies = row2.match(/<select[^>]*name="receiptCopies"[\s\S]*?<\/select>/)![0];
     expect([...copies.matchAll(/<option[^>]*value="(\d)"/g)].map((m) => m[1])).toEqual(['1', '2', '3']);
