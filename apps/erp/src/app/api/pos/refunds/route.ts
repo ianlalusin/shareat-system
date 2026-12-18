@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic';
 /**
  * T-534 S4 - refund (part of) a paid receipt, the way it was paid. The paired tablet AND a person session are both required; the store is the pairing's, never a request value.
  * `record_sale` at the store, plus a manager's PIN unless the signed-in person already holds `approve_pos_correction`: the domain judges both. Online only (no outbox kind).
- * Body `{ requestId, receiptId, lines: [{ receiptLineId, qty }], payments: [{ paymentId, tenderId?, amount, referenceNo? }], reason, pin? }`.
+ * Body `{ requestId, receiptId, lines: [{ receiptLineId, qty }], payments: [{ paymentId, tenderId?, amount, referenceNo? }], reason, pin?, remote? }`. T-742: `remote: true` (and no PIN) = a manager approved this refund in the ERP; the domain finds
+ * the request by `requestId` and checks it against this very refund.
  * 200 `{ ok, wrote, id, refundNo, total, slip }` (`wrote:false` on a replay of the same requestId, the slip is the same); 409 with a refusal sentence (over the quantity, over a payment,
  * no reference); 401 for no session / no tablet / a wrong PIN; 403 for a person without `record_sale`.
  */
@@ -19,7 +20,7 @@ export async function POST(req: Request): Promise<Response> {
     const pairing = await tabletPairing();
     if (!pairing || pairing.orgId !== session.actor.orgId) return fail(401, POS_UNPAIRED);
     if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return fail(415, 'Send the refund as application/json.');
-    let body: { requestId?: unknown; receiptId?: unknown; lines?: unknown; payments?: unknown; reason?: unknown; pin?: unknown; refundCharges?: unknown };
+    let body: { requestId?: unknown; receiptId?: unknown; lines?: unknown; payments?: unknown; reason?: unknown; pin?: unknown; refundCharges?: unknown; remote?: unknown };
     try {
       body = JSON.parse(await readCappedText(req));
     } catch (err) {
@@ -40,7 +41,7 @@ export async function POST(req: Request): Promise<Response> {
       recordRefund(tx, actor, {
         storeId: pairing.storeId, pairingId: pairing.pairingId, requestId: body.requestId as string, receiptId: body.receiptId as string, lines, payments, reason: body.reason as string,
         ...(body.refundCharges === true ? { refundCharges: true } : {}),
-        ...(typeof body.pin === 'string' && body.pin !== '' ? { approval: { pin: body.pin } } : {}),
+        ...(typeof body.pin === 'string' && body.pin !== '' ? { approval: { pin: body.pin } } : body.remote === true ? { approval: { remote: true as const } } : {}),
       }),
     );
     return json(200, { ok: true, ...out });

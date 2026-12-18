@@ -1750,6 +1750,11 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     reason:
       'Floor records of the pilot (T-523 R4): row 436: v1 receives Lipa’s December day totals through T-531’s bridge, so no booked figure lives only here (pre-2027 POS data is test data, row 379). Purged with its lines and receipts (one TRUNCATE).',
   },
+  pos_approval_requests: {
+    class: 'purge',
+    reason:
+      'T-742: a cashier request for a manager to approve a refund or a deposit refund / keep from the ERP. Born in v2 (v1 approved by PIN at the till only), so nothing to migrate; purged with the till records it approves (row 436).',
+  },
   pos_change_requests: {
     class: 'purge',
     reason:

@@ -111,11 +111,11 @@ describe('W-01 S1 - the route', () => {
     expect(capabilitiesForRoute('/pos-reservations')).toEqual(['approve_pos_correction']);
   });
 
-  it('the page asks the three domain doors and the actions answer refusals as results [kills: a thrown refusal]', () => {
+  it('the page asks the domain doors and the actions answer refusals as results [kills: a thrown refusal]', () => {
     const actions = readFileSync(join(__dirname, '../src/app/pos-fixes/actions.ts'), 'utf8');
-    for (const fn of ['checkWalletPayment(', 'resendV1Bridge(', 'recordTenderCorrection(']) expect(actions).toContain(fn);
-    expect(actions.match(/requireActor\('\/pos-fixes'\)/g)).toHaveLength(3);
-    expect(actions.match(/actionErrorMessage\(err, '/g)).toHaveLength(3);
+    for (const fn of ['checkWalletPayment(', 'resendV1Bridge(', 'recordTenderCorrection(', 'decidePostSaleApproval(']) expect(actions).toContain(fn);
+    expect(actions.match(/requireActor\('\/pos-fixes'\)/g)).toHaveLength(4);
+    expect(actions.match(/actionErrorMessage\(err, '/g)).toHaveLength(4);
     expect(actions).toContain('pairingId: null');
     expect(actions).not.toMatch(/approval:|\bpin\b:/);
   });

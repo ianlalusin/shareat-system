@@ -5,7 +5,7 @@
  * needs approve_pos_correction), the domain function with the person as actor, and a refusal comes back as a RESULT, never thrown. No rule here: the domain authorizes the store
  * and owns every sentence. The store comes from the form; the domain judges it.
  */
-import { checkWalletPayment, recordTenderCorrection, resendV1Bridge } from '@shareat/domain';
+import { checkWalletPayment, decidePostSaleApproval, recordTenderCorrection, resendV1Bridge } from '@shareat/domain';
 import { actionErrorMessage } from '@/lib/constraint-messages';
 import { requireActor } from '@/lib/session';
 import { createV1BridgeWriter } from '@/lib/v1-bridge';
@@ -59,5 +59,18 @@ export async function recordTenderCorrectionFixAction(input: TenderFixInput): Pr
     return { ok: true };
   } catch (err) {
     return { ok: false, error: actionErrorMessage(err, 'recordTenderCorrectionFixAction') };
+  }
+}
+
+/** T-742: a manager approves or declines a cashier request (a refund, a deposit refund or keep) from the office. The domain authorizes approve_pos_correction at the store and owns every sentence. */
+export async function decideApprovalFixAction(input: { storeId: string; id: string; decision: 'approve' | 'decline'; reason: string }): Promise<FixResult> {
+  const actor = await requireActor('/pos-fixes');
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) =>
+      decidePostSaleApproval(tx, actor, { storeId: text(input?.storeId), id: text(input?.id), decision: input?.decision === 'decline' ? 'decline' : 'approve', reason: text(input?.reason) }),
+    );
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: actionErrorMessage(err, 'decideApprovalFixAction') };
   }
 }

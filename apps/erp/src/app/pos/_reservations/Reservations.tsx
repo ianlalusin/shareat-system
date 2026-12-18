@@ -9,7 +9,7 @@
  * call: it needs the internet, and the manager's PIN goes straight into that one request and is cleared after every attempt. Nothing here decides: the server judges every rule.
  */
 import { standShortLabel } from '@shareat/domain/pos/stand-label';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { actionFailureSentence } from '@/lib/action-failure';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { Banner, DialogActions, Dialog, Field, FormGrid } from '@/components/ui';
@@ -24,6 +24,7 @@ import { peso } from '@/lib/format';
 import { makeIdGenerator } from '../_orders/ids';
 import { actingPersonId, submitPosEvent } from '../_orders/payloads';
 import { usePos } from '../_shell/pos-context';
+import { RemoteApprovalField, useRemoteApproval } from '../_shell/RemoteApproval';
 import {
   checkDeposit, checkReservation, depositSlipView, depositTakenEvent, heldCents, needsSettling, projectReservations, reasonProblem, reservationCreatedEvent, reservationSeatedEvent,
   reservationStatusEvent, seatTableEvent, SENTENCES, sortReservations, statusLabel, type DepositTender, type ReservationRow,
@@ -67,6 +68,9 @@ export function Reservations() {
   const [choice, setChoice] = useState<'refund' | 'keep' | ''>('');
   const [reason, setReason] = useState('');
   const [pin, setPin] = useState('');
+  // T-742: ask a manager in the ERP instead of a PIN. One event id per opened settle sheet (a declined one is replaced), so the request and the close are the same document.
+  const remote = useRemoteApproval(pos?.online ?? true);
+  const settleEvent = useRef('');
 
   const snapshot = pos?.ordersSnapshot ?? null;
   const partySizeMax = snapshot?.partySizeMax ?? PARTY_SIZE_CEILING; // T-741 S2: the rule pos.party_size_max, from the snapshot
@@ -87,6 +91,7 @@ export function Reservations() {
     setProblem(null);
     setBusy(false);
     setPin('');
+    remote.reset();
   };
   const send = async (event: Parameters<typeof submitPosEvent>[1]): Promise<boolean> => {
     const r = await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, event);
@@ -167,15 +172,26 @@ export function Reservations() {
     setReference('');
     setTenderId(tenders.find((t) => t.kind === 'cash')?.id ?? '');
     setProblem(null);
+    settleEvent.current = newId();
+    remote.reset();
     setSheet({ kind: 'settle', r });
   };
-  const saveSettle = async (r: ReservationRow) => {
+  /** T-742: the settle choice is complete enough to ask a manager (no PIN involved). */
+  const settleReady = (r: ReservationRow): boolean => pos.online && heldCents(r) > 0n && choice !== '' && reasonProblem(reason) === null && (choice !== 'refund' || !!tender);
+  const askSettleManager = (r: ReservationRow) => {
+    if (!settleReady(r) || choice === '') return;
+    if (remote.state === 'declined') settleEvent.current = newId(); // a declined settle is over: a changed one is a new event id
+    void remote.ask(choice === 'refund' ? 'deposit_refund' : 'deposit_keep', settleEvent.current, {
+      reservationId: r.id, eventId: settleEvent.current, reason: reason.trim(), ...(choice === 'refund' ? { tenderId } : {}),
+    });
+  };
+  const saveSettle = async (r: ReservationRow, viaManager = false) => {
     if (!pos.online) return setProblem(SENTENCES.manager);
     if (choice === '') return setProblem('Choose what happens to the deposit: refund it or keep it.');
     const why = reasonProblem(reason);
     if (why) return setProblem(why);
     if (choice === 'refund' && !tender) return setProblem(SENTENCES.pickTender);
-    if (!isManager && pin.trim() === '') return setProblem('A manager must approve with their PIN.');
+    if (!isManager && !viaManager && pin.trim() === '') return setProblem('A manager must approve with their PIN.');
     setBusy(true);
     try {
       const res = await fetch('/api/pos/deposits', {
@@ -184,8 +200,8 @@ export function Reservations() {
         cache: 'no-store',
         body: JSON.stringify({
           action: 'close', reservationId: r.id,
-          ...(heldCents(r) > 0n ? { resolution: { choice, eventId: newId(), reason: reason.trim(), ...(choice === 'refund' ? { tenderId, referenceNo: tender?.kind === 'wallet' ? reference : undefined } : {}) } } : {}),
-          ...(pin.trim() !== '' ? { pin: pin.trim() } : {}),
+          ...(heldCents(r) > 0n ? { resolution: { choice, eventId: viaManager ? settleEvent.current : newId(), reason: reason.trim(), ...(choice === 'refund' ? { tenderId, referenceNo: tender?.kind === 'wallet' ? reference : undefined } : {}) } } : {}),
+          ...(viaManager ? { remote: true } : pin.trim() !== '' ? { pin: pin.trim() } : {}),
         }),
       });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
@@ -358,6 +374,7 @@ export function Reservations() {
               <p className="text-base text-ink">Nothing is held. This closes the reservation.</p>
             )}
             {!isManager ? <input className={FIELD} aria-label="Manager PIN" placeholder="Manager PIN" type="password" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /> : null}
+            {!isManager && heldCents(sheet.r) > 0n ? <RemoteApprovalField remote={remote} canAsk={settleReady(sheet.r)} busy={busy} onAsk={() => askSettleManager(sheet.r)} onComplete={() => void saveSettle(sheet.r, true)} /> : null}
             {!pos.online ? <Banner tone="warning">{SENTENCES.manager}</Banner> : null}
             {problem ? <Banner tone="error">{problem}</Banner> : null}
             <DialogActions>

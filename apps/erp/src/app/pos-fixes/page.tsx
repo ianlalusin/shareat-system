@@ -1,14 +1,16 @@
 import { compare, money, ZERO } from '@shareat/core/money';
 import { formatBusinessDateTime, toBusinessDate } from '@shareat/core/datetime';
-import { findSalesReceiptByNo, listDayCloses, listWalletPaymentsToCheck } from '@shareat/domain';
+import { findSalesReceiptByNo, listDayCloses, listPendingApprovals, listWalletPaymentsToCheck } from '@shareat/domain';
 import { viewingStoreId } from '@/lib/viewing-store';
-import { listStores, withOrgPrincipal } from '../expenses/lib';
-import { requirePageAccess } from '../../lib/page-access';
+import { withOrgPrincipal } from '../expenses/lib';
+import { heldStoresFor } from '../../lib/held-stores';
+import { requirePageAccess, StoreNotAvailable } from '../../lib/page-access';
 import { Page } from '@/components/shell/Page';
 import { Banner } from '@/components/ui';
 import { WalletChecks } from '../pos/receipts/WalletChecks';
 import { checkWalletPaymentFixAction } from './actions';
 import { DaysNotSent, type UnsentDay } from './DaysNotSent';
+import { WaitingApprovals, type WaitingApproval } from './WaitingApprovals';
 import { WrongPaymentMethod, type FixableReceipt } from './WrongPaymentMethod';
 
 export const metadata = { title: 'POS fixes — Shareat System' };
@@ -23,18 +25,25 @@ export default async function PosFixesPage({ searchParams }: { searchParams: Pro
   if (refusal) return refusal;
   const sp = await searchParams;
   const find = (sp.find ?? '').trim().slice(0, 40);
-  const stores = await listStores(actor.orgId);
+  // T-742 audit N3: only the stores where this person can approve a correction - a store they cannot act at is not offered. None at all: the normal no-access card.
+  const stores = await withOrgPrincipal(actor.orgId, (tx) => heldStoresFor(tx, actor, ['approve_pos_correction']));
+  if (stores.length === 0) return <StoreNotAvailable />;
   const viewing = await viewingStoreId(sp.store, stores);
   const store = stores.find((s) => s.id === viewing);
   const data = store
     ? await withOrgPrincipal(actor.orgId, async (tx) => {
         const storeId = store.id;
+        const waiting = await listPendingApprovals(tx, actor, { storeId });
         const checks = await listWalletPaymentsToCheck(tx, actor, { storeId });
         const closes = (await listDayCloses(tx, actor, { storeId, limit: 31 })).closes;
         const found = find === '' ? null : await findSalesReceiptByNo(tx, actor, { storeId, receiptNo: find });
-        return { checks, closes, found };
+        return { waiting, checks, closes, found };
       })
     : null;
+  // busiest-first: the waiting approvals (a cashier is standing at the till for each one).
+  const waiting: WaitingApproval[] = (data?.waiting ?? []).map((w) => ({
+    id: w.id, kind: w.kind, subject: w.summary.receiptNo ?? (w.summary.reservedFor ? `Booked for ${formatBusinessDateTime(new Date(w.summary.reservedFor), { dateStyle: 'medium', timeStyle: 'short' })}${w.summary.partySize ? ` · ${w.summary.partySize} ${w.summary.partySize === 1 ? 'guest' : 'guests'}` : ''}` : ''), amount: w.summary.amount, reason: w.summary.reason, askedAt: formatBusinessDateTime(w.requestedAt, { dateStyle: 'medium', timeStyle: 'short' }),
+  }));
   const today = toBusinessDate();
   const unsent: UnsentDay[] = (data?.closes ?? []).flatMap((c): UnsentDay[] =>
     c.v1Status === 'failed' ? [{ businessDate: c.businessDate, zNo: c.zNo, grossTotal: c.grossTotal, status: 'failed' }]
@@ -52,6 +61,7 @@ export default async function PosFixesPage({ searchParams }: { searchParams: Pro
         <Banner tone="info">Choose a store in the top bar.</Banner>
       ) : (
         <>
+          <WaitingApprovals storeId={store.id} items={waiting} />
           <WalletChecks
             storeId={store.id}
             payments={data.checks.payments.map((p) => ({ paymentId: p.paymentId, receiptNo: p.receiptNo, when: formatBusinessDateTime(p.issuedAtDevice, { dateStyle: 'medium', timeStyle: 'short' }), tenderName: p.tenderName, amount: p.amount, referenceNo: p.referenceNo }))}
