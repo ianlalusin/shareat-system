@@ -10,20 +10,19 @@
 import { authorize, type Actor } from '@shareat/auth';
 import { refuse, type Tx } from '@shareat/db';
 import { POS_CLAIM_DINER_RULES } from '@shareat/domain/field-rules';
-import { readPartySizeMax, acceptBirthday, approveClaim, approvedClaimsForSession, assertFieldRules, callEntry, claimStatus, declineBirthday, joinUrlForSeat, listBirthdayRequests, listClaimRequests, listLobby, markBirthdayPlayed, openClaim, parkWalkIn, rejectClaim, removeEntry, seatEntry, setLobbyPaused } from '@shareat/domain';
+import { readPartySizeMax, acceptBirthday, activeReasonLabel, approveClaim, approvedClaimsForSession, assertFieldRules, callEntry, claimStatus, declineBirthday, joinUrlForSeat, listBirthdayRequests, listClaimRequests, listLobby, markBirthdayPlayed, openClaim, parkWalkIn, rejectClaim, removeEntry, seatEntry, setLobbyPaused } from '@shareat/domain';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { requireActor } from '@/lib/session';
 import { tabletPairing } from '@/lib/pos-api';
 import { actionErrorMessage } from '@/lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { actionStore } from '../_shell/action-store';
-import { BAD_BIRTHDAY, BAD_BIRTHDAY_REASON, BIRTHDAY_DECLINE_PRESETS, strictIso, type BirthdayView } from '../_lobby/birthday';
+import { BAD_BIRTHDAY, BAD_BIRTHDAY_REASON, strictIso, type BirthdayView } from '../_lobby/birthday';
 import {
   BAD_CLAIM,
   BAD_CLAIM_DINER,
   BAD_CLAIM_REASON,
   CLAIM_FREE_TEXT_KEYS,
-  claimRejectText,
   dinerNoOfRef,
   dinerRefOf,
   type ApprovedClaimView,
@@ -186,18 +185,19 @@ export async function acceptBirthdayAction(input: { requestId: string; scheduled
   );
 }
 
-/** requested -> declined with one of the three fixed reasons; anything else is refused before the database is touched. */
-export async function declineBirthdayAction(input: { requestId: string; reason: string }): Promise<LobbyResult> {
+/** requested -> declined with one of the company's active `birthday_decline` reasons, sent by `reasonId` (T-741 S3). The server stores the reason's words; an unknown, inactive or typed reason is refused before the request is touched. */
+export async function declineBirthdayAction(input: { requestId: string; reasonId: string }): Promise<LobbyResult> {
   const requestId = requestIdOf(input);
   if (!requestId) return { ok: false, error: BAD_BIRTHDAY };
-  const reason = isRecord(input) && typeof input.reason === 'string' ? input.reason : '';
+  const reasonId = isRecord(input) && typeof input.reasonId === 'string' ? input.reasonId : '';
   return atStore(
     'declineBirthdayAction',
     {},
     async (tx, actor, storeId) => {
       // Access first: a person who may not act here must not learn which reasons are allowed.
       await authorize(tx, actor, 'record_sale', { storeId });
-      if (!BIRTHDAY_DECLINE_PRESETS.includes(reason)) throw refuse('birthday decline reason is not a preset', BAD_BIRTHDAY_REASON);
+      const reason = await activeReasonLabel(tx, actor.orgId, 'birthday_decline', reasonId);
+      if (reason === null) throw refuse('birthday decline reason is not an active reason of the list', BAD_BIRTHDAY_REASON);
       await declineBirthday(tx, actor, { requestId, reason }, { onlyStoreId: storeId });
       return {};
     },
@@ -310,8 +310,8 @@ export async function approveClaimAction(input: { claimId: string; sessionId: st
   );
 }
 
-/** pending -> rejected with one of the four fixed reasons (sent by code). Free text, in any key, is refused: nothing typed by hand reaches the database. */
-export async function rejectClaimAction(input: { claimId: string; reasonCode: string }): Promise<LobbyResult> {
+/** pending -> rejected with one of the company's active `claim_reject` reasons, sent by `reasonId` (T-741 S3); the server stores the reason's words. Free text, in any key, is refused: nothing typed by hand reaches the database. */
+export async function rejectClaimAction(input: { claimId: string; reasonId: string }): Promise<LobbyResult> {
   const claimId = claimIdOf(input);
   if (!claimId) return { ok: false, error: BAD_CLAIM };
   return atStore(
@@ -319,8 +319,8 @@ export async function rejectClaimAction(input: { claimId: string; reasonCode: st
     {},
     async (tx, actor, storeId) => {
       await authorize(tx, actor, 'record_sale', { storeId });
-      const reason = !CLAIM_FREE_TEXT_KEYS.some((k) => k in input) ? claimRejectText(input.reasonCode) : null;
-      if (reason === null) throw refuse('claim reject reason is not a preset', BAD_CLAIM_REASON);
+      const reason = !CLAIM_FREE_TEXT_KEYS.some((k) => k in input) ? await activeReasonLabel(tx, actor.orgId, 'claim_reject', input.reasonId) : null;
+      if (reason === null) throw refuse('claim reject reason is not an active reason of the list', BAD_CLAIM_REASON);
       await rejectClaim(tx, actor, { claimId, reason }, { onlyStoreId: storeId });
       return {};
     },

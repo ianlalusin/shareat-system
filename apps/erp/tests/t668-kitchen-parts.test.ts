@@ -40,7 +40,7 @@ afterEach(async () => {
 
 const ctx = (o: Partial<PosContextValue>): PosContextValue => ({
   storeId: STORE, paired: false, personId: id(1), offlineActorPersonId: null, online: true, openStands: null, kitchenQueue: [], refillQueue: [], refillTables: [],
-  held: new Set<string>(), stateVersion: 1, pendingEvents: [], ordersSnapshot: { stands: [], menu: MENU }, bodiesRef: { current: {} }, requestDrain: () => undefined, setResultsHandler: () => undefined, ...o,
+  held: new Set<string>(), stateVersion: 1, pendingEvents: [], ordersSnapshot: { stands: [], menu: MENU, reasons: [{ id: 'r1', kind: 'kitchen_cancel', label: 'Out of stock' }, { id: 'r2', kind: 'kitchen_cancel', label: 'Customer request' }, { id: 'r3', kind: 'kitchen_cancel', label: 'Wrong order' }] }, bodiesRef: { current: {} }, requestDrain: () => undefined, setResultsHandler: () => undefined, ...o,
 });
 const show = (value: PosContextValue) => act(async () => root.render(createElement(PosContext.Provider, { value }, createElement(Kitchen))));
 const flush = () => act(async () => void (await new Promise((r) => setTimeout(r, 10))));

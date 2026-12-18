@@ -1823,6 +1823,7 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     class: 'purge',
     reason: 'T-727: the diner app promo banners a store set up (v1 kept them as Firestore flash ads, which Ian re-enters or re-uploads through the new screen). Born in v2; nothing to migrate, and the pilot stores rebuild theirs.',
   },
+  reason_options: { class: 'keep', reason: 'T-741: the company POS reason lists (cancel, void, kitchen, heads unlock, birthday decline, claim reject). Configuration; seeded by 0349 from the lists the code used to hold.' },
   diner_feedback: {
     class: 'purge',
     reason: 'T-731: what diners said about a pilot table visit. Born in v2 (v1 kept feedback as day-chunked Firestore documents that Ian re-reads from the old app if he wants the history); nothing to migrate, purged with the sessions it hangs off.',

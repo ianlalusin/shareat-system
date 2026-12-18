@@ -564,6 +564,12 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/app/settings/reasons/ReasonListSection.tsx",
+    "tables": 0,
+    "sharedTables": 1,
+    "headerless": 0
+  },
+  {
     "file": "apps/erp/src/app/staff/StaffViews.tsx",
     "tables": 0,
     "sharedTables": 1,

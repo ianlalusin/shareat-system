@@ -18,6 +18,7 @@ import { readSnapshotOrKeep, refreshSnapshot, snapshotNextChangeAt, type Snapsho
 import { settleDrain, storageFaultText, stuckFromReport, type SendStuck } from './send-stuck';
 import { restoredOfflineActor, type OfflineActor } from './offline-actor';
 import { paymentPartOf, type SnapshotPaymentPart } from './payment-part';
+import type { SnapshotReason } from '@shareat/domain/pos/rules-leaf';
 import type { SnapshotStaff } from './verifier-expiry';
 
 export type { OfflineActor, SnapshotPaymentPart };
@@ -41,6 +42,8 @@ export interface SnapshotOrdersPart {
   refillSideMax?: number | null;
   /** T-741 S2: the most people one reservation or table can hold (pos.party_size_max). Null in a snapshot cached before the rule existed: the screens fall back to 200 (the database ceiling). */
   partySizeMax?: number | null;
+  /** T-741 S3: the company's active reasons for the cancel / void / unlock / birthday-decline / claim-reject lists, in order. Empty in a snapshot cached before they existed (only "Other" shows). */
+  reasons?: SnapshotReason[];
   /** T-628: the store's reservations with the deposit held on each; an empty list in a snapshot cached before they existed. */
   reservations?: unknown[];
   /** T-654 S2: what the store marked sold out for its business day when this snapshot was made; the live list comes from the state poll. Empty in a snapshot cached before it existed. */
@@ -109,6 +112,7 @@ function ordersPartOf(s: CachedSnapshot | null): SnapshotOrdersPart | null {
     refillSideMax: typeof rules?.refillSideMax === 'number' && Number.isInteger(rules.refillSideMax) && rules.refillSideMax >= 1 ? rules.refillSideMax : null,
     // shortcut: an older cached snapshot has no partySizeMax; the screens then use the 200 database ceiling and the server still refuses a party over the live rule
     partySizeMax: typeof rules?.partySizeMax === 'number' && Number.isInteger(rules.partySizeMax) && rules.partySizeMax >= 1 ? rules.partySizeMax : null,
+    reasons: Array.isArray(b.reasons) ? (b.reasons as SnapshotReason[]).filter((r) => typeof r?.id === 'string' && typeof r?.kind === 'string' && typeof r?.label === 'string') : [],
     reservations: Array.isArray(b.reservations) ? b.reservations : [],
     soldOut: Array.isArray(b.soldOut) ? (b.soldOut as { menuItemId: string; variantId: string | null }[]).filter((m) => typeof m?.menuItemId === 'string') : [],
     soldOutBusinessDate: typeof b.soldOutBusinessDate === 'string' ? b.soldOutBusinessDate : null,

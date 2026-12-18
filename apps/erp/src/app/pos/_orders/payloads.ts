@@ -8,7 +8,7 @@ import type { ProjectedStoreMenu, StoreMenuV2 } from '@shareat/domain';
 import { saveFailureMessage, type NewPosEvent, type PosEvent } from '@/lib/pos-device';
 import type { ApprovalFields } from '../_shell/line-approval';
 import { asStoreMenu } from './menu-filter';
-import { PARTY_SIZE_CEILING } from '@shareat/domain/pos/rules-leaf';
+import { PARTY_SIZE_CEILING, REASON_OTHER, REASON_TYPED_KINDS, type ReasonKindKey, type SnapshotReason } from '@shareat/domain/pos/rules-leaf';
 
 export interface CartLine {
   itemId: string;
@@ -29,9 +29,6 @@ export const HEADS_MAX = PARTY_SIZE_CEILING;
 export const headsMaxOf = (partySizeMax: number | null | undefined): number => (typeof partySizeMax === 'number' && Number.isInteger(partySizeMax) && partySizeMax >= 1 ? Math.min(partySizeMax, HEADS_MAX) : HEADS_MAX);
 export const NOTE_MAX = 120;
 export const TAKE_OUT_NAME_MAX = 40;
-/** The short list for cancelling a line; "Other" is typed by the cashier and is not a reason on its own. */
-// shortcut: fixed cancel reasons until a settings list exists; post-go-live What's Left
-export const CANCEL_REASONS = ['Wrong item', 'Customer changed mind', 'Duplicate', 'Other'];
 export const CANCEL_REASON_MIN = 3;
 export const CANCEL_REASON_MAX = 200;
 
@@ -112,8 +109,20 @@ export function voidSessionEvent(i: { personId: string; sessionId: string; reaso
   return { kind: 'session.voided', personId: i.personId, occurredAtDevice: at, payload: { sessionId: i.sessionId, reason: i.reason, voidedAtDevice: at, offline: i.offline } };
 }
 
-/** T-671 S2: the short list for voiding a whole table (Ian: "Like v1: reason only"); "Other" is typed and is not a reason on its own. */
-export const VOID_TABLE_REASONS = ['Customer left', 'Wrong table', 'Test', 'Other'];
+/**
+ * T-741 S3: the reasons a dialog offers for one list, from the company's lists in the snapshot (/settings/reasons), in their order. The four typed lists (cancel a line, void a table,
+ * kitchen cancel, unlock a bill) end with "Other", which the cashier types; birthday_decline and claim_reject never do. A tablet whose cached snapshot has no `reasons` yet shows only "Other"
+ * (typed lists) or nothing (the two fixed lists) until its next refresh.
+ */
+/** The rows (id and words) of one list, in order, for the two lists that send the reason's id (birthday decline, claim reject): no "Other", never typed. */
+export function reasonRowsOf(snapshot: { reasons?: readonly SnapshotReason[] } | null | undefined, kind: ReasonKindKey): { id: string; label: string }[] {
+  return (snapshot?.reasons ?? []).filter((r) => r.kind === kind).map((r) => ({ id: r.id, label: r.label }));
+}
+
+export function reasonsOf(snapshot: { reasons?: readonly SnapshotReason[] } | null | undefined, kind: ReasonKindKey): string[] {
+  const labels = (snapshot?.reasons ?? []).filter((r) => r.kind === kind).map((r) => r.label);
+  return (REASON_TYPED_KINDS as readonly string[]).includes(kind) ? [...labels, REASON_OTHER] : labels;
+}
 
 /** The one write path: save to the tablet's outbox first, and only then ask for a send. A failed save changes nothing and says so. */
 export async function submitPosEvent(
@@ -137,11 +146,6 @@ export const actingPersonId = (offlineActor: { personId: string } | null, sessio
 /** Row 447: only a paired store tablet writes orders. Any other browser reads them. */
 export const ordersAccess = (a: { paired: boolean }): { canWrite: boolean; note: string | null } => (a.paired ? { canWrite: true, note: null } : { canWrite: false, note: POS_READ_ONLY_NOTE });
 
-/** The kitchen's own short list for cancelling a line (matches v1 and Ian's words); "Other" is typed and is not a reason on its own. */
-export const KITCHEN_CANCEL_REASONS = ['Out of stock', 'Customer request', 'Wrong order', 'Other'];
-
-/** T-671 S1: the short list for a manager unlocking a bill no server has counted heads for; "Other" is typed. */
-export const HEADS_UNLOCK_REASONS = ['Server is busy', 'Server cannot count', 'Count already agreed', 'Other'];
 /** T-671 S1: what a locked bill says (the server's own sentence, shared so the till and the server never differ). */
 export const HEADS_LOCK_NOTE = 'Waiting for the server to confirm the head count.';
 /** T-681 H1: a correction's reason is at least this long (the domain's rule). */

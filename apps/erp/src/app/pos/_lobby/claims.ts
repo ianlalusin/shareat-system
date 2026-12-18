@@ -1,5 +1,5 @@
 /**
- * T-644 S4 - the pure half of the senior / PWD discount claims on the Lobby tab: the shapes the server actions answer with, the four fixed reject reasons, the
+ * T-644 S4 - the pure half of the senior / PWD discount claims on the Lobby tab: the shapes the server actions answer with, the reject reasons (the company's list, read from the snapshot), the
  * statutory-diner reference (ruling 6), what the cashier may tap, the approve-then-recheck flow and the strip's poller. No React, no clock, no network: every dependency
  * arrives in an argument. docs/tasks/644-lobby-in-erp-pos.md, S4. Ported as REQUIREMENTS from apps/pos (lobbyClaims.ts); the state rules live in `packages/domain/src/lobby/claims.ts`.
  * ⛔ A claim's name and ID number exist only in `OpenedClaimView`, the answer of the one "open" call, which the dialog keeps in its own memory. No list view, summary or log carries them.
@@ -10,18 +10,6 @@ import { createPollGuard, type LobbyResult } from './logic';
 
 export type ClaimKind = 'senior' | 'pwd';
 
-/** The fixed reject list: the diner reads only the sentence for a code. Each sentence is at most 80 characters (the domain cap). No free text from this screen. */
-export const CLAIM_REJECT_REASONS = [
-  { code: 'card_not_shown', label: 'We could not see your ID card. Please show it to the cashier.' },
-  { code: 'id_mismatch', label: 'The ID number did not match the card.' },
-  { code: 'card_not_valid', label: 'This card cannot be used for the discount.' },
-  { code: 'already_claimed', label: 'This card was already used for this table.' },
-] as const;
-export type ClaimRejectCode = (typeof CLAIM_REJECT_REASONS)[number]['code'];
-/** The sentence for a known code; anything else (free text, a label, junk, a non-string) is null. */
-export function claimRejectText(code: unknown): string | null {
-  return typeof code === 'string' ? (CLAIM_REJECT_REASONS.find((r) => r.code === code)?.label ?? null) : null;
-}
 /** Body keys that would carry free text: a client that sends one is refused, not ignored, so the bug is visible. */
 export const CLAIM_FREE_TEXT_KEYS: readonly string[] = ['reason', 'note', 'text', 'message'];
 

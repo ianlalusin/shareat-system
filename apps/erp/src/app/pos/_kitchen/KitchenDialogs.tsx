@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { Dialog } from '@/components/ui';
 import { nativeAttrs, STAFF_PIN_RULES } from '@shareat/domain/field-rules';
-import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, KITCHEN_CANCEL_REASONS } from '../_orders/payloads';
+import { CANCEL_REASON_MAX, CANCEL_REASON_MIN } from '../_orders/payloads';
 import { PIN_LABEL } from '../_shell/line-approval';
 import { clampServeQty } from './cards';
 
@@ -60,7 +60,7 @@ export function ServeQtyDialog({ name, left, onClose, onConfirm }: { name: strin
   );
 }
 
-export function CancelLineDialog({ name, left, needsPin, onClose, onConfirm }: { name: string; left: number; /** Set after the store refused a cancel without a manager PIN. */ needsPin: boolean; onClose: () => void; onConfirm: (reason: string, pin: string) => Promise<string | null> }) {
+export function CancelLineDialog({ name, left, reasons, needsPin, onClose, onConfirm }: { name: string; left: number; /** The company's kitchen-cancel reasons, "Other" last (`reasonsOf`). */ reasons: readonly string[]; /** Set after the store refused a cancel without a manager PIN. */ needsPin: boolean; onClose: () => void; onConfirm: (reason: string, pin: string) => Promise<string | null> }) {
   const [pick, setPick] = useState<string | null>(null);
   const [other, setOther] = useState('');
   const [pin, setPin] = useState('');
@@ -92,7 +92,7 @@ export function CancelLineDialog({ name, left, needsPin, onClose, onConfirm }: {
       }
     >
       <div className="space-y-2" role="group" aria-label="Reason">
-        {KITCHEN_CANCEL_REASONS.map((r) => (
+        {reasons.map((r) => (
           <button key={r} type="button" data-erp-size="free" aria-pressed={pick === r} className={`${REASON} ${pick === r ? CHOSEN : IDLE}`} onClick={() => setPick(r)}>
             {r}
           </button>

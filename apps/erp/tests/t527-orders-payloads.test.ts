@@ -15,7 +15,7 @@
  *   addLinesEvent({ personId, sessionId, heads, cart, menu, now, newId }): NewPosEvent   -> { kind: 'lines.added', payload: { sessionId, lines } }; newId once per line; package qty = heads.
  *   setHeadsEvent({ personId, sessionId, heads, now }): NewPosEvent   -> { kind: 'heads.set', payload: { sessionId, headsCashier } }
  *   cancelLineEvent({ personId, lineId, reason, now }): NewPosEvent   -> { kind: 'line.cancelled', payload: { lineId, reason } }
- *   CANCEL_REASONS: string[]   starts with 'Wrong item', 'Customer changed mind', 'Duplicate' (then 'Other', which the cashier types)
+ *   (T-741 S3: the reason lists are the company's, read from the snapshot by reasonsOf; see t741-reasons-of.test.ts)
  *   submitPosEvent(deps: { enqueue(e: NewPosEvent): Promise<PosEvent>; requestDrain(): void }, event: NewPosEvent): Promise<{ ok: true; event: PosEvent } | { ok: false; message: string }>
  *       enqueue first, requestDrain only AFTER it resolved; a failed enqueue returns the sentence below and never calls requestDrain.
  *   actingPersonId(offlineActor: { personId: string } | null, sessionPersonId: string): string   the offline actor when one is set, else the online person
@@ -161,12 +161,11 @@ describe('addLinesEvent, setHeadsEvent, cancelLineEvent (R5)', () => {
     noStoreKeys(event);
   });
 
-  it('line.cancelled is { lineId, reason } and nothing else; the reason list is the short list from the spec', async () => {
-    const { cancelLineEvent, CANCEL_REASONS } = await payloads();
+  it('line.cancelled is { lineId, reason } and nothing else; ', async () => {
+    const { cancelLineEvent } = await payloads();
     const event = cancelLineEvent({ personId: PERSON, lineId: L3, reason: 'Wrong item', now: NOW });
     expect(event).toStrictEqual({ kind: 'line.cancelled', personId: PERSON, occurredAtDevice: NOW_ISO, payload: { lineId: L3, reason: 'Wrong item' } });
     noStoreKeys(event);
-    expect(CANCEL_REASONS.slice(0, 3)).toEqual(['Wrong item', 'Customer changed mind', 'Duplicate']);
   });
 });
 

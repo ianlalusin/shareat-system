@@ -202,6 +202,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/settings/organization',
   '/settings/pos-link',
   '/settings/pos-tablet',
+  '/settings/reasons', // T-741 S3
   '/settings/tablets',
   '/settings/sales-channels',
   '/settings/usage-tolerance',
