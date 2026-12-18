@@ -51,13 +51,13 @@ export function LobbyMenu() {
   const groups = new Map<string, MenuItem[]>();
   for (const item of items) groups.set(item.category, [...(groups.get(item.category) ?? []), item]);
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {[...groups.entries()].map(([category, list]) => (
         <section key={category} aria-label={category}>
           <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{category}</h3>
           <div className="space-y-2">
             {list.map((item) => (
-              <Card key={item.id} className="flex items-center justify-between gap-3 p-3">
+              <Card key={item.id} className="flex items-center justify-between gap-2 p-4">
                 <p className="font-medium">{item.name}</p>
                 <p className="text-sm text-muted-foreground">{item.kind === 'refill' ? 'Included' : peso(item.price)}</p>
               </Card>

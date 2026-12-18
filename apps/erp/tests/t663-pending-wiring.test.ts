@@ -86,6 +86,7 @@ const CLIENT_EXEMPT: Record<string, { why: string; file: string; proof: RegExp }
   'app/pos/_shell/PosShell.tsx': { why: 'sign-out runs in a transition and leaves the page', file: 'app/pos/_shell/PosShell.tsx', proof: /startTransition\(async \(\) => \{\s*await purgePosShell\(\);/ },
   'app/pos/_kitchen/RecentlyServed.tsx': { why: 'a poll, no button runs it', file: 'app/pos/_kitchen/RecentlyServed.tsx', proof: /recentlyServedAction\(/ },
   'app/pos/_lobby/ClaimsStrip.tsx': { why: 'a poll, no button runs it', file: 'app/pos/_lobby/ClaimsStrip.tsx', proof: /createClaimsPoller\(/ },
+  'app/pos-fixes/WrongPaymentMethod.tsx': { why: 'the office submit runs inside CorrectPayment, whose Save holds the busy flag', file: 'app/pos/receipts/CorrectPayment.tsx', proof: /disabled=\{!ready \|\| busy\}/ },
   'app/items/ItemCodeField.tsx': { why: 'a read-only lookup while a name is typed; there is no button', file: 'app/items/ItemCodeField.tsx', proof: /suggestAction\(trimmed, itemId\)/ },
   'components/forms/EditableRecord.tsx': { why: 'its Save is `RecordSave`, which reads the form status', file: 'components/forms/EditableRecord.tsx', proof: /function RecordSave[\s\S]*useFormStatus\(\)/ },
 };

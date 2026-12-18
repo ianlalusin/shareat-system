@@ -6,7 +6,8 @@
  */
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Banner, Dialog, Table, Td, Th } from '@/components/ui';
+import { Banner, Dialog, Input, Table, Td, Th } from '@/components/ui';
+import { actionFailureSentence } from '@/lib/action-failure';
 import { peso } from '@/lib/format';
 import { decideApprovalFixAction, type FixResult } from './actions';
 
@@ -28,6 +29,7 @@ const KIND_WORDS: Record<WaitingApproval['kind'], string> = { refund: 'Refund', 
 const SECONDARY = 'min-h-12 min-w-12 inline-flex items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const PRIMARY = 'min-h-12 min-w-12 inline-flex items-center justify-center gap-2 rounded-full border border-transparent bg-brand px-4 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const REASON_MIN = 3;
+const REASON_MAX = 200;
 
 type Asking = { item: WaitingApproval; decision: 'approve' | 'decline' } | null;
 
@@ -53,8 +55,8 @@ export function WaitingApprovals({ storeId, items, decide }: { storeId: string; 
         close();
         router.refresh();
       } else setProblem(answer.error);
-    } catch {
-      setProblem('The answer could not be saved. Check the internet and try again.');
+    } catch (err) {
+      setProblem(actionFailureSentence(err));
     } finally {
       setBusy(false);
     }
@@ -113,7 +115,7 @@ export function WaitingApprovals({ storeId, items, decide }: { storeId: string; 
           {declining ? (
             <label className="block space-y-2">
               <span className="block text-sm font-semibold">Reason</span>
-              <input type="text" data-erp-size="free" maxLength={200} autoComplete="off" className="min-h-12 w-full rounded-2xl border border-field-border bg-field px-4 text-base text-ink" value={reason} onChange={(e) => setReason(e.target.value)} />
+              <Input type="text" autoComplete="off" className="w-full" value={reason} onChange={(e) => setReason(e.target.value.slice(0, REASON_MAX))} />
             </label>
           ) : null}
           {problem ? <Banner tone="error">{problem}</Banner> : null}

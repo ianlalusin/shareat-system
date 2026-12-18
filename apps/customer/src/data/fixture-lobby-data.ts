@@ -66,7 +66,7 @@ export function createFixtureLobbyData(opts: { now?: () => number } = {}): Lobby
       if (storeCode !== 'LIPA') return fail(409, COUNTER);
       return {
         ok: true,
-        value: { storeCode, storeName: STORE_NAME, accepting: !paused },
+        value: { storeCode, storeName: STORE_NAME, accepting: !paused, partyMax: 30 },
       };
     },
 

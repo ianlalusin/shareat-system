@@ -34,6 +34,12 @@ export const lobbyStores = pgTable(
     maxLiveEntries: integer('max_live_entries').notNull().default(60),
     birthdayEnabled: boolean('birthday_enabled').notNull().default(true),
     claimsEnabled: boolean('claims_enabled').notNull().default(true),
+    /** T-741 S2: check-ins one network may start at this store per hour. */
+    checkinsPerIpHour: integer('checkins_per_ip_hour').notNull().default(5),
+    /** T-741 S2: hours a waiting or called party is kept; the diner cookie lives the same time. */
+    entryTtlHours: integer('entry_ttl_hours').notNull().default(3),
+    /** T-741 S2: largest party a check-in or walk-in may name; 30 is the ceiling of lobby_entries.party_size. */
+    partyMax: integer('party_max').notNull().default(30),
     /** Stamped by the POS lobby card's poll; the diner side refuses when it is older than 5 minutes. */
     posSeenAt: timestamp('pos_seen_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -42,6 +48,9 @@ export const lobbyStores = pgTable(
   (t) => [
     primaryKey({ columns: [t.orgId, t.storeId], name: 'lobby_stores_pkey' }),
     check('lobby_stores_max_live_entries_check', sql`${t.maxLiveEntries} between 1 and 500`),
+    check('lobby_stores_checkins_per_ip_hour_check', sql`${t.checkinsPerIpHour} between 1 and 50`),
+    check('lobby_stores_entry_ttl_hours_check', sql`${t.entryTtlHours} between 1 and 12`),
+    check('lobby_stores_party_max_check', sql`${t.partyMax} between 1 and 30`),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'lobby_stores_store_id_same_org_fk' }).onDelete('restrict'),
   ],
 );

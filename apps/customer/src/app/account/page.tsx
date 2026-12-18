@@ -8,7 +8,7 @@ import { historyWords, memberApi, rewardValueText, untilText, type MemberCardVie
  * T-734 S3 - the diner's loyalty card: sign up, sign in, my card, rewards, Get code / Cancel code, sign out, and "Use my card at this table". Everything is a real call to
  * /api/diner/member/*; the phone keeps no password and no points. Motion: motion-screen / motion-pop (globals.css), short and off under reduced motion.
  */
-const inputClass = 'mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-base';
+const inputClass = 'mt-2 min-h-[44px] w-full rounded-md border border-input bg-background px-4 text-base';
 
 function SetPassword({ onDone, onSignedOut }: { onDone: () => void; onSignedOut: () => void }) {
   const [current, setCurrent] = useState('');

@@ -1,3 +1,4 @@
+import { compare, money, ZERO } from '@shareat/core/money';
 import { formatBusinessDateTime, toBusinessDate } from '@shareat/core/datetime';
 import { findSalesReceiptByNo, listDayCloses, listPendingApprovals, listWalletPaymentsToCheck } from '@shareat/domain';
 import { viewingStoreId } from '@/lib/viewing-store';
@@ -51,7 +52,7 @@ export default async function PosFixesPage({ searchParams }: { searchParams: Pro
   );
   const fixable: FixableReceipt[] | null = data?.found
     ? data.found.receipts
-        .filter((r) => r.canCorrect && r.payments.some((p) => Number(p.left) > 0))
+        .filter((r) => r.canCorrect && r.payments.some((p) => compare(money(p.left), ZERO) > 0))
         .map((r) => ({ receiptId: r.receiptId, receiptNo: r.receiptNo, when: formatBusinessDateTime(r.issuedAtDevice, { dateStyle: 'medium', timeStyle: 'short' }), total: r.total, paidBy: r.tenders, payments: r.payments }))
     : null;
   return (

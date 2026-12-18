@@ -49,7 +49,7 @@ export interface SeatPrefill {
   byHand: string[];
 }
 
-export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, prefill }: { mode: OrderDialogMode; menu: MenuLike | null; stands: { id: string; number: number; /** T-655: the optional table name. */ name?: string | null }[]; tiles: Tile[]; onClose: () => void; onSend: (o: OrderSend) => Promise<string | null>; at?: Date; prefill?: SeatPrefill }) {
+export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, prefill, headsMax = HEADS_MAX }: { /** T-741 S2: the rule pos.party_size_max (from the snapshot). */ headsMax?: number; mode: OrderDialogMode; menu: MenuLike | null; stands: { id: string; number: number; /** T-655: the optional table name. */ name?: string | null }[]; tiles: Tile[]; onClose: () => void; onSend: (o: OrderSend) => Promise<string | null>; at?: Date; prefill?: SeatPrefill }) {
   const [standId, setStandId] = useState<string | null>(null);
   const [heads, setHeads] = useState(prefill?.heads ?? START_HEADS);
   const [cart, setCart] = useState<CartLine[]>(prefill?.cart ?? []);
@@ -149,7 +149,7 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
                 −
               </button>
               <span className="min-w-8 text-center text-xl font-semibold tabular-nums">{heads}</span>
-              <button type="button" data-erp-size="free" className={STEP} aria-label="More heads" disabled={heads >= HEADS_MAX} onClick={() => setHeads((h) => Math.min(HEADS_MAX, h + 1))}>
+              <button type="button" data-erp-size="free" className={STEP} aria-label="More heads" disabled={heads >= headsMax} onClick={() => setHeads((h) => Math.min(headsMax, h + 1))}>
                 +
               </button>
               <span className="text-xs text-muted">The server confirms the count at the stand; the higher number is billed.</span>
@@ -355,12 +355,12 @@ export function UnlockHeadsDialog({ label, reasons, needsPin, onClose, onConfirm
  * T-681 H1: the cashier corrects the guests of a table a server has already counted (the count is locked to servers, as in v1). A number (- / +), a reason of 8+ characters, Correct. May raise or lower the bill;
  * the server's sentence (package already served, senior/PWD, offline) comes back from `onConfirm` and the dialog stays.
  */
-export function CorrectHeadsDialog({ label, current, onClose, onConfirm }: { label: string; current: number; onClose: () => void; onConfirm: (heads: number, reason: string) => Promise<string | null> }) {
+export function CorrectHeadsDialog({ label, current, onClose, onConfirm, headsMax = HEADS_MAX }: { /** T-741 S2: the rule pos.party_size_max (from the snapshot). */ headsMax?: number; label: string; current: number; onClose: () => void; onConfirm: (heads: number, reason: string) => Promise<string | null> }) {
   const [heads, setHeads] = useState(current);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ready = reason.trim().length >= HEADS_CORRECT_REASON_MIN && heads >= HEADS_MIN && heads <= HEADS_MAX && heads !== current;
+  const ready = reason.trim().length >= HEADS_CORRECT_REASON_MIN && heads >= HEADS_MIN && heads <= headsMax && heads !== current;
   const confirm = async () => {
     setBusy(true);
     const message = await onConfirm(heads, reason.trim());
@@ -390,7 +390,7 @@ export function CorrectHeadsDialog({ label, current, onClose, onConfirm }: { lab
             −
           </button>
           <span className="min-w-12 text-center text-3xl font-bold tabular-nums" aria-live="polite">{heads}</span>
-          <button type="button" data-erp-size="free" className={STEP} aria-label="More guests" disabled={heads >= HEADS_MAX} onClick={() => setHeads((h) => Math.min(HEADS_MAX, h + 1))}>
+          <button type="button" data-erp-size="free" className={STEP} aria-label="More guests" disabled={heads >= headsMax} onClick={() => setHeads((h) => Math.min(headsMax, h + 1))}>
             +
           </button>
         </div>

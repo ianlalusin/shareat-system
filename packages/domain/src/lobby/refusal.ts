@@ -4,7 +4,7 @@
  * the same sentence; only the `code` differs. No database wording ever reaches `userMessage`.
  */
 import { RefusalError, refuse } from '../shared/refusal';
-import { LOBBY_NAME_MAX, LOBBY_NOTE_MAX, LOBBY_PARTY_MAX, LOBBY_PARTY_MIN } from '@shareat/core/lobby-limits';
+import { LOBBY_NAME_MAX, LOBBY_NOTE_MAX, LOBBY_PARTY_MIN } from '@shareat/core/lobby-limits';
 
 export const LOBBY_REFUSAL_CODES = [
   'LOBBY_BAD_INPUT',
@@ -84,7 +84,7 @@ export function lobbyRefusal(code: LobbyRefusalCode, detail?: string): LobbyRefu
 /** W-08: a claim for a diner number above the heads seated at the table. The sentence carries the table's real diner count (a number only: no name, ID or UUID). */
 export function lobbyDinerRangeRefusal(heads: number): LobbyRefusal {
   const n = Math.trunc(heads);
-  const r = refuse(`LOBBY_CLAIM_DINER_RANGE: diner above ${n} heads`, `This table has ${n} diners. Choose a diner from 1 to ${n}.`);
+  const r = refuse(`LOBBY_CLAIM_DINER_RANGE: diner above ${n} heads`, n === 1 ? 'This table has 1 diner. Choose diner 1.' : `This table has ${n} diners. Choose a diner from 1 to ${n}.`);
   return new LobbyRefusal('LOBBY_CLAIM_DINER_RANGE', r.message, r.userMessage);
 }
 
@@ -99,14 +99,14 @@ export function lobbyClosedCode(store: { enabled: boolean; paused: boolean; posF
 }
 
 // One source: ./limits. Re-exported so existing imports from './refusal' keep working.
-export { LOBBY_NAME_MAX, LOBBY_NOTE_MAX, LOBBY_PARTY_MIN, LOBBY_PARTY_MAX };
+export { LOBBY_NAME_MAX, LOBBY_NOTE_MAX, LOBBY_PARTY_MIN };
 
-/** Shared by the diner check-in and the cashier's park: the name, party size and note, trimmed and bounded. Refuses LOBBY_BAD_INPUT. */
-export function cleanParty(input: { displayName: unknown; partySize: unknown; note?: unknown }): { displayName: string; partySize: number; note: string | null } {
+/** Shared by the diner check-in and the cashier's park: the name, party size (1 to the store's `partyMax`) and note, trimmed and bounded. Refuses LOBBY_BAD_INPUT. */
+export function cleanParty(input: { displayName: unknown; partySize: unknown; note?: unknown }, partyMax: number): { displayName: string; partySize: number; note: string | null } {
   const name = typeof input.displayName === 'string' ? input.displayName.trim() : '';
   if (name.length < 1 || name.length > LOBBY_NAME_MAX) throw lobbyRefusal('LOBBY_BAD_INPUT', 'name length');
   const size = input.partySize;
-  if (typeof size !== 'number' || !Number.isInteger(size) || size < LOBBY_PARTY_MIN || size > LOBBY_PARTY_MAX) {
+  if (typeof size !== 'number' || !Number.isInteger(size) || size < LOBBY_PARTY_MIN || size > partyMax) {
     throw lobbyRefusal('LOBBY_BAD_INPUT', 'party size');
   }
   let note: string | null = null;

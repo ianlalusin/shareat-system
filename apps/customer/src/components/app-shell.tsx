@@ -105,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Strip>
       )}
       <NoticeStrip />
-      <main key={pathname} className={`motion-screen flex-1 ${inCart ? '' : `px-4 pt-2 ${tabs ? 'pb-32' : 'pb-8'}`}`}>
+      <main key={pathname} className={`motion-screen flex-1 ${inCart ? '' : `px-4 pt-2 ${tabs ? 'pb-32' : 'pb-8'}`}`}> {/* spacing-ok: bottom-tab-bar clearance, pb-32 clears the fixed bar */}
         {children}
       </main>
       {tabs ? <TabBar /> : null}

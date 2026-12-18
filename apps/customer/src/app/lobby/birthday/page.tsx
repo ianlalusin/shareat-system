@@ -113,7 +113,7 @@ function BirthdayScreen() {
     return (
       <Card className="mt-4 text-center">
         <p className="font-semibold">{missing}</p>
-        <Link href={`/lobby?s=${encodeURIComponent(storeCode)}`} className="mt-3 inline-block text-sm underline">
+        <Link href={`/lobby?s=${encodeURIComponent(storeCode)}`} className="mt-2 inline-block text-sm underline">
           Back to the line
         </Link>
       </Card>
@@ -134,7 +134,7 @@ function BirthdayScreen() {
       >
         <PageTitle hint="Tell us who is celebrating. The cashier will pick a time or let you know.">Birthday song</PageTitle>
         {serverError ? <ErrorLine>{serverError}</ErrorLine> : null}
-        <label className="mt-3 block text-sm font-medium" htmlFor="birthday-name">
+        <label className="mt-4 block text-sm font-medium" htmlFor="birthday-name">
           Celebrant&apos;s first name (optional)
         </label>
         <input
@@ -145,10 +145,10 @@ function BirthdayScreen() {
           autoComplete="off"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="mt-1 min-h-[44px] w-full rounded-md border border-border bg-card px-3"
+          className="mt-2 min-h-[44px] w-full rounded-md border border-border bg-card px-4"
         />
-        {nameError ? <p className="mt-1 text-sm text-destructive">{nameError}</p> : null}
-        <Button type="submit" disabled={busy} className="mt-6 w-full">
+        {nameError ? <p className="mt-2 text-sm text-destructive">{nameError}</p> : null}
+        <Button type="submit" disabled={busy} className="mt-4 w-full">
           {busy ? 'Sending...' : 'Send'}
         </Button>
         {back}
@@ -159,7 +159,7 @@ function BirthdayScreen() {
   return (
     <div className="text-center">
       <PageTitle hint="">Birthday song</PageTitle>
-      <p role="status" className="mt-4 rounded-md bg-primary px-3 py-3 text-base font-bold text-primary-foreground">
+      <p role="status" className="mt-4 rounded-md bg-primary px-4 py-4 text-base font-bold text-primary-foreground">
         {view.message}
       </p>
       {serverError ? (

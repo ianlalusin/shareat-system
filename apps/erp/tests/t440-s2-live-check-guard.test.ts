@@ -426,6 +426,7 @@ const EXEMPT: Record<string, { count: number; reason: string }> = {
   'reports/journal-lines/page.tsx': { count: 3, reason: 'T-737 S3: the From / To dates and the source box of a GET filter row (FilterRow owns the form); nothing is posted' },
   'sales-days/page.tsx': { count: 1, reason: 'T-737 S3: a date box of the GET filter row (FilterRow owns the form); nothing is posted' },
   'sales-days/receipts/page.tsx': { count: 3, reason: 'T-737 S3: the From / To dates and the receipt-number lookup of a GET filter row (FilterRow owns the form); nothing is posted' },
+  'pos-fixes/WrongPaymentMethod.tsx': { count: 1, reason: 'W-01 S1: the receipt-number lookup of a GET filter row (FilterRow owns the form); nothing is posted and the server clamps it to 40 characters' },
   'components/ListRangeFields.tsx': { count: 3, reason: 'T-737 S4: the From / To dates and the optional lookup box of a GET filter row, rendered inside the caller\'s FilterRow; nothing is posted' },
   'ap/suppliers/[id]/page.tsx': { count: 1, reason: 'local field helper: name / required arrive as props, one component for many callers' },
   'attendance/terminals/ProvisionForm.tsx': { count: 1, reason: 'controlled client-state input with no literal name (the label state, not a posted field)' },
