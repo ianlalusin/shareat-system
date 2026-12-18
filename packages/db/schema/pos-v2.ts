@@ -185,9 +185,6 @@ export const posTerminals = pgTable(
     /** The tablet currently acting as this terminal. Receipts key on the TERMINAL, events on the PAIRING: a replaced tablet keeps the receipt series (DEF-587). */
     /** Composite FK (store_id, pairing_id) -> pos_tablet_pairings, hand-added in migration 0238 (no single-column FK). */
     pairingId: uuid('pairing_id'),
-    /** T-546 (0246): the receipt roll, 58 or 80 mm. */
-    // unused since W-05; drop in a later migration
-    receiptPaperMm: smallint('receipt_paper_mm').notNull().default(58),
     /** T-546 (0246): customer copies per receipt, 1 to 3. */
     receiptCopies: smallint('receipt_copies').notNull().default(1),
     /** T-671 S3 (0307): print the receipt automatically at payment. Default false, like v1 (Ian, 2 Dec 2026); when off the receipt screen shows a Print receipt button. */
@@ -202,7 +199,6 @@ export const posTerminals = pgTable(
     // NOTE: pos_terminals_pairing_key, a partial UNIQUE (pairing_id) WHERE pairing_id IS NOT NULL - hand-added in migration 0238.
     uniqueIndex('pos_terminals_pairing_key').on(t.pairingId).where(sql`${t.pairingId} is not null`),
     check('pos_terminals_terminal_no_check', sql`${t.terminalNo} between 1 and 99`),
-    check('pos_terminals_receipt_paper_mm_check', sql`${t.receiptPaperMm} in (58, 80)`),
     check('pos_terminals_receipt_copies_check', sql`${t.receiptCopies} between 1 and 3`),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'pos_terminals_store_id_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.createdBy], foreignColumns: [persons.orgId, persons.id], name: 'pos_terminals_created_by_same_org_fk' }).onDelete('restrict'),

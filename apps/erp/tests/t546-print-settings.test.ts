@@ -158,6 +158,6 @@ describe('W-05: POS formatting takes paper width and font from the device, never
 
   it('a snapshot carries no paper width: the snapshot store does not decide the layout', async () => {
     const { paymentPartOf } = await part();
-    expect(paymentPartOf(body({ receiptPaperMm: 80 }))?.store).not.toHaveProperty('receiptPaperMm');
+    expect(paymentPartOf(body())?.store).not.toHaveProperty('paperMm');
   });
 });
