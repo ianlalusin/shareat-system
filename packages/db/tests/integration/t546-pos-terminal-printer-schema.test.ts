@@ -27,24 +27,20 @@ async function world(hint: string) {
 }
 type W = Awaited<ReturnType<typeof world>>;
 const insertTill = (w: W, no: number, extra: Record<string, number> = {}) =>
-  sql`insert into pos_terminals (org_id, store_id, terminal_no, created_by, receipt_paper_mm, receipt_copies)
-      values (${w.orgId}, ${w.storeId}, ${no}, ${w.personId}, ${extra.paper ?? 58}, ${extra.copies ?? 1})`;
+  sql`insert into pos_terminals (org_id, store_id, terminal_no, created_by, receipt_copies)
+      values (${w.orgId}, ${w.storeId}, ${no}, ${w.personId}, ${extra.copies ?? 1})`;
 
 describe('T-546 R1 pos_terminals printer columns (migration 0246)', () => {
-  it('a till created without the columns reads 58 mm and 1 copy (the column defaults; existing rows got the same)', async () => {
+  it('a till created without the column reads 1 copy (the column default); receipt_paper_mm no longer exists (DEF-1033, migration 0351)', async () => {
     const w = await world('defaults');
-    const [r] = await sql<{ receipt_paper_mm: number; receipt_copies: number }[]>`select receipt_paper_mm, receipt_copies from pos_terminals where id = ${w.terminalId}`;
-    expect(r).toEqual({ receipt_paper_mm: 58, receipt_copies: 1 });
+    const [r] = await sql<{ receipt_copies: number }[]>`select receipt_copies from pos_terminals where id = ${w.terminalId}`;
+    expect(r).toEqual({ receipt_copies: 1 });
     const cols = await sql<{ column_name: string; is_nullable: string; column_default: string }[]>`
       select column_name, is_nullable, column_default from information_schema.columns
       where table_schema = 'public' and table_name = 'pos_terminals' and column_name in ('receipt_paper_mm', 'receipt_copies') order by column_name`;
-    expect(cols.map((c) => [c.column_name, c.is_nullable, c.column_default])).toEqual([['receipt_copies', 'NO', '1'], ['receipt_paper_mm', 'NO', '58']]);
-  });
-
-  it('paper width: 58 and 80 pass; 70, 57 and 0 are refused by the CHECK (23514)', async () => {
-    const w = await world('paper');
-    expect(await refusal(() => insertTill(w, 2, { paper: 80 }))).toBeUndefined();
-    for (const [i, bad] of [70, 57, 0].entries()) expect(code(await refusal(() => insertTill(w, 3 + i, { paper: bad }))), `paper ${bad}`).toBe('23514');
+    expect(cols.map((c) => [c.column_name, c.is_nullable, c.column_default])).toEqual([['receipt_copies', 'NO', '1']]);
+    const [chk] = await sql<{ n: number }[]>`select count(*)::int n from pg_constraint where conname = 'pos_terminals_receipt_paper_mm_check'`;
+    expect(chk!.n).toBe(0);
   });
 
   it('copies: 1, 2 and 3 pass; 0 and 4 are refused by the CHECK (23514)', async () => {
@@ -55,20 +51,18 @@ describe('T-546 R1 pos_terminals printer columns (migration 0246)', () => {
 
   it('an UPDATE to a bad value is refused by the CHECK too (the app role can reach it)', async () => {
     const w = await world('upd-check');
-    const bad = await asApp(w.orgId, (tx) => tx`update pos_terminals set receipt_paper_mm = 70 where id = ${w.terminalId}`);
+    const bad = await asApp(w.orgId, (tx) => tx`update pos_terminals set receipt_copies = 4 where id = ${w.terminalId}`);
     expect(code(bad.err)).toBe('23514');
-    const bad2 = await asApp(w.orgId, (tx) => tx`update pos_terminals set receipt_copies = 4 where id = ${w.terminalId}`);
-    expect(code(bad2.err)).toBe('23514');
   });
 
-  it('the grant: shareat_app may UPDATE the two printer columns', async () => {
+  it('the grant: shareat_app may UPDATE receipt_copies', async () => {
     const w = await world('grant-ok');
-    const r = await asApp(w.orgId, (tx) => tx`update pos_terminals set receipt_paper_mm = 80, receipt_copies = 2, updated_at = now() where id = ${w.terminalId} returning receipt_paper_mm, receipt_copies`);
+    const r = await asApp(w.orgId, (tx) => tx`update pos_terminals set receipt_copies = 2, updated_at = now() where id = ${w.terminalId} returning receipt_copies`);
     expect(r.err, r.err?.message).toBeUndefined();
-    expect(r.value?.[0]).toEqual({ receipt_paper_mm: 80, receipt_copies: 2 });
+    expect(r.value?.[0]).toEqual({ receipt_copies: 2 });
   });
 
-  it('the grant: shareat_app still may not UPDATE terminal_no (42501), and the exact UPDATE column list is pairing_id, updated_at and the two printer columns', async () => {
+  it('the grant: shareat_app still may not UPDATE terminal_no (42501), and the exact UPDATE column list is pairing_id, updated_at, receipt_copies and auto_print_receipt', async () => {
     const w = await world('grant-no');
     const bad = await asApp(w.orgId, (tx) => tx`update pos_terminals set terminal_no = 9 where id = ${w.terminalId}`);
     expect(code(bad.err)).toBe('42501');
@@ -78,6 +72,6 @@ describe('T-546 R1 pos_terminals printer columns (migration 0246)', () => {
       const [g] = await sql<{ ok: boolean }[]>`select has_column_privilege(${APP_ROLE}, 'public.pos_terminals', ${column_name}, 'UPDATE') ok`;
       if (g!.ok) granted.push(column_name);
     }
-    expect(granted.sort()).toEqual(['auto_print_receipt', 'pairing_id', 'receipt_copies', 'receipt_paper_mm', 'updated_at']);
+    expect(granted.sort()).toEqual(['auto_print_receipt', 'pairing_id', 'receipt_copies', 'updated_at']);
   });
 });
