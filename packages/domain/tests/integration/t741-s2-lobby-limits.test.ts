@@ -72,6 +72,8 @@ describe('T-741 S2 - lobby limits are per store', () => {
 
 describe('T-741 S2 - the rule pos.party_size_max', () => {
   const today = () => toBusinessDate(new Date());
+  // DEF-1036: the snapshot reads rules at the BUSINESS date (day starts 04:00) but setBusinessRule stamps the calendar date, so between 00:00 and 04:00 Manila a rule set "today" is not yet in force in the snapshot. Pin the snapshot clock to 12:00 Manila today so the test does not depend on the time of day.
+  const noonManila = () => new Date(`${today()}T12:00:00+08:00`);
   const setRule = (f: Fx, who: Fx['admin'], value: string) => asOrg(f.orgId, (tx) => setBusinessRule(tx, who, { key: 'pos.party_size_max', value, effectiveFrom: today(), reason: 'Smaller dining room' } as never));
   const reserve = (f: Fx, partySize: number) =>
     asOrg(f.orgId, (tx) => createReservation(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, reservationId: uuid(), customerName: 'Santos', phone: '', partySize, reservedFor: new Date(Date.now() + 3600e3), createdAtDevice: nowIso() }));
@@ -83,7 +85,7 @@ describe('T-741 S2 - the rule pos.party_size_max', () => {
 
   it('at 50: a reservation of 50 is accepted, 51 is refused with the exact sentence, and the snapshot carries 50; before the rule is set it carries 200', async () => {
     const f = await fixture();
-    const snap = () => asOrg(f.orgId, (tx) => buildPosSnapshot(tx, { pairing: { pairingId: f.pairingId, orgId: f.orgId, storeId: f.storeId } }, RATES));
+    const snap = () => asOrg(f.orgId, (tx) => buildPosSnapshot(tx, { pairing: { pairingId: f.pairingId, orgId: f.orgId, storeId: f.storeId } }, { ...RATES, now: noonManila }));
     expect((await snap()).body.rules.partySizeMax).toBe(200);
     await expect(reserve(f, 200)).resolves.toMatchObject({ wrote: true });
     await setRule(f, f.admin, '50');
