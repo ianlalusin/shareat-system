@@ -298,6 +298,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos.heads_changed', 'order', 'normal', 'store', 'table_sessions', 'T-524'),
   // T-671 S1: a manager opened a bill the server had not counted heads for (reason + approver in the payload).
   def('pos.heads_unlocked', 'order', 'high', 'store', 'table_sessions', 'T-671'),
+  // T-742: a cashier asked a manager to approve a refund or deposit refund/keep from the ERP, and a manager approved or declined it (entity = the request; payload: kind, subject, amount, reason - never a person's name).
+  def('pos.approval_requested', 'money', 'normal', 'store', 'pos_approval_requests', 'T-742'),
+  def('pos.approval_approved', 'money', 'high', 'store', 'pos_approval_requests', 'T-742'),
+  def('pos.approval_declined', 'money', 'high', 'store', 'pos_approval_requests', 'T-742'),
   // T-681 S3: a server asked for a guest-count or package change, and the cashier approved or rejected it (entity = the request; payload carries the table, the old and new value, the reason and who).
   def('pos.change_requested', 'order', 'normal', 'store', 'pos_change_requests', 'T-681'),
   def('pos.change_approved', 'order', 'high', 'store', 'pos_change_requests', 'T-681'),

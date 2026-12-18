@@ -625,3 +625,46 @@ describe('T-743 — overtime_approved above 0 needs a written reason', () => {
     expect(detail!.overtimeReason).toBe('Closing stock count');
   });
 });
+
+describe('T-744 — filed overtime is bounded 0..720 minutes, nothing else (no cap at the clock)', () => {
+  const MAX = 'Overtime can be at most 12 hours in one day.';
+  const file = (f: Fixture, minutes: number, reason?: string) =>
+    asOrg(f.orgId, (tx) =>
+      recordAdjustment(tx, f.admin, {
+        employmentId: f.employment.id, shiftDay: DAY, kind: 'overtime_approved',
+        approvedOtMinutes: minutes, ...(reason === undefined ? {} : { reason }), sessionId: f.sessionId,
+      }),
+    );
+  const live = async (f: Fixture) =>
+    sql<{ approved: number; reason: string | null }[]>`
+      select approved_ot_minutes as approved, reason from attendance_adjustments
+      where employment_id = ${f.employment.id} and kind = 'overtime_approved' and superseded_by_adjustment_id is null`;
+
+  it('721 minutes is refused with the 12-hour sentence and nothing is written; 720 is accepted', async () => {
+    const f = await fixture('t744-max');
+    await dayFrom(f, at(14), at(1));
+    await expect(file(f, 721, 'Errand for the store')).rejects.toMatchObject({ userMessage: MAX });
+    expect(await live(f)).toHaveLength(0);
+    await file(f, 720, 'Errand for the store');
+    expect((await live(f))[0]!.approved).toBe(720);
+  });
+
+  it('N2: 0 with a blank reason stores null; 0 with " x " stores "x"', async () => {
+    const f = await fixture('t744-n2a');
+    await dayFrom(f, at(14), at(1));
+    await file(f, 0, '  ');
+    expect((await live(f))[0]).toMatchObject({ approved: 0, reason: null });
+    const g = await fixture('t744-n2b');
+    await dayFrom(g, at(14), at(1));
+    await file(g, 0, ' x ');
+    expect((await live(g))[0]).toMatchObject({ approved: 0, reason: 'x' });
+  });
+
+  it('overtime can be filed on a day whose clock shows none (errand), and is stored', async () => {
+    const f = await fixture('t744-noclock');
+    const day = await dayFrom(f, at(14), at(19));
+    expect(day.pendingOtMinutes).toBe(0);
+    await file(f, 90, 'Errand to the supplier');
+    expect((await live(f))[0]).toMatchObject({ approved: 90, reason: 'Errand to the supplier' });
+  });
+});

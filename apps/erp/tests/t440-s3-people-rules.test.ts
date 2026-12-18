@@ -112,12 +112,12 @@ const ROWS: Record<string, Row> = {
   'attendance.approveOvertime.approvedOtMinutes': {
     ok: '30',
     bad: [
-      ['1.5', 'The minutes to pay must be a whole number from 0 to 99999.'],
-      ['100000', 'The minutes to pay must be a whole number from 0 to 99999.'],
-      ['-5', 'The minutes to pay must be a whole number from 0 to 99999.'],
+      ['1.5', 'The minutes to pay must be a whole number from 0 to 720.'],
+      ['721', 'The minutes to pay must be a whole number from 0 to 720.'], // T-744: 12 hours, a format sanity bound
+      ['-5', 'The minutes to pay must be a whole number from 0 to 720.'],
     ],
   },
-  'attendance.approveOvertime.reason': { ok: 'Bank errand for the owner', bad: [['  ', 'Write why this overtime is paid, for example the errand or task.'], ['abcd', 'Write why this overtime is paid, for example the errand or task.']], blank: 'Write why this overtime is paid, for example the errand or task.' }, // T-743
+  'attendance.approveOvertime.reason': { ok: 'Bank errand for the owner', bad: [['abcd', 'Write why this overtime is paid, for example the errand or task.']] }, // T-743; T-744: blank passes the box (the domain requires it only when minutes > 0)
   'attendance.setStartAnchor.chosenAnchorMinute': {
     ok: '480',
     bad: [['abc', 'The paid-from minute must be a whole number from 0 to 99999.'], ['100000', 'The paid-from minute must be a whole number from 0 to 99999.']],
@@ -316,9 +316,14 @@ describe('T-440 S3 people: boundaries and the Manila date', () => {
     if (!found) throw new Error(`no rule ${key}`);
     return found.rule;
   };
-  it('the minute boxes accept 0 and 99999 and refuse 100000 (mutant: <= for < on max)', () => {
+  it('the overtime box accepts 0 and 720 and refuses 721 (T-744; mutant: <= for < on max)', () => {
     const r = rule('attendance.approveOvertime.approvedOtMinutes');
     expect(checkField(r, '0').ok).toBe(true);
+    expect(checkField(r, '720').ok).toBe(true);
+    expect(checkField(r, '721').ok).toBe(false);
+  });
+  it('the other minute boxes still accept 99999 and refuse 100000', () => {
+    const r = rule('attendance.setStartAnchor.chosenAnchorMinute');
     expect(checkField(r, '99999').ok).toBe(true);
     expect(checkField(r, '100000').ok).toBe(false);
   });

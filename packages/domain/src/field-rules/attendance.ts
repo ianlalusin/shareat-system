@@ -7,11 +7,16 @@ import { defineFieldRules } from './check';
 /** T-743 (Ian, 18 Dec 2026): overtime is paid only when a manager files it by hand with a written reason. */
 export const OVERTIME_REASON_SENTENCE = 'Write why this overtime is paid, for example the errand or task.';
 
-/** The minute boxes the server already bounds to a whole number of 0 to 99999 (`parseMinutes`). */
+/** T-744 (Ian, 19 Dec 2026): filed overtime is paid in full, even above what the clock shows. 12 hours is a format sanity bound, not a business setting. */
+export const OVERTIME_MAX_MINUTES = 720;
+/** The domain's refusal above the bound (the box's own live sentence says "from 0 to 720"). */
+export const OVERTIME_MAX_SENTENCE = 'Overtime can be at most 12 hours in one day.';
+
+/** The overtime box: a whole number of 0 to 720 minutes. */
 export const ATTENDANCE_OVERTIME_RULES = defineFieldRules('attendance.approveOvertime', {
-  approvedOtMinutes: { label: 'The minutes to pay', kind: 'number', integer: true, min: 0, max: 99999 },
-  /** T-743: asked only when the minutes are above 0 (the domain), always on the form. */
-  reason: { label: 'The reason', kind: 'text', plainText: true, min: 5, max: 200, requires: OVERTIME_REASON_SENTENCE },
+  approvedOtMinutes: { label: 'The minutes to pay', kind: 'number', integer: true, min: 0, max: OVERTIME_MAX_MINUTES },
+  /** T-743/T-744: required only when the minutes are above 0 — the domain enforces that (a rule cannot see the other box); blank is fine for 0. */
+  reason: { label: 'The reason', kind: 'text', optional: true, plainText: true, min: 5, max: 200, requires: OVERTIME_REASON_SENTENCE },
 });
 export const ATTENDANCE_START_ANCHOR_RULES = defineFieldRules('attendance.setStartAnchor', {
   chosenAnchorMinute: { label: 'The paid-from minute', kind: 'number', integer: true, min: 0, max: 99999 },

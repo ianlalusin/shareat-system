@@ -73,6 +73,9 @@ const UNRESOLVED_RAW_SQL: Readonly<Record<string, string>> = {
 const EXEMPT_REASONS = ['not-a-column-value', 'display-only'] as const;
 /** `file::function::normalised expression` -> reason. Filled by the S2/S3 builders, one entry per proven-safe comparison. */
 const EXEMPT: Record<string, (typeof EXEMPT_REASONS)[number]> = {
+  // T-742: the canonical key sort for the approval hash compares two TEXT keys by code unit (byte-ordinal, never localeCompare); not numbers.
+  'packages/domain/src/pos/approval-payload.ts::byText::a < b': 'not-a-column-value',
+  'packages/domain/src/pos/approval-payload.ts::byText::a > b': 'not-a-column-value',
   // T-723: longest = max refill wait in ms (refillWaitMs takes a date string, returns a duration); never a column value.
   'packages/domain/src/diner/orders.ts::checkRefills::longest > 0': 'not-a-column-value',
   // T-734 (loyalty refund): both are whole CENTAVOS that passed `Number.isInteger` and a 0..1e9 bound in `centavos()` (the receipt total and the refunded-to-date, supplied by the POS), compared to decide a FULL refund; never a numeric(p,s) column value

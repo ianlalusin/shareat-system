@@ -16,7 +16,7 @@
  */
 import { authorize, can, verifyPosManagerApproval, type Actor } from '@shareat/auth';
 import { compare, fromCentavos, money, toCentavos, ZERO } from '@shareat/core/money';
-import { advisoryLocksRepo, posV1Repo, posV2Repo, type Tx } from '@shareat/db';
+import { advisoryLocksRepo, posApprovalRequestRepo, posV1Repo, posV2Repo, type Tx } from '@shareat/db';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { gone, refuse } from '../shared/refusal';
 import { parseMoneyInput } from '../shared/money-input';
@@ -72,10 +72,48 @@ export function tenderNetsAfterCorrections(payments: readonly { tenderId: string
  * The approver of a post-sale document (a correction, a refund): the signed-in person when they may approve here, else a manager's PIN. A wrong PIN is charged in its OWN
  * committed transaction (NO_TX), so it counts although the calling transaction is refused and rolls back; the signed-in cashier's own bucket takes it, never a value the device names.
  */
-export async function postSaleApprover(tx: Tx, actor: Actor, storeId: string, pin: string | undefined): Promise<string> {
-  if (await can(tx, actor, 'approve_pos_correction', { storeId })) return actor.personId;
+export async function postSaleApprover(tx: Tx, actor: Actor, storeId: string, pin: string | undefined, remote?: RemoteApproval): Promise<string> {
+  return (await postSaleApproval(tx, actor, storeId, pin, remote)).approverId;
+}
+
+/** T-742: what a document names to consume a manager's REMOTE approval (made in the ERP). The hash is computed by the domain from the document's own input, never taken from a device. */
+export interface RemoteApproval {
+  kind: posApprovalRequestRepo.ApprovalKind;
+  requestId: string;
+  payloadHash: string;
+}
+export const APPROVAL_NONE = 'No manager has approved this. Ask a manager again.';
+export const APPROVAL_WAITING = 'A manager has not approved this yet.';
+export const APPROVAL_DECLINED = 'A manager declined this.';
+export const APPROVAL_USED = 'This approval was already used.';
+export const APPROVAL_CHANGED = 'This changed after the manager approved it. Ask a manager again.';
+export const APPROVAL_STALE = 'This request is from a closed day. Ask the cashier to start again.';
+
+/**
+ * T-742: consume a remote approval. Locks the request row FOR UPDATE (before any Z lock: the request row lock comes first everywhere), then: it must exist at this store, be 'approved', carry the
+ * same payload hash as the document in hand, and be from the open day. Marks it 'used' (once) and returns the manager who decided it.
+ */
+async function consumeRemoteApproval(tx: Tx, actor: Actor, storeId: string, remote: RemoteApproval): Promise<{ approverId: string; approvalRequestId: string }> {
+  const row = await posApprovalRequestRepo.getByRequestId(tx, actor.orgId, remote.kind, remote.requestId, { forUpdate: true });
+  if (!row || row.storeId !== storeId) throw refuse('pos: no remote approval for this document', APPROVAL_NONE);
+  if (row.status === 'pending') throw refuse('pos: remote approval still pending', APPROVAL_WAITING);
+  if (row.status === 'declined') throw refuse('pos: remote approval declined', APPROVAL_DECLINED);
+  if (row.status === 'used') throw refuse('pos: remote approval already used', APPROVAL_USED);
+  if (row.payloadHash !== remote.payloadHash) throw refuse('pos: remote approval payload hash differs', APPROVAL_CHANGED);
+  if (await posApprovalRequestRepo.zSince(tx, actor.orgId, storeId, row.requestedAt)) throw refuse('pos: remote approval is from a closed day', APPROVAL_STALE);
+  if (!row.decidedBy || !(await posApprovalRequestRepo.markUsed(tx, actor.orgId, row.id))) throw refuse('pos: remote approval already used', APPROVAL_USED);
+  return { approverId: row.decidedBy, approvalRequestId: row.id };
+}
+
+/**
+ * `postSaleApprover` plus the remote request it consumed (T-742), if any. Order: the signed-in person when they may approve here (unchanged); else, when the document names a `remote`
+ * approval, the manager who decided it in the ERP; else the manager's PIN (unchanged).
+ */
+export async function postSaleApproval(tx: Tx, actor: Actor, storeId: string, pin: string | undefined, remote?: RemoteApproval): Promise<{ approverId: string; approvalRequestId: string | null }> {
+  if (await can(tx, actor, 'approve_pos_correction', { storeId })) return { approverId: actor.personId, approvalRequestId: null };
+  if (remote) return consumeRemoteApproval(tx, actor, storeId, remote);
   if (typeof pin !== 'string' || pin === '') throw refuse('pos: correction needs approval', CORRECTION_NEEDS_PIN);
-  return (await verifyPosManagerApproval(NO_TX, { orgId: actor.orgId, erpStoreId: storeId, pin, cashierPersonId: actor.personId })).approverPersonId;
+  return { approverId: (await verifyPosManagerApproval(NO_TX, { orgId: actor.orgId, erpStoreId: storeId, pin, cashierPersonId: actor.personId })).approverPersonId, approvalRequestId: null };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
