@@ -162,6 +162,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/payroll/statutory-payments/month',
   '/payroll/statutory-payments/new',
   '/payroll/thirteenth-month',
+  '/pos-fixes',
   '/pos-reservations',
   '/prepaid',
   '/prepaid/[id]',

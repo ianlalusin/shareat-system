@@ -186,3 +186,58 @@ describe('T-534 S3 - idempotent on request_id', () => {
   });
 });
 
+
+describe('W-01 S1 - the office path (pairingId null): a manager fixes a payment from the ERP, never with a PIN', () => {
+  const deviceOfAudit = async (w: World) => (await sql<{ device_id: string | null }[]>`select device_id from audit_log where org_id = ${w.orgId} and action = 'pos.tender_corrected' order by recorded_at, id`).map((r) => r.device_id);
+  const office = (w: World, r: { receiptId: string; paymentId: string }, who: World['counter'], pin?: string) =>
+    asOrg(w.orgId, (tx) =>
+      recordTenderCorrection(tx, who, {
+        storeId: w.storeId, pairingId: null, requestId: uuid(), receiptId: r.receiptId, paymentId: r.paymentId, toTenderId: w.gcash, amount: '300.00', referenceNo: GC_REF, reason: 'Customer paid by GCash',
+        ...(pin ? { approval: { pin } } : {}),
+      }),
+    );
+
+  it('a manager writes one row and one audit with no device (that marks it an office fix) [kills: the office path refused or audited with a pairing]', async () => {
+    const w = await world();
+    const r = await thousand(w);
+    await expect(office(w, r, w.manager)).resolves.toMatchObject({ wrote: true });
+    expect((await rows(w)).map((c) => ({ amount: c.amount, approved_by: c.approved_by }))).toEqual([{ amount: '300.00', approved_by: w.managerId }]);
+    const audits = await auditsOf(w, 'pos.tender_corrected');
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({ actor_person_id: w.managerId, store_id: w.storeId });
+    expect(await deviceOfAudit(w)).toEqual([null]);
+  });
+
+  it('a cashier refuses even with a valid manager PIN, and writes nothing [kills: a PIN accepted from the office]', async () => {
+    const w = await world();
+    const r = await thousand(w);
+    await expectRefusal(office(w, r, w.counter, await pinOf(w, w.managerId)), 'Only a manager can fix a payment from the office.');
+    expect(await rows(w)).toHaveLength(0);
+    expect(await auditsOf(w, 'pos.tender_corrected')).toHaveLength(0);
+  });
+
+  it('a store with POS off refuses [kills: the office path skipping the store switch]', async () => {
+    const w = await world();
+    const r = await thousand(w);
+    await sql`update pos_stores set mode = 'off', live_from = null where store_id = ${w.storeId}`;
+    const err = await office(w, r, w.manager).then(() => null, (e: unknown) => e);
+    expect(err).toBeInstanceOf(RefusalError);
+    expect(await rows(w)).toHaveLength(0);
+  });
+
+  it('after the Z it is refused with the closed-day sentence [kills: the office path skipping the Z lock]', async () => {
+    const w = await world();
+    const r = await thousand(w);
+    await close(w, AT, await pinOf(w, w.managerId));
+    await expectRefusal(office(w, r, w.manager), CORRECTION_CLOSED);
+    expect(await rows(w)).toHaveLength(0);
+  });
+
+  it('the tablet path is unchanged: a paired cashier with a manager PIN still records it, with the pairing on the audit', async () => {
+    const w = await world();
+    const r = await thousand(w);
+    await correct(w, r, { who: w.counter, pin: await pinOf(w, w.managerId) });
+    expect(await rows(w)).toHaveLength(1);
+    expect(await deviceOfAudit(w)).toEqual([w.pairingId]);
+  });
+});

@@ -30,6 +30,7 @@ import { audit, recordedDifferently, requireContext, uuidInput } from './shared'
 export const CORRECTION_CLOSED = 'Already in a closed day. Refund it and ring it again.';
 export const CORRECTION_SAME_TENDER = 'Pick a different payment method from the one this was paid with.';
 export const CORRECTION_NEEDS_PIN = 'A manager must approve this. Ask for a manager PIN.';
+export const CORRECTION_OFFICE_MANAGER_ONLY = 'Only a manager can fix a payment from the office.';
 const NO_TX = null;
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -82,7 +83,7 @@ export async function postSaleApprover(tx: Tx, actor: Actor, storeId: string, pi
 // ---------------------------------------------------------------------------------------------------------------------
 export interface RecordTenderCorrectionInput {
   storeId: string;
-  /** The tablet; a correction is a till act. */
+  /** The tablet; a correction is a till act. `null` is the OFFICE path (W-01 S1, the ERP "POS fixes" page): only a person holding `approve_pos_correction` at the store, never a PIN. */
   pairingId: string | null;
   /** Device-made uuid: the row's idempotency key, so a retry is the same row. */
   requestId: string;
@@ -104,7 +105,10 @@ export async function recordTenderCorrection(tx: Tx, actor: Actor, input: Record
   const { storeId } = input;
   const orgId = actor.orgId;
   await authorize(tx, actor, 'record_sale', { storeId });
-  const pairingId = (await requireContext(tx, actor, storeId, input.pairingId, false))!;
+  // W-01 S1: no pairing = the OFFICE path. The store must still be on; the signed-in person must themselves hold approve_pos_correction (a PIN is never accepted here).
+  const office = input.pairingId === null;
+  const pairingId = await requireContext(tx, actor, storeId, input.pairingId, office);
+  if (office && !(await can(tx, actor, 'approve_pos_correction', { storeId }))) throw refuse('pos: office correction needs approve_pos_correction', CORRECTION_OFFICE_MANAGER_ONLY);
   const requestId = uuidInput(input.requestId, 'The request id');
   const receiptId = uuidInput(input.receiptId, 'The receipt');
   const paymentId = uuidInput(input.paymentId, 'The payment');

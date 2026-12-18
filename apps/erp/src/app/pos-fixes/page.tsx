@@ -1,0 +1,65 @@
+import { formatBusinessDateTime, toBusinessDate } from '@shareat/core/datetime';
+import { findSalesReceiptByNo, listDayCloses, listWalletPaymentsToCheck } from '@shareat/domain';
+import { viewingStoreId } from '@/lib/viewing-store';
+import { listStores, withOrgPrincipal } from '../expenses/lib';
+import { requirePageAccess } from '../../lib/page-access';
+import { Page } from '@/components/shell/Page';
+import { Banner } from '@/components/ui';
+import { WalletChecks } from '../pos/receipts/WalletChecks';
+import { checkWalletPaymentFixAction } from './actions';
+import { DaysNotSent, type UnsentDay } from './DaysNotSent';
+import { WrongPaymentMethod, type FixableReceipt } from './WrongPaymentMethod';
+
+export const metadata = { title: 'POS fixes — Shareat System' };
+export const dynamic = 'force-dynamic';
+
+/**
+ * W-01 S1: the office's doors for the post-sale fixes a manager used to make only on the POS tablet - check a wallet payment, resend a day to v1, fix a wrong payment method.
+ * `approve_pos_correction` at the store; the store is the top bar's (or `?store=`). Every judgement is the domain's; this page only lists and asks.
+ */
+export default async function PosFixesPage({ searchParams }: { searchParams: Promise<{ store?: string; find?: string }> }) {
+  const { actor, refusal } = await requirePageAccess('/pos-fixes');
+  if (refusal) return refusal;
+  const sp = await searchParams;
+  const find = (sp.find ?? '').trim().slice(0, 40);
+  const stores = await listStores(actor.orgId);
+  const viewing = await viewingStoreId(sp.store, stores);
+  const store = stores.find((s) => s.id === viewing);
+  const data = store
+    ? await withOrgPrincipal(actor.orgId, async (tx) => {
+        const storeId = store.id;
+        const checks = await listWalletPaymentsToCheck(tx, actor, { storeId });
+        const closes = (await listDayCloses(tx, actor, { storeId, limit: 31 })).closes;
+        const found = find === '' ? null : await findSalesReceiptByNo(tx, actor, { storeId, receiptNo: find });
+        return { checks, closes, found };
+      })
+    : null;
+  const today = toBusinessDate();
+  const unsent: UnsentDay[] = (data?.closes ?? []).flatMap((c): UnsentDay[] =>
+    c.v1Status === 'failed' ? [{ businessDate: c.businessDate, zNo: c.zNo, grossTotal: c.grossTotal, status: 'failed' }]
+    : c.v1Status === 'pending' && c.businessDate < today ? [{ businessDate: c.businessDate, zNo: c.zNo, grossTotal: c.grossTotal, status: 'pending' }]
+    : [],
+  );
+  const fixable: FixableReceipt[] | null = data?.found
+    ? data.found.receipts
+        .filter((r) => r.canCorrect && r.payments.some((p) => Number(p.left) > 0))
+        .map((r) => ({ receiptId: r.receiptId, receiptNo: r.receiptNo, when: formatBusinessDateTime(r.issuedAtDevice, { dateStyle: 'medium', timeStyle: 'short' }), total: r.total, paidBy: r.tenders, payments: r.payments }))
+    : null;
+  return (
+    <Page density="table" title="POS fixes" description="What a manager can put right from the office: check a wallet payment, resend a closed day to v1, fix a payment method. Each fix is recorded under your name.">
+      {!store || !data ? (
+        <Banner tone="info">Choose a store in the top bar.</Banner>
+      ) : (
+        <>
+          <WalletChecks
+            storeId={store.id}
+            payments={data.checks.payments.map((p) => ({ paymentId: p.paymentId, receiptNo: p.receiptNo, when: formatBusinessDateTime(p.issuedAtDevice, { dateStyle: 'medium', timeStyle: 'short' }), tenderName: p.tenderName, amount: p.amount, referenceNo: p.referenceNo }))}
+            check={checkWalletPaymentFixAction}
+          />
+          <DaysNotSent storeId={store.id} days={unsent} />
+          <WrongPaymentMethod storeId={store.id} find={find} receipts={fixable} tenders={data.found?.tenders ?? []} />
+        </>
+      )}
+    </Page>
+  );
+}
