@@ -53,7 +53,7 @@ function WaitScreen() {
     return (
       <Card className="mt-4 text-center">
         <p className="font-semibold">{problem}</p>
-        <Link href={`/lobby?s=${encodeURIComponent(storeCode)}`} className="mt-3 inline-block text-sm underline">
+        <Link href={`/lobby?s=${encodeURIComponent(storeCode)}`} className="mt-2 inline-block text-sm underline">
           Back to the line
         </Link>
       </Card>
@@ -66,7 +66,7 @@ function WaitScreen() {
       <Card className="mt-4 text-center">
         <p className="font-semibold">Your place in line is closed.</p>
         <p className="mt-1 text-sm text-muted-foreground">Please check in at the counter if you are still here.</p>
-        <Link href={`/lobby?s=${encodeURIComponent(storeCode)}`} className="mt-3 inline-block text-sm underline">
+        <Link href={`/lobby?s=${encodeURIComponent(storeCode)}`} className="mt-2 inline-block text-sm underline">
           Back to the line
         </Link>
       </Card>
@@ -87,9 +87,9 @@ function WaitScreen() {
       <p aria-label="Your code" className="text-7xl font-extrabold tracking-widest">
         {view.code}
       </p>
-      <p className="mt-3 text-lg font-semibold">{view.positionText}</p>
+      <p className="mt-2 text-lg font-semibold">{view.positionText}</p>
       {view.notice ? (
-        <p role="status" className="mt-4 rounded-md bg-primary px-3 py-3 text-base font-bold text-primary-foreground">
+        <p role="status" className="mt-4 rounded-md bg-primary px-4 py-4 text-base font-bold text-primary-foreground">
           {view.notice}
         </p>
       ) : null}
@@ -101,7 +101,7 @@ function WaitScreen() {
       {view.canCancel ? (
         <Link
           href={`/lobby/birthday?s=${encodeURIComponent(storeCode)}`}
-          className="mt-6 flex min-h-[44px] w-full items-center justify-center rounded-md border border-border bg-card px-3 text-sm font-semibold"
+          className="mt-4 flex min-h-[44px] w-full items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold"
         >
           Request birthday song
         </Link>
@@ -109,7 +109,7 @@ function WaitScreen() {
       {view.canCancel ? (
         <Link
           href={`/lobby/discount?s=${encodeURIComponent(storeCode)}`}
-          className="mt-3 flex min-h-[44px] w-full items-center justify-center rounded-md border border-border bg-card px-3 text-sm font-semibold"
+          className="mt-2 flex min-h-[44px] w-full items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold"
         >
           Senior / PWD discount
         </Link>
