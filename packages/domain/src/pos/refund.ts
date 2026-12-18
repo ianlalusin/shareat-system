@@ -27,7 +27,8 @@ import { assertFieldRules } from '../shared/field-rules-assert';
 import { gone, refuse } from '../shared/refusal';
 import { parseMoneyInput } from '../shared/money-input';
 import { POS_PAYMENT_REFERENCE_RULES, POS_REASON_RULES } from '../field-rules/pos';
-import { keptOf, postSaleApprover } from './tender-correction';
+import { keptOf, postSaleApproval } from './tender-correction';
+import { refundPayloadHash } from './approval-payload';
 import { reverseLoyaltyForRefund } from '../loyalty/settle';
 import { audit, recordedDifferently, requireContext, uuidInput } from './shared';
 
@@ -169,8 +170,8 @@ export interface RecordRefundInput {
   reason: string;
   /** T-627: also give back the receipt's store charges (leftover, an extra griller) that were not refunded yet. Default: no. Needs at least one item picked. */
   refundCharges?: boolean;
-  /** The manager's PIN. Not needed when the signed-in person already holds `approve_pos_correction` at the store. */
-  approval?: { pin: string };
+  /** The manager's PIN. Not needed when the signed-in person already holds `approve_pos_correction` at the store. T-742: `remote` = a manager approved this refund in the ERP (found by `requestId`, checked against this very refund). */
+  approval?: { pin?: string; remote?: true };
 }
 
 /** What the refund slip prints, already worked out (nothing on the paper is computed). */
@@ -219,11 +220,18 @@ async function slipOf(tx: Tx, orgId: string, refund: Refund, storeCode: string):
   };
 }
 
-export async function recordRefund(tx: Tx, actor: Actor, input: RecordRefundInput): Promise<RecordRefundResult> {
-  const { storeId } = input;
-  const orgId = actor.orgId;
-  await authorize(tx, actor, 'record_sale', { storeId });
-  const pairingId = (await requireContext(tx, actor, storeId, input.pairingId, false))!;
+/** What a refund input comes to once it is checked and resolved (an omitted method = the paid row's own). ONE function serves the refund itself and a remote approval request, so the hash can never drift. */
+export interface NormalisedRefund {
+  requestId: string;
+  receiptId: string;
+  wantLines: { lineId: string; qty: number }[];
+  wantPays: { paymentId: string; tenderId: string | null; cents: bigint; amount: Money; referenceNo: string | null }[];
+  reason: string;
+  wantCharges: boolean;
+}
+
+/** The input checks of a refund, in their order: ids, lines, payments (own method resolved from the receipt), the reason. Refuses in words; writes nothing. */
+export async function normaliseRefundInput(tx: Tx, orgId: string, input: Pick<RecordRefundInput, 'requestId' | 'receiptId' | 'lines' | 'payments' | 'reason' | 'refundCharges'>): Promise<NormalisedRefund> {
   const requestId = uuidInput(input.requestId, 'The request id');
   const receiptId = uuidInput(input.receiptId, 'The receipt');
   if (!Array.isArray(input.lines) || input.lines.length === 0) throw refuse('pos: refund without lines', REFUND_NO_LINES);
@@ -240,7 +248,19 @@ export async function recordRefund(tx: Tx, actor: Actor, input: RecordRefundInpu
   });
   if (new Set(wantPays.map((p) => `${p.paymentId}:${p.tenderId ?? ''}`)).size !== wantPays.length) throw refuse('pos: refund names a payment twice', REFUND_PAYMENT_ONCE);
   const { reason } = assertFieldRules(POS_REASON_RULES, { reason: input.reason });
-  const wantCharges = input.refundCharges === true;
+  return { requestId, receiptId, wantLines, wantPays, reason: reason!, wantCharges: input.refundCharges === true };
+}
+
+/** The hash a remote approval of this refund carries (T-742): of the refund as normalised, never of anything a device sends. */
+export const refundHashOf = (n: NormalisedRefund): string => refundPayloadHash({ receiptId: n.receiptId, lines: n.wantLines, payments: n.wantPays, refundCharges: n.wantCharges });
+
+export async function recordRefund(tx: Tx, actor: Actor, input: RecordRefundInput): Promise<RecordRefundResult> {
+  const { storeId } = input;
+  const orgId = actor.orgId;
+  await authorize(tx, actor, 'record_sale', { storeId });
+  const pairingId = (await requireContext(tx, actor, storeId, input.pairingId, false))!;
+  const norm = await normaliseRefundInput(tx, orgId, input);
+  const { requestId, receiptId, wantLines, wantPays, reason, wantCharges } = norm;
 
   const storeCode = (await posV2Repo.getStoreCode(tx, orgId, storeId)) ?? '';
   // A retry of the same request is answered before anything else is judged (and must be the same refund).
@@ -259,7 +279,8 @@ export async function recordRefund(tx: Tx, actor: Actor, input: RecordRefundInpu
   const prior = await posV2Repo.getRefundByRequestId(tx, orgId, requestId);
   if (prior) return replay(prior);
 
-  const approverId = await postSaleApprover(tx, actor, storeId, input.approval?.pin);
+  // The request row lock (a remote approval) is taken here, BEFORE the Z lock below, as everywhere.
+  const { approverId, approvalRequestId } = await postSaleApproval(tx, actor, storeId, input.approval?.pin, input.approval?.remote === true ? { kind: 'refund', requestId, payloadHash: refundHashOf(norm) } : undefined);
 
   // The Z's own lock, then the receipt's: a refund can never slip into a Z that already read its figures, and two refunds of one receipt take turns. Then the request id again.
   await advisoryLocksRepo.lockPosDayClose(tx, storeId);
@@ -322,7 +343,7 @@ export async function recordRefund(tx: Tx, actor: Actor, input: RecordRefundInpu
   // Written in the TOP-LEVEL transaction, parent first: the append guard refuses a child under another transaction's refund (and under a savepoint).
   const seq = await posV2Repo.nextRefundSeq(tx, orgId, storeId);
   const row = await posV2Repo.insertRefund(tx, {
-    orgId, storeId, terminalId: terminal.id, parentReceiptId: receiptId, refundSeq: seq, total: fromCentavos(total), chargesAmount: fromCentavos(chargesCents), reason: reason!, approvedBy: approverId, recordedBy: actor.personId, requestId,
+    orgId, storeId, terminalId: terminal.id, parentReceiptId: receiptId, refundSeq: seq, total: fromCentavos(total), chargesAmount: fromCentavos(chargesCents), reason, approvedBy: approverId, recordedBy: actor.personId, requestId,
   });
   await posV2Repo.insertRefundLines(tx, refundLines.map((l) => ({ ...l, refundId: row.id })));
   await posV2Repo.insertRefundPayments(tx, refundPayments.map((p) => ({ ...p, refundId: row.id })));
@@ -336,7 +357,7 @@ export async function recordRefund(tx: Tx, actor: Actor, input: RecordRefundInpu
   await audit(tx, actor, 'pos.refund_recorded', {
     storeId, entityId: row.id, pairingId, at: row.recordedAt, before: null,
     after: {
-      receiptId, refundNo: refundNoOf(storeCode, seq), total: String(fromCentavos(total)), charges: String(fromCentavos(chargesCents)), reason, approvedBy: approverId, afterZ: receipt.dayCloseId !== null,
+      receiptId, refundNo: refundNoOf(storeCode, seq), total: String(fromCentavos(total)), charges: String(fromCentavos(chargesCents)), reason, approvedBy: approverId, afterZ: receipt.dayCloseId !== null, ...(approvalRequestId ? { approvalRequestId } : {}),
       lines: refundLines.map((l) => ({ lineId: l.receiptLineId, qty: l.qty, amount: String(l.amount) })),
       payments: refundPayments.map((p) => ({ paymentId: p.paymentId, tenderId: p.tenderId, amount: String(p.amount), hasReference: p.referenceNo !== null })),
     },

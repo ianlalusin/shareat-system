@@ -34,7 +34,8 @@ import { PARTY_SIZE_MAX, PARTY_SIZE_MAX_SENTENCE } from './rules-leaf';
 import { parseMoneyInput } from '../shared/money-input';
 import { POS_PAYMENT_REFERENCE_RULES, POS_REASON_RULES, POS_RESERVATION_RULES } from '../field-rules/pos';
 import { usableTender } from './convert';
-import { postSaleApprover } from './tender-correction';
+import { postSaleApprover, postSaleApproval } from './tender-correction';
+import { depositPayloadHash } from './approval-payload';
 import { audit, deviceTime, recordedDifferently, requireContext, requireStoreScope, uuidInput, uuidv5, wholeNumber, type PosDeps } from './shared';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -322,7 +323,7 @@ interface ManagerInput {
   reservationId: string;
   reason: string;
   /** The manager's PIN. Not needed when the signed-in person already holds `approve_pos_correction` at the store (the refund pattern). */
-  approval?: { pin: string };
+  approval?: { pin?: string; /** T-742: a manager approved this in the ERP (found by the event id, checked against this very document). */ remote?: true };
 }
 
 /** The common head: capability, tablet, ids, reason. Returns what every manager action needs, before the approver is judged. */
@@ -380,6 +381,12 @@ export async function voidDeposit(tx: Tx, actor: Actor, input: VoidDepositInput)
   return { wrote: true, id: head.id };
 }
 
+/** T-742 (internal): a remote approval `closeReservation` already consumed BEFORE taking the Z lock (the request row lock comes first), handed to the deposit event it covers. */
+export interface ConsumedApproval {
+  approverId: string;
+  approvalRequestId: string | null;
+}
+
 export interface RefundDepositInput extends ManagerInput {
   amount: string;
   /** The method the money goes back by (a wallet needs `referenceNo`). */
@@ -387,7 +394,7 @@ export interface RefundDepositInput extends ManagerInput {
   referenceNo?: string | null;
 }
 
-export async function refundDeposit(tx: Tx, actor: Actor, input: RefundDepositInput): Promise<{ wrote: boolean; id: string }> {
+export async function refundDeposit(tx: Tx, actor: Actor, input: RefundDepositInput, consumed?: ConsumedApproval): Promise<{ wrote: boolean; id: string }> {
   const { storeId } = input;
   const orgId = actor.orgId;
   const head = await managerHead(tx, actor, input);
@@ -400,7 +407,7 @@ export async function refundDeposit(tx: Tx, actor: Actor, input: RefundDepositIn
   }
   const tender = usableTender(await posV1Repo.listTendersByStore(tx, orgId, storeId), tenderId);
   const referenceNo = referenceOf(tender.kind, input.referenceNo);
-  const approverId = await postSaleApprover(tx, actor, storeId, input.approval?.pin);
+  const { approverId, approvalRequestId } = consumed ?? (await postSaleApproval(tx, actor, storeId, input.approval?.pin, input.approval?.remote === true ? { kind: 'deposit_refund', requestId: head.id, payloadHash: depositPayloadHash({ reservationId: head.reservationId, choice: 'refund', tenderId, amount: String(amount), eventId: head.id }) } : undefined));
   await lockedReservation(tx, actor, storeId, head.reservationId);
   const held = money(await posV2Repo.heldOfReservation(tx, orgId, storeId, head.reservationId));
   if (compare(amount, held) > 0) throw refuse(`pos: refund ${amount} over the ${held} held`, `${DEPOSIT_MORE_THAN_HELD} It holds ₱${held}.`);
@@ -411,7 +418,7 @@ export async function refundDeposit(tx: Tx, actor: Actor, input: RefundDepositIn
     id: head.id, orgId, storeId, reservationId: head.reservationId, kind: 'refunded', amount, tenderId, referenceNo, terminalId: terminal.id, receiptId: null, voidsDepositId: null,
     reason: head.reason, recordedBy: actor.personId, approvedBy: approverId, occurredAtDevice: at,
   });
-  await audit(tx, actor, 'pos.deposit_refunded', { storeId, entityId: head.id, pairingId: head.pairingId, at, before: null, after: { reservationId: head.reservationId, tenderId, amount: String(amount), reason: head.reason, approvedBy: approverId } });
+  await audit(tx, actor, 'pos.deposit_refunded', { storeId, entityId: head.id, pairingId: head.pairingId, at, before: null, after: { reservationId: head.reservationId, tenderId, amount: String(amount), reason: head.reason, approvedBy: approverId, ...(approvalRequestId ? { approvalRequestId } : {}) } });
   await posV2Repo.bumpStateVersion(tx, orgId, storeId);
   return { wrote: true, id: head.id };
 }
@@ -421,7 +428,7 @@ export interface KeepDepositInput extends ManagerInput {
 }
 
 /** The business keeps money already held (a no-show, a late cancel): Dr 2170 / Cr 4500 at the Z. Moves no cash. */
-export async function keepDeposit(tx: Tx, actor: Actor, input: KeepDepositInput): Promise<{ wrote: boolean; id: string }> {
+export async function keepDeposit(tx: Tx, actor: Actor, input: KeepDepositInput, consumed?: ConsumedApproval): Promise<{ wrote: boolean; id: string }> {
   const { storeId } = input;
   const orgId = actor.orgId;
   const head = await managerHead(tx, actor, input);
@@ -431,7 +438,7 @@ export async function keepDeposit(tx: Tx, actor: Actor, input: KeepDepositInput)
     if (prior.kind === 'kept' && prior.reservationId === head.reservationId && toCentavos(money(prior.amount)) === toCentavos(amount)) return { wrote: false, id: head.id };
     throw recordedDifferently();
   }
-  const approverId = await postSaleApprover(tx, actor, storeId, input.approval?.pin);
+  const { approverId, approvalRequestId } = consumed ?? (await postSaleApproval(tx, actor, storeId, input.approval?.pin, input.approval?.remote === true ? { kind: 'deposit_keep', requestId: head.id, payloadHash: depositPayloadHash({ reservationId: head.reservationId, choice: 'keep', tenderId: null, amount: String(amount), eventId: head.id }) } : undefined));
   await lockedReservation(tx, actor, storeId, head.reservationId);
   const held = money(await posV2Repo.heldOfReservation(tx, orgId, storeId, head.reservationId));
   if (compare(amount, held) > 0) throw refuse(`pos: keep ${amount} over the ${held} held`, `${DEPOSIT_MORE_THAN_HELD} It holds ₱${held}.`);
@@ -442,7 +449,7 @@ export async function keepDeposit(tx: Tx, actor: Actor, input: KeepDepositInput)
     id: head.id, orgId, storeId, reservationId: head.reservationId, kind: 'kept', amount, tenderId: null, referenceNo: null, terminalId: terminal.id, receiptId: null, voidsDepositId: null,
     reason: head.reason, recordedBy: actor.personId, approvedBy: approverId, occurredAtDevice: at,
   });
-  await audit(tx, actor, 'pos.deposit_kept', { storeId, entityId: head.id, pairingId: head.pairingId, at, before: null, after: { reservationId: head.reservationId, amount: String(amount), reason: head.reason, approvedBy: approverId } });
+  await audit(tx, actor, 'pos.deposit_kept', { storeId, entityId: head.id, pairingId: head.pairingId, at, before: null, after: { reservationId: head.reservationId, amount: String(amount), reason: head.reason, approvedBy: approverId, ...(approvalRequestId ? { approvalRequestId } : {}) } });
   await posV2Repo.bumpStateVersion(tx, orgId, storeId);
   return { wrote: true, id: head.id };
 }
@@ -456,7 +463,7 @@ export interface CloseReservationInput {
    * Each is the manager's act, with a reason, and writes its own event (`refundId` / `keepId`, device-made uuids so a retry is the same close).
    */
   resolution?: { choice: 'refund' | 'keep'; eventId: string; reason: string; tenderId?: string; referenceNo?: string | null };
-  approval?: { pin: string };
+  approval?: { pin?: string; remote?: true };
 }
 
 /**
@@ -474,17 +481,34 @@ export async function closeReservation(tx: Tx, actor: Actor, input: CloseReserva
   if (peek.status === 'closed') return { wrote: false };
   if (peek.status === 'booked') throw refuse('pos: a booked reservation cannot be closed', 'Cancel or seat this reservation first.');
   // the Z lock and the reservation row first, THEN what is held: nothing can move the balance between the read and the close
+  // T-742: a REMOTE approval is consumed here, BEFORE the Z lock below (the request row lock comes first, everywhere). The held amount it is hashed with is read now and must still be the same under the lock.
+  const remoteRes = input.approval?.remote === true ? input.resolution : undefined;
+  let consumed: ConsumedApproval | undefined;
+  let heldBefore = '';
+  if (remoteRes && (remoteRes.choice === 'keep' || (remoteRes.choice === 'refund' && typeof remoteRes.tenderId === 'string'))) {
+    const held = money(await posV2Repo.heldOfReservation(tx, orgId, storeId, reservationId));
+    if (compare(held, ZERO) > 0) {
+      heldBefore = String(held);
+      const eventId = uuidInput(remoteRes.eventId, 'The deposit id');
+      const refund = remoteRes.choice === 'refund';
+      consumed = await postSaleApproval(tx, actor, storeId, undefined, {
+        kind: refund ? 'deposit_refund' : 'deposit_keep', requestId: eventId,
+        payloadHash: depositPayloadHash({ reservationId, choice: remoteRes.choice, tenderId: refund ? uuidInput(remoteRes.tenderId, 'The payment method') : null, amount: heldBefore, eventId }),
+      });
+    }
+  }
   await lockedReservation(tx, actor, storeId, reservationId);
   const held0 = money(await posV2Repo.heldOfReservation(tx, orgId, storeId, reservationId));
+  if (consumed && String(held0) !== heldBefore) throw refuse('pos: close raced', 'This reservation just changed. Look again.');
   if (compare(held0, ZERO) > 0) {
     const r = input.resolution;
     if (!r) throw refuse('pos: close with money held and no choice', `${RESERVATION_CLOSE_WITH_MONEY} ${RESERVATION_NEEDS_CHOICE}`);
     const base = { storeId, pairingId, depositId: r.eventId, reservationId, reason: r.reason, amount: String(held0), ...(input.approval ? { approval: input.approval } : {}) };
     if (r.choice === 'refund') {
       if (typeof r.tenderId !== 'string') throw refuse('pos: refund without a method', 'Say how the money goes back.');
-      await refundDeposit(tx, actor, { ...base, tenderId: r.tenderId, referenceNo: r.referenceNo ?? null });
+      await refundDeposit(tx, actor, { ...base, tenderId: r.tenderId, referenceNo: r.referenceNo ?? null }, consumed);
     } else if (r.choice === 'keep') {
-      await keepDeposit(tx, actor, base);
+      await keepDeposit(tx, actor, base, consumed);
     } else {
       throw refuse('pos: unknown resolution', RESERVATION_NEEDS_CHOICE);
     }

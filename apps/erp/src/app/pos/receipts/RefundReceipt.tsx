@@ -18,6 +18,7 @@ import { money } from '@shareat/core/money';
 import { AmountPad } from '../_payment/AmountPad';
 import { amountCents, appendAmountKey } from '../_payment/logic';
 import { LineApprovalField } from '../_shell/LineApprovalField';
+import { RemoteApprovalField, useRemoteApproval } from '../_shell/RemoteApproval';
 import { usePos } from '../_shell/pos-context';
 import { autoSplit, centsToText, refundOrder, refundTotalCents, splitProblem, type RefundLineChoice, type RefundPaymentChoice } from './refund-logic';
 import { refundSlipView, type RefundSlipContext, type RefundSlipJson } from './refund-slip';
@@ -35,6 +36,8 @@ export type PostRefund = (body: {
   /** T-627: also give back the receipt's store charges. */
   refundCharges?: boolean;
   pin: string;
+  /** T-742: a manager approved this refund in the ERP (sent with no PIN). */
+  remote?: true;
 }) => Promise<{ ok: boolean; error?: string; slip?: RefundSlipJson }>;
 
 // Plain literals: the touch-target census reads them.
@@ -82,6 +85,7 @@ export function RefundReceipt({ receiptId, receiptNo, lines, chargesLeft, paymen
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<{ refundNo: string; slip: RefundSlipJson; printed: PrintResult | null } | null>(null);
   const requestId = useRef<string | null>(null);
+  const remote = useRemoteApproval(online);
 
   // The pad types into one money-back row at a time: the one tapped, else the first (cash first).
   const active = order.find((p) => p.slotId === activeId)?.slotId ?? order[0]?.slotId ?? '';
@@ -94,7 +98,8 @@ export function RefundReceipt({ receiptId, receiptNo, lines, chargesLeft, paymen
   const totalCents = itemsCents + (withCharges && itemsCents > 0n ? chargesCents : 0n);
   const reasonText = reason.trim();
   const splitText = splitProblem(payments, split, references, totalCents);
-  const ready = totalCents > 0n && splitText === null && reasonText.length >= REASON_MIN && (canApprove || pin !== '');
+  const readyBase = totalCents > 0n && splitText === null && reasonText.length >= REASON_MIN;
+  const ready = readyBase && (canApprove || pin !== '');
 
   const spread = (next: Record<string, number>, charged = withCharges) => {
     if (edited) return;
@@ -125,6 +130,7 @@ export function RefundReceipt({ receiptId, receiptNo, lines, chargesLeft, paymen
     setProblem(null);
     setSaved(null);
     requestId.current = null;
+    remote.reset();
   };
   const finish = () => {
     reset();
@@ -136,8 +142,24 @@ export function RefundReceipt({ receiptId, receiptNo, lines, chargesLeft, paymen
     return doPrint(formatRefundSlip(refundSlipView(slip, slipContext, reprint), layout), { copies: 1 });
   };
 
-  const save = async () => {
-    if (!ready || busy || !requestId.current) return;
+  /** The refund as the server takes it, without the approval: the same body asks a manager and, once approved, completes. */
+  const refundBody = (id: string) => ({
+    requestId: id,
+    receiptId,
+    lines: open.filter((l) => (qtys[l.lineId] ?? 0) > 0).map((l) => ({ receiptLineId: l.lineId, qty: qtys[l.lineId]! })),
+    payments: order.filter((p) => amountCents(split[p.slotId]) > 0n).map((p) => ({ paymentId: p.paymentId, tenderId: p.tenderId, amount: split[p.slotId]!.replace(/.$/, ''), referenceNo: (references[p.slotId] ?? '').trim() })),
+    reason: reasonText,
+    ...(withCharges && itemsCents > 0n ? { refundCharges: true } : {}),
+  });
+  const askManager = () => {
+    if (!readyBase || !requestId.current) return;
+    // A declined refund is over: a changed one is a NEW request id, so the manager's answer to the old one can never ride the new one.
+    if (remote.state === 'declined') requestId.current = globalThis.crypto.randomUUID();
+    void remote.ask('refund', requestId.current, refundBody(requestId.current));
+  };
+
+  const save = async (viaManager = false) => {
+    if (!(viaManager ? readyBase : ready) || busy || !requestId.current) return;
     setBusy(true);
     try {
       const doPost: PostRefund =
@@ -147,15 +169,7 @@ export function RefundReceipt({ receiptId, receiptNo, lines, chargesLeft, paymen
           const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; slip?: RefundSlipJson };
           return { ok: json.ok === true, error: typeof json.error === 'string' && json.error !== '' ? json.error : res.ok ? undefined : (statusSentence(res.status) ?? undefined), slip: json.slip };
         });
-      const answer = await doPost({
-        requestId: requestId.current,
-        receiptId,
-        lines: open.filter((l) => (qtys[l.lineId] ?? 0) > 0).map((l) => ({ receiptLineId: l.lineId, qty: qtys[l.lineId]! })),
-        payments: order.filter((p) => amountCents(split[p.slotId]) > 0n).map((p) => ({ paymentId: p.paymentId, tenderId: p.tenderId, amount: split[p.slotId]!.replace(/\.$/, ''), referenceNo: (references[p.slotId] ?? '').trim() })),
-        reason: reasonText,
-        ...(withCharges && itemsCents > 0n ? { refundCharges: true } : {}),
-        pin,
-      });
+      const answer = await doPost({ ...refundBody(requestId.current), pin: viaManager ? '' : pin, ...(viaManager ? { remote: true as const } : {}) });
       if (answer.ok && answer.slip) {
         setSaved({ refundNo: answer.slip.refundNo, slip: answer.slip, printed: await printSlip(answer.slip, false) });
       } else if (answer.ok) finish();
@@ -267,6 +281,7 @@ export function RefundReceipt({ receiptId, receiptNo, lines, chargesLeft, paymen
               <input type="text" data-erp-size="free" className={FIELD} value={reason} onChange={(e) => setReason(e.target.value.slice(0, REASON_MAX))} />
             </label>
             <LineApprovalField mode={canApprove ? 'none' : 'pin'} pin={pin} onPin={setPin} />
+            {canApprove ? null : <RemoteApprovalField remote={remote} canAsk={readyBase && online} busy={busy} onAsk={askManager} onComplete={() => void save(true)} />}
             {splitText && totalCents > 0n ? <Banner tone="warning">{splitText}</Banner> : null}
             {problem ? <Banner tone="error">{problem}</Banner> : null}
             <button type="button" data-erp-size="free" className={PRIMARY} disabled={!ready || busy} aria-disabled={!ready || busy} onClick={() => void save()}>

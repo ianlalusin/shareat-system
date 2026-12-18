@@ -140,6 +140,7 @@ export * as documentsRepo from './repo/documents';
 export * as fixedAssetsRepo from './repo/fixed-assets';
 export * as kitchenRepo from './repo/kitchen';
 export * as posV2Repo from './repo/pos-v2';
+export * as posApprovalRequestRepo from './repo/pos-approval-requests';
 export * as posChangeRequestRepo from './repo/pos-change-requests';
 export * as posPreflightRepo from './repo/pos-preflight';
 export * as posStoreSetupRepo from './repo/pos-store-setup';
