@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
  * T-455 S4 (TESTER) - GET /api/lobby/store?s=CODE, the read the lobby screen needs for "store name" and the paused notice
  * (orchestrator ruling, 25 Oct). Handlers are called directly with a Request against real Postgres (TEST_DATABASE_URL, `_test` guard), as in lobby-routes.test.ts.
  *
- * Contract pinned here: 200 { ok:true, store:{ storeName, accepting } } (T-581: no waiting count, ever). A closed store (paused / disabled / POS unseen > 5 min / no lobby_stores row)
+ * Contract pinned here: 200 { ok:true, store:{ storeName, accepting, partyMax } } (T-581: no waiting count, ever; partyMax is the store's party-size SETTING, T-741 S2, not a busy count). A closed store (paused / disabled / POS unseen > 5 min / no lobby_stores row)
  * AND an unknown or missing code answer 200 { ok:true, store:{ storeName:'', accepting:false }, error:'Please check in at the counter.' } with the SAME keys,
  * so the reply never says whether a code exists. No cookie, no x-real-ip, no LOBBY_HASH_SECRET needed. GET only; other methods are not exported (Next answers 405);
  * a body/declared length over 16 KB answers 413. No org id, store id, price or person data in the body; no Set-Cookie; no-store.
@@ -99,8 +99,8 @@ describe('GET /api/lobby/store', () => {
     expect(r.res.headers.get('cache-control')).toMatch(/no-store/);
     expect(r.res.headers.get('set-cookie')).toBeNull();
     expect(Object.keys(r.body).sort()).toEqual(['ok', 'store']);
-    expect(Object.keys(r.body.store).sort()).toEqual(['accepting', 'storeName']);
-    expect(r.body).toEqual({ ok: true, store: { storeName: 'Lipa Branch', accepting: true } });
+    expect(Object.keys(r.body.store).sort()).toEqual(['accepting', 'partyMax', 'storeName']);
+    expect(r.body).toEqual({ ok: true, store: { storeName: 'Lipa Branch', accepting: true, partyMax: 30 } });
   });
 
   it('S2 T-581: an open store with a live line carries no waiting count and no number anywhere in store; a closed store has none either [kills: leaking how busy a store is]', async () => {
@@ -109,7 +109,9 @@ describe('GET /api/lobby/store', () => {
     await joinLine(a, 'Two');
     const open = await store(a.code);
     expect(open.body.store).not.toHaveProperty('partiesWaiting');
-    expect(Object.values(open.body.store).filter((v) => typeof v === 'number')).toEqual([]);
+    // partyMax is the store's party-size setting (30 by default), not a busy count; every OTHER value must be non-numeric.
+    expect(open.body.store.partyMax).toBe(30);
+    expect(Object.entries(open.body.store).filter(([k, v]) => k !== 'partyMax' && typeof v === 'number')).toEqual([]);
     const closed = await store((await mkStore({ paused: true })).code);
     expect(closed.body.store).not.toHaveProperty('partiesWaiting');
     expect(Object.values(closed.body.store).filter((v) => typeof v === 'number')).toEqual([]);

@@ -42,6 +42,8 @@ export interface LobbyEntryView {
 export interface LobbyListView {
   lobbyEnabled: boolean;
   paused: boolean;
+  /** T-741 S2: the store's largest party (lobby_stores.party_max). */
+  partyMax: number;
   entries: LobbyEntryView[];
 }
 
@@ -126,7 +128,7 @@ export function createLobbyPoller(deps: { list: () => Promise<LobbyResult<LobbyL
     if (seq === null) return;
     try {
       const r = await deps.list();
-      if (guard.accept(seq)) deps.apply(r.ok ? { list: { lobbyEnabled: r.lobbyEnabled, paused: r.paused, entries: r.entries } } : { error: r.error });
+      if (guard.accept(seq)) deps.apply(r.ok ? { list: { lobbyEnabled: r.lobbyEnabled, paused: r.paused, partyMax: r.partyMax, entries: r.entries } } : { error: r.error });
     } catch {
       if (guard.accept(seq)) deps.apply({ error: LOBBY_NOT_LOADED });
     } finally {

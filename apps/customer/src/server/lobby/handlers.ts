@@ -15,6 +15,7 @@ import {
   type MyBirthdayView,
   type MyClaimView,
 } from '@shareat/domain';
+import { SETTINGS_LOBBY_RULES } from '@shareat/domain/field-rules';
 import { newCookieValue, readCookie, setCookieHeader } from './cookie';
 import { BodyTooLarge, fail, json, MAX_BODY_BYTES, readJsonObject, SENTENCES } from './http';
 import { logFault, logMissingIp, logReply } from './log';
@@ -60,6 +61,11 @@ async function guarded(route: Route, run: (noteEntry: (id: string) => void) => P
   return res;
 }
 
+/** The device cookie's life: the ceiling of `entry_ttl_hours` (migration 0350 CHECK, the one place the range lives is SETTINGS_LOBBY_RULES), in seconds. */
+const ttlCeilingHours = SETTINGS_LOBBY_RULES.entryTtlHours.max;
+if (ttlCeilingHours === undefined) throw new Error('SETTINGS_LOBBY_RULES.entryTtlHours has no max');
+const LOBBY_COOKIE_MAX_AGE_SECONDS = ttlCeilingHours * 60 * 60;
+
 const notConfigured = (): Response => fail(503, SENTENCES.counter);
 
 export async function handleCheckIn(req: Request): Promise<Response> {
@@ -81,10 +87,12 @@ export async function handleCheckIn(req: Request): Promise<Response> {
     // hands out a fresh cookie and the client retries the same request once. Nothing is written here.
     const cookie = readCookie(req);
     if (!cookie) {
+      // T-741 S2: this branch is unauthenticated and not rate-limited, so it stays database-free. The cookie lives for the CEILING of a store's wait limit;
+      // the server expires entries by the store's own entry_ttl_hours, so a longer cookie only ever finds nothing.
       return json(
         COOKIE_NEEDED_STATUS,
         { ok: false, error: COOKIE_NEEDED_SENTENCE, code: LOBBY_COOKIE_NEEDED },
-        { 'set-cookie': setCookieHeader(newCookieValue()) },
+        { 'set-cookie': setCookieHeader(newCookieValue(), LOBBY_COOKIE_MAX_AGE_SECONDS) },
       );
     }
 
@@ -361,9 +369,9 @@ export async function handleStore(req: Request): Promise<Response> {
       if (lobbyClosedCode(sw) !== null) return null;
       const storeName = await lobbyRepo.getStoreName(tx, orgId, storeId);
       if (storeName === undefined) return null;
-      return { storeName };
+      return { storeName, partyMax: sw!.partyMax };
     });
     if (!view) return closedStore();
-    return json(200, { ok: true, store: { storeName: view.storeName, accepting: true } });
+    return json(200, { ok: true, store: { storeName: view.storeName, accepting: true, partyMax: view.partyMax } });
   });
 }

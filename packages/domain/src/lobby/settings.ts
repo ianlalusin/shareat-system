@@ -1,5 +1,5 @@
 /**
- * T-741 S1 - the ERP door for the store's lobby check-in record: on, paused, most waiting parties, birthday songs, discount claims. docs/tasks/741-erp-doors-lobby-limits-reasons.md S1.
+ * T-741 S1 - the ERP door for the store's lobby check-in record: on, paused, most waiting parties, birthday songs, discount claims, and (S2) the three lobby limits: check-ins per network per hour, hours a party is kept, largest party. docs/tasks/741-erp-doors-lobby-limits-reasons.md S1.
  *
  * Same shape as `setStoreDinerApp` (T-727): `authorize(manage_customer_app)` at the store FIRST, then the input is judged, then the write, audited in the same transaction.
  * The POS Pause/Resume (`setPausedCore`, `record_sale`) is a separate door onto the same `paused` column and is not touched here.
@@ -14,7 +14,7 @@ import { SETTINGS_LOBBY_RULES } from '../field-rules/settings';
 const CAPABILITY = 'manage_customer_app' as const;
 
 /** What a store with no `lobby_stores` row behaves as: the column defaults (migration 0215). */
-export const LOBBY_SETTINGS_DEFAULTS = { enabled: false, paused: false, maxLiveEntries: 60, birthdayEnabled: true, claimsEnabled: true } as const;
+export const LOBBY_SETTINGS_DEFAULTS = { enabled: false, paused: false, maxLiveEntries: 60, birthdayEnabled: true, claimsEnabled: true, checkinsPerIpHour: 5, entryTtlHours: 3, partyMax: 30 } as const;
 
 export interface LobbySettings {
   readonly enabled: boolean;
@@ -22,6 +22,10 @@ export interface LobbySettings {
   readonly maxLiveEntries: number;
   readonly birthdayEnabled: boolean;
   readonly claimsEnabled: boolean;
+  /** T-741 S2: check-ins one network may start per hour (1..50), hours a waiting party is kept (1..12), largest party (1..30). */
+  readonly checkinsPerIpHour: number;
+  readonly entryTtlHours: number;
+  readonly partyMax: number;
 }
 
 export interface LobbySettingsView extends LobbySettings {
@@ -35,7 +39,7 @@ export async function getLobbySettings(tx: Tx, actor: Actor, input: { storeId: u
   await authorize(tx, actor, CAPABILITY, { storeId });
   const row = await lobbyRepo.getLobbyStore(tx, actor.orgId, storeId, 0, false);
   if (!row) return { ...LOBBY_SETTINGS_DEFAULTS, hasRow: false };
-  return { enabled: row.enabled, paused: row.paused, maxLiveEntries: row.maxLiveEntries, birthdayEnabled: row.birthdayEnabled, claimsEnabled: row.claimsEnabled, hasRow: true };
+  return { enabled: row.enabled, paused: row.paused, maxLiveEntries: row.maxLiveEntries, birthdayEnabled: row.birthdayEnabled, claimsEnabled: row.claimsEnabled, checkinsPerIpHour: row.checkinsPerIpHour, entryTtlHours: row.entryTtlHours, partyMax: row.partyMax, hasRow: true };
 }
 
 function switchInput(raw: unknown): boolean {
@@ -43,12 +47,21 @@ function switchInput(raw: unknown): boolean {
   return raw;
 }
 
-function maxLiveInput(raw: unknown): number {
-  const typed = typeof raw === 'number' ? String(raw) : typeof raw === 'string' ? raw : '';
-  return Number(assertFieldRules(SETTINGS_LOBBY_RULES, { maxLiveEntries: typed }).maxLiveEntries);
+const typedNumber = (raw: unknown): string => (typeof raw === 'number' ? String(raw) : typeof raw === 'string' ? raw : '');
+
+/** The four whole-number limits, judged together by their field rules (the same sentences the screen shows). */
+function limitsInput(input: { maxLiveEntries: unknown; checkinsPerIpHour: unknown; entryTtlHours: unknown; partyMax: unknown }): Pick<LobbySettings, 'maxLiveEntries' | 'checkinsPerIpHour' | 'entryTtlHours' | 'partyMax'> {
+  const v = assertFieldRules(SETTINGS_LOBBY_RULES, {
+    maxLiveEntries: typedNumber(input.maxLiveEntries),
+    checkinsPerIpHour: typedNumber(input.checkinsPerIpHour),
+    entryTtlHours: typedNumber(input.entryTtlHours),
+    partyMax: typedNumber(input.partyMax),
+  });
+  return { maxLiveEntries: Number(v.maxLiveEntries), checkinsPerIpHour: Number(v.checkinsPerIpHour), entryTtlHours: Number(v.entryTtlHours), partyMax: Number(v.partyMax) };
 }
 
-const KEYS = ['enabled', 'paused', 'maxLiveEntries', 'birthdayEnabled', 'claimsEnabled'] as const;
+const KEYS = ['enabled', 'paused', 'maxLiveEntries', 'birthdayEnabled', 'claimsEnabled', 'checkinsPerIpHour', 'entryTtlHours', 'partyMax'] as const;
+const NUMBER_KEYS: readonly (typeof KEYS)[number][] = ['maxLiveEntries', 'checkinsPerIpHour', 'entryTtlHours', 'partyMax'];
 
 /**
  * `original` is what the form showed when it loaded. A key whose submitted value equals its original was not touched by the user, so it is left as the locked row has it
@@ -58,14 +71,14 @@ const KEYS = ['enabled', 'paused', 'maxLiveEntries', 'birthdayEnabled', 'claimsE
 export async function setLobbySettings(
   tx: Tx,
   actor: Actor,
-  input: { storeId: unknown; enabled: unknown; paused: unknown; maxLiveEntries: unknown; birthdayEnabled: unknown; claimsEnabled: unknown; original?: Partial<Record<(typeof KEYS)[number], unknown>> },
+  input: { storeId: unknown; enabled: unknown; paused: unknown; maxLiveEntries: unknown; birthdayEnabled: unknown; claimsEnabled: unknown; checkinsPerIpHour: unknown; entryTtlHours: unknown; partyMax: unknown; original?: Partial<Record<(typeof KEYS)[number], unknown>> },
 ): Promise<{ outcome: 'changed' | 'unchanged' }> {
   const storeId = uuidInput(input.storeId, 'That store');
   await authorize(tx, actor, CAPABILITY, { storeId });
   const next: LobbySettings = {
     enabled: switchInput(input.enabled),
     paused: switchInput(input.paused),
-    maxLiveEntries: maxLiveInput(input.maxLiveEntries),
+    ...limitsInput(input),
     birthdayEnabled: switchInput(input.birthdayEnabled),
     claimsEnabled: switchInput(input.claimsEnabled),
   };
@@ -73,7 +86,7 @@ export async function setLobbySettings(
   const row = await lobbyRepo.getLobbyStore(tx, actor.orgId, storeId, 0, true);
   if (!row) throw refuse('lobby: settings row missing after ensure', 'That store has no lobby record.');
   const orig = input.original;
-  const touched = KEYS.filter((k) => orig?.[k] === undefined || (k === 'maxLiveEntries' ? Number(orig[k]) : orig[k]) !== next[k]);
+  const touched = KEYS.filter((k) => orig?.[k] === undefined || (NUMBER_KEYS.includes(k) ? Number(orig[k]) : orig[k]) !== next[k]);
   const changed = touched.filter((k) => row[k] !== next[k]);
   if (changed.length === 0) return { outcome: 'unchanged' };
   await lobbyRepo.updateLobbySettings(tx, actor.orgId, storeId, Object.fromEntries(changed.map((k) => [k, next[k]])));

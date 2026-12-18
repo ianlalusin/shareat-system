@@ -2,7 +2,7 @@
 
 ## Overview
 
-Customer app at `/settings/customer-app`. One home for a store's diner-app controls: the store switch, the lobby check-in record (T-741 S1), promo banners, the Google review link and live table codes.
+Customer app at `/settings/customer-app`. One home for a store's diner-app controls: the store switch, the lobby check-in record (T-741 S1; S2 adds its three limits: check-ins per network per hour, hours a party is kept, largest party), promo banners, the Google review link and live table codes.
 
 Parent blueprint: [up one directory](../README.md).
 

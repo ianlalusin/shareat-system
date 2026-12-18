@@ -13,9 +13,13 @@ export const CHANGE_REASON_LABELS = {
 } as const;
 export type ChangeReasonKey = keyof typeof CHANGE_REASON_LABELS;
 
-/** The most people one reservation (and one table opened from it) can hold. A bigger party is refused, never cut down (Ian, 17 Dec 2026). shortcut: fixed 200, mirrors the order's heads cap; move it to a setting if the business ever needs another number. */
-export const PARTY_SIZE_MAX = 200;
-export const PARTY_SIZE_MAX_SENTENCE = `A reservation can hold at most ${PARTY_SIZE_MAX} people. Split it into two bookings.`;
+/**
+ * T-741 S2: the most people one reservation or table can hold is the business rule `pos.party_size_max` (per org, 1 to this ceiling, default this). A bigger party is refused, never cut down (Ian, 17 Dec 2026).
+ * This 200 is NOT the limit: it is the FORMAT ceiling, the top of every heads / diner_no database CHECK, so a rule can never be set above what the database holds. It is also what a tablet
+ * with an older cached snapshot (no `partySizeMax` in it) falls back to. The limit in force always comes from the rule.
+ */
+export const PARTY_SIZE_CEILING = 200;
+export const partySizeMaxSentence = (n: number): string => `A reservation can hold at most ${n} people. Split it into two bookings.`;
 
 /** The machine code on the refusal "this close would cover more than 2 days", so the Till screen keys on the code and not on the wording. */
 export const CLOSE_TOO_MANY_DAYS_CODE = 'POS_CLOSE_TOO_MANY_DAYS';

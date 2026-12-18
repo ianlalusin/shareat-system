@@ -40,6 +40,8 @@ export interface SnapshotOrdersPart {
   offlineXSlipHours?: number | null;
   /** T-670: the most of one side a refill request may ask for (pos.refill_side_max). Null in a snapshot cached before the rule existed. */
   refillSideMax?: number | null;
+  /** T-741 S2: the most people one reservation or table can hold (pos.party_size_max). Null in a snapshot cached before the rule existed: the screens fall back to 200 (the database ceiling). */
+  partySizeMax?: number | null;
   /** T-741 S3: the company's active reasons for the cancel / void / unlock / birthday-decline / claim-reject lists, in order. Empty in a snapshot cached before they existed (only "Other" shows). */
   reasons?: SnapshotReason[];
   /** T-628: the store's reservations with the deposit held on each; an empty list in a snapshot cached before they existed. */
@@ -95,7 +97,7 @@ function ordersPartOf(s: CachedSnapshot | null): SnapshotOrdersPart | null {
   if (!b || !Array.isArray(b.stands) || !b.menu) return null;
   const warn = (b.rules as { tableWarnMinutes?: unknown } | undefined)?.tableWarnMinutes;
   const requirePin = (b.rules as { requirePinLineActions?: unknown } | undefined)?.requirePinLineActions === true;
-  const rules = b.rules as { offlineUnsentWarnCentavos?: unknown; offlineXSlipHours?: unknown; refillSideMax?: unknown } | undefined;
+  const rules = b.rules as { offlineUnsentWarnCentavos?: unknown; offlineXSlipHours?: unknown; refillSideMax?: unknown; partySizeMax?: unknown } | undefined;
   const unsentWarn = rules?.offlineUnsentWarnCentavos;
   const xslipHours = rules?.offlineXSlipHours;
   return {
@@ -108,6 +110,8 @@ function ordersPartOf(s: CachedSnapshot | null): SnapshotOrdersPart | null {
     offlineUnsentWarnCentavos: typeof unsentWarn === 'number' && Number.isSafeInteger(unsentWarn) && unsentWarn > 0 ? unsentWarn : null,
     offlineXSlipHours: typeof xslipHours === 'number' && Number.isInteger(xslipHours) && xslipHours >= 1 ? xslipHours : null,
     refillSideMax: typeof rules?.refillSideMax === 'number' && Number.isInteger(rules.refillSideMax) && rules.refillSideMax >= 1 ? rules.refillSideMax : null,
+    // shortcut: an older cached snapshot has no partySizeMax; the screens then use the 200 database ceiling and the server still refuses a party over the live rule
+    partySizeMax: typeof rules?.partySizeMax === 'number' && Number.isInteger(rules.partySizeMax) && rules.partySizeMax >= 1 ? rules.partySizeMax : null,
     reasons: Array.isArray(b.reasons) ? (b.reasons as SnapshotReason[]).filter((r) => typeof r?.id === 'string' && typeof r?.kind === 'string' && typeof r?.label === 'string') : [],
     reservations: Array.isArray(b.reservations) ? b.reservations : [],
     soldOut: Array.isArray(b.soldOut) ? (b.soldOut as { menuItemId: string; variantId: string | null }[]).filter((m) => typeof m?.menuItemId === 'string') : [],

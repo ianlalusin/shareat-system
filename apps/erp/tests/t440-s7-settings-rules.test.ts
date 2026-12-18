@@ -50,6 +50,9 @@ const LIST_21 = Array.from({ length: 21 }, (_, i) => `n${i}`).join(',');
 const LIST_SAYS = (what: string) => `${what}: give at most 20, separated by commas, each at most 60 characters.`;
 const BRULE = 'A value is a plain number with at most two decimals, for example 50 or 12.5.';
 const BRULE_WHY = 'Say why the rule is changing, in under 500 characters.';
+const CHECKINS_SAYS = 'Check-ins from one network must be a whole number from 1 to 50 an hour.';
+const TTL_SAYS = 'A waiting party is kept from 1 to 12 hours.';
+const PARTY_SAYS = 'The largest party must be a whole number from 1 to 30.';
 
 const ROWS: Record<string, Row> = {
   'settings.setOrganizationIdentity.tin': { ok: '123-456-789', stored: '123456789', bad: [['1234', TIN], ['abcdefghijk', TIN], ['1234567890123', TIN]] },
@@ -92,6 +95,9 @@ const ROWS: Record<string, Row> = {
   'settings.setBusinessRule.effectiveFrom': { ok: '2999-12-31', bad: [['soon', 'The start day must be a real date.'], ['2000-01-01', "The start day can't be before today."]] },
   'settings.setBusinessRule.reason': { ok: 'The platform changed its fee', bad: [[BLANK, BRULE_WHY], ['q'.repeat(501), BRULE_WHY]], blank: BRULE_WHY },
   'settings.setLobbySettings.maxLiveEntries': { ok: '80', bad: [['-3', 'Most waiting parties must be a whole number from 1 to 500.'], ['501', 'Most waiting parties must be a whole number from 1 to 500.'], ['2.5', 'Most waiting parties must be a whole number from 1 to 500.'], ['abc', 'Most waiting parties must be a whole number from 1 to 500.']], blank: 'Most waiting parties must be a whole number from 1 to 500.' },
+  'settings.setLobbySettings.checkinsPerIpHour': { ok: '5', bad: [['-1', CHECKINS_SAYS], ['51', CHECKINS_SAYS], ['1.5', CHECKINS_SAYS], ['abc', CHECKINS_SAYS]], blank: CHECKINS_SAYS },
+  'settings.setLobbySettings.entryTtlHours': { ok: '3', bad: [['-1', TTL_SAYS], ['13', TTL_SAYS], ['1.5', TTL_SAYS], ['abc', TTL_SAYS]], blank: TTL_SAYS },
+  'settings.setLobbySettings.partyMax': { ok: '30', bad: [['-1', PARTY_SAYS], ['31', PARTY_SAYS], ['1.5', PARTY_SAYS], ['abc', PARTY_SAYS]], blank: PARTY_SAYS },
   // T-741 S3 (18 Dec 2026): the company reason lists. The words (1-80) and the place in the list (0-999).
   'settings.reasonOption.label': { ok: 'Customer changed their mind', bad: [['q'.repeat(81), 'A reason needs words, up to 80 characters.']], blank: 'A reason needs words, up to 80 characters.' },
   'settings.reasonOption.sortOrder': { ok: '10', bad: [['-1', 'Order must be a whole number from 0 to 999.'], ['1000', 'Order must be a whole number from 0 to 999.'], ['2.5', 'Order must be a whole number from 0 to 999.'], ['abc', 'Order must be a whole number from 0 to 999.']], blank: 'Order must be a whole number from 0 to 999.' },

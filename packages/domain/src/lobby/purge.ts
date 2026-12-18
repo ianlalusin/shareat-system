@@ -8,7 +8,6 @@
 import { dinerFeedbackRepo, dinerJoinRepo, lobbyRepo, type Tx } from '@shareat/db';
 import { DINER_PURGE_AFTER_HOURS } from '../diner/constants';
 import { expireSeatedBirthdayRequests, expireStaleBirthdayRequests } from './birthday';
-import { LOBBY_ENTRY_TTL_HOURS } from './checkin';
 
 /** Personal columns are NULLed on entries closed longer than this. */
 export const LOBBY_PURGE_AFTER_HOURS = 24;
@@ -17,9 +16,9 @@ export const LOBBY_CLAIM_SEATED_GRACE_MINUTES = 180;
 /** A claim still pending after this long is swept even when its entry is live (S2 ruling 7). */
 export const LOBBY_CLAIM_MAX_AGE_HOURS = 24;
 
-/** Live entries older than 3 h become `expired` (closed_at set) and their pending claims expire with them. Returns the entries expired. */
+/** Live entries older than their store's own wait limit (`lobby_stores.entry_ttl_hours`, T-741 S2) become `expired` (closed_at set) and their pending claims expire with them. Returns the entries expired. */
 export async function expireStaleLobbyEntries(tx: Tx, orgId: string): Promise<number> {
-  const ids = await lobbyRepo.expireStaleEntries(tx, orgId, LOBBY_ENTRY_TTL_HOURS);
+  const ids = await lobbyRepo.expireStaleEntries(tx, orgId);
   for (const id of ids) {
     await lobbyRepo.expirePendingClaimsOfEntry(tx, orgId, id);
     await lobbyRepo.expireBirthdayOfEntry(tx, orgId, id); // T-455 S6a

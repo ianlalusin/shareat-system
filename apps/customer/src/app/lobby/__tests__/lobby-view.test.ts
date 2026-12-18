@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   LOBBY_NAME_MAX,
   LOBBY_PARTY_MIN,
-  LOBBY_PARTY_MAX,
+  LOBBY_PARTY_CEILING,
   LOBBY_NOTE_MAX,
   COUNTER_NOTICE,
   CALLED_NOTICE,
@@ -29,7 +29,7 @@ const V = (over: Record<string, unknown> = {}, newId = () => '0190aaaa-bbbb-4ccc
 describe('check-in form bounds (3.1: name 1-40, party 1-30, note 60)', () => {
   it('exports the bounds the spec names', () => {
     // kills: a drifted constant (e.g. name 50) that the other cases would then agree with
-    expect([LOBBY_NAME_MAX, LOBBY_PARTY_MIN, LOBBY_PARTY_MAX, LOBBY_NOTE_MAX]).toEqual([40, 1, 30, 60]);
+    expect([LOBBY_NAME_MAX, LOBBY_PARTY_MIN, LOBBY_PARTY_CEILING, LOBBY_NOTE_MAX]).toEqual([40, 1, 30, 60]);
   });
 
   it('accepts the edges: 1-char and 40-char name, party 1 and 30, 60-char note', () => {
@@ -61,6 +61,14 @@ describe('check-in form bounds (3.1: name 1-40, party 1-30, note 60)', () => {
       expect(r.ok, String(p)).toBe(false);
       if (!r.ok) expect(Object.keys(r.errors)).toEqual(['partySize']);
     }
+  });
+
+  it('T-741 S2: the store party max replaces 30 in the check and in the sentence', () => {
+    const id = () => '0190aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    const r = validateCheckIn('LIPA', form({ partySize: 11 }), createCheckInAttempt(id), 10);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.partySize).toBe('Party size must be from 1 to 10.');
+    expect(validateCheckIn('LIPA', form({ partySize: 10 }), createCheckInAttempt(id), 10).ok).toBe(true);
   });
 
   it('refuses a 61-char note; an empty note is sent as no note', () => {
@@ -230,7 +238,7 @@ describe('wait view: waiting, called, hand-off, closed', () => {
 });
 
 describe('store screen: a paused / disabled / stale store shows the counter sentence and NO form', () => {
-  const open = { storeCode: 'LIPA', storeName: 'Shareat Lipa', accepting: true };
+  const open = { storeCode: 'LIPA', storeName: 'Shareat Lipa', accepting: true, partyMax: 30 };
 
   it('open store: name, the form link, the menu, no counter notice, and NO waiting text (T-581: the public never sees how busy a store is)', () => {
     // kills: form link hidden on the happy path
