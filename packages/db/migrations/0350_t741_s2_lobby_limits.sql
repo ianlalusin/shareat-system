@@ -7,7 +7,7 @@
 --   checkins_per_ip_hour integer NOT NULL DEFAULT 5   CHECK 1..50   check-ins one network may start per store per hour
 --   entry_ttl_hours      integer NOT NULL DEFAULT 3   CHECK 1..12   how long a waiting or called party is kept (and its cookie lives)
 --   party_max            integer NOT NULL DEFAULT 30  CHECK 1..30   largest party a check-in or a walk-in may name (30 is the ceiling of lobby_entries.party_size)
--- WHAT IT SEEDS. Business rule `pos.party_size_max` = 200 for every organisation (what the PARTY_SIZE_MAX constant was), exactly as 0338 seeds its rules.
+-- WHAT IT SEEDS. Business rule `pos.party_size_max` = 200 for every organisation (the value the old fixed constant had), exactly as 0338 seeds its rules.
 -- GRANTS / RLS. No new table, no grant change: shareat_app keeps table-level UPDATE (0215) and shareat_lobby keeps table-level SELECT (0225), so both read the new columns.
 -- LOCK BUDGET. lock_timeout 5s first; three ADD COLUMNs with constant defaults (metadata only on PG 11+), then three CHECKs that scan lobby_stores once (a handful of rows).
 
