@@ -82,9 +82,10 @@ export async function approveOvertimeAction(formData: FormData): Promise<void> {
     (fd) => ({
       kind: 'overtime_approved',
       approvedOtMinutes: str(fd, 'approvedOtMinutes'),
+      reason: str(fd, 'reason'),
     }),
   );
-  return await redirectWithFlash(`/attendance/${r.dayId}`, {}, r.error ? { error: r.error } : { ok: 'Overtime decided. ⭐ It is paid by the next run — approved minutes only, capped at what was worked.' });
+  return await redirectWithFlash(`/attendance/${r.dayId}`, {}, r.error ? { error: r.error } : { ok: 'Overtime filed. Paid by the next run.' });
 }
 
 export async function setStartAnchorAction(formData: FormData): Promise<void> {
