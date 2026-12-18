@@ -149,6 +149,8 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/settings/pos-link/page.tsx',
   'app/till/page.tsx',
   'app/pos-reservations/page.tsx', // T-628: a read-only list of reservations and held deposits; the POS tablet owns them, there is no detail page
+  'app/pos-fixes/DaysNotSent.tsx', // W-01 S1: a closed day's only action is its Resend button
+  'app/pos-fixes/WrongPaymentMethod.tsx', // W-01 S1: a found receipt's only action is its Fix button (the POS dialog)
   'app/pos/receipts/ReceiptTable.tsx', // T-601: a row opens the receipt in a dialog (a button stretched with ROW_LINK_STRETCH), not a page
   'app/pos/receipts/WalletChecks.tsx', // T-623: each row's only action is its Checked button; there is no payment page to open
   'app/settings/reasons/ReasonListSection.tsx', // T-741 S3: each reason row has its own Edit (an in-place EditableRecord); no record page to open
