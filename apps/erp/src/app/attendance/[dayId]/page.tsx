@@ -21,7 +21,7 @@ import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { Banner, Button, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, Select, statusLabel } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
-import { ATTENDANCE_EARLY_OUT_RULES, ATTENDANCE_OVERTIME_RULES, ATTENDANCE_START_ANCHOR_RULES, ATTENDANCE_DAY_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { ATTENDANCE_EARLY_OUT_RULES, ATTENDANCE_OVERTIME_RULES, ATTENDANCE_START_ANCHOR_RULES, ATTENDANCE_DAY_VOID_RULES, SLICER_NO_OVERTIME_SENTENCE, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
 
 /**
@@ -232,6 +232,15 @@ function Ident({ day }: { day: Day }) {
  * hand with a written reason. Typing 0 is still a decision the system records.
  */
 function Overtime({ day, locked, overtimeReason }: { day: Day; locked: boolean; overtimeReason: string | null }) {
+  // T-744b (Ian, 19 Dec 2026): a slicer is paid by the kilo and earns no overtime — one line, no form.
+  if (day.workedAs === 'slicer') {
+    return (
+      <div className={`${CARD} space-y-2`}>
+        <h3 className="text-sm font-medium">Overtime</h3>
+        <p className="text-xs text-neutral-500">{SLICER_NO_OVERTIME_SENTENCE}</p>
+      </div>
+    );
+  }
   return (
     <CheckedForm rules={ATTENDANCE_OVERTIME_RULES} action={approveOvertimeAction} className={`${CARD} space-y-2`}>
       <Ident day={day} />

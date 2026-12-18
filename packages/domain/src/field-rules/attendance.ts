@@ -7,10 +7,12 @@ import { defineFieldRules } from './check';
 /** T-743 (Ian, 18 Dec 2026): overtime is paid only when a manager files it by hand with a written reason. */
 export const OVERTIME_REASON_SENTENCE = 'Write why this overtime is paid, for example the errand or task.';
 
-/** T-744 (Ian, 19 Dec 2026): filed overtime is paid in full, even above what the clock shows. 12 hours is a format sanity bound, not a business setting. */
+/** T-744 (Ian, 19 Dec 2026): filed overtime is paid in full, even above what the clock shows. Ian 19 Dec: fixed, not a business setting. */
 export const OVERTIME_MAX_MINUTES = 720;
 /** The domain's refusal above the bound (the box's own live sentence says "from 0 to 720"). */
 export const OVERTIME_MAX_SENTENCE = 'Overtime can be at most 12 hours in one day.';
+/** T-744b (Ian, 19 Dec 2026): slicers earn no overtime; payroll already never pays it on a slicer day. */
+export const SLICER_NO_OVERTIME_SENTENCE = 'Slicer days do not earn overtime.';
 
 /** The overtime box: a whole number of 0 to 720 minutes. */
 export const ATTENDANCE_OVERTIME_RULES = defineFieldRules('attendance.approveOvertime', {

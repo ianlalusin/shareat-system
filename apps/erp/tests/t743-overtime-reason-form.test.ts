@@ -72,3 +72,16 @@ describe('T-743 — the overtime form asks for a written reason', { timeout: 90_
     H.overtimeReason = null;
   });
 });
+
+describe('T-744b — a slicer day shows one line and no overtime form', () => {
+  it('says slicer days do not earn overtime and renders no minutes box', async () => {
+    DAY.workedAs = 'slicer';
+    try {
+      const h = await html();
+      expect(h).toContain('Slicer days do not earn overtime.');
+      expect(h).not.toContain('name="approvedOtMinutes"');
+    } finally {
+      DAY.workedAs = 'regular';
+    }
+  });
+});
