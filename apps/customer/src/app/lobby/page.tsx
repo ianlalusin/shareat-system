@@ -43,14 +43,14 @@ function StoreScreen() {
     <div>
       <PageTitle>{view.title}</PageTitle>
       {view.notice ? (
-        <p role="status" className="mb-4 rounded-md border border-border bg-muted px-3 py-3 text-center text-sm font-semibold">
+        <p role="status" className="mb-4 rounded-md border border-border bg-muted px-4 py-4 text-center text-sm font-semibold">
           {view.notice}
         </p>
       ) : null}
       {view.showForm && view.checkInHref ? (
         <Link
           href={view.checkInHref}
-          className="mb-6 inline-flex min-h-[44px] w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
+          className="mb-4 inline-flex min-h-[44px] w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
         >
           Join the line
         </Link>

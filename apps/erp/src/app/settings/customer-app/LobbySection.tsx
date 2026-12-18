@@ -39,7 +39,7 @@ export function LobbySection({ storeId, lobby, canManage, typed }: { storeId: st
             <Field size="S" label="Check-ins from one network, an hour" hint="A whole number from 1 to 50. Guests on one Wi-Fi share a network." rule={SETTINGS_LOBBY_RULES.checkinsPerIpHour}>
               <Input {...nativeAttrs(SETTINGS_LOBBY_RULES.checkinsPerIpHour)} defaultValue={String(lobby.checkinsPerIpHour)} className="w-full text-right" />
             </Field>
-            <Field size="S" label="Hours a waiting party is kept" hint="From 1 to 12 hours." rule={SETTINGS_LOBBY_RULES.entryTtlHours}>
+            <Field size="S" label="Hours a waiting party is kept" hint="From 1 to 12 hours. Applies to parties already waiting." rule={SETTINGS_LOBBY_RULES.entryTtlHours}>
               <Input {...nativeAttrs(SETTINGS_LOBBY_RULES.entryTtlHours)} defaultValue={String(lobby.entryTtlHours)} className="w-full text-right" />
             </Field>
             <Field size="S" label="Largest party" hint="A whole number from 1 to 30." rule={SETTINGS_LOBBY_RULES.partyMax}>

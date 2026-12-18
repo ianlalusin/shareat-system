@@ -81,7 +81,7 @@ function CheckInScreen() {
       <PageTitle hint="We will call this name at the counter.">Join the line</PageTitle>
       {serverError ? <ErrorLine>{serverError}</ErrorLine> : null}
 
-      <label className="mt-3 block text-sm font-medium" htmlFor="lobby-name">
+      <label className="mt-4 block text-sm font-medium" htmlFor="lobby-name">
         Name to call
       </label>
       <input
@@ -92,12 +92,12 @@ function CheckInScreen() {
         autoComplete="off"
         value={displayName}
         onChange={(e) => setDisplayName(e.target.value)}
-        className="mt-1 min-h-[44px] w-full rounded-md border border-border bg-card px-3"
+        className="mt-2 min-h-[44px] w-full rounded-md border border-border bg-card px-4"
       />
-      {errors.displayName ? <p className="mt-1 text-sm text-destructive">{errors.displayName}</p> : null}
+      {errors.displayName ? <p className="mt-2 text-sm text-destructive">{errors.displayName}</p> : null}
 
       <p className="mt-4 text-sm font-medium">How many are in your party?</p>
-      <div className="mt-1 flex items-center gap-3">
+      <div className="mt-2 flex items-center gap-2">
         <Button variant="secondary" aria-label="One less person" className="w-11 px-0" onClick={() => setPartySize((n) => Math.max(LOBBY_PARTY_MIN, n - 1))}>
           <Minus className="h-4 w-4" />
         </Button>
@@ -108,9 +108,9 @@ function CheckInScreen() {
           <Plus className="h-4 w-4" />
         </Button>
       </div>
-      {errors.partySize ? <p className="mt-1 text-sm text-destructive">{errors.partySize}</p> : null}
+      {errors.partySize ? <p className="mt-2 text-sm text-destructive">{errors.partySize}</p> : null}
 
-      <label className="mt-5 block text-sm font-medium" htmlFor="lobby-note">
+      <label className="mt-4 block text-sm font-medium" htmlFor="lobby-note">
         Note (optional)
       </label>
       <input
@@ -121,14 +121,14 @@ function CheckInScreen() {
         autoComplete="off"
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        className="mt-1 min-h-[44px] w-full rounded-md border border-border bg-card px-3"
+        className="mt-2 min-h-[44px] w-full rounded-md border border-border bg-card px-4"
       />
-      {errors.note ? <p className="mt-1 text-sm text-destructive">{errors.note}</p> : null}
+      {errors.note ? <p className="mt-2 text-sm text-destructive">{errors.note}</p> : null}
 
-      <Button type="submit" disabled={busy} className="mt-6 w-full">
+      <Button type="submit" disabled={busy} className="mt-4 w-full">
         {busy ? 'Sending...' : 'Join the line'}
       </Button>
-      <Link href={`/lobby?s=${encodeURIComponent(storeCode)}`} className="mt-3 block text-center text-sm text-muted-foreground underline">
+      <Link href={`/lobby?s=${encodeURIComponent(storeCode)}`} className="mt-2 block text-center text-sm text-muted-foreground underline">
         Back
       </Link>
     </form>

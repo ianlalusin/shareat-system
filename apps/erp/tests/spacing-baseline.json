@@ -1,8 +1,8 @@
 {
   "areas": {
     "customer": {
-      "off": 40,
-      "hairline": 29
+      "off": 0,
+      "hairline": 11
     },
     "kit": {
       "off": 0,
