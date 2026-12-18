@@ -2143,6 +2143,13 @@
       "when": 1816486307084,
       "tag": "0352_t742_pos_approval_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 353,
+      "version": "7",
+      "when": 1816572707084,
+      "tag": "0353_def1033_drop_receipt_paper_mm",
+      "breakpoints": true
     }
   ]
 }
