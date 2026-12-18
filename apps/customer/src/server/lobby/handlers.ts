@@ -62,7 +62,9 @@ async function guarded(route: Route, run: (noteEntry: (id: string) => void) => P
 }
 
 /** The device cookie's life: the ceiling of `entry_ttl_hours` (migration 0350 CHECK, the one place the range lives is SETTINGS_LOBBY_RULES), in seconds. */
-const LOBBY_COOKIE_MAX_AGE_SECONDS = SETTINGS_LOBBY_RULES.entryTtlHours.max * 60 * 60;
+const ttlCeilingHours = SETTINGS_LOBBY_RULES.entryTtlHours.max;
+if (ttlCeilingHours === undefined) throw new Error('SETTINGS_LOBBY_RULES.entryTtlHours has no max');
+const LOBBY_COOKIE_MAX_AGE_SECONDS = ttlCeilingHours * 60 * 60;
 
 const notConfigured = (): Response => fail(503, SENTENCES.counter);
 
