@@ -165,7 +165,10 @@ export const LICENSEE_FEE_VOID_RULES = defineFieldRules('licensees.voidFee', {
   reason: { label: 'The reason', kind: 'text', min: 8 },
 });
 
-/** /settings/customer-app, the lobby check-in record (T-741 S1): the most parties that may wait at once (the DB check is 1..500). */
+/** /settings/customer-app, the lobby check-in record (T-741 S1 + S2): the most parties that may wait at once (the DB check is 1..500), and the three lobby limits (checks 1..50, 1..12, 1..30; 30 is the format ceiling of lobby_entries.party_size). */
 export const SETTINGS_LOBBY_RULES = defineFieldRules('settings.setLobbySettings', {
   maxLiveEntries: { label: 'Most waiting parties', kind: 'number', integer: true, min: 1, max: 500, requires: 'Most waiting parties must be a whole number from 1 to 500.' },
+  checkinsPerIpHour: { label: 'Check-ins from one network', kind: 'number', integer: true, min: 1, max: 50, requires: 'Check-ins from one network must be a whole number from 1 to 50 an hour.' },
+  entryTtlHours: { label: 'Hours a waiting party is kept', kind: 'number', integer: true, min: 1, max: 12, requires: 'A waiting party is kept from 1 to 12 hours.' },
+  partyMax: { label: 'Largest party', kind: 'number', integer: true, min: 1, max: 30, requires: 'The largest party must be a whole number from 1 to 30.' }, // 30 is the DB ceiling of lobby_entries.party_size (a format constant)
 });

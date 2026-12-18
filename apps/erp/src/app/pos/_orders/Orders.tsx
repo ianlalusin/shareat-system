@@ -33,7 +33,7 @@ import { redeemVoucherAction } from '../vouchers/actions';
 import { applyLoyaltyCodeAction, findLoyaltyMembersAction, linkLoyaltyCardAction, readLoyaltyBillAction, removeLoyaltyCardAction, removeLoyaltyRewardAction } from '../loyalty/actions';
 import { ApprovalQueue, type ChangeRequestRow } from './ApprovalQueue';
 import { PhoneRequests } from './PhoneRequests';
-import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, HEADS_MAX, HEADS_MIN, HEADS_UNLOCK_OFFLINE, HEADS_CORRECT_OFFLINE } from './payloads';
+import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, headsMaxOf, HEADS_MIN, HEADS_UNLOCK_OFFLINE, HEADS_CORRECT_OFFLINE } from './payloads';
 import { projectOrders, type GhostLine, type ServerStand, type SessionBody } from './project';
 import { droppedEvents, SETTLE_MAX_MS, stillSettling, type Settling } from './settle';
 import { depositForSession, type ReservationRow } from '../_reservations/logic';
@@ -344,7 +344,7 @@ export function Orders() {
       {access.canWrite && stands === null ? <p className="text-sm text-muted">Waiting for the open tables…</p> : null}
       {storeId && (pos.held?.has('record_sale') || pos.held?.has('request_pos_refill')) ? <PhoneRequests storeId={storeId} online={pos.online} version={version} /> : null}
       {pos.held?.has('record_sale') && Array.isArray(pos.changeRequests) ? <ApprovalQueue storeId={storeId ?? ''} rows={pos.changeRequests as ChangeRequestRow[]} online={pos.online} /> : null}
-      {dialog ? <OrderDialog mode={dialog} menu={menu} stands={snapshot?.stands ?? []} tiles={view.tiles} onClose={() => setDialog(null)} onSend={send} at={menuAt} /> : null}
+      {dialog ? <OrderDialog mode={dialog} menu={menu} stands={snapshot?.stands ?? []} tiles={view.tiles} onClose={() => setDialog(null)} onSend={send} at={menuAt} headsMax={headsMaxOf(snapshot?.partySizeMax)} /> : null}
       <div hidden={dialog !== null}>
         <OrdersView
           readOnly={!access.canWrite}
@@ -358,7 +358,7 @@ export function Orders() {
           onSelect={(id) => setSelected((cur) => (cur === id ? null : id))}
           onHeads={(id, delta) => {
             const next = (view.sessions[id]?.headsCashier ?? 0) + delta;
-            if (next >= HEADS_MIN && next <= HEADS_MAX) void build(() => setHeadsEvent({ personId, sessionId: id, heads: next, now: new Date() }));
+            if (next >= HEADS_MIN && next <= headsMaxOf(snapshot?.partySizeMax)) void build(() => setHeadsEvent({ personId, sessionId: id, heads: next, now: new Date() }));
           }}
           onAddItems={(id) => open({ kind: 'add', sessionId: id, label: labelOf(id), heads: view.sessions[id]?.headsCashier ?? 0, packageOpen: tileOf(id)?.packageName != null, takeOut: tileOf(id)?.mode === 'take_out' })}
           onPay={(id) => setPaying(id)}
@@ -395,6 +395,7 @@ export function Orders() {
       ) : null}
       {correcting && pos.storeId ? (
         <CorrectHeadsDialog
+          headsMax={headsMaxOf(snapshot?.partySizeMax)}
           label={correcting.label}
           current={correcting.current}
           onClose={() => setCorrecting(null)}

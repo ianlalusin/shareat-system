@@ -5,11 +5,11 @@
  * `deviceHash` and `ipHash`, already HMAC'd by the customer server (S2 ruling 1). SQL lives only in `lobbyRepo`.
  */
 import { lobbyRepo, type Tx } from '@shareat/db';
-import { LOBBY_CHECKINS_PER_IP_HOUR, LOBBY_CODE_ATTEMPTS, LOBBY_ENTRY_TTL_HOURS, LOBBY_POS_STALE_MINUTES } from '@shareat/core/lobby-limits';
+import { LOBBY_CODE_ATTEMPTS, LOBBY_PARTY_CEILING, LOBBY_POS_STALE_MINUTES } from '@shareat/core/lobby-limits';
 import { cleanParty, LOBBY_CLOSED_RAW, lobbyClosedCode, lobbyRefusal } from './refusal';
 
 // The limits live in @shareat/core/lobby-limits (one source); re-exported so every existing import from './checkin' and the domain index keeps working.
-export { LOBBY_CHECKINS_PER_IP_HOUR, LOBBY_CODE_ATTEMPTS, LOBBY_ENTRY_TTL_HOURS, LOBBY_POS_STALE_MINUTES };
+export { LOBBY_CODE_ATTEMPTS, LOBBY_POS_STALE_MINUTES };
 
 const MAX_REQUEST_ID = 64;
 
@@ -79,13 +79,12 @@ async function closeAndExpireClaims(tx: Tx, orgId: string, entryId: string, stat
 
 /**
  * A party checks itself in. Order (S2 ruling 6): validate -> the phone's own live entry (a returning cookie is answered BEFORE any limit;
- * one older than 3 h is expired and a new place is made) -> a replayed `clientRequestId` -> the store must be open -> 5 per network per
+ * one past the store's wait limit is expired and a new place is made) -> a replayed `clientRequestId` -> the store must be open -> the store's per-network limit per
  * hour -> the live cap -> a random 4-digit code (5 attempts). Every refusal is a `LobbyRefusal`; the transaction
  * stays usable after one.
  */
 export async function checkIn(tx: Tx, input: CheckInInput, opts?: { randomCode?: () => string }): Promise<CheckInResult> {
   if (Array.isArray(input.lines) && input.lines.length > 0) throw lobbyRefusal('LOBBY_ORDER_AHEAD_OFF', 'lines sent');
-  const party = cleanParty(input);
   if (typeof input.deviceHash !== 'string' || input.deviceHash.length === 0 || typeof input.ipHash !== 'string' || input.ipHash.length === 0) {
     throw lobbyRefusal('LOBBY_BAD_INPUT', 'missing hash');
   }
@@ -94,8 +93,11 @@ export async function checkIn(tx: Tx, input: CheckInInput, opts?: { randomCode?:
     throw lobbyRefusal('LOBBY_BAD_INPUT', 'request id');
   }
   const { orgId, storeId } = input;
+  // T-741 S2: the store row is read (and locked) first: it carries this store's party max, network limit and wait limit. It serialises one store's check-ins, as the live cap already needed.
+  const store = await lobbyRepo.getLobbyStore(tx, orgId, storeId, LOBBY_POS_STALE_MINUTES, true);
+  const party = cleanParty(input, store?.partyMax ?? LOBBY_PARTY_CEILING);
 
-  const mine = await lobbyRepo.findLiveByDevice(tx, orgId, storeId, input.deviceHash, LOBBY_ENTRY_TTL_HOURS);
+  const mine = await lobbyRepo.findLiveByDevice(tx, orgId, storeId, input.deviceHash);
   if (mine) {
     if (!mine.stale) {
       return { entryId: mine.id, code: mine.code, status: mine.status, partiesAhead: await lobbyRepo.partiesAhead(tx, orgId, mine.id), created: false };
@@ -103,16 +105,15 @@ export async function checkIn(tx: Tx, input: CheckInInput, opts?: { randomCode?:
     await closeAndExpireClaims(tx, orgId, mine.id, 'expired');
   }
   if (requestId !== null) {
-    const same = await lobbyRepo.findByClientRequestId(tx, orgId, storeId, input.deviceHash, requestId, LOBBY_ENTRY_TTL_HOURS);
+    const same = await lobbyRepo.findByClientRequestId(tx, orgId, storeId, input.deviceHash, requestId);
     if (same) {
       return { entryId: same.id, code: same.code, status: same.status, partiesAhead: await lobbyRepo.partiesAhead(tx, orgId, same.id), created: false };
     }
   }
 
-  const store = await lobbyRepo.getLobbyStore(tx, orgId, storeId, LOBBY_POS_STALE_MINUTES, true);
   const closed = lobbyClosedCode(store);
   if (closed !== null || !store) throw lobbyRefusal(closed ?? 'LOBBY_DISABLED', LOBBY_CLOSED_RAW[closed ?? 'LOBBY_DISABLED']); // `!store` is already `closed`; it only narrows the type
-  if ((await lobbyRepo.countFromIp(tx, orgId, storeId, input.ipHash, 60)) >= LOBBY_CHECKINS_PER_IP_HOUR) throw lobbyRefusal('LOBBY_IP_LIMIT', 'network limit');
+  if ((await lobbyRepo.countFromIp(tx, orgId, storeId, input.ipHash, 60)) >= store.checkinsPerIpHour) throw lobbyRefusal('LOBBY_IP_LIMIT', 'network limit');
   if ((await lobbyRepo.countLive(tx, orgId, storeId)) >= store.maxLiveEntries) throw lobbyRefusal('LOBBY_FULL', 'live cap');
 
   const res = await lobbyRepo.insertEntryWithCode(
@@ -136,7 +137,7 @@ export async function checkIn(tx: Tx, input: CheckInInput, opts?: { randomCode?:
   if (res.kind === 'request_taken') throw lobbyRefusal('LOBBY_BAD_INPUT', 'request id already used');
   if (res.kind === 'exhausted') throw lobbyRefusal('LOBBY_NO_CODE', 'every code attempt collided');
   if (res.kind === 'exists') {
-    const row = await lobbyRepo.getEntryForUpdate(tx, orgId, res.id, LOBBY_ENTRY_TTL_HOURS);
+    const row = await lobbyRepo.getEntryForUpdate(tx, orgId, res.id);
     if (!row) throw lobbyRefusal('LOBBY_NOT_FOUND');
     return { entryId: row.id, code: row.code, status: row.status, partiesAhead: await lobbyRepo.partiesAhead(tx, orgId, row.id), created: false };
   }
@@ -149,11 +150,11 @@ export async function lobbyPartiesAhead(tx: Tx, orgId: string, entryId: string):
 }
 
 /**
- * The phone's own place, found by its cookie hash only (never by code or id). A live entry past 3 h is expired here and reported as such
+ * The phone's own place, found by its cookie hash only (never by code or id). A live entry past the store's wait limit is expired here and reported as such
  * (expiry on read). A hand-off link is returned once and cleared; an expired link is cleared and never returned. A stranger gets null.
  */
 export async function getMyEntry(tx: Tx, key: MyEntryKey): Promise<MyEntryView | null> {
-  const row = await lobbyRepo.findLatestByDevice(tx, key.orgId, key.storeId, key.deviceHash, LOBBY_ENTRY_TTL_HOURS);
+  const row = await lobbyRepo.findLatestByDevice(tx, key.orgId, key.storeId, key.deviceHash);
   if (!row) return null;
   if ((row.status === 'waiting' || row.status === 'called') && row.stale) {
     await closeAndExpireClaims(tx, key.orgId, row.id, 'expired');
@@ -169,7 +170,7 @@ export async function getMyEntry(tx: Tx, key: MyEntryKey): Promise<MyEntryView |
 
 /** The diner leaves the line. Only the owning cookie can; a closed entry (seated, cancelled, removed, expired) cannot be cancelled. */
 export async function cancelMyEntry(tx: Tx, key: MyEntryKey): Promise<{ entryId: string; status: 'cancelled' }> {
-  const row = await lobbyRepo.findLatestByDevice(tx, key.orgId, key.storeId, key.deviceHash, LOBBY_ENTRY_TTL_HOURS);
+  const row = await lobbyRepo.findLatestByDevice(tx, key.orgId, key.storeId, key.deviceHash);
   if (!row) throw lobbyRefusal('LOBBY_NOT_FOUND');
   if (row.status !== 'waiting' && row.status !== 'called') throw lobbyRefusal('LOBBY_ENTRY_CLOSED');
   await closeAndExpireClaims(tx, key.orgId, row.id, 'cancelled');

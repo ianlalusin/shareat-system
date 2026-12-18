@@ -46,9 +46,7 @@ import {
   checkIn,
   getMyEntry,
   lobbyPartiesAhead,
-  LOBBY_CHECKINS_PER_IP_HOUR,
   LOBBY_CODE_ATTEMPTS,
-  LOBBY_ENTRY_TTL_HOURS,
   LOBBY_POS_STALE_MINUTES,
 } from '../../src/lobby/checkin';
 import { callEntry, listLobbyEntries, parkWalkIn, removeEntry, seatEntry } from '../../src/lobby/staff';
@@ -281,7 +279,7 @@ describe('A. check-in happy path', () => {
 
 describe('B. the per-network limit (5 check-ins per ip_hash per store per hour)', () => {
   it('B1 the 5th check-in from one network is accepted, the 6th is refused LOBBY_IP_LIMIT with the plain counter sentence, no row is added [kills: limit absent, off by one either way]', async () => {
-    expect(LOBBY_CHECKINS_PER_IP_HOUR).toBe(5);
+    // T-741 S2: 5 is the column default of lobby_stores.checkins_per_ip_hour (the store's own setting; t741-lobby-settings.test.ts moves it).
     const f = await orgFixture('b1');
     const s = await f.mkStore();
     const ip = uid('ipB1');
@@ -589,7 +587,7 @@ describe('G. position = earlier waiting|called entries of the SAME store', () =>
 
 describe('H. a live entry expires 3 hours after check-in (nightly job and on read)', () => {
   it('H1 expireStaleLobbyEntries expires waiting/called older than 3 h (closed_at set), leaves 2 h 50 m, seated and already-closed alone, returns the count [kills: no expiry, wrong cutoff, expiring seated]', async () => {
-    expect(LOBBY_ENTRY_TTL_HOURS).toBe(3);
+    // T-741 S2: 3 is the column default of lobby_stores.entry_ttl_hours (the store's own setting; t741-lobby-settings.test.ts moves it).
     const f = await orgFixture('h1');
     const s = await f.mkStore();
     const oldW = await rawEntry(s, { status: 'waiting', ageMin: 190 });

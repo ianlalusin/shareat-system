@@ -96,7 +96,7 @@ describe('W-08: how many diners the picker offers', () => {
     expect(31 <= n).toBe(true);
     expect(claimApproveBlock({ sessionRef: SESSION, dinerNo: 31, cardSeen: true })).toBeNull();
   });
-  it('falls back to the lobby party size when the seated heads are not known, and stays within 1..PARTY_SIZE_MAX [kills: no fallback, a 0-diner picker, a picker past the cap]', () => {
+  it('falls back to the lobby party size when the seated heads are not known, and stays within 1..DINER_NO_MAX [kills: no fallback, a 0-diner picker, a picker past the cap]', () => {
     expect(dinerCount({ seatedHeads: null, partySize: 4 })).toBe(4);
     expect(dinerCount({ seatedHeads: 0, partySize: 6 })).toBe(6);
     expect(dinerCount({ seatedHeads: null, partySize: 0 })).toBe(1);

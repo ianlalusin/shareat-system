@@ -60,6 +60,9 @@ async function guarded(route: Route, run: (noteEntry: (id: string) => void) => P
   return res;
 }
 
+/** What a store with no lobby row keeps a waiting party for (the column default, migration 0350). */
+const DEFAULT_ENTRY_TTL_HOURS = 3;
+
 const notConfigured = (): Response => fail(503, SENTENCES.counter);
 
 export async function handleCheckIn(req: Request): Promise<Response> {
@@ -81,10 +84,16 @@ export async function handleCheckIn(req: Request): Promise<Response> {
     // hands out a fresh cookie and the client retries the same request once. Nothing is written here.
     const cookie = readCookie(req);
     if (!cookie) {
+      // T-741 S2: the cookie lives as long as THIS store keeps a waiting party; a store with no row (or an unknown code) uses the 3 h default.
+      const ttlHours = await withLobbyPrincipal(cfg.orgId, async (tx) => {
+        const sid = await lobbyRepo.getStoreIdByCode(tx, cfg.orgId, storeCode);
+        const sw = sid ? await lobbyRepo.getLobbyStore(tx, cfg.orgId, sid, 0, false) : undefined;
+        return sw?.entryTtlHours ?? DEFAULT_ENTRY_TTL_HOURS;
+      });
       return json(
         COOKIE_NEEDED_STATUS,
         { ok: false, error: COOKIE_NEEDED_SENTENCE, code: LOBBY_COOKIE_NEEDED },
-        { 'set-cookie': setCookieHeader(newCookieValue()) },
+        { 'set-cookie': setCookieHeader(newCookieValue(), ttlHours * 60 * 60) },
       );
     }
 
@@ -361,9 +370,9 @@ export async function handleStore(req: Request): Promise<Response> {
       if (lobbyClosedCode(sw) !== null) return null;
       const storeName = await lobbyRepo.getStoreName(tx, orgId, storeId);
       if (storeName === undefined) return null;
-      return { storeName };
+      return { storeName, partyMax: sw!.partyMax };
     });
     if (!view) return closedStore();
-    return json(200, { ok: true, store: { storeName: view.storeName, accepting: true } });
+    return json(200, { ok: true, store: { storeName: view.storeName, accepting: true, partyMax: view.partyMax } });
   });
 }

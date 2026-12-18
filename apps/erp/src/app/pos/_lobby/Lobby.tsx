@@ -10,6 +10,7 @@
  */
 import { standLabel, standShortLabel, standLabelFromShort } from '@shareat/domain/pos/stand-label';
 import { useEffect, useMemo, useState } from 'react';
+import { LOBBY_PARTY_CEILING } from '@shareat/core/lobby-limits';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { checkAll, nativeAttrs, POS_LOBBY_WALKIN_RULES } from '@shareat/domain/field-rules';
 import { Badge, Banner, Dialog } from '@/components/ui';
@@ -63,6 +64,7 @@ export function Lobby() {
 
   const list = pos?.lobby?.list ?? null;
   const entries = list?.entries ?? [];
+  const partyMax = list?.partyMax ?? LOBBY_PARTY_CEILING; // T-741 S2: this store's largest party, from the lobby list
   const shown = useMemo(() => filterByCode(entries.filter((e) => !justSeated.includes(e.entryId)), digits), [entries, digits, justSeated]);
   // The seat sheet's stand grid greys out the tables already open (the server's list with the outbox on top), exactly as the Orders tab does.
   const snapshot = pos?.ordersSnapshot ?? null;
@@ -362,7 +364,7 @@ export function Lobby() {
                 <span className="min-w-10 text-center text-xl font-semibold tabular-nums text-ink" aria-live="polite">
                   {party}
                 </span>
-                <button type="button" className={STEP} aria-label="One more guest" disabled={saving || party >= 30} onClick={() => setParty((p) => Math.min(30, p + 1))}>
+                <button type="button" className={STEP} aria-label="One more guest" disabled={saving || party >= partyMax} onClick={() => setParty((p) => Math.min(partyMax, p + 1))}>
                   +
                 </button>
               </div>

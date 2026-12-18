@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { Button, Card, ErrorLine, PageTitle } from '@/components/ui';
 import { getLobbyData } from '@/data/lobby-source';
 import {
   LOBBY_NAME_MAX,
   LOBBY_NOTE_MAX,
-  LOBBY_PARTY_MAX,
+  LOBBY_PARTY_CEILING,
   LOBBY_PARTY_MIN,
   createCheckInAttempt,
   validateCheckIn,
@@ -30,10 +30,25 @@ function CheckInScreen() {
   const [errors, setErrors] = useState<CheckInErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // T-741 S2: the store's own largest party. Until the store view loads (or if it fails) the stepper allows the database ceiling and the server decides.
+  const [partyMax, setPartyMax] = useState<number>(LOBBY_PARTY_CEILING);
+
+  useEffect(() => {
+    if (!storeCode) return;
+    let alive = true;
+    void getLobbyData()
+      .getStore(storeCode)
+      .then((r) => {
+        if (alive && r.ok) setPartyMax(r.value.partyMax);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [storeCode]);
 
   async function submit() {
     if (busy) return;
-    const v = validateCheckIn(storeCode, { displayName, partySize, note }, attempt.current);
+    const v = validateCheckIn(storeCode, { displayName, partySize, note }, attempt.current, partyMax);
     if (!v.ok) {
       setErrors(v.errors);
       return;
@@ -89,7 +104,7 @@ function CheckInScreen() {
         <span aria-live="polite" className="w-8 text-center text-lg font-semibold">
           {partySize}
         </span>
-        <Button variant="secondary" aria-label="One more person" className="w-11 px-0" onClick={() => setPartySize((n) => Math.min(LOBBY_PARTY_MAX, n + 1))}>
+        <Button variant="secondary" aria-label="One more person" className="w-11 px-0" onClick={() => setPartySize((n) => Math.min(partyMax, n + 1))}>
           <Plus className="h-4 w-4" />
         </Button>
       </div>

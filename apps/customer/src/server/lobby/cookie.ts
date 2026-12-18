@@ -1,13 +1,11 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
-import { LOBBY_ENTRY_TTL_HOURS } from '@shareat/core/lobby-limits';
 /**
  * T-455 S3 - the diner's device cookie. The only thing that identifies a diner: 32 random bytes, base64url (43 chars). The server keeps
  * only its HMAC. Path-scoped to /api/lobby, no Domain, Secure always (Caddy terminates TLS), HttpOnly, SameSite=Lax.
  */
 
 export const COOKIE_NAME = 'lobby_dev';
-export const COOKIE_MAX_AGE_SECONDS = LOBBY_ENTRY_TTL_HOURS * 60 * 60;
 const COOKIE_SHAPE = /^[A-Za-z0-9_-]{43}$/;
 
 export function newCookieValue(): string {
@@ -28,6 +26,7 @@ export function readCookie(req: Request): string | null {
   return null;
 }
 
-export function setCookieHeader(value: string): string {
-  return `${COOKIE_NAME}=${value}; Max-Age=${COOKIE_MAX_AGE_SECONDS}; Path=/api/lobby; HttpOnly; Secure; SameSite=Lax`;
+/** `maxAgeSeconds` is the store's wait limit (`lobby_stores.entry_ttl_hours` x 3600, T-741 S2): the cookie lives as long as a waiting party is kept. */
+export function setCookieHeader(value: string, maxAgeSeconds: number): string {
+  return `${COOKIE_NAME}=${value}; Max-Age=${maxAgeSeconds}; Path=/api/lobby; HttpOnly; Secure; SameSite=Lax`;
 }

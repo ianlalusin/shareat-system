@@ -8,7 +8,7 @@ import type { ProjectedStoreMenu, StoreMenuV2 } from '@shareat/domain';
 import { saveFailureMessage, type NewPosEvent, type PosEvent } from '@/lib/pos-device';
 import type { ApprovalFields } from '../_shell/line-approval';
 import { asStoreMenu } from './menu-filter';
-import { PARTY_SIZE_MAX } from '@shareat/domain/pos/rules-leaf';
+import { PARTY_SIZE_CEILING } from '@shareat/domain/pos/rules-leaf';
 
 export interface CartLine {
   itemId: string;
@@ -23,7 +23,10 @@ export const POS_READ_ONLY_NOTE = 'Orders are taken on the store tablet.';
 
 /** The shape limits of the seat dialog's fields (the server's own bounds are wider: 200 for a note). */
 export const HEADS_MIN = 1;
-export const HEADS_MAX = PARTY_SIZE_MAX;
+/** The FORMAT ceiling of the heads fields (the database CHECK). The limit in force is the rule `pos.party_size_max`, which the snapshot carries: use `headsMaxOf`. */
+export const HEADS_MAX = PARTY_SIZE_CEILING;
+/** T-741 S2: the most guests one table can hold, from the snapshot (`rules.partySizeMax`). A snapshot cached before the rule existed has none: the ceiling. */
+export const headsMaxOf = (partySizeMax: number | null | undefined): number => (typeof partySizeMax === 'number' && Number.isInteger(partySizeMax) && partySizeMax >= 1 ? Math.min(partySizeMax, HEADS_MAX) : HEADS_MAX);
 export const NOTE_MAX = 120;
 export const TAKE_OUT_NAME_MAX = 40;
 /** The short list for cancelling a line; "Other" is typed by the cashier and is not a reason on its own. */

@@ -43,6 +43,11 @@ export async function readReceiptLookupDays(tx: Tx, orgId: string, onDate: strin
   return (await ruleValue(tx, orgId, 'pos.receipt_lookup_days', onDate)).days();
 }
 
+/** T-741 S2: the most people one reservation or table can hold (the rule pos.party_size_max, default 200). The snapshot carries it to the tablet. */
+export async function readPartySizeMax(tx: Tx, orgId: string, onDate: string): Promise<number> {
+  return (await ruleValue(tx, orgId, 'pos.party_size_max', onDate)).count();
+}
+
 /** T-670: the most of one SIDE a refill request may ask for (the rule pos.refill_side_max, default 20). A meat refill is always 1 and never reads this. */
 export async function readRefillSideMax(tx: Tx, orgId: string, onDate: string): Promise<number> {
   return (await ruleValue(tx, orgId, 'pos.refill_side_max', onDate)).count();

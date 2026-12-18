@@ -1,5 +1,5 @@
 /** T-524 field rules for the POS v2 floor and till (docs/tasks/524-pos-v2-domain.md). One set per input; the reasons are 3 to 200 characters (R5, R8). */
-import { PARTY_SIZE_MAX } from '../pos/rules-leaf';
+import { PARTY_SIZE_CEILING } from '../pos/rules-leaf';
 import { defineFieldRules } from './check';
 
 export const POS_REASON_RULES = defineFieldRules('pos.reason', {
@@ -56,9 +56,9 @@ export const POS_CLAIM_DINER_RULES = defineFieldRules('pos.claimDiner', {
     kind: 'number',
     integer: true,
     min: 1,
-    max: PARTY_SIZE_MAX,
+    max: PARTY_SIZE_CEILING, // a format constant (the DB ceiling); the live limit is the rule pos.party_size_max, refused by the server
     requires: 'Enter the diner number as a whole number.',
-    rangeSays: `The diner number must be a whole number from 1 to ${PARTY_SIZE_MAX}.`,
+    rangeSays: `The diner number must be a whole number from 1 to ${PARTY_SIZE_CEILING}.`,
   },
 });
 

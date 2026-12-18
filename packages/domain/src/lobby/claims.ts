@@ -14,7 +14,7 @@
  */
 import { auditLogRepo, lobbyRepo, type Tx } from '@shareat/db';
 import { authorize, type Actor } from '@shareat/auth';
-import { LOBBY_ENTRY_TTL_HOURS, type MyEntryKey } from './checkin';
+import type { MyEntryKey } from './checkin';
 import type { MoveCtx, StoreGuard } from './core';
 import { lobbyRefusal, lobbyDinerRangeRefusal, LOBBY_NAME_MAX } from './refusal';
 
@@ -138,7 +138,7 @@ function cleanClaim(input: { kind?: unknown; holderName?: unknown; idNumber?: un
 
 /** The phone's own entry, found by the cookie hash only (locked: asks on one entry are serialised). A stranger or another store gets LOBBY_NOT_FOUND. */
 async function myEntry(tx: Tx, key: MyEntryKey): Promise<lobbyRepo.EntryRow> {
-  const row = await lobbyRepo.findLatestByDevice(tx, key.orgId, key.storeId, key.deviceHash, LOBBY_ENTRY_TTL_HOURS);
+  const row = await lobbyRepo.findLatestByDevice(tx, key.orgId, key.storeId, key.deviceHash);
   if (!row) throw lobbyRefusal('LOBBY_NOT_FOUND');
   return row;
 }

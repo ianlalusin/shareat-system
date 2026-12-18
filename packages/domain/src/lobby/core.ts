@@ -3,8 +3,9 @@
  * deleted with apps/pos); the store check is passed in as `guard`, so the state logic exists once. Nothing here authorises anything and nothing opens a transaction (DEF-421).
  */
 import { auditLogRepo, lobbyRepo, type Tx } from '@shareat/db';
-import { LOBBY_CODE_ATTEMPTS, LOBBY_ENTRY_TTL_HOURS, type LobbyEntryStatus } from './checkin';
+import { LOBBY_CODE_ATTEMPTS, type LobbyEntryStatus } from './checkin';
 import { cleanParty, lobbyRefusal } from './refusal';
+import { LOBBY_PARTY_CEILING } from '@shareat/core/lobby-limits';
 
 /** The hand-off link lives as long as the table-session token it carries: 2 hours from seating. */
 const HANDOFF_HOURS = 2;
@@ -65,7 +66,8 @@ export async function parkCore(
   input: ParkInput,
   opts?: { randomCode?: () => string },
 ): Promise<{ entryId: string; code: string }> {
-  const party = cleanParty(input);
+  const partyMax = (await lobbyRepo.getLobbyStore(tx, ctx.orgId, storeId, 0, false))?.partyMax ?? LOBBY_PARTY_CEILING;
+  const party = cleanParty(input, partyMax);
   const phone = cleanPhone(input.phone);
   if (!(await lobbyRepo.storeExists(tx, ctx.orgId, storeId))) throw lobbyRefusal('LOBBY_NOT_FOUND', 'store');
   const res = await lobbyRepo.insertEntryWithCode(
@@ -101,7 +103,7 @@ export async function parkCore(
 
 /** The store's live line, oldest first. The one-time hand-off link is never part of this list. */
 export async function listCore(tx: Tx, orgId: string, storeId: string): Promise<CoreListRow[]> {
-  const rows = await lobbyRepo.listLive(tx, orgId, storeId, LOBBY_ENTRY_TTL_HOURS);
+  const rows = await lobbyRepo.listLive(tx, orgId, storeId);
   return rows.map((r) => ({
     entryId: r.id,
     code: r.code,
@@ -129,6 +131,8 @@ export interface CoreLine {
 export interface CoreLobbyList {
   readonly lobbyEnabled: boolean;
   readonly paused: boolean;
+  /** T-741 S2: the store's largest party (`lobby_stores.party_max`); the POS walk-in stepper stops here. 30 for a store with no row. */
+  readonly partyMax: number;
   readonly entries: (CoreListRow & { readonly lines: CoreLine[] })[];
 }
 
@@ -148,7 +152,7 @@ export async function listAndStampCore(tx: Tx, orgId: string, storeId: string): 
       .filter((l) => l.entryId === r.entryId)
       .map((l) => ({ lineKind: l.lineKind, qty: l.qty, variantId: l.variantId, optionValueIds: l.optionValueIds, label: l.label, posItemKey: l.posItemKey })),
   }));
-  return { lobbyEnabled: store?.enabled ?? false, paused: store?.paused ?? false, entries };
+  return { lobbyEnabled: store?.enabled ?? false, paused: store?.paused ?? false, partyMax: store?.partyMax ?? LOBBY_PARTY_CEILING, entries };
 }
 
 /** Flip the store's pause switch (audit `lobby.pause` / `lobby.resume`). A store with no `lobby_stores` row is LOBBY_NOT_FOUND. The caller has already authorised the store. */
@@ -168,7 +172,7 @@ export async function setPausedCore(tx: Tx, ctx: MoveCtx, storeId: string, pause
 }
 
 async function liveEntryOrRefuse(tx: Tx, ctx: MoveCtx, entryId: string, guard: StoreGuard): Promise<lobbyRepo.EntryRow> {
-  const row = await lobbyRepo.getEntryForUpdate(tx, ctx.orgId, entryId, LOBBY_ENTRY_TTL_HOURS);
+  const row = await lobbyRepo.getEntryForUpdate(tx, ctx.orgId, entryId);
   if (!row) throw lobbyRefusal('LOBBY_NOT_FOUND');
   // Org-scoped read BEFORE the guard: the store check is against the entry's own store.
   await guard(row.storeId);

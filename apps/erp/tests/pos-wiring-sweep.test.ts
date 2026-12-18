@@ -56,9 +56,9 @@ describe('W-11 each Till door follows its own server gate', () => {
 });
 
 describe('one copy of 200 guests', () => {
-  it('the order cap and the seat dialog cap come from PARTY_SIZE_MAX [kills: a second literal 200]', () => {
-    expect(read('packages/domain/src/pos/order.ts')).toContain('const HEADS_MAX = PARTY_SIZE_MAX');
-    expect(read('apps/erp/src/app/pos/_orders/payloads.ts')).toContain('export const HEADS_MAX = PARTY_SIZE_MAX');
+  it('the order cap and the seat dialog cap ceiling is PARTY_SIZE_CEILING, the limit is the rule pos.party_size_max [kills: a second literal 200]', () => {
+    expect(read('packages/domain/src/pos/order.ts')).toContain('readPartySizeMax(tx, orgId, toBusinessDate(new Date()))');
+    expect(read('apps/erp/src/app/pos/_orders/payloads.ts')).toContain('export const HEADS_MAX = PARTY_SIZE_CEILING');
   });
 });
 

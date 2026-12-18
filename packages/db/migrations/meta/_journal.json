@@ -2129,6 +2129,13 @@
       "when": 1816140707084,
       "tag": "0348_t701_s3_price_list_default_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 350,
+      "version": "7",
+      "when": 1816313507084,
+      "tag": "0350_t741_s2_lobby_limits",
+      "breakpoints": true
     }
   ]
 }

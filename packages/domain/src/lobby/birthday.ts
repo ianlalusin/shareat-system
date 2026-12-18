@@ -11,7 +11,7 @@
  */
 import { auditLogRepo, lobbyRepo, type Tx } from '@shareat/db';
 import { authorize, type Actor } from '@shareat/auth';
-import { LOBBY_ENTRY_TTL_HOURS, type MyEntryKey } from './checkin';
+import type { MyEntryKey } from './checkin';
 import type { MoveCtx, StoreGuard } from './core';
 import { lobbyRefusal, LOBBY_NAME_MAX } from './refusal';
 
@@ -74,7 +74,7 @@ function cleanCelebrant(name: unknown): string | null {
 
 /** The phone's own entry, found by the cookie hash only. A stranger (or another store) gets LOBBY_NOT_FOUND. Locked: asks on one entry are serialised. */
 async function myEntry(tx: Tx, key: MyEntryKey): Promise<lobbyRepo.EntryRow> {
-  const row = await lobbyRepo.findLatestByDevice(tx, key.orgId, key.storeId, key.deviceHash, LOBBY_ENTRY_TTL_HOURS);
+  const row = await lobbyRepo.findLatestByDevice(tx, key.orgId, key.storeId, key.deviceHash);
   if (!row) throw lobbyRefusal('LOBBY_NOT_FOUND');
   return row;
 }
@@ -97,7 +97,7 @@ export async function requestBirthday(tx: Tx, key: MyEntryKey, input: { celebran
 
 /** The phone's own request (the live one, else the newest cancelled one), or null when it never asked. A stale accepted one reads as expired. */
 export async function getMyBirthday(tx: Tx, key: MyEntryKey): Promise<MyBirthdayView | null> {
-  const entry = await lobbyRepo.findLatestByDevice(tx, key.orgId, key.storeId, key.deviceHash, LOBBY_ENTRY_TTL_HOURS);
+  const entry = await lobbyRepo.findLatestByDevice(tx, key.orgId, key.storeId, key.deviceHash);
   if (!entry) return null;
   await expireStaleBirthdayRequests(tx, key.orgId);
   const row = await lobbyRepo.findBirthdayOfEntry(tx, key.orgId, entry.id);

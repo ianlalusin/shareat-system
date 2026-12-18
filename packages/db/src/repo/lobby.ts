@@ -30,6 +30,10 @@ export interface LobbyStoreRow {
   /** T-741 S1: the birthday-song and discount-claim switches (the ERP lobby panel reads and writes them). */
   readonly birthdayEnabled: boolean;
   readonly claimsEnabled: boolean;
+  /** T-741 S2: the three lobby limits (per store; the check-in locks this row, so reading them costs no extra query). */
+  readonly checkinsPerIpHour: number;
+  readonly entryTtlHours: number;
+  readonly partyMax: number;
   /** POS stamped `pos_seen_at` within the window, judged on the database clock. */
   readonly posFresh: boolean;
 }
@@ -43,6 +47,9 @@ export async function getLobbyStore(tx: Tx, orgId: string, storeId: string, posW
       maxLiveEntries: lobbyStores.maxLiveEntries,
       birthdayEnabled: lobbyStores.birthdayEnabled,
       claimsEnabled: lobbyStores.claimsEnabled,
+      checkinsPerIpHour: lobbyStores.checkinsPerIpHour,
+      entryTtlHours: lobbyStores.entryTtlHours,
+      partyMax: lobbyStores.partyMax,
       posFresh: sql<boolean>`coalesce(${lobbyStores.posSeenAt} > now() - make_interval(mins => ${posWindowMinutes}), false)`,
     })
     .from(lobbyStores)
@@ -99,11 +106,14 @@ export interface EntryRow {
   readonly handoffLive: boolean;
   readonly createdAt: Date;
   readonly calledAt: Date | null;
-  /** Older than `ttlHours` at read time, on the database clock. */
+  /** Older than the store's `entry_ttl_hours` at read time, on the database clock. */
   readonly stale: boolean;
 }
 
-function entryCols(ttlHours: number) {
+/** Past the store's own `entry_ttl_hours` (T-741 S2; 3 when the store has no row), on the database clock. */
+const STALE_SQL = sql<boolean>`lobby_entries.created_at < now() - make_interval(hours => coalesce((select ls.entry_ttl_hours from lobby_stores ls where ls.org_id = lobby_entries.org_id and ls.store_id = lobby_entries.store_id), 3))`;
+
+function entryCols() {
   return {
     id: lobbyEntries.id,
     orgId: lobbyEntries.orgId,
@@ -121,14 +131,14 @@ function entryCols(ttlHours: number) {
     handoffLive: sql<boolean>`coalesce(${lobbyEntries.handoffExpiresAt} > now(), false)`,
     createdAt: lobbyEntries.createdAt,
     calledAt: lobbyEntries.calledAt,
-    stale: sql<boolean>`${lobbyEntries.createdAt} < now() - make_interval(hours => ${ttlHours})`,
+    stale: STALE_SQL,
   };
 }
 
 /** The store's LIVE entry (waiting / called) of one phone. At most one exists (partial unique index). */
-export async function findLiveByDevice(tx: Tx, orgId: string, storeId: string, deviceHash: string, ttlHours: number): Promise<EntryRow | undefined> {
+export async function findLiveByDevice(tx: Tx, orgId: string, storeId: string, deviceHash: string): Promise<EntryRow | undefined> {
   const [row] = await tx
-    .select(entryCols(ttlHours))
+    .select(entryCols())
     .from(lobbyEntries)
     .where(
       and(
@@ -144,9 +154,9 @@ export async function findLiveByDevice(tx: Tx, orgId: string, storeId: string, d
 }
 
 /** The phone's most recent entry at the store, live or closed (the screen shows what became of it). Locked: the hand-off link is read once. */
-export async function findLatestByDevice(tx: Tx, orgId: string, storeId: string, deviceHash: string, ttlHours: number): Promise<EntryRow | undefined> {
+export async function findLatestByDevice(tx: Tx, orgId: string, storeId: string, deviceHash: string): Promise<EntryRow | undefined> {
   const [row] = await tx
-    .select(entryCols(ttlHours))
+    .select(entryCols())
     .from(lobbyEntries)
     .where(and(eq(lobbyEntries.orgId, orgId), eq(lobbyEntries.storeId, storeId), eq(lobbyEntries.deviceHash, deviceHash)))
     .orderBy(sql`${lobbyEntries.createdAt} desc`, sql`${lobbyEntries.id} desc`)
@@ -156,9 +166,9 @@ export async function findLatestByDevice(tx: Tx, orgId: string, storeId: string,
 }
 
 /** A replay of this phone's own request id. Matches on the device too: another phone never receives this entry. */
-export async function findByClientRequestId(tx: Tx, orgId: string, storeId: string, deviceHash: string, clientRequestId: string, ttlHours: number): Promise<EntryRow | undefined> {
+export async function findByClientRequestId(tx: Tx, orgId: string, storeId: string, deviceHash: string, clientRequestId: string): Promise<EntryRow | undefined> {
   const [row] = await tx
-    .select(entryCols(ttlHours))
+    .select(entryCols())
     .from(lobbyEntries)
     .where(and(eq(lobbyEntries.orgId, orgId), eq(lobbyEntries.storeId, storeId), eq(lobbyEntries.deviceHash, deviceHash), eq(lobbyEntries.clientRequestId, clientRequestId)))
     .limit(1);
@@ -166,9 +176,9 @@ export async function findByClientRequestId(tx: Tx, orgId: string, storeId: stri
 }
 
 /** One entry of this org by id, locked for the move that follows. */
-export async function getEntryForUpdate(tx: Tx, orgId: string, entryId: string, ttlHours: number): Promise<EntryRow | undefined> {
+export async function getEntryForUpdate(tx: Tx, orgId: string, entryId: string): Promise<EntryRow | undefined> {
   const [row] = await tx
-    .select(entryCols(ttlHours))
+    .select(entryCols())
     .from(lobbyEntries)
     .where(and(eq(lobbyEntries.orgId, orgId), eq(lobbyEntries.id, entryId)))
     .limit(1)
@@ -284,9 +294,9 @@ export async function partiesAhead(tx: Tx, orgId: string, entryId: string): Prom
 }
 
 /** Live entries of one store, oldest first (the staff list). */
-export async function listLive(tx: Tx, orgId: string, storeId: string, ttlHours: number): Promise<EntryRow[]> {
+export async function listLive(tx: Tx, orgId: string, storeId: string): Promise<EntryRow[]> {
   return tx
-    .select(entryCols(ttlHours))
+    .select(entryCols())
     .from(lobbyEntries)
     .where(and(eq(lobbyEntries.orgId, orgId), eq(lobbyEntries.storeId, storeId), inArray(lobbyEntries.status, [...LIVE_STATUSES])))
     .orderBy(asc(lobbyEntries.createdAt), asc(lobbyEntries.id));
@@ -348,8 +358,8 @@ export async function expirePendingClaimsOfEntry(tx: Tx, orgId: string, entryId:
   return rows.length;
 }
 
-/** Live entries older than `ttlHours` -> expired (closed_at set). Returns their ids so the caller can expire their claims. */
-export async function expireStaleEntries(tx: Tx, orgId: string, ttlHours: number): Promise<string[]> {
+/** Live entries older than their store's `entry_ttl_hours` -> expired (closed_at set). Returns their ids so the caller can expire their claims. */
+export async function expireStaleEntries(tx: Tx, orgId: string): Promise<string[]> {
   const rows = await tx
     .update(lobbyEntries)
     .set({ status: 'expired', closedAt: sql`now()` })
@@ -357,7 +367,7 @@ export async function expireStaleEntries(tx: Tx, orgId: string, ttlHours: number
       and(
         eq(lobbyEntries.orgId, orgId),
         inArray(lobbyEntries.status, [...LIVE_STATUSES]),
-        sql`${lobbyEntries.createdAt} < now() - make_interval(hours => ${ttlHours})`,
+        STALE_SQL,
       ),
     )
     .returning({ id: lobbyEntries.id });
@@ -484,6 +494,9 @@ export interface LobbySettingsPatch {
   readonly maxLiveEntries?: number;
   readonly birthdayEnabled?: boolean;
   readonly claimsEnabled?: boolean;
+  readonly checkinsPerIpHour?: number;
+  readonly entryTtlHours?: number;
+  readonly partyMax?: number;
 }
 
 /** T-741 S1: write the given lobby settings (sets `updated_at`). Returns false when the store has no row. */
