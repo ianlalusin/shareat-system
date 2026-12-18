@@ -490,3 +490,48 @@ describe('T-744b a slicer day cannot carry filed overtime', () => {
     expect(row!.approved_ot_minutes).toBe(0);
   });
 });
+
+// ---- T-744c: changing a day to slicer clears the overtime already filed on it ----------------
+describe('T-744c changing a day to slicer clears its overtime filing', () => {
+  const liveOt = (employmentId: string) =>
+    sql<{ approved_ot_minutes: number; reason: string | null; decided_by_person_id: string }[]>`
+      select approved_ot_minutes, reason, decided_by_person_id from attendance_adjustments
+      where employment_id = ${employmentId} and shift_day = ${DAY} and kind = 'overtime_approved' and superseded_by_adjustment_id is null`;
+  const otRows = async (employmentId: string) =>
+    Number((await sql<{ n: string }[]>`select count(*)::text n from attendance_adjustments where employment_id = ${employmentId} and shift_day = ${DAY} and kind = 'overtime_approved'`)[0]!.n);
+
+  it('90 filed on a regular day -> slicer clears it to 0 with the reason -> back to regular stays 0', async () => {
+    const f = await fixture('t744c1');
+    await ingest(f, [event(f, f.sam)]); // regular clock-in
+    await ingest(f, [event(f, f.sam, { assertedIntent: 'out', occurredAt: at(18) })]);
+    const sessionId = await sessionFor(f);
+    const rec = (over: Record<string, unknown>) => asOrg(f.orgId, (tx) => recordAdjustment(tx, f.mgr, { employmentId: f.sam.employmentId, shiftDay: DAY, sessionId, ...over } as never));
+    await rec({ kind: 'overtime_approved', approvedOtMinutes: 90, reason: 'closing late' });
+    expect((await liveOt(f.sam.employmentId)).map((r) => r.approved_ot_minutes)).toEqual([90]);
+
+    await rec({ kind: 'worked_as', workedAs: 'slicer' });
+    const cleared = await liveOt(f.sam.employmentId);
+    expect(cleared).toHaveLength(1);
+    expect(cleared[0]).toMatchObject({ approved_ot_minutes: 0, reason: 'Cleared: day changed to slicer.', decided_by_person_id: f.managerId });
+    expect((await dayOf(f.sam.employmentId))!.worked_as).toBe('slicer');
+    expect(await otRows(f.sam.employmentId)).toBe(2); // the 90 is kept, superseded, as history
+
+    await rec({ kind: 'worked_as', workedAs: 'regular' });
+    expect((await liveOt(f.sam.employmentId)).map((r) => r.approved_ot_minutes)).toEqual([0]);
+    expect((await dayOf(f.sam.employmentId))!.worked_as).toBe('regular');
+    // the day the roster and payroll read carries no approved overtime
+    const [d] = await sql<{ n: number | null }[]>`
+      select (select approved_ot_minutes from attendance_adjustments a where a.employment_id = d.employment_id and a.shift_day = d.shift_day and a.kind = 'overtime_approved' and a.superseded_by_adjustment_id is null) n
+      from attendance_days d where employment_id = ${f.sam.employmentId} and shift_day = ${DAY}`;
+    expect(d!.n).toBe(0);
+  });
+
+  it('a slicer change on a day with no overtime filed writes no overtime row', async () => {
+    const f = await fixture('t744c2');
+    await ingest(f, [event(f, f.sam)]);
+    await ingest(f, [event(f, f.sam, { assertedIntent: 'out', occurredAt: at(18) })]);
+    const sessionId = await sessionFor(f);
+    await asOrg(f.orgId, (tx) => recordAdjustment(tx, f.mgr, { employmentId: f.sam.employmentId, shiftDay: DAY, kind: 'worked_as', workedAs: 'slicer', sessionId }));
+    expect(await otRows(f.sam.employmentId)).toBe(0);
+  });
+});
