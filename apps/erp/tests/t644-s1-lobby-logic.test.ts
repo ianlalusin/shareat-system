@@ -15,7 +15,7 @@ const entry = (over: Partial<LobbyEntryView> = {}): LobbyEntryView => ({
   entryId: 'e1', code: '4821', displayName: 'Ana', partySize: 5, status: 'waiting', source: 'lobby', note: null, phone: null,
   createdAt: '2026-11-26T10:00:00.000Z', calledAt: null, lines: [], ...over,
 });
-const LIST: LobbyListView = { lobbyEnabled: true, paused: false, entries: [entry()] };
+const LIST: LobbyListView = { lobbyEnabled: true, paused: false, partyMax: 30, entries: [entry()] };
 const ok = (list: LobbyListView): LobbyResult<LobbyListView> => ({ ok: true, ...list });
 
 describe('the poller is single-flight', () => {

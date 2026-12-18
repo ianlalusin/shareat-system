@@ -10,7 +10,8 @@
 import { authorize, type Actor } from '@shareat/auth';
 import { refuse, type Tx } from '@shareat/db';
 import { POS_CLAIM_DINER_RULES } from '@shareat/domain/field-rules';
-import { acceptBirthday, activeReasonLabel, approveClaim, approvedClaimsForSession, assertFieldRules, callEntry, claimStatus, declineBirthday, joinUrlForSeat, listBirthdayRequests, listClaimRequests, listLobby, markBirthdayPlayed, openClaim, parkWalkIn, rejectClaim, removeEntry, seatEntry, setLobbyPaused } from '@shareat/domain';
+import { readPartySizeMax, acceptBirthday, activeReasonLabel, approveClaim, approvedClaimsForSession, assertFieldRules, callEntry, claimStatus, declineBirthday, joinUrlForSeat, listBirthdayRequests, listClaimRequests, listLobby, markBirthdayPlayed, openClaim, parkWalkIn, rejectClaim, removeEntry, seatEntry, setLobbyPaused } from '@shareat/domain';
+import { toBusinessDate } from '@shareat/core/datetime';
 import { requireActor } from '@/lib/session';
 import { tabletPairing } from '@/lib/pos-api';
 import { actionErrorMessage } from '@/lib/constraint-messages';
@@ -22,7 +23,6 @@ import {
   BAD_CLAIM_DINER,
   BAD_CLAIM_REASON,
   CLAIM_FREE_TEXT_KEYS,
-  DINER_NO_MAX,
   dinerNoOfRef,
   dinerRefOf,
   type ApprovedClaimView,
@@ -63,6 +63,7 @@ export async function listLobbyAction(input: { storeId: string }): Promise<Lobby
     return {
       lobbyEnabled: r.lobbyEnabled,
       paused: r.paused,
+      partyMax: r.partyMax,
       entries: r.entries.map((e) => ({
         entryId: e.entryId,
         code: e.code,
@@ -300,7 +301,7 @@ export async function approveClaimAction(input: { claimId: string; sessionId: st
       await authorize(tx, actor, 'record_sale', { storeId });
       const sessionId = typeof input.sessionId === 'string' && UUID.test(input.sessionId) ? input.sessionId.toLowerCase() : null;
       const dinerNo = input.dinerNo;
-      if (sessionId === null || typeof dinerNo !== 'number' || !Number.isInteger(dinerNo) || dinerNo < 1 || dinerNo > DINER_NO_MAX) throw refuse('claim session or diner number is not valid', BAD_CLAIM_DINER);
+      if (sessionId === null || typeof dinerNo !== 'number' || !Number.isInteger(dinerNo) || dinerNo < 1 || dinerNo > (await readPartySizeMax(tx, actor.orgId, toBusinessDate()))) throw refuse('claim session or diner number is not valid', BAD_CLAIM_DINER);
       assertFieldRules(POS_CLAIM_DINER_RULES, { dinerNo: String(dinerNo) });
       await approveClaim(tx, actor, { claimId, cardSeen: input.cardSeen === true, sessionRef: sessionId, statutoryDinerRef: dinerRefOf(sessionId, dinerNo) }, { onlyStoreId: storeId });
       return {};

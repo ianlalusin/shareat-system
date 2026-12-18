@@ -71,6 +71,9 @@ export function lobbyRows(l: LobbySettingsView): { label: string; value: string 
     { label: 'Most waiting parties', value: String(l.maxLiveEntries) },
     { label: 'Birthday songs', value: onOff(l.birthdayEnabled) },
     { label: 'Discount claims', value: onOff(l.claimsEnabled) },
+    { label: 'Check-ins from one network', value: `${l.checkinsPerIpHour} an hour` },
+    { label: 'Hours a waiting party is kept', value: String(l.entryTtlHours) },
+    { label: 'Largest party', value: String(l.partyMax) },
   ];
 }
 

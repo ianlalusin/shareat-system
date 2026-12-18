@@ -18,7 +18,8 @@ import { withOrgPrincipal } from './lib';
 import { DINER_BANNER_EDIT, DINER_REVIEW_LINK_EDIT, DINER_STORE_SWITCH_EDIT, LOBBY_SETTINGS_EDIT } from './typed-forms';
 
 const PAGE = '/settings/customer-app';
-const LOBBY_KEYS = ['enabled', 'paused', 'maxLiveEntries', 'birthdayEnabled', 'claimsEnabled'] as const;
+const LOBBY_KEYS = ['enabled', 'paused', 'maxLiveEntries', 'birthdayEnabled', 'claimsEnabled', 'checkinsPerIpHour', 'entryTtlHours', 'partyMax'] as const;
+const LOBBY_NUMBER_KEYS: readonly string[] = ['maxLiveEntries', 'checkinsPerIpHour', 'entryTtlHours', 'partyMax'];
 
 function str(fd: FormData, key: string): string {
   const v = fd.get(key);
@@ -62,8 +63,11 @@ export async function setLobbySettingsAction(fd: FormData): Promise<void> {
         maxLiveEntries: str(fd, 'maxLiveEntries'),
         birthdayEnabled: str(fd, 'birthdayEnabled') === 'on',
         claimsEnabled: str(fd, 'claimsEnabled') === 'on',
+        checkinsPerIpHour: str(fd, 'checkinsPerIpHour'),
+        entryTtlHours: str(fd, 'entryTtlHours'),
+        partyMax: str(fd, 'partyMax'),
         // What the page showed when it loaded: the domain writes only what differs, so a stale switch cannot undo a POS Pause/Resume.
-        original: Object.fromEntries(LOBBY_KEYS.flatMap((k) => (fd.has(`orig_${k}`) ? [[k, k === 'maxLiveEntries' ? str(fd, `orig_${k}`) : str(fd, `orig_${k}`) === 'true']] : []))),
+        original: Object.fromEntries(LOBBY_KEYS.flatMap((k) => (fd.has(`orig_${k}`) ? [[k, LOBBY_NUMBER_KEYS.includes(k) ? str(fd, `orig_${k}`) : str(fd, `orig_${k}`) === 'true']] : []))),
       }),
     );
   } catch (err) {

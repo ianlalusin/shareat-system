@@ -10,6 +10,8 @@ export interface LobbyStoreView {
   storeCode: string;
   storeName: string;
   accepting: boolean;
+  /** T-741 S2: the largest party this store takes (`lobby_stores.party_max`); the check-in stepper and its check stop here. */
+  partyMax: number;
 }
 
 export interface LobbyData {

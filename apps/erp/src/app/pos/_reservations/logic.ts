@@ -6,7 +6,7 @@
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { fromCentavos, money, toCentavos } from '@shareat/core/money';
 import { checkAll, POS_PAYMENT_REFERENCE_RULES, POS_RESERVATION_RULES } from '@shareat/domain/field-rules';
-import { PARTY_SIZE_MAX, PARTY_SIZE_MAX_SENTENCE } from '@shareat/domain/pos/rules-leaf';
+import { PARTY_SIZE_CEILING, partySizeMaxSentence } from '@shareat/domain/pos/rules-leaf';
 import type { NewPosEvent } from '@/lib/pos-device';
 import { receiptHeaderOf, type DepositSlipView } from '@/lib/pos-print';
 
@@ -34,8 +34,8 @@ export interface DepositTender {
 export const DEPOSIT_MAX_CENTAVOS = 100_000_000n;
 export const SENTENCES = {
   name: 'Enter the customer name (up to 60 characters).',
-  party: `The party size must be a whole number from 1 to ${PARTY_SIZE_MAX}.`,
-  partyMax: PARTY_SIZE_MAX_SENTENCE,
+  party: (max: number = PARTY_SIZE_CEILING) => `The party size must be a whole number from 1 to ${max}.`,
+  partyMax: partySizeMaxSentence,
   time: 'Pick the date and time of the reservation.',
   amount: 'The deposit must be more than zero.',
   amountMax: 'A single deposit can be at most 1,000,000 pesos.',
@@ -56,11 +56,12 @@ export function sortReservations(rows: readonly ReservationRow[]): ReservationRo
   return [...rows].sort((a, b) => Number(needsSettling(b)) - Number(needsSettling(a)) || Date.parse(a.reservedFor) - Date.parse(b.reservedFor) || a.id.localeCompare(b.id));
 }
 
-export function checkReservation(i: { name: string; phone: string; partySize: number; reservedFor: string; note: string }): string | null {
+/** `partySizeMax` is the rule pos.party_size_max from the snapshot (the 200 ceiling when the snapshot has none). */
+export function checkReservation(i: { name: string; phone: string; partySize: number; reservedFor: string; note: string }, partySizeMax: number = PARTY_SIZE_CEILING): string | null {
   const c = checkAll(POS_RESERVATION_RULES, { customerName: i.name, phone: i.phone, note: i.note });
   if (!c.ok) return c.requirement;
-  if (Number.isInteger(i.partySize) && i.partySize > PARTY_SIZE_MAX) return SENTENCES.partyMax;
-  if (!Number.isInteger(i.partySize) || i.partySize < 1) return SENTENCES.party;
+  if (Number.isInteger(i.partySize) && i.partySize > partySizeMax) return SENTENCES.partyMax(partySizeMax);
+  if (!Number.isInteger(i.partySize) || i.partySize < 1) return SENTENCES.party(partySizeMax);
   if (Number.isNaN(Date.parse(i.reservedFor))) return SENTENCES.time;
   return null;
 }

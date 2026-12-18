@@ -22,7 +22,10 @@ describe('T-628 checks', () => {
     const at = NOW.toISOString();
     expect(checkReservation({ name: 'Santos', phone: '', partySize: 200, reservedFor: at, note: '' })).toBeNull();
     expect(checkReservation({ name: 'Santos', phone: '', partySize: 201, reservedFor: at, note: '' })).toBe('A reservation can hold at most 200 people. Split it into two bookings.');
-    expect(checkReservation({ name: 'Santos', phone: '', partySize: 500, reservedFor: at, note: '' })).toBe(SENTENCES.partyMax);
+    expect(checkReservation({ name: 'Santos', phone: '', partySize: 500, reservedFor: at, note: '' })).toBe(SENTENCES.partyMax(200));
+    // T-741 S2: the limit is the snapshot's rule, not 200
+    expect(checkReservation({ name: 'Santos', phone: '', partySize: 51, reservedFor: at, note: '' }, 50)).toBe('A reservation can hold at most 50 people. Split it into two bookings.');
+    expect(checkReservation({ name: 'Santos', phone: '', partySize: 50, reservedFor: at, note: '' }, 50)).toBeNull();
     // seating passes the party through untouched (the old Math.min(200) is gone)
     expect(seatTableEvent({ personId: 'p', now: NOW, sessionId: 's1', standId: 'st', heads: 201 }).payload).toMatchObject({ headsCashier: 201 });
   });

@@ -4,6 +4,7 @@
  * keeps the hand-off link past the screen that shows it. `base` is '' on the web (same origin); the APK passes the server origin.
  */
 import type { LobbyData, LobbyStoreView } from './lobby-data';
+import { LOBBY_PARTY_CEILING } from '@shareat/core/lobby-limits';
 
 export type LobbyStatus = 'waiting' | 'called' | 'seated' | 'cancelled' | 'removed' | 'expired';
 
@@ -154,12 +155,13 @@ export function lobbyCancelClaim(storeCode: string, claimId: string, base = ''):
 /** T-455 S4: the store's public line status. A closed store answers 200 with accepting:false; that and any `error` both mean "not joinable". */
 function lobbyStore(storeCode: string, base = ''): Promise<LobbyResult<LobbyStoreView>> {
   return call(base, `/api/lobby/store?s=${encodeURIComponent(storeCode)}`, { method: 'GET' }, (b) => {
-    const s = (b.store ?? {}) as { storeName?: unknown; accepting?: unknown };
+    const s = (b.store ?? {}) as { storeName?: unknown; accepting?: unknown; partyMax?: unknown };
     const open = s.accepting === true && typeof b.error !== 'string';
     return {
       storeCode,
       storeName: typeof s.storeName === 'string' ? s.storeName : '',
       accepting: open,
+      partyMax: typeof s.partyMax === 'number' && Number.isInteger(s.partyMax) && s.partyMax >= 1 ? Math.min(s.partyMax, LOBBY_PARTY_CEILING) : LOBBY_PARTY_CEILING,
     };
   });
 }

@@ -37,7 +37,7 @@ import { gateLineAction, type LineApprovalInput } from './line-approval';
 import { postSaleApprover } from './tender-correction';
 import { isSoldOut, soldOutSentence, soldOutToday } from './sold-out';
 import { freeVouchersForLines } from '../vouchers/free';
-import { PARTY_SIZE_MAX } from './rules-leaf';
+import { readPartySizeMax } from '../business-rules/pos-rules';
 
 type SessionRow = posV2Repo.TableSessionRow;
 
@@ -56,7 +56,8 @@ export interface LineInput {
 export const LINE_QTY_MAX = 999;
 export const LINES_PER_ORDER_MAX = 100;
 const EXTRA_HEADS = 'extra-heads';
-const HEADS_MAX = PARTY_SIZE_MAX; // one copy of 200 (rules-leaf.ts)
+/** T-741 S2: the most guests one table can hold is the business rule `pos.party_size_max` (default 200, the ceiling of every heads CHECK), read for today's business date. */
+const headsMax = (tx: Tx, orgId: string): Promise<number> => readPartySizeMax(tx, orgId, toBusinessDate(new Date()));
 /** T-672 S3: a refill request queued on a tablet before a side became a meat is still honoured for this long (the item's kind is not versioned by time, so we cannot ask what it was when the tablet queued it). */
 const KIND_FLIP_GRACE_SECONDS = 10 * 60;
 
@@ -323,7 +324,7 @@ export async function openStand(tx: Tx, actor: Actor, input: OpenStandInput): Pr
   const sessionId = uuidInput(input.sessionId, 'The table id');
   if (input.mode !== 'dine_in' && input.mode !== 'take_out') throw refuse('pos: bad mode', 'Choose dine-in or take-out.');
   const at = deviceTime(input.openedAtDevice, 'The opening time');
-  const heads = wholeNumber(input.headsCashier, { what: 'The number of guests', min: input.mode === 'dine_in' ? 1 : 0, max: HEADS_MAX });
+  const heads = wholeNumber(input.headsCashier, { what: 'The number of guests', min: input.mode === 'dine_in' ? 1 : 0, max: await headsMax(tx, actor.orgId) });
   if (input.mode === 'take_out' && input.standId) throw refuse('pos: take-out with a stand', 'A take-out order has no stand.');
   if (input.mode === 'dine_in' && !input.standId) throw refuse('pos: dine-in without a stand', 'Choose the stand for this table.');
   const standId = input.mode === 'dine_in' ? uuidInput(input.standId, 'The stand') : null;
@@ -519,7 +520,7 @@ async function changeHeads(
 export async function confirmHeads(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; sessionId: string; headsServer: number }): Promise<{ wrote: boolean }> {
   await authorize(tx, actor, 'confirm_pos_heads', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
-  const headsServer = wholeNumber(input.headsServer, { what: 'The number of guests', min: 1, max: HEADS_MAX });
+  const headsServer = wholeNumber(input.headsServer, { what: 'The number of guests', min: 1, max: await headsMax(tx, actor.orgId) });
   // T-681 S2 (v1's `guestCountVerifyLocked`): the server's FIRST count is direct; after that it is locked, so a server cannot keep raising the bill. The same number again is a safe replay (a lost answer, sent twice).
   const sessionId = uuidInput(input.sessionId, 'The table id');
   const session = await posV2Repo.lockSession(tx, actor.orgId, input.storeId, sessionId);
@@ -542,7 +543,7 @@ export async function confirmHeads(tx: Tx, actor: Actor, input: { storeId: strin
 export async function correctHeads(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; sessionId: string; heads: number; reason: string }): Promise<{ wrote: boolean }> {
   await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
-  const heads = wholeNumber(input.heads, { what: 'The number of guests', min: 1, max: HEADS_MAX });
+  const heads = wholeNumber(input.heads, { what: 'The number of guests', min: 1, max: await headsMax(tx, actor.orgId) });
   const { reason } = assertFieldRules(POS_HEADS_CORRECTION_RULES, { reason: input.reason });
   const session = await lockOpenSession(tx, actor.orgId, input.storeId, uuidInput(input.sessionId, 'The table id'));
   if (session.headsServer === null) throw refuse('correctHeads: not counted yet', 'No server has counted this table yet. Use the manager unlock, or wait for the count.');
@@ -577,7 +578,7 @@ export async function setHeadsCashier(tx: Tx, actor: Actor, input: { storeId: st
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, false);
   const sessionId = uuidInput(input.sessionId, 'The table id');
   const mode = (await posV2Repo.getTableSession(tx, actor.orgId, input.storeId, sessionId))?.mode;
-  const headsCashier = wholeNumber(input.headsCashier, { what: 'The number of guests', min: mode === 'take_out' ? 0 : 1, max: HEADS_MAX });
+  const headsCashier = wholeNumber(input.headsCashier, { what: 'The number of guests', min: mode === 'take_out' ? 0 : 1, max: await headsMax(tx, actor.orgId) });
   return changeHeads(tx, actor, input, pairingId, { headsCashier });
 }
 

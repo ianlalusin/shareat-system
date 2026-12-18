@@ -141,6 +141,16 @@ export const RULE_REGISTRY = {
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'pos',
   },
+  'pos.party_size_max': {
+    label: 'Most people one reservation or table can hold',
+    help: 'A bigger party is refused, never cut down. Split it into two bookings.',
+    unit: 'count',
+    default: '200',
+    min: '1',
+    max: '200', // the ceiling of every heads / diner_no CHECK
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'pos',
+  },
   'pos.refill_side_max': {
     label: 'Most of one side a single refill request can ask for',
     help: 'A refill of a side (rice, cheese) can ask for several at once; this is the most of one side in one request. A meat refill is always one per request and ignores this.',

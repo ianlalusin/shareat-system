@@ -1,6 +1,6 @@
 import type { LobbyBirthday, LobbyClaim, LobbyCheckInInput, LobbyMyEntry, LobbyResult } from '@/data/http-lobby-data';
 import type { LobbyStoreView } from '@/data/lobby-data';
-import { LOBBY_NAME_MAX, LOBBY_NOTE_MAX, LOBBY_PARTY_MAX, LOBBY_PARTY_MIN } from '@shareat/core/lobby-limits';
+import { LOBBY_NAME_MAX, LOBBY_NOTE_MAX, LOBBY_PARTY_CEILING, LOBBY_PARTY_MIN } from '@shareat/core/lobby-limits';
 
 /**
  * T-455 S4 - the PURE rules behind the lobby screens (docs/tasks/455-customer-lobby.md 3.1). The screens are thin shells over these functions.
@@ -8,7 +8,7 @@ import { LOBBY_NAME_MAX, LOBBY_NOTE_MAX, LOBBY_PARTY_MAX, LOBBY_PARTY_MIN } from
  */
 
 // One source: the domain lobby limits leaf (db-free, safe in the browser). Re-exported so the screens keep importing from here.
-export { LOBBY_NAME_MAX, LOBBY_PARTY_MIN, LOBBY_PARTY_MAX, LOBBY_NOTE_MAX };
+export { LOBBY_NAME_MAX, LOBBY_PARTY_MIN, LOBBY_PARTY_CEILING, LOBBY_NOTE_MAX };
 export const COUNTER_NOTICE = 'Please check in at the counter';
 export const CALLED_NOTICE = 'Please come to the counter';
 
@@ -40,15 +40,16 @@ export type CheckInErrors = Partial<Record<'displayName' | 'partySize' | 'note',
 
 export type CheckInValidation = { ok: true; value: LobbyCheckInInput } | { ok: false; errors: CheckInErrors };
 
-export function validateCheckIn(storeCode: string, form: CheckInForm, attempt: CheckInAttempt): CheckInValidation {
+/** `partyMax` is the store's own largest party (`/api/lobby/store`); the database ceiling when the store view has not loaded. */
+export function validateCheckIn(storeCode: string, form: CheckInForm, attempt: CheckInAttempt, partyMax: number = LOBBY_PARTY_CEILING): CheckInValidation {
   const errors: CheckInErrors = {};
 
   const displayName = (form.displayName ?? '').trim();
   if (displayName.length < 1 || displayName.length > LOBBY_NAME_MAX) errors.displayName = `Enter a name to call, up to ${LOBBY_NAME_MAX} characters.`;
 
   const partySize = form.partySize;
-  if (!Number.isInteger(partySize) || partySize < LOBBY_PARTY_MIN || partySize > LOBBY_PARTY_MAX) {
-    errors.partySize = `Party size must be from ${LOBBY_PARTY_MIN} to ${LOBBY_PARTY_MAX}.`;
+  if (!Number.isInteger(partySize) || partySize < LOBBY_PARTY_MIN || partySize > partyMax) {
+    errors.partySize = `Party size must be from ${LOBBY_PARTY_MIN} to ${partyMax}.`;
   }
 
   const note = (form.note ?? '').trim();
