@@ -31,7 +31,7 @@ const PRIMARY = 'min-h-12 min-w-12 inline-flex items-center justify-center gap-2
 const REASON_MIN = 3;
 const REASON_MAX = 200;
 
-type Asking = { item: WaitingApproval; decision: 'approve' | 'decline' } | null;
+type Asking = { entry: WaitingApproval; decision: 'approve' | 'decline' } | null;
 
 export function WaitingApprovals({ storeId, items, decide }: { storeId: string; items: readonly WaitingApproval[]; decide?: DecideApproval }) {
   const router = useRouter();
@@ -50,7 +50,7 @@ export function WaitingApprovals({ storeId, items, decide }: { storeId: string; 
     setBusy(true);
     setProblem(null);
     try {
-      const answer = await (decide ?? decideApprovalFixAction)({ storeId, id: asking.item.id, decision: asking.decision, reason: reason.trim() });
+      const answer = await (decide ?? decideApprovalFixAction)({ storeId, id: asking.entry.id, decision: asking.decision, reason: reason.trim() });
       if (answer.ok) {
         close();
         router.refresh();
@@ -82,19 +82,19 @@ export function WaitingApprovals({ storeId, items, decide }: { storeId: string; 
             </tr>
           </thead>
           <tbody>
-            {items.map((i) => (
-              <tr key={i.id}>
-                <Td>{KIND_WORDS[i.kind]}</Td>
-                <Td className="font-mono">{i.subject}</Td>
-                <Td className="text-right tabular-nums">{peso(i.amount)}</Td>
-                <Td>{i.reason}</Td>
-                <Td>{i.askedAt}</Td>
+            {items.map((row) => (
+              <tr key={row.id}>
+                <Td>{KIND_WORDS[row.kind]}</Td>
+                <Td className="font-mono">{row.subject}</Td>
+                <Td className="text-right tabular-nums">{peso(row.amount)}</Td>
+                <Td>{row.reason}</Td>
+                <Td>{row.askedAt}</Td>
                 <Td>
                   <span className="flex flex-wrap gap-2">
-                    <button type="button" data-erp-size="free" className={PRIMARY} onClick={() => setAsking({ item: i, decision: 'approve' })}>
+                    <button type="button" data-erp-size="free" className={PRIMARY} onClick={() => setAsking({ entry: row, decision: 'approve' })}>
                       Approve
                     </button>
-                    <button type="button" data-erp-size="free" className={SECONDARY} onClick={() => setAsking({ item: i, decision: 'decline' })}>
+                    <button type="button" data-erp-size="free" className={SECONDARY} onClick={() => setAsking({ entry: row, decision: 'decline' })}>
                       Decline
                     </button>
                   </span>
@@ -108,7 +108,7 @@ export function WaitingApprovals({ storeId, items, decide }: { storeId: string; 
         open={asking !== null}
         onClose={close}
         title={declining ? 'Decline this request' : 'Approve this request'}
-        description={asking ? `${KIND_WORDS[asking.item.kind]} of ${peso(asking.item.amount)} for ${asking.item.subject}. ${declining ? 'The cashier sees your reason.' : 'The cashier can then pay it out at the till.'}` : ''}
+        description={asking ? `${KIND_WORDS[asking.entry.kind]} of ${peso(asking.entry.amount)} for ${asking.entry.subject}. ${declining ? 'The cashier sees your reason.' : 'The cashier can then pay it out at the till.'}` : ''}
         size="sm"
       >
         <div className="space-y-4 p-4">
