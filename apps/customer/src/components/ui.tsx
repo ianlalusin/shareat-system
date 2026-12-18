@@ -46,7 +46,7 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 
 export function Stars({ value, onChange, disabled, big = false }: { value: number; onChange: (n: number) => void; disabled?: boolean; big?: boolean }) {
   return (
-    <div className="flex justify-center gap-1" role="radiogroup" aria-label="Rating">
+    <div className="flex justify-center gap-2" role="radiogroup" aria-label="Rating">
       {[1, 2, 3, 4, 5].map((n) => (
         <button
           key={n}

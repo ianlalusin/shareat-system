@@ -145,7 +145,7 @@ export function CartView({ panel = false }: { panel?: boolean }) {
                       <p className="font-semibold leading-tight">{item?.name ?? 'Item'}</p>
                       {note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
                     </div>
-                    <div className="flex flex-col items-end gap-1">
+                    <div className="flex flex-col items-end gap-2">
                       <span className="text-sm font-semibold tabular-nums">{item ? (unit === null ? 'Included' : peso(unit)) : ''}</span>
                       <Stepper value={line.qty} label={item?.name ?? 'item'} moreDisabled={oneOnly && line.qty >= 1} onLess={() => setCartQty(line.itemId, line.qty - 1, line)} onMore={() => addToCart(line.itemId, line)} />
                     </div>
@@ -156,13 +156,13 @@ export function CartView({ panel = false }: { panel?: boolean }) {
 
             <dl className="mt-4 text-base">
               {summary.addOns > 0 ? (
-                <div className="flex justify-between py-1">
+                <div className="flex justify-between py-2">
                   <dt>Add-ons</dt>
                   <dd className="tabular-nums">{peso(summary.total)}</dd>
                 </div>
               ) : null}
               {summary.refills > 0 ? (
-                <div className="flex justify-between py-1">
+                <div className="flex justify-between py-2">
                   <dt>Refills</dt>
                   <dd>Included</dd>
                 </div>
