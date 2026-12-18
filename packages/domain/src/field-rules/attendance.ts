@@ -4,9 +4,14 @@
  */
 import { defineFieldRules } from './check';
 
+/** T-743 (Ian, 18 Dec 2026): overtime is paid only when a manager files it by hand with a written reason. */
+export const OVERTIME_REASON_SENTENCE = 'Write why this overtime is paid, for example the errand or task.';
+
 /** The minute boxes the server already bounds to a whole number of 0 to 99999 (`parseMinutes`). */
 export const ATTENDANCE_OVERTIME_RULES = defineFieldRules('attendance.approveOvertime', {
   approvedOtMinutes: { label: 'The minutes to pay', kind: 'number', integer: true, min: 0, max: 99999 },
+  /** T-743: asked only when the minutes are above 0 (the domain), always on the form. */
+  reason: { label: 'The reason', kind: 'text', plainText: true, min: 5, max: 200, requires: OVERTIME_REASON_SENTENCE },
 });
 export const ATTENDANCE_START_ANCHOR_RULES = defineFieldRules('attendance.setStartAnchor', {
   chosenAnchorMinute: { label: 'The paid-from minute', kind: 'number', integer: true, min: 0, max: 99999 },

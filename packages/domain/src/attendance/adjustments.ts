@@ -15,10 +15,10 @@ import {
   type Tx,
 } from '@shareat/db';
 import type { AdjustmentKind, WorkedAs } from '@shareat/db/schema';
-import { refuse } from '../shared/refusal';
+import { RefusalError, refuse } from '../shared/refusal';
 import { parseWholeNumberInput } from '../shared/whole-number-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
-import { ATTENDANCE_EARLY_OUT_RULES, ATTENDANCE_OVERTIME_RULES, ATTENDANCE_START_ANCHOR_RULES } from '../field-rules/attendance';
+import { ATTENDANCE_EARLY_OUT_RULES, ATTENDANCE_OVERTIME_RULES, ATTENDANCE_START_ANCHOR_RULES, OVERTIME_REASON_SENTENCE } from '../field-rules/attendance';
 import { adjudicateDay } from './adjudicate';
 import { getConfigForShiftDay } from './config';
 import { type DayAdjustments, type DayPolicy } from './compute-day';
@@ -165,7 +165,17 @@ export async function recordAdjustment(
   // new sentence for a value `parseMinutes` already accepted. Whenever parseMinutes passed, these pass.
   if (parsed.chosenAnchorMinute !== undefined) assertFieldRules(ATTENDANCE_START_ANCHOR_RULES, { chosenAnchorMinute: String(parsed.chosenAnchorMinute) });
   if (parsed.effectiveOutMinute !== undefined) assertFieldRules(ATTENDANCE_EARLY_OUT_RULES, { effectiveOutMinute: String(parsed.effectiveOutMinute) });
-  if (parsed.approvedOtMinutes !== undefined) assertFieldRules(ATTENDANCE_OVERTIME_RULES, { approvedOtMinutes: String(parsed.approvedOtMinutes) });
+  // T-743 (Ian, 18 Dec 2026): overtime pays only when a manager files it by hand with a written reason. "None paid" (0) needs none,
+  // and the minutes of a 0 already passed `parseMinutes`, so the set is asserted whole only when something is paid.
+  let storedReason: string | null = input.reason ?? null;
+  if (input.kind === 'overtime_approved' && parsed.approvedOtMinutes !== undefined && parsed.approvedOtMinutes > 0) {
+    try {
+      storedReason = assertFieldRules(ATTENDANCE_OVERTIME_RULES, { approvedOtMinutes: String(parsed.approvedOtMinutes), reason: input.reason ?? '' }).reason ?? null;
+    } catch (e) {
+      if (e instanceof RefusalError && e.field === 'reason') throw refuse('recordAdjustment: overtime above 0 needs a written reason of 5 to 200 characters', OVERTIME_REASON_SENTENCE, 'reason');
+      throw e;
+    }
+  }
 
   // ⛔ Self-adjudication. Bible §7 rule 6: *"no one approves, pays, adjusts, or scores their own
   // record. Admins may be exempted, explicitly and auditably."* The exemption is explicit here and
@@ -275,7 +285,7 @@ export async function recordAdjustment(
     approvedOtMinutes: parsed.approvedOtMinutes ?? null,
     workedAs: input.kind === 'worked_as' ? (input.workedAs as WorkedAs) : null,
     shortDecision: input.kind === 'short_decision' ? (input.shortDecision as 'deduct' | 'approved') : null,
-    reason: input.reason ?? null,
+    reason: storedReason,
     decidedBySessionId: input.sessionId,
     decidedByPersonId: actor.personId,
   });

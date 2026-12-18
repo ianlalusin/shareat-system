@@ -39,7 +39,6 @@ enhancePhoneTables
 expectedAccumulated
 faceStatus
 findCurrentDocument
-findLiveOfKind
 findPostedSettlementForChannelDay
 flushSecurityEvents
 formatConversionSummary

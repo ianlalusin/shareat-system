@@ -191,7 +191,7 @@ describe('T-195 — the queue says WHY each day is waiting', () => {
         employmentId: f.employment.id,
         shiftDay: DAY,
         kind: 'overtime_approved',
-        approvedOtMinutes: day.pendingOtMinutes,
+        approvedOtMinutes: day.pendingOtMinutes, reason: 'Errand for the store',
         sessionId: f.sessionId,
       }),
     );
@@ -235,7 +235,7 @@ describe('T-195 — the decision surface', () => {
     await asOrg(f.orgId, (tx) =>
       recordAdjustment(tx, f.admin, {
         employmentId: f.employment.id, shiftDay: DAY, kind: 'overtime_approved',
-        approvedOtMinutes: 30, sessionId: f.sessionId,
+        approvedOtMinutes: 30, reason: 'Errand for the store', sessionId: f.sessionId,
       }),
     );
     detail = await asOrg(f.orgId, (tx) => attendanceDayDetail(tx, f.admin, day.id));
@@ -322,7 +322,7 @@ describe('⛔ DEF-113 closed — the decisions finally reach payroll', () => {
     await asOrg(f.orgId, (tx) =>
       recordAdjustment(tx, f.admin, {
         employmentId: f.employment.id, shiftDay: DAY, kind: 'overtime_approved',
-        approvedOtMinutes: worked, sessionId: f.sessionId,
+        approvedOtMinutes: worked, reason: 'Errand for the store', sessionId: f.sessionId,
       }),
     );
 
@@ -383,7 +383,7 @@ describe('⭐ T-197 — a short shift is a half day, and its remainder waits for
     await asOrg(f.orgId, (tx) =>
       recordAdjustment(tx, f.admin, {
         employmentId: f.employment.id, shiftDay: DAY,
-        kind: 'overtime_approved', approvedOtMinutes: 120, sessionId: f.sessionId,
+        kind: 'overtime_approved', approvedOtMinutes: 120, reason: 'Errand for the store', sessionId: f.sessionId,
       }),
     );
     expect(await queue(f)).toHaveLength(0);
@@ -578,5 +578,50 @@ describe('⛔ DEF-119 — a forgotten tap-out pays a half day, not nothing', () 
       adjudicateDay(tx, { employmentId: f.employment.id, shiftDay: DAY }));
     expect(day.computedMinutes).toBe(0);
     expect(day.isHalfDay).toBe(false);
+  });
+});
+
+// T-743 (Ian, 18 Dec 2026): overtime pays only when a manager files it by hand with a written reason.
+describe('T-743 — overtime_approved above 0 needs a written reason', () => {
+  const SENTENCE = 'Write why this overtime is paid, for example the errand or task.';
+  const file = (f: Fixture, minutes: number, reason?: string) =>
+    asOrg(f.orgId, (tx) =>
+      recordAdjustment(tx, f.admin, {
+        employmentId: f.employment.id, shiftDay: DAY, kind: 'overtime_approved',
+        approvedOtMinutes: minutes, ...(reason === undefined ? {} : { reason }), sessionId: f.sessionId,
+      }),
+    );
+  const live = async (f: Fixture) =>
+    sql<{ approved: number; reason: string | null }[]>`
+      select approved_ot_minutes as approved, reason from attendance_adjustments
+      where employment_id = ${f.employment.id} and kind = 'overtime_approved' and superseded_by_adjustment_id is null`;
+
+  it('refuses minutes above 0 with no reason, a blank one, a short one and a 201-character one — and writes nothing', async () => {
+    const f = await fixture('otr-refuse');
+    await dayFrom(f, at(14), at(1));
+    for (const bad of [undefined, '', '     ', '  abc  ', 'x'.repeat(201)]) {
+      await expect(file(f, 30, bad)).rejects.toMatchObject({ userMessage: SENTENCE });
+    }
+    expect(await live(f)).toHaveLength(0);
+  });
+
+  it('accepts 0 (none paid) with no reason', async () => {
+    const f = await fixture('otr-zero');
+    await dayFrom(f, at(14), at(1));
+    await file(f, 0);
+    expect((await live(f))[0]!.approved).toBe(0);
+  });
+
+  it('stores the reason trimmed, and a second filing supersedes the first', async () => {
+    const f = await fixture('otr-store');
+    const day = await dayFrom(f, at(14), at(1));
+    await file(f, 30, '   Bank errand for the owner  ');
+    expect((await live(f))[0]).toMatchObject({ approved: 30, reason: 'Bank errand for the owner' });
+    await file(f, 45, 'Closing stock count');
+    const rows = await live(f);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ approved: 45, reason: 'Closing stock count' });
+    const detail = await asOrg(f.orgId, (tx) => attendanceDayDetail(tx, f.admin, day.id));
+    expect(detail!.overtimeReason).toBe('Closing stock count');
   });
 });

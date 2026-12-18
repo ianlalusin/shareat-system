@@ -117,6 +117,7 @@ const ROWS: Record<string, Row> = {
       ['-5', 'The minutes to pay must be a whole number from 0 to 99999.'],
     ],
   },
+  'attendance.approveOvertime.reason': { ok: 'Bank errand for the owner', bad: [['  ', 'Write why this overtime is paid, for example the errand or task.'], ['abcd', 'Write why this overtime is paid, for example the errand or task.']], blank: 'Write why this overtime is paid, for example the errand or task.' }, // T-743
   'attendance.setStartAnchor.chosenAnchorMinute': {
     ok: '480',
     bad: [['abc', 'The paid-from minute must be a whole number from 0 to 99999.'], ['100000', 'The paid-from minute must be a whole number from 0 to 99999.']],

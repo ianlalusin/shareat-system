@@ -158,7 +158,7 @@ describe('D1 — recordAdjustment, shiftDay="not-a-date"', () => {
           shiftDay: 'not-a-date',
           sessionId: f.sessionId,
           kind: 'overtime_approved',
-          approvedOtMinutes: 30,
+          approvedOtMinutes: 30, reason: 'Errand for the store',
         } as Parameters<typeof recordAdjustment>[2]),
       ),
     ).rejects.toMatchObject({ userMessage: D1_SENTENCE('not-a-date') });
@@ -177,7 +177,7 @@ describe('D2 — recordAdjustment, shiftDay=""', () => {
           shiftDay: '',
           sessionId: f.sessionId,
           kind: 'overtime_approved',
-          approvedOtMinutes: 30,
+          approvedOtMinutes: 30, reason: 'Errand for the store',
         } as Parameters<typeof recordAdjustment>[2]),
       ),
     ).rejects.toMatchObject({ userMessage: D2_SENTENCE });
@@ -196,7 +196,7 @@ describe('D3 — recordAdjustment, shiftDay="2026-02-30" (calendar-impossible)',
           shiftDay: '2026-02-30',
           sessionId: f.sessionId,
           kind: 'overtime_approved',
-          approvedOtMinutes: 30,
+          approvedOtMinutes: 30, reason: 'Errand for the store',
         } as Parameters<typeof recordAdjustment>[2]),
       ),
     ).rejects.toMatchObject({ userMessage: D1_SENTENCE('2026-02-30') });
@@ -215,7 +215,7 @@ describe('D4 — recordAdjustment, shiftDay="2026-13-01"', () => {
           shiftDay: '2026-13-01',
           sessionId: f.sessionId,
           kind: 'overtime_approved',
-          approvedOtMinutes: 30,
+          approvedOtMinutes: 30, reason: 'Errand for the store',
         } as Parameters<typeof recordAdjustment>[2]),
       ),
     ).rejects.toMatchObject({ userMessage: D1_SENTENCE('2026-13-01') });
@@ -250,7 +250,7 @@ describe('D6 (green, guard) — recordAdjustment, shiftDay=toShiftDay(new Date()
         shiftDay: f.shiftDay,
         sessionId: f.sessionId,
         kind: 'overtime_approved',
-        approvedOtMinutes: 30,
+        approvedOtMinutes: 30, reason: 'Errand for the store',
       }),
     );
     expect(adjustment.shiftDay).toBe(f.shiftDay);
@@ -266,7 +266,7 @@ describe('D7 — recordAdjustment, shiftDay="2026-09-28" (plain unbranded string
         shiftDay: '2026-09-28',
         sessionId: f.sessionId,
         kind: 'overtime_approved',
-        approvedOtMinutes: 30,
+        approvedOtMinutes: 30, reason: 'Errand for the store',
       } as Parameters<typeof recordAdjustment>[2]),
     );
     expect(adjustment.shiftDay).toBe('2026-09-28');
@@ -282,7 +282,7 @@ describe('D8 — recordAdjustment, shiftDay=" 2026-09-28 " (padded)', () => {
         shiftDay: ' 2026-09-28 ',
         sessionId: f.sessionId,
         kind: 'overtime_approved',
-        approvedOtMinutes: 30,
+        approvedOtMinutes: 30, reason: 'Errand for the store',
       } as Parameters<typeof recordAdjustment>[2]),
     );
     expect(adjustment.shiftDay).toBe('2026-09-28');
@@ -310,7 +310,7 @@ describe('D9 (green, guard; ordering) — a STAFF non-holder, shiftDay="not-a-da
           shiftDay,
           sessionId: staffSessionId,
           kind: 'overtime_approved',
-          approvedOtMinutes: 30,
+          approvedOtMinutes: 30, reason: 'Errand for the store',
         } as Parameters<typeof recordAdjustment>[2]),
       );
 
@@ -377,7 +377,7 @@ describe('D12 (green, positive control; Amendment A1) — recordAdjustment, shif
         shiftDay: '2024-02-29',
         sessionId: f.sessionId,
         kind: 'overtime_approved',
-        approvedOtMinutes: 30,
+        approvedOtMinutes: 30, reason: 'Errand for the store',
       } as Parameters<typeof recordAdjustment>[2]),
     );
     expect(adjustment.shiftDay).toBe('2024-02-29');
@@ -395,7 +395,7 @@ describe('D13 (Amendment A1) — recordAdjustment, shiftDay="2026-02-29" (2026 i
           shiftDay: '2026-02-29',
           sessionId: f.sessionId,
           kind: 'overtime_approved',
-          approvedOtMinutes: 30,
+          approvedOtMinutes: 30, reason: 'Errand for the store',
         } as Parameters<typeof recordAdjustment>[2]),
       ),
     ).rejects.toMatchObject({ userMessage: D1_SENTENCE('2026-02-29') });

@@ -19,7 +19,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Banner, Button, ConfirmDestructive, Field, FlashBanner, Input, Select, statusLabel } from '@/components/ui';
+import { Banner, Button, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, Select, statusLabel } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { ATTENDANCE_EARLY_OUT_RULES, ATTENDANCE_OVERTIME_RULES, ATTENDANCE_START_ANCHOR_RULES, ATTENDANCE_DAY_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -114,7 +114,7 @@ export default async function AttendanceDayPage({
         <div className="space-y-4">
           <h2 className="text-lg font-semibold">Decisions</h2>
           <ShortDay day={day} locked={locked} />
-          <Overtime day={day} locked={locked} />
+          <Overtime day={day} locked={locked} overtimeReason={detail.overtimeReason} />
           <EarlyOut day={day} locked={locked} />
           <StartAnchor day={day} locked={locked} />
           <HalfDay day={day} locked={locked} />
@@ -228,11 +228,10 @@ function Ident({ day }: { day: Day }) {
 /**
  * ⭐ The DEF-109 gate, with a face on it.
  *
- * ⚠️ The box is pre-filled with what was WORKED, not with zero — approving what actually happened
- * is the common case and should take one tap. A manager who wants to approve less types less; a
- * manager who wants to approve nothing types 0, and that is a decision the system records.
+ * ⚠️ T-743 (Ian, 18 Dec 2026): the box is NOT pre-filled. Overtime the clock computes never pays; a manager files it by
+ * hand with a written reason. Typing 0 is still a decision the system records.
  */
-function Overtime({ day, locked }: { day: Day; locked: boolean }) {
+function Overtime({ day, locked, overtimeReason }: { day: Day; locked: boolean; overtimeReason: string | null }) {
   if (day.pendingOtMinutes === 0) return null;
   return (
     <CheckedForm rules={ATTENDANCE_OVERTIME_RULES} action={approveOvertimeAction} className={`${CARD} space-y-2`}>
@@ -246,14 +245,21 @@ function Overtime({ day, locked }: { day: Day; locked: boolean }) {
         )}
       </h3>
       <p className="text-xs text-neutral-500">
-        {day.computedMinutes <= 0
-          ? 'This day credits no basic pay at all — the whole stint is here. The pay run HOLDS it until you decide.'
-          : 'Pending overtime pays nothing until decided. Approving 0 is a decision; leaving it undecided is not.'}
+        Clock shows {day.pendingOtMinutes} min past the shift. Not paid unless you file it here.
+        {day.computedMinutes <= 0 ? ' This day credits no basic pay at all — the pay run HOLDS it until you decide.' : ''}
       </p>
-      <div className="flex flex-wrap items-end gap-2">
-        <Field label="Minutes to pay" rule={ATTENDANCE_OVERTIME_RULES.approvedOtMinutes} className="basis-40 flex-1">
-          <Input {...nativeAttrs(ATTENDANCE_OVERTIME_RULES.approvedOtMinutes)} defaultValue={day.approvedOtMinutes ?? day.pendingOtMinutes} className="w-full" />
+      {day.approvedOtMinutes !== null && overtimeReason && (
+        <p className="text-xs text-neutral-500">Reason filed: {overtimeReason}</p>
+      )}
+      <FormGrid>
+        <Field size="S" label="Minutes to pay" rule={ATTENDANCE_OVERTIME_RULES.approvedOtMinutes}>
+          <Input {...nativeAttrs(ATTENDANCE_OVERTIME_RULES.approvedOtMinutes)} defaultValue={day.approvedOtMinutes ?? undefined} placeholder="0 = none paid" className="w-full" />
         </Field>
+        <Field size="L" label="Reason" rule={ATTENDANCE_OVERTIME_RULES.reason}>
+          <Input {...nativeAttrs(ATTENDANCE_OVERTIME_RULES.reason)} placeholder="The errand or task" className="w-full" />
+        </Field>
+      </FormGrid>
+      <div className="flex justify-end">
         <SubmitButton variant="primary" disabled={locked}>
           Decide
         </SubmitButton>
