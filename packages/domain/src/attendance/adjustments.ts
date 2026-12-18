@@ -18,7 +18,7 @@ import type { AdjustmentKind, WorkedAs } from '@shareat/db/schema';
 import { RefusalError, refuse } from '../shared/refusal';
 import { parseWholeNumberInput } from '../shared/whole-number-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
-import { ATTENDANCE_EARLY_OUT_RULES, ATTENDANCE_OVERTIME_RULES, ATTENDANCE_START_ANCHOR_RULES, OVERTIME_REASON_SENTENCE } from '../field-rules/attendance';
+import { ATTENDANCE_EARLY_OUT_RULES, ATTENDANCE_OVERTIME_RULES, ATTENDANCE_START_ANCHOR_RULES, OVERTIME_REASON_SENTENCE, OVERTIME_MAX_MINUTES, OVERTIME_MAX_SENTENCE } from '../field-rules/attendance';
 import { adjudicateDay } from './adjudicate';
 import { getConfigForShiftDay } from './config';
 import { type DayAdjustments, type DayPolicy } from './compute-day';
@@ -165,15 +165,26 @@ export async function recordAdjustment(
   // new sentence for a value `parseMinutes` already accepted. Whenever parseMinutes passed, these pass.
   if (parsed.chosenAnchorMinute !== undefined) assertFieldRules(ATTENDANCE_START_ANCHOR_RULES, { chosenAnchorMinute: String(parsed.chosenAnchorMinute) });
   if (parsed.effectiveOutMinute !== undefined) assertFieldRules(ATTENDANCE_EARLY_OUT_RULES, { effectiveOutMinute: String(parsed.effectiveOutMinute) });
-  // T-743 (Ian, 18 Dec 2026): overtime pays only when a manager files it by hand with a written reason. "None paid" (0) needs none,
-  // and the minutes of a 0 already passed `parseMinutes`, so the set is asserted whole only when something is paid.
+  // T-743 (Ian, 18 Dec 2026): overtime pays only when a manager files it by hand with a written reason. "None paid" (0) needs none.
+  // T-744 (Ian, 19 Dec 2026): what is filed is paid in full — no cap at the clock's minutes — so the only bound is 0..720 (a format sanity bound).
   let storedReason: string | null = input.reason ?? null;
-  if (input.kind === 'overtime_approved' && parsed.approvedOtMinutes !== undefined && parsed.approvedOtMinutes > 0) {
-    try {
-      storedReason = assertFieldRules(ATTENDANCE_OVERTIME_RULES, { approvedOtMinutes: String(parsed.approvedOtMinutes), reason: input.reason ?? '' }).reason ?? null;
-    } catch (e) {
-      if (e instanceof RefusalError && e.field === 'reason') throw refuse('recordAdjustment: overtime above 0 needs a written reason of 5 to 200 characters', OVERTIME_REASON_SENTENCE, 'reason');
-      throw e;
+  if (input.kind === 'overtime_approved' && parsed.approvedOtMinutes !== undefined) {
+    if (parsed.approvedOtMinutes > OVERTIME_MAX_MINUTES) throw refuse('recordAdjustment: overtime above 720 minutes', OVERTIME_MAX_SENTENCE, 'approvedOtMinutes');
+    if (parsed.approvedOtMinutes > 0) {
+      const needsReason = () => refuse('recordAdjustment: overtime above 0 needs a written reason of 5 to 200 characters', OVERTIME_REASON_SENTENCE, 'reason');
+      let checked: string | null;
+      try {
+        checked = assertFieldRules(ATTENDANCE_OVERTIME_RULES, { approvedOtMinutes: String(parsed.approvedOtMinutes), reason: input.reason ?? '' }).reason ?? null;
+      } catch (e) {
+        if (e instanceof RefusalError && e.field === 'reason') throw needsReason();
+        throw e;
+      }
+      if (checked === null) throw needsReason();
+      storedReason = checked;
+    } else {
+      // N2: a 0 stores a reason only when a trimmed non-empty one was given (trimmed, capped at 200 like the >0 path).
+      const t = (input.reason ?? '').trim();
+      storedReason = t === '' ? null : t.slice(0, 200);
     }
   }
 

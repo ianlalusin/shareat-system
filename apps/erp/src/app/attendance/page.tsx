@@ -268,11 +268,11 @@ function RosterRow({ day }: { day: ReviewDayRow }) {
       </NumTd>
       <Td>{hoursFirstFacts(day).join(' · ') || '—'}</Td>
       <NumTd>
-        {day.pendingOtMinutes === 0
-          ? '—'
-          : day.approvedOtMinutes === null
-            ? `${asHours(day.pendingOtMinutes)} pending`
-            : `${asHours(day.approvedOtMinutes)} approved`}
+        {day.approvedOtMinutes !== null
+          ? `${asHours(day.approvedOtMinutes)} approved`
+          : day.pendingOtMinutes === 0
+            ? '—'
+            : `${asHours(day.pendingOtMinutes)} pending`}
       </NumTd>
       <Td>
         <Badge status={day.status} />

@@ -587,12 +587,12 @@ describe('⛔ DEF-109 — pending overtime is never paid unapproved', () => {
     expect(p.slips[0]!.otPay).toBe('75.00'); // 1h x 60 x 1.25
   });
 
-  it('⛔ approving MORE than was worked cannot inflate the pay', async () => {
+  it('⭐ T-744: overtime filed ABOVE the clock is paid in full (no cap at the clock — errands, off-site work)', async () => {
     const f = await withPendingOt('otinflate', 120);
     await approveOt(f, '2026-01-05', 600);
     const p = await asOrg(f.orgId, (tx) =>
       previewPayRun(tx, f.admin, { storeId: f.storeId, ...period }));
-    expect(p.slips[0]!.otPay).toBe('150.00'); // capped at the 120 minutes actually worked
+    expect(p.slips[0]!.otPay).toBe('750.00'); // 10h x 60 x 1.25 — the 600 filed, not the 120 the clock showed
   });
 
   it('⭐ approving ZERO is a real decision, and pays zero', async () => {
@@ -747,7 +747,7 @@ describe('T-660 - hours-first days reach payroll only as approved OT, and latene
     expect(after.slips[0]!.otPay).not.toBe('0.00');
   });
 
-  it('an approval can never pay more than the day recorded: approving 300 against 50 pending pays the 50', async () => {
+  it('T-744: no cap at the clock — approving 300 against 50 pending pays the 300', async () => {
     const f = await rated('t660cap');
     await addDay(f, '2026-01-05', { ot: 50 });
     await approveOt(f, '2026-01-05', 300);
@@ -757,7 +757,8 @@ describe('T-660 - hours-first days reach payroll only as approved OT, and latene
     await addDay(g, '2026-01-05', { ot: 50 });
     await approveOt(g, '2026-01-05', 50);
     const exact = await asOrg(g.orgId, (tx) => previewPayRun(tx, g.admin, { storeId: g.storeId, ...period }));
-    expect(capped.slips[0]!.otPay).toBe(exact.slips[0]!.otPay);
+    expect(capped.slips[0]!.otPay).not.toBe(exact.slips[0]!.otPay);
+    expect(Number(capped.slips[0]!.otPay)).toBeGreaterThan(Number(exact.slips[0]!.otPay));
   });
 
   it('a manager decision of zero on pending OT pays nothing', async () => {
@@ -841,5 +842,36 @@ describe('T-660 amendment (Ian, 30 Nov) - a short whole day is deducted at the m
     await addDay(f, '2026-01-05', { status: 'computed', computedMinutes: 10, short: 700, shortDecision: null });
     const p = await preview(f);
     expect(Number(p.slips[0]!.basicPay)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('T-744 — filed overtime is paid in full, never capped at the clock (Ian, 19 Dec 2026)', () => {
+  it('approved 120 against a clock of 30 pays 120 (2h x 60 x 1.25 = 150.00)', async () => {
+    const f = await fixture('t744a');
+    await asOrg(f.orgId, (tx) =>
+      setPayRate(tx, f.admin, { employmentId: f.employmentId, storeId: f.storeId, basis: 'daily', amount: '540.00', effectiveFrom: '2026-01-01' }));
+    await addDay(f, '2026-01-05', { ot: 30 });
+    await approveOt(f, '2026-01-05', 120);
+    const p = await asOrg(f.orgId, (tx) => previewPayRun(tx, f.admin, { storeId: f.storeId, ...period }));
+    expect(p.slips[0]!.otPay).toBe('150.00');
+  });
+
+  it('approved 60 against a clock of 0 pays 60 (1h x 60 x 1.25 = 75.00)', async () => {
+    const f = await fixture('t744b');
+    await asOrg(f.orgId, (tx) =>
+      setPayRate(tx, f.admin, { employmentId: f.employmentId, storeId: f.storeId, basis: 'daily', amount: '540.00', effectiveFrom: '2026-01-01' }));
+    await addDay(f, '2026-01-05', { ot: 0 });
+    await approveOt(f, '2026-01-05', 60);
+    const p = await asOrg(f.orgId, (tx) => previewPayRun(tx, f.admin, { storeId: f.storeId, ...period }));
+    expect(p.slips[0]!.otPay).toBe('75.00');
+  });
+
+  it('nobody decided (approved null) pays 0 even with a clock of 120', async () => {
+    const f = await fixture('t744c');
+    await asOrg(f.orgId, (tx) =>
+      setPayRate(tx, f.admin, { employmentId: f.employmentId, storeId: f.storeId, basis: 'daily', amount: '540.00', effectiveFrom: '2026-01-01' }));
+    await addDay(f, '2026-01-05', { ot: 120 });
+    const p = await asOrg(f.orgId, (tx) => previewPayRun(tx, f.admin, { storeId: f.storeId, ...period }));
+    expect(p.slips[0]!.otPay).toBe('0.00');
   });
 });
