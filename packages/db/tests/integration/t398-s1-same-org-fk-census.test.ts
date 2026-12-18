@@ -87,7 +87,8 @@ const ORG_LESS_PIN: readonly string[] = ['etl_quarantine', 'etl_reconciliation',
 // T-729 (0327): +vouchers.used_line_id (snapshot: no FK, it would cycle with table_session_lines.voucher_id and break the purge order). 47 -> 48.
 // T-723 (0330): +diner_order_requests.confirmed_line_ids (snapshot, a uuid[]). 48 -> 49.
 // T-734 (0335): +loyalty_ledger.session_id / receipt_id / replay_link_id, +loyalty_redemptions.session_id / receipt_id, +loyalty_session_links.session_id (snapshots: sessions and receipts are purged at cutover, loyalty is kept). 49 -> 55.
-const NO_FK_PIN = { count: 55, sha256: '594a84bb4f1a89342dfb420cd5431a8572d82f393a521aafafce32d3221aa5ef' } as const;
+// T-742: +pos_approval_requests.request_id (idempotency-key), .subject_id (polymorphic). 55 -> 57.
+const NO_FK_PIN = { count: 57, sha256: 'cb9d18c2bd8ae98a477a811e56e853b07b730c1cf4fa3a6aceb6f217d9f5c18c' } as const;
 // T-523 (0238): +pos_events.payload (snapshot). 10 -> 11.
 // T-584 (0259): +issued_document_versions.letterhead (snapshot). 11 -> 12.
 // T-511 S8b (0260): +settlement_uploads.prior_items (snapshot). 12 -> 13.
@@ -96,7 +97,8 @@ const NO_FK_PIN = { count: 55, sha256: '594a84bb4f1a89342dfb420cd5431a8572d82f39
 // T-725 (0322): +v1_replay_runs.counts (snapshot). 18 -> 19.
 // T-726 (0329): +v1_replay_links.v1_checks (snapshot). 19 -> 20.
 // T-723 (0330): +diner_order_requests.lines (snapshot). 20 -> 21.
-const JSONB_PIN = { count: 21, sha256: 'c2bc84d8d34c6cc87bf422943e035eb1c65af7b309897c218c3d8ea23510ae93' } as const;
+// T-742: +pos_approval_requests.summary (snapshot). 21 -> 22.
+const JSONB_PIN = { count: 22, sha256: '20f99a3f1cf7cc6f1669433a571db0aab6b2e28d62cbfaf70e0f02acce4b9f03' } as const;
 
 const openKeys = (l: readonly OpenFkEntry[]) => l.map((e) => e.fk);
 const noFkKeys = (l: readonly { column: string; kind: string }[]) => l.map((e) => `${e.column}|${e.kind}`);

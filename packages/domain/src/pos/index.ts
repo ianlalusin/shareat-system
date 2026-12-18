@@ -101,6 +101,8 @@ export type { RecordTenderCorrectionInput } from './tender-correction';
 export { checkWalletPayment, listWalletPaymentsToCheck, PAYMENT_CHECK_DAYS } from './payment-check';
 export type { WalletPaymentToCheck } from './payment-check';
 export { recordRefund } from './refund';
+export { requestPostSaleApproval, listPendingApprovals, decidePostSaleApproval, getApprovalStatus } from './approval-requests'; // T-742
+export type { PendingApproval, PostSaleApprovalKind, RequestPostSaleApprovalInput, RefundApprovalInput, DepositApprovalInput, DecidePostSaleApprovalInput } from './approval-requests';
 export { markSoldOut, clearSoldOut, clearSoldOutForRow, soldOutToday, listSoldOutToday, isSoldOut, soldOutSentence } from './sold-out'; // T-654 S2
 export type { SoldOutKey, SoldOutLine } from './sold-out';
 export type { RecordRefundInput, RecordRefundResult, RefundBlock, RefundSlipData } from './refund';

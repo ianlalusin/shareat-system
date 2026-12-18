@@ -33,7 +33,8 @@ export async function POST(req: Request): Promise<Response> {
     if (!action || !['void', 'refund', 'keep', 'close'].includes(action)) return fail(400, 'Say what to do with the deposit.');
     if (!reservationId) return fail(400, 'Pick the reservation.');
     if (body.pin !== undefined && body.pin !== null && typeof body.pin !== 'string') return fail(400, 'The PIN must be text.');
-    const pin = typeof body.pin === 'string' && body.pin !== '' ? { approval: { pin: body.pin } } : {};
+    // T-742: `remote: true` (and no PIN) = a manager approved this deposit refund / keep in the ERP; the domain finds the request by the event id and checks it against this very document.
+    const pin = typeof body.pin === 'string' && body.pin !== '' ? { approval: { pin: body.pin } } : body.remote === true ? { approval: { remote: true as const } } : {};
     const { actor } = session;
     const at = { storeId: pairing.storeId, pairingId: pairing.pairingId, reservationId };
     const out = await withOrgPrincipal(actor.orgId, async (tx) => {

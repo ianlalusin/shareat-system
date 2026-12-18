@@ -122,6 +122,8 @@ export const NO_FK_REFERENCES: readonly NoFkReference[] = [
   { column: 'pos_v1_store_links.pos_store_id', kind: 'external-key', reason: 'v1 POS store id string' },
   { column: 'pos_v1_store_links.v1_erp_store_id', kind: 'external-key', reason: 'external v1 ERP Firestore id (T-707), not a v2 row' },
   { column: 'salary_advances.request_id', kind: 'idempotency-key', reason: 'T-678: the once-per-render retry key of the form for one salary advance (unique per org); a minted uuid, not a row of ours' },
+  { column: 'pos_approval_requests.request_id', kind: 'idempotency-key', reason: 'T-742: the client idempotency key for one approval request (unique per org); a minted uuid, not a row reference' },
+  { column: 'pos_approval_requests.subject_id', kind: 'polymorphic', reason: 'T-742: the receipt or the reservation id, by kind; polymorphic so no single FK is possible' },
   { column: 'sessions.superseded_by_session_id', kind: 'snapshot', reason: 'T-676: the session whose cashier sign-in evicted this one, written in the same transaction; sessions has no org_id (derived scope via person), so a self-FK would be derived->derived and need an assert_same_org_via_parent trigger plus new census pins; the link is written once in the evicting transaction and only read for a notice line, so a dangling id just shows no line' },
   { column: 'sessions.device_id', kind: 'external-key', reason: 'device identifier string of a session' },
   { column: 'stock_layers.source_id', kind: 'polymorphic', reason: 'id of the source row named by the layer\'s source type' },
@@ -152,6 +154,7 @@ export interface JsonbReference {
 /** Every jsonb column, each declared as carrying no authoritative cross-row reference (A8). */
 export const JSONB_REFERENCES: readonly JsonbReference[] = [
   { column: 'diner_order_requests.lines', kind: 'snapshot', reason: 'T-723: the lines a diner asked for (menu item id, size, options, quantity) exactly as the phone sent them; staff Confirm re-checks and prices every line from the live menu, so none is trusted or read back as a reference' },
+  { column: 'pos_approval_requests.summary', kind: 'snapshot', reason: 'T-742: a display-only snapshot of what is being approved (amounts and kind words, no names); never read back as a reference' },
   { column: 'v1_replay_runs.counts', kind: 'snapshot', reason: 'T-725: what a replay or wipe run counted (seen, landed, refused, errors and the first few error sentences), for the run page; never read back as a reference' },
   { column: 'v1_replay_links.v1_checks', kind: 'snapshot', reason: 'T-726: the v1 values a replayed sales day holds for fields another v2 record owns (and the amounts of a refused day), saved for the match page to compare; never read back as a reference' },
   { column: 'daily_reviews.hits', kind: 'snapshot', reason: 'T-717: the stored daily-review lines as the rules produced them (store id, record link, who, text) for display; every read filters them again against the viewer’s own stores and record screens, and none is read back as a reference' },

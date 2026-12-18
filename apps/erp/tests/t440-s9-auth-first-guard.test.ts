@@ -40,6 +40,8 @@ const GATES = new Set(['authorize', 'authorizeOrgLevel', 'loadAndAuthorize', 'lo
 const EXEMPT: Record<string, string> = {
   'setup/actions.ts#createFirstRunAction':
     'no actor exists yet; the gate is the setup window plus the signed setup identity above it (spec S9, EXEMPT 1)',
+  'domain/pos/refund.ts#normaliseRefundInput':
+    'a pure input normaliser with two callers (recordRefund, prepareRefund in approval-requests.ts); each authorizes record_sale at the store before calling it (T-742)',
 };
 
 // ---------------------------------------------------------------------------------------------------------------------

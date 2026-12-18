@@ -156,6 +156,7 @@ export * from './menu';
 // T-508 S1 - kitchen stations and per-item kitchen routes (migration 0232).
 export * from './kitchen';
 // T-523 - POS v2: the per-store switch, stands, terminals, table sessions and lines, sales receipts, the Z, the event inbox (migration 0238).
+export * from './pos-approval-requests';
 export * from './pos-change-requests';
 export * from './pos-v2';
 
