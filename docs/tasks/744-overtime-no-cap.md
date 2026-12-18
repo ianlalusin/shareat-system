@@ -11,7 +11,7 @@ backfill. No migration. No new capability.
    `unapprovedOtMinutes` keeps `max(0, pending - approved)`: it is a "the clock showed more than was filed" count,
    shown on the pay-run preview, and no money reads it. The banner wording now says so.
 2. `packages/domain/src/attendance/adjustments.ts` + `field-rules/attendance.ts` — `overtime_approved` minutes are
-   0..720 (12 hours; a format sanity bound, not a business setting). Over it: "Overtime can be at most 12 hours in one day."
+   0..720 (12 hours; Ian 19 Dec: fixed, not a business setting). Over it: "Overtime can be at most 12 hours in one day."
    Audit NIT N2: with 0 minutes the reason is stored `null` unless a trimmed non-empty one was given (then trimmed, capped at 200).
    Audit NIT N3: the reason is required only when minutes > 0 — the rule marks it `optional` (a rule cannot see the other box) and the
    domain refuses a blank/short reason above 0 with the T-743 sentence.
@@ -26,3 +26,11 @@ backfill. No migration. No new capability.
   Two tests that asserted the cap were rewritten (names say T-744 / no cap).
 - `packages/domain/tests/integration/attendance-review.test.ts` — 721 refused with the sentence, 720 ok; 0 with "  " stores null; 0 with " x " stores "x";
   OT filed on a day whose clock shows none.
+
+## T-744b — no overtime filing on slicer days (Ian, 19 Dec 2026, ruling 1A)
+
+Slicers earn NO overtime. Payroll already never paid it on a slicer day (`regularDays = workedAs !== 'slicer'`); filing now matches:
+`recordAdjustment` refuses an `overtime_approved` above 0 on a day whose effective `workedAs` is `slicer` — "Slicer days do not earn overtime."
+(0 stays allowed so a stale filing can be cleared). The ERP day page shows that one line instead of the Overtime form.
+The 720-minute (12-hour) daily ceiling stays a fixed constant — **Ian 19 Dec: fixed, not a business setting.**
+Tests: `attendance-review.test.ts` (slicer day 60 refused, regular 60 ok, slicer 0 ok); ERP `attendance-day-overtime-slicer.test.tsx`.

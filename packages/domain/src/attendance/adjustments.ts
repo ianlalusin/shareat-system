@@ -18,7 +18,7 @@ import type { AdjustmentKind, WorkedAs } from '@shareat/db/schema';
 import { RefusalError, refuse } from '../shared/refusal';
 import { parseWholeNumberInput } from '../shared/whole-number-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
-import { ATTENDANCE_EARLY_OUT_RULES, ATTENDANCE_OVERTIME_RULES, ATTENDANCE_START_ANCHOR_RULES, OVERTIME_REASON_SENTENCE, OVERTIME_MAX_MINUTES, OVERTIME_MAX_SENTENCE } from '../field-rules/attendance';
+import { ATTENDANCE_EARLY_OUT_RULES, ATTENDANCE_OVERTIME_RULES, ATTENDANCE_START_ANCHOR_RULES, OVERTIME_REASON_SENTENCE, OVERTIME_MAX_MINUTES, OVERTIME_MAX_SENTENCE, SLICER_NO_OVERTIME_SENTENCE } from '../field-rules/attendance';
 import { adjudicateDay } from './adjudicate';
 import { getConfigForShiftDay } from './config';
 import { type DayAdjustments, type DayPolicy } from './compute-day';
@@ -216,6 +216,12 @@ export async function recordAdjustment(
       `Attendance day ${existingDay.id} is frozen by pay run ${existingDay.frozenByPayRunId}. ` +
         'Adjusting it would restate what was already paid — go through payroll instead.',
     );
+  }
+
+  // T-744b (Ian, 19 Dec 2026): slicers earn no overtime, so none can be filed on a slicer day (0 stays allowed to clear a stale filing).
+  // The day's effective workedAs is the one adjudicateDay stored (live worked_as decision, else the clock-in's).
+  if (input.kind === 'overtime_approved' && (parsed.approvedOtMinutes ?? 0) > 0 && existingDay?.workedAs === 'slicer') {
+    throw refuse('recordAdjustment: overtime on a slicer day', SLICER_NO_OVERTIME_SENTENCE, 'approvedOtMinutes');
   }
 
   if (input.kind === 'verify') {

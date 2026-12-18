@@ -448,3 +448,45 @@ describe('T-635 S2 who may confirm, and late confirmations', () => {
     expect(next.slips).toHaveLength(0);
   });
 });
+
+// T-744b (Ian, 19 Dec 2026): slicers earn no overtime — payroll never paid it on a slicer day, and now it cannot be filed either.
+describe('T-744b a slicer day cannot carry filed overtime', () => {
+  const file = (f: F, who: { employmentId: string }, sessionId: string, minutes: number) =>
+    asOrg(f.orgId, (tx) =>
+      recordAdjustment(tx, f.mgr, { employmentId: who.employmentId, shiftDay: DAY, kind: 'overtime_approved', approvedOtMinutes: minutes, ...(minutes > 0 ? { reason: 'Bank errand for the store' } : {}), sessionId }),
+    );
+  const liveOt = (employmentId: string) =>
+    sql`select id from attendance_adjustments where employment_id = ${employmentId} and shift_day = ${DAY} and kind = 'overtime_approved' and superseded_by_adjustment_id is null`;
+  const workDay = async (f: F, who: { cardId: string }, over: Record<string, unknown> = {}) => {
+    await ingest(f, [event(f, who, over)]);
+    await ingest(f, [event(f, who, { assertedIntent: 'out', occurredAt: at(18) })]);
+  };
+
+  it('60 minutes on a slicer day is refused with the sentence, and nothing is written', async () => {
+    const f = await fixture('t744b-1');
+    await workDay(f, f.sam, { workedAs: 'slicer' });
+    const sessionId = await sessionFor(f);
+    await expect(file(f, f.sam, sessionId, 60)).rejects.toMatchObject({ userMessage: 'Slicer days do not earn overtime.' });
+    expect(await liveOt(f.sam.employmentId)).toHaveLength(0);
+  });
+
+  it('60 minutes on a regular day is filed', async () => {
+    const f = await fixture('t744b-2');
+    await workDay(f, f.pat);
+    const sessionId = await sessionFor(f);
+    await file(f, f.pat, sessionId, 60);
+    expect(await liveOt(f.pat.employmentId)).toHaveLength(1);
+  });
+
+  it('0 minutes on a slicer day is allowed (clears a stale filing); a day corrected to slicer after a filing can be cleared but not re-filed', async () => {
+    const f = await fixture('t744b-3');
+    await workDay(f, f.sam); // clocked in as regular
+    const sessionId = await sessionFor(f);
+    await file(f, f.sam, sessionId, 60); // filed while regular
+    await asOrg(f.orgId, (tx) => recordAdjustment(tx, f.mgr, { employmentId: f.sam.employmentId, shiftDay: DAY, kind: 'worked_as', workedAs: 'slicer', sessionId }));
+    await expect(file(f, f.sam, sessionId, 90)).rejects.toMatchObject({ userMessage: 'Slicer days do not earn overtime.' });
+    await file(f, f.sam, sessionId, 0);
+    const [row] = await sql<{ approved_ot_minutes: number }[]>`select approved_ot_minutes from attendance_adjustments where employment_id = ${f.sam.employmentId} and shift_day = ${DAY} and kind = 'overtime_approved' and superseded_by_adjustment_id is null`;
+    expect(row!.approved_ot_minutes).toBe(0);
+  });
+});
