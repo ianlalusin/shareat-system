@@ -266,9 +266,9 @@ export default async function PayrollPage({
             <Banner tone="warning">
               <strong>
                 {Math.floor(pv.unapprovedOtMinutes / 60)}h {pv.unapprovedOtMinutes % 60}m of
-                overtime is awaiting a manager&rsquo;s approval
+                overtime on the clock has not been filed by a manager
               </strong>{' '}
-              and is <strong>not</strong> in these figures. Approve it on the attendance day, then preview again.
+              and is <strong>not</strong> in these figures. Only overtime filed on the attendance day, with a reason, is paid.
             </Banner>
           )}
 

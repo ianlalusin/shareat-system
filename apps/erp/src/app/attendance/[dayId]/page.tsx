@@ -232,12 +232,11 @@ function Ident({ day }: { day: Day }) {
  * hand with a written reason. Typing 0 is still a decision the system records.
  */
 function Overtime({ day, locked, overtimeReason }: { day: Day; locked: boolean; overtimeReason: string | null }) {
-  if (day.pendingOtMinutes === 0) return null;
   return (
     <CheckedForm rules={ATTENDANCE_OVERTIME_RULES} action={approveOvertimeAction} className={`${CARD} space-y-2`}>
       <Ident day={day} />
       <h3 className="text-sm font-medium">
-        Overtime — {asHours(day.pendingOtMinutes)} recorded
+        {day.pendingOtMinutes === 0 ? 'Overtime' : `Overtime — ${asHours(day.pendingOtMinutes)} recorded`}
         {day.approvedOtMinutes !== null && (
           <span className="ml-2 text-xs font-normal text-success">
             {asHours(day.approvedOtMinutes)} already approved
@@ -245,7 +244,9 @@ function Overtime({ day, locked, overtimeReason }: { day: Day; locked: boolean; 
         )}
       </h3>
       <p className="text-xs text-neutral-500">
-        Clock shows {day.pendingOtMinutes} min past the shift. Not paid unless you file it here.
+        {day.pendingOtMinutes === 0
+          ? 'Clock shows no time past the shift. File errand or off-site time here with a reason.'
+          : `Clock shows ${day.pendingOtMinutes} min past the shift. Not paid unless you file it here.`}
         {day.computedMinutes <= 0 ? ' This day credits no basic pay at all — the pay run HOLDS it until you decide.' : ''}
       </p>
       {day.approvedOtMinutes !== null && overtimeReason && (

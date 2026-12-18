@@ -1,0 +1,28 @@
+# T-744 — Pay the overtime the manager files (no clock cap)
+
+**Ruling — Ian, 19 Dec 2026 (option 1A):** overtime a manager files by hand, with a reason (T-743), is paid
+**in full**, even when it is more than the clock shows (errands, off-site work). The clock's minutes
+(`attendance_days.pendingOtMinutes`) are only a hint. No old no-reason overtime rows exist in v2, so there is no
+backfill. No migration. No new capability.
+
+## Change
+
+1. `packages/domain/src/payroll/index.ts` — `otMinutes` is `d.approvedOtMinutes ?? 0` (was `Math.min(approved, pending)`).
+   `unapprovedOtMinutes` keeps `max(0, pending - approved)`: it is a "the clock showed more than was filed" count,
+   shown on the pay-run preview, and no money reads it. The banner wording now says so.
+2. `packages/domain/src/attendance/adjustments.ts` + `field-rules/attendance.ts` — `overtime_approved` minutes are
+   0..720 (12 hours; a format sanity bound, not a business setting). Over it: "Overtime can be at most 12 hours in one day."
+   Audit NIT N2: with 0 minutes the reason is stored `null` unless a trimmed non-empty one was given (then trimmed, capped at 200).
+   Audit NIT N3: the reason is required only when minutes > 0 — the rule marks it `optional` (a rule cannot see the other box) and the
+   domain refuses a blank/short reason above 0 with the T-743 sentence.
+3. `apps/erp/src/app/attendance/[dayId]/page.tsx` — the Overtime card shows on every attended day. With no clock overtime: heading
+   "Overtime", hint "Clock shows no time past the shift. File errand or off-site time here with a reason."
+4. `apps/erp/src/app/attendance/page.tsx` — the list shows filed minutes even when the clock showed none.
+   `apps/erp/src/app/payroll/page.tsx` — banner no longer says the overtime is "awaiting approval"; it says it is on the clock and not filed.
+
+## Tests
+
+- `packages/domain/tests/integration/payroll.test.ts` — filed 120 vs clock 30 pays 120; filed 60 vs clock 0 pays 60; nobody decided pays 0.
+  Two tests that asserted the cap were rewritten (names say T-744 / no cap).
+- `packages/domain/tests/integration/attendance-review.test.ts` — 721 refused with the sentence, 720 ok; 0 with "  " stores null; 0 with " x " stores "x";
+  OT filed on a day whose clock shows none.

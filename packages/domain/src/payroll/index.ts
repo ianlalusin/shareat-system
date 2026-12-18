@@ -393,9 +393,10 @@ async function buildPreview(
           // exists to prevent."* T-189 paid it anyway; DEF-109. The gate is now the
           // `overtime_approved` adjustment, and `null` (nobody decided) pays NOTHING.
           //
-          // ⚠️ Capped at what was actually worked: a manager cannot approve more overtime than
-          // the day recorded, whatever they type.
-          otMinutes: Math.min(d.approvedOtMinutes ?? 0, d.pendingOtMinutes),
+          // ⭐ T-744 (Ian, 19 Dec 2026): paid IN FULL — NOT capped at the clock. A manager files overtime by hand with a
+          // written reason (T-743), and that can be more than the clock shows (errands, off-site work). The clock's
+          // `pendingOtMinutes` is only a hint. The filing itself is bounded 0..720 at the door (adjustments.ts).
+          otMinutes: d.approvedOtMinutes ?? 0,
           nightDiffMinutes: d.nightDiffMinutes,
           holidayMinutes: d.holidayMinutes,
           computedMinutes: d.computedMinutes,
@@ -444,7 +445,7 @@ async function buildPreview(
         holidaySpecialWorkingMultiplier: config.holidaySpecialWorkingMultiplier,
       });
 
-      // ⚠️ What the days recorded but nobody approved. Shown, never paid.
+      // ⚠️ How far the clock's overtime ran past what was filed — a hint only, shown never paid, no money reads it. Filed overtime above the clock is paid in full (T-744).
       const unapprovedOtMinutes = regularDays.reduce(
         (n, d) => n + Math.max(0, d.pendingOtMinutes - (d.approvedOtMinutes ?? 0)),
         0,
