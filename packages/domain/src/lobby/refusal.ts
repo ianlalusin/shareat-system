@@ -84,7 +84,7 @@ export function lobbyRefusal(code: LobbyRefusalCode, detail?: string): LobbyRefu
 /** W-08: a claim for a diner number above the heads seated at the table. The sentence carries the table's real diner count (a number only: no name, ID or UUID). */
 export function lobbyDinerRangeRefusal(heads: number): LobbyRefusal {
   const n = Math.trunc(heads);
-  const r = refuse(`LOBBY_CLAIM_DINER_RANGE: diner above ${n} heads`, `This table has ${n} diners. Choose a diner from 1 to ${n}.`);
+  const r = refuse(`LOBBY_CLAIM_DINER_RANGE: diner above ${n} heads`, n === 1 ? 'This table has 1 diner. Choose diner 1.' : `This table has ${n} diners. Choose a diner from 1 to ${n}.`);
   return new LobbyRefusal('LOBBY_CLAIM_DINER_RANGE', r.message, r.userMessage);
 }
 
