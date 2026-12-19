@@ -26,9 +26,9 @@ export interface LivePairing {
  * "Live" = not revoked AND used (or paired) within the last 30 days, on the DATABASE's clock. It reads this one table and selects
  * four columns; an unknown hash, a revoked row and a stale row all return undefined.
  */
-export async function findLiveByTokenHash(tx: Tx, tokenHash: string): Promise<LivePairing | undefined> {
+export async function findLiveByTokenHash(tx: Tx, tokenHash: string): Promise<(LivePairing & { pairedAt: Date }) | undefined> {
   const [row] = await tx
-    .select({ id: posTabletPairings.id, orgId: posTabletPairings.orgId, storeId: posTabletPairings.storeId, label: posTabletPairings.label })
+    .select({ id: posTabletPairings.id, orgId: posTabletPairings.orgId, storeId: posTabletPairings.storeId, label: posTabletPairings.label, pairedAt: posTabletPairings.pairedAt })
     .from(posTabletPairings)
     .where(
       and(
@@ -49,11 +49,12 @@ export interface PairingByDigest {
   /** Not revoked AND used (or paired) within the idle window - the same test as `findLiveByTokenHash`, on the DATABASE's clock. */
   readonly live: boolean;
   readonly revokeReason: string | null;
+  readonly pairedAt: Date;
 }
 
 /**
  * T-667 S2: the SAME auth-door lookup as `findLiveByTokenHash` (bible row 382: one table, token hash in) but WITHOUT the live filter, so the
- * sign-in screen can say WHY a tablet stopped working instead of silently forgetting it. It selects six columns of this one table; no join.
+ * sign-in screen can say WHY a tablet stopped working instead of silently forgetting it. It selects seven columns of this one table; no join.
  */
 export async function findByTokenHash(tx: Tx, tokenHash: string): Promise<PairingByDigest | undefined> {
   const [row] = await tx
@@ -62,6 +63,7 @@ export async function findByTokenHash(tx: Tx, tokenHash: string): Promise<Pairin
       orgId: posTabletPairings.orgId,
       storeId: posTabletPairings.storeId,
       label: posTabletPairings.label,
+      pairedAt: posTabletPairings.pairedAt,
       revokeReason: posTabletPairings.revokeReason,
       live: sql<boolean>`(${posTabletPairings.revokedAt} is null and coalesce(${posTabletPairings.lastUsedAt}, ${posTabletPairings.pairedAt}) > now() - make_interval(days => ${PAIRING_IDLE_DAYS}))`,
     })
@@ -163,10 +165,11 @@ export async function rename(tx: Tx, orgId: string, id: string, label: string): 
   return rows.length === 1;
 }
 
+/** T-755 S1: `revoked_at` is the database's clock, like `paired_at`, so a replace made in one transaction stamps the old row and the new one alike (the carry-over rule compares them). */
 export async function revoke(tx: Tx, orgId: string, id: string, revokedBy: string, reason: string): Promise<void> {
   await tx
     .update(posTabletPairings)
-    .set({ revokedAt: new Date(), revokedBy, revokeReason: reason })
+    .set({ revokedAt: sql`now()`, revokedBy, revokeReason: reason })
     .where(and(eq(posTabletPairings.orgId, orgId), eq(posTabletPairings.id, id), isNull(posTabletPairings.revokedAt)));
 }
 

@@ -56,6 +56,8 @@ export {
   parsePosEvents,
   parsePosBatchPairingId,
   POS_PAIRING_MISMATCH,
+  POS_PAIRING_ORIGIN_LIVE,
+  POS_PAIRING_NOT_SUCCESSOR,
   POS_PAIRING_MISMATCH_CODE,
   listPosQuarantine,
   replayQuarantinedEvent,

@@ -33,7 +33,12 @@ export interface PosPairing {
   pairingId: string;
   orgId: string;
   storeId: string;
+  /** T-755 S1: when the cookie's pairing was made (the database's clock). Absent = unknown, and a carry-over is then refused. */
+  pairedAt?: Date;
 }
+/** T-755 S1: the two sentences a refused carry-over gets, under the same code POS_PAIRING_MISMATCH (the tablet keeps its events either way). */
+export const POS_PAIRING_ORIGIN_LIVE = 'These sales were made on another tablet that is still set up at this store, so this tablet cannot send them. A manager can remove or replace the old tablet in Settings, then they can be sent.';
+export const POS_PAIRING_NOT_SUCCESSOR = 'These sales were made on a tablet that was replaced before this one was set up, so this tablet cannot send them. Ask a manager to check the tablets set up at this store.';
 /** T-563: what a tablet answers when its batch was made under a pairing of ANOTHER store (or an unknown one): nothing is applied, the device keeps the events. */
 export const POS_PAIRING_MISMATCH_CODE = 'POS_PAIRING_MISMATCH';
 export const POS_PAIRING_MISMATCH = 'These sales were made on this tablet when it was paired to another store. Pair it back to that store to send them.';
@@ -508,11 +513,16 @@ export async function applyPosEvents(input: { pairing: PosPairing; events: PosEv
 export async function applyPosBatch(
   input: { pairing: PosPairing; madeOn: string; events: PosEventIn[] },
   deps?: PosDeps,
-): Promise<{ ok: true; stateVersion: number; results: PosEventResult[] } | { ok: false }> {
+): Promise<{ ok: true; stateVersion: number; results: PosEventResult[] } | { ok: false; error: string }> {
   const { pairing, madeOn, events } = input;
   if (madeOn === pairing.pairingId) return { ok: true, ...(await applyPosEvents({ pairing, events }, deps)) };
   const known = await withOrgPrincipal(pairing.orgId, (tx) => posV2Repo.getPairingOfStore(tx, pairing.orgId, pairing.storeId, madeOn));
-  if (!known) return { ok: false };
+  if (!known) return { ok: false, error: POS_PAIRING_MISMATCH };
+  // T-755 S1 (audit S-04, ruling 1): a carry-over is taken only from a REPLACED tablet (its pairing revoked) and only by its SUCCESSOR (the cookie's pairing was made
+  // at or after that revocation; both stamps are the database's clock, so a replace in one transaction gives equal stamps and `>=` passes). A LIVE other tablet cannot
+  // post into this tablet's `(pairing, seq)` slots, and a tablet older than the revocation is not the one that replaced it.
+  if (!known.revokedAt) return { ok: false, error: POS_PAIRING_ORIGIN_LIVE };
+  if (!pairing.pairedAt || pairing.pairedAt.getTime() < known.revokedAt.getTime()) return { ok: false, error: POS_PAIRING_NOT_SUCCESSOR };
   const answer = await applyPosEvents({ pairing, events, madeOn: { pairingId: known.id, revokedAt: known.revokedAt } }, deps);
   // a replay of a batch already taken stores nothing new, so it adds no second audit row
   const count = answer.results.filter((r) => r.status === 'applied' || r.status === 'quarantined').length;
