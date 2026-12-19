@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1904` 13. Decision log
-- `1905–1924` 14. Amendment protocol
-- `1925–1929` 15. Engineering standards — the industry practices this project follows
-  - `1930–1935` 15.1 Build order: walking skeleton first
-  - `1936–1947` 15.2 Golden-master testing — the most important practice here
-  - `1948–1956` 15.3 Strangler Fig, not big-bang cutover
-  - `1957–1961` 15.4 No dual-write
-  - `1962–1970` 15.5 Expand/contract migrations
-  - `1971–1979` 15.6 Observability from day zero, not later
-  - `1980–1984` 15.7 CI gates
-  - `1985–1989` 15.8 Backups and a tested restore
-  - `1990–1994` 15.9 Twelve-Factor config
-  - `1995–2002` 15.10 Append-only ledgers — but not event sourcing
-  - `2003–2007` 15.11 Defence in depth
-  - `2008–2036` 15.12 Skills are lenses, not assurance
-  - `2037–2043` 15.13 Reconciliation is a permanent feature
-- `2044–2048` 16. The accounting spine
-  - `2049–2080` 16.0 What we are actually fixing — the diagnosis
-  - `2081–2124` 16.1 The ten invariants — non-negotiable
-  - `2125–2139` 16.2 The oracle: how "correct" is tested
-  - `2140–2161` 16.3 The model — header + lines, not legs
-  - `2162–2181` 16.4 Deliberately simpler than ERPNext
-  - `2182–2251` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2252–2276` 16.6 What v1 already gets right — preserve the intent
-  - `2277–2298` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2299–2313` 16.8 What v1's accounting already gets right
-  - `2314–2357` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2358–2408` 16.10 Posting patterns — one canonical pattern per business event
-  - `2409–2441` 16.11 Inventory's accounting integration
+- `1350–1907` 13. Decision log
+- `1908–1927` 14. Amendment protocol
+- `1928–1932` 15. Engineering standards — the industry practices this project follows
+  - `1933–1938` 15.1 Build order: walking skeleton first
+  - `1939–1950` 15.2 Golden-master testing — the most important practice here
+  - `1951–1959` 15.3 Strangler Fig, not big-bang cutover
+  - `1960–1964` 15.4 No dual-write
+  - `1965–1973` 15.5 Expand/contract migrations
+  - `1974–1982` 15.6 Observability from day zero, not later
+  - `1983–1987` 15.7 CI gates
+  - `1988–1992` 15.8 Backups and a tested restore
+  - `1993–1997` 15.9 Twelve-Factor config
+  - `1998–2005` 15.10 Append-only ledgers — but not event sourcing
+  - `2006–2010` 15.11 Defence in depth
+  - `2011–2039` 15.12 Skills are lenses, not assurance
+  - `2040–2046` 15.13 Reconciliation is a permanent feature
+- `2047–2051` 16. The accounting spine
+  - `2052–2083` 16.0 What we are actually fixing — the diagnosis
+  - `2084–2127` 16.1 The ten invariants — non-negotiable
+  - `2128–2142` 16.2 The oracle: how "correct" is tested
+  - `2143–2164` 16.3 The model — header + lines, not legs
+  - `2165–2184` 16.4 Deliberately simpler than ERPNext
+  - `2185–2254` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2255–2279` 16.6 What v1 already gets right — preserve the intent
+  - `2280–2301` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2302–2316` 16.8 What v1's accounting already gets right
+  - `2317–2360` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2361–2411` 16.10 Posting patterns — one canonical pattern per business event
+  - `2412–2444` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1031,7 +1031,7 @@ Device identities authenticate with a server-issued credential, and that credent
    §13 rows 112 and 181). **A path that carries a tenant id it did not derive from the session
    has neither layer** — see DEF-210.
 5. **Firestore security rules in v2 are trivially small** and deny-by-default:
-   mirror = read-only to authenticated members of that store; inbox = create-only
+   mirror = read-only to provisioned terminals of that store (row 571, S-05); inbox = create-only
    with shape validation; everything else denied. If the ruleset grows past ~100
    lines, something has leaked into Firestore that belongs in Postgres.
 6. **Self-dealing is blocked in the service layer** — no one approves, pays,
@@ -1901,6 +1901,9 @@ just a patch.**
 | 568 | 2026-12-19 | **PIN LENGTH, STAFF ID LENGTH AND THE WRONG-PIN LOCKOUT STAY FIXED, NOT SETTINGS.** PIN is 6 digits; the tablet staff ID is 1 to 3 digits; 5 wrong tries within 5 minutes lock for 5 minutes. These are security values, the allowed exception to "every business value has a settings screen". | Ian, 19 Dec 2026: "PIN fixed". | Yes |
 | 569 | 2026-12-19 | **BUILDS RUN ON BIBO FIRST, THEN THE LAPTOP; DELL TAKES ONLY LIGHT WORK.** Heavy jobs (builder lanes, test suites, typechecks) go to BIBO; the laptop is second; DELL gets reads, greps and small edits only. Production servers still never build (DEF-238). | Ian, 18 Dec 2026: "prioritize building on bibo then this pc, dell dont handle heavy works". | Yes |
 | 570 | 2026-12-19 | **A COLUMN IS DROPPED IN TWO MERGES: FIRST STOP USING IT, THEN DROP IT (EXPAND/CONTRACT).** Merge 1 removes every read and write and ships; merge 2 is the hand-authored migration that drops the column and its checks (DEF-1033: `pos_terminals.receipt_paper_mm`, migration 0353). A server still running the old code then never hits a missing column during a deploy. | BOSS, from DEF-1033 (PRs #586/#597). | Yes |
+| 571 | 2026-12-19 | **THE FIRESTORE MIRROR IS READ BY TERMINALS ONLY (S-05, DEF-1043).** The mirror read rule is `isTerminalOf(storeId)`; an ordinary signed-in Firebase account reads nothing. The only client reader is the clock terminal lane. Amends §7 rule 5, which said "authenticated members of that store". | Security audit 19 Dec 2026, S-05. Ian, 19 Dec 2026 (via AUDIT): "ok do 1 and 2 and close other gaps too". | Yes |
+| 572 | 2026-12-19 | **NO PUBLIC SIGN-UP: EVERY LOGIN IS MADE BY AN ADMIN OR SUPER ADMIN, OR BY THEIR INVITE LINK (T-759).** Nobody creates their own staff account. An admin adds the person and sends an invite link to set a password; the invite replaces pasting a Firebase id by hand. Phone and Google sign-in are switched off in the Firebase project; email and password stays. | Ian, 19 Dec 2026 (via AUDIT): "make all users manually added by admin or super admin only" and "or invite link only not open to publick". | Yes |
+| 573 | 2026-12-19 | **A LOYALTY PHONE NUMBER IS CLAIMED ONLY WITH A CODE THE CASHIER GIVES AT THE COUNTER (S-09, DEF-1047, T-758).** Signing up a number, or claiming a parked v1 card, needs a one-time code issued by the cashier. No text message is sent. The code's length and lifetime are ERP settings, not constants (row on no hard-coded business settings). | Ian, 19 Dec 2026 (via AUDIT): "go with the cashier claim code for loyalty". | Yes |
 
 ## 14. Amendment protocol
 
