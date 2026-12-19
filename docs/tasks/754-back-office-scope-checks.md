@@ -28,13 +28,15 @@ Rulings are BOSS, 20 Dec 2026, security-default; Ian may amend. New branch stack
 
 ### S3 — the slicer per-kg rate is an org-wide setting, so it needs an org-wide right (S-11)
 `packages/domain/src/production/slicer-pay.ts` `setSlicerPayRate` writes a rate every store's slicer pay reads, but authorizes `set_pay_rate` at `input.storeId` only.
-- Authorize `set_pay_rate` at ORG scope, the way other org-wide writes do (`authorize(tx, actor, cap, { orgId })` in `people/account-status.ts`, or the no-scope form in `franchise/index.ts`: read `authorize()` and use whichever means "the actor holds this for the whole org"; say which in the report). A person who holds `set_pay_rate` for some stores only is refused with a plain sentence: "The slicer rate applies to every store, so only someone who sets pay for the whole organisation can change it."
+- **AUDIT ruling, 20 Dec:** `set_pay_rate` is a STORE-scoped capability, and `authorize()` with no store on a store-scoped capability refuses everyone, admins included. So the gate is "holds `set_pay_rate` at EVERY store in the org": loop `authorize(tx, actor, 'set_pay_rate', { storeId })` over every store of the actor's org, and on the first refusal throw this sentence: "The slicer rate applies to every store, so only someone who sets pay for the whole organisation can change it." This reuses the one real gate (role scope, store grants and per-store blocks all count). An org with no stores is refused. Do not import anything from `apps/erp` into the domain.
+- The page's display check runs the same loop with `can()`.
 - `storeId` leaves `SetSlicerRateInput` if nothing else reads it; the action (`apps/erp/src/app/inventory/production/slicer-pay/actions.ts`) and the page stop sending it. If the page hides or shows the form by a store-scoped check, switch that display check to the same org-wide question so nobody sees a form they cannot save.
-- Tests (integration): a store-scoped `set_pay_rate` grant is refused and no row and no audit row is written; an org-wide holder succeeds.
+- Tests (integration): a store-scoped `set_pay_rate` grant is refused and no row and no audit row is written; an admin whose ROLE is limited to some stores is refused; an org-wide admin BLOCKED for `set_pay_rate` at one store is refused; an org-wide holder succeeds. Mutation proof: drop the loop, and check only the first store; each must turn a test red.
 
 ### S4 — a till shortage may only be charged to someone who works at that store (S-18, first half)
 `packages/domain/src/till/index.ts` `chargeTillShortage` accepts any person in the org.
 - Find the list the Till screen's person picker offers for that store (`apps/erp/src/app/till/`). The domain check must accept exactly the people that list can offer and refuse everyone else: reuse the same repo read (or a by-id form of it) inside `chargeTillShortage`, after `authorize` and after the exists-in-org check. Do not write a second definition of "works at this store".
+- AUDIT musts: the store comes from the count line (`line.storeId`), never from input; the by-id read is the picker's own query, not a copy. Report whether the picker lists only CURRENT staff (then a shortage cannot be charged to someone who has left: BOSS tells Ian; do not widen it here).
 - If the picker today offers people from other stores, STOP and report what it offers and why; do not narrow the screen on your own.
 - Refusal: "That person does not work at this store - choose someone from the list."
 - The same check goes on any sibling in the same file that charges a named person for a count at a store (grep `personId` next to `resolve_till_variance`); list what you found.
@@ -42,8 +44,8 @@ Rulings are BOSS, 20 Dec 2026, security-default; Ian may amend. New branch stack
 
 ### S5 — government numbers and deduction ticks only for a person employed at the gated store (S-18, second half)
 `packages/domain/src/payroll/rates.ts` `setGovernmentIds` and `setStatutoryDeductions` authorize `enrol_staff` at `input.storeId` and then trust `input.personId`. Today's only caller derives both from one employment, so this is a missing guard, not a live hole.
-- After `authorize`, refuse unless the person has an employment at `input.storeId` in the actor's org. Same shape and wording as slice 1's `setPayRate` check; one shared helper if the three lines would otherwise be written three times.
+- After `authorize`, refuse unless the person has an employment at `input.storeId` in the actor's org. Same shape and wording as slice 1's `setPayRate` check; use slice 1's helper exactly, including how it treats ENDED employments, so the three checks behave the same.
 - Tests (integration), one per function: `enrol_staff` at store A plus a person employed only at store B is refused and nothing is written (no number, no tick, no audit row); the same-store case still saves.
 
 ### Gates and report
-`tsc -p apps/erp` · the new and changed test files (typecheck them too) · the till, payroll and production integration folders · every guard test the change trips. Fail-before by mutation for each of the four new checks (commit first, mutate, restore with `git checkout -- <file>`). Report: which org-scope form S3 used and why; what the Till picker offers; siblings found; totals; anything not run.
+`tsc -p apps/erp` · the new and changed test files (typecheck them too) · the till, payroll and production integration folders · every guard test the change trips. Fail-before by mutation for each of the four new checks (commit first, mutate, restore with `git checkout -- <file>`). Also list (no fixes) every other write to an org-wide table that is gated by a store-scoped `authorize` (the S-11 shape). Report: what the Till picker offers; siblings found; totals; anything not run.
