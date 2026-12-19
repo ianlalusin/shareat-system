@@ -11,7 +11,16 @@ const dayBlockers = vi.fn();
 const listPlatformChannels = vi.fn();
 const daysWithRecordedSalesAndNoLine = vi.fn();
 
-vi.mock('@shareat/auth', async (orig) => ({ ...(await orig<typeof import('@shareat/auth')>()), can: (...a: unknown[]) => can(...a) }));
+// T-704 S1: the list asks `storesWhereAllowed` (one read) where it used to ask `can` per store; the stand-in answers it from the same `can` stub, so every assertion below is unchanged.
+vi.mock('@shareat/auth', async (orig) => ({
+  ...(await orig<typeof import('@shareat/auth')>()),
+  can: (...a: unknown[]) => can(...a),
+  storesWhereAllowed: async (tx: unknown, actor: unknown, cap: string, ids: string[]) => {
+    const out = new Set<string>();
+    for (const id of new Set(ids)) if (await can(tx, actor, cap, { storeId: id })) out.add(id);
+    return out;
+  },
+}));
 vi.mock('@shareat/domain', async (orig) => ({ ...(await orig<typeof import('@shareat/domain')>()), dayBlockers: (...a: unknown[]) => dayBlockers(...a) }));
 vi.mock('@shareat/db', async (orig) => {
   const real = await orig<typeof import('@shareat/db')>();

@@ -25,7 +25,7 @@ import {
   attendanceDaysRepo, cashRequestsRepo, commissaryKpisRepo, leaveRepo, lowStockRepo, posChangeRequestRepo, posV2Repo, remittanceRepo, salesDaysRepo, tillShiftsRepo,
   type Tx,
 } from '@shareat/db';
-import { can, type Actor, type Capability } from '@shareat/auth';
+import { CAPABILITY_SCOPE, CONDITIONAL_CAPABILITIES, can, storesWhereAllowed, type Actor, type Capability } from '@shareat/auth';
 import { add, compare, isZero, money, negate, subtract, ZERO } from '@shareat/core/money';
 import { addDays, formatBusinessDateTime, formatBusinessDayLong, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { capabilitiesForRoute } from '@/lib/route-capability';
@@ -159,6 +159,16 @@ export function makeCtx(input: {
     let p = wordMemo.get(c);
     if (!p) {
       p = (async () => {
+        // T-704 S1: a store-scoped word is decided for the whole pool from ONE read of the person's permissions (was a `can` per store). An org-scoped or
+        // conditional word, or an injected `can` (tests), keeps the per-store loop. Each answer is put in the per-(word, store) memo, so `ctx.can` still agrees.
+        if (!input.can && CAPABILITY_SCOPE[c] === 'store' && !CONDITIONAL_CAPABILITIES.has(c)) {
+          const allowed = await storesWhereAllowed(self.tx, input.actor, c, pool().map((s) => s.id));
+          for (const s of pool()) {
+            const key = `${c}:${s.id}`;
+            if (!canMemo.has(key)) canMemo.set(key, Promise.resolve(allowed.has(s.id)));
+          }
+          return pool().filter((s) => allowed.has(s.id));
+        }
         const ok: StoreRef[] = [];
         for (const s of pool()) if (await self.can(c, s.id)) ok.push(s);
         return ok;
