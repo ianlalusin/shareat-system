@@ -48,7 +48,6 @@ export default async function StatutoryPaymentsPage({ searchParams }: { searchPa
   return (
     <Page density="table" className="space-y-4">
       <div>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">Payroll / Government payments</p>
         <h1 className="text-2xl font-semibold">Government payments</h1>
         <PageDescription>
           What payroll withheld and owes to SSS, PhilHealth, Pag-IBIG and BIR, and what has been paid to them. Each row is one agency,

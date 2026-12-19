@@ -161,7 +161,7 @@ export default async function CashRequestsPage({
               <Th>Purpose</Th>
               <Th>Holder</Th>
               <Th>Store</Th>
-              <Th>Asked</Th>
+              <Th numeric>Asked</Th>
               <Th numeric>Released</Th>
               <Th numeric>Spent</Th>
               <Th numeric>Still out</Th>
@@ -188,17 +188,17 @@ export default async function CashRequestsPage({
                     {personById.get(r.requestedFor)?.displayName ?? '—'}
                   </Td>
                   <Td>{storeById.get(r.storeId)?.code ?? '—'}</Td>
-                  <Td className="font-mono text-xs tabular-nums">
+                  <NumTd className="font-mono">
                     {peso(r.requestedAmount)}
                     {/* ⚠️ Approved may differ from asked, deliberately — approving less is the
                         common case and approving more is allowed. Hiding the difference would
                         make the approval look decorative. */}
                     {r.approvedAmount && r.approvedAmount !== r.requestedAmount && (
-                      <div className="text-neutral-500 dark:text-neutral-400">
+                      <div className="text-xs text-neutral-500 dark:text-neutral-400">
                         approved {peso(r.approvedAmount)}
                       </div>
                     )}
-                  </Td>
+                  </NumTd>
                   <NumTd className="font-mono">
                     {peso(r.float.released)}
                   </NumTd>

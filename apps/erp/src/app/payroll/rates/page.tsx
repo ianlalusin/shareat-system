@@ -50,7 +50,6 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
   return (
     <Page density="table" className="space-y-4">
       <div>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">Payroll / Rates</p>
         <h1 className="text-2xl font-semibold">Payroll rates</h1>
         <PageDescription>
           The contribution and tax tables every payslip is worked out from, each starting on a date. A new row is not used until the accountant
