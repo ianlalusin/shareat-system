@@ -108,7 +108,7 @@ Export both from `packages/domain/src/index.ts` like `setStoreDinerApp`.
 | `LOBBY_READ_LIMIT` 60/min (+ device limiter) | Constant (security) | In-memory anti-abuse |
 | `LOBBY_NAME_MAX` 40, `NOTE_MAX` 60, `PARTY_MIN` 1 | Constant (format) | Mirrors DB CHECKs |
 | Purge windows in `lobby/purge.ts` | Constant (privacy retention) | |
-| `PIN_DIGITS`, `TABLET_EMPLOYEE_ID_MAX_DIGITS`, staff-code lockout | **Waiting on Ian.** BOSS recommends fixed security/format constants | `pin-rules.ts` untouched in S2 |
+| `PIN_DIGITS`, `TABLET_EMPLOYEE_ID_MAX_DIGITS`, staff-code lockout | **Fixed constants (Ian, 19 Dec 2026: "PIN fixed"; bible row 568).** | `pin-rules.ts` untouched in S2 |
 
 **Migration `0349_t741_s2_lobby_limits.sql`** (ADR-012 §5 header: task, why, LOCK BUDGET)
 - `SET LOCAL lock_timeout='5s'`.
