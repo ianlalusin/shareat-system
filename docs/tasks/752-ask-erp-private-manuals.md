@@ -71,7 +71,7 @@ exists in git.
 - Trainer Notes will be answerable only for you (the owner), because a manager in training is a manager in the system. If your
   trainers are other people, say who: the smallest change is a grantable "trainer" permission, a small follow-up.
 - Text from these manuals is sent to the AI provider you chose in the AI hub when someone asks, the same as today's knowledge.
-- After go-live you paste the three texts yourself (from `C:\Shareat Brain\_text\1-logic\manuals\` on the DELL) and press Approve.
+- After go-live you paste the three texts yourself (from the Shareat Brain folder on the DELL; AI BRAIN gives the exact path) and press Approve.
 
 ## Files the builder must reach
 - `packages/db/schema/ai-hub.ts` (or a new `ai-knowledge.ts`), a hand-authored migration, `classification.ts`, `rls/registry.ts`,
