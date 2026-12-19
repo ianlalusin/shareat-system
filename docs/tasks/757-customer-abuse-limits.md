@@ -30,9 +30,11 @@
       too-many answer (429). Honest worst case is two requests per party, so 15 parties a minute from one address pass.
    b. The check-in address hash becomes `hmacHex(secret, addressBucket(ip))`. Known effect: every stored hash changes once, so the
       per-address hour count starts from zero at deploy. Accepted.
-   c. `checkins_per_ip_hour` stays a store setting. Add one hint line under that field in
-      `apps/erp/src/app/settings/customer-app/LobbySection.tsx`: "Phones on the store's Wi-Fi share one address. If waiting guests use it,
-      set this higher." No default change (that needs a migration and would not touch existing rows).
+   c. `checkins_per_ip_hour` stays a store setting. Its field in `apps/erp/src/app/settings/customer-app/LobbySection.tsx` (label
+      "Check-ins from one network, an hour") already has the hint "A whole number from 1 to 50. Guests on one Wi-Fi share a network."
+      EXTEND that hint, do not add a second line; it becomes: "A whole number from 1 to 50. Guests on one Wi-Fi or one mobile carrier
+      share a network, so set this higher at a busy store." Keep the word "network". No default change (that needs a migration and
+      would not touch existing rows). Ian's ruling 20 Dec (relayed by AUDIT, to confirm): 20 at every lobby store, set by him on this screen.
 3. **S-08: a new cookie buys nothing past the address.** Every lobby route that uses `ownerKey` (the per-device limiter) first asks an
    address-bucket limiter: `LOBBY_DEVICE_ADDRESS_LIMIT = 1200` per 60 s. Sizing: a waiting phone polls ONE route every 10 s
    (`LOBBY_POLL_MS`; the wait screen polls `/me`, the birthday and discount screens poll their own), so 60 waiting phones (the default
