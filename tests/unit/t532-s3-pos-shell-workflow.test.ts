@@ -19,7 +19,9 @@ describe('pos-shell-build.yml (T-532 S3)', () => {
     for (const s of ['ANDROID_KEYSTORE_BASE64', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD']) expect(text).toContain(`secrets.${s}`);
   });
   it('the release steps need signing == release; the artifact is <target>-shell-<run>.apk (T-661: pos and erp legs)', () => {
-    expect(text).toMatch(/Assemble release APK\n\s+if: github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main' && steps\.gate\.outputs\.signing == 'release'/);
+    // T-753 S2: the main-only guard is the release job's own `if` + `environment: apk-signing`; the step keeps the gate condition
+    expect(text).toMatch(/Assemble release APK\n\s+if: steps\.gate\.outputs\.signing == 'release'/);
+    expect(text).toContain('environment: apk-signing');
     expect(text).toContain('name: ${{ matrix.target }}-shell-${{ github.run_number }}.apk');
     expect(text).toContain('target: pos, app_id: net.shareat.erppos');
     expect(text).toContain('target: erp, app_id: net.shareat.erp2');

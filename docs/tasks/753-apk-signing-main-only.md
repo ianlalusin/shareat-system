@@ -20,3 +20,25 @@ A GitHub protected environment (needs Ian in repo settings). Note it in the repo
 
 ## Done
 Unit test file green, fail-then-pass shown, YAML parses, LF only.
+
+## Slice 2 — the secrets move behind a GitHub environment (audit S-01 follow-up)
+
+**Why slice 1 is not enough.** The main-only `if:` lives in the workflow file, and a pull-request run uses the PR branch's own copy of that file. Whoever can push a branch can delete the `if:` and the run still receives repository secrets. Only secrets stored in a GitHub *environment* whose deployment branches are limited to `main` close this: GitHub passes environment secrets only to a job that names the environment, and refuses such a job from any other ref before it reaches a runner.
+
+**Shape.** `pos-shell-build.yml` has two jobs, same matrix (pos, erp) on both, each with its own concurrency group:
+
+| Job | `name` | `if` | `environment` | Does |
+|---|---|---|---|---|
+| `build` | `build ${{ matrix.target }}-shell` | PR, or any ref other than main | none | Set-up, then always the debug APK. No secret anywhere in the job. |
+| `release` | `release ${{ matrix.target }}-shell` | not a PR, and ref is main | `apk-signing` | Signing gate, keystore decode, release APK, debug fallback when the gate says not `release`, upload. |
+
+Artifact name, versionCode/versionName, app ids and app names are unchanged. `tests/unit/t753-apk-signing-main-only.test.ts` fails if `secrets.ANDROID_` appears outside `release`, if `release` lacks `environment: apk-signing` or the main-only job `if`, or if `build` mentions `secrets.` or `environment:`.
+
+### Ian's steps, in this order, AFTER this is merged and one main run is green
+1. GitHub repo Settings, Environments, `apk-signing` (GitHub creates it on the first main run; create it if missing). Deployment branches and tags: Selected, add `main` only.
+2. Add the four secrets to that environment: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (same values as today).
+3. Run "POS shell build" by hand on main; both `release` legs must upload a signed APK.
+4. Delete the four REPOSITORY-level secrets of the same names.
+5. Run it by hand on main once more; still signed. Only then is S-01 closed.
+
+⚠️ Doing step 4 before this workflow is on main makes main builds go green with debug-only APKs.
