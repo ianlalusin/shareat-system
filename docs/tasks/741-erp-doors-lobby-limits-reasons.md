@@ -1,5 +1,7 @@
 # T-741 ERP doors for lobby settings, limits and reason lists
 
+> **Status:** live (T-741 slices merged by 19 Dec 2026; PIN rules ruled fixed, bible row 568).
+
 Base: origin/main `7fcf037` (18 Dec 2026). Source: `docs/plans/wiring-audit-2026-12-14.md` findings 2, 3, 4, 8 and 10, and Ian's 14 Dec ruling ("one wiring-cleanup task before the February switch").
 
 Ian's standing rule: a business value needs four things: a DB value, an ERP screen, a capability and an audit row. Only formats, security values and technical values stay as constants, and each one is named below with its reason.

@@ -1,5 +1,7 @@
 # T-744 — Pay the overtime the manager files (no clock cap)
 
+> **Status:** live — T-744 #593, T-744b #598, T-744c #599, 19 Dec 2026 (bible rows 564, 566).
+
 **Ruling — Ian, 19 Dec 2026 (option 1A):** overtime a manager files by hand, with a reason (T-743), is paid
 **in full**, even when it is more than the clock shows (errands, off-site work). The clock's minutes
 (`attendance_days.pendingOtMinutes`) are only a hint. No old no-reason overtime rows exist in v2, so there is no
