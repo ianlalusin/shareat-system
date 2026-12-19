@@ -98,3 +98,13 @@ Left open:
 - Not judged, no rows in the scratch DB: 8 record pages, tables on 9 empty list pages, dimmed and overdue row tints, the T-740 reason dialog, `/sales-days/[id]` Corrections double border.
 - The tester's owner and wastage submits saved nothing. This branch did not change form or action wiring (owners: one empty-state line; wastage: tables and one empty note). Re-check on both builds is BIBO queue207.
 - None of the 20 Dec fixes has been rendered yet (queue207).
+
+## Third rendered pass (BIBO queue207, 20 Dec)
+
+Tip bdb20fb1e, production build, Edge headless, main on the same DB for comparison. Report: BIBO `C:\shareat\uiux-recheck-report.txt`, 61 shots in `C:\shareat\uiux-shots-v3`.
+
+All 9 checks PASS: Asked column; one breadcrumb on the two payroll pages; `/inventory/locations` no page scroll at 1024; paged tables scroll in their own box with a pinned header (shown with DOM-cloned rows); section cards square; look toggle 2-5 ms (was 1-1.5 s), Classic 0 differing pixels vs main below the header; no new console errors.
+
+Owner and wastage forms: NOT a bug, same on both builds. Both forms sit inside a closed dialog (pass 2's script never opened it), and wastage needs a sales day for that date first. With those, both save on this branch and on main.
+
+Not rendered: 65ad269c8 (adds `relative` to the PagedTable scroll box for the t740 guard; one class). Five empty `<table hidden>` on `/cash-requests` are invisible and not from our source (no match in `apps/erp/src`); left.
