@@ -20,7 +20,7 @@ import { EMPLOYER_NO_HINT, rateSummary } from './rate-fields';
 import { StatutoryRateForm } from './StatutoryRateForm';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, CardGrid, DialogActions, Field, FlashBanner, FormGrid, FormModal, FormSection, HelpTip, Input, Select } from '@/components/ui';
+import { Badge, CardGrid, DialogActions, Field, FlashBanner, FormGrid, FormModal, FormSection, HelpTip, Input, Select, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Payroll rates — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -70,7 +70,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
           </FormModal>
         </div>
         {view.rates.length === 0 ? (
-          <p className="text-sm text-neutral-500">No contribution rates yet. Add one each for SSS, PhilHealth and Pag-IBIG, then approve each one. Payroll cannot post until all three are approved.</p>
+          <EmptyNote>No contribution rates yet. Add one each for SSS, PhilHealth and Pag-IBIG, then approve each one. Payroll cannot post until all three are approved.</EmptyNote>
         ) : (
           <ul className="space-y-2 text-sm">
             {view.rates.map((r) => (
@@ -144,7 +144,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
           </FormModal>
         </div>
         {view.bracketSets.length === 0 ? (
-          <p className="text-sm text-neutral-500">No withholding tables yet. Add a withholding table for your pay frequency, then approve it.</p>
+          <EmptyNote>No withholding tables yet. Add a withholding table for your pay frequency, then approve it.</EmptyNote>
         ) : (
           <ul className="space-y-2 text-sm">
             {view.bracketSets.map((b) => (
@@ -221,7 +221,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
           </FormModal>
         </div>
         {view.minimumWages.length === 0 ? (
-          <p className="text-sm text-neutral-500">No minimum wages yet. Add a minimum wage for each store, then approve it.</p>
+          <EmptyNote>No minimum wages yet. Add a minimum wage for each store, then approve it.</EmptyNote>
         ) : (
           <ul className="space-y-2 text-sm">
             {view.minimumWages.map((m) => (

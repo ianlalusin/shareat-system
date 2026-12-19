@@ -22,7 +22,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Badge, Banner, Button, ConfirmDestructive, Field, FlashBanner, DialogActions, DisclosureCard, FormGrid, FormModal, HelpTip, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, Field, FlashBanner, DialogActions, DisclosureCard, FormGrid, FormModal, HelpTip, Input, NumTd, Select, Table, Td, Th, EmptyState } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { PAYROLL_PAY_RATE_RULES, PAYROLL_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { chargeRepaymentLabel } from '../staff/deduction-labels';
@@ -306,9 +306,7 @@ export default async function PayrollPage({
           )}
 
           {pv.slips.length === 0 ? (
-            <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">
-              Nothing is payable in this period. No attendance or leave in these dates produced a payslip.
-            </p>
+            <EmptyState size="sm" illustration="magnifier" title="Nothing is payable in this period. No attendance or leave in these dates produced a payslip." />
           ) : (
             <Table dense card={{ title: 'Person', keys: ['Net', 'Gross'] }}>
               <thead>
@@ -470,9 +468,7 @@ export default async function PayrollPage({
       <section className="space-y-4">
         <h2 className="text-sm font-medium">Runs</h2>
         {runs.length === 0 ? (
-          <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">
-            No pay run yet at this store. Posting a preview creates the first run.
-          </p>
+          <EmptyState size="sm" illustration="truck" title="No pay run yet at this store. Posting a preview creates the first run." />
         ) : (
           <Table label="Pay runs">
             <thead>

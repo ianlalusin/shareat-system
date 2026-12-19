@@ -11,7 +11,7 @@ import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { CheckedForm } from '@/components/forms';
 import { PAYROLL_VOID_RULES } from '@shareat/domain/field-rules';
-import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, Input, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, Input, Select, Table, Td, Th, EmptyNote, EmptyState } from '@/components/ui';
 
 export const metadata = { title: '13th-month pay — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -110,9 +110,7 @@ export default async function ThirteenthMonthPage({
           </div>
 
           {pv.payouts.length === 0 ? (
-            <p className="rounded border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
-              Nobody has posted basic pay for {year} at this store yet.
-            </p>
+            <EmptyNote>Nobody has posted basic pay for {year} at this store yet.</EmptyNote>
           ) : (
             <div className="relative overflow-x-auto">
               <table className="w-full min-w-[42rem] text-sm">
@@ -173,9 +171,7 @@ export default async function ThirteenthMonthPage({
       <section className="space-y-4">
         <h2 className="text-sm font-medium">Runs</h2>
         {runs.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
-            No 13th-month run yet at this store.
-          </p>
+          <EmptyState size="sm" illustration="truck" title="No 13th-month run yet at this store." />
         ) : (
           <Table label="13th-month runs">
             <thead>

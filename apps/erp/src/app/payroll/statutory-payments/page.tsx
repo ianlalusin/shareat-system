@@ -6,7 +6,7 @@ import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
-import { Banner, Button, FlashBanner, LinkRow, RowAction, RowLink, Select, Table, Td, NumTd, Th } from '@/components/ui';
+import { Banner, Button, FlashBanner, LinkRow, RowAction, RowLink, Select, Table, Td, NumTd, Th, EmptyState } from '@/components/ui';
 
 export const metadata = { title: 'Government payments — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -102,9 +102,7 @@ export default async function StatutoryPaymentsPage({ searchParams }: { searchPa
       </form>
 
       {rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
-          Nothing is owed to the agencies yet. Post a pay run and its contributions and withholding tax appear here.
-        </p>
+        <EmptyState size="sm" illustration="truck" title="Nothing is owed to the agencies yet. Post a pay run and its contributions and withholding tax appear here." />
       ) : (
         <Table dense card={{ title: 'Month', subtitle: 'Agency', keys: ['Store', 'Owed', 'Paid', 'Outstanding'] }}>
           <thead>

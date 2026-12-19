@@ -11,7 +11,7 @@ import { ago, listStores, loadHealth, loadQuarantine, rawJson, when } from './li
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Field, FlashBanner, Input } from '@/components/ui';
+import { Field, FlashBanner, Input, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { ATTENDANCE_DISCARD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 
@@ -94,7 +94,7 @@ export default async function LanePage({
         </h2>
 
         {quarantine.open.length === 0 ? (
-          <p className="rounded-lg border border-surface-border p-4 text-sm text-neutral-600">
+          <EmptyNote>
             Nothing is stuck at this store.{' '}
             {health.healedRecently > 0 && (
               <>
@@ -102,7 +102,8 @@ export default async function LanePage({
                 {health.healedRecently === 1 ? '' : 's'} came back on their own this week.
               </>
             )}
-          </p>
+          
+          </EmptyNote>
         ) : (
           quarantine.open.map((row) => (
             <StuckEvent key={row.id} row={row} storeId={storeId} now={now} />
@@ -272,9 +273,7 @@ function HealthPanel({ health, now }: { health: LaneHealthReport; now: Date }) {
       <div>
         <h3 className="text-xs font-medium text-neutral-700 dark:text-neutral-300">Terminals</h3>
         {health.terminals.length === 0 ? (
-          <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
-            No terminals are set up at this store, so nobody can clock in on one.
-          </p>
+          <EmptyNote>No terminals are set up at this store, so nobody can clock in on one.</EmptyNote>
         ) : (
           <ul className="mt-1 space-y-1">
             {health.terminals.map((t) => (
