@@ -25,26 +25,42 @@ A card is opened or claimed only by someone who stood at the counter and got a c
      dependency the same way `JoinLinkDeps.secret` is. Not configured or too short = issuing is refused with the existing
      "not set up" answer of the QR link, and sign-up is refused closed.
    - One use comes for free: after a successful sign-up or claim the phone has a card, and issuing for it is refused (ruling 5).
+   - Same minimum-length check as the QR path (`DINER_SECRET_MIN_LENGTH`). Known and accepted (AUDIT, 20 Dec): a leaked join secret
+     now also forges card codes; changing `card_code_minutes` kills codes already handed out (the minutes are in the HMAC); the ERP
+     that gives the code and the customer app that checks it must share a clock (same host today; the previous window covers skew).
    - `// shortcut: derived code has no revoke and a fuzzy lifetime (1 to 2 windows); upgrade to a stored one-use row if a code must be cancelled.`
 3. **Two new business rules** (registry `packages/domain/src/business-rules/registry.ts`, namespace `loyalty`, capability
    `RULE_ADMIN_CAPABILITY`, no seed row, no migration; read in `packages/domain/src/loyalty/rules.ts`):
    - `loyalty.card_code_minutes`: label "Minutes a card code from the cashier stays good", unit `minutes`, default `15`, min `5`, max `120`.
-   - `loyalty.card_code_length`: label "Characters in a card code from the cashier (count)", unit `count`, default `6`, min `6`, max `10`.
-   The minimum length is 6 on purpose: the wrong-try limit below is the only brake on guessing.
+   - `loyalty.card_code_length`: label "Characters in a card code from the cashier (count)", unit `count`, default `8`, min `6`, max `10`.
+   A derived code exists for every phone at all times, so the wrong-try limit is the only brake on guessing: at 6 characters a
+   non-stop attacker has about a 2 to 3 in 100 chance a year of claiming one of the 106 old cards; at 8 it is about 7 in 100,000
+   (AUDIT's sums, 20 Dec). Default 8 (the voucher length, which staff already read out); 6 is the floor.
 4. **Check order in `signUpMember`** (nothing above the existing limiter moves):
-   phone shape, name, password, consent, the existing `signup:` limiter and its recorded try (`:67-78`), **then the card code**,
-   then `lockPhone` and everything that depends on the phone's state. So wrong codes are throttled by the limiter that exists
-   (rules `loyalty.login_max_tries` / `login_window_minutes` / `login_pause_minutes`), and nobody learns whether a phone has a card
-   without holding a good code for it.
-   - No code sent: `CARD_CODE_NEEDED` = "Ask the cashier for a card code, then type it here."
+   phone shape, name, password, consent, **no code sent** (thrown before the limiter: it is not a guess), the existing `signup:`
+   limiter and its recorded try (`:67-78`), **then the card code**, then `lockPhone` and everything that depends on the phone's
+   state. So wrong codes are throttled by the limiter that exists (rules `loyalty.login_max_tries` / `login_window_minutes` /
+   `login_pause_minutes`), and nobody learns whether a phone has a card without holding a good code for it.
+   - No code sent: `CARD_CODE_NEEDED` = "Ask the cashier for a card code, then type it here." (thrown, counts nothing).
    - Wrong or run out (one sentence for both): `CARD_CODE_BAD` = "That card code is not right or has run out. Ask the cashier for a new one."
+   - ⛔ **`CARD_CODE_BAD` is a RETURNED answer, never a throw** (AUDIT blocker, 20 Dec). A thrown refusal rolls the transaction back
+     and takes its own recorded try with it (`members.ts:67-68` says so of sign-up; sign-in solves it with `missed()`, `:149-157`),
+     so a thrown wrong-code answer would allow unlimited guessing. `signUpMember` returns
+     `{ ok: true, memberId, claimed, epoch } | { ok: false, sentence }`, the same shape as `SignInResult`; the try recorded at
+     `:77-78` commits; `handleMemberSignUp` maps `ok: false` to the same refusal response a thrown refusal gets. Every other
+     refusal in the function stays thrown.
    - `signInMember`, the password change and the temporary-password path are untouched.
-5. **Who gives the code: anyone who may `record_sale` at the store, on the POS loyalty dialog.** New domain action
+5. **Who gives the code: anyone who may `record_sale` at the store, on the POS loyalty dialog; for an OLD card with points, a
+   manager.** New domain action
    `issueLoyaltyCardCode(actor, { storeId, phone })` beside `lookupMembersForCashier` (`packages/domain/src/loyalty/redeem.ts:59`):
    `authorize('record_sale')` at the store, loyalty on at the store, `normalizePhone`.
    - Phone already has a card with a login: refused, "That number already has a card. They can sign in on their phone."
-   - Otherwise it returns `{ code, minutes, parked }`. `parked` is true when the number matches a parked v1 card; the dialog then
-     adds one line: "This number has an old card with points. Check that the customer is its owner first."
+   - The number matches a parked v1 card and the actor does not hold `approve_pos_correction` at the store (the capability the
+     POS already uses for manager approval): refused, "This number has an old card with points. A manager must give this code:
+     ask one to sign in on this tablet." v1 asked for a manager here too. Without this the dialog is a tool for finding old cards
+     and claiming them oneself (AUDIT, 20 Dec).
+   - Otherwise it returns `{ code, minutes, parked }`. When `parked` is true the dialog adds one line for the manager: "This
+     number has an old card with points. Check that the customer is its owner first."
    - Audit, new action `loyalty.card_code_issued` (security, actor staff, source `pos`): store, the member id when parked, `parked`.
      Never the phone and never the code (`members.ts:5`).
    - POS wrapper beside `findLoyaltyMembers` in `packages/domain/src/pos/loyalty-bill.ts`; server action in
@@ -60,10 +76,11 @@ A card is opened or claimed only by someone who stood at the counter and got a c
    No change to how a signed-in member links their own card.
 
 ## For Ian to confirm (BOSS rulings he may amend)
-- Any cashier may give a code, also for an old v1 card with points (v1 asked for a manager). Chosen because he ruled "cashier-issued"
-  and the 106 old cards hold about 1,980 points in total; every code given is on the audit trail with who gave it.
-- Defaults 15 minutes and 6 characters.
-- What is left open after the fix: the cashier's own judgement at the counter is the only proof that the customer owns the number.
+- Any cashier gives a code for a NEW card. For one of the 106 old v1 cards (about 1,980 points in total) a manager must give it,
+  as in v1. The other choice: any cashier for old cards too, with those codes shown on a manager's attention list (T-762).
+- Defaults 15 minutes and 8 characters (6 is allowed; it is easier to type and weaker).
+- What is left open after the fix: the staff member's own judgement at the counter is the only proof that the customer owns the
+  number. And, as today, anyone can pause sign-up for a phone number for a few minutes by sending wrong tries for it.
 
 ## Files the builder must reach
 - `packages/domain/src/loyalty/{codes,members,redeem,rules,refusal,index}.ts`, `packages/domain/src/pos/loyalty-bill.ts`,
@@ -75,7 +92,8 @@ A card is opened or claimed only by someone who stood at the counter and got a c
   unmerged branches: report the number set so the merge can add them up).
 - `packages/domain/tests/unit/t512-registry.test.ts` (:31 key list and :69 min list), and any other t512 test that counts keys.
 - `tests/unit/domain-actions-have-callers.test.ts:426-430` (the new action and its caller).
-- `docs/decisions/CAPABILITY-MATRIX.md:213`: add "Giving a card code at the till needs only `record_sale`."
+- `docs/decisions/CAPABILITY-MATRIX.md:213`: add "Giving a card code at the till needs only `record_sale`; for an old v1 card it
+  also needs `approve_pos_correction`."
 - `docs/DEFECTS-REGISTER.md`: DEF-1047 row, `fixed`, with the residual of the last bullet above.
 - Existing sign-up tests are UPDATED to send a good code, never weakened: `packages/domain/tests/integration/t734-loyalty-s1.test.ts`
   (:439-463, :671-676), `t734-diner-member.test.ts` (:511, :543), `apps/customer/src/server/diner/__tests__/diner-member-routes.test.ts`.
@@ -83,16 +101,19 @@ A card is opened or claimed only by someone who stood at the counter and got a c
 ## Tests (new)
 - Pure: same phone, org, window = same code; another phone, another org or a window two back = refused; the previous window =
   accepted; length follows the rule (6 and 10); lower case and spaces are cleaned.
-- `signUpMember`: no code = `CARD_CODE_NEEDED`; wrong code on a FREE phone, on a PARKED phone and on a TAKEN phone = the same
+- `signUpMember`: no code = `CARD_CODE_NEEDED` and no try recorded; wrong code on a FREE phone, on a PARKED phone and on a TAKEN phone = the same
   `CARD_CODE_BAD` (nothing about the phone leaks); a code issued for phone A refused on phone B; good code + free phone = new card;
-  good code + parked phone = claim keeps the v1 points; wrong codes count against the existing limiter and end in the pause sentence.
+  good code + parked phone = claim keeps the v1 points; **wrong codes count against the existing limiter and end in the pause
+  sentence (each call in its own transaction, as the route runs them)**.
 - `issueLoyaltyCardCode`: refused without `record_sale`, refused at a store out of scope, refused when loyalty is off at the
-  store, refused for a phone that already signs in; `parked` true for a parked card; exactly one `loyalty.card_code_issued` row
+  store, refused for a phone that already signs in; a parked card refused for a cashier without `approve_pos_correction` and given
+  (with `parked` true) to a manager who holds it; exactly one `loyalty.card_code_issued` row
   with no phone and no code in it.
 - Customer route: `cardCode` reaches `signUpMember`; a body without it gets the needed sentence.
 - POS dialog: the button is there, shows the code and the minutes.
-- Fail-before by mutation: remove the code check (the wrong-code tests go red); take the phone out of the HMAC (the A-to-B test
-  goes red); accept any window (the two-back test goes red).
+- Fail-before by mutation: remove the code check (the wrong-code tests go red); THROW `CARD_CODE_BAD` instead of returning it (the
+  limiter test goes red); take the phone out of the HMAC (the A-to-B test goes red); accept any window (the two-back test goes
+  red); remove the manager gate (the parked-card cashier test goes red).
 
 ## Gates
 `npx tsc --noEmit -p apps/erp` and `-p apps/customer` exit 0; the files above; `t734-*` loyalty tests; t512 registry tests;
