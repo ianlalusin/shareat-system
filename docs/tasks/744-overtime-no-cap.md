@@ -34,3 +34,15 @@ Slicers earn NO overtime. Payroll already never paid it on a slicer day (`regula
 (0 stays allowed so a stale filing can be cleared). The ERP day page shows that one line instead of the Overtime form.
 The 720-minute (12-hour) daily ceiling stays a fixed constant — **Ian 19 Dec: fixed, not a business setting.**
 Tests: `attendance-review.test.ts` (slicer day 60 refused, regular 60 ok, slicer 0 ok); ERP `attendance-day-overtime-slicer.test.tsx`.
+
+## T-744c — changing a day to slicer clears its overtime filing (audit NIT on #595, 19 Dec 2026)
+
+If overtime was filed first and the day was later changed to slicer (a `worked_as` decision), the live `overtime_approved` row stayed:
+the `/attendance` roster still showed "Xh approved", the form was hidden so it could not be cleared, and switching back to regular revived it and it paid.
+
+`recordAdjustment` now, when a `worked_as` decision sets `slicer` and the day has a live `overtime_approved` with minutes > 0, supersedes it **in the same
+transaction** with an `overtime_approved` of 0, reason `Cleared: day changed to slicer.` (`SLICER_CLEARED_OT_REASON`), decided by the same manager/session — an
+ordinary adjustment row, so the audit trail is the normal one and the 90 stays visible as superseded history. Switching back to regular does **not** revive it:
+the 0 row is the live one. A slicer change on a day with no filing writes no overtime row.
+
+Tests: `t635-s2-worked-as.test.ts` — 90 filed on a regular day → slicer → live OT 0 with that reason, history kept → regular → still 0; and slicer on a day with no OT writes none.

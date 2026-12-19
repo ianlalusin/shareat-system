@@ -24,6 +24,9 @@ import { getConfigForShiftDay } from './config';
 import { type DayAdjustments, type DayPolicy } from './compute-day';
 import { parseShiftDay, shiftDayOffsetMsForHour, type RawShiftDay, type ShiftDay } from './shift-day';
 
+/** T-744c — the reason stored on the 0-minute overtime row written when a day is changed to slicer. */
+export const SLICER_CLEARED_OT_REASON = 'Cleared: day changed to slicer.';
+
 export class AdjustmentError extends Error {
   constructor(message: string) {
     super(message);
@@ -306,6 +309,33 @@ export async function recordAdjustment(
     decidedBySessionId: input.sessionId,
     decidedByPersonId: actor.personId,
   });
+
+  // T-744c (Ian, 19 Dec 2026): changing a day to slicer clears any overtime already filed on it — the same supersede path, in this transaction, so the
+  // roster stops showing "Xh approved" and switching back to regular cannot revive it (the 0 row is now the live one).
+  if (input.kind === 'worked_as' && input.workedAs === 'slicer') {
+    const liveOt = live.find((a) => a.kind === 'overtime_approved');
+    if (liveOt && (liveOt.approvedOtMinutes ?? 0) > 0) {
+      const clearId = await attendanceAdjustmentsRepo.nextAdjustmentId(tx);
+      await attendanceAdjustmentsRepo.markSuperseded(tx, liveOt.id, clearId);
+      await attendanceAdjustmentsRepo.insertAdjustment(tx, {
+        id: clearId,
+        orgId: employment.orgId,
+        storeId: employment.storeId,
+        employmentId: employment.id,
+        shiftDay,
+        kind: 'overtime_approved',
+        chosenAnchorMinute: null,
+        effectiveOutMinute: null,
+        isHalfDay: null,
+        approvedOtMinutes: 0,
+        workedAs: null,
+        shortDecision: null,
+        reason: SLICER_CLEARED_OT_REASON,
+        decidedBySessionId: input.sessionId,
+        decidedByPersonId: actor.personId,
+      });
+    }
+  }
 
   // ⚠️ No `adjustments` argument: `adjudicateDay` loads the live decisions itself, including the
   // one just inserted above (same transaction). Passing them here as well was the last remaining
