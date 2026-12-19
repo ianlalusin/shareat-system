@@ -7,7 +7,7 @@ import { requirePageAccess } from '@/lib/page-access';
 import { listStores, peso, withOrgPrincipal } from '../lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, Input, LinkRow, RowLink } from '@/components/ui';
+import { Button, Input, LinkRow, RowLink, EmptyNote } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Invoices by VAT type and official receipt — Shareat System' };
@@ -140,7 +140,7 @@ export default async function VatListPage({ searchParams }: { searchParams: Prom
                 </table>
               </div>
             ) : (
-              <p className="text-sm text-neutral-500 dark:text-neutral-400">No invoices for this store and month.</p>
+              <EmptyNote>No invoices for this store and month.</EmptyNote>
             )}
           </section>
         </>

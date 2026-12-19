@@ -14,7 +14,7 @@ import { CLASSIFICATION_LABEL, VAT_STATUS_LABEL, maskAccountNumber } from '../..
 import { Page } from '@/components/shell/Page';
 import { EditableRecord, FieldCheck } from '@/components/forms';
 import { SUPPLIER_ADD_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
-import { Badge, FlashBanner, FormGrid, Input, LinkRow, RowLink, Select, FormModal, SwitchField } from '@/components/ui';
+import { Badge, FlashBanner, FormGrid, Input, LinkRow, RowLink, Select, FormModal, SwitchField, EmptyNote } from '@/components/ui';
 import { AutoAllocatePaymentForm } from './AutoAllocatePaymentForm';
 import { withFlash } from '@/lib/flash';
 import { payableFloatsForStore } from '@/lib/money-lines/load';
@@ -301,7 +301,7 @@ export default async function SupplierDetailPage({
             </table>
           </div>
         ) : (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">Nothing open — fully paid.</p>
+          <EmptyNote>Nothing open — fully paid.</EmptyNote>
         )}
       </section>
 
@@ -378,7 +378,7 @@ export default async function SupplierDetailPage({
             </table>
           </div>
         ) : (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">No invoices of this supplier in this range. Widen the dates, or clear them to see every month.</p>
+          <EmptyNote>No invoices of this supplier in this range. Widen the dates, or clear them to see every month.</EmptyNote>
         )}
         <ListPager label="Invoices" page={found.page} pageSize={found.pageSize} total={found.total} hrefFor={(p) => listHref(`/ap/suppliers/${id}`, { store: sp.store, q: lp.q, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
       </section>

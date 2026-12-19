@@ -10,7 +10,7 @@ import { requirePageAccess } from '../../lib/page-access';
 import { listStoreIds } from '@/lib/store-scope';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { FILTER_CHIP } from '@/components/action-link';
-import { Badge, Input, LinkRow, RowLink, Select } from '@/components/ui';
+import { Badge, Input, LinkRow, RowLink, Select, EmptyState } from '@/components/ui';
 
 export const metadata = { title: 'Expenses — Shareat System' };
 
@@ -144,9 +144,7 @@ export default async function ExpensesListPage({ searchParams }: { searchParams:
       )}
 
       {expenses.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">
-          No expenses match. Widen the dates or clear a filter.
-        </div>
+        <EmptyState size="sm" illustration="magnifier" title="No expenses match. Widen the dates or clear a filter." />
       ) : (
         <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
           <table className="w-full min-w-[720px] border-collapse text-sm">

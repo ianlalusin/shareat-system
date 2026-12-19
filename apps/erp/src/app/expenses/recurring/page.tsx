@@ -22,7 +22,7 @@ import {
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { Badge, Banner, FlashBanner, FormGrid, FormModal, Input, Field, DialogActions, NumTd, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, FlashBanner, FormGrid, FormModal, Input, Field, DialogActions, NumTd, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor, type TypedView } from '@/lib/keep-typing';
 import { RECURRING_TEMPLATE_EDIT } from './typed-forms';
@@ -144,9 +144,7 @@ export default async function RecurringExpensesPage({
           <section className="space-y-2">
             <h2 className="font-medium">Templates</h2>
             {templates.length === 0 ? (
-              <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                None yet. Add the store&rsquo;s fixed bills below.
-              </p>
+              <EmptyNote>None yet. Add the store&rsquo;s fixed bills below.</EmptyNote>
             ) : (
               <Table label="Recurring templates">
                 <thead>
