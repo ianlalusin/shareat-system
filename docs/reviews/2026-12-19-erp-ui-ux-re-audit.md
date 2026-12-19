@@ -77,3 +77,24 @@ feels, not how long it is. Real speed work waits on the T-703 measurements (BOSS
 
 Coverage: the rendered check looks at about 38 of 199 pages in full, plus a scripted pass over every
 sidebar link for sideways scroll and console errors. The customer app, POS and website were not audited.
+
+## After the screen sweep (20 Dec)
+
+Two rendered sweeps ran on BIBO (reports and 269 screenshots: `webapps\uiux-shots-2026-12-19`, sweep 2 = tip a3c5a3c9f, seeded scratch DB, forged session, Edge headless at 1920 / 1024 / 375).
+
+Passed: Classic dashboard pixel-equal to main outside the toggle; Compact and Board; Find a page; reduced motion; 85 sidebar links at 3 widths (1 failure, below); the 4px page rise (160 ms).
+
+Fixed after it (997cc30c9, bdb20fb1e):
+- `/cash-requests`: Asked is now a right-aligned money column.
+- `/payroll/statutory-payments`, `/payroll/rates`: the hand-written "Payroll / ..." line removed; the shell already draws the breadcrumb.
+- Faint curved line on the top edge of plain boxes: the borders-pilot rule lost to the T-448 20px rule on specificity. `border-radius: 0 !important` on the pilot rule only.
+- `/inventory/locations` sideways scroll at 1024 (also on main): `PagedTable` had no scroll wrapper at 768px and up. It now wraps its table in `overflow-x-auto`. Side effect: every DataTable scrolls inside its own box and takes the frozen header, like the plain Table.
+- Dashboard look toggle showed the pick about 1 s late; it now changes at once and falls back to the server value if the refresh fails.
+
+Left open:
+- Dashboard "By channel" empty box is still dashed with 20px corners. It is on main too; changing it breaks "Classic stays pixel-same". Ian's call.
+- `/ap` dashed 96x96 upload placeholder: not an empty state, left.
+- The loading outline for record and form pages does not show on sibling navigation inside one section (only the root `loading.tsx` mounts). Not fixed; would need a `loading.tsx` per section.
+- Not judged, no rows in the scratch DB: 8 record pages, tables on 9 empty list pages, dimmed and overdue row tints, the T-740 reason dialog, `/sales-days/[id]` Corrections double border.
+- The tester's owner and wastage submits saved nothing. This branch did not change form or action wiring (owners: one empty-state line; wastage: tables and one empty note). Re-check on both builds is BIBO queue207.
+- None of the 20 Dec fixes has been rendered yet (queue207).

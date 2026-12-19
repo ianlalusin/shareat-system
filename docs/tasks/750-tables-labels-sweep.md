@@ -2,7 +2,7 @@
 
 > Ian, 19 Dec 2026: "re audit the whole app ui and ux ... i want every screen to look right and well on widescreens, tablet and phone screens. consistent tables, buttons, page, and other components ... add 3 looks for dahsboard with toggles loading same data on different ui's. i want improved animations, loading animations, empty states, and other ux improvements you can find online. and most of all i want optimization on speed and eaier navigation."
 
-**Status:** Built, 09fc73693 20b17d71a 305b6c02d. The 8 pages without Page are redirect-only, so nothing to wrap. Long literal labels were already at 0; 2 dynamic labels shortened. 31 tables in 24 files converted; the rest are listed as skipped in the PR body.
+**Status:** Built, 09fc73693 20b17d71a 305b6c02d. The 8 pages without Page are redirect-only, so nothing to wrap. Long literal labels were already at 0; 2 dynamic labels shortened. 31 tables in 24 files converted; the rest are listed as skipped in the PR body. After the screen sweep: Asked column, duplicate crumbs, divider corners, PagedTable scroll wrapper, 997cc30c9.
 
 **What it does:** Moves plain raw tables to the shared Table, removes arrow glyphs from visible text, wraps the 8 pages missing the shell Page, and shortens obvious long button labels (full name on hover).
 
