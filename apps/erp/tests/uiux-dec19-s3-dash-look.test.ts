@@ -170,6 +170,11 @@ describe('page.tsx', () => {
     expect(page).toContain("look === 'compact'");
     expect(page).toContain("look === 'board'");
   });
+  it('the toggle shows the pick at once while pending, then falls back to the server look', () => {
+    const toggle = read('components', 'dashboard', 'LookToggle.tsx');
+    expect(toggle).toContain('value={pending && picked ? picked : look}');
+    expect(toggle.indexOf('setPicked(v)')).toBeLessThan(toggle.indexOf('start(() => router.refresh())'));
+  });
   it('the renderers never import a loader or the report layer', () => {
     const bands = read('components', 'dashboard', 'LookBands.tsx');
     expect(bands).not.toMatch(/loadTiles|runReport|\.load\(/);
