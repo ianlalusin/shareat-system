@@ -3,7 +3,12 @@
 **Status:** specced 20 Dec 2026 (BOSS) from one week of real timing. **Model:** Sonnet builders; S1 touches `packages/auth`, so AUDIT audits it.
 **Data:** `webapps\speed-2026-12-19.log` (543 timed requests, 12 to 19 Dec, production) and `webapps\top-queries-2026-12-19.csv`.
 **Limits of the sample:** almost all one back-office user (455 lines `firebase`, 0 `pin`), so it says nothing about the till or tablets.
-Memory peaks not read yet (the log was not pulled). Server-action lines record 0 statements (S0 below), so action causes are read from code.
+Server-action lines record 0 statements (S0 below), so action causes are read from code.
+**Memory (`webapps\memsample-2026-12-19.log`, 2,015 samples, 12 to 19 Dec):** used 591 to 863 MB (median 656), lowest available 1,104 MB,
+load never above 1.07. Memory is not what makes pages slow, so no memory fix comes before the speed fixes. Two things to settle:
+used + available is a constant 1,967 MB, which reads as a 2 GB machine while every document says 4 GB (one `free -m` settles it);
+and `erp_rss_mb` sits at 62 to 67 MB all week, too small and too flat for the app's Node process, so the sampler is probably
+measuring a wrapper process (DEF-1064).
 
 ## The ranked list (signed-in visits, averages)
 | # | Where | Wait | In database | Statements (avg / worst) | Cause (code read, 20 Dec) |
