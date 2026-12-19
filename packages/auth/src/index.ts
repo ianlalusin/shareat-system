@@ -34,7 +34,7 @@ export { flushSecurityEvents, enqueueEventStoreMismatch, enqueueEventReplayConfl
 export { AuthenticationError, AuthorizationError } from './errors';
 export type { Actor, AuthorizeContext } from './authorize';
 
-export { assertMayGiveCapability, assignRole, assignRoleAsActor, elevateManager, grantCapabilityAsActor, holdsSuperAdminAuthority, isAdministrative, isStoreManagerOrAbove } from './roles';
+export { assertMayGiveCapability, assignRole, assignRoleAsActor, elevateManager, grantCapabilityAsActor, holdsSuperAdminAuthority, isAdministrative, isStoreManagerOrAbove, refuseIfPersonOutranksActor } from './roles';
 export type { AssignRoleInput, AssignRoleAsActorInput, AssignRoleResult } from './roles';
 /** T-688 - block one permission for one person, and give it back. */
 export { assertMayChangeBlocksOn, blockCapabilityAsActor, bumpTabletsFor, unblockCapabilityAsActor, BLOCK_REASON_MIN_LENGTH } from './capability-blocks';
@@ -85,11 +85,16 @@ export { resolvePosTerminalLink, isPosDeviceId, POS_DEVICE_ID_INVALID } from './
 export { hashPin, verifyPin, pinLookupHash, posTabletTokenHash, isValidPinFormat, newSessionToken, sessionTokenHash } from './credentials';
 /** T-237 / DEF-224 — administering someone else's sign-in credentials. Gated on `manage_users`,
  *  unlike everything in `sessions.ts`, which is why it is a separate module. */
-export { linkFirebaseCredential, unlinkCredential, reopenPinSignIn, resetApprovalPinCap } from './credentials-admin';
+export { linkFirebaseCredential, unlinkCredential, reopenPinSignIn, resetApprovalPinCap, inviteEmailLogin, newPasswordLink } from './credentials-admin';
 export type {
   LinkFirebaseCredentialInput,
   UnlinkCredentialInput,
   UnlinkCredentialResult,
+  LoginInviteDriver,
+  InviteEmailLoginInput,
+  InviteEmailLoginResult,
+  NewPasswordLinkInput,
+  NewPasswordLinkResult,
 } from './credentials-admin';
 /** T-232 §2.4 — the first-run setup identity's signature. Credential crypto stays in this package;
  *  `apps/erp/src/lib/session.ts` owns the cookie, never the key. */

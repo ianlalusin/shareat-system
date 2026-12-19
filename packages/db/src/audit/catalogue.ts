@@ -543,6 +543,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('session.ended_all', 'security', 'high', 'org', 'sessions', 'T-402', { actor: 'either' }),
   def('credential.linked', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   def('credential.unlinked', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
+  // T-759 (DEF-1065): one row for EVERY set-password link an administrator makes, first or new. Never the email, the uid or the link.
+  def('credential.invite_link_made', 'security', 'high', 'org', 'persons', 'T-759', ADMIN),
   def('credential.pin_set', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   // T-619 / DEF-920: a raised role retires the person's PIN; the system writes it when the role was assigned with no actor.
   def('credential.pin_reset_on_promotion', 'security', 'high', 'org', 'persons', 'T-619', { ...ADMIN, actor: 'either' }),
