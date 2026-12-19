@@ -24,6 +24,9 @@ export { Table, Th, Td, NumTd, LinkRow, RowLink, RowAction, ROW_LINK_STRETCH } f
 export type { TableCardSummary } from './Table';
 export { EmptyState } from './EmptyState';
 export type { EmptyStateProps, EmptyStateIllustration } from './EmptyState';
+// UIUX Dec-19 S5: the one-line empties.
+export { EmptyRow, EmptyNote } from './Empty';
+export type { EmptyRowProps, EmptyNoteProps } from './Empty';
 export { StatusIcon, STATUS_ICON_KINDS } from './StatusIcon';
 export type { StatusIconKind } from './StatusIcon';
 export { statusTone, statusLabel, STATUS_TONE, unmappedStatuses } from './status-tone';
