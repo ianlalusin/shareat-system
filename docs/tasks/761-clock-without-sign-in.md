@@ -1,6 +1,6 @@
 # T-761 — clock in or out without a staff sign-in; Employee ID + PIN at every PIN door
 
-**Status:** spec, for AUDIT review. **Bible:** row 574 (Ian, 19 Dec 2026, relayed through AUDIT; his own confirmation is owed
+**Status:** spec, AUDIT-approved 20 Dec with conditions (folded in: 1.3, 1.5, 1.6b, 4.3, 4.4). **Bible:** row 574 (Ian, 19 Dec 2026, relayed through AUDIT; his own confirmation is owed
 before slice 4 is built). **Branches:** one per slice, `feat/t761-s1-clock-id-pin` first. **Register:** closes the LOW
 remainder of DEF-1042 (S-04) in slice 5.
 
@@ -46,18 +46,39 @@ wrong; ruling 1.6 covers that.
     unchanged limits) and a NEW key for the claimed ID, `{store, staffCode:'CLOCKID-<n>'}`: 5 misses in 5 minutes pause it for
     5 minutes (row 568). It is a different key from the till's sign-in bucket for the same person, so someone locking an ID
     at the clock cannot lock that person out of the till, and the reverse. The store-wide bucket is no longer charged by the
-    clock (a PIN alone finds nobody any more).
+    clock (a PIN alone finds nobody any more). The pause sentence says what still works: "Too many wrong tries for that
+    Employee ID. Use your face or badge, or ask a manager." (AUDIT accepts that a coworker can pause someone's backup this
+    way: face, fingerprint and badge are not affected.)
 1.4 **The backup (row 574 point 4).** On every "no camera" stage (`not_enrolled`, `camera`, `engine`) and on a new plain
     button under the camera, "Use ID and PIN", the person may finish without a face. The punch is recorded with verdict
     `no_face` and so lands on the manager's existing check list. The label there becomes "ID and PIN only". No manager needs
     to be present. Manager override stays for its own purpose (born approved).
-1.5 **Offline.** Unchanged carrier: the sealed blob now also holds the Employee ID; the document's clear fields do not change,
-    so there is NO rules deploy and NO new punch method. Offline punches are always flagged, as today.
+1.5 **Offline.** Unchanged carrier: the document's clear fields do not change, so there is NO rules deploy and NO new punch
+    method. Offline punches are always flagged, as today. **Replay (AUDIT condition):** the sealed plaintext holds the event's
+    own id, the claimed Employee ID, the in/out intent and the device time, besides the PIN. At ingest the server checks each
+    against the outer event and refuses a mismatch, and refuses a blob whose hash it has already accepted or quarantined
+    (builder: report FIRST what the seal binds today, `@shareat/core/face-seal` says clientPunchId + deviceId + occurredAt, and
+    add only what is missing). Test with fail-before: an old sealed blob re-posted under a new event id is refused.
+    Register note: the device time of an offline punch is the tablet's own, as for face punches; these punches are flagged
+    for the manager anyway.
 1.6 **A wrong PIN typed offline (ruling).** The tablet cannot know, and pay comes from the clock, so the attempt must not
     vanish. At ingest the event is quarantined as today (no passcode, no embedding, no blob kept) but the redacted copy KEEPS
     the claimed Employee ID, the time and the in/out intent, and the lane's quarantine list shows it as "ID 12 tried to clock
     in at 08:02; the PIN did not match". The manager adds the punch by hand if it was genuine. Nothing is recorded by itself.
     It charges the `CLOCKID` bucket like an online miss; a paused bucket defers the event, as M6 does today.
+1.6b **A daily ceiling per person across BOTH doors (AUDIT condition).** The 5-in-5-minutes buckets alone would let a
+    stolen tablet drain an endless queue of guesses at the bucket rate, and the clock and the till would each give their own
+    guesses at the same PIN. So: one more counter per claimed Employee ID at the store, `{store, staffCode:'PINDAY-<n>'}`,
+    charged by every miss at the clock's ID + PIN door AND at the till's ID + PIN sign-in. Past 20 misses in a rolling
+    24 hours (a code constant, a security value like row 568): the clock stops CHECKING for that ID: further ID + PIN events
+    are quarantined unevaluated (no hash is run, so a right PIN does not get through either), and ONE item is raised for the
+    manager ("Many wrong PINs for ID 12 today"). The till refuses that ID with its existing stopped sentence. A manager
+    clears it on the person's staff page (builder: report FIRST whether the existing reset there, `resetActorCap` /
+    `reopen` in `packages/db/src/repo/pin-attempts.ts`, can clear this key, and wire it; say what the till's own daily
+    limits are today). Accepted trade-off, as today's limits already have it: a coworker can use up someone's ceiling; the
+    manager clears it. Tests with fail-before by mutation: the 21st miss of the day is NOT verified (assert no hash ran); a
+    right PIN after the ceiling still goes to quarantine; misses at the till count toward the clock's ceiling and the reverse;
+    the manager's clear re-opens both.
 1.7 **Old queued punches.** A sealed event with no Employee ID (queued before the upgrade) is still resolved by the PIN
     alone until slice 4 ships. Slice 4 therefore ships no sooner than 30 days after slice 1 is live (the inbox keeps a face
     event 30 days at most).
@@ -94,9 +115,14 @@ Blocked on two things: Ian's own word on the question below, and 30 days after s
 4.3 **People with a PIN and no Employee ID** (the owner and administrators who are not on a store's staff list). They must be
     able to approve. Recommended: every PIN holder without a staff record gets a short ID of the same kind, shown on their
     user page, issued when their PIN is. The builder first reports how many such people exist in the seed and how the ID
-    would be stored; that design comes back for a ruling before code.
+    would be stored; that design comes back for a ruling before code. AUDIT conditions: the ID is never derived from the PIN;
+    and an ID must be unique in the scope each door resolves it in (staff numbers are unique per store today and store doors
+    resolve per store; an organisation-level approval needs an organisation-unique ID, with a unique index to pin it).
 4.4 Only then: a hand-authored migration drops the unique index on `lookup_hash`, `setPin` stops checking and stops writing
-    it, and both "already in use" sentences are deleted. Full suite on a fresh database.
+    it, and both "already in use" sentences are deleted. Full suite on a fresh database. **From this cutover (AUDIT
+    condition) a sealed event with no Employee ID, whatever its age, is quarantined for a manager and never resolved by PIN
+    alone**; the 30 days of 1.7 is a courtesy window, not the safety. A guard test greps that nothing in `packages/` or
+    `apps/` resolves a person from a PIN without an ID.
 
 ## Slice 5 — the till's offline cashier switch carries proof (closes S-04's remainder)
 After T-755 S2 is merged. At an offline switch the till seals the typed ID + PIN to the server key (the public key is fetched
