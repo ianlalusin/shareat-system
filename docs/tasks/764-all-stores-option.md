@@ -1,6 +1,6 @@
 # T-764 — "All stores" in the top-bar store picker
 
-**Status:** spec, 20 Dec 2026. **Branch:** `feat/t764-all-stores-option` from `origin/main`. **Asked by:** Ian, 20 Dec, BOSS session:
+**Status:** spec, AUDIT-approved 20 Dec with conditions A to D (folded at the end). **Branch:** `feat/t764-all-stores-option` from `origin/main`. **Asked by:** Ian, 20 Dec, BOSS session:
 "on store selector on navbar add all stores to display all stores within the org data on the active screen".
 
 ## The goal
@@ -98,3 +98,19 @@ ruling 6 and every in-page filter removed. Full suite runs on the PR. AUDIT read
    other one-store lists come next, a few at a time. Say which matter most.
 3. A manager who holds two or more stores gets "All stores" on lists, limited to their own stores, but not on the dashboard or
    reports yet (totals across stores for a manager is a separate decision).
+
+## AUDIT conditions (20 Dec, approved with these three; they win over anything above that disagrees)
+A. **Runtime guard, not only types.** The cookie and `?store=` are client input. `storePageScope` and `viewingStoreId` refuse at
+   run time any requested value that is `all` or starts with `all:` with the existing refusal. Every server action reachable from
+   the eleven pages that takes a store id rejects a value that is not a uuid (confirm each one; add the shape check where it is
+   missing). Tests: a one-store page with `?store=all` is refused; a server action posted with store id `all` is refused.
+B. **The store inside `all:<id>` is untrusted.** On every read the parser's result is validated exactly as today's single-store
+   cookie is: the id must be in the stores this actor holds for this route. Invalid, out of scope, another organisation's store,
+   rubbish, or nothing after the colon: fall back quietly to today's default, never an error page, never the given id.
+   Tests: `all:<foreign-org store>`, `all:<store outside scope>`, `all:<garbage>`, `all:`. Also: a remembered store that has since
+   left the person's scope falls back quietly, as today.
+C. **In all-mode no form defaults a write to any store.** A form on an opted-in page either asks for the store with no
+   preselection, or is hidden or disabled with the line "Pick one store to add". The report lists each form and which it got.
+D. **One file owns the cookie, for reads AND writes.** The cookie string the picker sets is built by a function in
+   `lib/active-store.ts`; `HeaderStorePicker.tsx` calls it. The census test fails if any other file mentions `ACTIVE_STORE_COOKIE`
+   or the literal cookie name.
