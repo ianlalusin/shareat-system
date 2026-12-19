@@ -99,6 +99,28 @@ describe('T-754 S2 setStoreScopeAsActor', () => {
     expect(await auditRows(f.orgId, 'store_scope.removed', f.adminId)).toHaveLength(0);
   });
 
+  it('RANK RULE: refuses adding a store to a person whose role outranks the actor, writes nothing', async () => {
+    const f: F = await fixture();
+    // A fresh admin-ranked person with no scope rows; the manager covers store A, so only the rank rule can refuse.
+    const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${f.orgId}, 'Admin 2') returning id`;
+    await sql`insert into person_roles (person_id, org_id, role) values (${p!.id}, ${f.orgId}, 'admin')`;
+    await expect(
+      asOrg(f.orgId, (tx) => setStoreScopeAsActor(tx, f.actorOf(f.managerId), { personId: p!.id, storeId: f.storeA, granted: true })),
+    ).rejects.toSatisfy(sentenceMatches(/outranks you/));
+    expect(await hasScope(p!.id, f.storeA)).toBe(false);
+    expect(await auditRows(f.orgId, 'store_scope.granted', p!.id)).toHaveLength(0);
+  });
+
+  it('OTHER ORG: refuses a store that belongs to another organisation, writes nothing', async () => {
+    const f: F = await fixture();
+    const g: F = await fixture();
+    await expect(
+      asOrg(f.orgId, (tx) => setStoreScopeAsActor(tx, f.actorOf(f.adminId), { personId: f.staffId, storeId: g.storeA, granted: true })),
+    ).rejects.toSatisfy(sentenceMatches(/That store does not belong to this organisation\./));
+    expect(await hasScope(f.staffId, g.storeA)).toBe(false);
+    expect(await auditRows(f.orgId, 'store_scope.granted', f.staffId)).toHaveLength(0);
+  });
+
   it('SUCCESS: an in-scope removal and grant each write the change and one audit row; an admin may change any store', async () => {
     const f: F = await fixture();
     await asOrg(f.orgId, (tx) => setStoreScopeAsActor(tx, f.actorOf(f.managerId), { personId: f.staffId, storeId: f.storeA, granted: false }));
