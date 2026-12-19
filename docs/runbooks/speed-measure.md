@@ -44,12 +44,14 @@ release artifact (`workers` lists the file per id) or by the page it was posted 
 
 ```sh
 # on your own machine (the speed lines are in the ERP log file on the droplet; read-only)
-ssh deploy@159.223.46.224 'grep "\"speed\":1" /var/log/shareat/erp.log' | node scripts/speed-report.mjs
+ssh root@159.223.46.224 'grep "\"speed\":1" /var/log/shareat/erp.log' | node scripts/speed-report.mjs
 node scripts/speed-report.mjs --top 20 --json < saved.log      # machine-readable, from a saved copy
 ```
 
 Prints: top 20 pages and top 20 actions by p95 and by total time (count, p50, p95, max, total ms, average and max statements,
 refused, errors), and the pages with the most statements per request. Save the raw log first (`> speed-YYYY-MM-DD.log`) - the log file can be rotated.
+
+> 20 Dec 2026: the `deploy` user is refused for an interactive read (publickey); `root@` works. A file saved from PowerShell with `Out-File` or `>` carries a BOM and CRLF: strip both before `speed-report.mjs`.
 
 Statements (after the window):
 
@@ -58,7 +60,7 @@ cat /var/log/shareat-top-queries.csv            # written by shareat-speed-off.s
 # or, while still on:  psql ... -c "select calls, round(total_exec_time) total_ms, round(mean_exec_time::numeric,1) mean_ms, left(query,120) from pg_stat_statements order by total_exec_time desc limit 20"
 ```
 
-Memory peaks: the memsample log (path is in `/usr/local/bin/shareat-memsample.sh`). Read the highest `used` and the highest
+Memory peaks: the memsample log (path is in `/usr/local/bin/shareat-memsample.sh`). Read-only pull (prints the log, or the script that names it): `ssh root@159.223.46.224 'cat /var/log/shareat*mem* || cat /usr/local/bin/shareat-memsample.sh'`. Read the highest `used` and the highest
 service RSS, and the time of day they fall at; compare with the busiest hours in the speed lines. A box that is near 4 GB at
 peak needs a memory fix before a speed fix.
 
