@@ -66,5 +66,5 @@ peak needs a memory fix before a speed fix.
 
 ## 4. After 3-7 days
 
-BOSS runs the report + the query top 20 + the memory peaks, writes the ranked list into `specs/704-fix-top-five.md`, and specs
+BOSS runs the report + the query top 20 + the memory peaks, writes the ranked list into `docs/tasks/704-fix-top-five.md`, and specs
 the five fixes from it. Loading skeletons (`loading.tsx`) for the pages the list names are part of T-704.

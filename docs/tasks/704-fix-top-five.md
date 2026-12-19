@@ -1,0 +1,84 @@
+# T-704 — Fix the top five slow spots (from the T-703 measurement)
+
+**Status:** specced 20 Dec 2026 (BOSS) from one week of real timing. **Model:** Sonnet builders; S1 touches `packages/auth`, so AUDIT audits it.
+**Data:** `webapps\speed-2026-12-19.log` (543 timed requests, 12 to 19 Dec, production) and `webapps\top-queries-2026-12-19.csv`.
+**Limits of the sample:** almost all one back-office user (455 lines `firebase`, 0 `pin`), so it says nothing about the till or tablets.
+Memory peaks not read yet (the log was not pulled). Server-action lines record 0 statements (S0 below), so action causes are read from code.
+
+## The ranked list (signed-in visits, averages)
+| # | Where | Wait | In database | Statements (avg / worst) | Cause (code read, 20 Dec) |
+|---|---|---|---|---|---|
+| 1 | `/channel-settlements/review` | 5.2 s | 5.1 s | 356 / 391 | The per-store permission loop runs about 5 times per load, 3 to 4 statements per store each; plus up to 40 single-day `dayBlockers` calls |
+| 2 | `/channel-settlements` | 1.9 s | 1.9 s | 132 / 412 | Six transactions; permissions read three times; a per-store `can` loop |
+| 3 | `/` dashboard | 1.8 s | 1.0 s | 124 / 375 | `storesOfWord`: about 20 capability words x stores x 3 to 4 statements; two tiles open their own transactions |
+| 4 | `/settings/pos-link` (+ its save, 1.9 s) | 1.1 s | 0.2 s | 26 | The page waits for the old POS (10 s timeout) and the old ERP's Firestore (15 s) per linked store before it paints |
+| 5 | Actions on `/sales-days/new` | 2.6 s (to 4.4 s) | not measured | not measured | Import holds a transaction open across two POS calls made one after another, then waits for a 7-day re-check |
+
+Each statement costs 8 to 15 ms end to end, so the lever is fewer round trips, not faster SQL. The database itself is idle: 68 s of
+statement time in the whole week.
+
+**Looked at and NOT in the five:** the driver's type lookup (11,475 calls, 33 s) is the 2-minute relay timer starting a new process
+each tick (two clients each); it costs 3 ms a tick and no page waits for it. `scheduler_runs` grows about 10,000 rows a week with no
+clean-up and no index for the "unfinished runs" read (68 ms, 22 calls): logged as DEF-1063, with a retention question for Ian.
+Loading outlines for these pages come with the UI UX branch (`uiux/re-audit-dec19`), not this task.
+
+## S0 — make action lines count statements (measurement, do first with S4 or S5)
+`apps/erp/src/lib/speed.ts:22` keeps the probe in a React `cache()` box. Outside a render (every server action) `cache()` does not
+memoize, so the counter is lost: 112 of 112 action lines say `stmts 0, dbMs 0`. Fix: `beginSpeed` also puts the probe in an
+`AsyncLocalStorage` (`enterWith`), and the resolver reads `box().probe ?? als.getStore()`. Test: a real action path (not the mocked
+resolver in `t703-speed-counters.test.ts`) records a non-zero count. `markOutcome` then works in actions too. No behaviour change.
+
+## S1 — one read of a person's permissions, decided per store in memory (fixes most of rows 1 to 3)
+- New in `packages/auth` (beside `heldCapabilities`, `authorize.ts:372-401`, which shows the shape):
+  `storesWhereAllowed(tx, actor, capability, storeIds): Promise<Set<string>>`. It reads the role, the blocks, the grants, which of the
+  stores belong to the organisation and the person's store scope ONCE (a fixed number of statements, whatever the store count), then
+  applies EXACTLY the rules `can(tx, actor, capability, { storeId })` applies. It is a second reader of the same rules, never a second
+  set of rules: share the decision code with `can` (extract the pure part), do not copy it.
+- **The proof (must):** an integration test that builds people across the matrix (each role; a grant; a store-scoped grant; a block;
+  a store-scoped block; in scope and out of scope; a store of another organisation; super admin authority) and asserts, for every
+  person x capability sample x store, `storesWhereAllowed(...).has(store) === await can(...)`. Plus a statement-count test (helper:
+  `queryCounter`, `packages/domain/tests/integration/t511-s5b-review-batch.test.ts:50`): the count with 2 stores equals the count with 8.
+  Fail-before by mutation: break one rule in the shared decision code and the equivalence test goes red.
+- Callers changed in this slice, each proven to return what it returned before:
+  `visibleStoreIds` (`packages/domain/src/settlement-intake/review.ts:100-105`), `listReviewStores` and the channel loop in
+  `listMissingFileDays` (`apps/erp/src/app/channel-settlements/review/lib.ts:19-25,51`), `apps/erp/src/app/channel-settlements/page.tsx:94-96`,
+  and `storesOfWord` (`apps/erp/src/app/dashboard/tiles.tsx:155-167`).
+- `authorize()` itself, its refusal sentences and its audit behaviour are untouched. This helper only LISTS; every write still calls `authorize`.
+
+## S2 — the review page reads once (row 1) — after S1, same branch chain
+- `visibleStoreIds` is computed once per request and passed to `listActiveReviewDays`, `listBookedReviewDays`, `listPeriodCharges` and
+  `chargeViews` (`review.ts:252,292,634,~611`), instead of four times.
+- `listMissingFileDays` (`review/lib.ts:46-76`): the up-to-40 single-day `dayBlockers` calls become one batched `dayBlockersForLines`
+  call for days that already have a line; days with none keep the "no file" sentence. Equivalence test: for a fixture of 12 missing days
+  (some with a line, some without, two stores), the new list equals the old list, sentence for sentence.
+- Target, on the fixture: the page's loaders run under 60 statements, and the count does not change between 2 and 8 stores.
+
+## S3 — fewer transactions on the list page and the dashboard (rows 2, 3) — after S1
+- `channel-settlements/layout.tsx:14` and `page.tsx:91` use the memoized `heldFor` instead of their own `heldCapabilities` reads.
+- Dashboard tiles `findingsFor` (`tiles.tsx:492`) and `statutoryTileFor` (`tiles.tsx:569`) take the tiles' shared `ctx.tx`.
+- The web client's `idle_timeout` goes from 20 s to 300 s (`packages/db/src/client.ts:43-57`): a page opened after 20 quiet seconds
+  no longer pays a new connection. The system client is not changed.
+- Target: dashboard under 60 statements for an administrator on the fixture; same tiles, same figures (snapshot of the tile values before and after).
+
+## S4 — `/settings/pos-link` paints without waiting for the old systems (row 4) — independent
+- The per-store old-POS and old-ERP reads (`lib.ts:122-152`, `275-304`) render inside `<Suspense>` with the page's existing skeleton
+  style, so the page and its saved settings show at once and each store's live part fills in.
+- `linkStoreToPosAction` (`actions.ts:51-98`) keeps its validation read of the POS store list (a save must not trust a stale list).
+- No timeout value changes. A failed or slow read shows the sentence it shows today.
+- Test: with the POS reader stubbed to hang, the page's first paint still contains the saved link rows.
+
+## S5 — the sales-day import does not hold a transaction across the network (row 5) — independent
+- `runImport` (`packages/domain/src/sales-days/import.ts:104…`): fetch `sales` and `sold_items` in parallel and BEFORE the write
+  transaction opens; the transaction only checks and writes. Every check that exists today still runs inside the transaction (the link
+  re-check included). Same refusal sentences.
+- `recheckRecentDays` (`apps/erp/src/app/sales-days/actions.ts:172-176`) moves to `after()`, so the person lands on the new day at
+  once. Its results already show on the days it touches; if anything on the landing page reads its result, stop and report.
+- Tests: the existing import tests stay green untouched; one new test proves no fetch happens while a transaction is open (order of calls on a stub).
+
+## Gates (every slice)
+`npx tsc --noEmit -p apps/erp`; the touched integration files; for S1 also the whole `packages/auth` integration folder and
+`t412`, `t402-s1b`, `t453` if an audit action or census changes (none should). Full suite runs in CI at the PR.
+
+## Done outputs
+Per slice: branch `perf/t704-s<N>-…` (S2 and S3 branch from S1), one commit, statement counts before and after on the fixture,
+fail-before lines, what was not run. After all five are live for a week, BOSS pulls the log again and writes the new table here.
