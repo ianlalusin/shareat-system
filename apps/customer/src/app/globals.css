@@ -101,9 +101,9 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* a screen arriving */
+  /* a screen arriving. Fill mode is `backwards`, never `both`: a lasting transform on <main> would capture every position:fixed child (DEF-1038) */
   .motion-screen {
-    animation: motion-fade-up 200ms ease-out both;
+    animation: motion-fade-up 200ms ease-out backwards;
   }
   /* a row or card appearing in a list */
   .motion-item {
