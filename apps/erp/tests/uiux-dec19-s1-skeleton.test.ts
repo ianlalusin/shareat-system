@@ -16,6 +16,7 @@ import {
   SkeletonBlock,
   SkeletonDashboard,
   SkeletonForm,
+  SkeletonPlain,
   SkeletonRecord,
   SkeletonTable,
 } from '../src/components/ui/Skeleton';
@@ -38,6 +39,13 @@ describe('skeletonKindFor', () => {
     [`/ap/invoices/${UUID}`, 'record'],
     ['/settings', 'table'],
     [`/menu/stores/${UUID}`, 'record'],
+    ['/pos', 'plain'],
+    ['/pos/till', 'plain'],
+    ['/clock', 'plain'],
+    ['/sign-in', 'plain'],
+    ['/setup', 'plain'],
+    ['/positions', 'table'],
+    ['/payroll/2026-12-first-half', 'table'],
   ])('%s -> %s', (path, kind) => {
     expect(skeletonKindFor(path)).toBe(kind);
   });
@@ -60,6 +68,7 @@ describe('Skeleton outlines', () => {
     renderToStaticMarkup(createElement(SkeletonRecord)),
     renderToStaticMarkup(createElement(SkeletonForm)),
     renderToStaticMarkup(createElement(SkeletonDashboard)),
+    renderToStaticMarkup(createElement(SkeletonPlain)),
   ];
 
   it('SkeletonTable draws the asked rows and columns, plus one header row', () => {
@@ -79,6 +88,12 @@ describe('Skeleton outlines', () => {
     expect(html.match(/data-skeleton-hero/g)).toHaveLength(1);
     expect(html.match(/data-skeleton-stat/g)).toHaveLength(4);
     expect(html.match(/data-skeleton-panel/g)).toHaveLength(2);
+  });
+
+  it('SkeletonPlain is three plain bars: no table row, field or panel shape', () => {
+    const html = renderToStaticMarkup(createElement(SkeletonPlain));
+    expect(html.match(/skeleton-sheen/g)).toHaveLength(3);
+    expect(html).not.toMatch(/data-skeleton-/);
   });
 
   it('bars use the surface-border token and shimmer class; no raw colours', () => {
@@ -105,6 +120,11 @@ describe('app/loading.tsx', () => {
     expect(loading).toContain('role="status"');
     expect(loading).toContain('aria-label="Loading page"');
     expect(loading).toMatch(/className="sr-only">Loading page/);
+  });
+
+  it('marks its Page as loading, so the arrival animation skips the skeleton and the real page does not start blank', () => {
+    expect(loading).toMatch(/<Page density="wide" loading>/);
+    expect(read('components', 'shell', 'Page.tsx')).toContain('data-loading={loading || undefined}');
   });
 
   it('renders the route-shaped outline and no longer pulses three cards', () => {

@@ -38,6 +38,17 @@ export function SkeletonTable({ rows = 8, cols = 5 }: { readonly rows?: number; 
   );
 }
 
+/** A neutral outline for full-screen tools (POS, clock, sign-in, setup): three plain blocks, no table or sidebar shape. */
+export function SkeletonPlain() {
+  return (
+    <div className="min-w-0 space-y-4">
+      <SkeletonBlock className="h-11 w-full" />
+      <SkeletonBlock className="h-32 w-full" />
+      <SkeletonBlock className="h-11 w-1/2" />
+    </div>
+  );
+}
+
 function LabelAndField() {
   return (
     <div data-skeleton-field className="min-w-0 space-y-2">

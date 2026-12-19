@@ -36,7 +36,7 @@ const { inside, outside } = split(css);
 
 /** The new rules this slice adds: a selector marker, the keyframes it plays (if any). */
 const NEW_RULES = [
-  { marker: '.erp-page:not([data-view="dashboard"])', keyframes: 'erp-page-in' },
+  { marker: '.erp-page:not([data-view="dashboard"]):not([data-loading])', keyframes: 'erp-page-in' },
   { marker: '.erp-dialog[open]', keyframes: 'erp-dialog-in' },
   { marker: '.erp-dialog[open]::backdrop', keyframes: 'erp-backdrop-in' },
   { marker: '.erp-linkrow', keyframes: null },
@@ -65,12 +65,19 @@ describe('motion lives only inside the no-preference block', () => {
     }
   });
 
-  it('page 160ms, dialog and backdrop 140ms, row and sublist 120ms, all with both fill where they animate', () => {
-    expect(inside).toMatch(/\.erp-page:not\(\[data-view="dashboard"\]\)\s*\{[^}]*erp-page-in 160ms ease-out both/);
-    expect(inside).toMatch(/\.erp-dialog\[open\]\s*\{[^}]*erp-dialog-in 140ms ease-out both/);
-    expect(inside).toMatch(/\.erp-dialog\[open\]::backdrop\s*\{[^}]*erp-backdrop-in 140ms ease-out both/);
+  it('page 160ms, dialog and backdrop 140ms, row and sublist 120ms, none with a fill (the end state is the natural one)', () => {
+    expect(inside).toMatch(/\.erp-page:not\(\[data-view="dashboard"\]\):not\(\[data-loading\]\)\s*\{[^}]*erp-page-in 160ms ease-out;/);
+    expect(inside).toMatch(/\.erp-dialog\[open\]\s*\{[^}]*erp-dialog-in 140ms ease-out;/);
+    expect(inside).toMatch(/\.erp-dialog\[open\]::backdrop\s*\{[^}]*erp-backdrop-in 140ms ease-out;/);
     expect(inside).toMatch(/\.erp-linkrow\s*\{[^}]*transition: background-color 120ms/);
-    expect(inside).toMatch(/\.shell-sublist\s*\{[^}]*shell-sublist-in 120ms ease-out both/);
+    expect(inside).toMatch(/\.shell-sublist\s*\{[^}]*shell-sublist-in 120ms ease-out;/);
+  });
+
+  it('the page only rises: no opacity in its keyframes, so the real page never starts blank after the skeleton', () => {
+    const line = inside.split('\n').find((l) => l.includes('@keyframes erp-page-in'));
+    expect(line).toBeDefined();
+    expect(line).toContain('translateY(4px)');
+    expect(line).not.toContain('opacity');
   });
 
   it('the page rises 4px and the dialog scales from 0.98', () => {

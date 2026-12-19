@@ -96,6 +96,11 @@ export function SidebarNav({
   const [query, setQuery] = useState('');
   const searching = query.trim() !== '';
   const [recent, setRecent] = useState<string[]>([]);
+  // "Ctrl K" on the server and first render (no hydration mismatch); the effect switches a Mac to its own key.
+  const [shortcutHint, setShortcutHint] = useState('Ctrl K');
+  useEffect(() => {
+    if (/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)) setShortcutHint('\u2318K');
+  }, []);
   /**
    * ⭐ T-288 — the nav this actor actually sees. A group whose every link is filtered away is
    * dropped entirely rather than rendered as an empty heading that opens to nothing.
@@ -214,11 +219,11 @@ export function SidebarNav({
           className={`min-h-11 w-full rounded-md border border-neutral-200 bg-surface px-2 text-sm text-ink placeholder:text-muted dark:border-neutral-800 ${FOCUS_RING}`}
         />
         {!searching && (
-          <kbd aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted hidden md:inline">Ctrl K</kbd>
+          <kbd aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted hidden md:inline">{shortcutHint}</kbd>
         )}
       </div>
       {searching && shownGroups.length === 0 && (
-        <p className="shell-sidebar-expanded-only px-2 py-2 text-sm text-muted">No page matches</p>
+        <p role="status" className="shell-sidebar-expanded-only px-2 py-2 text-sm text-muted">No page matches</p>
       )}
       {shownGroups.map((group) => {
         const Icon = GROUP_ICONS[group.icon];

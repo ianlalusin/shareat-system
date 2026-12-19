@@ -48,7 +48,7 @@ interface SidebarContextValue {
   isRailNow: () => boolean;
   /** Forces `expanded`, unconditionally — the rail-icon-tap shape, as opposed to `toggleCollapse`,
    *  which flips whichever state is current. */
-  expandFromRail: () => void;
+  expandFromRail: (remember?: boolean) => void;
   /** The raw cookie-derived state, exposed (not just derived functions) because `SidebarNav`'s
    *  rail current-group marker (review round 2, part 2) needs to react to it changing over time —
    *  `isRailNow()` is a snapshot, correct only at the instant it's called. */
@@ -84,8 +84,9 @@ export function SidebarProvider({
     setState(next);
   }
 
-  function expandFromRail() {
-    writeSidebarStateCookie('expanded');
+  /** `remember` false: expand for this visit only, leaving the saved preference alone (the Ctrl+K shortcut). */
+  function expandFromRail(remember = true) {
+    if (remember) writeSidebarStateCookie('expanded');
     setState('expanded');
   }
 
@@ -338,7 +339,7 @@ export function Sidebar({
       if (phone) {
         if (!drawerOpen) openDrawer();
       } else if (isRailNow()) {
-        expandFromRail();
+        expandFromRail(false);
       }
       // Two frames: the drawer's own "focus the first thing" effect and the rail's CSS switch both land first.
       requestAnimationFrame(() =>

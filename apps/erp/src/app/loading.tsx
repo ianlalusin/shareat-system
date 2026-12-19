@@ -6,7 +6,7 @@ import { SkeletonBlock } from '@/components/ui/Skeleton';
 /** Shared route fallback: a title bar and an outline shaped like the page (UIUX Dec-19 S1); no synthetic balances, names or document statuses while data loads. */
 export default function Loading() {
   return (
-    <Page density="wide">
+    <Page density="wide" loading>
       <div role="status" aria-label="Loading page" className="min-w-0 space-y-4">
         <span className="sr-only">Loading page…</span>
         <div aria-hidden="true" className="min-w-0 space-y-4">

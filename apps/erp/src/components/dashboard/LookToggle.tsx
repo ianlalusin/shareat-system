@@ -15,16 +15,19 @@ const OPTIONS: readonly { value: DashLook; label: string }[] = [
 export function LookToggle({ look }: { look: DashLook }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  // Not `busy`: that disables every segment and drops a keyboard user's focus. Picks are ignored until the refresh lands.
   return (
-    <Segmented
-      label="Dashboard look"
-      value={look}
-      options={OPTIONS}
-      busy={pending}
-      onPick={(v) => {
-        writeDashLookCookie(v);
-        start(() => router.refresh());
-      }}
-    />
+    <span aria-busy={pending} className={`inline-flex ${pending ? 'opacity-60' : ''}`}>
+      <Segmented
+        label="Dashboard look"
+        value={look}
+        options={OPTIONS}
+        onPick={(v) => {
+          if (pending) return;
+          writeDashLookCookie(v);
+          start(() => router.refresh());
+        }}
+      />
+    </span>
   );
 }

@@ -115,8 +115,9 @@ describe('SidebarNav wiring', () => {
   });
 
   it('shows the Ctrl K hint from md up only, and "No page matches" when nothing fits', () => {
-    expect(nav).toMatch(/hidden md:inline[^"]*"[^>]*>Ctrl K</);
-    expect(nav).toContain('No page matches');
+    expect(nav).toMatch(/hidden md:inline[^"]*"[^>]*>\{shortcutHint\}</);
+    expect(nav).toContain("useState('Ctrl K')");
+    expect(nav).toMatch(/role="status"[^>]*>No page matches/);
   });
 
   it('the search reads only visibleGroups, never the raw GROUPS list, for its results', () => {
@@ -147,7 +148,9 @@ describe('Ctrl+K in Sidebar', () => {
     expect(sidebar).toMatch(/key\.toLowerCase\(\) !== 'k'/);
     expect(sidebar).toContain("document.querySelector('dialog[open]')");
     expect(sidebar).toContain('openDrawer()');
-    expect(sidebar).toContain('expandFromRail()');
+    expect(sidebar).toContain('expandFromRail(false)');
+    // the shortcut expands for this visit only; the saved preference is written only when `remember` is true
+    expect(sidebar).toMatch(/if \(remember\) writeSidebarStateCookie\('expanded'\)/);
     expect(sidebar).toContain('data-find-input');
   });
 });
