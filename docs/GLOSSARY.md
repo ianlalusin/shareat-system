@@ -236,3 +236,31 @@ DEF-002.
 | "dine-in" for a metric | name the account — 4100 unli, 4150 à la carte | "dine-in" is ambiguous exactly where it matters |
 | "sync" between apps | **publish** (Lane A) or **ingest** (Lane B) | "Sync" implies bidirectional. Nothing here is bidirectional |
 | "the API" | name the app and route | Four apps had eight cross-app routes. Ambiguity here caused real bugs |
+
+## December 2026 additions
+
+| Term | Meaning |
+|---|---|
+| **voucher** (T-729) | A one-time code that gives ONE free à la carte item, for a promo or a complaint. Not a discount and not loyalty: the item goes on the bill at ₱0 and its food cost is booked to marketing. Used once; an unpaid void gives it back, a paid bill keeps it used. Issued on the Vouchers page |
+| **loyalty points** (T-734) | Points a member earns on what they actually paid: the paid pesos divided by the pesos-per-point rule, rounded down (100 pesos a point by default). Earning posts nothing; points are units, not pesos |
+| **reward code** (T-734) | A 6-character code a diner makes from points. The cashier types it on the bill as a bill-level discount, taken after other discounts. The points are held until the bill is paid. Different from a voucher |
+| **lobby** (T-741) | The diner app's waiting line: a party checks in and the cashier seats them from the POS. Per store: on or off, paused, most waiting parties (60 by default), largest party (30), and the birthday-song and discount-claim switches |
+| **table code** (T-721) | The 6-character code on a table's slip. A diner types it, or scans the QR, to join that table in the diner app |
+| **From phones** (T-723) | The POS list of what tables asked for on their phones: orders, Call staff, Add griller and bill requests |
+| **Settling** (T-738) | The POS table tag after the diner taps "Request bill" in the app. The payment screen shows "Bill requested" with the time |
+| **price setup** (T-701) | A named rule (Fixed, Cost + ₱ or Cost + %) with optional per-item exceptions, for charging wholesale customers or the franchise. The default setup serves customers who have none. An item with no exception and no rule is refused |
+| **kitchen station** (T-702) | The kitchen screen that receives an item's orders at a store. An item needs one before it can be switched on |
+| **Last day on v1** (T-724) | One date per store (Settings, Old POS link). After it, sales are no longer copied from or sent to the old POS. Empty means the store is still on v1 |
+| **review days** (T-699) | The Review days tab of Channel settlements: days that need work show first; booked days are folded and open on request, 50 a page |
+| **salary advance** (T-678) | Cash given to a colleague, recorded at once, with no approval. Payroll takes the amount the person running payroll types for each person. It is not a loan (loans are separate) |
+| **filed overtime** (T-743, T-744) | Overtime a manager enters by hand for a day with a written reason, 0 to 720 minutes. Paid in full, not capped at the clock. The clock's own overtime never pays. Slicer days cannot have it |
+| **block (a permission)** (T-688) | Switching one permission off for one person while the rest of their job keeps it. Shown as "Off for this person" and needs a reason |
+| **shared staff** (T-708) | One person employed at two stores: one staff code, no overlapping hours, and an advance owed at one store can be repaid at the other |
+| **licensee** (T-693) | A separate company (Shareat Davao) that uses our system and pays a percentage of its gross sales each month, with no VAT. Not a branch or a franchise. We see its sales only. The monthly fee is a draft and posts nothing yet |
+| **partner company setup** (T-694) | The super admin screen that sets up a Franchise or a Licensee in one guided form: it shows a plan first, then creates, and can finish a half-made company |
+| **replay** (T-725) | Copying records from the old ERP into this system, record by record, so the two can be compared to the centavo. A record the old ERP changed afterwards shows as changed in v1 |
+| **daily review** (T-717) | A morning list of what stores recorded the day before that deserves a human look. It only reports; it never changes anything |
+| **waiter tab** (T-681) | The fourth POS tab, where the waiter counts guests blind, sends refills and add-ons, and asks for a change. The first count is locked |
+| **Ask manager** (T-742) | The till button that sends a refund or deposit request to the POS fixes page, where a manager approves or declines it |
+| **Admin bypass** (T-698) | An administrator's button to book a channel-settlement day before earlier days are decided. Only when that day balances to 0.00, and with a reason |
+| **Not sending** (T-663) | The POS status when waiting sales cannot be sent for a reason other than lost internet. Tell a manager |
