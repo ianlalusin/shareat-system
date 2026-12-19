@@ -491,7 +491,7 @@ export function SettlementForm({
         )}
 
         <div className="flex flex-wrap items-center gap-4">
-          <Button type="button" onClick={check} disabled={pending || salesDayId === ''} variant="secondary" title="Check the numbers">
+          <Button type="button" onClick={check} disabled={pending || salesDayId === ''} variant="secondary" title="Check the numbers" aria-label="Check the numbers">
             {pending ? 'Checking…' : 'Check numbers'}
           </Button>
           <SubmitButton disabled={!canPost} icon={null}>Post settlement</SubmitButton>
@@ -503,7 +503,7 @@ export function SettlementForm({
               ? 'Choose the day this payout settles.'
               : checked
                 ? 'Resolve what is listed above first.'
-                : 'Check the numbers first — the variance is shown before it is posted, not after.'}
+                : 'Check numbers first — the variance is shown before it is posted, not after.'}
           </p>
         )}
         <p className="text-xs text-muted">Book platform fees here only. Don&apos;t also log them as an expense.</p>

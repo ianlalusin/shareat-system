@@ -199,7 +199,7 @@ export default async function FindingsPage({
       )}
 
       {rows.length === 0 && (
-        <EmptyState size="sm" illustration="truck" title="No problems found by the checks this system runs. That does not prove nothing is wrong, only that these checks passed." />
+        <EmptyState size="sm" illustration="truck" title="No problems found by the checks this system runs." body="That does not prove nothing is wrong, only that these checks passed." />
       )}
 
       {hard.length > 0 && (

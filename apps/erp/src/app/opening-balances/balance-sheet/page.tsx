@@ -243,7 +243,7 @@ export default async function OpeningPage({
       <section className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <h2 className="text-sm font-medium">Assets to value</h2>
         {shells.length === 0 ? (
-          <EmptyNote>No asset is waiting for a value.</EmptyNote>
+          <EmptyNote className="mt-2">No asset is waiting for a value.</EmptyNote>
         ) : (
           <div className="mt-4 space-y-4">
             {shells.map((a) => (

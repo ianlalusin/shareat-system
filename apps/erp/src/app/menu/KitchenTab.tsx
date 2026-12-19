@@ -88,7 +88,7 @@ function Stations({ data, typedStations }: { data: OnePageData; typedStations: R
         )}
       </div>
       {data.stationRows.length === 0 ? (
-        <EmptyNote>No kitchen station yet. Add one, then choose which items cook there.</EmptyNote>
+        <EmptyNote className="py-4">No kitchen station yet. Add one, then choose which items cook there.</EmptyNote>
       ) : (
         <ul className="divide-y divide-surface-border">
           {data.stationRows.map((s) => {
@@ -206,7 +206,7 @@ export function KitchenTab({
             <span>Status</span>
           </div>
           {data.routing.length === 0 ? (
-            <EmptyNote>No item has a price at this store yet. Set prices on the other tabs, then come back to choose stations.</EmptyNote>
+            <EmptyNote className="py-4">No item has a price at this store yet. Set prices on the other tabs, then come back to choose stations.</EmptyNote>
           ) : data.stations.length === 0 ? (
             <p className="py-4 text-sm text-muted">Add a kitchen station first.</p>
           ) : (
@@ -216,7 +216,7 @@ export function KitchenTab({
                 const inCat = routed.filter((r) => r.categoryId === id);
                 return <Group key={id} title={name} ids={inCat.map((r) => r.itemId)} rows={inCat} data={data} select={name} />;
               })}
-              {rows.length === 0 && <EmptyNote>No item matches.</EmptyNote>}
+              {rows.length === 0 && <EmptyNote className="py-4">No item matches.</EmptyNote>}
             </>
           )}
         </section>

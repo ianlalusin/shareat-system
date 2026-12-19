@@ -108,7 +108,7 @@ export function FlavoursTab({ data, rows, hasAny }: { data: OnePageData; rows: F
             </MenuRow>
           ))}
         </ul>
-        {rows.length === 0 && <EmptyNote>{hasAny ? 'No flavours match.' : 'No flavours yet. Add the first one above.'}</EmptyNote>}
+        {rows.length === 0 && <EmptyNote className="py-4">{hasAny ? 'No flavours match.' : 'No flavours yet. Add the first one above.'}</EmptyNote>}
       </div>
       <p className="text-xs text-muted">
         Which flavours a package or a refill allows is ticked in its own Edit window. The list is the same at every store; only "On" and the price change are per store.{' '}

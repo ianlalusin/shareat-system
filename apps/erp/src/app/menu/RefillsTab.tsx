@@ -115,7 +115,7 @@ export function RefillsTab({ data, rows, openEdit }: { data: OnePageData; rows: 
       </div>
       <Group title="MEAT REFILLS · 1 per order" rows={rows.filter((r) => !r.isSide)} data={data} openEdit={openEdit} />
       <Group title="OTHER REFILLS · keep a quantity" rows={rows.filter((r) => r.isSide)} data={data} openEdit={openEdit} />
-      {rows.length === 0 && <EmptyNote>No refills match.</EmptyNote>}
+      {rows.length === 0 && <EmptyNote className="py-4">No refills match.</EmptyNote>}
       {rows.length > 0 && (
         <p className="pt-2 text-xs text-muted">
           {`${rows.filter((r) => problemCount(r.problems) > 0 && r.on).length} need setup. Which refills a package allows is set in the package's Edit window. `}

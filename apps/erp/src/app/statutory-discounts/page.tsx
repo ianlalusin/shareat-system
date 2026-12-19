@@ -213,7 +213,7 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
       <section className="space-y-4">
         <h2 className="text-lg font-semibold">Records</h2>
         {rows.length === 0 ? (
-          <EmptyState size="sm" illustration="magnifier" title="No records for this range. Every senior or PWD discount given in this period should have one row here." />
+          <EmptyState size="sm" illustration="magnifier" title="No records for this range." body="Every senior or PWD discount given in this period should have one row here." />
         ) : (
           <div className="relative overflow-x-auto">
             <table className="w-full min-w-[56rem] border-collapse text-sm">

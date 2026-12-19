@@ -103,7 +103,7 @@ export default async function FaceClockSettingsPage({ searchParams }: { searchPa
             <p className="whitespace-pre-wrap text-sm">{notice.body}</p>
           </div>
         ) : (
-          <EmptyState size="sm" illustration="truck" title="No privacy notice has been published yet. Nobody can be enrolled until one is." />
+          <EmptyState size="sm" illustration="truck" title="No privacy notice has been published yet." body="Nobody can be enrolled until one is." />
         )}
         {canPublish ? (
           <CheckedForm rules={ATTENDANCE_FACE_NOTICE_RULES} action={publishFaceNoticeAction} className="space-y-4">

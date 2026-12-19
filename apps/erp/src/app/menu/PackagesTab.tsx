@@ -150,7 +150,7 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
           );
         })}
       </ul>
-      {rows.length === 0 && <EmptyNote>No packages match.</EmptyNote>}
+      {rows.length === 0 && <EmptyNote className="py-4">No packages match.</EmptyNote>}
     </div>
   );
 }

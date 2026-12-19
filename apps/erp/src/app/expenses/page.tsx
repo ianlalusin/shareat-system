@@ -144,7 +144,7 @@ export default async function ExpensesListPage({ searchParams }: { searchParams:
       )}
 
       {expenses.length === 0 ? (
-        <EmptyState size="sm" illustration="magnifier" title="No expenses match. Widen the dates or clear a filter." />
+        <EmptyState size="sm" illustration="magnifier" title="No expenses match." body="Widen the dates or clear a filter." />
       ) : (
         <Table className="min-w-[720px]">
           <thead>

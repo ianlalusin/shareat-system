@@ -102,7 +102,7 @@ export default async function StatutoryPaymentsPage({ searchParams }: { searchPa
       </form>
 
       {rows.length === 0 ? (
-        <EmptyState size="sm" illustration="truck" title="Nothing is owed to the agencies yet. Post a pay run and its contributions and withholding tax appear here." />
+        <EmptyState size="sm" illustration="truck" title="Nothing is owed to the agencies yet." body="Post a pay run and its contributions and withholding tax appear here." />
       ) : (
         <Table dense card={{ title: 'Month', subtitle: 'Agency', keys: ['Store', 'Owed', 'Paid', 'Outstanding'] }}>
           <thead>

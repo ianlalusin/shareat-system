@@ -271,7 +271,7 @@ function HealthPanel({ health, now }: { health: LaneHealthReport; now: Date }) {
       <div>
         <h3 className="text-xs font-medium text-neutral-700 dark:text-neutral-300">Terminals</h3>
         {health.terminals.length === 0 ? (
-          <EmptyNote>No terminals are set up at this store, so nobody can clock in on one.</EmptyNote>
+          <EmptyNote className="mt-2">No terminals are set up at this store, so nobody can clock in on one.</EmptyNote>
         ) : (
           <ul className="mt-1 space-y-1">
             {health.terminals.map((t) => (

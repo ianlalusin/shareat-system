@@ -159,7 +159,7 @@ export default async function CountSessionPage({
           </span>
         </h2>
         {rows.length === 0 ? (
-          <EmptyNote>This room currently holds no tracked stock.</EmptyNote>
+          <EmptyNote className="mt-2">This room currently holds no tracked stock.</EmptyNote>
         ) : (
           <div className="relative min-w-0 overflow-x-auto">
           <table className="mt-4 w-full min-w-[640px] border-collapse text-sm">

@@ -79,7 +79,7 @@ export function AddItemsHost({ categories, items, tab, store, children }: { cate
                   />
                 </li>
               ))}
-              {shown.length === 0 && <li><EmptyNote>{words.length === 0 ? 'Every à la carte item is already in this category.' : 'No items match the search.'}</EmptyNote></li>}
+              {shown.length === 0 && <li className="py-2"><EmptyNote>{words.length === 0 ? 'Every à la carte item is already in this category.' : 'No items match the search.'}</EmptyNote></li>}
             </ul>
             <DialogActions>
               <span className="mr-auto text-sm text-muted" role="status">{`${ticked.size} ticked`}</span>

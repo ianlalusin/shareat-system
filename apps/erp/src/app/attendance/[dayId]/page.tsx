@@ -139,7 +139,7 @@ function Evidence({ detail }: { detail: DayReviewDetail }) {
           Recorded taps — never edited
         </h3>
         {punches.length === 0 ? (
-          <EmptyNote>No punches on this day.</EmptyNote>
+          <EmptyNote className="mt-2">No punches on this day.</EmptyNote>
         ) : (
           <ul className="mt-2 space-y-1 text-sm tabular-nums">
             {punches.map((p) => (

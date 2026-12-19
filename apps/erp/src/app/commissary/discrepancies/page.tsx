@@ -113,7 +113,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
       )}
 
       {rows.length === 0 ? (
-        <div className="mt-8"><EmptyState size="sm" illustration="truck" title={includeResolved && (lp.from || lp.to) ? 'No discrepancies in this date range, and nothing outstanding.' : 'Nothing outstanding. A shortfall appears here by itself when a store signs for less than this store sent.'} /></div>
+        <div className="mt-8"><EmptyState size="sm" illustration="truck" title={includeResolved && (lp.from || lp.to) ? 'No discrepancies in this date range, and nothing outstanding.' : 'Nothing outstanding.'} body={includeResolved && (lp.from || lp.to) ? undefined : 'A shortfall appears here by itself when a store signs for less than this store sent.'} /></div>
       ) : (
         <div className="mt-8">
           <Table label="Transit discrepancies">

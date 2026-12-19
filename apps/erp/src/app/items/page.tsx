@@ -366,7 +366,7 @@ export default async function ItemsPage({
             </table>
           </div>
         ) : (
-          <EmptyState size="sm" illustration={kind ? 'magnifier' : 'truck'} title={kind ? 'No items of this kind.' : 'No items yet. Their price history builds itself from the invoices you record.'} />
+          <EmptyState size="sm" illustration={kind ? 'magnifier' : 'truck'} title={kind ? 'No items of this kind.' : 'No items yet.'} body={kind ? undefined : 'Their price history builds itself from the invoices you record.'} />
         )}
         <ListPager label="Items" page={items.page} pageSize={items.pageSize} total={items.total} hrefFor={hrefFor} />
       </section>

@@ -155,7 +155,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     <span className="ml-1">· {holders.length}</span>
                   </summary>
                   {holders.length === 0 ? (
-                    <EmptyNote>Nobody holds this position here.</EmptyNote>
+                    <EmptyNote className="px-3 pb-2">Nobody holds this position here.</EmptyNote>
                   ) : (
                     <ul className="space-y-1 px-3 pb-2">
                       {holders.map((h) => (

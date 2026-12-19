@@ -15,6 +15,8 @@ export interface EmptyRowProps {
 export interface EmptyNoteProps {
   readonly children: ReactNode;
   readonly action?: ReactNode;
+  /** Spacing from the call site (a margin or padding), so the note itself stays neutral. */
+  readonly className?: string;
 }
 
 export function EmptyRow({ colSpan, children, action }: EmptyRowProps) {
@@ -28,9 +30,9 @@ export function EmptyRow({ colSpan, children, action }: EmptyRowProps) {
   );
 }
 
-export function EmptyNote({ children, action }: EmptyNoteProps) {
+export function EmptyNote({ children, action, className }: EmptyNoteProps) {
   return (
-    <p className="text-sm text-muted">
+    <p className={className ? `text-sm text-muted ${className}` : 'text-sm text-muted'}>
       {children}
       {action ? <> {action}</> : null}
     </p>

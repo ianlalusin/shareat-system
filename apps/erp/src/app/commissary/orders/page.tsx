@@ -128,7 +128,7 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
           <thead>
             <tr>
               <Th>Date</Th>
-              <Th>From, to</Th>
+              <Th>Route</Th>
               <Th>Stage</Th>
               <Th numeric>Lines</Th>
               <Th numeric>Total</Th>

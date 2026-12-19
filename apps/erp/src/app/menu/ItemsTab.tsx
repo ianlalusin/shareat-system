@@ -208,7 +208,7 @@ export function ItemsTab({ data, rows: allRows, moveTo = [] }: { data: OnePageDa
             </ul>
           </section>
         ))}
-        {allRows.length === 0 && <EmptyNote>No items match.</EmptyNote>}
+        {allRows.length === 0 && <EmptyNote className="py-4">No items match.</EmptyNote>}
         <p className="pt-2 text-xs text-muted">
           {`Only items that use a stock item marked "Sold à la carte" at ${data.storeName}, and dishes made here, are listed.`}
           {data.itemsLeftOut > 0 && ` ${data.itemsLeftOut} ${data.itemsLeftOut === 1 ? 'item is' : 'items are'} left out (wholesale only or no stock link): `}

@@ -306,7 +306,7 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
             </tbody>
           </Table>
         ) : (
-          <EmptyState size="sm" illustration={onlySelfVerified || otherFilters || status ? 'magnifier' : 'truck'} title={onlySelfVerified ? 'No invoice has been self-verified.' : status === 'pending' && !otherFilters ? 'Every invoice has been verified.' : otherFilters || status ? 'No invoices match. Widen the dates or clear a filter.' : 'No invoices logged yet.'} />
+          <EmptyState size="sm" illustration={onlySelfVerified || otherFilters || status ? 'magnifier' : 'truck'} title={onlySelfVerified ? 'No invoice has been self-verified.' : status === 'pending' && !otherFilters ? 'Every invoice has been verified.' : otherFilters || status ? 'No invoices match.' : 'No invoices logged yet.'} body={!onlySelfVerified && !(status === 'pending' && !otherFilters) && (otherFilters || status) ? 'Widen the dates or clear a filter.' : undefined} />
         )}
         <ListPager
           label="Invoices"

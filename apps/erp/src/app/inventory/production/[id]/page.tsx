@@ -185,7 +185,7 @@ function LineTable({
   /** T-635: flag an output line the slicer is not paid for. */
   markUnpaid?: boolean;
 }) {
-  if (lines.length === 0) return <EmptyNote>None.</EmptyNote>;
+  if (lines.length === 0) return <EmptyNote className="mt-2">None.</EmptyNote>;
   return (
     <div className="mt-2">
       <Table>

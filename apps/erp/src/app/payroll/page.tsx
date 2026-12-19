@@ -306,7 +306,7 @@ export default async function PayrollPage({
           )}
 
           {pv.slips.length === 0 ? (
-            <EmptyState size="sm" illustration="magnifier" title="Nothing is payable in this period. No attendance or leave in these dates produced a payslip." />
+            <EmptyState size="sm" illustration="magnifier" title="Nothing is payable in this period." body="No attendance or leave in these dates produced a payslip." />
           ) : (
             <Table dense card={{ title: 'Person', keys: ['Net', 'Gross'] }}>
               <thead>
@@ -468,7 +468,7 @@ export default async function PayrollPage({
       <section className="space-y-4">
         <h2 className="text-sm font-medium">Runs</h2>
         {runs.length === 0 ? (
-          <EmptyState size="sm" illustration="truck" title="No pay run yet at this store. Posting a preview creates the first run." />
+          <EmptyState size="sm" illustration="truck" title="No pay run yet at this store." body="Posting a preview creates the first run." />
         ) : (
           <Table label="Pay runs">
             <thead>

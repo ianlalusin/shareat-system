@@ -77,7 +77,7 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
         <span />
       </div>
       {data.hourRows.length === 0 ? (
-        <EmptyNote>No hours yet. Every price here applies all day.</EmptyNote>
+        <EmptyNote className="py-4">No hours yet. Every price here applies all day.</EmptyNote>
       ) : (
         <ul className="divide-y divide-surface-border">
           {data.hourRows.map((d) => {

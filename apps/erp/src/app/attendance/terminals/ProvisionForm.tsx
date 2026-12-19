@@ -69,7 +69,7 @@ export function ProvisionForm({
           className="w-full"
         />
       </label>
-      <Button type="submit" variant="primary" disabled={pending} title="Set up terminal">
+      <Button type="submit" variant="primary" disabled={pending} title="Set up terminal" aria-label="Set up terminal">
         {pending ? 'Setting up…' : 'Set up'}
       </Button>
       {error && <p className="w-full text-sm text-danger">{error}</p>}

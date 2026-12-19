@@ -113,7 +113,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
         showing "my orders" from opposite ends is how the two sides end up disagreeing.
       */}
       {orders.total === 0 && !q ? (
-        <EmptyState size="sm" illustration="truck" title="No trade orders at this store yet. Draft one with the button above." />
+        <EmptyState size="sm" illustration="truck" title="No trade orders at this store yet." body="Draft one with the button above." />
       ) : orders.total === 0 ? (
         <NoMatches q={q} clearHref={clearSearchHref('/trade/orders', { store: sp.store })} />
       ) : (
