@@ -604,10 +604,10 @@ export function SettlementPreviewFigures({ preview }: { preview: PreviewShape })
       {!isZeroAmount(preview.loanDeduction) && <Row label="Loan docked" value={money(preview.loanDeduction)} />}
       <Row label="Banked" value={money(preview.netDeposited)} />
       {!isZeroAmount(preview.variance) && (
-        <Row label="Shortfall → Channel settlement variance" value={money(preview.variance)} tone="warn" />
+        <Row label="Shortfall, to Channel settlement variance" value={money(preview.variance)} tone="warn" />
       )}
       {!isZeroAmount(preview.settlementGain) && (
-        <Row label="Excess → Platform settlement gain" value={money(preview.settlementGain)} tone="warn" />
+        <Row label="Excess, to Platform settlement gain" value={money(preview.settlementGain)} tone="warn" />
       )}
       {reconciles && (
         <Row

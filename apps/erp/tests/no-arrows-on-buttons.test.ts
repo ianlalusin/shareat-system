@@ -59,6 +59,21 @@ describe('no arrows on buttons or button-like links (Ian, 6 Dec)', () => {
     expect(found, found.join('\n')).toEqual([]);
   });
 
+  // T-750: visible text too. A code line (not a // or * comment) in a screen file may not carry an arrow glyph.
+  // Skipped: surfaces other lanes own (POS, clock, sign-in, setup, api, access-defaults, dashboard).
+  const SKIPPED = /^(app\/(pos|clock|sign-in|setup|api|dashboard)\/|app\/admin\/access-defaults\/|components\/dashboard\/)/;
+  it('no screen file carries an arrow glyph in a code line (text, titles, aria-labels)', () => {
+    const found: string[] = [];
+    for (const file of tsxFiles(SRC)) {
+      const rel = relative(SRC, file).split(sep).join('/');
+      if (ALLOWLIST[rel] || SKIPPED.test(rel)) continue;
+      readFileSync(file, 'utf8').split('\n').forEach((text, i) => {
+        if (ARROW.test(text) && !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(text)) found.push(`${rel}:${i + 1}: ${text.trim().slice(0, 80)}`);
+      });
+    }
+    expect(found, found.join('\n')).toEqual([]);
+  });
+
   it('the allowlist names only files that exist', () => {
     for (const rel of Object.keys(ALLOWLIST)) {
       expect(() => readFileSync(join(SRC, rel), 'utf8'), rel).not.toThrow();

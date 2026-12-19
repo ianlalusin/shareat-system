@@ -99,7 +99,7 @@ function LiveMode({ children }: { children: (mode: Mode) => ReactNode }) {
               : preview.cost === null
                 ? 'No delivery yet: this item has no price until its first delivery.'
                 : preview.price !== null
-                  ? `Delivery cost ${peso(preview.cost)} → ${peso(preview.price)}`
+                  ? `Delivery cost ${peso(preview.cost)}, price ${peso(preview.price)}`
                   : `Delivery cost ${peso(preview.cost)}. Type the figure to see the price.`}
         </p>
       )}

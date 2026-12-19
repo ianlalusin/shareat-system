@@ -291,7 +291,7 @@ export default async function SalesDayDetailPage({
                   <tr key={c.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
                     <td className="px-4 py-2">{c.channelName}</td>
                     <td className="px-4 py-2 text-xs text-neutral-500 dark:text-neutral-400">
-                      {c.isRemittedDaily ? 'reaches the till' : `settles later → ${accountLabel(c.receivableAccountCode)}`}
+                      {c.isRemittedDaily ? 'reaches the till' : `settles later, to ${accountLabel(c.receivableAccountCode)}`}
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">
                       {/* ⭐ "confirmed no sales" is a different claim from a blank, and from a zero. */}

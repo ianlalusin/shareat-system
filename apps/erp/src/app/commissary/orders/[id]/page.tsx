@@ -139,7 +139,7 @@ export default async function BranchOrderPage({
           Branch orders
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">
-          {commissary.name} → {branch.name}
+          {commissary.name} to {branch.name}
         </h1>
         <PageDescription className="mt-1">
           {formatBusinessDayLong(order.orderDate)} · {peso(order.totalAmount)}
@@ -204,7 +204,7 @@ export default async function BranchOrderPage({
         <div className="flex items-baseline justify-between">
           <h2 className="font-medium">Lines</h2>
           <span className="text-xs text-neutral-500 dark:text-neutral-400">
-            Asked → packed → signed for. A gap between asked and packed is the commissary&rsquo;s call. A gap between packed and
+            Asked, then packed, then signed for. A gap between asked and packed is the commissary&rsquo;s call. A gap between packed and
             signed for becomes a transit discrepancy.
           </span>
         </div>

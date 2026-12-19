@@ -146,7 +146,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
                   </td>
                   <td className="px-4 py-2 text-xs text-neutral-600 dark:text-neutral-400">
                     {storeName.get(o.storeId) ?? '—'}
-                    {' → '}
+                    {' to '}
                     {o.counterpartyStoreId ? (storeName.get(o.counterpartyStoreId) ?? '—') : o.customerName}
                   </td>
                   <td className="px-4 py-2"><Badge status={o.status} /></td>

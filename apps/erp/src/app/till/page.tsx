@@ -240,7 +240,7 @@ function ClosedShift({
           {statusLabel(shift.status)}
         </span>
         <span className="text-xs text-neutral-500">
-          {shift.openedByName ?? 'unknown'} → closed by {shift.closedByName ?? 'unknown'}
+          {shift.openedByName ?? 'unknown'}, closed by {shift.closedByName ?? 'unknown'}
         </span>
       </div>
 

@@ -121,8 +121,8 @@ export function NewOrderForm({
     return (
       <p className="mt-2 text-sm text-warning-ink">
         {customers.length === 0
-          ? 'No active customers yet — record one under Trade › Customers first.'
-          : 'No active items yet — add one under Inventory › Items first.'}
+          ? 'No active customers yet — record one under Customers in Trade first.'
+          : 'No active items yet — add one under Items in Inventory first.'}
       </p>
     );
   }

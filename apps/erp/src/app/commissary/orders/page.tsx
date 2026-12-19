@@ -129,7 +129,7 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
                 <th className="px-4 py-2 font-medium">Date</th>
-                <th className="px-4 py-2 font-medium">From → to</th>
+                <th className="px-4 py-2 font-medium">From, to</th>
                 <th className="px-4 py-2 font-medium">Stage</th>
                 <th className="px-4 py-2 text-right font-medium">Lines</th>
                 <th className="px-4 py-2 text-right font-medium">Total</th>
@@ -147,7 +147,7 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
                       </RowLink>
                     </td>
                     <td className="px-4 py-2">
-                      {o.commissaryName} → {o.branchName ?? '—'}
+                      {o.commissaryName} to {o.branchName ?? '—'}
                     </td>
                     <td className="px-4 py-2">
                       <Badge tone={statusTone(stage)} label={BRANCH_ORDER_STAGE_LABEL[stage]} />

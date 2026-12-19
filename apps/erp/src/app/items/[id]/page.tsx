@@ -343,10 +343,10 @@ export default async function ItemDetailPage({
         <div id="price-to-stores" className="space-y-2 border-t border-neutral-200 pt-4 dark:border-neutral-800">
           <h3 className="text-sm font-medium">Price to stores (wholesale)</h3>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            This is what a commissary charges a store. Diner (retail) prices are set under Menu → Prices.
+            This is what a commissary charges a store. Diner (retail) prices are set under Menu, then Prices.
           </p>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            Franchise prices (e.g. Padre Garcia) come from their own price list under Customers → Price lists and don&apos;t follow this price.
+            Franchise prices (e.g. Padre Garcia) come from their own price list under Customers, then Price lists, and don&apos;t follow this price.
           </p>
           {soldWholesale ? (
             <>

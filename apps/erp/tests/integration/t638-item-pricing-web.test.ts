@@ -164,7 +164,7 @@ describe('T-638 the item page, Wholesale row', () => {
     expect(block).toContain('Diner (retail) prices are set under Menu');
     expect(html).not.toContain('name="pricingMode"');
     expect(html).not.toContain('name="markupPercent"');
-    expect(block).toContain("Franchise prices (e.g. Padre Garcia) come from their own price list under Customers → Price lists and don't follow this price.");
+    expect(block).toContain("Franchise prices (e.g. Padre Garcia) come from their own price list under Customers, then Price lists, and don't follow this price.");
     // A manager still SEES the price, but gets no form and is told who can change it.
     const mgr = await detailHtml(f.manager, id);
     expect(priceBlock(mgr)).toContain('₱245.00 = last delivery ₱213.04 + 15%');
