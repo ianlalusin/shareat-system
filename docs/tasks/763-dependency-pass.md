@@ -1,6 +1,6 @@
 # T-763 — dependency pass (the package warnings GitHub now shows)
 
-**Status:** spec. **Branch:** `chore/t763-dependency-pass`. **Register:** DEF-1069. **Why now:** the repository's dependency
+**Status:** spec, AUDIT-approved 20 Dec with one correction to the zod rule (folded in). **Branch:** `chore/t763-dependency-pass`. **Register:** DEF-1069. **Why now:** the repository's dependency
 alerts were switched on 20 Dec 2026 and opened 90 alerts (7 critical, 47 high, 27 medium, 9 low; 33 runtime, 57 build-time).
 AUDIT asked for this pass and set its order and its close rule.
 
@@ -31,8 +31,8 @@ The same packages repeat in `firebase/package-lock.json` (rules-test tooling, 13
 1. **Order (AUDIT):** (a) what ships at runtime from the root lockfile; (b) build and test tools in the root lockfile;
    (c) the `firebase/` and `spike/` lockfiles.
 2. **No major-version jump of a DIRECT dependency in this task.** `drizzle-orm` 0.38 to 0.45 and `zod` 3 to 4 each touch the
-   whole codebase. For these two the builder proves reachability instead (ruling 4); if either IS reachable, STOP on that item
-   and report: it becomes its own task with its own spec.
+   whole codebase. `drizzle-orm`: the builder proves reachability (ruling 4); if it IS reachable, STOP on that item and report:
+   it becomes its own task. `zod`: fixed IN this task without the upgrade, by bounding the schemas (ruling 4).
 3. **Everything else is bumped by the smallest means that works, in this order:** `npm update <name>` when the patched version
    is inside the range the parent already allows; else bump the parent (`firebase`, `firebase-admin`, `vitest`, `tailwindcss`,
    `postcss`) within its current major; else one `overrides` entry in the root `package.json` with a comment line in the PR
@@ -42,14 +42,24 @@ The same packages repeat in `firebase/package-lock.json` (rules-test tooling, 13
    - `drizzle-orm` (identifier escaping): list every `sql.identifier(`, `sql.raw(`, dynamic `.as(`, and any table or column
      NAME built from a variable in `packages/db/src` and `packages/*/src`. Reachable only if a name can come from a request.
      AUDIT judged this not reachable on 19 Dec (S-21); re-check against the code as it is now.
-   - `zod` (memory use on oversized collections with a size rule): list every place untrusted input reaches a zod schema and
-     show the size cap that runs BEFORE zod there (request body limits, `readJsonObject`, the server-action body limit,
-     Caddy's `request_body`). Reachable only where no cap runs first.
+   - `zod` (AUDIT read the advisory: an array schema with no length limit keeps one error object per failing element, with
+     no ceiling). A body-size cap alone does NOT rule it out: a 1 MB body is about half a million tiny elements. The test:
+     every `z.array`, `z.record` and `z.set` that untrusted input can reach EITHER has `.max(n)` (for a record: a bounded key
+     count by `.refine` or a pre-check) OR sits behind a body cap of 64 KB or less that runs before the parse. The fix is in
+     this task: add `.max()` to each reachable unbounded one, the number taken from the real business ceiling of that list
+     (an existing field rule or limit where one exists; say where each number came from), with one test per schema family
+     that an oversized array is refused. List every schema found: file:line, reachable from where, the cap chosen.
+     If there are more than about ten to change, do the ones on public (signed-out) routes here and report the rest as a
+     follow-up; do not stop the pass.
+   - `drizzle-orm`, added by AUDIT: also grep for any map from request input to a column object (a sort or filter column
+     taken from the query string). An allow-list map of fixed keys to columns is safe; a name built from a string is not.
    - `websocket-driver` (a SERVER receiving client frames): we never accept WebSocket connections; show that no code calls
      `faye-websocket`'s server side and that `@firebase/database` is not imported by any shipped file. Bump anyway if (3) allows.
    - `@grpc/grpc-js` (`getAuthContext`, server error text): we run no gRPC server; show no `new Server(` / `grpc.Server`.
-   - `fast-xml-parser`, `protobufjs`, `uuid`, `semver`: bump if (3) allows; otherwise one line on whether input from outside
-     can reach it.
+   - `@grpc/grpc-js`: the fixed versions are inside the same major, so take the update as well.
+   - `uuid`: NO override across its major (it would sit under `firebase-admin`). Judge on reachability: grep our code for
+     uuid `v3`, `v5` or `v6` called with a buffer argument; dismiss with that reason if none.
+   - `fast-xml-parser`, `protobufjs`, `semver`: patch bumps inside range; take them.
    - Build-time packages: "never runs on the server or a phone" is the reason, stated once per package with the chain.
 5. **`spike/firestore-two-lane/` is deleted** (AUDIT: "delete if dead"). Nothing outside it imports it; it was last changed
    on 14 Nov 2026. Docs that cite it keep the citation and gain "(removed in T-763; last present at commit <id>)". Its
