@@ -1,6 +1,6 @@
 # T-755 — POS events: who may be named, and which tablet may carry (audit S-04, DEF-1042)
 
-**Status:** specced 19 Dec 2026 (BOSS), security design to be reviewed by AUDIT before any build. **Model:** Sonnet builder.
+**Status:** specced 19 Dec 2026 (BOSS); design reviewed and approved by AUDIT the same day, its four amendments are folded in below. **Model:** Sonnet builder.
 **Migration:** none. **POS rule:** nothing a cashier sees or does changes in an honest flow (v1 parity, Ian 5 Dec).
 
 ## The gap (facts, origin/main)
@@ -21,11 +21,24 @@
    A browser's outbox only ever moves to a pairing made after its old one was given up (`pairPosTablet` revokes the held or replaced
    pairing in the same transaction), so honest carry-over always passes. Anything else answers the existing 409 `POS_PAIRING_MISMATCH`
    (events stay on the tablet), with a sentence a manager can act on when the origin is still live: remove or replace the old tablet entry.
+   - Both timestamps must be the database's own `now()`; a pairing made in the same transaction as the revocation must pass (compare
+     with `>=`, and prove it with a test that re-pairs in one transaction and then carries over). If either column is stamped by the app
+     clock today, say so and stop: that is a ruling, not a builder's choice.
+   - Every accepted carried batch keeps its `pos_events.carried_over` audit row (it exists today; a test must pin it).
+   - **Known limit (AUDIT item 2):** the rule is tied to time, not to the device. A NEW tablet paired in that store after A was revoked
+     can still carry into A's slots, for events dated before A's revocation. It is audited. Tying it to the exact predecessor needs a
+     column and a migration and would refuse an honest re-pair of a tablet whose old entry was already removed, so it is not done here.
 2. **A sign-out ends the vouching, unless the event says it was made under an offline sign-in.** New optional envelope field
    `offlineActor: true`, set by the shell for every event made while the acting person came from the offline switch.
    - Without the flag: a PIN session vouches only if it was not ended as `signed_out` before the event (keep the existing clock slack,
      `POS_SIGNIN_CLOCK_SLACK_MS`, on both sides; `superseded` and expired sessions still vouch, because a tablet that lost its connection
      keeps selling under them).
+   - **Backdating (AUDIT item 1, must).** The event's time is chosen by the device, so an unflagged event can be dated just before the
+     target's sign-out. Therefore: when an unflagged event is vouched only by a session that ended (`signed_out` or `superseded`) and the
+     event REACHES the server more than `POS_SIGNIN_CLOCK_SLACK_MS` after that `ended_at`, it is still accepted, but it gets the same
+     treatment as a flagged event: one audit row per batch and person, new action `pos_events.after_sign_out` (store, pairing, person,
+     count, first and last seq, the session's end reason), and its own person never satisfies `gateLineAction`. Neither route is silent.
+     For a quarantine replay, "reaches the server" is the moment the event first arrived, as `checkPerson` already takes it.
    - With the flag: today's 7-day rule stands, and the server (i) writes ONE audit row per batch and person, new action
      `pos_events.offline_actor` (store, pairing, person, count, first and last seq), and (ii) never lets that event's own person satisfy
      `gateLineAction` by holding `approve_pos_correction`: it needs the signed approval token, or falls to the existing offline path that
@@ -43,7 +56,9 @@
   `t525-pos-inbox` and `t576-line-action-pin`.
 - **S3 (server enforcement of ruling 2's first bullet):** ships no sooner than 10 days after S2 is live (7-day window plus the 3-day clock
   allowance), so no honest event from a pre-S2 shell is still queued. One predicate in `hasPinSessionOnPairing`. Tests: signed out before
-  the event = refused with the existing sentence; signed out after = accepted; superseded = accepted; flagged = accepted and audited.
+  the event = refused with the existing sentence; signed out after = accepted; superseded = accepted; flagged = accepted and audited;
+  dated before a sign-out (or a supersede) but arriving after it, outside the slack = accepted, `pos_events.after_sign_out` written, and a
+  line action in it is NOT self-approved; the same event arriving inside the slack = accepted with no audit row.
   BOSS schedules S3; the S2 builder does not build it.
 
 ## Every refusal test asserts
@@ -56,4 +71,5 @@ by mutation (remove the rule, the test goes red).
 
 ## Done outputs
 Per slice: branch `fix/t755-s<N>-…`, one commit, register row DEF-1042 (`fixed` only when S3 is live; until then `partly fixed`), the
-fail-before lines, what was not run. Not in scope: a PIN-derived proof (T-761), any change to the offline switch itself, any new setting.
+fail-before lines, what was not run. AUDIT keeps S-04 open as "partly fixed, LOW residual" after S3 and closes it with T-761.
+Not in scope: showing the two new audit actions on a store manager's attention list (follow-up T-762, so the rows are seen, not only stored); a PIN-derived proof (T-761), any change to the offline switch itself, any new setting.
