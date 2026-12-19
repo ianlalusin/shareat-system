@@ -38,6 +38,9 @@ export type { ConfirmDestructiveProps } from './ConfirmDestructive';
 
 export { SplitWorkspace } from './SplitWorkspace';
 
+// UIUX Dec-19 S1: loading outlines.
+export { SkeletonBlock, SkeletonTable, SkeletonRecord, SkeletonForm, SkeletonDashboard } from './Skeleton';
+
 // T-448: forms live in modals; long help lives behind (?).
 export { Dialog, FormModal } from './Dialog';
 export type { DialogProps, DialogSize, FormModalProps } from './Dialog';

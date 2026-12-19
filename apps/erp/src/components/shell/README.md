@@ -13,9 +13,11 @@ Parent blueprint: [up one directory](../README.md).
 - [Page.tsx](./Page.tsx) — `PageDensity`, `PageProps`, `Page`, `PageHeaderProps`, `PageHeader`.
 - [PageDescription.tsx](./PageDescription.tsx) — `exceedsLines`, `PageDescriptionProps`, `PageDescription`.
 - [PhoneTableCards.tsx](./PhoneTableCards.tsx) — `PhoneTableCards`.
+- [RouteSkeleton.tsx](./RouteSkeleton.tsx) — `RouteSkeleton`.
 - [ScreenState.tsx](./ScreenState.tsx) — `ScreenState`.
 - [Sidebar.tsx](./Sidebar.tsx) — `useSidebarContext`, `SidebarProvider`, `Sidebar`.
 - [SidebarNav.tsx](./SidebarNav.tsx) — `SidebarNav`.
+- [skeleton-kind.ts](./skeleton-kind.ts) — `SkeletonKind`, `skeletonKindFor`.
 - [TopBar.tsx](./TopBar.tsx) — module implementation.
 
 ## Invariants

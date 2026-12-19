@@ -12,7 +12,7 @@ Compact (Ian standing rule), spacing 8 / 16 / 32: `gap-2/4/8`, `p-2/4/8`, `space
 
 ## Interface
 
-- [index.ts](./index.ts) — `Button`, `ButtonProps`, `ButtonVariant`, `Input`, `InputProps`, `Card`, `CardProps`, `FormGrid`, `Field`, `FormSection`, `CardGrid`, `FormGridProps`, `FieldProps`, `Badge`, `BadgeProps`, `Banner`, `BannerProps`, `BannerTone`, `FlashBanner`, `Select`, `SelectProps`, `Textarea`, `TextareaProps`, `Checkbox`, `CheckboxProps`, `Table`, `Th`, `Td`, `NumTd`, `LinkRow`, `RowLink`, `RowAction`, `ROW_LINK_STRETCH`, `TableCardSummary`, `EmptyState`, `EmptyStateProps`, `EmptyStateIllustration`, `StatusIcon`, `STATUS_ICON_KINDS`, `StatusIconKind`, `statusTone`, `statusLabel`, `STATUS_TONE`, `unmappedStatuses`, `Tone`, `StatusHero`, `StatusHeroProps`, `ConfirmDestructive`, `ConfirmDestructiveProps`, `SplitWorkspace`, `Dialog`, `FormModal`, `DialogProps`, `DialogSize`, `FormModalProps`, `HelpTip`, `HelpTipProps`, `DisclosureCard`, `SaveBar`.
+- [index.ts](./index.ts) — `Button`, `ButtonProps`, `ButtonVariant`, `Input`, `InputProps`, `Card`, `CardProps`, `FormGrid`, `Field`, `FormSection`, `CardGrid`, `FormGridProps`, `FieldProps`, `Badge`, `BadgeProps`, `Banner`, `BannerProps`, `BannerTone`, `FlashBanner`, `Select`, `SelectProps`, `Textarea`, `TextareaProps`, `Checkbox`, `CheckboxProps`, `Table`, `Th`, `Td`, `NumTd`, `LinkRow`, `RowLink`, `RowAction`, `ROW_LINK_STRETCH`, `TableCardSummary`, `EmptyState`, `EmptyStateProps`, `EmptyStateIllustration`, `StatusIcon`, `STATUS_ICON_KINDS`, `StatusIconKind`, `statusTone`, `statusLabel`, `STATUS_TONE`, `unmappedStatuses`, `Tone`, `StatusHero`, `StatusHeroProps`, `ConfirmDestructive`, `ConfirmDestructiveProps`, `SplitWorkspace`, `Dialog`, `FormModal`, `DialogProps`, `DialogSize`, `FormModalProps`, `HelpTip`, `HelpTipProps`, `DisclosureCard`, `SaveBar`, `SkeletonBlock`, `SkeletonTable`, `SkeletonRecord`, `SkeletonForm`, `SkeletonDashboard`.
 - [Badge.tsx](./Badge.tsx) — `BadgeProps`, `Badge`.
 - [Banner.tsx](./Banner.tsx) — `BannerTone`, `BannerProps`, `Banner`.
 - [Button.tsx](./Button.tsx) — `ButtonVariant`, `ButtonProps`, `Button`.
@@ -28,6 +28,7 @@ Compact (Ian standing rule), spacing 8 / 16 / 32: `gap-2/4/8`, `p-2/4/8`, `space
 - [Input.tsx](./Input.tsx) — `InputProps`, `Input`.
 - [Select.tsx](./Select.tsx) — `SelectProps`, `Select`.
 - [SplitWorkspace.tsx](./SplitWorkspace.tsx) — `SplitWorkspace`.
+- [Skeleton.tsx](./Skeleton.tsx) — `SkeletonBlock`, `SkeletonTable`, `SkeletonRecord`, `SkeletonForm`, `SkeletonDashboard`.
 - [StatusHero.tsx](./StatusHero.tsx) — `StatusHeroProps`, `StatusHero`.
 - [StatusIcon.tsx](./StatusIcon.tsx) — module implementation.
 
