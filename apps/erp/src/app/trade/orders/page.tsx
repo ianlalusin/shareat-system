@@ -14,7 +14,7 @@ import { clearSearchHref } from '@/lib/search';
 import { listHref, readListParams } from '@/lib/list-params';
 import { ListPager } from '@/components/ListPager';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, FlashBanner, FormModal, LinkRow, RowLink, EmptyState } from '@/components/ui';
+import { Badge, FlashBanner, FormModal, LinkRow, RowLink, EmptyState, Table, Th, Td, NumTd } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { NAV_LINK } from '@/components/action-link';
@@ -117,46 +117,44 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
       ) : orders.total === 0 ? (
         <NoMatches q={q} clearHref={clearSearchHref('/trade/orders', { store: sp.store })} />
       ) : (
-        <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-          <table className="w-full min-w-[720px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-4 py-2 font-medium">Date</th>
-                <th className="px-4 py-2 font-medium">Customer</th>
-                <th className="px-4 py-2 font-medium">Route</th>
-                <th className="px-4 py-2 font-medium">Status</th>
-                <th className="px-4 py-2 text-right font-medium">Lines</th>
-                <th className="px-4 py-2 text-right font-medium">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.rows.map((o) => (
-                <LinkRow key={o.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                  <td className="px-4 py-2 tabular-nums">
-                    <RowLink href={`/trade/orders/${o.id}`}>
-                      {formatBusinessDayLong(o.orderDate)}
-                    </RowLink>
-                    {o.referenceNo && <span className="ml-2 text-xs text-neutral-500">{o.referenceNo}</span>}
-                  </td>
-                  <td className="px-4 py-2">
-                    {o.customerName}
-                    {o.counterpartyStoreId && (
-                      <span className="ml-2 text-xs text-info">internal</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2 text-xs text-neutral-600 dark:text-neutral-400">
-                    {storeName.get(o.storeId) ?? '—'}
-                    {' to '}
-                    {o.counterpartyStoreId ? (storeName.get(o.counterpartyStoreId) ?? '—') : o.customerName}
-                  </td>
-                  <td className="px-4 py-2"><Badge status={o.status} /></td>
-                  <td className="px-4 py-2 text-right tabular-nums">{o.lineCount}</td>
-                  <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(o.totalAmount)}</td>
-                </LinkRow>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table className="min-w-[720px]">
+          <thead>
+            <tr>
+              <Th>Date</Th>
+              <Th>Customer</Th>
+              <Th>Route</Th>
+              <Th>Status</Th>
+              <Th numeric>Lines</Th>
+              <Th numeric>Total</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {orders.rows.map((o) => (
+              <LinkRow key={o.id}>
+                <Td className="tabular-nums">
+                  <RowLink href={`/trade/orders/${o.id}`}>
+                    {formatBusinessDayLong(o.orderDate)}
+                  </RowLink>
+                  {o.referenceNo && <span className="ml-2 text-xs text-neutral-500">{o.referenceNo}</span>}
+                </Td>
+                <Td>
+                  {o.customerName}
+                  {o.counterpartyStoreId && (
+                    <span className="ml-2 text-xs text-info">internal</span>
+                  )}
+                </Td>
+                <Td className="text-xs text-neutral-600 dark:text-neutral-400">
+                  {storeName.get(o.storeId) ?? '—'}
+                  {' to '}
+                  {o.counterpartyStoreId ? (storeName.get(o.counterpartyStoreId) ?? '—') : o.customerName}
+                </Td>
+                <Td><Badge status={o.status} /></Td>
+                <NumTd>{o.lineCount}</NumTd>
+                <NumTd className="font-mono">{peso(o.totalAmount)}</NumTd>
+              </LinkRow>
+            ))}
+          </tbody>
+        </Table>
       )}
       <ListPager label="Trade orders" page={orders.page} pageSize={orders.pageSize} total={orders.total} hrefFor={(p) => listHref('/trade/orders', { store: sp.store, q }, p)} />
     </Page>

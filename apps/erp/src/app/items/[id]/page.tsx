@@ -23,7 +23,7 @@ import { ITEM_EDIT, ITEM_EDIT_FIELD_IDS, ITEM_STORE_SELLABILITY } from '../typed
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { ChipListField, EditableRecord, RecordSummary } from '@/components/forms';
-import { Badge, Banner, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, HelpTip, Input, Select, SplitWorkspace, SwitchField, statusLabel, EmptyNote } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, HelpTip, Input, Select, SplitWorkspace, SwitchField, statusLabel, EmptyNote, Table, Th, Td, NumTd } from '@/components/ui';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -604,60 +604,56 @@ export default async function ItemDetailPage({
           {bySupplier.length > 1 && (
             <section className="space-y-2">
               <h2 className="font-medium">By supplier — cheapest first</h2>
-              <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-                <table className="w-full min-w-[520px] border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                      <th scope="col" className="px-4 py-2 font-medium">Supplier</th>
-                      <th scope="col" className="px-4 py-2 text-right font-medium">Average</th>
-                      <th scope="col" className="px-4 py-2 text-right font-medium">Last</th>
-                      <th scope="col" className="px-4 py-2 text-right font-medium">Times bought</th>
+              <Table className="min-w-[520px]">
+                <thead>
+                  <tr>
+                    <Th scope="col">Supplier</Th>
+                    <Th numeric scope="col">Average</Th>
+                    <Th numeric scope="col">Last</Th>
+                    <Th numeric scope="col">Times bought</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bySupplier.map((s) => (
+                    <tr key={s.supplierId}>
+                      <Td>{s.supplierName}</Td>
+                      <NumTd className="font-mono">{per(s.avgPrice)}</NumTd>
+                      <NumTd className="font-mono">
+                        {per(s.lastPrice)}
+                        <span className="ml-2 text-xs text-neutral-500">{formatBusinessDayLong(s.lastDate)}</span>
+                      </NumTd>
+                      <NumTd>{s.observations}</NumTd>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {bySupplier.map((s) => (
-                      <tr key={s.supplierId} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                        <td className="px-4 py-2">{s.supplierName}</td>
-                        <td className="px-4 py-2 text-right font-mono tabular-nums">{per(s.avgPrice)}</td>
-                        <td className="px-4 py-2 text-right font-mono tabular-nums">
-                          {per(s.lastPrice)}
-                          <span className="ml-2 text-xs text-neutral-500">{formatBusinessDayLong(s.lastDate)}</span>
-                        </td>
-                        <td className="px-4 py-2 text-right tabular-nums">{s.observations}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </Table>
             </section>
           )}
 
           <section className="space-y-2">
             <h2 className="font-medium">Every price paid</h2>
-            <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-              <table className="w-full min-w-[640px] border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                    <th scope="col" className="px-4 py-2 font-medium">Date</th>
-                    <th scope="col" className="px-4 py-2 font-medium">Supplier</th>
-                    <th scope="col" className="px-4 py-2 font-medium">Billed as</th>
-                    <th scope="col" className="px-4 py-2 text-right font-medium">Per {item.baseUnit}</th>
+            <Table className="min-w-[640px]">
+              <thead>
+                <tr>
+                  <Th scope="col">Date</Th>
+                  <Th scope="col">Supplier</Th>
+                  <Th scope="col">Billed as</Th>
+                  <Th numeric scope="col">Per {item.baseUnit}</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.map((h) => (
+                  <tr key={h.invoiceId + h.invoiceDate}>
+                    <Td>{formatBusinessDayLong(h.invoiceDate)}</Td>
+                    <Td>{h.supplierName}</Td>
+                    <Td className="text-neutral-500 dark:text-neutral-400">
+                      {h.quantity} {h.purchaseUnit} @ {per(h.unitPrice)}
+                    </Td>
+                    <NumTd className="font-mono">{per(h.basePrice)}</NumTd>
                   </tr>
-                </thead>
-                <tbody>
-                  {history.map((h) => (
-                    <tr key={h.invoiceId + h.invoiceDate} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                      <td className="px-4 py-2">{formatBusinessDayLong(h.invoiceDate)}</td>
-                      <td className="px-4 py-2">{h.supplierName}</td>
-                      <td className="px-4 py-2 text-neutral-500 dark:text-neutral-400">
-                        {h.quantity} {h.purchaseUnit} @ {per(h.unitPrice)}
-                      </td>
-                      <td className="px-4 py-2 text-right font-mono tabular-nums">{per(h.basePrice)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </Table>
           </section>
         </>
       )}

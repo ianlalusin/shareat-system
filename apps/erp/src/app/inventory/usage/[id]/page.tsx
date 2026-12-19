@@ -10,7 +10,7 @@ import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
-import { ConfirmDestructive, FlashBanner, Input, LinkRow, RowLink, statusLabel } from '@/components/ui';
+import { ConfirmDestructive, FlashBanner, Input, LinkRow, RowLink, statusLabel, Table, Th, Td, NumTd } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_USAGE_VOID_RULES } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -70,35 +70,33 @@ export default async function UsageRecordPage({
 
       <FlashBanner flash={sp} />
 
-      <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-        <table className="w-full min-w-[480px] border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-              <th className="px-4 py-2 font-medium">Item</th>
-              <th className="px-4 py-2 text-right font-medium">Quantity</th>
-              <th className="px-4 py-2 text-right font-medium">On hand in {locationName}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((l) => (
-              <LinkRow key={l.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                <td className="px-4 py-2">
-                  <RowLink href={`/items/${l.itemId}`}>
-                    {l.itemName}
-                  </RowLink>
-                  <span className="ml-2 font-mono text-xs text-neutral-500">{l.itemCode}</span>
-                </td>
-                <td className="px-4 py-2 text-right tabular-nums">
-                  {l.quantity} {l.baseUnit}
-                </td>
-                <td className="px-4 py-2 text-right tabular-nums text-neutral-500">
-                  {l.onHand} {l.baseUnit}
-                </td>
-              </LinkRow>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table className="min-w-[480px]">
+        <thead>
+          <tr>
+            <Th>Item</Th>
+            <Th numeric>Quantity</Th>
+            <Th numeric>On hand in {locationName}</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l) => (
+            <LinkRow key={l.id}>
+              <Td>
+                <RowLink href={`/items/${l.itemId}`}>
+                  {l.itemName}
+                </RowLink>
+                <span className="ml-2 font-mono text-xs text-neutral-500">{l.itemCode}</span>
+              </Td>
+              <NumTd>
+                {l.quantity} {l.baseUnit}
+              </NumTd>
+              <NumTd className="text-neutral-500">
+                {l.onHand} {l.baseUnit}
+              </NumTd>
+            </LinkRow>
+          ))}
+        </tbody>
+      </Table>
 
       {canPost && (
         <form

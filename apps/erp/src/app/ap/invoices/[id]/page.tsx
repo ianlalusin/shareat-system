@@ -346,34 +346,32 @@ return (
       {existingLines.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-medium">Lines</h2>
-          <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-            <table aria-label="Invoice lines" className="w-full min-w-[560px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-4 py-2 font-medium">Item</th>
-                  <th className="px-4 py-2 font-medium">Billed</th>
-                  <th className="px-4 py-2 text-right font-medium">Per base unit</th>
-                  <th className="px-4 py-2 text-right font-medium">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {existingLines.map((l) => (
-                  <LinkRow key={l.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-4 py-2">
-                      <RowLink href={`/items/${l.itemId}`}>{l.itemName}</RowLink>
-                    </td>
-                    <td className="px-4 py-2 text-neutral-500 dark:text-neutral-400">
-                      {l.quantity} {l.purchaseUnit} @ {peso(l.unitPrice)}
-                    </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">
-                      {peso(Number(l.basePrice).toFixed(2))}/{l.baseUnit}
-                    </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(l.lineTotal)}</td>
-                  </LinkRow>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table label="Invoice lines" className="min-w-[560px]">
+            <thead>
+              <tr>
+                <Th>Item</Th>
+                <Th>Billed</Th>
+                <Th numeric>Per base unit</Th>
+                <Th numeric>Total</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {existingLines.map((l) => (
+                <LinkRow key={l.id}>
+                  <Td>
+                    <RowLink href={`/items/${l.itemId}`}>{l.itemName}</RowLink>
+                  </Td>
+                  <Td className="text-neutral-500 dark:text-neutral-400">
+                    {l.quantity} {l.purchaseUnit} @ {peso(l.unitPrice)}
+                  </Td>
+                  <NumTd className="font-mono">
+                    {peso(Number(l.basePrice).toFixed(2))}/{l.baseUnit}
+                  </NumTd>
+                  <NumTd className="font-mono">{peso(l.lineTotal)}</NumTd>
+                </LinkRow>
+              ))}
+            </tbody>
+          </Table>
         </section>
       )}
 

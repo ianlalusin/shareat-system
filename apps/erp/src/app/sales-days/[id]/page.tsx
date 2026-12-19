@@ -25,7 +25,7 @@ import { DraftMark, DraftMemory, DraftSettle } from '../DraftMemory';
 import { CheckedForm, EditableRecord, FieldCheck, RuleCheck } from '@/components/forms';
 import { SALES_DAY_CORRECTION_RULES, SALES_DAY_EDIT_RULES, SALES_DAY_VOID_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, Banner, ConfirmDestructive, FlashBanner, FormGrid, Input, SwitchField, Textarea } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, FlashBanner, FormGrid, Input, SwitchField, Textarea, Table, Th, Td, NumTd } from '@/components/ui';
 
 export const metadata = { title: 'Sales day — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -277,37 +277,35 @@ export default async function SalesDayDetailPage({
       {channels.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-medium">Channels</h2>
-          <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-            <table className="w-full min-w-[520px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-4 py-2 font-medium">Channel</th>
-                  <th className="px-4 py-2 font-medium">Remittance</th>
-                  <th className="px-4 py-2 text-right font-medium">Amount</th>
+          <Table className="min-w-[520px]">
+            <thead>
+              <tr>
+                <Th>Channel</Th>
+                <Th>Remittance</Th>
+                <Th numeric>Amount</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {channels.map((c) => (
+                <tr key={c.id}>
+                  <Td>{c.channelName}</Td>
+                  <Td className="text-xs text-neutral-500 dark:text-neutral-400">
+                    {c.isRemittedDaily ? 'reaches the till' : `settles later, to ${accountLabel(c.receivableAccountCode)}`}
+                  </Td>
+                  <NumTd>
+                    {/* ⭐ "confirmed no sales" is a different claim from a blank, and from a zero. */}
+                    {c.noSales ? (
+                      <span className="text-xs italic text-neutral-500 dark:text-neutral-400">
+                        confirmed no sales
+                      </span>
+                    ) : (
+                      formatMoney(money(c.amount))
+                    )}
+                  </NumTd>
                 </tr>
-              </thead>
-              <tbody>
-                {channels.map((c) => (
-                  <tr key={c.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-4 py-2">{c.channelName}</td>
-                    <td className="px-4 py-2 text-xs text-neutral-500 dark:text-neutral-400">
-                      {c.isRemittedDaily ? 'reaches the till' : `settles later, to ${accountLabel(c.receivableAccountCode)}`}
-                    </td>
-                    <td className="px-4 py-2 text-right tabular-nums">
-                      {/* ⭐ "confirmed no sales" is a different claim from a blank, and from a zero. */}
-                      {c.noSales ? (
-                        <span className="text-xs italic text-neutral-500 dark:text-neutral-400">
-                          confirmed no sales
-                        </span>
-                      ) : (
-                        formatMoney(money(c.amount))
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </Table>
         </section>
       )}
 
@@ -340,28 +338,26 @@ export default async function SalesDayDetailPage({
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
           <h2 className="font-medium">Corrections</h2>
           {corrections.length > 0 && (
-            <div className="relative overflow-x-auto">
-              <table className="w-full min-w-[520px] border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-neutral-200 text-left dark:border-neutral-800">
-                    <th className="px-4 py-2 font-medium">Dated</th>
-                    <th className="px-4 py-2 font-medium">Reason</th>
-                    <th className="px-4 py-2 font-medium">Posted by</th>
-                    <th className="px-4 py-2 font-medium">Entry</th>
+            <Table className="min-w-[520px]">
+              <thead>
+                <tr>
+                  <Th>Dated</Th>
+                  <Th>Reason</Th>
+                  <Th>Posted by</Th>
+                  <Th>Entry</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {corrections.map((c) => (
+                  <tr key={c.id}>
+                    <Td>{formatBusinessDayLong(c.entryDate)}</Td>
+                    <Td>{c.reason}</Td>
+                    <Td>{personName(persons, c.postedBy)}</Td>
+                    <Td className="font-mono text-xs text-neutral-500 dark:text-neutral-400">{c.journalEntryId}</Td>
                   </tr>
-                </thead>
-                <tbody>
-                  {corrections.map((c) => (
-                    <tr key={c.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                      <td className="px-4 py-2">{formatBusinessDayLong(c.entryDate)}</td>
-                      <td className="px-4 py-2">{c.reason}</td>
-                      <td className="px-4 py-2">{personName(persons, c.postedBy)}</td>
-                      <td className="px-4 py-2 font-mono text-xs text-neutral-500 dark:text-neutral-400">{c.journalEntryId}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </Table>
           )}
           {drift && (
             <p className="text-neutral-700 dark:text-neutral-300">
@@ -616,37 +612,35 @@ type EntryLine = Awaited<ReturnType<typeof journalRepo.findLinesForEntryWithAcco
 
 function LedgerTable({ lines }: { lines: EntryLine[] }) {
   return (
-    <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-      <table className="w-full min-w-[560px] border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-            <th className="px-4 py-2 font-medium">#</th>
-            <th className="px-4 py-2 font-medium">Account</th>
-            <th className="px-4 py-2 font-medium">Party</th>
-            <th className="px-4 py-2 text-right font-medium">Debit</th>
-            <th className="px-4 py-2 text-right font-medium">Credit</th>
+    <Table className="min-w-[560px]">
+      <thead>
+        <tr>
+          <Th>#</Th>
+          <Th>Account</Th>
+          <Th>Party</Th>
+          <Th numeric>Debit</Th>
+          <Th numeric>Credit</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map((l) => (
+          <tr key={l.lineNo}>
+            <Td className="text-neutral-500 dark:text-neutral-400">{l.lineNo}</Td>
+            <Td>{accountCodeAndName(l.accountCode)}</Td>
+            <Td className="text-xs text-neutral-500 dark:text-neutral-400">
+              {l.partyType ? `${l.partyType}:${l.partyId}` : '—'}
+            </Td>
+            {/* Blank, not ₱0.00 — compared numerically because Postgres returns "0.00". */}
+            <NumTd>
+              {Number(l.debit) === 0 ? '' : formatMoney(money(l.debit))}
+            </NumTd>
+            <NumTd>
+              {Number(l.credit) === 0 ? '' : formatMoney(money(l.credit))}
+            </NumTd>
           </tr>
-        </thead>
-        <tbody>
-          {lines.map((l) => (
-            <tr key={l.lineNo} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-              <td className="px-4 py-2 text-neutral-500 dark:text-neutral-400">{l.lineNo}</td>
-              <td className="px-4 py-2">{accountCodeAndName(l.accountCode)}</td>
-              <td className="px-4 py-2 text-xs text-neutral-500 dark:text-neutral-400">
-                {l.partyType ? `${l.partyType}:${l.partyId}` : '—'}
-              </td>
-              {/* Blank, not ₱0.00 — compared numerically because Postgres returns "0.00". */}
-              <td className="px-4 py-2 text-right tabular-nums">
-                {Number(l.debit) === 0 ? '' : formatMoney(money(l.debit))}
-              </td>
-              <td className="px-4 py-2 text-right tabular-nums">
-                {Number(l.credit) === 0 ? '' : formatMoney(money(l.credit))}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </Table>
   );
 }
 

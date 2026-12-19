@@ -19,7 +19,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { CASH_REQUEST_CREATE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, FlashBanner, Field, FormGrid, FormModal, Input, LinkRow, RowLink, Select, statusTone, DialogActions, EmptyNote } from '@/components/ui';
+import { Badge, FlashBanner, Field, FormGrid, FormModal, Input, LinkRow, RowLink, Select, statusTone, DialogActions, EmptyNote, Table, Th, Td, NumTd } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Cash requests — Shareat System' };
@@ -155,74 +155,67 @@ export default async function CashRequestsPage({
       </FilterRow>
 
       {requests.length > 0 ? (
-        <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-          <table aria-label="Cash requests" className="w-full min-w-[900px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-4 py-2 font-medium">Purpose</th>
-                <th className="px-4 py-2 font-medium">Holder</th>
-                <th className="px-4 py-2 font-medium">Store</th>
-                <th className="px-4 py-2 font-medium">Asked</th>
-                <th className="px-4 py-2 text-right font-medium">Released</th>
-                <th className="px-4 py-2 text-right font-medium">Spent</th>
-                <th className="px-4 py-2 text-right font-medium">Still out</th>
-                <th className="px-4 py-2 font-medium">State</th>
-              </tr>
-            </thead>
-            <tbody>
-              {requests.map((r) => {
-                const dormant =
-                  r.status === 'rejected' ||
-                  r.status === 'cancelled' ||
-                  r.status === 'liquidated';
-                return (
-                  <LinkRow
-                    key={r.id}
-                    className={`border-b border-neutral-100 last:border-0 dark:border-neutral-900 ${
-                      dormant ? 'opacity-60' : ''
-                    }`}
-                  >
-                    <td className="px-4 py-2">
-                      <RowLink href={`/cash-requests/${r.id}`}>
-                        {r.purpose}
-                      </RowLink>
-                      <div className="text-xs text-neutral-500 dark:text-neutral-400">
-                        {formatBusinessDayLong(r.requestedOn)}
+        <Table label="Cash requests" className="min-w-[900px]">
+          <thead>
+            <tr>
+              <Th>Purpose</Th>
+              <Th>Holder</Th>
+              <Th>Store</Th>
+              <Th>Asked</Th>
+              <Th numeric>Released</Th>
+              <Th numeric>Spent</Th>
+              <Th numeric>Still out</Th>
+              <Th>State</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {requests.map((r) => {
+              const dormant =
+                r.status === 'rejected' ||
+                r.status === 'cancelled' ||
+                r.status === 'liquidated';
+              return (
+                <LinkRow key={r.id} className={dormant ? 'opacity-60' : ''}>
+                  <Td>
+                    <RowLink href={`/cash-requests/${r.id}`}>
+                      {r.purpose}
+                    </RowLink>
+                    <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                      {formatBusinessDayLong(r.requestedOn)}
+                    </div>
+                  </Td>
+                  <Td>
+                    {personById.get(r.requestedFor)?.displayName ?? '—'}
+                  </Td>
+                  <Td>{storeById.get(r.storeId)?.code ?? '—'}</Td>
+                  <Td className="font-mono text-xs tabular-nums">
+                    {peso(r.requestedAmount)}
+                    {/* ⚠️ Approved may differ from asked, deliberately — approving less is the
+                        common case and approving more is allowed. Hiding the difference would
+                        make the approval look decorative. */}
+                    {r.approvedAmount && r.approvedAmount !== r.requestedAmount && (
+                      <div className="text-neutral-500 dark:text-neutral-400">
+                        approved {peso(r.approvedAmount)}
                       </div>
-                    </td>
-                    <td className="px-4 py-2">
-                      {personById.get(r.requestedFor)?.displayName ?? '—'}
-                    </td>
-                    <td className="px-4 py-2">{storeById.get(r.storeId)?.code ?? '—'}</td>
-                    <td className="px-4 py-2 font-mono text-xs tabular-nums">
-                      {peso(r.requestedAmount)}
-                      {/* ⚠️ Approved may differ from asked, deliberately — approving less is the
-                          common case and approving more is allowed. Hiding the difference would
-                          make the approval look decorative. */}
-                      {r.approvedAmount && r.approvedAmount !== r.requestedAmount && (
-                        <div className="text-neutral-500 dark:text-neutral-400">
-                          approved {peso(r.approvedAmount)}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">
-                      {peso(r.float.released)}
-                    </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">
-                      {peso(r.float.spent)}
-                    </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">
-                      {peso(r.float.outstanding)}
-                    </td>
-                    <td className="px-4 py-2">
-                      <Badge tone={statusTone(r.status)} label={STATUS_LABEL[r.status] ?? r.status} />
-                    </td>
-                  </LinkRow>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    )}
+                  </Td>
+                  <NumTd className="font-mono">
+                    {peso(r.float.released)}
+                  </NumTd>
+                  <NumTd className="font-mono">
+                    {peso(r.float.spent)}
+                  </NumTd>
+                  <NumTd className="font-mono">
+                    {peso(r.float.outstanding)}
+                  </NumTd>
+                  <Td>
+                    <Badge tone={statusTone(r.status)} label={STATUS_LABEL[r.status] ?? r.status} />
+                  </Td>
+                </LinkRow>
+              );
+            })}
+          </tbody>
+        </Table>
       ) : (
         <EmptyNote>No cash requests in this range. Widen the dates, or clear them to see every month.</EmptyNote>
       )}

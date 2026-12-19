@@ -19,8 +19,8 @@
   },
   {
     "file": "apps/erp/src/app/admin/prerequisite-refusals/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
@@ -43,8 +43,8 @@
   },
   {
     "file": "apps/erp/src/app/ap/invoices/[id]/page.tsx",
-    "tables": 1,
-    "sharedTables": 2,
+    "tables": 0,
+    "sharedTables": 3,
     "headerless": 0
   },
   {
@@ -55,8 +55,8 @@
   },
   {
     "file": "apps/erp/src/app/ap/suppliers/[id]/page.tsx",
-    "tables": 2,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 2,
     "headerless": 0
   },
   {
@@ -67,14 +67,14 @@
   },
   {
     "file": "apps/erp/src/app/ap/vat/page.tsx",
-    "tables": 2,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 2,
     "headerless": 0
   },
   {
     "file": "apps/erp/src/app/attendance/lane/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
@@ -103,14 +103,14 @@
   },
   {
     "file": "apps/erp/src/app/cash-requests/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
     "file": "apps/erp/src/app/channel-settlements/page.tsx",
-    "tables": 1,
-    "sharedTables": 2,
+    "tables": 0,
+    "sharedTables": 3,
     "headerless": 0
   },
   {
@@ -145,8 +145,8 @@
   },
   {
     "file": "apps/erp/src/app/commissary/orders/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
@@ -181,14 +181,14 @@
   },
   {
     "file": "apps/erp/src/app/expenses/[id]/page.tsx",
-    "tables": 2,
-    "sharedTables": 0,
+    "tables": 1,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
     "file": "apps/erp/src/app/expenses/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
@@ -241,8 +241,8 @@
   },
   {
     "file": "apps/erp/src/app/inventory/cookbook/[id]/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
@@ -265,14 +265,14 @@
   },
   {
     "file": "apps/erp/src/app/inventory/production/[id]/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
     "file": "apps/erp/src/app/inventory/production/recipes/[id]/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
@@ -283,14 +283,14 @@
   },
   {
     "file": "apps/erp/src/app/inventory/usage/[id]/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
     "file": "apps/erp/src/app/items/[id]/page.tsx",
-    "tables": 2,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 2,
     "headerless": 0
   },
   {
@@ -313,8 +313,8 @@
   },
   {
     "file": "apps/erp/src/app/liabilities/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
@@ -385,8 +385,8 @@
   },
   {
     "file": "apps/erp/src/app/owners/[id]/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
@@ -427,8 +427,8 @@
   },
   {
     "file": "apps/erp/src/app/payroll/thirteenth-month/page.tsx",
-    "tables": 1,
-    "sharedTables": 1,
+    "tables": 0,
+    "sharedTables": 2,
     "headerless": 0
   },
   {
@@ -488,8 +488,8 @@
   {
     "file": "apps/erp/src/app/prices/BranchTab.tsx",
     "tables": 0,
-    "headerless": 0,
-    "sharedTables": 1
+    "sharedTables": 1,
+    "headerless": 0
   },
   {
     "file": "apps/erp/src/app/prices/page.tsx",
@@ -500,8 +500,8 @@
   {
     "file": "apps/erp/src/app/prices/SetupsTab.tsx",
     "tables": 0,
-    "headerless": 0,
-    "sharedTables": 2
+    "sharedTables": 2,
+    "headerless": 0
   },
   {
     "file": "apps/erp/src/app/remittance/page.tsx",
@@ -529,20 +529,20 @@
   },
   {
     "file": "apps/erp/src/app/sales-days/[id]/page.tsx",
-    "tables": 3,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 3,
     "headerless": 0
   },
   {
     "file": "apps/erp/src/app/sales-days/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
     "file": "apps/erp/src/app/sales-days/receipts/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
@@ -601,8 +601,8 @@
   },
   {
     "file": "apps/erp/src/app/till/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
@@ -619,8 +619,8 @@
   },
   {
     "file": "apps/erp/src/app/trade/orders/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
@@ -631,8 +631,8 @@
   },
   {
     "file": "apps/erp/src/app/wastage/page.tsx",
-    "tables": 2,
-    "sharedTables": 0,
+    "tables": 0,
+    "sharedTables": 2,
     "headerless": 0
   },
   {

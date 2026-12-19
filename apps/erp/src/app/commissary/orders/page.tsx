@@ -13,7 +13,7 @@ import {
 import { withOrgPrincipal } from '../../expenses/lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { Badge, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowLink, Select, statusTone } from '@/components/ui';
+import { Badge, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowLink, Select, statusTone, Table, Th, Td, NumTd } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_ORDER_NEW_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { FilterRow } from '@/components/FilterRow';
@@ -124,50 +124,48 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
           automatically. See <Link href="/inventory/low-stock" className="underline underline-offset-4">low stock</Link>.
         </p>
       ) : (
-        <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-          <table aria-label="Branch orders" className="w-full min-w-[640px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-4 py-2 font-medium">Date</th>
-                <th className="px-4 py-2 font-medium">From, to</th>
-                <th className="px-4 py-2 font-medium">Stage</th>
-                <th className="px-4 py-2 text-right font-medium">Lines</th>
-                <th className="px-4 py-2 text-right font-medium">Total</th>
-                <th className="px-4 py-2 font-medium">Thread</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((o) => {
-                const stage = branchOrderStage(o);
-                return (
-                  <LinkRow key={o.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-4 py-2 tabular-nums">
-                      <RowLink href={`/commissary/orders/${o.id}`}>
-                        {formatBusinessDayLong(o.orderDate)}
-                      </RowLink>
-                    </td>
-                    <td className="px-4 py-2">
-                      {o.commissaryName} to {o.branchName ?? '—'}
-                    </td>
-                    <td className="px-4 py-2">
-                      <Badge tone={statusTone(stage)} label={BRANCH_ORDER_STAGE_LABEL[stage]} />
-                      {o.pendingCount > 0 && (
-                        <span className="ml-2 rounded bg-warning-soft px-2 py-0.5 text-xs text-warning-ink">
-                          {o.pendingCount} awaiting the store
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2 text-right tabular-nums">{o.lineCount}</td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(o.totalAmount)}</td>
-                    <td className="px-4 py-2 text-neutral-600 dark:text-neutral-400">
-                      {o.messageCount === 0 ? '—' : `${o.messageCount} message${o.messageCount === 1 ? '' : 's'}`}
-                    </td>
-                  </LinkRow>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <Table label="Branch orders" className="min-w-[640px]">
+          <thead>
+            <tr>
+              <Th>Date</Th>
+              <Th>From, to</Th>
+              <Th>Stage</Th>
+              <Th numeric>Lines</Th>
+              <Th numeric>Total</Th>
+              <Th>Thread</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((o) => {
+              const stage = branchOrderStage(o);
+              return (
+                <LinkRow key={o.id}>
+                  <Td className="tabular-nums">
+                    <RowLink href={`/commissary/orders/${o.id}`}>
+                      {formatBusinessDayLong(o.orderDate)}
+                    </RowLink>
+                  </Td>
+                  <Td>
+                    {o.commissaryName} to {o.branchName ?? '—'}
+                  </Td>
+                  <Td>
+                    <Badge tone={statusTone(stage)} label={BRANCH_ORDER_STAGE_LABEL[stage]} />
+                    {o.pendingCount > 0 && (
+                      <span className="ml-2 rounded bg-warning-soft px-2 py-0.5 text-xs text-warning-ink">
+                        {o.pendingCount} awaiting the store
+                      </span>
+                    )}
+                  </Td>
+                  <NumTd>{o.lineCount}</NumTd>
+                  <NumTd className="font-mono">{peso(o.totalAmount)}</NumTd>
+                  <Td className="text-neutral-600 dark:text-neutral-400">
+                    {o.messageCount === 0 ? '—' : `${o.messageCount} message${o.messageCount === 1 ? '' : 's'}`}
+                  </Td>
+                </LinkRow>
+              );
+            })}
+          </tbody>
+        </Table>
       )}
       <ListPager label="Branch orders" page={found.page} pageSize={found.pageSize} total={found.total} hrefFor={(p) => listHref('/commissary/orders', { store: storeId, q: lp.q, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
     </Page>

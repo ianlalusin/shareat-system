@@ -5,7 +5,7 @@ import { reportScope } from '../../reports/lib';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
-import { Banner, Input, EmptyNote } from '@/components/ui';
+import { Banner, Input, EmptyNote, Table, Th, Td, NumTd } from '@/components/ui';
 import { ListPager } from '@/components/ListPager';
 import { readQ } from '@/lib/search';
 import { listHref, lookupRange, monthRange, readListParams } from '@/lib/list-params';
@@ -78,28 +78,26 @@ export default async function PosReceiptsListPage({ searchParams }: { searchPara
       {result.total === 0 ? (
         <EmptyNote>No receipts match.</EmptyNote>
       ) : (
-        <div className="relative overflow-x-auto rounded-lg border border-surface-border">
-          <table className="w-full min-w-[640px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-surface-border bg-canvas text-left">
-                <th className="px-4 py-2 font-medium">Receipt</th>
-                <th className="px-4 py-2 font-medium">Issued</th>
-                <th className="px-4 py-2 text-right font-medium">Total</th>
-                <th className="px-4 py-2 font-medium">Note</th>
+        <Table className="min-w-[640px]">
+          <thead>
+            <tr className="bg-canvas">
+              <Th>Receipt</Th>
+              <Th>Issued</Th>
+              <Th numeric>Total</Th>
+              <Th>Note</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.rows.map((r) => (
+              <tr key={r.receiptId}>
+                <Td className="font-mono">{`${storeById.get(r.storeId)?.code ?? ''}-${pad(r.terminalNo, 2)}-${pad(r.terminalSeq, 6)}`}</Td>
+                <Td>{formatBusinessDateTime(r.issuedAtDevice, { dateStyle: 'medium', timeStyle: 'short' })}</Td>
+                <NumTd>{formatMoney(add(money(r.total), money(r.chargeTotal)))}</NumTd>
+                <Td className="text-xs text-muted">{r.offline ? 'Rang offline' : ''}</Td>
               </tr>
-            </thead>
-            <tbody>
-              {result.rows.map((r) => (
-                <tr key={r.receiptId} className="border-b border-surface-border last:border-0">
-                  <td className="px-4 py-2 font-mono">{`${storeById.get(r.storeId)?.code ?? ''}-${pad(r.terminalNo, 2)}-${pad(r.terminalSeq, 6)}`}</td>
-                  <td className="px-4 py-2">{formatBusinessDateTime(r.issuedAtDevice, { dateStyle: 'medium', timeStyle: 'short' })}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{formatMoney(add(money(r.total), money(r.chargeTotal)))}</td>
-                  <td className="px-4 py-2 text-xs text-muted">{r.offline ? 'Rang offline' : ''}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </Table>
       )}
       <ListPager label="Receipts" page={result.page} pageSize={result.pageSize} total={result.total} hrefFor={(p) => listHref('/sales-days/receipts', keep, p, ['from', 'to'])} />
     </Page>

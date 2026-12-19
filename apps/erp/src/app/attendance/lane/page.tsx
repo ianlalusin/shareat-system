@@ -11,7 +11,7 @@ import { ago, listStores, loadHealth, loadQuarantine, rawJson, when } from './li
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Field, FlashBanner, Input, EmptyNote } from '@/components/ui';
+import { Field, FlashBanner, Input, EmptyNote, Table, Th, Td } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { ATTENDANCE_DISCARD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 
@@ -138,42 +138,40 @@ export default async function LanePage({
           <h2 className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
             Recently resolved
           </h2>
-          <div className="relative overflow-x-auto">
-            <table aria-label="Recently resolved" className="w-full min-w-[36rem] text-left text-sm">
-              <thead className="text-xs text-neutral-500 dark:text-neutral-500">
-                <tr>
-                  <th className="py-2 pr-4 font-medium">When</th>
-                  <th className="py-2 pr-4 font-medium">Was stuck as</th>
-                  <th className="py-2 pr-4 font-medium">Outcome</th>
-                  <th className="py-2 font-medium">Reason</th>
+          <Table label="Recently resolved" className="min-w-[36rem]">
+            <thead>
+              <tr>
+                <Th>When</Th>
+                <Th>Was stuck as</Th>
+                <Th>Outcome</Th>
+                <Th>Reason</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {quarantine.resolved.map((row) => (
+                <tr key={row.id}>
+                  <Td className="whitespace-nowrap text-neutral-600 dark:text-neutral-400">
+                    {when(row.resolvedAt)}
+                  </Td>
+                  <Td className="font-mono text-xs">{row.reasonCode}</Td>
+                  <Td>
+                    {/* ⭐ "Came back on its own" is not the same event as "somebody discarded it",
+                        and the difference is exactly `resolvedBy` being null. */}
+                    {row.resolution === 'ingested' ? (
+                      <span className="text-success">
+                        {row.resolvedBy ? 'Went through' : 'Came back on its own'}
+                      </span>
+                    ) : (
+                      <span className="text-neutral-600 dark:text-neutral-400">Discarded</span>
+                    )}
+                  </Td>
+                  <Td className="text-neutral-600 dark:text-neutral-400">
+                    {row.resolutionReason ?? '—'}
+                  </Td>
                 </tr>
-              </thead>
-              <tbody>
-                {quarantine.resolved.map((row) => (
-                  <tr key={row.id} className="border-t border-surface-border">
-                    <td className="py-2 pr-4 whitespace-nowrap text-neutral-600 dark:text-neutral-400">
-                      {when(row.resolvedAt)}
-                    </td>
-                    <td className="py-2 pr-4 font-mono text-xs">{row.reasonCode}</td>
-                    <td className="py-2 pr-4">
-                      {/* ⭐ "Came back on its own" is not the same event as "somebody discarded it",
-                          and the difference is exactly `resolvedBy` being null. */}
-                      {row.resolution === 'ingested' ? (
-                        <span className="text-success">
-                          {row.resolvedBy ? 'Went through' : 'Came back on its own'}
-                        </span>
-                      ) : (
-                        <span className="text-neutral-600 dark:text-neutral-400">Discarded</span>
-                      )}
-                    </td>
-                    <td className="py-2 text-neutral-600 dark:text-neutral-400">
-                      {row.resolutionReason ?? '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </Table>
         </section>
       )}
 

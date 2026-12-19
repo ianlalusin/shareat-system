@@ -7,7 +7,7 @@ import { receiptCheckLine } from './receipt-check';
 import { reportScope } from '../reports/lib';
 import { withOrgPrincipal } from '../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, Button, Input, LinkRow, RowLink, Select, EmptyState } from '@/components/ui';
+import { Badge, Banner, Button, Input, LinkRow, RowLink, Select, EmptyState, Table, Th, Td, NumTd } from '@/components/ui';
 import { ListPager } from '@/components/ListPager';
 import { listHref, monthRange, openWorkRange, readListParams } from '@/lib/list-params';
 
@@ -160,43 +160,41 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
       {days.length === 0 ? (
         <EmptyState size="sm" illustration="magnifier" title="No sales days match this filter." />
       ) : (
-        <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-          <table className="w-full min-w-[720px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-4 py-2 font-medium">Date</th>
-                <th className="px-4 py-2 font-medium">Store</th>
-                <th className="px-4 py-2 text-right font-medium">Total</th>
-                <th className="px-4 py-2 text-right font-medium">Cash</th>
-                <th className="px-4 py-2 text-right font-medium">Online</th>
-                <th className="px-4 py-2 font-medium">Source</th>
-                <th className="px-4 py-2 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {days.map((d) => (
-                <LinkRow key={d.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                  <td className="px-4 py-2 font-mono">
-                    <RowLink href={`/sales-days/${d.id}?${carry.toString()}`}>
-                      {formatBusinessDayLong(d.businessDate)}
-                    </RowLink>
-                  </td>
-                  <td className="px-4 py-2">{storeById.get(d.storeId)?.code ?? d.storeId}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{formatMoney(money(d.totalSales))}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{formatMoney(money(d.cashCollected))}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{formatMoney(money(d.onlineCollected))}</td>
-                  {/* Provenance: a pulled figure and a typed one are not equally trustworthy. */}
-                  <td className="px-4 py-2 text-xs text-neutral-500 dark:text-neutral-400">
-                    {d.source === 'legacy_typed' ? 'Typed' : 'POS'}
-                  </td>
-                  <td className="px-4 py-2">
-                    <Badge status={d.status} />
-                  </td>
-                </LinkRow>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table className="min-w-[720px]">
+          <thead>
+            <tr>
+              <Th>Date</Th>
+              <Th>Store</Th>
+              <Th numeric>Total</Th>
+              <Th numeric>Cash</Th>
+              <Th numeric>Online</Th>
+              <Th>Source</Th>
+              <Th>Status</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {days.map((d) => (
+              <LinkRow key={d.id}>
+                <Td className="font-mono">
+                  <RowLink href={`/sales-days/${d.id}?${carry.toString()}`}>
+                    {formatBusinessDayLong(d.businessDate)}
+                  </RowLink>
+                </Td>
+                <Td>{storeById.get(d.storeId)?.code ?? d.storeId}</Td>
+                <NumTd>{formatMoney(money(d.totalSales))}</NumTd>
+                <NumTd>{formatMoney(money(d.cashCollected))}</NumTd>
+                <NumTd>{formatMoney(money(d.onlineCollected))}</NumTd>
+                {/* Provenance: a pulled figure and a typed one are not equally trustworthy. */}
+                <Td className="text-xs text-neutral-500 dark:text-neutral-400">
+                  {d.source === 'legacy_typed' ? 'Typed' : 'POS'}
+                </Td>
+                <Td>
+                  <Badge status={d.status} />
+                </Td>
+              </LinkRow>
+            ))}
+          </tbody>
+        </Table>
       )}
 
       <ListPager

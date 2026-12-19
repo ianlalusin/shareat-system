@@ -22,7 +22,7 @@ import { TILL_OPEN_SHIFT_RULES, nativeAttrs, type FieldRule } from '@shareat/dom
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { FlashBanner, FormGrid, Input, Select, statusLabel, EmptyState } from '@/components/ui';
+import { FlashBanner, FormGrid, Input, Select, statusLabel, EmptyState, Table, Th, Td, NumTd } from '@/components/ui';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
@@ -290,49 +290,45 @@ function ClosedShift({
 
 function CountTable({ counts }: { counts: TillCountRow[] }) {
   return (
-    <div className="relative overflow-x-auto">
-      <table className="w-full min-w-[34rem] text-sm">
-        <thead>
-          <tr className="text-left text-xs uppercase tracking-wide text-neutral-500">
-            <th className="py-1 pr-4 font-medium">Moment</th>
-            <th className="py-1 pr-4 font-medium">Pocket</th>
-            <th className="py-1 pr-4 text-right font-medium">Counted</th>
-            <th className="py-1 pr-4 text-right font-medium">Expected</th>
-            <th className="py-1 font-medium">Variance</th>
-          </tr>
-        </thead>
-        <tbody>
-          {counts.map((c) => {
-            const v = varianceOf(c);
-            return (
-              <tr key={c.id} className="border-t border-neutral-200 dark:border-neutral-800">
-                <td className="py-2 pr-4 text-xs text-neutral-500">{c.moment === 'open' ? 'Opening' : 'Closing'}</td>
-                <td className="py-2 pr-4">
-                  {c.moneyAccountName}
-                </td>
-                <td className="py-2 pr-4 text-right font-mono tabular-nums">
-                  {peso(Number(c.counted))}
-                </td>
-                <td className="py-2 pr-4 text-right font-mono tabular-nums text-neutral-500">
-                  {peso(Number(c.expected))}
-                </td>
-                <td
-                  className={`py-2 text-xs ${
+    <Table className="min-w-[34rem]">
+      <thead>
+        <tr>
+          <Th>Moment</Th>
+          <Th>Pocket</Th>
+          <Th numeric>Counted</Th>
+          <Th numeric>Expected</Th>
+          <Th>Variance</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {counts.map((c) => {
+          const v = varianceOf(c);
+          return (
+            <tr key={c.id}>
+              <Td className="text-xs text-neutral-500">{c.moment === 'open' ? 'Opening' : 'Closing'}</Td>
+              <Td>
+                {c.moneyAccountName}
+              </Td>
+              <NumTd className="font-mono">
+                {peso(Number(c.counted))}
+              </NumTd>
+              <NumTd className="font-mono text-neutral-500">
+                {peso(Number(c.expected))}
+              </NumTd>
+              <Td className={`text-xs ${
                     v === 0
                       ? 'text-neutral-500'
                       : v < 0
                         ? 'text-danger'
                         : 'text-warning-ink'
-                  }`}
-                >
-                  {varianceSentence(v, peso)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                  }`}>
+                {varianceSentence(v, peso)}
+              </Td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </Table>
   );
 }
 

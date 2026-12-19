@@ -1,4 +1,4 @@
-import { EmptyNote } from '@/components/ui';
+import { EmptyNote, Table, Th, Td } from '@/components/ui';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { requirePageAccess } from '../../../lib/page-access';
 import { refusalCounts } from './lib';
@@ -33,28 +33,26 @@ export default async function PrerequisiteRefusalsPage() {
       {rows.length === 0 ? (
         <EmptyNote>Nobody has been stopped this way yet.</EmptyNote>
       ) : (
-        <div className="relative overflow-x-auto">
-          <table aria-label="Prerequisite walls" className="w-full min-w-[560px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
-                <th className="py-2 pr-4 font-medium">Reason code</th>
-                <th className="py-2 pr-4 font-medium">Domain</th>
-                <th className="py-2 pr-4 font-medium">Count</th>
-                <th className="py-2 pr-4 font-medium">Last seen</th>
+        <Table label="Prerequisite walls" className="min-w-[560px]">
+          <thead>
+            <tr>
+              <Th>Reason code</Th>
+              <Th>Domain</Th>
+              <Th>Count</Th>
+              <Th>Last seen</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.reasonCode}>
+                <Td className="font-mono text-xs">{r.reasonCode}</Td>
+                <Td>{r.domain}</Td>
+                <Td>{r.count}</Td>
+                <Td>{formatBusinessDateTime(r.lastOccurredAt, { dateStyle: 'long' })}</Td>
               </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.reasonCode} className="border-b border-neutral-100 dark:border-neutral-900">
-                  <td className="py-2 pr-4 font-mono text-xs">{r.reasonCode}</td>
-                  <td className="py-2 pr-4">{r.domain}</td>
-                  <td className="py-2 pr-4">{r.count}</td>
-                  <td className="py-2 pr-4">{formatBusinessDateTime(r.lastOccurredAt, { dateStyle: 'long' })}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </Table>
       )}
     </Page>
   );

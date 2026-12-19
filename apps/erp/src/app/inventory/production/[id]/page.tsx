@@ -8,7 +8,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
-import { Banner, Checkbox, ConfirmDestructive, Field, FlashBanner, Input, Select, statusLabel, EmptyNote } from '@/components/ui';
+import { Banner, Checkbox, ConfirmDestructive, Field, FlashBanner, Input, Select, statusLabel, EmptyNote, Table, Th, Td, NumTd } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_PRODUCTION_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -187,31 +187,28 @@ function LineTable({
 }) {
   if (lines.length === 0) return <EmptyNote>None.</EmptyNote>;
   return (
-    <div className="relative mt-2 overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-      <table className="w-full border-collapse text-sm">
+    <div className="mt-2">
+      <Table>
         <thead>
-          <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-            <th className="px-4 py-2 font-medium">Item</th>
-            <th className="px-4 py-2 text-right font-medium">Quantity</th>
-            <th className="px-4 py-2 font-medium">Unit</th>
+          <tr>
+            <Th>Item</Th>
+            <Th numeric>Quantity</Th>
+            <Th>Unit</Th>
           </tr>
         </thead>
         <tbody>
           {lines.map((l) => (
-            <tr
-              key={l.id}
-              className={`border-b border-neutral-100 last:border-0 dark:border-neutral-900 ${l.reversedAt ? 'opacity-50 line-through' : ''}`}
-            >
-              <td className="px-4 py-2">
+            <tr key={l.id} className={l.reversedAt ? 'opacity-50 line-through' : ''}>
+              <Td>
                 {l.itemCode} — {l.itemName}
                 {markUnpaid && !l.isPaid && <span className="ml-2 text-xs text-neutral-500">not paid</span>}
-              </td>
-              <td className="px-4 py-2 text-right tabular-nums">{l.quantity}</td>
-              <td className="px-4 py-2">{l.unit}</td>
+              </Td>
+              <NumTd>{l.quantity}</NumTd>
+              <Td>{l.unit}</Td>
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }

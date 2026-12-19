@@ -14,7 +14,7 @@ import { CLASSIFICATION_LABEL, VAT_STATUS_LABEL, maskAccountNumber } from '../..
 import { Page } from '@/components/shell/Page';
 import { EditableRecord, FieldCheck } from '@/components/forms';
 import { SUPPLIER_ADD_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
-import { Badge, FlashBanner, FormGrid, Input, LinkRow, RowLink, Select, FormModal, SwitchField, EmptyNote } from '@/components/ui';
+import { Badge, FlashBanner, FormGrid, Input, LinkRow, RowLink, Select, FormModal, SwitchField, EmptyNote, Table, Th, Td, NumTd } from '@/components/ui';
 import { AutoAllocatePaymentForm } from './AutoAllocatePaymentForm';
 import { withFlash } from '@/lib/flash';
 import { payableFloatsForStore } from '@/lib/money-lines/load';
@@ -278,28 +278,26 @@ export default async function SupplierDetailPage({
           )}
         </h2>
         {openItems.length > 0 ? (
-          <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-            <table aria-label="Open items" className="w-full min-w-[640px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-4 py-2 font-medium">Expense</th>
-                  <th className="px-4 py-2 font-medium">Date</th>
-                  <th className="px-4 py-2 text-right font-medium">Outstanding</th>
-                </tr>
-              </thead>
-              <tbody>
-                {openItems.map((i) => (
-                  <LinkRow key={i.expenseId} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-4 py-2">
-                      <RowLink href={`/expenses/${i.expenseId}`}>{i.particulars}</RowLink>
-                    </td>
-                    <td className="px-4 py-2">{formatBusinessDayLong(i.businessDate)}</td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(i.outstanding)}</td>
-                  </LinkRow>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table label="Open items" className="min-w-[640px]">
+            <thead>
+              <tr>
+                <Th>Expense</Th>
+                <Th>Date</Th>
+                <Th numeric>Outstanding</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {openItems.map((i) => (
+                <LinkRow key={i.expenseId}>
+                  <Td>
+                    <RowLink href={`/expenses/${i.expenseId}`}>{i.particulars}</RowLink>
+                  </Td>
+                  <Td>{formatBusinessDayLong(i.businessDate)}</Td>
+                  <NumTd className="font-mono">{peso(i.outstanding)}</NumTd>
+                </LinkRow>
+              ))}
+            </tbody>
+          </Table>
         ) : (
           <EmptyNote>Nothing open — fully paid.</EmptyNote>
         )}
@@ -339,44 +337,39 @@ export default async function SupplierDetailPage({
           <ListRangeFields from={range.from} to={range.to} q={lp.q} lookupLabel="Invoice number" />
         </FilterRow>
         {invoicesNewestFirst.length > 0 ? (
-          <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-            <table aria-label="Invoices" className="w-full min-w-[640px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-4 py-2 font-medium">Invoice no.</th>
-                  <th className="px-4 py-2 font-medium">Date</th>
-                  <th className="px-4 py-2 font-medium">Status</th>
-                  <th className="px-4 py-2 text-right font-medium">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoicesNewestFirst.map((inv) => (
-                  <LinkRow
-                    key={inv.id}
-                    className="border-b border-neutral-100 last:border-0 hover:bg-neutral-50 dark:border-neutral-900 dark:hover:bg-neutral-900"
-                  >
-                    <td className="px-4 py-2">
-                      <RowLink
-                        href={`/ap/invoices/${inv.id}`}
-                        aria-label={`Open invoice ${inv.invoiceNo ?? 'with no number'} of ${formatBusinessDayLong(inv.invoiceDate)}`}
-                        className="inline-flex min-h-6 items-center"
-                      >
-                        {inv.invoiceNo ?? 'No number'}
-                      </RowLink>
-                    </td>
-                    <td className="px-4 py-2">{formatBusinessDayLong(inv.invoiceDate)}</td>
-                    <td className="px-4 py-2">
-                      <span className="inline-flex flex-wrap items-center gap-2">
-                        {inv.status === 'pending' ? <Badge tone="warning" label="Not verified" /> : <Badge status={inv.status} />}
-                        {inv.selfVerified && <Badge tone="warning" label="Verified by its own creator" />}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(inv.totalAmount)}</td>
-                  </LinkRow>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table label="Invoices" className="min-w-[640px]">
+            <thead>
+              <tr>
+                <Th>Invoice no.</Th>
+                <Th>Date</Th>
+                <Th>Status</Th>
+                <Th numeric>Total</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {invoicesNewestFirst.map((inv) => (
+                <LinkRow key={inv.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-900">
+                  <Td>
+                    <RowLink
+                      href={`/ap/invoices/${inv.id}`}
+                      aria-label={`Open invoice ${inv.invoiceNo ?? 'with no number'} of ${formatBusinessDayLong(inv.invoiceDate)}`}
+                      className="inline-flex min-h-6 items-center"
+                    >
+                      {inv.invoiceNo ?? 'No number'}
+                    </RowLink>
+                  </Td>
+                  <Td>{formatBusinessDayLong(inv.invoiceDate)}</Td>
+                  <Td>
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      {inv.status === 'pending' ? <Badge tone="warning" label="Not verified" /> : <Badge status={inv.status} />}
+                      {inv.selfVerified && <Badge tone="warning" label="Verified by its own creator" />}
+                    </span>
+                  </Td>
+                  <NumTd className="font-mono">{peso(inv.totalAmount)}</NumTd>
+                </LinkRow>
+              ))}
+            </tbody>
+          </Table>
         ) : (
           <EmptyNote>No invoices of this supplier in this range. Widen the dates, or clear them to see every month.</EmptyNote>
         )}
