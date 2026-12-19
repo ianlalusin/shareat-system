@@ -37,7 +37,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 // the ring read as an outline rather than as the fill growing by 2px. No new token —
 // `ring-offset-surface` resolves through Tailwind's default `ringOffsetColor`, which spreads
 // `theme('colors')` the same way `ringColor` does.
-const BASE_CLASSES = 'inline-flex items-center gap-2 min-h-11 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+const BASE_CLASSES = 'inline-flex items-center gap-2 min-h-11 whitespace-nowrap motion-safe:transition-transform motion-safe:active:scale-[0.98] rounded-full px-4 py-2 text-sm font-semibold disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 
 // §3: primary is the one solid fill; secondary is the careless-caller-safe default; danger is
 // OUTLINED, never filled (§9 R2 guard 9) and never carries a surface tint either — §3 gives it no
@@ -97,7 +97,7 @@ function WarningTriangleIcon() {
 
 // T-448 (Ian: "white icon on red or black button", "edges more curved"): round, one size, white glyph. Red for
 // primary and danger, the ink fill (black in light mode) otherwise. A single literal for the census.
-const ICON_BASE = 'erp-icon-btn inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full p-0 text-sm disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+const ICON_BASE = 'erp-icon-btn motion-safe:transition-transform motion-safe:active:scale-[0.98] inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full p-0 text-sm disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 const ICON_VARIANT: Record<ButtonVariant, string> = {
   primary: 'border border-transparent bg-brand text-white hover:bg-brand-hover',
   danger: 'border border-transparent bg-brand text-white hover:bg-brand-hover',

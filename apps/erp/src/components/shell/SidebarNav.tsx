@@ -168,7 +168,7 @@ export function SidebarNav({
               />
             </button>
             {open && (
-              <ul className="shell-sidebar-expanded-only ml-2 flex flex-col gap-0.5 border-l border-neutral-200 pl-4 dark:border-neutral-800">
+              <ul className="shell-sublist shell-sidebar-expanded-only ml-2 flex flex-col gap-0.5 border-l border-neutral-200 pl-4 dark:border-neutral-800">
                 {group.links.map((link) => {
                   const isActive = link.href === current;
                   return (
