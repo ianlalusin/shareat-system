@@ -45,6 +45,33 @@ resolver in `t703-speed-counters.test.ts`) records a non-zero count. `markOutcom
   and `storesOfWord` (`apps/erp/src/app/dashboard/tiles.tsx:155-167`).
 - `authorize()` itself, its refusal sentences and its audit behaviour are untouched. This helper only LISTS; every write still calls `authorize`.
 
+### S1 conditions (AUDIT, 20 Dec, design approved on these; from `authorize.ts:186-321` on origin/main)
+1. **Shape of the extraction.** The shared pure core returns a REASON code, not a boolean: `null` (allowed) or `no_role` / `not_active` /
+   `blocked` / `role_may_not` / `no_store` / `store_not_in_org` / `not_in_scope` / `close_period_scope`. `decide()` maps the code to
+   today's lazy refusal closures. The savepoint lookups, the refusal wording and `enqueueAuthorizeDenied` stay OUTSIDE the core. The check
+   ORDER is preserved exactly, so the same refusal sentence wins as today. No existing `packages/auth` test file is edited (refusal-text,
+   T-341, T-688, T-612 suites stay green, untouched).
+2. **Copy these semantics exactly; do not "fix" them.** (a) Account status comes from the role row (`access.ts:56-76`): not `active` is
+   refused; read it in the same statement. (b) Blocks use EXACT store equality (`person-capability-blocks.ts:59-61`): an org-wide block
+   row (store null) does NOT block a store-scoped capability; `super_admin` skips blocks entirely. (c) A grant matches store null OR this
+   store (`access.ts:1150-1169`), and only when `grantsConfer(capability)` is true. (d) Neither `storeBelongsToOrg` nor
+   `personHasStoreScope` looks at `stores.is_active`: an inactive store in scope is ALLOWED; callers filter active stores themselves.
+   (e) The helper THROWS for any capability in `CONDITIONAL_CAPABILITIES` (close-period for a manager reads whole-org cover, which is not
+   per store).
+3. **Store-scoped capabilities only.** The helper throws for an org-scoped or platform-scoped capability (for those, `can` never looks
+   at the store, so an equivalence test would force foreign stores into the list). It uses `actor.orgId`, as `can` does. `canAt` takes
+   the organisation from the STORE (`authorize.ts:162-166`; callers `dispositions.ts:67`, `usage-check-report.ts:79`): those callers are
+   NOT touched. Each switched caller is proven against the exact function it replaces; if a listed caller turns out to use `canAt`, leave
+   it and report.
+4. **Matrix additions:** no role; revoked role; account pending / suspended / ended; super admin holding a block row (ignored); org-wide
+   block on a store capability (does not block); grant on a role-only capability (`grantsConfer` false, ignored); person-level grant vs a
+   store grant at another store; revoked grant; revoked block; inactive store in scope; store in the org without scope; a store id that
+   does not exist; duplicate ids in the input; empty input (empty set, zero statements); a foreign-org store id (reads as absent under
+   RLS). Statement count measured with 1 store and with 20: equal (expect about 5: role with status, blocks, grants, stores-in-org, scope).
+5. **Mutation fail-befores on the shared core**, each turning equivalence tests red: remove the block check; make the grant's store match
+   exact-only; drop the status check.
+6. The helper's doc comment says it LISTS for display and never gates a write.
+
 ## S2 — the review page reads once (row 1) — after S1, same branch chain
 - `visibleStoreIds` is computed once per request and passed to `listActiveReviewDays`, `listBookedReviewDays`, `listPeriodCharges` and
   `chargeViews` (`review.ts:252,292,634,~611`), instead of four times.
