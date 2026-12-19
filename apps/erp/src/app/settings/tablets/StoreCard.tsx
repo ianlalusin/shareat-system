@@ -4,7 +4,7 @@ import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { TABLET_SETUP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { Badge, ConfirmDestructive, DialogActions, Field, FormModal, Input, Select, SwitchField } from '@/components/ui';
+import { Badge, ConfirmDestructive, DialogActions, Field, FormModal, Input, Select, SwitchField, EmptyNote } from '@/components/ui';
 import { ActionIcon } from '@/components/ui/action-icons';
 import { setTillPrinterAction } from '../../admin/pos-tablets/actions';
 import { TillsSection } from '../../admin/pos-tablets/TillsSection';
@@ -152,7 +152,7 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
             <p className="text-xs text-muted">When one more signs in, the tablet that signed in first is signed out.</p>
           </div>
           {tablets.length === 0 ? (
-            <p className="text-sm text-muted">No tablet is set up for {store.name} yet. Follow the three steps below.</p>
+            <EmptyNote>No tablet is set up for {store.name} yet. Follow the three steps below.</EmptyNote>
           ) : (
             <ul>
               {tablets.map((t) => (
@@ -178,7 +178,7 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
           {staff === null ? (
             <p className="text-sm text-muted">You can see this store&apos;s tablets but not its staff.</p>
           ) : staff.length === 0 ? (
-            <p className="text-sm text-muted">Nobody works at {store.name} yet. Add staff first.</p>
+            <EmptyNote>Nobody works at {store.name} yet. Add staff first.</EmptyNote>
           ) : (
             <StaffList staff={staff} storeId={store.id} storeName={store.name} canClear={canClearLock} viewerId={viewerId} />
           )}

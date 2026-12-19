@@ -1,7 +1,7 @@
 import type { IssuedDocumentSummary } from '@shareat/domain';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { ACTION_LINK } from '@/components/action-link';
-import { Badge } from '@/components/ui';
+import { Badge, EmptyNote } from '@/components/ui';
 
 /**
  * T-584 - the documents issued for this employment, on the staff page. Shown only to someone who may read documents at this store (the page passes null
@@ -13,7 +13,7 @@ export function DocumentsSection({ documents }: { documents: IssuedDocumentSumma
     <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
       <h2 className="font-medium">Documents</h2>
       {documents.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">Nothing has been issued for this person.</p>
+        <EmptyNote>Nothing has been issued for this person.</EmptyNote>
       ) : (
         <ul className="space-y-2 text-sm">
           {documents.map((d) => (

@@ -8,7 +8,7 @@ import { ConnectChannelForm, EditChannelForm } from './ChannelForms';
 import { purgeMessagesAction, setChannelStatusAction } from './actions';
 import { Page } from '@/components/shell/Page';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, Banner, Card, ConfirmDestructive, FlashBanner } from '@/components/ui';
+import { Badge, Banner, Card, ConfirmDestructive, FlashBanner, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Inbox pages — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -61,7 +61,7 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
           Recent deliveries from Facebook
         </h2>
         {deliveries.length === 0 ? (
-          <p className="text-sm text-muted">Nothing has arrived from Facebook since the server last started. If you sent a test message, check the webhook subscription in Meta.</p>
+          <EmptyNote>Nothing has arrived from Facebook since the server last started. If you sent a test message, check the webhook subscription in Meta.</EmptyNote>
         ) : (
           <Card>
             <ul className="divide-y divide-surface-border text-sm">
@@ -81,7 +81,7 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
           Connected pages
         </h2>
         {channels.length === 0 ? (
-          <p className="text-sm text-muted">No page is connected yet. Connect one below.</p>
+          <EmptyNote>No page is connected yet. Connect one below.</EmptyNote>
         ) : (
           <div className="space-y-4">
             {channels.map((c) => (

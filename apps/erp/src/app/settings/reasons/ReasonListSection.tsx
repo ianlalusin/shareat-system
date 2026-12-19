@@ -2,7 +2,7 @@ import { SETTINGS_REASON_RULES, nativeAttrs } from '@shareat/domain/field-rules'
 import { REASON_LIST_TITLES, REASON_OTHER, REASON_TYPED_KINDS, type ReasonKindKey } from '@shareat/domain/pos/rules-leaf';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, EditableRecord } from '@/components/forms';
-import { Badge, Field, FormGrid, Input, SwitchField, Table, Td, Th } from '@/components/ui';
+import { Badge, Field, FormGrid, Input, SwitchField, Table, Td, Th, EmptyNote } from '@/components/ui';
 import type { typedFor } from '@/lib/keep-typing';
 import { createReasonAction, updateReasonAction } from './actions';
 import type { ReasonOptionView } from './lib';
@@ -33,7 +33,7 @@ export function ReasonListSection({
       </h2>
       <p className="text-xs text-muted">{typed ? `The POS adds "${REASON_OTHER}" after these, and the cashier types the words.` : 'The cashier picks one of these. Nothing is typed by hand.'}</p>
       {rows.length === 0 ? (
-        <p className="text-sm text-muted">No reasons yet.</p>
+        <EmptyNote>No reasons yet.</EmptyNote>
       ) : (
         <Table label={title} card={{ title: 'Reason', subtitle: 'Status', keys: ['Order'] }}>
           <thead>

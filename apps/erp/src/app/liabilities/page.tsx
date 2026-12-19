@@ -12,7 +12,7 @@ import { CATEGORY_LABEL, listRegister, listStores, peso, today } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
-import { Banner, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, RowLink, Select, DialogActions } from '@/components/ui';
+import { Banner, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, RowLink, Select, DialogActions, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Liabilities — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -202,7 +202,7 @@ export default async function LiabilitiesPage({
           </table>
         </div>
       ) : (
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">No obligations recorded.</p>
+        <EmptyNote>No obligations recorded.</EmptyNote>
       )}
     </Page>
   );

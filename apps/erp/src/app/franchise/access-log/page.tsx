@@ -5,7 +5,7 @@ import { withActorPrincipal } from '../../expenses/lib';
 import { FILTER_CHIP, FILTER_CHIP_ON } from '@/components/action-link';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { NumTd, Table, Td, Th } from '@/components/ui';
+import { NumTd, Table, Td, Th, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Who looked at our data — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -48,7 +48,7 @@ export default async function FranchiseAccessLogPage({ searchParams }: { searchP
         ))}
       </p>
       {rows.length === 0 ? (
-        <p className="text-sm text-muted">Nobody has looked yet.</p>
+        <EmptyNote>Nobody has looked yet.</EmptyNote>
       ) : (
         <Table dense card={{ title: 'What', subtitle: 'Who', keys: ['When', 'Reason'] }}>
           <thead>

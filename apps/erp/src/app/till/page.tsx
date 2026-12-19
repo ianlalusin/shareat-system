@@ -22,7 +22,7 @@ import { TILL_OPEN_SHIFT_RULES, nativeAttrs, type FieldRule } from '@shareat/dom
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { FlashBanner, FormGrid, Input, Select, statusLabel } from '@/components/ui';
+import { FlashBanner, FormGrid, Input, Select, statusLabel, EmptyState } from '@/components/ui';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
@@ -115,9 +115,7 @@ export default async function TillPage({
       <section className="space-y-4">
         <h2 className="text-sm font-medium">Recent shifts</h2>
         {recent.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
-            No shift has been closed at this store yet.
-          </p>
+          <EmptyState size="sm" illustration="truck" title="No shift has been closed at this store yet." />
         ) : (
           recent.map((v) => (
             <ClosedShift

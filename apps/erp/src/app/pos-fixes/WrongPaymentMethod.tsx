@@ -6,7 +6,7 @@
  * right (`canApprove` is always true here) and the server refuses anyone else.
  */
 import { FilterRow } from '@/components/FilterRow';
-import { Input, Table, Td, Th } from '@/components/ui';
+import { Input, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { peso } from '@/lib/format';
 import { CorrectPayment, type CorrectionPayment, type CorrectionTender, type PostCorrection } from '../pos/receipts/CorrectPayment';
 import { recordTenderCorrectionFixAction } from './actions';
@@ -38,7 +38,7 @@ export function WrongPaymentMethod({ storeId, find, receipts, tenders, post }: {
         </label>
       </FilterRow>
       {receipts === null ? null : receipts.length === 0 ? (
-        <p className="text-sm text-muted">No receipt numbered {find} at this store that is still open for a fix. Check the number; it may already be in a closed day.</p>
+        <EmptyNote>No receipt numbered {find} at this store that is still open for a fix. Check the number; it may already be in a closed day.</EmptyNote>
       ) : (
         <Table dense label="Receipt found">
           <thead>

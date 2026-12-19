@@ -13,7 +13,7 @@ import { WASTAGE_RECORD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, DialogActions, FlashBanner, FormGrid, Field, FormModal, Input, LinkRow, RowLink, Select } from '@/components/ui';
+import { Badge, Banner, DialogActions, FlashBanner, FormGrid, Field, FormModal, Input, LinkRow, RowLink, Select, EmptyNote } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Order wastage — Shareat System' };
@@ -210,7 +210,7 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
       )}
 
       {open.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">Nothing open at this store.</p>
+        <EmptyNote>Nothing open at this store.</EmptyNote>
       ) : (
         <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
           <table aria-label="Open wastage" className="w-full min-w-[640px] border-collapse text-sm">

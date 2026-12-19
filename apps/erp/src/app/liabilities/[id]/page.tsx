@@ -21,7 +21,7 @@ import { DetailLayout } from '@/components/shell/DetailLayout';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { ConfirmDestructive, FlashBanner, FormModal, Input, Select, DialogActions } from '@/components/ui';
+import { ConfirmDestructive, FlashBanner, FormModal, Input, Select, DialogActions, EmptyNote } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { LIABILITY_CHARGE_RULES, LIABILITY_PAY_RULES, LIABILITY_REVERSE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -255,9 +255,7 @@ export default async function LiabilityPage({
             </table>
           </div>
         ) : (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            Nothing charged yet — this obligation exists but owes nothing.
-          </p>
+          <EmptyNote>Nothing charged yet — this obligation exists but owes nothing.</EmptyNote>
         )}
         <p className="text-xs text-neutral-500 dark:text-neutral-500">
           A reversal cancels an entry. Both stay in this list and net to nothing, so the list always

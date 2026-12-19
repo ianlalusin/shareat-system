@@ -28,7 +28,7 @@ import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
+import { Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { CUTOVER_ASSET_RULES, CUTOVER_FIGURE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 
@@ -243,7 +243,7 @@ export default async function OpeningPage({
       <section className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <h2 className="text-sm font-medium">Assets to value</h2>
         {shells.length === 0 ? (
-          <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">No asset is waiting for a value.</p>
+          <EmptyNote>No asset is waiting for a value.</EmptyNote>
         ) : (
           <div className="mt-4 space-y-4">
             {shells.map((a) => (
@@ -348,9 +348,7 @@ export default async function OpeningPage({
           </span>
         </h2>
         {drafts.length === 0 ? (
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            Nothing yet. Everything you add stays editable until you post.
-          </p>
+          <EmptyNote>Nothing yet. Everything you add stays editable until you post.</EmptyNote>
         ) : (
           <Table label="Opening figures entered so far">
             <thead>

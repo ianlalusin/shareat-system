@@ -33,7 +33,7 @@ import { CASH_POLICY_EDIT } from './typed-forms';
 import { splitDays } from './split-days';
 import { CheckedForm, EditableRecord, FieldCheck } from '@/components/forms';
 import { CASH_POLICY_RULES, REMITTANCE_RECORD_RULES, REMITTANCE_REVERSE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
-import { AttentionDisclosure, Badge, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions, type DataColumn } from '@/components/ui';
+import { AttentionDisclosure, Badge, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions, type DataColumn, EmptyNote } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
 export const metadata = { title: 'Remittance — Shareat System' };
@@ -339,7 +339,7 @@ export default async function RemittancePage({
             </span>
           </div>
           {days.length === 0 ? (
-            <p className="text-sm text-muted">Nothing has moved through the cashier yet.</p>
+            <EmptyNote>Nothing has moved through the cashier yet.</EmptyNote>
           ) : (
             <DataTable label="Not yet remitted" columns={dayColumns} rows={notRemitted} rowKey={(d) => d.businessDate} emptyWords="Every day is remitted." noun="days" pagePrefix="owed" />
           )}

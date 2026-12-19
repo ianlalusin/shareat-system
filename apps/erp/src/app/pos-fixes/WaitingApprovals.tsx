@@ -6,7 +6,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Banner, Dialog, Input, Table, Td, Th } from '@/components/ui';
+import { Banner, Dialog, Input, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { actionFailureSentence } from '@/lib/action-failure';
 import { peso } from '@/lib/format';
 import { decideApprovalFixAction, type FixResult } from './actions';
@@ -68,7 +68,7 @@ export function WaitingApprovals({ storeId, items, decide }: { storeId: string; 
     <section className="space-y-2" aria-label="Waiting approvals">
       <h2 className="text-lg font-semibold">Waiting approvals ({items.length})</h2>
       {items.length === 0 ? (
-        <p className="text-sm text-muted">Nothing waiting.</p>
+        <EmptyNote>Nothing waiting.</EmptyNote>
       ) : (
         <Table dense label="Waiting approvals">
           <thead>

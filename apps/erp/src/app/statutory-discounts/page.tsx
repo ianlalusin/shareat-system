@@ -11,7 +11,7 @@ import { CheckedForm, FieldCheck } from '@/components/forms';
 import { STATUTORY_DISCOUNT_RECORD_RULES, STATUTORY_DISCOUNT_VOID_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
-import { Banner, Button, ConfirmDestructive, FlashBanner, FormGrid, FormModal, Input, Select, FormSection, type FieldProps, DialogActions, Field, SwitchField } from '@/components/ui';
+import { Banner, Button, ConfirmDestructive, FlashBanner, FormGrid, FormModal, Input, Select, FormSection, type FieldProps, DialogActions, Field, SwitchField, EmptyState } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
 export const metadata = { title: 'SC/PWD register — Shareat System' };
@@ -213,10 +213,7 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
       <section className="space-y-4">
         <h2 className="text-lg font-semibold">Records</h2>
         {rows.length === 0 ? (
-          <p className="rounded border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
-            No records for this range. Every senior or PWD discount given in this period should have
-            one row here.
-          </p>
+          <EmptyState size="sm" illustration="magnifier" title="No records for this range. Every senior or PWD discount given in this period should have one row here." />
         ) : (
           <div className="relative overflow-x-auto">
             <table className="w-full min-w-[56rem] border-collapse text-sm">

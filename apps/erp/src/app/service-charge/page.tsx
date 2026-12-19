@@ -7,7 +7,7 @@ import { SERVICE_CHARGE_DISTRIBUTE_RULES, nativeAttrs, type FieldRule } from '@s
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { FlashBanner, Input, Select, FormModal, DialogActions } from '@/components/ui';
+import { FlashBanner, Input, Select, FormModal, DialogActions, EmptyNote } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
 export const metadata = { title: 'Service charge — Shareat System' };
@@ -73,7 +73,7 @@ export default async function ServiceChargePage({
 
       <div className="flex justify-end">
         {!hasFloat && (
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">Nothing is held for this store yet.</p>
+          <EmptyNote>Nothing is held for this store yet.</EmptyNote>
         )}
         {hasFloat && (
           <FormModal

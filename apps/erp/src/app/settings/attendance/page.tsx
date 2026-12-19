@@ -105,9 +105,7 @@ export default async function AttendanceSettingsPage({
       <FlashBanner flash={sp} />
 
       {!cfg ? (
-        <p className="rounded border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
-          This store has no attendance config yet.
-        </p>
+        <EmptyState size="sm" illustration="truck" title="This store has no attendance config yet." />
       ) : (
         <EditableRecord action={updateAttendanceConfigAction} label="attendance policy" summary={policySummary(cfg)} hidden={{ storeId }} typed={typedFor(sp, ATTENDANCE_POLICY, storeId, actor.personId)} rules={SETTINGS_ATTENDANCE_POLICY_RULES}>
           <div className="space-y-4">

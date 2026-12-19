@@ -7,7 +7,7 @@
  * the gate and the PIN check are all the server's.
  */
 import { useState, useTransition } from 'react';
-import { Banner, Button, Checkbox, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Select, SwitchField } from '@/components/ui';
+import { Banner, Button, Checkbox, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Select, SwitchField, EmptyNote } from '@/components/ui';
 import { copyFromStoreAction, previewCopyAction, type CopyKindName, type CopyPreviewResult } from './actions';
 import type { CopyStoreChoice } from './lib';
 
@@ -116,7 +116,7 @@ export function CopyFromStoreDialog({ kind, currentStoreId, stores }: { kind: Co
                 </Banner>
               ),
             )}
-            {writes ? null : <p className="text-muted">There is nothing to copy with these choices.</p>}
+            {writes ? null : <EmptyNote>There is nothing to copy with these choices.</EmptyNote>}
           </div>
         )}
         <DialogActions>

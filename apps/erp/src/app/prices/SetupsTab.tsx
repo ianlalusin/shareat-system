@@ -8,7 +8,7 @@ import { costBasisReader, priceOfRow } from '@shareat/domain';
 import { PRICE_SETUP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Select, Table, Td, Th, Badge } from '@/components/ui';
+import { ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Select, Table, Td, Th, Badge, EmptyNote } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { peso } from '@/lib/format';
 import type { typedFor } from '@/lib/keep-typing';
@@ -113,7 +113,7 @@ export function SetupsTab({ data, errorText, typed }: { data: SetupsData; errorT
           </FormModal>
         )}
       </div>
-      {setups.length === 0 && <p className="text-sm text-muted">No setups yet.</p>}
+      {setups.length === 0 && <EmptyNote>No setups yet.</EmptyNote>}
       {setups.length > 0 && (
         <>
           <div className="hidden md:block">
@@ -242,7 +242,7 @@ function SetupDetail({ data, open, errorText, typed }: { data: SetupsData; open:
         Rule for any item without its own row: <strong>{rule}</strong>
         {!list.defaultMode && ' - until it has one, only the rows below are priced, and any other item is refused.'}
       </p>
-      {rows.length === 0 && <p className="text-sm text-muted">No exceptions. Every item is priced by the rule above.</p>}
+      {rows.length === 0 && <EmptyNote>No exceptions. Every item is priced by the rule above.</EmptyNote>}
       {rows.length > 0 && (
         <>
           <div className="hidden md:block">

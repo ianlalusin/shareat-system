@@ -7,7 +7,7 @@ import { itemsRepo, listBranchPriceRows, type BranchPriceRow, type Tx } from '@s
 import { computeBranchPrice } from '@shareat/domain';
 import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
-import { Table, Td, Th } from '@/components/ui';
+import { Table, Td, Th, EmptyNote } from '@/components/ui';
 import { clearSearchHref, matchesQuery } from '@/lib/search';
 import type { TypedView } from '@/lib/keep-typing';
 import { peso } from '@/lib/format';
@@ -131,7 +131,7 @@ export function BranchTab({ lines, mayEdit, q, typedOf }: { lines: BranchLine[];
       </p>
       <SearchCount q={q} shown={shown.length} total={lines.length} />
       {q && lines.length > 0 && shown.length === 0 && <NoMatches q={q} clearHref={clearSearchHref('/prices', { tab: 'branch' })} />}
-      {lines.length === 0 && <p className="text-sm text-muted">No item is sold to branches yet. Turn on Wholesale on an item and it shows here to be priced.</p>}
+      {lines.length === 0 && <EmptyNote>No item is sold to branches yet. Turn on Wholesale on an item and it shows here to be priced.</EmptyNote>}
       {shown.length > 0 && (
         <>
           <div className="hidden md:block">

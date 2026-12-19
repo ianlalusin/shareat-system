@@ -1,3 +1,4 @@
+import { EmptyNote } from '@/components/ui';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { requirePageAccess } from '../../../lib/page-access';
 import { refusalCounts } from './lib';
@@ -30,9 +31,7 @@ export default async function PrerequisiteRefusalsPage() {
       }
     >
       {rows.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">
-          Nobody has been stopped this way yet.
-        </p>
+        <EmptyNote>Nobody has been stopped this way yet.</EmptyNote>
       ) : (
         <div className="relative overflow-x-auto">
           <table aria-label="Prerequisite walls" className="w-full min-w-[560px] border-collapse text-sm">

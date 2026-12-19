@@ -2,7 +2,7 @@ import { POS_CHARGE_AMOUNT_RULES, POS_CHARGE_RULES, nativeAttrs } from '@shareat
 import { peso } from '@/lib/format';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, EditableRecord } from '@/components/forms';
-import { Badge, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, NumTd, SwitchField, Table, Td, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, NumTd, SwitchField, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { createChargeOptionAction, setChargeOptionStatusAction, updateChargeOptionAction } from './actions';
 import { chargeText, type ChargeOptionView } from './lib';
 import type { typedFor } from '@/lib/keep-typing';
@@ -65,7 +65,7 @@ export function ChargeOptionsSection({
         table keeps its amount. A charge is added after discounts and VAT and is not part of the VAT amount. To rename one, retire it and add it again.
       </p>
       {active.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">No charges yet.{canManage ? ' Add one, then switch it on at the stores that use it.' : ''}</p>
+        <EmptyNote>No charges yet.{canManage ? ' Add one, then switch it on at the stores that use it.' : ''}</EmptyNote>
       ) : (
         <Table label="Charges for all stores" card={{ title: 'Charge', subtitle: 'Amount', keys: ['Stores using'] }}>
           <thead>

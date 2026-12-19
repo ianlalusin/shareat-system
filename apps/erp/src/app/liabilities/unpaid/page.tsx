@@ -5,7 +5,7 @@ import { accountLabel } from '@/lib/account-label';
 import { FILTER_CHIP, FILTER_CHIP_ON } from '@/components/action-link';
 import { peso } from '@/lib/format';
 import { Page } from '@/components/shell/Page';
-import { Badge, Banner, Card, LinkRow, NumTd, RowLink, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, Card, LinkRow, NumTd, RowLink, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { reportScope, runReport } from '../../reports/lib';
 import { daysWord, isOverdue, leftoverDirection, orderLines } from './lib';
 
@@ -141,7 +141,7 @@ function KindSection({
           ))}
 
           {lines.length === 0 ? (
-            <p className="text-sm text-muted">Nothing unpaid</p>
+            <EmptyNote>Nothing unpaid</EmptyNote>
           ) : (
             <>
               <div data-layout="cards" className="space-y-2 md:hidden">

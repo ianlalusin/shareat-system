@@ -3,7 +3,7 @@ import { listStores, loadClockModes, loadFaceNotice, loadTrial, percent, weekLab
 import { publishFaceNoticeAction, setClockModeAction } from './actions';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { Badge, ConfirmDestructive, Field, FlashBanner, NumTd, Table, Td, Textarea, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, Field, FlashBanner, NumTd, Table, Td, Textarea, Th, EmptyState } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { ATTENDANCE_FACE_NOTICE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -103,7 +103,7 @@ export default async function FaceClockSettingsPage({ searchParams }: { searchPa
             <p className="whitespace-pre-wrap text-sm">{notice.body}</p>
           </div>
         ) : (
-          <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">No privacy notice has been published yet. Nobody can be enrolled until one is.</p>
+          <EmptyState size="sm" illustration="truck" title="No privacy notice has been published yet. Nobody can be enrolled until one is." />
         )}
         {canPublish ? (
           <CheckedForm rules={ATTENDANCE_FACE_NOTICE_RULES} action={publishFaceNoticeAction} className="space-y-4">
@@ -127,7 +127,7 @@ export default async function FaceClockSettingsPage({ searchParams }: { searchPa
           picture is under 6 seconds.
         </p>
         {weeks.length === 0 ? (
-          <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">No camera clock-ins yet.</p>
+          <EmptyState size="sm" illustration="truck" title="No camera clock-ins yet." />
         ) : (
           <Table dense label="Camera trial by store and week" card={{ title: 'Store', subtitle: 'Week of', keys: ['Clock-ins', 'Matched', 'Checked', 'Overrides', 'Median'] }}>
             <thead>

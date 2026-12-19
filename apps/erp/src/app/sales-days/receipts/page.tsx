@@ -5,7 +5,7 @@ import { reportScope } from '../../reports/lib';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
-import { Banner, Input } from '@/components/ui';
+import { Banner, Input, EmptyNote } from '@/components/ui';
 import { ListPager } from '@/components/ListPager';
 import { readQ } from '@/lib/search';
 import { listHref, lookupRange, monthRange, readListParams } from '@/lib/list-params';
@@ -76,7 +76,7 @@ export default async function PosReceiptsListPage({ searchParams }: { searchPara
       </FilterRow>
       {noMatch ? <Banner tone="info">That is not a receipt number at your stores. It looks like STORE-01-000123 (the store code may be left off).</Banner> : null}
       {result.total === 0 ? (
-        <p className="text-sm text-muted">No receipts match.</p>
+        <EmptyNote>No receipts match.</EmptyNote>
       ) : (
         <div className="relative overflow-x-auto rounded-lg border border-surface-border">
           <table className="w-full min-w-[640px] border-collapse text-sm">

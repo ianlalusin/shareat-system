@@ -4,7 +4,7 @@ import { listStoresForAdmin } from './lib';
 import { createStoreAction } from './actions';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, FlashBanner, FormGrid, Field, Input, LinkRow, RowLink, Select, FormSection, FormModal, DialogActions } from '@/components/ui';
+import { Badge, FlashBanner, FormGrid, Field, Input, LinkRow, RowLink, Select, FormSection, FormModal, DialogActions, EmptyRow } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { CheckedForm } from '@/components/forms';
 import { ADMIN_STORE_CREATE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -159,11 +159,7 @@ export default async function StoresPage({
               </LinkRow>
             ))}
             {stores.length === 0 && (
-              <tr>
-                <td className="p-4 text-neutral-500" colSpan={6}>
-                  No stores yet.
-                </td>
-              </tr>
+              <EmptyRow colSpan={6}>No stores yet.</EmptyRow>
             )}
           </tbody>
         </table>

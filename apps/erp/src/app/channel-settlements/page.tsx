@@ -28,7 +28,7 @@ import { typedFor } from '@/lib/keep-typing';
 import { PAYOUT_DESTINATION_EDIT } from './typed-forms';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { CHANNEL_PAYOUT_DESTINATION_RULES, CHANNEL_SETTLEMENT_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { ConfirmDestructive, Field, FlashBanner, LinkRow, NumTd, RowLink, Select, Table, Td, Th } from '@/components/ui';
+import { ConfirmDestructive, Field, FlashBanner, LinkRow, NumTd, RowLink, Select, Table, Td, Th, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Channel settlements — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -231,9 +231,7 @@ export default async function ChannelSettlementsPage({
       <section className="space-y-2">
         <h2 className="font-medium">What the platforms owe us</h2>
         {channels.length === 0 ? (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            No platform owes us anything yet.
-          </p>
+          <EmptyNote>No platform owes us anything yet.</EmptyNote>
         ) : (
           <>
             <Table
@@ -334,9 +332,7 @@ export default async function ChannelSettlementsPage({
       <section className="space-y-2">
         <h2 className="font-medium">Days waiting to be settled</h2>
         {waiting.length === 0 ? (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            Nothing waiting. Only a <strong>verified</strong> sales day appears here.
-          </p>
+          <EmptyNote>Nothing waiting. Only a <strong>verified</strong> sales day appears here.</EmptyNote>
         ) : (
           <>
             <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">

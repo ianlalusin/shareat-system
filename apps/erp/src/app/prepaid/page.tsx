@@ -18,7 +18,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { PREPAID_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, statusTone, DialogActions } from '@/components/ui';
+import { Badge, Banner, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, statusTone, DialogActions, EmptyNote } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Prepaid expenses — Shareat System' };
@@ -175,9 +175,7 @@ export default async function PrepaidPage({
           </div>
         </Banner>
       ) : (
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          Nothing is waiting for review.
-        </p>
+        <EmptyNote>Nothing is waiting for review.</EmptyNote>
       )}
 
       {all.length > 0 && (
@@ -235,9 +233,7 @@ export default async function PrepaidPage({
             </tbody>
           </Table>
       ) : (
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">
-          {onlyReview ? 'Nothing needs review.' : 'No prepaid items yet.'}
-        </p>
+        <EmptyNote>{onlyReview ? 'Nothing needs review.' : 'No prepaid items yet.'}</EmptyNote>
       )}
     </Page>
   );

@@ -1,7 +1,7 @@
 import { POS_TILL_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { Badge, DialogActions, Field, FormGrid, FormModal, Input, Select, SwitchField } from '@/components/ui';
+import { Badge, DialogActions, Field, FormGrid, FormModal, Input, Select, SwitchField, EmptyNote } from '@/components/ui';
 import { createTillAction, linkTillAction, setTillPrinterAction } from './actions';
 import { nextFreeTillNo, type loadTills } from './lib';
 
@@ -40,7 +40,7 @@ export function TillsSection({ store, tills, returnTo }: { store: { id: string; 
         change after its next refresh.
       </p>
       {tills.terminals.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">No cash register at {store.name} yet. Add cash register 1, then choose its tablet.</p>
+        <EmptyNote>No cash register at {store.name} yet. Add cash register 1, then choose its tablet.</EmptyNote>
       ) : (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {tills.terminals.map((t) => (

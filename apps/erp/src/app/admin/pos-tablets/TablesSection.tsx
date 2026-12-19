@@ -2,7 +2,7 @@ import { POS_STAND_NAME_RULES, POS_TABLE_ADD_RULES, nativeAttrs } from '@shareat
 import { standLabel } from '@shareat/domain/pos/stand-label';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select } from '@/components/ui';
+import { ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select, EmptyNote } from '@/components/ui';
 import { addTablesAction, renameTableAction, retireTableAction } from './actions';
 import type { TableView } from './lib';
 
@@ -130,7 +130,7 @@ export function TablesSection({
         The tables a cashier at {store.name} can seat a party at. A change reaches the tablet after its next refresh. Name is optional. Shown on the tablet, kitchen slips and receipts instead of the number.
       </p>
       {active.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">No tables at {store.name} yet.{canManage ? ' Add a range like 1 to 20.' : ''}</p>
+        <EmptyNote>No tables at {store.name} yet.{canManage ? ' Add a range like 1 to 20.' : ''}</EmptyNote>
       ) : (
         <ul aria-label="Tables" className="divide-y divide-surface-border">
           {sorted.map((t) => (

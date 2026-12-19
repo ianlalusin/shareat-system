@@ -1,7 +1,7 @@
 import { requirePageAccess } from '@/lib/page-access';
 import { viewingStoreId } from '@/lib/viewing-store';
 import { Page } from '@/components/shell/Page';
-import { Banner, Button, Checkbox, EmptyState, Field, FormGrid, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
+import { Banner, Button, Checkbox, EmptyState, Field, FormGrid, Input, NumTd, Select, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { filterOf, heldCustomerAppStores, loadReport, queryOf, type FeedbackQuery } from './lib';
 
 export const metadata = { title: 'Diner feedback — Shareat System' };
@@ -81,7 +81,7 @@ export default async function DinerFeedbackPage({ searchParams }: { searchParams
 
       {report.truncated ? <Banner tone="info">Showing the newest {report.rows.length}. Narrow the dates or stars to see the rest.</Banner> : null}
       {report.rows.length === 0 ? (
-        <p className="text-sm text-muted">No feedback matches this filter.</p>
+        <EmptyNote>No feedback matches this filter.</EmptyNote>
       ) : (
         <Table label="Diner feedback" card={{ title: 'Table', subtitle: 'Stars', keys: ['Date', 'Store', 'Name', 'Comment'] }}>
           <thead>

@@ -28,7 +28,7 @@ import { BUDGET_CAP_EDIT } from './typed-forms';
 import { accountLabel } from '@/lib/account-label';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { BUDGET_CAP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Banner, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, Input, NumTd, Select, SwitchField, Table, Td, Th } from '@/components/ui';
+import { Banner, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, Input, NumTd, Select, SwitchField, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Budgets — Shareat System' };
@@ -262,7 +262,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
               category.
             </p>
             {uncapped.length === 0 ? (
-              <p className="text-sm text-neutral-500 dark:text-neutral-400">Every category has a cap.</p>
+              <EmptyNote>Every category has a cap.</EmptyNote>
             ) : (
               <div className="space-y-2">
                 {inGroups(uncapped, (c) => c.group).map(([group, rows]) => (

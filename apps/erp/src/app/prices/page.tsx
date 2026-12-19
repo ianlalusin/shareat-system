@@ -19,7 +19,7 @@ import { ChevronIcon } from '@/components/shell/icons';
 import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
-import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Tabs, Td, Th } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Tabs, Td, Th, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import {
@@ -319,13 +319,14 @@ function Grid({ data, costs, storeId, canPrice, canPair, q, clearHref }: { data:
         </section>
       ))}
       {byCategory.length === 0 && (
-        <p className="text-sm text-muted">
+        <EmptyNote>
           There are no items to price yet. Add items on the{' '}
           <Link href="/menu" className={NAV_LINK}>
             menu
           </Link>
           ; each one appears here, ready for a counter and an online price.
-        </p>
+        
+        </EmptyNote>
       )}
     </>
   );

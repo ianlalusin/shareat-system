@@ -19,7 +19,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { CASH_REQUEST_CREATE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, FlashBanner, Field, FormGrid, FormModal, Input, LinkRow, RowLink, Select, statusTone, DialogActions } from '@/components/ui';
+import { Badge, FlashBanner, Field, FormGrid, FormModal, Input, LinkRow, RowLink, Select, statusTone, DialogActions, EmptyNote } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Cash requests — Shareat System' };
@@ -224,7 +224,7 @@ export default async function CashRequestsPage({
           </table>
         </div>
       ) : (
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">No cash requests in this range. Widen the dates, or clear them to see every month.</p>
+        <EmptyNote>No cash requests in this range. Widen the dates, or clear them to see every month.</EmptyNote>
       )}
       <ListPager label="Cash requests" page={found.page} pageSize={found.pageSize} total={found.total} hrefFor={(p) => listHref('/cash-requests', { from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
     </Page>

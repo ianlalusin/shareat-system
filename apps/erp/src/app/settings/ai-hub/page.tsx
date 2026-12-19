@@ -14,7 +14,7 @@ import { AI_SETTINGS_EDIT } from './typed-forms';
 import { Page } from '@/components/shell/Page';
 import { EditableRecord } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, Banner, Card, Field, FlashBanner, FormGrid, Input, Switch, SwitchField } from '@/components/ui';
+import { Badge, Banner, Card, Field, FlashBanner, FormGrid, Input, Switch, SwitchField, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'AI hub — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -159,7 +159,7 @@ function Usage({ view }: { view: AiHubView }) {
         {u.level === 'capped' && <Banner tone="error">The monthly cap is reached, so every AI question is being refused until the 1st of next month. Raise the cap below to open it again.</Banner>}
         {u.level === 'warn' && <Banner tone="warning">Spending has passed {view.settings.warnAtPercent}% of the monthly cap.</Banner>}
         {u.byFeature.length === 0 ? (
-          <p className="text-sm text-muted">Nothing has been spent on AI this month.</p>
+          <EmptyNote>Nothing has been spent on AI this month.</EmptyNote>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
             <UsageList title="By feature" lines={u.byFeature} />
@@ -236,7 +236,7 @@ function Order({ view, sync }: { view: AiHubView; sync: string }) {
       </p>
       <Card className="space-y-4">
         {cards.length === 0 ? (
-          <p className="text-sm text-muted">No model is switched on yet, so AI questions are refused. Test a model below, then switch it on.</p>
+          <EmptyNote>No model is switched on yet, so AI questions are refused. Test a model below, then switch it on.</EmptyNote>
         ) : (
           // the key changes with the saved order and with every flash, so a refused drag snaps back to what the server holds
           <FallbackOrder key={`${cards.map((c) => `${c.provider}/${c.model}`).join('|')}#${sync}`} cards={cards.map((c) => ({ ...c }))} />
@@ -244,7 +244,7 @@ function Order({ view, sync }: { view: AiHubView; sync: string }) {
         <div className="space-y-2">
           <h3 className="text-base font-medium">Not in use</h3>
           {idle.length === 0 ? (
-            <p className="text-sm text-muted">Every model that has a key is already in the order.</p>
+            <EmptyNote>Every model that has a key is already in the order.</EmptyNote>
           ) : (
             <ul className="divide-y divide-surface-border">
               {idle.map((m) => (

@@ -3,7 +3,7 @@ import { PAYROLL_DEDUCTION_AGREEMENT_RULES, nativeAttrs } from '@shareat/domain/
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
-import { Badge, Banner, Field, FormGrid, FormModal, HelpTip, Input, Select } from '@/components/ui';
+import { Badge, Banner, Field, FormGrid, FormModal, HelpTip, Input, Select, EmptyNote } from '@/components/ui';
 import { cancelDeductionAgreementAction, recordDeductionAgreementAction } from '../actions';
 import { chargeSourceLabel } from '../deduction-labels';
 import type { DeductionAgreementsView } from '../lib';
@@ -67,7 +67,7 @@ export function DeductionAgreementsSection({ view, employmentId, storeId }: { vi
       <div className="space-y-1 text-sm">
         <h3 className="font-medium">Waiting for the employee&rsquo;s signed agreement</h3>
         {view.waiting.length === 0 ? (
-          <p className="text-neutral-500 dark:text-neutral-400">No charge is waiting.</p>
+          <EmptyNote>No charge is waiting.</EmptyNote>
         ) : (
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {view.waiting.map((w) => (
@@ -85,7 +85,7 @@ export function DeductionAgreementsSection({ view, employmentId, storeId }: { vi
       <div className="space-y-1 text-sm">
         <h3 className="font-medium">Active agreements</h3>
         {active.length === 0 ? (
-          <p className="text-neutral-500 dark:text-neutral-400">None.</p>
+          <EmptyNote>None.</EmptyNote>
         ) : (
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {active.map((a) => (

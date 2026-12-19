@@ -7,7 +7,7 @@ import { receiptCheckLine } from './receipt-check';
 import { reportScope } from '../reports/lib';
 import { withOrgPrincipal } from '../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, Button, Input, LinkRow, RowLink, Select } from '@/components/ui';
+import { Badge, Banner, Button, Input, LinkRow, RowLink, Select, EmptyState } from '@/components/ui';
 import { ListPager } from '@/components/ListPager';
 import { listHref, monthRange, openWorkRange, readListParams } from '@/lib/list-params';
 
@@ -158,9 +158,7 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
       </form>
 
       {days.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">
-          No sales days match this filter.
-        </div>
+        <EmptyState size="sm" illustration="magnifier" title="No sales days match this filter." />
       ) : (
         <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
           <table className="w-full min-w-[720px] border-collapse text-sm">
