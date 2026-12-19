@@ -9,7 +9,10 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+// UIUX S3: the page reads the look cookie and renders the look toggle (no cookie = Classic).
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: () => {} }),
   redirect: (to: string) => {
     throw new Error(`redirect:${to}`);
   },

@@ -39,6 +39,7 @@ import { OutlineCount } from '@/components/dashboard/OutlineCount';
 import { RightNowBand } from '@/components/dashboard/RightNowBand';
 import { MetricStrip } from '@/components/dashboard/MetricStrip';
 import { StatCard } from '@/components/dashboard/StatCard';
+import type { SummaryTone } from '@/components/dashboard/dash-look';
 import { NothingWaiting, TileCard } from '@/components/dashboard/TileCard';
 import { monthWords, statutoryTileFor } from '../payroll/statutory-payments/lib';
 import { findingsFor, lastCompletedPeriod } from '../findings/lib';
@@ -82,6 +83,18 @@ export interface TileLink {
   needs: readonly Capability[];
 }
 
+/**
+ * UIUX S3: one figure a tile can show in the Compact and Board looks. `value` and `note` are the SAME formatted strings the tile's `Render` shows (money already carries its peso sign).
+ * `href` is the tile's own `href` or one of its declared `links` (guard test), so the link guard covers it.
+ */
+export interface TileSummary {
+  label: string;
+  value: string;
+  note?: string;
+  href: string | null;
+  tone?: SummaryTone;
+}
+
 export interface Tile<D = unknown> {
   id: string;
   /** ANY-OF. An empty list means "every signed-in person" and is allowed only for `scope: 'self'`. */
@@ -99,6 +112,8 @@ export interface Tile<D = unknown> {
   /** Null: the person may not see it (or has nothing it applies to). Runs no query for a person without a word in `needs`. */
   load(ctx: TileCtx): Promise<D | null>;
   Render(props: { data: D }): ReactNode;
+  /** The figures this tile shows, for the Compact and Board looks (same loaded data, no second load). Absent: the tile keeps its `Render` in every look (see `NO_SUMMARY_TILES`). */
+  summary?(data: D): TileSummary[];
 }
 export type AnyTile = Tile<never>;
 const tile = <D,>(t: Tile<D>): AnyTile => t as unknown as AnyTile;
@@ -340,6 +355,13 @@ const salesTile = tile<SalesData>({
       peakLabel: peakIdx >= 0 ? `${shortDay(nowDays[peakIdx]!, true)} · busiest day` : 'no sales yet',
     };
   },
+  summary: (d) => [
+    {
+      label: 'Sales', value: peso(d.totalNow), href: '/reports/sales-rollup',
+      note: `${d.storeLabel} · ${d.pct === null ? d.rangeText : `${d.up ? 'up' : 'down'} ${d.pct} on ${d.against}`}`,
+    },
+    ...d.stats.map((s) => ({ label: s.label, value: `₱${s.value}`, note: s.note, href: s.href })),
+  ],
   Render({ data: d }) {
     const diffNum = Number(d.diff);
     return (
@@ -378,6 +400,19 @@ const salesTile = tile<SalesData>({
 interface PositionData {
   today: string; ar: string; ap: string; balance: { assets: string; ties: boolean } | null;
 }
+/** The figures the position strip shows, shared by `Render` and `summary` so the two never drift. */
+function positionCards(d: PositionData) {
+  return [
+    { label: 'AR outstanding', value: d.ar, note: `as of ${shortDay(d.today)}`, href: '/reports/ar-aging', currency: true },
+    { label: 'AP outstanding', value: d.ap, note: `as of ${shortDay(d.today)}`, href: '/reports/ap-aging', currency: true },
+    ...(d.balance
+      ? [
+          { label: 'Assets', value: d.balance.assets, note: `as of ${shortDay(d.today)}`, href: '/reports/balance-sheet', currency: true },
+          { label: 'Books', value: d.balance.ties ? 'Ties' : 'DOES NOT TIE', currency: false, note: 'Assets = liabilities + equity', href: '/reports/balance-sheet' },
+        ]
+      : []),
+  ];
+}
 const positionTile = tile<PositionData>({
   id: 'position', title: 'Financial position', needs: FIN, scope: 'store', href: '/reports/ar-aging', band: 'position',
   async load(ctx) {
@@ -397,17 +432,13 @@ const positionTile = tile<PositionData>({
       balance: balanceSheet ? { assets: fmtNum(balanceSheet.assets), ties: balanceSheet.ties } : null,
     };
   },
+  summary: (d) =>
+    positionCards(d).map((c) => ({
+      label: c.label, value: c.currency ? `₱${c.value}` : c.value, note: c.note, href: c.href,
+      ...(c.label === 'Books' ? { tone: d.balance?.ties ? ('ok' as const) : ('danger' as const) } : {}),
+    })),
   Render({ data: d }) {
-    const cards = [
-      { label: 'AR outstanding', value: d.ar, note: `as of ${shortDay(d.today)}`, href: '/reports/ar-aging', currency: true },
-      { label: 'AP outstanding', value: d.ap, note: `as of ${shortDay(d.today)}`, href: '/reports/ap-aging', currency: true },
-      ...(d.balance
-        ? [
-            { label: 'Assets', value: d.balance.assets, note: `as of ${shortDay(d.today)}`, href: '/reports/balance-sheet', currency: true },
-            { label: 'Books', value: d.balance.ties ? 'Ties' : 'DOES NOT TIE', currency: false, note: 'Assets = liabilities + equity', href: '/reports/balance-sheet' },
-          ]
-        : []),
-    ];
+    const cards = positionCards(d);
     return (
       <MetricStrip label="Financial position" columns={d.balance ? 4 : 2}>
         {cards.map((s) => (
@@ -461,6 +492,10 @@ const rightNowTile = tile<RightNowData>({
     const onTheRoad = inFlight.filter((r) => r.stage === 'dispatched').reduce((n, r) => n + r.orderCount, 0);
     return { onShift, onTheRoad, receivedNote: `₱${fmtNum(received.goodsReceivedValue)} received from commissary, ${rangeTextOf(fin)}` };
   },
+  summary: (d) => [
+    { label: 'On shift', value: String(d.onShift), href: null },
+    { label: 'Commissary on the road', value: String(d.onTheRoad), note: d.receivedNote, href: null },
+  ],
   Render: ({ data: d }) => <RightNowBand onShift={d.onShift} onTheRoad={d.onTheRoad} receivedNote={d.receivedNote} />,
 });
 
@@ -495,6 +530,7 @@ const waitFindings = tile<{ count: number; hint: string }>({
       hint: `serious, open · ${formatBusinessDateTime(new Date(`${period}-01T00:00:00+08:00`), { month: 'long', year: 'numeric' })}`,
     };
   },
+  summary: (d) => [{ label: 'Findings', value: String(d.count), note: d.hint, href: '/findings' }],
   Render: ({ data: d }) => <OutlineCount href="/findings" count={d.count} label="Findings" hint={d.hint} />,
 });
 
@@ -507,6 +543,7 @@ const waitLowStock = tile<{ count: number }>({
     // T-602 S6-7: one query for every store, not one per store.
     return { count: (await lowStockRepo.lowStockForStores(ctx.tx, ctx.actor.orgId, stores.map((s) => s.id))).length };
   },
+  summary: (d) => [{ label: 'Low stock', value: String(d.count), note: 'items below reorder', href: LOW_STOCK_HREF }],
   Render: ({ data: d }) => <OutlineCount href={LOW_STOCK_HREF} count={d.count} label="Low stock" hint="items below reorder" />,
 });
 
@@ -534,6 +571,7 @@ const waitDisputes = tile<{ count: number; hint: string }>({
     }
     return { count, hint: count > 0 ? `oldest ${oldest}d` + (overdue > 0 ? `, ${overdue} past 15 days` : '') : 'none open' };
   },
+  summary: (d) => [{ label: 'Open disputes', value: String(d.count), note: d.hint, href: DISPUTES_HREF }],
   Render: ({ data: d }) => <OutlineCount href={DISPUTES_HREF} count={d.count} label="Open disputes" hint={d.hint} />,
 });
 
@@ -546,6 +584,7 @@ const waitFloats = tile<{ count: number }>({
     const inScope = new Set(stores.map((s) => s.id));
     return { count: (await cashRequestsRepo.openFloats(ctx.tx, ctx.actor.orgId)).filter((f) => inScope.has(f.storeId)).length };
   },
+  summary: (d) => [{ label: 'Open floats', value: String(d.count), note: 'cash requests awaiting liquidation', href: FLOATS_HREF }],
   Render: ({ data: d }) => <OutlineCount href={FLOATS_HREF} count={d.count} label="Open floats" hint="cash requests awaiting liquidation" />,
 });
 
@@ -559,34 +598,44 @@ const waitV1Drift = tile<{ count: number }>({
     const count = await countOpenDrift(ctx.tx, ctx.actor);
     return count > 0 ? { count } : null;
   },
+  summary: (d) => [{ label: 'Changed in v1', value: String(d.count), note: 'records to replay or check', href: '/replay' }],
   Render: ({ data: d }) => <OutlineCount href="/replay" count={d.count} label="Changed in v1" hint="records to replay or check" />,
 });
 
+/** The four government-payment figures, shared by `Render` and `summary`. Values carry their own peso sign. */
+function govCards(g: GovData) {
+  return [
+    { label: 'Owed to government', value: `₱${fmtNum(g.totalOutstanding)}`, currency: false, note: 'not yet paid', href: '/payroll/statutory-payments' },
+    { label: 'Overdue', value: `₱${fmtNum(g.totalOverdue)}`, currency: false, note: 'past the due date', href: '/payroll/statutory-payments' },
+    {
+      label: 'Oldest unpaid month',
+      value: g.oldestUnpaidMonth ? monthWords(g.oldestUnpaidMonth) : 'None',
+      currency: false,
+      note: g.oldestUnpaidMonth ? 'still owed' : 'everything is paid',
+      href: '/payroll/statutory-payments',
+    },
+    {
+      label: 'Agencies owed', value: String(g.agencies.length), currency: false,
+      note: g.agencies.map((a) => a.agency.toUpperCase()).join(', ') || 'none', href: '/payroll/statutory-payments',
+    },
+  ];
+}
 const govPayTile = tile<GovData>({
   id: 'govpay', title: 'Government payments', needs: ['remit_statutory'], scope: 'org', href: '/payroll/statutory-payments', band: 'govpay',
   // T-193 S6: null for anyone who does not hold remit_statutory - the tile is for the accountant, never a manager. `statutoryTileFor` holds that word itself.
   // Rule 1: the loader asks too (`statutoryTileFor` opens its own transaction and asks again), so a person without the word costs no query at all.
   load: async (ctx) => ((await ctx.can('remit_statutory')) ? statutoryTileFor(ctx.actor, ctx.today) : null),
+  summary: (g) =>
+    govCards(g).map((c) => ({
+      label: c.label, value: c.value, note: c.note, href: c.href,
+      ...(c.label === 'Overdue' && compare(money(g.totalOverdue), ZERO) === 1 ? { tone: 'warn' as const } : {}),
+    })),
   Render({ data: govTile }) {
     return (
       <section aria-label="Government payments" className="flex flex-col gap-2">
         {sectionHead('Government payments', 'SSS, PhilHealth, Pag-IBIG and BIR · owed and not yet paid')}
         <MetricStrip label="Government payments owed" columns={4}>
-          {[
-            { label: 'Owed to government', value: `₱${fmtNum(govTile.totalOutstanding)}`, currency: false, note: 'not yet paid', href: '/payroll/statutory-payments' },
-            { label: 'Overdue', value: `₱${fmtNum(govTile.totalOverdue)}`, currency: false, note: 'past the due date', href: '/payroll/statutory-payments' },
-            {
-              label: 'Oldest unpaid month',
-              value: govTile.oldestUnpaidMonth ? monthWords(govTile.oldestUnpaidMonth) : 'None',
-              currency: false,
-              note: govTile.oldestUnpaidMonth ? 'still owed' : 'everything is paid',
-              href: '/payroll/statutory-payments',
-            },
-            {
-              label: 'Agencies owed', value: String(govTile.agencies.length), currency: false,
-              note: govTile.agencies.map((a) => a.agency.toUpperCase()).join(', ') || 'none', href: '/payroll/statutory-payments',
-            },
-          ].map((s) => (
+          {govCards(govTile).map((s) => (
             <StatCard key={s.label} {...s} className="sm:border-r sm:last:border-r-0" />
           ))}
         </MetricStrip>
@@ -685,6 +734,7 @@ const meClock = tile<{ line: string; value: string }>({
     if (day.status === 'open') return { value: day.firstInAt ? `In at ${clockTime(day.firstInAt)}` : 'Clocked in', line: 'Still on the clock' };
     return { value: hoursText(day.computedMinutes), line: day.firstInAt ? `Hours today · in at ${clockTime(day.firstInAt)}` : 'Hours today' };
   },
+  summary: (d) => [{ label: 'Today at work', value: d.value, note: d.line, href: null }],
   Render: ({ data: d }) => <TileCard id="me-clock" kicker="Today at work" value={d.value} line={d.line} />,
 });
 
@@ -702,6 +752,11 @@ const meWeek = tile<{ days: Array<{ day: string; hours: string; flags: string }>
       })),
     };
   },
+  summary: (d) => [
+    d.days.length === 0
+      ? { label: 'My week', value: 'None', note: 'No days worked yet this week', href: null }
+      : { label: 'My week', value: `${d.total} hours`, note: `${d.days.length} ${d.days.length === 1 ? 'day' : 'days'} worked`, href: null },
+  ],
   Render({ data: d }) {
     if (d.days.length === 0) return <NothingWaiting id="me-week" kicker="My week" line="No days worked yet this week" />;
     return (
@@ -730,6 +785,12 @@ const meLeave = tile<{ remaining: number; entitlement: number; pending: number }
     ]);
     return { remaining: bal.remaining, entitlement: bal.entitlement, pending: mine.filter((r) => r.status === 'pending').length };
   },
+  summary: (d) => [
+    {
+      label: 'My leave', value: `${d.remaining} of ${d.entitlement} days left`, href: '/attendance/leave',
+      note: d.pending > 0 ? `${d.pending} ${d.pending === 1 ? 'request' : 'requests'} waiting for a decision` : 'No requests waiting',
+    },
+  ],
   Render: ({ data: d }) => (
     <TileCard
       id="me-leave" kicker="My leave" value={`${d.remaining} of ${d.entitlement} days left`}
@@ -749,6 +810,15 @@ const meRequests = tile<{ asked: number; approved: number; held: number }>({
       approved: open.filter((r) => r.status === 'approved').length,
       held: open.filter((r) => r.status === 'released').length,
     };
+  },
+  summary: (d) => {
+    const total = d.asked + d.approved + d.held;
+    return [
+      {
+        label: 'My cash requests', value: String(total), href: FLOATS_HREF,
+        note: total === 0 ? 'Nothing waiting' : [d.asked ? `${d.asked} waiting for approval` : '', d.approved ? `${d.approved} approved` : '', d.held ? `${d.held} still in my hands` : ''].filter(Boolean).join(' · '),
+      },
+    ];
   },
   Render({ data: d }) {
     const total = d.asked + d.approved + d.held;
@@ -782,6 +852,12 @@ const cashSales = tile<{ total: string | null; stores: number }>({
     // Ian, 6 Dec (Q3): a cashier sees the store's sales so far today. The same day total the `/sales-days` list already shows this person.
     return { total: rows.length ? rows.reduce((n, r) => n + Number(r.totalSales), 0).toFixed(2) : null, stores: stores.length };
   },
+  summary: (d) => [
+    {
+      label: 'Sales so far today', value: d.total === null ? 'Nothing yet' : peso(d.total), href: SALES_DAYS_HREF,
+      note: d.total === null ? 'No sales day has figures yet' : d.stores > 1 ? `across ${d.stores} stores` : 'at your store',
+    },
+  ],
   Render: ({ data: d }) => (
     <TileCard
       id="cash-sales" kicker="Sales so far today" value={d.total === null ? 'Nothing yet' : peso(d.total)}
@@ -804,6 +880,7 @@ const cashDay = tile<{ line: string }>({
     const parts = [open ? `${open} open` : '', submitted ? `${submitted} waiting for verification` : '', done ? `${done} verified` : ''].filter(Boolean);
     return { line: parts.join(' · ') || 'Not started' };
   },
+  summary: (d) => [{ label: "Today's sales day", value: d.line, href: SALES_DAYS_HREF }],
   Render: ({ data: d }) => <TileCard id="cash-day" kicker="Today's sales day" value={d.line} href={SALES_DAYS_HREF} action="Open sales day" />,
 });
 
@@ -819,6 +896,12 @@ const cashTill = tile<{ open: number; owed: number; stores: number }>({
     for (const sh of shifts) if (nextMomentFor(counted.filter((c) => c.shiftId === sh.id) as never, []) !== null) owed += 1;
     return { open: shifts.length, owed, stores: stores.length };
   },
+  summary: (d) => [
+    {
+      label: 'My till', value: d.open === 0 ? 'No shift open' : `${d.open} open`, href: '/till',
+      note: d.owed > 0 ? 'A count is owed' : d.open > 0 ? 'Counts are up to date' : 'Open a shift to count the till',
+    },
+  ],
   Render: ({ data: d }) => (
     <TileCard
       id="cash-till" kicker="My till" value={d.open === 0 ? 'No shift open' : `${d.open} open`}
@@ -849,6 +932,7 @@ const cashTables = tile<{ count: number; oldestMinutes: number | null }>({
     const oldest = sessions.reduce<Date | null>((o, s) => (o === null || s.openedAt < o ? s.openedAt : o), null);
     return { count: sessions.length, oldestMinutes: oldest ? Math.max(0, Math.round((Date.now() - oldest.getTime()) / 60_000)) : null };
   },
+  summary: (d) => [{ label: 'Open tables', value: String(d.count), note: d.oldestMinutes === null ? 'No table is open' : `Longest open ${d.oldestMinutes} min`, href: '/pos' }],
   Render: ({ data: d }) => (
     <TileCard
       id="cash-tables" kicker="Open tables" value={String(d.count)}
@@ -868,6 +952,11 @@ const cashMine = tile<{ count: number; total: string }>({
     // Own cashier only: the session's person, never a parameter.
     return posV2Repo.receiptTotalsOfCashierSinceClose(ctx.tx, ctx.actor.orgId, stores.map((s) => s.id), ctx.actor.personId);
   },
+  summary: (d) => [
+    d.count === 0
+      ? { label: 'My receipts since the last close', value: 'None', note: 'No receipts from you since the last close', href: null }
+      : { label: 'My receipts since the last close', value: peso(d.total), note: `${d.count} ${d.count === 1 ? 'receipt' : 'receipts'}`, href: null },
+  ],
   Render({ data: d }) {
     if (d.count === 0) return <NothingWaiting id="cash-mine" kicker="My receipts since the last close" line="No receipts from you since the last close" />;
     return <TileCard id="cash-mine" kicker="My receipts since the last close" value={peso(d.total)} line={`${d.count} ${d.count === 1 ? 'receipt' : 'receipts'}`} />;
@@ -884,6 +973,12 @@ const cashReceive = tile<{ onTheWay: number }>({
     const rows = await commissaryKpisRepo.inFlightOrders(ctx.tx, { orgId: ctx.actor.orgId, storeIds: stores.map((s) => s.id) });
     return { onTheWay: rows.filter((r) => r.stage === 'dispatched').reduce((n, r) => n + r.orderCount, 0) };
   },
+  summary: (d) => [
+    {
+      label: 'Goods on the way', value: String(d.onTheWay), href: RECEIVE_HREF,
+      note: d.onTheWay === 0 ? 'Nothing on the way' : d.onTheWay === 1 ? 'order dispatched to your store' : 'orders dispatched to your stores',
+    },
+  ],
   Render({ data: d }) {
     if (d.onTheWay === 0) return <NothingWaiting id="cash-receive" kicker="Goods on the way" line="Nothing on the way" />;
     return <TileCard id="cash-receive" kicker="Goods on the way" value={String(d.onTheWay)} line={d.onTheWay === 1 ? 'order dispatched to your store' : 'orders dispatched to your stores'} href={RECEIVE_HREF} action="Open orders" />;
@@ -933,6 +1028,7 @@ const mgrWaiting = tile<{ rows: WaitingRow[] }>({
     }
     return rows.length > 0 ? { rows } : null;
   },
+  summary: (d) => d.rows.map((r) => ({ label: r.label, value: String(r.count), href: r.href })),
   Render({ data: { rows } }) {
     if (rows.every((r) => r.count === 0)) return <NothingWaiting id="mgr-waiting" kicker="Waiting for your decision" />;
     return (
@@ -960,6 +1056,9 @@ const mgrShift = tile<{ people: Array<{ name: string; since: string | null }> }>
     const rows = await attendanceDaysRepo.onShiftNow(ctx.tx, ctx.actor.orgId, stores.map((s) => s.id));
     return { people: rows.map((r) => ({ name: r.personName, since: r.firstInAt ? clockTime(r.firstInAt) : null })) };
   },
+  summary: (d) => [
+    { label: 'On shift now', value: String(d.people.length), note: d.people.length === 0 ? 'Nobody is clocked in' : d.people.map((p) => p.name).join(', '), href: ATTENDANCE_HREF },
+  ],
   Render({ data: d }) {
     if (d.people.length === 0) return <NothingWaiting id="mgr-shift" kicker="On shift now" line="Nobody is clocked in" />;
     return (
@@ -985,6 +1084,12 @@ const mgrRemit = tile<{ days: number }>({
     const rows = await remittanceRepo.endDayReportsForStores(ctx.tx, ctx.actor.orgId, { storeIds: stores.map((s) => s.id), upTo: ctx.today });
     return { days: rows.filter((r) => r.remittable && compare(money(r.owed), ZERO) === 1).length };
   },
+  summary: (d) => [
+    {
+      label: 'Remittance to accept', value: String(d.days), href: '/remittance',
+      note: d.days === 0 ? 'No cash waiting to be handed over' : d.days === 1 ? 'verified day with cash to hand over' : 'verified days with cash to hand over',
+    },
+  ],
   Render({ data: d }) {
     if (d.days === 0) return <NothingWaiting id="mgr-remit" kicker="Remittance to accept" line="No cash waiting to be handed over" />;
     return <TileCard id="mgr-remit" kicker="Remittance to accept" value={String(d.days)} line={d.days === 1 ? 'verified day with cash to hand over' : 'verified days with cash to hand over'} href="/remittance" action="Open remittance" />;
@@ -1001,6 +1106,9 @@ const floorKitchen = tile<{ queued: number }>({
     if (stores.length === 0) return null;
     return { queued: await posV2Repo.countQueuedLinesOfStores(ctx.tx, ctx.actor.orgId, stores.map((s) => s.id)) };
   },
+  summary: (d) => [
+    { label: 'Kitchen queue', value: String(d.queued), note: d.queued === 0 ? 'Nothing queued' : d.queued === 1 ? 'line waiting to be made' : 'lines waiting to be made', href: '/pos/kitchen' },
+  ],
   Render: ({ data: d }) => (
     <TileCard id="floor-kitchen" kicker="Kitchen queue" value={String(d.queued)} line={d.queued === 0 ? 'Nothing queued' : d.queued === 1 ? 'line waiting to be made' : 'lines waiting to be made'} href="/pos/kitchen" action="Open kitchen" />
   ),
@@ -1013,6 +1121,7 @@ const floorRefills = tile<{ open: number }>({
     if (stores.length === 0) return null;
     return { open: await posV2Repo.countQueuedLinesOfStores(ctx.tx, ctx.actor.orgId, stores.map((s) => s.id), { refillsOnly: true }) };
   },
+  summary: (d) => [{ label: 'Refill requests', value: String(d.open), note: d.open === 0 ? 'No refill is waiting' : 'refills waiting', href: '/pos/refills' }],
   Render: ({ data: d }) => (
     <TileCard id="floor-refills" kicker="Refill requests" value={String(d.open)} line={d.open === 0 ? 'No refill is waiting' : 'refills waiting'} href="/pos/refills" action="Open refills" />
   ),
@@ -1030,6 +1139,12 @@ const floorTables = tile<{ needHeads: number }>({
     const needHeads = (await openSessions(ctx)).filter((o) => ids.has(o.storeId) && o.mode !== 'take_out' && o.headsServer === null).length;
     return { needHeads };
   },
+  summary: (d) => [
+    {
+      label: 'Tables needing a head count', value: String(d.needHeads), href: '/pos/refills',
+      note: d.needHeads === 0 ? 'Every open table is confirmed' : 'open tables not yet counted by a server',
+    },
+  ],
   Render: ({ data: d }) => (
     <TileCard id="floor-tables" kicker="Tables needing a head count" value={String(d.needHeads)} line={d.needHeads === 0 ? 'Every open table is confirmed' : 'open tables not yet counted by a server'} href="/pos/refills" action="Open refills" />
   ),
@@ -1074,6 +1189,12 @@ export const TILES: readonly AnyTile[] = [
   mgrWaiting, mgrShift, mgrRemit,
   floorKitchen, floorRefills, floorTables, floorLog,
 ];
+
+/**
+ * UIUX S3: the tiles that have NO `summary` and so keep their own `Render` in every look. A new tile must either write a `summary` or be added here (guard test); none may be on both.
+ * channels and stores: charts. usage: a per-store table. floor-log: buttons, not a figure.
+ */
+export const NO_SUMMARY_TILES: readonly string[] = ['channels', 'stores', 'usage', 'floor-log'];
 
 /** Which heading a new band carries (the original bands keep the headings the page already had). */
 export const BAND_TITLE: Partial<Record<BandId, string>> = {
