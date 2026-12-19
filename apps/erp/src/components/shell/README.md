@@ -10,6 +10,7 @@ Parent blueprint: [up one directory](../README.md).
 
 - [AppShell.tsx](./AppShell.tsx) — `AppShell`.
 - [DetailLayout.tsx](./DetailLayout.tsx) — `DetailLayoutProps`, `DetailLayout`.
+- [nav-find.ts](./nav-find.ts) — `matchLinks`, `pushRecent`, `parseRecent`, `recentStorageKey`.
 - [Page.tsx](./Page.tsx) — `PageDensity`, `PageProps`, `Page`, `PageHeaderProps`, `PageHeader`.
 - [PageDescription.tsx](./PageDescription.tsx) — `exceedsLines`, `PageDescriptionProps`, `PageDescription`.
 - [PhoneTableCards.tsx](./PhoneTableCards.tsx) — `PhoneTableCards`.

@@ -126,7 +126,7 @@ function Wordmark() {
 
 /** The persistent ≥768 sidebar — rail or expanded, decided entirely by CSS off `data-sidebar-state`
  *  on the `SidebarProvider` wrapper (see globals.css). */
-function PersistentSidebar({ allowedHrefs, signedInAs }: { allowedHrefs: readonly string[]; signedInAs: string | null }) {
+function PersistentSidebar({ allowedHrefs, signedInAs, scope }: { allowedHrefs: readonly string[]; signedInAs: string | null; scope?: string }) {
   const { toggleCollapse, isRailNow, expandFromRail, state } = useSidebarContext();
   return (
     <div className="shell-sidebar hidden shrink-0 flex-col border-r border-neutral-200 bg-surface dark:border-neutral-800 md:sticky md:top-0 md:flex md:h-dvh">
@@ -152,6 +152,7 @@ function PersistentSidebar({ allowedHrefs, signedInAs }: { allowedHrefs: readonl
           isRailNow={isRailNow}
           expandFromRail={expandFromRail}
           explicitState={state}
+          recentScope={scope}
         />
       </div>
       <div className="mx-2 mb-2 flex items-center justify-center border-t border-neutral-100 pt-2 dark:border-neutral-900">
@@ -198,7 +199,7 @@ export function SignOutForm({ children }: { children: ReactNode }) {
 
 /** The phone (< 768) off-canvas drawer, plus its scrim. Always in the DOM (so SSR/hydration never
  *  disagree); `hidden` below the open state and always `md:hidden` regardless of it. */
-function Drawer({ allowedHrefs }: { allowedHrefs: readonly string[] }) {
+function Drawer({ allowedHrefs, scope }: { allowedHrefs: readonly string[]; scope?: string }) {
   const { drawerOpen, closeDrawer } = useSidebarContext();
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -298,6 +299,7 @@ function Drawer({ allowedHrefs }: { allowedHrefs: readonly string[] }) {
             isRailNow={() => false}
             expandFromRail={() => {}}
             explicitState="expanded"
+            recentScope={scope}
           />
         </div>
       </div>
@@ -310,11 +312,53 @@ function Drawer({ allowedHrefs }: { allowedHrefs: readonly string[] }) {
  * `ROUTE_CAPABILITY`. ⛔ Presentation only: a link this actor cannot see is ALSO refused by
  * `requirePageAccess` on the route itself, so hiding is never the thing doing the work.
  */
-export function Sidebar({ allowedHrefs, signedInAs }: { allowedHrefs: readonly string[]; signedInAs: string | null }) {
+export function Sidebar({
+  allowedHrefs,
+  signedInAs,
+  scope,
+}: {
+  allowedHrefs: readonly string[];
+  signedInAs: string | null;
+  /** UIUX Dec-19 S2: the `orgId:personId` scope for this person's recent-pages list (same string `ScreenState` gets). */
+  scope?: string;
+}) {
+  const ctx = useSidebarContext();
+  const ctxRef = useRef(ctx);
+  ctxRef.current = ctx;
+
+  // UIUX Dec-19 S2: Ctrl+K / Cmd+K jumps to the "Find a page" box. On a phone it opens the drawer first; on a rail it
+  // expands the rail first. It stands aside while any dialog is open (the dialog owns the keyboard then).
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
+      if (document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      const { drawerOpen, openDrawer, isRailNow, expandFromRail } = ctxRef.current;
+      const phone = !window.matchMedia('(min-width: 768px)').matches;
+      if (phone) {
+        if (!drawerOpen) openDrawer();
+      } else if (isRailNow()) {
+        expandFromRail();
+      }
+      // Two frames: the drawer's own "focus the first thing" effect and the rail's CSS switch both land first.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const box = document.querySelector<HTMLInputElement>(
+            phone ? '[role="dialog"][aria-label="Main navigation"] [data-find-input]' : '.shell-sidebar [data-find-input]',
+          );
+          box?.focus();
+          box?.select();
+        }),
+      );
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <>
-      <PersistentSidebar allowedHrefs={allowedHrefs} signedInAs={signedInAs} />
-      <Drawer allowedHrefs={allowedHrefs} />
+      <PersistentSidebar allowedHrefs={allowedHrefs} signedInAs={signedInAs} scope={scope} />
+      <Drawer allowedHrefs={allowedHrefs} scope={scope} />
     </>
   );
 }
