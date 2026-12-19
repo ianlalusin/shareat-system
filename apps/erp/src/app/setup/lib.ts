@@ -69,9 +69,9 @@ export function setupView(identity: SetupIdentity): SetupView {
  * | Before the commit | Nothing was written. The cookie is still valid | `/setup`, with the reason. He fixes the field and re-submits |
  * | After the commit | The organisation, his person and his credential all exist | `/sign-in`, with the reason **and** the news. The email form signs him in |
  */
-export function setupFailureRedirect(organisationCreated: boolean, reason: string): string {
+export function setupFailure(organisationCreated: boolean, reason: string): { path: '/setup' | '/sign-in'; error: string } {
   if (!organisationCreated) {
-    return `/setup?error=${encodeURIComponent(reason)}`;
+    return { path: '/setup', error: reason };
   }
   // ⭐ All three parts earn their place: what happened, why, and what to do. Dropping the first
   // makes him retry something already done; dropping the second hides the cause; dropping the
@@ -79,7 +79,7 @@ export function setupFailureRedirect(organisationCreated: boolean, reason: strin
   const message =
     `Your organisation was created, but signing you in failed: ${endWithStop(reason)} ` +
     'Sign in with your email to continue.';
-  return `/sign-in?error=${encodeURIComponent(message)}`;
+  return { path: '/sign-in', error: message };
 }
 
 /** A domain message usually ends in a full stop; a raw driver message often does not. Without this

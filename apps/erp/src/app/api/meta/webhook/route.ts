@@ -1,6 +1,6 @@
 import { after } from 'next/server';
 import { logger } from '@shareat/core/logger';
-import { draftReplyForConversation, MAX_WEBHOOK_BYTES, receiveWebhook, verifyWebhookHandshake } from '@shareat/domain';
+import { draftReplyForConversation, MAX_WEBHOOK_BYTES, receiveWebhook, t760RateLimiters, verifyWebhookHandshake } from '@shareat/domain';
 import { withOrgPrincipal } from '../../../expenses/lib';
 
 export const dynamic = 'force-dynamic';
@@ -48,7 +48,19 @@ async function readCapped(req: Request): Promise<Buffer | null> {
   return Buffer.concat(chunks);
 }
 
+/**
+ * T-760 S-20: the caller's address for the per-address limit, from `x-real-ip` ONLY (the header our Caddy overwrites with the real peer, `docs/ops/provision.sh`; `x-forwarded-for` is never read).
+ * Without it, one shared bucket. It only decides who shares an allowance, never who is trusted: the signature does that.
+ */
+function callerAddress(req: Request): string {
+  const real = (req.headers.get('x-real-ip') ?? '').trim();
+  if (real !== '' && real.length <= 64) return real;
+  return 'unknown';
+}
+
 export async function POST(req: Request): Promise<Response> {
+  // Before the body is read and before any database work: one address may make 120 calls a minute. Meta's own retry back-off treats a 429 as "try later".
+  if (!t760RateLimiters().metaWebhook.allow(callerAddress(req))) return new Response('Too many requests', { status: 429, headers: { 'cache-control': 'no-store', 'retry-after': '60' } });
   const raw = await readCapped(req);
   if (raw === null) return new Response('Payload too large', { status: 413 });
   try {

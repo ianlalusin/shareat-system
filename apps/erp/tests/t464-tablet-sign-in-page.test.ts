@@ -66,6 +66,11 @@ vi.mock('@/components/ui', async (orig) => ({ ...(await orig<typeof import('@/co
 import { AuthenticationError, TABLET_NOT_PAIRED } from '@shareat/auth';
 import SignInPage from '../src/app/sign-in/page';
 import { signInWithTabletPinAction } from '../src/app/sign-in/actions';
+import { decodeFlash } from '../src/lib/flash';
+import { FLASH_COOKIE, currentJar } from './helpers/flash-jar';
+
+/** T-760 S-16: the refusal sentence now travels in the signed flash cookie, not in the address. */
+const flashedError = (): string => (decodeFlash(currentJar().get(FLASH_COOKIE)!.value) as { msg: { error?: string } }).msg.error ?? '';
 
 async function html(sp: Record<string, string> = {}): Promise<string> {
   const el = await SignInPage({ searchParams: Promise.resolve(sp) });
@@ -195,7 +200,8 @@ describe('signInWithTabletPinAction', () => {
     calls.signInOnPairedTablet.mockRejectedValue(new AuthenticationError(TABLET_NOT_PAIRED));
     const to = await redirectOf(form({ staffCode: '7', pin: '123456' }));
     expect(to).toMatch(/^\/sign-in\?/);
-    expect(decodeURIComponent(to)).toContain(TABLET_NOT_PAIRED);
+    expect(decodeURIComponent(to), 'T-760: no sentence in the address').not.toContain(TABLET_NOT_PAIRED);
+    expect(flashedError()).toContain(TABLET_NOT_PAIRED);
     expect(calls.setSessionCookie).not.toHaveBeenCalled();
     expect(calls.clearPosTabletCookie, 'mutant: restore the clear on a refused submit').not.toHaveBeenCalled();
   });
@@ -204,7 +210,9 @@ describe('signInWithTabletPinAction', () => {
     H.token = 'D'.repeat(43);
     calls.signInOnPairedTablet.mockRejectedValue(new AuthenticationError('Sign-in failed: that Employee ID and PIN do not match.'));
     const to = await redirectOf(form({ staffCode: '7', pin: '000000', next: '/x' }));
-    expect(decodeURIComponent(to)).toContain('Employee ID and PIN do not match');
+    expect(decodeURIComponent(to)).toContain('next=/x');
+    expect(decodeURIComponent(to)).not.toContain('Employee ID and PIN do not match');
+    expect(flashedError()).toContain('Employee ID and PIN do not match');
     expect(calls.clearPosTabletCookie).not.toHaveBeenCalled();
   });
 });

@@ -237,3 +237,17 @@ describe('T-659 S4 - the inbox accepts a SEALED face punch and never a clear sec
     await assertFails(setDoc(doc(terminal(), 'inbox/face-6'), faceEvent('face-6', { faceVerdict: 'matched' })));
   });
 });
+
+describe('T-760 S-19 - the inbox text fields are short strings', () => {
+  it('today’s real values are accepted (card, fingerprint with a 32-character match token, face)', async () => {
+    await assertSucceeds(setDoc(doc(terminal(), 'inbox/t760-ok-1'), event('t760-ok-1')));
+    await assertSucceeds(setDoc(doc(terminal(), 'inbox/t760-ok-2'), event('t760-ok-2', { credentialKind: 'fingerprint', credentialRef: 'a'.repeat(32), method: 'fingerprint', assertedIntent: 'out' })));
+    await assertSucceeds(setDoc(doc(terminal(), 'inbox/t760-ok-3'), event('t760-ok-3', { credentialRef: 'x'.repeat(200) })));
+  });
+  it('a 201-character value in any of the four fields is refused, and so is a non-string', async () => {
+    for (const f of ['credentialRef', 'credentialKind', 'method', 'assertedIntent']) {
+      await assertFails(setDoc(doc(terminal(), `inbox/t760-long-${f}`), event(`t760-long-${f}`, { [f]: 'x'.repeat(201) })));
+      await assertFails(setDoc(doc(terminal(), `inbox/t760-num-${f}`), event(`t760-num-${f}`, { [f]: 7 })));
+    }
+  });
+});

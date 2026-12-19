@@ -24,10 +24,10 @@ export const fail = (status: number, error: string): Response => json(status, { 
 const NO_BODY = null;
 export const notModified = (headers: Record<string, string>): Response => new Response(NO_BODY, { status: 304, headers });
 
-class BodyTooLarge extends Error {}
+export class BodyTooLarge extends Error {}
 
-/** The body as text, capped on ACTUAL bytes (content-length is not trusted). */
-export async function readCappedText(req: Request): Promise<string> {
+/** The body as text, capped on ACTUAL bytes (content-length is not trusted). `maxBytes` defaults to 512 KB; a route with a smaller need passes its own. Throws `BodyTooLarge`. */
+export async function readCappedText(req: Request, maxBytes: number = MAX_BODY_BYTES): Promise<string> {
   if (!req.body) return '';
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -36,7 +36,7 @@ export async function readCappedText(req: Request): Promise<string> {
     const { done, value } = await reader.read();
     if (done) break;
     total += value.byteLength;
-    if (total > MAX_BODY_BYTES) {
+    if (total > maxBytes) {
       await reader.cancel().catch(() => undefined);
       throw new BodyTooLarge();
     }

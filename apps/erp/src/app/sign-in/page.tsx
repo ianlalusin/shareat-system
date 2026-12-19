@@ -8,6 +8,8 @@ import { currentSession, readPosTabletToken } from '../../lib/session';
 import { resolvePosTabletState, supersededNoticeForTablet } from '@shareat/auth';
 import { TABLET_SETUP_HREF, deadTabletSentence, supersededSentence } from './tablet-copy';
 import { FlashBanner } from '@/components/ui';
+import { withFlash } from '@/lib/flash';
+import { SETUP_WHY_SENTENCES } from '../setup/copy';
 
 export const metadata = { title: 'Sign in — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -15,6 +17,7 @@ export const dynamic = 'force-dynamic';
 interface SearchParams {
   next?: string;
   error?: string;
+  why?: string;
 }
 
 /**
@@ -43,7 +46,9 @@ interface SearchParams {
  * rebuilt, and it is the only way back in if anything here regresses later.
  */
 export default async function SignInPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const sp = await searchParams;
+  // T-760 S-16: only the signed flash cookie can paint a banner; a crafted `?error=` in the address shows nothing. `?why=` is a closed word that picks one of two fixed sentences.
+  const sp = await withFlash(searchParams);
+  const banner = sp.error ? sp : sp.why && SETUP_WHY_SENTENCES[sp.why] ? { ...sp, error: SETUP_WHY_SENTENCES[sp.why] } : sp;
 
   // Already signed in? Nothing to do here.
   // ⚠️ `safeNext` and not an inline check: this line accepted `next=//evil.com` until T-232's review
@@ -69,7 +74,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Your Employee ID and PIN.</p>
             {superseded ? <p role="status" className="mt-2 text-sm font-semibold text-warning-ink">{supersededSentence(superseded.byTablet)}</p> : null}
           </div>
-          <FlashBanner flash={sp} />
+          <FlashBanner flash={banner} />
           <TabletSignInForm next={sp.next ?? ''} label={pairing.label} />
         </div>
       </main>
@@ -87,7 +92,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           </p>
         </div>
 
-        <FlashBanner flash={sp} />
+        <FlashBanner flash={banner} />
 
         <Link
           href={TABLET_SETUP_HREF}
