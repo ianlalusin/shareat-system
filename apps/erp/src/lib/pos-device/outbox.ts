@@ -146,6 +146,7 @@ export async function enqueue(event: NewPosEvent): Promise<PosEvent> {
         personId: event.personId,
         occurredAtDevice: event.occurredAtDevice,
         payload: event.payload,
+        ...(event.offlineActor === true ? { offlineActor: true as const } : {}),
       };
       outbox.put(stored); // may throw synchronously (DataCloneError) after the counter write is queued
 
@@ -312,6 +313,7 @@ async function drainOnce(
   let stateVersion: number | null = null;
   const conflicts: PosEventResult[] = [];
   const held = new Set<string>();
+  let heldMessage: string | undefined;
   const report = (stopped: DrainReport['stopped'], status?: number, message?: string): DrainReport => ({
     stopped,
     ...(status === undefined ? {} : { status }),
@@ -321,6 +323,7 @@ async function drainOnce(
     conflicts,
     stateVersion,
     heldOrigins: [...held],
+    ...(heldMessage === undefined ? {} : { heldMessage }),
   });
 
   for (;;) {
@@ -340,6 +343,7 @@ async function drainOnce(
     if (outcome.kind === 'http') {
       if (outcome.status === 409 && outcome.code === POS_PAIRING_MISMATCH && origin !== undefined) {
         held.add(origin);
+        if (outcome.message) heldMessage = outcome.message;
         continue;
       }
       return report('http', outcome.status, outcome.message);
