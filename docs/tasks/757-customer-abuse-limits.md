@@ -1,6 +1,6 @@
 # T-757 — Customer app abuse limits (audit S-06, S-07, S-08, S-12, S-13; DEF-1044, 1045, 1046, 1050, 1051)
 
-**Status:** specced 20 Dec 2026 (BOSS); design approved by AUDIT the same day, its two amendments (A, B) are folded in. **Model:** Sonnet builder. **Migration:** none.
+**Status:** specced 20 Dec 2026 (BOSS); design approved by AUDIT the same day, amendment B is folded in; amendment A was weighed and not taken (see ruling 3). **Model:** Sonnet builder. **Migration:** none.
 **Rule kept:** a whole restaurant shares one Wi-Fi address, so no limit may let one phone lock its neighbours out.
 
 ## Facts (origin/main 2261c20a3)
@@ -34,13 +34,13 @@
       `apps/erp/src/app/settings/customer-app/LobbySection.tsx`: "Phones on the store's Wi-Fi share one address. If waiting guests use it,
       set this higher." No default change (that needs a migration and would not touch existing rows).
 3. **S-08: a new cookie buys nothing past the address.** Every lobby route that uses `ownerKey` (the per-device limiter) first asks an
-   address-bucket limiter: `LOBBY_DEVICE_ADDRESS_LIMIT = 1200` per 60 s. Sizing: 60 waiting phones (the default lobby cap) polling every
-   10 s (`LOBBY_POLL_MS`) on two routes is 720 a minute. Cookies are NOT signed: the server hands a fresh cookie to anyone who asks, so a
+   address-bucket limiter: `LOBBY_DEVICE_ADDRESS_LIMIT = 1200` per 60 s. Sizing: a waiting phone polls ONE route every 10 s
+   (`LOBBY_POLL_MS`; the wait screen polls `/me`, the birthday and discount screens poll their own), so 60 waiting phones (the default
+   lobby cap) are 360 a minute and 200 phones still fit. Cookies are NOT signed: the server hands a fresh cookie to anyone who asks, so a
    signature would not stop rotation. `// shortcut: address cap, not device proof; upgrade if a lobby is run above 100 phones on one address`.
-   **And a miss counter (AUDIT amendment A):** a second per-address limiter counts only the answers that mean "this cookie owns no live
-   entry" (the 401/404 from `ownerKey` or the domain): `LOBBY_DEVICE_MISS_LIMIT = 60` per 60 s. Once reached, that address's `ownerKey`
-   routes answer 429 for the rest of the window. An honest phone polls its own entry and almost never misses, so a crowded Wi-Fi is not
-   locked out, and rotation drops to one try a second.
+   **AUDIT amendment A (a per-address counter of "this cookie owns no entry" answers, 60 a minute) is NOT taken (BOSS, 20 Dec):** once
+   reached it would answer 429 to every phone at that address, so one phone sending a junk cookie a second would stop every waiting
+   guest's status poll on the store Wi-Fi. That breaks the rule kept at the top of this spec. The 1200 cap alone stands.
 4. **S-12: accepted as LOW, no change to seats.** The server cannot tell two phones from one phone that forgets its cookie, and any
    address cap would lock out real tablemates on store Wi-Fi. It needs the table's code, is bounded by billed heads, the refusal already
    says "This table is full. Ask your server.", and staff have the remedy: re-issue the Table code on the till, or Clear on the ERP Table
@@ -54,8 +54,8 @@
    `MENU_HASH_LIMIT`. Seats are bounded by billed heads, so per-phone limits bound the table.
 
 ## Not in scope (report, do not build)
-- `handleStore`'s read limit is 60 a minute per ADDRESS while each waiting phone polls 6 times a minute: report whether a lobby of more
-  than 10 phones on one address is already being refused (the route, its limiter, what the phone shows). BOSS rules after the report.
+- `handleStore`'s read limit (60 a minute per address) was checked on 20 Dec and is fine: the page reads it once on landing and on
+  check-in (`lobby/page.tsx:22`, `check-in/page.tsx:40`); the 10 s poll calls `/me`, not `/store`.
 - Order routes: report whether they have any per-phone limit.
 - Moving limiters to the database; signing device cookies; any new ERP setting.
 
@@ -66,8 +66,7 @@
 - S-07 (`lobby-routes.test.ts`, `t741-s2-lobby-limits.test.ts`): the 31st check-in attempt in a minute from one address is refused and the
   domain `checkIn` is not called (spy); two IPv6 addresses in one /64 share the hour count; two in different /64s do not.
 - S-08 (`lobby-rate-limit.test.ts`, `lobby-routes.test.ts`): 1201 `/me` calls in a minute from one address, each with a new cookie value:
-  the last is refused; a phone at another address is not. Miss counter: 61 calls in a minute with cookies that own no entry: the 61st is
-  429; a phone polling its own live entry 61 times from that address BEFORE the misses is never counted as a miss.
+  the last is refused; a phone at another address is not; 60 phones each polling `/me` 6 times in that minute from ONE address are never refused.
 - S-13 (`diner-bill-request-routes.test.ts` and beside it): the 7th request/cancel in a minute from one phone is refused, nothing is
   written (no service row, no audit row); another phone at the same table is not refused; same shape for the three other limits.
 - The ERP hint: the existing LobbySection test (or one line added) pins the sentence.
@@ -78,6 +77,7 @@
 `@shareat/core` export is added.
 
 ## Done outputs
-Branch `fix/t757-customer-limits`, one commit, register rows DEF-1044 (S-06), DEF-1045 (S-07), DEF-1046 (S-08), DEF-1051 (S-13) `fixed`,
+Branch `fix/t757-customer-limits`, one commit, register rows DEF-1044 (S-06), DEF-1046 (S-08), DEF-1051 (S-13) `fixed`; DEF-1045 (S-07) `partly fixed` (the brake and the IPv6 count are built; the
+5-an-hour-per-address lockout closes only when each store's value is raised on the ERP screen, which is Ian's);
 DEF-1050 (S-12) `accepted` with the remedy; neutral wording (what was tightened, not how to misuse it). Fail-before lines, the three
-"report" answers, what was not run.
+"report" answer, what was not run.
