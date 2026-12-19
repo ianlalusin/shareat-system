@@ -61,3 +61,19 @@ Spec: `docs/tasks/uiux-dec19-shell-polish.md` (S1-S4). S5-S7 get their own specs
 Impeccable installed locally is the v4 line (its `craft` command is already the deprecated alias).
 Upstream lists skill v4.2.3 and CLI v4.0.5. Updating is Ian's step (the install command is blocked for
 agents).
+
+## Corrections after the build (19 Dec, evening)
+
+Three counts above came from a text search and were wrong once builders opened the files:
+
+| Claimed above | What was true |
+|---|---|
+| ~187 files with hand-written empty messages (134 list pages without `EmptyState`) | About 110 files had a real list-empty message. The rest were field fallbacks, option labels, permission or setup messages and banners. |
+| 11 pages without the shell `Page` (8 non-exempt) | All 8 are redirect-only pages that draw nothing. No page was missing its frame. |
+| 116 long button labels | The literal-label ratchet was already at 0. Only 11 dynamic labels were on its allowlist; 2 were shortened, 9 stay (posting, security, count-bearing). |
+
+Speed: nothing in T-745 to T-750 makes a page load faster. The loading outlines change how a wait
+feels, not how long it is. Real speed work waits on the T-703 measurements (BOSS).
+
+Coverage: the rendered check looks at about 38 of 199 pages in full, plus a scripted pass over every
+sidebar link for sideways scroll and console errors. The customer app, POS and website were not audited.

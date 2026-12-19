@@ -11,3 +11,16 @@
 **Tests:** `existing ratchets: button labels, arrows, t411, t450`
 
 **Gates:** `npx tsc --noEmit -p apps/erp`; `npx vitest run --project unit apps/erp/tests`; CI on the PR. Rendered check at 375 / 1024 / 1920.
+
+## Tables left as raw `<table>` (and why)
+
+- Rows drawn by a sub-component with its own cell classes: inventory/counts/[id]
+- Inputs or forms in most cells: attendance/terminals, commissary/catalogue, customers, customers/[customerId], inventory/deliveries/inbound, deliveries/[id], liabilities/[id], loans/[id], money-transfers, prepaid/[id], remittance, statutory-discounts, trade/returns, InvoiceBatchRecord
+- rowSpan or colSpan headers: admin/stores, findings/scorecard, fixed-assets, trade/orders/[id], and the Income, Journal, TrialBalance and SalesRollup report tables
+- No header row (`data-card-columns`): expenses/[id] payments, Balance Sheet, Cash Flow, Income Statement
+- Sticky header or custom card expression: fixed-assets/[id], PagedTable, items/page, StoreComparison
+- Print: trade/orders/[id]/print, opening-balances stock-count sheet, DocumentDoc
+- Deferred, plain and convertible (25-file cap): ap/suppliers/page, ApAging, ArAging, PlatformAging, settings/pos-link
+
+Arrows left in non-screen strings: menu/items-helpers.ts:127-131 (pinned by t672-s4-helpers), inventory/deliveries/actions.ts:107.
+Page left on its old empty markup: commissary/orders/page.tsx (action-link-sweep baseline).
