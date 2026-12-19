@@ -79,5 +79,5 @@
 ## Done outputs
 Branch `fix/t757-customer-limits`, one commit, register rows DEF-1044 (S-06), DEF-1046 (S-08), DEF-1051 (S-13) `fixed`; DEF-1045 (S-07) `partly fixed` (the brake and the IPv6 count are built; the
 5-an-hour-per-address lockout closes only when each store's value is raised on the ERP screen, which is Ian's);
-DEF-1050 (S-12) `accepted` with the remedy; neutral wording (what was tightened, not how to misuse it). Fail-before lines, the three
+DEF-1050 (S-12) `accepted` with the remedy; neutral wording (what was tightened, not how to misuse it). Fail-before lines, the
 "report" answer, what was not run.

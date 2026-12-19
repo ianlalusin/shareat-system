@@ -56,8 +56,8 @@ resolver in `t703-speed-counters.test.ts`) records a non-zero count. `markOutcom
 ## S3 — fewer transactions on the list page and the dashboard (rows 2, 3) — after S1
 - `channel-settlements/layout.tsx:14` and `page.tsx:91` use the memoized `heldFor` instead of their own `heldCapabilities` reads.
 - Dashboard tiles `findingsFor` (`tiles.tsx:492`) and `statutoryTileFor` (`tiles.tsx:569`) take the tiles' shared `ctx.tx`.
-- The web client's `idle_timeout` goes from 20 s to 300 s (`packages/db/src/client.ts:43-57`): a page opened after 20 quiet seconds
-  no longer pays a new connection. The system client is not changed.
+- NOT done here: raising the web client's `idle_timeout` (20 s). Nobody has established the database's connection limit or each
+  process's pool size (ERP, customer app, relay), and the memory log is unread; the gain is one handshake on a few hundred requests a week.
 - Target: dashboard under 60 statements for an administrator on the fixture; same tiles, same figures (snapshot of the tile values before and after).
 
 ## S4 — `/settings/pos-link` paints without waiting for the old systems (row 4) — independent
@@ -67,13 +67,23 @@ resolver in `t703-speed-counters.test.ts`) records a non-zero count. `markOutcom
 - No timeout value changes. A failed or slow read shows the sentence it shows today.
 - Test: with the POS reader stubbed to hang, the page's first paint still contains the saved link rows.
 
-## S5 — the sales-day import does not hold a transaction across the network (row 5) — independent
+## S5 — the sales-day import does not hold a transaction across the network (row 5) — ON HOLD until S0 is live and re-measured
+**Why on hold:** three action ids were timed on `/sales-days/new` and none is mapped to a function yet (the ids map through the release's
+`server-reference-manifest.json`, which is not on this machine). If the slow one is the plain create and not the import, this slice
+fixes the wrong thing. S0 makes the next week's lines show statements and time in the database per action; BOSS re-reads, then releases S5.
+The same holds for the slowest actions of the week, which this list does not explain yet: `/channel-settlements/review` (5.6 to 6.1 s,
+3 calls), `/channel-settlements/upload` (6.2 s, 1 call) and one dashboard action (7.5 s, 1 call). S1 and S2 are EXPECTED to cover the
+review ones (an action that redirects renders the slow page again), but that is not proven.
+When released, the permission check stays BEFORE the outbound POS call (a short read first), not only inside the write transaction.
 - `runImport` (`packages/domain/src/sales-days/import.ts:104…`): fetch `sales` and `sold_items` in parallel and BEFORE the write
   transaction opens; the transaction only checks and writes. Every check that exists today still runs inside the transaction (the link
   re-check included). Same refusal sentences.
 - `recheckRecentDays` (`apps/erp/src/app/sales-days/actions.ts:172-176`) moves to `after()`, so the person lands on the new day at
   once. Its results already show on the days it touches; if anything on the landing page reads its result, stop and report.
 - Tests: the existing import tests stay green untouched; one new test proves no fetch happens while a transaction is open (order of calls on a stub).
+
+## Order
+S0 and S4 first (independent, no auth code). S1's design goes to AUDIT before its build. S2 and S3 after S1. S5 after the re-measure.
 
 ## Gates (every slice)
 `npx tsc --noEmit -p apps/erp`; the touched integration files; for S1 also the whole `packages/auth` integration folder and
