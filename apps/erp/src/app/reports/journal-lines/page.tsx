@@ -49,7 +49,7 @@ export default async function JournalLinesPage({
   const lp = readListParams(sp, ['account']);
   const accountId = lp.filters.account;
 
-  const scope = await reportScope('/reports/journal-lines', 'view_trial_balance', sp.store);
+  const scope = await reportScope('/reports/journal-lines', 'view_trial_balance', sp.store, { followTopBar: true });
 
   if ('refusal' in scope) return scope.refusal;
 
