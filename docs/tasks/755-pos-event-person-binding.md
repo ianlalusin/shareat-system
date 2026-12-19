@@ -24,6 +24,15 @@
    - Both timestamps must be the database's own `now()`; a pairing made in the same transaction as the revocation must pass (compare
      with `>=`, and prove it with a test that re-pairs in one transaction and then carries over). If either column is stamped by the app
      clock today, say so and stop: that is a ruling, not a builder's choice.
+   - **Ruling 1a (BOSS, 19 Dec, after the S1 builder's finding).** `paired_at` is the database clock (column default); `revoked_at` was
+     the app clock (`revoke()` in `packages/db/src/repo/pos-tablet-pairings.ts` set `new Date()`). `revoke()` now sets `sql\`now()\``, the
+     house pattern (`repo/access.ts`). Both are then the transaction's start time, so a same-transaction replace gives equal stamps and `>=`
+     passes. The column the rule reads is `paired_at` (there is no `created_at`). No tolerance is added. Known limit: a pairing revoked
+     BEFORE this change carries an app-clock stamp a few milliseconds after its successor's `paired_at`, so a carry-over from it would be
+     refused; a replaced tablet sends its queue as soon as it is paired, so none should be waiting.
+   - **Ruling 1b: the quarantine replay keeps today's rule.** The successor rule guards what a tablet's cookie CLAIMS. A replay claims
+     nothing: the row is already stored under the pairing it arrived on, the live pairing is looked up by the server, and a manager
+     holding `approve_pos_correction` starts it. `replayQuarantined` is not changed; a test pins that a carried row still replays.
    - Every accepted carried batch keeps its `pos_events.carried_over` audit row (it exists today; a test must pin it).
    - **Known limit (AUDIT item 2):** the rule is tied to time, not to the device. A NEW tablet paired in that store after A was revoked
      can still carry into A's slots, for events dated before A's revocation. It is audited. Tying it to the exact predecessor needs a
