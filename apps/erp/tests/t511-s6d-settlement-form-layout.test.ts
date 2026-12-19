@@ -87,7 +87,7 @@ describe('B - what a person reads', () => {
       'What the platform deducted',
       'Loan docked from the payout (optional)',
       'Post settlement',
-      'Check the numbers',
+      'Check numbers',
       'Each fee posts to its own account. A deduction can be negative: a promo credit stays a minus.',
       "Book platform fees here only. Don't also log them as an expense.",
     ]) expect(t, w).toContain(w);

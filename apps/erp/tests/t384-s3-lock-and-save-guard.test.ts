@@ -222,7 +222,7 @@ const COMMANDS: Record<string, string> = {
   'Assign role': 'grants access',
   'Cancel order': 'moves a status',
   'Issue PIN': 'issues a credential',
-  'Set up terminal': 'issues a device credential',
+  'Set up': 'issues a device credential (attendance terminals; full name Set up terminal is the hover title)',
   'Reinstate': 'moves a status',
   // T-434 staff photo/signature (managers only; bible rows 353/355)
   'Save photo': 'T-434 staff photo/signature (managers only; bible rows 353/355): uploads a photo; plain data entry that should read "Save"',

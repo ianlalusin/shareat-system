@@ -118,8 +118,6 @@ describe('a short face is the start of its accessible name', () => {
 const DYNAMIC = /<(Button|SubmitButton)\b(?:[^>{]|\{[^}]*\})*?>\s*([^<\n][^<]*?)\s*<\/\1>/gs;
 const DYN_LONG: Readonly<Record<string, number>> = {
   'admin/permissions/ResetModal.tsx': 2,
-  'attendance/terminals/ProvisionForm.tsx': 1,
-  'channel-settlements/SettlementForm.tsx': 1,
   'commissary/orders/[id]/page.tsx': 1,
   'menu/AddItemsModal.tsx': 1,
   'menu/ItemControls.tsx': 1,

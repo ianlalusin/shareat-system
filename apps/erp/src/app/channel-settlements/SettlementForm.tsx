@@ -491,8 +491,8 @@ export function SettlementForm({
         )}
 
         <div className="flex flex-wrap items-center gap-4">
-          <Button type="button" onClick={check} disabled={pending || salesDayId === ''} variant="secondary">
-            {pending ? 'Checking…' : 'Check the numbers'}
+          <Button type="button" onClick={check} disabled={pending || salesDayId === ''} variant="secondary" title="Check the numbers">
+            {pending ? 'Checking…' : 'Check numbers'}
           </Button>
           <SubmitButton disabled={!canPost} icon={null}>Post settlement</SubmitButton>
         </div>
