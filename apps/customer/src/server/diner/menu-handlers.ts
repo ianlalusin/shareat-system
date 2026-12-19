@@ -77,6 +77,15 @@ export async function handleMenu(req: Request): Promise<Response> {
  */
 export const MENU_HASH_LIMIT = 20;
 export const MENU_HASH_WINDOW_MS = 60_000;
+/**
+ * T-757 (S-13): the same limiter, one per table-route family, kept per joined phone (a keyed hash of the verified participant, never the address: a restaurant shares one wifi address).
+ * Seats are bounded by billed heads, so per-phone limits bound the table. Returns the 429 refusal when the phone is over its limit, else null. Call it only after `caller` has verified the pass.
+ */
+export function phoneLimiter(limit: number, windowMs = MENU_HASH_WINDOW_MS): (c: Caller) => Response | null {
+  const key = randomBytes(32);
+  const l = createFixedWindowLimiter({ limit, windowMs, maxKeys: 10_000, now: () => Date.now() });
+  return (c) => (l.hit(createHmac('sha256', key).update(c.pass.participantId).digest('hex')) ? null : fail(STATUS.DINER_TOO_MANY, DINER_SENTENCES.DINER_TOO_MANY));
+}
 const hashKey = randomBytes(32);
 const hashLimiter = createFixedWindowLimiter({ limit: MENU_HASH_LIMIT, windowMs: MENU_HASH_WINDOW_MS, maxKeys: 10_000, now: () => Date.now() }); // a closure, so a test's fake clock moves it
 

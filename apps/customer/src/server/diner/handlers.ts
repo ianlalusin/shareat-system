@@ -54,7 +54,7 @@ function admitted(cfg: DinerConfig, joined: JoinedTable, deviceCookie: string, m
 }
 
 /** The shared path: limits, device, domain call, counting a wrong try. `codeKey` is the value the per-code limit is kept on. */
-async function join(route: Route, req: Request, codeValue: string, run: (tx: Parameters<Parameters<typeof withDinerPrincipal>[1]>[0], who: { orgId: string; deviceHash: string; ipHash: string }) => Promise<JoinedTable>): Promise<Response> {
+async function join(route: Route, req: Request, codeValue: string, qrVerified: boolean, run: (tx: Parameters<Parameters<typeof withDinerPrincipal>[1]>[0], who: { orgId: string; deviceHash: string; ipHash: string }) => Promise<JoinedTable>): Promise<Response> {
   const cfg = readDinerConfig();
   if (!cfg) return fail(503, COUNTER);
   const ip = clientIp(req);
@@ -65,7 +65,11 @@ async function join(route: Route, req: Request, codeValue: string, run: (tx: Par
   if (route === 'join-code' && wrongTries().paused()) return fail(STATUS.DINER_TOO_MANY, DINER_CODE_JOINS_PAUSED_SENTENCE); // the QR route never reads the global pause
   const ipKey = keyed(cfg.secret, 'ip', addressBucket(ip));
   const codeKey = keyed(cfg.secret, 'code', codeValue);
-  if (wrongTries().blocked(ipKey, codeKey)) return fail(STATUS.DINER_TOO_MANY, DINER_SENTENCES.DINER_TOO_MANY);
+  // T-757 (S-06): a QR link whose signature verified is never refused for other people's wrong tries (neither the address's nor the table's); a forged link and a typed code still are.
+  if (!qrVerified) {
+    if (route === 'join-code' && wrongTries().addressBlocked(ipKey)) return fail(STATUS.DINER_TOO_MANY, DINER_CODE_JOINS_PAUSED_SENTENCE);
+    if (wrongTries().blocked(ipKey, codeKey)) return fail(STATUS.DINER_TOO_MANY, DINER_SENTENCES.DINER_TOO_MANY);
+  }
   const existing = readDeviceCookie(req);
   const device = existing ?? newDeviceCookie();
   try {
@@ -85,7 +89,7 @@ export async function handleJoinCode(req: Request): Promise<Response> {
     const body = await readJsonObject(req);
     if (!body) return fail(400, DINER_SENTENCES.DINER_BAD_INPUT);
     const code = cleanCode(body.code);
-    return join('join-code', req, code ?? 'not-a-code', async (tx, who) => {
+    return join('join-code', req, code ?? 'not-a-code', false, async (tx, who) => {
       return joinTableByCode(tx, who, code);
     });
   });
@@ -99,7 +103,7 @@ export async function handleJoinQr(req: Request): Promise<Response> {
     if (!cfg) return fail(503, COUNTER);
     const payload = verifyJoinToken(body.token, cfg.secret);
     // A forged or garbled link is a wrong try; a genuine one is limited per table, so one table's diners are not locked out by a stranger's guesses elsewhere.
-    return join('join-qr', req, payload ? `qr:${payload.i}` : 'qr:forged', async (tx, who) => {
+    return join('join-qr', req, payload ? `qr:${payload.i}` : 'qr:forged', payload !== null, async (tx, who) => {
       if (!payload) throw new DinerRefusal('DINER_NO_MATCH', 'forged link', DINER_SENTENCES.DINER_NO_MATCH);
       if (payload.e * 1000 < Date.now()) throw new DinerRefusal('DINER_ENDED', 'link expired', DINER_SENTENCES.DINER_ENDED);
       return joinTableByQr(tx, who, payload);
