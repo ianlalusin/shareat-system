@@ -289,7 +289,7 @@ export function PagedTable({ label, columns, items, prefix, noun = 'records', to
         </p>
       ) : (
         // overflow-x-auto: a wide table scrolls inside its own box instead of widening the page (the globals.css freeze-header rule already targets this class + shape)
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
         <table aria-label={label} data-phone-own className="w-full border-collapse text-sm text-ink max-md:block">
           <thead className="max-md:sr-only">
             <tr>
