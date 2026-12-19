@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1902` 13. Decision log
-- `1903–1922` 14. Amendment protocol
-- `1923–1927` 15. Engineering standards — the industry practices this project follows
-  - `1928–1933` 15.1 Build order: walking skeleton first
-  - `1934–1945` 15.2 Golden-master testing — the most important practice here
-  - `1946–1954` 15.3 Strangler Fig, not big-bang cutover
-  - `1955–1959` 15.4 No dual-write
-  - `1960–1968` 15.5 Expand/contract migrations
-  - `1969–1977` 15.6 Observability from day zero, not later
-  - `1978–1982` 15.7 CI gates
-  - `1983–1987` 15.8 Backups and a tested restore
-  - `1988–1992` 15.9 Twelve-Factor config
-  - `1993–2000` 15.10 Append-only ledgers — but not event sourcing
-  - `2001–2005` 15.11 Defence in depth
-  - `2006–2034` 15.12 Skills are lenses, not assurance
-  - `2035–2041` 15.13 Reconciliation is a permanent feature
-- `2042–2046` 16. The accounting spine
-  - `2047–2078` 16.0 What we are actually fixing — the diagnosis
-  - `2079–2122` 16.1 The ten invariants — non-negotiable
-  - `2123–2137` 16.2 The oracle: how "correct" is tested
-  - `2138–2159` 16.3 The model — header + lines, not legs
-  - `2160–2179` 16.4 Deliberately simpler than ERPNext
-  - `2180–2249` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2250–2274` 16.6 What v1 already gets right — preserve the intent
-  - `2275–2296` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2297–2311` 16.8 What v1's accounting already gets right
-  - `2312–2355` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2356–2406` 16.10 Posting patterns — one canonical pattern per business event
-  - `2407–2439` 16.11 Inventory's accounting integration
+- `1350–1904` 13. Decision log
+- `1905–1924` 14. Amendment protocol
+- `1925–1929` 15. Engineering standards — the industry practices this project follows
+  - `1930–1935` 15.1 Build order: walking skeleton first
+  - `1936–1947` 15.2 Golden-master testing — the most important practice here
+  - `1948–1956` 15.3 Strangler Fig, not big-bang cutover
+  - `1957–1961` 15.4 No dual-write
+  - `1962–1970` 15.5 Expand/contract migrations
+  - `1971–1979` 15.6 Observability from day zero, not later
+  - `1980–1984` 15.7 CI gates
+  - `1985–1989` 15.8 Backups and a tested restore
+  - `1990–1994` 15.9 Twelve-Factor config
+  - `1995–2002` 15.10 Append-only ledgers — but not event sourcing
+  - `2003–2007` 15.11 Defence in depth
+  - `2008–2036` 15.12 Skills are lenses, not assurance
+  - `2037–2043` 15.13 Reconciliation is a permanent feature
+- `2044–2048` 16. The accounting spine
+  - `2049–2080` 16.0 What we are actually fixing — the diagnosis
+  - `2081–2124` 16.1 The ten invariants — non-negotiable
+  - `2125–2139` 16.2 The oracle: how "correct" is tested
+  - `2140–2161` 16.3 The model — header + lines, not legs
+  - `2162–2181` 16.4 Deliberately simpler than ERPNext
+  - `2182–2251` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2252–2276` 16.6 What v1 already gets right — preserve the intent
+  - `2277–2298` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2299–2313` 16.8 What v1's accounting already gets right
+  - `2314–2357` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2358–2408` 16.10 Posting patterns — one canonical pattern per business event
+  - `2409–2441` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1899,6 +1899,8 @@ just a patch.**
 | 566 | 2026-12-19 | **SLICERS EARN NO OVERTIME; CHANGING A DAY TO SLICER CLEARS ITS OVERTIME (T-744b, T-744c).** A day worked as slicer shows "Slicer days do not earn overtime." and no overtime form; any filing above 0 is refused. When a manager changes a day to slicer, any overtime filed on it is replaced with 0 in the same step, reason "Cleared: day changed to slicer.", so the change is on record. Changing the day back to regular keeps 0; overtime must be filed again. | Ian, 19 Dec 2026: "1A"; live 19 Dec 2026 (PRs #598, #599). | Yes |
 | 567 | 2026-12-19 | **THE DINER LOBBY CHECK-IN LIMITS ARE EDITABLE IN THE ERP (T-741).** Settings, Customer app, Lobby check-in holds three values: check-ins allowed per network per hour (default 5), hours a waiting party is kept (default 3), and the largest party size (default 30). | Ian, 19 Dec 2026: "yes editable timings". | Yes |
 | 568 | 2026-12-19 | **PIN LENGTH, STAFF ID LENGTH AND THE WRONG-PIN LOCKOUT STAY FIXED, NOT SETTINGS.** PIN is 6 digits; the tablet staff ID is 1 to 3 digits; 5 wrong tries within 5 minutes lock for 5 minutes. These are security values, the allowed exception to "every business value has a settings screen". | Ian, 19 Dec 2026: "PIN fixed". | Yes |
+| 569 | 2026-12-19 | **BUILDS RUN ON BIBO FIRST, THEN THE LAPTOP; DELL TAKES ONLY LIGHT WORK.** Heavy jobs (builder lanes, test suites, typechecks) go to BIBO; the laptop is second; DELL gets reads, greps and small edits only. Production servers still never build (DEF-238). | Ian, 18 Dec 2026: "prioritize building on bibo then this pc, dell dont handle heavy works". | Yes |
+| 570 | 2026-12-19 | **A COLUMN IS DROPPED IN TWO MERGES: FIRST STOP USING IT, THEN DROP IT (EXPAND/CONTRACT).** Merge 1 removes every read and write and ships; merge 2 is the hand-authored migration that drops the column and its checks (DEF-1033: `pos_terminals.receipt_paper_mm`, migration 0353). A server still running the old code then never hits a missing column during a deploy. | BOSS, from DEF-1033 (PRs #586/#597). | Yes |
 
 ## 14. Amendment protocol
 

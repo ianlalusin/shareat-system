@@ -1,5 +1,7 @@
 # T-742 — W-01 S2: post-sale refunds approved remotely from ERP (migration 0352)
 
+> **Status:** live — PR #589 (1c37955f0), 19 Dec 2026. Later W-01 slices (remove POS buttons + PIN, deposit-void UI) still owed.
+
 Ian's rulings: wiring audit 14 Dec finding 1, Option A (post-sale approvals move to ERP, approve from anywhere, capability-gated, audited);
 18 Dec 2026: "A, remote approval" — the cashier starts the refund on the POS, a manager approves in ERP from any device, the cashier then pays it out at the till (cash leaves the drawer where it is counted).
 

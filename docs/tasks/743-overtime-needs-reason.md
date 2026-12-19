@@ -1,5 +1,7 @@
 # T-743 — Overtime pays only when filed by hand with a reason
 
+> **Status:** live — PR #592 (050bd714f), 18 Dec 2026 (bible row 563).
+
 **Rule (Ian, 18 Dec 2026):** overtime is paid ONLY when a manager files it by hand with a written reason. Overtime the system computes on its own never pays.
 
 ## What changed
