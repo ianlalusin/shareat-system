@@ -6,7 +6,7 @@ import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { MENU_REQUEST_REJECT_RULES, MENU_REQUEST_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import {
@@ -144,7 +144,7 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
       {resolver && (
         <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">{queue.length > 0 ? `Waiting for a decision (${queue.length})` : 'Waiting for a decision'}</h2>
-          {queue.length === 0 && <p className="text-sm text-muted">Nothing is waiting.</p>}
+          {queue.length === 0 && <EmptyNote>Nothing is waiting.</EmptyNote>}
           {queue.length > 0 && (
             <Table label="Item requests waiting for a decision">
               <thead>
@@ -231,7 +231,7 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
 
       <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
         <h2 className="text-lg font-semibold">Your requests</h2>
-        {mine.length === 0 && <p className="text-sm text-muted">You have not asked for anything yet.</p>}
+        {mine.length === 0 && <EmptyNote>You have not asked for anything yet.</EmptyNote>}
         {mine.length > 0 && (
           <Table label="Your item requests">
             <thead>

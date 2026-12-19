@@ -9,7 +9,7 @@ import { withFlash } from '@/lib/flash';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack } from '@/components/ui';
+import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, EmptyState } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { isUuid, storesInScope, withOrgPrincipal } from '../../lib';
@@ -148,7 +148,7 @@ export default async function StoreSellsPage({ params, searchParams }: { params:
           </section>
         );
       })}
-      {data.items.filter(keep).length === 0 && <p className="text-sm text-muted">Nothing to show with this filter.</p>}
+      {data.items.filter(keep).length === 0 && <EmptyState size="sm" illustration="magnifier" title="Nothing to show with this filter." />}
     </Page>
   );
 }

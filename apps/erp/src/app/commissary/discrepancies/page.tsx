@@ -9,7 +9,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, Input, LinkRow, NumTd, RowAction, RowLink, SwitchField, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, Input, LinkRow, NumTd, RowAction, RowLink, SwitchField, Table, Td, Th, EmptyState } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_DEFER_RULES, COMMISSARY_RETURN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -113,11 +113,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
       )}
 
       {rows.length === 0 ? (
-        <p className="mt-8 text-sm text-neutral-600 dark:text-neutral-400">
-          {includeResolved && (lp.from || lp.to)
-            ? 'No discrepancies in this date range, and nothing outstanding.'
-            : 'Nothing outstanding. A shortfall appears here by itself when a store signs for less than this store sent.'}
-        </p>
+        <div className="mt-8"><EmptyState size="sm" illustration="truck" title={includeResolved && (lp.from || lp.to) ? 'No discrepancies in this date range, and nothing outstanding.' : 'Nothing outstanding. A shortfall appears here by itself when a store signs for less than this store sent.'} /></div>
       ) : (
         <div className="mt-8">
           <Table label="Transit discrepancies">

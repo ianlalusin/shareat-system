@@ -8,7 +8,7 @@ import { NAV_LINK } from '@/components/action-link';
 import { EditableRecord } from '@/components/forms';
 import { typedFor } from '@/lib/keep-typing';
 import { MENU_CATEGORY_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, ConfirmDestructive, Field, FormGrid, HelpTip, Input } from '@/components/ui';
+import { Badge, ConfirmDestructive, Field, FormGrid, HelpTip, Input, EmptyNote } from '@/components/ui';
 import { editCategoryAction, retireCategoryAction } from './actions';
 import { AddItemsButton, AddItemsHost } from './AddItemsModal';
 import type { CategoryRow, OverviewItem } from './lib';
@@ -64,7 +64,7 @@ export function CategoriesTab({
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
   const movable = allItems.filter((i) => i.itemType === 'a_la_carte' && i.status === 'active').map((i) => ({ id: i.id, name: i.name, categoryId: i.categoryId, categoryName: categoryName.get(i.categoryId) ?? '' }));
 
-  if (categories.length === 0) return <p className="text-sm text-muted">There are no categories yet.</p>;
+  if (categories.length === 0) return <EmptyNote>There are no categories yet.</EmptyNote>;
   return (
     <AddItemsHost categories={categories.map((c) => ({ id: c.id, name: c.name }))} items={movable} tab="categories" store={storeId}>
       <div className="space-y-2">
@@ -107,7 +107,7 @@ export function CategoriesTab({
                 </>
               )}
               {inCategory.length === 0 ? (
-                <p className="text-sm text-muted">{q ? 'No items here match the search.' : 'No items to show here.'}</p>
+                <EmptyNote>{q ? 'No items here match the search.' : 'No items to show here.'}</EmptyNote>
               ) : (
                 <ul className="divide-y divide-surface-border">
                   {inCategory.map((i) => (

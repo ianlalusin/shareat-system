@@ -8,7 +8,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Button, Checkbox, Dialog, DialogActions, Input } from '@/components/ui';
+import { Button, Checkbox, Dialog, DialogActions, Input, EmptyNote } from '@/components/ui';
 import { addItemsToCategoryAction } from './actions';
 
 export interface MovableItem {
@@ -79,7 +79,7 @@ export function AddItemsHost({ categories, items, tab, store, children }: { cate
                   />
                 </li>
               ))}
-              {shown.length === 0 && <li className="py-2 text-sm text-muted">{words.length === 0 ? 'Every à la carte item is already in this category.' : 'No items match the search.'}</li>}
+              {shown.length === 0 && <li><EmptyNote>{words.length === 0 ? 'Every à la carte item is already in this category.' : 'No items match the search.'}</EmptyNote></li>}
             </ul>
             <DialogActions>
               <span className="mr-auto text-sm text-muted" role="status">{`${ticked.size} ticked`}</span>

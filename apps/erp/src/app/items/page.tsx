@@ -43,7 +43,7 @@ import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { ITEM_EDIT } from './typed-forms';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Banner, DialogActions, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, Table, Td, Th, statusLabel } from '@/components/ui';
+import { Banner, DialogActions, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, Table, Td, Th, statusLabel, EmptyState } from '@/components/ui';
 import { FilterRow } from '@/components/FilterRow';
 import { KeepParams, NoMatches, SearchBox } from '@/components/SearchBox';
 import { listHref, readListParams } from '@/lib/list-params';
@@ -366,11 +366,7 @@ export default async function ItemsPage({
             </table>
           </div>
         ) : (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            {kind
-              ? 'No items of this kind.'
-              : 'No items yet. Their price history builds itself from the invoices you record.'}
-          </p>
+          <EmptyState size="sm" illustration={kind ? 'magnifier' : 'truck'} title={kind ? 'No items of this kind.' : 'No items yet. Their price history builds itself from the invoices you record.'} />
         )}
         <ListPager label="Items" page={items.page} pageSize={items.pageSize} total={items.total} hrefFor={hrefFor} />
       </section>

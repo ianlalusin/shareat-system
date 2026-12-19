@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { KeepParams, NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
-import { Select } from '@/components/ui';
+import { Select, EmptyNote } from '@/components/ui';
 import { ACTIVE_STORE_COOKIE } from '@/lib/active-store';
 import { clearSearchHref, readQ } from '@/lib/search';
 import { storePageScope } from '@/lib/store-scope';
@@ -82,7 +82,7 @@ export default async function ItemsAtStorePage({ searchParams }: { searchParams:
               q ? (
                 <NoMatches q={q} clearHref={clearSearchHref(ROUTE, { store: storeId, show: show === 'all' ? undefined : show, status: status === 'active' ? undefined : status })} />
               ) : (
-                <p className="text-sm text-muted">No items to show here.</p>
+                <EmptyNote>No items to show here.</EmptyNote>
               )
             ) : (
               <TickTable key={storeId} storeId={storeId} rows={arrangeTickRows(data.rows)} />

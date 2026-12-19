@@ -7,7 +7,7 @@ import { requirePageAccess } from '../../../../lib/page-access';
 import { recordInScope } from '../../../../lib/store-scope';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { DialogActions, FlashBanner, FormGrid, FormModal, Field, Input, Select } from '@/components/ui';
+import { DialogActions, FlashBanner, FormGrid, FormModal, Field, Input, Select, EmptyNote } from '@/components/ui';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { INVENTORY_COUNT_LINE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { PageDescription } from '@/components/shell/PageDescription';
@@ -159,7 +159,7 @@ export default async function CountSessionPage({
           </span>
         </h2>
         {rows.length === 0 ? (
-          <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">This room currently holds no tracked stock.</p>
+          <EmptyNote>This room currently holds no tracked stock.</EmptyNote>
         ) : (
           <div className="relative min-w-0 overflow-x-auto">
           <table className="mt-4 w-full min-w-[640px] border-collapse text-sm">

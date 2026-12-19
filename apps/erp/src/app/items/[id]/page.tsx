@@ -23,7 +23,7 @@ import { ITEM_EDIT, ITEM_EDIT_FIELD_IDS, ITEM_STORE_SELLABILITY } from '../typed
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { ChipListField, EditableRecord, RecordSummary } from '@/components/forms';
-import { Badge, Banner, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, HelpTip, Input, Select, SplitWorkspace, SwitchField, statusLabel } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, HelpTip, Input, Select, SplitWorkspace, SwitchField, statusLabel, EmptyNote } from '@/components/ui';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -572,9 +572,7 @@ export default async function ItemDetailPage({
       )}
 
       {history.length === 0 ? (
-        <p className="rounded-lg border border-neutral-200 p-4 text-sm text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
-          No prices yet. Record a supplier invoice with this item on a line and its history starts here.
-        </p>
+        <EmptyNote>No prices yet. Record a supplier invoice with this item on a line and its history starts here.</EmptyNote>
       ) : (
         <>
           <section className="space-y-2">

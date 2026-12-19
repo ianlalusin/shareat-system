@@ -14,7 +14,7 @@ import {
 import { selectDefaultCommissaryStoreId } from './default-store';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Select, SwitchField, statusLabel } from '@/components/ui';
+import { ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Select, SwitchField, statusLabel, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_FIRST_LINK_RULES, COMMISSARY_LINK_RULES, COMMISSARY_MAP_RULES, COMMISSARY_OFFERING_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { FilterRow } from '@/components/FilterRow';
@@ -189,7 +189,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
           A store may only order from a commissary it is linked to. Linking also sets the store up as an internal customer for its orders.
         </p>
         {links.length === 0 ? (
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">No store is linked yet.</p>
+          <EmptyNote>No store is linked yet.</EmptyNote>
         ) : (
           <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
             <table aria-label="Linked stores" className="w-full min-w-[480px] border-collapse text-sm">
@@ -263,7 +263,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
         </p>
         <SearchCount q={q} shown={offeringsShown.length} total={offerings.length} />
         {offerings.length === 0 ? (
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">No offerings yet.</p>
+          <EmptyNote>No offerings yet.</EmptyNote>
         ) : offeringsShown.length === 0 ? (
           <NoMatches q={q} clearHref={clearSearchHref('/commissary/catalogue', { commissary: commissaryStoreId, branch: sp.branch })} />
         ) : (
@@ -415,9 +415,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
         ) : (
           <>
             {mapSection.map.length === 0 ? (
-              <p className="text-sm text-neutral-600 dark:text-neutral-400">
-                No items mapped to {storeName.get(branchStoreId) ?? '—'} yet.
-              </p>
+              <EmptyNote>No items mapped to {storeName.get(branchStoreId) ?? '—'} yet.</EmptyNote>
             ) : (
               <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
                 <table aria-label="Item map" className="w-full min-w-[720px] border-collapse text-sm">

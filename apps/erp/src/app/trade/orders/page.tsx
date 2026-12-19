@@ -14,7 +14,7 @@ import { clearSearchHref } from '@/lib/search';
 import { listHref, readListParams } from '@/lib/list-params';
 import { ListPager } from '@/components/ListPager';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, FlashBanner, FormModal, LinkRow, RowLink } from '@/components/ui';
+import { Badge, FlashBanner, FormModal, LinkRow, RowLink, EmptyState } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { NAV_LINK } from '@/components/action-link';
@@ -113,9 +113,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
         showing "my orders" from opposite ends is how the two sides end up disagreeing.
       */}
       {orders.total === 0 && !q ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">
-          No trade orders at this store yet. Draft one with the button above.
-        </p>
+        <EmptyState size="sm" illustration="truck" title="No trade orders at this store yet. Draft one with the button above." />
       ) : orders.total === 0 ? (
         <NoMatches q={q} clearHref={clearSearchHref('/trade/orders', { store: sp.store })} />
       ) : (

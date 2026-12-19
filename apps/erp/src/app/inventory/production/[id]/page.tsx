@@ -8,7 +8,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
-import { Banner, Checkbox, ConfirmDestructive, Field, FlashBanner, Input, Select, statusLabel } from '@/components/ui';
+import { Banner, Checkbox, ConfirmDestructive, Field, FlashBanner, Input, Select, statusLabel, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_PRODUCTION_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -185,7 +185,7 @@ function LineTable({
   /** T-635: flag an output line the slicer is not paid for. */
   markUnpaid?: boolean;
 }) {
-  if (lines.length === 0) return <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">None.</p>;
+  if (lines.length === 0) return <EmptyNote>None.</EmptyNote>;
   return (
     <div className="relative mt-2 overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
       <table className="w-full border-collapse text-sm">

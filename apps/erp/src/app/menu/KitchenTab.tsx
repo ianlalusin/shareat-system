@@ -8,7 +8,7 @@
  */
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { EditableRecord } from '@/components/forms';
-import { Badge, cell, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, MenuRow, RowActions, RowHead, SwitchField, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, cell, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, MenuRow, RowActions, RowHead, SwitchField, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import type { TypedView } from '@/lib/keep-typing';
 import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';
 import type { CopyStoreChoice } from '../copy-from-store/lib';
@@ -88,7 +88,7 @@ function Stations({ data, typedStations }: { data: OnePageData; typedStations: R
         )}
       </div>
       {data.stationRows.length === 0 ? (
-        <p className="py-4 text-sm text-muted">No kitchen station yet. Add one, then choose which items cook there.</p>
+        <EmptyNote>No kitchen station yet. Add one, then choose which items cook there.</EmptyNote>
       ) : (
         <ul className="divide-y divide-surface-border">
           {data.stationRows.map((s) => {
@@ -206,7 +206,7 @@ export function KitchenTab({
             <span>Status</span>
           </div>
           {data.routing.length === 0 ? (
-            <p className="py-4 text-sm text-muted">No item has a price at this store yet. Set prices on the other tabs, then come back to choose stations.</p>
+            <EmptyNote>No item has a price at this store yet. Set prices on the other tabs, then come back to choose stations.</EmptyNote>
           ) : data.stations.length === 0 ? (
             <p className="py-4 text-sm text-muted">Add a kitchen station first.</p>
           ) : (
@@ -216,7 +216,7 @@ export function KitchenTab({
                 const inCat = routed.filter((r) => r.categoryId === id);
                 return <Group key={id} title={name} ids={inCat.map((r) => r.itemId)} rows={inCat} data={data} select={name} />;
               })}
-              {rows.length === 0 && <p className="py-4 text-sm text-muted">No item matches.</p>}
+              {rows.length === 0 && <EmptyNote>No item matches.</EmptyNote>}
             </>
           )}
         </section>

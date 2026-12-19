@@ -36,7 +36,7 @@ import {
   COMMISSARY_WITHDRAW_RULES,
   nativeAttrs,
 } from '@shareat/domain/field-rules';
-import { branchOrderSteps, Button, ConfirmDestructive, DialogActions, exitStepFromTimestamps, Field, FlashBanner, FormGrid, FormModal, Input, isExitStage, nextLineFor, Select, StatusHero, type StatusIconKind, stepIndexFor, type Tone } from '@/components/ui';
+import { branchOrderSteps, Button, ConfirmDestructive, DialogActions, exitStepFromTimestamps, Field, FlashBanner, FormGrid, FormModal, Input, isExitStage, nextLineFor, Select, StatusHero, type StatusIconKind, stepIndexFor, type Tone, EmptyNote } from '@/components/ui';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
@@ -208,7 +208,7 @@ export default async function BranchOrderPage({
             signed for becomes a transit discrepancy.
           </span>
         </div>
-        {lines.length === 0 && <p className="text-sm text-neutral-500">Nothing on this order yet.</p>}
+        {lines.length === 0 && <EmptyNote>Nothing on this order yet.</EmptyNote>}
 
         {receiving ? (
           <CheckedForm id="receive-order-form" rules={COMMISSARY_RECEIVE_RULES} action={receiveOrderAction} className="space-y-4">
@@ -453,7 +453,7 @@ export default async function BranchOrderPage({
           Proposals, decisions and rejections are written here automatically. Nothing on the thread can be edited.
         </p>
         <ul className="mt-4 space-y-2">
-          {messages.length === 0 && <li className="text-sm text-neutral-500">Nothing said about this order yet.</li>}
+          {messages.length === 0 && <li><EmptyNote>Nothing said about this order yet.</EmptyNote></li>}
           {messages.map((m) => (
             <li key={m.id} className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
               <div className="text-xs text-neutral-500">

@@ -2,7 +2,7 @@
  * T-672 S2 - the Packages tab: one line per package. Price per head per menu hour edits in place, the kitchen is a select, on/off is a switch, and the
  * status says Ready, Off, or "Needs setup" with a hover list that links to each fix. Edit opens the whole package in one window.
  */
-import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { EditPackageWindow } from './EditPackageWindow';
 import { KitchenPick, MoreActions, PriceCell, RowMore, RowSwitch } from './PackageControls';
 import { OnlinePriceCell } from './ItemControls';
@@ -150,7 +150,7 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
           );
         })}
       </ul>
-      {rows.length === 0 && <p className="py-4 text-sm text-muted">No packages match.</p>}
+      {rows.length === 0 && <EmptyNote>No packages match.</EmptyNote>}
     </div>
   );
 }

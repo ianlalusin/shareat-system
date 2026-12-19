@@ -5,7 +5,7 @@
  */
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { AddToMenuButton, BatchBar, BatchProvider, CategoryPick, OnlinePriceCell, RowCheck, SelectCategory, SoldOutSwitch } from './ItemControls';
 import { KitchenPick, PriceCell, RowSwitch } from './PackageControls';
 import { stockWords } from './items-helpers';
@@ -208,7 +208,7 @@ export function ItemsTab({ data, rows: allRows, moveTo = [] }: { data: OnePageDa
             </ul>
           </section>
         ))}
-        {allRows.length === 0 && <p className="py-4 text-sm text-muted">No items match.</p>}
+        {allRows.length === 0 && <EmptyNote>No items match.</EmptyNote>}
         <p className="pt-2 text-xs text-muted">
           {`Only items that use a stock item marked "Sold à la carte" at ${data.storeName}, and dishes made here, are listed.`}
           {data.itemsLeftOut > 0 && ` ${data.itemsLeftOut} ${data.itemsLeftOut === 1 ? 'item is' : 'items are'} left out (wholesale only or no stock link): `}

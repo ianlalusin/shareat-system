@@ -4,7 +4,7 @@
  * (`manage_store_settings` at the store); the controls are hidden for anyone else, with a sentence. On a phone a row is two lines: Edit, then ⋯ (Retire).
  */
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, cell, DialogActions, FormModal, MenuRow, RowActions, RowHead, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, cell, DialogActions, FormModal, MenuRow, RowActions, RowHead, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';
 import type { CopyStoreChoice } from '../copy-from-store/lib';
 import { createDaypartAction, updateDaypartAction } from '../admin/stores/actions';
@@ -77,7 +77,7 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
         <span />
       </div>
       {data.hourRows.length === 0 ? (
-        <p className="py-4 text-sm text-muted">No hours yet. Every price here applies all day.</p>
+        <EmptyNote>No hours yet. Every price here applies all day.</EmptyNote>
       ) : (
         <ul className="divide-y divide-surface-border">
           {data.hourRows.map((d) => {

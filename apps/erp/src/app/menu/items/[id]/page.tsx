@@ -17,7 +17,7 @@ import {
   MENU_VARIANT_RULES,
   nativeAttrs,
 } from '@shareat/domain/field-rules';
-import { Badge, Banner, Checkbox, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Textarea, Th } from '@/components/ui';
+import { Badge, Banner, Checkbox, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Textarea, Th, EmptyNote } from '@/components/ui';
 import {
   addOptionValueAction,
   addVariantAction,
@@ -205,7 +205,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
       <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
         <h2 className="text-lg font-semibold">Prices by store</h2>
         {data.offers.length === 0 ? (
-          <p className="text-sm text-muted">No price has been set for this item at your stores yet.</p>
+          <EmptyNote>No price has been set for this item at your stores yet.</EmptyNote>
         ) : (
           <Table dense>
             <thead>
@@ -623,7 +623,7 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
           </div>
       )}
       </div>
-      {data.optionGroups.length === 0 && <p className="text-sm text-muted">No option groups are attached.</p>}
+      {data.optionGroups.length === 0 && <EmptyNote>No option groups are attached.</EmptyNote>}
       {data.optionGroups.map((g) => (
         <div key={g.linkId} className="space-y-2 border-t border-surface-border pt-4 first:border-t-0 first:pt-0">
           <div className="flex flex-wrap items-center gap-4">

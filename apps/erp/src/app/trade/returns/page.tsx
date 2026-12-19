@@ -8,7 +8,7 @@ import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, ConfirmDestructive, Field, FlashBanner, Input, SwitchField, statusLabel } from '@/components/ui';
+import { Badge, ConfirmDestructive, Field, FlashBanner, Input, SwitchField, statusLabel, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { RETURN_RECORD_RULES, RETURN_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -153,9 +153,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
 
       <h2 className="mt-8 text-lg font-medium">Returnable lines</h2>
       {returnableLines.length === 0 ? (
-        <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
-          Nothing dispatched at this store has any quantity left to return.
-        </p>
+        <div className="mt-2"><EmptyNote>Nothing dispatched at this store has any quantity left to return.</EmptyNote></div>
       ) : (
         <div className="relative min-w-0 overflow-x-auto">
         <table className="mt-4 w-full border-collapse text-sm">
@@ -216,7 +214,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
 
       <h2 className="mt-8 text-lg font-medium">Recent</h2>
       {recent.length === 0 ? (
-        <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">No returns recorded yet at this store.</p>
+        <div className="mt-2"><EmptyNote>No returns recorded yet at this store.</EmptyNote></div>
       ) : (
         <div className="relative min-w-0 overflow-x-auto">
         <table className="mt-4 w-full border-collapse text-sm">

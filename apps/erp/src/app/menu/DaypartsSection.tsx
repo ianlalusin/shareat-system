@@ -1,5 +1,5 @@
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, Checkbox, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input } from '@/components/ui';
+import { Badge, Checkbox, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, EmptyNote } from '@/components/ui';
 import { daysText, WEEK_ORDER, dayShort, windowText } from './daypart-text';
 import type { DaypartView } from './lib';
 import { createDaypartAction, retireDaypartAction, updateDaypartAction } from '../admin/stores/actions';
@@ -71,7 +71,7 @@ export function DaypartsSection({ storeId, dayparts, canManage, from }: { storeI
         Hours a price can follow. A price tied to hours is only on sale in them, and the cashier sees when it opens next.
       </p>
       {active.length === 0 ? (
-        <p className={`text-sm ${MUTED}`}>No hours yet. Every price here applies all day.</p>
+        <EmptyNote>No hours yet. Every price here applies all day.</EmptyNote>
       ) : (
         <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
           {active.map((d) => (

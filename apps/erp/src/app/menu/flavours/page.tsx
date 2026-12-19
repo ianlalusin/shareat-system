@@ -9,7 +9,7 @@ import { withFlash } from '@/lib/flash';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { CheckedForm } from '@/components/forms';
-import { Badge, Banner, Field, FlashBanner, FormGrid, Input } from '@/components/ui';
+import { Badge, Banner, Field, FlashBanner, FormGrid, Input, EmptyNote } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { storesInScope, withOrgPrincipal } from '../lib';
 import { ArrangeList } from '../arrange/ArrangeList';
@@ -95,7 +95,7 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
               </CheckedForm>
             )}
             {active.length === 0 ? (
-              <p className="text-sm text-muted">No flavours yet. Add the first one above.</p>
+              <EmptyNote>No flavours yet. Add the first one above.</EmptyNote>
             ) : canManage ? (
               <ArrangeList
                 key={`f:${active.map((v) => v.id).join()}`}
