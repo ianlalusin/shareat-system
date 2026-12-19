@@ -14,7 +14,7 @@ Isolated emulator harness and deployed Firestore two-lane rules contract.
 - Clients cannot write mirror or biometric mirror documents; biometric reads require a terminal of that store.
 - Inbox creates require terminal identity, matching document/clientPunchId and matching device/store claims; updates and deletes are denied.
 - Inbox reads are scoped to the terminal device id; client queries must carry that filter.
-- General mirror reads permit a same-store terminal or an ordinary signed-in person; this rule does not itself consult PostgreSQL store membership.
+- Mirror reads are terminal-only (S-05, 19 Dec 2026): a same-store terminal may read; an ordinary signed-in person may not, because Firebase sign-up was open.
 - The rules-testing SDK stays outside shipped workspace dependencies.
 
 ## Side Effects

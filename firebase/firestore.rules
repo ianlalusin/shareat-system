@@ -3,7 +3,7 @@ rules_version = '2';
 // The two-lane contract, as PROJECT_BIBLE.md §5.1 states it. T-159.
 //
 // §7 rule 5: "Firestore security rules in v2 are trivially small and deny-by-default: mirror =
-// read-only to authenticated members of that store; inbox = create-only with shape validation;
+// read-only to provisioned terminals of that store (S-05); inbox = create-only with shape validation;
 // everything else denied. If the ruleset grows past ~100 lines, something has leaked into
 // Firestore that belongs in Postgres."
 //
@@ -25,18 +25,16 @@ service cloud.firestore {
     function isTerminalOf(storeId) {
       return isTerminal() && request.auth.token.storeId == storeId;
     }
-    // An ordinary signed-in person. Store membership itself is authorised in Postgres; what this
-    // gates is only the read-mostly roster mirror, never anything biometric or financial.
-    function isPerson() {
-      return request.auth != null && !('deviceId' in request.auth.token);
-    }
 
     // ── Lane A — MIRROR. Postgres -> Firestore, read-only to every client. ─────────────
+    // Mirror is TERMINAL-ONLY (S-05, 19 Dec 2026). Ordinary signed-in accounts are refused because
+    // Firebase sign-up was open to anyone. The only client reader is apps/erp/src/lib/terminal/lane.ts,
+    // which runs as a provisioned terminal.
     // §5.1: "Written ONLY by the publisher, a server-side process. Clients have no write access at
     // all in the security rules." The publisher uses the Admin SDK, which bypasses rules entirely,
     // so `write: if false` costs it nothing and closes the forbidden shape by construction.
     match /mirror/{storeId}/{collection}/{docId} {
-      allow read: if isTerminalOf(storeId) || isPerson();
+      allow read: if isTerminalOf(storeId);
       allow write: if false;
     }
 

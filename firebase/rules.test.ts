@@ -74,9 +74,13 @@ describe('T-159 invariants 1 & 3 — the roster mirror', () => {
     await assertFails(getDoc(doc(terminal(), `mirror/${MALVAR}/roster/emp-2`)));
   });
 
-  it('3. an ordinary person may read the roster mirror', async () => {
+  it('3. an ordinary signed-in person may NOT read the roster mirror (S-05)', async () => {
     await seed(`mirror/${LIPA}/roster/emp-1`, { staffId: 'SE-001' });
-    await assertSucceeds(getDoc(doc(person(), `mirror/${LIPA}/roster/emp-1`)));
+    await seed(`mirror/${LIPA}/dayFeed/x`, { staffId: 'SE-001' });
+    await seed(`mirror/${LIPA}/config/current`, { configId: 'c1' });
+    await assertFails(getDoc(doc(person(), `mirror/${LIPA}/roster/emp-1`)));
+    await assertFails(getDoc(doc(person(), `mirror/${LIPA}/dayFeed/x`)));
+    await assertFails(getDoc(doc(person(), `mirror/${LIPA}/config/current`)));
   });
 
   it('an anonymous caller may read nothing at all', async () => {
