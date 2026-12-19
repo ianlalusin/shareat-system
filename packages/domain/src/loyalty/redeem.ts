@@ -7,11 +7,12 @@
  *
  * `applyRedemptionCode` returns the discount in centavos; putting it on the bill as a bill-level discount line is the POS slice (S4).
  */
-import { authorize, type Actor } from '@shareat/auth';
+import { authorize, can, type Actor } from '@shareat/auth';
 import { auditLogRepo, loyaltyRepo, posV2Repo, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
 import { loadLiveLines } from '../pos/shared';
-import { cleanLoyaltyCode, LOYALTY_CODE_SHAPE, maskPhone, newLoyaltyCode, normalizePhone, rewardDiscountCentavos, VOUCHER_CODE_SHAPE_LIKE } from './codes';
+import { secretUsable } from '../diner/qr';
+import { cleanLoyaltyCode, deriveCardCode, LOYALTY_CODE_SHAPE, maskPhone, newLoyaltyCode, normalizePhone, rewardDiscountCentavos, VOUCHER_CODE_SHAPE_LIKE } from './codes';
 import { LOYALTY_SENTENCES as S } from './refusal';
 import { requireCurrentSession, requirePasswordSet } from './members';
 import { loyaltyOnAtStore, readLoyaltyRules } from './rules';
@@ -70,6 +71,50 @@ export async function lookupMembersForCashier(tx: Tx, actor: Actor, input: { sto
   if (q.length < 2) return [];
   const rows = (await loyaltyRepo.searchMembers(tx, actor.orgId, q, 8)).filter((r) => r.member.status === 'active');
   return rows.map((r) => ({ id: r.member.id, name: r.member.displayName, maskedPhone: maskPhone(r.member.phone), balance: r.balance }));
+}
+
+export interface IssuedCardCode {
+  /** Shown to the cashier once, on the till. Never logged, never audited. */
+  readonly code: string;
+  /** What the rule says: the code is good for between one and two of these. */
+  readonly minutes: number;
+  /** The number matches an old v1 card with points: the dialog tells the manager to check the customer is its owner. */
+  readonly parked: boolean;
+}
+
+/**
+ * T-758 (audit S-09): the cashier gives a customer the CARD CODE for the phone number they typed. The code is derived (codes.ts), not stored, and works for that number only. Needs `record_sale`
+ * at the store; for an OLD v1 card with points (parked, no sign-in) it also needs `approve_pos_correction` at the store (a manager, as v1 asked). Refused when the number already signs in.
+ * Audited without the phone and without the code (the member's id when parked, and the flag).
+ */
+export async function issueLoyaltyCardCode(tx: Tx, actor: Actor, input: { storeId: string; phone: string }, deps: { secret: string | null; now?: () => number }): Promise<IssuedCardCode> {
+  const storeId = id(input.storeId, 'The store');
+  await authorize(tx, actor, 'record_sale', { storeId });
+  await requireOn(tx, actor.orgId, storeId);
+  const phone = normalizePhone(input.phone);
+  if (!phone) throw refuse('loyalty: bad phone', S.PHONE_BAD);
+  if (!secretUsable(deps.secret)) throw refuse('loyalty: card codes not set up', S.CARD_CODE_OFF);
+  const rules = await readLoyaltyRules(tx, actor.orgId);
+  const member = await loyaltyRepo.findMemberByPhone(tx, actor.orgId, phone);
+  let parked = false;
+  if (member) {
+    const login = await loyaltyRepo.getLogin(tx, actor.orgId, member.id);
+    if (login || member.source !== 'v1_legacy_unclaimed') throw refuse('loyalty: phone already has a card', S.CARD_CODE_HAS_CARD);
+    parked = true;
+    if (!(await can(tx, actor, 'approve_pos_correction', { storeId }))) throw refuse('loyalty: old card needs a manager', S.CARD_CODE_OLD_CARD);
+  }
+  const code = deriveCardCode(deps.secret, actor.orgId, phone, rules.cardCodeMinutes, rules.cardCodeLength, (deps.now ?? Date.now)());
+  // The member's id when parked; with no member yet, the store the code was given at. Never the phone, never the code.
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'loyalty.card_code_issued',
+    storeId,
+    entityId: parked && member ? member.id : storeId,
+    before: null,
+    after: { parked },
+    source: 'pos',
+  });
+  return { code, minutes: rules.cardCodeMinutes, parked };
 }
 
 async function link(tx: Tx, orgId: string, o: { storeId: string; sessionId: string; memberId: string; linkedBy: 'diner' | 'cashier'; person: string | null; auditActor: string }): Promise<void> {

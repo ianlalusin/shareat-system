@@ -1,12 +1,12 @@
-export { LOYALTY_CODE_ALPHABET, LOYALTY_CODE_LENGTH, LOYALTY_CODE_SHAPE, newLoyaltyCode, cleanLoyaltyCode, codeHint, normalizePhone, maskPhone, earnPoints, pesosToCentavos, rewardDiscountCentavos, takeBackTarget } from './codes';
+export { deriveCardCode, cardCodeMatches, LOYALTY_CODE_ALPHABET, LOYALTY_CODE_LENGTH, LOYALTY_CODE_SHAPE, newLoyaltyCode, cleanLoyaltyCode, codeHint, normalizePhone, maskPhone, earnPoints, pesosToCentavos, rewardDiscountCentavos, takeBackTarget } from './codes';
 export { LOYALTY_SENTENCES } from './refusal';
 export { readLoyaltyRules, loyaltyOnAtStore } from './rules';
 export type { LoyaltyRules } from './rules';
-export type { SignInResult } from './members';
+export type { SignInResult, SignUpResult, CardCodeDeps } from './members';
 export { signUpMember, signInMember, signOutMember, changeMemberPassword, requireCurrentSession, requirePasswordSet, searchLoyaltyMembers, loadLoyaltyMember, resetMemberPassword, deleteLoyaltyMember, adjustPoints, loyaltyKeyHash } from './members';
 export type { WhoDiner, SignUpInput, SignedIn, MemberListItem, MemberDetail, AdjustPointsInput } from './members';
-export { lookupMembersForCashier, linkCardByCashier, linkCardByDiner, createRedemptionCode, cancelRedemptionCode, applyRedemptionCode } from './redeem';
-export type { MemberHit, CreatedCode, AppliedCode } from './redeem';
+export { lookupMembersForCashier, issueLoyaltyCardCode, linkCardByCashier, linkCardByDiner, createRedemptionCode, cancelRedemptionCode, applyRedemptionCode } from './redeem';
+export type { MemberHit, CreatedCode, AppliedCode, IssuedCardCode } from './redeem';
 export { loyaltyBillOf, removeLoyaltyReward, removeLoyaltyCard, loyaltyOfReceipt } from './bill';
 export type { LoyaltyBill, LoyaltyBillCard, LoyaltyBillReward, LoyaltyReceipt } from './bill';
 export { finalizeLoyaltyForSale, releaseLoyaltyForVoidedSession, reverseLoyaltyForRefund } from './settle';

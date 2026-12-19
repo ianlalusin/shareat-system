@@ -8,7 +8,7 @@ import { money, toCentavos } from '@shareat/core/money';
 import { type Actor } from '@shareat/auth';
 import { posV2Repo, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
-import { applyRedemptionCode, linkCardByCashier, lookupMembersForCashier, type MemberHit } from '../loyalty/redeem';
+import { applyRedemptionCode, issueLoyaltyCardCode, linkCardByCashier, lookupMembersForCashier, type IssuedCardCode, type MemberHit } from '../loyalty/redeem';
 import { loyaltyBillOf, removeLoyaltyCard, removeLoyaltyReward, type LoyaltyBill } from '../loyalty/bill';
 import { LOYALTY_SENTENCES as S } from '../loyalty/refusal';
 import { getSessionBill } from './sale';
@@ -28,6 +28,11 @@ export async function readLoyaltyBill(tx: Tx, actor: Actor, input: { storeId: st
 /** F16: a phone, a name of at least 2 letters, or the card's QR (the bare phone). Needs `record_sale` at the store; phones come back masked. */
 export function findLoyaltyMembers(tx: Tx, actor: Actor, input: { storeId: string; query: string }): Promise<MemberHit[]> {
   return lookupMembersForCashier(tx, actor, input);
+}
+
+/** T-758 (S-09): the card code for the phone number the cashier typed. `record_sale` at the store; a manager for an old card with points. The secret comes from the caller (the ERP action), never from the domain. */
+export function issueCardCodeAtTill(tx: Tx, actor: Actor, input: { storeId: string; phone: string }, deps: { secret: string | null; now?: () => number }): Promise<IssuedCardCode> {
+  return issueLoyaltyCardCode(tx, actor, input, deps);
 }
 
 export async function linkLoyaltyCard(tx: Tx, actor: Actor, input: { storeId: string; sessionId: string; memberId: string }, deps?: PosDeps): Promise<LoyaltyBill> {

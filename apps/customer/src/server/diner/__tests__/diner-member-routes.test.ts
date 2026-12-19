@@ -79,7 +79,7 @@ describe('T-734 S3 member routes', () => {
     const stale = await handleMemberSignUp(req('sign-up', { ...SIGN_UP, consentVersion: 'old' }));
     expect(stale.status).toBe(409);
     expect(d.signUpMember).not.toHaveBeenCalled();
-    d.signUpMember.mockResolvedValue({ memberId: MEMBER, claimed: false, epoch: EPOCH });
+    d.signUpMember.mockResolvedValue({ ok: true, memberId: MEMBER, claimed: false, epoch: EPOCH });
     const ok = await handleMemberSignUp(req('sign-up', SIGN_UP));
     expect(ok.status).toBe(200);
     expect(d.signUpMember.mock.calls[0]![2]).toMatchObject({ consentAccepted: true, consentVersion: LOYALTY_CONSENT.version });
@@ -90,10 +90,31 @@ describe('T-734 S3 member routes', () => {
   });
 
   it('sign-up is limited to 10 an hour per address, and another address is not affected [kills: no sign-up limit]', async () => {
-    d.signUpMember.mockResolvedValue({ memberId: MEMBER, claimed: false, epoch: EPOCH });
+    d.signUpMember.mockResolvedValue({ ok: true, memberId: MEMBER, claimed: false, epoch: EPOCH });
     for (let i = 0; i < 10; i++) expect((await handleMemberSignUp(req('sign-up', SIGN_UP, { ip: '198.51.100.9' }))).status).toBe(200);
     expect((await handleMemberSignUp(req('sign-up', SIGN_UP, { ip: '198.51.100.9' }))).status).toBe(429);
     expect((await handleMemberSignUp(req('sign-up', SIGN_UP, { ip: '198.51.100.10' }))).status).toBe(200);
+  });
+
+  it('T-758: the card code in the body reaches signUpMember with the join secret; a body without it gets the needed sentence [kills: a code dropped on the way; no secret passed]', async () => {
+    d.signUpMember.mockResolvedValue({ ok: true, memberId: MEMBER, claimed: false, epoch: EPOCH });
+    expect((await handleMemberSignUp(req('sign-up', { ...SIGN_UP, cardCode: 'abcd 2345' }))).status).toBe(200);
+    expect(d.signUpMember.mock.calls[0]![2]).toMatchObject({ cardCode: 'abcd 2345' });
+    expect(d.signUpMember.mock.calls[0]![3]).toEqual({ secret: SECRET });
+    d.signUpMember.mockReset();
+    d.signUpMember.mockRejectedValue(new RefusalError('loyalty: no card code', S.CARD_CODE_NEEDED));
+    const res = await handleMemberSignUp(req('sign-up', SIGN_UP)); // no cardCode in the body
+    expect(d.signUpMember.mock.calls[0]![2]).toMatchObject({ cardCode: '' });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ ok: false, error: S.CARD_CODE_NEEDED });
+  });
+
+  it('T-758: a wrong card code is a RETURNED answer and reaches the phone as the same plain refusal, with no cookie [kills: a thrown wrong-code (its try rolled back); a cookie on a refusal]', async () => {
+    d.signUpMember.mockResolvedValue({ ok: false, sentence: S.CARD_CODE_BAD });
+    const res = await handleMemberSignUp(req('sign-up', { ...SIGN_UP, cardCode: 'WRONG123' }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ ok: false, error: S.CARD_CODE_BAD });
+    expect(cookieOf(res, 'diner_member')).toBeNull();
   });
 
   it('a phone that already has a card is a plain 409 sentence [kills: a 500 or a leak]', async () => {

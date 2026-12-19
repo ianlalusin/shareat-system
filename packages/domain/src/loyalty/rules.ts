@@ -12,6 +12,8 @@ const KEYS: readonly BusinessRuleKey[] = [
   'loyalty.login_max_tries',
   'loyalty.login_window_minutes',
   'loyalty.login_pause_minutes',
+  'loyalty.card_code_minutes',
+  'loyalty.card_code_length',
 ];
 
 export interface LoyaltyRules {
@@ -22,6 +24,8 @@ export interface LoyaltyRules {
   readonly loginMaxTries: number;
   readonly loginWindowMinutes: number;
   readonly loginPauseMinutes: number;
+  readonly cardCodeMinutes: number;
+  readonly cardCodeLength: number;
 }
 
 export async function readLoyaltyRules(tx: Tx, orgId: string, onDate: string = toBusinessDate()): Promise<LoyaltyRules> {
@@ -34,6 +38,8 @@ export async function readLoyaltyRules(tx: Tx, orgId: string, onDate: string = t
     loginMaxTries: b.valueOn('loyalty.login_max_tries', onDate).count(),
     loginWindowMinutes: b.valueOn('loyalty.login_window_minutes', onDate).minutes(),
     loginPauseMinutes: b.valueOn('loyalty.login_pause_minutes', onDate).minutes(),
+    cardCodeMinutes: b.valueOn('loyalty.card_code_minutes', onDate).minutes(),
+    cardCodeLength: b.valueOn('loyalty.card_code_length', onDate).count(),
   };
 }
 

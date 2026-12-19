@@ -17,7 +17,8 @@ if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDb
 import { DINER_ROLE, RefusalError, withDinerMemberPrincipal, withDinerPrincipal, type Tx } from '@shareat/db';
 import { pgMessageOf } from '@shareat/db/pg-error';
 import { toBusinessDate } from '@shareat/core/datetime';
-import { applyRedemptionCode, cancelRedemptionCode, changeMemberPassword, createRedemptionCode, deleteLoyaltyMember, linkCardByDiner, loadMemberCard, openStand, resetMemberPassword, saveLoyaltyReward, setLoyaltyStoreSwitch, signInMember, signUpMember, adjustPoints, normalizePhone, LOYALTY_CONSENT, LOYALTY_SENTENCES as S } from '../../src';
+import { applyRedemptionCode, cancelRedemptionCode, changeMemberPassword, createRedemptionCode, deleteLoyaltyMember, linkCardByDiner, loadMemberCard, openStand, resetMemberPassword, saveLoyaltyReward, setLoyaltyStoreSwitch, signInMember, adjustPoints, normalizePhone, LOYALTY_CONSENT, LOYALTY_SENTENCES as S } from '../../src';
+import { signUpGood } from './_fixtures/t758-card-code';
 import { actorOf, asOrg, closeAll, sql, uuid, world } from './_fixtures/t531-day-close';
 
 afterAll(closeAll);
@@ -46,7 +47,7 @@ type L = Awaited<ReturnType<typeof loyal>>;
 async function signUp(l: L, name = 'Mia Member', points = 0) {
   const phone = newPhone();
   const { memberId } = await withDinerMemberPrincipal(l.f.orgId, { mode: 'auth' }, (tx) =>
-    signUpMember(tx, { orgId: l.f.orgId, ipHash: 'ip-test' }, { phone, name, password: 'correct horse', consentAccepted: true, consentVersion: LOYALTY_CONSENT.version }),
+    signUpGood(tx, { orgId: l.f.orgId, ipHash: 'ip-test' }, { phone, name, password: 'correct horse', consentAccepted: true, consentVersion: LOYALTY_CONSENT.version }),
   );
   if (points) await asOrg(l.f.orgId, (tx) => adjustPoints(tx, l.owner, { memberId, points, reason: 'test opening points' }));
   return { memberId, phone };
@@ -541,7 +542,7 @@ describe('T-734 S5c audit LOWs (migration 0342): the claim re-checks the phone i
     const l2 = await loyal();
     const held = await signUp(l1);
     const err = await withDinerMemberPrincipal(l2.f.orgId, { mode: 'auth' }, (tx) =>
-      signUpMember(tx, { orgId: l2.f.orgId, ipHash: 'ip-test' }, { phone: held.phone, name: 'Other Org', password: 'correct horse', consentAccepted: true, consentVersion: LOYALTY_CONSENT.version }),
+      signUpGood(tx, { orgId: l2.f.orgId, ipHash: 'ip-test' }, { phone: held.phone, name: 'Other Org', password: 'correct horse', consentAccepted: true, consentVersion: LOYALTY_CONSENT.version }),
     ).then(() => null, (e: unknown) => e);
     expect(err).toBeInstanceOf(RefusalError);
     expect((err as RefusalError).userMessage).toBe(S.PHONE_TAKEN);
