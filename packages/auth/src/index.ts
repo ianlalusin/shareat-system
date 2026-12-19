@@ -34,8 +34,8 @@ export { flushSecurityEvents, enqueueEventStoreMismatch, enqueueEventReplayConfl
 export { AuthenticationError, AuthorizationError } from './errors';
 export type { Actor, AuthorizeContext } from './authorize';
 
-export { assertMayGiveCapability, assignRole, assignRoleAsActor, elevateManager, grantCapabilityAsActor, holdsSuperAdminAuthority, isAdministrative, isStoreManagerOrAbove } from './roles';
-export type { AssignRoleInput, AssignRoleAsActorInput, AssignRoleResult } from './roles';
+export { assertMayGiveCapability, assignRole, assignRoleAsActor, setStoreScopeAsActor, elevateManager, grantCapabilityAsActor, holdsSuperAdminAuthority, isAdministrative, isStoreManagerOrAbove } from './roles';
+export type { AssignRoleInput, AssignRoleAsActorInput, AssignRoleResult, SetStoreScopeAsActorInput } from './roles';
 /** T-688 - block one permission for one person, and give it back. */
 export { assertMayChangeBlocksOn, blockCapabilityAsActor, bumpTabletsFor, unblockCapabilityAsActor, BLOCK_REASON_MIN_LENGTH } from './capability-blocks';
 export type { BlockCapabilityInput, UnblockCapabilityInput } from './capability-blocks';

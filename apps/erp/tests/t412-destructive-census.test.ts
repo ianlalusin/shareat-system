@@ -154,7 +154,7 @@ const rows: Row[] = [
   { file: 'app/settings/social/page.tsx', tier: 'C', label: 'Purge old messages', danger: false, visible: 'Purge old messages now', action: 'purgeMessagesAction', actionFile: 'app/settings/social/actions.ts', mutation: 'purgeOldMessages' }, // T-654 S1: deletes messages older than the retention rule; admin only (manage_social_channels)
   // ---- AUDIT ROUND H1 / H2 (orchestrator ruling): the two CONDITIONAL danger buttons `variant={x ? 'danger' : ...}` ----
   { file: 'app/admin/stores/[id]/page.tsx', tier: 'R', label: 'Close this store', danger: true, conditional: true, visibleRe: /Close this store|Deactivate/, action: 'deactivateStoreAction', actionFile: 'app/admin/stores/actions.ts', mutation: 'deactivateStore' },
-  { file: 'app/admin/users/[personId]/page.tsx', tier: 'R', label: 'In scope - remove', danger: true, conditional: true, visibleRe: /remove/i, action: 'setStoreScopeAction', actionFile: 'app/admin/users/actions.ts', mutation: 'revokeStoreScope' },
+  { file: 'app/admin/users/[personId]/page.tsx', tier: 'R', label: 'In scope - remove', danger: true, conditional: true, visibleRe: /remove/i, action: 'setStoreScopeAction', actionFile: 'app/admin/users/actions.ts', mutation: 'setStoreScopeAsActor' },
   // ---- Tier W (10): workflow steps on unposted documents, unguarded (Ian Q2, recommended) ----
   { file: 'app/attendance/lane/page.tsx', tier: 'W', label: 'Discard event', danger: true, action: 'discardEventAction', actionFile: 'app/attendance/lane/actions.ts' },
   { file: 'app/cash-requests/[id]/page.tsx', tier: 'W', label: 'Withdraw cash request', danger: true, action: 'cancelAction', actionFile: 'app/cash-requests/actions.ts' },
