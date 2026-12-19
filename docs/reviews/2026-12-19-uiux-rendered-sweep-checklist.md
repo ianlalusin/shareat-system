@@ -35,3 +35,18 @@ Screenshot name: `<width>-<slug>.png`.
 
 ## Report back
 Folder of screenshots plus one line per failed check: page, width, what is wrong.
+
+## Second pass — T-750 (tip after 305b6c02d)
+
+24 pages moved from raw tables to the shared Table. Check each at 375 and 1024 (1920 for three of them):
+/admin/prerequisite-refusals · /ap/invoices/[id] · /ap/suppliers/[id] · /ap/vat · /attendance/lane ·
+/cash-requests · /channel-settlements · /commissary/orders · /expenses · /expenses/[id] ·
+/inventory/cookbook/[id] · /inventory/production/[id] · /inventory/production/recipes/[id] ·
+/inventory/usage/[id] · /items/[id] · /liabilities · /owners/[id] · /payroll/thirteenth-month ·
+/sales-days · /sales-days/receipts · /sales-days/[id] · /till · /trade/orders · /wastage
+
+Look for: one border around each table (not two), square corners, header row style matches /ap,
+money columns right-aligned, no lost gap above the table, phone layout same kind as before
+(cards or side-scroll), dimmed and overdue rows on /cash-requests, /liabilities and
+/channel-settlements still tinted. On /channel-settlements open a confirm dialog with a reason
+field: no blank band at the page bottom (T-740).
