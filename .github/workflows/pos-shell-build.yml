@@ -19,6 +19,10 @@ on:
       - 'scripts/apk-signing-gate.mjs'
   workflow_dispatch:
 
+# S-01 (DEF-1039): least privilege for the token. The signing secrets are reachable on main only (see the steps below).
+permissions:
+  contents: read
+
 jobs:
   build:
     name: build ${{ matrix.target }}-shell
@@ -50,8 +54,11 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       # Secrets reach the script only through env:. Missing keystore = skip (green); half-set = fail.
+      # S-01: a pull-request run, or a dispatch from any other ref, never sees a secret. This step, Decode keystore and
+      # Assemble release APK are the only ones that reference secrets.ANDROID_*, and each carries the main-only guard.
       - name: Signing gate
         id: gate
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: node scripts/apk-signing-gate.mjs
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -79,13 +86,13 @@ jobs:
         run: ./gradlew assembleDebug -PappId=${{ matrix.app_id }} "-PappName=${{ matrix.app_name }}"
 
       - name: Decode keystore
-        if: steps.gate.outputs.signing == 'release'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.gate.outputs.signing == 'release'
         run: echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > apps/pos-shell/android/app/release.jks
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
 
       - name: Assemble release APK
-        if: steps.gate.outputs.signing == 'release'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.gate.outputs.signing == 'release'
         working-directory: apps/pos-shell/android
         run: ./gradlew assembleRelease -PversionCode=${{ github.run_number }} -PversionName=0.1.${{ github.run_number }} -PappId=${{ matrix.app_id }} "-PappName=${{ matrix.app_name }}"
         env:
