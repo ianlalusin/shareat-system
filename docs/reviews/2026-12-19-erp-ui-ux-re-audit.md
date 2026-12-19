@@ -1,0 +1,63 @@
+# ERP UI/UX re-audit — 19 Dec 2026
+
+Asked by Ian, 19 Dec: every screen right on widescreen, tablet and phone; consistent tables, buttons,
+pages and components per his recent rulings; three dashboard looks; better motion, loading and empty
+states; speed and easier navigation.
+
+Base: `origin/main` b119e07c4. Scope: `apps/erp` (199 pages). POS, clock and sign-in keep their own
+look (Ian, 15 Dec). The customer app and the website are not covered here.
+
+Method: a static sweep of every file under `apps/erp/src` (counts below are from that sweep, upper
+bounds where noted). **Not done yet: the rendered sweep** (every route at 1920 / 1024 / 375 wide,
+checking sideways scroll, wrapped buttons, tap targets). It needs port 9008 and a throwaway test
+database; see slice S7.
+
+Rulings applied: compact UI (1 Dec), max 3 quick actions per phone row (3 Dec), busiest card first
+(5 Dec), one Edit per record (5 Dec), no arrows on buttons (6 Dec), tables not cards (11 Dec), square
+table corners (15 Dec), buttons 1-2 words (16 Dec), design-checklist A and B (16 Dec).
+
+## Findings, ranked
+
+| # | Finding | Evidence | Slice |
+|---|---|---|---|
+| 1 | **One loading outline for 199 pages, and it is the wrong shape.** 236 files are `force-dynamic`, so every click waits on the server; the only outline shows three cards, while most pages are a table. Feels slow and jumps on arrival. | `app/loading.tsx` is the only one | S1 |
+| 2 | **No way to find a page except reading the menu.** 85 links in 9 groups; no search, no keyboard shortcut, no recent pages. | `components/nav.tsx`, `SidebarNav.tsx` | S2 |
+| 3 | **Dashboard has one look.** | `app/page.tsx`, `dashboard/tiles.tsx` | S3 |
+| 4 | **Motion is patchy.** Status icons and toasts animate; page arrival, dialogs, button presses and row hovers do not. | `globals.css` 287-339 | S4 |
+| 5 | **134 of 164 list pages never use the shared empty state.** They show a bare sentence or an empty table. | sweep check 11 | S5 |
+| 6 | **50 files draw their own `<table>` (65 tables)** instead of the shared Table, so they miss square corners, the phone card view and the accessible name. Worst: `sales-days/[id]`, `commissary/catalogue`, `ap/vat`, `wastage`, `trade/returns`. (`admin/access-defaults/grid.tsx` is T-695's, left alone.) | sweep check 1 | S6 |
+| 7 | **Rounded corners inside the ERP workspace: about 550 uses outside POS/clock.** The 15 Dec flat rule is enforced by CSS for shared parts, but hand-written `rounded-*` boxes still differ page to page. Worst: `sales-days/[id]` 13, `opening-balances/balance-sheet` 12, `items/[id]` 11, `cash-requests/[id]` 10. | sweep check 5 | S6 |
+| 8 | **Arrow glyphs still in page text: 20 lines** (e.g. `commissary/orders/page.tsx:132`, `items/[id]/page.tsx:346`, `till/page.tsx:245`). The guard test covers buttons; these are headers and hints. Each needs a look: a "From → to" column header may stay, a link label may not. | sweep check 10 | S6 |
+| 9 | **Hand-written `<button>` in 189 files (up to 902).** Many are legitimate (forms using the shared class); the count is the upper bound. Sample the top 10 files before any sweep. | sweep check 2 | S6 |
+| 10 | **Long button labels: ratchet at 116 across 70 files** when it started (16 Dec). | `tests/button-labels-short.test.ts` | S6 |
+| 11 | **11 pages skip the shared `Page` wrapper** (`menu/catalogue`, `menu/hours`, `menu/prices`, `kitchen`, `customers/price-lists` and `[id]`, `admin/pos-tablets`, `settings/pos-tablet`; sign-in, setup, clock are exempt). Some wrap inside a child; check each. | sweep check 4 | S6 |
+| 12 | Unknown until rendered: sideways scroll, wrapped buttons, tap targets under 44px at the three widths. | not measured | S7 |
+
+Clean already: no `100vh` (uses `dvh`), no text under 12px by bracket class, raw colours only on print
+sheets and QR codes, focus rings paired wherever `outline-none` is used.
+
+## Speed
+
+Real numbers come from T-703 (measure) and T-704 (fix the top five), which BOSS owns. This audit adds
+only the two cheap wins already agreed there: loading outlines (S1) and instant feedback. No query or
+caching change is made without the T-703 list.
+
+## Slices
+
+| Slice | What | Size |
+|---|---|---|
+| S1 | Loading outlines shaped like the page they replace (list, record, form, dashboard) | small, shared |
+| S2 | "Find a page" box in the sidebar, Ctrl+K, recent pages | small, shared |
+| S3 | Dashboard: Classic / Compact / Board toggle over the same tiles | medium |
+| S4 | Motion: page arrival, dialogs, press, hover; all off under reduced motion | small, shared |
+| S5 | Empty states: shared empty row for tables, then a sweep in batches | large, mechanical |
+| S6 | Stragglers: own tables, corners, arrows, long labels, missing Page wrapper | large, mechanical, batches |
+| S7 | Rendered sweep at three widths, fix the outliers | needs port 9008 |
+
+Spec: `docs/tasks/uiux-dec19-shell-polish.md` (S1-S4). S5-S7 get their own specs after S1-S4 land.
+
+## Skill check
+
+Impeccable installed locally is the v4 line (its `craft` command is already the deprecated alias).
+Upstream lists skill v4.2.3 and CLI v4.0.5. Updating is Ian's step (the install command is blocked for
+agents).
