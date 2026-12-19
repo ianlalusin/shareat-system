@@ -1,6 +1,6 @@
 # T-760 — the audit's low findings: fix the cheap ones, write down the rest (S-14 to S-22, without S-18)
 
-**Status:** spec. **Branch:** `fix/t760-audit-lows`. **Register:** DEF-1052 (S-14), 1053 (S-15), 1054 (S-16), 1055 (S-17),
+**Status:** spec, AUDIT-approved 20 Dec with one change (folded in). **Branch:** `fix/t760-audit-lows`. **Register:** DEF-1052 (S-14), 1053 (S-15), 1054 (S-16), 1055 (S-17),
 1057 (S-19), 1058 (S-20), 1059 (S-21), 1060 (S-22). S-18 (DEF-1056) is in T-754 slice 2. Source: AUDIT security audit 19 Dec 2026.
 
 Three slices. **A** is code with no outside step. **B** changes the build files and needs GitHub's own run as proof. **C** is what
@@ -67,8 +67,11 @@ the social webhook tests; `firebase/` rules tests if the emulator runs on the bu
    `DEPLOY_HOST`. GitHub creates the environment empty and the job keeps reading today's repository-level secrets, so nothing
    breaks; it lets Ian lock the secrets to `main` (Slice C), the same fix as T-753. Update `tests/unit/deploy-secrets-list.test.ts`.
 4. **Pinned server key for the deploy.** `deploy.yml:133` trusts whatever answers (`ssh-keyscan`). Change: when the secret
-   `DEPLOY_KNOWN_HOSTS` is set, write it to `known_hosts` and skip the scan; when it is empty, scan as today and print a
-   `::warning::`. (`// shortcut: falls back to ssh-keyscan until Ian adds DEPLOY_KNOWN_HOSTS; then delete the fallback.`)
+   `DEPLOY_KNOWN_HOSTS` is SET, write it to `known_hosts` and use it only: no scan, strict host-key checking, and the job fails if
+   the server's key does not match (AUDIT, 20 Dec). The scan with a `::warning::` runs ONLY while the secret is absent.
+   (`// shortcut: falls back to ssh-keyscan until Ian adds DEPLOY_KNOWN_HOSTS; then delete the fallback.`) The guard test pins
+   "set means no keyscan"; the register row notes that the fallback is removed once the secret exists.
+   The repository is public, so items 1 and 2 are worth more than their LOW label: they stay in this task.
 
 ## Slice C — Ian's steps (BOSS walks him through; none blocks A or B)
 - After B is merged: Settings, Environments, `production`: limit to `main`, add `DEPLOY_SSH_KEY`, `DEPLOY_HOST` and
@@ -90,7 +93,11 @@ the social webhook tests; `firebase/` rules tests if the emulator runs on the bu
   out and un-pair every tablet (the 400-day cookie is the only thing that carries a pairing). It needs a read-both, write-new
   change and a tablet test. Do it after Lipa's switch (1 Feb 2027), as its own task.
 - **S-21e.** The `drizzle-orm` advisory is not reachable from this code (AUDIT). Upgrade with the next dependency pass.
-- **S-21 backups.** Backups are not encrypted before they leave the server. For Ian with the hosting set-up, not this task.
+- **S-21 backups.** Backups are not encrypted before they leave the server. Accepted ONLY if the place they are kept is private:
+  the builder reads `docs/ops` and the backup script and states in the register row where backups go and who can read that place
+  (if the repo cannot say, write "not determined" and it becomes a question for Ian).
+- **S-17, optional split (AUDIT):** the customer app's lobby and diner cookies could move to `__Host-` earlier at a quiet hour
+  (it signs out only waiting guests and diners). Not in this task.
 
 ## For Ian to confirm
 Signing out on one phone signs a member out on all their phones. 30 member searches a minute per cashier. The `__Host-` cookie
