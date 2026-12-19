@@ -1,6 +1,6 @@
 # T-752 — company manuals as a private source for Ask ERP
 
-**Status:** spec. **Branch:** `feat/t752-ask-erp-manuals`. **Owner approval (relayed by AI BRAIN 20 Dec, to confirm with Ian in
+**Status:** spec, AUDIT-approved 20 Dec with three test conditions (folded in). **Branch:** `feat/t752-ask-erp-manuals`. **Owner approval (relayed by AI BRAIN 20 Dec, to confirm with Ian in
 his own words before the build is merged):** three manuals become a source for Ask ERP: Store Manager Guide v2, Manager Training
 Trainer Notes v2, Franchise Roles and Responsibilities v3. About 68,000 characters together; AI BRAIN's scan found no names,
 phone numbers, e-mail addresses or pay amounts in them.
@@ -38,14 +38,20 @@ exists in git.
    (`knowledge.ts:106-109`, third argument, unused today): the `searchKnowledge` tool (`tools.ts:176-187`) loads the allowed
    documents, cuts each into chunks (split on headings and blank lines, 1,200 characters at most, title = document title plus
    heading; a small pure function in `packages/domain/src/ask-erp/`, with a unit test) and passes them in. Draft and retired rows
-   are never read. One extra statement per `searchKnowledge` call; no cache
+   are never read. The audiences are computed on EVERY question from the capabilities the asker holds at that moment, never
+   kept in the session, so a block or a role change takes effect on the next question. Chunks reach the model ONLY as a tool
+   result, never in the system text. One extra statement per `searchKnowledge` call; no cache
    (`// shortcut: reads and chunks the approved documents on every search; cache per org when there are more than a few dozen`).
 4. **The screen: Settings > AI hub > "Knowledge"** (`apps/erp/src/app/settings/ai-hub`), gated on `manage_ai_hub` like the rest of
    the hub. A table (not cards): title, audience, status, characters, approved by and when. One "Add" form: title, audience,
    body (a large text box; paste). Save makes a **draft**. A draft has one Edit (all-or-nothing save) and "Approve". An approved
    row has "Replace" (opens the form filled in; saving makes a new draft with `replaces_id`; approving it retires the old row in
    the same transaction) and "Retire" (`ConfirmDestructive`, reason required). Compact, button faces one or two words, no arrows.
-   Field rules in `packages/domain/src/field-rules/`. The body is never put in a URL or a flash message.
+   Field rules in `packages/domain/src/field-rules/`. The body is never put in a URL or a flash message. One line above the text
+   box: "Do not paste personal data (names with pay, ID numbers, phone numbers)."
+   Written down (AUDIT): `manager` documents follow `view_financial_reports`, so a bookkeeper granted that capability reads them
+   and a manager blocked from it does not; a dedicated capability is the upgrade if Ian wants those to differ. The texts are in
+   the database backups like every other row (see T-760 on where backups are kept).
 5. **Domain actions** (`packages/domain/src/ai/knowledge.ts` beside the hub): `saveKnowledgeDraft`, `approveKnowledge`,
    `retireKnowledge`, `listKnowledge` (titles and facts, plus the body for one row when opened), each `authorize(manage_ai_hub)`
    first (the `t640-callai-callers` census and `domain-actions-have-callers` lists are updated). The person who wrote a draft MAY
@@ -89,6 +95,13 @@ exists in git.
 - The chunker: headings become titles; no chunk over 1,200 characters; nothing is dropped.
 - The `searchKnowledge` tool result for a manager includes a made-up manual sentence and its source title.
 - The body appears in no log line and no redirect URL.
+- AUDIT's three conditions: (1) the audience and status filters are proven at the REPO level and at the TOOL level, each with
+  its own fail-before (drop the audience clause; drop the status clause); (2) assert on the request built for the provider that
+  no document text is in the system text and that it appears only inside a tool result; (3) no cross-asker reuse: state in the
+  report whether Ask ERP caches answers or keeps any server-side conversation state (discovery says the history lives only in
+  the asker's browser); if any exists, its key includes the asker, with a test that an owner's answer is never served to a staff
+  asker. Also prove that `ai_calls` and every request log hold no tool-result text (a marker string from a document body is in
+  no row and no log line after a question).
 
 ## Gates
 ⚠ This task has a migration with CHECKs and a trigger: the FULL suite on a fresh gate database is the gate (CI on its own PR, an
