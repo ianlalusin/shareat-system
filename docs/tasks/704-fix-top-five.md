@@ -6,7 +6,8 @@
 Server-action lines record 0 statements (S0 below), so action causes are read from code.
 **Memory (`webapps\memsample-2026-12-19.log`, 2,015 samples, 12 to 19 Dec):** used 591 to 863 MB (median 656), lowest available 1,104 MB,
 load never above 1.07. Memory is not what makes pages slow, so no memory fix comes before the speed fixes. Two things to settle:
-used + available is a constant 1,967 MB, which reads as a 2 GB machine while every document says 4 GB (one `free -m` settles it);
+**the server has 2 GB of memory, 2 processors and no swap** (`free -m; nproc`, run by Ian 20 Dec: total 1967, swap 0, nproc 2),
+not the 4 GB every document says (CLAUDE.md, the bible, DEF-238 text: corrected at wrap-up, DEF-1066);
 and `erp_rss_mb` sits at 62 to 67 MB all week, too small and too flat for the app's Node process, so the sampler is probably
 measuring a wrapper process (DEF-1064).
 
