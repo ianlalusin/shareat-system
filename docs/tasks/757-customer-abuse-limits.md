@@ -1,6 +1,6 @@
 # T-757 — Customer app abuse limits (audit S-06, S-07, S-08, S-12, S-13; DEF-1044, 1045, 1046, 1050, 1051)
 
-**Status:** specced 20 Dec 2026 (BOSS). AUDIT reviews the design before the build. **Model:** Sonnet builder. **Migration:** none.
+**Status:** specced 20 Dec 2026 (BOSS); design approved by AUDIT the same day, its two amendments (A, B) are folded in. **Model:** Sonnet builder. **Migration:** none.
 **Rule kept:** a whole restaurant shares one Wi-Fi address, so no limit may let one phone lock its neighbours out.
 
 ## Facts (origin/main 2261c20a3)
@@ -19,7 +19,9 @@
 
 ## Rulings (BOSS, security default; Ian or AUDIT may amend)
 1. **S-06: a good QR link is never refused for other people's wrong tries.** In `join()`, a QR join whose token verified skips
-   `wrongTries().blocked(...)`. A forged QR link is still counted and still refused. For a typed code the address block stays (40 in 10
+   `wrongTries().blocked(...)`: BOTH the address block and the per-code block (someone hammering one table's code must not lock that
+   table's real QR joins). The "token verified" decision is made in the handler BEFORE line 68, with the same verify function the domain
+   uses (`verifyJoinToken`), never a looser parse (AUDIT amendment B). A forged QR link is still counted and still refused. For a typed code the address block stays (40 in 10
    minutes), but its sentence becomes the existing pause sentence, which tells the diner what to do: "Joining by code is paused for a few
    minutes. Scan the QR on your table slip, or ask a server." The per-code block keeps "Too many tries…".
 2. **S-07: a brake before the lock, and IPv6 counted by network.**
@@ -35,11 +37,17 @@
    address-bucket limiter: `LOBBY_DEVICE_ADDRESS_LIMIT = 1200` per 60 s. Sizing: 60 waiting phones (the default lobby cap) polling every
    10 s (`LOBBY_POLL_MS`) on two routes is 720 a minute. Cookies are NOT signed: the server hands a fresh cookie to anyone who asks, so a
    signature would not stop rotation. `// shortcut: address cap, not device proof; upgrade if a lobby is run above 100 phones on one address`.
+   **And a miss counter (AUDIT amendment A):** a second per-address limiter counts only the answers that mean "this cookie owns no live
+   entry" (the 401/404 from `ownerKey` or the domain): `LOBBY_DEVICE_MISS_LIMIT = 60` per 60 s. Once reached, that address's `ownerKey`
+   routes answer 429 for the rest of the window. An honest phone polls its own entry and almost never misses, so a crowded Wi-Fi is not
+   locked out, and rotation drops to one try a second.
 4. **S-12: accepted as LOW, no change to seats.** The server cannot tell two phones from one phone that forgets its cookie, and any
    address cap would lock out real tablemates on store Wi-Fi. It needs the table's code, is bounded by billed heads, the refusal already
    says "This table is full. Ask your server.", and staff have the remedy: re-issue the Table code on the till, or Clear on the ERP Table
    codes page (`endCodeAndSignOut`, `packages/domain/src/diner/issue.ts:114`), which signs every phone out. Feedback stays one per seat.
-   Build nothing; the register row records the acceptance and the remedy.
+   Build nothing; the register row records the acceptance, the remedy, and this consequence in plain words: one person holding the table's
+   code can leave up to billed-heads feedback entries, so "one feedback per device per visit" (Ian, 15 Dec) is one per SEAT in practice.
+   BOSS tells Ian; it matters if feedback ever feeds staff scores or pay.
 5. **S-13: per-phone limits on the table routes.** The fixed-window limiter already used by `handleMenuHash`
    (`server/diner/menu-handlers.ts:78-87`), keyed the same way (keyed hash of the verified participant), same 429 and `DINER_TOO_MANY`:
    bill request + cancel together 6 a minute; bill read 30; service send (call staff, griller) 10; service list 30. Constants beside
@@ -53,11 +61,13 @@
 
 ## Tests (each rule: the refusal test, and a fail-before by mutation)
 - S-06 (`diner-join-routes.test.ts`): 40 wrong typed codes from one address, then (i) a typed join from that address is refused with the
-  pause sentence, (ii) a QR join with a good token from that address SUCCEEDS, (iii) a forged QR link is refused.
+  pause sentence, (ii) a QR join with a good token from that address SUCCEEDS, (iii) a forged QR link is refused, (iv) 30 wrong tries on
+  ONE code from several addresses, then a good QR link for that same table still joins.
 - S-07 (`lobby-routes.test.ts`, `t741-s2-lobby-limits.test.ts`): the 31st check-in attempt in a minute from one address is refused and the
   domain `checkIn` is not called (spy); two IPv6 addresses in one /64 share the hour count; two in different /64s do not.
 - S-08 (`lobby-rate-limit.test.ts`, `lobby-routes.test.ts`): 1201 `/me` calls in a minute from one address, each with a new cookie value:
-  the last is refused; a phone at another address is not.
+  the last is refused; a phone at another address is not. Miss counter: 61 calls in a minute with cookies that own no entry: the 61st is
+  429; a phone polling its own live entry 61 times from that address BEFORE the misses is never counted as a miss.
 - S-13 (`diner-bill-request-routes.test.ts` and beside it): the 7th request/cancel in a minute from one phone is refused, nothing is
   written (no service row, no audit row); another phone at the same table is not refused; same shape for the three other limits.
 - The ERP hint: the existing LobbySection test (or one line added) pins the sentence.
