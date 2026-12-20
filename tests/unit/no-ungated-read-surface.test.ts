@@ -44,6 +44,8 @@ const SESSION_MARKERS = [
   'reportScope(',
   // T-603: `storePageScope` calls `requirePageAccess` (session + route gate) first, then limits the store list.
   'storePageScope(',
+  // T-764: `storeListScope` calls `routeStores` -> `requirePageAccess` first, then applies the top bar's store choice.
+  'storeListScope(',
 ];
 
 /** Strips comments before matching.
