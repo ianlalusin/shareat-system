@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
  * CONTRACT (apps/customer/src/server/lobby/rate-limit.ts):
  *   createFixedWindowLimiter({ limit, windowMs, maxKeys, now }) -> { hit(key: string): boolean /* true = allowed *\/; size(): number }
  *   LOBBY_READ_LIMIT (60), LOBBY_READ_WINDOW_MS (60_000)
- *   lobbyReadAllowed(req: Request): boolean   // keyed by a keyed hash of x-real-ip; no x-real-ip = not limited (Caddy always sets it; the store route must work without one)
+ *   lobbyReadAllowed(req: Request): boolean   // keyed by a keyed hash of x-real-ip; no x-real-ip = ONE shared bucket, never unlimited (T-760 d)
  *   resetLobbyReadLimiterForTests(): void
  *
  * RED TODAY, for one reason: rate-limit.ts does not exist.
@@ -17,7 +17,7 @@ import { describe, expect, it, vi } from 'vitest';
  */
 vi.mock('server-only', () => ({}));
 
-import { addressBucket, createFixedWindowLimiter, LOBBY_READ_LIMIT, LOBBY_READ_WINDOW_MS, lobbyReadAllowed, resetLobbyReadLimiterForTests } from '@/server/lobby/rate-limit';
+import { addressBucket, createFixedWindowLimiter, LOBBY_READ_LIMIT, LOBBY_READ_WINDOW_MS, lobbyCheckInAttemptAllowed, lobbyDeviceAddressAllowed, lobbyReadAllowed, resetLobbyReadLimiterForTests } from '@/server/lobby/rate-limit';
 
 describe('createFixedWindowLimiter', () => {
   it('L1 allows exactly `limit` hits per key in a window and refuses the next [kills: off by one either way; allow-all]', () => {
@@ -88,9 +88,14 @@ describe('lobbyReadAllowed', () => {
     expect(lobbyReadAllowed(forged(61))).toBe(false);
   });
 
-  it('L8 a request with no x-real-ip is not limited (the store route works without a proxy) [kills: one shared bucket for every no-ip request]', () => {
+  it('L8 no x-real-ip: one shared bucket, never unlimited [kills: no limit when the address is missing]', () => {
     resetLobbyReadLimiterForTests();
-    for (let i = 0; i < 100; i++) expect(lobbyReadAllowed(req())).toBe(true);
+    for (let i = 1; i <= 60; i++) expect(lobbyReadAllowed(req()), `hit ${i}`).toBe(true);
+    expect(lobbyReadAllowed(req())).toBe(false);
+    // the shared bucket is its own: a request that does carry an address still has its own allowance
+    expect(lobbyReadAllowed(req('203.0.113.77'))).toBe(true);
+    // an over-long header value is no address either
+    expect(lobbyReadAllowed(req('1'.repeat(65)))).toBe(false);
   });
 
   it('L9 resetLobbyReadLimiterForTests starts a fresh count [kills: a reset that does nothing]', () => {
@@ -137,5 +142,19 @@ describe('IPv6 is limited per /64, IPv4 per address', () => {
     expect(addressBucket('fe80::1%eth0')).toBe('v6:fe80:0:0:0');
     expect(addressBucket('203.0.113.7')).toBe('v4:203.0.113.7');
     expect(addressBucket('not an address:')).toBe('raw:not an address:');
+  });
+});
+
+describe('T-757 the check-in brake and the device address cap', () => {
+  it('L14 30 check-in attempts then refused, per /64; no address = not limited; the two caps and the reads never share counts [kills: wrong limit, per-address IPv6, shared table]', () => {
+    resetLobbyReadLimiterForTests();
+    for (let i = 0; i < 30; i++) expect(lobbyCheckInAttemptAllowed(`2001:db8:1:2:${i.toString(16)}::1`), `attempt ${i + 1}`).toBe(true);
+    expect(lobbyCheckInAttemptAllowed('2001:db8:1:2:ffff::9')).toBe(false);
+    expect(lobbyCheckInAttemptAllowed('2001:db8:1:3::1')).toBe(true);
+    expect(lobbyCheckInAttemptAllowed(null)).toBe(true);
+    expect(lobbyDeviceAddressAllowed('2001:db8:1:2::1'), 'a different table from the check-in brake').toBe(true);
+    for (let i = 0; i < 1200; i++) lobbyDeviceAddressAllowed('203.0.113.9');
+    expect(lobbyDeviceAddressAllowed('203.0.113.9')).toBe(false);
+    expect(lobbyDeviceAddressAllowed('203.0.113.10')).toBe(true);
   });
 });

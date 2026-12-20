@@ -19,7 +19,7 @@ import { SETTINGS_LOBBY_RULES } from '@shareat/domain/field-rules';
 import { newCookieValue, readCookie, setCookieHeader } from './cookie';
 import { BodyTooLarge, fail, json, MAX_BODY_BYTES, readJsonObject, SENTENCES } from './http';
 import { logFault, logMissingIp, logReply } from './log';
-import { lobbyDeviceAllowed, lobbyReadAllowed } from './rate-limit';
+import { addressBucket, lobbyCheckInAttemptAllowed, lobbyDeviceAddressAllowed, lobbyDeviceAllowed, lobbyReadAllowed } from './rate-limit';
 import { COOKIE_NEEDED_SENTENCE, COOKIE_NEEDED_STATUS, LOBBY_COOKIE_NEEDED, refusalReply } from './refusals';
 import { clientIp, hmacHex, isUuid, readConfig, type LobbyConfig } from './secrets';
 
@@ -77,6 +77,8 @@ export async function handleCheckIn(req: Request): Promise<Response> {
       logMissingIp('check-in');
       return notConfigured();
     }
+    // T-757 (S-07): the brake before the lock. Every attempt counts per address bucket, before the cookie branch and before any database call.
+    if (!lobbyCheckInAttemptAllowed(ip)) return fail(429, SENTENCES.counter);
     const body = await readJsonObject(req);
     if (!body || !isUuid(body.clientRequestId)) return fail(400, SENTENCES.badInput);
 
@@ -87,7 +89,7 @@ export async function handleCheckIn(req: Request): Promise<Response> {
     // hands out a fresh cookie and the client retries the same request once. Nothing is written here.
     const cookie = readCookie(req);
     if (!cookie) {
-      // T-741 S2: this branch is unauthenticated and not rate-limited, so it stays database-free. The cookie lives for the CEILING of a store's wait limit;
+      // T-741 S2: this branch is unauthenticated (limited per address by the attempt brake above, never by the database), so it stays database-free. The cookie lives for the CEILING of a store's wait limit;
       // the server expires entries by the store's own entry_ttl_hours, so a longer cookie only ever finds nothing.
       return json(
         COOKIE_NEEDED_STATUS,
@@ -103,7 +105,7 @@ export async function handleCheckIn(req: Request): Promise<Response> {
         orgId: cfg.orgId,
         storeId,
         deviceHash: hmacHex(cfg.secret, cookie),
-        ipHash: hmacHex(cfg.secret, ip),
+        ipHash: hmacHex(cfg.secret, addressBucket(ip)), // T-757: an IPv6 address counts by its /64, like the limiters
         displayName: body.displayName as string,
         partySize: body.partySize as number,
         note: body.note as string | null | undefined,
@@ -131,6 +133,8 @@ async function ownerKey(cfg: LobbyConfig, req: Request, storeCode: string | null
   const cookie = readCookie(req);
   if (!cookie) return { stop: fail(401, SENTENCES.notFound) };
   if (!storeCode) return { stop: fail(404, SENTENCES.notFound) };
+  // T-757 (S-08): a new cookie value is a new device bucket, so the address caps the total first (no address = not limited, as for the reads).
+  if (!lobbyDeviceAddressAllowed(clientIp(req))) return { stop: fail(429, SENTENCES.counter) };
   const deviceHash = hmacHex(cfg.secret, cookie);
   if (!lobbyDeviceAllowed(deviceHash)) return { stop: fail(429, SENTENCES.counter) };
   return { deviceHash };

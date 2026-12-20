@@ -20,8 +20,8 @@
  * A record with no rate in force, a unit that is not kg or g, or a slicer with no job that day is SKIPPED with a sentence (the preview shows it as a
  * warning) and stays unpaid and unfrozen, so it is paid by a later run once it is fixed.
  */
-import { authorize, can, type Actor } from '@shareat/auth';
-import { auditLogRepo, productionRepo, type Tx } from '@shareat/db';
+import { AuthorizationError, authorize, can, type Actor } from '@shareat/auth';
+import { auditLogRepo, productionRepo, storesRepo, type Tx } from '@shareat/db';
 import { ZERO, add, compare, type Money } from '@shareat/core/money';
 import { parseMoneyInput } from '../shared/money-input';
 import { humanDate } from '../shared/refusal-leaf';
@@ -187,10 +187,10 @@ export async function updateSliceDraft(
 }
 
 // -------------------------------------------------------------------------------------------------
-// The per-kg rate, set on screen. Same gate as a pay rate (`set_pay_rate`: admin, never a manager).
+// The per-kg rate, set on screen. The rate is ONE setting every store's slicer pay reads, so setting it takes `set_pay_rate` at EVERY store of the org
+// (T-754 S3): role scope, store grants and per-store blocks all count, through the one real gate.
 // -------------------------------------------------------------------------------------------------
 export interface SetSlicerRateInput {
-  readonly storeId: string;
   /** Null = the org default for every slice item. */
   readonly itemId: string | null;
   readonly ratePerKg: string;
@@ -198,8 +198,34 @@ export interface SetSlicerRateInput {
   readonly note?: string | null;
 }
 
+const SLICER_RATE_WHOLE_ORG = 'The slicer rate applies to every store, so only someone who sets pay for the whole organisation can change it.';
+
+/** Throws a refusal unless `actor` holds `set_pay_rate` at every store of their org (and the org has a store). */
+export async function assertCanSetSlicerRate(tx: Tx, actor: Actor): Promise<void> {
+  const stores = await storesRepo.listForOrg(tx, actor.orgId);
+  if (stores.length === 0) throw refuse('setSlicerPayRate: the org has no stores', SLICER_RATE_WHOLE_ORG);
+  for (const store of stores) {
+    try {
+      await authorize(tx, actor, 'set_pay_rate', { storeId: store.id });
+    } catch (err) {
+      if (err instanceof AuthorizationError) throw refuse(`setSlicerPayRate: set_pay_rate is not held at store ${store.id}`, SLICER_RATE_WHOLE_ORG);
+      throw err;
+    }
+  }
+}
+
+/** The page's display twin of `assertCanSetSlicerRate`: the same question, answered with `can()`, so nobody sees a form they cannot save. */
+export async function canSetSlicerRate(tx: Tx, actor: Actor): Promise<boolean> {
+  const stores = await storesRepo.listForOrg(tx, actor.orgId);
+  if (stores.length === 0) return false;
+  for (const store of stores) {
+    if (!(await can(tx, actor, 'set_pay_rate', { storeId: store.id }))) return false;
+  }
+  return true;
+}
+
 export async function setSlicerPayRate(tx: Tx, actor: Actor, input: SetSlicerRateInput): Promise<{ ok: true; id: string } | { ok: false; reason: string }> {
-  await authorize(tx, actor, 'set_pay_rate', { storeId: input.storeId });
+  await assertCanSetSlicerRate(tx, actor);
   const rate = parseMoneyInput(input.ratePerKg, 'setSlicerPayRate: the rate', 'The rate per kg');
   if (compare(rate, ZERO) <= 0) return refusal('The rate per kg has to be more than zero.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveFrom)) return refusal('Say the date the rate starts.');

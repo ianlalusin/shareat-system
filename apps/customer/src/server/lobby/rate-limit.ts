@@ -1,6 +1,6 @@
 import 'server-only';
 import { createHmac, randomBytes } from 'node:crypto';
-import { LOBBY_READ_LIMIT, LOBBY_READ_WINDOW_MS } from '@shareat/core/lobby-limits';
+import { LOBBY_CHECKIN_ATTEMPT_LIMIT, LOBBY_CHECKIN_ATTEMPT_WINDOW_MS, LOBBY_DEVICE_ADDRESS_LIMIT, LOBBY_DEVICE_ADDRESS_WINDOW_MS, LOBBY_READ_LIMIT, LOBBY_READ_WINDOW_MS } from '@shareat/core/lobby-limits';
 
 /**
  * T-455 S9a item 3 - a small in-process limiter for the PUBLIC lobby reads (docs/tasks/455-customer-lobby.md "S9 rulings"). Stock Caddy has no `limit_req`, and
@@ -13,8 +13,8 @@ import { LOBBY_READ_LIMIT, LOBBY_READ_WINDOW_MS } from '@shareat/core/lobby-limi
  * counts, never grow memory.
  *
  * The key is a keyed hash of the bucket derived from `x-real-ip` (the header OUR Caddy overwrites; `x-forwarded-for` is chosen by the diner and is never read), keyed by a random
- * per-process value, so the table never holds an address and nothing about it survives the process. A request with no `x-real-ip` is not limited: the store read
- * works without a proxy (S4 contract), and in production Caddy always sets the header.
+ * per-process value, so the table never holds an address and nothing about it survives the process. A request with no usable `x-real-ip` (missing, empty or over 64 characters) shares ONE bucket and is never unlimited (T-760 d); the proxy must send the header
+ * (`docs/ops/provision.sh`), otherwise every diner would share that one allowance.
  */
 
 export interface FixedWindowLimiter {
@@ -71,11 +71,11 @@ export function addressBucket(address: string): string {
   return `v6:${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':')}`;
 }
 
-/** True when this request may proceed. Reads only `x-real-ip`; none = not limited. */
+/** True when this request may proceed. Reads only `x-real-ip`; none = ONE shared bucket, never unlimited. */
 export function lobbyReadAllowed(req: Request): boolean {
   const ip = (req.headers.get('x-real-ip') ?? '').trim();
-  if (ip.length === 0 || ip.length > 64) return true;
-  return limiter.hit(createHmac('sha256', processKey).update(addressBucket(ip)).digest('hex'));
+  const bucket = ip.length === 0 || ip.length > 64 ? 'noaddr:shared' : addressBucket(ip);
+  return limiter.hit(createHmac('sha256', processKey).update(bucket).digest('hex'));
 }
 
 /**
@@ -88,9 +88,34 @@ export function lobbyDeviceAllowed(deviceHash: string): boolean {
   return deviceLimiter.hit(`dev:${deviceHash}`);
 }
 
+/**
+ * T-757 (S-07): the brake in front of check-in, keyed on the address bucket. Counts every attempt, before the cookie branch and before any database call. No address = not limited
+ * (production Caddy always sets one). A SEPARATE table from the reads and the device limiter.
+ */
+let checkInLimiter = createFixedWindowLimiter({ limit: LOBBY_CHECKIN_ATTEMPT_LIMIT, windowMs: LOBBY_CHECKIN_ATTEMPT_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
+const bucketKey = (address: string): string => createHmac('sha256', processKey).update(addressBucket(address)).digest('hex');
+
+export function lobbyCheckInAttemptAllowed(address: string | null): boolean {
+  if (!address) return true;
+  return checkInLimiter.hit(`checkin:${bucketKey(address)}`);
+}
+
+/**
+ * T-757 (S-08): the cap on the cookie-owned routes per address bucket. // shortcut: address cap, not device proof; upgrade if a lobby is run above 100 phones on one address
+ * The cookie is not signed (the server hands a fresh one to anyone who asks), so the per-device limit alone is dodged by sending a new cookie value each time.
+ */
+let deviceAddressLimiter = createFixedWindowLimiter({ limit: LOBBY_DEVICE_ADDRESS_LIMIT, windowMs: LOBBY_DEVICE_ADDRESS_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
+
+export function lobbyDeviceAddressAllowed(address: string | null): boolean {
+  if (!address) return true;
+  return deviceAddressLimiter.hit(`devaddr:${bucketKey(address)}`);
+}
+
 /** Tests only: a fresh table and a fresh key, for both limiters. */
 export function resetLobbyReadLimiterForTests(): void {
   processKey = randomBytes(32);
   limiter = createFixedWindowLimiter({ limit: LOBBY_READ_LIMIT, windowMs: LOBBY_READ_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
   deviceLimiter = createFixedWindowLimiter({ limit: LOBBY_READ_LIMIT, windowMs: LOBBY_READ_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
+  checkInLimiter = createFixedWindowLimiter({ limit: LOBBY_CHECKIN_ATTEMPT_LIMIT, windowMs: LOBBY_CHECKIN_ATTEMPT_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
+  deviceAddressLimiter = createFixedWindowLimiter({ limit: LOBBY_DEVICE_ADDRESS_LIMIT, windowMs: LOBBY_DEVICE_ADDRESS_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
 }

@@ -42,6 +42,7 @@ if (!isTestDatabaseUrl(url)) {
 import { accessRepo, transaction, systemTransaction, APP_ROLE, type Tx } from '@shareat/db';
 import {
   authorize,
+  can,
   assignRole,
   elevateManager,
   grantCapabilityAsActor,
@@ -1381,4 +1382,58 @@ describe('I7 (⛔, S2b) — a REAL positions-lookup SQL error is contained by it
     `;
     expect(rows).toHaveLength(1);
   });
+});
+
+// ---------------------------------------------------------------------------------------
+// DEF-1074 — the account-status check (decision-core.ts, `accountStatus !== 'active'`) has its own test.
+// ---------------------------------------------------------------------------------------
+
+describe('an account that is not active holds nothing', () => {
+  const STORE_CAP: Capability = 'void_expense'; // store-scoped, held by a plain manager role
+  const ORG_CAP: Capability = 'manage_price_lists'; // org-scoped, held by an admin role
+
+  async function holder(org: string, store: string, role: Role, status: string): Promise<Actor> {
+    const [row] = await sql<{ id: string }[]>`
+      insert into persons (org_id, display_name, account_status)
+      values (${org}, ${`${role} ${status}`}, ${status}) returning id
+    `;
+    const id = row!.id;
+    await insertRoleRaw(id, org, role);
+    await insertStoreScopeRaw(id, store);
+    return { personId: id, orgId: org };
+  }
+
+  it('sanity: the two capabilities are held by the roles used, and have the scopes the test relies on', () => {
+    expect(CAPABILITY_MATRIX[STORE_CAP].manager).toBe(true);
+    expect(CAPABILITY_SCOPE[STORE_CAP]).toBe('store');
+    expect(CAPABILITY_MATRIX[ORG_CAP].admin).toBe(true);
+    expect(CAPABILITY_SCOPE[ORG_CAP]).toBe('org');
+  });
+
+  it('the active twin (same role, same store) is allowed by can() and authorize()', async () => {
+    const org = await insertOrg('inactive-twin');
+    const store = await insertStore(org, 'inactive-twin');
+    const manager = await holder(org, store, 'manager', 'active');
+    const admin = await holder(org, store, 'admin', 'active');
+    expect(await asPerson(org, (tx) => can(tx, manager, STORE_CAP, { storeId: store }))).toBe(true);
+    await expect(asPerson(org, (tx) => authorize(tx, manager, STORE_CAP, { storeId: store }))).resolves.toBeUndefined();
+    expect(await asPerson(org, (tx) => can(tx, admin, ORG_CAP, {}))).toBe(true);
+    await expect(asPerson(org, (tx) => authorize(tx, admin, ORG_CAP, {}))).resolves.toBeUndefined();
+  });
+
+  for (const status of ['pending', 'suspended', 'ended'] as const) {
+    it(`${status}: a store manager and an org admin are refused by authorize() and can() is false`, async () => {
+      const org = await insertOrg(`inactive-${status}`);
+      const store = await insertStore(org, `inactive-${status}`);
+      const manager = await holder(org, store, 'manager', status);
+      const admin = await holder(org, store, 'admin', status);
+
+      expect(await asPerson(org, (tx) => can(tx, manager, STORE_CAP, { storeId: store }))).toBe(false);
+      await expect(asPerson(org, (tx) => authorize(tx, manager, STORE_CAP, { storeId: store }))).rejects.toThrow(
+        AuthorizationError,
+      );
+      expect(await asPerson(org, (tx) => can(tx, admin, ORG_CAP, {}))).toBe(false);
+      await expect(asPerson(org, (tx) => authorize(tx, admin, ORG_CAP, {}))).rejects.toThrow(AuthorizationError);
+    });
+  }
 });

@@ -1210,6 +1210,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'Which browser is an org’s own paired POS tablet at its own store; one franchisee must not see or revoke another’s tablets.',
   },
+  tablet_link_requests: {
+    scope: 'org_column',
+    reason: 'T-766 S1: a one-time request to link a tablet at an org own store, and the manager decision on it; one franchisee must not see or approve another tablet link. The claim and the poll run on the auth door (the org is not known yet) by keyed hash.',
+  },
   lobby_stores: {
     scope: 'org_column',
     reason: 'Which of an org’s own stores run the customer lobby and their switches; one franchisee must not see or flip another’s lobby (T-455).',

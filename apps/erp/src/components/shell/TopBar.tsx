@@ -30,12 +30,12 @@ import { AppSwitch } from './AppSwitch';
 import { FreezeHeaderToggle } from './FreezeHeaderToggle';
 import { HeaderStorePicker } from './HeaderStorePicker';
 
-export function TopBar({ signedInAs, showAppSwitch = false, freezeHeader = 'on', stores = [], storeId = '' }: { signedInAs: string | null; showAppSwitch?: boolean; freezeHeader?: 'on' | 'off'; stores?: { id: string; name: string }[]; storeId?: string }) {
+export function TopBar({ signedInAs, showAppSwitch = false, freezeHeader = 'on', stores = [], storeId = '', initialAll = false, chosen = true, orgWide = false }: { signedInAs: string | null; showAppSwitch?: boolean; freezeHeader?: 'on' | 'off'; stores?: { id: string; name: string }[]; storeId?: string; initialAll?: boolean; chosen?: boolean; orgWide?: boolean }) {
   return (
     <>
     {/* Ian 3 Dec 2026: the POS/ERP switch lives in the top bar, not the sidebar. Desktop: a slim right-aligned bar, only when the person can use the POS. */}
     <div className="sticky top-0 z-30 hidden items-center justify-end gap-4 border-b border-neutral-200 bg-surface px-4 py-2 dark:border-neutral-800 md:flex">
-      {stores.length > 1 ? <HeaderStorePicker stores={stores} initialId={storeId} /> : null}
+      {stores.length > 1 ? <HeaderStorePicker stores={stores} initialId={storeId} initialAll={initialAll} chosen={chosen} orgWide={orgWide} /> : null}
       <FreezeHeaderToggle initial={freezeHeader} />
       {showAppSwitch ? <AppSwitch current="erp" /> : null}
     </div>
@@ -60,7 +60,7 @@ export function TopBar({ signedInAs, showAppSwitch = false, freezeHeader = 'on',
     {/* §6b: the same picker on the phone, in its own row under the header (44px select), same cookie. */}
     {stores.length > 1 ? (
       <div className="border-b border-neutral-200 bg-surface px-2 py-2 dark:border-neutral-800 md:hidden">
-        <HeaderStorePicker stores={stores} initialId={storeId} />
+        <HeaderStorePicker stores={stores} initialId={storeId} initialAll={initialAll} chosen={chosen} orgWide={orgWide} />
       </div>
     ) : null}
     </>

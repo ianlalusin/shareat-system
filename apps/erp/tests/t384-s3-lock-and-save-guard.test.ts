@@ -50,8 +50,7 @@ const EXEMPT: Record<string, string> = {
   'settings/tablets/StoreCard.tsx': 'T-667 S5: one tablet name saved in its own window; not an edit-in-place record',
   'admin/pos-tablets/TablesSection.tsx': 'T-655: one table name saved per row, one at a time; not an edit-in-place record',
   // T-634: the T-627 ChargesSection entry is gone: the store section is now on/off switches (no record-bound form), and the org list uses EditableRecord.
-  // T-635 (BOSS approved 25 Nov 2026, same precedent as TillsSection): the Set a rate window. The only hidden id is the store; the date default is the period start the picker is on, not a stored record. Rates are append-only, so there is nothing to edit in place.
-  'inventory/production/slicer-pay/page.tsx': 'T-635: a rate window that adds an append-only row; the date default is the picked period, not a record',
+  // T-754: the slicer-pay "Set a rate" window left this list: it no longer carries a record id (the rate is org-wide), so the form is not record-bound.
   // T-635 (BOSS approved 25 Nov 2026): the slicer pick and paid ticks on a DRAFT slice record, saved on their own with one click. A draft is still being composed, so the lock-then-Edit shape would add a tap to a two-control save.
   'inventory/production/[id]/page.tsx': 'T-635: the draft slicer and paid-line ticks, saved separately on an unposted draft; not an edit-in-place stored record',
   // T-193 S5: an add form (hidden request id and hidden month/agency inputs), not a record-bound edit-in-place form.
@@ -73,6 +72,8 @@ const EXEMPT: Record<string, string> = {
 // `<button>` labels written in app/ - they are the `label=` prop of <ConfirmDestructive>, whose own submit button is the one
 // control (apps/erp/tests/t412-destructive-census.test.ts is the guard for those). Their entries left this list with them.
 const COMMANDS: Record<string, string> = {
+  'Invite': 'T-759 (DEF-1065, bible row 572): an administrator makes an email login for a person and gets a set-password link to hand over (manage_users, rank rule; audited credential.linked + credential.invite_link_made). Not data entry.',
+  'New link': 'T-759 (DEF-1065): a fresh set-password link for an invited login that has never been used (refused once the person has signed in; audited credential.invite_link_made). Not data entry.',
   'Reverse': 'T-705 (NEEDS BOSS APPROVAL): reverses that record with the exact opposite entry (reason required; refused while the loan stores day is booked on it; audited settlement_loan.dock_statement_reversed)',
   'Book charge': 'T-511 S7b (BOSS approved): books one platform charge that belongs to no sales day (money out for good); audited; the uploader rule is applied in the domain',
   'Book day': 'T-698 (Ian, 10 Dec 2026; BOSS rulings R1-R8): the modal of the Admin bypass on a channel-settlement day books it before the earlier days are decided; admin only (override_period_lock), only for a day that balances to exactly 0.00, with a written reason; audited settlement_day.booked_out_of_order',

@@ -99,7 +99,7 @@ clearing (or already having empty) everything that references them.
 
 ## Existing precedent for the fix, found by grepping sibling configs
 
-`firebase/vitest.config.ts` and `spike/firestore-two-lane/vitest.config.ts` **already carry both**
+`firebase/vitest.config.ts` and `spike/firestore-two-lane/vitest.config.ts (removed in T-763; last present at commit 9e7c17cc6)` **already carry both**
 `fileParallelism: false` **and** `hookTimeout: 30_000`. The root `vitest.config.mts`'s `integration`
 project (which is what every file in this defect actually runs under — confirmed by its `include`
 glob covering `packages/**/tests/integration/**`) has `fileParallelism: false` and

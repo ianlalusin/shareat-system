@@ -190,6 +190,9 @@ const EXEMPT: Record<string, string> = {
   writeChannels:
     'INTERNAL — `createSalesDay` calls it (`sales-days/create.ts:206`) to write the per-channel ' +
     'rows a sales day owns. Exported for its types, not as an entry point.',
+  visibleStoreIds:
+    'INTERNAL — `listReviewDays`, `listActiveReviewDays`, `listBookedReviewDays` and `listPeriodCharges` (all in `settlement-intake/review.ts`) call it (T-704 S1) to find the stores the person may review, with one permissions read. ' +
+    'Exported only so apps/erp/tests/integration/t704-s1-callers.test.ts can compare it with the per-store loop it replaced; no screen calls it.',
   authorizeOtherStores:
     'INTERNAL — `voidCollection` (`ar/index.ts`), `reverseLoanEntry` (`loans/index.ts`) and `runVoidExpense` ' +
     '(`expenses/void.ts`) call it (T-369 S9 addendum A1, DEF-573) so undoing a cross-store posting needs ' +
@@ -300,6 +303,9 @@ const EXEMPT: Record<string, string> = {
     '`setEmploymentPositions` (packages/domain/src/people/index.ts) call it at the five moments a ' +
     'human is present; `tests/unit/position-defaults-callers.test.ts` is the closed-importer guard ' +
     'that keeps it that way (T-289 §C11). Permanent — do not delete this row when T-290 lands.',
+  assertNotOutranked:
+    'INTERNAL — T-754: the rank rule, moved unchanged out of changeStatus into `people/rank.ts`. `changeStatus` (`people/account-status.ts`, behind activateAccount, suspendAccount and reinstateAccount), ' +
+    '`createEmployment` and `renamePerson` (`people/index.ts`) call it in their own transaction after their own authorize(); it is not a screen action and is not in the domain barrel (only its display twin `canActOnRank` is).',
   // `setPositionDefault` and `retireStorePosition` carried UNWIRED rows here between T-289 and
   // T-290; T-290 (`apps/erp/src/app/admin/access-defaults/actions.ts`) is their caller, and this
   // guard's third `it` is what forced the rows out the moment that became true.

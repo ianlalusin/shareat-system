@@ -1,6 +1,5 @@
 import Link from 'next/link';
-import { requirePageAccess } from '../../lib/page-access';
-import { listStoreIds } from '@/lib/store-scope';
+import { storeListScope } from '@/lib/store-scope';
 import {
   acknowledgeFindingAction,
   bookMissedMonthAction,
@@ -25,7 +24,6 @@ import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { classifyHoles, missedMonths, type ClassifiedHolePiece, type MissedMonthRow } from '@shareat/domain';
 import { heldCapabilities } from '@shareat/auth';
 // T-345 Amendment R3.4 — the Manila month, not UTC.
-import { listStores } from '../expenses/lib';
 import { currentPeriod } from '../fixed-assets/lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
@@ -54,12 +52,13 @@ export default async function FindingsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/findings');
-  if (refusal) return refusal;
+  // T-764: the top bar's choice (one store, or "All stores") decides whose findings show. The route gate and the viewer's stores are inside `storeListScope`.
+  const scope = await storeListScope('/findings', firstParam(sp.store));
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeId: storeParam, storeIds, stores } = scope;
 
   const periods = selectablePeriods();
   const period = sp.period && periods.includes(sp.period) ? sp.period : lastCompletedPeriod();
-  const storeIds = await listStoreIds(actor, '/findings');
   const { feed, readiness } = await findingsFor(actor.orgId, period, storeIds);
 
   // T-344 / DEF-422 §3.6 — independent of the 12-month period selector above, so a hole older
@@ -83,9 +82,7 @@ export default async function FindingsPage({
   // transaction, and it swallows its own failure: the log is accountability, the page is the work.
   await noteFindingView(actor.orgId, actor.personId);
 
-  const storeParam = firstParam(sp.store);
-  // The banner names the store, but only one this viewer may see (a store outside their scope stays "one store").
-  const storeName = storeParam && (!storeIds || storeIds.includes(storeParam)) ? (await listStores(actor.orgId)).find((s) => s.id === storeParam)?.name : undefined;
+  const storeName = stores.find((s) => s.id === storeParam)?.name;
   const rows = filterFindings(feed.findings, { store: storeParam, only: sp.only }).sort(bySeverityThenStatus);
   const filtered = sp.only === 'saleStock' || Boolean(storeParam);
   const hard = rows.filter((f) => f.severity === 'hard');

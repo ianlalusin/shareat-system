@@ -54,6 +54,8 @@ vi.mock('@shareat/auth', async (importOriginal) => {
     },
     // T-402 S2: render probes use the non-logging can() - same held set, boolean answer.
     can: async (_tx: unknown, _actor: unknown, capability: string, _ctx: unknown) => currentHeld.has(capability),
+    // T-704 S1: the page asks `storesWhereAllowed` (one read) where it asked `can` per store; same held set, same answer.
+    storesWhereAllowed: async (_tx: unknown, _actor: unknown, capability: string, storeIds: string[]) => new Set(currentHeld.has(capability) ? storeIds : []),
   };
 });
 

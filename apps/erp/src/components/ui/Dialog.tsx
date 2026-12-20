@@ -21,7 +21,7 @@ export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'receipt' | 'sheet';
 /* `sheet` (T-672 S3): a small bottom sheet sized to its content (max 60vh), never the full-height phone panel. */
 
 /* Ian, 17 Dec 2026: ONE side padding for the header, body and footer (--erp-dialog-pad in globals.css: 24px, 16px under 640px), so the title, fields and buttons share a left edge. Only the vertical room is set here. */
-const HEADER_PAD = 'pt-5 pb-4'; // spacing-ok: Ian 15 Dec 2026, header room above and below the title
+const HEADER_PAD = 'px-[var(--erp-dialog-pad)] pt-5 pb-4'; // spacing-ok: Ian 15 Dec 2026, header room above and below the title
 const BODY_PAD = 'py-5'; // spacing-ok: same as the header, so the text lines up
 
 export interface DialogProps {

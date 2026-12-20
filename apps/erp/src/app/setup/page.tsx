@@ -4,6 +4,7 @@ import { createFirstRunAction } from './actions';
 import { setupView, systemIsAlreadySetUp } from './lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Field, FlashBanner, Input } from '@/components/ui';
+import { withFlash } from '@/lib/flash';
 import { CheckedForm } from '@/components/forms';
 import { SETUP_FIRST_RUN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 
@@ -14,11 +15,7 @@ interface SearchParams {
   error?: string;
 }
 
-/** ⚠️ Ratified wording — §2.4 and §2.5. Kept identical to `actions.ts`' copy on purpose: the page
- *  and the action refuse independently, and a person who hits both must not see two sentences for
- *  one situation. */
-const WINDOW_CLOSED = 'Your setup window has closed. Sign in again to continue.';
-const ALREADY_SET_UP = 'This system is already set up.';
+// The two refusal sentences live in ./copy (shared with the action and the sign-in page); the page sends `?why=` (a closed word), not text.
 
 const LABEL = 'text-xs font-medium text-neutral-500 dark:text-neutral-400';
 
@@ -52,15 +49,16 @@ const LABEL = 'text-xs font-medium text-neutral-500 dark:text-neutral-400';
  * recoverable from `/staff`; a leaked one is not.
  */
 export default async function SetupPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const sp = await searchParams;
+  // T-760 S-16: only the signed flash cookie can paint a banner here.
+  const sp = await withFlash(searchParams);
 
   if (await currentSession()) redirect('/');
 
   const identity = await readSetupIdentity();
-  if (!identity) redirect(`/sign-in?error=${encodeURIComponent(WINDOW_CLOSED)}`);
+  if (!identity) redirect('/sign-in?why=setup-closed');
 
   if (await systemIsAlreadySetUp()) {
-    redirect(`/sign-in?error=${encodeURIComponent(ALREADY_SET_UP)}`);
+    redirect('/sign-in?why=setup-done');
   }
 
   const view = setupView(identity);

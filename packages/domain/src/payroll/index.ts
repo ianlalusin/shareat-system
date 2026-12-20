@@ -10,7 +10,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { ZERO, add, compare, decimal, divideMoney, formatMoney, money, subtract, type Money, type Quantity } from '@shareat/core/money';
-import { attendanceConfigRepo, moneyAccountsRepo, payrollRepo, statutoryPaymentsRepo, statutoryRepo, storesRepo, type Tx } from '@shareat/db';
+import { attendanceConfigRepo, employmentRepo, moneyAccountsRepo, payrollRepo, statutoryPaymentsRepo, statutoryRepo, storesRepo, type Tx } from '@shareat/db';
 import { authorize, can, type Actor } from '@shareat/auth';
 import { parseMoneyInput } from '../shared/money-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
@@ -107,6 +107,11 @@ export async function setPayRate(
 ): Promise<{ id: string }> {
   const run = async (trx: Tx) => {
     await authorize(trx, actor, 'set_pay_rate', { storeId: input.storeId });
+    // T-754 (S-03): the grant above is for THIS store, so the employment must belong to it.
+    const employment = await employmentRepo.getEmployment(trx, input.employmentId);
+    if (!employment || employment.orgId !== actor.orgId || employment.storeId !== input.storeId) {
+      throw refuse('setPayRate: that employment does not exist at this store.', 'That employment does not exist at this store.');
+    }
     // T-440 S9 (ii): the screen's own rules, only once the gate has passed.
     assertFieldRules(PAYROLL_PAY_RATE_RULES, { amount: input.amount, effectiveFrom: input.effectiveFrom });
     const amount = parseMoneyInput(input.amount, 'setPayRate: the amount', 'The pay rate');

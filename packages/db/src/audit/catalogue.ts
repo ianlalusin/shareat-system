@@ -143,6 +143,16 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos_tablet.paired', 'security', 'high', 'store', 'pos_tablet_pairings', 'T-464'),
   def('pos_tablet.unpaired', 'security', 'high', 'store', 'pos_tablet_pairings', 'T-464'),
   def('pos_tablet.renamed', 'settings', 'normal', 'store', 'pos_tablet_pairings', 'T-667'),
+  // T-766 S1: linking a tablet by QR (dotted: new). The approval itself is recorded as pos_tablet.paired (via: qr, request id). No secret, digest or match code is ever in a payload.
+  def('tablet_link.requested', 'security', 'normal', 'store', 'tablet_link_requests', 'T-766'),
+  def('tablet_link.declined', 'security', 'normal', 'store', 'tablet_link_requests', 'T-766'),
+  def('tablet_link.contested', 'security', 'high', 'store', 'tablet_link_requests', 'T-766', { actor: 'system' }),
+  def('pos_tablet.pos_set', 'settings', 'normal', 'store', 'pos_tablet_pairings', 'T-766'),
+  // T-766 S2: the Clock switch of a tablet (dotted: new). Never a token or a uid in a payload. `revoked` is written by a person (Remove) or by the daily job when a tablet died (actor either).
+  def('clock_terminal.switched_on', 'security', 'high', 'store', 'clock_terminals', 'T-766'),
+  def('clock_terminal.switched_off', 'security', 'high', 'store', 'clock_terminals', 'T-766'),
+  def('clock_terminal.renamed', 'settings', 'normal', 'store', 'clock_terminals', 'T-766'),
+  def('clock_terminal.revoked', 'security', 'high', 'store', 'clock_terminals', 'T-766', { actor: 'either' }),
   // T-511 S2b: an admin names a sales channel's delivery platform and statement store code, and records a loan's expected daily repayment (dotted: new).
   def('sales_channel.platform_code_edited', 'settings', 'high', 'store', 'sales_channels', 'T-511'),
   def('loan.repayment_amount_edited', 'money', 'high', 'store', 'loans', 'T-511'),
@@ -383,6 +393,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos_events.carry_over_refused', 'order', 'high', 'store', 'pos_tablet_pairings', 'T-563', { actor: 'system' }),
   // T-563 (audit P-004): a tablet that was replaced or paired back sent sales made under its earlier pairing of the SAME store (entity = that earlier pairing). Server-written, once per batch that stored anything.
   def('pos_events.carried_over', 'order', 'high', 'store', 'pos_tablet_pairings', 'T-563', { actor: 'system' }),
+  // T-755 S2 (audit S-04): a batch held events the tablet said were made under an OFFLINE sign-in (entity = the pairing the events were made on). One row per batch and person; server-written; those events never self-approve a line action.
+  def('pos_events.offline_actor', 'order', 'high', 'store', 'pos_tablet_pairings', 'T-755', { actor: 'system' }),
   // T-546: a manager or admin added a till, chose its tablet, or set its receipt printer (entity = the pos_terminals row). Written from the ERP screen only.
   def('pos.terminal_created', 'settings', 'normal', 'store', 'pos_terminals', 'T-546'),
   def('pos.terminal_linked', 'settings', 'normal', 'store', 'pos_terminals', 'T-546'),
@@ -547,6 +559,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('session.ended_all', 'security', 'high', 'org', 'sessions', 'T-402', { actor: 'either' }),
   def('credential.linked', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   def('credential.unlinked', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
+  // T-759 (DEF-1065): one row for EVERY set-password link an administrator makes, first or new. Never the email, the uid or the link.
+  def('credential.invite_link_made', 'security', 'high', 'org', 'persons', 'T-759', ADMIN),
   def('credential.pin_set', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   // T-619 / DEF-920: a raised role retires the person's PIN; the system writes it when the role was assigned with no actor.
   def('credential.pin_reset_on_promotion', 'security', 'high', 'org', 'persons', 'T-619', { ...ADMIN, actor: 'either' }),
@@ -569,6 +583,9 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('face.override_approved', 'security', 'normal', 'store', 'attendance_punch_faces', 'T-659'),
   def('attendance.clock_mode_changed', 'settings', 'high', 'store', 'store_attendance_config', 'T-659'),
   def('role.assigned', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
+  // T-754 (S-02): a store added to or removed from one person's scope. entity_id = the person; store_id = the store; before/after = inScope.
+  def('store_scope.granted', 'security', 'high', 'store', 'persons', 'T-754', ADMIN),
+  def('store_scope.removed', 'security', 'high', 'store', 'persons', 'T-754', ADMIN),
   def('capability.granted', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   // T-688: one permission taken away from ONE person (at one store, or org-wide), and given back. entity_id = the person; after = capability + store + reason.
   def('capability.blocked', 'security', 'high', 'org', 'persons', 'T-688', ADMIN),

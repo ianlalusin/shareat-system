@@ -13,6 +13,7 @@
  * browser chose.
  */
 import { redirect } from 'next/navigation';
+import { redirectWithFlash } from '@/lib/flash';
 import {
   signInWithPin,
   signOut,
@@ -20,6 +21,7 @@ import {
   signInOnPairedTablet,
   AuthenticationError,
 } from '@shareat/auth';
+import { raiseItemOnTillCeiling } from '@shareat/domain';
 import {
   setSessionCookie,
   clearSessionCookie,
@@ -96,7 +98,8 @@ export async function signInWithTerminalPinAction(formData: FormData): Promise<v
     // infrastructure failure on the path every store terminal uses was simultaneously leaked to
     // the browser and absent from the server log.
     const message = preSessionMessage(err, SIGN_IN_POLICY);
-    redirect(`/sign-in?next=${encodeURIComponent(next)}&error=${encodeURIComponent(message)}`);
+    // T-760 S-16: the reason travels in the signed flash cookie, never as text in the address.
+    return await redirectWithFlash('/sign-in', { next }, { error: message });
   }
   redirect(redirectTo);
 }
@@ -119,13 +122,17 @@ export async function signInWithTabletPinAction(formData: FormData): Promise<voi
   let redirectTo: string;
   try {
     const cookieToken = await readPosTabletToken();
-    const result = await signInOnPairedTablet(null, { cookieToken, staffCode, pin });
+    // T-761 (C2): when the ID's daily ceiling is the reason, the manager's item is raised (once per ID per day) before the sentence is shown.
+    const result = await raiseItemOnTillCeiling(() => signInOnPairedTablet(null, { cookieToken, staffCode, pin }));
     await setSessionCookie(result.token, result.expiresAt);
     if (cookieToken) await Promise.all([setPosTabletCookie(cookieToken), setPosPromoteCookie()]); // keep the cookie fresh; T-526: the promote flag
     redirectTo = await landingForToken(result.token, str(formData, 'next'), { tabletStoreId: result.pairing.storeId }); // T-526 R2: only this action passes the store
   } catch (err) {
     const message = preSessionMessage(err, SIGN_IN_POLICY);
-    redirect(`/sign-in?next=${encodeURIComponent(next)}&error=${encodeURIComponent(message)}`);
+    // T-761 (C3): after a wrong try the form waits a few seconds; the server's own number rides along as a nav value (digits only) so the form can count down.
+    const wait = err instanceof AuthenticationError && err.waitSeconds !== undefined ? { wait: String(err.waitSeconds) } : {};
+    // T-760 S-16: the reason travels in the signed flash cookie, never as text in the address.
+    return await redirectWithFlash('/sign-in', { next, ...wait }, { error: message });
   }
   redirect(redirectTo);
 }
@@ -174,7 +181,8 @@ export async function signInWithEmailAction(formData: FormData): Promise<void> {
     }
   } catch (err) {
     const message = preSessionMessage(err, SIGN_IN_POLICY);
-    redirect(`/sign-in?next=${encodeURIComponent(next)}&error=${encodeURIComponent(message)}`);
+    // T-760 S-16: the reason travels in the signed flash cookie, never as text in the address.
+    return await redirectWithFlash('/sign-in', { next }, { error: message });
   }
   redirect(redirectTo);
 }

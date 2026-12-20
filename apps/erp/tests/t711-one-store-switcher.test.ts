@@ -48,10 +48,8 @@ const ALLOW_SELECT: Record<string, string> = {
   'app/dev/form-grid/page.tsx': 'the dev form-grid demo, not a product screen',
   'app/documents/new/page.tsx': 'the store a new document is filed under',
   'app/documents/page.tsx': 'filter with an All stores choice',
-  'app/expenses/page.tsx': 'filter with an All stores choice',
   'app/fixed-assets/page.tsx': 'filter with an All stores choice',
   'app/inventory/deliveries/inbound/[shipmentId]/page.tsx': 'the store that receives this shipment',
-  'app/money-accounts/page.tsx': 'filter with an All stores choice',
   'app/payroll/statutory-payments/page.tsx': 'filter with an All stores choice',
   'app/reports/dual-run/page.tsx': 'report filter with an All stores choice',
   'app/reports/expense-items/page.tsx': 'report filter with an All stores choice',
@@ -59,7 +57,6 @@ const ALLOW_SELECT: Record<string, string> = {
   'app/reports/pos-reconciliation/page.tsx': 'report filter with an All stores choice',
   'app/reports/sales-rollup/page.tsx': 'report filter with an All stores choice',
   'app/sales-days/page.tsx': 'filter with an All stores choice',
-  'app/settings/customer-app/feedback/page.tsx': 'report filter with an All my stores choice (T-731)',
   'app/staff/hire/page.tsx': 'the store a new hire is employed at',
   'app/statutory-discounts/page.tsx': 'filter with an All stores choice',
   'components/dashboard/RangeForm.tsx': 'dashboard range with an All stores choice',
@@ -93,6 +90,6 @@ describe('T-711 - the top bar is the only viewing-store switcher', () => {
   it('the top bar still draws the one switcher, and the helpers pages read it through exist', () => {
     const shell = readFileSync(join(ROOT, 'components', 'shell', 'TopBar.tsx'), 'utf8');
     expect(shell).toContain('<HeaderStorePicker');
-    expect(readFileSync(join(ROOT, 'lib', 'viewing-store.ts'), 'utf8')).toContain('ACTIVE_STORE_COOKIE');
+    expect(readFileSync(join(ROOT, 'lib', 'viewing-store.ts'), 'utf8')).toContain('rememberedStoreChoice'); // T-764: the cookie is owned by lib/active-store.ts and read through it
   });
 });

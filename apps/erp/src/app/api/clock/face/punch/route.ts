@@ -16,5 +16,5 @@ export async function POST(request: Request): Promise<Response> {
   const result = await recordOnlineFacePunch({ terminalId: call.terminal.deviceId, storeId: call.terminal.storeId, body: call.body });
   if (result.ok) return reply(200, { ok: true, recorded: true, verdict: result.verdict });
   const status = result.kind === 'wrong_passcode' ? 401 : result.kind === 'paused' ? 429 : result.kind === 'terminal' ? 403 : 422;
-  return reply(status, { ok: false, kind: result.kind, message: result.message });
+  return reply(status, { ok: false, kind: result.kind, message: result.message, ...(result.triesLeft !== undefined ? { triesLeft: result.triesLeft } : {}), ...(result.waitSeconds !== undefined ? { waitSeconds: result.waitSeconds } : {}) });
 }

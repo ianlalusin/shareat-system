@@ -20,3 +20,6 @@ export function deadTabletSentence(dead: PosTabletDeadReason, label: string): st
 export function supersededSentence(byTablet: string | null | undefined): string {
   return byTablet ? `Signed in on ${byTablet} instead.` : 'Signed in on another tablet instead.';
 }
+
+/** T-766 S1 - the waiting tablet's one sentence when its request was declined, cancelled, contested or timed out. */
+export const TABLET_LINK_NOT_APPROVED_SENTENCE = 'This tablet was not approved. Ask the manager for a new code.';

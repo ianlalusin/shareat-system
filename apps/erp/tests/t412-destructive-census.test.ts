@@ -118,7 +118,7 @@ const rows: Row[] = [
   { file: 'app/menu/CategoriesTab.tsx', tier: 'R', label: 'Retire category', danger: true, visible: 'Retire category', action: 'retireCategoryAction', actionFile: 'app/menu/actions.ts', mutation: 'retireMenuCategory' },
   { file: 'app/money-accounts/page.tsx', tier: 'R', label: 'Retire money account', danger: true, visible: 'Retire money account', action: 'retireMoneyAccountAction', actionFile: 'app/money-accounts/actions.ts', mutation: 'retireMoneyAccount' },
   { file: 'app/settings/pos-link/page.tsx', tier: 'R', label: 'Unlink store from POS', danger: true, visible: 'Unlink store from POS', action: 'unlinkStoreFromPosAction', actionFile: 'app/settings/pos-link/actions.ts', mutation: 'unlinkStoreFromPos' },
-  { file: 'app/settings/tablets/StoreCard.tsx', tier: 'R', label: 'Remove tablet', danger: true, visible: 'Remove tablet', action: 'unpairPosTabletAction', actionFile: 'app/settings/pos-tablet/actions.ts', mutation: 'unpairPosTablet' }, // T-464; T-667 S5: the button is Remove tablet, on the Tablets page card (was Un-pair tablet on the page itself)
+  { file: 'app/settings/tablets/StoreCard.tsx', tier: 'R', label: 'Remove', danger: true, visible: 'Remove', action: 'unpairPosTabletAction', actionFile: 'app/settings/pos-tablet/actions.ts', mutation: 'unpairPosTablet' }, // T-464; T-667 S5: the button is Remove tablet, on the Tablets page card (was Un-pair tablet on the page itself)
   { file: 'app/settings/pos-link/page.tsx', tier: 'R', label: 'Switch off payment option', danger: true, visible: 'Switch off payment option', action: 'setTenderActiveAction', actionFile: 'app/settings/pos-link/actions.ts', mutation: 'setTenderActive' }, // T-629: was 'Retire tender'
   { file: 'app/settings/pos-link/page.tsx', tier: 'C', label: 'Retire payment option', danger: false, visible: 'Retire payment option', action: 'setPaymentOptionStatusAction', actionFile: 'app/settings/pos-link/actions.ts', mutation: 'setPaymentOptionStatus' }, // T-629: Tier C, reversible (Restore); the database refuses it while a store has it on
   // T-413 (release 2026-10-16): the recipe screen's Retire - Tier R, the recipe's name is retyped and loaded by the action.
@@ -154,7 +154,7 @@ const rows: Row[] = [
   { file: 'app/settings/social/page.tsx', tier: 'C', label: 'Purge old messages', danger: false, visible: 'Purge old messages now', action: 'purgeMessagesAction', actionFile: 'app/settings/social/actions.ts', mutation: 'purgeOldMessages' }, // T-654 S1: deletes messages older than the retention rule; admin only (manage_social_channels)
   // ---- AUDIT ROUND H1 / H2 (orchestrator ruling): the two CONDITIONAL danger buttons `variant={x ? 'danger' : ...}` ----
   { file: 'app/admin/stores/[id]/page.tsx', tier: 'R', label: 'Close this store', danger: true, conditional: true, visibleRe: /Close this store|Deactivate/, action: 'deactivateStoreAction', actionFile: 'app/admin/stores/actions.ts', mutation: 'deactivateStore' },
-  { file: 'app/admin/users/[personId]/page.tsx', tier: 'R', label: 'In scope - remove', danger: true, conditional: true, visibleRe: /remove/i, action: 'setStoreScopeAction', actionFile: 'app/admin/users/actions.ts', mutation: 'revokeStoreScope' },
+  { file: 'app/admin/users/[personId]/page.tsx', tier: 'R', label: 'In scope - remove', danger: true, conditional: true, visibleRe: /remove/i, action: 'setStoreScopeAction', actionFile: 'app/admin/users/actions.ts', mutation: 'setStoreScopeAsActor' },
   // ---- Tier W (10): workflow steps on unposted documents, unguarded (Ian Q2, recommended) ----
   { file: 'app/attendance/lane/page.tsx', tier: 'W', label: 'Discard event', danger: true, action: 'discardEventAction', actionFile: 'app/attendance/lane/actions.ts' },
   { file: 'app/cash-requests/[id]/page.tsx', tier: 'W', label: 'Withdraw cash request', danger: true, action: 'cancelAction', actionFile: 'app/cash-requests/actions.ts' },
@@ -396,6 +396,7 @@ describe('DEF-654: no destructive SERVER ACTION hides behind a non-danger button
     'app/prices/actions.ts#cancelScheduledOptionPriceAction': 'clears a FUTURE option price offer; no ledger, no stock',
     'app/staff/actions.ts#cancelDeductionAgreementAction': 'T-519: stops FUTURE payroll recovery of a charge (the charge stays owed on 1230); nothing already posted is reversed, and it is re-recordable',
     'app/staff/actions.ts#reopenPinSignInAction': 'lifts a staff sign-in lock; not a money record',
+    'app/staff/actions.ts#reopenEmployeeIdPinsAction': 'T-761: lifts one Employee ID wrong-PIN stop (the clock pause and the shared daily ceiling) at a store; enrol_staff there; not a money record',
     'app/attendance/leave/actions.ts#cancelLeaveAction': 'T-436: withdraws a pending leave request; nothing is paid or posted yet',
     'app/attendance/leave/actions.ts#voidLeaveAction': 'T-436: voids a leave day; a day frozen to a pay run is refused (LEAVE_DAY_PAID), so no posted money moves',
     // 5 Nov 2026 (BOSS pre-approved census entry, T-511 S5b): puts a rejected settlement day back to waiting for a decision; administrator only, audited, posts nothing.

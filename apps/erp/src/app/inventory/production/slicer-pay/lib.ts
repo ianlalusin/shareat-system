@@ -5,8 +5,8 @@
  * overview counts a record in a period with the same inclusive dates the pay run uses. The rules live in `packages/domain/src/production/slicer-pay.ts`.
  */
 import { itemsRepo } from '@shareat/db';
-import { can, type Actor } from '@shareat/auth';
-import { listSlicerPayRatesFor, slicerPayOverview } from '@shareat/domain';
+import type { Actor } from '@shareat/auth';
+import { canSetSlicerRate, listSlicerPayRatesFor, slicerPayOverview } from '@shareat/domain';
 import { withOrgPrincipal } from '../lib';
 
 export async function slicerPayData(actor: Actor, storeId: string, from: string, to: string) {
@@ -15,7 +15,7 @@ export async function slicerPayData(actor: Actor, storeId: string, from: string,
       slicerPayOverview(tx, actor, { storeId, from, to }),
       listSlicerPayRatesFor(tx, actor, { storeId }),
       itemsRepo.listItems(tx, actor.orgId, { includeInactive: false, stockedOnly: true }),
-      can(tx, actor, 'set_pay_rate', { storeId }),
+      canSetSlicerRate(tx, actor),
     ]);
     return { overview, rates, slicedItems: items.filter((i) => i.kind === 'meat_sliced').map((i) => ({ id: i.id, name: i.name })), canSetRate };
   });

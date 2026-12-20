@@ -103,8 +103,9 @@ const REGISTRY_BEFORE_S4 = 100;
 // T-732 (PR #526): +2 (supplier_invoices_replay_verify_requires_actor, supplier_invoices_replay_verified_immutable): 107 -> 109; registry size 262 -> 264.
 // T-734 0335 (loyalty): +1 (loyalty_ledger_append_only_trg history guard): 109 -> 110; registry size 264 -> 265.
 // T-738 S3 0347 (bill request): +1 (diner_service_requests_bump_state_cancel_trg derivation): 110 -> 111; registry size 265 -> 266.
-// T-752 0354 (ai_knowledge_guard, a history guard): +1: 111 -> 112; registry size 266 -> 267.
-const REGISTRY_ADDED_AFTER_S4 = 112;
+// T-766 S1 0354 (tablet number default): +1 (pos_tablet_pairings_set_tablet_no_trg derivation): 111 -> 112; registry size 266 -> 267.
+// T-752 0355 (ai_knowledge_guard, a history guard; was 0354 on the branch before it was renumbered over main's 0354): +1: 112 -> 113 (merged over main at 112); registry size 267 -> 268. Branch value before merge: 111 -> 112, 266 -> 267.
+const REGISTRY_ADDED_AFTER_S4 = 113;
 
 function pinMismatch(keys: readonly string[], pin: { count: number; sha256: string }): string | null {
   if (keys.length !== pin.count) return `count ${keys.length} != pinned ${pin.count}`;

@@ -8,7 +8,7 @@ import { sql as dsql } from 'drizzle-orm';
  * T-464 - POS tablet: pair once, then Employee ID + PIN. docs/tasks/464-pos-tablet-sign-in.md.
  *
  * Covers the spec's Verification section except the page render (apps/erp tests) and the 9008 smoke test:
- *   - the auth-door lookup refuses: unknown, revoked and stale tokens each resolve to nothing, and it exposes four fields only;
+ *   - the auth-door lookup refuses: unknown, revoked and stale tokens each resolve to nothing, and it exposes five fields only;
  *   - an unpaired device cannot use the ID+PIN path: no / forged / revoked / 31-day-stale cookie -> one flat refusal, no `sessions` row, no charge;
  *   - the lockout policy: 5 wrong PINs for SE-007 pause THAT ID (even a correct 6th), another ID still signs in, an unknown ID pauses
  *     identically, 5 minutes later the correct PIN works, and the store's own tiers still count every miss;
@@ -42,6 +42,8 @@ import {
   unpairPosTablet,
 } from '@shareat/auth';
 import { uniqueStamp } from '../../../../tests/helpers/unique-id';
+import { wrongPinSentence } from '@shareat/core/pin-rules';
+import { TILL_ID_STOPPED, reopenEmployeeIdPins } from '@shareat/auth';
 
 const sql = postgres(url, { max: 5 });
 afterAll(async () => {
@@ -102,12 +104,12 @@ const sessionCount = async (orgId: string) =>
 const attemptCount = async (storeId: string) => (await sql<{ n: number }[]>`select count(*)::int as n from sign_in_attempts where store_id = ${storeId}`)[0]!.n;
 
 describe('resolvePosTablet - the auth-door lookup (bible row 382) refuses', () => {
-  it('unknown, revoked and stale tokens each resolve to nothing; a live one resolves to exactly four fields', async () => {
+  it('unknown, revoked and stale tokens each resolve to nothing; a live one resolves to exactly five fields', async () => {
     const f = await fixture();
     const live = await f.pair(f.managerA, f.storeA);
     const hit = await resolvePosTablet(null, live.token);
-    expect(hit, 'mutant: the live lookup is broken').toEqual({ pairingId: live.pairingId, orgId: f.orgId, storeId: f.storeA, label: 'Lipa counter' });
-    expect(Object.keys(hit!).sort(), 'no other column is reachable through the door').toEqual(['label', 'orgId', 'pairingId', 'storeId']);
+    expect(hit, 'mutant: the live lookup is broken').toEqual({ pairingId: live.pairingId, orgId: f.orgId, storeId: f.storeA, label: 'Lipa counter', pairedAt: expect.any(Date), posEnabled: true });
+    expect(Object.keys(hit!).sort(), 'no other column is reachable through the door (T-766 S1 added the POS switch; T-755 S1 added pairedAt, the one column the carry-over rule reads)').toEqual(['label', 'orgId', 'pairedAt', 'pairingId', 'posEnabled', 'storeId']);
 
     expect(await resolvePosTablet(null, 'A'.repeat(43)), 'an unknown (well-formed) token').toBeNull();
     expect(await resolvePosTablet(null, 'not-a-token'), 'a malformed token never reaches the database').toBeNull();
@@ -221,10 +223,12 @@ describe('signing in on a paired tablet', () => {
       ['an empty ID', '', emp.pin],
       ['a short PIN', '7', '12345'],
     ];
+    // A try that was CHECKED (a real or unknown ID that was counted) adds the tries left; a malformed entry is refused before anything is counted. Same words either way, and the same number for all counted ones.
+    const malformed = new Set(['letters', 'a 4th digit', 'an empty ID', 'a short PIN']);
     for (const [what, id, pin] of tries) {
       const e = await err(signInOnPairedTablet(null, { cookieToken: p.token, staffCode: id, pin }));
       expect(e, what).toBeInstanceOf(AuthenticationError);
-      expect(e!.message, what).toBe(BAD_ID_OR_PIN);
+      expect(e!.message, what).toBe(malformed.has(what) ? BAD_ID_OR_PIN : wrongPinSentence(BAD_ID_OR_PIN, 4));
     }
     expect(await sessionCount(f.orgId)).toBe(0);
   });
@@ -236,44 +240,60 @@ describe('signing in on a paired tablet', () => {
     const p = await f.pair(f.managerA, f.storeA);
     expect((await signInOnPairedTablet(null, { cookieToken: p.token, staffCode: '007', pin: here.pin })).personId).toBe(here.personId);
     const e = await err(signInOnPairedTablet(null, { cookieToken: p.token, staffCode: '007', pin: there.pin }));
-    expect(e!.message, 'the other store\'s person, right PIN, wrong store').toBe(BAD_ID_OR_PIN);
+    expect(e!.message, 'the other store\'s person, right PIN, wrong store').toBe(wrongPinSentence(BAD_ID_OR_PIN, 4));
   });
 });
 
 describe('the lockout policy', () => {
   const miss = (token: string, id: string, pin: string) => err(signInOnPairedTablet(null, { cookieToken: token, staffCode: id, pin }));
+  const skipWait = (storeId: string) => sql`update pin_attempt_throttle set locked_until = null where store_id = ${storeId} and staff_code like 'PINDAY-%'`;
 
-  it('5 wrong PINs pause that Employee ID: the 6th, even correct, is paused; another ID still signs in; 5 minutes later it works; the store counted every miss', async () => {
+  it('5 wrong PINs stop that Employee ID: the 5th reads the STOP sentence, the next, even correct, is stopped; another ID still signs in; a manager\'s clear lets it in; the store counted every checked miss', async () => {
     const f = await fixture();
     const a = await f.employee('Ana', f.storeA, 'SE-007');
     const b = await f.employee('Ben', f.storeA, 'SE-008');
     const p = await f.pair(f.managerA, f.storeA);
     const wrong = '000001';
-    for (let i = 0; i < 5; i++) expect((await miss(p.token, '7', wrong))!.message).toBe(BAD_ID_OR_PIN);
+    for (let i = 0; i < 4; i++) {
+      await skipWait(f.storeA);
+      expect((await miss(p.token, '7', wrong))!.message).toBe(wrongPinSentence(BAD_ID_OR_PIN, 4 - i));
+    }
+    await skipWait(f.storeA);
+    expect((await miss(p.token, '7', wrong))!.message, 'the 5th wrong PIN reads the stop sentence, not the 5-minute pause the older per-ID bucket starts at the same count').toBe(TILL_ID_STOPPED);
+    // the older per-ID bucket is still there and did trip: it is the stop that wins
+    expect((await sql<{ l: Date | null }[]>`select locked_until as l from pin_attempt_throttle where store_id = ${f.storeA} and staff_code = 'SE-007'`)[0]!.l).not.toBeNull();
 
+    await skipWait(f.storeA);
     const paused = await miss(p.token, '7', a.pin);
-    expect(paused!.message, 'mutant: no per-ID pause').toBe(STAFF_CODE_PAUSED);
-    expect(paused!.message).toBe('Too many wrong PINs for this Employee ID. Wait 5 minutes.');
+    expect(paused!.message, 'mutant: no per-ID stop').toBe(TILL_ID_STOPPED);
+    expect(STAFF_CODE_PAUSED).toBe('Too many wrong PINs for this Employee ID. Wait 5 minutes.');
     expect((await signInOnPairedTablet(null, { cookieToken: p.token, staffCode: '8', pin: b.pin })).personId, 'another ID is not paused').toBe(b.personId);
 
-    // Store tiers 1 and 2 still count these misses: 5 wrong + the paused attempt (+0 for Ben's success, refunded).
+    // Store tiers 1 and 2 still count the checked misses: 5 wrong (the stopped attempt is refused before the store's bucket is charged; Ben's success is refunded).
     const storeMisses = (await sql<{ n: number }[]>`select count(*)::int as n from sign_in_attempts where store_id = ${f.storeA} and staff_code is null and kind = 'miss'`)[0]!.n;
-    expect(storeMisses, 'mutant: the store bucket is not charged on the tablet path').toBe(6);
+    expect(storeMisses, 'mutant: the store bucket is not charged on the tablet path').toBe(5);
     expect((await sql<{ n: number }[]>`select count(*)::int as n from sign_in_attempts where store_id = ${f.storeA} and staff_code = 'SE-007' and kind = 'miss'`)[0]!.n).toBe(5);
 
-    // a controlled clock: move the pause into the past
-    await sql`update pin_attempt_throttle set locked_until = now() - interval '1 second', window_started_at = now() - interval '6 minutes' where store_id = ${f.storeA} and staff_code = 'SE-007'`;
+    // a manager clears it on the person's staff page (the stop, and the older per-ID pause with it)
+    const cleared = await asOrg(f.orgId, (tx) => reopenEmployeeIdPins(tx, f.actor(f.managerA), { storeId: f.storeA, staffCode: 'SE-007' }));
+    expect(cleared.cleared).toBe(true);
     expect((await signInOnPairedTablet(null, { cookieToken: p.token, staffCode: '7', pin: a.pin })).personId).toBe(a.personId);
     const [row] = await sql<{ fail_count: number; locked_until: Date | null }[]>`select fail_count, locked_until from pin_attempt_throttle where store_id = ${f.storeA} and staff_code = 'SE-007'`;
     expect(row, 'success clears the Employee ID bucket').toEqual({ fail_count: 0, locked_until: null });
   });
 
-  it('an unknown ID pauses identically (the pause does not show whether a code exists)', async () => {
+  it('an unknown ID is stopped identically (the stop does not show whether a code exists)', async () => {
     const f = await fixture();
     const real = await f.employee('Ana', f.storeA, 'SE-007');
     const p = await f.pair(f.managerA, f.storeA);
-    for (let i = 0; i < 5; i++) expect((await miss(p.token, '555', real.pin))!.message).toBe(BAD_ID_OR_PIN);
-    expect((await miss(p.token, '555', real.pin))!.message).toBe(STAFF_CODE_PAUSED);
+    for (let i = 0; i < 4; i++) {
+      await skipWait(f.storeA);
+      expect((await miss(p.token, '555', real.pin))!.message).toBe(wrongPinSentence(BAD_ID_OR_PIN, 4 - i));
+    }
+    await skipWait(f.storeA);
+    expect((await miss(p.token, '555', real.pin))!.message).toBe(TILL_ID_STOPPED);
+    await skipWait(f.storeA);
+    expect((await miss(p.token, '555', real.pin))!.message).toBe(TILL_ID_STOPPED);
     // the real code's PIN is untouched by 555's pause
     expect((await signInOnPairedTablet(null, { cookieToken: p.token, staffCode: '7', pin: real.pin })).personId).toBe(real.personId);
   });

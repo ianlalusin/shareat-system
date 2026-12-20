@@ -16,8 +16,12 @@ import { signInWithTabletPinAction } from './actions';
 import { EmailSignInForm } from './EmailSignInForm';
 import { Button, Input } from '@/components/ui';
 import { POS_PENDING_VERIFIER_KEY, savePendingVerifier } from '../pos/_shell/pending-verifier';
+import { useWaitSeconds, waitFromNow, waitLabel } from '../../lib/pin-wait';
 
-export function TabletSignInForm({ next, label }: { next: string; label: string }) {
+export function TabletSignInForm({ next, label, waitSeconds = 0 }: { next: string; label: string; waitSeconds?: number }) {
+  // T-761 (C3): after a wrong try the form is disabled for the server's short wait and says how long is left.
+  const [waitUntil] = useState<number | null>(() => (waitSeconds > 0 ? waitFromNow(waitSeconds) : null));
+  const waiting = useWaitSeconds(waitUntil);
   const [staffCode, setStaffCode] = useState('');
   const [pin, setPin] = useState('');
   const [manager, setManager] = useState(false);
@@ -72,6 +76,7 @@ export function TabletSignInForm({ next, label }: { next: string; label: string 
             autoComplete="off"
             required
             maxLength={3}
+            disabled={waiting > 0}
             pattern="[0-9]{1,3}"
             placeholder="007"
             value={staffCode}
@@ -88,6 +93,7 @@ export function TabletSignInForm({ next, label }: { next: string; label: string 
             autoComplete="off"
             required
             maxLength={6}
+            disabled={waiting > 0}
             placeholder="••••••"
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -95,7 +101,12 @@ export function TabletSignInForm({ next, label }: { next: string; label: string 
             className="text-center text-2xl tracking-[0.5em] tabular-nums"
           />
         </label>
-        <Button type="submit" variant="primary" className="w-full justify-center">
+        {waiting > 0 && (
+          <p role="status" className="text-center text-base font-semibold tabular-nums">
+            {waitLabel(waiting)}
+          </p>
+        )}
+        <Button type="submit" variant="primary" disabled={waiting > 0} className="w-full justify-center">
           Sign in
         </Button>
       </form>
