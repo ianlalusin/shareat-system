@@ -71,7 +71,7 @@ Different filenames, so **git merges both without complaint** and the project si
 
 ⭐ **Fix: `attendance` renumbers its spike to T-159.** That slot is free and adjacent — `main` stops
 at 153, `attendance` uses 154–158, `inventory` starts at 160. Referenced in
-`phase-4-attendance.md`, the doc itself, and `spike/firestore-two-lane/README.md`.
+`phase-4-attendance.md`, the doc itself, and `spike/firestore-two-lane/README.md (removed in T-763; last present at commit 9e7c17cc6)`.
 
 ## 4. ⚠️ The pinned counts must land on the merged totals, not either side's
 

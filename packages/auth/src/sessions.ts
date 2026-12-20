@@ -15,13 +15,20 @@
 import type { Tx } from '@shareat/db';
 // `transaction` remains for endShift / credential supersede — NOT auth-door work: both take a
 // person already resolved, and no caller passes null, so the fallback is unreached today.
-import { clockTerminalsRepo, sessionsRepo, pinAttemptsRepo, accessRepo, employmentRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, auditLogRepo, authzDenialCountsRepo, authTransaction, refuse, transaction, withOrgPrincipal } from '@shareat/db';
+import { clockTerminalsRepo, tabletLinkRequestsRepo, sessionsRepo, pinAttemptsRepo, accessRepo, employmentRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, auditLogRepo, authzDenialCountsRepo, authTransaction, refuse, transaction, withOrgPrincipal } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import type { Actor } from './authorize';
 import { AuthenticationError } from './errors';
 import { accountNotActive } from './refusal-text';
 import { tabletEmployeeIdToStaffCode } from './tablet-employee-id';
+import {
+  TABLET_LINK_APPROVE_SECONDS,
+  TABLET_POS_OFF,
+  deviceNoteFromUserAgent,
+  newMatchCode,
+  parseTabletLinkCode,
+} from './tablet-link';
 import {
   enqueueFirebaseSignedIn,
   enqueuePinPaused,
@@ -544,6 +551,8 @@ export interface PosTabletIdentity {
   readonly orgId: string;
   readonly storeId: string;
   readonly label: string;
+  /** T-766 S1: the POS switch. Every POS caller refuses a tablet whose switch is off; only the link poll and (S2) the clock-token route ignore it. */
+  readonly posEnabled: boolean;
 }
 
 /** What the cookie holds: 32 random bytes as base64url. Anything of another shape cannot be a pairing and never reaches the database. */
@@ -561,7 +570,7 @@ export async function resolvePosTablet(tx: Tx | null, token: string | null | und
   if (!token || !TABLET_TOKEN_SHAPE.test(token)) return null;
   const run = async (trx: Tx): Promise<PosTabletIdentity | null> => {
     const p = await posTabletPairingsRepo.findLiveByTokenHash(trx, posTabletTokenHash(token));
-    return p ? { pairingId: p.id, orgId: p.orgId, storeId: p.storeId, label: p.label } : null;
+    return p ? { pairingId: p.id, orgId: p.orgId, storeId: p.storeId, label: p.label, posEnabled: p.posEnabled } : null;
   };
   if (tx) return run(tx);
   return authTransaction(run);
@@ -613,8 +622,96 @@ export async function resolvePosTabletState(tx: Tx | null, token: string | null 
   const run = async (trx: Tx): Promise<PosTabletState | null> => {
     const p = await posTabletPairingsRepo.findByTokenHash(trx, posTabletTokenHash(token));
     if (!p) return null;
-    if (p.live) return { kind: 'live', pairing: { pairingId: p.id, orgId: p.orgId, storeId: p.storeId, label: p.label } };
+    if (p.live) return { kind: 'live', pairing: { pairingId: p.id, orgId: p.orgId, storeId: p.storeId, label: p.label, posEnabled: p.posEnabled } };
     return { kind: 'dead', dead: deadReasonOf(p.revokeReason), label: p.label };
+  };
+  if (tx) return run(tx);
+  return authTransaction(run);
+}
+
+// -------------------------------------------------------------------------------------
+// T-766 S1 - linking a tablet by QR: the CLAIM and the POLL, the two lookups that run with no session
+// -------------------------------------------------------------------------------------
+
+export type TabletLinkClaim =
+  /** `deviceToken` is the tablet's NEW cookie secret (set once, never stored); null when this same tablet claimed the same code again (nothing changes). */
+  | { readonly kind: 'claimed'; readonly deviceToken: string | null; readonly matchCode: string }
+  /** Another device claimed this code first: the request is now contested and the manager must make a new one. */
+  | { readonly kind: 'used' }
+  /** Malformed, unknown, expired, already decided or a wrong secret: one flat answer. */
+  | { readonly kind: 'invalid' };
+
+/**
+ * ⭐ T-766 S1 - a tablet presents the string it scanned. The code is the only proof (no session, no org), so this is on the auth door's closed list - the claim and `resolveTabletLinkStatus`
+ * are the two lookups T-766 adds, both reading `tablet_link_requests` by the keyed hash of a secret the caller holds (QR secret / its own cookie). They write nothing but the claim itself
+ * (first claim wins, one atomic UPDATE) and the contested mark. The caller (a server action) has ALREADY applied the per-IP limit; the SHAPE check is here and first, before any database read.
+ *
+ * On a win: the server makes the tablet's own 32-byte secret (stored only as its keyed hash, the same helper as today's tablet cookie) and a random 4-digit match code, and returns the secret once
+ * for the caller to set as the tablet cookie. No pairing row exists yet, so that cookie opens nothing until a manager approves.
+ */
+export async function claimTabletLink(
+  tx: Tx | null,
+  input: { scanned: unknown; userAgent: string | null; currentCookie: string | null | undefined },
+): Promise<TabletLinkClaim> {
+  const parsed = parseTabletLinkCode(input.scanned);
+  if (!parsed) return { kind: 'invalid' };
+  const run = async (trx: Tx): Promise<TabletLinkClaim> => {
+    // The SAME tablet sending the same code twice (a double tap) is not a second device: it hears the same answer.
+    if (input.currentCookie && TABLET_TOKEN_SHAPE.test(input.currentCookie)) {
+      const mine = await tabletLinkRequestsRepo.findByDeviceDigest(trx, posTabletTokenHash(input.currentCookie), TABLET_LINK_APPROVE_SECONDS);
+      if (mine && mine.id === parsed.requestId && mine.decision === null && !mine.contested) return { kind: 'claimed', deviceToken: null, matchCode: mine.matchCode };
+    }
+    const codeDigest = posTabletTokenHash(parsed.secret);
+    const deviceToken = newSessionToken();
+    const won = await tabletLinkRequestsRepo.claim(trx, {
+      id: parsed.requestId,
+      codeDigest,
+      deviceDigest: posTabletTokenHash(deviceToken),
+      matchCode: newMatchCode(),
+      deviceNote: deviceNoteFromUserAgent(input.userAgent),
+    });
+    if (won) {
+      const mine = await tabletLinkRequestsRepo.findByDeviceDigest(trx, posTabletTokenHash(deviceToken), TABLET_LINK_APPROVE_SECONDS);
+      return { kind: 'claimed', deviceToken, matchCode: mine!.matchCode }; // ! is safe: the row was just claimed with this very digest
+    }
+    const contested = await tabletLinkRequestsRepo.markContested(trx, { id: parsed.requestId, codeDigest });
+    if (contested) {
+      if (contested.fresh) await auditLogRepo.appendSystem(trx, contested.orgId, {
+        action: 'tablet_link.contested',
+        storeId: contested.storeId,
+        entityId: parsed.requestId,
+        before: null,
+        after: { requestId: parsed.requestId },
+        source: 'web',
+      });
+      return { kind: 'used' };
+    }
+    return { kind: 'invalid' };
+  };
+  if (tx) return run(tx);
+  return authTransaction(run);
+}
+
+export type TabletLinkStatus =
+  /** Claimed, undecided, not contested, inside the approve window. The match code is shown on THIS tablet. */
+  | { readonly state: 'waiting'; readonly matchCode: string }
+  | { readonly state: 'approved' }
+  /** Declined, cancelled, contested or timed out: the tablet clears its cookie and says so in one sentence. */
+  | { readonly state: 'declined' };
+
+/**
+ * ⭐ T-766 S1 - what this tablet's own cookie is waiting for, or null when the cookie names no link request (an ordinary paired tablet's cookie, a forged one, none). Cookie-authenticated,
+ * read-only, never counted against the claim limit, returns only waiting / approved / declined. The cookie is the same one a paired tablet holds: before approval no pairing row has its
+ * digest, so `resolvePosTablet` returns null for it (a test pins that).
+ */
+export async function resolveTabletLinkStatus(tx: Tx | null, cookie: string | null | undefined): Promise<TabletLinkStatus | null> {
+  if (!cookie || !TABLET_TOKEN_SHAPE.test(cookie)) return null;
+  const run = async (trx: Tx): Promise<TabletLinkStatus | null> => {
+    const r = await tabletLinkRequestsRepo.findByDeviceDigest(trx, posTabletTokenHash(cookie), TABLET_LINK_APPROVE_SECONDS);
+    if (!r) return null;
+    if (r.decision === 'approved') return { state: 'approved' };
+    if (r.decision !== null || r.contested || !r.approveWindowOpen) return { state: 'declined' };
+    return { state: 'waiting', matchCode: r.matchCode };
   };
   if (tx) return run(tx);
   return authTransaction(run);
@@ -661,6 +758,8 @@ export async function signInOnPairedTablet(
 ): Promise<SignInResult & { pairing: PosTabletIdentity }> {
   const pairing = await resolvePosTablet(tx, input.cookieToken);
   if (!pairing) throw new AuthenticationError(TABLET_NOT_PAIRED);
+  // ⭐ T-766 S1 (C1): the POS switch. Refused before any charge, session or write, like every other "this tablet may not" refusal here.
+  if (!pairing.posEnabled) throw new AuthenticationError(TABLET_POS_OFF);
   const result = await signInWithStaffCodeAndPin(tx, {
     orgId: pairing.orgId,
     storeId: pairing.storeId,

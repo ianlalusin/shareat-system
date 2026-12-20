@@ -5,11 +5,16 @@ import { OldStoreSignIn } from './OldStoreSignIn';
 import { EmailSignInForm } from './EmailSignInForm';
 import { TabletSignInForm } from './TabletSignInForm';
 import { currentSession, readPosTabletToken } from '../../lib/session';
-import { resolvePosTabletState, supersededNoticeForTablet } from '@shareat/auth';
+import { resolvePosTabletState, resolveTabletLinkStatus, supersededNoticeForTablet } from '@shareat/auth';
+import { TabletLinkPanel, type LinkStart } from './TabletLinkPanel';
 import { TABLET_SETUP_HREF, deadTabletSentence, supersededSentence } from './tablet-copy';
 import { FlashBanner } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { SETUP_WHY_SENTENCES } from '../setup/copy';
+import { clockTerminalsRepo } from '@shareat/db';
+import { withOrgPrincipal } from '../expenses/lib';
+import { ClockInButton } from './ClockInButton';
+import { NO_JOB_SENTENCE, tabletJobs } from './tablet-jobs';
 
 export const metadata = { title: 'Sign in — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -58,14 +63,39 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const tabletToken = await readPosTabletToken();
   const tablet = tabletToken ? await resolvePosTabletState(null, tabletToken) : null;
   const pairing = tablet?.kind === 'live' ? tablet.pairing : null;
+  // T-766 S1 (C1): a linked tablet whose POS switch is off is not a cashier tablet: it lands on the one sentence below, never on Employee ID + PIN, and never in the POS.
+  const cashierPairing = pairing && pairing.posEnabled ? pairing : null;
 
   const existing = await currentSession();
   // T-526b: a person already signed in on the paired tablet lands in the POS the same way a fresh tablet sign-in does (their own org's pairing only).
-  if (existing) redirect(await landingForActor(existing.actor, sp.next ?? '', pairing && pairing.orgId === existing.actor.orgId ? { tabletStoreId: pairing.storeId } : undefined));
+  if (existing) redirect(await landingForActor(existing.actor, sp.next ?? '', cashierPairing && cashierPairing.orgId === existing.actor.orgId ? { tabletStoreId: cashierPairing.storeId } : undefined));
 
-  if (pairing) {
+  // T-766 S2: the tablet's other job. A live clock terminal is read under the tablet's own org (a lookup that fails reads as "no clock": the sign-in page must load).
+  const clockLive = pairing ? await withOrgPrincipal(pairing.orgId, (tx) => clockTerminalsRepo.getLiveByPairing(tx, pairing.orgId, pairing.pairingId)).then((t) => t !== undefined, () => false) : false;
+  const jobs = pairing ? tabletJobs(pairing.posEnabled, clockLive) : null;
+  // POS off + Clock on: this tablet has no cashier job, so it goes to the clock.
+  if (jobs === 'clock') redirect('/clock');
+
+  if (jobs === 'none') {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-8">
+        <div className="space-y-4">
+          <div>
+            <h1 className="text-2xl font-semibold">Sign in</h1>
+            <p role="status" data-no-job className="mt-1 text-sm font-semibold text-warning-ink">
+              {NO_JOB_SENTENCE}
+            </p>
+          </div>
+          <FlashBanner flash={banner} />
+          <EmailSignInForm next={sp.next ?? ''} />
+        </div>
+      </main>
+    );
+  }
+
+  if (cashierPairing) {
     // T-676 R5: this tablet's cashier was signed out because another tablet signed in.
-    const superseded = await supersededNoticeForTablet(pairing);
+    const superseded = await supersededNoticeForTablet(cashierPairing);
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-8">
         <div className="space-y-4">
@@ -75,13 +105,17 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             {superseded ? <p role="status" className="mt-2 text-sm font-semibold text-warning-ink">{supersededSentence(superseded.byTablet)}</p> : null}
           </div>
           <FlashBanner flash={banner} />
-          <TabletSignInForm next={sp.next ?? ''} label={pairing.label} />
+          <TabletSignInForm next={sp.next ?? ''} label={cashierPairing.label} />
+          {jobs === 'both' ? <ClockInButton /> : null}
         </div>
       </main>
     );
   }
 
   const dead = tablet?.kind === 'dead' ? tablet : null;
+  // T-766 S1: a cookie that names no tablet may be a tablet WAITING for a manager to approve it (the code it scanned made the cookie). Read on the auth door by the cookie's own hash.
+  const linkStatus = tabletToken && !tablet ? await resolveTabletLinkStatus(null, tabletToken) : null;
+  const linkStart: LinkStart = linkStatus?.state === 'waiting' ? { kind: 'waiting', matchCode: linkStatus.matchCode } : linkStatus?.state === 'declined' ? { kind: 'declined' } : { kind: 'idle' };
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-8">
       <div className="space-y-4">
@@ -93,6 +127,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         </div>
 
         <FlashBanner flash={banner} />
+
+        <TabletLinkPanel start={linkStart} />
 
         <Link
           href={TABLET_SETUP_HREF}

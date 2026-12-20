@@ -53,7 +53,12 @@ jobs:
     # Same switch as ci.yml (docs/ops/self-hosted-runner.md). Building on Ian's machine is still "build
     # in CI, never on the droplet" (bible §2.10): the droplet receives the finished artifact either way.
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # Deploy only what this repository itself pushed to main.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
 
     steps:
       - name: Checkout the exact commit CI verified

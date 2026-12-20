@@ -192,7 +192,7 @@ export default defineConfig({
           // the closure). Under real concurrent load this legitimately runs several seconds, and
           // self-induced contention measurements reached 32.9s. `hookTimeout: 30_000` matches the
           // precedent already adopted in `firebase/vitest.config.ts:8,10` and
-          // `spike/firestore-two-lane/vitest.config.ts:8,10`, which pair the same two settings for
+          // `spike/firestore-two-lane/vitest.config.ts:8,10 (removed in T-763; last present at commit 9e7c17cc6)`, which pair the same two settings for
           // the same reason. Deliberately NOT set on the `unit` project above — those tests never
           // touch a database, and a hung unit hook has no business taking 30s to say so.
           hookTimeout: 30_000,

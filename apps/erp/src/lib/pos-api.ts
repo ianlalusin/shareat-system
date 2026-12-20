@@ -45,9 +45,13 @@ export async function readCappedText(req: Request, maxBytes: number = MAX_BODY_B
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
-/** The pairing the tablet cookie names, or null (no cookie, forged, revoked, or unused for 30 days). The store and pairing come from here, never from a request. */
+/**
+ * The pairing the tablet cookie names, or null (no cookie, forged, revoked, unused for 30 days, OR - T-766 S1, C1 - its POS switch is off: every /api/pos route reads its pairing here, so a tablet
+ * set as not-a-cashier-tablet is refused by all of them, not only at sign-in). The store and pairing come from here, never from a request.
+ */
 export async function tabletPairing(): Promise<PosTabletIdentity | null> {
-  return resolvePosTablet(null, await readPosTabletToken());
+  const pairing = await resolvePosTablet(null, await readPosTabletToken());
+  return pairing && pairing.posEnabled ? pairing : null;
 }
 
 /** Runs a handler; a body that is too large is 413, a typed refusal is 409 (its own sentence), anything else a logged plain 500. */

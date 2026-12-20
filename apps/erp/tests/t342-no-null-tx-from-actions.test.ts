@@ -46,6 +46,14 @@ const NULL_FIRST_ARG_PATTERN = /\b\w+\(\s*(?:null|undefined)(?:\s+as\s+[\w<>[\].
 const ALLOWLIST: ReadonlySet<string> = new Set([
   // signInWithFirebase(null, { verifiedUid }) — first-run setup, before any session/org exists.
   'app/setup/actions.ts:106', // T-760: was :105 (flash import) - T-440: was :102 - the setup fields moved onto rules above it
+  // T-766 S1: the tablet that links by QR has NO session and no org yet - the QR secret / its own cookie is the proof. resolvePosTabletState(null, cookie) refuses a browser that is already a live tablet;
+  // claimTabletLink(null, ...) is the claim; resolveTabletLinkStatus(null, cookie) is the 3-second poll; a second resolvePosTabletState keeps a live tablet's cookie from being cleared.
+  // T-766 S2: the tablet's clock-token exchange is known ONLY by its httpOnly tablet cookie: resolvePosTablet(null, cookie) is the pre-sign-in lookup that DISCOVERS the org (the auth door, bible row 382); there is no actor yet.
+  'app/api/clock/device-token/route.ts:40',
+  'app/sign-in/tablet-link-actions.ts:27',
+  'app/sign-in/tablet-link-actions.ts:28',
+  'app/sign-in/tablet-link-actions.ts:36',
+  'app/sign-in/tablet-link-actions.ts:41',
   // resolveTerminalIdentity(null, identity.uid) — resolving WHO is signing in, pre-session.
   'app/sign-in/actions.ts:59', // T-760: was :58 (flash import) - T-667 S2: was :60 (two import lines fewer)
   'app/sign-in/actions.ts:87', // T-760: was :85 - T-667 S2: was :87
