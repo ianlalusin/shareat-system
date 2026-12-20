@@ -408,6 +408,9 @@ function codeOf(err: unknown): string {
   return typeof code === 'string' ? code.slice(0, 80) : 'unknown';
 }
 
+const INVITES_OFF_CODE = 'invite/project-not-allowed';
+const INVITES_OFF_SENTENCE = 'Email invites are switched off on this server for now.';
+
 function sentence(text: string): Error {
   return refuse(text, text);
 }
@@ -482,6 +485,7 @@ export async function inviteEmailLogin(
       throw sentence('That email already has an account. Check whose it is, then link it by hand below.');
     }
     logger.error({ code: codeOf(err) }, 'invite: the login account could not be made');
+    if (codeOf(err) === INVITES_OFF_CODE) throw sentence(INVITES_OFF_SENTENCE);
     throw sentence('The login was not made. Try again, or tell an administrator.');
   }
 
@@ -569,6 +573,7 @@ export async function newPasswordLink(
     signedIn = await driver.hasSignedIn(uid);
   } catch (err) {
     logger.error({ code: codeOf(err) }, 'invite: could not check whether the login was used');
+    if (codeOf(err) === INVITES_OFF_CODE) throw sentence(INVITES_OFF_SENTENCE);
     throw sentence('Could not check this login. Try again, or tell an administrator.');
   }
   if (signedIn) {
@@ -581,6 +586,7 @@ export async function newPasswordLink(
     email = await driver.emailOf(uid);
   } catch (err) {
     logger.error({ code: codeOf(err) }, 'invite: could not read the login email');
+    if (codeOf(err) === INVITES_OFF_CODE) throw sentence(INVITES_OFF_SENTENCE);
     throw sentence('Could not check this login. Try again, or tell an administrator.');
   }
   if (!email) throw sentence('This login has no email on file, so a link cannot be made from here.');
@@ -590,6 +596,7 @@ export async function newPasswordLink(
     link = await driver.passwordLink(email);
   } catch (err) {
     logger.error({ code: codeOf(err) }, 'invite: the new link could not be made');
+    if (codeOf(err) === INVITES_OFF_CODE) throw sentence(INVITES_OFF_SENTENCE);
     throw sentence('The link could not be made. Try again.');
   }
   try {

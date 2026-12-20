@@ -396,6 +396,43 @@ describe('T-759 newPasswordLink', () => {
   });
 });
 
+describe('T-759 c — a server whose sign-in project is not the configured one', () => {
+  const OFF = 'Email invites are switched off on this server for now.';
+  const gateError = () => Object.assign(new Error('not allowed'), { code: 'invite/project-not-allowed' });
+  /** A stand-in whose chosen methods throw the gate error (the real driver throws it from every method). */
+  function gated(methods: ('createUser' | 'passwordLink' | 'hasSignedIn' | 'emailOf')[], base: LoginInviteDriver = standIn().driver) {
+    const driver: LoginInviteDriver = { ...base };
+    for (const m of methods) (driver as unknown as Record<string, () => Promise<never>>)[m] = async () => { throw gateError(); };
+    return driver;
+  }
+
+  it('inviteEmailLogin says invites are switched off: no credential row, no link, no audit row', async () => {
+    const f = await setup('gate-inv');
+    const spies = (['warn', 'error'] as const).map((l) => vi.spyOn(logger, l));
+    await expect(inviteEmailLogin(f.admin, gated(['createUser']), { personId: f.managerId, email: em('gate') })).rejects.toThrow(OFF);
+    expect(await credCount(f.managerId)).toBe(0);
+    expect(await auditRows(f.managerId)).toHaveLength(0);
+    expect(JSON.stringify(spies.flatMap((x) => x.mock.calls))).toContain('invite/project-not-allowed');
+    spies.forEach((x) => x.mockRestore());
+  });
+
+  it.each([
+    ['passwordLink', ['passwordLink'] as const],
+    ['emailOf', ['emailOf'] as const],
+    ['hasSignedIn', ['hasSignedIn'] as const],
+  ])('newPasswordLink shows the switched-off sentence, not the generic one, when %s is gated', async (_name, methods) => {
+    const f = await setup('gate-nl');
+    const ok = standIn();
+    await inviteEmailLogin(f.admin, ok.driver, { personId: f.managerId, email: em('gate-nl') });
+    const before = (await auditRows(f.managerId, 'credential.invite_link_made')).length;
+    const err = await newPasswordLink(f.admin, gated([...methods], ok.driver), { personId: f.managerId }).catch((e: unknown) => e as Error);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe(OFF);
+    expect((err as Error).message).not.toContain('Could not check this login');
+    expect(await auditRows(f.managerId, 'credential.invite_link_made')).toHaveLength(before);
+  });
+});
+
 describe('T-759 S-23 — the rank rule on the existing link and unlink', () => {
   it('an admin linking an account to a super admin is refused and nothing is written', async () => {
     const f = await setup('s23-link');
