@@ -131,12 +131,7 @@ export async function posMethodsFor(posStoreId: string | null): Promise<readonly
   }
 }
 
-/** One store's tenders, its wallets' accounts, and POS's methods nothing answers to yet. Never throws on POS. */
-export async function storeTenders(actor: Actor, storeId: string, posStoreId: string | null): Promise<StoreTenders> {
-  const base = await storeTenderRows(actor, storeId);
-  return { ...base, methods: await posMethodsFor(posStoreId) };
-}
-
+/** One store's tenders and its wallets' accounts: the database half the page awaits (POS's methods come from `posMethodsFor`, apart). */
 export async function storeTenderRows(actor: Actor, storeId: string): Promise<StoreTenderRows> {
   const { rows, accounts } = await withOrgPrincipal(actor.orgId, async (tx) => ({
     rows: await posV1Repo.listTendersByStore(tx, actor.orgId, storeId),
