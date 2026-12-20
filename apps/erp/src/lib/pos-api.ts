@@ -24,10 +24,10 @@ export const fail = (status: number, error: string): Response => json(status, { 
 const NO_BODY = null;
 export const notModified = (headers: Record<string, string>): Response => new Response(NO_BODY, { status: 304, headers });
 
-class BodyTooLarge extends Error {}
+export class BodyTooLarge extends Error {}
 
-/** The body as text, capped on ACTUAL bytes (content-length is not trusted). */
-export async function readCappedText(req: Request): Promise<string> {
+/** The body as text, capped on ACTUAL bytes (content-length is not trusted). `maxBytes` defaults to 512 KB; a route with a smaller need passes its own. Throws `BodyTooLarge`. */
+export async function readCappedText(req: Request, maxBytes: number = MAX_BODY_BYTES): Promise<string> {
   if (!req.body) return '';
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -36,7 +36,7 @@ export async function readCappedText(req: Request): Promise<string> {
     const { done, value } = await reader.read();
     if (done) break;
     total += value.byteLength;
-    if (total > MAX_BODY_BYTES) {
+    if (total > maxBytes) {
       await reader.cancel().catch(() => undefined);
       throw new BodyTooLarge();
     }
@@ -45,9 +45,13 @@ export async function readCappedText(req: Request): Promise<string> {
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
-/** The pairing the tablet cookie names, or null (no cookie, forged, revoked, or unused for 30 days). The store and pairing come from here, never from a request. */
+/**
+ * The pairing the tablet cookie names, or null (no cookie, forged, revoked, unused for 30 days, OR - T-766 S1, C1 - its POS switch is off: every /api/pos route reads its pairing here, so a tablet
+ * set as not-a-cashier-tablet is refused by all of them, not only at sign-in). The store and pairing come from here, never from a request.
+ */
 export async function tabletPairing(): Promise<PosTabletIdentity | null> {
-  return resolvePosTablet(null, await readPosTabletToken());
+  const pairing = await resolvePosTablet(null, await readPosTabletToken());
+  return pairing && pairing.posEnabled ? pairing : null;
 }
 
 /** Runs a handler; a body that is too large is 413, a typed refusal is 409 (its own sentence), anything else a logged plain 500. */

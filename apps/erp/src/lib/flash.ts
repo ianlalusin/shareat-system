@@ -129,6 +129,10 @@ const NAV_SHAPES = {
   kind: new RegExp(`^(slice|cook|convert|${ITEM_KINDS.join('|')})$`),
   // T-728: the items page's search text, kept across a quick edit. A search is already in that page's address; control characters never.
   q: /^[^\x00-\x1f\x7f]{1,100}$/,
+  // T-760 S-16: the sign-in screen's own "where to go after" path (the same test as sign-in/lib.ts `safeNext`: one `/`, then not `/` or a backslash, no control characters).
+  next: /^\/(?![/\\])[^\x00-\x1f\x7f]{0,500}$/,
+  // T-760 S-16: which fixed sentence the set-up page wants the sign-in page to show. A closed word, never text (a page cannot set the flash cookie).
+  why: /^(setup-closed|setup-done)$/,
   start: ISO_DATE,
   end: ISO_DATE,
   date: ISO_DATE,

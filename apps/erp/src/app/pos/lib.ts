@@ -33,11 +33,11 @@ export function effectiveStore(pairing: { storeId: string } | null, requested: s
   return { storeId: requested || null, refused: false };
 }
 
-/** This browser's pairing, read inside the caller's org-principalled transaction (RLS shows only this organisation's pairings), or null. */
+/** This browser's pairing, read inside the caller's org-principalled transaction (RLS shows only this organisation's pairings), or null. T-766 S1 (C1): a tablet whose POS switch is off is not a POS tablet here. */
 export async function pairingInOrg(tx: Tx, actor: Actor): Promise<PosTabletIdentity | null> {
   const token = await readPosTabletToken();
   const pairing = token ? await resolvePosTablet(tx, token) : null;
-  return pairing && pairing.orgId === actor.orgId ? pairing : null;
+  return pairing && pairing.posEnabled && pairing.orgId === actor.orgId ? pairing : null;
 }
 
 /**

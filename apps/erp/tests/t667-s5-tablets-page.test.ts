@@ -15,6 +15,7 @@ const H: { allowed: boolean; stores: { id: string; name: string }[]; view: unkno
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/settings/tablets',
+  useRouter: () => ({ refresh: () => undefined, push: () => undefined, replace: () => undefined }),
   useSearchParams: () => new URLSearchParams(),
   redirect: (to: string) => { throw new Error(`redirect:${to}`); },
   permanentRedirect: (to: string) => { throw new Error(`permanentRedirect:${to}`); },
@@ -27,7 +28,8 @@ vi.mock('../src/lib/page-access', () => ({
 }));
 vi.mock('../src/app/staff/lib', () => ({ staffStoresFor: vi.fn(async () => H.stores) }));
 vi.mock('../src/app/settings/tablets/lib', async (orig) => ({ ...(await orig<Record<string, unknown>>()), loadTabletsPage: vi.fn(async () => H.view) }));
-vi.mock('../src/app/settings/tablets/actions', () => ({ renameTabletAction: vi.fn(), setCashierLimitAction: vi.fn() }));
+vi.mock('../src/app/settings/tablets/actions', () => ({ editTabletAction: vi.fn(), setTabletPosAction: vi.fn(), setTabletClockAction: vi.fn(), setCashierLimitAction: vi.fn() }));
+vi.mock('../src/app/settings/tablets/link-actions', () => ({ startTabletLinkAction: vi.fn(), tabletLinkStatusAction: vi.fn(), approveTabletLinkAction: vi.fn(), declineTabletLinkAction: vi.fn() }));
 vi.mock('../src/app/settings/pos-tablet/actions', () => ({ unpairPosTabletAction: vi.fn() }));
 vi.mock('../src/app/staff/actions', () => ({ issuePinAction: vi.fn() }));
 vi.mock('../src/app/admin/pos-tablets/actions', () => ({ clearLockAction: vi.fn(), setTillPrinterAction: vi.fn(), createTillAction: vi.fn(), linkTillAction: vi.fn() }));
@@ -46,11 +48,11 @@ const staff = (over: Partial<StaffRowView> = {}): StaffRowView => ({
   locked: { capped: false, cappedAt: null }, ...over,
 });
 const tablet = (over: Record<string, unknown> = {}) => ({
-  id: 'tab-1', label: 'Counter 1', state: 'ready' as const, lastUsedAt: new Date('2026-12-01T01:12:00Z'), pairedAt: new Date('2026-11-01T01:00:00Z'), pairedByName: 'Admin', signedIn: null as { name: string; since: Date } | null,
+  id: 'tab-1', tabletNo: 1, posEnabled: true, clockOn: false, label: 'Counter 1', state: 'ready' as const, lastUsedAt: new Date('2026-12-01T01:12:00Z'), pairedAt: new Date('2026-11-01T01:00:00Z'), pairedByName: 'Admin', signedIn: null as { name: string; since: Date } | null,
   register: { terminalId: 'reg-1', terminalNo: 1, copies: 1, autoPrint: false }, ...over,
 });
 const store = (over: Partial<StoreTabletsView> = {}): StoreTabletsView => ({
-  store: STORE, tablets: [tablet()], earlier: [], staff: [staff()], tills: { terminals: [], freePairings: [] } as never, cashierLimit: 1, canSetLimit: true, clock: null, ...over,
+  store: STORE, tablets: [tablet()], earlier: [], staff: [staff()], tills: { terminals: [], freePairings: [] } as never, cashierLimit: 1, canSetLimit: true, clock: null, canClock: true, ...over,
 });
 const view = (stores: StoreTabletsView[], canClearLock = false) => ({ stores, canClearLock, viewerId: 'mgr-1' });
 
@@ -105,45 +107,70 @@ describe('S5 the page', () => {
     expect(html).not.toContain('data-store-card');
   });
 
-  it('a store with one tablet: the name, the Cashier chip, register + paper, last used, and Rename / Printer paper / Remove', async () => {
-    const t = text(await render());
+  it('a store with one tablet: a TABLE of No., Name, POS, Last used, with Edit and Remove (T-766 S1)', async () => {
+    const html = await render();
+    const t = text(html);
+    expect(html).toContain('<table');
+    for (const h of ['No.', 'Name', 'POS', 'Last used']) expect(t, h).toContain(h);
     expect(t).toContain('Counter 1');
-    expect(t).toContain('Cashier');
-    expect(t).toContain('Cash register 1 · 1 copy');
-    expect(t).toContain('Last used');
-    for (const b of ['Rename', 'Printer paper', 'Remove tablet']) expect(t, b).toContain(b);
-    expect(t).toContain('In use');
+    expect(t).toContain('Cash register 1');
+    for (const b of ['Edit', 'Remove', 'Add tablet']) expect(t, b).toContain(b);
+    expect(t, 'Rename and Printer paper are ONE Edit now').not.toMatch(/Rename|Printer paper/);
+    expect(html).toMatch(/role="switch"[^>]*aria-checked="true"[^>]*aria-label="POS on Counter 1"/);
   });
 
-  it('no tablet yet: says so, and the three steps are there', async () => {
+  it('T-766 S1: a tablet with its POS switch off shows the switch off; the numbers show in link order', async () => {
+    H.view = view([store({ tablets: [tablet({ posEnabled: false }), tablet({ id: 'tab-2', tabletNo: 2, label: 'Counter 2' })] })]);
+    const html = await render();
+    expect(html).toMatch(/aria-checked="false"[^>]*aria-label="POS on Counter 1"/);
+    expect(html).toMatch(/aria-checked="true"[^>]*aria-label="POS on Counter 2"/);
+    expect(html.indexOf('Counter 1')).toBeLessThan(html.indexOf('Counter 2'));
+  });
+
+  it('T-766 S2: the Clock column shows the switch of each tablet; an administrator can flip it, a manager sees it disabled with the reason, and the approve panel has the same switch [kills: the capability gate shown as enabled]', async () => {
+    H.view = view([store({ canClock: true, tablets: [tablet({ clockOn: true }), tablet({ id: 'tab-2', tabletNo: 2, label: 'Counter 2', clockOn: false })] })]);
+    const html = await render();
+    expect(text(html)).toContain('Clock');
+    expect(html).toMatch(/role="switch"[^>]*aria-checked="true"[^>]*aria-label="Clock on Counter 1"/);
+    expect(html).toMatch(/aria-checked="false"[^>]*aria-label="Clock on Counter 2"/);
+    expect(html).not.toContain('data-switch-reason');
+    H.view = view([store({ canClock: false, tablets: [tablet({ clockOn: false })] })]);
+    const manager = await render();
+    expect(manager).toMatch(/<button[^>]*role="switch"[^>]*aria-label="Clock on Counter 1"[^>]*disabled/);
+    expect(text(manager)).toContain('Only an administrator can switch the Clock on.');
+  });
+
+  it('T-766 S2: the old read-only line is named for clock-in tablets that are not linked here', async () => {
+    H.view = view([store({ clock: [{ id: 'c1', label: 'Old pasted-token tablet', activatedAt: new Date(), lastSeenAt: null } as never] })]);
+    expect(text(await render())).toContain('Clock-in tablets not linked here');
+  });
+
+  it('no tablet yet: says so and offers Add tablet', async () => {
     H.view = view([store({ tablets: [] })]);
     const html = await render();
-    expect(text(html)).toContain('No tablet is set up for SharEat Lipa yet.');
-    expect(html).toContain('data-add-tablet');
-    expect(text(html)).toContain('Tap Set up this tablet');
+    expect(text(html)).toContain('No tablet is linked to SharEat Lipa yet.');
+    expect(html).toContain('data-add-tablet-panel');
+    expect(text(html)).toContain('Add tablet');
   });
 
-  it('Add a tablet is three static steps and never a form: no pairing field on the page, the work is done on the tablet', async () => {
+  it('Add tablet is a QR panel, not a pairing form: its markup shows the button only, and no code or secret is rendered before it is pressed', async () => {
     const html = await render();
-    const add = html.slice(html.indexOf('data-add-tablet'), html.indexOf('</details>', html.indexOf('data-add-tablet')));
-    expect((add.match(/<li/g) ?? []).length).toBe(3);
-    expect(add).not.toMatch(/<form|<input|<button/);
-    expect(text(add)).toContain('It cannot be done from here');
+    expect(html).not.toMatch(/shareat-tablet:|data-link-qr|data-link-waiting|name="digits"/);
   });
 
   it('a tablet unused for 30 days is amber with the sentence, and still offers Remove', async () => {
     H.view = view([store({ tablets: [tablet({ state: 'unused' })] })]);
     const t = text(await render());
     expect(t).toContain('Not used for 30 days');
-    expect(t).toContain('Staff cannot sign in on it. Set it up again on the tablet.');
-    expect(t).toContain('Remove tablet');
+    expect(t).toContain('Staff cannot sign in on it. Link it again.');
+    expect(t).toContain('Remove');
   });
 
-  it('a tablet with no cash register says so and offers no Printer paper', async () => {
+  it('a tablet with no cash register shows none and its Edit has no paper fields', async () => {
     H.view = view([store({ tablets: [tablet({ register: null })] })]);
-    const t = text(await render());
-    expect(t).toContain('No cash register yet');
-    expect(t).not.toContain('Printer paper');
+    const html = await render();
+    expect(text(html)).not.toContain('Cash register 1');
+    expect(html).not.toContain('name="paperSent"');
   });
 
   it('Who can sign in here: one short row - Employee ID bold and plain (7, not SE-007), name and the Cashier chip', async () => {
@@ -234,8 +261,8 @@ describe('T-676 R7 the page shows who is signed in on each tablet, and the per-s
     const html = await render();
     const rows = html.split('data-signed-in').slice(1).map((r) => text(r.slice(0, r.indexOf('</p>'))));
     expect(rows, 'mutant: the line is not drawn per tablet').toHaveLength(2);
-    expect(rows[0]).toMatch(/Signed in now: Ana Reyes since /);
-    expect(rows[1]).toMatch(/Signed in now: Nobody/);
+    expect(rows[0]).toMatch(/Signed in: Ana Reyes since /);
+    expect(rows[1]).toMatch(/Signed in: nobody/);
     expect(text(html)).toContain('Tablet 2');
   });
 
@@ -255,13 +282,7 @@ describe('T-676 R7 the page shows who is signed in on each tablet, and the per-s
     expect(text(ro)).toContain('Cashier tablets signed in at once: 3');
   });
 
-  it('"Set up another tablet" points to the tablet itself and is never a form', async () => {
-    const html = await render();
-    expect(text(html)).toContain('Set up another tablet');
-    expect(text(html)).toContain('This is done on the tablet itself');
-  });
-
-  it('the limit action is gated and audited by the domain (manage_store_settings), and the card has a 44 px Save', () => {
+    it('the limit action is gated and audited by the domain (manage_store_settings), and the card has a 44 px Save', () => {
     expect(read('apps/erp/src/app/settings/tablets/actions.ts')).toMatch(/setMaxCashierSessions\(tx, actor/);
     expect(read('apps/erp/src/app/settings/tablets/StoreCard.tsx')).toMatch(/Save[\s\S]{0,40}<\/(?:Submit)?Button>/);
   });
@@ -302,7 +323,7 @@ describe('S5 the shape of the source (what a render cannot show)', () => {
   it('every link and button on the card is at least 44 px tall (min-h-11)', () => {
     for (const m of card.match(/<Link[^>]*>/g) ?? []) expect(m, `a link without min-h-11: ${m}`).toContain('min-h-11');
     expect(card).toMatch(/const BTN = 'min-h-11'/);
-    expect((card.match(/triggerClassName=\{BTN\}/g) ?? []).length).toBeGreaterThanOrEqual(2); // Rename, Printer paper; Issue PIN is in StaffList
+    expect((card.match(/triggerClassName=\{BTN\}/g) ?? []).length).toBeGreaterThanOrEqual(1); // Edit; Issue PIN is in StaffList
     expect(card).toMatch(/<summary className="[^"]*min-h-11/);
     expect(list).toMatch(/<SubmitButton variant="primary" className="min-h-11" title="Clear the lock" aria-label="Clear the lock">Clear</);
     for (const m of list.match(/<Link[^>]*>/g) ?? []) expect(m, `a link without min-h-11: ${m}`).toContain('min-h-11');
@@ -337,11 +358,13 @@ describe('S5 the shape of the source (what a render cannot show)', () => {
     expect(read('apps/erp/src/app/settings/pos-tablet/actions.ts')).toContain("redirectWithFlash('/settings/tablets'");
     expect(read('apps/erp/src/app/settings/tablets/actions.ts')).toContain("const PAGE = '/settings/tablets'");
   });
-  it('the rename action reads only the tablet id and the new name from the form (the store comes from the tablet)', () => {
-    // T-676: the same file also holds setCashierLimitAction, which names its store on purpose (the domain authorizes manage_store_settings AT that store); the rename is judged alone.
+  it('the Edit action reads only the tablet id, the new name and the paper from the form (the store comes from the tablet; the register is the tablet\'s own)', () => {
+    // T-676: the same file also holds setCashierLimitAction, which names its store on purpose (the domain authorizes manage_store_settings AT that store); the Edit is judged alone.
     const all = read('apps/erp/src/app/settings/tablets/actions.ts');
-    const a = all.slice(all.indexOf('export async function renameTabletAction'));
+    const a = all.slice(all.indexOf('export async function editTabletAction'));
     expect(a).toContain("{ pairingId, label: str(fd, 'label') }");
+    expect(a, 'the register comes from the pairing, never a form id').toContain('posV2Repo.getTerminalForPairing(tx, actor.orgId, row.storeId, pairingId)');
+    expect(a).not.toMatch(/str\(fd, 'terminalId'\)/);
     expect(a, 'the store is the tablet\'s own, never one the form names').not.toMatch(/str\(fd, 'storeId'\)/);
     // authorization before the field rule (T-440 S9): the gate line comes first
     expect(a.indexOf("authorize(tx, actor, 'pair_pos_tablet', { storeId: row.storeId })")).toBeLessThan(a.indexOf('assertFieldRules(TABLET_SETUP_RULES, fd)'));

@@ -86,6 +86,11 @@ export async function setPosPromoteCookie(): Promise<void> {
   (await cookies()).set(POS_PROMOTE_COOKIE, '1', { httpOnly: false, sameSite: 'lax' as const, secure: process.env.NODE_ENV === 'production', path: '/pos', maxAge: 300 });
 }
 
+/** T-766 S1: a waiting tablet whose request was declined, cancelled, contested or timed out forgets its cookie (it opens nothing anyway; this just stops asking). */
+export async function clearPosTabletCookie(): Promise<void> {
+  (await cookies()).delete(POS_TABLET_COOKIE);
+}
+
 export async function readPosTabletToken(): Promise<string | null> {
   return (await cookies()).get(POS_TABLET_COOKIE)?.value ?? null;
 }
