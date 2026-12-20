@@ -173,7 +173,7 @@ describe('T-704 S1 callers - statement counts, visibleStoreIds with 2 and with 8
     const after8 = await measure(w8, (tx) => visibleStoreIds(tx, actor(w8)));
     const before2 = await measure(w2, (tx) => oldLoop(tx, w2, w2.manager, 'record_ar_collection'));
     const before8 = await measure(w8, (tx) => oldLoop(tx, w8, w8.manager, 'record_ar_collection'));
-    console.log(`T704S1 visibleStoreIds statements (manager): after 2 stores = ${after2}, after 8 stores = ${after8}; before 2 stores = ${before2}, before 8 stores = ${before8}`);
+    expect(after2).toBe(5);
     expect(after8).toBe(after2);
     expect(before8).toBeGreaterThan(before2);
     expect(after8).toBeLessThan(before8);

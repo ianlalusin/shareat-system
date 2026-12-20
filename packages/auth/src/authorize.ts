@@ -316,6 +316,9 @@ async function decide(tx: Tx, actor: Actor, capability: Capability, ctx: Authori
  *
  * THROWS for a capability that is not store-scoped (for those `can` never looks at the store) and for one in `CONDITIONAL_CAPABILITIES`
  * (`close_period` for a manager reads whole-organisation cover, which is not per store). Use `can` for those.
+ *
+ * The store ids go into one IN list on a uuid column, so every id must be a uuid already read from the database; a string that is not a uuid raises a
+ * database error and aborts the caller's transaction (`can` fails the same way, one store at a time). Never pass a raw query-string value.
  */
 export async function storesWhereAllowed(tx: Tx, actor: Actor, capability: Capability, storeIds: readonly string[]): Promise<Set<string>> {
   const scope = CAPABILITY_SCOPE[capability];

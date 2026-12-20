@@ -188,8 +188,9 @@ describe('T-704 S1 storesWhereAllowed - the same answer as can(), per store', ()
         }
       });
       expect(cells).toBe(Object.keys(who).length * ALL_STORES().length);
+      expect(cells).toBe(144);
       expect(allowedCells).toBeGreaterThan(0);
-      console.log(`T704S1 equivalence ${cap}: ${cells} cells, ${allowedCells} allowed`);
+      expect(allowedCells).toBeLessThan(cells);
     });
   }
 });
@@ -212,6 +213,22 @@ describe('T-704 S1 storesWhereAllowed - a ROLE-ONLY word is never conferred by a
     } finally {
       roleOnly.delete('record_ar_collection');
     }
+  });
+});
+
+describe('T-704 S1 storesWhereAllowed - an account that is not active holds nothing (by value, mutation M-status)', () => {
+  it('a pending, suspended or ended admin is refused at every store in can() and in the helper, while an active admin of the same role is allowed', async () => {
+    await asOrg(orgA, async (tx) => {
+      const active = { orgId: orgA, personId: who.admin! };
+      expect(await can(tx, active, 'create_expense', { storeId: s1 })).toBe(true);
+      expect([...(await storesWhereAllowed(tx, active, 'create_expense', [s1, s2]))].sort()).toEqual([s1, s2].sort());
+      for (const p of ['pending', 'suspended', 'ended']) {
+        const actor = { orgId: orgA, personId: who[p]! };
+        expect(await can(tx, actor, 'create_expense', { storeId: s1 }), p).toBe(false);
+        expect(await can(tx, actor, 'create_expense', { storeId: s2 }), p).toBe(false);
+        expect([...(await storesWhereAllowed(tx, actor, 'create_expense', [s1, s2]))], p).toEqual([]);
+      }
+    });
   });
 });
 
@@ -258,10 +275,8 @@ describe('T-704 S1 storesWhereAllowed - a FIXED number of statements', () => {
     expect(twenty).toHaveLength(20);
     const one = await countFor('many', 'create_expense', [s1]);
     const many = await countFor('many', 'create_expense', twenty);
-    console.log(`T704S1 statements: 1 store = ${one}, 20 stores = ${many}`);
-    expect(many).toBe(one);
-    expect(one).toBeLessThanOrEqual(5);
-    expect(one).toBeGreaterThanOrEqual(4);
+    expect(one).toBe(5);
+    expect(many).toBe(5);
   });
 
   it('the same holds for an admin (no grant read: the matrix allows) and for a person refused at the role', async () => {
@@ -281,7 +296,9 @@ describe('T-704 S1 storesWhereAllowed - a FIXED number of statements', () => {
       });
     const loop1 = await perStore([s1]);
     const loop20 = await perStore([s1, s2, ...extra]);
-    console.log(`T704S1 can-per-store statements: 1 store = ${loop1}, 20 stores = ${loop20}`);
+    const helper20 = await countFor('many', 'create_expense', [s1, s2, ...extra]);
+    expect(helper20).toBe(5);
+    expect(loop20).toBeGreaterThan(helper20);
     expect(loop20).toBeGreaterThan(loop1 * 5);
   });
 });
