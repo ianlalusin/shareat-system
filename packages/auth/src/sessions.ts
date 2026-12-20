@@ -18,7 +18,7 @@ import type { Tx } from '@shareat/db';
 import { clockTerminalsRepo, sessionsRepo, pinAttemptsRepo, accessRepo, employmentRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, auditLogRepo, authzDenialCountsRepo, authTransaction, refuse, transaction, withOrgPrincipal } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
-import { PIN_DAY_MISS_CEILING, PIN_DAY_STOP_MINUTES, pinDayBucketKey, staffNumberKey } from '@shareat/core/pin-rules';
+import { EASY_PIN_SENTENCE, PIN_DAY_MISS_CEILING, PIN_DAY_STOP_MINUTES, isEasyPin, pinDayBucketKey, staffNumberKey } from '@shareat/core/pin-rules';
 import type { Actor } from './authorize';
 import { AuthenticationError } from './errors';
 import { accountNotActive } from './refusal-text';
@@ -996,6 +996,8 @@ export async function setPin(
     if (!isValidPinFormat(input.pin)) {
       throw new AuthenticationError('A PIN must be exactly 6 digits.');
     }
+    // T-761 S2: the one writer refuses a PIN that is easy to guess; PINs already set are not touched.
+    if (isEasyPin(input.pin)) throw new AuthenticationError(EASY_PIN_SENTENCE);
     const lookupHash = pinLookupHash(input.orgId, input.pin);
     // ⛔ The lookup hash is UNIQUE and now ORG-scoped, so a collision means someone **in this
     // organisation** already uses this PIN — at any branch, not only this one. Refused with a

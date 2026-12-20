@@ -24,7 +24,7 @@ export const STAFF_RENAME_RULES = defineFieldRules('staff.renamePerson', {
 
 /** Issue a sign-in PIN (employment page and the administrator-PIN list share the one sentence `setPin` already speaks). */
 export const STAFF_PIN_RULES = defineFieldRules('staff.issuePin', {
-  pin: { label: 'The PIN', kind: 'digits', min: 6, max: 6, requires: 'A PIN must be exactly 6 digits.' },
+  pin: { label: 'The PIN', kind: 'digits', min: 6, max: 6, requires: 'A PIN must be exactly 6 digits.', easyPin: true },
 });
 
 /** Add a store position. */
