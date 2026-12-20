@@ -135,6 +135,8 @@ jobs:
             $PATHS
 
       - name: Set up the deploy key
+        env:
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           mkdir -p ~/.ssh
           printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
@@ -142,8 +144,8 @@ jobs:
           # T-760 B (S-21): when DEPLOY_KNOWN_HOSTS is set it is the ONLY thing trusted: no scan, and
           # every ssh/scp below refuses a server whose key does not match it.
           # shortcut: falls back to ssh-keyscan until Ian adds DEPLOY_KNOWN_HOSTS; then delete the fallback.
-          if [ -n "${{ secrets.DEPLOY_KNOWN_HOSTS }}" ]; then
-            printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
             printf 'Host *\n  StrictHostKeyChecking yes\n  UserKnownHostsFile ~/.ssh/known_hosts\n' > ~/.ssh/config
             chmod 600 ~/.ssh/config ~/.ssh/known_hosts
           else

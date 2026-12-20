@@ -71,7 +71,7 @@ describe('workflow hardening (T-760 B)', () => {
 
   it('a set DEPLOY_KNOWN_HOSTS is used alone: strict checking, and the scan sits only in the else branch', () => {
     const step = keyStep(readLf('deploy.yml'));
-    const ifAt = step.indexOf('if [ -n "${{ secrets.DEPLOY_KNOWN_HOSTS }}" ]');
+    const ifAt = step.indexOf('if [ -n "$DEPLOY_KNOWN_HOSTS" ]');
     const elseAt = step.indexOf('\n          else\n');
     const fiAt = step.indexOf('\n          fi');
     expect(ifAt).toBeGreaterThan(-1);
@@ -80,6 +80,10 @@ describe('workflow hardening (T-760 B)', () => {
     const setBranch = step.slice(ifAt, elseAt);
     const absentBranch = step.slice(elseAt, fiAt);
     expect(setBranch).toContain('> ~/.ssh/known_hosts');
+    expect(setBranch).toContain('"$DEPLOY_KNOWN_HOSTS"');
+    // the secret reaches the script only through the step's env, never pasted into the script text
+    expect(step).toContain('DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}');
+    expect(step.split('secrets.DEPLOY_KNOWN_HOSTS').length - 1).toBe(1);
     expect(setBranch).toContain('StrictHostKeyChecking yes');
     expect(setBranch).not.toContain('ssh-keyscan');
     expect(absentBranch).toContain('ssh-keyscan');

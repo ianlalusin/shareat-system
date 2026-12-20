@@ -40,6 +40,12 @@ describe('T-760 S-20 the webhook limiter', () => {
     for (let i = 0; i < 121; i++) await post('198.51.100.7');
     expect((await post('198.51.100.8')).status).toBe(200);
   });
+  it('no x-real-ip: one shared bucket, the 121st request is refused [kills: no limit when the address is missing]', async () => {
+    for (let i = 0; i < 120; i++) expect((await post()).status).toBe(200);
+    expect(receiveWebhook).toHaveBeenCalledTimes(120);
+    expect((await post()).status).toBe(429);
+    expect(receiveWebhook).toHaveBeenCalledTimes(120);
+  });
   it('x-forwarded-for is never read: it cannot buy a fresh allowance [kills: keying on a header the caller chooses]', async () => {
     for (let i = 0; i < 120; i++) await post('198.51.100.9');
     const r = await POST(new Request('http://x/api/meta/webhook', { method: 'POST', body: '{}', headers: { 'x-real-ip': '198.51.100.9', 'x-forwarded-for': '203.0.113.99' } }));

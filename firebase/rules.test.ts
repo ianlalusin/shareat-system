@@ -225,9 +225,12 @@ describe('T-659 S4 - the inbox accepts a SEALED face punch and never a clear sec
     }
   });
   it('a face punch needs its ciphertext and an expiry no more than 30 days away', async () => {
-    await assertFails(setDoc(doc(terminal(), 'inbox/face-4'), faceEvent('face-4', { faceCipher: undefined })));
+    // built WITHOUT the key (the SDK refuses an undefined field before any rule runs), so the rule is what refuses it
+    const { faceCipher: _omitted, ...withoutCipher } = faceEvent('face-4');
+    await assertFails(setDoc(doc(terminal(), 'inbox/face-4'), withoutCipher));
     await assertFails(setDoc(doc(terminal(), 'inbox/face-5'), faceEvent('face-5', { expireAt: days(60) })));
-    await assertFails(setDoc(doc(terminal(), 'inbox/face-5b'), faceEvent('face-5b', { expireAt: undefined })));
+    const { expireAt: _noExpiry, ...withoutExpiry } = faceEvent('face-5b');
+    await assertFails(setDoc(doc(terminal(), 'inbox/face-5b'), withoutExpiry));
   });
   it('a card punch smuggling face fields is refused', async () => {
     await assertFails(setDoc(doc(terminal(), 'inbox/face-2'), event('face-2', { faceCipher: 'x' })));
