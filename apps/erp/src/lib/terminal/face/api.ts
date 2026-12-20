@@ -4,7 +4,7 @@
  * (marked as such: its nonce is not signed, so the server stores it as a terminal nonce), the punch is queued, and the passcode is verified when it syncs.
  * A WRONG passcode is the one outcome that is never "carry on": the server said no, so the tablet says so and records nothing.
  *
- * The passcode is sent in the request body only, over the same origin, with the terminal's own Firebase ID token. It is never logged, stored or put in a URL.
+ * The Employee ID and the PIN (called the passcode here) are sent in the request body only, over the same origin, with the terminal's own Firebase ID token. It is never logged, stored or put in a URL.
  */
 import { pickChallengeKind, type ChallengeKind } from './challenge';
 
@@ -28,14 +28,14 @@ export type BeginOutcome =
 
 const TIMEOUT_MS = 4000;
 
-export async function beginFaceClockRemote(idToken: string, passcode: string, fetcher: typeof fetch = fetch): Promise<BeginOutcome> {
+export async function beginFaceClockRemote(idToken: string, employeeId: string, passcode: string, fetcher: typeof fetch = fetch): Promise<BeginOutcome> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const res = await fetcher('/api/clock/face/begin', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${idToken}` },
-      body: JSON.stringify({ passcode }),
+      body: JSON.stringify({ employeeId, passcode }),
       signal: controller.signal,
       cache: 'no-store',
     });

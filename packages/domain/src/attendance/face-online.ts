@@ -8,7 +8,7 @@
  * the other. What differs: a wrong passcode is answered to the person ("that did not work") instead of being parked in the quarantine, and a throttle pause is answered as a pause
  * (the tablet then seals the punch and queues it, and the relay retries it after the cooldown).
  */
-import { CLOCK_PASSCODE_PAUSED, CLOCK_PASSCODE_REFUSED, resolveClockTerminal } from '@shareat/auth';
+import { CLOCK_ID_PAUSED, CLOCK_PASSCODE_PAUSED, CLOCK_PASSCODE_REFUSED, resolveClockTerminal } from '@shareat/auth';
 import { withOrgPrincipal } from '@shareat/db';
 import { ingestEvents, type FaceVerdictWord, type IngestDeps } from '../sync/ingestor';
 import { createPhotoLedger, FACE_SEALED_KEYS } from './face-clock';
@@ -44,6 +44,8 @@ export async function recordOnlineFacePunch(
   if (report.ingested === 1) return { ok: true, verdict: report.faceVerdicts[id] ?? null };
   if (report.alreadyProcessed === 1) return { ok: true, verdict: null };
   const refused = report.refused[id];
+  // T-761: a refusal the person must read in other words (the claimed ID's daily ceiling: nothing was checked) is not a wrong PIN and must not make the tablet queue the punch.
+  if (refused === CLOCK_ID_PAUSED) return { ok: false, kind: 'rejected', message: CLOCK_ID_PAUSED };
   if (refused !== undefined) return { ok: false, kind: 'wrong_passcode', message: CLOCK_PASSCODE_REFUSED };
   if (report.transient[id] !== undefined) return { ok: false, kind: 'rejected', message: 'The server was busy and did not record this clock-in. Try again in a moment.' };
   if (report.deferred[id] !== undefined) return { ok: false, kind: 'paused', message: CLOCK_PASSCODE_PAUSED };

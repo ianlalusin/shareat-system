@@ -14,3 +14,15 @@ export const TABLET_EMPLOYEE_ID_MAX_DIGITS = 3;
 export const STAFF_CODE_MISS_THRESHOLD = 5;
 export const STAFF_CODE_MISS_WINDOW_SECONDS = 300;
 export const STAFF_CODE_LOCK_COOLDOWN_SECONDS = 300;
+
+/** T-761: wrong PINs for ONE claimed Employee ID at a store, across the clock and the till together, in a rolling 24 hours, before checking for that ID stops. A security value, like the numbers above. */
+export const PIN_DAY_MISS_CEILING = 20;
+/** How long that stop lasts before it lifts by itself (a manager can clear it sooner). */
+export const PIN_DAY_STOP_MINUTES = 1440;
+
+/** The staff number a typed Employee ID names, without leading zeros (`007` and `7` are one person): the part of the throttle keys below. */
+export const staffNumberKey = (typedDigits: string): string => String(Number(typedDigits));
+/** T-761: the throttle key of ONE claimed Employee ID at the clock (5 wrong in 5 minutes pause it). Its own key, so it never touches the till's bucket for the same person. */
+export const clockIdBucketKey = (n: string): string => `CLOCKID-${n}`;
+/** T-761: the throttle key of the daily ceiling for one claimed Employee ID, charged by the clock's ID + PIN door AND the till's ID + PIN sign-in. */
+export const pinDayBucketKey = (n: string): string => `PINDAY-${n}`;

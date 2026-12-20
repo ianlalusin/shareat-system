@@ -9,7 +9,7 @@
  * read-then-write race.
  */
 import { and, eq, gt, or, sql } from 'drizzle-orm';
-import { STAFF_CODE_LOCK_COOLDOWN_SECONDS, STAFF_CODE_MISS_THRESHOLD, STAFF_CODE_MISS_WINDOW_SECONDS } from '@shareat/core/pin-rules';
+import { STAFF_CODE_LOCK_COOLDOWN_SECONDS, STAFF_CODE_MISS_THRESHOLD, STAFF_CODE_MISS_WINDOW_SECONDS, clockIdBucketKey, pinDayBucketKey } from '@shareat/core/pin-rules';
 import type { Tx } from '../client';
 import { pinAttemptThrottle } from '../../schema/pin-attempts';
 
@@ -48,7 +48,8 @@ function toDate(v: Date | string | null | undefined): Date | null {
   return v == null ? null : new Date(v);
 }
 
-type ReopenOpts = { stopAutoReopenMinutes?: number | null; dailyMissBudget?: number };
+/** `dailyOnly` (T-761): a bucket that only COUNTS toward its daily budget and never starts a short pause of its own (the per-Employee-ID daily ceiling). */
+type ReopenOpts = { stopAutoReopenMinutes?: number | null; dailyMissBudget?: number; dailyOnly?: boolean };
 
 /** T-416: a bucket is a store (sign-in), the organisation's own (0199), or a person (administrator-PIN approvals). */
 export type Bucket = { store: string } | { org: true } | { actor: string } | { store: string; staffCode: string };
@@ -112,7 +113,9 @@ export async function chargeAttempt(
   // T-659 S4 (H1): a caller may give a per-code bucket its own daily cap (the clock terminal); every other per-code bucket still has none.
   const budget = 'staffCode' in b ? (opts.dailyMissBudget ?? Number.MAX_SAFE_INTEGER) : (opts.dailyMissBudget ?? DAILY_MISS_BUDGET);
   const tier1 =
-    'staffCode' in b
+    opts.dailyOnly
+      ? { threshold: 1_000_000, windowSecs: STAFF_CODE_MISS_WINDOW_SECONDS, cooldownSecs: STAFF_CODE_LOCK_COOLDOWN_SECONDS }
+      : 'staffCode' in b
       ? { threshold: STAFF_CODE_MISS_THRESHOLD, windowSecs: STAFF_CODE_MISS_WINDOW_SECONDS, cooldownSecs: STAFF_CODE_LOCK_COOLDOWN_SECONDS }
       : { threshold: MISS_THRESHOLD, windowSecs: MISS_WINDOW_SECONDS, cooldownSecs: LOCK_COOLDOWN_SECONDS };
   const bucket = (col: string) => bucketFilter(col, orgId, b);
@@ -280,6 +283,23 @@ export async function reopen(
   return rows[0]
     ? { reopened: true, stoppedAt: toDate(rows[0].stoppedAt), reopenedAt: toDate(rows[0].reopenedAt) }
     : { reopened: false, stoppedAt: null, reopenedAt: null };
+}
+
+/**
+ * T-761: a manager clears one claimed Employee ID's clock pause and daily ceiling at a store (the CLOCKID and PINDAY buckets). Nothing stopped or paused: { cleared: false } and nothing is written.
+ * The misses already logged stop counting from the reopen (the daily count starts after reopened_at), so the first attempt afterwards is checked again.
+ */
+export async function reopenEmployeeId(tx: Tx, storeId: string, number: string, actorPersonId: string): Promise<{ cleared: boolean }> {
+  const rows = (await tx.execute(sql`
+    update pin_attempt_throttle t set
+      stopped_at = null, reopened_at = now(), reopened_by = ${actorPersonId}::uuid,
+      fail_count = 0, window_started_at = null, locked_until = null, updated_at = now()
+    where t.store_id = ${storeId}
+      and t.staff_code in (${normaliseStaffCodeKey(clockIdBucketKey(number))}, ${normaliseStaffCodeKey(pinDayBucketKey(number))})
+      and (t.stopped_at is not null or (t.locked_until is not null and t.locked_until > now()))
+    returning t.id
+  `)) as unknown as Array<{ id: string }>;
+  return { cleared: rows.length > 0 };
 }
 
 /**

@@ -42,7 +42,7 @@ import {
   STAFF_SUSPEND_RULES,
 } from '@shareat/domain/field-rules';
 import type { EmploymentStatus } from '@shareat/db/schema';
-import { authorize, can, isStoreManagerOrAbove, reopenPinSignIn, setPin, type Actor } from '@shareat/auth';
+import { authorize, can, isStoreManagerOrAbove, reopenEmployeeIdPins, reopenPinSignIn, setPin, type Actor } from '@shareat/auth';
 import { logger } from '@shareat/core/logger';
 import { accessRepo, auditLogRepo, employmentRepo, refuse, storesRepo, type Tx } from '@shareat/db';
 import { listStores, withOrgPrincipal } from './lib';
@@ -486,6 +486,29 @@ export async function reopenPinSignInAction(formData: FormData): Promise<void> {
     ? `PIN sign-in reopened at ${name}.`
     : `PIN sign-in was not stopped at ${name}. Nothing changed.`;
   return await redirectWithFlash('/staff', { store: storeId }, { ok: message });
+}
+
+/**
+ * T-761 (1.6b). A manager clears the wrong-PIN stop on ONE person's Employee ID (the clock's pause and the daily ceiling the clock and the till share), from that person's staff page.
+ * The actor comes from the session; the store and the ID come from the EMPLOYMENT row, never the form. `reopenEmployeeIdPins` is the gate (`enrol_staff` at that store).
+ */
+export async function reopenEmployeeIdPinsAction(formData: FormData): Promise<void> {
+  const actor = await requireActor('/staff');
+  const employmentId = str(formData, 'employmentId');
+  const back = `/staff/${employmentId}`;
+  let cleared = false;
+  try {
+    cleared = (
+      await withOrgPrincipal(actor.orgId, async (tx) => {
+        const employment = await employmentRepo.getEmployment(tx, employmentId);
+        if (!employment || employment.orgId !== actor.orgId) throw new Error('That employment does not exist.');
+        return reopenEmployeeIdPins(tx, actor, { storeId: employment.storeId, staffCode: employment.staffCode });
+      })
+    ).cleared;
+  } catch (err) {
+    return await redirectWithFlash(back, {}, { error: errorMessage(err) });
+  }
+  return await redirectWithFlash(back, {}, { ok: cleared ? 'Wrong-PIN stop cleared for this Employee ID.' : 'Nothing was stopped for this Employee ID. Nothing changed.' });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

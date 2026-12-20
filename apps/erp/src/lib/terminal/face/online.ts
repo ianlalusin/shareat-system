@@ -85,10 +85,10 @@ async function enrolCall<T>(step: 'start' | 'consent' | 'capture' | 'revoke', id
   return { kind: 'refused', message: typeof res.json.message === 'string' ? res.json.message : 'That did not work.', paused: res.status === 429 };
 }
 
-export const enrolStart = (idToken: string, managerPasscode: string, fetcher: typeof fetch = fetch) => enrolCall<EnrolStartData>('start', idToken, { managerPasscode }, fetcher);
-export const enrolConsent = (idToken: string, input: { managerPasscode: string; employmentId: string; staffPasscode: string; noticeVersion: number }, fetcher: typeof fetch = fetch) =>
+export const enrolStart = (idToken: string, manager: { managerEmployeeId: string; managerPasscode: string }, fetcher: typeof fetch = fetch) => enrolCall<EnrolStartData>('start', idToken, { ...manager }, fetcher);
+export const enrolConsent = (idToken: string, input: { managerEmployeeId: string; managerPasscode: string; employmentId: string; staffPasscode: string; noticeVersion: number }, fetcher: typeof fetch = fetch) =>
   enrolCall<{ noticeVersion: number }>('consent', idToken, input, fetcher);
-export const enrolCapture = (idToken: string, input: { managerPasscode: string; employmentId: string; captures: { embedding: number[]; quality: number }[] }, fetcher: typeof fetch = fetch) =>
+export const enrolCapture = (idToken: string, input: { managerEmployeeId: string; managerPasscode: string; employmentId: string; captures: { embedding: number[]; quality: number }[] }, fetcher: typeof fetch = fetch) =>
   enrolCall<{ enrolmentTemplates: number; noticeVersion: number }>('capture', idToken, input, fetcher);
-export const enrolRevoke = (idToken: string, input: { managerPasscode: string; employmentId: string; reason: string }, fetcher: typeof fetch = fetch) =>
+export const enrolRevoke = (idToken: string, input: { managerEmployeeId: string; managerPasscode: string; employmentId: string; reason: string }, fetcher: typeof fetch = fetch) =>
   enrolCall<{ revoked: number }>('revoke', idToken, input, fetcher);

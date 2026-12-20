@@ -18,6 +18,7 @@ import type { Tx } from '@shareat/db';
 import { clockTerminalsRepo, sessionsRepo, pinAttemptsRepo, accessRepo, employmentRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, auditLogRepo, authzDenialCountsRepo, authTransaction, refuse, transaction, withOrgPrincipal } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
+import { PIN_DAY_MISS_CEILING, PIN_DAY_STOP_MINUTES, pinDayBucketKey, staffNumberKey } from '@shareat/core/pin-rules';
 import type { Actor } from './authorize';
 import { AuthenticationError } from './errors';
 import { accountNotActive } from './refusal-text';
@@ -128,7 +129,7 @@ export async function runChargedPinLookup<T>(
   tx: Tx | null,
   input: { orgId: string; bucket: pinAttemptsRepo.Bucket; deviceId?: string },
   lookup: (lookupTx: Tx) => Promise<T>,
-  opts: { dailyMissBudget?: number; stopAutoReopenMinutes?: number | null; keepCounterOnSuccess?: boolean } = {},
+  opts: { dailyMissBudget?: number; stopAutoReopenMinutes?: number | null; keepCounterOnSuccess?: boolean; dailyOnly?: boolean } = {},
 ): Promise<T> {
   const chargeInput = { orgId: input.orgId, bucket: input.bucket, deviceId: input.deviceId ?? null };
   if (tx) {
@@ -640,10 +641,19 @@ export async function signInWithStaffCodeAndPin(
   const code = tabletEmployeeIdToStaffCode(input.staffCode);
   // Public rules (1-3 digits, 6-digit PIN): refused before any charge, as `runPinSignIn` does for a malformed PIN.
   if (code === null || !isValidPinFormat(input.pin)) throw new AuthenticationError(BAD_ID_OR_PIN);
-  return runChargedPinLookup(tx, { orgId: input.orgId, bucket: { store: input.storeId } }, () =>
-    runChargedPinLookup(tx, { orgId: input.orgId, bucket: { store: input.storeId, staffCode: code } }, (lookupTx) =>
-      runStaffCodeSignIn(lookupTx, { ...input, staffCode: code }),
-    ),
+  // T-761 (1.6b): the claimed ID also spends the DAILY ceiling it shares with the clock's ID + PIN door (a count only, no pause of its own), so guesses at the same PIN cannot be split between the two doors.
+  // Past it this refuses with the existing stopped sentence, before any PIN is checked.
+  const dayKey = pinDayBucketKey(staffNumberKey(code.slice(3)));
+  return runChargedPinLookup(
+    tx,
+    { orgId: input.orgId, bucket: { store: input.storeId, staffCode: dayKey } },
+    () =>
+      runChargedPinLookup(tx, { orgId: input.orgId, bucket: { store: input.storeId } }, () =>
+        runChargedPinLookup(tx, { orgId: input.orgId, bucket: { store: input.storeId, staffCode: code } }, (lookupTx) =>
+          runStaffCodeSignIn(lookupTx, { ...input, staffCode: code }),
+        ),
+      ),
+    { dailyMissBudget: PIN_DAY_MISS_CEILING, stopAutoReopenMinutes: PIN_DAY_STOP_MINUTES, keepCounterOnSuccess: true, dailyOnly: true },
   );
 }
 

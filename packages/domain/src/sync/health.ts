@@ -315,8 +315,14 @@ function isFinalInternal(row: InboxQuarantineRow): boolean {
   return row.reasonCode === 'internal_error' && (row.reasonDetail ?? '').startsWith(INTERNAL_FINAL_MARK);
 }
 
+/** T-761 (1.6b): the manager's item for one Employee ID past its daily ceiling (one row per ID per day; it is not an event, so Retry has nothing to retry). */
+function isPinCeilingItem(row: InboxQuarantineRow): boolean {
+  return (row.rawEvent as { kind?: unknown } | null)?.kind === 'pin_ceiling';
+}
+
 /** The reason as a sentence, with the ingestor's own specifics appended when it wrote any. */
 export function quarantineSentence(row: InboxQuarantineRow): string {
+  if (isPinCeilingItem(row)) return row.reasonDetail ?? 'Many wrong PINs for one Employee ID today.';
   if (isFinalInternal(row)) return `${INTERNAL_FINAL_SENTENCE} (${row.reasonDetail!.slice(INTERNAL_FINAL_MARK.length)})`;
   // T-663 S-13: the person works at another store than this terminal: not "wrong device", a different fix.
   if (row.reasonCode === 'store_mismatch' && row.reasonDetail === EMPLOYMENT_OTHER_STORE_DETAIL) return EMPLOYMENT_OTHER_STORE_SENTENCE;
@@ -329,7 +335,7 @@ function view(row: InboxQuarantineRow): QuarantineView {
   return {
     ...row,
     sentence: quarantineSentence(row),
-    retryable: isFinalInternal(row) ? false : (REASON_COPY[row.reasonCode]?.retryable ?? true),
+    retryable: isFinalInternal(row) || isPinCeilingItem(row) ? false : (REASON_COPY[row.reasonCode]?.retryable ?? true),
   };
 }
 
