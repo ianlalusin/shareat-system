@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import type { BusinessDate } from '@shareat/core/datetime';
 import { humanDate } from '@shareat/domain/refusal-leaf';
@@ -168,36 +168,12 @@ async function StoreListBanner({ outcome }: { outcome: Promise<PosStoreOutcome> 
   return <Banner tone="warning">{POS_STORE_LIST_SENTENCES[o.reason ?? 'unreachable']}</Banner>;
 }
 
-/** The old-POS-dependent fields of the link form: a picker once the list is read, else the text boxes. Identical in both forms. */
-async function PosStoreFields({ outcome, link }: { outcome: Promise<PosStoreOutcome>; link: PosLinkStoreRow['link'] }) {
-  const options = (await outcome).options;
-  return options ? (
-    <>
-      <Field label="POS store" rule={SETTINGS_POS_LINK_RULES.posStoreId}>
-        <Select {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreId)} defaultValue={link?.posStoreId ?? ''} className="mt-1 w-full">
-          <option value="" disabled>
-            Choose a POS store
-          </option>
-          {options.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name || o.id}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {/* Picker mode: the stored name is POS's own, taken from the list by the action. The box exists only so the one rule set holds in both modes. */}
-      <input type="hidden" name="posStoreName" value={link?.posStoreName ?? 'POS store'} />
-    </>
-  ) : (
-    <>
-      <Field label="POS store id" rule={SETTINGS_POS_LINK_RULES.posStoreId}>
-        <Input {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreId)} defaultValue={link?.posStoreId ?? ''} className="mt-1 w-full" />
-      </Field>
-      <Field label="POS store name" rule={SETTINGS_POS_LINK_RULES.posStoreName}>
-        <Input {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreName)} defaultValue={link?.posStoreName ?? ''} className="mt-1 w-full" />
-      </Field>
-    </>
-  );
+/**
+ * The old-POS-dependent fields of the link form wait for the store list inside their own boundary. The fields themselves are written by
+ * the form (as the child function), so each control sits lexically inside its `<CheckedForm|EditableRecord rules>` and `<Field rule>` (t440-s2 G2).
+ */
+async function PosStoreFields({ outcome, children }: { outcome: Promise<PosStoreOutcome>; children: (options: PosStoreOutcome['options']) => ReactNode }) {
+  return <>{children((await outcome).options)}</>;
 }
 
 /** T-704 S4: a linked store's old-ERP section; the Firestore read happens here, inside its own boundary. */
@@ -264,7 +240,37 @@ function StoreCard({
           >
             <FormGrid>
             <Suspense fallback={<PartSkeleton label="Loading the old POS stores" shape="field" />}>
-              <PosStoreFields outcome={optionsOutcome} link={link} />
+              <PosStoreFields outcome={optionsOutcome}>
+                {(options) =>
+                  options ? (
+                    <>
+                      <Field label="POS store" rule={SETTINGS_POS_LINK_RULES.posStoreId}>
+                        <Select {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreId)} defaultValue={link?.posStoreId ?? ''} className="mt-1 w-full">
+                          <option value="" disabled>
+                            Choose a POS store
+                          </option>
+                          {options.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {o.name || o.id}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      {/* Picker mode: the stored name is POS's own, taken from the list by the action. The box exists only so the one rule set holds in both modes. */}
+                      <input type="hidden" name="posStoreName" value={link?.posStoreName ?? 'POS store'} />
+                    </>
+                  ) : (
+                    <>
+                      <Field label="POS store id" rule={SETTINGS_POS_LINK_RULES.posStoreId}>
+                        <Input {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreId)} defaultValue={link?.posStoreId ?? ''} className="mt-1 w-full" />
+                      </Field>
+                      <Field label="POS store name" rule={SETTINGS_POS_LINK_RULES.posStoreName}>
+                        <Input {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreName)} defaultValue={link?.posStoreName ?? ''} className="mt-1 w-full" />
+                      </Field>
+                    </>
+                  )
+                }
+              </PosStoreFields>
             </Suspense>
 
             <Field
@@ -313,7 +319,37 @@ function StoreCard({
             <input type="hidden" name="storeName" value={row.storeName} />
             <FormGrid>
             <Suspense fallback={<PartSkeleton label="Loading the old POS stores" shape="field" />}>
-              <PosStoreFields outcome={optionsOutcome} link={null} />
+              <PosStoreFields outcome={optionsOutcome}>
+                {(options) =>
+                  options ? (
+                    <>
+                      <Field label="POS store" rule={SETTINGS_POS_LINK_RULES.posStoreId}>
+                        <Select {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreId)} defaultValue={''} className="mt-1 w-full">
+                          <option value="" disabled>
+                            Choose a POS store
+                          </option>
+                          {options.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {o.name || o.id}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      {/* Picker mode: the stored name is POS's own, taken from the list by the action. The box exists only so the one rule set holds in both modes. */}
+                      <input type="hidden" name="posStoreName" value={'POS store'} />
+                    </>
+                  ) : (
+                    <>
+                      <Field label="POS store id" rule={SETTINGS_POS_LINK_RULES.posStoreId}>
+                        <Input {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreId)} defaultValue={''} className="mt-1 w-full" />
+                      </Field>
+                      <Field label="POS store name" rule={SETTINGS_POS_LINK_RULES.posStoreName}>
+                        <Input {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreName)} defaultValue={''} className="mt-1 w-full" />
+                      </Field>
+                    </>
+                  )
+                }
+              </PosStoreFields>
             </Suspense>
 
             <Field
