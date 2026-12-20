@@ -13,7 +13,6 @@ import { useMemo, useRef, useState } from 'react';
 import { actionFailureSentence } from '@/lib/action-failure';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { Banner, DialogActions, Dialog, Field, FormGrid } from '@/components/ui';
-import { enqueue } from '@/lib/pos-device';
 import { printFailedNotice, printLines } from '@/lib/pos-print/adapter';
 import { layoutOfDevice } from '@/lib/pos-print/device-layout';
 import { loadSavedPrinter } from '@/lib/pos-print/native';
@@ -25,6 +24,7 @@ import { makeIdGenerator } from '../_orders/ids';
 import { actingPersonId, submitPosEvent } from '../_orders/payloads';
 import { usePos } from '../_shell/pos-context';
 import { RemoteApprovalField, useRemoteApproval } from '../_shell/RemoteApproval';
+import { queueOf } from '../_shell/offline-flag';
 import {
   checkDeposit, checkReservation, depositSlipView, depositTakenEvent, heldCents, needsSettling, projectReservations, reasonProblem, reservationCreatedEvent, reservationSeatedEvent,
   reservationStatusEvent, seatTableEvent, SENTENCES, sortReservations, statusLabel, type DepositTender, type ReservationRow,
@@ -94,7 +94,7 @@ export function Reservations() {
     remote.reset();
   };
   const send = async (event: Parameters<typeof submitPosEvent>[1]): Promise<boolean> => {
-    const r = await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, event);
+    const r = await submitPosEvent({ enqueue: queueOf(pos), requestDrain: pos.requestDrain }, event);
     if (!r.ok) setProblem(r.message);
     return r.ok;
   };

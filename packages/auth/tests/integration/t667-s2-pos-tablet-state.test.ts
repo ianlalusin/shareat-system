@@ -97,7 +97,7 @@ describe('resolvePosTabletState (T-667 S2)', () => {
     const f = await fixture();
     const p = await f.pair(f.managerA, f.storeA);
     const s = await resolvePosTabletState(null, p.token);
-    expect(s, 'mutant: live not recognised').toEqual({ kind: 'live', pairing: { pairingId: p.pairingId, orgId: f.orgId, storeId: f.storeA, label: 'Lipa counter', posEnabled: true } });
+    expect(s, 'mutant: live not recognised').toEqual({ kind: 'live', pairing: { pairingId: p.pairingId, orgId: f.orgId, storeId: f.storeA, label: 'Lipa counter', pairedAt: expect.any(Date), posEnabled: true } });
     expect(await resolvePosTabletState(null, 'A'.repeat(43))).toBeNull();
     expect(await resolvePosTabletState(null, 'not-a-token')).toBeNull();
     expect(await resolvePosTabletState(null, null)).toBeNull();

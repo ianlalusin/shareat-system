@@ -34,8 +34,12 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { logger } from '@shareat/core/logger';
 import {
   AuthenticationError,
+  IdWaitError,
   AuthorizationError,
+  CLOCK_ID_PAUSED,
   CLOCK_PASSCODE_REFUSED,
+  ClockIdCeilingError,
+  TillIdCeilingError,
   authorize,
   resolveClockTerminal,
   issueFaceChallengeNonce,
@@ -43,7 +47,7 @@ import {
   type FaceNonceSubject,
   verifyClockPasscode,
 } from '@shareat/auth';
-import { attendanceConfigRepo, attendanceFaceRepo, clockTerminalsRepo, employmentRepo, filesRepo, personsRepo, withOrgPrincipal, type Tx } from '@shareat/db';
+import { attendanceConfigRepo, attendanceFaceRepo, clockTerminalsRepo, employmentRepo, filesRepo, inboxQuarantineRepo, personsRepo, withOrgPrincipal, type Tx } from '@shareat/db';
 import { FACE_CHALLENGE_KINDS, type FaceChallengeKind, type FaceNonceSource } from '@shareat/db/schema';
 import { PURPOSE_LIMITS } from '../files/limits';
 import { inspectPunchJpeg } from '../files/punch-jpeg';
@@ -99,6 +103,10 @@ export interface FaceEventFields {
   hasPhoto?: boolean;
   /** A manager's own passcode: this punch is an override. */
   overridePasscode?: string;
+  /** T-761: the Employee ID the person claimed (1 to 3 digits). ⛔ Sealed with the passcode when offline; the document's clear fields do not change. Required on every event. */
+  employeeId?: string;
+  /** T-761: the manager's own Employee ID on an override. */
+  overrideEmployeeId?: string;
   /** The sealed blob an OFFLINE tablet files in place of the five secret fields above (passcodes, embedding, quality, challenge facts). */
   faceCipher?: string;
 }
@@ -107,7 +115,7 @@ export interface FaceEventFields {
 export const FACE_SECRET_FIELDS = ['facePasscode', 'overridePasscode', 'faceEmbedding', 'faceCipher'] as const;
 
 /** The only fields a sealed blob may carry back into the event once opened (an allow-list: the blob cannot smuggle `deviceId` or `assertedIntent` over the plaintext ones). */
-export const FACE_SEALED_KEYS = ['facePasscode', 'overridePasscode', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce', 'challengeStartedAt', 'challengeCompletedAt'] as const;
+export const FACE_SEALED_KEYS = ['facePasscode', 'overridePasscode', 'employeeId', 'overrideEmployeeId', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce', 'challengeStartedAt', 'challengeCompletedAt'] as const;
 
 /** The shape Firestore's storage rule also enforces on the document id: letters, digits and dashes, 8 to 64. It is also the photo's file name. */
 export const CLIENT_PUNCH_ID_PATTERN = /^[0-9A-Za-z-]{8,64}$/;
@@ -119,6 +127,9 @@ export function faceEventErrors(e: Record<string, unknown>): string | null {
   if (typeof e.facePasscode !== 'string' || !/^\d{6}$/.test(e.facePasscode)) problems.push('facePasscode is not six digits');
   if (e.overridePasscode !== undefined && e.overridePasscode !== null && (typeof e.overridePasscode !== 'string' || !/^\d{6}$/.test(e.overridePasscode))) {
     problems.push('overridePasscode is not six digits');
+  }
+  for (const k of ['employeeId', 'overrideEmployeeId'] as const) {
+    if (e[k] !== undefined && e[k] !== null && (typeof e[k] !== 'string' || !/^[0-9]{1,3}$/.test(e[k] as string))) problems.push(`${k} is not one to three digits`);
   }
   if (e.faceEmbedding !== undefined && e.faceEmbedding !== null && !Array.isArray(e.faceEmbedding)) problems.push('faceEmbedding is not a list');
   if (e.faceQuality !== undefined && e.faceQuality !== null && !(typeof e.faceQuality === 'number' && e.faceQuality >= 0 && e.faceQuality <= 1)) {
@@ -172,8 +183,21 @@ export async function openFaceEvent(raw: Record<string, unknown>, via: FaceVia, 
   }
   const opened = await openSealed(privateKey, { clientPunchId: raw.clientPunchId, deviceId: raw.deviceId, occurredAt: raw.occurredAt }, raw.faceCipher);
   if (!opened || typeof opened !== 'object' || Array.isArray(opened)) return { kind: 'bad', detail: 'The sealed secrets of this face clock-in did not open (wrong key, another punch, or damaged).' };
+  const sealed = opened as Record<string, unknown>;
+  // T-761 (1.5, replay): EVERY sealed blob carries the Employee ID, the punch's own id, its in/out intent and its device time. A blob missing any of the four is malformed, and the three
+  // bound facts must each equal the OUTER event it arrived on, so a genuine blob cannot be re-filed under another event id, flipped from in to out, or moved to another time.
+  // (The seal's own binding already covers id, device and time; the intent was never bound, and the plaintext check is what pins it.)
+  if (typeof sealed.employeeId !== 'string' || sealed.employeeId === '' || sealed.sealedClientPunchId === undefined || sealed.sealedIntent === undefined || sealed.sealedOccurredAt === undefined) {
+    return { kind: 'bad', detail: 'The sealed secrets of this face clock-in are incomplete (the Employee ID, or the id, in/out or time of the punch is missing), so nothing was recorded.' };
+  }
+  if (sealed.sealedClientPunchId !== raw.clientPunchId || sealed.sealedIntent !== raw.assertedIntent || sealed.sealedOccurredAt !== raw.occurredAt) {
+    return { kind: 'bad', detail: 'The sealed secrets of this face clock-in belong to a different punch (id, in/out or time), so nothing was recorded.' };
+  }
   const event: Record<string, unknown> = { ...raw };
   delete event.faceCipher;
+  // The claimed ID travels ONLY inside the seal: a clear one on the document is not believed.
+  delete event.employeeId;
+  delete event.overrideEmployeeId;
   for (const k of FACE_SEALED_KEYS) {
     const v = (opened as Record<string, unknown>)[k];
     if (v !== undefined && v !== null) event[k] = v;
@@ -204,7 +228,7 @@ const firstNameOf = (display: string, first: string | null): string => (first ??
  * Firebase token (deviceId + storeId); this re-checks the terminal row. A wrong passcode is the one throttled refusal sentence and records nothing; a right one that
  * belongs to nobody at this store reads the same.
  */
-export async function beginFaceClock(input: { terminalId: string; storeId: string; passcode: string }): Promise<FaceBeginResult> {
+export async function beginFaceClock(input: { terminalId: string; storeId: string; employeeId: string; passcode: string }): Promise<FaceBeginResult> {
   // The org comes from the terminal's own row (the auth door), never from the request: a tablet that proved only its Firebase identity cannot name an organisation.
   const found = await resolveClockTerminal(null, { deviceId: input.terminalId, storeId: input.storeId });
   if (!found) throw refuse('beginFaceClock: terminal not live', 'This tablet is not set up for clocking. Ask your manager.');
@@ -214,7 +238,7 @@ export async function beginFaceClock(input: { terminalId: string; storeId: strin
     if (!terminal || terminal.revokedAt || terminal.storeId !== input.storeId) throw refuse('beginFaceClock: terminal not live', 'This tablet is not set up for clocking. Ask your manager.');
     const config = await attendanceConfigRepo.findForDay(tx, terminal.storeId, toShiftDay(new Date()));
     if (!config || !config.credentialFace) throw refuse('beginFaceClock: face off', 'Face clock-in is switched off for this store.');
-    const { personId } = await verifyClockPasscode(null, { orgId, storeId: terminal.storeId, terminalId: terminal.id, passcode: input.passcode });
+    const { personId } = await verifyIdAndPin({ orgId, storeId: terminal.storeId, terminalId: terminal.id, employeeId: input.employeeId, passcode: input.passcode });
     const employment = await employmentRepo.findOpenEmployment(tx, personId, terminal.storeId);
     if (!employment) throw new AuthenticationError(CLOCK_PASSCODE_REFUSED);
     const person = await personsRepo.getPersonById(tx, orgId, personId);
@@ -236,8 +260,59 @@ export async function beginFaceClock(input: { terminalId: string; storeId: strin
 // ---------------------------------------------------------------------------------------------------------------------
 export type FacePassOutcome =
   | { ok: true; personId: string; employmentId: string; overrideApproverId: string | null }
-  /** `retry`: the refusal was a throttle PAUSE, not a wrong code: the event must stay unprocessed and be tried again after the cooldown (M6). */
-  | { ok: false; detail: string; retry?: boolean };
+  /**
+   * `retry`: the refusal was a throttle PAUSE, not a wrong code: the event must stay unprocessed and be tried again after the cooldown (M6).
+   * `ceiling` (T-761): the claimed ID's daily ceiling is reached, nothing was checked (quarantine it unevaluated, never retry). `pinWrong`: the ID + PIN did not match; `claimedId` is the typed ID.
+   * `sentence`: what an ONLINE person is told when it is not the plain wrong-passcode sentence. `wait` (T-761 C3): the claimed ID is inside its short wait after a wrong try; it is a throttle, so a relayed event is
+   * deferred and retried (never quarantined as a wrong PIN) and an ONLINE person is simply told to wait. `triesLeft` and `waitSeconds` are the server's numbers for a screen.
+   */
+  | { ok: false; detail: string; retry?: boolean; wait?: true; ceiling?: true; pinWrong?: true; claimedId?: string; sentence?: string; triesLeft?: number; waitSeconds?: number };
+
+/** T-761 (1.6b): the manager's item when one claimed ID reaches its daily ceiling. */
+export const pinCeilingDetail = (n: string): string => `Many wrong PINs for ID ${n} today. Nothing was checked after that. A manager can clear it on that person's staff page.`;
+export const pinCeilingClientId = (storeId: string, n: string): string => `pinday-${storeId}-${n}-${toBusinessDate()}`;
+
+/**
+ * Raises ONE item per claimed ID per day for the manager (the row is keyed on the ID and the business date, so the second, third... hit only bumps its "seen" count). It reuses the
+ * lane's quarantine list (the screen managers already read), under reason `unknown_credential`: no migration, no new screen. Its own transaction, so it survives the refusal that raised it.
+ */
+export async function raisePinCeilingItem(input: { orgId: string; storeId: string; employeeId: string }): Promise<void> {
+  const n = String(Number(input.employeeId));
+  await withOrgPrincipal(input.orgId, (tx) =>
+    inboxQuarantineRepo.upsertQuarantine(tx, {
+      orgId: input.orgId,
+      storeId: input.storeId,
+      clientPunchId: pinCeilingClientId(input.storeId, n),
+      deviceId: null,
+      rawEvent: { kind: 'pin_ceiling', employeeId: n, businessDate: toBusinessDate() },
+      reasonCode: 'unknown_credential',
+      reasonDetail: pinCeilingDetail(n),
+    }),
+  );
+}
+
+/**
+ * T-761 (C2): runs a till sign-in and, when it refuses because the claimed ID reached its daily ceiling, raises the SAME manager item the clock raises (one per ID per store per business
+ * day, "seen N times" on repeats) in its own transaction before the refusal goes on. packages/auth only reports the fact (`TillIdCeilingError`); the item is the domain's.
+ */
+export async function raiseItemOnTillCeiling<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof TillIdCeilingError) await raisePinCeilingItem({ orgId: err.orgId, storeId: err.storeId, employeeId: err.number });
+    throw err;
+  }
+}
+
+/** The ID + PIN door, with the ceiling turned into the manager's item (once) before the refusal goes on. */
+async function verifyIdAndPin(input: { orgId: string; storeId: string; terminalId: string; employeeId: string; passcode: string }): Promise<{ personId: string }> {
+  try {
+    return await verifyClockPasscode(null, input);
+  } catch (err) {
+    if (err instanceof ClockIdCeilingError) await raisePinCeilingItem({ orgId: input.orgId, storeId: input.storeId, employeeId: input.employeeId });
+    throw err;
+  }
+}
 
 /**
  * Who is punching, from the passcode(s) on the event. The staff passcode must belong to someone with an open employment at the terminal's store; an override's
@@ -246,14 +321,32 @@ export type FacePassOutcome =
  */
 export async function resolveFacePasscodes(
   tx: Tx,
-  input: { orgId: string; storeId: string; terminalId: string; passcode: string; overridePasscode: string | null },
+  input: {
+    orgId: string;
+    storeId: string;
+    terminalId: string;
+    passcode: string;
+    overridePasscode: string | null;
+    /** T-761: the claimed Employee ID. Required on every path (online and relay): without one nothing is checked and nothing is recorded. */
+    employeeId?: string | null;
+    overrideEmployeeId?: string | null;
+  },
 ): Promise<FacePassOutcome> {
+  const claimed = input.employeeId ?? null;
+  // Every event must carry the ID, on both paths: a PIN alone finds nobody.
+  if (claimed === null) return { ok: false, detail: 'The Employee ID is missing from this clock-in, so nothing was recorded.', sentence: CLOCK_PASSCODE_REFUSED };
+  if (input.overridePasscode !== null && (input.overrideEmployeeId ?? null) === null) {
+    return { ok: false, detail: 'The manager Employee ID is missing from this override, so nothing was recorded.', sentence: CLOCK_PASSCODE_REFUSED };
+  }
+  const check = (passcode: string, employeeId: string) => verifyIdAndPin({ orgId: input.orgId, storeId: input.storeId, terminalId: input.terminalId, employeeId, passcode });
   let personId: string;
   try {
-    personId = (await verifyClockPasscode(null, { orgId: input.orgId, storeId: input.storeId, terminalId: input.terminalId, passcode: input.passcode })).personId;
+    personId = (await check(input.passcode, claimed)).personId;
   } catch (err) {
-    if (err instanceof AuthenticationError && err.throttled) return { ok: false, retry: true, detail: 'The passcode pad is paused after too many wrong passcodes; this clock-in will be tried again after the pause.' };
-    if (err instanceof AuthenticationError) return { ok: false, detail: 'The passcode on this clock-in is wrong, so nothing was recorded.' };
+    if (err instanceof ClockIdCeilingError) return { ok: false, ceiling: true, claimedId: claimed, detail: pinCeilingDetail(err.number), sentence: CLOCK_ID_PAUSED };
+    if (err instanceof IdWaitError) return { ok: false, retry: true, wait: true, detail: 'This Employee ID just had a wrong try; this clock-in will be tried again after a few seconds.', sentence: err.message, ...(err.waitSeconds !== undefined ? { waitSeconds: err.waitSeconds } : {}) };
+    if (err instanceof AuthenticationError && err.throttled) return { ok: false, retry: true, detail: 'The passcode pad is paused after too many wrong passcodes; this clock-in will be tried again after the pause.', sentence: err.message };
+    if (err instanceof AuthenticationError) return { ok: false, pinWrong: true, claimedId: claimed, detail: 'The passcode on this clock-in is wrong, so nothing was recorded.', sentence: err.message, ...(err.triesLeft !== undefined ? { triesLeft: err.triesLeft } : {}), ...(err.waitSeconds !== undefined ? { waitSeconds: err.waitSeconds } : {}) };
     throw err;
   }
   const employment = await employmentRepo.findOpenEmployment(tx, personId, input.storeId);
@@ -262,9 +355,11 @@ export async function resolveFacePasscodes(
 
   let managerId: string;
   try {
-    managerId = (await verifyClockPasscode(null, { orgId: input.orgId, storeId: input.storeId, terminalId: input.terminalId, passcode: input.overridePasscode })).personId;
+    managerId = (await check(input.overridePasscode, input.overrideEmployeeId!)).personId;
   } catch (err) {
-    if (err instanceof AuthenticationError && err.throttled) return { ok: false, retry: true, detail: 'The passcode pad is paused after too many wrong passcodes; this clock-in will be tried again after the pause.' };
+    if (err instanceof ClockIdCeilingError) return { ok: false, ceiling: true, detail: pinCeilingDetail(err.number), sentence: CLOCK_ID_PAUSED };
+    if (err instanceof IdWaitError) return { ok: false, retry: true, wait: true, detail: 'The manager Employee ID just had a wrong try; this clock-in will be tried again after a few seconds.', sentence: err.message };
+    if (err instanceof AuthenticationError && err.throttled) return { ok: false, retry: true, detail: 'The passcode pad is paused after too many wrong passcodes; this clock-in will be tried again after the pause.', sentence: err.message };
     if (err instanceof AuthenticationError) return { ok: false, detail: 'The manager passcode on this override was not accepted, so nothing was recorded.' };
     throw err;
   }

@@ -212,7 +212,7 @@ describe('T-229 slice 4 — store identity', () => {
     await asOrg(f.orgId, (tx) => updateStoreDetails(tx, f.admin, f.storeId, { tinBranchCode: ' 00001 ' }));
     expect((await storeRowOf(f.storeId)).tin_branch_code).toBe('00001');
 
-    for (const bad of ['12', 'abcde', '123456']) {
+    for (const bad of ['12', 'abcde', '135246']) {
       await expect(
         asOrg(f.orgId, (tx) => updateStoreDetails(tx, f.admin, f.storeId, { tinBranchCode: bad })),
       ).rejects.toThrow(/digits/i);
