@@ -1,6 +1,6 @@
 import 'server-only';
 import { createHmac, randomBytes } from 'node:crypto';
-import { LOBBY_READ_LIMIT, LOBBY_READ_WINDOW_MS } from '@shareat/core/lobby-limits';
+import { LOBBY_CHECKIN_ATTEMPT_LIMIT, LOBBY_CHECKIN_ATTEMPT_WINDOW_MS, LOBBY_DEVICE_ADDRESS_LIMIT, LOBBY_DEVICE_ADDRESS_WINDOW_MS, LOBBY_READ_LIMIT, LOBBY_READ_WINDOW_MS } from '@shareat/core/lobby-limits';
 
 /**
  * T-455 S9a item 3 - a small in-process limiter for the PUBLIC lobby reads (docs/tasks/455-customer-lobby.md "S9 rulings"). Stock Caddy has no `limit_req`, and
@@ -88,9 +88,34 @@ export function lobbyDeviceAllowed(deviceHash: string): boolean {
   return deviceLimiter.hit(`dev:${deviceHash}`);
 }
 
+/**
+ * T-757 (S-07): the brake in front of check-in, keyed on the address bucket. Counts every attempt, before the cookie branch and before any database call. No address = not limited
+ * (production Caddy always sets one). A SEPARATE table from the reads and the device limiter.
+ */
+let checkInLimiter = createFixedWindowLimiter({ limit: LOBBY_CHECKIN_ATTEMPT_LIMIT, windowMs: LOBBY_CHECKIN_ATTEMPT_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
+const bucketKey = (address: string): string => createHmac('sha256', processKey).update(addressBucket(address)).digest('hex');
+
+export function lobbyCheckInAttemptAllowed(address: string | null): boolean {
+  if (!address) return true;
+  return checkInLimiter.hit(`checkin:${bucketKey(address)}`);
+}
+
+/**
+ * T-757 (S-08): the cap on the cookie-owned routes per address bucket. // shortcut: address cap, not device proof; upgrade if a lobby is run above 100 phones on one address
+ * The cookie is not signed (the server hands a fresh one to anyone who asks), so the per-device limit alone is dodged by sending a new cookie value each time.
+ */
+let deviceAddressLimiter = createFixedWindowLimiter({ limit: LOBBY_DEVICE_ADDRESS_LIMIT, windowMs: LOBBY_DEVICE_ADDRESS_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
+
+export function lobbyDeviceAddressAllowed(address: string | null): boolean {
+  if (!address) return true;
+  return deviceAddressLimiter.hit(`devaddr:${bucketKey(address)}`);
+}
+
 /** Tests only: a fresh table and a fresh key, for both limiters. */
 export function resetLobbyReadLimiterForTests(): void {
   processKey = randomBytes(32);
   limiter = createFixedWindowLimiter({ limit: LOBBY_READ_LIMIT, windowMs: LOBBY_READ_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
   deviceLimiter = createFixedWindowLimiter({ limit: LOBBY_READ_LIMIT, windowMs: LOBBY_READ_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
+  checkInLimiter = createFixedWindowLimiter({ limit: LOBBY_CHECKIN_ATTEMPT_LIMIT, windowMs: LOBBY_CHECKIN_ATTEMPT_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
+  deviceAddressLimiter = createFixedWindowLimiter({ limit: LOBBY_DEVICE_ADDRESS_LIMIT, windowMs: LOBBY_DEVICE_ADDRESS_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
 }

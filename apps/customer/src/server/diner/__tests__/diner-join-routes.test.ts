@@ -116,7 +116,7 @@ describe('T-721 /api/diner/join-code', () => {
     joinCode.mockClear();
     const blocked = await handleJoinCode(req({ code: 'ZZZZZZ' }));
     expect(blocked.status).toBe(429);
-    expect((await blocked.json()).error).toBe('Too many tries. Wait a few minutes, then try again.');
+    expect((await blocked.json()).error, 'T-757: the address block tells the diner what to do').toBe(DINER_CODE_JOINS_PAUSED_SENTENCE);
     expect(joinCode).not.toHaveBeenCalled();
     expect((await handleJoinCode(req({ code: 'ZZZZZZ' }, '198.51.100.9'))).status).toBe(404);
   });
@@ -199,5 +199,38 @@ describe('T-721 /api/diner/join-qr', () => {
     const r = await qr(good(1));
     expect(r.status).toBe(410);
     expect((await r.json()).error).toBe('Use the latest slip from your server.');
+  });
+});
+
+describe('T-757 (S-06) a good QR link is never refused for other people\'s wrong tries', () => {
+  const qrFrom = (token: string, ip: string) => handleJoinQr(new Request('http://x.test/api/diner/join-qr', { method: 'POST', headers: { 'content-type': 'application/json', 'x-real-ip': ip }, body: JSON.stringify({ token }) }));
+  const goodToken = () => signJoinToken({ s: STORE, i: SESSION, v: 1, e: Math.floor(Date.now() / 1000) + 600 }, SECRET);
+
+  it('after 40 wrong typed codes from one address: a typed join gets the pause sentence, a good QR join succeeds, a forged link is still refused [kills: QR skipping nothing / pause sentence / forged skip]', async () => {
+    joinCode.mockRejectedValue(dinerRefusal('DINER_NO_MATCH'));
+    for (let i = 0; i < DINER_WRONG_TRIES_PER_IP; i++) expect((await handleJoinCode(req({ code: codeN(i) }))).status).toBe(404);
+    joinCode.mockClear();
+    const typed = await handleJoinCode(req({ code: 'ZZZZZZ' }));
+    expect(typed.status).toBe(429);
+    expect(await typed.json()).toEqual({ ok: false, error: DINER_CODE_JOINS_PAUSED_SENTENCE });
+    expect(joinCode).not.toHaveBeenCalled();
+    joinQr.mockResolvedValue(joined);
+    expect((await qrFrom(goodToken(), '203.0.113.7')).status, 'a good QR link from the blocked address joins').toBe(200);
+    const forged = signJoinToken({ s: STORE, i: SESSION, v: 1, e: 9_999_999_999 }, 'a-different-secret-a-different-secret-12');
+    joinQr.mockClear();
+    const refused = await qrFrom(forged, '203.0.113.7');
+    expect(refused.status).toBe(429);
+    expect(joinQr).not.toHaveBeenCalled();
+  });
+
+  it('30 wrong tries on ONE table\'s QR key from several addresses do not stop a good link for that table [kills: per-code block on a verified QR]', async () => {
+    // The table's own key (qr:<session id>) can be counted only through a link that verifies (an outsider cannot mint one: forged links count under qr:forged), so it is driven here
+    // with a genuine-but-stale link whose database answer is "no match", from 30 addresses. A typed code on its own key stays blocked at 30 (the test above).
+    joinQr.mockRejectedValue(dinerRefusal('DINER_NO_MATCH'));
+    for (let i = 0; i < DINER_WRONG_TRIES_PER_CODE; i++) expect((await qrFrom(goodToken(), `198.51.100.${i + 1}`)).status).toBe(404);
+    joinQr.mockReset();
+    joinQr.mockResolvedValue(joined);
+    expect((await qrFrom(goodToken(), '192.0.2.200')).status).toBe(200);
+    expect(joinQr).toHaveBeenCalledTimes(1);
   });
 });
