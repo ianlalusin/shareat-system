@@ -6,7 +6,7 @@ import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import type postgres from 'postgres';
 import type { Actor } from '@shareat/auth';
 import { toBusinessDate } from '@shareat/core/datetime';
-import { buildKit } from '../../src/ask-erp/tools';
+import { buildKit, type AskSource } from '../../src/ask-erp/tools';
 import { makeWorld, readyHub, runnerFor, uniq, type World } from './t641-ask-world';
 
 type Sql = ReturnType<typeof postgres>;
@@ -46,7 +46,7 @@ export async function world(sql: Sql, tag: string): Promise<World & { adminA: Ac
 }
 
 export type Json = Record<string, unknown> & { refused?: boolean; message?: string; stores?: string[] };
-export const run = async (w: World, who: Actor, name: string, args: Record<string, unknown> = {}): Promise<{ r: Json; sources: { label: string; href: string }[] }> => {
+export const run = async (w: World, who: Actor, name: string, args: Record<string, unknown> = {}): Promise<{ r: Json; sources: AskSource[] }> => {
   const kit = await buildKit(runnerFor(w.orgId), who, TODAY);
   const r = JSON.parse(await kit.run({ id: 'x', name, args })) as Json;
   return { r, sources: kit.sources() };
