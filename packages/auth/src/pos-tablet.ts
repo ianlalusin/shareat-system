@@ -10,7 +10,7 @@
  *       The caller sets the cookie with the returned `token` (shown once, never stored) and ends the manager's own session.
  * unpair: the row FOR UPDATE -> authorize at the ROW's store -> the tier-1 confirm (retype the label) -> revoke + end sessions -> audit `pos_tablet.unpaired`.
  */
-import { auditLogRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, refuse, type Tx } from '@shareat/db';
+import { auditLogRepo, clockTerminalsRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, refuse, type Tx } from '@shareat/db';
 import { authorize, type Actor } from './authorize';
 import { newSessionToken, posTabletTokenHash } from './credentials';
 import { endAllForDevice } from './sessions';
@@ -102,7 +102,12 @@ export async function pairPosTablet(
 export async function unpairPosTablet(
   tx: Tx,
   actor: Actor,
-  input: { pairingId: string; confirmLabel: string },
+  input: {
+    pairingId: string;
+    confirmLabel: string;
+    /** T-766 S2: disables the Firebase user of the tablet's clock terminal. The Remove action passes the real driver. Without it only the Postgres row is revoked (the row is what the ingestor checks). */
+    terminalDriver?: { disable(firebaseUid: string): Promise<void> };
+  },
 ): Promise<{ pairingId: string; label: string; sessionsEnded: number }> {
   const row = await posTabletPairingsRepo.getByIdForUpdate(tx, actor.orgId, input.pairingId);
   if (!row) throw refuse(`unpairPosTablet: pairing ${input.pairingId} not in org`, GONE);
@@ -122,6 +127,23 @@ export async function unpairPosTablet(
 
   await posTabletPairingsRepo.revoke(tx, actor.orgId, row.id, actor.personId, 'un-paired by a manager');
   const { ended } = await endAllForDevice(tx, { deviceId: row.id, actorPersonId: actor.personId, orgId: actor.orgId });
+
+  // T-766 S2: removing a tablet also revokes its live clock terminal. Authority is the removal itself (`pair_pos_tablet` above): taking a device out of service can only lower access, so it does not need the
+  // admin-only `provision_clock_terminal` that SWITCHING a clock on needs. Fail-closed: if the Firebase user cannot be disabled the removal is refused and can be tried again.
+  const clock = await clockTerminalsRepo.getLiveByPairing(tx, actor.orgId, row.id);
+  if (clock) {
+    if (input.terminalDriver) await input.terminalDriver.disable(clock.firebaseUid);
+    await clockTerminalsRepo.markRevoked(tx, { id: clock.id, at: new Date(), by: actor.personId, reason: 'Tablet removed' });
+    await auditLogRepo.append(tx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'clock_terminal.revoked',
+      storeId: row.storeId,
+      entityId: clock.id,
+      before: { terminalId: clock.id },
+      after: { revoked: true, reason: 'Tablet removed' },
+      source: 'web',
+    });
+  }
 
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,

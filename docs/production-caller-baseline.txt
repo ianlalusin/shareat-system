@@ -4,7 +4,6 @@ MobileSections
 POST
 __setPhase5AvailableForTests
 acknowledgementHistory
-activateTerminal
 addUsageLine
 adjudicateRange
 allocationsFor

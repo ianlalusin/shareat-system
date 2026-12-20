@@ -28,6 +28,7 @@ import {
   schedulerRepo,
   storesRepo,
   systemTransaction,
+  tabletLinkRequestsRepo,
   withOrgPrincipal,
   withSystemOrgPrincipal,
   type SchedulerFailure,
@@ -239,6 +240,14 @@ export async function listOrgsToRun(orgId?: string) {
  */
 export async function listLobbyOrgIds(): Promise<string[]> {
   return systemTransaction((tx) => lobbyRepo.listOrgIdsWithLobbyStore(tx));
+}
+
+/**
+ * T-766 S2: the daily tablet job's cross-org delete of tablet link requests older than `days` days. The same one-call-site rule as the two lists above: `systemTransaction` stays in THIS file. ⛔ It is the
+ * system role on purpose: the app role has no DELETE grant on `tablet_link_requests` (migration 0354), and none is to be added. Returns how many were deleted.
+ */
+export async function deleteOldTabletLinkRequests(days: number): Promise<number> {
+  return systemTransaction((tx) => tabletLinkRequestsRepo.deleteOlderThan(tx, days));
 }
 
 /**

@@ -13,6 +13,7 @@
  * browser chose.
  */
 import { redirect } from 'next/navigation';
+import { redirectWithFlash } from '@/lib/flash';
 import {
   signInWithPin,
   signOut,
@@ -97,7 +98,8 @@ export async function signInWithTerminalPinAction(formData: FormData): Promise<v
     // infrastructure failure on the path every store terminal uses was simultaneously leaked to
     // the browser and absent from the server log.
     const message = preSessionMessage(err, SIGN_IN_POLICY);
-    redirect(`/sign-in?next=${encodeURIComponent(next)}&error=${encodeURIComponent(message)}`);
+    // T-760 S-16: the reason travels in the signed flash cookie, never as text in the address.
+    return await redirectWithFlash('/sign-in', { next }, { error: message });
   }
   redirect(redirectTo);
 }
@@ -127,9 +129,10 @@ export async function signInWithTabletPinAction(formData: FormData): Promise<voi
     redirectTo = await landingForToken(result.token, str(formData, 'next'), { tabletStoreId: result.pairing.storeId }); // T-526 R2: only this action passes the store
   } catch (err) {
     const message = preSessionMessage(err, SIGN_IN_POLICY);
-    // T-761 (C3): after a wrong try the form waits a few seconds; the server's own number rides along as data so the form can count down.
-    const wait = err instanceof AuthenticationError && err.waitSeconds !== undefined ? `&wait=${err.waitSeconds}` : '';
-    redirect(`/sign-in?next=${encodeURIComponent(next)}&error=${encodeURIComponent(message)}${wait}`);
+    // T-761 (C3): after a wrong try the form waits a few seconds; the server's own number rides along as a nav value (digits only) so the form can count down.
+    const wait = err instanceof AuthenticationError && err.waitSeconds !== undefined ? { wait: String(err.waitSeconds) } : {};
+    // T-760 S-16: the reason travels in the signed flash cookie, never as text in the address.
+    return await redirectWithFlash('/sign-in', { next, ...wait }, { error: message });
   }
   redirect(redirectTo);
 }
@@ -178,7 +181,8 @@ export async function signInWithEmailAction(formData: FormData): Promise<void> {
     }
   } catch (err) {
     const message = preSessionMessage(err, SIGN_IN_POLICY);
-    redirect(`/sign-in?next=${encodeURIComponent(next)}&error=${encodeURIComponent(message)}`);
+    // T-760 S-16: the reason travels in the signed flash cookie, never as text in the address.
+    return await redirectWithFlash('/sign-in', { next }, { error: message });
   }
   redirect(redirectTo);
 }

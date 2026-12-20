@@ -146,7 +146,7 @@ describe('the "who is this" route', () => {
   it('proves the tablet from its own token BEFORE it reads the body, spends one request, and never logs a passcode', () => {
     // mutant: the token check moves after the body is read / a logger call names passcode
     expect(shared.indexOf('verifyTerminalIdToken(bearer)')).toBeGreaterThan(0);
-    expect(shared.indexOf('verifyTerminalIdToken(bearer)')).toBeLessThan(shared.indexOf('request.text()'));
+    expect(shared.indexOf('verifyTerminalIdToken(bearer)')).toBeLessThan(shared.indexOf('readCappedText(request'));
     expect(shared.indexOf('.allow(terminal.deviceId)')).toBeGreaterThan(shared.indexOf('verifyTerminalIdToken(bearer)'));
     expect(stripLineComments(route + shared)).not.toMatch(/logger|console\./);
   });

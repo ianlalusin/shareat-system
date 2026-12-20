@@ -46,6 +46,10 @@ export {
   resolveTerminalIdentity,
   /** T-464 - the paired POS tablet (bible row 382). */
   resolvePosTablet,
+  claimTabletLink,
+  resolveTabletLinkStatus,
+  type TabletLinkClaim,
+  type TabletLinkStatus,
   /** T-667 S2 - live / dead-with-reason / null, for the sign-in screen. */
   resolvePosTabletState,
   supersededNoticeForTablet,
@@ -75,6 +79,19 @@ export {
 export type { SignInResult, ResolvedSession, TerminalIdentity, PosTabletIdentity, PosTabletState, PosTabletDeadReason } from './sessions';
 export { parseTabletEmployeeId, tabletEmployeeIdToStaffCode, staffCodeToTabletEmployeeId } from './tablet-employee-id';
 export { pairPosTablet, unpairPosTablet, POS_TABLET_COOKIE } from './pos-tablet';
+export {
+  TABLET_LINK_CODE_SECONDS,
+  TABLET_LINK_APPROVE_SECONDS,
+  TABLET_LINK_WRONG_CODE_LIMIT,
+  TABLET_LINK_ALREADY_USED,
+  TABLET_LINK_INVALID,
+  TABLET_POS_OFF,
+  deviceNoteFromUserAgent,
+  newMatchCode,
+  normaliseMatchCode,
+  parseTabletLinkCode,
+  tabletLinkQrString,
+} from './tablet-link';
 /** T-412 - the server-side admin-PIN check behind every Tier P destructive action. */
 export { verifyAdminApproval, ADMIN_PIN_REFUSED } from './admin-approval';
 export type { AdminApprovalInput } from './admin-approval';

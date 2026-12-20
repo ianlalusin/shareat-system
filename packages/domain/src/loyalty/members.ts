@@ -9,7 +9,7 @@ import { createHmac, randomInt } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { authorize, hashPin, verifyPin, type Actor } from '@shareat/auth';
 import { env } from '@shareat/core/env';
-import { auditLogRepo, loyaltyRepo, type Tx } from '@shareat/db';
+import { auditLogRepo, loyaltyRepo, RefusalError, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
 import { maskPhone, normalizePhone } from './codes';
 import { LOYALTY_SENTENCES as S } from './refusal';
@@ -207,6 +207,21 @@ export async function requireCurrentSession(tx: Tx, who: { orgId: string; member
   const login = await loyaltyRepo.getLogin(tx, who.orgId, who.memberId);
   if (!login || login.epoch !== who.epoch) throw refuse('loyalty: stale session, sign in again', S.SIGN_IN_AGAIN);
   return login;
+}
+
+/**
+ * T-760 S-15: signing out really ends the member's session. When the cookie is a CURRENT session the login's epoch is moved on, so a copy of the cookie stops working (and so does the same
+ * member's cookie on their other phones: stated, and accepted). A stale or missing session changes nothing. Returns whether a session was ended.
+ */
+export async function signOutMember(tx: Tx, who: { orgId: string; memberId: string; epoch: string }): Promise<boolean> {
+  try {
+    await requireCurrentSession(tx, who);
+  } catch (err) {
+    if (err instanceof RefusalError) return false;
+    throw err;
+  }
+  await loyaltyRepo.endSessions(tx, who.orgId, who.memberId);
+  return true;
 }
 
 /** A member signed in with a manager's temporary password may do nothing but set their own: the card, the table link and the codes all refuse until they have. */

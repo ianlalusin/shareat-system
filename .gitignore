@@ -56,11 +56,6 @@ _scratch/
 .claude/wrap-up-state.json
 .claude/settings.local.json
 
-# T-153 spike — emulator artifacts. The spike itself is committed; its runtime debris is not.
-spike/**/node_modules/
-spike/**/firebase-debug.log
-spike/**/firestore-debug.log
-spike/**/ui-debug.log
 
 # T-159 firestore rules harness — the rules and their suite are committed; the runtime debris is not.
 firebase/node_modules/

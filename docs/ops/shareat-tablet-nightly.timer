@@ -1,0 +1,13 @@
+# T-766 S2 - DAILY at 05:45 Manila, after the 05:30 lobby purge (the 30-day idle rule counts whole days, so the exact minute does not matter; the order with the other nightly jobs does not either).
+
+[Unit]
+Description=Shareat - nightly tablet clean-up (T-766 S2)
+
+[Timer]
+OnCalendar=*-*-* 05:45:00 Asia/Manila
+# Catch up after a reboot or an outage rather than skipping silently - the same reasoning as every other daily job's timer (DEF-044).
+Persistent=true
+AccuracySec=5min
+
+[Install]
+WantedBy=timers.target
