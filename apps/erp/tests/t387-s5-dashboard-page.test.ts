@@ -40,7 +40,7 @@ vi.mock('../src/lib/session', () => ({ requireSession: vi.fn(async () => ({ acto
 const HELD = new Set(['view_financial_reports', 'view_trial_balance', 'set_item_threshold', 'resolve_trade_discrepancy', 'create_expense']);
 vi.mock('@/lib/page-access', () => ({ holdsAny: vi.fn(async () => true), heldFor: vi.fn(async () => HELD) }));
 vi.mock('@shareat/auth', async (importOriginal) => {
-  const can = vi.fn(async (_tx: unknown, _actor: unknown, cap: string) => HELD.has(cap));
+  const can = vi.fn(async (_tx: unknown, _actor: unknown, cap: string, _scope?: unknown) => HELD.has(cap));
   return {
     ...(await importOriginal<typeof import('@shareat/auth')>()),
     can,
