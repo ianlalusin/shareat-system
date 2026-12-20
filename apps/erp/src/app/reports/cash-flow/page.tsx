@@ -35,7 +35,7 @@ export default async function CashFlowPage({
   const sp = await searchParams;
 
   // Same audience as the income statement (T-209c) — view_financial_reports.
-  const scope = await reportScope('/reports/cash-flow', 'view_financial_reports', sp.store);
+  const scope = await reportScope('/reports/cash-flow', 'view_financial_reports', sp.store, { followTopBar: true });
   if ('refusal' in scope) return scope.refusal;
   const orgId = scope.actor.orgId;
   const storeRows = scope.stores;

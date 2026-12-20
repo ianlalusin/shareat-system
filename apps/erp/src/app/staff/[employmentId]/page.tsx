@@ -6,6 +6,7 @@ import {
   activateAccountAction,
   endEmploymentAction,
   issuePinAction,
+  reopenEmployeeIdPinsAction,
   reinstateAccountAction,
   suspendAccountAction,
   removeStaffPhotoAction,
@@ -170,6 +171,17 @@ export default async function EmploymentDetailPage({
                   <p className="text-xs text-neutral-500 dark:text-neutral-400">
                     Re-issuing replaces the current PIN and signs this person out everywhere right now, not only at {detail.storeName}.
                   </p>
+                )}
+                {livePin && (
+                  <form action={reopenEmployeeIdPinsAction} className="space-y-1 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+                    <input type="hidden" name="employmentId" value={employmentId} />
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                      Too many wrong PINs typed for this Employee ID stops the clock and the till from checking it for the rest of the day. Clear that here once the person is sure of their PIN.
+                    </p>
+                    <SubmitButton variant="secondary" icon={null} title="Clear wrong-PIN stop" aria-label="Clear wrong-PIN stop">
+                      Clear
+                    </SubmitButton>
+                  </form>
                 )}
               </div>
             </FormModal>

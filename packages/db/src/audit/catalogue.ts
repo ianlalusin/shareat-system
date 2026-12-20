@@ -143,6 +143,16 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos_tablet.paired', 'security', 'high', 'store', 'pos_tablet_pairings', 'T-464'),
   def('pos_tablet.unpaired', 'security', 'high', 'store', 'pos_tablet_pairings', 'T-464'),
   def('pos_tablet.renamed', 'settings', 'normal', 'store', 'pos_tablet_pairings', 'T-667'),
+  // T-766 S1: linking a tablet by QR (dotted: new). The approval itself is recorded as pos_tablet.paired (via: qr, request id). No secret, digest or match code is ever in a payload.
+  def('tablet_link.requested', 'security', 'normal', 'store', 'tablet_link_requests', 'T-766'),
+  def('tablet_link.declined', 'security', 'normal', 'store', 'tablet_link_requests', 'T-766'),
+  def('tablet_link.contested', 'security', 'high', 'store', 'tablet_link_requests', 'T-766', { actor: 'system' }),
+  def('pos_tablet.pos_set', 'settings', 'normal', 'store', 'pos_tablet_pairings', 'T-766'),
+  // T-766 S2: the Clock switch of a tablet (dotted: new). Never a token or a uid in a payload. `revoked` is written by a person (Remove) or by the daily job when a tablet died (actor either).
+  def('clock_terminal.switched_on', 'security', 'high', 'store', 'clock_terminals', 'T-766'),
+  def('clock_terminal.switched_off', 'security', 'high', 'store', 'clock_terminals', 'T-766'),
+  def('clock_terminal.renamed', 'settings', 'normal', 'store', 'clock_terminals', 'T-766'),
+  def('clock_terminal.revoked', 'security', 'high', 'store', 'clock_terminals', 'T-766', { actor: 'either' }),
   // T-511 S2b: an admin names a sales channel's delivery platform and statement store code, and records a loan's expected daily repayment (dotted: new).
   def('sales_channel.platform_code_edited', 'settings', 'high', 'store', 'sales_channels', 'T-511'),
   def('loan.repayment_amount_edited', 'money', 'high', 'store', 'loans', 'T-511'),
@@ -379,6 +389,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos_events.carry_over_refused', 'order', 'high', 'store', 'pos_tablet_pairings', 'T-563', { actor: 'system' }),
   // T-563 (audit P-004): a tablet that was replaced or paired back sent sales made under its earlier pairing of the SAME store (entity = that earlier pairing). Server-written, once per batch that stored anything.
   def('pos_events.carried_over', 'order', 'high', 'store', 'pos_tablet_pairings', 'T-563', { actor: 'system' }),
+  // T-755 S2 (audit S-04): a batch held events the tablet said were made under an OFFLINE sign-in (entity = the pairing the events were made on). One row per batch and person; server-written; those events never self-approve a line action.
+  def('pos_events.offline_actor', 'order', 'high', 'store', 'pos_tablet_pairings', 'T-755', { actor: 'system' }),
   // T-546: a manager or admin added a till, chose its tablet, or set its receipt printer (entity = the pos_terminals row). Written from the ERP screen only.
   def('pos.terminal_created', 'settings', 'normal', 'store', 'pos_terminals', 'T-546'),
   def('pos.terminal_linked', 'settings', 'normal', 'store', 'pos_terminals', 'T-546'),

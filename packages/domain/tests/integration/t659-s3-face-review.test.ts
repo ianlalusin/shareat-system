@@ -136,7 +136,7 @@ async function fixture(hint: string) {
 }
 type Fx = Awaited<ReturnType<typeof fixture>>;
 
-const faceEvent = (fx: Fx, over: Record<string, unknown> = {}) => ({
+const faceEventBase = (fx: Fx, over: Record<string, unknown> = {}) => ({
   clientPunchId: uid('cp'),
   occurredAt: at(14),
   deviceId: fx.terminal.id,
@@ -155,6 +155,14 @@ const faceEvent = (fx: Fx, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const flaggedOf = (fx: Fx, over: Record<string, unknown> = {}) => faceEvent(fx, { faceEmbedding: vec(FACE_OTHER, 5, 0.1), ...over });
+// T-761: the Employee ID each fixture PIN belongs to (this fixture hires Maria, the manager, a second manager and a plain staffer: staff numbers 1 to 4). Relay events here are sealed WITHOUT an ID on purpose: they exercise the legacy PIN-only path, which slice 4 removes.
+const ID_OF_PIN: Record<string, string> = { '246810': '1', '112233': '2', '445566': '3' }; // this fixture hires Maria, the manager, a second manager, then a plain staffer
+const faceEvent = (fx: Fx, over: Record<string, unknown> = {}) => {
+  const e = faceEventBase(fx, over);
+  const pin = String((e as Record<string, unknown>).facePasscode);
+  const manager = (e as Record<string, unknown>).overridePasscode;
+  return { ...e, employeeId: String(over.employeeId ?? ID_OF_PIN[pin] ?? '1'), ...(typeof manager === 'string' ? { overrideEmployeeId: String(over.overrideEmployeeId ?? ID_OF_PIN[manager] ?? '3') } : {}) };
+};
 const ingest = (fx: Fx, events: unknown[], storage = inMemoryDriver()) => asOrg(fx.orgId, (tx) => ingestEvents(tx, events, { storage, faceVia: 'online' }));
 const faceRowFor = async (clientPunchId: string) => {
   const [r] = await sql<{ id: string; punch_id: string; review_outcome: string | null; photo_file_id: string | null; purge_after: string }[]>`

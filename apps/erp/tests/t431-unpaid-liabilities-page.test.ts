@@ -80,7 +80,12 @@ vi.mock('../src/lib/page-access', () => ({
   requirePageAccess: vi.fn(async () => ({ actor: ACTOR, refusal: null })),
 }));
 // T-603: the store scope reads the database; these tests render with the session and page-access stubbed, so the scope is stubbed open too.
-vi.mock('../src/lib/store-scope', () => ({ recordInScope: async () => true, listStoreIds: async () => undefined }));
+vi.mock('../src/lib/store-scope', () => ({
+  recordInScope: async () => true,
+  listStoreIds: async () => undefined,
+  // T-764: /liabilities reads its scope through storeListScope; open, every store.
+  storeListScope: async () => ({ actor: ACTOR, stores: [], all: true, storeId: undefined, storeIds: undefined }),
+}));
 vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), Page: ({ children }: { children: unknown }) => children }));
 vi.mock('../src/app/liabilities/lib', async (orig) => {
   const actual = await orig<typeof import('../src/app/liabilities/lib')>();

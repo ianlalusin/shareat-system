@@ -140,7 +140,7 @@ Written first; confirmed red for the right reason before any implementation edit
    precedent). `apps/**` was added in a same-day follow-up after this spec's first READY named it
    as a live gap (`apps/erp/tests/integration/sign-out-action.test.ts` and four siblings, all
    already `ssl`-free — 129 files now pass the sweep, up from 124). The repo root stays unswept,
-   which deliberately leaves `spike/firestore-two-lane/offline.test.ts:100`'s `ssl: false` alone —
+   which deliberately leaves `spike/firestore-two-lane/offline.test.ts:100 (removed in T-763; last present at commit 9e7c17cc6)`'s `ssl: false` alone —
    throwaway spike code, never shipped — stated in the test file's own header comment as a genuine,
    reasoned exception distinct from the `apps/**` gap, which was an accident of initial scoping.
 2. A narrower, named tripwire on `client.ts` itself, kept alongside the sweep rather than replaced

@@ -46,6 +46,8 @@ vi.mock('@shareat/core/logger', () => {
   return { logger: l, childLogger: () => l, newCorrelationId: () => 'corr-test', jobResult: (job: string, counts: unknown) => rec(job, counts) };
 });
 
+import { addressBucket } from '@/server/lobby/rate-limit';
+
 const SECRET = 'lobby-test-secret-Zk3-Qm9-Xv2-77bT-ab12cd34';
 const sql = postgres(url, { max: 4 });
 
@@ -269,7 +271,7 @@ describe('A. POST /api/lobby/check-in', () => {
     expect(r.status).toBe(200);
     const row = await entryRow(r.body.entry.entryId);
     expect(row.device_hash).toBe(hmacHex(r.cookie!));
-    expect(row.ip_hash).toBe(hmacHex(ip));
+    expect(row.ip_hash, 'T-757: the hash of the address bucket (an IPv4 address is its own bucket)').toBe(hmacHex(addressBucket(ip)));
     const all = (await sql<{ t: string }[]>`select to_jsonb(e)::text t from lobby_entries e where e.id = ${r.body.entry.entryId}`)[0]!.t;
     expect(all, 'positive control: the row dump does hold the hash').toContain(hmacHex(r.cookie!));
     expect(all).not.toContain(r.cookie!);
@@ -281,7 +283,7 @@ describe('A. POST /api/lobby/check-in', () => {
       body: JSON.stringify({ storeCode: s.code, ...PARTY, clientRequestId: randomUUID() }),
     });
     const spoofed = await reply(await (await routes.checkIn())(req));
-    expect((await entryRow(spoofed.body.entry.entryId)).ip_hash).toBe(hmacHex('198.51.100.24'));
+    expect((await entryRow(spoofed.body.entry.entryId)).ip_hash).toBe(hmacHex(addressBucket('198.51.100.24')));
   });
 
   it('A4 the same cookie again returns the SAME entry and code (no second row); a replayed clientRequestId does too [kills: second row per phone, replay creating a row, code changing]', async () => {
@@ -407,7 +409,7 @@ describe('E. audit follow-ups', () => {
       process.env.LOBBY_TEST_IP_STANDIN = 'injected-ip-for-tests';
       const ok = await checkIn(s, { ip: null });
       expect(ok.status, 'positive control: explicit stand-in').toBe(200);
-      expect((await entryRow(ok.body.entry.entryId)).ip_hash).toBe(hmacHex('injected-ip-for-tests'));
+      expect((await entryRow(ok.body.entry.entryId)).ip_hash).toBe(hmacHex(addressBucket('injected-ip-for-tests')));
     } finally {
       (process.env as Record<string, string | undefined>).NODE_ENV = prevEnv;
       if (prevStand === undefined) delete process.env.LOBBY_TEST_IP_STANDIN;

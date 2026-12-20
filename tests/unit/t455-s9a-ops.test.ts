@@ -36,9 +36,9 @@ describe('S9a-2 Caddy sets the client address', () => {
   });
 
   it('C2 the existing ERP block is untouched and the lobby block is appended after it, not a rewrite; no pos2 block is left [kills: clobbering the ERP domain; the retired pos2 block coming back (T-588)]', () => {
-    expect(prov).toContain('reverse_proxy 127.0.0.1:9008');
+    expect(prov).toContain('reverse_proxy localhost:9008');
     expect(prov).not.toContain('pos2.shareat.net');
-    expect(prov.indexOf('order.shareat.net {')).toBeGreaterThan(prov.indexOf('reverse_proxy 127.0.0.1:9008'));
+    expect(prov.indexOf('order.shareat.net {')).toBeGreaterThan(prov.indexOf('reverse_proxy localhost:9008'));
     expect(prov.match(/cat > \/etc\/caddy\/Caddyfile/g)?.length).toBe(1);
   });
 

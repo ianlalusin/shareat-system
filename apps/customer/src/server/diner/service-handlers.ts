@@ -2,7 +2,17 @@ import 'server-only';
 import { cancelDinerBillRequest, listDinerService, loadDinerBill, STAFF_CALLED_SENTENCE, submitDinerBillRequest, submitDinerCall, submitDinerGriller } from '@shareat/domain';
 import { withDinerPrincipal } from '@shareat/db';
 import { BodyTooLarge, fail, json, readJsonObject, SENTENCES } from '../lobby/http';
-import { argsOf, caller, guarded } from './menu-handlers';
+import { argsOf, caller, guarded, phoneLimiter } from './menu-handlers';
+
+/** T-757 (S-13): per joined phone, per minute. Bill request and cancel share one count. Constants beside MENU_HASH_LIMIT's pattern. */
+export const BILL_REQUEST_LIMIT = 6;
+export const BILL_READ_LIMIT = 30;
+export const SERVICE_SEND_LIMIT = 10;
+export const SERVICE_LIST_LIMIT = 30;
+const billRequestLimit = phoneLimiter(BILL_REQUEST_LIMIT);
+const billReadLimit = phoneLimiter(BILL_READ_LIMIT);
+const serviceSendLimit = phoneLimiter(SERVICE_SEND_LIMIT);
+const serviceListLimit = phoneLimiter(SERVICE_LIST_LIMIT);
 
 /**
  * T-733 - the diner's service and bill routes as thin glue. Every rule (one open call per table, the griller on offer, the waiting limit, the bill's figure) is in packages/domain/src/diner;
@@ -14,6 +24,8 @@ export async function handleServiceSend(req: Request): Promise<Response> {
   return guarded('service-send', async () => {
     const c = caller(req);
     if (c instanceof Response) return c;
+    const over = serviceSendLimit(c);
+    if (over) return over;
     let body: Record<string, unknown> | null;
     try {
       body = await readJsonObject(req);
@@ -39,6 +51,8 @@ export async function handleBillRequest(req: Request): Promise<Response> {
   return guarded('bill-request', async () => {
     const c = caller(req);
     if (c instanceof Response) return c;
+    const over = billRequestLimit(c);
+    if (over) return over;
     let body: Record<string, unknown> | null;
     try {
       body = await readJsonObject(req);
@@ -63,6 +77,8 @@ export async function handleServiceList(req: Request): Promise<Response> {
   return guarded('service-list', async () => {
     const c = caller(req);
     if (c instanceof Response) return c;
+    const over = serviceListLimit(c);
+    if (over) return over;
     const state = await withDinerPrincipal(c.cfg.orgId, (tx) => listDinerService(tx, argsOf(c)));
     return json(200, { ok: true, ...state });
   });
@@ -72,6 +88,8 @@ export async function handleBill(req: Request): Promise<Response> {
   return guarded('bill', async () => {
     const c = caller(req);
     if (c instanceof Response) return c;
+    const over = billReadLimit(c);
+    if (over) return over;
     const bill = await withDinerPrincipal(c.cfg.orgId, (tx) => loadDinerBill(tx, argsOf(c)));
     return json(200, { ok: true, bill });
   });

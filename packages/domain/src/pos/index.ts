@@ -56,6 +56,8 @@ export {
   parsePosEvents,
   parsePosBatchPairingId,
   POS_PAIRING_MISMATCH,
+  POS_PAIRING_ORIGIN_LIVE,
+  POS_PAIRING_NOT_SUCCESSOR,
   POS_PAIRING_MISMATCH_CODE,
   listPosQuarantine,
   replayQuarantinedEvent,
@@ -75,6 +77,8 @@ export { listTerminals as listPosTerminals, createTerminal, linkTerminal, setTer
 export { getMaxCashierSessions, setMaxCashierSessions, CASHIER_SESSIONS_MAX } from './cashier-sessions';
 export { setUpStoreTablet, renameStoreTablet, previewTabletSetup, pickRegister, tabletAlreadySetUpSentence } from './tablet-setup';
 export type { SetUpStoreTabletInput, SetUpStoreTabletResult } from './tablet-setup';
+export { createTabletLinkRequest, tabletLinkView, approveTabletLink, declineTabletLink, setTabletPosEnabled } from './tablet-link';
+export type { TabletLinkView, ApproveResult } from './tablet-link';
 export type { TerminalList, TillView } from './terminals';
 export type { PosSnapshot, PosStateAnswer } from './snapshot';
 export {

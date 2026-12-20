@@ -37,7 +37,7 @@ const INDENT_ITEM = 'pl-14'; // spacing-ok: tree indent, subcategory > item
 
 export default async function ExpenseItemsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
-  const scope = await reportScope('/reports/expense-items', 'view_financial_reports', sp.store);
+  const scope = await reportScope('/reports/expense-items', 'view_financial_reports', sp.store, { followTopBar: true });
   if ('refusal' in scope) return scope.refusal;
   const today = toBusinessDate();
   const { from, to } = resolveRange(sp.from, sp.to, today);

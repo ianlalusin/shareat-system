@@ -106,7 +106,7 @@ export default async function SettingsPage() {
           <SettingsRow
             href="/settings/tablets"
             title="Tablets"
-            hint="Each store’s tablets and who can sign in on them: Employee IDs, PINs, printer paper, and removing a lost tablet. A tablet is set up on the tablet itself (Set up this tablet)."
+            hint="Each store’s tablets and who can sign in on them: Employee IDs, PINs, printer paper, the POS switch, and removing a lost tablet. Link a tablet with Add tablet: show the code here and scan it with the tablet."
             writeCap="pair_pos_tablet"
           />
           <SettingsRow href="/attendance/terminals" title="Clock terminals" hint="Register a clock terminal and enrol cards or fingerprints." writeCap="provision_clock_terminal" />

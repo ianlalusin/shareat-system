@@ -2,6 +2,9 @@
 // busiest-first: the keypad is the whole screen until a passcode is typed, then the camera step, then the result; one operator flow, no side cards. (T-683)
 
 /**
+ * T-761 S1: the keypad asks the Employee ID first, then the PIN (the ID says who, the PIN proves it; a PIN alone finds nobody). The camera is never required: on every "no camera" stage, and on a plain
+ * "Use ID and PIN" button under the camera, the person finishes without a face and the punch lands on the manager's check list as "ID and PIN only".
+ *
  * The clock terminal in FACE mode: passcode keypad -> "who is this" (online) -> one random camera step -> automatic capture -> queued punch. T-659 S2.
  * Spec: C:/shareat/659-spec.md S2. Tablet-first: the keypad keys are 64 px, the sentence is read from arm's length, and there is no shutter button and no gallery.
  *
@@ -27,6 +30,11 @@ import { cacheSealKey, cachedSealKey, sealFaceSecrets, type FaceSecrets } from '
 import { FaceEnrol } from './FaceEnrol';
 import { UploadError, classifyUploadError, flushQueue, indexedDbQueueStore } from '../../lib/terminal/face/queue';
 import { Banner, Button } from '@/components/ui';
+import { IdPinPad, Keypad } from './Keypad';
+import { PIN_MISS_WAIT_SECONDS } from '@shareat/core/pin-rules';
+import { waitFromNow } from '../../lib/pin-wait';
+
+export { IdPinPad, Keypad };
 
 const clockText = (ms: number): string => new Date(ms).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' });
 
@@ -36,58 +44,8 @@ export const FACE_LINES = {
   flagged: 'Clocked in. Your manager will check this photo.',
   override: (name: string, at: string) => `Clocked in, ${name}. ${at}. Your manager approved this.`,
   askManager: 'Ask your manager',
+  idPin: 'Clocked in with your ID and PIN. Your manager will check this.',
 } as const;
-
-// ── The keypad ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
-export function Keypad({ title, hint, error, busy, onComplete, onCancel }: { title: string; hint: string; error: string | null; busy: boolean; onComplete: (code: string) => void; onCancel?: () => void }) {
-  const [digits, setDigits] = useState('');
-  const press = (d: string) => {
-    if (busy || digits.length >= 6) return;
-    const next = digits + d;
-    setDigits(next);
-    if (next.length === 6) {
-      onComplete(next);
-      setDigits('');
-    }
-  };
-  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
-  const key = 'min-h-16 rounded-xl border border-field-border bg-field text-2xl font-semibold text-ink active:bg-neutral-200 disabled:opacity-50 dark:active:bg-neutral-700';
-  return (
-    <div className="mx-auto w-full max-w-sm space-y-4">
-      <div className="text-center">
-        <p className="text-xl font-semibold">{title}</p>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{hint}</p>
-      </div>
-      <div className="flex justify-center gap-4" role="img" aria-label={`${digits.length} of 6 digits typed`}>
-        {Array.from({ length: 6 }, (_, i) => (
-          <span key={i} className={`h-4 w-4 rounded-full border-2 ${i < digits.length ? 'border-ink bg-ink' : 'border-neutral-400'}`} />
-        ))}
-      </div>
-      {error && <Banner tone="error">{error}</Banner>}
-      <div className="grid grid-cols-3 gap-2">
-        {keys.map((k) => (
-          <button key={k} type="button" disabled={busy} onClick={() => press(k)} className={key}>
-            {k}
-          </button>
-        ))}
-        <button type="button" disabled={busy || digits.length === 0} onClick={() => setDigits('')} className={`${key} text-base`}>
-          Clear
-        </button>
-        <button type="button" disabled={busy} onClick={() => press('0')} className={key}>
-          0
-        </button>
-        <button type="button" disabled={busy || digits.length === 0} onClick={() => setDigits((d) => d.slice(0, -1))} className={`${key} text-base`}>
-          Delete
-        </button>
-      </div>
-      {onCancel && (
-        <Button type="button" variant="secondary" onClick={onCancel} className="min-h-12 w-full justify-center">
-          Cancel
-        </Button>
-      )}
-    </div>
-  );
-}
 
 // ── The camera step ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 export interface Captured {
@@ -105,6 +63,7 @@ export function CameraStep({
   onCaptured,
   onTimeout,
   onUnavailable,
+  onNoFace,
 }: {
   kind: ChallengeKind;
   seconds: number;
@@ -112,6 +71,8 @@ export function CameraStep({
   onCaptured: (c: Captured) => void;
   onTimeout: () => void;
   onUnavailable: () => void;
+  /** T-761: finish with the Employee ID and PIN alone (no face). Shown as a plain button under the camera. */
+  onNoFace?: () => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const [hint, setHint] = useState<string | null>(null);
@@ -187,6 +148,11 @@ export function CameraStep({
         )}
       </div>
       <p className="min-h-6 text-center text-sm text-neutral-600 dark:text-neutral-400">{hint ?? (phase === 'running' ? `${left} seconds left` : '')}</p>
+      {onNoFace && (
+        <Button type="button" variant="secondary" icon={null} onClick={onNoFace} title="Use PIN, not the camera" aria-label="Use PIN, not the camera" className="min-h-12 w-full justify-center">
+          Use PIN
+        </Button>
+      )}
     </div>
   );
 }
@@ -195,13 +161,13 @@ export function CameraStep({
 type Stage =
   | { s: 'keypad'; error: string | null }
   | { s: 'checking' }
-  | { s: 'asking'; name: string; passcode: string; answer: BeginAnswer | null }
-  | { s: 'camera'; passcode: string; answer: BeginAnswer | null; intent: PunchIntent; workedAs?: WorkedAs; name: string | null }
-  | { s: 'timeout'; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs }
-  | { s: 'nocamera'; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs; why: 'camera' | 'not_enrolled' | 'engine' | 'sealed' }
-  | { s: 'manager'; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs; error: string | null }
+  | { s: 'asking'; name: string; employeeId: string; passcode: string; answer: BeginAnswer | null }
+  | { s: 'camera'; employeeId: string; passcode: string; answer: BeginAnswer | null; intent: PunchIntent; workedAs?: WorkedAs; name: string | null }
+  | { s: 'timeout'; employeeId: string; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs }
+  | { s: 'nocamera'; employeeId: string; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs; why: 'camera' | 'not_enrolled' | 'engine' | 'sealed' }
+  | { s: 'manager'; employeeId: string; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs; error: string | null }
   | { s: 'enrol' }
-  | { s: 'done'; name: string | null; at: string; line: 'matched' | 'flagged' | 'override' | 'queued' };
+  | { s: 'done'; name: string | null; at: string; line: 'matched' | 'flagged' | 'override' | 'queued' | 'idpin' };
 
 export interface FaceClockProps {
   deviceId: string;
@@ -219,6 +185,11 @@ export interface FaceClockProps {
 
 export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, getIdToken, onQueueSize, photoBucket }: FaceClockProps) {
   const [stage, setStage] = useState<Stage>({ s: 'keypad', error: null });
+  // T-761 (C3): after a wrong try the pads are disabled for the server's short wait (the server refuses a try inside it anyway).
+  const [waitUntil, setWaitUntil] = useState<number | null>(null);
+  const startWait = (seconds: number | undefined) => {
+    if (seconds !== undefined) setWaitUntil(waitFromNow(seconds));
+  };
   const [engineState, setEngineState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const engine = useRef<Promise<FaceEngine> | null>(null);
   const flushing = useRef(false);
@@ -294,6 +265,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
    */
   const finish = useCallback(
     async (input: {
+      employeeId: string;
       passcode: string;
       intent: PunchIntent;
       workedAs?: WorkedAs;
@@ -301,6 +273,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       answer: BeginAnswer | null;
       captured: Captured | null;
       overridePasscode?: string;
+      overrideEmployeeId?: string;
     }) => {
       const clientPunchId = mintClientPunchId();
       // No private bucket: face capture is off, so the selfie and the face vector are dropped here and the punch goes by passcode only.
@@ -308,7 +281,8 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       const occurredAt = c?.completedAt ?? Date.now();
       const secrets: FaceSecrets = {
         facePasscode: input.passcode,
-        ...(input.overridePasscode ? { overridePasscode: input.overridePasscode } : {}),
+        employeeId: input.employeeId,
+        ...(input.overridePasscode ? { overridePasscode: input.overridePasscode, ...(input.overrideEmployeeId ? { overrideEmployeeId: input.overrideEmployeeId } : {}) } : {}),
         ...(c?.embedding ? { faceEmbedding: c.embedding, faceQuality: c.quality } : {}),
         ...(input.answer ? { challengeKind: input.answer.challenge.kind, challengeNonce: input.answer.challenge.nonce } : {}),
         ...(c ? { challengeStartedAt: c.startedAt, challengeCompletedAt: c.completedAt } : {}),
@@ -331,17 +305,22 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
         if (!photoNetworkFailed) {
           const outcome = await postFacePunch(await getIdToken(), { ...plain, ...(hasPhoto ? { hasPhoto: true } : {}), ...secrets });
           if (outcome.kind === 'recorded') {
-            const line = override ? 'override' : outcome.verdict === 'flagged' || outcome.verdict === 'no_face' ? 'flagged' : 'matched';
+            // No camera step was done (the person used the ID and PIN alone): say so, not "your manager will check this photo".
+            const line = override ? 'override' : !c && (outcome.verdict === 'flagged' || outcome.verdict === 'no_face') ? 'idpin' : outcome.verdict === 'flagged' || outcome.verdict === 'no_face' ? 'flagged' : 'matched';
             return setStage({ s: 'done', name: input.name, at: clockText(occurredAt), line });
           }
-          if (outcome.kind === 'wrong_passcode' || outcome.kind === 'rejected') return setStage({ s: 'keypad', error: outcome.message });
+          if (outcome.kind === 'wrong_passcode' || outcome.kind === 'rejected') {
+            startWait(outcome.waitSeconds ?? (outcome.kind === 'wrong_passcode' ? PIN_MISS_WAIT_SECONDS : undefined));
+            return setStage({ s: 'keypad', error: outcome.message });
+          }
           // 'paused' and 'offline' fall through to the sealed queue below.
         }
       }
 
       // Sealed queue. No key, no sealing: the punch is NOT parked in the clear.
-      const faceCipher = await sealFaceSecrets({ clientPunchId, deviceId, occurredAt }, secrets, cachedSealKey());
-      if (!faceCipher) return setStage({ s: 'nocamera', passcode: '', intent: input.intent, name: input.name, why: 'sealed', ...(input.workedAs ? { workedAs: input.workedAs } : {}) });
+      // The punch's own id, in/out intent and time go INSIDE the seal too (the server checks each against the event it arrived on).
+      const faceCipher = await sealFaceSecrets({ clientPunchId, deviceId, occurredAt }, { ...secrets, sealedClientPunchId: clientPunchId, sealedIntent: input.intent, sealedOccurredAt: occurredAt }, cachedSealKey());
+      if (!faceCipher) return setStage({ s: 'nocamera', employeeId: '', passcode: '', intent: input.intent, name: input.name, why: 'sealed', ...(input.workedAs ? { workedAs: input.workedAs } : {}) });
       const event: FacePunchEvent = { clientPunchId, occurredAt, deviceId, storeId, assertedIntent: input.intent, faceCipher, ...(c?.photo ? { hasPhoto: true } : {}), ...(input.workedAs ? { workedAs: input.workedAs } : {}) };
       await indexedDbQueueStore.put({ clientPunchId, createdAt: occurredAt, photo: c?.photo ?? null, event });
       setStage({ s: 'done', name: input.name, at: clockText(occurredAt), line: 'queued' });
@@ -350,14 +329,17 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     [deviceId, storeId, online, getIdToken, flush, photoBucket],
   );
 
-  async function submitPasscode(passcode: string) {
+  async function submitPasscode(employeeId: string, passcode: string) {
     setStage({ s: 'checking' });
     let answer: BeginAnswer | null = null;
     let name: string | null = null;
     let employmentId: string | null = null;
     if (online) {
-      const outcome = await beginFaceClockRemote(await getIdToken(), passcode);
-      if (outcome.kind === 'refused') return setStage({ s: 'keypad', error: outcome.message });
+      const outcome = await beginFaceClockRemote(await getIdToken(), employeeId, passcode);
+      if (outcome.kind === 'refused') {
+        startWait(outcome.waitSeconds);
+        return setStage({ s: 'keypad', error: outcome.message });
+      }
       if (outcome.kind === 'ok') {
         answer = outcome.answer;
         name = outcome.answer.firstName;
@@ -366,22 +348,27 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     }
     const who = rosterByEmployment(employmentId);
     const intent: PunchIntent = who?.staffCode && onShiftCodes.has(who.staffCode) ? 'out' : 'in';
-    if (answer && !answer.enrolled) return setStage({ s: 'nocamera', passcode, intent, name, why: 'not_enrolled' });
-    if (who && mustChooseWorkedAs(intent, who)) return setStage({ s: 'asking', name: name ?? who.displayName, passcode, answer });
-    openCamera(passcode, answer, intent, name);
+    if (answer && !answer.enrolled) return setStage({ s: 'nocamera', employeeId, passcode, intent, name, why: 'not_enrolled' });
+    if (who && mustChooseWorkedAs(intent, who)) return setStage({ s: 'asking', name: name ?? who.displayName, employeeId, passcode, answer });
+    openCamera(employeeId, passcode, answer, intent, name);
   }
 
-  function openCamera(passcode: string, answer: BeginAnswer | null, intent: PunchIntent, name: string | null, workedAs?: WorkedAs) {
-    if (engineState === 'failed') return setStage({ s: 'nocamera', passcode, intent, name, ...(workedAs ? { workedAs } : {}), why: 'engine' });
+  function openCamera(employeeId: string, passcode: string, answer: BeginAnswer | null, intent: PunchIntent, name: string | null, workedAs?: WorkedAs) {
+    if (engineState === 'failed') return setStage({ s: 'nocamera', employeeId, passcode, intent, name, ...(workedAs ? { workedAs } : {}), why: 'engine' });
     // Offline (or no answer in time): the tablet picks the step itself; the server will mark that nonce as a terminal's.
     const chosen = answer ?? { firstName: '', employmentId: null, enrolled: true, challenge: localChallenge(Math.random(), Date.now()) };
-    setStage({ s: 'camera', passcode, answer: chosen, intent, name, ...(workedAs ? { workedAs } : {}) });
+    setStage({ s: 'camera', employeeId, passcode, answer: chosen, intent, name, ...(workedAs ? { workedAs } : {}) });
   }
 
-  async function submitManager(manager: string) {
+  /** A person finishes without a face: ID and PIN only. Recorded as "ID and PIN only" on the manager's check list. */
+  function finishWithIdAndPin(st: { employeeId: string; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs }) {
+    void finish({ employeeId: st.employeeId, passcode: st.passcode, intent: st.intent, name: st.name, answer: null, captured: null, ...(st.workedAs ? { workedAs: st.workedAs } : {}) });
+  }
+
+  async function submitManager(managerId: string, manager: string) {
     if (stage.s !== 'manager') return;
-    if (manager === stage.passcode) return setStage({ ...stage, error: 'A person cannot approve their own clock-in. Ask your manager to type their own code.' });
-    await finish({ passcode: stage.passcode, intent: stage.intent, name: stage.name, answer: null, captured: null, overridePasscode: manager, ...(stage.workedAs ? { workedAs: stage.workedAs } : {}) });
+    if (managerId === stage.employeeId) return setStage({ ...stage, error: 'A person cannot approve their own clock-in. Ask your manager to type their own Employee ID.' });
+    await finish({ employeeId: stage.employeeId, passcode: stage.passcode, intent: stage.intent, name: stage.name, answer: null, captured: null, overridePasscode: manager, overrideEmployeeId: managerId, ...(stage.workedAs ? { workedAs: stage.workedAs } : {}) });
   }
 
   // ── Render ──
@@ -395,10 +382,10 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
         <p className="text-2xl font-semibold leading-tight">{a.name}</p>
         <p className="text-sm uppercase tracking-widest text-neutral-500">Working today as</p>
         <div className="grid grid-cols-2 gap-4">
-          <Button type="button" variant="primary" className="min-h-14 justify-center text-base" onClick={() => openCamera(a.passcode, a.answer, 'in', a.name, 'slicer')}>
+          <Button type="button" variant="primary" className="min-h-14 justify-center text-base" onClick={() => openCamera(a.employeeId, a.passcode, a.answer, 'in', a.name, 'slicer')}>
             Slicer
           </Button>
-          <Button type="button" variant="secondary" className="min-h-14 justify-center text-base" onClick={() => openCamera(a.passcode, a.answer, 'in', a.name, 'regular')}>
+          <Button type="button" variant="secondary" className="min-h-14 justify-center text-base" onClick={() => openCamera(a.employeeId, a.passcode, a.answer, 'in', a.name, 'regular')}>
             Regular staff
           </Button>
         </div>
@@ -415,10 +402,11 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
         engine={engine.current as Promise<FaceEngine>}
         onCaptured={(captured) => {
           // No readable face on the capture frame: the punch still stands (the server flags it); only a missing camera sends the person to the manager.
-          void finish({ passcode: st.passcode, intent: st.intent, name: st.name, answer: ans, captured, ...(st.workedAs ? { workedAs: st.workedAs } : {}) });
+          void finish({ employeeId: st.employeeId, passcode: st.passcode, intent: st.intent, name: st.name, answer: ans, captured, ...(st.workedAs ? { workedAs: st.workedAs } : {}) });
         }}
-        onTimeout={() => setStage({ s: 'timeout', passcode: st.passcode, intent: st.intent, name: st.name, ...(st.workedAs ? { workedAs: st.workedAs } : {}) })}
-        onUnavailable={() => setStage({ s: 'nocamera', passcode: st.passcode, intent: st.intent, name: st.name, ...(st.workedAs ? { workedAs: st.workedAs } : {}), why: 'camera' })}
+        onNoFace={() => finishWithIdAndPin(st)}
+        onTimeout={() => setStage({ s: 'timeout', employeeId: st.employeeId, passcode: st.passcode, intent: st.intent, name: st.name, ...(st.workedAs ? { workedAs: st.workedAs } : {}) })}
+        onUnavailable={() => setStage({ s: 'nocamera', employeeId: st.employeeId, passcode: st.passcode, intent: st.intent, name: st.name, ...(st.workedAs ? { workedAs: st.workedAs } : {}), why: 'camera' })}
       />
     );
   }
@@ -428,10 +416,13 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       <div className="mx-auto w-full max-w-sm space-y-4 text-center">
         <p className="text-2xl font-semibold">Time is up</p>
         <p className="text-neutral-600 dark:text-neutral-400">The camera check was not finished. Try again, or ask your manager.</p>
-        <Button type="button" variant="primary" className="min-h-14 w-full justify-center text-base" onClick={() => void submitPasscode(t.passcode)}>
+        <Button type="button" variant="primary" className="min-h-14 w-full justify-center text-base" onClick={() => void submitPasscode(t.employeeId, t.passcode)}>
           Try again
         </Button>
-        <Button type="button" variant="secondary" className="min-h-12 w-full justify-center" onClick={() => setStage({ s: 'manager', passcode: t.passcode, intent: t.intent, name: t.name, error: null, ...(t.workedAs ? { workedAs: t.workedAs } : {}) })}>
+        <Button type="button" variant="secondary" icon={null} title="Use PIN, not the camera" aria-label="Use PIN, not the camera" className="min-h-12 w-full justify-center" onClick={() => finishWithIdAndPin(t)}>
+          Use PIN
+        </Button>
+        <Button type="button" variant="secondary" className="min-h-12 w-full justify-center" onClick={() => setStage({ s: 'manager', employeeId: t.employeeId, passcode: t.passcode, intent: t.intent, name: t.name, error: null, ...(t.workedAs ? { workedAs: t.workedAs } : {}) })}>
           {FACE_LINES.askManager}
         </Button>
         <Button type="button" variant="secondary" className="min-h-12 w-full justify-center" onClick={() => setStage({ s: 'keypad', error: null })}>
@@ -452,10 +443,15 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
             : 'The camera is not available.';
     return (
       <div className="mx-auto w-full max-w-sm space-y-4 text-center">
-        <p className="text-2xl font-semibold">{FACE_LINES.askManager}</p>
-        <p className="text-neutral-600 dark:text-neutral-400">{why} Your manager can clock you in with their own code.</p>
-        <Button type="button" variant="primary" className="min-h-14 w-full justify-center text-base" onClick={() => setStage({ s: 'manager', passcode: n.passcode, intent: n.intent, name: n.name, error: null, ...(n.workedAs ? { workedAs: n.workedAs } : {}) })}>
-          Manager types their code
+        <p className="text-2xl font-semibold">{n.why === 'sealed' ? FACE_LINES.askManager : 'No camera check'}</p>
+        <p className="text-neutral-600 dark:text-neutral-400">{why} {n.why === 'sealed' ? 'Your manager can clock you in with their own ID and PIN.' : 'You can clock in with your ID and PIN, or your manager can clock you in with theirs.'}</p>
+        {n.why !== 'sealed' && (
+          <Button type="button" variant="primary" icon={null} title="Use PIN, not the camera" aria-label="Use PIN, not the camera" className="min-h-14 w-full justify-center text-base" onClick={() => finishWithIdAndPin(n)}>
+            Use PIN
+          </Button>
+        )}
+        <Button type="button" variant={n.why === 'sealed' ? 'primary' : 'secondary'} title="Manager ID and PIN" aria-label="Manager ID and PIN" className="min-h-14 w-full justify-center text-base" onClick={() => setStage({ s: 'manager', employeeId: n.employeeId, passcode: n.passcode, intent: n.intent, name: n.name, error: null, ...(n.workedAs ? { workedAs: n.workedAs } : {}) })}>
+          Manager
         </Button>
         <Button type="button" variant="secondary" className="min-h-12 w-full justify-center" onClick={() => setStage({ s: 'keypad', error: null })}>
           Cancel
@@ -465,7 +461,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
   }
   if (stage.s === 'manager') {
     const m = stage;
-    return <Keypad title="Manager code" hint="Your manager types their own six digits to clock you in." error={m.error} busy={false} onComplete={(c) => void submitManager(c)} onCancel={() => setStage({ s: 'keypad', error: null })} />;
+    return <IdPinPad title="Manager" idHint="Your manager types their own Employee ID." pinHint="Now their own PIN, to clock you in." error={m.error} busy={false} waitUntil={waitUntil} onComplete={(id, c) => void submitManager(id, c)} onCancel={() => setStage({ s: 'keypad', error: null })} />;
   }
   if (stage.s === 'enrol') {
     return <FaceEnrol deviceId={deviceId} roster={roster} getIdToken={getIdToken} onExit={() => setStage({ s: 'keypad', error: null })} />;
@@ -477,6 +473,8 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
         ? FACE_LINES.override(d.name ?? 'thank you', d.at)
         : d.line === 'flagged'
           ? FACE_LINES.flagged
+          : d.line === 'idpin'
+            ? FACE_LINES.idPin
           : d.line === 'queued'
             ? `Clocked in. ${d.at}`
             : d.name
@@ -492,7 +490,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
 
   return (
     <div className="w-full space-y-4">
-      <Keypad title="Type your passcode" hint="Six digits, then look at the camera." error={stage.s === 'keypad' ? stage.error : null} busy={false} onComplete={(c) => void submitPasscode(c)} />
+      <IdPinPad title="Clock in or out" idHint="Type your Employee ID." pinHint="Now your PIN, then look at the camera." error={stage.s === 'keypad' ? stage.error : null} busy={false} waitUntil={waitUntil} onComplete={(id, c) => void submitPasscode(id, c)} />
       {!photoBucket && <p className="text-center text-sm text-neutral-600 dark:text-neutral-400">{PHOTO_CAPTURE_OFF_LINE}</p>}
       {engineState === 'loading' && <p className="text-center text-xs text-neutral-500">Getting the camera check ready…</p>}
       {engineState === 'failed' && <Banner tone="warning">The camera check could not start on this tablet. Ask your manager to clock you in.</Banner>}
@@ -517,7 +515,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
           <Button type="button" variant="secondary" className="text-xs" onClick={() => setStage({ s: 'done', name: 'Ana', at: clockText(Date.now()), line: 'override' })}>
             Dev: override line
           </Button>
-          <Button type="button" variant="secondary" className="text-xs" onClick={() => setStage({ s: 'nocamera', passcode: '000000', intent: 'in', name: 'Ana', why: 'camera' })}>
+          <Button type="button" variant="secondary" className="text-xs" onClick={() => setStage({ s: 'nocamera', employeeId: '1', passcode: '000000', intent: 'in', name: 'Ana', why: 'camera' })}>
             Dev: ask manager
           </Button>
         </div>

@@ -211,6 +211,7 @@ traced; "grep only" = not traced further than the pattern match.
 | `terminalNo` L33 | apps/erp/src/app/admin/pos-tablets/actions.ts | OUT | a terminal number (1 to 99), not money — T-505 |
 | `receiptPaperMm` | apps/erp/src/app/admin/pos-tablets/actions.ts | OUT | receipt paper width (58 or 80 mm), not money — T-546; the domain checks the closed list |
 | `receiptCopies` | apps/erp/src/app/admin/pos-tablets/actions.ts | OUT | a copy count (1 to 3), not money — T-546; the domain checks the range |
+| `receiptCopies` | apps/erp/src/app/settings/tablets/actions.ts | OUT | a copy count (1 to 3), not money — T-766 S1 (the tablet Edit saves the name and the copies together); the domain checks the range |
 
 ### 4th spelling — template-literal field names (17/17)
 

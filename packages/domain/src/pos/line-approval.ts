@@ -43,6 +43,8 @@ export interface LineApprovalInput {
   replayApprovedBy?: string;
   /** Set only by the inbox: the pairing the event was made under (for a carried-over event, the origin tablet's). Never from a device payload. */
   madeOnPairingId?: string;
+  /** T-755 S2: the tablet said this event was made under an offline sign-in. Set only by the inbox from the envelope, never from a device payload; such an event's own person never self-approves. */
+  offlineActor?: boolean;
 }
 
 const NO_TX = null;
@@ -106,7 +108,8 @@ export async function gateLineAction(
   const { rules } = await businessDateAndRules(tx, actor.orgId, o.storeId, o.deps, o.at);
   if (rules.requirePinLineActions !== true) return {};
   if (o.input.replayApprovedBy) return { approvedBy: o.input.replayApprovedBy };
-  if (await can(tx, actor, 'approve_pos_correction', { storeId: o.storeId })) return { approvedBy: actor.personId };
+  // T-755 S2 (audit S-04): an event made under an offline sign-in is only a claim of who was there, so its own person never approves it by holding the word; it needs the signed token or falls to the offline path below.
+  if (o.input.offlineActor !== true && (await can(tx, actor, 'approve_pos_correction', { storeId: o.storeId }))) return { approvedBy: actor.personId };
   const a = o.input.approval;
   if (a) {
     const detail = lineApprovalDetail(o.action, o.detail);

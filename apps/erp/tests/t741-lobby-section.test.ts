@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LOBBY_NO_ROW_NOTE, lobbyRows } from '../src/app/settings/customer-app/lib';
 
@@ -11,5 +12,11 @@ describe('T-741 S1 LobbySection view text', () => {
     const rows = lobbyRows({ enabled: false, paused: false, maxLiveEntries: 60, birthdayEnabled: true, claimsEnabled: true, checkinsPerIpHour: 5, entryTtlHours: 3, partyMax: 30, hasRow: false });
     expect(rows.map((r) => r.value)).toEqual(['Off', 'No', '60', 'On', 'On', '5 an hour', '3', '30']);
     expect(LOBBY_NO_ROW_NOTE).toBe('Check-in has not been set up at this store yet.');
+  });
+  it('T-757: the check-ins-per-network field says a mobile carrier is a network too, in one hint [kills: hint not extended]', () => {
+    const src = readFileSync(new URL('../src/app/settings/customer-app/LobbySection.tsx', import.meta.url), 'utf8');
+    const hint = 'A whole number from 1 to 50. Guests on one Wi-Fi or one mobile carrier share a network, so set this higher at a busy store.';
+    expect(src).toContain(`label="Check-ins from one network, an hour" hint="${hint}"`);
+    expect(src.split('Check-ins from one network').length - 1).toBe(1);
   });
 });

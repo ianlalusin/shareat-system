@@ -13,7 +13,7 @@
  *  3. Replacing a live tablet is chosen by its id and needs its name retyped, compared with the label the SERVER loads (never one from the form). Adding needs no retype.
  *  4. `pairPosTablet`, then the register.
  */
-import { auditLogRepo, lobbyRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, type Tx } from '@shareat/db';
+import { auditLogRepo, clockTerminalsRepo, lobbyRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, type Tx } from '@shareat/db';
 import { authorize, pairPosTablet, resolvePosTabletState, type Actor } from '@shareat/auth';
 import { refuse } from '../shared/refusal';
 import { createTerminal, linkTerminal } from './terminals';
@@ -123,7 +123,7 @@ const LABEL_MAX = 60;
 
 /**
  * T-667 S5 - rename a tablet from the Tablets page. `pair_pos_tablet` at the tablet's OWN store (loaded here, never taken from the form), a live tablet only,
- * the same 1 to 60 character rule as set-up. Nothing else about the tablet changes: its cookie, register and history stay. Audited `pos_tablet.renamed`.
+ * the same 1 to 60 character rule as set-up. Nothing else about the tablet changes: its cookie, register and history stay. Audited `pos_tablet.renamed`. T-766 S2: also renames the tablet's live clock terminal (audited `clock_terminal.renamed`).
  */
 export async function renameStoreTablet(tx: Tx, actor: Actor, input: { pairingId: string; label: string }): Promise<{ pairingId: string; label: string }> {
   const row = await posTabletPairingsRepo.getByIdForUpdate(tx, actor.orgId, input.pairingId);
@@ -150,5 +150,18 @@ export async function renameStoreTablet(tx: Tx, actor: Actor, input: { pairingId
     after: { label },
     source: 'web',
   });
+  // T-766 S2: the tablet's live clock terminal (if its Clock is on) carries the same name, in the same transaction.
+  const clock = await clockTerminalsRepo.renameLiveForPairing(tx, actor.orgId, row.id, label);
+  if (clock) {
+    await auditLogRepo.append(tx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'clock_terminal.renamed',
+      storeId: clock.storeId,
+      entityId: clock.id,
+      before: { label: clock.before },
+      after: { label },
+      source: 'web',
+    });
+  }
   return { pairingId: row.id, label };
 }

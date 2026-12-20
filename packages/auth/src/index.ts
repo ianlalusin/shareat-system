@@ -46,10 +46,16 @@ export {
   resolveTerminalIdentity,
   /** T-464 - the paired POS tablet (bible row 382). */
   resolvePosTablet,
+  claimTabletLink,
+  resolveTabletLinkStatus,
+  type TabletLinkClaim,
+  type TabletLinkStatus,
   /** T-667 S2 - live / dead-with-reason / null, for the sign-in screen. */
   resolvePosTabletState,
   supersededNoticeForTablet,
   signInWithStaffCodeAndPin,
+  TillIdCeilingError,
+  TILL_ID_STOPPED,
   signInOnPairedTablet,
   TABLET_NOT_PAIRED,
   STAFF_CODE_PAUSED,
@@ -73,6 +79,19 @@ export {
 export type { SignInResult, ResolvedSession, TerminalIdentity, PosTabletIdentity, PosTabletState, PosTabletDeadReason } from './sessions';
 export { parseTabletEmployeeId, tabletEmployeeIdToStaffCode, staffCodeToTabletEmployeeId } from './tablet-employee-id';
 export { pairPosTablet, unpairPosTablet, POS_TABLET_COOKIE } from './pos-tablet';
+export {
+  TABLET_LINK_CODE_SECONDS,
+  TABLET_LINK_APPROVE_SECONDS,
+  TABLET_LINK_WRONG_CODE_LIMIT,
+  TABLET_LINK_ALREADY_USED,
+  TABLET_LINK_INVALID,
+  TABLET_POS_OFF,
+  deviceNoteFromUserAgent,
+  newMatchCode,
+  normaliseMatchCode,
+  parseTabletLinkCode,
+  tabletLinkQrString,
+} from './tablet-link';
 /** T-412 - the server-side admin-PIN check behind every Tier P destructive action. */
 export { verifyAdminApproval, ADMIN_PIN_REFUSED } from './admin-approval';
 export type { AdminApprovalInput } from './admin-approval';
@@ -85,7 +104,7 @@ export { resolvePosTerminalLink, isPosDeviceId, POS_DEVICE_ID_INVALID } from './
 export { hashPin, verifyPin, pinLookupHash, posTabletTokenHash, isValidPinFormat, newSessionToken, sessionTokenHash } from './credentials';
 /** T-237 / DEF-224 — administering someone else's sign-in credentials. Gated on `manage_users`,
  *  unlike everything in `sessions.ts`, which is why it is a separate module. */
-export { linkFirebaseCredential, unlinkCredential, reopenPinSignIn, resetApprovalPinCap } from './credentials-admin';
+export { linkFirebaseCredential, unlinkCredential, reopenPinSignIn, reopenEmployeeIdPins, resetApprovalPinCap } from './credentials-admin';
 export type {
   LinkFirebaseCredentialInput,
   UnlinkCredentialInput,
@@ -99,6 +118,7 @@ export { signPosLineApproval, posLineApprovalMatches } from './credentials';
 export type { PosLineApprovalClaim } from './credentials';
 // T-659 S2: the clock tablet's face-mode passcode door and the server-issued challenge token.
 export { resolveClockTerminal } from './sessions';
-export { verifyClockPasscode, clockBucketKey, CLOCK_PASSCODE_REFUSED, CLOCK_PASSCODE_PAUSED, CLOCK_TERMINAL_DAILY_MISS_CAP, CLOCK_TERMINAL_STOP_MINUTES } from './clock-passcode';
+export { IdWaitError } from './pin-id-door';
+export { verifyClockPasscode, clockBucketKey, ClockIdCeilingError, CLOCK_ID_PAUSED, CLOCK_PASSCODE_REFUSED, CLOCK_PASSCODE_PAUSED, CLOCK_TERMINAL_DAILY_MISS_CAP, CLOCK_TERMINAL_STOP_MINUTES } from './clock-passcode';
 export type { ClockPasscodeInput } from './clock-passcode';
 export { issueFaceChallengeNonce, readFaceChallengeNonce, type FaceNonceSubject } from './credentials';

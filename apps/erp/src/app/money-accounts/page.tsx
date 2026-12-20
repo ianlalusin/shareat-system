@@ -2,8 +2,7 @@ import { accountLabel } from '@/lib/account-label';
 import Link from 'next/link';
 import { peso } from '@/lib/format';
 import { CUSTODIANS, MONEY_INSTRUMENTS } from '@shareat/db';
-import { requirePageAccess } from '../../lib/page-access';
-import { listStoreIds } from '@/lib/store-scope';
+import { storeListScope } from '@/lib/store-scope';
 import {
   createMoneyAccountAction,
   renameMoneyAccountAction,
@@ -43,24 +42,22 @@ export default async function MoneyAccountsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/money-accounts');
-  // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
-  if (refusal) return refusal;
-
-  const storeIds = await listStoreIds(actor, '/money-accounts');
+  // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads." T-764: the top bar's choice (one store, or "All stores") decides which
+  // stores' accounts show; the gate and the viewer's stores are inside `storeListScope`, and there is no second store filter on this page.
+  const scope = await storeListScope('/money-accounts', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeIds } = scope;
   const [stores, accounts] = await Promise.all([listStores(actor.orgId), listAll(actor.orgId, storeIds)]);
   const storeById = new Map(stores.map((s) => [s.id, s]));
 
   const active = accounts.filter((a) => a.isActive);
   const retired = accounts.filter((a) => !a.isActive);
 
-  const storeFilter = sp.store && stores.some((s) => s.id === sp.store) ? sp.store : '';
   const kindFilter =
     sp.kind && (MONEY_INSTRUMENTS as readonly string[]).includes(sp.kind) ? sp.kind : '';
   const query = (sp.q ?? '').trim().toLowerCase();
   const filtered = accounts.filter((a) => {
     const store = storeById.get(a.storeId);
-    if (storeFilter && a.storeId !== storeFilter) return false;
     if (kindFilter && a.instrument !== kindFilter) return false;
     if (!query) return true;
     return [a.name, a.notes, store?.name, store?.code, accountLabel(a.glAccountCode)]
@@ -106,17 +103,6 @@ export default async function MoneyAccountsPage({
       {accounts.length > 0 && (
         <>
           <FilterRow>
-            <label className="text-sm">
-              <span className="block text-muted">Store</span>
-              <Select name="store" defaultValue={storeFilter} className="mt-1">
-                <option value="">All stores</option>
-                {stores.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.code})
-                  </option>
-                ))}
-              </Select>
-            </label>
             <label className="text-sm">
               <span className="block text-muted">Kind</span>
               <Select name="kind" defaultValue={kindFilter} className="mt-1">

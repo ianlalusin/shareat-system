@@ -21,7 +21,8 @@ import { CHALLENGE_KINDS, type ChallengeKind } from '../../lib/terminal/face/cha
 import { loadFaceEngine, type FaceEngine } from '../../lib/terminal/face/engine';
 import { enrolCapture, enrolConsent, enrolRevoke, enrolStart, type EnrolOutcome, type EnrolStartData } from '../../lib/terminal/face/online';
 import { Badge, Banner, Button, Input } from '@/components/ui';
-import { CameraStep, Keypad, type Captured } from './FaceClock';
+import { CameraStep, type Captured } from './FaceClock';
+import { IdPinPad, Keypad } from './Keypad';
 
 export interface FaceEnrolProps {
   deviceId: string;
@@ -89,6 +90,8 @@ export function FaceEnrol({ roster, getIdToken, onExit }: FaceEnrolProps) {
   const [query, setQuery] = useState('');
   const [taps, setTaps] = useState(0);
   const code = useRef('');
+  // T-761: the manager's own Employee ID, held in memory with the PIN above and forgotten with it.
+  const empId = useRef('');
   const engine = useRef<Promise<FaceEngine> | null>(null);
   const captures = useRef<{ embedding: number[]; quality: number }[]>([]);
 
@@ -100,12 +103,14 @@ export function FaceEnrol({ roster, getIdToken, onExit }: FaceEnrolProps) {
     const taken = captures;
     return () => {
       held.current = '';
+      empId.current = '';
       taken.current = [];
     };
   }, []);
 
   const leave = useCallback(() => {
     code.current = '';
+    empId.current = '';
     captures.current = [];
     onExit();
   }, [onExit]);
@@ -116,6 +121,7 @@ export function FaceEnrol({ roster, getIdToken, onExit }: FaceEnrolProps) {
     if (quiet) return;
     const t = setTimeout(() => {
       code.current = '';
+      empId.current = '';
       captures.current = [];
       setData(null);
       setStep({ s: 'manager', error: 'That took a while, so the screen locked. Type the manager code again.', busy: false });
@@ -143,12 +149,14 @@ export function FaceEnrol({ roster, getIdToken, onExit }: FaceEnrolProps) {
       token = await getIdToken();
     } catch {
       code.current = '';
+      empId.current = '';
       setStep({ s: 'manager', error: NO_NETWORK, busy: false });
       return;
     }
-    const o = await enrolStart(token, code.current);
+    const o = await enrolStart(token, { managerEmployeeId: empId.current, managerPasscode: code.current });
     if (o.kind !== 'ok') {
       code.current = '';
+      empId.current = '';
       setStep({ s: 'manager', error: refusal(o), busy: false });
       return;
     }
@@ -156,7 +164,8 @@ export function FaceEnrol({ roster, getIdToken, onExit }: FaceEnrolProps) {
     setStep({ s: 'people', message });
   }
 
-  async function submitManager(c: string) {
+  async function submitManager(id: string, c: string) {
+    empId.current = id;
     code.current = c;
     setStep({ s: 'manager', error: null, busy: true });
     await load(null);
@@ -174,7 +183,7 @@ export function FaceEnrol({ roster, getIdToken, onExit }: FaceEnrolProps) {
       return;
     }
     // Always taken, never skipped: the server records it once per notice version and says so when the version has moved.
-    const o = await enrolConsent(token, { managerPasscode: code.current, employmentId: person.employmentId, staffPasscode, noticeVersion: notice.version });
+    const o = await enrolConsent(token, { managerEmployeeId: empId.current, managerPasscode: code.current, employmentId: person.employmentId, staffPasscode, noticeVersion: notice.version });
     if (o.kind !== 'ok') {
       setStep({ s: 'consent', person, error: refusal(o), busy: false });
       return;
@@ -202,7 +211,7 @@ export function FaceEnrol({ roster, getIdToken, onExit }: FaceEnrolProps) {
       setStep({ s: 'refused', person: st.person, message: NO_NETWORK });
       return;
     }
-    const o = await enrolCapture(token, { managerPasscode: code.current, employmentId: st.person.employmentId, captures: captures.current });
+    const o = await enrolCapture(token, { managerEmployeeId: empId.current, managerPasscode: code.current, employmentId: st.person.employmentId, captures: captures.current });
     captures.current = [];
     if (o.kind !== 'ok') {
       setStep({ s: 'refused', person: st.person, message: refusal(o) });
@@ -221,7 +230,7 @@ export function FaceEnrol({ roster, getIdToken, onExit }: FaceEnrolProps) {
       setStep({ ...st, busy: false, error: NO_NETWORK });
       return;
     }
-    const o = await enrolRevoke(token, { managerPasscode: code.current, employmentId: st.person.employmentId, reason: st.reason });
+    const o = await enrolRevoke(token, { managerEmployeeId: empId.current, managerPasscode: code.current, employmentId: st.person.employmentId, reason: st.reason });
     if (o.kind !== 'ok') {
       setStep({ ...st, busy: false, error: refusal(o) });
       return;
@@ -240,7 +249,7 @@ export function FaceEnrol({ roster, getIdToken, onExit }: FaceEnrolProps) {
   if (step.s === 'manager') {
     return wrap(
       <Frame narrow>
-        <Keypad title="Manager code" hint="Type your own six digits to enrol or remove a face." error={step.error} busy={step.busy} onComplete={(c) => void submitManager(c)} />
+        <IdPinPad title="Manager" idHint="Type your own Employee ID." pinHint="Now your own PIN, to enrol or remove a face." error={step.error} busy={step.busy} onComplete={(id, c) => void submitManager(id, c)} />
         <Button title="Back to the clock" aria-label="Back to the clock" type="button" icon={null} variant="secondary" onClick={leave} className={MID}>
           Back
         </Button>

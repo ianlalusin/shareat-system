@@ -32,7 +32,7 @@ export default async function BalanceSheetPage({
   // `sp.org` deliberately ignored. Reuses `view_trial_balance` (org-scoped, admin/
   // super_admin only) — a balance sheet is the trial balance's own audience and
   // sensitivity, not a store-operational report like the income statement (T-209a spec).
-  const scope = await reportScope('/reports/balance-sheet', 'view_trial_balance', sp.store);
+  const scope = await reportScope('/reports/balance-sheet', 'view_trial_balance', sp.store, { followTopBar: true });
   if ('refusal' in scope) return scope.refusal;
   const orgId = scope.actor.orgId;
   const storeRows = scope.stores;

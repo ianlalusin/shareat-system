@@ -53,7 +53,7 @@ const ROWS: Record<string, Row> = {
   'staff.hire.startedOn': { ok: DATE, bad: [['2026-13-45', REAL('The start date')], ['soon', REAL('The start date')]] },
   'staff.renamePerson.lastName': { ok: 'Reyes', bad: [['   ', REQ('The last name')]] },
   'staff.renamePerson.firstName': { ok: 'Ana', bad: [['   ', REQ('The first name')]] },
-  'staff.issuePin.pin': { ok: '123456', bad: [['12ab', 'A PIN must be exactly 6 digits.'], ['12345', 'A PIN must be exactly 6 digits.'], ['1234567', 'A PIN must be exactly 6 digits.']], blank: 'A PIN must be exactly 6 digits.' },
+  'staff.issuePin.pin': { ok: '135246', bad: [['12ab', 'A PIN must be exactly 6 digits.'], ['12345', 'A PIN must be exactly 6 digits.'], ['1234567', 'A PIN must be exactly 6 digits.']], blank: 'A PIN must be exactly 6 digits.' },
   'staff.upsertStorePosition.name': { ok: 'Cashier', bad: [['  ', 'A position needs a name.']], blank: 'A position needs a name.' },
   'staff.endEmployment.endedOn': { ok: DATE, bad: [['nope', REAL('The end date')]] },
   'staff.endEmployment.employmentStatus': { ok: 'resigned', bad: [['  ', REQ('The status')]] },
@@ -149,7 +149,7 @@ const ROWS: Record<string, Row> = {
   'admin.updateStore.tinBranchCode': {
     ok: '0-0-1',
     stored: '001',
-    bad: [['12', 'The TIN branch code must be 3 to 5 digits.'], ['123456', 'The TIN branch code must be 3 to 5 digits.'], ['abc', 'The TIN branch code must be 3 to 5 digits.']],
+    bad: [['12', 'The TIN branch code must be 3 to 5 digits.'], ['135246', 'The TIN branch code must be 3 to 5 digits.'], ['abc', 'The TIN branch code must be 3 to 5 digits.']],
   },
   'admin.setStoreOpeningDate.openingDate': { ok: DATE, bad: [['soon', REAL('The opening date')]] },
   'admin.setStorePosMode.mode': { ok: 'test', bad: [['  ', 'Choose a mode: off, test or live.']], blank: 'Choose a mode: off, test or live.' },
@@ -178,7 +178,7 @@ const ROWS: Record<string, Row> = {
   'setup.createFirstRun.adminDisplayName': { ok: 'Ian', bad: [['  ', REQ('Your name')]] },
   'setup.createFirstRun.storeCode': { ok: 'LIPA', bad: [['  ', REQ('The first store code')]] },
   'setup.createFirstRun.storeName': { ok: 'Lipa', bad: [['  ', REQ('The first store name')]] },
-  'setup.createFirstRun.pin': { ok: '123456', bad: [['12ab', 'The PIN must be exactly 6 digits.'], ['12345', 'The PIN must be exactly 6 digits.']], blank: 'The PIN must be exactly 6 digits.' },
+  'setup.createFirstRun.pin': { ok: '135246', bad: [['12ab', 'The PIN must be exactly 6 digits.'], ['12345', 'The PIN must be exactly 6 digits.']], blank: 'The PIN must be exactly 6 digits.' },
 
   // ---- owners ----
   'owners.createOwner.storeId': { ok: 'store-1', bad: [['  ', 'Choose a store.']], blank: 'Choose a store.' },
@@ -195,7 +195,7 @@ const ROWS: Record<string, Row> = {
   'owners.settle.how': { ok: 'cash', bad: [['  ', 'Choose how this is being settled.']], blank: 'Choose how this is being settled.' },
   'owners.settle.amount': { ok: '500.00', bad: [['-7', 'The amount settled must be an amount of 0.01 or more.']] },
   'owners.settle.on': { ok: DATE, bad: [['soon', REAL('The date')]] },
-  'owners.settle.adminPin': { ok: '123456', bad: [['12ab', 'A PIN must be exactly 6 digits.'], ['12345', 'A PIN must be exactly 6 digits.']], blank: 'A PIN must be exactly 6 digits.' },
+  'owners.settle.adminPin': { ok: '135246', bad: [['12ab', 'A PIN must be exactly 6 digits.'], ['12345', 'A PIN must be exactly 6 digits.']], blank: 'A PIN must be exactly 6 digits.' },
   'owners.contribution.amount': { ok: '500.00', bad: [['-7', 'The contribution amount must be an amount of 0.01 or more.']] },
   'owners.contribution.intoMoneyAccountId': { ok: 'acct-1', bad: [['  ', REQ('The account')]] },
   'owners.contribution.on': { ok: DATE, bad: [['soon', REAL('The date')]] },

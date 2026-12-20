@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { countPending, drain, isSnapshotUsable, listPending, listVerifiers, readSnapshot, type CachedSnapshot, type PosEvent, type PosEventResult } from '@/lib/pos-device';
 import { POS_DRAIN_INTERVAL_MS, POS_OFFLINE_ACTOR_KEY, POS_OFFLINE_SNAPSHOT_MAX_AGE_MS, POS_POLL_INTERVAL_MS, POS_SNAPSHOT_REFRESH_MS } from './constants';
 import { makePosSend } from './drain-send';
-import { heldSalesCount, nextHeldOrigins, sendableEvents } from './held-sales';
+import { heldSalesCount, nextHeldMessage, nextHeldOrigins, sendableEvents } from './held-sales';
 import { POS_STATE_REFRESH_EVENT } from './use-pos-state';
 import { browserPromoteJar, promoteAfterTabletSignIn } from './pending-verifier';
 import { showNeedsInternetOnce } from './offline-band';
@@ -81,6 +81,8 @@ export interface DeviceSync {
   conflicts: number;
   /** T-563: waiting sales made under another store's pairing that the server refused to take here (0 when none). */
   heldSales: number;
+  /** T-755 S2: the server's own sentence for why those sales are held (null until a refusal carried one). */
+  heldMessage: string | null;
   clearConflicts: () => void;
   refreshPending: () => Promise<void>;
   drainNow: () => Promise<void>;
@@ -138,6 +140,7 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
   const [sending, setSending] = useState(false);
   const [conflicts, setConflicts] = useState(0);
   const [heldOrigins, setHeldOrigins] = useState<string[]>([]);
+  const [heldMessage, setHeldMessage] = useState<string | null>(null);
   const [actor, setActor] = useState<OfflineActor | null>(null);
   const draining = useRef(false);
   const again = useRef(false);
@@ -197,6 +200,7 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
       setStorageFault(null);
       if (report.conflicts.length > 0) setConflicts((n) => n + report.conflicts.length);
       setHeldOrigins((prev) => nextHeldOrigins(prev, report));
+      setHeldMessage((prev) => nextHeldMessage(prev, report));
       // Ask the poll to answer at once. The Orders tab keeps a dropped event on screen until that answer and the table's body have both landed (settle.ts).
       if (report.removed > 0) document.dispatchEvent(new CustomEvent(POS_STATE_REFRESH_EVENT, { detail: { waits: [] } }));
     } finally {
@@ -342,6 +346,7 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
     sending,
     conflicts,
     heldSales: heldSalesCount(pendingEvents, heldOrigins, pairingNow),
+    heldMessage,
     clearConflicts: () => setConflicts(0),
     refreshPending,
     drainNow,

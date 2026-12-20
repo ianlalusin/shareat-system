@@ -44,14 +44,17 @@ export function SettleBetweenStoresForm({
   pairs,
   settlementId,
   today,
+  mustChoose = false,
 }: {
   pairs: readonly SettlePairOption[];
   settlementId: string;
   today: string;
+  /** T-764: with the top bar on "All stores" no pair is preselected - the person picks who owes whom, and the rest of the form appears only then. */
+  mustChoose?: boolean;
 }) {
-  const [index, setIndex] = useState(0);
-  const pair = pairs[index] ?? pairs[0];
-  if (!pair) return null;
+  const [index, setIndex] = useState(mustChoose ? -1 : 0);
+  const pair = pairs[index] ?? (mustChoose ? undefined : pairs[0]);
+  if (pairs.length === 0) return null;
 
   return (
     <CheckedForm rules={TRANSFER_SETTLE_RULES} action={settleBetweenStoresAction} className="space-y-4">
@@ -64,6 +67,11 @@ export function SettleBetweenStoresForm({
             onChange={(e) => setIndex(Number(e.target.value))}
             aria-label="Who owes whom"
           >
+            {!pair && (
+              <option value={-1} disabled>
+                Choose…
+              </option>
+            )}
             {pairs.map((p, i) => (
               <option key={p.label} value={i}>
                 {p.label}
@@ -73,6 +81,7 @@ export function SettleBetweenStoresForm({
         </Field>
         <div />
 
+        {pair && (<>
         {/* Re-keyed on the pair so the amount and the account lists reset when another pair is chosen. */}
         <Field label="From — the paying store's account" hint="An office account of the store that owes" rule={TRANSFER_SETTLE_RULES.fromMoneyAccountId}>
           <Select key={`from-${index}`} {...nativeAttrs(TRANSFER_SETTLE_RULES.fromMoneyAccountId)} className="w-full" defaultValue={pair.from[0]?.id}>
@@ -111,8 +120,11 @@ export function SettleBetweenStoresForm({
         <Field label="Reference" hint="The bank or wallet reference, if there is one" rule={TRANSFER_SETTLE_RULES.reference}>
           <Input {...nativeAttrs(TRANSFER_SETTLE_RULES.reference)} className="w-full" />
         </Field>
+        </>)}
       </div>
 
+      {pair && (
+        <>
       <Field label="Notes">
         <Input name="notes" className="w-full" />
       </Field>
@@ -122,6 +134,8 @@ export function SettleBetweenStoresForm({
           Settle
         </SubmitButton>
       </DialogActions>
+        </>
+      )}
     </CheckedForm>
   );
 }
