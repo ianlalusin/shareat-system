@@ -6,7 +6,7 @@
  * A viewer who may see a store's tablets but not its staff gets the tablets and a one-line note, never someone else's staff.
  */
 import { can, staffCodeToTabletEmployeeId, AuthorizationError, type Actor } from '@shareat/auth';
-import { accessRepo, pinAttemptsRepo, posPreflightRepo, posTabletPairingsRepo, posV2Repo, sessionsRepo, type ClockTerminalRow } from '@shareat/db';
+import { accessRepo, clockTerminalsRepo, pinAttemptsRepo, posPreflightRepo, posTabletPairingsRepo, posV2Repo, sessionsRepo, type ClockTerminalRow } from '@shareat/db';
 import { getMaxCashierSessions } from '@shareat/domain';
 import { withOrgPrincipal, rosterForStore, staffStoresFor } from '../../staff/lib';
 import { terminalsForStore } from '../../attendance/terminals/lib';
@@ -42,6 +42,8 @@ export interface TabletRowView {
   readonly tabletNo: number;
   /** T-766 S1: the POS switch. */
   readonly posEnabled: boolean;
+  /** T-766 S2: the Clock switch - on when the tablet has a live clock terminal. */
+  readonly clockOn: boolean;
   readonly label: string;
   readonly state: TabletState;
   readonly lastUsedAt: Date | null;
@@ -86,8 +88,10 @@ export interface StoreTabletsView {
   /** T-676 R4/R7: how many cashier tablets of this store may be signed in at once (1 when never set), and whether the viewer may change it (manage_store_settings here). */
   readonly cashierLimit: number;
   readonly canSetLimit: boolean;
-  /** Live clock tablets, read-only (null when the viewer may not see them). */
+  /** Live clock terminals that belong to NO linked tablet (set up by the pasted token), read-only (null when the viewer may not see them). */
   readonly clock: ClockTerminalRow[] | null;
+  /** T-766 S2: may the viewer switch a tablet's Clock on or off here (`provision_clock_terminal` at this store: administrators)? */
+  readonly canClock: boolean;
 }
 
 export interface TabletsPageView {
@@ -157,6 +161,10 @@ export async function loadTabletsPage(actor: Actor, stores: readonly { id: strin
     const tills = await loadTills(actor, s.id);
     const { signedByTablet, cashierLimit, canSetLimit } = await loadCashierState(actor, s.id);
     const mine = rows.filter((r) => r.storeId === s.id);
+    const { liveClockPairings, canClock } = await withOrgPrincipal(actor.orgId, async (tx) => ({
+      liveClockPairings: new Set((await clockTerminalsRepo.listLiveByPairings(tx, actor.orgId, mine.map((r) => r.id))).map((c) => c.pairingId)),
+      canClock: await can(tx, actor, 'provision_clock_terminal', { storeId: s.id }),
+    }));
     const tablets: TabletRowView[] = mine
       .filter((r) => !r.revokedAt)
       .map((r) => {
@@ -165,6 +173,7 @@ export async function loadTabletsPage(actor: Actor, stores: readonly { id: strin
           id: r.id,
           tabletNo: r.tabletNo,
           posEnabled: r.posEnabled,
+          clockOn: liveClockPairings.has(r.id),
           label: r.label,
           state: tabletState(r, now),
           lastUsedAt: r.lastUsedAt,
@@ -181,11 +190,11 @@ export async function loadTabletsPage(actor: Actor, stores: readonly { id: strin
     const staff = staffStores.has(s.id) ? await loadStaff(actor, s.id) : null;
     let clock: ClockTerminalRow[] | null = null;
     try {
-      clock = await terminalsForStore(actor.orgId, actor, s.id);
+      clock = (await terminalsForStore(actor.orgId, actor, s.id)).filter((c) => c.pairingId === null);
     } catch (err) {
       if (!(err instanceof AuthorizationError)) throw err;
     }
-    out.push({ store: s, tablets, earlier, staff, tills, cashierLimit, canSetLimit, clock });
+    out.push({ store: s, tablets, earlier, staff, tills, cashierLimit, canSetLimit, clock, canClock });
   }
   const canClearLock = await withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'manage_users', {}));
   return { stores: out, canClearLock, viewerId: actor.personId };

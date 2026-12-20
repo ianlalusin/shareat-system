@@ -15,6 +15,7 @@ export * from './adjustments';
 export * from './review';
 export * from './sweep';
 export * from './terminals';
+export * from './tablet-clock';
 export * from './credentials';
 // ⭐ T-314 slice A. Added by the orchestrator at integration, not by the lane (shared barrel).
 // ⚠️ This is the SERVER reach — enrolment gets the fingerprint logic through `@shareat/domain`

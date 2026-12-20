@@ -179,3 +179,12 @@ export async function findByDeviceDigest(tx: Tx, deviceDigest: string, approveSe
   if (!row || row.matchCode === null) return undefined;
   return { id: row.id, orgId: row.orgId, matchCode: row.matchCode, contested: row.contestedAt !== null, decision: row.decision, approveWindowOpen: row.approveWindowOpen };
 }
+
+/**
+ * T-766 S2 (the daily job): delete link requests older than `days` days, in EVERY org, whatever their state. ⛔ Runs only under the SYSTEM role (`systemTransaction`): the app role has no
+ * DELETE grant on this table, and that is right. A request holds only keyed hashes and a 4-digit code that stopped working minutes after it was made. Returns how many were deleted.
+ */
+export async function deleteOlderThan(tx: Tx, days: number): Promise<number> {
+  const rows = await tx.delete(tabletLinkRequests).where(sql`${tabletLinkRequests.createdAt} < now() - make_interval(days => ${days})`).returning({ id: tabletLinkRequests.id });
+  return rows.length;
+}
