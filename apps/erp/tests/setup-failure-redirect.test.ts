@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { setupFailureRedirect } from '../src/app/setup/lib';
+import { setupFailure } from '../src/app/setup/lib';
 
 /**
  * T-232 slice 2 — **where a failed first run sends you, and why the answer changes halfway.**
@@ -15,57 +15,43 @@ import { setupFailureRedirect } from '../src/app/setup/lib';
  * action itself needs a Next runtime and a live Postgres to run at all; this rule needs neither,
  * and a rule that can only be verified by reading is the one that regresses.
  */
-describe('setupFailureRedirect — the answer changes once the organisation exists', () => {
+describe('setupFailure — the answer changes once the organisation exists', () => {
+  // T-760 S-16: the answer is now {path, error}; the action hands it to the signed flash cookie, so nothing here is a URL and nothing needs encoding.
   describe('BEFORE the transaction commits — nothing was written, so retry the form', () => {
     it('goes back to /setup carrying the real reason', () => {
-      const to = setupFailureRedirect(false, 'the PIN must be exactly 6 digits.');
-      expect(to.startsWith('/setup?error=')).toBe(true);
-      expect(decodeURIComponent(to.slice('/setup?error='.length))).toBe(
-        'the PIN must be exactly 6 digits.',
-      );
+      expect(setupFailure(false, 'the PIN must be exactly 6 digits.')).toEqual({ path: '/setup', error: 'the PIN must be exactly 6 digits.' });
     });
 
     it('keeps the form usable — the setup cookie is untouched on this path, so it is a re-submit', () => {
-      // ⚠️ This asserts the ROUTE, which is what makes the re-submit possible. The cookie itself is
-      // the action's business; what matters here is that we do not send him through sign-in for a
-      // typo, which is the whole reason the clear-on-success amendment was made.
-      expect(setupFailureRedirect(false, 'anything at all')).not.toContain('/sign-in');
+      // ⚠️ This asserts the ROUTE, which is what makes the re-submit possible. We do not send him through sign-in for a typo.
+      expect(setupFailure(false, 'anything at all').path).toBe('/setup');
     });
   });
 
   describe('AFTER the transaction commits — the organisation exists, so sign in normally', () => {
     it('goes to /sign-in, says the organisation WAS created, and keeps the real reason', () => {
-      const to = setupFailureRedirect(true, 'the session store is unreachable.');
-      expect(to.startsWith('/sign-in?error=')).toBe(true);
-
-      const message = decodeURIComponent(to.slice('/sign-in?error='.length));
-      // ⛔ All three, because dropping any one of them is a different bug: without the first he
-      // thinks nothing happened and retries; without the second we have hidden the cause; without
-      // the third he does not know what to do next.
-      expect(message).toContain('Your organisation was created');
-      expect(message).toContain('the session store is unreachable.');
-      expect(message).toContain('Sign in with your email to continue.');
+      const to = setupFailure(true, 'the session store is unreachable.');
+      expect(to.path).toBe('/sign-in');
+      // ⛔ All three, because dropping any one of them is a different bug: without the first he thinks nothing happened and retries; without the second we have hidden the cause;
+      // without the third he does not know what to do next.
+      expect(to.error).toContain('Your organisation was created');
+      expect(to.error).toContain('the session store is unreachable.');
+      expect(to.error).toContain('Sign in with your email to continue.');
     });
 
     it('⛔ never says the setup window closed — the false sentence this test exists to prevent', () => {
-      const message = decodeURIComponent(
-        setupFailureRedirect(true, 'boom').slice('/sign-in?error='.length),
-      );
-      expect(message).not.toMatch(/window has closed/i);
+      expect(setupFailure(true, 'boom').error).not.toMatch(/window has closed/i);
     });
   });
 
   it('punctuates a reason that has none, so two sentences do not run together', () => {
-    const message = decodeURIComponent(
-      setupFailureRedirect(true, 'connection reset').slice('/sign-in?error='.length),
-    );
-    expect(message).toContain('connection reset. Sign in');
+    expect(setupFailure(true, 'connection reset').error).toContain('connection reset. Sign in');
   });
 
-  it('URL-encodes the reason — an & or a # in a message would truncate the query string', () => {
-    const to = setupFailureRedirect(false, 'bad value: a & b #1');
-    expect(to).not.toContain(' & ');
-    expect(to).not.toContain('#');
-    expect(decodeURIComponent(to.slice('/setup?error='.length))).toBe('bad value: a & b #1');
+  it('T-760: the reason is carried as text in the result, never in a query string [kills: a reason put back into the address]', () => {
+    const to = setupFailure(false, 'bad value: a & b #1');
+    expect(to.path).not.toContain('?');
+    expect(to.error).toBe('bad value: a & b #1');
+    expect(setupFailure(true, 'x').path).not.toContain('?');
   });
 });

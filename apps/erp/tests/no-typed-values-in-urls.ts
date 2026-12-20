@@ -41,14 +41,11 @@ export const SRC_ROOT = resolve(__dirname, '..', 'src');
 
 /** Pre-session redirects that keep `?error=` / `?next=` by design (spec N2). */
 export const PRE_SESSION: readonly string[] = [
+  // T-760 S-16: the set-up screen (action and page) left this list; the sign-in reasons now travel in the signed flash cookie. The two sign-in files stay ONLY because they still
+  // `redirect()` to a COMPUTED landing path after a successful sign-in (a path the app chose, never typed text); t760-s16-preauth-flash.test.ts pins that neither writes `?error=`.
   'app/sign-in/actions.ts',
-  'app/setup/actions.ts',
-  'app/setup/page.tsx',
-  'lib/session.ts',
-  // Spec gap found by the tester: the sign-in PAGE redirects an already-signed-in visitor (a computed
-  // `redirect(safeNext(...))` target) and reads the `preSessionMessage` banner from `?error=`. It is a
-  // pre-session screen exactly like the actions beside it (N2), but the spec's list omits it.
   'app/sign-in/page.tsx',
+  'lib/session.ts',
 ];
 
 /**

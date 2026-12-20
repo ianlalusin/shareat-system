@@ -11,8 +11,9 @@ name: Deploy
 # were ever unset would ship this app onto someone else's live production box. Fail closed instead.
 #
 # GitHub Secrets this workflow reads (checklist §4b — Ian sets these, never through an agent):
-# DEPLOY_SSH_KEY, DEPLOY_HOST (the new droplet's IP — REQUIRED, no default, checked by the
-# "Require DEPLOY_HOST" step below), NEXT_PUBLIC_FIREBASE_API_KEY, NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+# DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS (optional: the server's pinned host key line; see the "Set up
+# the deploy key" step), DEPLOY_HOST (the new droplet's IP — REQUIRED, no default, checked by the
+# "Require DEPLOY_HOST" step below),NEXT_PUBLIC_FIREBASE_API_KEY, NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
 # NEXT_PUBLIC_FIREBASE_PROJECT_ID, NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET, NEXT_PUBLIC_FIREBASE_APP_ID.
 # tests/unit/deploy-secrets-list.test.ts asserts this list against the file's own secrets.* reads,
 # both ways, so it cannot drift the way it did before DEF-346 (measured 2026-09-14: this comment
@@ -30,6 +31,11 @@ on:
     branches: [main]
   workflow_dispatch: {}
 
+# T-760 B (S-21): least-privilege token. Every job here only reads the repository; nothing
+# comments, labels or publishes, so no job needs more.
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-production
   cancel-in-progress: false
@@ -41,6 +47,9 @@ env:
 jobs:
   deploy:
     name: build, ship, migrate, restart
+    # T-760 B (S-21): names an environment so the deploy secrets can be limited to `main` in the
+    # repository settings. Until they are moved there the job keeps reading the repository-level ones.
+    environment: production
     # Same switch as ci.yml (docs/ops/self-hosted-runner.md). Building on Ian's machine is still "build
     # in CI, never on the droplet" (bible §2.10): the droplet receives the finished artifact either way.
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -53,7 +62,7 @@ jobs:
 
     steps:
       - name: Checkout the exact commit CI verified
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
@@ -66,7 +75,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -131,11 +140,23 @@ jobs:
             $PATHS
 
       - name: Set up the deploy key
+        env:
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           mkdir -p ~/.ssh
           printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+          # T-760 B (S-21): when DEPLOY_KNOWN_HOSTS is set it is the ONLY thing trusted: no scan, and
+          # every ssh/scp below refuses a server whose key does not match it.
+          # shortcut: falls back to ssh-keyscan until Ian adds DEPLOY_KNOWN_HOSTS; then delete the fallback.
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+            printf 'Host *\n  StrictHostKeyChecking yes\n  UserKnownHostsFile ~/.ssh/known_hosts\n' > ~/.ssh/config
+            chmod 600 ~/.ssh/config ~/.ssh/known_hosts
+          else
+            echo "::warning::DEPLOY_KNOWN_HOSTS is not set: trusting whatever key the server shows. Add the secret."
+            ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+          fi
 
       - name: Ship the artifact (shareat user only — never root)
         run: |

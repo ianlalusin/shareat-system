@@ -12,7 +12,7 @@
  * `systemTransaction()`.
  *
  * `apps/erp/tests/setup-failure-redirect.test.ts` was considered as a home for this and rejected:
- * it is a `unit`-project file testing the pure `setupFailureRedirect` function, deliberately without
+ * it is a `unit`-project file testing the pure `setupFailure` function, deliberately without
  * Postgres. `systemIsAlreadySetUp` needs a real database and the restricted-role harness, so it
  * belongs here, in `apps/erp/tests/integration/` (the glob T-247/DEF-221 added for exactly this).
  */

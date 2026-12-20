@@ -82,6 +82,10 @@ function readKeyFile(path: string | undefined): string {
 let cached: App | undefined;
 
 function app(): App {
+  // T-760 S-21: an emulator host makes the Admin SDK accept UNSIGNED tokens. Checked on every call (before the cache), the same guard as apps/erp/src/lib/firebase-auth-admin.ts.
+  if (process.env.NODE_ENV === 'production' && (process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.FIRESTORE_EMULATOR_HOST)) {
+    throw new Error('A Firebase emulator host is set in a production build: refusing to use the Firebase Admin SDK.');
+  }
   if (cached) return cached;
   const existing = getApps().find((a) => a.name === APP_NAME);
   if (existing) {
@@ -169,7 +173,10 @@ export function createFirestoreTerminalDriver(): TerminalIdentityDriver {
       // every event the terminal ever wrote. Disabling makes the next token refresh fail, which is
       // what revocation actually needs.
       try {
-        await getAuth(app()).updateUser(firebaseUid, { disabled: true });
+        const auth = getAuth(app());
+        await auth.updateUser(firebaseUid, { disabled: true });
+        // T-760 S-19: also end the refresh tokens already issued, so the tablet cannot mint a new ID token from one.
+        await auth.revokeRefreshTokens(firebaseUid);
       } catch (error) {
         // A terminal provisioned but never signed in has no auth user yet. Revoking it is still a
         // legitimate act — and the Postgres row is what the ingestor checks, so nothing is weaker.

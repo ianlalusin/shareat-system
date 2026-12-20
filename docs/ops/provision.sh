@@ -155,7 +155,14 @@ if [ -n "$DOMAIN" ]; then
   fi
   cat > /etc/caddy/Caddyfile <<EOF
 $DOMAIN {
-  reverse_proxy 127.0.0.1:9008
+  # T-760 S-21: the app's own upload limit is 26 MiB; Caddy counts MB as 1,000,000 bytes, so the proxy limit is written in MiB (27MiB) and stops anything bigger before the app sees it.
+  request_body {
+    max_size 27MiB
+  }
+  # The Meta webhook's per-address limit reads X-Real-IP only; overwrite it with the real peer, never pass one through.
+  reverse_proxy localhost:9008 {
+    header_up X-Real-IP {remote_host}
+  }
 }
 EOF
   # Customer lobby (order.shareat.net -> 127.0.0.1:9010), docs/ops/customer-lobby-runbook.md. The app reads the diner's address ONLY from X-Real-IP, so the proxy
