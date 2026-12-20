@@ -1,6 +1,6 @@
 # T-767 Signal icons, tidy pages, row actions (3 + ⋯)
 
-Status: SPEC. No build until Ian says go. Board 5 ruling (Menu items) still open.
+Status: SPEC. No build until Ian says go. All rulings in (board 5 = B, 20 Dec).
 Branch `uiux/signal-icons` cut from `3c5af38ec` in `wt-uiux`. It gets its own PR after the re-audit PR (`uiux/re-audit-dec19`).
 Design board (private to Ian): https://claude.ai/artifact/SHKxnwhnh2sNBoWewuxwyE (boards 1 to 5).
 
@@ -24,20 +24,20 @@ Then, on the five options on board 4: **"Take all five"**. The chosen options:
 | 4 | Approval rows that carry inline fields get **one Decide button that opens a window**. |
 | 5 | Row actions are **icons with their name on hover** (and on focus and long-press). Words stay inside ⋯. |
 
-Open: **board 5**. What counts as an action on the Menu tabs (A: a cell under its own column header is data, so only Actions-column buttons count. B: every editable cell counts). Recommended A. S2's Menu-tab part waits on this.
+Then, on board 5 (what counts as a row action), Ian: **"B: all count"**. Every control on a row counts toward the 3: buttons, switches, and cells you can edit in place. (I had recommended A, keeping the edit-in-place columns.)
 
 ## The audit this rests on (20 Dec, read-only, about ±5)
 
 - About 85 tables have row actions. About 78 pass on laptop. 0 fail on phone (RowActions caps at 3 there).
 - Only 5 tables show ⋯ on a laptop. There is no laptop cap, and raw `<table>` pages have no phone cap.
-- Laptop failures: Menu Items, Items waiting for admin (`items/page.tsx:488`), Commissary discrepancies (`commissary/discrepancies/page.tsx:157`), Menu requests (`menu/requests/page.tsx:171`), Menu Packages, Prices option grid (`prices/page.tsx:783`, still to confirm), Menu Refills. Under board 5 option A, the three Menu tabs pass.
+- Laptop failures: Menu Items, Items waiting for admin (`items/page.tsx:488`), Commissary discrepancies (`commissary/discrepancies/page.tsx:157`), Menu requests (`menu/requests/page.tsx:171`), Menu Packages, Prices option grid (`prices/page.tsx:783`, still to confirm), Menu Refills. Under board 5 option B (Ian's pick), all seven stay failures.
 - Exactly 3 today, so the next action breaks them: `attendance/leave/page.tsx:323`, `expenses/recurring/page.tsx:200`, `trade/returns/page.tsx:170`, `settings/pos-link/page.tsx:507`.
 - Checked, not defects: Flavours' extra actions are a laptop cell (`FlavoursTab.tsx:103`), and Kitchen Retire sits in the Edit window (`KitchenTab.tsx:43`).
 - About 271 muted explanation paragraphs (`text-sm|xs text-muted` `<p>`), `<Banner>` on 126 pages, `HelpTip` on 9.
 
 ## Definitions (bind every slice)
 
-- **Row action**: a button, switch or menu that does something to the row and is NOT under its own column header. A cell under its own column header is data, even when it can be edited in place (this is board 5 option A; if Ian picks B, this line changes and S2 grows).
+- **Row action** (Ian, board 5 = B): every control on a row: a button, a switch, a select, or a cell you can edit in place. Plain read-only cells are data. Max 3 visible per row on every width, then ⋯.
 - **Signal icon**: one of 8 kinds, `warning | error | help | note | done | locked | waiting | offline`. Shape and colour both carry the meaning (board 1).
 - **May hide** / **never hides**: board 4. In short, explanations, field hints, how-it's-worked-out, non-blocking warnings, the long reason of an error, and audit facts may hide. A refused save, the field that is wrong, a money mismatch that blocks a close, and a step the person must take never hide.
 
@@ -64,8 +64,14 @@ Open: **board 5**. What counts as an action on the Menu tabs (A: a cell under it
 ### S2. Row-action cap on every width (medium)
 
 - `RowActions`: the cap (rename `phoneMax` to `max`, default 3) applies at every width. Controls past `max` move into the ⋯ list on a laptop too. `moreOnLaptop` goes away (always on when there are more items). Keep the server-HTML holder so no-JS forms survive.
-- New guard `t767-row-actions-cap.test.ts`: a static scan that fails when a RowActions call passes more than 3 `controls`, or a raw `<table>` row cell holds more than 3 action buttons. A ratchet list starts with the S3 approval pages and the Prices grid (if confirmed) and only shrinks.
-- Apply to the failing tables. Under option A the Menu tabs only lose stray action buttons beyond 3; their column cells stay. Under option B, stop and come back for a new spec.
+- New guard `t767-row-actions-cap.test.ts`: a static scan that fails when a RowActions call passes more than 3 `controls`, or a raw `<table>` row holds more than 3 controls (buttons, switches, selects, inputs). A ratchet list starts with the S3 approval pages and the Prices grid (if confirmed) and only shrinks.
+- Apply to the failing tables. The Menu tabs (Ian, board 5 = B):
+  - **Items** (`menu/ItemsTab.tsx`): visible = On switch, Edit (the item's one Edit window, which holds the store price), Sold out switch, then ⋯ (online price, kitchen station, category). The Store price, Online price, Kitchen and Category columns become read-only text; Stock stays read-only.
+  - **Packages** (`menu/PackagesTab.tsx`): On, Edit, then ⋯ (online price, kitchen, the current MoreActions items). Price shows as read-only text.
+  - **Refills** (`menu/RefillsTab.tsx`): On, Edit, Kitchen, then ⋯ (kind).
+  - Flavours, Hours, Kitchen stations already have 3 or fewer controls: no change.
+  - **Bulk stays fast**: the tick boxes + `BatchBar` (`ItemControls.tsx:414`) already change online price and category for many items at once. Add **kitchen station** to BatchBar in this slice, so moving 20 items to a new station is one pick, not 20 trips into ⋯. Same server action as `KitchenPick`, one call per ticked item or a batch action if one exists; refusals per item shown as today.
+  - Other tables with more than 3 controls once in-place cells count: the audit's raw-table list (`prices/page.tsx:783` option grid up to 6; the 4 approval-style rows go to S3). The builder re-counts every table under the B rule first and lists any new failures in its report before changing them.
 - Order inside the 3 (board 3): most-used action, then Edit, then the record's next step. Delete / Void / Reverse / Archive always go at the bottom of ⋯, in danger colour. An action the person may not use is hidden, not greyed.
 
 ### S3. Decide window for approval rows (medium)
