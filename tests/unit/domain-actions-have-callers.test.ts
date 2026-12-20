@@ -190,6 +190,9 @@ const EXEMPT: Record<string, string> = {
   writeChannels:
     'INTERNAL — `createSalesDay` calls it (`sales-days/create.ts:206`) to write the per-channel ' +
     'rows a sales day owns. Exported for its types, not as an entry point.',
+  visibleStoreIds:
+    'INTERNAL — `listReviewDays`, `listActiveReviewDays`, `listBookedReviewDays` and `listPeriodCharges` (all in `settlement-intake/review.ts`) call it (T-704 S1) to find the stores the person may review, with one permissions read. ' +
+    'Exported only so apps/erp/tests/integration/t704-s1-callers.test.ts can compare it with the per-store loop it replaced; no screen calls it.',
   authorizeOtherStores:
     'INTERNAL — `voidCollection` (`ar/index.ts`), `reverseLoanEntry` (`loans/index.ts`) and `runVoidExpense` ' +
     '(`expenses/void.ts`) call it (T-369 S9 addendum A1, DEF-573) so undoing a cross-store posting needs ' +

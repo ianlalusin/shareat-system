@@ -2,7 +2,7 @@
  * T-511 S5b - what /channel-settlements/review reads besides the day table: the stores the person may review, and the days staff recorded sales for that no file
  * covers yet, each with its blocker sentence from the domain's `dayBlockers`. Composes repo and domain calls; no SQL here.
  */
-import { can, type Actor } from '@shareat/auth';
+import { storesWhereAllowed, type Actor } from '@shareat/auth';
 import { dayBlockers } from '@shareat/domain';
 import { settlementIntakeRepo, storesRepo } from '@shareat/db';
 import { withOrgPrincipal } from '../lib';
@@ -18,9 +18,10 @@ export interface ReviewStore {
 /** The stores whose days this person may review: the same word the domain checks (recording a channel settlement), asked per store. */
 export async function listReviewStores(actor: Actor): Promise<ReviewStore[]> {
   return withOrgPrincipal(actor.orgId, async (tx) => {
-    const out: ReviewStore[] = [];
-    for (const s of await storesRepo.listForOrg(tx, actor.orgId)) if (await can(tx, actor, 'record_ar_collection', { storeId: s.id })) out.push({ id: s.id, name: s.name });
-    return out;
+    // T-704 S1: one read of the person's permissions for the whole list (was `can` per store).
+    const stores = await storesRepo.listForOrg(tx, actor.orgId);
+    const allowed = await storesWhereAllowed(tx, actor, 'record_ar_collection', stores.map((s) => s.id));
+    return stores.filter((s) => allowed.has(s.id)).map((s) => ({ id: s.id, name: s.name }));
   });
 }
 
@@ -47,8 +48,10 @@ export async function listMissingFileDays(actor: Actor): Promise<MissingFiles> {
   return withOrgPrincipal(actor.orgId, async (tx) => {
     const queues: { storeName: string; channelId: string; channelName: string; days: string[] }[] = [];
     // T-699: one read for every permitted channel (it was one read per channel)
-    const permitted: Awaited<ReturnType<typeof settlementIntakeRepo.listPlatformChannels>> = [];
-    for (const c of await settlementIntakeRepo.listPlatformChannels(tx, actor.orgId)) if (await can(tx, actor, 'record_ar_collection', { storeId: c.storeId })) permitted.push(c);
+    // T-704 S1: the per-store permission is read once for all the channels' stores (was `can` per channel).
+    const channels = await settlementIntakeRepo.listPlatformChannels(tx, actor.orgId);
+    const allowedStores = await storesWhereAllowed(tx, actor, 'record_ar_collection', channels.map((c) => c.storeId));
+    const permitted = channels.filter((c) => allowedStores.has(c.storeId));
     const gaps = await settlementIntakeRepo.daysWithRecordedSalesAndNoLineMany(tx, actor.orgId, permitted.map((c) => c.id));
     for (const c of permitted) {
       const days = gaps.filter((g) => g.channelId === c.id).map((g) => g.date);

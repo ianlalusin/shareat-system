@@ -607,6 +607,23 @@ export async function storeBelongsToOrg(tx: Tx, storeId: string, orgId: string):
   return row !== undefined;
 }
 
+/** T-704 S1: which of `storeIds` belong to `orgId`, in ONE statement (`storeBelongsToOrg` asks one id at a time). Does not look at `is_active`, exactly as `storeBelongsToOrg` does not. */
+export async function storeIdsBelongingToOrg(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<Set<string>> {
+  if (storeIds.length === 0) return new Set();
+  const rows = await tx.select({ id: stores.id }).from(stores).where(and(eq(stores.orgId, orgId), inArray(stores.id, [...storeIds])));
+  return new Set(rows.map((r) => r.id));
+}
+
+/** T-704 S1: which of `storeIds` this person holds a `person_store_scope` row for, in ONE statement (`personHasStoreScope` asks one at a time). */
+export async function storeIdsWithScope(tx: Tx, personId: string, storeIds: readonly string[]): Promise<Set<string>> {
+  if (storeIds.length === 0) return new Set();
+  const rows = await tx
+    .select({ storeId: personStoreScope.storeId })
+    .from(personStoreScope)
+    .where(and(eq(personStoreScope.personId, personId), inArray(personStoreScope.storeId, [...storeIds])));
+  return new Set(rows.map((r) => r.storeId));
+}
+
 /** The org a store belongs to (under the caller's RLS a foreign store reads as absent), for `canAt`. */
 export async function orgIdOfStore(tx: Tx, storeId: string): Promise<string | null> {
   const [row] = await tx.select({ orgId: stores.orgId }).from(stores).where(eq(stores.id, storeId)).limit(1);
