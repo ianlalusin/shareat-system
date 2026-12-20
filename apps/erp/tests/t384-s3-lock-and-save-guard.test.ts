@@ -35,6 +35,8 @@ const rel = (f: string) => relative(APP_ROOT, f).replace(/\\/g, '/');
 
 /** Files whose raw record-bound form is deliberate. Each needs a reason. Empty at the end of S3b. */
 const EXEMPT: Record<string, string> = {
+  // T-752: the Knowledge documents table: Approve and Retire are one-click commands on a row (hidden id), the add/edit form is a single paste-and-save form for a text too large to lock behind Edit; not an edit-in-place record
+  'settings/ai-hub/KnowledgeSection.tsx': 'T-752: row commands (approve, retire) with a hidden id, and one paste-and-save form for a large text; not an edit-in-place record',
   // T-678 (NEEDS BOSS APPROVAL, same precedent as money-transfers/RecordTransferForm.tsx and TillsSection): the record-advance and cash-repayment forms are ADD forms (hidden store, person and request ids; the only prefilled value is the default pay-from account), and the limits form is one small per-store settings block saved with one click and audited; none is an edit-in-place record.
   'salary-advances/page.tsx': 'T-678: add forms with hidden request ids, and a per-store limits block saved on its own; not an edit-in-place record',
   // T-693 (NEEDS BOSS APPROVAL, same precedent as salary-advances and TillsSection): the Licensees cards. Set a percentage, set the billing day and prepare a month's fee are three commands on one agreement, each with its own button and audited; rates and fees are append-only, so there is no record to lock behind Edit.

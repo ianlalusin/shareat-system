@@ -42,6 +42,12 @@ describe('T-641 the tokenizer and the scoring', () => {
     expect(searchChunks(docs, 'how a sale is booked', { manager: true }).map((h) => h.id).sort()).toEqual(['mgr', 'pub']);
   });
 
+  it('an owner without `manager` is given a private manager document (doc: id) and NOT a built-in manager chunk [kills: the owner given built-in manager files; the doc: rule dropped]', () => {
+    const docs = [chunk('built-in-mgr', 'Posting rules', 'How a sale is booked, decision rows.', 'manager'), chunk('doc:abc:0', 'Posting note', 'How a sale is booked, our note.', 'manager')];
+    expect(searchChunks(docs, 'how a sale is booked', { manager: false, owner: true }).map((h) => h.id)).toEqual(['doc:abc:0']);
+    expect(searchChunks(docs, 'how a sale is booked', { manager: false }).map((h) => h.id)).toEqual([]);
+  });
+
   it('the limit holds and the order is stable [kills: an unbounded result]', () => {
     const docs = Array.from({ length: 12 }, (_, i) => chunk(`d${String(i).padStart(2, '0')}`, 'Sales', 'sales sales'));
     const hits = searchChunks(docs, 'sales', { manager: false, limit: 3 });

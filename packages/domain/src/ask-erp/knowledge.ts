@@ -4,9 +4,9 @@
  * tool, on demand, and never learns from chats: the file changes only when someone rebuilds it from a changed document.
  *
  * Two audiences. "everyone" (the manual, the glossary) is searched for anybody who may use Ask ERP. "manager" (the rules, the decision log, the posting patterns) only for a person who may
- * read the financial reports. A later admin-written note (the `ai_knowledge` table, deferred) joins as `extra`, approved notes only, through the same search.
+ * read the financial reports. A third audience, "owner", exists only for the private documents of T-752 (`ai_knowledge`, the manuals): they join as `extra` through the same search, approved rows only, and the audience list that selects them is worked out per asker in the data layer (`aiKnowledgeRepo.listApprovedKnowledge`); the check in `searchChunks` below is a second lock, not the first.
  */
-export type KnowledgeAudience = 'everyone' | 'manager';
+export type KnowledgeAudience = 'everyone' | 'manager' | 'owner';
 export interface KnowledgeChunk {
   readonly id: string;
   readonly source: string;
@@ -69,8 +69,10 @@ function indexOf(chunks: readonly KnowledgeChunk[]): Index {
 }
 
 export interface SearchOptions {
-  /** May this person read the "manager" audience? */
+  /** May this person read the "manager" audience? (An owner reads the private manager documents without it, never the built-in manager files.) */
   manager: boolean;
+  /** May this person read the "owner" audience (the AI hub's own people)? Default no. */
+  owner?: boolean;
   limit?: number;
 }
 
@@ -82,7 +84,9 @@ export function searchChunks(chunks: readonly KnowledgeChunk[], query: string, o
   const n = idx.docs.length;
   const hits: KnowledgeHit[] = [];
   for (const d of idx.docs) {
-    if (d.chunk.audience === 'manager' && !opts.manager) continue;
+    // an owner is read the private manager DOCUMENTS ('doc:' ids) too; the built-in manager files still need `manager`
+    if (d.chunk.audience === 'manager' && !opts.manager && !(opts.owner && d.chunk.id.startsWith('doc:'))) continue;
+    if (d.chunk.audience === 'owner' && !opts.owner) continue;
     let score = 0;
     for (const t of terms) {
       const tf = d.tf.get(t);

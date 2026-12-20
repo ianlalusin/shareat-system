@@ -177,6 +177,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('ai_settings.changed', 'settings', 'high', 'org', 'ai_settings', 'T-640', ADMIN),
   // T-640: one store's AI switch (entity = the ai_store_switches row; after.store is the store id; org scope, so no store_id on the audit row).
   def('ai_store_switch.set', 'settings', 'normal', 'org', 'ai_store_switches', 'T-640', ADMIN),
+  // T-752: private documents (manuals) for Ask ERP. Payloads carry the id, the title, the audience and the character count: NEVER the body. security class (a document decides what Ask ERP tells whom).
+  def('ai_knowledge.saved', 'security', 'high', 'org', 'ai_knowledge', 'T-752', ADMIN),
+  def('ai_knowledge.approved', 'security', 'high', 'org', 'ai_knowledge', 'T-752', ADMIN),
+  def('ai_knowledge.retired', 'security', 'high', 'org', 'ai_knowledge', 'T-752', ADMIN),
   // T-654 S1: the Messenger inbox. Payloads carry ids, the page name and WHICH secrets were replaced ("page_token", "app_secret", "verify_token"), NEVER a secret, a ciphertext or customer text.
   def('social_channel.connected', 'settings', 'high', 'org', 'social_channels', 'T-654', ADMIN),
   def('social_channel.updated', 'settings', 'high', 'org', 'social_channels', 'T-654', ADMIN),

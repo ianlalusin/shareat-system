@@ -45,6 +45,7 @@ export * from './ask-erp'; // T-641
 export * from './documents';
 export * from './slicer-pay';
 export * from './ai-hub';
+export * from './ai-knowledge'; // T-752
 export * from './social'; // T-654
 export * from './daily-review';
 export * from './replay-drift';
