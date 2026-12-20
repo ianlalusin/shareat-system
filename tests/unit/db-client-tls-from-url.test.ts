@@ -38,7 +38,7 @@ import { describe, expect, it } from 'vitest';
  *
  * ⭐ Swept roots are `packages/**`, `scripts/**` and `apps/**` — deliberately "all shipped code",
  * not "the two directories the original spec happened to name". The one thing NOT swept is the
- * repo root itself, which leaves `spike/firestore-two-lane/offline.test.ts:100`'s `ssl: false`
+ * repo root itself, which leaves `spike/firestore-two-lane/offline.test.ts:100 (removed in T-763; last present at commit 9e7c17cc6)`'s `ssl: false`
  * out on purpose: spike code is throwaway and never shipped. That is a genuine, reasoned
  * exception — do not "fix" it by adding `spike/` to the swept roots without checking with
  * whoever owns this spec first. If a fourth top-level root of real shipped code is ever added to
