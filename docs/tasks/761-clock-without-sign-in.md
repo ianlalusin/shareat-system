@@ -150,3 +150,9 @@ Slices 1, 2, 3 (no migration unless 3.3 says so): `npx tsc --noEmit -p apps/erp`
 `t416-*`, `t412-*`, `t424-*`, the attendance ingest and lane tests, the firebase rules tests if the emulator is available
 (the rules do not change; say so if not run). Slice 4: the full suite on a fresh database on its own PR. Every slice goes to
 AUDIT before merge (auth code).
+
+## Rulings after the S1+S2 review (AUDIT, 20 Dec 2026)
+- **The PIN-only door goes now, not in slice 4.** No clock tablet is paired and nobody uses v2, so no older sealed event exists; rule 1.7's 30-day wait is dropped. Every sealed blob must carry the Employee ID and the bound punch id, intent and time. Slice 4 keeps only what is left of it (the consent PIN door).
+- **The till names the stopped ID.** A daily-ceiling stop at the till gets its own sentence and raises the same manager item the clock raises.
+- The blob-hash ledger of 1.5 stays deferred: with the PIN-only door gone, punch-id dedup plus the binding covers re-file, flip and move.
+- Built as "T-761 b" on the same branch.
