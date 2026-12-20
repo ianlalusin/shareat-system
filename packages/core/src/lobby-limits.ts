@@ -16,6 +16,16 @@ export const LOBBY_POS_STALE_MINUTES = 5;
 export const LOBBY_READ_LIMIT = 60;
 export const LOBBY_READ_WINDOW_MS = 60_000;
 
+/** Security (T-757, S-07): check-in attempts (every request, cookie-less or not) per client address (an IPv6 address by its /64) per window, counted before any database work. Honest worst case is two requests per party. */
+export const LOBBY_CHECKIN_ATTEMPT_LIMIT = 30;
+export const LOBBY_CHECKIN_ATTEMPT_WINDOW_MS = 60_000;
+/**
+ * Security (T-757, S-08): the cookie-owned routes per client address per window, on top of the per-device limit, so a fresh cookie value buys nothing past the address.
+ * A waiting phone polls ONE route every 10 s (6 a minute): 60 phones (the default lobby cap) are 360 a minute, and 200 phones still fit.
+ */
+export const LOBBY_DEVICE_ADDRESS_LIMIT = 1200;
+export const LOBBY_DEVICE_ADDRESS_WINDOW_MS = 60_000;
+
 /** Format: these four mirror the lobby_entries CHECKs. */
 export const LOBBY_NAME_MAX = 40;
 export const LOBBY_NOTE_MAX = 60;

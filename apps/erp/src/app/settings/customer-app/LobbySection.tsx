@@ -36,7 +36,7 @@ export function LobbySection({ storeId, lobby, canManage, typed }: { storeId: st
             <Field size="S" label="Most waiting parties" hint="A whole number from 1 to 500." rule={SETTINGS_LOBBY_RULES.maxLiveEntries}>
               <Input {...nativeAttrs(SETTINGS_LOBBY_RULES.maxLiveEntries)} defaultValue={String(lobby.maxLiveEntries)} className="w-full text-right" />
             </Field>
-            <Field size="S" label="Check-ins from one network, an hour" hint="A whole number from 1 to 50. Guests on one Wi-Fi share a network." rule={SETTINGS_LOBBY_RULES.checkinsPerIpHour}>
+            <Field size="S" label="Check-ins from one network, an hour" hint="A whole number from 1 to 50. Guests on one Wi-Fi or one mobile carrier share a network, so set this higher at a busy store." rule={SETTINGS_LOBBY_RULES.checkinsPerIpHour}>
               <Input {...nativeAttrs(SETTINGS_LOBBY_RULES.checkinsPerIpHour)} defaultValue={String(lobby.checkinsPerIpHour)} className="w-full text-right" />
             </Field>
             <Field size="S" label="Hours a waiting party is kept" hint="From 1 to 12 hours. Applies to parties already waiting." rule={SETTINGS_LOBBY_RULES.entryTtlHours}>
