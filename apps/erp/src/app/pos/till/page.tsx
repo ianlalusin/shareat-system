@@ -58,14 +58,14 @@ export default async function PosTillPage({ searchParams }: { searchParams: Prom
     if (fields) logger.error(fields, 'pos till: could not load');
     return (
       <Page density="table">
-        <Banner tone="warning">{tillSentenceFor(err)}</Banner>
+        <Banner full tone="warning">{tillSentenceFor(err)}</Banner>
       </Page>
     );
   }
   if (!data) {
     return (
       <Page density="table">
-        <Banner tone="info">The Till is on the store tablet. Open this tab there to read the day and close it.</Banner>
+        <Banner full tone="info">The Till is on the store tablet. Open this tab there to read the day and close it.</Banner>
       </Page>
     );
   }

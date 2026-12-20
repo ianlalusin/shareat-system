@@ -55,7 +55,7 @@ export function FeedbackAlerts({ storeId, rows }: { storeId: string; rows: reado
   return (
     <section className="space-y-2" aria-label="Feedback alerts">
       <h2 className="text-lg font-semibold">Waiting ({rows.length})</h2>
-      {problem ? <Banner tone="error">{problem}</Banner> : null}
+      {problem ? <Banner full tone="error">{problem}</Banner> : null}
       {rows.length === 0 ? (
         <p className="text-sm text-muted">No low-star feedback is waiting.</p>
       ) : (

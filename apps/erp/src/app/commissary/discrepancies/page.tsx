@@ -9,7 +9,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, NumTd, RowAction, RowLink, SwitchField, Table, Td, Th, EmptyState } from '@/components/ui';
+import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, NumTd, RowAction, RowLink, SwitchField, Table, Td, Th, EmptyState, SignalTip } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_DEFER_RULES, COMMISSARY_RETURN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -278,10 +278,12 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                 {row.status === 'resolved' && (
                   <tr>
                     <Td colSpan={5} className="bg-canvas">
-                      <p className="text-sm text-muted">
-                        Resolved as <strong>{row.disposition ? discrepancyDispositionLabel(row.disposition) : ''}</strong>. Correcting this is a reversal
-                        plus a new resolution, never an edit.
-                      </p>
+                      <div className="flex items-center text-sm text-muted">
+                        <span>
+                          Resolved as <strong>{row.disposition ? discrepancyDispositionLabel(row.disposition) : ''}</strong>.
+                        </span>
+                        <SignalTip kind="note" label="Resolved discrepancy">Correcting this is a reversal plus a new resolution, never an edit.</SignalTip>
+                      </div>
                     </Td>
                   </tr>
                 )}

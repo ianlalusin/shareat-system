@@ -108,7 +108,7 @@ export function RefillSheet({ table, meats, now, onClose, onSent }: { table: Ref
 
   return (
     <section aria-label={`Refill for ${table.label}`} className="space-y-3">
-      {problem ? <Banner tone="error">{problem}</Banner> : null}
+      {problem ? <Banner full tone="error">{problem}</Banner> : null}
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">{`Refill · ${table.label}`}</h2>
         <button type="button" data-erp-size="free" className={CLOSE} onClick={onClose}>

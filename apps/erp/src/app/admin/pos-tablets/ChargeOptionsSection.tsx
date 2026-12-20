@@ -2,7 +2,7 @@ import { POS_CHARGE_AMOUNT_RULES, POS_CHARGE_RULES, nativeAttrs } from '@shareat
 import { peso } from '@/lib/format';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, EditableRecord } from '@/components/forms';
-import { Badge, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, NumTd, SwitchField, Table, Td, Th, EmptyNote } from '@/components/ui';
+import { Badge, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, NumTd, SwitchField, Table, Td, Th, EmptyNote, SignalTip } from '@/components/ui';
 import { createChargeOptionAction, setChargeOptionStatusAction, updateChargeOptionAction } from './actions';
 import { chargeText, type ChargeOptionView } from './lib';
 import type { typedFor } from '@/lib/keep-typing';
@@ -50,7 +50,7 @@ export function ChargeOptionsSection({
                 </Field>
               </FormGrid>
               <SwitchField name="perUnit" label="The cashier enters how many" text="The cashier enters how many (for example per 100 g or per tray)" />
-              <p className="text-xs text-muted">Leave it off for a charge taken once per bill. The charge starts switched off at every store.</p>
+              <SignalTip kind="help" label="Charge per unit">Leave it off for a charge taken once per bill. The charge starts switched off at every store.</SignalTip>
               <DialogActions>
                 <SubmitButton variant="primary">
                   Save
@@ -120,10 +120,8 @@ export function ChargeOptionsSection({
                         </FormGrid>
                         <SwitchField name="perUnit" defaultOn={o.perUnit} label="The cashier enters how many" />
                         <SwitchField name="isGriller" defaultOn={o.isGriller} label="This is the griller charge" />
-                        <p className="text-xs text-muted">Staff confirm a griller is free and set up before it is added to a bill. The diner app&apos;s Add griller button uses this price. Only one charge can be the griller charge.</p>
-                        <p className="text-xs text-muted">
-                          Applies to every store from the next charge added. A charge already on a table keeps its amount. The name stays: to rename it, retire it and add a new one.
-                        </p>
+                        <SignalTip kind="help" label="Griller charge">Staff confirm a griller is free and set up before it is added to a bill. The diner app&apos;s Add griller button uses this price. Only one charge can be the griller charge.</SignalTip>
+                        <SignalTip kind="help" label="Changing a charge">Applies to every store from the next charge added. A charge already on a table keeps its amount. The name stays: to rename it, retire it and add a new one.</SignalTip>
                       </EditableRecord>
                     </div>
                   )}

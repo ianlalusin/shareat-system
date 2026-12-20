@@ -106,7 +106,7 @@ export default async function CredentialsPage({
         </PageDescription>
       </div>
 
-      <FlashBanner flash={sp} />
+      <FlashBanner full flash={sp} />
 
       <section className="space-y-3">
         <h2 className="font-medium">

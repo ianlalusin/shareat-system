@@ -11,7 +11,7 @@ import { InboxLive } from '../InboxLive';
 import { ReplyForm } from '../ReplyForm';
 import { Page } from '@/components/shell/Page';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, ConfirmDestructive, FlashBanner } from '@/components/ui';
+import { Badge, ConfirmDestructive, FlashBanner, SignalTip } from '@/components/ui';
 
 export const metadata = { title: 'Conversation — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -106,7 +106,12 @@ export default async function ConversationPage({ params, searchParams }: { param
           </div>
         )}
         {view.draft === null && view.draftNote !== null && <p className="text-sm text-muted">{view.draftNote}</p>}
-        {view.draft !== null && <p className="text-sm text-muted">The AI drafted this reply. Check the facts, edit it, then press Send; or discard it.</p>}
+        {view.draft !== null && (
+          <div className="flex items-center text-sm text-muted">
+            <span>The AI drafted this reply.</span>
+            <SignalTip kind="warning" label="AI draft">Check the facts, edit it, then press Send; or discard it.</SignalTip>
+          </div>
+        )}
         <ReplyForm conversationId={head.id} draft={view.draft?.body ?? ''} blockedReason={view.sendBlockedReason} />
         {view.draft !== null && (
           <form action={discardDraftAction}>

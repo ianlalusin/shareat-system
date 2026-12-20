@@ -136,7 +136,7 @@ export function ConvertSection({ online, tenders, conversions, deps, onChanged }
         Convert (GCash cash-in / cash-out)
       </button>
       {online ? null : <p className="text-base text-muted">{CONVERT_NEEDS_INTERNET}</p>}
-      {message ? <Banner tone={message.ok ? 'success' : 'error'}>{message.text}</Banner> : null}
+      {message ? <Banner full tone={message.ok ? 'success' : 'error'}>{message.text}</Banner> : null}
       {conversions.length === 0 ? <p className="text-base text-muted">No Convert since the last Z.</p> : null}
       <ul className="divide-y divide-surface-border">
         {conversions.map((row) => (
@@ -179,8 +179,8 @@ export function ConvertSection({ online, tenders, conversions, deps, onChanged }
             <input type="text" data-erp-size="free" className={FIELD} value={note} onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX))} />
           </label>
           {effect ? <p className="text-base font-semibold tabular-nums text-ink">{effect}</p> : null}
-          {from && to && from.id === to.id ? <Banner tone="warning">Pick two different payment methods.</Banner> : null}
-          {problem ? <Banner tone="error">{problem}</Banner> : null}
+          {from && to && from.id === to.id ? <Banner full tone="warning">Pick two different payment methods.</Banner> : null}
+          {problem ? <Banner full tone="error">{problem}</Banner> : null}
           <button type="button" data-erp-size="free" className={PRIMARY} disabled={!ready || busy} aria-disabled={!ready || busy} onClick={() => void save()}>
             Save Convert
           </button>

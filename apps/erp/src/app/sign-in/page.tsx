@@ -69,7 +69,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Your Employee ID and PIN.</p>
             {superseded ? <p role="status" className="mt-2 text-sm font-semibold text-warning-ink">{supersededSentence(superseded.byTablet)}</p> : null}
           </div>
-          <FlashBanner flash={sp} />
+          <FlashBanner full flash={sp} />
           <TabletSignInForm next={sp.next ?? ''} label={pairing.label} />
         </div>
       </main>
@@ -87,7 +87,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           </p>
         </div>
 
-        <FlashBanner flash={sp} />
+        <FlashBanner full flash={sp} />
 
         <Link
           href={TABLET_SETUP_HREF}

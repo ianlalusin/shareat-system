@@ -38,8 +38,8 @@ export function ClaimsStrip({ ready }: { ready: boolean }) {
         <h2 className="text-base font-semibold text-ink">Discount claims</h2>
         {claims.length > 0 ? <Badge tone="info" label={`${claims.length} to check`} /> : null}
       </div>
-      {notice ? <Banner tone="success">{notice}</Banner> : null}
-      {error ? <Banner tone="warning">{error}</Banner> : null}
+      {notice ? <Banner full tone="success">{notice}</Banner> : null}
+      {error ? <Banner full tone="warning">{error}</Banner> : null}
       <ul className="flex flex-col gap-2">
         {claims.map((c) => (
           <li key={c.claimId} className="flex items-center justify-between gap-3">

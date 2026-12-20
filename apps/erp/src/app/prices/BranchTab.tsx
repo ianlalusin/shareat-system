@@ -7,7 +7,7 @@ import { itemsRepo, listBranchPriceRows, type BranchPriceRow, type Tx } from '@s
 import { computeBranchPrice } from '@shareat/domain';
 import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
-import { Table, Td, Th, EmptyNote } from '@/components/ui';
+import { Table, Td, Th, EmptyNote, SignalTip } from '@/components/ui';
 import { clearSearchHref, matchesQuery } from '@/lib/search';
 import type { TypedView } from '@/lib/keep-typing';
 import { peso } from '@/lib/format';
@@ -125,10 +125,10 @@ export function BranchTab({ lines, mayEdit, q, typedOf }: { lines: BranchLine[];
         <input type="hidden" name="tab" value="branch" />
         <SearchBox q={q} placeholder="Item…" />
       </FilterRow>
-      <p className="text-sm text-muted">
-        What the commissary charges your own stores. A price is Fixed, or the item&apos;s cost plus a percent or a peso amount.
-        {!mayEdit && ' You can read these prices but not change them.'}
-      </p>
+      <div className="flex items-center text-sm text-muted">
+        {!mayEdit && <span>You can read these prices but not change them.</span>}
+        <SignalTip kind="help" label="Branch prices">What the commissary charges your own stores. A price is Fixed, or the item&apos;s cost plus a percent or a peso amount.</SignalTip>
+      </div>
       <SearchCount q={q} shown={shown.length} total={lines.length} />
       {q && lines.length > 0 && shown.length === 0 && <NoMatches q={q} clearHref={clearSearchHref('/prices', { tab: 'branch' })} />}
       {lines.length === 0 && <EmptyNote>No item is sold to branches yet. Turn on Wholesale on an item and it shows here to be priced.</EmptyNote>}

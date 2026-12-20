@@ -3,8 +3,13 @@
  * never the sole channel). Optional `fieldId` + `fieldLabel` renders a "Go to <label>" anchor to the field.
  * No `'use client'`, no hooks (Guard 10). Tokens only (Guards 7-9): warning text is `text-warning-ink`, error is
  * the soft surface `bg-danger-surface`.
+ * T-767 S4 (Ian, 20 Dec: "hide long explanations, errors and other texts in these icons"): a plain-text message over 90 characters on
+ * an error, warning or info banner shows only its first sentence, and the rest sits verbatim in a signal tip ("More about this").
+ * The rest is also in the live region as sr-only text, so a screen reader still announces the whole message. `full` turns this off
+ * (POS, receipts and print views keep every word). JSX children are never split. Success never splits.
  */
 import type { ReactNode } from 'react';
+import { SignalTip } from './SignalTip';
 
 export type BannerTone = 'error' | 'warning' | 'success' | 'info';
 
@@ -14,6 +19,29 @@ export interface BannerProps {
   readonly fieldId?: string;
   readonly fieldLabel?: string;
   readonly className?: string;
+  /** Show the whole text, never split off a tip. Set on POS, staff, clock, tablet-setup and sign-in surfaces and on print views. */
+  readonly full?: boolean;
+}
+
+const LONG_TEXT = 90;
+const MIN_FIRST = 20;
+const TIP_KIND = { error: 'error', warning: 'warning', info: 'help' } as const;
+
+/** The text of a plain-string message (one string child, e.g. `{error}` or a template literal), else null. JSX with markup or several parts is never split. */
+function plainText(children: ReactNode): string | null {
+  return typeof children === 'string' ? children : null;
+}
+
+/** [first sentence, rest] when the text is long and has a split point at least MIN_FIRST characters in; else null. */
+export function splitBannerText(text: string): readonly [string, string] | null {
+  const t = text.trim();
+  if (t.length <= LONG_TEXT) return null;
+  for (const m of t.matchAll(/[.?!] /g)) {
+    if (m.index < MIN_FIRST) continue;
+    const rest = t.slice(m.index + 2).trim();
+    return rest ? [t.slice(0, m.index + 1), rest] : null;
+  }
+  return null;
 }
 
 const TONE_CLASSES: Readonly<Record<BannerTone, string>> = {
@@ -68,7 +96,9 @@ function Icon({ tone }: { readonly tone: BannerTone }) {
   }
 }
 
-export function Banner({ tone, children, fieldId, fieldLabel, className }: BannerProps) {
+export function Banner({ tone, children, fieldId, fieldLabel, className, full }: BannerProps) {
+  const text = full || tone === 'success' ? null : plainText(children);
+  const parts = text === null ? null : splitBannerText(text);
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
@@ -76,7 +106,17 @@ export function Banner({ tone, children, fieldId, fieldLabel, className }: Banne
     >
       <Icon tone={tone} />
       <div className="min-w-0 flex-1">
-        {children}
+        {parts ? (
+          <>
+            {parts[0]}{' '}
+            <span className="sr-only">{parts[1]}</span>
+            <SignalTip kind={TIP_KIND[tone as 'error' | 'warning' | 'info']} label="More about this">
+              {parts[1]}
+            </SignalTip>
+          </>
+        ) : (
+          children
+        )}
         {fieldId && fieldLabel ? (
           <>
             {' '}

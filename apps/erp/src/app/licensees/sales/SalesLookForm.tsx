@@ -2,7 +2,7 @@
 
 /** T-693 - the licensee sales look form. Pressing the button is the only thing that reads (and records) anything. */
 import { useState, useTransition, type FormEvent, type ReactNode } from 'react';
-import { Button, Field, FormGrid, Input, Select } from '@/components/ui';
+import { Button, Field, FormGrid, Input, Select, SignalTip } from '@/components/ui';
 import { viewLicenseeSalesAction } from './actions';
 
 export interface LicenseeChoice {
@@ -40,7 +40,7 @@ export function LicenseeSalesLookForm({ choices, selected, from, to }: { choices
             <Input name="to" type="text" defaultValue={to} placeholder="2026-12-07" />
           </Field>
         </FormGrid>
-        <p className="text-sm text-muted">You see their sales only: not their staff, costs or stock. Each press is kept in your activity log.</p>
+        <SignalTip kind="warning" label="What you can see">You see their sales only: not their staff, costs or stock. Each press is kept in your activity log.</SignalTip>
         <Button icon={null} type="submit" disabled={pending}>
           View sales
         </Button>

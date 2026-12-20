@@ -71,7 +71,7 @@ export default async function HireStaffPage({ searchParams }: { searchParams: Pr
         <PageDescription>Search first, so a typo does not make a duplicate.</PageDescription>
       </div>
 
-      <FlashBanner flash={sp} />
+      <FlashBanner full flash={sp} />
 
       <FilterRow submitLabel="Search">
         <label className="text-sm">

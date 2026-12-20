@@ -35,9 +35,9 @@ export default async function TabletsPage({ searchParams }: { searchParams: Prom
       title="Tablets"
       description="The tablets that run the POS in each store, and who can sign in on them. Staff sign in with their Employee ID and PIN. A tablet is set up on the tablet itself."
     >
-      <FlashBanner flash={sp} />
+      <FlashBanner full flash={sp} />
       {view.stores.length === 0 ? (
-        <Banner tone="warning">You do not manage any store, so there is no tablet here for you to see.</Banner>
+        <Banner full tone="warning">You do not manage any store, so there is no tablet here for you to see.</Banner>
       ) : (
         view.stores.map((v) => <StoreCard key={v.store.id} view={v} canClearLock={view.canClearLock} viewerId={view.viewerId} />)
       )}

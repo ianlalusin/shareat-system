@@ -76,7 +76,7 @@ export function OutageBanner() {
     }
   };
   return (
-    <Banner tone="warning">
+    <Banner full tone="warning">
       {note ?? PRINT_FAILED_NOTE}{' '}
       {waiting.length > 0 && (
         <button type="button" data-erp-size="free" disabled={busy} onClick={() => void reprint()} className="min-h-12 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-5 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50">

@@ -191,8 +191,8 @@ export function RefundReceipt({ receiptId, receiptNo, lines, chargesLeft, paymen
       <Dialog open={dialog} onClose={saved ? finish : reset} title="Refund" description={`Receipt ${receiptNo}. The receipt stays as it was; the money goes back the way it was paid.`} size="md">
         {saved ? (
           <div className="space-y-4 p-5">
-            <Banner tone="success">Refund {saved.refundNo} saved.</Banner>
-            {saved.printed === 'failed' ? <Banner tone="warning">The slip did not print. Tap Print slip again.</Banner> : null}
+            <Banner full tone="success">Refund {saved.refundNo} saved.</Banner>
+            {saved.printed === 'failed' ? <Banner full tone="warning">The slip did not print. Tap Print slip again.</Banner> : null}
             <button type="button" data-erp-size="free" className={SECONDARY} onClick={() => void printSlip(saved.slip, true).then((r) => setSaved({ ...saved, printed: r }))}>
               Print slip again
             </button>
@@ -282,8 +282,8 @@ export function RefundReceipt({ receiptId, receiptNo, lines, chargesLeft, paymen
             </label>
             <LineApprovalField mode={canApprove ? 'none' : 'pin'} pin={pin} onPin={setPin} />
             {canApprove ? null : <RemoteApprovalField remote={remote} canAsk={readyBase && online} busy={busy} onAsk={askManager} onComplete={() => void save(true)} />}
-            {splitText && totalCents > 0n ? <Banner tone="warning">{splitText}</Banner> : null}
-            {problem ? <Banner tone="error">{problem}</Banner> : null}
+            {splitText && totalCents > 0n ? <Banner full tone="warning">{splitText}</Banner> : null}
+            {problem ? <Banner full tone="error">{problem}</Banner> : null}
             <button type="button" data-erp-size="free" className={PRIMARY} disabled={!ready || busy} aria-disabled={!ready || busy} onClick={() => void save()}>
               {busy ? 'Saving…' : `Refund ${peso(centsToText(totalCents))}`}
             </button>

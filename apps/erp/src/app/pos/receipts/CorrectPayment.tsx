@@ -178,8 +178,8 @@ export function CorrectPayment({
           </label>
           <LineApprovalField mode={canApprove ? 'none' : 'pin'} pin={pin} onPin={setPin} />
           {effect ? <p className="text-base font-semibold tabular-nums text-ink">{effect}</p> : null}
-          {payment && amountCents(amountText) > amountCents(payment.left) ? <Banner tone="warning">That is more than this payment can give up.</Banner> : null}
-          {problem ? <Banner tone="error">{problem}</Banner> : null}
+          {payment && amountCents(amountText) > amountCents(payment.left) ? <Banner full tone="warning">That is more than this payment can give up.</Banner> : null}
+          {problem ? <Banner full tone="error">{problem}</Banner> : null}
           <button type="button" data-erp-size="free" className={PRIMARY} disabled={!ready || busy} aria-disabled={!ready || busy} onClick={() => void save()}>
             {busy ? 'Saving…' : 'Save correction'}
           </button>

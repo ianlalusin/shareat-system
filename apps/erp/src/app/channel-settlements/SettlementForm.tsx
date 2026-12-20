@@ -26,7 +26,7 @@ import { peso } from '@/lib/format';
 import { ZERO, compare, money as parseMoney } from '@shareat/core/money';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { Banner, Button, Field, FormGrid, FormSection, Input, Select, SplitWorkspace, Textarea } from '@/components/ui';
+import { Banner, Button, Field, FormGrid, FormSection, Input, Select, SplitWorkspace, Textarea, SignalTip } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CHANNEL_SETTLEMENT_RECORD_RULES, SETTLEMENT_DIFFERENCE_REASON_MAX, nativeAttrs } from '@shareat/domain/field-rules';
@@ -372,9 +372,7 @@ export function SettlementForm({
         single place these legs are written.
       */}
       <FormSection title="What the platform deducted">
-        <p className="mb-2 text-xs text-muted">
-          Each fee posts to its own account. A deduction can be negative: a promo credit stays a minus.
-        </p>
+        <SignalTip kind="help" label="Platform deductions">Each fee posts to its own account. A deduction can be negative: a promo credit stays a minus.</SignalTip>
         {/* Two columns on a phone, three once the form column itself is wide (a container query, not the viewport). */}
         <div className="[container-type:inline-size]">
           <div className="grid grid-cols-2 gap-x-4 gap-y-4 [@container_(min-width:36rem)]:grid-cols-3">

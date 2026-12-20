@@ -14,7 +14,7 @@ import { AI_SETTINGS_EDIT } from './typed-forms';
 import { Page } from '@/components/shell/Page';
 import { EditableRecord } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, Banner, Card, Field, FlashBanner, FormGrid, Input, Switch, SwitchField, EmptyNote } from '@/components/ui';
+import { Badge, Banner, Card, Field, FlashBanner, FormGrid, Input, Switch, SwitchField, EmptyNote, SignalTip } from '@/components/ui';
 
 export const metadata = { title: 'AI hub — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -95,17 +95,17 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
                 </Field>
               </FormGrid>
             </EditableRecord>
-            <p className="text-sm text-muted">
-              When the cap is reached every AI question is refused with a plain sentence until the 1st of next month (or until you raise it). The peso rate is what a call&apos;s cost is worked out at.
-            </p>
+            <SignalTip kind="help" label="Monthly cap">When the cap is reached every AI question is refused with a plain sentence until the 1st of next month (or until you raise it). The peso rate is what a call&apos;s cost is worked out at.</SignalTip>
           </section>
         </div>
         <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-8">
           <section className="order-3 space-y-4 lg:order-none" aria-labelledby="providers-h">
-            <h2 id="providers-h" className="text-lg font-semibold">
+            <div className="flex items-center">
+              <h2 id="providers-h" className="text-lg font-semibold">
               Providers and keys
             </h2>
-            <p className="text-sm text-muted">Paste a key from the provider. It is encrypted before it is saved and never shown again: only its last 4 characters. To change a key, press Edit and paste a new one.</p>
+              <SignalTip kind="help" label="Providers and keys">Paste a key from the provider. It is encrypted before it is saved and never shown again: only its last 4 characters. To change a key, press Edit and paste a new one.</SignalTip>
+            </div>
             <div className="space-y-4">
               {view.providers.map((p) => (
                 <ProviderCard key={`${p.provider}:${p.updatedAt?.getTime() ?? 0}`} p={p} />
@@ -228,12 +228,12 @@ function Order({ view, sync }: { view: AiHubView; sync: string }) {
   const keyless = view.providers.filter((p) => !p.hasKey).map((p) => p.label);
   return (
     <section className="space-y-4" aria-labelledby="order-h">
-      <h2 id="order-h" className="text-lg font-semibold">
+      <div className="flex items-center">
+        <h2 id="order-h" className="text-lg font-semibold">
         Fallback order
       </h2>
-      <p className="text-sm text-muted">
-        Number 1 is tried first. If it times out, is rate-limited or is down, number 2 answers, and so on. The log shows which one did. Drag a card by its grip, or press Move earlier or Move later. A model can be switched on only after its Test passes (a tiny question with one tool); a failed test never switches off a model that already works.
-      </p>
+        <SignalTip kind="help" label="Fallback order">Number 1 is tried first. If it times out, is rate-limited or is down, number 2 answers, and so on. The log shows which one did. Drag a card by its grip, or press Move earlier or Move later. A model can be switched on only after its Test passes (a tiny question with one tool); a failed test never switches off a model that already works.</SignalTip>
+      </div>
       <Card className="space-y-4">
         {cards.length === 0 ? (
           <EmptyNote>No model is switched on yet, so AI questions are refused. Test a model below, then switch it on.</EmptyNote>

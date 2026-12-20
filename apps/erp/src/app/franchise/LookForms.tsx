@@ -2,7 +2,7 @@
 
 /** T-398 S6d - the two look forms. Pressing the button is the only thing that reads (and logs) anything. */
 import { useState, useTransition, type FormEvent, type ReactNode } from 'react';
-import { Button, Field, FormGrid, Input, Select, Textarea } from '@/components/ui';
+import { Button, Field, FormGrid, Input, Select, Textarea, SignalTip } from '@/components/ui';
 import { viewFranchiseSalesAction, viewFranchiseStockAction } from './actions';
 
 type LookAction = (prev: ReactNode | null, fd: FormData) => Promise<ReactNode>;
@@ -27,7 +27,7 @@ export interface FranchiseeChoice {
 }
 
 function Notice({ name }: { name: string }) {
-  return <p className="text-sm text-muted">{name} will see that you looked: your name, the time and the reason you type are kept in their access log.</p>;
+  return <SignalTip kind="warning" label="Access log">{name} will see that you looked: your name, the time and the reason you type are kept in their access log.</SignalTip>;
 }
 
 function FranchiseePick({ choices, selected }: { choices: FranchiseeChoice[]; selected: string }) {

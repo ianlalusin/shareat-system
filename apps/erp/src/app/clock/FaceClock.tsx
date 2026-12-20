@@ -63,7 +63,7 @@ export function Keypad({ title, hint, error, busy, onComplete, onCancel }: { tit
           <span key={i} className={`h-4 w-4 rounded-full border-2 ${i < digits.length ? 'border-ink bg-ink' : 'border-neutral-400'}`} />
         ))}
       </div>
-      {error && <Banner tone="error">{error}</Banner>}
+      {error && <Banner full tone="error">{error}</Banner>}
       <div className="grid grid-cols-3 gap-2">
         {keys.map((k) => (
           <button key={k} type="button" disabled={busy} onClick={() => press(k)} className={key}>
@@ -495,7 +495,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       <Keypad title="Type your passcode" hint="Six digits, then look at the camera." error={stage.s === 'keypad' ? stage.error : null} busy={false} onComplete={(c) => void submitPasscode(c)} />
       {!photoBucket && <p className="text-center text-sm text-neutral-600 dark:text-neutral-400">{PHOTO_CAPTURE_OFF_LINE}</p>}
       {engineState === 'loading' && <p className="text-center text-xs text-neutral-500">Getting the camera check ready…</p>}
-      {engineState === 'failed' && <Banner tone="warning">The camera check could not start on this tablet. Ask your manager to clock you in.</Banner>}
+      {engineState === 'failed' && <Banner full tone="warning">The camera check could not start on this tablet. Ask your manager to clock you in.</Banner>}
       <Button type="button" variant="secondary" disabled={!online} onClick={() => setStage({ s: 'enrol' })} className="min-h-12 w-full justify-center">
         Manager: enrol or change a face
       </Button>

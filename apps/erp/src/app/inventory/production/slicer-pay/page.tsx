@@ -7,7 +7,7 @@ import { saveSlicerRateAction } from './actions';
 import { slicerPayData } from './lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { Banner, Button, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Th, EmptyState } from '@/components/ui';
+import { Banner, Button, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Th, EmptyState, SignalTip } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
@@ -133,9 +133,7 @@ export default async function SlicerPayPage({ searchParams }: { searchParams: Pr
             </tbody>
           </Table>
         )}
-        <p className="text-xs text-muted">
-          Only confirmed records count. An unconfirmed one waits; once confirmed, even late, it is paid in the next pay run. Open the record on the Production screen to confirm it (not the slicer who made it).
-        </p>
+        <SignalTip kind="help" label="Which records count">Only confirmed records count. An unconfirmed one waits; once confirmed, even late, it is paid in the next pay run. Open the record on the Production screen to confirm it (not the slicer who made it).</SignalTip>
       </section>
 
       <section className="space-y-4">
@@ -194,7 +192,7 @@ export default async function SlicerPayPage({ searchParams }: { searchParams: Pr
             </tbody>
           </Table>
         )}
-        <p className="text-xs text-muted">A product with its own rate in force is paid at that rate; every other sliced product is paid at the default.</p>
+        <SignalTip kind="help" label="Product rates">A product with its own rate in force is paid at that rate; every other sliced product is paid at the default.</SignalTip>
       </section>
     </Page>
   );

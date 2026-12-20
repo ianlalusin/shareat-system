@@ -197,7 +197,7 @@ export function TillPanel({ reading, history, online, canResend, canCloseBacklog
             Print X
           </button>
         </div>
-        {reading.spansTwoDates ? <Banner tone="warning">Spans two dates</Banner> : null}
+        {reading.spansTwoDates ? <Banner full tone="warning">Spans two dates</Banner> : null}
         <dl className="divide-y divide-surface-border">
           <Row label="Receipts" value={String(reading.receiptCount)} />
           {reading.chargeTotal && reading.chargeTotal !== '0.00' ? <Row label="Charges" value={amount(reading.chargeTotal)} /> : null}
@@ -317,7 +317,7 @@ export function TillPanel({ reading, history, online, canResend, canCloseBacklog
               className={`${FIELD} ${field === 'pin' ? 'border-ink' : 'border-field-border'}`}
             />
           </div>
-          {problem ? <Banner tone="error">{problem}</Banner> : null}
+          {problem ? <Banner full tone="error">{problem}</Banner> : null}
           {tooMany ? (
             <button type="button" data-erp-size="free" className={SECONDARY} disabled={!canCloseBacklog || busy} aria-disabled={!canCloseBacklog || busy} onClick={() => openSheet('backlog')}>
               Close day by day

@@ -8,7 +8,7 @@ import { costBasisReader, priceOfRow } from '@shareat/domain';
 import { PRICE_SETUP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Select, Table, Td, Th, Badge, EmptyNote } from '@/components/ui';
+import { ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Select, Table, Td, Th, Badge, EmptyNote, SignalTip } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { peso } from '@/lib/format';
 import type { typedFor } from '@/lib/keep-typing';
@@ -82,9 +82,7 @@ export function SetupsTab({ data, errorText, typed }: { data: SetupsData; errorT
   return (
     <>
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <p className="text-sm text-muted">
-          What wholesale customers and the franchise are charged. A setup is a name and a rule; an item can have its own row as an exception. A customer with no setup uses the default one.
-        </p>
+        <SignalTip kind="help" label="Price setups">What wholesale customers and the franchise are charged. A setup is a name and a rule; an item can have its own row as an exception. A customer with no setup uses the default one.</SignalTip>
         {mayRule && mayRows && (
           <FormModal trigger="+ Setup" triggerLabel="Setup (add a new one)" title="New setup" size="sm">
             <CheckedForm rules={PRICE_SETUP_RULES} action={createPriceListAction} className="space-y-4">

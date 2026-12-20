@@ -80,7 +80,7 @@ export function DeductionAgreementsSection({ view, employmentId, storeId }: { vi
         )}
       </div>
 
-      {!view.canAct && <Banner tone="info">You cannot record or cancel an agreement for a charge against yourself. Ask another payroll user.</Banner>}
+      {!view.canAct && <Banner full tone="info">You cannot record or cancel an agreement for a charge against yourself. Ask another payroll user.</Banner>}
 
       <div className="space-y-1 text-sm">
         <h3 className="font-medium">Active agreements</h3>

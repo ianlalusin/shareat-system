@@ -19,7 +19,7 @@ import { ChevronIcon } from '@/components/shell/icons';
 import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
-import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Tabs, Td, Th, EmptyNote, RowActions, type SheetItem } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Tabs, Td, Th, EmptyNote, RowActions, type SheetItem, SignalTip } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import {
@@ -196,7 +196,7 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
           </FilterRow>
           {!canPrice && <p className="text-sm text-muted">You can read these prices but not change them at this store.</p>}
           {canPrice && !canPair && data.slots.some((r) => r.daypartId !== null) && (
-            <p className="text-sm text-muted">Only a super admin can change which prices belong to menu hours. You can still change a price.</p>
+            <SignalTip kind="help" label="Prices by menu hours">Only a super admin can change which prices belong to menu hours. You can still change a price.</SignalTip>
           )}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Link href={`/menu/stores/${store.id}`} className={NAV_LINK}>
@@ -477,11 +477,11 @@ function PriceForm({
           </details>
         </FormGrid>
         {(whenChoices || fixedDaypartId !== undefined) && (
-          <p className="text-xs text-muted">
+          <SignalTip kind="help" label="New price start time">
             A new price cannot start earlier than a change already saved or scheduled for this package, store and channel. Lunch, Dinner and all day count together.
             If you see &ldquo;a later change is already scheduled&rdquo;, clear the scheduled change or pick a later time.
             {whenChoices && ' To move a package from an all-day price to time-of-day prices, withdraw the all-day price first.'}
-          </p>
+          </SignalTip>
         )}
         <DialogActions>
           <SubmitButton variant="primary">
@@ -898,11 +898,12 @@ function OptionPrices({ data, storeId, canPrice }: { data: PricesPageData; store
   if (data.optionValues.length === 0) return null;
   return (
     <section className="space-y-4">
-      <h2 className="text-lg font-semibold">Option prices</h2>
-      <p className="text-sm text-muted">
+      <h2 className="flex items-center text-lg font-semibold">Option prices
+        <SignalTip kind="help" label="Option prices">
         What picking an option adds to (or, with a minus sign, takes off) the price. An option with no price here is not offered at this store.
         {canPrice ? ' Tap a price to change it.' : ''}
-      </p>
+      </SignalTip>
+      </h2>
       {/* One row per option, like the item prices above: the price is the button that opens its form (Table turns into cards on a phone). */}
       <Table label="Option prices">
         <thead>

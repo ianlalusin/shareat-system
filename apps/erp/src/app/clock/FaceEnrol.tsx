@@ -261,8 +261,8 @@ export function FaceEnrol({ roster, getIdToken, onExit }: FaceEnrolProps) {
             Choose who to enrol. Each person agrees to the privacy notice first, then takes {ENROLMENT_CAPTURES_MIN} pictures.
           </p>
         </div>
-        {step.message && <Banner tone={step.message.tone}>{step.message.text}</Banner>}
-        {!notice && <Banner tone="warning">No privacy notice has been published. Ask an administrator.</Banner>}
+        {step.message && <Banner full tone={step.message.tone}>{step.message.text}</Banner>}
+        {!notice && <Banner full tone="warning">No privacy notice has been published. Ask an administrator.</Banner>}
         {people.length > SEARCH_ABOVE && <Input type="search" aria-label="Search by name" placeholder="Search by name" value={query} onChange={(e) => setQuery(e.target.value)} className="w-full" />}
         {shown.length === 0 && (
           <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-neutral-600 dark:text-neutral-400">
@@ -360,7 +360,7 @@ export function FaceEnrol({ roster, getIdToken, onExit }: FaceEnrolProps) {
         <p className="text-center text-sm font-semibold text-neutral-600 dark:text-neutral-400">
           {st.person.name}: Picture {st.index + 1} of {st.kinds.length}
         </p>
-        {st.retry && <Banner tone="warning">{BAD_PICTURE}</Banner>}
+        {st.retry && <Banner full tone="warning">{BAD_PICTURE}</Banner>}
         <CameraStep
           key={st.run}
           kind={st.kinds[st.index] as ChallengeKind}
@@ -456,7 +456,7 @@ export function FaceEnrol({ roster, getIdToken, onExit }: FaceEnrolProps) {
           Their face data is deleted, and they clock in with a manager until they are enrolled again. Past clock-ins stay. Pick the reason.
         </p>
       </div>
-      {r.error && <Banner tone="error">{r.error}</Banner>}
+      {r.error && <Banner full tone="error">{r.error}</Banner>}
       <div className="space-y-2" role="radiogroup" aria-label="Reason">
         {REMOVE_REASONS.map((reason) => (
           <Button
@@ -476,7 +476,7 @@ export function FaceEnrol({ roster, getIdToken, onExit }: FaceEnrolProps) {
       </div>
       {r.confirming && r.reason ? (
         <div className="space-y-2">
-          <Banner tone="warning">
+          <Banner full tone="warning">
             Remove {r.person.name}&apos;s face for this reason: {r.reason}? This cannot be undone.
           </Banner>
           <Button type="button" icon={null} variant="primary" disabled={r.busy} onClick={() => void submitRemove(r)} className={BIG}>

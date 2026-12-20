@@ -1,4 +1,4 @@
-import { Badge, ConfirmDestructive, NumTd, Table, Td, Th, EmptyNote } from '@/components/ui';
+import { Badge, ConfirmDestructive, NumTd, Table, Td, Th, EmptyNote, SignalTip } from '@/components/ui';
 import type { DinerCodeView } from '@shareat/domain';
 import { endCodeAction } from './actions';
 
@@ -8,11 +8,11 @@ const time = (d: Date) => d.toLocaleString('en-PH', { timeZone: 'Asia/Manila', h
 export function TableCodesSection({ storeId, codes }: { storeId: string; codes: DinerCodeView[] }) {
   return (
     <section data-table-codes className="space-y-2 rounded-lg border border-surface-border p-4">
-      <h2 className="font-medium">
+      <h2 className="flex items-center font-medium">
         Table codes{' '}
         <Badge tone="closed" label={`${codes.length} live`} />
+        <SignalTip kind="help" label="Table codes">A code is made at the table by a cashier or server and lasts until the table closes or its time runs out. End a code if a slip was shared by mistake.</SignalTip>
       </h2>
-      <p className="text-xs text-muted">A code is made at the table by a cashier or server and lasts until the table closes or its time runs out. End a code if a slip was shared by mistake.</p>
       {codes.length === 0 ? (
         <EmptyNote>No live table codes at this store right now.</EmptyNote>
       ) : (

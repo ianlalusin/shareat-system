@@ -5,7 +5,7 @@ import { accountLabel } from '@/lib/account-label';
 import { FILTER_CHIP, FILTER_CHIP_ON } from '@/components/action-link';
 import { peso } from '@/lib/format';
 import { Page } from '@/components/shell/Page';
-import { Badge, Banner, Card, LinkRow, NumTd, RowLink, Table, Td, Th, EmptyNote } from '@/components/ui';
+import { Badge, Banner, Card, LinkRow, NumTd, RowLink, Table, Td, Th, EmptyNote, SignalTip } from '@/components/ui';
 import { reportScope, runReport } from '../../reports/lib';
 import { daysWord, isOverdue, leftoverDirection, orderLines } from './lib';
 
@@ -82,9 +82,7 @@ export default async function UnpaidPage({ searchParams }: { searchParams: Promi
           <p className="text-xs text-muted">This total excludes wages: they are {PAYROLL_ONLY.toLowerCase()}.</p>
         )}
         {scope.storeId === undefined && (
-          <p className="text-xs text-muted">
-            Money one store owes another store (internal) is shown but not added: across all stores it nets to zero.
-          </p>
+          <SignalTip kind="help" label="Internal balances">Money one store owes another store (internal) is shown but not added: across all stores it nets to zero.</SignalTip>
         )}
       </section>
     </Page>

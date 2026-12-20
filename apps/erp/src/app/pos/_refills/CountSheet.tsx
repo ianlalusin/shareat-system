@@ -19,7 +19,7 @@ export function CountSheet({ label, busy, problem, onVerify, onClose }: { label:
   const press = (d: string) => setText((t) => (t.length >= 3 ? t : t === '' && d === '0' ? t : t + d));
   return (
     <section aria-label={`Count guests, ${label}`} className="space-y-4">
-      {problem ? <Banner tone="error">{problem}</Banner> : null}
+      {problem ? <Banner full tone="error">{problem}</Banner> : null}
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold">{`How many guests at ${label}?`}</h2>

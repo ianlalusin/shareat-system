@@ -131,7 +131,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         </Link>
       } />
 
-      <FlashBanner flash={sp} />
+      <FlashBanner full flash={sp} />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <ViewSwitch view={view} storeId={storeId} />

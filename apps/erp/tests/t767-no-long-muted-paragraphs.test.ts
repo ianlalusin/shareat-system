@@ -24,43 +24,18 @@ import { describe, expect, it } from 'vitest';
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'app');
 const SKIP = ['pos', 'staff', 'clock', 'tablet-setup', 'sign-in', 'settings/tablets', 'dev'].map((d) => join(appRoot, ...d.split('/')));
 
-// Swept so far: menu/**. Every other file is still to do in a later S4 batch, except where a line says it is kept for good.
+// Swept: every page (S4 batches 1 and 2). What is left is kept on purpose, each with its reason (NEVER HIDES, board 4).
 const LONG: Readonly<Record<string, number>> = {
-  'admin/pos-tablets/ChargeOptionsSection.tsx': 3,
-  'admin/pos-tablets/TablesSection.tsx': 2,
-  'channel-settlements/SettlementForm.tsx': 1,
-  'commissary/discrepancies/page.tsx': 1,
-  'documents/[id]/page.tsx': 3,
-  'documents/new/page.tsx': 1,
-  'documents/templates/page.tsx': 1,
-  'findings/page.tsx': 1,
-  'franchise/LookForms.tsx': 1,
-  'inbox/[id]/page.tsx': 1,
-  'inventory/production/slicer-pay/page.tsx': 2,
-  'liabilities/unpaid/page.tsx': 1,
-  'licensees/page.tsx': 1,
-  'licensees/sales/SalesLookForm.tsx': 1,
   // Kept (never hides): the bundle price needs a price, guests covered and an extra-guest price before Save works - a step the person must take.
   'menu/EditPackageWindow.tsx': 1,
   // Kept (never hides): no kitchen station yet - the person must add one on the Kitchen tab before Add to the menu can work.
   'menu/ItemControls.tsx': 1,
+  // Kept (never hides): "Next: load the master data, register the clock terminal, then the point-of-sale link" - the steps the person must take after the company is created.
   'partners/setup/SetupForm.tsx': 1,
-  'payroll/page.tsx': 2,
-  'pos-fixes/WrongPaymentMethod.tsx': 1,
-  'prices/BranchTab.tsx': 1,
-  'prices/SetupsTab.tsx': 1,
-  'prices/page.tsx': 6,
+  // Kept (never hides): three empty-state lines - no price list for this person at all (183), no menu hours so no add-price form (819), every set of hours already priced (822). Without them the area is blank.
+  'prices/page.tsx': 3,
+  // Kept (never hides): the go-live pack is printed as a report (print text); a hidden tip would not print.
   'reports/dual-run/pack/page.tsx': 2,
-  'reports/dual-run/page.tsx': 1,
-  'settings/ai-hub/page.tsx': 3,
-  'settings/customer-app/BannersSection.tsx': 1,
-  'settings/customer-app/StoreSwitchSection.tsx': 1,
-  'settings/customer-app/TableCodesSection.tsx': 1,
-  'settings/expense-categories/page.tsx': 1,
-  'settings/face-clock/page.tsx': 2,
-  'settings/reasons/ReasonListSection.tsx': 1,
-  'settings/social/ChannelForms.tsx': 3,
-  'settings/social/page.tsx': 3,
 };
 
 
@@ -132,7 +107,7 @@ describe('no long muted paragraph on a page (ratchet)', () => {
     expect(found).toEqual(LONG);
   });
   it('hard ceiling (lower it as pages are swept)', () => {
-    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(53);
+    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(8);
   });
   it('the scanner reads literal text only and counts a long muted <p>', () => {
     const long = 'x'.repeat(81);

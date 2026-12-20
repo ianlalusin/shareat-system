@@ -514,7 +514,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
         </div>
         {billAskedBanner(p.billRequestedAt) ? (
           <div className="shrink-0 px-4 pb-2">
-            <Banner tone="info">{billAskedBanner(p.billRequestedAt)}</Banner>
+            <Banner full tone="info">{billAskedBanner(p.billRequestedAt)}</Banner>
           </div>
         ) : null}
         <div ref={billScrollRef} data-region="bill-scroll" className="min-h-0 flex-1 px-4 pb-2 [overflow-anchor:none] lg:overflow-y-auto">

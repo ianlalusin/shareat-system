@@ -103,11 +103,11 @@ export function RemoteApprovalField({ remote, canAsk, busy, onAsk, onComplete }:
           Waiting for a manager
         </p>
       ) : null}
-      {remote.state === 'declined' ? <Banner tone="warning">A manager declined this{remote.declineReason ? `: ${remote.declineReason}` : '.'}</Banner> : null}
-      {remote.error ? <Banner tone="error">{remote.error}</Banner> : null}
+      {remote.state === 'declined' ? <Banner full tone="warning">A manager declined this{remote.declineReason ? `: ${remote.declineReason}` : '.'}</Banner> : null}
+      {remote.error ? <Banner full tone="error">{remote.error}</Banner> : null}
       {remote.state === 'approved' ? (
         <>
-          <Banner tone="success">A manager approved this.</Banner>
+          <Banner full tone="success">A manager approved this.</Banner>
           <button type="button" data-erp-size="free" className={PRIMARY} disabled={busy} aria-disabled={busy} onClick={onComplete}>
             {busy ? 'Saving…' : 'Complete'}
           </button>

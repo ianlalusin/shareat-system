@@ -57,7 +57,7 @@ export default async function PosReceiptsPage({ searchParams }: { searchParams: 
   if (!data) {
     return (
       <Page density="table">
-        <Banner tone="info">Choose a store to see its receipts.</Banner>
+        <Banner full tone="info">Choose a store to see its receipts.</Banner>
       </Page>
     );
   }
@@ -82,7 +82,7 @@ export default async function PosReceiptsPage({ searchParams }: { searchParams: 
       />
       <FindReceipt value={findText} storeId={requested} days={lookupDays} />
       {found === null ? null : found.length === 0 ? (
-        <Banner tone="info">No receipt numbered {findText} at this store in the last {lookupDays} days. Check the number on the printed receipt.</Banner>
+        <Banner full tone="info">No receipt numbered {findText} at this store in the last {lookupDays} days. Check the number on the printed receipt.</Banner>
       ) : (
         <ReceiptTable label="Receipt found" showDate rows={found} paired={paired} storeId={storeId} tenders={tenders} canApprove={canApprove} context={slip.context} />
       )}

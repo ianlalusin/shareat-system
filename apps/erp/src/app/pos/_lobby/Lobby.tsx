@@ -253,12 +253,12 @@ export function Lobby() {
               </button>
             </div>
           </div>
-          {!pos.paired ? <Banner tone="info">{LOBBY_NOT_PAIRED}</Banner> : null}
-          {pos.paired && !online ? <Banner tone="warning">{LOBBY_NEEDS_INTERNET}</Banner> : null}
-          {ready && pos.lobby?.error ? <Banner tone="warning">{pos.lobby.error}</Banner> : null}
-          {ready && list && !list.lobbyEnabled ? <Banner tone="info">Diner check-in is off for this store. Walk-ins can still be added.</Banner> : null}
-          {notice ? <Banner tone="success">{notice}</Banner> : null}
-          {problem && sheet === null ? <Banner tone="error">{problem}</Banner> : null}
+          {!pos.paired ? <Banner full tone="info">{LOBBY_NOT_PAIRED}</Banner> : null}
+          {pos.paired && !online ? <Banner full tone="warning">{LOBBY_NEEDS_INTERNET}</Banner> : null}
+          {ready && pos.lobby?.error ? <Banner full tone="warning">{pos.lobby.error}</Banner> : null}
+          {ready && list && !list.lobbyEnabled ? <Banner full tone="info">Diner check-in is off for this store. Walk-ins can still be added.</Banner> : null}
+          {notice ? <Banner full tone="success">{notice}</Banner> : null}
+          {problem && sheet === null ? <Banner full tone="error">{problem}</Banner> : null}
           <ClaimsStrip ready={ready} />
 
           {entries.length > 0 ? (
@@ -370,7 +370,7 @@ export function Lobby() {
               </div>
               <input className={FIELD} {...PHONE_ATTRS} aria-label="Phone number" placeholder="Phone (optional)" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+\-\s]/g, ''))} />
               <input className={FIELD} {...NOTE_ATTRS} aria-label="Note" placeholder="Note (optional): birthday, window seat" value={note} onChange={(e) => setNote(e.target.value)} />
-              {problem ? <Banner tone="error">{problem}</Banner> : null}
+              {problem ? <Banner full tone="error">{problem}</Banner> : null}
               <button type="button" className={PRIMARY} disabled={saving || !checkAll(POS_LOBBY_WALKIN_RULES, { displayName: name, phone, note }).ok} onClick={saveWalkIn}>
                 Add to the line
               </button>
@@ -380,7 +380,7 @@ export function Lobby() {
           <Dialog open={sheet?.kind === 'remove'} onClose={close} title={sheet?.kind === 'remove' ? `Remove ${nameOf(sheet.e)}?` : 'Remove'} description="They will no longer be on this list." size="sm">
             {sheet?.kind === 'remove' ? (
               <div className="flex flex-col gap-3">
-                {problem ? <Banner tone="error">{problem}</Banner> : null}
+                {problem ? <Banner full tone="error">{problem}</Banner> : null}
                 <button type="button" className={PRIMARY} disabled={saving} onClick={() => confirmRemove(sheet.e)}>
                   Remove from the line
                 </button>
