@@ -125,17 +125,9 @@ describe('the secrets on a face event never stay anywhere', () => {
 
 describe('the passcode door (S4: the store bucket first, then the tablet)', () => {
   const door = read('packages', 'auth', 'src', 'clock-passcode.ts');
-  it('the PIN-only legacy path (sealed events queued before T-761) still charges the STORE bucket first and the per-TERMINAL bucket inside it', () => {
-    // mutant: the outer store charge is removed -> a stolen tablet token guesses the six-digit space at its own (per-tablet) pace
-    const legacy = door.slice(door.indexOf('async function verifyClockPinOnlyLegacy'));
-    expect(legacy).toMatch(/runChargedPinLookup\(tx, \{ orgId, bucket: \{ store: input\.storeId \} \}, \(\) =>/);
-    expect(legacy).toMatch(/bucket: \{ store: input\.storeId, staffCode: clockBucketKey\(input\.terminalId\) \}/);
-    // (the pre-charge peek also names the terminal bucket, so the order is judged on the CHARGE calls, not the first mention)
-    expect(legacy.indexOf('bucket: { store: input.storeId } }')).toBeLessThan(legacy.indexOf('bucket: { store: input.storeId, staffCode: clockBucketKey(input.terminalId) } }'));
-  });
   it('the Employee ID + PIN door charges the daily ceiling, then the tablet, then the claimed ID, and NEVER the store-wide bucket', () => {
     // mutant: the ID door charges the store bucket again (a stolen tablet could then pause the whole store) or drops one of the three
-    const idDoor = door.slice(door.indexOf('async function verifyClockIdAndPin'), door.indexOf('async function verifyClockPinOnlyLegacy'));
+    const idDoor = door.slice(door.indexOf('async function verifyClockIdAndPin'));
     const charges = [...idDoor.matchAll(/runChargedPinLookup\(\s*tx,\s*\{ orgId, bucket: \{ store: input\.storeId(, staffCode: [A-Za-z.()]+)? \} \}/g)].map((m) => m[1] ?? '(store)');
     expect(charges).toEqual([', staffCode: dayKey', ', staffCode: clockBucketKey(input.terminalId)', ', staffCode: idKey']);
   });

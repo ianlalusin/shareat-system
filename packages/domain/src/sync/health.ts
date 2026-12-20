@@ -320,6 +320,8 @@ function isPinCeilingItem(row: InboxQuarantineRow): boolean {
   return (row.rawEvent as { kind?: unknown } | null)?.kind === 'pin_ceiling';
 }
 
+export const PIN_CEILING_NOT_RETRYABLE = "This is a note for the manager, not a clock-in, so there is nothing to retry. Clear the Employee ID on that person's staff page, then discard the note.";
+
 /** The reason as a sentence, with the ingestor's own specifics appended when it wrote any. */
 export function quarantineSentence(row: InboxQuarantineRow): string {
   if (isPinCeilingItem(row)) return row.reasonDetail ?? 'Many wrong PINs for one Employee ID today.';
@@ -404,6 +406,8 @@ export async function retryQuarantined(
 ): Promise<RetryResult> {
   const row = await requireOpen(tx, input.quarantineId);
   await gate(tx, actor, row, input.storeId, 'manage_attendance');
+  // T-761: the manager's note about an Employee ID is not an event. It is never handed to the ingestor, so Retry cannot turn it into a punch or into another row.
+  if (isPinCeilingItem(row)) throw new LaneHealthError(PIN_CEILING_NOT_RETRYABLE);
 
   const report = await ingestEvents(tx, [row.rawEvent]);
   const punchId = Object.values(report.processed)[0] ?? null;

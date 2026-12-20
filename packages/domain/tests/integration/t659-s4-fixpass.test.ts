@@ -181,7 +181,7 @@ const faceEventBase = (fx: Fx, over: Record<string, unknown> = {}) => ({
   challengeCompletedAt: at(14),
   ...over,
 });
-// T-761: the Employee ID each fixture PIN belongs to (the fixture hires Maria, Ana, the manager and the plain staffer in that order: staff numbers 1 to 4). Relay events here are sealed WITHOUT an ID on purpose: they exercise the legacy PIN-only path, which slice 4 removes.
+// T-761: the Employee ID each fixture PIN belongs to (the fixture hires Maria, Ana, the manager and the plain staffer in that order: staff numbers 1 to 4). Relay events here are sealed WITH their ID (and the punch's own id, in/out and time), as every sealed blob must be.
 const ID_OF_PIN: Record<string, string> = { '246810': '1', '135791': '2', '112233': '3', '998877': '4' };
 const faceEvent = (fx: Fx, over: Record<string, unknown> = {}) => {
   const e = faceEventBase(fx, over);
@@ -190,7 +190,7 @@ const faceEvent = (fx: Fx, over: Record<string, unknown> = {}) => {
   return { ...e, employeeId: String(over.employeeId ?? ID_OF_PIN[pin] ?? '1'), ...(typeof manager === 'string' ? { overrideEmployeeId: String(over.overrideEmployeeId ?? ID_OF_PIN[manager] ?? '3') } : {}) };
 };
 const online = (fx: Fx, events: unknown[], storage: StorageDriver = inMemoryDriver()) => asOrg(fx.orgId, (tx) => ingestEvents(tx, events, { storage, faceVia: 'online' }));
-const SEALED = ['facePasscode', 'overridePasscode', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce', 'challengeStartedAt', 'challengeCompletedAt'];
+const SEALED = ['facePasscode', 'overridePasscode', 'employeeId', 'overrideEmployeeId', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce', 'challengeStartedAt', 'challengeCompletedAt'];
 async function sealDoc(e: Record<string, unknown>): Promise<Record<string, unknown>> {
   const secrets: Record<string, unknown> = {};
   const doc = { ...e };
@@ -198,6 +198,8 @@ async function sealDoc(e: Record<string, unknown>): Promise<Record<string, unkno
     secrets[k] = doc[k];
     delete doc[k];
   }
+  // Every sealed blob carries the Employee ID and the punch's own id, in/out and time.
+  Object.assign(secrets, { sealedClientPunchId: e.clientPunchId, sealedIntent: e.assertedIntent, sealedOccurredAt: e.occurredAt });
   doc.faceCipher = await sealSecrets(SEAL.publicKeySpki, { clientPunchId: String(e.clientPunchId), deviceId: String(e.deviceId), occurredAt: Number(e.occurredAt) }, secrets);
   return doc;
 }
@@ -213,7 +215,8 @@ const DAY_MS = 86_400_000;
 /** `expireAt` the tablet stamps at write time (write + 14 days): a document written `ageMs` ago. */
 const writtenAgo = (ageMs: number) => ({ expireAt: new Date(Date.now() - ageMs + 14 * DAY_MS) });
 const pauseThePad = async (fx: Fx) => {
-  for (let i = 0; i < 5; i++) await verifyClockPasscode(null, { legacyPinOnly: true, orgId: fx.orgId, storeId: fx.storeId, terminalId: fx.terminal.id, passcode: String(400000 + i) }).catch(() => undefined);
+  // Five wrong tries at this tablet, each for a different (unknown) Employee ID, so only the tablet's own bucket reaches its pause.
+  for (let i = 0; i < 5; i++) await verifyClockPasscode(null, { orgId: fx.orgId, storeId: fx.storeId, terminalId: fx.terminal.id, employeeId: String(50 + i), passcode: String(400000 + i) }).catch(() => undefined);
 };
 
 describe('T-659 S4 fix 2 - a face event may be deferred for 24 hours at most', () => {

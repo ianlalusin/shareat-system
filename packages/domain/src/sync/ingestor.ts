@@ -431,7 +431,6 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
       overridePasscode: typeof event.overridePasscode === 'string' ? event.overridePasscode : null,
       employeeId: typeof event.employeeId === 'string' ? event.employeeId : null,
       overrideEmployeeId: typeof event.overrideEmployeeId === 'string' ? event.overrideEmployeeId : null,
-      via: faceVia,
     });
     if (!pass.ok) {
       // M6: a throttle pause is "slow down", not "wrong": the document stays and is read again after the cooldown. ONLINE the person is simply told; nothing is parked.

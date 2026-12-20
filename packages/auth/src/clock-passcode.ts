@@ -18,7 +18,7 @@
  * The caller decides what the person may do (an employment at this store, or the manager capability); this returns only who typed it.
  *
  * ⭐ T-761 S1 - EMPLOYEE ID + PIN. A PIN alone never identifies anybody any more: the ID (the staff number, 1 to 3 digits, unique per store) says WHO, the PIN proves it. The door resolves the
- * live employment AT THIS STORE by staff number, takes that person's live PIN and runs `verifyPin`; it no longer reads `lookup_hash`. Unknown ID, no PIN, wrong PIN, not allowed to sign in and a
+ * live employment AT THIS STORE by staff number, takes that person's live PIN and runs `verifyPin`; it never looks a person up from the PIN. Unknown ID, no PIN, wrong PIN, not allowed to sign in and a
  * terminal identity are ONE sentence (CLOCK_PASSCODE_REFUSED) and the slow hash always runs (the dummy hash), so neither the words nor the timing say which. Three buckets, charged in this order:
  *   1. `PINDAY-<n>` - the daily ceiling for the claimed ID (PIN_DAY_MISS_CEILING in 24 h), shared with the till's ID + PIN sign-in. Past it the door stops CHECKING that ID (no hash runs, so a
  *      right PIN does not get through either): it throws `ClockIdCeilingError` and the caller raises ONE item for the manager.
@@ -28,7 +28,7 @@
 import type { Tx } from '@shareat/db';
 import { sessionsRepo, accessRepo, employmentRepo, pinAttemptsRepo, withOrgPrincipal } from '@shareat/db';
 import { AuthenticationError } from './errors';
-import { isValidPinFormat, pinLookupHash, verifyPin } from './credentials';
+import { isValidPinFormat, verifyPin } from './credentials';
 import { DUMMY_SCRYPT_HASH, runChargedPinLookup } from './sessions';
 import { PIN_DAY_MISS_CEILING, PIN_DAY_STOP_MINUTES, clockIdBucketKey as clockIdKey, pinDayBucketKey, staffNumberKey } from '@shareat/core/pin-rules';
 import { parseTabletEmployeeId } from './tablet-employee-id';
@@ -60,27 +60,21 @@ export interface ClockPasscodeInput {
   /** The provisioned clock terminal (clock_terminals.id): one throttle bucket per tablet. */
   terminalId: string;
   passcode: string;
-  /**
-   * T-761: the claimed Employee ID (the staff number, 1 to 3 digits). Absent ONLY for a sealed event queued before the upgrade, which is still resolved by the PIN alone until slice 4 ships
-   * (`legacyPinOnly`): the caller must say so on purpose, so a door that forgets the ID refuses instead of quietly finding somebody from six digits.
-   */
-  employeeId?: string;
-  legacyPinOnly?: true;
+  /** T-761: the claimed Employee ID (the staff number, 1 to 3 digits). Required: a door that is not given one refuses, so nobody is found from six digits alone. */
+  employeeId: string;
 }
 
 /** The throttle key of one clock tablet. Exported so a test can pin it. */
 export const clockBucketKey = (terminalId: string): string => `CLOCK-${terminalId}`;
 
 export async function verifyClockPasscode(tx: Tx | null, input: ClockPasscodeInput): Promise<{ personId: string }> {
-  if (input.employeeId !== undefined) return verifyClockIdAndPin(tx, input as ClockPasscodeInput & { employeeId: string });
-  // No ID and not the explicit legacy case: refuse flatly (no charge, nothing found from a PIN alone).
-  if (input.legacyPinOnly !== true) throw new AuthenticationError(CLOCK_PASSCODE_REFUSED);
-  // T-761 S4 removes this: PIN-only legacy sealed events
-  return verifyClockPinOnlyLegacy(tx, input);
+  // No Employee ID: refuse flatly (no charge, nobody is looked up from a PIN alone).
+  if (typeof input.employeeId !== 'string') throw new AuthenticationError(CLOCK_PASSCODE_REFUSED);
+  return verifyClockIdAndPin(tx, input);
 }
 
 /** The ID + PIN door (T-761 S1). See the header. */
-async function verifyClockIdAndPin(tx: Tx | null, input: ClockPasscodeInput & { employeeId: string }): Promise<{ personId: string }> {
+async function verifyClockIdAndPin(tx: Tx | null, input: ClockPasscodeInput): Promise<{ personId: string }> {
   const { orgId, passcode } = input;
   // Public rules (1 to 3 digits, six digits) are refused before any charge, as the till's sign-in does.
   const typed = parseTabletEmployeeId(input.employeeId);
@@ -133,46 +127,6 @@ async function verifyClockIdAndPin(tx: Tx | null, input: ClockPasscodeInput & { 
       if (after.ceiling) throw new ClockIdCeilingError(n);
       throw new AuthenticationError(after.id && !after.tablet ? CLOCK_ID_PAUSED : CLOCK_PASSCODE_PAUSED, { throttled: true });
     }
-    throw err;
-  }
-}
-
-async function verifyClockPinOnlyLegacy(tx: Tx | null, input: ClockPasscodeInput): Promise<{ personId: string }> {
-  const { orgId, passcode } = input;
-  // A pad that is ALREADY paused or stopped refuses without charging anything (a refused attempt writes nothing: T-303's lock-clobber rule, and it keeps a deferred event the
-  // relay retries every minute from spending the store's sign-in budget).
-  const peek = async (t: Tx) => {
-    const store = await pinAttemptsRepo.peekThrottle(t, orgId, { store: input.storeId });
-    const tablet = await pinAttemptsRepo.peekThrottle(t, orgId, { store: input.storeId, staffCode: clockBucketKey(input.terminalId) }, { stopAutoReopenMinutes: CLOCK_TERMINAL_STOP_MINUTES });
-    return store.paused || store.stopped || tablet.paused || tablet.stopped;
-  };
-  if (await (tx ? peek(tx) : withOrgPrincipal(orgId, peek))) throw new AuthenticationError(CLOCK_PASSCODE_PAUSED, { throttled: true });
-  try {
-    // No `deviceId`: the miss log's device column is a PERSON (a paired POS tablet is one); a clock terminal is not, and the tablet is already in the bucket key.
-    return await runChargedPinLookup(tx, { orgId, bucket: { store: input.storeId } }, () =>
-      runChargedPinLookup(
-        tx,
-        { orgId, bucket: { store: input.storeId, staffCode: clockBucketKey(input.terminalId) } },
-        async (lookupTx) => {
-        if (!isValidPinFormat(passcode)) throw new AuthenticationError(CLOCK_PASSCODE_REFUSED);
-        const credential = await sessionsRepo.findActiveCredentialByLookupHash(lookupTx, pinLookupHash(orgId, passcode));
-        if (!credential || credential.kind !== 'pin' || !credential.secretHash) {
-          await verifyPin(passcode, DUMMY_SCRYPT_HASH);
-          throw new AuthenticationError(CLOCK_PASSCODE_REFUSED);
-        }
-        // All of these run whatever the first answers: the matched path costs the same on every outcome.
-        const verified = await verifyPin(passcode, credential.secretHash);
-        const maySignIn = await accessRepo.personMaySignInToOrg(lookupTx, credential.personId, orgId);
-        const isTerminal = await accessRepo.personIsTerminal(lookupTx, orgId, credential.personId);
-        if (!(verified && maySignIn && !isTerminal)) throw new AuthenticationError(CLOCK_PASSCODE_REFUSED);
-        return { personId: credential.personId };
-        },
-        { dailyMissBudget: CLOCK_TERMINAL_DAILY_MISS_CAP, stopAutoReopenMinutes: CLOCK_TERMINAL_STOP_MINUTES, keepCounterOnSuccess: true },
-      ),
-    );
-  } catch (err) {
-    // Every throttle (the store's pause or stop, the tablet's pause or daily stop) reads the one sentence and says "slow down", never "wrong".
-    if (err instanceof AuthenticationError && err.throttled) throw new AuthenticationError(CLOCK_PASSCODE_PAUSED, { throttled: true });
     throw err;
   }
 }

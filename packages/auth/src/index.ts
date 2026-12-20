@@ -50,6 +50,8 @@ export {
   resolvePosTabletState,
   supersededNoticeForTablet,
   signInWithStaffCodeAndPin,
+  TillIdCeilingError,
+  TILL_ID_STOPPED,
   signInOnPairedTablet,
   TABLET_NOT_PAIRED,
   STAFF_CODE_PAUSED,

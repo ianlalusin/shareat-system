@@ -38,6 +38,7 @@ import {
   CLOCK_ID_PAUSED,
   CLOCK_PASSCODE_REFUSED,
   ClockIdCeilingError,
+  TillIdCeilingError,
   authorize,
   resolveClockTerminal,
   issueFaceChallengeNonce,
@@ -101,7 +102,7 @@ export interface FaceEventFields {
   hasPhoto?: boolean;
   /** A manager's own passcode: this punch is an override. */
   overridePasscode?: string;
-  /** T-761: the Employee ID the person claimed (1 to 3 digits). ⛔ Sealed with the passcode when offline; the document's clear fields do not change. Absent only on a legacy sealed event. */
+  /** T-761: the Employee ID the person claimed (1 to 3 digits). ⛔ Sealed with the passcode when offline; the document's clear fields do not change. Required on every event. */
   employeeId?: string;
   /** T-761: the manager's own Employee ID on an override. */
   overrideEmployeeId?: string;
@@ -182,13 +183,14 @@ export async function openFaceEvent(raw: Record<string, unknown>, via: FaceVia, 
   const opened = await openSealed(privateKey, { clientPunchId: raw.clientPunchId, deviceId: raw.deviceId, occurredAt: raw.occurredAt }, raw.faceCipher);
   if (!opened || typeof opened !== 'object' || Array.isArray(opened)) return { kind: 'bad', detail: 'The sealed secrets of this face clock-in did not open (wrong key, another punch, or damaged).' };
   const sealed = opened as Record<string, unknown>;
-  // T-761 (1.5, replay): a blob that carries an Employee ID also carries the punch's own id, its in/out intent and its device time. Each must equal the OUTER event it arrived on,
-  // so a genuine blob cannot be re-filed under another event id, flipped from in to out, or moved to another time. (The seal's own binding already covers id, device and time;
-  // the intent was never bound, and the plaintext check is what pins it.) A legacy blob with no Employee ID has none of these and is judged as before.
-  if (sealed.employeeId !== undefined) {
-    if (sealed.sealedClientPunchId !== raw.clientPunchId || sealed.sealedIntent !== raw.assertedIntent || sealed.sealedOccurredAt !== raw.occurredAt) {
-      return { kind: 'bad', detail: 'The sealed secrets of this face clock-in belong to a different punch (id, in/out or time), so nothing was recorded.' };
-    }
+  // T-761 (1.5, replay): EVERY sealed blob carries the Employee ID, the punch's own id, its in/out intent and its device time. A blob missing any of the four is malformed, and the three
+  // bound facts must each equal the OUTER event it arrived on, so a genuine blob cannot be re-filed under another event id, flipped from in to out, or moved to another time.
+  // (The seal's own binding already covers id, device and time; the intent was never bound, and the plaintext check is what pins it.)
+  if (typeof sealed.employeeId !== 'string' || sealed.employeeId === '' || sealed.sealedClientPunchId === undefined || sealed.sealedIntent === undefined || sealed.sealedOccurredAt === undefined) {
+    return { kind: 'bad', detail: 'The sealed secrets of this face clock-in are incomplete (the Employee ID, or the id, in/out or time of the punch is missing), so nothing was recorded.' };
+  }
+  if (sealed.sealedClientPunchId !== raw.clientPunchId || sealed.sealedIntent !== raw.assertedIntent || sealed.sealedOccurredAt !== raw.occurredAt) {
+    return { kind: 'bad', detail: 'The sealed secrets of this face clock-in belong to a different punch (id, in/out or time), so nothing was recorded.' };
   }
   const event: Record<string, unknown> = { ...raw };
   delete event.faceCipher;
@@ -287,6 +289,19 @@ export async function raisePinCeilingItem(input: { orgId: string; storeId: strin
   );
 }
 
+/**
+ * T-761 (C2): runs a till sign-in and, when it refuses because the claimed ID reached its daily ceiling, raises the SAME manager item the clock raises (one per ID per store per business
+ * day, "seen N times" on repeats) in its own transaction before the refusal goes on. packages/auth only reports the fact (`TillIdCeilingError`); the item is the domain's.
+ */
+export async function raiseItemOnTillCeiling<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof TillIdCeilingError) await raisePinCeilingItem({ orgId: err.orgId, storeId: err.storeId, employeeId: err.number });
+    throw err;
+  }
+}
+
 /** The ID + PIN door, with the ceiling turned into the manager's item (once) before the refusal goes on. */
 async function verifyIdAndPin(input: { orgId: string; storeId: string; terminalId: string; employeeId: string; passcode: string }): Promise<{ personId: string }> {
   try {
@@ -310,30 +325,25 @@ export async function resolveFacePasscodes(
     terminalId: string;
     passcode: string;
     overridePasscode: string | null;
-    /** T-761: the claimed Employee ID, or null for a sealed event queued before the upgrade (resolved by the PIN alone until slice 4). */
+    /** T-761: the claimed Employee ID. Required on every path (online and relay): without one nothing is checked and nothing is recorded. */
     employeeId?: string | null;
     overrideEmployeeId?: string | null;
-    /** How the event arrived: only a sealed relay event may lack an ID. */
-    via?: FaceVia;
   },
 ): Promise<FacePassOutcome> {
   const claimed = input.employeeId ?? null;
-  // An online punch, or any event with an ID on one side only, must carry the ID: a PIN alone finds nobody.
-  const legacy = claimed === null && input.via === 'relay' && (input.overridePasscode === null || (input.overrideEmployeeId ?? null) === null);
-  if (claimed === null && !legacy) return { ok: false, detail: 'The Employee ID is missing from this clock-in, so nothing was recorded.', sentence: CLOCK_PASSCODE_REFUSED };
-  if (claimed !== null && input.overridePasscode !== null && (input.overrideEmployeeId ?? null) === null) {
+  // Every event must carry the ID, on both paths: a PIN alone finds nobody.
+  if (claimed === null) return { ok: false, detail: 'The Employee ID is missing from this clock-in, so nothing was recorded.', sentence: CLOCK_PASSCODE_REFUSED };
+  if (input.overridePasscode !== null && (input.overrideEmployeeId ?? null) === null) {
     return { ok: false, detail: 'The manager Employee ID is missing from this override, so nothing was recorded.', sentence: CLOCK_PASSCODE_REFUSED };
   }
-  const check = (passcode: string, employeeId: string | null) =>
-    // T-761 S4 removes this: PIN-only legacy sealed events
-    employeeId === null ? verifyClockPasscode(null, { orgId: input.orgId, storeId: input.storeId, terminalId: input.terminalId, passcode, legacyPinOnly: true }) : verifyIdAndPin({ orgId: input.orgId, storeId: input.storeId, terminalId: input.terminalId, employeeId, passcode });
+  const check = (passcode: string, employeeId: string) => verifyIdAndPin({ orgId: input.orgId, storeId: input.storeId, terminalId: input.terminalId, employeeId, passcode });
   let personId: string;
   try {
     personId = (await check(input.passcode, claimed)).personId;
   } catch (err) {
-    if (err instanceof ClockIdCeilingError) return { ok: false, ceiling: true, claimedId: claimed ?? undefined, detail: pinCeilingDetail(err.number), sentence: CLOCK_ID_PAUSED };
+    if (err instanceof ClockIdCeilingError) return { ok: false, ceiling: true, claimedId: claimed, detail: pinCeilingDetail(err.number), sentence: CLOCK_ID_PAUSED };
     if (err instanceof AuthenticationError && err.throttled) return { ok: false, retry: true, detail: 'The passcode pad is paused after too many wrong passcodes; this clock-in will be tried again after the pause.', sentence: err.message };
-    if (err instanceof AuthenticationError) return { ok: false, pinWrong: true, ...(claimed !== null ? { claimedId: claimed } : {}), detail: 'The passcode on this clock-in is wrong, so nothing was recorded.' };
+    if (err instanceof AuthenticationError) return { ok: false, pinWrong: true, claimedId: claimed, detail: 'The passcode on this clock-in is wrong, so nothing was recorded.' };
     throw err;
   }
   const employment = await employmentRepo.findOpenEmployment(tx, personId, input.storeId);
@@ -342,7 +352,7 @@ export async function resolveFacePasscodes(
 
   let managerId: string;
   try {
-    managerId = (await check(input.overridePasscode, input.overrideEmployeeId ?? null)).personId;
+    managerId = (await check(input.overridePasscode, input.overrideEmployeeId!)).personId;
   } catch (err) {
     if (err instanceof ClockIdCeilingError) return { ok: false, ceiling: true, detail: pinCeilingDetail(err.number), sentence: CLOCK_ID_PAUSED };
     if (err instanceof AuthenticationError && err.throttled) return { ok: false, retry: true, detail: 'The passcode pad is paused after too many wrong passcodes; this clock-in will be tried again after the pause.', sentence: err.message };

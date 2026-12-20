@@ -643,18 +643,43 @@ export async function signInWithStaffCodeAndPin(
   if (code === null || !isValidPinFormat(input.pin)) throw new AuthenticationError(BAD_ID_OR_PIN);
   // T-761 (1.6b): the claimed ID also spends the DAILY ceiling it shares with the clock's ID + PIN door (a count only, no pause of its own), so guesses at the same PIN cannot be split between the two doors.
   // Past it this refuses with the existing stopped sentence, before any PIN is checked.
-  const dayKey = pinDayBucketKey(staffNumberKey(code.slice(3)));
-  return runChargedPinLookup(
-    tx,
-    { orgId: input.orgId, bucket: { store: input.storeId, staffCode: dayKey } },
-    () =>
-      runChargedPinLookup(tx, { orgId: input.orgId, bucket: { store: input.storeId } }, () =>
-        runChargedPinLookup(tx, { orgId: input.orgId, bucket: { store: input.storeId, staffCode: code } }, (lookupTx) =>
-          runStaffCodeSignIn(lookupTx, { ...input, staffCode: code }),
+  const number = staffNumberKey(code.slice(3));
+  const dayKey = pinDayBucketKey(number);
+  try {
+    return await runChargedPinLookup(
+      tx,
+      { orgId: input.orgId, bucket: { store: input.storeId, staffCode: dayKey } },
+      () =>
+        runChargedPinLookup(tx, { orgId: input.orgId, bucket: { store: input.storeId } }, () =>
+          runChargedPinLookup(tx, { orgId: input.orgId, bucket: { store: input.storeId, staffCode: code } }, (lookupTx) =>
+            runStaffCodeSignIn(lookupTx, { ...input, staffCode: code }),
+          ),
         ),
-      ),
-    { dailyMissBudget: PIN_DAY_MISS_CEILING, stopAutoReopenMinutes: PIN_DAY_STOP_MINUTES, keepCounterOnSuccess: true, dailyOnly: true },
-  );
+      { dailyMissBudget: PIN_DAY_MISS_CEILING, stopAutoReopenMinutes: PIN_DAY_STOP_MINUTES, keepCounterOnSuccess: true, dailyOnly: true },
+    );
+  } catch (err) {
+    // A refusal that came from the ID's own daily key says so in its own sentence; the store-wide stopped sentence stays for the store's bucket.
+    if (err instanceof AuthenticationError && err.throttled && !(err instanceof TillIdCeilingError)) {
+      const peek = (t: Tx) => pinAttemptsRepo.peekThrottle(t, input.orgId, { store: input.storeId, staffCode: dayKey }, { stopAutoReopenMinutes: PIN_DAY_STOP_MINUTES });
+      const day = await (tx ? peek(tx) : withOrgPrincipal(input.orgId, peek));
+      if (day.stopped) throw new TillIdCeilingError(input.orgId, input.storeId, number);
+    }
+    throw err;
+  }
+}
+
+/** T-761 (C2): the till's sentence when ONE Employee ID is stopped for the day. It names what the person can do; the store-wide stopped sentence stays for the store's own bucket. */
+export const TILL_ID_STOPPED = "Too many wrong PINs for that Employee ID today. A manager can clear it on that person's staff page.";
+
+/**
+ * T-761 (C2): the till refused because the claimed ID's daily ceiling is reached. It is a typed fact, not a side effect: packages/auth does not import packages/domain, so the caller
+ * that wraps the till sign-in (`raiseItemOnTillCeiling` in the domain) reads `orgId`, `storeId` and `number` and raises the manager's item in its own transaction.
+ */
+export class TillIdCeilingError extends AuthenticationError {
+  constructor(readonly orgId: string, readonly storeId: string, readonly number: string) {
+    super(TILL_ID_STOPPED, { throttled: true });
+    this.name = 'TillIdCeilingError';
+  }
 }
 
 /** The flat refusal for a device with no live pairing: no cookie, a forged one, a revoked one, one unused for 30 days. Nothing is written. */

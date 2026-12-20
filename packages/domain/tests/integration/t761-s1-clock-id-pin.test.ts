@@ -38,6 +38,8 @@ import { APP_ROLE, closeDb, transaction, type Tx } from '@shareat/db';
 import {
   AuthenticationError,
   BAD_ID_OR_PIN,
+  TILL_ID_STOPPED,
+  TillIdCeilingError,
   CLOCK_ID_PAUSED,
   CLOCK_PASSCODE_REFUSED,
   ClockIdCeilingError,
@@ -58,6 +60,10 @@ import {
   listFaceReviewQueue,
   listQuarantine,
   provisionTerminal,
+  discardQuarantined,
+  raiseItemOnTillCeiling,
+  retryQuarantined,
+  PIN_CEILING_NOT_RETRYABLE,
   publishFaceNotice,
   recordOnlineFacePunch,
   seedAttendanceConfig,
@@ -171,9 +177,8 @@ const punchEvent = (fx: Fx, over: Record<string, unknown> = {}) => ({
 const online = (fx: Fx, events: unknown[], storage: StorageDriver = inMemoryDriver()) => asOrg(fx.orgId, (tx) => ingestEvents(tx, events, { storage, faceVia: 'online' }));
 
 const CLEAR_KEYS = ['facePasscode', 'overridePasscode', 'employeeId', 'overrideEmployeeId', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce', 'challengeStartedAt', 'challengeCompletedAt'];
-/** An OFFLINE punch as the tablet files it: the secrets and the claimed ID sealed, plus the punch's own id, intent and time inside the seal. `withBind: false` makes a legacy blob (no ID, no bind). */
-async function sealDoc(e: Record<string, unknown>, opts: { withBind?: boolean; bindOverride?: Record<string, unknown> } = {}): Promise<Record<string, unknown>> {
-  const withBind = opts.withBind !== false;
+/** An OFFLINE punch as the tablet files it: the secrets and the claimed ID sealed, plus the punch's own id, intent and time inside the seal. `omit` drops named keys from the blob (an incomplete blob). */
+async function sealDoc(e: Record<string, unknown>, opts: { omit?: string[]; bindOverride?: Record<string, unknown> } = {}): Promise<Record<string, unknown>> {
   const secrets: Record<string, unknown> = {};
   const doc = { ...e };
   for (const k of CLEAR_KEYS) {
@@ -182,8 +187,8 @@ async function sealDoc(e: Record<string, unknown>, opts: { withBind?: boolean; b
       delete doc[k];
     }
   }
-  if (!withBind) delete secrets.employeeId;
-  else Object.assign(secrets, { sealedClientPunchId: e.clientPunchId, sealedIntent: e.assertedIntent, sealedOccurredAt: e.occurredAt }, opts.bindOverride ?? {});
+  Object.assign(secrets, { sealedClientPunchId: e.clientPunchId, sealedIntent: e.assertedIntent, sealedOccurredAt: e.occurredAt }, opts.bindOverride ?? {});
+  for (const k of opts.omit ?? []) delete secrets[k];
   doc.faceCipher = await sealSecrets(SEAL.publicKeySpki, { clientPunchId: String(e.clientPunchId), deviceId: String(e.deviceId), occurredAt: Number(e.occurredAt) }, secrets);
   return doc;
 }
@@ -301,14 +306,32 @@ describe('1.5 - offline: the claimed ID and the punch\'s own facts ride inside t
     expect(await punchesOf(fx.orgId)).toHaveLength(1);
   });
 
-  it('a legacy sealed event with NO Employee ID (queued before the upgrade) still ingests by the PIN alone', async () => {
-    // mutant: the legacy path is removed (an event with no ID is refused outright)
-    const fx = await fixture('legacy');
-    const r = await relay(fx, [await sealDoc(punchEvent(fx), { withBind: false })]);
-    expect(r.ingested).toBe(1);
+  it('a sealed blob with NO Employee ID is malformed: quarantined, nothing recorded, no bucket of any key charged, no slow hash', async () => {
+    // mutant: the blob check hangs on `if (sealed.employeeId !== undefined)` again (a blob with no ID passes the shape check and is judged later)
+    const fx = await fixture('blob-noid');
+    const before = hashRuns.n;
+    const r = await relay(fx, [await sealDoc(punchEvent(fx), { omit: ['employeeId'] })]);
+    expect(r.ingested).toBe(0);
+    expect(r.byReason.malformed).toBe(1);
+    expect(await punchesOf(fx.orgId)).toHaveLength(0);
+    expect(await sql`select 1 from pin_attempt_throttle where org_id = ${fx.orgId}`, 'no bucket row of any key').toHaveLength(0);
+    expect(await sql`select 1 from sign_in_attempts where org_id = ${fx.orgId}`, 'no miss row of any key').toHaveLength(0);
+    expect(hashRuns.n - before, 'the slow hash never ran').toBe(0);
   });
 
-  it('an ONLINE punch with no Employee ID is refused: only a sealed legacy event may lack one', async () => {
+  it.each(['sealedIntent', 'sealedClientPunchId', 'sealedOccurredAt'])('a sealed blob missing %s is malformed', async (field) => {
+    // mutant: the check of that bound field is made only when it is present
+    const fx = await fixture(`blob-no-${field}`);
+    const before = hashRuns.n;
+    const r = await relay(fx, [await sealDoc(punchEvent(fx), { omit: [field] })]);
+    expect(r.ingested).toBe(0);
+    expect(r.byReason.malformed).toBe(1);
+    expect(await punchesOf(fx.orgId)).toHaveLength(0);
+    expect(await sql`select 1 from sign_in_attempts where org_id = ${fx.orgId}`).toHaveLength(0);
+    expect(hashRuns.n - before).toBe(0);
+  });
+
+  it('an ONLINE punch with no Employee ID is refused on the online path too', async () => {
     // mutant: the online door falls back to the PIN alone
     const fx = await fixture('online-noid');
     const e = punchEvent(fx);
@@ -439,7 +462,8 @@ describe('1.6b - the daily ceiling for one claimed ID, across BOTH doors', () =>
     // 18 more (written as the throttle writes them): the next miss at the till is the 21st, and is refused with the stopped sentence.
     await seedMisses(fx, fx.ids.maria, PIN_DAY_MISS_CEILING - 2);
     const stopped = (await tillMiss(fx.ids.maria, MARIA_PIN)) as Error;
-    expect(stopped.message).toMatch(/stopped at this store/);
+    expect(stopped).toBeInstanceOf(TillIdCeilingError);
+    expect(stopped.message).toBe(TILL_ID_STOPPED);
     // ...and the clock is stopped by the same count.
     expect(await err(door(fx, fx.ids.maria, MARIA_PIN))).toBeInstanceOf(ClockIdCeilingError);
   });
@@ -457,6 +481,72 @@ describe('1.6b - the daily ceiling for one claimed ID, across BOTH doors', () =>
     // nothing to clear: nothing written
     const again = await asOrg(fx.orgId, (tx) => reopenEmployeeIdPins(tx, fx.manager, { storeId: fx.storeId, staffCode: `SE-${fx.ids.ana.padStart(3, '0')}` }));
     expect(again.cleared).toBe(false);
+  });
+});
+
+const PAIRING = '00000000-0000-4000-8000-000000000001';
+const till = (fx: Fx, id: string, pin: string) => raiseItemOnTillCeiling(() => signInWithStaffCodeAndPin(null, { orgId: fx.orgId, storeId: fx.storeId, pairingId: PAIRING, staffCode: id, pin })).catch((e: Error) => e);
+const itemsOf = async (fx: Fx) => (await quarantineRows(fx.orgId)).filter((x) => x.client_punch_id.startsWith('pinday-'));
+
+describe('C2 - the till names the stopped ID, and the manager sees it', () => {
+  it('past the daily ceiling the till says the ID is stopped (not the store), and the store bucket has no stop', async () => {
+    // mutant: the till returns the store-wide stopped sentence for the ID's own key
+    const fx = await fixture('till-sentence');
+    await seedMisses(fx, fx.ids.maria, PIN_DAY_MISS_CEILING);
+    const e = await till(fx, fx.ids.maria, MARIA_PIN);
+    expect(e).toBeInstanceOf(TillIdCeilingError);
+    expect(e.message).toBe("Too many wrong PINs for that Employee ID today. A manager can clear it on that person's staff page.");
+    expect(e.message).not.toMatch(/stopped at this store/);
+    const store = await sql<{ stopped_at: Date | null }[]>`select stopped_at from pin_attempt_throttle where store_id = ${fx.storeId} and staff_code is null`;
+    expect(store.every((r) => r.stopped_at === null), 'the store bucket is not stopped').toBe(true);
+    expect(((await till(fx, fx.ids.ana, WRONG_PIN)) as Error).message, 'another person is checked as before').toBe(BAD_ID_OR_PIN);
+  });
+
+  it('the till raises ONE item per ID per day, and a clock refusal the same day raises the SAME item', async () => {
+    // mutant: the till does not raise the item (or keys it on something else than the clock's key)
+    const fx = await fixture('till-item');
+    await seedMisses(fx, fx.ids.maria, PIN_DAY_MISS_CEILING);
+    expect(await itemsOf(fx)).toHaveLength(0);
+    await till(fx, fx.ids.maria, MARIA_PIN);
+    const first = await itemsOf(fx);
+    expect(first).toHaveLength(1);
+    expect(first[0]!.reason_detail).toContain(`Many wrong PINs for ID ${fx.ids.maria} today`);
+    await till(fx, fx.ids.maria, WRONG_PIN);
+    await recordOnlineFacePunch({ terminalId: fx.terminal.id, storeId: fx.storeId, body: { clientPunchId: uid('cp'), occurredAt: at(16), assertedIntent: 'in', facePasscode: MARIA_PIN, employeeId: fx.ids.maria } });
+    const after = await itemsOf(fx);
+    expect(after, 'one item, shared by both doors').toHaveLength(1);
+    expect(after[0]!.client_punch_id).toBe(first[0]!.client_punch_id);
+    expect(after[0]!.attempts, 'seen 3 times').toBe(3);
+  });
+
+  it("the manager's clear opens both doors again after the till raised the item", async () => {
+    const fx = await fixture('till-clear');
+    await seedMisses(fx, fx.ids.maria, PIN_DAY_MISS_CEILING);
+    expect(await till(fx, fx.ids.maria, MARIA_PIN)).toBeInstanceOf(TillIdCeilingError);
+    expect(await err(door(fx, fx.ids.maria, MARIA_PIN))).toBeInstanceOf(ClockIdCeilingError);
+    await asOrg(fx.orgId, (tx) => reopenEmployeeIdPins(tx, fx.manager, { storeId: fx.storeId, staffCode: `SE-${fx.ids.maria.padStart(3, '0')}` }));
+    expect((await door(fx, fx.ids.maria, MARIA_PIN)).personId).toBe(fx.mariaId);
+    expect(await till(fx, fx.ids.maria, WRONG_PIN)).not.toBeInstanceOf(TillIdCeilingError);
+  });
+});
+
+describe("the manager's note about an ID cannot be fed back as a punch", () => {
+  it('Retry refuses it with a plain sentence and Discard only closes it: neither reaches the ingestor', async () => {
+    // mutant: retryQuarantined hands the stored note to ingestEvents like any other quarantined event
+    const fx = await fixture('item-retry');
+    await seedMisses(fx, fx.ids.maria, PIN_DAY_MISS_CEILING);
+    await till(fx, fx.ids.maria, MARIA_PIN);
+    const before = await quarantineRows(fx.orgId);
+    const [item] = await sql<{ id: string }[]>`select id from inbox_quarantine where org_id = ${fx.orgId} and client_punch_id like 'pinday-%'`;
+    const retry = await err(asOrg(fx.orgId, (tx) => retryQuarantined(tx, fx.manager, { quarantineId: item!.id, storeId: fx.storeId })));
+    expect(retry?.message).toBe(PIN_CEILING_NOT_RETRYABLE);
+    expect(await punchesOf(fx.orgId)).toHaveLength(0);
+    expect(await quarantineRows(fx.orgId), 'no new row, no change in attempts').toEqual(before);
+    await asOrg(fx.orgId, (tx) => discardQuarantined(tx, fx.admin, { quarantineId: item!.id, storeId: fx.storeId, reason: 'Cleared on the staff page.' }));
+    expect(await punchesOf(fx.orgId)).toHaveLength(0);
+    const resolved = await sql<{ resolution: string }[]>`select resolution from inbox_quarantine where id = ${item!.id}`;
+    expect(resolved[0]!.resolution).toBe('discarded');
+    expect(await quarantineRows(fx.orgId)).toHaveLength(before.length);
   });
 });
 

@@ -51,7 +51,7 @@ describe('H2: the relay accepts only sealed secrets', () => {
 
   it('a sealed event opens with the key, its secrets are merged in, and the blob cannot override the plaintext identity', async () => {
     const { privateKeyPkcs8, publicKeySpki } = await generateSealKeyPair();
-    const faceCipher = await sealSecrets(publicKeySpki, { clientPunchId: base.clientPunchId, deviceId: base.deviceId, occurredAt: base.occurredAt }, { facePasscode: '123456', deviceId: 'EVIL', assertedIntent: 'out', challengeKind: 'blink' });
+    const faceCipher = await sealSecrets(publicKeySpki, { clientPunchId: base.clientPunchId, deviceId: base.deviceId, occurredAt: base.occurredAt }, { facePasscode: '123456', employeeId: '7', sealedClientPunchId: base.clientPunchId, sealedIntent: base.assertedIntent, sealedOccurredAt: base.occurredAt, deviceId: 'EVIL', assertedIntent: 'out', challengeKind: 'blink' });
     const r = await openFaceEvent({ ...base, faceCipher }, 'relay', { privateKey: privateKeyPkcs8 });
     expect(r.kind).toBe('ok');
     if (r.kind !== 'ok') return;

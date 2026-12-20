@@ -164,7 +164,7 @@ const ingest = (fx: Fx, events: unknown[], storage = inMemoryDriver()) => asOrg(
 /** The OFFLINE relay's way in (S4): the tablet sealed the secrets; the document in Firestore holds ciphertext only. */
 let sealKeys: { privateKeyPkcs8: string; publicKeySpki: string } | null = null;
 const sealKey = async () => (sealKeys ??= await generateSealKeyPair());
-const SEALED_KEYS = ['facePasscode', 'overridePasscode', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce', 'challengeStartedAt', 'challengeCompletedAt'];
+const SEALED_KEYS = ['facePasscode', 'overridePasscode', 'employeeId', 'overrideEmployeeId', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce', 'challengeStartedAt', 'challengeCompletedAt'];
 async function seal(e: Record<string, unknown>): Promise<Record<string, unknown>> {
   const secrets: Record<string, unknown> = {};
   const doc: Record<string, unknown> = { ...e };
@@ -173,6 +173,8 @@ async function seal(e: Record<string, unknown>): Promise<Record<string, unknown>
     delete doc[k];
   }
   const k = await sealKey();
+  // Every sealed blob carries the Employee ID and the punch's own id, in/out and time.
+  Object.assign(secrets, { sealedClientPunchId: e.clientPunchId, sealedIntent: e.assertedIntent, sealedOccurredAt: e.occurredAt });
   doc.faceCipher = await sealSecrets(k.publicKeySpki, { clientPunchId: String(e.clientPunchId), deviceId: String(e.deviceId), occurredAt: Number(e.occurredAt) }, secrets);
   return doc;
 }

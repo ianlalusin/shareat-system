@@ -20,6 +20,7 @@ import {
   signInOnPairedTablet,
   AuthenticationError,
 } from '@shareat/auth';
+import { raiseItemOnTillCeiling } from '@shareat/domain';
 import {
   setSessionCookie,
   clearSessionCookie,
@@ -119,7 +120,8 @@ export async function signInWithTabletPinAction(formData: FormData): Promise<voi
   let redirectTo: string;
   try {
     const cookieToken = await readPosTabletToken();
-    const result = await signInOnPairedTablet(null, { cookieToken, staffCode, pin });
+    // T-761 (C2): when the ID's daily ceiling is the reason, the manager's item is raised (once per ID per day) before the sentence is shown.
+    const result = await raiseItemOnTillCeiling(() => signInOnPairedTablet(null, { cookieToken, staffCode, pin }));
     await setSessionCookie(result.token, result.expiresAt);
     if (cookieToken) await Promise.all([setPosTabletCookie(cookieToken), setPosPromoteCookie()]); // keep the cookie fresh; T-526: the promote flag
     redirectTo = await landingForToken(result.token, str(formData, 'next'), { tabletStoreId: result.pairing.storeId }); // T-526 R2: only this action passes the store
