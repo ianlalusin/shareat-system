@@ -90,10 +90,6 @@ export default async function PosLinkSettingsPage({ searchParams }: { searchPara
 
       {!cardShowsFeedback && <FlashBanner flash={sp} />}
 
-      <Suspense fallback={null}>
-        <StoreListBanner outcome={optionsOutcome} />
-      </Suspense>
-
       <PaymentOptionsSection options={payOptions} flash={sp} actorId={actor.personId} />
 
       {rows.length === 0 && (
@@ -115,20 +111,51 @@ export default async function PosLinkSettingsPage({ searchParams }: { searchPara
           actorId={actor.personId}
         />
       ))}
+
+      {/* T-704 S4 c: last on the page, so its late arrival moves nothing a person may be about to tap (at the top it pushed every card down). */}
+      <Suspense fallback={null}>
+        <StoreListBanner outcome={optionsOutcome} />
+      </Suspense>
     </Page>
   );
 }
 
 type PosStoreOutcome = Awaited<ReturnType<typeof posStoreOptionsOutcome>>;
 
-/** T-704 S4: what a part shows while an old-system read is still out. */
-function PartSkeleton({ label }: { label: string }) {
+/**
+ * T-704 S4: what a part shows while an old-system read is still out. T-704 S4 c: each is the height of what replaces it in the common case,
+ * so nothing below it moves. "field" = one labelled control (label line 20 + control, sized by measurement to the rows a Field takes: 80 with its margin), the picker; "section" = a heading and a record line (24 + 8 + 56).
+ */
+function PartSkeleton({ label, shape = 'bar' }: { label: string; shape?: 'bar' | 'field' | 'section' }) {
+  if (shape === 'field') {
+    // The same boxes a Field makes (wrapper, label, control), so the form grid gives it the same rows as the field it stands in for.
+    return (
+      <div role="status" aria-label={label} className="erp-form-field erp-fs-S">
+        <span className="sr-only">{label}…</span>
+        <label aria-hidden="true" className="block motion-safe:animate-pulse">
+          <span className="erp-field-label block h-5 bg-surface-border" />
+          <span className="erp-field-control block h-10 bg-surface-border" />
+        </label>
+      </div>
+    );
+  }
+  const bars =
+    shape === 'section' ? (
+      <>
+        <div className="h-6 w-full bg-surface-border" />
+        <div className="h-14 w-full bg-surface-border" />
+      </>
+    ) : (
+      <>
+        <div className="h-3 w-full bg-surface-border" />
+        <div className="h-5 w-full bg-surface-border" />
+      </>
+    );
   return (
     <div role="status" aria-label={label}>
       <span className="sr-only">{label}…</span>
       <div aria-hidden="true" className="space-y-2 motion-safe:animate-pulse">
-        <div className="h-3 w-full bg-surface-border" />
-        <div className="h-5 w-full bg-surface-border" />
+        {bars}
       </div>
     </div>
   );
@@ -236,7 +263,7 @@ function StoreCard({
             rules={SETTINGS_POS_LINK_RULES}
           >
             <FormGrid>
-            <Suspense fallback={<PartSkeleton label="Loading the old POS stores" />}>
+            <Suspense fallback={<PartSkeleton label="Loading the old POS stores" shape="field" />}>
               <PosStoreFields outcome={optionsOutcome} link={link} />
             </Suspense>
 
@@ -285,7 +312,7 @@ function StoreCard({
             <input type="hidden" name="storeId" value={row.storeId} />
             <input type="hidden" name="storeName" value={row.storeName} />
             <FormGrid>
-            <Suspense fallback={<PartSkeleton label="Loading the old POS stores" />}>
+            <Suspense fallback={<PartSkeleton label="Loading the old POS stores" shape="field" />}>
               <PosStoreFields outcome={optionsOutcome} link={null} />
             </Suspense>
 
@@ -328,7 +355,7 @@ function StoreCard({
         )}
 
       {link && (
-        <Suspense fallback={<PartSkeleton label="Loading the old ERP link" />}>
+        <Suspense fallback={<PartSkeleton label="Loading the old ERP link" shape="section" />}>
           <V1ErpPart actor={actor} row={row} flash={flash} actorId={actorId} />
         </Suspense>
       )}
