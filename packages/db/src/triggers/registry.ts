@@ -1817,4 +1817,11 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     kind: 'history_guard',
     reason: 'A change request moves only pending -> approved | rejected | closed, once; a decided request never changes again (0312, T-681 audit L7). Decides only from OLD/NEW.',
   },
+  // T-752 (0354) - an approved private document is never edited and its status only moves forward: history guard, ENABLE ALWAYS. Raises 23514.
+  ai_knowledge_guard: {
+    table: 'ai_knowledge',
+    mode: 'always',
+    kind: 'history_guard',
+    reason: 'An approved or retired private document (a manual Ask ERP reads) never changes its title, audience or text, who approved it, or goes back a status; a correction is a new row (0354, T-752). Decides only from OLD/NEW.',
+  },
 } as const;

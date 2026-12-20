@@ -12,7 +12,8 @@
  *   5. No tool writes. No tool writes SQL: each calls an existing report function or repo read, and shapes its answer with a narrow projection (shape.ts).
  */
 import { AuthorizationError, authorize, can, isAdministrative, CAPABILITY_SCOPE, type Actor, type Capability } from '@shareat/auth';
-import { accessRepo, aiHubRepo, apRepo, budgetsRepo, lowStockRepo, storesRepo, type Tx } from '@shareat/db';
+import { accessRepo, aiHubRepo, aiKnowledgeRepo, apRepo, budgetsRepo, lowStockRepo, storesRepo, type Tx } from '@shareat/db';
+import type { KnowledgeAudienceName } from '@shareat/db/schema';
 import type { ToolCall, ToolDef } from '@shareat/ai';
 import { RefusalError, refuse } from '../shared/refusal';
 import { getIncomeStatement } from '../reports/income-statement';
@@ -28,6 +29,7 @@ import { getArAgingReport } from '../reports/ar-aging';
 import { listFindings } from '../findings';
 import { lastCompletedPeriod } from '../scheduler';
 import type { TxRunner } from '../ai/shared';
+import { chunkDocument } from './chunk-document';
 import { searchKnowledge } from './knowledge';
 import { budgetPeriodKey, resolvePeriod, type ResolvedPeriod } from './period';
 import { findStore, type Picked, type StoreRef, type Visible } from './scope';
@@ -35,7 +37,8 @@ import { periodOut, shapeApAging, shapeArAging, shapeBalanceSheet, shapeBudgets,
 
 export interface AskSource {
   label: string;
-  href: string;
+  /** The screen the figures came from. Absent for a private document (T-752), which is named by its title and has no screen. */
+  href?: string;
 }
 
 export interface AskKit {
@@ -52,10 +55,19 @@ interface Ctx {
   v: Visible;
   today: string;
   manager: boolean;
+  /** T-752: holds `manage_ai_hub` with an admin role: the people who can open a private document on the screen. */
+  owner: boolean;
 }
 interface Out {
   data: Record<string, unknown>;
   source?: AskSource;
+  /** Several sources at once (the private documents a knowledge search drew on). */
+  sources?: AskSource[];
+}
+
+/** The audiences of the private documents one asker may be read to, from what they hold on THIS question: everyone always, manager and owner only when held. */
+export function knowledgeAudiences(c: { manager: boolean; owner: boolean }): KnowledgeAudienceName[] {
+  return ['everyone', ...(c.manager ? (['manager'] as const) : []), ...(c.owner ? (['owner'] as const) : [])];
 }
 interface Tool {
   def: ToolDef;
@@ -180,10 +192,17 @@ const TOOLS: readonly Tool[] = [
       { query: { type: 'string', description: 'A few key words from the question.' } },
       ['query'],
     ),
-    exec: async (_tx, ctx, args) => {
+    exec: async (tx, ctx, args) => {
       const query = text(args.query, 300);
       if (!query) throw refuse('ask erp: empty knowledge query', 'Give a few words to search for.');
-      return { data: shapeKnowledge(await searchKnowledge(query, { manager: ctx.manager })) };
+      // T-752: the private documents this asker may be read to. The audience list is worked out from THIS question's capabilities, and the repo returns approved rows of those audiences only.
+      // shortcut: reads and chunks the approved documents on every search; cache per org when there are more than a few dozen
+      const docs = await aiKnowledgeRepo.listApprovedKnowledge(tx, ctx.actor.orgId, knowledgeAudiences(ctx));
+      const extra = docs.flatMap((d) => chunkDocument(d));
+      const hits = await searchKnowledge(query, { manager: ctx.manager, owner: ctx.owner }, extra);
+      // a document that contributed is named by its title (the built-in sources have no screen to link to, and neither does a private document)
+      const sources = [...new Set(hits.filter((h) => h.id.startsWith('doc:')).map((h) => h.source))].map((label): AskSource => ({ label }));
+      return { data: shapeKnowledge(hits), sources };
     },
   },
   {
@@ -411,17 +430,26 @@ async function holdsAnywhere(tx: Tx, actor: Actor, v: Visible, cap: Capability):
 }
 
 /**
+ * T-752: does the asker hold `manage_ai_hub` (an organisation-level capability, so no store is asked about) WITH the admin role the hub screen itself requires (`authorizeHub`)? Then they may be
+ * read the "owner" documents: exactly the people who can open them on the screen. Non-logging, and worked out again on every question: never kept in the session.
+ */
+async function holdsOwnerAudience(tx: Tx, actor: Actor): Promise<boolean> {
+  if (!(await can(tx, actor, 'manage_ai_hub', {}))) return false;
+  return isAdministrative((await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId))?.role);
+}
+
+/**
  * Everything one question needs, built in ONE transaction as the asker: the stores they may see, which of the report capabilities they hold, and from those the tools to offer.
  * The returned `run` authorizes again on every call (see the file header, point 3).
  */
 export async function buildKit(run: TxRunner, actor: Actor, today: string): Promise<AskKit> {
-  const { v, held } = await run(async (tx) => {
+  const { v, held, owner } = await run(async (tx) => {
     const visible = await visibleStores(tx, actor);
     const held = new Map<Capability, boolean>();
     for (const cap of HELD_CAPS) held.set(cap, await holdsAnywhere(tx, actor, visible, cap));
-    return { v: visible, held };
+    return { v: visible, held, owner: await holdsOwnerAudience(tx, actor) };
   });
-  const ctx: Ctx = { actor, v, today, manager: held.get(VIEW_REPORTS) === true };
+  const ctx: Ctx = { actor, v, today, manager: held.get(VIEW_REPORTS) === true, owner };
   const offered = TOOLS.filter((t) => t.cap === null || held.get(t.cap) === true);
   const byName = new Map<string, Tool>(TOOLS.map((t) => [t.def.name, t] as const));
   const sources: AskSource[] = [];
@@ -435,7 +463,7 @@ export async function buildKit(run: TxRunner, actor: Actor, today: string): Prom
       if (!tool) return JSON.stringify({ refused: true, message: 'That tool does not exist.' });
       try {
         const out = await run((tx) => tool.exec(tx, ctx, call.args));
-        if (out.source && !sources.some((s) => s.href === out.source?.href)) sources.push(out.source);
+        for (const s of [...(out.source ? [out.source] : []), ...(out.sources ?? [])]) if (!sources.some((x) => x.href === s.href && x.label === s.label)) sources.push(s);
         return JSON.stringify(out.data);
       } catch (e) {
         // a refusal is an answer, in the person's own words; anything else is a fault and goes up (the loop tells the model the lookup failed, never why)

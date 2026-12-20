@@ -150,7 +150,7 @@ const EXEMPT: Record<string, string> = {
   listLobbyEntries:
     'UNWIRED — T-644 S1 lists through `listLobby` (it adds the lines and the pos_seen_at stamp), so this plain list has no screen. Remove this row if one ever calls it.',
   authorizeHub:
-    'INTERNAL — T-640: the first statement of every hub function (`getAiHubView`, `saveProviderKey`, `removeProviderKey`, `activateAiModel`, `deactivateAiModel`, `moveAiModel`, `setAiModelOrder`, `saveAiSettings`, `setAiStoreSwitch` in packages/domain/src/ai/hub.ts, and `testAiModel` in test-model.ts); each of those has an app action or page calling it. Shared across two files, so it must be exported from shared.ts, but it is not in the package barrel.',
+    'INTERNAL — T-640: the first statement of every hub function (`getAiHubView`, `saveProviderKey`, `removeProviderKey`, `activateAiModel`, `deactivateAiModel`, `moveAiModel`, `setAiModelOrder`, `saveAiSettings`, `setAiStoreSwitch` in packages/domain/src/ai/hub.ts, `testAiModel` in test-model.ts, and T-752 adds `listKnowledge`, `saveKnowledgeDraft`, `approveKnowledge`, `retireKnowledge` in knowledge.ts); each of those has an app action or page calling it. Shared across two files, so it must be exported from shared.ts, but it is not in the package barrel.',
   gatherApprovalFacts:
     'INTERNAL — T-475 S1 split approveExpense into facts + verdict; previewInvoiceDrafts (the AP verify preview) and approveExpense call it in the same file.',
   recordRemittanceEvent:
