@@ -91,7 +91,6 @@ describe('source: batch 2 paragraphs moved verbatim into a SignalTip', () => {
     ['documents/[id]/page.tsx', 'It stays in the register marked void, and its print says VOID.'],
     ['settings/social/page.tsx', 'subscribe to the field <code>messages</code>.'],
     ['commissary/discrepancies/page.tsx', 'Correcting this is a reversal plus a new resolution, never an edit.'],
-    ['franchise/LookForms.tsx', 'are kept in their access log.'],
   ];
   it.each(cases)('%s: "%s" is inside a tip', (file, snippet) => {
     expect(insideTip(file, snippet)).toBe(true);
@@ -100,5 +99,9 @@ describe('source: batch 2 paragraphs moved verbatim into a SignalTip', () => {
     expect(readFileSync(resolve(app, 'reports/dual-run/pack/page.tsx'), 'utf8')).toMatch(/<p className="mt-1 text-sm text-muted">\s*Only the newest report/);
     expect(readFileSync(resolve(app, 'partners/setup/SetupForm.tsx'), 'utf8')).toMatch(/<p className="text-sm text-muted">\s*Next: load the master data/);
     expect(readFileSync(resolve(app, 'prices/page.tsx'), 'utf8')).toMatch(/<p className="text-sm text-muted">You do not hold the right to change prices/);
+    // privacy notices and the AI-draft step stay visible, never inside a tip
+    expect(readFileSync(resolve(app, 'franchise/LookForms.tsx'), 'utf8')).toMatch(/<p className="text-sm text-muted">\{name\} will see that you looked/);
+    expect(readFileSync(resolve(app, 'licensees/sales/SalesLookForm.tsx'), 'utf8')).toMatch(/<p className="text-sm text-muted">You see their sales only/);
+    expect(readFileSync(resolve(app, 'inbox/[id]/page.tsx'), 'utf8')).toMatch(/<p className="text-sm text-muted">The AI drafted this reply\. Check the facts/);
   });
 });
