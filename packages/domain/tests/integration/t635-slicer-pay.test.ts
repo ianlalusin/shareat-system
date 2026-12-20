@@ -132,7 +132,7 @@ async function fixture(hint: string, opts: { rates?: boolean } = {}) {
   if (opts.rates !== false) {
     // default 5.00 from 1 Jan; Slice B pays 8.00 from 10 Jan. Set through the domain, as the screen does.
     const set = (itemId: string | null, ratePerKg: string, effectiveFrom: string) =>
-      asOrg(orgId, (tx) => setSlicerPayRate(tx, f.admin, { storeId, itemId, ratePerKg, effectiveFrom }));
+      asOrg(orgId, (tx) => setSlicerPayRate(tx, f.admin, { itemId, ratePerKg, effectiveFrom }));
     expect((await set(null, '5.00', '2026-01-01')).ok).toBe(true);
     expect((await set(sliceB, '8.00', '2026-01-10')).ok).toBe(true);
   }
@@ -249,7 +249,7 @@ describe('T-635 pay run - what slicer pay adds to a payslip', () => {
     expect(pv.slicerProblems[0]).toMatch(/no slicer rate in force for Slice A/);
     expect(pv.slips).toHaveLength(0);
     // a priceable record by the same person in the same run is paid; the unpriceable one does not block it
-    await asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.admin, { storeId: f.storeId, itemId: f.sliceB, ratePerKg: '8.00', effectiveFrom: '2026-01-01' }));
+    await asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.admin, { itemId: f.sliceB, ratePerKg: '8.00', effectiveFrom: '2026-01-01' }));
     await posted(f, '2026-01-13', [{ item: f.sliceB, qty: '5' }]);
     const out = await post(f, '2026-01-01', '2026-01-15');
     const [slip] = await sql<{ slicer_pay: string; slicer_records: number }[]>`select slicer_pay, slicer_records from payslips where run_id = ${out.runId}`;
@@ -508,10 +508,10 @@ describe('T-635 authorization - every new action authorizes first; each capabili
     // set_pay_rate: a manager is refused (and nothing is written); the admin is allowed
     const before = Number((await sql<{ n: string }[]>`select count(*)::text n from slicer_pay_rates where org_id = ${f.orgId}`)[0]!.n);
     await expect(
-      asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.mgr, { storeId: f.storeId, itemId: null, ratePerKg: '7.00', effectiveFrom: '2026-03-01' })),
+      asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.mgr, { itemId: null, ratePerKg: '7.00', effectiveFrom: '2026-03-01' })),
     ).rejects.toThrow();
     expect(Number((await sql<{ n: string }[]>`select count(*)::text n from slicer_pay_rates where org_id = ${f.orgId}`)[0]!.n)).toBe(before);
-    expect((await asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.admin, { storeId: f.storeId, itemId: null, ratePerKg: '7.00', effectiveFrom: '2026-03-01' }))).ok).toBe(true);
+    expect((await asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.admin, { itemId: null, ratePerKg: '7.00', effectiveFrom: '2026-03-01' }))).ok).toBe(true);
 
     // run_payroll: the overview is refused to someone without it, and shows the rows to an admin
     await expect(asOrg(f.orgId, (tx) => slicerPayOverview(tx, f.cy, { storeId: f.storeId, from: '2026-01-01', to: '2026-01-15' }))).rejects.toThrow();
@@ -522,7 +522,7 @@ describe('T-635 authorization - every new action authorizes first; each capabili
   it('6b. the rate rules: more than zero, a sliced product, and a rate is never replaced on the same day', async () => {
     const f = await fixture('a6b');
     const set = (over: Record<string, unknown>) =>
-      asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.admin, { storeId: f.storeId, itemId: null, ratePerKg: '6.00', effectiveFrom: '2026-02-01', ...over } as never));
+      asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.admin, { itemId: null, ratePerKg: '6.00', effectiveFrom: '2026-02-01', ...over } as never));
     const zero = await set({ ratePerKg: '0' });
     expect(zero).toMatchObject({ ok: false });
     const slab = await set({ itemId: f.slab });

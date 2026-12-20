@@ -931,3 +931,69 @@ async function recordManagerElevated(
     });
   }
 }
+
+export interface SetStoreScopeAsActorInput {
+  readonly personId: string;
+  readonly storeId: string;
+  /** true = add the store to the person's scope; false = remove it. */
+  readonly granted: boolean;
+}
+
+/**
+ * T-754 (audit S-02, DEF-1040) — the gated entry point for adding or removing ONE store in a person's scope. Sibling of `assignRoleAsActor`.
+ *
+ * 1. `authorize(manage_users)` and the store belongs to the actor's org.
+ * 2. **Scope rule** — the actor may touch only a store inside their OWN scope (the same `personHasStoreScope` lookup `authorize()` uses for a store-scoped capability). `admin` and
+ *    `super_admin` are org-wide, as everywhere else, and may change any store.
+ * 3. **Rank rule** — the same ladder `assignRoleAsActor` uses (`actorRank` / `ROLE_RANK`): nobody changes the scope of a person whose role outranks theirs.
+ * 4. One audit row per change, in the same mechanism as `role.assigned`.
+ *
+ * The retype-the-name check for a removal is a screen concern and stays in the action.
+ */
+export async function setStoreScopeAsActor(tx: Tx, actor: Actor, input: SetStoreScopeAsActorInput): Promise<{ changed: boolean }> {
+  await authorize(tx, actor, 'manage_users', {});
+
+  const inOrg = await accessRepo.storeBelongsToOrg(tx, input.storeId, actor.orgId);
+  if (!inOrg) {
+    throw refuse(`setStoreScopeAsActor: store ${input.storeId} is not in org ${actor.orgId}`, 'That store does not belong to this organisation.');
+  }
+  const target = await personsRepo.getPersonById(tx, actor.orgId, input.personId);
+  if (!target) {
+    throw refuse(`setStoreScopeAsActor: person ${input.personId} does not exist in org ${actor.orgId}`, goneSentence('person'));
+  }
+
+  const actorRole = await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId);
+  const orgWide = isAdministrative(actorRole?.role) || (await holdsSuperAdminAuthority(tx, actor, actorRole?.role));
+  if (!orgWide && !(await accessRepo.personHasStoreScope(tx, actor.personId, input.storeId))) {
+    throw refuse(
+      `setStoreScopeAsActor: actor ${actor.personId} has no store scope for ${input.storeId}`,
+      'You can only change who is in scope for a store that you are in scope for yourself.',
+    );
+  }
+
+  const targetRole = await accessRepo.activeRoleForPerson(tx, input.personId, actor.orgId);
+  if (targetRole && (await actorRank(tx, actor, actorRole?.role)) < ROLE_RANK[targetRole.role]) {
+    throw refuse(
+      `setStoreScopeAsActor: target holds '${targetRole.role}', which outranks actor '${actorRole?.role ?? 'no role'}'`,
+      `This person is ${ROLE_LABEL[targetRole.role]}, which outranks you, so you can't change which stores they cover.`,
+    );
+  }
+
+  const had = await accessRepo.personHasStoreScope(tx, input.personId, input.storeId);
+  if (input.granted) {
+    // T-336: 'manual' always wins, including over an 'employment' row.
+    await accessRepo.grantStoreScope(tx, { personId: input.personId, storeId: input.storeId, grantedBy: actor.personId, source: 'manual' });
+  } else {
+    await accessRepo.revokeStoreScope(tx, input.personId, input.storeId);
+  }
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: input.granted ? 'store_scope.granted' : 'store_scope.removed',
+    storeId: input.storeId,
+    entityId: input.personId,
+    before: { inScope: had },
+    after: { inScope: input.granted, storeId: input.storeId },
+    source: 'web',
+  });
+  return { changed: had !== input.granted };
+}

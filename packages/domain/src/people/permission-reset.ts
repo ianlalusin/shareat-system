@@ -187,6 +187,8 @@ export async function applyPermissionReset(
     const live = row && row.personId === ent.personId && (ent.kind === 'grant' ? (row as (typeof grants)[number]).revokedAt === null && (row as (typeof grants)[number]).grantSource === 'grant' : (row as (typeof blocks)[number]).liftedAt === null);
     const rowStore = row?.storeId ?? null;
     if (!row || !live || (rowStore !== null && rowStore !== input.storeId)) throw refuse(`applyPermissionReset: item ${ent.id} is gone or changed.`, STALE_BATCH);
+    // T-754: an organisation-wide exception (no store on the row) is changed with the organisation-wide permission, exactly as `setPersonPermission` does; a store-only grant is not enough.
+    if (rowStore === null) await authorize(tx, actor, 'grant_capability', {});
     changes.push({ personId: ent.personId, kind: ent.kind, capability: ent.kind === 'grant' ? (row as (typeof grants)[number]).grantName : (row as (typeof blocks)[number]).capability, atStoreId: rowStore });
   }
   const personIds = [...new Set(items.map((ent) => ent.personId))];
