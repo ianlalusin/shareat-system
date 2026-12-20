@@ -1,5 +1,5 @@
 /**
- * Private documents for Ask ERP. T-752 (migration 0354, ADR-014 s4.4).
+ * Private documents for Ask ERP. T-752 (migration 0355, ADR-014 s4.4).
  *
  * SQL only, every read and write filtered by `org_id` (RLS backstops it). The domain (`packages/domain/src/ai/knowledge.ts`) owns every rule, sentence, capability and audit row. Nothing here authorizes.
  *

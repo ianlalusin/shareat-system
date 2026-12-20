@@ -1,5 +1,5 @@
 /**
- * T-752 (migration 0354) - `ai_knowledge`: private company documents (manuals) that Ask ERP may read, ADR-014 s4.4. The table T-641 deferred.
+ * T-752 (migration 0355) - `ai_knowledge`: private company documents (manuals) that Ask ERP may read, ADR-014 s4.4. The table T-641 deferred.
  *
  * One row is one document. Lifecycle draft -> approved -> retired. The BODY lives here (Postgres), never in git and never in file storage: it is small text and is searched in memory.
  *  - `audience` decides who Ask ERP may read it to: `everyone` (anyone who may use Ask ERP), `manager` (also holds view_financial_reports), `owner` (also holds manage_ai_hub).
@@ -7,7 +7,7 @@
  *  - An APPROVED row's title, audience and body never change (trigger). A correction is a NEW draft whose `replaces_id` names the old row; approving it retires the old row in the same transaction.
  *
  * NOTE: ENABLE + FORCE ROW LEVEL SECURITY, the org-isolation policy, the CHECKs the builder cannot say, the same-org composite FKs, the immutability trigger and the column-level
- * UPDATE grant (no DELETE) are hand-added in migration 0354.
+ * UPDATE grant (no DELETE) are hand-added in migration 0355.
  */
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';

@@ -1,5 +1,5 @@
--- 0354 - T-752: company manuals as a private source for Ask ERP. ADR-014 s4.4 ("the brain = ai_knowledge"); hand-authored per ADR-012 s5.
--- Journal idx 354 (origin/main's head is 0353); "when" = 0353's + 86400000 x 1 (one day per index). Another unmerged branch may take 0354 first: renumber at merge.
+-- 0355 - T-752: company manuals as a private source for Ask ERP. ADR-014 s4.4 ("the brain = ai_knowledge"); hand-authored per ADR-012 s5.
+-- Journal idx 355 (origin/main's head is 0354_t766_s1_tablet_link); "when" = 0354's + 86400000 x 1 (one day per index). Renumbered from 0354 at the merge over main.
 --
 -- WHAT IT ADDS
 --   ai_knowledge   one row per private document the owner pastes in (a manual). title (1..120), audience (everyone | manager | owner), body (1..100,000 characters, text IN POSTGRES: it is never in git

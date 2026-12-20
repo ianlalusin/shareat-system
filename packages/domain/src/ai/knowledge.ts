@@ -1,5 +1,5 @@
 /**
- * The AI hub's Knowledge section: private company documents (manuals) that Ask ERP may read. T-752 (migration 0354, ADR-014 s4.4).
+ * The AI hub's Knowledge section: private company documents (manuals) that Ask ERP may read. T-752 (migration 0355, ADR-014 s4.4).
  *
  * Every function is gated by `authorizeHub` (`manage_ai_hub`, super admin only, plus an admin role) as its FIRST statement, BEFORE any field check.
  * Lifecycle: save a DRAFT, APPROVE it (the person who wrote it may: there is one owner), RETIRE it. An approved document is never edited: Replace makes a new draft that names the old one, and
