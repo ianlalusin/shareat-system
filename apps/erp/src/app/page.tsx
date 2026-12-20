@@ -44,7 +44,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // T-589 B3a: `/` has no route key (everyone lands here), so `reportScope`'s data gate would THROW for a person without the word: only call it for a holder.
   let scope: Exclude<Awaited<ReturnType<typeof reportScope>>, { refusal: unknown }> | null = null;
   if (await holdsAny(actor, ['view_financial_reports'])) {
-    const s = await reportScope('/', 'view_financial_reports', sp.store);
+    const s = await reportScope('/', 'view_financial_reports', sp.store, { followTopBar: true });
     if ('refusal' in s) return s.refusal;
     scope = s;
   }

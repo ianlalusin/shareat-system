@@ -85,6 +85,7 @@ describe('T-736 design checklist guards', () => {
     const ALLOW: Allow = {
       'erp/app/globals.css': { n: 88, why: 'the token file: every colour token is defined here, once' },
       'erp/app/global-error.tsx': { n: 4, why: 'T-736 ruling 1: the crash screen cannot rely on the stylesheet, so it carries inline hex on purpose' },
+      'erp/app/settings/tablets/TabletQr.tsx': { n: 2, why: 'T-766 S1: the tablet link QR module colours: a scanner needs fixed black on white, whatever the theme' },
       'erp/app/attendance/terminals/TokenReveal.tsx': { n: 2, why: 'QR code module colours: a scanner needs fixed black on white, whatever the theme' },
       'erp/app/items/labels/page.tsx': { n: 7, why: 'printed shelf labels: print colours are fixed, not theme tokens' },
       'erp/app/opening-balances/stock-count/sheet/page.tsx': { n: 2, why: 'printed count sheet: print colours are fixed' },

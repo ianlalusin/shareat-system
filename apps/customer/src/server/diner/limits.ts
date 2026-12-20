@@ -10,6 +10,8 @@ import { DINER_WRONG_TRIES_GLOBAL, DINER_WRONG_TRIES_PER_CODE, DINER_WRONG_TRIES
  */
 export interface WrongTryLimiter {
   blocked(ipKey: string, codeKey: string): boolean;
+  /** T-757: the address half of `blocked` alone (40 wrong tries from this address in the window). */
+  addressBlocked(ipKey: string): boolean;
   /** True while the global ceiling of wrong code tries is reached in the current window. */
   paused(): boolean;
   /** Counts one wrong try. `globally` = it was a wrong CODE (not a forged QR). Returns true exactly once per window: on the try that reaches the global ceiling. */
@@ -45,6 +47,7 @@ export function createWrongTryLimiter(o: { now: () => number; maxKeys?: number }
   };
   return {
     blocked: (ipKey, codeKey) => (live(ips, ipKey)?.count ?? 0) >= DINER_WRONG_TRIES_PER_IP || (live(codes, codeKey)?.count ?? 0) >= DINER_WRONG_TRIES_PER_CODE,
+    addressBlocked: (ipKey) => (live(ips, ipKey)?.count ?? 0) >= DINER_WRONG_TRIES_PER_IP,
     paused: () => {
       if (global && o.now() - global.start >= DINER_WRONG_TRIES_WINDOW_MS) global = undefined;
       return (global?.count ?? 0) >= DINER_WRONG_TRIES_GLOBAL;

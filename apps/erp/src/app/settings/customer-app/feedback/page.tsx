@@ -1,7 +1,6 @@
-import { requirePageAccess } from '@/lib/page-access';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { storeListScope } from '@/lib/store-scope';
 import { Page } from '@/components/shell/Page';
-import { Banner, Button, Checkbox, EmptyState, Field, FormGrid, Input, NumTd, Select, Table, Td, Th, EmptyNote } from '@/components/ui';
+import { Banner, Button, Checkbox, EmptyState, Field, FormGrid, Input, NumTd, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { filterOf, heldCustomerAppStores, loadReport, queryOf, type FeedbackQuery } from './lib';
 
 export const metadata = { title: 'Diner feedback — Shareat System' };
@@ -15,8 +14,10 @@ const time = (d: Date) => d.toLocaleString('en-PH', { timeZone: 'Asia/Manila', h
  */
 export default async function DinerFeedbackPage({ searchParams }: { searchParams: Promise<FeedbackQuery> }) {
   const sp = await searchParams;
-  const { actor, refusal } = await requirePageAccess('/settings/customer-app/feedback');
-  if (refusal) return refusal;
+  // T-764: the top bar's choice (one store, or "All stores") decides which stores' feedback shows; the route gate is inside `storeListScope`, and a store the viewer does not hold is its refusal.
+  const scope = await storeListScope('/settings/customer-app/feedback', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor } = scope;
   const stores = await heldCustomerAppStores(actor);
   const description = 'What diners sent from their phones: the stars, the comment and the name they gave.';
   if (stores.length === 0) {
@@ -26,23 +27,12 @@ export default async function DinerFeedbackPage({ searchParams }: { searchParams
       </Page>
     );
   }
-  const viewing = await viewingStoreId(undefined, stores);
-  const f = filterOf(sp, stores, viewing);
+  const f = filterOf({ ...sp, store: scope.all ? 'all' : scope.storeId }, stores, undefined);
   const report = await loadReport(actor, f);
   return (
     <Page density="table" title="Diner feedback" description={description}>
       <form method="get" className="space-y-4 rounded-lg border border-surface-border p-4" aria-label="Filter feedback">
         <FormGrid>
-          <Field size="M" label="Store">
-            <Select name="store" defaultValue={f.store} className="w-full" aria-label="Store">
-              <option value="all">All my stores</option>
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
           <Field size="S" label="From">
             <Input name="from" type="date" defaultValue={f.from} />
           </Field>

@@ -78,7 +78,7 @@ describe('T-228 case 5 — ⭐ the chicken-and-egg, actually broken', () => {
     // ⛔ Every link here was impossible before this task. `setPin` hashes per store, so no PIN
     // exists before a store; `createStore` authorizes `manage_stores`, so no store exists before an
     // admin; and no admin exists before an org. This test is the proof the order is right.
-    const pin = '654321';
+    const pin = '642135';
     const made = await systemTransaction(async (tx) => {
       const org = await createOrganization(tx, { code: uid('BOOT'), name: 'Bootstrap Co' });
       const { personId } = await createFirstAdmin(tx, { orgId: org.orgId, displayName: 'First Admin' });

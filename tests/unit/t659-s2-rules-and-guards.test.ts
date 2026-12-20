@@ -102,7 +102,8 @@ describe('the secrets on a face event never stay anywhere', () => {
 
   it('the ingestor redacts the raw event before ANY quarantine write, in both places', () => {
     // mutant: a quarantine call uses the raw event
-    expect(ingestor).toMatch(/const raw = redactFaceEvent\(rawIn\)/);
+    // (T-761: `let`, because once a sealed blob is opened the redacted copy gains the claimed Employee ID, which is not a secret)
+    expect(ingestor).toMatch(/let raw = redactFaceEvent\(rawIn\)/);
     expect(ingestor).toMatch(/raw: redactFaceEvent\(raw\)/);
     expect(stripLineComments(ingestor)).not.toMatch(/rawEvent: rawIn/);
   });
@@ -124,12 +125,13 @@ describe('the secrets on a face event never stay anywhere', () => {
 
 describe('the passcode door (S4: the store bucket first, then the tablet)', () => {
   const door = read('packages', 'auth', 'src', 'clock-passcode.ts');
-  it('charges the STORE bucket first and the per-TERMINAL bucket inside it', () => {
-    // mutant: the outer store charge is removed -> a stolen tablet token guesses the six-digit space at its own (per-tablet) pace
-    expect(door).toMatch(/runChargedPinLookup\(tx, \{ orgId, bucket: \{ store: input\.storeId \} \}, \(\) =>/);
-    expect(door).toMatch(/bucket: \{ store: input\.storeId, staffCode: clockBucketKey\(input\.terminalId\) \}/);
-    // (the pre-charge peek also names the terminal bucket, so the order is judged on the CHARGE calls, not the first mention)
-    expect(door.indexOf('bucket: { store: input.storeId } }')).toBeLessThan(door.indexOf('bucket: { store: input.storeId, staffCode: clockBucketKey(input.terminalId) } }'));
+  it('the Employee ID + PIN door charges the daily ceiling, then the tablet, then the claimed ID, and NEVER the store-wide bucket', () => {
+    // mutant: the ID door charges the store bucket again (a stolen tablet could then pause the whole store) or drops one of the three
+    // T-761: the three buckets are the layers of ONE `runChargedPinLookups` call (never nested calls, which held three connections per sign-in).
+    const idDoor = door.slice(door.indexOf('async function verifyClockIdAndPin'));
+    expect(idDoor).toMatch(/runChargedPinLookups\(/);
+    const charges = [...idDoor.matchAll(/\{ bucket: \{ store: input\.storeId(, staffCode: [A-Za-z.()]+)? \}/g)].map((m) => m[1] ?? '(store)');
+    expect(charges).toEqual([', staffCode: dayKey', ', staffCode: clockBucketKey(input.terminalId)', ', staffCode: idKey']);
   });
   it('the tablet bucket has a daily cap, auto-lifts after a day, and a success never clears its misses; no deviceId is passed', () => {
     // mutant: keepCounterOnSuccess is dropped -> one legitimate clock-in resets a guesser
@@ -146,7 +148,7 @@ describe('the "who is this" route', () => {
   it('proves the tablet from its own token BEFORE it reads the body, spends one request, and never logs a passcode', () => {
     // mutant: the token check moves after the body is read / a logger call names passcode
     expect(shared.indexOf('verifyTerminalIdToken(bearer)')).toBeGreaterThan(0);
-    expect(shared.indexOf('verifyTerminalIdToken(bearer)')).toBeLessThan(shared.indexOf('request.text()'));
+    expect(shared.indexOf('verifyTerminalIdToken(bearer)')).toBeLessThan(shared.indexOf('readCappedText(request'));
     expect(shared.indexOf('.allow(terminal.deviceId)')).toBeGreaterThan(shared.indexOf('verifyTerminalIdToken(bearer)'));
     expect(stripLineComments(route + shared)).not.toMatch(/logger|console\./);
   });

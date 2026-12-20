@@ -44,7 +44,7 @@ export default async function SalesRollupPage({
 }) {
   const sp = await searchParams;
 
-  const scope = await reportScope('/reports/sales-rollup', 'view_financial_reports', sp.store);
+  const scope = await reportScope('/reports/sales-rollup', 'view_financial_reports', sp.store, { followTopBar: true });
 
   if ('refusal' in scope) return scope.refusal;
   const orgId = scope.actor.orgId;

@@ -119,6 +119,12 @@ describe('deploy.yml Secrets list (DEF-346)', () => {
     expect(extractRead(crlf)).toEqual(extractRead(workflow));
   });
 
+  it('T-760 B: DEPLOY_KNOWN_HOSTS is claimed and read, and the scan is only the fallback when it is absent', () => {
+    expect(extractClaimed(workflow)).toContain('DEPLOY_KNOWN_HOSTS');
+    expect(extractRead(workflow)).toContain('DEPLOY_KNOWN_HOSTS');
+    expect(workflow).toMatch(/environment: production/);
+  });
+
   it('the stale "do not exist yet" bootstrap premise is removed, not refreshed', () => {
     expect(workflow).not.toMatch(/do not exist yet/i);
     expect(workflow).not.toMatch(/until they exist this workflow fails/i);

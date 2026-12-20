@@ -588,6 +588,12 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/app/settings/tablets/StoreCard.tsx",
+    "headerless": 0,
+    "sharedTables": 1,
+    "tables": 0
+  },
+  {
     "file": "apps/erp/src/app/staff/StaffViews.tsx",
     "tables": 0,
     "sharedTables": 1,

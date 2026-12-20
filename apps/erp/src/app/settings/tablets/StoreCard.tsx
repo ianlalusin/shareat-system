@@ -4,19 +4,18 @@ import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { TABLET_SETUP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { Badge, ConfirmDestructive, DialogActions, Field, FormModal, Input, Select, SwitchField, EmptyNote } from '@/components/ui';
-import { ActionIcon } from '@/components/ui/action-icons';
-import { setTillPrinterAction } from '../../admin/pos-tablets/actions';
+import { Badge, ConfirmDestructive, DialogActions, Field, FormModal, Input, Select, Switch, SwitchField, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { TillsSection } from '../../admin/pos-tablets/TillsSection';
 import { PendingSalesFence } from '../pos-tablet/PendingSalesFence';
 import { unpairPosTabletAction } from '../pos-tablet/actions';
-import { renameTabletAction, setCashierLimitAction } from './actions';
+import { editTabletAction, setCashierLimitAction, setTabletClockAction, setTabletPosAction } from './actions';
+import { AddTablet, CLOCK_NEEDS_ADMIN } from './AddTablet';
 import { StaffList } from './StaffList';
 import type { StoreTabletsView, TabletRowView } from './lib';
 
 /**
- * T-667 S5 - one store's card on the Tablets page: its tablets, who can sign in on them, how to add one. Plain words only (spec section 5): never
- * "terminal", "till", "pair" or "approval login" on screen. Every button is at least 44 px tall (min-h-11); a state is a word and an icon, never colour alone.
+ * T-667 S5 / T-766 S1 - one store's card on the Tablets page: its tablets (a table), who can sign in on them, and Add tablet (the QR panel). Plain words only: never "terminal", "till",
+ * "pair" or "approval login" on screen. Every button is at least 44 px tall (min-h-11); a state is a word and an icon, never colour alone.
  */
 const PAGE = '/settings/tablets';
 const BTN = 'min-h-11';
@@ -28,65 +27,89 @@ function StatePill({ tone, label }: { tone: 'success' | 'warning'; label: string
   return <Badge tone={tone} label={label} className="whitespace-nowrap shrink-0" />;
 }
 
-function TabletRow({ t, storeId }: { t: TabletRowView; storeId: string }) {
+/**
+ * T-766 S1: one store's tablets as a TABLE (stacked rows on a phone, by the shared Table): No. - Name - POS switch - Clock switch - Last used - Edit - Remove (T-766 S2 added Clock: administrators only; a manager sees it disabled, with the reason). One Edit per tablet: the name and the printer
+ * paper save together, all or nothing. The POS switch is a submit button in its own form (the hidden field carries the value it should BECOME); off = cashier sign-in on that tablet is
+ * refused and its cashier is signed out.
+ */
+function TabletsTable({ tablets, storeName, canClock }: { tablets: TabletRowView[]; storeName: string; canClock: boolean }) {
   return (
-    <li data-tablet className="space-y-0.5 border-b border-surface-border py-2 last:border-b-0">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <h4 className="text-sm font-semibold text-ink">{t.label}</h4>
-        <Badge tone="info" label="Cashier" />
-        {t.state === 'ready' ? <StatePill tone="success" label="In use" /> : <StatePill tone="warning" label="Not used for 30 days" />}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-        <FormModal trigger={<><ActionIcon name="edit" size={16} />Rename</>} triggerIcon={null} title={`Rename ${t.label}`} size="md" triggerVariant="secondary" triggerClassName={BTN}>
-          <CheckedForm rules={TABLET_SETUP_RULES} action={renameTabletAction} className="space-y-4 text-sm">
-            <input type="hidden" name="pairingId" value={t.id} />
-            <Field label="Name for this tablet" width="name" rule={TABLET_SETUP_RULES.label}>
-              <Input {...nativeAttrs(TABLET_SETUP_RULES.label)} defaultValue={t.label} autoComplete="off" />
-            </Field>
-            <DialogActions>
-              <SubmitButton variant="primary">
-                Save
-              </SubmitButton>
-            </DialogActions>
-          </CheckedForm>
-        </FormModal>
-        {t.register ? (
-          <FormModal trigger="Printer paper" title={`Printer paper for ${t.label}`} size="md" triggerVariant="secondary" triggerClassName={BTN}>
-            <form action={setTillPrinterAction} className="space-y-4 text-sm">
-              <input type="hidden" name="returnTo" value={PAGE} />
-              <input type="hidden" name="storeId" value={storeId} />
-              <input type="hidden" name="terminalId" value={t.register.terminalId} />
-              <PaperFields copies={t.register.copies} autoPrint={t.register.autoPrint} />
-              <DialogActions>
-                <SubmitButton variant="primary">
-                  Save
-                </SubmitButton>
-              </DialogActions>
-            </form>
-          </FormModal>
-        ) : null}
-        <form action={unpairPosTabletAction} className="contents">
-          <PendingSalesFence>
-            <input type="hidden" name="pairingId" value={t.id} />
-            <ConfirmDestructive
-              tier="retype"
-              label="Remove tablet"
-              showLabel
-              consequence="Removes this tablet. Staff are signed out at once. Nothing is deleted."
-              expectedName={t.label}
-            />
-          </PendingSalesFence>
-        </form>
-        </div>
-      </div>
-      <p data-signed-in className="text-xs text-ink">
-        <span className="font-semibold">Signed in now:</span> {t.signedIn ? `${t.signedIn.name} since ${when(t.signedIn.since)}` : 'Nobody'}
-      </p>
-      <p className="text-xs text-muted">
-        {t.register ? `Cash register ${t.register.terminalNo} · ${t.register.copies} ${t.register.copies === 1 ? 'copy' : 'copies'} · ${t.register.autoPrint ? 'prints at payment' : 'prints on tap'}` : 'No cash register yet'}
-        {' · '}Last used {t.lastUsedAt ? when(t.lastUsedAt) : 'never'}
-        {t.state === 'unused' ? <span className="text-warning-ink"> · Staff cannot sign in on it. Set it up again on the tablet.</span> : null}
-      </p>
-    </li>
+    <Table label={`Tablets at ${storeName}`} card={{ title: 'Name', subtitle: 'No.' }}>
+      <thead>
+        <tr>
+          <Th>No.</Th>
+          <Th>Name</Th>
+          <Th>POS</Th>
+          <Th>Clock</Th>
+          <Th>Last used</Th>
+          <Th>
+            <span className="sr-only">Actions</span>
+          </Th>
+        </tr>
+      </thead>
+      <tbody>
+        {tablets.map((t) => (
+          <tr key={t.id} data-tablet>
+            <Td className="tabular-nums">
+              <span className="max-md:before:content-['No._']">{t.tabletNo}</span>
+            </Td>
+            <Td>
+              <div className="flex flex-wrap items-center gap-x-2">
+                <span className="font-semibold text-ink">{t.label}</span>
+                {t.state === 'unused' ? <StatePill tone="warning" label="Not used for 30 days" /> : null}
+              </div>
+              <p data-signed-in className="text-sm text-muted">
+                Signed in: {t.signedIn ? `${t.signedIn.name} since ${when(t.signedIn.since)}` : 'nobody'}
+                {t.register ? ` · Cash register ${t.register.terminalNo}` : ''}
+              </p>
+              {t.state === 'unused' ? <p className="text-sm text-warning-ink">Staff cannot sign in on it. Link it again.</p> : null}
+            </Td>
+            <Td>
+              <form action={setTabletPosAction}>
+                <input type="hidden" name="pairingId" value={t.id} />
+                <input type="hidden" name="enabled" value={t.posEnabled ? 'off' : 'on'} />
+                <Switch on={t.posEnabled} label={`POS on ${t.label}`} />
+              </form>
+            </Td>
+            <Td>
+              <form action={setTabletClockAction}>
+                <input type="hidden" name="pairingId" value={t.id} />
+                <input type="hidden" name="enabled" value={t.clockOn ? 'off' : 'on'} />
+                <Switch on={t.clockOn} label={`Clock on ${t.label}`} blockedBecause={canClock ? null : CLOCK_NEEDS_ADMIN} />
+              </form>
+            </Td>
+            <Td>{when(t.lastUsedAt)}</Td>
+            <Td>
+              <div className="flex flex-wrap items-center gap-2">
+                <FormModal trigger="Edit" title={`Edit ${t.label}`} size="md" triggerVariant="secondary" triggerClassName={BTN}>
+                  <CheckedForm rules={TABLET_SETUP_RULES} action={editTabletAction} className="space-y-4 text-sm">
+                    <input type="hidden" name="pairingId" value={t.id} />
+                    <Field label="Name for this tablet" width="name" rule={TABLET_SETUP_RULES.label}>
+                      <Input {...nativeAttrs(TABLET_SETUP_RULES.label)} defaultValue={t.label} autoComplete="off" />
+                    </Field>
+                    {t.register ? (
+                      <>
+                        <input type="hidden" name="paperSent" value="1" />
+                        <PaperFields copies={t.register.copies} autoPrint={t.register.autoPrint} />
+                      </>
+                    ) : null}
+                    <DialogActions>
+                      <SubmitButton variant="primary">Save</SubmitButton>
+                    </DialogActions>
+                  </CheckedForm>
+                </FormModal>
+                <form action={unpairPosTabletAction} className="contents">
+                  <PendingSalesFence>
+                    <input type="hidden" name="pairingId" value={t.id} />
+                    <ConfirmDestructive tier="retype" label="Remove" showLabel consequence="Removes this tablet. Staff are signed out at once. Nothing is deleted." expectedName={t.label} />
+                  </PendingSalesFence>
+                </form>
+              </div>
+            </Td>
+          </tr>
+        ))}
+      </tbody>
+    </Table>
   );
 }
 
@@ -105,7 +128,6 @@ function PaperFields({ copies, autoPrint }: { copies: number; autoPrint: boolean
         </Select>
       </label>
       <span className="inline-flex items-center">
-        <input type="hidden" name="autoPrintReceiptSent" value="1" />
         <SwitchField name="autoPrintReceipt" defaultOn={autoPrint} label="Print automatically at payment" />
       </span>
     </>
@@ -113,7 +135,7 @@ function PaperFields({ copies, autoPrint }: { copies: number; autoPrint: boolean
 }
 
 export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTabletsView; canClearLock: boolean; viewerId: string }) {
-  const { store, tablets, earlier, staff, tills, clock, cashierLimit, canSetLimit } = view;
+  const { store, tablets, earlier, staff, tills, clock, cashierLimit, canSetLimit, canClock } = view;
   const needPin = staff ? staff.filter((s) => s.status === 'no_pin').length : 0;
   return (
     <section data-store-card className="space-y-4 rounded-lg border border-surface-border p-4">
@@ -126,7 +148,7 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
       </header>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <h3 className="text-sm font-medium">Tablets</h3>
           <div data-cashier-limit className="text-sm">
             {canSetLimit ? (
@@ -149,21 +171,14 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
             ) : (
               <p>Cashier tablets signed in at once: {cashierLimit}</p>
             )}
-            <p className="text-xs text-muted">When one more signs in, the tablet that signed in first is signed out.</p>
+            <p className="text-sm text-muted">When one more signs in, the tablet that signed in first is signed out.</p>
           </div>
-          {tablets.length === 0 ? (
-            <EmptyNote>No tablet is set up for {store.name} yet. Follow the three steps below.</EmptyNote>
-          ) : (
-            <ul>
-              {tablets.map((t) => (
-                <TabletRow key={t.id} t={t} storeId={store.id} />
-              ))}
-            </ul>
-          )}
+          {tablets.length === 0 ? <EmptyNote>No tablet is linked to {store.name} yet. Press Add tablet.</EmptyNote> : <TabletsTable tablets={tablets} storeName={store.name} canClock={canClock} />}
+          <AddTablet storeId={store.id} storeName={store.name} canClock={canClock} />
           {clock && clock.length > 0 ? (
             <div data-clock className="flex flex-wrap items-center gap-x-4 text-sm">
-              <h4 className="font-medium">Clock-in tablets</h4>
-              <span className="text-xs text-muted">
+              <h4 className="font-medium">Clock-in tablets not linked here</h4>
+              <span className="text-sm text-muted">
                 {clock.map((c) => `${c.label} · ${c.activatedAt ? `last seen ${when(c.lastSeenAt)}` : 'Clock-in not finished'}`).join('; ')}
               </span>
               <Link href="/attendance/terminals" className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">
@@ -173,7 +188,7 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
           ) : null}
         </div>
 
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <h3 className="text-sm font-medium">Who can sign in here</h3>
           {staff === null ? (
             <p className="text-sm text-muted">You can see this store&apos;s tablets but not its staff.</p>
@@ -185,24 +200,12 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
         </div>
       </div>
 
-      <details data-add-tablet open={tablets.length === 0} className="text-sm">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium">Set up another tablet</summary>
-        <div className="space-y-1 pb-2">
-          <ol className="list-decimal space-y-0.5 pl-4">
-            <li>On the tablet, install the SharEat POS app and open it.</li>
-            <li>Tap Set up this tablet and sign in with your email.</li>
-            <li>Choose {store.name}, give the tablet a name and keep "Another tablet". Tap Done.</li>
-          </ol>
-          <p className="text-xs text-muted">This is done on the tablet itself. It cannot be done from here.</p>
-        </div>
-      </details>
-
       <details data-advanced className="text-sm">
         <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium">Advanced: cash registers and earlier tablets</summary>
         <div className="mt-2 space-y-4">
           <TillsSection store={store} tills={tills} returnTo={PAGE} />
           {earlier.length > 0 ? (
-            <div className="space-y-1 text-xs text-muted">
+            <div className="space-y-1 text-sm text-muted">
               <h4 className="text-sm font-medium text-ink">Earlier tablets ({earlier.length})</h4>
               <ul className="space-y-1">
                 {earlier.map((r) => (

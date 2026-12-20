@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import type { PosEvent } from '@/lib/pos-device';
 import { Banner } from '@/components/ui';
-import { enqueue, reserveTerminalSeq } from '@/lib/pos-device';
+import { reserveTerminalSeq } from '@/lib/pos-device';
 import { lastPrintFailure, printFailedNotice, printLines, type PrintResult } from '@/lib/pos-print/adapter';
 import { useDeviceLayout } from '@/lib/pos-print/device-layout';
 import { formatReceipt } from '@/lib/pos-print/receipt-text';
@@ -38,6 +38,7 @@ import { projectOrders, type GhostLine, type ServerStand, type SessionBody } fro
 import { droppedEvents, SETTLE_MAX_MS, stillSettling, type Settling } from './settle';
 import { depositForSession, type ReservationRow } from '../_reservations/logic';
 import { correctHeadsAction, unlockHeadsAction } from '../refills/actions';
+import { queueOf } from '../_shell/offline-flag';
 
 /** How many table reads run at once when the list changes. */
 const FETCH_AT_ONCE = 4;
@@ -222,7 +223,7 @@ export function Orders() {
   const access = ordersAccess({ paired: pos.paired });
   const personId = actingPersonId(pos.offlineActorPersonId ? { personId: pos.offlineActorPersonId } : null, pos.personId);
   const submit = async (event: ReturnType<typeof seatEvent>): Promise<string | null> => {
-    const result = await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, event);
+    const result = await submitPosEvent({ enqueue: queueOf(pos), requestDrain: pos.requestDrain }, event);
     setProblem(result.ok ? null : result.message);
     if (result.ok) void printOutage(result.event);
     return result.ok ? null : result.message;
@@ -303,8 +304,8 @@ export function Orders() {
             layout={deviceLayout}
             copies={printSettingsOf(payment.store, deviceLayout).copies}
             autoPrint={payment.store.autoPrintReceipt === true}
-            deps={{ reserveTerminalSeq, newId: newDeviceId, enqueue, requestDrain: pos.requestDrain, print: printLines, lastPrintFailure }}
-            sendEvent={async (event) => (await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, event).then((r) => (r.ok ? null : r.message)))}
+            deps={{ reserveTerminalSeq, newId: newDeviceId, enqueue: queueOf(pos), requestDrain: pos.requestDrain, print: printLines, lastPrintFailure }}
+            sendEvent={async (event) => (await submitPosEvent({ enqueue: queueOf(pos), requestDrain: pos.requestDrain }, event).then((r) => (r.ok ? null : r.message)))}
             newId={newDeviceId}
             onBack={() => setPaying(null)}
             onPaid={(done) => {

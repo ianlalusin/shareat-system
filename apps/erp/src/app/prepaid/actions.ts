@@ -7,6 +7,7 @@
  * enforced here** — every service calls `authorize()` itself. A gate in a server action protects
  * one caller; a gate in the domain protects every caller there will ever be.
  */
+import { storeIdFromForm } from '@/lib/store-id';
 import {
   amortisePrepaidItem,
   confirmPrepaidTerm,
@@ -34,7 +35,7 @@ export async function createPrepaidItemAction(formData: FormData): Promise<void>
   const actor = await requireActor();
   let id = '';
   try {
-    const storeId = str(formData, 'storeId');
+    const storeId = storeIdFromForm(str(formData, 'storeId'));
     // T-351 / DEF-481 — the raw string, unparsed: `createPrepaidItem` parses it AFTER
     // `authorize()`, in the domain (`whole-number-input.ts`'s `parseWholeNumberInput`).
     const created = await withOrgPrincipal(actor.orgId, (tx) =>

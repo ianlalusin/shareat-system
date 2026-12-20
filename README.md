@@ -95,7 +95,7 @@ This blueprint documents the inspected code. [PROJECT_BIBLE.md](./PROJECT_BIBLE.
 - [scripts](./scripts/README.md) — operator and scheduler entry points with guarded database, backup, import and reporting effects.
 - [docs](./docs/README.md) — authority/navigation plus the code-bearing operational provisioning subtree.
 - [firebase](./firebase/README.md) — isolated Firestore/Auth emulator harness and security-rule contract.
-- [spike](./spike/README.md) — disposable offline experiments, excluded from shipped application imports.
+- spike — removed in T-763 (last present at commit 9e7c17cc6); see docs/tasks/180-firestore-two-lane-spike.md.
 
 Only code-bearing directories and their ancestors receive EGM contracts. Hidden/ignored/generated trees and test-only directories are excluded; documentation-only directories remain linked through their existing indexes. The website directory currently has no source contract.
 

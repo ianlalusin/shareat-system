@@ -327,7 +327,7 @@ describe('T-387 S5 - presets', () => {
 
   it('the page still gates on view_financial_reports', async () => {
     await render();
-    expect(reportScopeMock).toHaveBeenCalledWith('/', 'view_financial_reports', undefined);
+    expect(reportScopeMock).toHaveBeenCalledWith('/', 'view_financial_reports', undefined, { followTopBar: true });
   });
 });
 

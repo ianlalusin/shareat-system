@@ -17,8 +17,8 @@ interface SearchParams {
 /**
  * `/settings/tablets`. T-667 S5 (Ian, 30 Nov 2026: "1 page for everything about the tablet device"). Replaces `/settings/pos-tablet` and its approval logins.
  *
- * One card per store the viewer may set tablets up at (`pair_pos_tablet`, store-scoped): its tablets, who can sign in on them (Employee ID big, PIN
- * status, Issue PIN), and how to add a tablet - which is always done ON the tablet, never from here. Cash registers and earlier tablets sit under Advanced.
+ * One card per store the viewer may set tablets up at (`pair_pos_tablet`, store-scoped): its tablets (a table: No., Name, POS switch, Last used, Edit, Remove), who can sign in on them (Employee ID big, PIN
+ * status, Issue PIN), and Add tablet (T-766 S1: a QR shown here, scanned by the tablet, approved here). Cash registers and earlier tablets sit under Advanced.
  * Every read is gated at its own store (see `lib.ts`); every write checks again at the store it resolves.
  */
 export default async function TabletsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -33,7 +33,7 @@ export default async function TabletsPage({ searchParams }: { searchParams: Prom
     <Page
       density="table"
       title="Tablets"
-      description="The tablets that run the POS in each store, and who can sign in on them. Staff sign in with their Employee ID and PIN. A tablet is set up on the tablet itself."
+      description="The tablets in each store, and who can sign in on them. Staff sign in with their Employee ID and PIN. To link a tablet, press Add tablet here and scan the code with the tablet."
     >
       <FlashBanner full flash={sp} />
       {view.stores.length === 0 ? (

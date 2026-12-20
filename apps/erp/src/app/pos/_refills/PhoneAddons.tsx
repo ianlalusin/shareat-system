@@ -14,10 +14,10 @@ import { MenuPicker } from '../_orders/MenuPicker';
 import type { MenuLike } from '../_orders/menu-filter';
 import type { CartLine } from '../_orders/payloads';
 import { addAddonsAction, addonMenuAction } from '../refills/actions';
-import { enqueue } from '@/lib/pos-device';
 import { usePos } from '../_shell/pos-context';
 import { actingPersonId, addLinesEvent, submitPosEvent } from '../_orders/payloads';
 import { addonLines, addonMenu } from './addons';
+import { queueOf } from '../_shell/offline-flag';
 
 // Plain literals: the touch-target census reads them.
 const SEND = 'min-h-16 w-full inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
@@ -67,7 +67,7 @@ export function PhoneAddons({ storeId, sessionId, label, onClose, onSent }: { st
       if (paired && pos) {
         let k = 0;
         const personId = actingPersonId(pos.offlineActorPersonId ? { personId: pos.offlineActorPersonId } : null, pos.personId);
-        const stored = await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, addLinesEvent({ personId, menu, now: new Date(), sessionId, heads: 1, cart, newId: () => lines[k++]!.lineId }));
+        const stored = await submitPosEvent({ enqueue: queueOf(pos), requestDrain: pos.requestDrain }, addLinesEvent({ personId, menu, now: new Date(), sessionId, heads: 1, cart, newId: () => lines[k++]!.lineId }));
         if (!stored.ok) return setProblem(stored.message);
       } else {
         const r = await addAddonsAction({ storeId, sessionId, lines });

@@ -15,7 +15,7 @@ import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { checkAll, nativeAttrs, POS_LOBBY_WALKIN_RULES } from '@shareat/domain/field-rules';
 import { Badge, Banner, Dialog } from '@/components/ui';
 import { ActionIcon } from '@/components/ui/action-icons';
-import { enqueue, type PosEvent } from '@/lib/pos-device';
+import { type PosEvent } from '@/lib/pos-device';
 import { newDeviceId } from '../_orders/ids';
 import type { MenuLike } from '../_orders/menu-filter';
 import { OrderDialog, type OrderSend, type SeatPrefill } from '../_orders/OrderDialogs';
@@ -28,6 +28,7 @@ import { ClaimsStrip } from './ClaimsStrip';
 import { byHandLines, filterByCode, keypadPress, LOBBY_NEEDS_INTERNET, LOBBY_NOT_PAIRED, lobbyRowSummary, type LobbyEntryView, type LobbyResult } from './logic';
 import { addPending, clearPending, keepOnly, readPending, type PendingSeat } from './pending';
 import { mapLobbyLines, retryLobbyLink, SEAT_LINK_NOT_SAVED, seatButton, seatLobbyParty, type SeatDeps } from './seat';
+import { queueOf } from '../_shell/offline-flag';
 
 // Plain literals: the touch-target census reads them.
 const PRIMARY = 'min-h-16 inline-flex w-full items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
@@ -174,7 +175,7 @@ export function Lobby() {
   };
   const seatDeps: SeatDeps = {
     submit: async (event) => {
-      const r = await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, event);
+      const r = await submitPosEvent({ enqueue: queueOf(pos), requestDrain: pos.requestDrain }, event);
       return r.ok ? { ok: true } : { ok: false, message: r.message };
     },
     link: (b) => seatLobbyEntryAction(b),

@@ -10,8 +10,11 @@ export const POS_PIN_PAUSED = 'Too many wrong PINs for this Employee ID. Wait 5 
 export const POS_OFFLINE_SIGN_IN_EXPIRED = 'Offline sign-in has expired. Connect to the internet and sign in.';
 export const POS_STORE_ACCESS_LOST = "You no longer have access to this store's POS.";
 /** T-563 R4: sales made under another store's pairing that the server will not take under this one. They stay on the tablet. */
-export const posHeldSalesMessage = (n: number): string =>
-  `${n} ${n === 1 ? 'sale from another store is' : 'sales from another store are'} waiting on this tablet. Pair it back to that store to send them, or ask a manager.`;
+export const posHeldSalesMessage = (n: number, serverMessage?: string | null): string =>
+  serverMessage && serverMessage.trim() !== ''
+    ? // T-755 S2: the server says WHY (another tablet still set up, a tablet replaced before this one, another store); its sentence is shown as sent
+      `${n} ${n === 1 ? 'sale is' : 'sales are'} waiting on this tablet. ${serverMessage.trim()}`
+    : `${n} ${n === 1 ? 'sale from another store is' : 'sales from another store are'} waiting on this tablet. Pair it back to that store to send them, or ask a manager.`;
 /**
  * C-20: a plain sentence for a 4xx the shell did not expect, never "HTTP 409". 409 and 404 have their own; any other uses the server's own `{ error }` when it sent one.
  */

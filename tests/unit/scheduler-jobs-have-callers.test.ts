@@ -153,6 +153,7 @@ const KNOWN_JOB_NAMES = [
   'runDailyReview', // T-717 S1: the 06:45 Manila daily review (scripts/daily-review.ts)
   'runInterEntityReconcile', // T-398 S5e: the 06:30 Manila inter-entity reconciliation (scripts/inter-entity-reconcile.ts)
   'runLobbyNightlyJob', // T-455 S9a: the 05:30 Manila customer-lobby purge (scripts/lobby-nightly.ts)
+  'runTabletNightlyJob', // T-766 S2: the 05:45 Manila tablet clean-up (scripts/tablet-nightly.ts)
   'runMonthEnd',
   'runOrderWastageBackstopSweep',
   'runOrphanFileSweep',

@@ -34,6 +34,8 @@ export interface PosEvent {
   personId: string;
   occurredAtDevice: string;
   payload: Record<string, unknown>;
+  /** T-755 S2: true when the event was made while the acting person came from the offline switch. Stored on the row when queued, never recomputed at send time; an online event carries no field. */
+  offlineActor?: true;
 }
 
 /** A new event before the outbox gives it a `seq`. */
@@ -93,6 +95,8 @@ export interface DrainReport {
   stateVersion: number | null;
   /** T-563: pairings whose events the server refused to take under the current store (they stay in the outbox). */
   heldOrigins: string[];
+  /** T-755 S2: the server's own sentence for a refused pairing (the 409's `error`), so the screen can say why those sales are held. */
+  heldMessage?: string;
 }
 
 /** The server's code when a batch was made under another store than the tablet is paired to now (T-563). */

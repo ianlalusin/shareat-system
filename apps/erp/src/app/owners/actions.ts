@@ -5,6 +5,7 @@
  *
  * ⛔ The gates live in the services, not here. A gate in a server action protects one caller.
  */
+import { storeIdFromForm } from '@/lib/store-id';
 import {
   assertFieldRules,
   closeDrawingMonth,
@@ -33,7 +34,7 @@ export async function createOwnerAction(formData: FormData): Promise<void> {
   const actor = await requireActor();
   let id = '';
   try {
-    const storeId = str(formData, 'storeId');
+    const storeId = storeIdFromForm(str(formData, 'storeId'));
     const personId = str(formData, 'personId');
     const limit = str(formData, 'drawingLimit');
     const period = str(formData, 'drawingLimitPeriod');

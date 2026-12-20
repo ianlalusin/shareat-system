@@ -1,8 +1,7 @@
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import Link from 'next/link';
 import { add, compare, money, ZERO } from '@shareat/core/money';
-import { requirePageAccess } from '../../lib/page-access';
-import { listStoreIds } from '@/lib/store-scope';
+import { storeListScope } from '@/lib/store-scope';
 import type { PickerOption } from '../../components/two-way-picker';
 import { voidMoneyTransferAction } from './actions';
 import { RecordTransferForm } from './RecordTransferForm';
@@ -25,6 +24,7 @@ export const metadata = { title: 'Money transfers — Shareat System' };
 export const dynamic = 'force-dynamic';
 
 interface SearchParams {
+  store?: string;
   error?: string;
   ok?: string;
   warning?: string;
@@ -39,11 +39,11 @@ export default async function MoneyTransfersPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/money-transfers');
-  // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
-  if (refusal) return refusal;
-
-  const storeIds = await listStoreIds(actor, '/money-transfers');
+  // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads." T-764: the top bar's choice (one store, or "All stores") decides which stores'
+  // balances and transfers show; the gate and the viewer's stores are inside `storeListScope`.
+  const scope = await storeListScope('/money-transfers', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeIds, all: allStores } = scope;
   // T-645 / T-737: search the transfers list by the two accounts and the reference, in the database, a page at a time.
   const { q, page } = readListParams(sp);
   const [stores, accounts, transfers] = await Promise.all([
@@ -304,6 +304,7 @@ export default async function MoneyTransfersPage({
           <div className="space-y-4">
             <SettleBetweenStoresForm
               pairs={settleOptions}
+              mustChoose={allStores}
               settlementId={settlementId}
               today={today}
             />
