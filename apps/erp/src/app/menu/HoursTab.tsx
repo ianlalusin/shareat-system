@@ -26,7 +26,7 @@ function Hidden({ storeId }: { storeId: string }) {
 
 function EditHours({ storeId, d }: { storeId: string; d: HourRow }) {
   return (
-    <FormModal trigger="Edit" triggerIcon={null} triggerVariant="secondary" triggerLabel={`Edit ${d.name} hours`} title={`Edit ${d.name}`} size="md">
+    <FormModal trigger="Edit" triggerVariant="secondary" triggerLabel={`Edit ${d.name} hours`} title={`Edit ${d.name}`} size="md">
       <form action={updateDaypartAction} className="space-y-4">
         <Hidden storeId={storeId} />
         <input type="hidden" name="daypartId" value={d.id} />

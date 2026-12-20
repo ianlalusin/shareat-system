@@ -11,7 +11,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { keepTyping, typedFor } from '../src/lib/keep-typing';
-import { LEAVE_DECISION } from '../src/app/attendance/leave/typed-forms';
+import { LEAVE_DECISION, LEAVE_VOID } from '../src/app/attendance/leave/typed-forms';
 import { DUAL_RUN_DISPOSITION, dispositionRecord } from '../src/app/reports/dual-run/typed-forms';
 import { RETURN_RECORD } from '../src/app/trade/returns/typed-forms';
 
@@ -151,6 +151,45 @@ describe('T-767 S2b: the leave window keeps Approve first and Reject last, and t
     const { without } = windowOf(src, 'Decide');
     const pending = between(without, 'label="Leave waiting for a decision"', '</Table>');
     expect(pending).not.toContain('<Certificate');
+  });
+});
+
+describe('T-767 S5: an approved leave row shows the certificate to view and ONE Void button; the reason and the attach form live in the Void window', () => {
+  const src = read('attendance/leave/page.tsx');
+  const { window, without } = windowOf(src, 'Void');
+  const approved = between(without, 'label="Approved leave"', '</Table>');
+  it('the row has no inline field or button of its own (the View certificate button is the only other control)', () => {
+    expect(controlsIn(approved)).toEqual([]);
+    expect(approved).not.toContain('<Certificate ');
+    expect(approved).not.toContain('PhotoUpload');
+    expect((approved.match(/<CertificateView\b/g) ?? []).length).toBeLessThanOrEqual(1);
+  });
+  it('Void is a danger trigger with a wordy accessible name, 1 word on its face (the submit in the window stays secondary: the destructive census counts bare danger submits)', () => {
+    expect(window).toContain('triggerVariant="danger"');
+    expect(window).toContain('triggerIcon={null}');
+    expect(window).toMatch(/triggerLabel=\{`Void leave: \$\{g\.personName\}, /);
+    expect(window).toMatch(/defaultOpen=\{[^}]*!== null\}/);
+    expect(src).toMatch(/typedFor\(sp, LEAVE_VOID, g\.requestId, actor\.personId\)/);
+  });
+  it('the window holds the original fields: attach certificate first, then the reason and Void last', () => {
+    const cert = window.indexOf('<Certificate ');
+    const form = window.indexOf('action={voidLeaveAction}');
+    expect(cert).toBeGreaterThan(0);
+    expect(form).toBeGreaterThan(cert);
+    for (const f of ['name="requestId"', 'ATTENDANCE_LEAVE_VOID_RULES.reason']) expect(window).toContain(f);
+    expect(window).toMatch(/<SubmitButton variant="secondary">\s*Void\s*<\/SubmitButton>\s*<\/DialogActions>\s*<\/CheckedForm>/);
+  });
+  it('a refused void keeps the reason and the request id for the window', () => {
+    const f = new FormData();
+    f.append('requestId', 'r9');
+    f.append('reason', 'Wrong person');
+    const slot = keepTyping(f, LEAVE_VOID, 'r9', { actorId: 'me' });
+    expect(slot?.fields).toMatchObject({ reason: 'Wrong person' });
+    expect(typedFor({ typed: slot }, LEAVE_VOID, 'r9', 'me')?.kind).toBe('typed');
+    expect(typedFor({ typed: slot }, LEAVE_VOID, 'r8', 'me')).toBeNull();
+    const body = read('attendance/leave/actions.ts');
+    const at = body.indexOf('export async function voidLeaveAction');
+    expect(body.slice(at, body.indexOf('\n}\n', at))).toMatch(/\{ error: errorMessage\(err\), typed: keepTyping\(formData, LEAVE_VOID,/);
   });
 });
 

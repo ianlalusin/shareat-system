@@ -38,7 +38,7 @@ import { CertificateView } from './CertificateView';
 import { Badge, Button, Field, FlashBanner, FormGrid, Input, Select, Textarea, FormSection, FormModal, DialogActions, LinkRow, RowAction, RowLink, Table, Td, Th, EmptyState } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
-import { LEAVE_DECISION } from './typed-forms';
+import { LEAVE_DECISION, LEAVE_VOID } from './typed-forms';
 import { ACTION_LINK, NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Leave — Shareat System' };
@@ -397,27 +397,49 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                         <Th>Status</Th>
                       </tr>
                     </thead>
-                    {approved.map((g) => (
+                    {approved.map((g) => {
+                      // T-767 S5: the row shows the certificate to look at and ONE Void button; the reason and the certificate's attach form live in the Void window. A refused void reopens it.
+                      const voided = typedFor(sp, LEAVE_VOID, g.requestId, actor.personId);
+                      const voidKept = voided?.kind === 'typed' && typeof voided.fields.reason === 'string' ? voided.fields.reason : undefined;
+                      const proofFileId = proofFileIds.get(g.requestId) ?? null;
+                      const when = g.dates[0] ? formatBusinessDayLong(g.dates[0]) : 'no dates';
+                      return (
                       <tbody key={g.requestId}>
                         <RequestCells group={g} kinds={kinds} />
                         <tr>
                           <Td colSpan={4}>
-                            <div className="flex flex-wrap items-end gap-4">
-                              <CheckedForm rules={ATTENDANCE_LEAVE_VOID_RULES} action={voidLeaveAction} className="flex flex-wrap items-end gap-2">
-                                <input type="hidden" name="requestId" value={g.requestId} />
-                                <Field label="Reason to void" rule={ATTENDANCE_LEAVE_VOID_RULES.reason}>
-                                  <Input {...nativeAttrs(ATTENDANCE_LEAVE_VOID_RULES.reason)} placeholder="Why void it?" />
-                                </Field>
-                                <SubmitButton variant="secondary">
-                                  Void
-                                </SubmitButton>
-                              </CheckedForm>
-                              <Certificate group={g} storeId={storeId ?? ''} proofFileId={proofFileIds.get(g.requestId) ?? null} />
+                            <div className="flex flex-wrap items-center gap-2">
+                              {proofFileId ? <CertificateView fileId={proofFileId} /> : g.hasProof ? <span className="text-xs text-neutral-500">Proof attached</span> : null}
+                              <FormModal
+                                trigger="Void"
+                                triggerVariant="danger"
+                                triggerIcon={null}
+                                triggerLabel={`Void leave: ${g.personName}, ${when}`}
+                                title={`Void leave: ${g.personName}`}
+                                size="md"
+                                defaultOpen={voided !== null}
+                              >
+                                <div className="space-y-8">
+                                  <Certificate group={g} storeId={storeId ?? ''} proofFileId={null} />
+                                  <CheckedForm rules={ATTENDANCE_LEAVE_VOID_RULES} action={voidLeaveAction} className="space-y-4">
+                                    <input type="hidden" name="requestId" value={g.requestId} />
+                                    <Field label="Reason to void" rule={ATTENDANCE_LEAVE_VOID_RULES.reason}>
+                                      <Input {...nativeAttrs(ATTENDANCE_LEAVE_VOID_RULES.reason)} defaultValue={voidKept ?? ''} placeholder="Why void it?" className="w-full" />
+                                    </Field>
+                                    <DialogActions>
+                                      <SubmitButton variant="secondary">
+                                        Void
+                                      </SubmitButton>
+                                    </DialogActions>
+                                  </CheckedForm>
+                                </div>
+                              </FormModal>
                             </div>
                           </Td>
                         </tr>
                       </tbody>
-                    ))}
+                      );
+                    })}
                   </Table>
                 )}
               </div>

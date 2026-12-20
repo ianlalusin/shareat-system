@@ -83,7 +83,7 @@ export function DaypartsSection({ storeId, dayparts, canManage, from }: { storeI
               </div>
               {canManage && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <FormModal trigger="Edit" triggerIcon={null} triggerVariant="secondary" triggerLabel={`Edit ${d.name} hours`} title={`Edit ${d.name}`} size="md">
+                  <FormModal trigger="Edit" triggerVariant="secondary" triggerLabel={`Edit ${d.name} hours`} title={`Edit ${d.name}`} size="md">
                     <form action={updateDaypartAction} className="space-y-4">
                       <input type="hidden" name="storeId" value={storeId} />
                       {back}

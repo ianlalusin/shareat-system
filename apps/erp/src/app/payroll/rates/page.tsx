@@ -89,7 +89,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                     <Badge tone="warning" label="Not yet approved" />
                     <form action={confirmStatutoryRateAction}>
                       <input type="hidden" name="id" value={r.id} />
-                      <SubmitButton variant="secondary" icon={null}>
+                      <SubmitButton variant="secondary">
                         Approve
                       </SubmitButton>
                     </form>
@@ -161,7 +161,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                     <form action={confirmWithholdingBracketSetAction}>
                       <input type="hidden" name="frequency" value={b.frequency} />
                       <input type="hidden" name="effectiveFrom" value={b.effectiveFrom} />
-                      <SubmitButton variant="secondary" icon={null}>
+                      <SubmitButton variant="secondary">
                         Approve
                       </SubmitButton>
                     </form>
@@ -237,7 +237,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                     <Badge tone="warning" label="Not yet approved" />
                     <form action={confirmMinimumWageAction}>
                       <input type="hidden" name="id" value={m.id} />
-                      <SubmitButton variant="secondary" icon={null}>
+                      <SubmitButton variant="secondary">
                         Approve
                       </SubmitButton>
                     </form>

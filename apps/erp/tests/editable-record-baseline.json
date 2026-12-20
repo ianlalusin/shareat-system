@@ -3,7 +3,7 @@
  "admin/users/[personId]/page.tsx": 1,
  "ap/invoices/[id]/page.tsx": 1,
  "ap/suppliers/[id]/AutoAllocatePaymentForm.tsx": 1,
- "attendance/leave/page.tsx": 2,
+ "attendance/leave/page.tsx": 3,
  "cash-requests/[id]/page.tsx": 3,
  "commissary/discrepancies/page.tsx": 2,
  "commissary/orders/[id]/page.tsx": 2,

@@ -211,7 +211,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                             <input type="hidden" name="transferId" value={t.id} />
                             <input type="hidden" name="storeId" value={storeId} />
                             <input type="hidden" name="tab" value={tab} />
-                            <SubmitButton variant="secondary" icon={null}>
+                            <SubmitButton variant="secondary">
                               Receive
                             </SubmitButton>
                           </form>

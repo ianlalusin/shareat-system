@@ -9,3 +9,9 @@ export const LEAVE_DECISION = defineTypedForm({
   form: 'attendance.leaveDecision',
   fields: ['requestId', 'pay', 'reason'],
 });
+
+/** T-767 S5: the "Void" window of an approved leave request (the reason). Keyed by the request id, like the Decide window. */
+export const LEAVE_VOID = defineTypedForm({
+  form: 'attendance.leaveVoid',
+  fields: ['requestId', 'reason'],
+});

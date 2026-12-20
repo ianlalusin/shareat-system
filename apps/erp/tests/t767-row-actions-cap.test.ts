@@ -346,3 +346,21 @@ describe('T-767 S2b: the prices item grid keeps 3 controls in the row and the re
     for (const row of tableRows(grid)) expect(countControls(row)).toBeLessThanOrEqual(MAX);
   });
 });
+
+/**
+ * The scan above cannot see inside `<Certificate>` (it holds a photo picker and an attach button) or `<CertificateView>` (a button). The approved-leave row is read
+ * directly: with its Void window cut out, what is left in the row is at most the certificate view button and the window's trigger (2 of 3 controls), and no attach form.
+ */
+describe('T-767 S5: the approved-leave row stays within 3 controls', () => {
+  const src = readFileSync(join(appRoot, 'attendance/leave/page.tsx'), 'utf8').replace(/\r\n/g, '\n');
+  const from = src.indexOf('label="Approved leave"');
+  const row = src.slice(from, src.indexOf('</Table>', from));
+  it('shows the certificate view and one Void window trigger, and the attach form is inside the window', () => {
+    expect(from).toBeGreaterThan(0);
+    const visible = collapse(row, 'FormModal');
+    expect(countControls(row) + (visible.match(/<CertificateView\b/g) ?? []).length).toBeLessThanOrEqual(MAX);
+    expect(visible).not.toMatch(/<Certificate\b(?!View)/);
+    expect(visible).not.toContain('PhotoUpload');
+    expect(row).toMatch(/<FormModal[\s\S]*trigger="Void"[\s\S]*<Certificate\b(?!View)[\s\S]*action=\{voidLeaveAction\}/);
+  });
+});
