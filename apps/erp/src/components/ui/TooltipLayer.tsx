@@ -40,6 +40,11 @@ export function TooltipLayer() {
       current = null;
       setTip(null);
     };
+    // The browser scrolls a keyboard-focused control into view right after focusin; keep that tip, re-measured. Any other scroll hides.
+    const onScroll = () => {
+      if (current && current === document.activeElement && current.matches(':focus-visible')) show(current);
+      else hide();
+    };
     const over = (e: Event) => {
       const el = tipFor(e.target as Element);
       if (el && el !== current) show(el);
@@ -93,7 +98,7 @@ export function TooltipLayer() {
     document.addEventListener('pointermove', move);
     document.addEventListener('pointerup', stopHold);
     document.addEventListener('pointercancel', stopHold);
-    document.addEventListener('scroll', hide, true);
+    document.addEventListener('scroll', onScroll, true);
     document.addEventListener('keydown', key);
     return () => {
       document.removeEventListener('click', refuse, true);
@@ -105,7 +110,7 @@ export function TooltipLayer() {
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerup', stopHold);
       document.removeEventListener('pointercancel', stopHold);
-      document.removeEventListener('scroll', hide, true);
+      document.removeEventListener('scroll', onScroll, true);
       document.removeEventListener('keydown', key);
     };
   }, []);

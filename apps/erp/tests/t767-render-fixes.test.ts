@@ -222,6 +222,33 @@ describe('4. a disabled icon-only button keeps its reason', () => {
   });
 });
 
+describe('4b. a focus-opened tip survives the scroll that brings it into view', () => {
+  const setup = async () => {
+    const host = await mount(h('div', null, h(TooltipLayer), h('button', { id: 'a', 'data-tip': 'Rename' }, 'a'), h('button', { id: 'b', 'data-tip': 'Add' }, 'b')));
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, sel: string) {
+      return sel === ':focus-visible' ? this === document.activeElement : matches.call(this, sel);
+    });
+    return host.querySelector('#a') as HTMLButtonElement;
+  };
+  const tip = () => document.querySelector('.erp-tip');
+  const scroll = () => act(async () => void document.dispatchEvent(new Event('scroll')));
+  it('focused element: scroll keeps the tip [kills: scroll hides a just-focused tip]', async () => {
+    const a = await setup();
+    await act(async () => a.focus());
+    expect(tip()?.textContent).toBe('Rename');
+    await scroll();
+    expect(tip()?.textContent).toBe('Rename');
+  });
+  it('not focused (hover): scroll hides the tip', async () => {
+    const a = await setup();
+    await act(async () => void a.dispatchEvent(new Event('pointerover', { bubbles: true })));
+    expect(tip()?.textContent).toBe('Rename');
+    await scroll();
+    expect(tip()).toBeNull();
+  });
+});
+
 describe('a. a refusal shows inside the window it reopened', () => {
   const flash = { error: 'The cost is below zero for this item and store, so it cannot be approved.' };
   it('the page banner is not drawn when the window shows the message [kills: announced twice]', () => {
