@@ -48,7 +48,7 @@ async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
 }
 
 /** A stand-in for Firebase that records every call. */
-function standIn(opts: { existingEmails?: string[]; fixedUid?: string; linkThrows?: Error; signedIn?: boolean } = {}) {
+function standIn(opts: { existingEmails?: string[]; fixedUid?: string; linkThrows?: Error; signedIn?: boolean; emailOf?: 'none' | Error } = {}) {
   const calls: { fn: string; arg: string }[] = [];
   const accounts = new Map<string, string>(); // email -> uid
   for (const e of opts.existingEmails ?? []) accounts.set(e, uid('pre'));
@@ -69,6 +69,13 @@ function standIn(opts: { existingEmails?: string[]; fixedUid?: string; linkThrow
     async hasSignedIn(u) {
       calls.push({ fn: 'hasSignedIn', arg: u });
       return signedIn;
+    },
+    async emailOf(u) {
+      calls.push({ fn: 'emailOf', arg: u });
+      if (opts.emailOf instanceof Error) throw opts.emailOf;
+      if (opts.emailOf === 'none') return null;
+      for (const [e, id] of accounts) if (id === u) return e;
+      return null;
     },
     async deleteUser(u) {
       calls.push({ fn: 'deleteUser', arg: u });
@@ -311,6 +318,48 @@ describe('T-759 newPasswordLink', () => {
     const rows = await auditRows(f.managerId, 'credential.invite_link_made');
     expect(rows.map((x) => (x.after as { which: string }).which).sort()).toEqual(['first', 'new']);
     expect(await allAuditText(f.managerId)).not.toContain(LINK_MARK);
+  });
+
+  it('⭐ the link is made from the login’s own email, not an older saved one', async () => {
+    const f = await setup('nl-own');
+    const older = em('older');
+    await sql`insert into person_identities (person_id, kind, value) values (${f.managerId}, 'email', ${older})`;
+    const s = standIn();
+    const own = em('own');
+    await inviteEmailLogin(f.admin, s.driver, { personId: f.managerId, email: own });
+    const [cred] = await sql<{ external_id: string }[]>`select external_id from person_credentials where person_id = ${f.managerId} and kind = 'firebase'`;
+    const linksBefore = s.called('passwordLink').length;
+
+    await newPasswordLink(f.admin, s.driver, { personId: f.managerId });
+
+    const made = s.called('passwordLink').slice(linksBefore);
+    expect(made.map((c) => c.arg)).toEqual([own]);
+    expect(s.called('passwordLink').map((c) => c.arg)).not.toContain(older);
+    expect(s.called('emailOf').map((c) => c.arg)).toEqual([cred!.external_id]);
+  });
+
+  it('refused when the login holds no email: no link, no audit row', async () => {
+    const { f, s } = await invited('nl-noemail');
+    const none = standIn({ emailOf: 'none' });
+    await expect(newPasswordLink(f.admin, none.driver, { personId: f.managerId })).rejects.toThrow(
+      'This login has no email on file, so a link cannot be made from here.',
+    );
+    expect(none.called('passwordLink')).toHaveLength(0);
+    expect(await auditRows(f.managerId, 'credential.invite_link_made')).toHaveLength(1);
+    expect(s.called('emailOf')).toHaveLength(0);
+  });
+
+  it('a failing email read is a plain refusal; only the error code is logged; no link', async () => {
+    const { f } = await invited('nl-emailerr');
+    const spies = (['warn', 'error'] as const).map((l) => vi.spyOn(logger, l));
+    const bad = standIn({ emailOf: Object.assign(new Error(`lookup failed https://x/?oobCode=${LINK_MARK}-LEAK3`), { code: 'auth/user-not-found' }) });
+    await expect(newPasswordLink(f.admin, bad.driver, { personId: f.managerId })).rejects.toThrow(/Could not check this login/);
+    expect(bad.called('passwordLink')).toHaveLength(0);
+    expect(await auditRows(f.managerId, 'credential.invite_link_made')).toHaveLength(1);
+    const logged = JSON.stringify(spies.flatMap((s) => s.mock.calls), (_k, v: unknown) => (v instanceof Error ? { ...v, message: v.message, stack: v.stack } : v));
+    expect(logged).toContain('auth/user-not-found');
+    expect(logged).not.toContain(LINK_MARK);
+    spies.forEach((s) => s.mockRestore());
   });
 
   it('⭐ refused once the person has signed in — no link is made', async () => {

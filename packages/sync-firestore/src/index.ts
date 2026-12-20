@@ -207,6 +207,11 @@ export function createLoginInviteDriver(): LoginInviteDriver {
       // lastSignInTime is null (typed as a string) for an account that has never signed in.
       return Boolean(user.metadata.lastSignInTime) || Boolean(user.metadata.lastRefreshTime);
     },
+    async emailOf(uid) {
+      // A missing user rejects with a code; the domain logs the code only.
+      const user = await getAuth(app()).getUser(uid);
+      return user.email ?? null;
+    },
     async deleteUser(uid) {
       await getAuth(app()).deleteUser(uid);
     },

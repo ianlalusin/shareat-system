@@ -378,6 +378,8 @@ export interface LoginInviteDriver {
   passwordLink(email: string): Promise<string>;
   /** Whether this account has ever signed in. */
   hasSignedIn(uid: string): Promise<boolean>;
+  /** The email this account itself holds (null when it has none). A new link is made from THIS, not from the person's saved email. */
+  emailOf(uid: string): Promise<string | null>;
   deleteUser(uid: string): Promise<void>;
 }
 
@@ -546,7 +548,7 @@ export async function newPasswordLink(
   driver: LoginInviteDriver,
   input: NewPasswordLinkInput,
 ): Promise<NewPasswordLinkResult> {
-  const { uid, email } = await withOrgPrincipal(actor.orgId, async (tx) => {
+  const uid = await withOrgPrincipal(actor.orgId, async (tx) => {
     await gatePersonForLogin(tx, actor, input.personId, 'make a link for them');
     const cred = await liveEmailLogin(tx, input.personId);
     if (!cred?.externalId) throw sentence('This person has no email login to make a link for.');
@@ -559,9 +561,7 @@ export async function newPasswordLink(
     if (after?.via !== 'invite' || after.credentialId !== cred.id) {
       throw sentence('This login was linked by hand, so a link cannot be made from here.');
     }
-    const saved = await personsRepo.findEmailIdentity(tx, input.personId);
-    if (!saved) throw sentence('This person has no email on file to make a link for.');
-    return { uid: cred.externalId, email: saved };
+    return cred.externalId;
   });
 
   let signedIn: boolean;
@@ -574,6 +574,16 @@ export async function newPasswordLink(
   if (signedIn) {
     throw sentence('This person has already signed in. A new link cannot be made from here.');
   }
+
+  // The link is made from the login's own email, which can differ from the person's saved one.
+  let email: string | null;
+  try {
+    email = await driver.emailOf(uid);
+  } catch (err) {
+    logger.error({ code: codeOf(err) }, 'invite: could not read the login email');
+    throw sentence('Could not check this login. Try again, or tell an administrator.');
+  }
+  if (!email) throw sentence('This login has no email on file, so a link cannot be made from here.');
 
   let link: string;
   try {
