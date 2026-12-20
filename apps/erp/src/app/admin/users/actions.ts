@@ -19,6 +19,7 @@ import { parseResetItems } from '../permissions/parse';
 import {
   ADMIN_ASSIGN_ROLE_RULES,
   ADMIN_BLOCK_CAPABILITY_RULES,
+  ADMIN_INVITE_RULES,
   ADMIN_LINK_FIREBASE_RULES,
   ADMIN_UNLINK_RULES,
 } from '@shareat/domain/field-rules';
@@ -27,13 +28,17 @@ import {
   authorize,
   can,
   capabilityTitle,
+  inviteEmailLogin,
   linkFirebaseCredential,
+  newPasswordLink,
   resetApprovalPinCap,
   setStoreScopeAsActor,
   unlinkCredential,
   type Capability,
   type Role,
 } from '@shareat/auth';
+import { revalidatePath } from 'next/cache';
+import { createLoginInviteDriver } from '@shareat/sync-firestore';
 import { withOrgPrincipal } from './lib';
 import { clearSessionCookie, requireActor } from '../../../lib/session';
 import { errorMessage as sharedErrorMessage } from '@/lib/constraint-messages';
@@ -156,6 +161,46 @@ export async function linkFirebaseAction(formData: FormData): Promise<void> {
     return await redirectWithFlash(`/admin/users/${personId}`, {}, { error: errorMessage(err) });
   }
   return await redirectWithFlash(`/admin/users/${personId}`, {}, { ok: 'Email account linked. They can sign in with it now.' });
+}
+
+/**
+ * T-759 (DEF-1065) — what the Invite and New link forms get back. ⛔ The link lives ONLY in this return value, which the client form
+ * holds in its own state: never in a URL, a flash cookie, a log or an audit row, and a reload loses it on purpose.
+ */
+export type InviteActionState =
+  | { readonly kind: 'link'; readonly link: string }
+  | { readonly kind: 'no-link'; readonly message: string }
+  | { readonly kind: 'error'; readonly message: string };
+
+/** T-759 — an administrator makes this person's email login and gets a set-password link to hand over. The gate and every rule live in `inviteEmailLogin`. */
+export async function inviteLoginAction(formData: FormData): Promise<InviteActionState> {
+  const actor = await requireActor('/admin/users');
+  const personId = str(formData, 'personId');
+  const email = str(formData, 'email');
+  try {
+    // Judged only once the actor holds the gate, as linkFirebaseAction does (T-440 S9).
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      if (await can(tx, actor, 'manage_users', {})) assertFieldRules(ADMIN_INVITE_RULES, formData);
+    });
+    const result = await inviteEmailLogin(actor, createLoginInviteDriver(), { personId, email });
+    revalidatePath(`/admin/users/${personId}`);
+    if (result.link === null) return { kind: 'no-link', message: 'Login made. The link could not be made; press New link.' };
+    return { kind: 'link', link: result.link };
+  } catch (err) {
+    return { kind: 'error', message: errorMessage(err) };
+  }
+}
+
+/** T-759 — a fresh link for an invited login that has never been used. Refused once the person has signed in. */
+export async function newLinkAction(formData: FormData): Promise<InviteActionState> {
+  const actor = await requireActor('/admin/users');
+  const personId = str(formData, 'personId');
+  try {
+    const { link } = await newPasswordLink(actor, createLoginInviteDriver(), { personId });
+    return { kind: 'link', link };
+  } catch (err) {
+    return { kind: 'error', message: errorMessage(err) };
+  }
 }
 
 /**

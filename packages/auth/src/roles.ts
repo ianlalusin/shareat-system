@@ -380,6 +380,24 @@ async function actorRank(tx: Tx, actor: Actor, actorRole: Role | undefined): Pro
   return actorRole === undefined ? -1 : ROLE_RANK[actorRole];
 }
 
+/**
+ * T-759 (audit S-23, DEF-1065): the ONE rank rule for sign-in accounts. Link, unlink, invite and new link all call this, so the
+ * comparison is written once. The person's role may not outrank the actor's (equal rank is allowed, as for role changes above).
+ * A person with no active role is below everyone, so nobody is refused for them. Reads only; a refusal writes nothing.
+ * `doing` finishes the sentence "You can't ...", e.g. "change this person's sign-in accounts".
+ */
+export async function refuseIfPersonOutranksActor(tx: Tx, actor: Actor, personId: string, doing: string): Promise<void> {
+  const targetRole = await accessRepo.activeRoleForPerson(tx, personId, actor.orgId);
+  if (!targetRole) return;
+  const actorRole = await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId);
+  if ((await actorRank(tx, actor, actorRole?.role)) >= ROLE_RANK[targetRole.role]) return;
+  throw new AuthorizationError(
+    'refuseIfPersonOutranksActor: this person holds a role that outranks you',
+    'manage_users',
+    `This person is ${ROLE_LABEL[targetRole.role]}, which outranks you, so you can't ${doing}.`,
+  );
+}
+
 export async function assignRoleAsActor(
   tx: Tx,
   actor: Actor,

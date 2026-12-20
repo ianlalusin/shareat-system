@@ -338,6 +338,14 @@ export async function insertEmailIdentity(tx: Tx, personId: string, email: strin
   await tx.execute(sql`insert into person_identities (person_id, kind, value) values (${personId}, 'email', ${email.trim()})`);
 }
 
+/** T-759: the person's saved email identity, lower-cased and trimmed (undefined when none). */
+export async function findEmailIdentity(tx: Tx, personId: string): Promise<string | undefined> {
+  const rows = (await tx.execute(sql`
+    select lower(btrim(value)) as value from person_identities where person_id = ${personId} and kind = 'email' order by created_at limit 1
+  `)) as unknown as { value: string }[];
+  return rows[0]?.value;
+}
+
 /**
  * ⭐ T-612: take the person's row `for no key update` and return its account status (undefined = no such person in this org). Every writer of the status
  * (activate, suspend, reinstate, hire, end) calls this FIRST, so they queue behind a sign-in that holds the row `for share` and behind each other.

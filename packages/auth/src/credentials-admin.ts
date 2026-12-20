@@ -24,9 +24,11 @@
  * ends that person's live sessions. A revoked row beside a live session is the same defect wearing
  * different clothes.
  */
-import { sessionsRepo, accessRepo, auditLogRepo, pinAttemptsRepo, goneSentence, personsRepo, refuse, UUID_SHAPE, type Tx } from '@shareat/db';
+import { sessionsRepo, accessRepo, auditLogRepo, pinAttemptsRepo, goneSentence, personsRepo, refuse, UUID_SHAPE, withOrgPrincipal, type Tx } from '@shareat/db';
+import { logger } from '@shareat/core/logger';
 import { staffNumberKey } from '@shareat/core/pin-rules';
 import { authorize, type Actor } from './authorize';
+import { refuseIfPersonOutranksActor } from './roles';
 import { AuthorizationError } from './errors';
 
 /**
@@ -154,6 +156,7 @@ export async function linkFirebaseCredential(
   // the whole organisation's books. Linking one is an org-level act and gates like one.
   await authorize(tx, actor, 'manage_users', {});
   await requirePersonInOrg(tx, actor, input.personId);
+  await refuseIfPersonOutranksActor(tx, actor, input.personId, "link a sign-in account to them");
 
   // Plain Errors: a typo in a form field is not a question of authority.
   const uid = validUid(input.uid);
@@ -200,6 +203,7 @@ export async function unlinkCredential(
 ): Promise<UnlinkCredentialResult> {
   await authorize(tx, actor, 'manage_users', {});
   await requirePersonInOrg(tx, actor, input.personId);
+  await refuseIfPersonOutranksActor(tx, actor, input.personId, "unlink their sign-in account");
 
   /**
    * ⭐ T-239 / DEF-229 — checked BEFORE the advisory lock below. A request that cannot succeed has
@@ -380,4 +384,251 @@ export async function resetApprovalPinCap(tx: Tx, actor: Actor, personId: string
     source: 'web',
   });
   return { cleared: true };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T-759 (DEF-1065, bible row 572): an administrator makes a person's email login from the Users screen.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * The Firebase half of an invite, injected exactly as the terminal driver is (`TerminalIdentityDriver`).
+ * Implemented by `createLoginInviteDriver()` in `packages/sync-firestore`, the only package that holds a service account;
+ * every test passes a stand-in that records its calls. Sign-in stays credential-free: this is passed only into the actions below.
+ */
+export interface LoginInviteDriver {
+  /** Makes the account with this email and NO password, so nobody can sign in until the link is used.
+   *  Must throw an error whose `code` is `auth/email-already-exists` when the email already has an account. */
+  createUser(email: string): Promise<{ uid: string }>;
+  /** A one-time set-password link. Shown once and kept nowhere. */
+  passwordLink(email: string): Promise<string>;
+  /** Whether this account has ever signed in. */
+  hasSignedIn(uid: string): Promise<boolean>;
+  /** The email this account itself holds (null when it has none). A new link is made from THIS, not from the person's saved email. */
+  emailOf(uid: string): Promise<string | null>;
+  deleteUser(uid: string): Promise<void>;
+}
+
+export interface InviteEmailLoginInput {
+  readonly personId: string;
+  readonly email: string;
+}
+export interface InviteEmailLoginResult {
+  readonly credentialId: string;
+  /** Held only in the response. `null` = the login was made but the link could not be ("press New link"). */
+  readonly link: string | null;
+}
+export interface NewPasswordLinkInput {
+  readonly personId: string;
+}
+export interface NewPasswordLinkResult {
+  readonly link: string;
+}
+
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_EXISTS_CODES = new Set(['auth/email-already-exists', 'email-already-exists']);
+
+/** Errors from the driver are logged by their `code` only: a message could carry a link. */
+function codeOf(err: unknown): string {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code.slice(0, 80) : 'unknown';
+}
+
+const INVITES_OFF_CODE = 'invite/project-not-allowed';
+const INVITES_OFF_SENTENCE = 'Email invites are switched off on this server for now.';
+
+function sentence(text: string): Error {
+  return refuse(text, text);
+}
+
+function normaliseEmail(raw: string): string {
+  const email = raw.trim().toLowerCase();
+  if (!email || email.length > 254 || !EMAIL_SHAPE.test(email)) {
+    throw sentence('Type a real email address, like name@example.com.');
+  }
+  return email;
+}
+
+/** The gates every link-making action shares: capability, same org, never yourself, and the rank rule. */
+async function gatePersonForLogin(tx: Tx, actor: Actor, personId: string, doing: string): Promise<void> {
+  await authorize(tx, actor, 'manage_users', {});
+  await requirePersonInOrg(tx, actor, personId);
+  if (personId === actor.personId) {
+    throw sentence('You cannot do this for yourself. Ask another administrator.');
+  }
+  await refuseIfPersonOutranksActor(tx, actor, personId, doing);
+}
+
+async function liveEmailLogin(tx: Tx, personId: string) {
+  return (await sessionsRepo.listLiveForPerson(tx, personId)).find((c) => c.kind === 'firebase');
+}
+
+/** One audit row for every link made, first or new. Never the email, the uid or the link. */
+async function auditLinkMade(tx: Tx, actor: Actor, personId: string, which: 'first' | 'new'): Promise<void> {
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'credential.invite_link_made',
+    storeId: null,
+    entityId: personId,
+    before: null,
+    after: { which },
+    source: 'web',
+  });
+}
+
+/**
+ * Makes an email login for a person and returns a set-password link (shown once, kept nowhere).
+ *
+ * Two systems cannot share one transaction, so the order is: (a) every check, in a transaction; (b) the Firebase account;
+ * (c) one transaction that links it and saves the email; (d) the link. If (c) fails, ONLY the uid this call just made is deleted.
+ * Accepted: with equal rank allowed, an admin who invites another admin holds that person's link, which is why it is shown once
+ * and every link is on the audit trail.
+ */
+export async function inviteEmailLogin(
+  actor: Actor,
+  driver: LoginInviteDriver,
+  input: InviteEmailLoginInput,
+): Promise<InviteEmailLoginResult> {
+  // (a) every check, before anything is made anywhere.
+  const email = await withOrgPrincipal(actor.orgId, async (tx) => {
+    await gatePersonForLogin(tx, actor, input.personId, 'make a login for them');
+    if (!(await accessRepo.personMayUseEmailSignIn(tx, input.personId, actor.orgId))) {
+      throw sentence('Staff sign in with a PIN. Issue a PIN from Staff.');
+    }
+    if (await liveEmailLogin(tx, input.personId)) throw sentence('This person already has an email login.');
+    const normalised = normaliseEmail(input.email);
+    const owner = await personsRepo.findPersonByEmail(tx, normalised);
+    if (owner && owner.personId !== input.personId) throw sentence('That email belongs to somebody else.');
+    return normalised;
+  });
+
+  // (b) the Firebase account, with no password.
+  let uid: string;
+  try {
+    uid = (await driver.createUser(email)).uid;
+  } catch (err) {
+    if (EMAIL_EXISTS_CODES.has(codeOf(err))) {
+      throw sentence('That email already has an account. Check whose it is, then link it by hand below.');
+    }
+    logger.error({ code: codeOf(err) }, 'invite: the login account could not be made');
+    if (codeOf(err) === INVITES_OFF_CODE) throw sentence(INVITES_OFF_SENTENCE);
+    throw sentence('The login was not made. Try again, or tell an administrator.');
+  }
+
+  // (c) link it and save the email, together.
+  let credentialId: string;
+  try {
+    credentialId = await withOrgPrincipal(actor.orgId, async (tx) => {
+      await accessRepo.lockOrgAccess(tx, actor.orgId);
+      // Re-checked under the lock: a second invite for the same person may have finished since (a).
+      if (await liveEmailLogin(tx, input.personId)) throw sentence('This person already has an email login.');
+      const { id } = await sessionsRepo.insertCredential(tx, { personId: input.personId, kind: 'firebase', externalId: uid });
+      if ((await personsRepo.findEmailIdentity(tx, input.personId)) !== email) {
+        await personsRepo.insertEmailIdentity(tx, input.personId, email);
+      }
+      await auditLogRepo.append(tx, actor.orgId, {
+        actorPersonId: actor.personId,
+        action: 'credential.linked',
+        storeId: null,
+        entityId: input.personId,
+        before: null,
+        after: { credentialId: id, kind: 'firebase', via: 'invite' },
+        source: 'web',
+      });
+      return id;
+    });
+  } catch (err) {
+    logger.error({ code: codeOf(err) }, 'invite: the login could not be saved; removing the account just made');
+    // Only the uid THIS call made, held in a local. Never an account looked up by email.
+    try {
+      await driver.deleteUser(uid);
+    } catch (delErr) {
+      logger.error({ uid, code: codeOf(delErr) }, 'invite: a stray login account was left behind');
+      throw sentence('The login was not made. Tell an administrator: a stray account was left behind.');
+    }
+    throw sentence('The login was not made. Nothing was saved. Try again.');
+  }
+
+  // (d) the link. The login exists from here on, whatever happens.
+  let link: string;
+  try {
+    link = await driver.passwordLink(email);
+  } catch (err) {
+    logger.error({ code: codeOf(err) }, 'invite: the login was made but its link could not be');
+    return { credentialId, link: null };
+  }
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) => auditLinkMade(tx, actor, input.personId, 'first'));
+  } catch (err) {
+    // No link leaves this function without a row saying it was made.
+    logger.error({ code: codeOf(err) }, 'invite: the link could not be recorded, so it is not shown');
+    return { credentialId, link: null };
+  }
+  return { credentialId, link };
+}
+
+/**
+ * A fresh set-password link for an invited login that has never been used (Firebase's link runs out in about an hour).
+ *
+ * Allowed ONLY while the account has never signed in, and only for an account this screen's Invite made: once the person has
+ * signed in, a link from here would be a silent takeover. Known: a new link does not cancel an older one that has not expired.
+ */
+export async function newPasswordLink(
+  actor: Actor,
+  driver: LoginInviteDriver,
+  input: NewPasswordLinkInput,
+): Promise<NewPasswordLinkResult> {
+  const uid = await withOrgPrincipal(actor.orgId, async (tx) => {
+    await gatePersonForLogin(tx, actor, input.personId, 'make a link for them');
+    const cred = await liveEmailLogin(tx, input.personId);
+    if (!cred?.externalId) throw sentence('This person has no email login to make a link for.');
+    const made = await auditLogRepo.latestForEntity(tx, actor.orgId, {
+      entity: 'persons',
+      entityId: input.personId,
+      action: 'credential.linked',
+    });
+    const after = made?.after as { credentialId?: string; via?: string } | null | undefined;
+    if (after?.via !== 'invite' || after.credentialId !== cred.id) {
+      throw sentence('This login was linked by hand, so a link cannot be made from here.');
+    }
+    return cred.externalId;
+  });
+
+  let signedIn: boolean;
+  try {
+    signedIn = await driver.hasSignedIn(uid);
+  } catch (err) {
+    logger.error({ code: codeOf(err) }, 'invite: could not check whether the login was used');
+    if (codeOf(err) === INVITES_OFF_CODE) throw sentence(INVITES_OFF_SENTENCE);
+    throw sentence('Could not check this login. Try again, or tell an administrator.');
+  }
+  if (signedIn) {
+    throw sentence('This person has already signed in. A new link cannot be made from here.');
+  }
+
+  // The link is made from the login's own email, which can differ from the person's saved one.
+  let email: string | null;
+  try {
+    email = await driver.emailOf(uid);
+  } catch (err) {
+    logger.error({ code: codeOf(err) }, 'invite: could not read the login email');
+    if (codeOf(err) === INVITES_OFF_CODE) throw sentence(INVITES_OFF_SENTENCE);
+    throw sentence('Could not check this login. Try again, or tell an administrator.');
+  }
+  if (!email) throw sentence('This login has no email on file, so a link cannot be made from here.');
+
+  let link: string;
+  try {
+    link = await driver.passwordLink(email);
+  } catch (err) {
+    logger.error({ code: codeOf(err) }, 'invite: the new link could not be made');
+    if (codeOf(err) === INVITES_OFF_CODE) throw sentence(INVITES_OFF_SENTENCE);
+    throw sentence('The link could not be made. Try again.');
+  }
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) => auditLinkMade(tx, actor, input.personId, 'new'));
+  } catch (err) {
+    logger.error({ code: codeOf(err) }, 'invite: the new link could not be recorded, so it is not shown');
+    throw sentence('The link could not be made. Try again.');
+  }
+  return { link };
 }
