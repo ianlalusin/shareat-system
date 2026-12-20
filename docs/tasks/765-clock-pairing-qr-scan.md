@@ -3,7 +3,7 @@
 **Status:** spec, 20 Dec 2026. **Asked by:** Ian, 20 Dec ("tablet must scan qr shown on erp (erp are more likely to be used in laptop) then it will pair"). **Branch:** `feat/t765-clock-pairing-qr-scan`. **Scope:** clock terminals only. POS tablets pair another way (no code is copied) and are not touched.
 
 ## What exists
-- ERP, Attendance, Terminals: after "Set up" or "Re-pair", `TokenReveal.tsx` shows the one-time pairing token as text AND as a QR code.
+- ERP, Attendance, Terminals: after "Set up" or "Re-pair", `TokenReveal.tsx` shows the pairing token as text AND as a QR code. The card shows it once, but the token itself is NOT single-use: it is a sign-in token that works for 1 hour for anyone who holds it, and a re-pair does not cancel the old one.
 - Tablet, `/clock`: the "Pair this terminal" screen has only a paste box. Nothing scans the QR. That is the gap.
 - The QR is too small to scan from a laptop: a token is about 900 to 1100 characters, which makes about 113 to 125 squares a side at correction level M, drawn in 192 px. That is under 2 px a square, and the code has no white margin.
 
@@ -22,6 +22,11 @@
    - No `BarcodeDetector`, no camera, or camera refused: hide or disable Scan code with one plain line ("This tablet cannot scan here. Type the token instead.") and show the paste form. The paste form stays, under "Type it instead".
    - Errors use the existing pairing error sentences, unchanged.
 3. **Rules that must hold (from T-203)**: the token never goes into a URL, a log, storage, a cookie or analytics; it lives only in memory for the one pairing call. The scan is in-page only: there is no "open a link from the camera app" version.
+
+## Review conditions (AUDIT, 20 Dec, binding)
+- **C1, less time on screen (`TokenReveal`).** A bigger QR can be read from across a room or from a phone photo, and the token works for an hour. So: (a) the QR and the text token hide themselves 5 minutes after the card appears (a code constant, a security limit like the PIN lockout, not a business setting); the card then says "Code expired. Press Re-pair for a new one."; (b) the card stays one-shot: Done or closing drops the token from state and it is never shown again. Test with fake timers: after 5 minutes neither the SVG nor the text token is in the DOM.
+- **Nit, shape check (`PairScanner`).** Also reject a read longer than 4096 characters or holding anything outside base64url characters and dots. The source guard also bans `history.`, `document.cookie` and `navigator.clipboard`.
+- Later, not this task: true single-use pairing on the server (only if the 1 hour window ever matters).
 
 ## Not in this task
 - A short typed code exchanged for the token (a new sign-in surface; needs an AUDIT ruling). Only if the real-tablet scan fails.
