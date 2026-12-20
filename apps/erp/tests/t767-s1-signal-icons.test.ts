@@ -56,15 +56,17 @@ describe('HelpTip (now SignalTip kind="help")', () => {
 
 describe('SignalCount', () => {
   const chip = html(createElement(SignalCount, { kind: 'warning', count: 2, what: 'requests out over 7 days', children: createElement('p', null, 'inside') }));
-  const face = /<summary[^>]*>(.*?)<\/summary>/s.exec(chip)![1]!;
+  const face = /<button[^>]*>(.*?)<\/button>/s.exec(chip)![1]!;
   it('shows only the icon and the number', () => expect(face.replace(/<svg.*?<\/svg>/s, '').replace(/<[^>]+>/g, '')).toBe('2'));
   it('carries the words as name and tip', () => {
     expect(chip).toContain('aria-label="2 requests out over 7 days"');
     expect(chip).toContain('data-tip="2 requests out over 7 days"');
   });
-  it('keeps its card inside a closed <details>', () => {
-    expect(chip).toMatch(/^<details data-signal-count="warning"/);
-    expect(chip).not.toMatch(/<details[^>]* open/);
-    expect(chip).toContain('inside');
+  // T-767 render fix: the chip was a <details> (opening pushed the page 28px, no Esc / outside click). It is now a button with an overlay list.
+  it('keeps its card inside a closed overlay, not a <details>', () => {
+    expect(chip).toMatch(/^<span[^>]*data-signal-count="warning"/);
+    expect(chip).not.toContain('<details');
+    expect(chip).toMatch(/aria-expanded="false"/);
+    expect(chip).toMatch(/<div[^>]*hidden=""[^>]*>.*inside/s);
   });
 });

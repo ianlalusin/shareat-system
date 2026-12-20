@@ -87,7 +87,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
         you, the section below lets you recount and return the extra.
       </PageDescription>
 
-      <FlashBanner flash={sp} />
+      <FlashBanner flash={sp} suppress={rows.some((r) => r.status !== 'resolved' && typedFor(sp, DISCREPANCY_DECISION, r.id, actor.personId) !== null)} />
 
       <FilterRow className="mt-4">
         <input type="hidden" name="store" value={storeId} />
@@ -176,6 +176,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                           size="lg"
                           defaultOpen={typed !== null}
                         >
+                        {typed !== null && <FlashBanner flash={sp} />}
                         <div className="space-y-8">
                         <form action={resolveDiscrepancyAction} className="space-y-4 text-sm">
                           <input type="hidden" name="id" value={row.id} />

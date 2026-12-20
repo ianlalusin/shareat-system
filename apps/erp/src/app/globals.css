@@ -763,12 +763,13 @@ html { scrollbar-gutter: stable; }
 .erp-help-tip { position: relative; }
 .erp-help-tip::after { content: ''; position: absolute; inset: -10px; }
 .erp-help-tip-pop {
-  position: absolute;
+  /* T-767: fixed and placed by useClampedPop (clamp-pop.ts), so it never runs past the screen edge. */
+  position: fixed;
   z-index: 40;
-  top: calc(100% + 6px);
-  left: -0.5rem;
+  left: 0;
+  top: 0;
   width: max-content;
-  max-width: min(20rem, 80vw);
+  max-width: min(20rem, calc(100vw - 16px));
   padding: 0.5rem;
   border: 1px solid var(--surface-border);
   border-radius: 12px;

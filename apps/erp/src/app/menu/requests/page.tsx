@@ -138,7 +138,7 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
         </div>
       } />
 
-      <FlashBanner flash={sp} />
+      <FlashBanner flash={sp} suppress={queue.some((q) => typedFor(sp, ITEM_REQUEST_DECISION, q.id, actor.personId) !== null)} />
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}
 
       {resolver && (
@@ -185,6 +185,7 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                           size="md"
                           defaultOpen={decided !== null}
                         >
+                        {decided !== null && <FlashBanner flash={sp} />}
                         <div className="space-y-8">
                   <form action={approveItemRequestAction} className="space-y-4">
                     {q.itemType === 'a_la_carte' && (

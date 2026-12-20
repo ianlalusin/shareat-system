@@ -135,7 +135,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
         </Link>
       } />
 
-      <FlashBanner flash={sp} />
+      <FlashBanner flash={sp} suppress={returnableLines.some((l) => typedFor(sp, RETURN_RECORD, l.line_id, actor.personId) !== null)} />
 
       {credits.size > 0 && (
         <section className="mt-8 rounded-lg border border-warning-ink bg-warning-soft p-4">
@@ -196,6 +196,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
                     size="md"
                     defaultOpen={typed !== null}
                   >
+                  {typed !== null && <FlashBanner flash={sp} />}
                   <CheckedForm rules={RETURN_RECORD_RULES} action={recordReturnAction} className="space-y-4">
                     <input type="hidden" name="store" value={storeId} />
                     <input type="hidden" name="tradeOrderId" value={l.order_id} />

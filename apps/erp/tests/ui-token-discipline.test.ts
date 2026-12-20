@@ -291,8 +291,9 @@ describe('Guard 10 — no \'use client\', no hooks (§9 R4)', () => {
     // T-672 S3 (phone rows): RowActions (the phone ⋯ sheet) is a leaf island too: its sheet needs one open/closed state.
     // T-675: PagedTable is the client half of DataTable (page/size in the URL); DataTable itself stays server-safe.
     // T-674 S0: TabsStrip is a leaf client island: it watches the strip scroll to hide the right-edge fade at the end.
+    // T-767 render fix: SignalCount is a leaf client island too: its list opens as an overlay and closes on Esc / an outside click.
     // T-672 S3: StatusBadge is a leaf client island: its list opens on a TAP (a phone has no hover), which needs one open/closed state.
-    for (const file of COMPONENT_FILES.filter((f) => !/(ConfirmDestructive|Dialog|DialogActions|HelpTip|SignalTip|TooltipLayer|StatusBadge|RowActions|InlineCell|EditDialog|BulkBar|StorePicker|RememberStore|TabsStrip|PagedTable)\.tsx$/.test(f))) {
+    for (const file of COMPONENT_FILES.filter((f) => !/(ConfirmDestructive|Dialog|DialogActions|HelpTip|SignalTip|SignalCount|TooltipLayer|StatusBadge|RowActions|InlineCell|EditDialog|BulkBar|StorePicker|RememberStore|TabsStrip|PagedTable)\.tsx$/.test(f))) {
       expect(findClientDirectiveOrHook(readFileSync(file, 'utf8')), file).toBeNull();
     }
   });

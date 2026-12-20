@@ -78,6 +78,14 @@ export function TooltipLayer() {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') hide();
     };
+    // An icon-only button that is disabled stays focusable (Button sets data-soft-disabled); no click on it ever acts.
+    const refuse = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest('button[data-soft-disabled]')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener('click', refuse, true);
     document.addEventListener('pointerover', over);
     document.addEventListener('focusin', focus);
     document.addEventListener('focusout', hide);
@@ -88,6 +96,7 @@ export function TooltipLayer() {
     document.addEventListener('scroll', hide, true);
     document.addEventListener('keydown', key);
     return () => {
+      document.removeEventListener('click', refuse, true);
       document.removeEventListener('pointerover', over);
       document.removeEventListener('focusin', focus);
       document.removeEventListener('focusout', hide);

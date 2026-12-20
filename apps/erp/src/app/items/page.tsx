@@ -232,7 +232,7 @@ export default async function ItemsPage({
         </div>
       } />
 
-      <FlashBanner flash={sp} />
+      <FlashBanner flash={sp} suppress={requests.some((r) => typedFor(sp, ITEM_REQUEST_DECISION, r.id, actor.personId) !== null)} />
 
       <div className="min-w-0 space-y-4">
       <section className="space-y-4">
@@ -541,6 +541,7 @@ export default async function ItemsPage({
                     size="lg"
                     defaultOpen={typed !== null}
                   >
+                  {typed !== null && <FlashBanner flash={sp} />}
                   <div className="space-y-8">
                   <CheckedForm rules={ITEMS_APPROVE_RULES} action={approveItemRequestAction} className="space-y-4">
                     <input type="hidden" name="requestId" value={r.id} />

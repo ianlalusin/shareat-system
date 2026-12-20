@@ -117,7 +117,7 @@ export default async function DualRunWeekPage({
         </div>
       </div>
 
-      <FlashBanner flash={sp} />
+      <FlashBanner flash={sp} suppress={canRecord && view.report.isCurrent && view.lines.some((l) => l.dispositionable && typedFor(sp, DUAL_RUN_DISPOSITION, dispositionRecord(l.kind, l.lineKey), scope.actor.personId) !== null)} />
 
       {view.versions.length > 1 ? (
         <section className="flex flex-col gap-1">
@@ -234,6 +234,7 @@ export default async function DualRunWeekPage({
                             size="md"
                             defaultOpen={typedFor(sp, DUAL_RUN_DISPOSITION, dispositionRecord(l.kind, l.lineKey), scope.actor.personId) !== null}
                           >
+                            {typedFor(sp, DUAL_RUN_DISPOSITION, dispositionRecord(l.kind, l.lineKey), scope.actor.personId) !== null && <FlashBanner flash={sp} />}
                             <CheckedForm rules={REPORTS_DUAL_RUN_DISPOSITION_RULES} action={recordDualRunDispositionAction} className="space-y-4">
                               <input type="hidden" name="storeId" value={view.store.id} />
                               <input type="hidden" name="weekStart" value={view.report.weekStart} />

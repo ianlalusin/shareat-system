@@ -97,7 +97,7 @@ function WarningTriangleIcon() {
 
 // T-448 (Ian: "white icon on red or black button", "edges more curved"): round, one size, white glyph. Red for
 // primary and danger, the ink fill (black in light mode) otherwise. A single literal for the census.
-const ICON_BASE = 'erp-icon-btn motion-safe:transition-transform motion-safe:active:scale-[0.98] inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full p-0 text-sm disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+const ICON_BASE = 'erp-icon-btn motion-safe:transition-transform motion-safe:active:scale-[0.98] inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full p-0 text-sm disabled:pointer-events-none disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 const ICON_VARIANT: Record<ButtonVariant, string> = {
   primary: 'border border-transparent bg-brand text-white hover:bg-brand-hover',
   danger: 'border border-transparent bg-brand text-white hover:bg-brand-hover',
@@ -133,13 +133,21 @@ export function Button({
   const pill = resolved !== null && words !== null && (variant === 'primary' || variant === 'danger' || Array.isArray(children) || !iconOnlyAllowed(words));
   if (resolved && words && !pill) {
     const name = actionName(words);
+    // T-767 render fix: a disabled icon-only button stays focusable (aria-disabled, not `disabled`) so its tip, with the reason when the
+    // caller gave one as `title`, shows on hover and on keyboard focus. TooltipLayer refuses its clicks (data-soft-disabled), so it still never acts.
+    const { disabled, title, onClick, ...live } = rest;
+    const why = disabled && typeof title === 'string' && title !== '' ? title : undefined;
+    const soft = disabled
+      ? { 'aria-disabled': 'true' as const, 'data-soft-disabled': '', 'data-tip': why ? `${name}: ${why}` : name, 'aria-description': why }
+      : { disabled, title, onClick };
     return (
       <button
         data-erp-control="single"
         type={type}
         className={`${ICON_BASE} ${ICON_VARIANT[variant]}${className ? ` ${className}` : ''}`}
         data-tip={name}
-        {...rest}
+        {...live}
+        {...soft}
         aria-label={rest['aria-label'] ?? name}
       >
         {busyIcon ?? <ActionIcon name={resolved} />}

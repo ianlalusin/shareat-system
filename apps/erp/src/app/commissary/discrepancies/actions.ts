@@ -16,6 +16,7 @@ import { assertFieldRules, deferDiscrepancy, resolveDiscrepancy, type Dispositio
 import { COMMISSARY_DEFER_RULES, COMMISSARY_RETURN_RULES } from '@shareat/domain/field-rules';
 import { requireActor } from '../../../lib/session';
 import { errorMessage, outcomeMessage } from '../../../lib/constraint-messages';
+import { deferRefusal } from './defer-message';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { keepTyping } from '@/lib/keep-typing';
 import { DISCREPANCY_DECISION } from './typed-forms';
@@ -92,8 +93,7 @@ export async function deferDiscrepancyAction(fd: FormData): Promise<void> {
     // ⭐ **A second deferral is refused by a TRIGGER**, so it arrives as a thrown PostgresError
     // rather than a returned reason. Catching it here is what turns v1's rule into a sentence the
     // manager reads instead of a stack trace: *"decide it."*
-    const message = error instanceof Error ? error.message : String(error);
-    return await redirectWithFlash('/commissary/discrepancies', { store: storeId }, { error: message.includes('already deferred') ? message : `Could not defer: ${message}`, typed: typedFrom(fd, actor.personId) });
+    return await redirectWithFlash('/commissary/discrepancies', { store: storeId }, { error: deferRefusal(error), typed: typedFrom(fd, actor.personId) });
   }
 
   if (!result.ok) return await redirectWithFlash('/commissary/discrepancies', { store: storeId }, { error: result.reason, typed: typedFrom(fd, actor.personId) });

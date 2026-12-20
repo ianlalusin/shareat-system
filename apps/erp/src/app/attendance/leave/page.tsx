@@ -128,7 +128,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
       title="Leave"
       description="Ask for a day off, and see where your request stands. Managers decide requests and record absences here. The monthly and yearly limits and the 5 paid Service Incentive Leave days are checked when a manager approves."
     >
-      <FlashBanner flash={sp} />
+      <FlashBanner flash={sp} suppress={isManager && groups.some((g) => (g.status === 'pending' && typedFor(sp, LEAVE_DECISION, g.requestId, actor.personId) !== null) || (g.status === 'approved' && typedFor(sp, LEAVE_VOID, g.requestId, actor.personId) !== null))} />
 
       {wanted && (
         <section className="space-y-2 rounded border border-surface-border p-4">
@@ -342,6 +342,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                               size="md"
                               defaultOpen={decided !== null}
                             >
+                              {decided !== null && <FlashBanner flash={sp} />}
                               <div className="space-y-8">
                                 <form action={approveLeaveAction} className="space-y-4">
                                   <input type="hidden" name="requestId" value={g.requestId} />
@@ -419,6 +420,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                                 size="md"
                                 defaultOpen={voided !== null}
                               >
+                                {voided !== null && <FlashBanner flash={sp} />}
                                 <div className="space-y-8">
                                   <Certificate group={g} storeId={storeId ?? ''} proofFileId={null} />
                                   <CheckedForm rules={ATTENDANCE_LEAVE_VOID_RULES} action={voidLeaveAction} className="space-y-4">

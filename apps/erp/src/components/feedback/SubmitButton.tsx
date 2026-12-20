@@ -90,7 +90,8 @@ export function SubmitButton({ children, pendingLabel, className, disabled, vari
       value={value}
       formAction={formAction}
       aria-label={ariaLabel}
-      title={title}
+      // A blocked checked form says why on the button's own tip (an icon-only Save stays focusable, see Button).
+      title={title ?? (blocked ? (check?.summary ?? undefined) : undefined)}
       disabled={state.disabled || disabled || blocked}
       data-check-aware="true"
       aria-busy={state.ariaBusy ? 'true' : undefined}

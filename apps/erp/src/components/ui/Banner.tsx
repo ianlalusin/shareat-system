@@ -5,7 +5,8 @@
  * the soft surface `bg-danger-surface`.
  * T-767 S4 (Ian, 20 Dec: "hide long explanations, errors and other texts in these icons"): a plain-text message over 90 characters on
  * an error, warning or info banner shows only its first sentence, and the rest sits verbatim in a signal tip ("More about this").
- * The rest is also in the live region as sr-only text, so a screen reader still announces the whole message. `full` turns this off
+ * The rest is also in the live region as sr-only text, so a screen reader still announces the whole message; the tip is `quiet` (hidden from
+ * the screen-reader tree, no aria-describedby) so that text is heard once, not twice. `full` turns this off
  * (POS, receipts and print views keep every word). JSX children are never split. Success never splits.
  */
 import type { ReactNode } from 'react';
@@ -110,7 +111,7 @@ export function Banner({ tone, children, fieldId, fieldLabel, className, full }:
           <>
             {parts[0]}{' '}
             <span className="sr-only">{parts[1]}</span>
-            <SignalTip kind={TIP_KIND[tone as 'error' | 'warning' | 'info']} label="More about this">
+            <SignalTip quiet kind={TIP_KIND[tone as 'error' | 'warning' | 'info']} label="More about this">
               {parts[1]}
             </SignalTip>
           </>
