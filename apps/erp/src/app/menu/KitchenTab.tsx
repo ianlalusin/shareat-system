@@ -4,7 +4,7 @@
  *      (refused while an item still cooks there), plus "Add station" (createKitchenStationAction / updateKitchenStationAction / retireKitchenStationAction).
  *   2. Routing: every item with a price here and its station. Items with NO station come FIRST as "Needs a station" (they stay off the POS); the rest are grouped by category.
  *      A row's select saves at once; ticking rows and "Move N items to ..." moves many in one go (bulkKitchenAction).
- * On a phone a row is two lines (name + status, then the controls) and a station row keeps Edit with Retire under ⋯.
+ * On a phone a row is two lines (name + status, then the controls). A station row keeps Edit; Retire is under ⋯ on every width.
  */
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { EditableRecord } from '@/components/forms';
@@ -19,7 +19,7 @@ import { KitchenPick } from './PackageControls';
 import { stationWords } from './hours-kitchen-helpers';
 import type { OnePageData, RoutingRow, StationRow } from './one-page-data';
 
-const STATION_GRID = 'md:grid md:grid-cols-[minmax(8rem,1.4fr)_minmax(14rem,3fr)_9rem] md:items-center md:gap-x-2';
+const STATION_GRID = 'md:grid md:grid-cols-[minmax(8rem,1.4fr)_minmax(14rem,3fr)_5rem_2.75rem] md:items-center md:gap-x-2';
 const ROUTE_GRID = 'md:grid md:grid-cols-[1.75rem_minmax(8rem,1.6fr)_minmax(7rem,1fr)_minmax(9rem,1.2fr)_6.5rem] md:items-center md:gap-x-2';
 
 function RetireStation({ storeId, s }: { storeId: string; s: StationRow }) {
@@ -117,7 +117,7 @@ function Stations({ data, typedStations }: { data: OnePageData; typedStations: R
                 <RowHead>
                   <span className={`font-semibold ${cell(1)}`}>{s.name}</span>
                 </RowHead>
-                <RowActions controls={controls} phoneMax={1} more={{ name: s.name, items: more }}>
+                <RowActions controls={controls} moreOrder={4} more={{ name: s.name, items: more }}>
                   <span className={`text-xs text-muted ${cell(2)}`}>{stationWords(s)}</span>
                 </RowActions>
               </MenuRow>

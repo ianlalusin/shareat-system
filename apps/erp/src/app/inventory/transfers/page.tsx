@@ -172,7 +172,6 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
             cell: (t) => (
               <div className="flex items-center justify-end gap-1 whitespace-nowrap">
                 <RowActions
-                  moreOnLaptop
                   more={{
                     name: routeOf(t),
                     items: [

@@ -430,7 +430,7 @@ export default async function ExpenseCategoriesSettingsPage({
                 });
                 return (
                   <div className="md:flex md:items-center md:gap-2 md:whitespace-nowrap">
-                    <RowActions controls={controls} moreOnLaptop openMore={sheetHoldsTyped} more={{ name: c.category, items: sheetItems }} />
+                    <RowActions controls={controls} openMore={sheetHoldsTyped} more={{ name: c.category, items: sheetItems }} />
                   </div>
                 );
               },

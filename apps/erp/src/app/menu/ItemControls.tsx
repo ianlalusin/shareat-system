@@ -9,9 +9,10 @@ import { createContext, useContext, useMemo, useState, useTransition, type React
 import { Button, Checkbox, Dialog, Segmented, Select, Switch } from '@/components/ui';
 import { previewOnlinePrice, type OnlineRule } from '@shareat/domain/menu/online-price-rule';
 import { addToMenuAction, moveCategoryAction, onlinePriceAction, soldOutTodayAction } from './item-actions';
-import type { RowResult } from './package-actions';
+import { quickKitchenAction, type RowResult } from './package-actions';
 import { batchPreview, itemsWords, ruleFromFields, ruleToFields, type PreviewRow, type RuleFields } from './items-helpers';
 import type { OnlineView } from './online-data';
+import type { StationChoice } from './one-page-data';
 
 const peso = (v: string): string => `₱${v.replace(/\.00$/, '')}`;
 
@@ -411,7 +412,61 @@ function MoveBlock({ itemIds, options, lockedBecause, onSaid }: { itemIds: strin
   );
 }
 
-export function BatchBar({ storeId, rows, lockedBecause, moveTo = [], moveLockedBecause = null }: { storeId: string; rows: (PreviewRow & { itemId?: string })[]; lockedBecause: string | null; moveTo?: CategoryChoice[]; moveLockedBecause?: string | null }) {
+/**
+ * T-767 S2: "Kitchen station: [pick] Set": the ticked items move to the station, ONE `quickKitchenAction` call per item (the same action a row's own select uses, so a
+ * row that is off or unpriced here is not refused as a group). A refusal is named per item; the ticks stay when any item was refused.
+ */
+function KitchenBlock({ storeId, items, stations, lockedBecause, onSaid }: { storeId: string; items: { id: string; name: string }[]; stations: StationChoice[]; lockedBecause: string | null; onSaid: (m: string) => void }) {
+  const b = useBatch();
+  const [target, setTarget] = useState('');
+  const { pending, error, run } = useAnswer();
+  const station = stations.find((s) => s.id === target);
+  const apply = (): void => {
+    run(
+      async () => {
+        const refused: string[] = [];
+        for (const it of items) {
+          const fd = new FormData();
+          fd.set('storeId', storeId);
+          fd.set('itemId', it.id);
+          fd.set('stationId', target);
+          const r = await quickKitchenAction(fd);
+          if (!r.ok) refused.push(`${it.name}: ${r.error}`);
+        }
+        if (refused.length === 0) return { ok: true, message: `${itemsWords(items.length)} now cook at ${station?.name ?? 'that station'}.` } as const;
+        return { ok: false, error: `${items.length - refused.length} of ${items.length} moved. Not moved: ${refused.join(' ')}` } as const;
+      },
+      (r) => {
+        onSaid(r.message);
+        b.clear();
+        setTarget('');
+      },
+    );
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm" data-kitchen-block>
+      <span className="font-semibold">Kitchen station:</span>
+      <Select aria-label="Kitchen station for the ticked items" value={target} onChange={(e) => setTarget(e.target.value)} disabled={lockedBecause !== null || pending} title={lockedBecause ?? undefined} className="w-full max-w-56">
+        <option value="">Pick a station</option>
+        {stations.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+      </Select>
+      <Button type="button" variant="primary" icon={null} disabled={pending || target === '' || lockedBecause !== null} title={lockedBecause ?? undefined} onClick={apply}>
+        Set
+      </Button>
+      {error && (
+        <p role="alert" className="w-full text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function BatchBar({ storeId, rows, lockedBecause, moveTo = [], moveLockedBecause = null, stations = [], kitchenLockedBecause = null }: { storeId: string; rows: (PreviewRow & { itemId?: string })[]; lockedBecause: string | null; moveTo?: CategoryChoice[]; moveLockedBecause?: string | null; stations?: StationChoice[]; kitchenLockedBecause?: string | null }) {
   const b = useBatch();
   const [sign, setSign] = useState<'+' | '-'>('+');
   const [unit, setUnit] = useState<'pesos' | 'percent'>('pesos');
@@ -421,6 +476,7 @@ export function BatchBar({ storeId, rows, lockedBecause, moveTo = [], moveLocked
   const ticked = rows.filter((r) => b.selected.has(r.id));
   if (ticked.length === 0 && !said) return null;
   const tickedItems = [...new Set(ticked.flatMap((r) => (r.itemId ? [r.itemId] : [])))];
+  const tickedNamed = [...new Map(ticked.flatMap((r) => (r.itemId ? [[r.itemId, { id: r.itemId, name: r.name }] as const] : []))).values()];
   const parsed = ruleFromFields({ kind: unit, sign, value });
   const lines = parsed.ok ? batchPreview(ticked, parsed.rule) : [];
   const blocked = lockedBecause ?? (!parsed.ok ? parsed.error : lines.some((l) => l.problem) ? 'Untick the items marked in red: they have no store price here, or the price would go below zero.' : null);
@@ -491,6 +547,7 @@ export function BatchBar({ storeId, rows, lockedBecause, moveTo = [], moveLocked
           )}
           {!parsed.ok && value !== '' && <p className="text-xs text-muted">{parsed.error}</p>}
           {moveTo.length > 0 && <MoveBlock itemIds={tickedItems} options={moveTo} lockedBecause={moveLockedBecause} onSaid={setSaid} />}
+          {stations.length > 0 && <KitchenBlock storeId={storeId} items={tickedNamed} stations={stations} lockedBecause={kitchenLockedBecause} onSaid={setSaid} />}
         </>
       )}
       {error && (

@@ -13,7 +13,7 @@ import { daysText, windowText } from './daypart-text';
 import { pricedWords } from './hours-kitchen-helpers';
 import type { HourRow, OnePageData } from './one-page-data';
 
-const GRID = 'md:grid md:grid-cols-[minmax(7rem,1.2fr)_9.5rem_minmax(8rem,1.4fr)_9rem_6.5rem_4.5rem_8.5rem] md:items-center md:gap-x-2';
+const GRID = 'md:grid md:grid-cols-[minmax(7rem,1.2fr)_9.5rem_minmax(8rem,1.4fr)_9rem_6.5rem_4.5rem_2.75rem] md:items-center md:gap-x-2';
 
 function Hidden({ storeId }: { storeId: string }) {
   return (
@@ -91,14 +91,6 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
                       </div>
                     ),
                   },
-                  {
-                    key: 'retire',
-                    node: (
-                      <div className="max-md:hidden md:order-7">
-                        <RetireHours storeId={data.storeId} d={d} />
-                      </div>
-                    ),
-                  },
                 ]
               : [];
             const more: SheetItem[] = can
@@ -118,7 +110,7 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
                   </div>
                   <span className={`shrink-0 ${cell(5)}`}>{d.pricedItems > 0 ? <Badge tone="success" label="In use" /> : <Badge tone="closed" label="Not used" />}</span>
                 </RowHead>
-                <RowActions controls={controls} phoneMax={1} more={{ name: d.name, items: more }}>
+                <RowActions controls={controls} moreOrder={7} more={{ name: d.name, items: more }}>
                   <span className={`hidden tabular-nums md:inline ${cell(2)}`}>{windowText(d.start, d.end)}</span>
                   <span className={`hidden text-xs md:inline ${cell(3)}`}>{daysText(d.days)}</span>
                   <span className={`hidden text-xs tabular-nums md:inline ${cell(4)}`}>{pricedWords(d.pricedItems)}</span>

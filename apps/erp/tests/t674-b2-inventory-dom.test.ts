@@ -74,7 +74,7 @@ describe('rare and destructive row actions sit behind the row ⋯', () => {
   it('transfers: Void is behind ⋯ (admin PIN kept), Dispatch / Receive stay visible [kills: void as a loose row button]', () => {
     const s = src('transfers/page.tsx');
     expect(s).toContain('<RowActions');
-    expect(s).toContain('moreOnLaptop');
+    expect(s).not.toContain('moreOnLaptop'); // T-767 S2: the ⋯ is on every width, no prop
     const more = s.slice(s.indexOf('more={{'), s.indexOf('controls={['));
     expect(more).toContain('action={voidTransferAction}');
     expect(more).toContain('tier="admin-pin"');

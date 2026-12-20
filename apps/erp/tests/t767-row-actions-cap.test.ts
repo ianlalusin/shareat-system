@@ -1,0 +1,286 @@
+/**
+ * T-767 S2 (Ian, board 5 = B, 20 Dec 2026): "every control on a row counts toward the max of 3": a button, a switch, a select, an input and a cell you can edit in
+ * place. Plain read-only cells are data. More than 3 and the rest go behind the row's ⋯ (RowActions).
+ *
+ * Two static scans over apps/erp/src/app/**\/*.tsx (the same read-the-source style as button-labels-short.test.ts):
+ *   1. RowActions call sites: `controls` may hold at most 3 entries. A literal array is counted in place; `controls={name}` / `controls={name(...)}` is resolved to the
+ *      `const name` / `function name` in the same file; one built another way (`controls={make()}`) must be in CONTROLS_REVIEWED with the reason it is safe.
+ *   2. Table rows: a raw `<tr>` row, and a `<DataTable>`'s whole `columns` array (one row's worth of cells), may hold at most 3 controls. LONG is a RATCHET: each
+ *      file's CURRENT count of over-limit rows. A file may never gain one, a count that drops must be lowered, a file at 0 must be removed. The list only shrinks.
+ *
+ * Limits (read before trusting a green run):
+ *   - A "control" is a tag from CONTROL (Button, SubmitButton, ConfirmDestructive, Switch, SwitchField, Select, Input, Textarea, InlineCell, FormModal, EditableRecord,
+ *     RowSwitch, and raw button / select / textarea / non-hidden input). The window a FormModal / EditableRecord / EditDialog / Dialog opens, and a `<details>` panel, counts as ONE control: what is
+ *     inside it is a form, not a row action. Anything inside a RowActions `more={{ ... }}` is behind the ⋯ and not counted.
+ *   - Tags in mutually exclusive branches (`a ? <Button/> : <Button/>`) are all counted, so a row that never shows more than 3 can still be flagged. Fix it by moving
+ *     controls behind a ⋯, not by loosening the scan. A control hidden inside a component the row calls (`<PriceCell />` holds an input) counts as the one tag it is.
+ *   - A row-select checkbox is not a row action and is not counted. Rows built outside the file (`<Row />` components in another file) are scanned where they are written.
+ *   - A control that lives inside a component the row calls (`<PriceCell />` holds an input, `<PriceBlock />` holds a price and a Withdraw) counts as the one tag it is; a
+ *     control inside a `.map(` in a row is counted once, not once per item. The prices page item grid is therefore not measured here (the option grid is fixed by hand).
+ *   - Only .tsx under apps/erp/src/app is read; the POS and staff screens are skipped like the button-label ratchet.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'app');
+const MAX = 3;
+
+/** file -> number of table rows over the limit TODAY. Only ever shrinks. */
+const LONG: Readonly<Record<string, number>> = {
+  // Slice S3 (Decide window) takes these three off the list.
+  'commissary/discrepancies/page.tsx': 1, // row: quantity, reason, two buttons
+  'items/page.tsx': 1, // "Items waiting for admin": inline fields and Approve / Reject
+  'menu/requests/page.tsx': 1, // menu requests: inline fields and Approve / Reject
+  // Found by the S2 re-count; not in T-767's scope yet (each is a decision or an inline form that wants the same Decide window).
+  'attendance/leave/page.tsx': 1, // Leave waiting for a decision: Pay select, Approve, Reason input, Reject (+ the certificate link)
+  'reports/dual-run/[store]/[week]/page.tsx': 1, // the disposition form under each line: Select, Input, Textarea, Record
+  'trade/returns/page.tsx': 1, // "Record a return" row: quantity, reason, two switches, Return
+  // A FALSE POSITIVE, pinned instead of exempted so a second offending row still fails: the DataTable's ⋯ items are built into `sheetItems` before the RowActions call,
+  // so the scan sees them in the cell. The row shows one control (Edit, or Set account) and the ⋯.
+  'settings/expense-categories/page.tsx': 1,
+};
+
+/** RowActions call sites whose `controls` cannot be counted from the source, with why each is safe (at most 3 by construction). Empty today. */
+const CONTROLS_REVIEWED: Readonly<Record<string, string>> = {};
+
+const CONTROL = /<(Button|SubmitButton|ConfirmDestructive|Switch|SwitchField|Select|Input|Textarea|InlineCell|FormModal|EditableRecord|RowSwitch|button|select|textarea|input)\b([^>]*)/g;
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) {
+      if (p === join(appRoot, 'pos') || p === join(appRoot, 'staff')) continue;
+      walk(p, out);
+    } else if (e.name.endsWith('.tsx')) out.push(p);
+  }
+  return out;
+}
+
+/** The text from `open` (an opening bracket) to its match, brackets inside strings and template literals ignored. */
+export function balanced(src: string, open: number): string {
+  const pairs: Record<string, string> = { '{': '}', '[': ']', '(': ')' };
+  const stack: string[] = [];
+  let quote: string | null = null;
+  for (let i = open; i < src.length; i++) {
+    const c = src[i]!;
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = null;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') {
+      // an apostrophe inside JSX text ("don't") is not a string: only quote after a code character
+      if (c === "'" && /\w/.test(src[i - 1] ?? '') && /\w/.test(src[i + 1] ?? '')) continue;
+      quote = c;
+    } else if (pairs[c]) stack.push(pairs[c]!);
+    else if (stack.length && c === stack[stack.length - 1]) {
+      stack.pop();
+      if (stack.length === 0) return src.slice(open, i + 1);
+    }
+  }
+  return src.slice(open);
+}
+
+/** Replace every `<Name ...>...</Name>` (or self-closing) with `<Name />`, so what a window holds is not read as row controls. */
+function collapse(src: string, name: string): string {
+  const open = new RegExp(`<${name}\\b`, 'g');
+  let out = '';
+  let at = 0;
+  let m: RegExpExecArray | null;
+  while ((m = open.exec(src))) {
+    if (m.index < at) continue;
+    // the end of the opening tag: the first `>` not inside braces
+    let i = m.index + m[0].length;
+    let depth = 0;
+    for (; i < src.length; i++) {
+      const c = src[i];
+      if (c === '{') depth++;
+      else if (c === '}') depth--;
+      else if (c === '>' && depth === 0) break;
+    }
+    const selfClosing = src[i - 1] === '/';
+    let end = i + 1;
+    if (!selfClosing) {
+      const rx = new RegExp(`<${name}\\b|</${name}>`, 'g');
+      rx.lastIndex = end;
+      let nest = 1;
+      let t: RegExpExecArray | null;
+      while ((t = rx.exec(src))) {
+        if (t[0].startsWith('</')) nest--;
+        else {
+          // a nested self-closing one does not need a close
+          const close = src.indexOf('>', t.index);
+          if (src[close - 1] !== '/') nest++;
+        }
+        if (nest === 0) {
+          end = t.index + t[0].length;
+          break;
+        }
+      }
+    }
+    out += src.slice(at, m.index) + `<${name} />`;
+    at = end;
+    open.lastIndex = end;
+  }
+  return out + src.slice(at);
+}
+
+/** Take out every `more={{ ... }}` (the ⋯ list). */
+function dropMore(src: string): string {
+  let out = src;
+  for (let from = out.indexOf('more={{'); from >= 0; from = out.indexOf('more={{')) {
+    const body = balanced(out, from + 'more='.length);
+    out = out.slice(0, from) + out.slice(from + 'more='.length + body.length);
+  }
+  return out;
+}
+
+export function countControls(chunk: string): number {
+  let s = dropMore(chunk);
+  for (const w of ['FormModal', 'EditableRecord', 'EditDialog', 'Dialog', 'details']) s = collapse(s, w);
+  let n = 0;
+  for (const m of s.matchAll(CONTROL)) {
+    const attrs = m[2] ?? '';
+    if (/\btype="(hidden|checkbox)"/.test(attrs)) continue;
+    n++;
+  }
+  return n;
+}
+
+/** Each `<tr>...</tr>` row, and each `<DataTable>` columns array, of a file. */
+export function tableRows(src: string): string[] {
+  const rows: string[] = [];
+  for (const m of src.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/g)) rows.push(m[0]);
+  for (const m of src.matchAll(/<DataTable\b/g)) {
+    const at = src.indexOf('columns={', m.index);
+    if (at >= 0) rows.push(balanced(src, at + 'columns='.length));
+  }
+  return rows;
+}
+
+/** The opening tag starting at `at`: up to the first `>` that is not inside braces. */
+function openingTag(src: string, at: number): string {
+  let depth = 0;
+  for (let i = at; i < src.length; i++) {
+    const c = src[i];
+    if (c === '{') depth++;
+    else if (c === '}') depth--;
+    else if (c === '>' && depth === 0 && src[i - 1] !== '=') return src.slice(at, i + 1);
+  }
+  return src.slice(at);
+}
+
+/** One RowActions call: how many entries its `controls` holds (null = cannot be read). */
+export function rowActionsControlCounts(src: string): (number | null)[] {
+  const out: (number | null)[] = [];
+  for (const m of src.matchAll(/<RowActions\b/g)) {
+    const tag = openingTag(src, m.index);
+    const at = tag.indexOf('controls={');
+    if (at < 0) {
+      out.push(0); // no controls at all
+      continue;
+    }
+    const open = at + 'controls='.length;
+    const body = balanced(tag, open);
+    if (body.startsWith('{[')) out.push(entries(body));
+    else {
+      const named = /^\{(\w+)\b/.exec(body);
+      out.push(named ? resolveBuilder(src, named[1]!) : null);
+    }
+  }
+  return out;
+}
+
+const entries = (body: string): number => [...body.matchAll(/\bkey:\s*['"`]/g)].length;
+
+function resolveBuilder(src: string, name: string): number | null {
+  const fn = new RegExp(`function ${name}\\b[^\\n]*\\{\\s*\\n`).exec(src);
+  if (fn) return entries(balanced(src, fn.index + fn[0].length - 2));
+  const cst = new RegExp(`const ${name}\\b[^=\\n]*=\\s*`).exec(src);
+  if (cst) {
+    const start = cst.index + cst[0].length;
+    const open = src.slice(start).search(/[[(]/);
+    if (open >= 0 && /^[^;]*?\[/.test(src.slice(start, start + 200))) {
+      // `can ? [ ... ] : []`: read to the end of the statement
+      const end = src.indexOf(';\n', start);
+      const pushed = [...src.matchAll(new RegExp(`\\b${name}\\.push\\(`, 'g'))].length; // `const controls = []` then `controls.push({ key })`
+      return entries(src.slice(start, end < 0 ? undefined : end)) + pushed;
+    }
+  }
+  return null;
+}
+
+const files = walk(appRoot);
+const rel = (f: string) => relative(appRoot, f).replaceAll('\\', '/');
+
+describe('T-767 S2: a row shows at most 3 controls, the rest are behind the ⋯', () => {
+  it('scans a real population', () => {
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.some((f) => readFileSync(f, 'utf8').includes('<RowActions'))).toBe(true);
+  });
+
+  it('no RowActions call passes more than 3 controls (counted from the source)', () => {
+    const bad: Record<string, string> = {};
+    for (const f of files) {
+      const src = readFileSync(f, 'utf8');
+      if (!src.includes('<RowActions')) continue;
+      const counts = rowActionsControlCounts(src);
+      const r = rel(f);
+      if (counts.some((c) => c === null) && !CONTROLS_REVIEWED[r]) bad[r] = 'controls cannot be counted from the source: build them as a literal array or a function in the file, or add the file to CONTROLS_REVIEWED with a reason';
+      else if (counts.some((c) => c !== null && c > MAX)) bad[r] = `a RowActions call passes ${Math.max(...counts.map((c) => c ?? 0))} controls (max ${MAX})`;
+    }
+    expect(bad).toEqual({});
+  });
+
+  it('every CONTROLS_REVIEWED file still needs its entry', () => {
+    for (const r of Object.keys(CONTROLS_REVIEWED)) {
+      const src = readFileSync(join(appRoot, r), 'utf8');
+      expect(rowActionsControlCounts(src).some((c) => c === null), r).toBe(true);
+    }
+  });
+
+  const found: Record<string, number> = {};
+  for (const f of files) {
+    const n = tableRows(readFileSync(f, 'utf8')).filter((row) => countControls(row) > MAX).length;
+    if (n > 0) found[rel(f)] = n;
+  }
+
+  it('no file gains a table row with more than 3 controls, and every listed count is exact', () => {
+    expect(found).toEqual(LONG);
+  });
+
+  it('hard ceiling on rows over the limit (lower it as pages are fixed)', () => {
+    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(7);
+  });
+});
+
+describe('self-test: the scans catch what they claim to', () => {
+  const row = (n: number, extra = '') => `<tr>${Array.from({ length: n }, () => '<Td><Button>Go</Button></Td>').join('')}${extra}</tr>`;
+  it('counts buttons, switches, selects and inputs in a row, and skips hidden inputs, checkboxes and the ⋯ list', () => {
+    expect(countControls(row(4))).toBe(4);
+    expect(countControls(row(3, '<input type="hidden" name="x" />'))).toBe(3);
+    expect(countControls(row(3, '<input type="checkbox" />'))).toBe(3);
+    expect(countControls('<tr><RowActions controls={[]} more={{ name: "x", items: [{ key: "a", node: <Button>A</Button> }, { key: "b", node: <Button>B</Button> }] }} /><Switch on /></tr>')).toBe(1);
+    expect(countControls('<tr><Select /><Input /><Switch on /><SubmitButton>Save</SubmitButton></tr>')).toBe(4);
+  });
+  it('counts a window as one control, whatever form it holds', () => {
+    expect(countControls('<tr><FormModal trigger="Edit"><form><Input /><Input /><Select /><SubmitButton>Save</SubmitButton></form></FormModal><Switch on /></tr>')).toBe(2);
+    expect(countControls('<tr><EditableRecord label="x"><Input /><Input /><Input /></EditableRecord></tr>')).toBe(1);
+  });
+  it('finds a literal, a function and a const `controls`, and flags one it cannot read', () => {
+    const lit = '<RowActions controls={[{ key: "a", node: 1 }, { key: "b", node: 2 }, { key: "c", node: 3 }, { key: "d", node: 4 }]} />';
+    expect(rowActionsControlCounts(lit)).toEqual([4]);
+    const fn = 'function controls(d: X): RowControl[] {\n  return [{ key: "a", node: 1 }, { key: "b", node: 2 }];\n}\n<RowActions controls={controls(d)} />';
+    expect(rowActionsControlCounts(fn)).toEqual([2]);
+    const cst = 'const controls: RowControl[] = can\n ? [{ key: "a", node: 1 }]\n : [];\n<RowActions controls={controls} />';
+    expect(rowActionsControlCounts(cst)).toEqual([1]);
+    expect(rowActionsControlCounts('const controls: RowControl[] = [];\ncontrols.push({ key: "a" });\n<RowActions controls={controls} />')).toEqual([1]);
+    expect(rowActionsControlCounts('<RowActions controls={make()} />')).toEqual([null]);
+  });
+  it('reads a DataTable columns array as one row', () => {
+    const t = "<DataTable columns={[{ key: 'a', cell: () => <Button>A</Button> }, { key: 'b', cell: () => <Switch on /> }, { key: 'c', cell: () => <Select /> }, { key: 'd', cell: () => <Input /> }]} rows={[]} />";
+    expect(tableRows(t).map(countControls)).toEqual([4]);
+  });
+});

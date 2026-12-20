@@ -19,7 +19,7 @@ import { ChevronIcon } from '@/components/shell/icons';
 import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
-import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Tabs, Td, Th, EmptyNote } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Tabs, Td, Th, EmptyNote, RowActions, type SheetItem } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import {
@@ -757,6 +757,62 @@ function Panel({
   );
 }
 
+/**
+ * T-767 S2: an option row shows at most its two price buttons (store, online); a scheduled price's Clear and each channel's Withdraw sit behind the row's ⋯, Withdraw last.
+ * Same actions and field names as before; Withdraw still asks first.
+ */
+function optionMoreItems(data: PricesPageData, o: PricesPageData['optionValues'][number], storeId: string): SheetItem[] {
+  const hiddenFor = (ch: Channel, extra?: ReactNode) => (
+    <>
+      <input type="hidden" name="storeId" value={storeId} />
+      <input type="hidden" name="optionValueId" value={o.id} />
+      <input type="hidden" name="channel" value={ch} />
+      {extra}
+    </>
+  );
+  const clears: SheetItem[] = CHANNELS.flatMap((ch) =>
+    data.optionScheduled
+      .filter((r) => r.optionValueId === o.id && r.channel === ch)
+      .map((s) => ({
+        key: `clear-${s.id}`,
+        label: `${CHANNEL_SHORT[ch]} price scheduled`,
+        value: formatBusinessDateTime(s.effectiveFrom, { dateStyle: 'long', timeStyle: 'short' }),
+        node: (
+          <form action={cancelScheduledOptionPriceAction}>
+            <input type="hidden" name="storeId" value={storeId} />
+            <input type="hidden" name="optionOfferId" value={s.id} />
+            <SubmitButton variant="ghost" aria-label="Clear (cancel the scheduled price)">
+              Clear
+            </SubmitButton>
+          </form>
+        ),
+      })),
+  );
+  const withdraws: SheetItem[] = CHANNELS.flatMap((ch) =>
+    data.optionInForce.some((r) => r.optionValueId === o.id && r.channel === ch)
+      ? [
+          {
+            key: `withdraw-${ch}`,
+            label: `${CHANNEL_SHORT[ch]} price`,
+            node: (
+              <form action={setOptionPriceAction}>
+                {hiddenFor(ch, <input type="hidden" name="withdraw" value="1" />)}
+                <ConfirmDestructive
+                  tier="confirm"
+                  quiet
+                  label="Withdraw"
+                  name={`Withdraw the ${CHANNEL_LABEL[ch]} price of ${o.label}`}
+                  consequence={`Stops offering ${o.label} at the ${CHANNEL_LABEL[ch]} price. It is not offered there until you set a new price.`}
+                />
+              </form>
+            ),
+          },
+        ]
+      : [],
+  );
+  return [...clears, ...withdraws];
+}
+
 function OptionPrices({ data, storeId, canPrice }: { data: PricesPageData; storeId: string; canPrice: boolean }) {
   if (data.optionValues.length === 0) return null;
   return (
@@ -776,6 +832,7 @@ function OptionPrices({ data, storeId, canPrice }: { data: PricesPageData; store
                 {CHANNEL_LABEL[ch]}
               </Th>
             ))}
+            {canPrice && <Th className="w-0" data-card-heading="More actions"><span className="sr-only">More actions</span></Th>}
           </tr>
         </thead>
         <tbody>
@@ -833,35 +890,17 @@ function OptionPrices({ data, storeId, canPrice }: { data: PricesPageData; store
                         <div key={s.id} className="flex flex-wrap items-center justify-end gap-2 text-sm">
                           <Badge tone="info" label="Scheduled" />
                           <span>{`${formatBusinessDateTime(s.effectiveFrom, { dateStyle: 'long', timeStyle: 'short' })}: ${s.withdrawn ? 'Withdrawn' : (s.priceDelta ?? '')}`}</span>
-                          {canPrice && (
-                            <form action={cancelScheduledOptionPriceAction}>
-                              <input type="hidden" name="storeId" value={storeId} />
-                              <input type="hidden" name="optionOfferId" value={s.id} />
-                              <SubmitButton variant="ghost" aria-label="Clear (cancel the scheduled price)">
-                                Clear
-                              </SubmitButton>
-                            </form>
-                          )}
                         </div>
                       ))}
-                      {/* UX-P1b: Withdraw asks first, like the other Withdraw buttons on this page. Same action, withdraw=1. */}
-                      {canPrice && row && (
-                        <form action={setOptionPriceAction}>
-                          {hidden}
-                          <input type="hidden" name="withdraw" value="1" />
-                          <ConfirmDestructive
-                            tier="confirm"
-                            quiet
-                            label="Withdraw"
-                            name={`Withdraw the ${CHANNEL_LABEL[ch]} price of ${o.label}`}
-                            consequence={`Stops offering ${o.label} at the ${CHANNEL_LABEL[ch]} price. It is not offered there until you set a new price.`}
-                          />
-                        </form>
-                      )}
                     </div>
                   </Td>
                 );
               })}
+              {canPrice && (
+                <Td className="align-top text-right">
+                  <RowActions more={{ name: o.label, items: optionMoreItems(data, o, storeId) }} />
+                </Td>
+              )}
             </tr>
           ))}
         </tbody>
