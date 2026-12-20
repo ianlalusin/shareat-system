@@ -106,8 +106,8 @@ describe('resolvePosTablet - the auth-door lookup (bible row 382) refuses', () =
     const f = await fixture();
     const live = await f.pair(f.managerA, f.storeA);
     const hit = await resolvePosTablet(null, live.token);
-    expect(hit, 'mutant: the live lookup is broken').toEqual({ pairingId: live.pairingId, orgId: f.orgId, storeId: f.storeA, label: 'Lipa counter', pairedAt: expect.any(Date) });
-    expect(Object.keys(hit!).sort(), 'no other column is reachable through the door').toEqual(['label', 'orgId', 'pairedAt', 'pairingId', 'storeId'] /* T-755 S1: pairedAt, the one column the carry-over rule reads */);
+    expect(hit, 'mutant: the live lookup is broken').toEqual({ pairingId: live.pairingId, orgId: f.orgId, storeId: f.storeA, label: 'Lipa counter', pairedAt: expect.any(Date), posEnabled: true });
+    expect(Object.keys(hit!).sort(), 'no other column is reachable through the door (T-766 S1 added the POS switch; T-755 S1 added pairedAt, the one column the carry-over rule reads)').toEqual(['label', 'orgId', 'pairedAt', 'pairingId', 'posEnabled', 'storeId']);
 
     expect(await resolvePosTablet(null, 'A'.repeat(43)), 'an unknown (well-formed) token').toBeNull();
     expect(await resolvePosTablet(null, 'not-a-token'), 'a malformed token never reaches the database').toBeNull();

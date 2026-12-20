@@ -26,7 +26,9 @@ export default async function PosLayout({ children }: { children: React.ReactNod
   // The pairing is read in the same org-principalled transaction (RLS shows only this organisation's pairings), so another organisation's tablet cookie finds nothing.
   // T-688 audit M2: the pairing is read FIRST, so a paired tablet's own store is what a store-scoped block is checked at (a blocked tab disappears there; an unpaired phone has no single store, so the page itself refuses).
   const { held, facts, pairing } = await withOrgPrincipal(actor.orgId, async (tx) => {
-    const pairing = tabletToken ? await resolvePosTablet(tx, tabletToken) : null;
+    // T-766 S1 (C1): a tablet whose POS switch is off is not a POS tablet - the shell treats it as no pairing at all.
+    const resolved = tabletToken ? await resolvePosTablet(tx, tabletToken) : null;
+    const pairing = resolved && resolved.posEnabled ? resolved : null;
     const atStoreId = pairing && pairing.orgId === actor.orgId ? (effectiveStore(pairing, undefined).storeId ?? undefined) : undefined;
     return { pairing, held: await heldCapabilities(tx, actor, atStoreId), facts: await posShellFacts(tx, actor) };
   });

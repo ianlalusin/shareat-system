@@ -19,16 +19,18 @@ export interface LivePairing {
   readonly orgId: string;
   readonly storeId: string;
   readonly label: string;
+  /** T-766 S1: the POS switch. Off = every POS caller refuses this tablet (cashier sign-in, the /api/pos routes, the /pos pages). */
+  readonly posEnabled: boolean;
 }
 
 /**
  * ⭐ The auth-door lookup (bible row 382): token hash -> the live pairing, or nothing.
  * "Live" = not revoked AND used (or paired) within the last 30 days, on the DATABASE's clock. It reads this one table and selects
- * four columns; an unknown hash, a revoked row and a stale row all return undefined.
+ * six columns (T-766 S1 added the POS switch); an unknown hash, a revoked row and a stale row all return undefined.
  */
 export async function findLiveByTokenHash(tx: Tx, tokenHash: string): Promise<(LivePairing & { pairedAt: Date }) | undefined> {
   const [row] = await tx
-    .select({ id: posTabletPairings.id, orgId: posTabletPairings.orgId, storeId: posTabletPairings.storeId, label: posTabletPairings.label, pairedAt: posTabletPairings.pairedAt })
+    .select({ id: posTabletPairings.id, orgId: posTabletPairings.orgId, storeId: posTabletPairings.storeId, label: posTabletPairings.label, posEnabled: posTabletPairings.posEnabled, pairedAt: posTabletPairings.pairedAt })
     .from(posTabletPairings)
     .where(
       and(
@@ -50,11 +52,12 @@ export interface PairingByDigest {
   readonly live: boolean;
   readonly revokeReason: string | null;
   readonly pairedAt: Date;
+  readonly posEnabled: boolean;
 }
 
 /**
  * T-667 S2: the SAME auth-door lookup as `findLiveByTokenHash` (bible row 382: one table, token hash in) but WITHOUT the live filter, so the
- * sign-in screen can say WHY a tablet stopped working instead of silently forgetting it. It selects seven columns of this one table; no join.
+ * sign-in screen can say WHY a tablet stopped working instead of silently forgetting it. It selects eight columns of this one table; no join.
  */
 export async function findByTokenHash(tx: Tx, tokenHash: string): Promise<PairingByDigest | undefined> {
   const [row] = await tx
@@ -65,6 +68,7 @@ export async function findByTokenHash(tx: Tx, tokenHash: string): Promise<Pairin
       label: posTabletPairings.label,
       pairedAt: posTabletPairings.pairedAt,
       revokeReason: posTabletPairings.revokeReason,
+      posEnabled: posTabletPairings.posEnabled,
       live: sql<boolean>`(${posTabletPairings.revokedAt} is null and coalesce(${posTabletPairings.lastUsedAt}, ${posTabletPairings.pairedAt}) > now() - make_interval(days => ${PAIRING_IDLE_DAYS}))`,
     })
     .from(posTabletPairings)
@@ -74,6 +78,7 @@ export async function findByTokenHash(tx: Tx, tokenHash: string): Promise<Pairin
 }
 
 export interface PairingRow extends LivePairing {
+  readonly tabletNo: number;
   readonly pairedBy: string;
   readonly pairedByName: string;
   readonly pairedAt: Date;
@@ -87,6 +92,8 @@ const listCols = {
   orgId: posTabletPairings.orgId,
   storeId: posTabletPairings.storeId,
   label: posTabletPairings.label,
+  posEnabled: posTabletPairings.posEnabled,
+  tabletNo: posTabletPairings.tabletNo,
   pairedBy: posTabletPairings.pairedBy,
   pairedByName: persons.displayName,
   pairedAt: posTabletPairings.pairedAt,
@@ -123,6 +130,7 @@ export async function getById(tx: Tx, orgId: string, id: string): Promise<(LiveP
       orgId: posTabletPairings.orgId,
       storeId: posTabletPairings.storeId,
       label: posTabletPairings.label,
+      posEnabled: posTabletPairings.posEnabled,
       revokedAt: posTabletPairings.revokedAt,
     })
     .from(posTabletPairings)
@@ -138,6 +146,7 @@ export async function getByIdForUpdate(tx: Tx, orgId: string, id: string): Promi
       orgId: posTabletPairings.orgId,
       storeId: posTabletPairings.storeId,
       label: posTabletPairings.label,
+      posEnabled: posTabletPairings.posEnabled,
       revokedAt: posTabletPairings.revokedAt,
     })
     .from(posTabletPairings)
@@ -147,12 +156,37 @@ export async function getByIdForUpdate(tx: Tx, orgId: string, id: string): Promi
   return row;
 }
 
+/**
+ * The new tablet's row. `tablet_no` is the store's next number (never reused: revoked rows count), read in the same statement; the CALLER holds the store row lock (`lockStoreForUpdate`), so two inserts
+ * for one store queue and cannot read the same maximum. The unique (store_id, tablet_no) constraint is the backstop. `posEnabled` defaults on.
+ */
 export async function insertPairing(
   tx: Tx,
-  input: { orgId: string; storeId: string; label: string; tokenHash: string; pairedBy: string },
-): Promise<{ id: string }> {
-  const [row] = await tx.insert(posTabletPairings).values({ orgId: input.orgId, storeId: input.storeId, label: input.label, cookieDigest: input.tokenHash, pairedBy: input.pairedBy }).returning({ id: posTabletPairings.id });
-  return { id: row!.id }; // ! is safe: a successful insert .returning() always yields its row
+  input: { orgId: string; storeId: string; label: string; tokenHash: string; pairedBy: string; posEnabled?: boolean },
+): Promise<{ id: string; tabletNo: number }> {
+  const [row] = await tx
+    .insert(posTabletPairings)
+    .values({
+      orgId: input.orgId,
+      storeId: input.storeId,
+      label: input.label,
+      cookieDigest: input.tokenHash,
+      pairedBy: input.pairedBy,
+      posEnabled: input.posEnabled ?? true,
+      tabletNo: sql`(select coalesce(max(p.tablet_no), 0) + 1 from pos_tablet_pairings p where p.store_id = ${input.storeId}::uuid)`,
+    })
+    .returning({ id: posTabletPairings.id, tabletNo: posTabletPairings.tabletNo });
+  return { id: row!.id, tabletNo: row!.tabletNo }; // ! is safe: a successful insert .returning() always yields its row
+}
+
+/** T-766 S1: the POS switch of a LIVE tablet. True when a row was changed (false = no live tablet by that id in the org). */
+export async function setPosEnabled(tx: Tx, orgId: string, id: string, enabled: boolean): Promise<boolean> {
+  const rows = await tx
+    .update(posTabletPairings)
+    .set({ posEnabled: enabled })
+    .where(and(eq(posTabletPairings.orgId, orgId), eq(posTabletPairings.id, id), isNull(posTabletPairings.revokedAt)))
+    .returning({ id: posTabletPairings.id });
+  return rows.length === 1;
 }
 
 /** T-667 S5: rename a LIVE tablet (the label only; the cookie, store and history do not change). True when a row was changed. */
@@ -197,4 +231,13 @@ export async function listForStores(tx: Tx, orgId: string, storeIds: readonly st
     .where(and(eq(posTabletPairings.orgId, orgId), sql`${posTabletPairings.storeId} in (${sql.join(storeIds.map((s) => sql`${s}::uuid`), sql`, `)})`))
     .orderBy(desc(posTabletPairings.pairedAt));
   return rows as PairingRow[];
+}
+
+/** T-766 S1: the number the NEXT tablet of this store would get (a plain read, for the page's pre-filled name "Tablet 3"; the insert asks again under the store lock). */
+export async function nextTabletNo(tx: Tx, orgId: string, storeId: string): Promise<number> {
+  const [row] = await tx
+    .select({ n: sql<number>`coalesce(max(${posTabletPairings.tabletNo}), 0) + 1` })
+    .from(posTabletPairings)
+    .where(and(eq(posTabletPairings.orgId, orgId), eq(posTabletPairings.storeId, storeId)));
+  return Number(row!.n); // ! is safe: an aggregate always returns one row
 }

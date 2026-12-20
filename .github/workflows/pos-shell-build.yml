@@ -34,14 +34,14 @@ jobs:
           - { target: pos, app_id: net.shareat.erppos, app_name: SharEat POS }
           - { target: erp, app_id: net.shareat.erp2, app_name: SharEat ERP }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Shell project exists
         run: |
           test -f apps/pos-shell/capacitor.config.ts || { echo "::error::apps/pos-shell/capacitor.config.ts is missing (T-532 S2 not merged yet)."; exit 1; }
           test -x apps/pos-shell/android/gradlew || { echo "::error::apps/pos-shell/android/gradlew is missing or not executable."; exit 1; }
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
@@ -60,7 +60,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
@@ -95,7 +95,7 @@ jobs:
 
       - name: Upload APK
         if: steps.gate.outputs.signing == 'release'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ${{ matrix.target }}-shell-${{ github.run_number }}.apk
           path: apps/pos-shell/android/app/build/outputs/apk/release/*.apk

@@ -5,6 +5,7 @@
  */
 import { faceRateLimiters } from '@shareat/domain';
 import { verifyTerminalIdToken } from '@shareat/sync-firestore';
+import { BodyTooLarge, readCappedText } from '@/lib/pos-api';
 
 export const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 export const reply = (status: number, body: Record<string, unknown>): Response => new Response(JSON.stringify(body), { status, headers });
@@ -26,12 +27,13 @@ export async function readTerminalCall(request: Request, limiter: 'begin' | 'pun
   const declared = Number(request.headers.get('content-length') ?? 0);
   if (declared > MAX_BODY_BYTES) return { ok: false, response: reply(413, { ok: false, message: 'That request is too large.' }) };
   try {
-    const text = await request.text();
-    if (text.length > MAX_BODY_BYTES) return { ok: false, response: reply(413, { ok: false, message: 'That request is too large.' }) };
+    // T-760 S-19: capped while it is read (the declared length above is only a quick refusal; a chunked body has none).
+    const text = await readCappedText(request, MAX_BODY_BYTES);
     const body = JSON.parse(text) as unknown;
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('not an object');
     return { ok: true, terminal, body: body as Record<string, unknown> };
-  } catch {
+  } catch (err) {
+    if (err instanceof BodyTooLarge) return { ok: false, response: reply(413, { ok: false, message: 'That request is too large.' }) };
     return { ok: false, response: reply(400, { ok: false, message: 'That request could not be read.' }) };
   }
 }
