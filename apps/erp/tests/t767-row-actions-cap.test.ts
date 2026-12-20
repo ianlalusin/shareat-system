@@ -29,10 +29,7 @@ const MAX = 3;
 
 /** file -> number of table rows over the limit TODAY. Only ever shrinks. */
 const LONG: Readonly<Record<string, number>> = {
-  // Slice S3 (Decide window) takes these three off the list.
-  'commissary/discrepancies/page.tsx': 1, // row: quantity, reason, two buttons
-  'items/page.tsx': 1, // "Items waiting for admin": inline fields and Approve / Reject
-  'menu/requests/page.tsx': 1, // menu requests: inline fields and Approve / Reject
+  // Slice S3 (Decide window) took commissary/discrepancies, items and menu/requests off the list: each row now shows one Decide button.
   // Found by the S2 re-count; not in T-767's scope yet (each is a decision or an inline form that wants the same Decide window).
   'attendance/leave/page.tsx': 1, // Leave waiting for a decision: Pay select, Approve, Reason input, Reject (+ the certificate link)
   'reports/dual-run/[store]/[week]/page.tsx': 1, // the disposition form under each line: Select, Input, Textarea, Record
@@ -252,7 +249,7 @@ describe('T-767 S2: a row shows at most 3 controls, the rest are behind the ⋯'
   });
 
   it('hard ceiling on rows over the limit (lower it as pages are fixed)', () => {
-    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(7);
+    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(4);
   });
 });
 

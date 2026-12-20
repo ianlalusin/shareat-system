@@ -9,10 +9,12 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, Input, LinkRow, NumTd, RowAction, RowLink, SwitchField, Table, Td, Th, EmptyState } from '@/components/ui';
+import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, NumTd, RowAction, RowLink, SwitchField, Table, Td, Th, EmptyState } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_DEFER_RULES, COMMISSARY_RETURN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
+import { typedFor } from '@/lib/keep-typing';
+import { DISCREPANCY_DECISION } from './typed-forms';
 import { ListPager } from '@/components/ListPager';
 import { ListRangeFields } from '@/components/ListRangeFields';
 import { listHref, monthRange, rangeInstants, readListParams } from '@/lib/list-params';
@@ -123,9 +125,18 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                 <Th numeric>At cost</Th>
                 <Th>To / order</Th>
                 <Th>Status</Th>
+                <Th>Decision</Th>
               </tr>
             </thead>
-            {rows.map((row) => (
+            {rows.map((row) => {
+              // T-767 S3: a refused Decide / Defer reopens THIS row's window with what was typed (the action keeps it, keyed by the discrepancy id).
+              const typed = typedFor(sp, DISCREPANCY_DECISION, row.id, actor.personId);
+              const kept = typed?.kind === 'typed' ? typed.fields : null;
+              const text = (name: string, fallback: string): string => {
+                const v = kept?.[name];
+                return typeof v === 'string' ? v : fallback;
+              };
+              return (
               <tbody key={row.id}>
                 <LinkRow className="align-top">
                   <Td>
@@ -153,17 +164,20 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                       {row.deferredTo ? ` until ${formatBusinessDayLong(row.deferredTo)}` : ''}
                     </span>
                   </Td>
-                </LinkRow>
-                <tr>
-                  <Td colSpan={4} className="bg-canvas">
-                    {row.status === 'resolved' ? (
-                      <p className="text-sm text-muted">
-                        Resolved as <strong>{row.disposition ? discrepancyDispositionLabel(row.disposition) : ''}</strong>. Correcting this is a reversal
-                        plus a new resolution, never an edit.
-                      </p>
-                    ) : (
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <form action={resolveDiscrepancyAction} className="space-y-2 text-sm">
+                  <Td>
+                    {row.status !== 'resolved' && (
+                      <RowAction>
+                        <FormModal
+                          trigger="Decide"
+                          triggerVariant="secondary"
+                          triggerIcon={null}
+                          triggerLabel={`Decide: ${row.quantity} ${row.unit} of ${row.itemName}`}
+                          title={`Decide: ${row.quantity} ${row.unit} of ${row.itemName}`}
+                          size="lg"
+                          defaultOpen={typed !== null}
+                        >
+                        <div className="space-y-8">
+                        <form action={resolveDiscrepancyAction} className="space-y-4 text-sm">
                           <input type="hidden" name="id" value={row.id} />
                           <input type="hidden" name="storeId" value={storeId} />
                           <input type="hidden" name="resolvedOn" value={today} />
@@ -174,7 +188,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                               <Field label="What to do" size="M">
                               <select
                                 name="disposition"
-                                defaultValue="extra_dispatch"
+                                defaultValue={text('disposition', 'extra_dispatch')}
                                 className="min-h-11 rounded-[10px] border border-field-border bg-field px-2 py-1 text-ink"
                               >
                                 <option value="extra_dispatch">{discrepancyDispositionLabel('extra_dispatch')}</option>
@@ -187,7 +201,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                                 <Field label="What to do" size="M">
                                 <select
                                   name="disposition"
-                                  defaultValue="loss"
+                                  defaultValue={text('disposition', 'loss')}
                                   className="min-h-11 rounded-[10px] border border-field-border bg-field px-2 py-1 text-ink"
                                 >
                                   <option value="loss">Loss (wastage)</option>
@@ -199,7 +213,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                                 <Field label="Person, for a charge" size="M">
                                 <select
                                   name="chargePersonId"
-                                  defaultValue=""
+                                  defaultValue={text('chargePersonId', '')}
                                   className="min-h-11 rounded-[10px] border border-field-border bg-field px-2 py-1 text-ink"
                                 >
                                   <option value="">(person, for a charge)</option>
@@ -213,7 +227,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                               </>
                             )}
                             <Field label="What happened?" size="L">
-                              <Input name="note" placeholder="What happened?" className="w-full" />
+                              <Input name="note" defaultValue={text('note', '')} placeholder="What happened?" className="w-full" />
                             </Field>
                           </FormGrid>
                           <DialogActions>
@@ -223,7 +237,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                           </DialogActions>
                         </form>
 
-                        <CheckedForm rules={COMMISSARY_DEFER_RULES} action={deferDiscrepancyAction} className="space-y-2 text-sm">
+                        <CheckedForm rules={COMMISSARY_DEFER_RULES} action={deferDiscrepancyAction} className="space-y-4 text-sm">
                           <input type="hidden" name="id" value={row.id} />
                           <input type="hidden" name="storeId" value={storeId} />
                           <FormGrid>
@@ -239,7 +253,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                               <Input
                                 type="date"
                                 {...nativeAttrs(COMMISSARY_DEFER_RULES.deferredTo)}
-                                defaultValue={today}
+                                defaultValue={text('deferredTo', today)}
                                 className="mt-1 block"
                               />
                             </Field>
@@ -249,16 +263,31 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                           <p className="text-xs text-neutral-500">
                             A second deferral is refused. On the date, it blocks again by itself.
                           </p>
-                          <SubmitButton variant="secondary">
-                            Defer
-                          </SubmitButton>
+                          <DialogActions>
+                            <SubmitButton variant="secondary">
+                              Defer
+                            </SubmitButton>
+                          </DialogActions>
                         </CheckedForm>
-                      </div>
+                        </div>
+                        </FormModal>
+                      </RowAction>
                     )}
                   </Td>
-                </tr>
+                </LinkRow>
+                {row.status === 'resolved' && (
+                  <tr>
+                    <Td colSpan={5} className="bg-canvas">
+                      <p className="text-sm text-muted">
+                        Resolved as <strong>{row.disposition ? discrepancyDispositionLabel(row.disposition) : ''}</strong>. Correcting this is a reversal
+                        plus a new resolution, never an edit.
+                      </p>
+                    </Td>
+                  </tr>
+                )}
               </tbody>
-            ))}
+              );
+            })}
           </Table>
         </div>
       )}

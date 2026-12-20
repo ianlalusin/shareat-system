@@ -17,11 +17,16 @@ import { COMMISSARY_DEFER_RULES, COMMISSARY_RETURN_RULES } from '@shareat/domain
 import { requireActor } from '../../../lib/session';
 import { errorMessage, outcomeMessage } from '../../../lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
+import { keepTyping } from '@/lib/keep-typing';
+import { DISCREPANCY_DECISION } from './typed-forms';
 
 function str(fd: FormData, key: string): string {
   const v = fd.get(key);
   return typeof v === 'string' ? v.trim() : '';
 }
+
+/** T-767 S3: a refusal reopens that row's Decide window with what was typed (keyed by the discrepancy id). */
+const typedFrom = (fd: FormData, actorId: string) => keepTyping(fd, DISCREPANCY_DECISION, str(fd, 'id'), { actorId });
 
 export async function resolveDiscrepancyAction(fd: FormData): Promise<void> {
   const actor = await requireActor('/commissary/discrepancies');
@@ -56,13 +61,13 @@ export async function resolveDiscrepancyAction(fd: FormData): Promise<void> {
   } catch (error) {
     // T-379 S1 (DEF-575 / DEF-570): a thrown refusal (an authorization, a closed month at the database) is a sentence on
     // the page, never an error boundary - and through `errorMessage`, so no uuid reaches the URL.
-    return await redirectWithFlash('/commissary/discrepancies', { store: storeId }, { error: errorMessage(error) });
+    return await redirectWithFlash('/commissary/discrepancies', { store: storeId }, { error: errorMessage(error), typed: typedFrom(fd, actor.personId) });
   }
 
   // ⚠️ A refusal is a real answer here, not an exception — *"already resolved as loss"*, *"the
   // branch reports, it does not decide"*. Shown on the page rather than thrown into an error
   // boundary, because the reader's next move depends on which one it was.
-  if (!result.ok) return await redirectWithFlash('/commissary/discrepancies', { store: storeId }, { error: outcomeMessage(result) });
+  if (!result.ok) return await redirectWithFlash('/commissary/discrepancies', { store: storeId }, { error: outcomeMessage(result), typed: typedFrom(fd, actor.personId) });
   revalidatePath('/commissary/discrepancies');
   return await redirectWithFlash('/commissary/discrepancies', { store: storeId });
 }
@@ -88,10 +93,10 @@ export async function deferDiscrepancyAction(fd: FormData): Promise<void> {
     // rather than a returned reason. Catching it here is what turns v1's rule into a sentence the
     // manager reads instead of a stack trace: *"decide it."*
     const message = error instanceof Error ? error.message : String(error);
-    return await redirectWithFlash('/commissary/discrepancies', { store: storeId }, { error: message.includes('already deferred') ? message : `Could not defer: ${message}` });
+    return await redirectWithFlash('/commissary/discrepancies', { store: storeId }, { error: message.includes('already deferred') ? message : `Could not defer: ${message}`, typed: typedFrom(fd, actor.personId) });
   }
 
-  if (!result.ok) return await redirectWithFlash('/commissary/discrepancies', { store: storeId }, { error: result.reason });
+  if (!result.ok) return await redirectWithFlash('/commissary/discrepancies', { store: storeId }, { error: result.reason, typed: typedFrom(fd, actor.personId) });
   revalidatePath('/commissary/discrepancies');
   return await redirectWithFlash('/commissary/discrepancies', { store: storeId });
 }
