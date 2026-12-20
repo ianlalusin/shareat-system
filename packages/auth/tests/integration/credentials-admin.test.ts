@@ -333,7 +333,7 @@ describe('⛔ case 6 — the last way into an organisation', () => {
 
     // ⭐ Give that admin a way to sign in, and the same call goes through. The pair is the point:
     // the role alone must not unblock it, and the role plus a credential must.
-    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '654321' }));
+    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '642135' }));
     await expect(
       asOrg(f.orgId, (tx) => unlinkCredential(tx, f.admin, { personId: f.adminId, credentialId, reason: REASON })),
     ).resolves.toMatchObject({ kind: 'firebase' });
@@ -496,17 +496,17 @@ describe('the lockout guard is serialised for the organisation', () => {
 describe('DEF-228 — re-issuing a PIN retires the one it replaces', () => {
   it('⛔ case 8: the OLD PIN no longer signs in — the security assertion of this task', async () => {
     const f = await setup('oldpin');
-    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '111111' }));
-    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '222222' }));
+    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '135791' }));
+    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '246802' }));
 
     // Before T-237 this signed in happily: the old credential was never revoked, only the sessions
     // minted under it were ended.
     await expect(
-      asOrg(f.orgId, (tx) => signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId, pin: '111111' })),
+      asOrg(f.orgId, (tx) => signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId, pin: '135791' })),
     ).rejects.toThrow(AuthenticationError);
 
     const newSession = await asOrg(f.orgId, (tx) =>
-      signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId, pin: '222222' }),
+      signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId, pin: '246802' }),
     );
     expect(newSession.personId).toBe(f.personId);
     expect(await liveCredentialCount(f.personId)).toBe(1);
@@ -529,9 +529,9 @@ describe('DEF-228 — re-issuing a PIN retires the one it replaces', () => {
      * T-237's revoke-before-insert fixed it properly).
      */
     const f = await setup('samepin');
-    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '345678' }));
-    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId2, pin: '345678' }));
-    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '345678' }));
+    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '357159' }));
+    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId2, pin: '357159' }));
+    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '357159' }));
 
     // ⭐ ONE credential, not two — the T-302 assertion.
     expect(await liveCredentialCount(f.personId)).toBe(1);
@@ -539,11 +539,11 @@ describe('DEF-228 — re-issuing a PIN retires the one it replaces', () => {
     // …and that one credential signs in at BOTH stores, which is what the person actually wanted
     // when they held two PINs before.
     const atStore2 = await asOrg(f.orgId, (tx) =>
-      signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId2, pin: '345678' }),
+      signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId2, pin: '357159' }),
     );
     expect(atStore2.personId).toBe(f.personId);
     const atStore1 = await asOrg(f.orgId, (tx) =>
-      signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId, pin: '345678' }),
+      signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId, pin: '357159' }),
     );
     expect(atStore1.personId).toBe(f.personId);
   });
@@ -552,9 +552,9 @@ describe('DEF-228 — re-issuing a PIN retires the one it replaces', () => {
     // The pre-check that already existed, unchanged — and the control proving the revoke-first step
     // did not turn "somebody else's PIN" into a silent takeover.
     const f = await setup('taken');
-    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '456789' }));
+    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '468135' }));
     await expect(
-      asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.adminId, storeId: f.storeId, pin: '456789' })),
+      asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.adminId, storeId: f.storeId, pin: '468135' })),
       // ⭐ T-302 — the sentence lost "at this store" when the key became org-scoped.
     ).rejects.toThrow(/already in use/);
   });
