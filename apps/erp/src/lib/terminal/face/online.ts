@@ -9,13 +9,13 @@ export type PunchOutcome =
   /** Recorded. `verdict` is the one word the person is told (never a score); null when the server replayed a punch it already had. */
   | { kind: 'recorded'; verdict: 'matched' | 'flagged' | 'no_face' | 'override' | null }
   /** The server said no and recorded nothing: a wrong passcode. The person is told, and nothing is parked. */
-  | { kind: 'wrong_passcode'; message: string }
+  | { kind: 'wrong_passcode'; message: string; triesLeft?: number; waitSeconds?: number }
   /** The passcode pad is paused (too many wrong passcodes). Nothing recorded yet: the caller seals the punch and queues it; the server retries it after the pause. */
   | { kind: 'paused'; message: string }
   /** No network, no answer in time, or a server fault: the punch must be sealed and queued (it was NOT recorded as far as we know). */
   | { kind: 'offline' }
   /** The server refused for another reason (the tablet is not set up, the request was rejected). */
-  | { kind: 'rejected'; message: string };
+  | { kind: 'rejected'; message: string; waitSeconds?: number };
 
 const PUNCH_TIMEOUT_MS = 8000;
 
@@ -48,9 +48,12 @@ export async function postFacePunch(idToken: string, body: Record<string, unknow
     return { kind: 'recorded', verdict: v === 'matched' || v === 'flagged' || v === 'no_face' || v === 'override' ? v : null };
   }
   if (res.status >= 500) return { kind: 'offline' };
-  if (res.status === 401) return { kind: 'wrong_passcode', message };
+  // T-761 (C3): the numbers behind the sentence travel as data (tries left; seconds to wait).
+  const triesLeft = typeof res.json.triesLeft === 'number' ? res.json.triesLeft : undefined;
+  const waitSeconds = typeof res.json.waitSeconds === 'number' ? res.json.waitSeconds : undefined;
+  if (res.status === 401) return { kind: 'wrong_passcode', message, ...(triesLeft !== undefined ? { triesLeft } : {}), ...(waitSeconds !== undefined ? { waitSeconds } : {}) };
   if (res.status === 429) return { kind: 'paused', message };
-  return { kind: 'rejected', message };
+  return { kind: 'rejected', message, ...(waitSeconds !== undefined ? { waitSeconds } : {}) };
 }
 
 /** GET the server public key for sealing offline punches. Null when offline or the server has none yet. */
@@ -85,10 +88,10 @@ async function enrolCall<T>(step: 'start' | 'consent' | 'capture' | 'revoke', id
   return { kind: 'refused', message: typeof res.json.message === 'string' ? res.json.message : 'That did not work.', paused: res.status === 429 };
 }
 
-export const enrolStart = (idToken: string, managerPasscode: string, fetcher: typeof fetch = fetch) => enrolCall<EnrolStartData>('start', idToken, { managerPasscode }, fetcher);
-export const enrolConsent = (idToken: string, input: { managerPasscode: string; employmentId: string; staffPasscode: string; noticeVersion: number }, fetcher: typeof fetch = fetch) =>
+export const enrolStart = (idToken: string, manager: { managerEmployeeId: string; managerPasscode: string }, fetcher: typeof fetch = fetch) => enrolCall<EnrolStartData>('start', idToken, { ...manager }, fetcher);
+export const enrolConsent = (idToken: string, input: { managerEmployeeId: string; managerPasscode: string; employmentId: string; staffPasscode: string; noticeVersion: number }, fetcher: typeof fetch = fetch) =>
   enrolCall<{ noticeVersion: number }>('consent', idToken, input, fetcher);
-export const enrolCapture = (idToken: string, input: { managerPasscode: string; employmentId: string; captures: { embedding: number[]; quality: number }[] }, fetcher: typeof fetch = fetch) =>
+export const enrolCapture = (idToken: string, input: { managerEmployeeId: string; managerPasscode: string; employmentId: string; captures: { embedding: number[]; quality: number }[] }, fetcher: typeof fetch = fetch) =>
   enrolCall<{ enrolmentTemplates: number; noticeVersion: number }>('capture', idToken, input, fetcher);
-export const enrolRevoke = (idToken: string, input: { managerPasscode: string; employmentId: string; reason: string }, fetcher: typeof fetch = fetch) =>
+export const enrolRevoke = (idToken: string, input: { managerEmployeeId: string; managerPasscode: string; employmentId: string; reason: string }, fetcher: typeof fetch = fetch) =>
   enrolCall<{ revoked: number }>('revoke', idToken, input, fetcher);

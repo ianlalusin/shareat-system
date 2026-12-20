@@ -4,7 +4,7 @@
  *
  * ⛔ A CLIENT-SAFE LEAF. A `'use client'` file imports this through `@shareat/domain/field-rules`, so it may import only
  * `./*`, `../shared/money-input` (the one money parser, DEF-272), `@shareat/core/datetime` (Manila dates) and
- * `@shareat/core/money`, the pure core sentence leaf and the manual-cost pattern. No `@shareat/db`, no `refuse`
+ * `@shareat/core/money`, `@shareat/core/pin-rules` (the db-free PIN leaf, T-761), the pure core sentence leaf and the manual-cost pattern. No `@shareat/db`, no `refuse`
  * (Audit A1: the server half is `shared/field-rules-assert.ts`).
  *
  * Rules are plain DATA (a regex is a pattern SOURCE string), so a rule set crosses the server-to-client prop boundary.
@@ -14,6 +14,7 @@
 import { parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { compare, money as exactMoney } from '@shareat/core/money';
 import { screenSentence } from '@shareat/core/sentence';
+import { EASY_PIN_SENTENCE, isEasyPin } from '@shareat/core/pin-rules';
 import { parseDecimalInput, parseMoneyInput, ungroupThousands } from '../shared/money-input';
 
 export type FieldKind = 'text' | 'digits' | 'pattern' | 'number' | 'money' | 'date';
@@ -46,6 +47,8 @@ export interface FieldRule {
    * NUL and other control characters (tab, line break and carriage return are fine) are refused in plain words.
    */
   readonly plainText?: true;
+  /** digits: a PIN that is easy to guess (one digit six times, or a run up or down by one) is refused with the one sentence in `@shareat/core/pin-rules` (T-761 S2). */
+  readonly easyPin?: true;
   /** text: values never accepted whatever their case (compared on the trimmed text); the rule's `requires` is the refusal. */
   readonly refuses?: readonly string[];
   /** Existing requirement wording, except malformed money keeps the parser sentence per Ian. */
@@ -229,6 +232,7 @@ export function checkField(rule: FieldRule, raw: string | null | undefined): Fie
         const n = v.length - max;
         return bad(rule, sentence, `${n} ${n === 1 ? 'digit' : 'digits'} too many`);
       }
+      if (rule.easyPin && isEasyPin(v)) return { ok: false, requirement: EASY_PIN_SENTENCE, progress: 'Choose a harder PIN' };
       return { ok: true, value: v };
     }
     case 'number': {

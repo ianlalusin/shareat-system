@@ -133,6 +133,8 @@ const NAV_SHAPES = {
   next: /^\/(?![/\\])[^\x00-\x1f\x7f]{0,500}$/,
   // T-760 S-16: which fixed sentence the set-up page wants the sign-in page to show. A closed word, never text (a page cannot set the flash cookie).
   why: /^(setup-closed|setup-done)$/,
+  // T-761 (C3): the seconds the tablet sign-in form waits after a wrong PIN (the server's own number, one or two digits).
+  wait: /^[0-9]{1,2}$/,
   start: ISO_DATE,
   end: ISO_DATE,
   date: ISO_DATE,

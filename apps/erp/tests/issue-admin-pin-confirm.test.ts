@@ -48,7 +48,7 @@ beforeEach(() => {
   document.body.append(host);
   root = createRoot(host);
   act(() => { root.render(element()); });
-  typePin('123456');
+  typePin('135246');
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -98,7 +98,7 @@ describe('IssueAdminPinForm confirmation', () => {
     click(/^Yes,/); // CheckedForm refuses the submit; nothing is sent
     expect(delivered).toBe(0);
 
-    typePin('654321');
+    typePin('642135');
     submit();
     expect(dialog().open).toBe(true); // the NEXT issue asks again
     expect(delivered).toBe(0);

@@ -30,6 +30,13 @@ export function cacheSealKey(publicKey: string, storage: Pick<Storage, 'setItem'
 export interface FaceSecrets {
   facePasscode: string;
   overridePasscode?: string;
+  /** T-761: the claimed Employee ID and the manager's own, sealed with the PINs. */
+  employeeId?: string;
+  overrideEmployeeId?: string;
+  /** T-761: the punch's own id, in/out intent and device time, repeated INSIDE the seal so the server can refuse a blob re-filed under another event, flipped in/out or moved in time. */
+  sealedClientPunchId?: string;
+  sealedIntent?: string;
+  sealedOccurredAt?: number;
   faceEmbedding?: number[];
   faceQuality?: number;
   challengeKind?: string;

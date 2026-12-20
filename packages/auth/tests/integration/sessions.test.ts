@@ -125,9 +125,9 @@ afterAll(async () => {
 describe('the PIN round trip', () => {
   it('a set PIN signs in and resolves to the right person', async () => {
     const f = await setup('rt');
-    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '123456' }));
+    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '135246' }));
 
-    const res = await asOrg(f.orgId, (tx) => signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId, pin: '123456' }));
+    const res = await asOrg(f.orgId, (tx) => signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId, pin: '135246' }));
     expect(res.token.length).toBeGreaterThan(20);
 
     const resolved = await asOrg(f.orgId, (tx) => resolveActor(tx, res.token));
@@ -140,8 +140,8 @@ describe('the PIN round trip', () => {
   it('⚠️ the TOKEN is never stored — only its hash', async () => {
     // A sessions table readable by an operator must not be a table of live credentials.
     const f = await setup('nostore');
-    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '222222' }));
-    const res = await asOrg(f.orgId, (tx) => signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId, pin: '222222' }));
+    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '246802' }));
+    const res = await asOrg(f.orgId, (tx) => signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId, pin: '246802' }));
 
     const rows = await sql<{ token_hash: string }[]>`select token_hash from sessions where id = ${res.sessionId}`;
     expect(rows[0]!.token_hash).not.toBe(res.token);
@@ -150,12 +150,12 @@ describe('the PIN round trip', () => {
 
   it('⚠️ the raw PIN is never stored either', async () => {
     const f = await setup('nopin');
-    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '345678' }));
+    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '357159' }));
     const rows = await sql<{ secret_hash: string; lookup_hash: string }[]>`
       select secret_hash, lookup_hash from person_credentials where person_id = ${f.personId}
     `;
-    expect(rows[0]!.secret_hash).not.toContain('345678');
-    expect(rows[0]!.lookup_hash).not.toContain('345678');
+    expect(rows[0]!.secret_hash).not.toContain('357159');
+    expect(rows[0]!.lookup_hash).not.toContain('357159');
     expect(rows[0]!.secret_hash.startsWith('scrypt$')).toBe(true);
   });
 });
@@ -164,14 +164,14 @@ describe('⭐ failure modes are indistinguishable', () => {
   it('a WRONG pin and an UNKNOWN pin give the identical message', async () => {
     // Telling them apart tells an attacker which half to keep guessing.
     const f = await setup('same');
-    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '111111' }));
+    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '135791' }));
 
     const wrong = await asOrg(f.orgId, (tx) =>
-      signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId, pin: '999999' }).catch((e: Error) => e.message),
+      signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId, pin: '913579' }).catch((e: Error) => e.message),
     );
     const f2 = await setup('same2');
     const unknown = await asOrg(f2.orgId, (tx) =>
-      signInWithPin(tx, { orgId: f2.orgId, storeId: f2.storeId, pin: '888888' }).catch((e: Error) => e.message),
+      signInWithPin(tx, { orgId: f2.orgId, storeId: f2.storeId, pin: '802468' }).catch((e: Error) => e.message),
     );
     expect(wrong).toBe(unknown);
   });
@@ -200,15 +200,15 @@ describe('⭐ failure modes are indistinguishable', () => {
      * test asserts.
      */
     const f = await setup('scoped');
-    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '456789' }));
+    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '468135' }));
 
     const res = await asOrg(f.orgId, (tx) =>
-      signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId2, pin: '456789' }),
+      signInWithPin(tx, { orgId: f.orgId, storeId: f.storeId2, pin: '468135' }),
     );
     expect(res.personId).toBe(f.personId);
 
     // The key no longer varies by store at all — one person, one hash, every branch.
-    expect(pinLookupHash(f.orgId, '456789')).toBe(pinLookupHash(f.orgId, '456789'));
+    expect(pinLookupHash(f.orgId, '468135')).toBe(pinLookupHash(f.orgId, '468135'));
   });
 
   it('⛔ …but the SAME PIN in a different ORGANISATION does not — bible invariant 7', async () => {
@@ -229,9 +229,9 @@ describe('⭐ failure modes are indistinguishable', () => {
     // An ambiguous credential check that picks the first match is how the wrong person gets
     // attributed for someone else's action.
     const f = await setup('dupe');
-    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '654321' }));
+    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.personId, storeId: f.storeId, pin: '642135' }));
     await expect(
-      asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.otherPersonId, storeId: f.storeId, pin: '654321' })),
+      asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: f.otherPersonId, storeId: f.storeId, pin: '642135' })),
     ).rejects.toThrow(/already in use/);
   });
 });
@@ -496,18 +496,18 @@ describe('a garbage token resolves to nothing', () => {
 
 describe('the KDF itself', () => {
   it('hashes are salted — the same PIN hashes differently every time', async () => {
-    const a = await hashPin('123456');
-    const b = await hashPin('123456');
+    const a = await hashPin('135246');
+    const b = await hashPin('135246');
     expect(a).not.toBe(b);
-    expect(await verifyPin('123456', a)).toBe(true);
-    expect(await verifyPin('123456', b)).toBe(true);
+    expect(await verifyPin('135246', a)).toBe(true);
+    expect(await verifyPin('135246', b)).toBe(true);
     expect(await verifyPin('123457', a)).toBe(false);
   });
 
   it('a malformed stored hash verifies FALSE rather than throwing', async () => {
     // A corrupt row must fail closed, not crash the sign-in route for everyone.
     for (const bad of ['', 'nonsense', 'scrypt$only-two', 'bcrypt$aa$bb', 'scrypt$zz$zz']) {
-      expect(await verifyPin('123456', bad)).toBe(false);
+      expect(await verifyPin('135246', bad)).toBe(false);
     }
   });
 });
