@@ -49,7 +49,9 @@ function TabletsTable({ tablets, storeName }: { tablets: TabletRowView[]; storeN
       <tbody>
         {tablets.map((t) => (
           <tr key={t.id} data-tablet>
-            <Td className="tabular-nums">{t.tabletNo}</Td>
+            <Td className="tabular-nums">
+              <span className="max-md:before:content-['No._']">{t.tabletNo}</span>
+            </Td>
             <Td>
               <div className="flex flex-wrap items-center gap-x-2">
                 <span className="font-semibold text-ink">{t.label}</span>
