@@ -49,6 +49,13 @@
   --warning-soft: #fce8b8;
   --warning-ink: #7a4f00;
 
+  /* T-767 S1: signal icons. The yellow fill stays yellow in dark (--warning goes #2b2210 there). */
+  --signal-warning: #f4b942;
+  --signal-warning-glyph: #2b2620;
+  --signal-error: #a00606;
+  --signal-error-glyph: #ffffff;
+  --signal-done-glyph: #ffffff;
+
   --success: #0e6b45;
   --success-soft: #e2f1e8;
 
@@ -105,6 +112,13 @@
   --warning-soft: #2b2210;
   --warning-ink: #f4b942;
 
+  /* T-767 S1: signal icons. The yellow fill stays yellow in dark (--warning goes #2b2210 there). */
+  --signal-warning: #f4b942;
+  --signal-warning-glyph: #2b2620;
+  --signal-error: #c81e1e;
+  --signal-error-glyph: #ffffff;
+  --signal-done-glyph: #121110;
+
   --success: #4ade80;
   --success-soft: #0f2a1c;
   --info: #93b4ff;
@@ -160,6 +174,13 @@
   --warning: #2b2210;
   --warning-soft: #2b2210;
   --warning-ink: #f4b942;
+
+  /* T-767 S1: signal icons. The yellow fill stays yellow in dark (--warning goes #2b2210 there). */
+  --signal-warning: #f4b942;
+  --signal-warning-glyph: #2b2620;
+  --signal-error: #c81e1e;
+  --signal-error-glyph: #ffffff;
+  --signal-done-glyph: #121110;
 
   --success: #4ade80;
   --success-soft: #0f2a1c;

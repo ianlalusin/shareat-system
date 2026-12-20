@@ -4,6 +4,8 @@
  * `data-tip` shows that text in a small dark bubble on hover or keyboard focus. Drawn `position: fixed` at the
  * document level, so a table's scroll box or a dialog's overflow never clips it (a CSS ::after tip would be).
  * Mounted once in the root layout; buttons stay hook-free server components.
+ * T-767 S1: a tablet has no hover, so a 500 ms touch long-press on a data-tip element shows the same tip (mouse and pen are unchanged);
+ * the click that follows that press is swallowed once, and a tap elsewhere hides the tip.
  */
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -47,20 +49,53 @@ export function TooltipLayer() {
       const el = tipFor(e.target as Element);
       if (el && (el as HTMLElement).matches(':focus-visible')) show(el);
     };
+    let hold: ReturnType<typeof setTimeout> | undefined;
+    let start = { x: 0, y: 0 };
+    let eatClick: ((e: Event) => void) | null = null;
+    const stopHold = () => clearTimeout(hold);
+    const down = (e: PointerEvent) => {
+      stopHold();
+      if (eatClick) document.removeEventListener('click', eatClick, true);
+      eatClick = null;
+      hide();
+      const el = e.pointerType === 'touch' ? tipFor(e.target as Element) : null;
+      if (!el) return;
+      start = { x: e.clientX, y: e.clientY };
+      hold = setTimeout(() => {
+        show(el);
+        const eat = (c: Event) => {
+          c.preventDefault();
+          c.stopPropagation();
+          eatClick = null;
+        };
+        eatClick = eat;
+        document.addEventListener('click', eat, { capture: true, once: true });
+      }, 500);
+    };
+    const move = (e: PointerEvent) => {
+      if (hold && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) stopHold();
+    };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') hide();
     };
     document.addEventListener('pointerover', over);
     document.addEventListener('focusin', focus);
     document.addEventListener('focusout', hide);
-    document.addEventListener('pointerdown', hide);
+    document.addEventListener('pointerdown', down);
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', stopHold);
+    document.addEventListener('pointercancel', stopHold);
     document.addEventListener('scroll', hide, true);
     document.addEventListener('keydown', key);
     return () => {
       document.removeEventListener('pointerover', over);
       document.removeEventListener('focusin', focus);
       document.removeEventListener('focusout', hide);
-      document.removeEventListener('pointerdown', hide);
+      stopHold();
+      document.removeEventListener('pointerdown', down);
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', stopHold);
+      document.removeEventListener('pointercancel', stopHold);
       document.removeEventListener('scroll', hide, true);
       document.removeEventListener('keydown', key);
     };

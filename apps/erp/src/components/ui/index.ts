@@ -51,6 +51,12 @@ export { DialogActions } from './DialogActions';
 export type { DialogActionsProps } from './DialogActions';
 export { HelpTip } from './HelpTip';
 export type { HelpTipProps } from './HelpTip';
+// T-767 S1: signal icons, the generalised tip, the count chip.
+export { SignalIcon, SIGNAL_KINDS, SIGNAL_NAMES } from './SignalIcon';
+export type { SignalKind } from './SignalIcon';
+export { SignalTip } from './SignalTip';
+export type { SignalTipProps } from './SignalTip';
+export { SignalCount } from './SignalCount';
 export { DisclosureCard } from './DisclosureCard';
 export { AttentionDisclosure } from './AttentionDisclosure';
 export { SectionTabs } from './SectionTabs';
