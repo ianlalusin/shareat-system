@@ -229,7 +229,7 @@ export default async function EmploymentDetailPage({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-semibold">{detail.personName}</h1>
-                {!isEnded && (
+                {!isEnded && detail.canRename && (
                   <FormModal
                     trigger="Edit name"
                     triggerVariant="ghost"

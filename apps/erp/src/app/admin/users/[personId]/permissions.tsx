@@ -4,7 +4,7 @@
  * The store is chosen with the shared StorePicker (`?store=`). Everything that decides whether a change is allowed is in the domain (`setPersonPermission`, `applyPermissionReset`) and the
  * grant / block / unblock functions it calls; nothing here hides a rule - a switch that is disabled is a courtesy, the server action refuses the same change.
  */
-import { holdsSuperAdminAuthority, type Role } from '@shareat/auth';
+import { can, holdsSuperAdminAuthority, type Role } from '@shareat/auth';
 import { accessRepo } from '@shareat/db';
 import { personHolds } from '@shareat/domain';
 import type { Actor } from '@shareat/auth';
@@ -32,14 +32,15 @@ export async function PermissionsSection({
   storeId: string | null;
   isSelf: boolean;
 }) {
-  const { rows, state, canChange } = await withOrgPrincipal(actor.orgId, async (tx) => {
+  const { rows, state, canChange, orgWide } = await withOrgPrincipal(actor.orgId, async (tx) => {
     const loaded = await loadPermissionRows(tx, actor, { personId, storeId });
     let may = !isSelf && role !== 'super_admin';
     if (may && role === 'admin') {
       const actorRole = (await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId))?.role;
       may = await holdsSuperAdminAuthority(tx, actor, actorRole);
     }
-    return { ...loaded, canChange: may };
+    // T-754: a reset line with no store on it is changed with the organisation-wide permission; without it the line is not offered.
+    return { ...loaded, canChange: may, orgWide: await can(tx, actor, 'grant_capability', {}) };
   });
   const assigned = stores.filter((s) => s.inScope);
   const storeName = assigned.find((s) => s.id === storeId)?.name ?? null;
@@ -65,6 +66,7 @@ export async function PermissionsSection({
   const resetRows: ResetRow[] = rows.flatMap((r) =>
     r.exceptions
       .filter((e) => (r.scope === 'store' ? e.storeId === storeId || (e.kind === 'grant' && e.storeId === null) : e.storeId === null))
+      .filter((e) => e.storeId !== null || orgWide)
       .map((e) => {
         const at = r.scope === 'store' ? storeId : null;
         return {

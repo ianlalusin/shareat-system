@@ -12,7 +12,7 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { accessRepo, deductionAgreementsRepo, employmentRepo, personsRepo, sessionsRepo, statutoryRepo, type EmploymentPositionRow, type EmploymentRow, type PersonRow, type PositionRow, type RosterRow, type Tx } from '@shareat/db';
 import { authorize, can, type Actor, type Capability } from '@shareat/auth';
 import type { AccountStatus } from '@shareat/db/schema';
-import { deductionCapPercent, listIssuedDocuments, searchPersons, staffMediaView, type IssuedDocumentSummary } from '@shareat/domain';
+import { canActOnRank, deductionCapPercent, listIssuedDocuments, searchPersons, staffMediaView, type IssuedDocumentSummary } from '@shareat/domain';
 import { listStores, withOrgPrincipal, type StoreOption } from '../expenses/lib';
 import { heldStoresFor } from '../../lib/held-stores';
 
@@ -74,6 +74,8 @@ export interface EmploymentDetail {
   accountStatus: AccountStatus;
   /** T-612: whether the viewer may activate / suspend / reinstate this person (staff: `enrol_staff` here; manager or above: `manage_users`). The domain re-decides, with the rank rule. */
   canManageAccount: boolean;
+  /** T-754: a name belongs to the whole organisation - offered only for a current job and a person who does not outrank the viewer. */
+  canRename: boolean;
   /** T-612: the viewer is looking at their own record (nobody suspends themself). */
   isSelf: boolean;
   employment: EmploymentRow;
@@ -101,11 +103,16 @@ export async function employmentDetail(actor: Actor, employmentId: string): Prom
     const positionRows = await employmentRepo.listEmploymentPositions(tx, employmentId);
     const role = await accessRepo.activeRoleForPerson(tx, employment.personId, orgId);
     const staffTarget = !role || role.role === 'staff';
-    const canManageAccount = employment.endedOn === null && (staffTarget ? await can(tx, actor, 'enrol_staff', { storeId: employment.storeId }) : await can(tx, actor, 'manage_users', {}));
+    // T-754: a staff target's account is one value for the whole organisation, so the button needs enrol_staff at EVERY store where they have an open job.
+    let staffEverywhere = true;
+    if (staffTarget) for (const storeId of new Set([employment.storeId, ...(await employmentRepo.listOpenForPerson(tx, employment.personId)).map((o) => o.storeId)])) staffEverywhere = staffEverywhere && (await can(tx, actor, 'enrol_staff', { storeId }));
+    const canManageAccount = employment.endedOn === null && (staffTarget ? staffEverywhere : await can(tx, actor, 'manage_users', {}));
+    const canRename = employment.endedOn === null && (await canActOnRank(tx, actor, employment.personId));
     return {
       role: role?.role ?? null,
       accountStatus: person?.accountStatus ?? 'ended',
       canManageAccount,
+      canRename,
       isSelf: actor.personId === employment.personId,
       employment,
       personName: person?.displayName ?? '(unknown person)',
