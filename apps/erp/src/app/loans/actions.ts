@@ -5,6 +5,7 @@
  *
  * ⛔ The gates live in the services, not here. A gate in a server action protects one caller.
  */
+import { storeIdFromForm } from '@/lib/store-id';
 import { LOAN_REVERSE_RULES } from '@shareat/domain/field-rules';
 import {
   assertFieldRules,
@@ -32,7 +33,7 @@ export async function createLoanAction(formData: FormData): Promise<void> {
   const actor = await requireActor();
   let id = '';
   try {
-    const storeId = str(formData, 'storeId');
+    const storeId = storeIdFromForm(str(formData, 'storeId'));
     // T-351 / DEF-481 — the raw string, unparsed: `createLoan` parses it AFTER `authorize()`, in
     // the domain (`whole-number-input.ts`'s `parseWholeNumberInput`), never here.
     const created = await withOrgPrincipal(actor.orgId, (tx) =>

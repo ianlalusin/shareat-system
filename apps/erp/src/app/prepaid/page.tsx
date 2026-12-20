@@ -3,8 +3,7 @@ import { PREPAID_CATEGORIES } from '@shareat/db';
 import { add, ZERO } from '@shareat/core/money';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { SchedulerStatus } from '../../components/scheduler-status';
-import { requirePageAccess } from '../../lib/page-access';
-import { listStoreIds } from '@/lib/store-scope';
+import { storeListScope } from '@/lib/store-scope';
 import { createPrepaidItemAction } from './actions';
 import {
   CATEGORY_LABEL,
@@ -25,6 +24,7 @@ export const metadata = { title: 'Prepaid expenses — Shareat System' };
 export const dynamic = 'force-dynamic';
 
 interface SearchParams {
+  store?: string;
   error?: string;
   review?: string;
 }
@@ -35,11 +35,12 @@ export default async function PrepaidPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/prepaid');
+  // T-764: the top bar's choice (one store, or "All stores") decides which stores' rows show; the route gate and the viewer's stores are inside `storeListScope`.
+  const scope = await storeListScope('/prepaid', sp.store);
   // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
-  if (refusal) return refusal;
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeIds } = scope;
 
-  const storeIds = await listStoreIds(actor, '/prepaid');
   const [stores, all, needingReview] = await Promise.all([
     listStores(actor.orgId),
     listRegister(actor.orgId, storeIds),

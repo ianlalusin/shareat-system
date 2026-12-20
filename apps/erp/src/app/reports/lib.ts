@@ -35,6 +35,8 @@ import { authorize, can, type Actor, type Capability } from '@shareat/auth';
 import { asc, eq } from 'drizzle-orm';
 import { schema } from '@shareat/db';
 import type { ReactNode } from 'react';
+import { cookies } from 'next/headers';
+import { ALL_STORES, rememberedStoreChoice } from '../../lib/active-store';
 import { requirePageAccess } from '../../lib/page-access';
 import { withOrgPrincipal } from '../expenses/lib';
 
@@ -81,6 +83,7 @@ export async function reportScope(
   path: string,
   capability: Capability,
   requestedStoreId: string | undefined,
+  opts: { followTopBar?: boolean } = {},
 ): Promise<ReportScope | ReportRefusal> {
   // DEF-867: the page-level gate FIRST, so a person without the route's capability gets the standard refusal card, not the error
   // boundary. `authorizeForScope` below stays the data gate (defence in depth) and still throws for a route the map leaves open.
@@ -99,12 +102,19 @@ export async function reportScope(
     // A requested store is honoured only if it is one of theirs. Anything else falls back — and
     // for someone who is NOT org-wide the fallback is their first store, never "all stores",
     // because "all" for them would silently widen the report past their scope.
-    const storeId =
-      requestedStoreId && stores.some((s) => s.id === requestedStoreId)
-        ? requestedStoreId
-        : coversWholeOrg
-          ? undefined
-          : stores[0]?.id;
+    // T-764: `all` (`?store=all`) is the top bar's "All stores" and means no store for a viewer who covers the whole org; a viewer who does not gets the last single
+    // store the top bar remembers when they still hold it, else their FIRST store (never a total). With no `?store=` at all, a page that follows the top bar
+    // (`followTopBar`: the dashboard and the report pages, not the exports or the fixed-scope pages) takes the remembered choice. `all:<id>` is parsed by `storeChoice`, so the id behind
+    // it is checked against `stores` like any other; a plain `?store=` (even an empty one from a filter form) is never overridden by the cookie.
+    const remembered = opts.followTopBar ? rememberedStoreChoice(await cookies(), stores) : undefined;
+    const useMemory = remembered !== undefined && requestedStoreId === undefined;
+    const askedAll = requestedStoreId === ALL_STORES || (useMemory && remembered.all);
+    const named = requestedStoreId && stores.some((s) => s.id === requestedStoreId) ? requestedStoreId : undefined;
+    let storeId: string | undefined;
+    if (named) storeId = named;
+    else if (askedAll) storeId = coversWholeOrg ? undefined : (remembered?.storeId ?? stores[0]?.id);
+    else if (useMemory && remembered.storeId) storeId = remembered.storeId;
+    else storeId = coversWholeOrg ? undefined : stores[0]?.id;
 
     await authorizeForScope(tx, actor, capability, storeId, stores);
 

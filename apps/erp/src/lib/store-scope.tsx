@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
-import { ACTIVE_STORE_COOKIE } from './active-store';
+import { ALL_STORES, isAllStoresValue, rememberedStoreChoice } from './active-store';
 import { asc, eq } from 'drizzle-orm';
 import type { Actor } from '@shareat/auth';
 import { schema } from '@shareat/db';
@@ -20,8 +20,8 @@ import { capabilitiesForRoute } from './route-capability';
 
 export type StorePageScope = { actor: Actor; stores: StoreOption[]; storeId: string } | { refusal: ReactNode };
 
-/** The route gate, then the stores where the actor holds one of the route's words. A requested store outside that list is one sentence, never a quiet fallback (T-435). */
-export async function storePageScope(route: string, requested: string | undefined): Promise<StorePageScope> {
+/** The route gate, then the stores where the actor holds one of the route's words (closed stores included) and which of them are open. Shared by the one-store and the list scope. */
+async function routeStores(route: string): Promise<{ actor: Actor; stores: StoreOption[]; activeIds: Set<string> } | { refusal: ReactNode }> {
   const { actor, refusal } = await requirePageAccess(route);
   if (refusal) return { refusal };
   const capabilities = capabilitiesForRoute(route);
@@ -41,12 +41,52 @@ export async function storePageScope(route: string, requested: string | undefine
     } else held.push(...(await heldStoresFor(tx, actor, capabilities, { includeRetired: true })));
     return { stores: held.map(({ id, name, code }) => ({ id, name, code })), activeIds: new Set(all.filter((r) => r.isActive).map((r) => r.id)) };
   });
+  return { actor, stores, activeIds };
+}
+
+/**
+ * The route gate, then the stores where the actor holds one of the route's words. A requested store outside that list is one sentence, never a quiet fallback (T-435).
+ * T-764: this answers ONE store, always. `all` / `all:...` in the URL is refused like any other store the viewer does not hold; a remembered "All stores" choice
+ * gives the last single store when this viewer holds it on this route, else today's default.
+ */
+export async function storePageScope(route: string, requested: string | undefined): Promise<StorePageScope> {
+  const base = await routeStores(route);
+  if ('refusal' in base) return base;
+  const { actor, stores, activeIds } = base;
+  if (isAllStoresValue(requested)) return { refusal: <StoreNotAvailable /> };
   // The default is an open store, never a closed one that sorts first by name.
   // §6b: with no store in the URL, the header's remembered store wins when the viewer holds it; otherwise the first open store.
-  const remembered = (await cookies()).get(ACTIVE_STORE_COOKIE)?.value;
-  const storeId = requested ?? stores.find((s) => s.id === remembered)?.id ?? (stores.find((s) => activeIds.has(s.id)) ?? stores[0])?.id;
+  const remembered = rememberedStoreChoice(await cookies(), stores).storeId;
+  const storeId = requested ?? remembered ?? (stores.find((s) => activeIds.has(s.id)) ?? stores[0])?.id;
   if (!storeId || !stores.some((s) => s.id === storeId)) return { refusal: <StoreNotAvailable /> };
   return { actor, stores, storeId };
+}
+
+export type StoreListScope =
+  | { actor: Actor; stores: StoreOption[]; all: boolean; storeId: string | undefined; storeIds: readonly string[] | undefined }
+  | { refusal: ReactNode };
+
+/**
+ * T-764 - the scope of a screen that CAN show several stores (a route in `ALL_STORES_ROUTES`). Same gate and same stores as `storePageScope`.
+ * `?store=<id>` wins (a store the viewer does not hold on this route is the one-sentence refusal, never a quiet fallback), `?store=all` asks for every store,
+ * else the remembered choice: "All stores", or the last single store when this viewer holds it. A viewer who never chose gets every store (what these lists
+ * always showed). `storeIds` is exactly what `listStoreIds` gives (`undefined` = no store limit), narrowed to the one store when one is chosen: hand it to the repo as is.
+ */
+export async function storeListScope(route: string, requested: string | undefined): Promise<StoreListScope> {
+  const base = await routeStores(route);
+  if ('refusal' in base) return base;
+  const { actor, stores } = base;
+  let storeId: string | undefined;
+  if (requested === ALL_STORES) storeId = undefined;
+  else if (requested) {
+    if (isAllStoresValue(requested) || !stores.some((s) => s.id === requested)) return { refusal: <StoreNotAvailable /> };
+    storeId = requested;
+  } else {
+    const choice = rememberedStoreChoice(await cookies(), stores);
+    storeId = choice.all ? undefined : choice.storeId;
+  }
+  const held = await listStoreIds(actor, route);
+  return { actor, stores, all: storeId === undefined, storeId, storeIds: storeId ? [storeId] : held };
 }
 
 /** May `actor` read a record at `storeId` on `route`? (any of the route's words there; org-wide roles always). */

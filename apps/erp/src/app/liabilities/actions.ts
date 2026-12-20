@@ -5,6 +5,7 @@
  *
  * ⛔ The gates live in the services, not here. A gate in a server action protects one caller.
  */
+import { storeIdFromForm } from '@/lib/store-id';
 import {
   assertFieldRules,
   chargeLiability,
@@ -33,7 +34,7 @@ export async function createLiabilityAction(formData: FormData): Promise<void> {
   const actor = await requireActor();
   let id = '';
   try {
-    const storeId = str(formData, 'storeId');
+    const storeId = storeIdFromForm(str(formData, 'storeId'));
     const created = await withOrgPrincipal(actor.orgId, (tx) =>
       createLiability(tx, actor, {
         storeId,
