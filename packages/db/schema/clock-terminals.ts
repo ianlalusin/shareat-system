@@ -70,6 +70,12 @@ export const clockTerminals = pgTable(
 
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
+
+    /**
+     * T-766 S1 (migration 0354): the tablet this clock terminal belongs to (`pos_tablet_pairings.id`), or null for a terminal set up by the pasted token. Same-org FK; one LIVE terminal per pairing
+     * (partial unique index below). NOTHING reads or writes it in S1: S2 (the Clock switch) does.
+     */
+    pairingId: uuid('pairing_id'),
   },
   (t) => [
     uniqueIndex('clock_terminals_firebase_uid_unique').on(t.firebaseUid),

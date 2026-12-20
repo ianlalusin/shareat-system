@@ -3,14 +3,13 @@
 /**
  * Server actions for `/settings/tablets`. T-667 S5.
  *
- * Rename: the pairing id and the new name are the ONLY things read from the form. The tablet is loaded and `pair_pos_tablet` is authorized at THAT
- * tablet's store (never a store the form names) BEFORE the field rule is looked at, so someone who may not rename learns nothing; then
- * `renameStoreTablet` checks the same 1-60 character rule again, authorizes again, and writes the audit row. This file shows its sentence.
+ * Edit (T-766 S1, replaces the old Rename): see `editTabletAction` below. The pairing id and the new name are the ONLY identity read from the form; the tablet is loaded and `pair_pos_tablet` is authorized at THAT
+ * tablet's store (never a store the form names) BEFORE the field rule is looked at, so someone who may not edit learns nothing.
  * Remove a tablet is `unpairPosTabletAction` (settings/pos-tablet/actions.ts), which also lands back here.
  */
 import { authorize } from '@shareat/auth';
-import { posTabletPairingsRepo, refuse } from '@shareat/db';
-import { renameStoreTablet, assertFieldRules, setMaxCashierSessions } from '@shareat/domain';
+import { posTabletPairingsRepo, posV2Repo, refuse } from '@shareat/db';
+import { renameStoreTablet, assertFieldRules, setMaxCashierSessions, setTabletPosEnabled, setTerminalPrinter } from '@shareat/domain';
 import { TABLET_SETUP_RULES } from '@shareat/domain/field-rules';
 import { requireActor } from '../../../lib/session';
 import { errorMessage } from '../../../lib/constraint-messages';
@@ -40,18 +39,49 @@ export async function setCashierLimitAction(fd: FormData): Promise<void> {
   return await redirectWithFlash(PAGE, {}, { ok });
 }
 
-export async function renameTabletAction(fd: FormData): Promise<void> {
+/**
+ * T-766 S1: the POS switch of one tablet (`pair_pos_tablet` at the tablet's own store; `setTabletPosEnabled` authorizes, writes, ends the open cashier sessions when it goes off, and audits).
+ * The form carries the tablet and the value it should become (the switch is a submit button: the page renders the NEW value into a hidden field).
+ */
+export async function setTabletPosAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(PAGE);
+  const pairingId = str(fd, 'pairingId');
+  const enabled = str(fd, 'enabled') === 'on';
+  let ok: string;
+  try {
+    if (!UUID.test(pairingId)) throw refuse(`setTabletPosAction: pairing ${pairingId} is not an id`, 'That tablet is not set up any more.');
+    const r = await withOrgPrincipal(actor.orgId, (tx) => setTabletPosEnabled(tx, actor, { pairingId, enabled }));
+    ok = r.enabled ? 'POS is on for that tablet.' : `POS is off for that tablet.${r.sessionsEnded > 0 ? ' Its cashier was signed out.' : ''}`;
+  } catch (err) {
+    return await redirectWithFlash(PAGE, {}, { error: errorMessage(err) });
+  }
+  return await redirectWithFlash(PAGE, {}, { ok });
+}
+
+/**
+ * T-766 S1: ONE Edit per tablet - the name and the printer paper saved together, all or nothing (one transaction: if the paper is refused, the rename is not kept). The tablet is loaded and
+ * `pair_pos_tablet` is authorized at ITS store before the form's own rules are looked at; both domain calls authorize again and own their sentences and audit rows.
+ */
+export async function editTabletAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PAGE);
   const pairingId = str(fd, 'pairingId');
   let ok: string;
   try {
-    // A forged non-uuid id is "not set up", never a database syntax error.
     const row = UUID.test(pairingId) ? await withOrgPrincipal(actor.orgId, (tx) => posTabletPairingsRepo.getById(tx, actor.orgId, pairingId)) : undefined;
-    if (!row) throw refuse(`renameTabletAction: pairing ${pairingId} not in org`, 'That tablet is not set up any more.');
+    if (!row) throw refuse(`editTabletAction: pairing ${pairingId} not in org`, 'That tablet is not set up any more.');
     await withOrgPrincipal(actor.orgId, (tx) => authorize(tx, actor, 'pair_pos_tablet', { storeId: row.storeId }));
     assertFieldRules(TABLET_SETUP_RULES, fd);
-    const { label } = await withOrgPrincipal(actor.orgId, (tx) => renameStoreTablet(tx, actor, { pairingId, label: str(fd, 'label') }));
-    ok = `Tablet renamed to "${label}".`;
+    const paperSent = fd.has('paperSent');
+    const label = await withOrgPrincipal(actor.orgId, async (tx) => {
+      const renamed = await renameStoreTablet(tx, actor, { pairingId, label: str(fd, 'label') });
+      // The register is THIS tablet's own (read from the pairing), never an id the form names.
+      const till = paperSent ? await posV2Repo.getTerminalForPairing(tx, actor.orgId, row.storeId, pairingId) : undefined;
+      if (till) {
+        await setTerminalPrinter(tx, actor, { storeId: row.storeId, terminalId: till.id, receiptCopies: Number(str(fd, 'receiptCopies')), autoPrintReceipt: str(fd, 'autoPrintReceipt') === 'on' });
+      }
+      return renamed.label;
+    });
+    ok = `Saved ${label}.`;
   } catch (err) {
     return await redirectWithFlash(PAGE, {}, { error: errorMessage(err) });
   }
