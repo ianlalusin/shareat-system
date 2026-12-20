@@ -9,7 +9,7 @@
  * read-then-write race.
  */
 import { and, eq, gt, or, sql } from 'drizzle-orm';
-import { STAFF_CODE_LOCK_COOLDOWN_SECONDS, STAFF_CODE_MISS_THRESHOLD, STAFF_CODE_MISS_WINDOW_SECONDS, clockIdBucketKey, pinDayBucketKey } from '@shareat/core/pin-rules';
+import { PIN_MISS_WAIT_SECONDS, STAFF_CODE_LOCK_COOLDOWN_SECONDS, STAFF_CODE_MISS_THRESHOLD, STAFF_CODE_MISS_WINDOW_SECONDS, clockIdBucketKey, pinDayBucketKey } from '@shareat/core/pin-rules';
 import type { Tx } from '../client';
 import { pinAttemptThrottle } from '../../schema/pin-attempts';
 
@@ -285,6 +285,79 @@ export async function reopen(
     : { reopened: false, stoppedAt: null, reopenedAt: null };
 }
 
+/** T-761 (C3): the till's own per-ID key for a staff number (`SE-007`), the one `signInWithStaffCodeAndPin` charges. */
+const tillKeyOf = (number: string): string => `SE-${number.padStart(3, '0')}`;
+
+/**
+ * T-761 (C3): called after a WRONG Employee ID + PIN has been counted against the claimed ID's daily key (`PINDAY-<n>`). Reads that key's count and, in one step:
+ *   - at or past the ceiling, STOPS the ID (`stopped_at`, one 'stopped' row the first time) and answers `{ stopped: true, triesLeft: 0 }`;
+ *   - otherwise starts the short wait: `locked_until = greatest(locked_until, now() + wait)`, so it can never shorten a longer pause nor touch a stop, and answers the tries left.
+ * It reads the PINDAY key only, so a real ID and an unknown one answer with the same numbers. The count is the one `chargeAttempt` uses (misses since the later of 24 hours ago, the last reopen/reset
+ * and the end of a lapsed stop).
+ */
+export async function recordWrongPinForId(
+  tx: Tx,
+  orgId: string,
+  bucket: { store: string; staffCode: string },
+  opts: { ceiling: number; stopAutoReopenMinutes: number },
+): Promise<{ stopped: boolean; triesLeft: number }> {
+  const auto = opts.stopAutoReopenMinutes;
+  const counted = (await tx.execute(sql`
+    select count(*)::int as n
+      from sign_in_attempts a, pin_attempt_throttle t
+     where ${bucketFilter('t', orgId, bucket)}
+       and ${bucketFilter('a', orgId, bucket)}
+       and a.kind = 'miss'
+       and a.occurred_at > greatest(
+             now() - make_interval(hours => ${DAILY_WINDOW_HOURS}),
+             coalesce(t.reopened_at, '-infinity'::timestamptz),
+             coalesce(t.stopped_at + make_interval(mins => ${auto}::int), '-infinity'::timestamptz))
+  `)) as unknown as Array<{ n: number }>;
+  const n = counted[0]?.n ?? 0;
+  if (n >= opts.ceiling) {
+    const stopped = (await tx.execute(sql`
+      update pin_attempt_throttle set stopped_at = now(), updated_at = now()
+       where ${bucketFilter('pin_attempt_throttle', orgId, bucket)}
+         and (stopped_at is null or stopped_at + make_interval(mins => ${auto}::int) <= now())
+      returning id
+    `)) as unknown as Array<{ id: string }>;
+    if (stopped.length > 0) {
+      await tx.execute(sql`
+        insert into sign_in_attempts (org_id, store_id, staff_code, kind)
+        values (${orgId}, ${bucket.store}::uuid, ${normaliseStaffCodeKey(bucket.staffCode)}, 'stopped')
+      `);
+    }
+    return { stopped: true, triesLeft: 0 };
+  }
+  await tx.execute(sql`
+    update pin_attempt_throttle
+       set locked_until = greatest(coalesce(locked_until, '-infinity'::timestamptz), now() + make_interval(secs => ${PIN_MISS_WAIT_SECONDS})), updated_at = now()
+     where ${bucketFilter('pin_attempt_throttle', orgId, bucket)}
+  `);
+  return { stopped: false, triesLeft: opts.ceiling - n };
+}
+
+/**
+ * T-761 (C3): a correct Employee ID + PIN resets ONE ID's own rows at ONE store: its daily key, the clock's per-ID key and the till's per-ID key. Nothing else: the tablet's own bucket
+ * (`CLOCK-<terminal>`) and the till's store bucket are door-level and are never reset by anybody's success. The daily count restarts from now (`reopened_at`, so the misses already logged stop
+ * counting); the two short-pause keys are cleared like a success clears them. A key that is stopped right now is left alone (a stopped ID is never checked, so this cannot be reached for one).
+ * Writes nothing when there is nothing to reset (the ordinary first-try success touches no row).
+ */
+export async function resetEmployeeIdCounts(tx: Tx, orgId: string, storeId: string, number: string, opts: { stopAutoReopenMinutes: number }): Promise<void> {
+  const keys = [pinDayBucketKey(number), clockIdBucketKey(number), tillKeyOf(number)].map(normaliseStaffCodeKey);
+  await tx.execute(sql`
+    update pin_attempt_throttle t set
+      reopened_at = now(), fail_count = 0, window_started_at = null, locked_until = null, updated_at = now()
+     where t.store_id = ${storeId}::uuid and t.org_id = ${orgId}
+       and t.staff_code in (${sql.join(keys.map((k) => sql`${k}`), sql`, `)})
+       and (t.stopped_at is null or t.stopped_at + make_interval(mins => ${opts.stopAutoReopenMinutes}::int) <= now())
+       and (t.fail_count > 0 or t.locked_until is not null
+            or exists (select 1 from sign_in_attempts a
+                        where a.store_id = t.store_id and a.staff_code = t.staff_code and a.kind = 'miss'
+                          and a.occurred_at > greatest(now() - make_interval(hours => ${DAILY_WINDOW_HOURS}), coalesce(t.reopened_at, '-infinity'::timestamptz))))
+  `);
+}
+
 /**
  * T-761: a manager clears one claimed Employee ID's clock pause and daily ceiling at a store (the CLOCKID and PINDAY buckets). Nothing stopped or paused: { cleared: false } and nothing is written.
  * The misses already logged stop counting from the reopen (the daily count starts after reopened_at), so the first attempt afterwards is checked again.
@@ -295,7 +368,7 @@ export async function reopenEmployeeId(tx: Tx, storeId: string, number: string, 
       stopped_at = null, reopened_at = now(), reopened_by = ${actorPersonId}::uuid,
       fail_count = 0, window_started_at = null, locked_until = null, updated_at = now()
     where t.store_id = ${storeId}
-      and t.staff_code in (${normaliseStaffCodeKey(clockIdBucketKey(number))}, ${normaliseStaffCodeKey(pinDayBucketKey(number))})
+      and t.staff_code in (${normaliseStaffCodeKey(clockIdBucketKey(number))}, ${normaliseStaffCodeKey(pinDayBucketKey(number))}, ${normaliseStaffCodeKey(tillKeyOf(number))})
       and (t.stopped_at is not null or (t.locked_until is not null and t.locked_until > now()))
     returning t.id
   `)) as unknown as Array<{ id: string }>;

@@ -151,6 +151,8 @@ export interface IngestReport {
   transient: Record<string, string>;
   /** T-659 S4: ONLINE face punches the server refused for a definite reason (a wrong passcode) and did not quarantine: `clientPunchId` -> the sentence for the person. */
   refused: Record<string, string>;
+  /** T-761 (C3): for an ONLINE refusal, the server's numbers behind the sentence: tries left and the seconds to wait. Absent when there are none. */
+  refusedHints?: Record<string, { triesLeft?: number; waitSeconds?: number }>;
   /**
    * T-204/DEF-134 — a genuinely NEW punch (never a replay) recomputes the `attendance_days` row
    * for the day it lands in. This is the count of times that recompute actually ran.
@@ -274,6 +276,7 @@ export async function ingestEvents(
         report.deferred[outcome.clientPunchId] = outcome.detail;
       } else if (outcome.kind === 'refused') {
         report.refused[outcome.clientPunchId] = outcome.detail;
+        if (outcome.hints) (report.refusedHints ??= {})[outcome.clientPunchId] = outcome.hints;
       } else {
         report.quarantined++;
         report.byReason[outcome.reason] = (report.byReason[outcome.reason] ?? 0) + 1;
@@ -331,7 +334,7 @@ type Outcome =
   /** T-659 S4: neither processed nor quarantined; the transport leaves the document and it is read again later. */
   | { kind: 'deferred'; clientPunchId: string; detail: string }
   /** T-659 S4: an ONLINE face punch refused outright (wrong passcode): nothing recorded, nothing parked, the person is told. */
-  | { kind: 'refused'; clientPunchId: string; detail: string }
+  | { kind: 'refused'; clientPunchId: string; detail: string; hints?: { triesLeft?: number; waitSeconds?: number } }
   | { kind: 'quarantined'; reason: QuarantineReason };
 
 async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outcome> {
@@ -434,9 +437,11 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
     });
     if (!pass.ok) {
       // M6: a throttle pause is "slow down", not "wrong": the document stays and is read again after the cooldown. ONLINE the person is simply told; nothing is parked.
+      // T-761 (C3): ONLINE, a try inside the short wait is answered at once ("wait a few seconds"); it is not queued. OFFLINE it is deferred like any throttle, and the relay retries it.
+      if (pass.wait && faceVia === 'online') return { kind: 'refused', clientPunchId, detail: pass.sentence ?? pass.detail, hints: { ...(pass.waitSeconds !== undefined ? { waitSeconds: pass.waitSeconds } : {}) } };
       if (pass.retry) return deferFace(tx, rawIn, raw, clientPunchId, pass.detail, terminal.storeId, terminal.id);
       // T-761 (1.6b): past the claimed ID's daily ceiling nothing was checked; ONLINE the person is told, OFFLINE the event is parked unevaluated for the manager (the item itself was raised by the door).
-      if (faceVia === 'online') return { kind: 'refused', clientPunchId, detail: pass.sentence ?? pass.detail };
+      if (faceVia === 'online') return { kind: 'refused', clientPunchId, detail: pass.sentence ?? pass.detail, ...(pass.triesLeft !== undefined || pass.waitSeconds !== undefined ? { hints: { ...(pass.triesLeft !== undefined ? { triesLeft: pass.triesLeft } : {}), ...(pass.waitSeconds !== undefined ? { waitSeconds: pass.waitSeconds } : {}) } } : {}) };
       if (pass.ceiling) return quarantineAnd(tx, raw, clientPunchId, 'unknown_credential', `${claimedNote(event, pass.claimedId)}${pass.detail}`.slice(0, 500), terminal.storeId, terminal.id);
       // T-761 (1.6): a wrong offline PIN records nothing but is not lost: the row names the ID, the in/out and the time.
       if (pass.pinWrong && pass.claimedId) return quarantineAnd(tx, raw, clientPunchId, 'unknown_credential', `${claimedNote(event, pass.claimedId)}the PIN did not match`, terminal.storeId, terminal.id);

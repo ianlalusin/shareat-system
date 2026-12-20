@@ -9,6 +9,7 @@
  * (the tablet then seals the punch and queues it, and the relay retries it after the cooldown).
  */
 import { CLOCK_ID_PAUSED, CLOCK_PASSCODE_PAUSED, CLOCK_PASSCODE_REFUSED, resolveClockTerminal } from '@shareat/auth';
+import { PIN_MISS_WAIT_SENTENCE } from '@shareat/core/pin-rules';
 import { withOrgPrincipal } from '@shareat/db';
 import { ingestEvents, type FaceVerdictWord, type IngestDeps } from '../sync/ingestor';
 import { createPhotoLedger, FACE_SEALED_KEYS } from './face-clock';
@@ -16,7 +17,8 @@ import { createPhotoLedger, FACE_SEALED_KEYS } from './face-clock';
 export type OnlineFacePunchResult =
   /** Recorded. `verdict` is the word the TABLET that is standing there is told (matched / flagged / no_face / override); `null` for a re-delivery of a punch already recorded. */
   | { ok: true; verdict: FaceVerdictWord | null }
-  | { ok: false; kind: 'wrong_passcode' | 'paused' | 'rejected' | 'terminal'; message: string };
+  /** `triesLeft` / `waitSeconds` (T-761 C3): the server's numbers behind the sentence, for a screen that counts down. */
+  | { ok: false; kind: 'wrong_passcode' | 'paused' | 'rejected' | 'terminal'; message: string; triesLeft?: number; waitSeconds?: number };
 
 /** The plaintext fields of the request body the route accepts. Anything else is dropped: a client cannot name its own `deviceId`, `storeId`, `method`... */
 const BODY_KEYS = ['clientPunchId', 'occurredAt', 'assertedIntent', 'workedAs', 'hasPhoto', ...FACE_SEALED_KEYS] as const;
@@ -46,7 +48,12 @@ export async function recordOnlineFacePunch(
   const refused = report.refused[id];
   // T-761: a refusal the person must read in other words (the claimed ID's daily ceiling: nothing was checked) is not a wrong PIN and must not make the tablet queue the punch.
   if (refused === CLOCK_ID_PAUSED) return { ok: false, kind: 'rejected', message: CLOCK_ID_PAUSED };
-  if (refused !== undefined) return { ok: false, kind: 'wrong_passcode', message: CLOCK_PASSCODE_REFUSED };
+  const hints = report.refusedHints?.[id];
+  // T-761 (C3): a try inside the short wait is told to wait and is NOT queued (the tablet queues only 'paused' and 'offline').
+  if (refused === PIN_MISS_WAIT_SENTENCE) return { ok: false, kind: 'rejected', message: PIN_MISS_WAIT_SENTENCE, ...(hints?.waitSeconds !== undefined ? { waitSeconds: hints.waitSeconds } : {}) };
+  if (refused !== undefined) {
+    return { ok: false, kind: 'wrong_passcode', message: refused.startsWith(CLOCK_PASSCODE_REFUSED) ? refused : CLOCK_PASSCODE_REFUSED, ...(hints?.triesLeft !== undefined ? { triesLeft: hints.triesLeft } : {}), ...(hints?.waitSeconds !== undefined ? { waitSeconds: hints.waitSeconds } : {}) };
+  }
   if (report.transient[id] !== undefined) return { ok: false, kind: 'rejected', message: 'The server was busy and did not record this clock-in. Try again in a moment.' };
   if (report.deferred[id] !== undefined) return { ok: false, kind: 'paused', message: CLOCK_PASSCODE_PAUSED };
   return { ok: false, kind: 'rejected', message: 'This clock-in could not be recorded. Ask your manager.' };

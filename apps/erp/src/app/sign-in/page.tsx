@@ -12,9 +12,14 @@ import { FlashBanner } from '@/components/ui';
 export const metadata = { title: 'Sign in — Shareat System' };
 export const dynamic = 'force-dynamic';
 
+/** The wait the server named (a small whole number of seconds), or 0. */
+const waitSecondsOf = (v: string | undefined): number => (v !== undefined && /^[0-9]{1,2}$/.test(v) ? Number(v) : 0);
+
 interface SearchParams {
   next?: string;
   error?: string;
+  /** T-761 (C3): seconds the tablet form stays disabled after a wrong try (the server's own number). */
+  wait?: string;
 }
 
 /**
@@ -70,7 +75,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             {superseded ? <p role="status" className="mt-2 text-sm font-semibold text-warning-ink">{supersededSentence(superseded.byTablet)}</p> : null}
           </div>
           <FlashBanner flash={sp} />
-          <TabletSignInForm next={sp.next ?? ''} label={pairing.label} />
+          <TabletSignInForm next={sp.next ?? ''} label={pairing.label} waitSeconds={waitSecondsOf(sp.wait)} />
         </div>
       </main>
     );

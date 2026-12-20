@@ -15,8 +15,17 @@ export const STAFF_CODE_MISS_THRESHOLD = 5;
 export const STAFF_CODE_MISS_WINDOW_SECONDS = 300;
 export const STAFF_CODE_LOCK_COOLDOWN_SECONDS = 300;
 
-/** T-761: wrong PINs for ONE claimed Employee ID at a store, across the clock and the till together, in a rolling 24 hours, before checking for that ID stops. A security value, like the numbers above. */
-export const PIN_DAY_MISS_CEILING = 20;
+/**
+ * T-761 (C3, the owner's ruling of 20 Dec 2026): FIVE wrong PINs for ONE claimed Employee ID at a store, across the clock and the till together, stop that ID at both doors until a manager clears
+ * it. A correct PIN for that ID at that store resets the count to zero, so honest typos do not add up over a day. A security value, like the numbers above: it stays in code.
+ */
+export const PIN_DAY_MISS_CEILING = 5;
+/** T-761 (C3): after a wrong try for an Employee ID, a try for that same ID within this many seconds is refused WITHOUT being checked (no hash, no charge, the count does not move). */
+export const PIN_MISS_WAIT_SECONDS = 5;
+/** The sentence for that refusal: the clock, the till and the offline relay all say it, from here. */
+export const PIN_MISS_WAIT_SENTENCE = `Wait ${PIN_MISS_WAIT_SECONDS} seconds, then try again.`;
+/** The ONE place a wrong-PIN sentence gets its count: "That Employee ID and PIN do not match. 4 tries left." (the number is the server's data; this only words it). */
+export const wrongPinSentence = (base: string, triesLeft: number): string => `${base} ${triesLeft} ${triesLeft === 1 ? 'try' : 'tries'} left.`;
 /** How long that stop lasts before it lifts by itself (a manager can clear it sooner). */
 export const PIN_DAY_STOP_MINUTES = 1440;
 

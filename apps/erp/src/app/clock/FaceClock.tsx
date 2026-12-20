@@ -30,6 +30,11 @@ import { cacheSealKey, cachedSealKey, sealFaceSecrets, type FaceSecrets } from '
 import { FaceEnrol } from './FaceEnrol';
 import { UploadError, classifyUploadError, flushQueue, indexedDbQueueStore } from '../../lib/terminal/face/queue';
 import { Banner, Button } from '@/components/ui';
+import { IdPinPad, Keypad } from './Keypad';
+import { PIN_MISS_WAIT_SECONDS } from '@shareat/core/pin-rules';
+import { waitFromNow } from '../../lib/pin-wait';
+
+export { IdPinPad, Keypad };
 
 const clockText = (ms: number): string => new Date(ms).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' });
 
@@ -41,119 +46,6 @@ export const FACE_LINES = {
   askManager: 'Ask your manager',
   idPin: 'Clocked in with your ID and PIN. Your manager will check this.',
 } as const;
-
-// ── The keypad ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
-export function Keypad({
-  title,
-  hint,
-  error,
-  busy,
-  onComplete,
-  onCancel,
-  length = 6,
-  okLabel,
-  cancelLabel = 'Cancel',
-}: {
-  title: string;
-  hint: string;
-  error: string | null;
-  busy: boolean;
-  onComplete: (code: string) => void;
-  onCancel?: () => void;
-  /** How many digits fill the pad (the PIN is six; the Employee ID is up to three). */
-  length?: number;
-  /** Set for a pad that is not complete at a fixed length (the Employee ID): the person taps this to finish. */
-  okLabel?: string;
-  cancelLabel?: string;
-}) {
-  const [digits, setDigits] = useState('');
-  const press = (d: string) => {
-    if (busy || digits.length >= length) return;
-    const next = digits + d;
-    setDigits(next);
-    if (!okLabel && next.length === length) {
-      onComplete(next);
-      setDigits('');
-    }
-  };
-  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
-  const key = 'min-h-16 rounded-xl border border-field-border bg-field text-2xl font-semibold text-ink active:bg-neutral-200 disabled:opacity-50 dark:active:bg-neutral-700';
-  return (
-    <div className="mx-auto w-full max-w-sm space-y-4">
-      <div className="text-center">
-        <p className="text-xl font-semibold">{title}</p>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{hint}</p>
-      </div>
-      <div className="flex justify-center gap-4" role="img" aria-label={`${digits.length} of ${length} digits typed`}>
-        {Array.from({ length }, (_, i) => (
-          <span key={i} className={`h-4 w-4 rounded-full border-2 ${i < digits.length ? 'border-ink bg-ink' : 'border-neutral-400'}`} />
-        ))}
-      </div>
-      {error && <Banner tone="error">{error}</Banner>}
-      <div className="grid grid-cols-3 gap-2">
-        {keys.map((k) => (
-          <button key={k} type="button" disabled={busy} onClick={() => press(k)} className={key}>
-            {k}
-          </button>
-        ))}
-        <button type="button" disabled={busy || digits.length === 0} onClick={() => setDigits('')} className={`${key} text-base`}>
-          Clear
-        </button>
-        <button type="button" disabled={busy} onClick={() => press('0')} className={key}>
-          0
-        </button>
-        <button type="button" disabled={busy || digits.length === 0} onClick={() => setDigits((d) => d.slice(0, -1))} className={`${key} text-base`}>
-          Delete
-        </button>
-      </div>
-      {okLabel && (
-        <Button
-          type="button"
-          variant="primary"
-          icon={null}
-          disabled={busy || digits.length === 0}
-          onClick={() => {
-            onComplete(digits);
-            setDigits('');
-          }}
-          className="min-h-14 w-full justify-center text-base"
-        >
-          {okLabel}
-        </Button>
-      )}
-      {onCancel && (
-        <Button type="button" variant="secondary" onClick={onCancel} className="min-h-12 w-full justify-center">
-          {cancelLabel}
-        </Button>
-      )}
-    </div>
-  );
-}
-
-/** T-761: the Employee ID, then the PIN. Calls `onComplete(employeeId, pin)` once, with both. Used for the person clocking in AND for a manager's override or enrolment. */
-export function IdPinPad({
-  title,
-  idHint,
-  pinHint,
-  error,
-  busy,
-  onComplete,
-  onCancel,
-}: {
-  title: string;
-  idHint: string;
-  pinHint: string;
-  error: string | null;
-  busy: boolean;
-  onComplete: (employeeId: string, pin: string) => void;
-  onCancel?: () => void;
-}) {
-  const [id, setId] = useState<string | null>(null);
-  if (id === null) {
-    return <Keypad title={title} hint={idHint} error={error} busy={busy} length={3} okLabel="OK" onComplete={setId} {...(onCancel ? { onCancel } : {})} />;
-  }
-  return <Keypad title={title} hint={pinHint} error={null} busy={busy} onComplete={(pin) => { setId(null); onComplete(id, pin); }} onCancel={() => setId(null)} cancelLabel="Back" />;
-}
 
 // ── The camera step ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 export interface Captured {
@@ -293,6 +185,11 @@ export interface FaceClockProps {
 
 export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, getIdToken, onQueueSize, photoBucket }: FaceClockProps) {
   const [stage, setStage] = useState<Stage>({ s: 'keypad', error: null });
+  // T-761 (C3): after a wrong try the pads are disabled for the server's short wait (the server refuses a try inside it anyway).
+  const [waitUntil, setWaitUntil] = useState<number | null>(null);
+  const startWait = (seconds: number | undefined) => {
+    if (seconds !== undefined) setWaitUntil(waitFromNow(seconds));
+  };
   const [engineState, setEngineState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const engine = useRef<Promise<FaceEngine> | null>(null);
   const flushing = useRef(false);
@@ -412,7 +309,10 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
             const line = override ? 'override' : !c && (outcome.verdict === 'flagged' || outcome.verdict === 'no_face') ? 'idpin' : outcome.verdict === 'flagged' || outcome.verdict === 'no_face' ? 'flagged' : 'matched';
             return setStage({ s: 'done', name: input.name, at: clockText(occurredAt), line });
           }
-          if (outcome.kind === 'wrong_passcode' || outcome.kind === 'rejected') return setStage({ s: 'keypad', error: outcome.message });
+          if (outcome.kind === 'wrong_passcode' || outcome.kind === 'rejected') {
+            startWait(outcome.waitSeconds ?? (outcome.kind === 'wrong_passcode' ? PIN_MISS_WAIT_SECONDS : undefined));
+            return setStage({ s: 'keypad', error: outcome.message });
+          }
           // 'paused' and 'offline' fall through to the sealed queue below.
         }
       }
@@ -436,7 +336,10 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     let employmentId: string | null = null;
     if (online) {
       const outcome = await beginFaceClockRemote(await getIdToken(), employeeId, passcode);
-      if (outcome.kind === 'refused') return setStage({ s: 'keypad', error: outcome.message });
+      if (outcome.kind === 'refused') {
+        startWait(outcome.waitSeconds);
+        return setStage({ s: 'keypad', error: outcome.message });
+      }
       if (outcome.kind === 'ok') {
         answer = outcome.answer;
         name = outcome.answer.firstName;
@@ -558,7 +461,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
   }
   if (stage.s === 'manager') {
     const m = stage;
-    return <IdPinPad title="Manager" idHint="Your manager types their own Employee ID." pinHint="Now their own PIN, to clock you in." error={m.error} busy={false} onComplete={(id, c) => void submitManager(id, c)} onCancel={() => setStage({ s: 'keypad', error: null })} />;
+    return <IdPinPad title="Manager" idHint="Your manager types their own Employee ID." pinHint="Now their own PIN, to clock you in." error={m.error} busy={false} waitUntil={waitUntil} onComplete={(id, c) => void submitManager(id, c)} onCancel={() => setStage({ s: 'keypad', error: null })} />;
   }
   if (stage.s === 'enrol') {
     return <FaceEnrol deviceId={deviceId} roster={roster} getIdToken={getIdToken} onExit={() => setStage({ s: 'keypad', error: null })} />;
@@ -587,7 +490,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
 
   return (
     <div className="w-full space-y-4">
-      <IdPinPad title="Clock in or out" idHint="Type your Employee ID." pinHint="Now your PIN, then look at the camera." error={stage.s === 'keypad' ? stage.error : null} busy={false} onComplete={(id, c) => void submitPasscode(id, c)} />
+      <IdPinPad title="Clock in or out" idHint="Type your Employee ID." pinHint="Now your PIN, then look at the camera." error={stage.s === 'keypad' ? stage.error : null} busy={false} waitUntil={waitUntil} onComplete={(id, c) => void submitPasscode(id, c)} />
       {!photoBucket && <p className="text-center text-sm text-neutral-600 dark:text-neutral-400">{PHOTO_CAPTURE_OFF_LINE}</p>}
       {engineState === 'loading' && <p className="text-center text-xs text-neutral-500">Getting the camera check ready…</p>}
       {engineState === 'failed' && <Banner tone="warning">The camera check could not start on this tablet. Ask your manager to clock you in.</Banner>}

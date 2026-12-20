@@ -19,6 +19,7 @@ import { clockTerminalsRepo, sessionsRepo, pinAttemptsRepo, accessRepo, employme
 import { logger } from '@shareat/core/logger';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { EASY_PIN_SENTENCE, PIN_DAY_MISS_CEILING, PIN_DAY_STOP_MINUTES, isEasyPin, pinDayBucketKey, staffNumberKey } from '@shareat/core/pin-rules';
+import { IdWaitError, afterWrongPin, peekIdDay, resetIdOnSuccess, wrongPinError } from './pin-id-door';
 import type { Actor } from './authorize';
 import { AuthenticationError } from './errors';
 import { accountNotActive } from './refusal-text';
@@ -646,7 +647,7 @@ export async function signInWithStaffCodeAndPin(
   const number = staffNumberKey(code.slice(3));
   const dayKey = pinDayBucketKey(number);
   try {
-    return await runChargedPinLookup(
+    const result = await runChargedPinLookup(
       tx,
       { orgId: input.orgId, bucket: { store: input.storeId, staffCode: dayKey } },
       () =>
@@ -657,12 +658,20 @@ export async function signInWithStaffCodeAndPin(
         ),
       { dailyMissBudget: PIN_DAY_MISS_CEILING, stopAutoReopenMinutes: PIN_DAY_STOP_MINUTES, keepCounterOnSuccess: true, dailyOnly: true },
     );
+    // T-761 (C3): a correct ID + PIN resets THIS ID's own rows at this store (daily key, clock key, the till's key); the store's own bucket is never reset by anybody's success.
+    await resetIdOnSuccess(tx, input.orgId, input.storeId, number);
+    return result;
   } catch (err) {
-    // A refusal that came from the ID's own daily key says so in its own sentence; the store-wide stopped sentence stays for the store's bucket.
-    if (err instanceof AuthenticationError && err.throttled && !(err instanceof TillIdCeilingError)) {
-      const peek = (t: Tx) => pinAttemptsRepo.peekThrottle(t, input.orgId, { store: input.storeId, staffCode: dayKey }, { stopAutoReopenMinutes: PIN_DAY_STOP_MINUTES });
-      const day = await (tx ? peek(tx) : withOrgPrincipal(input.orgId, peek));
+    if (err instanceof AuthenticationError && err.throttled && !(err instanceof TillIdCeilingError) && !(err instanceof IdWaitError)) {
+      // A refusal that came from the ID's own daily key says so in its own sentence (the stop, or the short wait); the store-wide stopped sentence stays for the store's bucket.
+      const day = await peekIdDay(tx, input.orgId, input.storeId, number);
       if (day.stopped) throw new TillIdCeilingError(input.orgId, input.storeId, number);
+      if (day.waiting) throw new IdWaitError();
+    } else if (err instanceof AuthenticationError && !err.throttled && err.message === BAD_ID_OR_PIN) {
+      // A wrong try that WAS checked: at the ceiling the ID is stopped now (the till's sentence, which wins over the per-ID pause that starts at the same count); below it, the tries left and the short wait.
+      const r = await afterWrongPin(tx, input.orgId, input.storeId, number);
+      if (r.stopped) throw new TillIdCeilingError(input.orgId, input.storeId, number, true);
+      throw wrongPinError(BAD_ID_OR_PIN, r.triesLeft);
     }
     throw err;
   }
@@ -676,7 +685,8 @@ export const TILL_ID_STOPPED = "Too many wrong PINs for that Employee ID today. 
  * that wraps the till sign-in (`raiseItemOnTillCeiling` in the domain) reads `orgId`, `storeId` and `number` and raises the manager's item in its own transaction.
  */
 export class TillIdCeilingError extends AuthenticationError {
-  constructor(readonly orgId: string, readonly storeId: string, readonly number: string) {
+  /** `checked`: this very try WAS checked and was wrong, and it reached the ceiling. */
+  constructor(readonly orgId: string, readonly storeId: string, readonly number: string, readonly checked: boolean = false) {
     super(TILL_ID_STOPPED, { throttled: true });
     this.name = 'TillIdCeilingError';
   }

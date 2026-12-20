@@ -31,6 +31,7 @@ import { AuthenticationError } from './errors';
 import { isValidPinFormat, verifyPin } from './credentials';
 import { DUMMY_SCRYPT_HASH, runChargedPinLookup } from './sessions';
 import { PIN_DAY_MISS_CEILING, PIN_DAY_STOP_MINUTES, clockIdBucketKey as clockIdKey, pinDayBucketKey, staffNumberKey } from '@shareat/core/pin-rules';
+import { IdWaitError, afterWrongPin, resetIdOnSuccess, wrongPinError } from './pin-id-door';
 import { parseTabletEmployeeId } from './tablet-employee-id';
 
 /** The ONE refusal sentence for every clock passcode failure. */
@@ -42,7 +43,8 @@ export const CLOCK_ID_PAUSED = 'Too many wrong tries for that Employee ID. Use y
 
 /** T-761: the daily ceiling of one claimed Employee ID was reached: the door did not check anything. The caller raises the manager item; `number` is the staff number without leading zeros. */
 export class ClockIdCeilingError extends AuthenticationError {
-  constructor(readonly number: string) {
+  /** `checked`: this very try WAS checked and was wrong, and it was the one that reached the ceiling (a later try is refused unchecked). */
+  constructor(readonly number: string, readonly checked: boolean = false) {
     super(CLOCK_ID_PAUSED, { throttled: true });
     this.name = 'ClockIdCeilingError';
   }
@@ -86,14 +88,16 @@ async function verifyClockIdAndPin(tx: Tx | null, input: ClockPasscodeInput): Pr
     const day = await pinAttemptsRepo.peekThrottle(t, orgId, { store: input.storeId, staffCode: dayKey }, { stopAutoReopenMinutes: PIN_DAY_STOP_MINUTES });
     const tablet = await pinAttemptsRepo.peekThrottle(t, orgId, { store: input.storeId, staffCode: clockBucketKey(input.terminalId) }, { stopAutoReopenMinutes: CLOCK_TERMINAL_STOP_MINUTES });
     const id = await pinAttemptsRepo.peekThrottle(t, orgId, { store: input.storeId, staffCode: idKey });
-    return { ceiling: day.stopped, tablet: tablet.paused || tablet.stopped, id: id.paused || id.stopped };
+    return { ceiling: day.stopped, wait: day.paused, tablet: tablet.paused || tablet.stopped, id: id.paused || id.stopped };
   };
   const seen = await (tx ? peek(tx) : withOrgPrincipal(orgId, peek));
   if (seen.ceiling) throw new ClockIdCeilingError(n);
   if (seen.tablet) throw new AuthenticationError(CLOCK_PASSCODE_PAUSED, { throttled: true });
   if (seen.id) throw new AuthenticationError(CLOCK_ID_PAUSED, { throttled: true });
+  // T-761 (C3): a try for this ID inside the short wait after a wrong one is refused here, unchecked: no hash, no charge, no miss row.
+  if (seen.wait) throw new IdWaitError();
   try {
-    return await runChargedPinLookup(
+    const result = await runChargedPinLookup(
       tx,
       { orgId, bucket: { store: input.storeId, staffCode: dayKey } },
       () =>
@@ -120,12 +124,25 @@ async function verifyClockIdAndPin(tx: Tx | null, input: ClockPasscodeInput): Pr
         ),
       { dailyMissBudget: PIN_DAY_MISS_CEILING, stopAutoReopenMinutes: PIN_DAY_STOP_MINUTES, keepCounterOnSuccess: true, dailyOnly: true },
     );
+    // A correct ID + PIN resets THIS ID's own rows at this store (its daily key and its clock key, and the till's key for the same number). The tablet's own bucket is never reset by anybody's success.
+    await resetIdOnSuccess(tx, orgId, input.storeId, n);
+    return result;
   } catch (err) {
     if (err instanceof AuthenticationError && err.throttled) {
       // The daily ceiling is the ONLY throttle that can be thrown from the outer layer with the default sentence of a STOP; read it from the bucket rather than the sentence.
       const after = await (tx ? peek(tx) : withOrgPrincipal(orgId, peek));
       if (after.ceiling) throw new ClockIdCeilingError(n);
-      throw new AuthenticationError(after.id && !after.tablet ? CLOCK_ID_PAUSED : CLOCK_PASSCODE_PAUSED, { throttled: true });
+      if (after.tablet) throw new AuthenticationError(CLOCK_PASSCODE_PAUSED, { throttled: true });
+      if (after.id) throw new AuthenticationError(CLOCK_ID_PAUSED, { throttled: true });
+      if (after.wait) throw new IdWaitError();
+      throw new AuthenticationError(CLOCK_PASSCODE_PAUSED, { throttled: true });
+    }
+    if (err instanceof AuthenticationError && err.message === CLOCK_PASSCODE_REFUSED) {
+      // A wrong try that WAS checked: it is counted against the daily key already. At the ceiling the ID is stopped now and the person reads the STOP sentence (it wins over the 5-minute pause the
+      // older per-ID key starts at the same count); below it they read the tries left and the short wait starts.
+      const r = await afterWrongPin(tx, orgId, input.storeId, n);
+      if (r.stopped) throw new ClockIdCeilingError(n, true);
+      throw wrongPinError(CLOCK_PASSCODE_REFUSED, r.triesLeft);
     }
     throw err;
   }

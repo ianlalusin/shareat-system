@@ -21,7 +21,8 @@ import { CHALLENGE_KINDS, type ChallengeKind } from '../../lib/terminal/face/cha
 import { loadFaceEngine, type FaceEngine } from '../../lib/terminal/face/engine';
 import { enrolCapture, enrolConsent, enrolRevoke, enrolStart, type EnrolOutcome, type EnrolStartData } from '../../lib/terminal/face/online';
 import { Badge, Banner, Button, Input } from '@/components/ui';
-import { CameraStep, IdPinPad, Keypad, type Captured } from './FaceClock';
+import { CameraStep, type Captured } from './FaceClock';
+import { IdPinPad, Keypad } from './Keypad';
 
 export interface FaceEnrolProps {
   deviceId: string;

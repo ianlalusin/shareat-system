@@ -20,7 +20,10 @@ export async function POST(request: Request): Promise<Response> {
     const result = await beginFaceClock({ terminalId: call.terminal.deviceId, storeId: call.terminal.storeId, employeeId, passcode });
     return reply(200, { ok: true, ...result });
   } catch (err) {
-    if (err instanceof AuthenticationError) return reply(err.throttled ? 429 : 401, { ok: false, message: err.message || CLOCK_PASSCODE_REFUSED });
+    if (err instanceof AuthenticationError) {
+      // T-761 (C3): the numbers behind the sentence (tries left; seconds to wait) travel as data, so the keypad can count down without parsing words.
+      return reply(err.throttled ? 429 : 401, { ok: false, message: err.message || CLOCK_PASSCODE_REFUSED, ...(err.triesLeft !== undefined ? { triesLeft: err.triesLeft } : {}), ...(err.waitSeconds !== undefined ? { waitSeconds: err.waitSeconds } : {}) });
+    }
     if (err instanceof RefusalError) return reply(403, { ok: false, message: err.message });
     throw err;
   }

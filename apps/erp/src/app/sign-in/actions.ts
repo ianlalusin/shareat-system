@@ -127,7 +127,9 @@ export async function signInWithTabletPinAction(formData: FormData): Promise<voi
     redirectTo = await landingForToken(result.token, str(formData, 'next'), { tabletStoreId: result.pairing.storeId }); // T-526 R2: only this action passes the store
   } catch (err) {
     const message = preSessionMessage(err, SIGN_IN_POLICY);
-    redirect(`/sign-in?next=${encodeURIComponent(next)}&error=${encodeURIComponent(message)}`);
+    // T-761 (C3): after a wrong try the form waits a few seconds; the server's own number rides along as data so the form can count down.
+    const wait = err instanceof AuthenticationError && err.waitSeconds !== undefined ? `&wait=${err.waitSeconds}` : '';
+    redirect(`/sign-in?next=${encodeURIComponent(next)}&error=${encodeURIComponent(message)}${wait}`);
   }
   redirect(redirectTo);
 }

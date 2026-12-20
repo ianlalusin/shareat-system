@@ -341,7 +341,8 @@ describe('the flow has no way to pick a picture', () => {
   });
   it('the keypad keys are at least 44 px (64 px here) and the result lines carry no score', () => {
     const page = files[0]![1];
-    expect(page).toMatch(/min-h-16/);
+    // T-761: the keypad lives in its own module now
+    expect(readFileSync(join(__dirname, '..', 'src/app/clock/Keypad.tsx'), 'utf8')).toMatch(/min-h-16/);
     // (comments may say the word; the rendered strings and code may not)
     const code = page.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     expect(code).not.toMatch(/score|similarity/i);

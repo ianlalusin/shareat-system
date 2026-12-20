@@ -34,6 +34,7 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { logger } from '@shareat/core/logger';
 import {
   AuthenticationError,
+  IdWaitError,
   AuthorizationError,
   CLOCK_ID_PAUSED,
   CLOCK_PASSCODE_REFUSED,
@@ -262,9 +263,10 @@ export type FacePassOutcome =
   /**
    * `retry`: the refusal was a throttle PAUSE, not a wrong code: the event must stay unprocessed and be tried again after the cooldown (M6).
    * `ceiling` (T-761): the claimed ID's daily ceiling is reached, nothing was checked (quarantine it unevaluated, never retry). `pinWrong`: the ID + PIN did not match; `claimedId` is the typed ID.
-   * `sentence`: what an ONLINE person is told when it is not the plain wrong-passcode sentence.
+   * `sentence`: what an ONLINE person is told when it is not the plain wrong-passcode sentence. `wait` (T-761 C3): the claimed ID is inside its short wait after a wrong try; it is a throttle, so a relayed event is
+   * deferred and retried (never quarantined as a wrong PIN) and an ONLINE person is simply told to wait. `triesLeft` and `waitSeconds` are the server's numbers for a screen.
    */
-  | { ok: false; detail: string; retry?: boolean; ceiling?: true; pinWrong?: true; claimedId?: string; sentence?: string };
+  | { ok: false; detail: string; retry?: boolean; wait?: true; ceiling?: true; pinWrong?: true; claimedId?: string; sentence?: string; triesLeft?: number; waitSeconds?: number };
 
 /** T-761 (1.6b): the manager's item when one claimed ID reaches its daily ceiling. */
 export const pinCeilingDetail = (n: string): string => `Many wrong PINs for ID ${n} today. Nothing was checked after that. A manager can clear it on that person's staff page.`;
@@ -342,8 +344,9 @@ export async function resolveFacePasscodes(
     personId = (await check(input.passcode, claimed)).personId;
   } catch (err) {
     if (err instanceof ClockIdCeilingError) return { ok: false, ceiling: true, claimedId: claimed, detail: pinCeilingDetail(err.number), sentence: CLOCK_ID_PAUSED };
+    if (err instanceof IdWaitError) return { ok: false, retry: true, wait: true, detail: 'This Employee ID just had a wrong try; this clock-in will be tried again after a few seconds.', sentence: err.message, ...(err.waitSeconds !== undefined ? { waitSeconds: err.waitSeconds } : {}) };
     if (err instanceof AuthenticationError && err.throttled) return { ok: false, retry: true, detail: 'The passcode pad is paused after too many wrong passcodes; this clock-in will be tried again after the pause.', sentence: err.message };
-    if (err instanceof AuthenticationError) return { ok: false, pinWrong: true, claimedId: claimed, detail: 'The passcode on this clock-in is wrong, so nothing was recorded.' };
+    if (err instanceof AuthenticationError) return { ok: false, pinWrong: true, claimedId: claimed, detail: 'The passcode on this clock-in is wrong, so nothing was recorded.', sentence: err.message, ...(err.triesLeft !== undefined ? { triesLeft: err.triesLeft } : {}), ...(err.waitSeconds !== undefined ? { waitSeconds: err.waitSeconds } : {}) };
     throw err;
   }
   const employment = await employmentRepo.findOpenEmployment(tx, personId, input.storeId);
@@ -355,6 +358,7 @@ export async function resolveFacePasscodes(
     managerId = (await check(input.overridePasscode, input.overrideEmployeeId!)).personId;
   } catch (err) {
     if (err instanceof ClockIdCeilingError) return { ok: false, ceiling: true, detail: pinCeilingDetail(err.number), sentence: CLOCK_ID_PAUSED };
+    if (err instanceof IdWaitError) return { ok: false, retry: true, wait: true, detail: 'The manager Employee ID just had a wrong try; this clock-in will be tried again after a few seconds.', sentence: err.message };
     if (err instanceof AuthenticationError && err.throttled) return { ok: false, retry: true, detail: 'The passcode pad is paused after too many wrong passcodes; this clock-in will be tried again after the pause.', sentence: err.message };
     if (err instanceof AuthenticationError) return { ok: false, detail: 'The manager passcode on this override was not accepted, so nothing was recorded.' };
     throw err;

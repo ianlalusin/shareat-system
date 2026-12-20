@@ -22,7 +22,7 @@ export interface BeginAnswer {
 export type BeginOutcome =
   | { kind: 'ok'; answer: BeginAnswer }
   /** The server answered and said no: the sentence to show. The passcode is wrong, paused, or the store is not set up. `paused`: slow down (the person may still ask a manager). */
-  | { kind: 'refused'; message: string; paused?: boolean }
+  | { kind: 'refused'; message: string; paused?: boolean; triesLeft?: number; waitSeconds?: number }
   /** No network, or no answer in time. */
   | { kind: 'offline' };
 
@@ -39,11 +39,18 @@ export async function beginFaceClockRemote(idToken: string, employeeId: string, 
       signal: controller.signal,
       cache: 'no-store',
     });
-    const body = (await res.json().catch(() => null)) as (Partial<BeginAnswer> & { ok?: boolean; message?: string }) | null;
+    const body = (await res.json().catch(() => null)) as (Partial<BeginAnswer> & { ok?: boolean; message?: string; triesLeft?: number; waitSeconds?: number }) | null;
     if (res.ok && body?.ok && body.challenge) return { kind: 'ok', answer: body as BeginAnswer };
     // A server fault (5xx) or an unreadable answer is not "wrong passcode": carry on offline-style rather than lock a person out of clocking in.
     if (res.status >= 500 || !body) return { kind: 'offline' };
-    return { kind: 'refused', message: body.message ?? 'That did not work. Try again.', ...(res.status === 429 ? { paused: true } : {}) };
+    return {
+      kind: 'refused',
+      message: body.message ?? 'That did not work. Try again.',
+      ...(res.status === 429 ? { paused: true } : {}),
+      // T-761 (C3): the server's numbers behind the sentence, so the keypad can count down.
+      ...(typeof body.triesLeft === 'number' ? { triesLeft: body.triesLeft } : {}),
+      ...(typeof body.waitSeconds === 'number' ? { waitSeconds: body.waitSeconds } : {}),
+    };
   } catch {
     return { kind: 'offline' };
   } finally {

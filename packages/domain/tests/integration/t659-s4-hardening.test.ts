@@ -225,7 +225,7 @@ describe('T-659 S4 H1 - passcode brute force', () => {
     for (let i = 0; i < 12; i++) await guess(tablets[i % 3]!, String(100 + i), String(100000 + i)).catch(() => undefined);
     expect(await sql`select 1 from pin_attempt_throttle where store_id = ${fx.storeId} and staff_code is null`, 'the store bucket was never charged').toHaveLength(0);
     // four misses on each tablet so far: the fifth on tablet 0 is still CHECKED (a plain wrong), and then that tablet is paused, even for the right PIN
-    await expect(guess(tablets[0]!, '246', '246810')).rejects.toMatchObject({ message: CLOCK_PASSCODE_REFUSED });
+    await expect(guess(tablets[0]!, '246', '246810')).rejects.toMatchObject({ message: expect.stringContaining(CLOCK_PASSCODE_REFUSED) });
     await expect(guess(tablets[0]!, '1', '246810')).rejects.toMatchObject({ throttled: true, message: CLOCK_PASSCODE_PAUSED });
     // the other tablets are not paused
     expect((await guess(tablets[1]!, '1', '246810')).personId).toBe(fx.mariaId);
@@ -584,6 +584,8 @@ describe('T-659 S4 NEW - enrolment on the tablet records consent to the CURRENT 
     const fx = await fixture('enrol-auth');
     await expect(tabletEnrolStart(id(fx, '998877'))).rejects.toMatchObject({ userMessage: expect.stringMatching(/may enrol faces/) });
     await expect(tabletEnrolStart(id(fx, '000001'))).rejects.toBeInstanceOf(AuthenticationError);
+    // (the manager's own right try comes a moment after their wrong one: the short wait is its own tested rule)
+    await sql`update pin_attempt_throttle set locked_until = null where store_id = ${fx.storeId} and staff_code like 'PINDAY-%'`;
     const ok = await tabletEnrolStart(id(fx, '112233'));
     expect(ok.managerFirstName).toBe('Manager');
     expect(ok.notice).toMatchObject({ version: 1 });
