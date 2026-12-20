@@ -179,6 +179,52 @@ export async function runChargedPinLookup<T>(
   return result;
 }
 
+type ChargeOpts = { dailyMissBudget?: number; stopAutoReopenMinutes?: number | null; keepCounterOnSuccess?: boolean; dailyOnly?: boolean };
+
+/**
+ * T-761 - SEVERAL buckets charged for ONE lookup, outermost first (the Employee ID doors: the day key, the store's or terminal's key, the ID's own key).
+ *
+ * Why not nest `runChargedPinLookup` calls: each layer opens a lookup transaction and holds it idle while the next layer runs, so ONE sign-in kept three
+ * connections checked out, plus one more for each charge. A few sign-ins at the same moment (or a pool of 4, as CI runs) starved the pool: no Postgres lock
+ * to see, every connection held by an idle outer transaction waiting for the connection its own next step needs (t676, "three sign-ins at the same moment").
+ *
+ * With `tx === null` each bucket is charged in its own committed transaction, in order, then the lookup runs in ONE transaction, then the refunds run innermost first,
+ * and a refusal or a failed lookup notes the pause for every bucket already charged, innermost first: what the nested form did, never more than one connection at a time.
+ * With a `tx` it IS the nested form on that one transaction.
+ */
+export async function runChargedPinLookups<T>(
+  tx: Tx | null,
+  orgId: string,
+  layers: readonly { bucket: pinAttemptsRepo.Bucket; opts?: ChargeOpts }[],
+  lookup: (lookupTx: Tx) => Promise<T>,
+): Promise<T> {
+  if (tx) {
+    const nest = (i: number): ((lookupTx: Tx) => Promise<T>) =>
+      i === layers.length ? lookup : () => runChargedPinLookup(tx, { orgId, bucket: layers[i]!.bucket }, nest(i + 1), layers[i]!.opts);
+    return nest(0)(tx);
+  }
+  const charged: { charge: Extract<AnyCharge, { refused: null }>; input: PinInput; opts: ChargeOpts }[] = [];
+  let result: T;
+  try {
+    for (const layer of layers) {
+      const opts = layer.opts ?? {};
+      const input: PinInput = { orgId, bucket: layer.bucket };
+      const charge = await withOrgPrincipal(orgId, (ptx) => pinAttemptsRepo.chargeAttempt(ptx, { orgId, bucket: layer.bucket, deviceId: null }, opts));
+      noteRefusedCharge(null, charge, input);
+      refuseIfCharged(charge, layer.bucket);
+      charged.push({ charge, input, opts });
+    }
+    result = await withOrgPrincipal(orgId, lookup);
+  } catch (err) {
+    for (const c of [...charged].reverse()) notePauseStarted(null, c.charge, c.input);
+    throw err;
+  }
+  for (const c of [...charged].reverse()) {
+    await withOrgPrincipal(orgId, (ptx) => pinAttemptsRepo.refundOnSuccess(ptx, orgId, c.input.bucket, c.charge, { keepCounter: c.opts.keepCounterOnSuccess === true }));
+  }
+  return result;
+}
+
 /** T-395 R7: tier 2's sentence. Same text whoever types and whatever was typed (no enumeration);
  *  it names the way out, as T-303 §Q3 requires. */
 const STOPPED_MESSAGE =
@@ -744,16 +790,15 @@ export async function signInWithStaffCodeAndPin(
   const number = staffNumberKey(code.slice(3));
   const dayKey = pinDayBucketKey(number);
   try {
-    const result = await runChargedPinLookup(
+    const result = await runChargedPinLookups(
       tx,
-      { orgId: input.orgId, bucket: { store: input.storeId, staffCode: dayKey } },
-      () =>
-        runChargedPinLookup(tx, { orgId: input.orgId, bucket: { store: input.storeId } }, () =>
-          runChargedPinLookup(tx, { orgId: input.orgId, bucket: { store: input.storeId, staffCode: code } }, (lookupTx) =>
-            runStaffCodeSignIn(lookupTx, { ...input, staffCode: code }),
-          ),
-        ),
-      { dailyMissBudget: PIN_DAY_MISS_CEILING, stopAutoReopenMinutes: PIN_DAY_STOP_MINUTES, keepCounterOnSuccess: true, dailyOnly: true },
+      input.orgId,
+      [
+        { bucket: { store: input.storeId, staffCode: dayKey }, opts: { dailyMissBudget: PIN_DAY_MISS_CEILING, stopAutoReopenMinutes: PIN_DAY_STOP_MINUTES, keepCounterOnSuccess: true, dailyOnly: true } },
+        { bucket: { store: input.storeId } },
+        { bucket: { store: input.storeId, staffCode: code } },
+      ],
+      (lookupTx) => runStaffCodeSignIn(lookupTx, { ...input, staffCode: code }),
     );
     // T-761 (C3): a correct ID + PIN resets THIS ID's own rows at this store (daily key, clock key, the till's key); the store's own bucket is never reset by anybody's success.
     await resetIdOnSuccess(tx, input.orgId, input.storeId, number);

@@ -127,8 +127,10 @@ describe('the passcode door (S4: the store bucket first, then the tablet)', () =
   const door = read('packages', 'auth', 'src', 'clock-passcode.ts');
   it('the Employee ID + PIN door charges the daily ceiling, then the tablet, then the claimed ID, and NEVER the store-wide bucket', () => {
     // mutant: the ID door charges the store bucket again (a stolen tablet could then pause the whole store) or drops one of the three
+    // T-761: the three buckets are the layers of ONE `runChargedPinLookups` call (never nested calls, which held three connections per sign-in).
     const idDoor = door.slice(door.indexOf('async function verifyClockIdAndPin'));
-    const charges = [...idDoor.matchAll(/runChargedPinLookup\(\s*tx,\s*\{ orgId, bucket: \{ store: input\.storeId(, staffCode: [A-Za-z.()]+)? \} \}/g)].map((m) => m[1] ?? '(store)');
+    expect(idDoor).toMatch(/runChargedPinLookups\(/);
+    const charges = [...idDoor.matchAll(/\{ bucket: \{ store: input\.storeId(, staffCode: [A-Za-z.()]+)? \}/g)].map((m) => m[1] ?? '(store)');
     expect(charges).toEqual([', staffCode: dayKey', ', staffCode: clockBucketKey(input.terminalId)', ', staffCode: idKey']);
   });
   it('the tablet bucket has a daily cap, auto-lifts after a day, and a success never clears its misses; no deviceId is passed', () => {

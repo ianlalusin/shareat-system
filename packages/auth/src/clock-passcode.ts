@@ -29,7 +29,7 @@ import type { Tx } from '@shareat/db';
 import { sessionsRepo, accessRepo, employmentRepo, pinAttemptsRepo, withOrgPrincipal } from '@shareat/db';
 import { AuthenticationError } from './errors';
 import { isValidPinFormat, verifyPin } from './credentials';
-import { DUMMY_SCRYPT_HASH, runChargedPinLookup } from './sessions';
+import { DUMMY_SCRYPT_HASH, runChargedPinLookups } from './sessions';
 import { PIN_DAY_MISS_CEILING, PIN_DAY_STOP_MINUTES, clockIdBucketKey as clockIdKey, pinDayBucketKey, staffNumberKey } from '@shareat/core/pin-rules';
 import { IdWaitError, afterWrongPin, resetIdOnSuccess, wrongPinError } from './pin-id-door';
 import { parseTabletEmployeeId } from './tablet-employee-id';
@@ -97,32 +97,24 @@ async function verifyClockIdAndPin(tx: Tx | null, input: ClockPasscodeInput): Pr
   // T-761 (C3): a try for this ID inside the short wait after a wrong one is refused here, unchecked: no hash, no charge, no miss row.
   if (seen.wait) throw new IdWaitError();
   try {
-    const result = await runChargedPinLookup(
+    const result = await runChargedPinLookups(
       tx,
-      { orgId, bucket: { store: input.storeId, staffCode: dayKey } },
-      () =>
-        runChargedPinLookup(
-          tx,
-          { orgId, bucket: { store: input.storeId, staffCode: clockBucketKey(input.terminalId) } },
-          () =>
-            runChargedPinLookup(
-              tx,
-              { orgId, bucket: { store: input.storeId, staffCode: idKey } },
-              async (lookupTx) => {
-                const employment = await employmentRepo.findLiveEmploymentByStaffNumber(lookupTx, orgId, input.storeId, n);
-                const credential = employment ? (await sessionsRepo.listLiveForPerson(lookupTx, employment.personId)).find((c) => c.kind === 'pin' && !!c.secretHash) : undefined;
-                // The slow hash runs on EVERY path (the dummy when there is no one, or no PIN), so the work does not say which of them it was.
-                const verified = await verifyPin(passcode, credential?.secretHash ?? DUMMY_SCRYPT_HASH);
-                const maySignIn = employment ? await accessRepo.personMaySignInToOrg(lookupTx, employment.personId, orgId) : false;
-                const isTerminal = employment ? await accessRepo.personIsTerminal(lookupTx, orgId, employment.personId) : false;
-                if (!(employment && credential && verified && maySignIn && !isTerminal)) throw new AuthenticationError(CLOCK_PASSCODE_REFUSED);
-                return { personId: employment.personId };
-              },
-              { keepCounterOnSuccess: true },
-            ),
-          { dailyMissBudget: CLOCK_TERMINAL_DAILY_MISS_CAP, stopAutoReopenMinutes: CLOCK_TERMINAL_STOP_MINUTES, keepCounterOnSuccess: true },
-        ),
-      { dailyMissBudget: PIN_DAY_MISS_CEILING, stopAutoReopenMinutes: PIN_DAY_STOP_MINUTES, keepCounterOnSuccess: true, dailyOnly: true },
+      orgId,
+      [
+        { bucket: { store: input.storeId, staffCode: dayKey }, opts: { dailyMissBudget: PIN_DAY_MISS_CEILING, stopAutoReopenMinutes: PIN_DAY_STOP_MINUTES, keepCounterOnSuccess: true, dailyOnly: true } },
+        { bucket: { store: input.storeId, staffCode: clockBucketKey(input.terminalId) }, opts: { dailyMissBudget: CLOCK_TERMINAL_DAILY_MISS_CAP, stopAutoReopenMinutes: CLOCK_TERMINAL_STOP_MINUTES, keepCounterOnSuccess: true } },
+        { bucket: { store: input.storeId, staffCode: idKey }, opts: { keepCounterOnSuccess: true } },
+      ],
+      async (lookupTx) => {
+        const employment = await employmentRepo.findLiveEmploymentByStaffNumber(lookupTx, orgId, input.storeId, n);
+        const credential = employment ? (await sessionsRepo.listLiveForPerson(lookupTx, employment.personId)).find((c) => c.kind === 'pin' && !!c.secretHash) : undefined;
+        // The slow hash runs on EVERY path (the dummy when there is no one, or no PIN), so the work does not say which of them it was.
+        const verified = await verifyPin(passcode, credential?.secretHash ?? DUMMY_SCRYPT_HASH);
+        const maySignIn = employment ? await accessRepo.personMaySignInToOrg(lookupTx, employment.personId, orgId) : false;
+        const isTerminal = employment ? await accessRepo.personIsTerminal(lookupTx, orgId, employment.personId) : false;
+        if (!(employment && credential && verified && maySignIn && !isTerminal)) throw new AuthenticationError(CLOCK_PASSCODE_REFUSED);
+        return { personId: employment.personId };
+      },
     );
     // A correct ID + PIN resets THIS ID's own rows at this store (its daily key and its clock key, and the till's key for the same number). The tablet's own bucket is never reset by anybody's success.
     await resetIdOnSuccess(tx, orgId, input.storeId, n);
