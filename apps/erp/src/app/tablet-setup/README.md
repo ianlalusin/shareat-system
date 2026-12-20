@@ -2,7 +2,7 @@
 
 ## Overview
 
-Guided set-up of a store tablet at `/tablet-setup` (T-667 S3, Ian 30 Nov 2026). Done on the tablet itself: store, name, job (Cashier until S7), one sentence that says what will happen, **Done**.
+Guided set-up of a store tablet at `/tablet-setup` (T-766 S1: the usual way to link a tablet is now **Add tablet** on the Tablets page and **Scan code** on the tablet; this sign-in path stays as the fallback and gives the tablet its number the same way) (T-667 S3, Ian 30 Nov 2026). Done on the tablet itself: store, name, job (Cashier until S7), one sentence that says what will happen, **Done**.
 A tablet that is already set up stays set up: the page reads the device cookie first and shows one sentence, no form; remove the tablet on the Tablets page to release it.
 
 Parent blueprint: [up one directory](../README.md).

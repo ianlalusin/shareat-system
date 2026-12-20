@@ -48,6 +48,24 @@ const SENSITIVE_KEYS = [
   'cookie',
   'set-cookie',
   'credentials', // the whole object
+  // T-760 S-21: the camelCase forms of the secret-shaped columns and fields (hashes, sealed values, channel secrets, one-time codes).
+  'passwordHash',
+  'secretHash',
+  'lookupHash',
+  'v1BcryptHash',
+  'v1Hash',
+  'tokenHash',
+  'keyHash',
+  'matchToken',
+  'staffPasscode',
+  'appSecret',
+  'appSecretEnc',
+  'verifyToken',
+  'verifyTokenEnc',
+  'pageToken',
+  'pageTokenEnc',
+  'keystore',
+  'oobCode',
 ];
 
 const REDACT_DEPTH = 4;

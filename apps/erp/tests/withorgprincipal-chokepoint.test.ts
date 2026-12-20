@@ -171,8 +171,16 @@ const ALLOWLISTED_UNWRAPPED_NULL_TX_SITES: ReadonlySet<string> = new Set([
   // manager's session by raw token (DEF-288 shape, as above).
   'app/sign-in/actions.ts:signInOnPairedTablet',
   'app/sign-in/page.tsx:resolvePosTabletState',
+  // T-766 S1 - a tablet linking by QR has no session and no org yet (the QR secret / its own cookie is the proof): the claim, the 3-second poll, and the sign-in page's read of a waiting tablet are the auth door's two new lookups.
+  'app/sign-in/page.tsx:resolveTabletLinkStatus',
+  'app/sign-in/tablet-link-actions.ts:claimTabletLink',
+  'app/sign-in/tablet-link-actions.ts:resolveTabletLinkStatus',
+  'app/sign-in/tablet-link-actions.ts:resolvePosTabletState',
   // T-525 - the three POS v2 doors (/api/pos/*) resolve the paired tablet from its cookie through the same pre-sign-in lookup: it DISCOVERS the org and store, so there is no `actor.orgId` yet.
   'lib/pos-api.ts:resolvePosTablet',
+  // T-766 S2 - a tablet's clock-token exchange is known ONLY by its httpOnly tablet cookie, so there is no `actor.orgId` yet: the route resolves the pairing on the auth door (and mints a token, which is why it is named here), ignoring the POS switch; the /clock layout reads the same cookie to say whether POS is on.
+  'app/api/clock/device-token/route.ts:resolvePosTablet',
+  'app/clock/layout.tsx:resolvePosTablet',
   'app/tablet-setup/actions.ts:signOut', // T-667 S3: was app/settings/pos-tablet/actions.ts (the set-up action moved)
   'app/tablet-setup/page.tsx:resolvePosTabletState', // T-667 S3: a tablet that is already set up is told so before any session exists (same lookup as the sign-in page)
   'app/sign-in/lib.ts:signInWithFirebase',
