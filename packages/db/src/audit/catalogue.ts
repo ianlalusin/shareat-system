@@ -177,6 +177,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('ai_settings.changed', 'settings', 'high', 'org', 'ai_settings', 'T-640', ADMIN),
   // T-640: one store's AI switch (entity = the ai_store_switches row; after.store is the store id; org scope, so no store_id on the audit row).
   def('ai_store_switch.set', 'settings', 'normal', 'org', 'ai_store_switches', 'T-640', ADMIN),
+  // T-752: private documents (manuals) for Ask ERP. Payloads carry the id, the title, the audience and the character count: NEVER the body. security class (a document decides what Ask ERP tells whom).
+  def('ai_knowledge.saved', 'security', 'high', 'org', 'ai_knowledge', 'T-752', ADMIN),
+  def('ai_knowledge.approved', 'security', 'high', 'org', 'ai_knowledge', 'T-752', ADMIN),
+  def('ai_knowledge.retired', 'security', 'high', 'org', 'ai_knowledge', 'T-752', ADMIN),
   // T-654 S1: the Messenger inbox. Payloads carry ids, the page name and WHICH secrets were replaced ("page_token", "app_secret", "verify_token"), NEVER a secret, a ciphertext or customer text.
   def('social_channel.connected', 'settings', 'high', 'org', 'social_channels', 'T-654', ADMIN),
   def('social_channel.updated', 'settings', 'high', 'org', 'social_channels', 'T-654', ADMIN),
@@ -555,6 +559,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('session.ended_all', 'security', 'high', 'org', 'sessions', 'T-402', { actor: 'either' }),
   def('credential.linked', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   def('credential.unlinked', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
+  // T-759 (DEF-1065): one row for EVERY set-password link an administrator makes, first or new. Never the email, the uid or the link.
+  def('credential.invite_link_made', 'security', 'high', 'org', 'persons', 'T-759', ADMIN),
   def('credential.pin_set', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   // T-619 / DEF-920: a raised role retires the person's PIN; the system writes it when the role was assigned with no actor.
   def('credential.pin_reset_on_promotion', 'security', 'high', 'org', 'persons', 'T-619', { ...ADMIN, actor: 'either' }),
@@ -577,6 +583,9 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('face.override_approved', 'security', 'normal', 'store', 'attendance_punch_faces', 'T-659'),
   def('attendance.clock_mode_changed', 'settings', 'high', 'store', 'store_attendance_config', 'T-659'),
   def('role.assigned', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
+  // T-754 (S-02): a store added to or removed from one person's scope. entity_id = the person; store_id = the store; before/after = inScope.
+  def('store_scope.granted', 'security', 'high', 'store', 'persons', 'T-754', ADMIN),
+  def('store_scope.removed', 'security', 'high', 'store', 'persons', 'T-754', ADMIN),
   def('capability.granted', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   // T-688: one permission taken away from ONE person (at one store, or org-wide), and given back. entity_id = the person; after = capability + store + reason.
   def('capability.blocked', 'security', 'high', 'org', 'persons', 'T-688', ADMIN),

@@ -79,6 +79,12 @@ const serverSchema = z.object({
    * production it stays hard-required, enforced by the superRefine below.
    */
   FIREBASE_PROJECT_ID: blankAsAbsent(),
+
+  /**
+   * The one sign-in project the admin email-invite driver may write to. Optional, no default, never required:
+   * while it is absent (or differs from the project the server's service account belongs to) the driver refuses.
+   */
+  LOGIN_INVITE_FIREBASE_PROJECT_ID: blankAsAbsent(),
   FIREBASE_SERVICE_ACCOUNT_KEY: blankAsAbsent(),
 
   /**

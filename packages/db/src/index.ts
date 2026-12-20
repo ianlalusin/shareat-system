@@ -460,6 +460,7 @@ export * as expenseItemsRepo from './repo/expense-items';
 
 // T-640 - the AI hub: keys (ciphertext never listed), models, settings, store switches and the call log.
 export * as aiHubRepo from './repo/ai-hub';
+export * as aiKnowledgeRepo from './repo/ai-knowledge';
 export * as socialRepo from './repo/social';
 export * as soldOutRepo from './repo/menu-sold-out';
 // T-701 S1 - the per-variant cost behind the Cost and Margin columns of /prices.

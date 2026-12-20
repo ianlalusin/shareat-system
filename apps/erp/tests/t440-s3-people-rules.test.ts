@@ -171,6 +171,14 @@ const ROWS: Record<string, Row> = {
     blank: `Unlinking a sign-in account needs a reason ${DASH} a revoked credential nobody can explain is not an audit trail.`,
   },
   'admin.linkFirebase.uid': { ok: 'abc123', bad: [['  ', REQ('The Firebase uid')]] },
+  'admin.inviteEmail.email': {
+    ok: 'name@example.com',
+    blank: 'Type a real email address, like name@example.com.',
+    bad: [
+      ['  ', 'Type a real email address, like name@example.com.'],
+      ['nobody', 'Type a real email address, like name@example.com.'],
+    ],
+  },
 
   // ---- setup ----
   'setup.createFirstRun.code': { ok: 'SHAREAT', bad: [['  ', REQ('The organisation code')]] },

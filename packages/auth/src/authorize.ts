@@ -53,7 +53,8 @@
  */
 import { accessRepo, organizationsRepo, personCapabilityBlocksRepo, storesRepo, type Tx } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
-import { CAPABILITY_MATRIX, CAPABILITY_SCOPE, grantsConfer, type Capability, type Role } from './capabilities';
+import { CAPABILITY_MATRIX, CAPABILITY_SCOPE, CONDITIONAL_CAPABILITIES, grantsConfer, type Capability, type Role } from './capabilities';
+import { decideReason } from './decision-core';
 import { AuthorizationError } from './errors';
 import { enqueueAuthorizeDenied } from './security-events';
 import {
@@ -200,132 +201,93 @@ async function decide(tx: Tx, actor: Actor, capability: Capability, ctx: Authori
     }
   }
 
-  // --- Axis 3a: role ---------------------------------------------------------------------
-  // Resolved from Postgres, never trusted from the caller (bible §7.3: "Roles live in
-  // Postgres... Postgres answers what you may do"). No active role at all is a denial, not
-  // a fallback to the least-privileged role — an unconfigured person is authorized for
-  // NOTHING, not "staff by default".
-  const activeRole = await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId);
-  if (!activeRole) {
-    // Row 1 — refusal-branch-only lookup (Invariant 5: never on the success path above).
-    // Amendment R2 — inside a SAVEPOINT (`tx.transaction()`, a nested Postgres transaction): a
-    // lookup that ERRORS aborts whatever transaction it ran in, and `.catch(() => undefined)`
-    // alone does not un-abort one — it would only swallow the error while leaving the CALLER's tx
-    // aborted, which is exactly what breaks the probe callers (canBypassBlock and friends) that
-    // keep writing in the same tx after a caught refusal. The savepoint rolls back on its own;
-    // the outer `tx` is untouched either way.
-    return async () => {
-      const org = await savepointLookup(tx, (t) => organizationsRepo.identityOf(t, actor.orgId));
-      return new AuthorizationError(
-        `authorize: person ${actor.personId} has no active role in org ${actor.orgId}`,
-        capability,
-        noActiveRole(org?.name),
-      );
-    };
-  }
-  // ⭐ T-612: pending / suspended / ended people hold no working rights, whatever role rows they still carry (a suspended person KEEPS them, paused).
-  // Read in the SAME statement as the role, so this adds no round trip. Strict `!== 'active'`: an unknown or missing status is a refusal, never an allow.
-  if (activeRole.accountStatus !== 'active') {
-    const status = activeRole.accountStatus;
-    return async () =>
-      new AuthorizationError(`authorize: person ${actor.personId} account status is '${String(status)}', not 'active'`, capability, accountNotActive(status));
-  }
-  const role = activeRole.role as Role;
+  // --- Axes 3a/2 and the rest: ONE rule set, in decision-core.ts (T-704 S1) -------------------------
+  // The reads below are lazy and run in the same order and only when the core asks, exactly as before; the core returns a REASON,
+  // and the refusal wording, the savepoint lookups and the denial log stay here. `storesWhereAllowed` feeds the same core from memory.
+  let activeRole: Awaited<ReturnType<typeof accessRepo.activeRoleForPerson>>;
+  const storeId = ctx.storeId;
+  const reason = await decideReason(capability, scope, storeId, {
+    role: async () => {
+      // Resolved from Postgres, never trusted from the caller (bible §7.3). No active role is a denial, not a least-privileged default.
+      activeRole = await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId);
+      return activeRole ? { role: activeRole.role as Role, accountStatus: activeRole.accountStatus } : undefined;
+    },
+    blocked: () => personCapabilityBlocksRepo.hasActiveBlock(tx, actor.personId, capability, scope === 'store' ? (storeId ?? null) : null),
+    // T-341 / DEF-414: a store-scoped capability's grant check is narrowed to THIS store.
+    grantHeld: () => accessRepo.personHasActiveGrant(tx, actor.personId, capability, scope === 'store' ? storeId : undefined),
+    // CAPABILITY-MATRIX.md rule 4: scope is checked separately and always. The core only asks these with a storeId in hand.
+    storeInOrg: () => accessRepo.storeBelongsToOrg(tx, storeId as string, actor.orgId),
+    inScope: () => accessRepo.personHasStoreScope(tx, actor.personId, storeId as string),
+    coversWholeOrg: () => accessRepo.personCoversWholeOrg(tx, actor.personId, actor.orgId),
+  });
+  if (reason === null) return null;
+  const role = activeRole?.role as Role;
 
-  // --- T-688: a per-person BLOCK wins over the role matrix and every grant (see this file's header) -------
-  // A store-scoped capability with no storeId skips the lookup: axis 2 below refuses it for the missing store, unchanged.
-  if (role !== 'super_admin' && scope !== 'platform' && (scope === 'org' || ctx.storeId !== undefined)) {
-    if (await personCapabilityBlocksRepo.hasActiveBlock(tx, actor.personId, capability, scope === 'store' ? (ctx.storeId ?? null) : null)) {
+  switch (reason) {
+    case 'no_role':
+      // Row 1 - refusal-branch-only lookup (Invariant 5: never on the success path). Amendment R2 - inside a SAVEPOINT: a lookup that
+      // ERRORS aborts its transaction, and `.catch` alone would leave the CALLER's tx aborted (it would break the probe callers that keep writing after a caught refusal).
+      return async () => {
+        const org = await savepointLookup(tx, (t) => organizationsRepo.identityOf(t, actor.orgId));
+        return new AuthorizationError(`authorize: person ${actor.personId} has no active role in org ${actor.orgId}`, capability, noActiveRole(org?.name));
+      };
+    case 'not_active': {
+      const status = activeRole?.accountStatus;
+      return async () =>
+        new AuthorizationError(`authorize: person ${actor.personId} account status is '${String(status)}', not 'active'`, capability, accountNotActive(status));
+    }
+    case 'blocked':
       return async () =>
         new AuthorizationError(
           `authorize: '${capability}' is blocked for person ${actor.personId}${scope === 'store' ? ` at store ${ctx.storeId}` : ''}`,
           capability,
           blockedForPerson(capability),
         );
+    case 'role_may_not': {
+      // Row 5 - S2b/DEF-430: for a store-scoped capability, one savepointed lookup asks whether a position at ANOTHER store gives the person this
+      // capability, and names that store instead of blaming the role. Org/platform-scoped capabilities and a missing storeId skip the lookup.
+      const rowFiveStoreId = scope === 'store' ? ctx.storeId : undefined;
+      return async () => {
+        const found = rowFiveStoreId
+          ? await savepointLookup(tx, async (t) => {
+              const jobs = await accessRepo.positionGrantsElsewhere(t, {
+                personId: actor.personId,
+                orgId: actor.orgId,
+                capability,
+                excludingStoreId: rowFiveStoreId,
+              });
+              return jobs.length ? { jobs, here: await storesRepo.getById(t, actor.orgId, rowFiveStoreId) } : undefined;
+            })
+          : undefined;
+        return new AuthorizationError(
+          `authorize: role '${role}' may not '${capability}'`,
+          capability,
+          found ? jobIsElsewhere(capability, found.here, found.jobs) : roleMayNot(role, capability),
+        );
+      };
     }
-  }
-
-  // --- Axis 3a/3b: capability from the matrix, OR an explicit override grant -------------
-  // T-341 / DEF-414 — a store-scoped capability's grant check is narrowed to THIS store (a
-  // 'position'-sourced grant matches only its own default's store; a person-level grant still
-  // matches everywhere, unchanged). Axis 2 below still runs separately and always — a store-scoped
-  // call with no storeId falls through to axis 2's own "no storeId was given" refusal unchanged.
-  const matrixAllows = CAPABILITY_MATRIX[capability][role];
-  // T-475 S3 (Q3=A): a role-only capability is never conferred by a grant (`grantsConfer`), so the grant lookup is skipped.
-  const allowed =
-    matrixAllows ||
-    (grantsConfer(capability) && (await accessRepo.personHasActiveGrant(tx, actor.personId, capability, scope === 'store' ? ctx.storeId : undefined)));
-  if (!allowed) {
-    // Row 5 — S2b/DEF-430: for a store-scoped capability, one savepointed lookup asks whether a
-    // position at ANOTHER store gives the person this capability, and names that store instead of
-    // blaming the role. Org/platform-scoped capabilities and a missing storeId skip the lookup —
-    // there is nowhere else to point to.
-    const rowFiveStoreId = scope === 'store' ? ctx.storeId : undefined;
-    return async () => {
-      const found = rowFiveStoreId
-        ? await savepointLookup(tx, async (t) => {
-            const jobs = await accessRepo.positionGrantsElsewhere(t, {
-              personId: actor.personId,
-              orgId: actor.orgId,
-              capability,
-              excludingStoreId: rowFiveStoreId,
-            });
-            return jobs.length ? { jobs, here: await storesRepo.getById(t, actor.orgId, rowFiveStoreId) } : undefined;
-          })
-        : undefined;
-      return new AuthorizationError(
-        `authorize: role '${role}' may not '${capability}'`,
-        capability,
-        found ? jobIsElsewhere(capability, found.here, found.jobs) : roleMayNot(role, capability),
-      );
-    };
-  }
-
-  // --- Axis 2: store scope, for 'store'-scoped capabilities only -------------------------
-  // CAPABILITY-MATRIX.md rule 4: "scope is checked separately and always" — holding the
-  // capability is necessary but never sufficient on its own (invariant 6).
-  if (scope === 'store') {
-    if (!ctx.storeId) {
-      // No lookup — there is no storeId to look up.
+    case 'no_store':
+      // No lookup - there is no storeId to look up.
       return async () =>
         new AuthorizationError(`authorize: '${capability}' is store-scoped but no storeId was given`, capability, storeRequired(capability));
-    }
-    const storeId = ctx.storeId; // narrowed once, so the closures below don't need it re-narrowed
-    const storeInOrg = await accessRepo.storeBelongsToOrg(tx, storeId, actor.orgId);
-    if (!storeInOrg) {
-      // Row 3 — names the ACTOR's own org, never the foreign one the given storeId actually
-      // belongs to (bible §15.11: no cross-tenant disclosure). Amendment R2 — savepoint, see row 1.
+    case 'store_not_in_org':
+      // Row 3 - names the ACTOR's own org, never the foreign one the given storeId belongs to (bible §15.11). Amendment R2 - savepoint.
       return async () => {
         const org = await savepointLookup(tx, (t) => organizationsRepo.identityOf(t, actor.orgId));
         return new AuthorizationError(`authorize: store ${storeId} does not belong to org ${actor.orgId}`, capability, storeNotInOrg(org?.name));
       };
-    }
-    const inScope = await accessRepo.personHasStoreScope(tx, actor.personId, storeId);
-    if (!inScope) {
-      // Row 2 — reuses the same storeId Postgres already checked above. Amendment R2 — savepoint.
+    case 'not_in_scope':
+      // Row 2 - reuses the storeId Postgres already checked. Amendment R2 - savepoint.
       return async () => {
-        const store = await savepointLookup(tx, (t) => storesRepo.getById(t, actor.orgId, storeId));
+        const store = await savepointLookup(tx, (t) => storesRepo.getById(t, actor.orgId, storeId as string));
         return new AuthorizationError(
           `authorize: person ${actor.personId} (role '${role}') has no store scope for ${storeId}`,
           capability,
           notAssignedToStore(capability, store),
         );
       };
-    }
-  }
-
-  // --- close_period's extra condition (CAPABILITY-MATRIX.md §Open 2) --------------------
-  // Bible row 101 says admin AND manager may close a period. Bible row 114 says
-  // capabilities are store-scoped. A fiscal period is ORG-wide, so a manager scoped to one
-  // store closing it would be closing every OTHER store's books too. The resolution: a
-  // manager may close only if their store scope covers the WHOLE org — checked here,
-  // because it depends on that manager's specific scope rows, not on the role alone (see
-  // capabilities.ts's `CONDITIONAL_CAPABILITIES` comment for why this cannot live in the
-  // matrix itself). super_admin and admin are unaffected — their row is a plain `true`.
-  if (capability === 'close_period' && role === 'manager') {
-    const coversWholeOrg = await accessRepo.personCoversWholeOrg(tx, actor.personId, actor.orgId);
-    if (!coversWholeOrg) {
-      // Amendment R2 — savepoint, see row 1.
+    case 'close_period_scope':
+      // close_period's extra condition (CAPABILITY-MATRIX.md §Open 2): a manager may close only if their scope covers the WHOLE org. Amendment R2 - savepoint.
       return async () => {
         const org = await savepointLookup(tx, (t) => organizationsRepo.identityOf(t, actor.orgId));
         return new AuthorizationError(
@@ -335,9 +297,67 @@ async function decide(tx: Tx, actor: Actor, capability: Capability, ctx: Authori
           closePeriodNeedsWholeOrg(org?.name),
         );
       };
-    }
   }
-  return null;
+}
+
+/**
+ * T-704 S1 - which of `storeIds` may `actor` do `capability` at? The answer `can(tx, actor, capability, { storeId })` gives for each one,
+ * from a FIXED number of statements (role with account status, blocks, grants, which stores are in the organisation, store scope - five at
+ * most, whatever the store count) instead of three or four per store.
+ *
+ * ⛔ **It LISTS, for display. It never gates a write.** A mutation still calls `authorize()`; this only decides which stores to show.
+ *
+ * It is a second READER of the same rules, not a second set: every decision goes through `decideReason` (decision-core.ts), the code `decide()`
+ * itself uses. Semantics copied, not "fixed": the account status comes from the role row; blocks match the store EXACTLY (an org-wide block row
+ * does not block a store-scoped capability; super_admin skips blocks); a grant matches store null OR this store; neither the org check nor the
+ * scope check looks at `stores.is_active`, so an inactive store in scope is allowed (callers filter active stores themselves); a store id that does
+ * not exist, or is another organisation's (absent under RLS), is simply not in the result. It uses `actor.orgId`, as `can` does - NOT the store's
+ * own org (that is `canAt`, which this does not replace).
+ *
+ * THROWS for a capability that is not store-scoped (for those `can` never looks at the store) and for one in `CONDITIONAL_CAPABILITIES`
+ * (`close_period` for a manager reads whole-organisation cover, which is not per store). Use `can` for those.
+ *
+ * The store ids go into one IN list on a uuid column, so every id must be a uuid already read from the database; a string that is not a uuid raises a
+ * database error and aborts the caller's transaction (`can` fails the same way, one store at a time). Never pass a raw query-string value.
+ */
+export async function storesWhereAllowed(tx: Tx, actor: Actor, capability: Capability, storeIds: readonly string[]): Promise<Set<string>> {
+  const scope = CAPABILITY_SCOPE[capability];
+  // A caller's misuse, never a refusal of a person (no sentence is shown to anyone), so a plain TypeError with a fixed message, not an AuthorizationError.
+  if (scope === 'org') throw new TypeError('storesWhereAllowed: an org-scoped capability is not decided per store; use can');
+  if (scope === 'platform') throw new TypeError('storesWhereAllowed: a platform-scoped capability is not decided per store; use can');
+  if (CONDITIONAL_CAPABILITIES.has(capability)) throw new TypeError('storesWhereAllowed: a conditional capability reads whole-organisation cover, which is not per store; use can');
+  const ids = [...new Set(storeIds)];
+  const allowed = new Set<string>();
+  if (ids.length === 0) return allowed;
+
+  // Each read is made at most once, the first time any store's decision needs it.
+  const once = <T>(read: () => Promise<T>): (() => Promise<T>) => {
+    let p: Promise<T> | undefined;
+    return () => (p ??= read());
+  };
+  const role = once(async () => {
+    const r = await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId);
+    return r ? { role: r.role as Role, accountStatus: r.accountStatus } : undefined;
+  });
+  const grants = once(async () => (await accessRepo.grantsForPerson(tx, actor.personId)).filter((g) => g.revokedAt === null && g.grantName === capability));
+  const inOrg = once(() => accessRepo.storeIdsBelongingToOrg(tx, actor.orgId, ids));
+  const inScope = once(() => accessRepo.storeIdsWithScope(tx, actor.personId, ids));
+
+  for (const storeId of ids) {
+    const reason = await decideReason(capability, scope, storeId, {
+      role,
+      // the same memoised per-transaction read `can` uses: one statement for the whole list
+      blocked: () => personCapabilityBlocksRepo.hasActiveBlock(tx, actor.personId, capability, storeId),
+      grantHeld: async () => (await grants()).some((g) => g.storeId === null || g.storeId === storeId),
+      storeInOrg: async () => (await inOrg()).has(storeId),
+      inScope: async () => (await inScope()).has(storeId),
+      coversWholeOrg: async () => {
+        throw new TypeError('storesWhereAllowed: unreachable, conditional capabilities are refused above');
+      },
+    });
+    if (reason === null) allowed.add(storeId);
+  }
+  return allowed;
 }
 
 /**

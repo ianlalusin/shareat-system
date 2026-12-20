@@ -8,3 +8,6 @@ export type { AiCallInput, AiCallOutput } from './call';
 export { callAiWithTools } from './loop';
 export type { AiLoopInput, AiLoopOutput, AiToolTrace } from './loop';
 export type { HubDeps, MasterKeyState, TxRunner, UsageLevel } from './shared';
+/** T-752 - private documents (manuals) Ask ERP may read; the Knowledge section of the hub. */
+export { listKnowledge, saveKnowledgeDraft, approveKnowledge, retireKnowledge, KNOWLEDGE_AUDIENCE_LIST, KNOWLEDGE_AUDIENCE_LABEL } from './knowledge';
+export type { KnowledgeView, KnowledgeDocView, KnowledgeAudienceChoice } from './knowledge';

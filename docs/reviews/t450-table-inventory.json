@@ -546,6 +546,12 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/app/settings/ai-hub/KnowledgeSection.tsx",
+    "tables": 0,
+    "sharedTables": 1,
+    "headerless": 0
+  },
+  {
     "file": "apps/erp/src/app/settings/attendance/page.tsx",
     "tables": 0,
     "sharedTables": 1,

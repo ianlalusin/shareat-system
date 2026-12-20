@@ -54,6 +54,17 @@ export const ADMIN_LINK_FIREBASE_RULES = defineFieldRules('admin.linkFirebase', 
   uid: { label: 'The Firebase uid', kind: 'text' },
 });
 
+/** T-759: the email an administrator invites (trimmed; the domain lower-cases it). */
+export const ADMIN_INVITE_RULES = defineFieldRules('admin.inviteEmail', {
+  email: {
+    label: 'The email',
+    kind: 'pattern',
+    pattern: '^(?=.{1,254}$)[^\\s@]+@[^\\s@]+\\.[^\\s@]+$',
+    patternSays: 'a real email address, like name@example.com (254 characters at most)',
+    requires: 'Type a real email address, like name@example.com.',
+  },
+});
+
 /** T-688: turn ONE permission off for ONE person. The reason (8 to 200 characters) goes into the activity log and shows on their screen. */
 export const ADMIN_BLOCK_CAPABILITY_RULES = defineFieldRules('admin.blockCapability', {
   reason: { label: 'The reason', kind: 'text', min: 8, max: 200 },

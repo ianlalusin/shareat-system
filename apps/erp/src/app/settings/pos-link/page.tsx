@@ -1,6 +1,8 @@
+import { Suspense, type ReactNode } from 'react';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import type { BusinessDate } from '@shareat/core/datetime';
 import { humanDate } from '@shareat/domain/refusal-leaf';
+import type { Actor } from '@shareat/auth';
 import { requirePageAccess } from '../../../lib/page-access';
 import { withFlash, type FlashFields } from '../../../lib/flash';
 import { typedFor, type TypedView } from '../../../lib/keep-typing';
@@ -22,13 +24,14 @@ import {
   canUnlink,
   paymentOptionRows,
   posLinkRows,
+  posMethodsFor,
   posStoreOptionsOutcome,
-  storeTenders,
+  storeTenderRows,
   tenderMapping,
   v1ErpLinkView,
   type PaymentOptionAdminRow,
   type PosLinkStoreRow,
-  type StoreTenders,
+  type StoreTenderRows,
   type TenderAdminRow,
   type V1ErpLinkView,
 } from './lib';
@@ -64,8 +67,10 @@ export default async function PosLinkSettingsPage({ searchParams }: { searchPara
   const { actor, refusal } = await requirePageAccess('/settings/pos-link');
   if (refusal) return refusal;
   const stores = await listStores(actor.orgId);
-  const [rows, optionsOutcome, mayUnlink, payOptions] = await Promise.all([posLinkRows(actor, stores), posStoreOptionsOutcome(), canUnlink(actor), paymentOptionRows(actor)]);
-  const options = optionsOutcome.options;
+  // T-704 S4: the old POS store list starts now and is NOT awaited here; the parts that need it wait for it inside their own boundary.
+  const optionsOutcome = posStoreOptionsOutcome();
+  const [rows, mayUnlink, payOptions] = await Promise.all([posLinkRows(actor, stores), canUnlink(actor), paymentOptionRows(actor)]);
+  const tenderRows = await Promise.all(rows.map((r) => storeTenderRows(actor, r.storeId)));
 
   // R7: feedback shows on the card of the store it is about; the top banner only when no card matches.
   const cardShowsFeedback = !!sp.store && rows.some((r) => r.storeId === sp.store);
@@ -85,54 +90,117 @@ export default async function PosLinkSettingsPage({ searchParams }: { searchPara
 
       {!cardShowsFeedback && <FlashBanner flash={sp} />}
 
-      {options === null && (
-        <Banner tone="warning">
-          {POS_STORE_LIST_SENTENCES[optionsOutcome.reason ?? 'unreachable']}
-        </Banner>
-      )}
-
       <PaymentOptionsSection options={payOptions} flash={sp} actorId={actor.personId} />
 
       {rows.length === 0 && (
         <p className="text-sm text-neutral-500 dark:text-neutral-400">This organisation has no stores yet. Create one under Stores first.</p>
       )}
 
-      {await Promise.all(
-        rows.map(async (r) => (
-          <StoreCard
-            key={r.storeId}
-            row={r}
-            options={options}
-            canUnlink={mayUnlink}
-            tenders={await storeTenders(actor, r.storeId, r.link?.posStoreId ?? null)}
-            v1Erp={r.link ? await v1ErpLinkView(actor, r.storeId, r.link.v1ErpStoreId) : null}
-            payOptions={payOptions}
-            feedback={sp.store === r.storeId ? { error: sp.error, ok: sp.ok } : null}
-            flash={sp}
-            actorId={actor.personId}
-          />
-        )),
-      )}
+      {rows.map((r, i) => (
+        <StoreCard
+          key={r.storeId}
+          actor={actor}
+          row={r}
+          optionsOutcome={optionsOutcome}
+          canUnlink={mayUnlink}
+          tenders={tenderRows[i]!}
+          methods={posMethodsFor(r.link?.posStoreId ?? null)}
+          payOptions={payOptions}
+          feedback={sp.store === r.storeId ? { error: sp.error, ok: sp.ok } : null}
+          flash={sp}
+          actorId={actor.personId}
+        />
+      ))}
+
+      {/* T-704 S4 c: last on the page, so its late arrival moves nothing a person may be about to tap (at the top it pushed every card down). */}
+      <Suspense fallback={null}>
+        <StoreListBanner outcome={optionsOutcome} />
+      </Suspense>
     </Page>
   );
 }
 
+type PosStoreOutcome = Awaited<ReturnType<typeof posStoreOptionsOutcome>>;
+
+/**
+ * T-704 S4: what a part shows while an old-system read is still out. T-704 S4 c: each is the height of what replaces it in the common case,
+ * so nothing below it moves. "field" = one labelled control (label line 20 + control, sized by measurement to the rows a Field takes: 80 with its margin), the picker; "section" = a heading and a record line (24 + 8 + 56).
+ */
+function PartSkeleton({ label, shape = 'bar' }: { label: string; shape?: 'bar' | 'field' | 'section' }) {
+  if (shape === 'field') {
+    // The same boxes a Field makes (wrapper, label, control), so the form grid gives it the same rows as the field it stands in for.
+    return (
+      <div role="status" aria-label={label} className="erp-form-field erp-fs-S">
+        <span className="sr-only">{label}…</span>
+        <label aria-hidden="true" className="block motion-safe:animate-pulse">
+          <span className="erp-field-label block h-5 bg-surface-border" />
+          <span className="erp-field-control block h-10 bg-surface-border" />
+        </label>
+      </div>
+    );
+  }
+  const bars =
+    shape === 'section' ? (
+      <>
+        <div className="h-6 w-full bg-surface-border" />
+        <div className="h-14 w-full bg-surface-border" />
+      </>
+    ) : (
+      <>
+        <div className="h-3 w-full bg-surface-border" />
+        <div className="h-5 w-full bg-surface-border" />
+      </>
+    );
+  return (
+    <div role="status" aria-label={label}>
+      <span className="sr-only">{label}…</span>
+      <div aria-hidden="true" className="space-y-2 motion-safe:animate-pulse">
+        {bars}
+      </div>
+    </div>
+  );
+}
+
+/** The warning when the old POS store list is not available; waits for that list inside its own boundary. */
+async function StoreListBanner({ outcome }: { outcome: Promise<PosStoreOutcome> }) {
+  const o = await outcome;
+  if (o.options !== null) return null;
+  return <Banner tone="warning">{POS_STORE_LIST_SENTENCES[o.reason ?? 'unreachable']}</Banner>;
+}
+
+/**
+ * The old-POS-dependent fields of the link form wait for the store list inside their own boundary. The fields themselves are written by
+ * the form (as the child function), so each control sits lexically inside its `<CheckedForm|EditableRecord rules>` and `<Field rule>` (t440-s2 G2).
+ */
+async function PosStoreFields({ outcome, children }: { outcome: Promise<PosStoreOutcome>; children: (options: PosStoreOutcome['options']) => ReactNode }) {
+  return <>{children((await outcome).options)}</>;
+}
+
+/** T-704 S4: a linked store's old-ERP section; the Firestore read happens here, inside its own boundary. */
+async function V1ErpPart({ actor, row, flash, actorId }: { actor: Actor; row: PosLinkStoreRow; flash: FlashFields; actorId: string }) {
+  const v = await v1ErpLinkView(actor, row.storeId, row.link?.v1ErpStoreId ?? null);
+  return <V1ErpSection storeId={row.storeId} storeName={row.storeName} v={v} flash={flash} actorId={actorId} />;
+}
+
 function StoreCard({
+  actor,
   row,
-  options,
+  optionsOutcome,
   tenders,
-  v1Erp,
+  methods,
   payOptions,
   canUnlink,
   feedback,
   flash,
   actorId,
 }: {
+  actor: Actor;
   row: PosLinkStoreRow;
-  options: { id: string; name: string }[] | null;
-  tenders: StoreTenders;
-  /** T-707: the v1 ERP link of a LINKED store; null when the store is not linked. */
-  v1Erp: V1ErpLinkView | null;
+  /** T-704 S4: the old POS store list, still in flight; the form part waits for it. */
+  optionsOutcome: Promise<PosStoreOutcome>;
+  tenders: StoreTenderRows;
+  /** T-704 S4: the old POS's payment methods for this store, still in flight. */
+  methods: Promise<readonly string[] | null>;
   payOptions: readonly PaymentOptionAdminRow[];
   canUnlink: boolean;
   feedback: { error?: string; ok?: string } | null;
@@ -171,33 +239,39 @@ function StoreCard({
             rules={SETTINGS_POS_LINK_RULES}
           >
             <FormGrid>
-            {options ? (
-              <>
-                <Field label="POS store" rule={SETTINGS_POS_LINK_RULES.posStoreId}>
-                  <Select {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreId)} defaultValue={link?.posStoreId ?? ''} className="mt-1 w-full">
-                    <option value="" disabled>
-                      Choose a POS store
-                    </option>
-                    {options.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.name || o.id}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                {/* Picker mode: the stored name is POS's own, taken from the list by the action. The box exists only so the one rule set holds in both modes. */}
-                <input type="hidden" name="posStoreName" value={link?.posStoreName ?? 'POS store'} />
-              </>
-            ) : (
-              <>
-                <Field label="POS store id" rule={SETTINGS_POS_LINK_RULES.posStoreId}>
-                  <Input {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreId)} defaultValue={link?.posStoreId ?? ''} className="mt-1 w-full" />
-                </Field>
-                <Field label="POS store name" rule={SETTINGS_POS_LINK_RULES.posStoreName}>
-                  <Input {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreName)} defaultValue={link?.posStoreName ?? ''} className="mt-1 w-full" />
-                </Field>
-              </>
-            )}
+            <Suspense fallback={<PartSkeleton label="Loading the old POS stores" shape="field" />}>
+              <PosStoreFields outcome={optionsOutcome}>
+                {(options) =>
+                  options ? (
+                    <>
+                      <Field label="POS store" rule={SETTINGS_POS_LINK_RULES.posStoreId}>
+                        <Select {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreId)} defaultValue={link?.posStoreId ?? ''} className="mt-1 w-full">
+                          <option value="" disabled>
+                            Choose a POS store
+                          </option>
+                          {options.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {o.name || o.id}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      {/* Picker mode: the stored name is POS's own, taken from the list by the action. The box exists only so the one rule set holds in both modes. */}
+                      <input type="hidden" name="posStoreName" value={link?.posStoreName ?? 'POS store'} />
+                    </>
+                  ) : (
+                    <>
+                      <Field label="POS store id" rule={SETTINGS_POS_LINK_RULES.posStoreId}>
+                        <Input {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreId)} defaultValue={link?.posStoreId ?? ''} className="mt-1 w-full" />
+                      </Field>
+                      <Field label="POS store name" rule={SETTINGS_POS_LINK_RULES.posStoreName}>
+                        <Input {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreName)} defaultValue={link?.posStoreName ?? ''} className="mt-1 w-full" />
+                      </Field>
+                    </>
+                  )
+                }
+              </PosStoreFields>
+            </Suspense>
 
             <Field
               label="Sales channel POS's sales land in"
@@ -244,33 +318,39 @@ function StoreCard({
             <input type="hidden" name="storeId" value={row.storeId} />
             <input type="hidden" name="storeName" value={row.storeName} />
             <FormGrid>
-            {options ? (
-              <>
-                <Field label="POS store" rule={SETTINGS_POS_LINK_RULES.posStoreId}>
-                  <Select {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreId)} defaultValue={''} className="mt-1 w-full">
-                    <option value="" disabled>
-                      Choose a POS store
-                    </option>
-                    {options.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.name || o.id}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                {/* Picker mode: the stored name is POS's own, taken from the list by the action. The box exists only so the one rule set holds in both modes. */}
-                <input type="hidden" name="posStoreName" value={'POS store'} />
-              </>
-            ) : (
-              <>
-                <Field label="POS store id" rule={SETTINGS_POS_LINK_RULES.posStoreId}>
-                  <Input {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreId)} defaultValue={''} className="mt-1 w-full" />
-                </Field>
-                <Field label="POS store name" rule={SETTINGS_POS_LINK_RULES.posStoreName}>
-                  <Input {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreName)} defaultValue={''} className="mt-1 w-full" />
-                </Field>
-              </>
-            )}
+            <Suspense fallback={<PartSkeleton label="Loading the old POS stores" shape="field" />}>
+              <PosStoreFields outcome={optionsOutcome}>
+                {(options) =>
+                  options ? (
+                    <>
+                      <Field label="POS store" rule={SETTINGS_POS_LINK_RULES.posStoreId}>
+                        <Select {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreId)} defaultValue={''} className="mt-1 w-full">
+                          <option value="" disabled>
+                            Choose a POS store
+                          </option>
+                          {options.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {o.name || o.id}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      {/* Picker mode: the stored name is POS's own, taken from the list by the action. The box exists only so the one rule set holds in both modes. */}
+                      <input type="hidden" name="posStoreName" value={'POS store'} />
+                    </>
+                  ) : (
+                    <>
+                      <Field label="POS store id" rule={SETTINGS_POS_LINK_RULES.posStoreId}>
+                        <Input {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreId)} defaultValue={''} className="mt-1 w-full" />
+                      </Field>
+                      <Field label="POS store name" rule={SETTINGS_POS_LINK_RULES.posStoreName}>
+                        <Input {...nativeAttrs(SETTINGS_POS_LINK_RULES.posStoreName)} defaultValue={''} className="mt-1 w-full" />
+                      </Field>
+                    </>
+                  )
+                }
+              </PosStoreFields>
+            </Suspense>
 
             <Field
               label="Sales channel POS's sales land in"
@@ -310,7 +390,11 @@ function StoreCard({
           </div>
         )}
 
-      {v1Erp && <V1ErpSection storeId={row.storeId} storeName={row.storeName} v={v1Erp} flash={flash} actorId={actorId} />}
+      {link && (
+        <Suspense fallback={<PartSkeleton label="Loading the old ERP link" shape="section" />}>
+          <V1ErpPart actor={actor} row={row} flash={flash} actorId={actorId} />
+        </Suspense>
+      )}
 
       {row.unlinked && !link && (
         <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -324,7 +408,7 @@ function StoreCard({
       {feedback && <FlashBanner flash={flash} />}
       {feedback?.ok && <Banner tone="success">{feedback.ok}</Banner>}
 
-      <TendersSection storeId={row.storeId} storeName={row.storeName} linked={!!link} t={tenders} options={payOptions} flash={flash} actorId={actorId} />
+      <TendersSection storeId={row.storeId} storeName={row.storeName} linked={!!link} t={tenders} methods={methods} options={payOptions} flash={flash} actorId={actorId} />
       </div>
     </details>
   );
@@ -597,6 +681,7 @@ function TendersSection({
   storeName,
   linked,
   t,
+  methods,
   options,
   flash,
   actorId,
@@ -604,12 +689,12 @@ function TendersSection({
   storeId: string;
   storeName: string;
   linked: boolean;
-  t: StoreTenders;
+  t: StoreTenderRows;
+  methods: Promise<readonly string[] | null>;
   options: readonly PaymentOptionAdminRow[];
   flash: FlashFields;
   actorId: string;
 }) {
-  const mapping = tenderMapping(t.methods, t.tenders, t.accounts);
   const rows = options
     .filter((o) => o.status === 'active')
     .map((o) => ({ option: o, tender: t.tenders.find((x) => x.paymentOptionId === o.id) }));
@@ -627,45 +712,9 @@ function TendersSection({
         </p>
       )}
 
-      <div className="space-y-2">
-        <h4 className="text-xs font-medium text-neutral-700 dark:text-neutral-300">How POS&apos;s payment methods land</h4>
-        {!linked && (
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            POS&apos;s payment methods are listed here once {storeName} is linked. Make each tender&apos;s POS name exactly what POS shows.
-          </p>
-        )}
-        {linked && t.methods === null && (
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            POS&apos;s payment methods can&apos;t be listed right now (POS isn&apos;t connected), so unmapped methods aren&apos;t shown.
-          </p>
-        )}
-        {mapping.length > 0 && (
-          <div className="relative overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-neutral-200 text-neutral-600 dark:border-neutral-800 dark:text-neutral-400">
-                  <th className="py-1 pr-4 font-medium">POS method</th>
-                  <th className="py-1 pr-4 font-medium">Tender</th>
-                  <th className="py-1 pr-4 font-medium">Kind</th>
-                  <th className="py-1 pr-4 font-medium">Money account</th>
-                  <th className="py-1 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mapping.map((m, i) => (
-                  <tr key={`${m.posMethod ?? ''}:${m.tenderId ?? ''}:${i}`} className="border-b border-neutral-100 dark:border-neutral-900">
-                    <td className="py-1 pr-4">{m.posMethod ?? '—'}</td>
-                    <td className="py-1 pr-4">{m.tenderName ?? '—'}</td>
-                    <td className="py-1 pr-4">{m.kind === 'cash' || m.kind === 'wallet' ? KIND_TEXT[m.kind] : '—'}</td>
-                    <td className="py-1 pr-4">{m.moneyAccountName ?? '—'}</td>
-                    <td className={m.status === 'mapped' ? 'py-1' : 'py-1 text-warning-ink'}>{m.statusText}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <Suspense fallback={<PartSkeleton label="Loading POS's payment methods" />}>
+        <PosMethodsMapping storeName={storeName} linked={linked} t={t} methods={methods} />
+      </Suspense>
 
       {rows.length === 0 && <EmptyNote>No payment options yet. Add them in the list above.</EmptyNote>}
 
@@ -722,11 +771,71 @@ function TendersSection({
 }
 
 /**
+ * T-704 S4: how the old POS's payment methods land. The methods come from the old POS over HTTP, so this part waits for them inside its own boundary;
+ * the rest of the store's tenders (database only) are already on the page.
+ */
+async function PosMethodsMapping({
+  storeName,
+  linked,
+  t,
+  methods: methodsPromise,
+}: {
+  storeName: string;
+  linked: boolean;
+  t: StoreTenderRows;
+  methods: Promise<readonly string[] | null>;
+}) {
+  const methods = await methodsPromise;
+  const mapping = tenderMapping(methods, t.tenders, t.accounts);
+  return (
+    <div className="space-y-2">
+      <h4 className="text-xs font-medium text-neutral-700 dark:text-neutral-300">How POS&apos;s payment methods land</h4>
+      {!linked && (
+        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+          POS&apos;s payment methods are listed here once {storeName} is linked. Make each tender&apos;s POS name exactly what POS shows.
+        </p>
+      )}
+      {linked && methods === null && (
+        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+          POS&apos;s payment methods can&apos;t be listed right now (POS isn&apos;t connected), so unmapped methods aren&apos;t shown.
+        </p>
+      )}
+      {mapping.length > 0 && (
+        <div className="relative overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-neutral-200 text-neutral-600 dark:border-neutral-800 dark:text-neutral-400">
+                <th className="py-1 pr-4 font-medium">POS method</th>
+                <th className="py-1 pr-4 font-medium">Tender</th>
+                <th className="py-1 pr-4 font-medium">Kind</th>
+                <th className="py-1 pr-4 font-medium">Money account</th>
+                <th className="py-1 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {mapping.map((m, i) => (
+                <tr key={`${m.posMethod ?? ''}:${m.tenderId ?? ''}:${i}`} className="border-b border-neutral-100 dark:border-neutral-900">
+                  <td className="py-1 pr-4">{m.posMethod ?? '—'}</td>
+                  <td className="py-1 pr-4">{m.tenderName ?? '—'}</td>
+                  <td className="py-1 pr-4">{m.kind === 'cash' || m.kind === 'wallet' ? KIND_TEXT[m.kind] : '—'}</td>
+                  <td className="py-1 pr-4">{m.moneyAccountName ?? '—'}</td>
+                  <td className={m.status === 'mapped' ? 'py-1' : 'py-1 text-warning-ink'}>{m.statusText}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
  * One switched-on payment option at this store: a locked EditableRecord (A0). Its name and kind are the option's (shown, never edited here); the store edits its money
  * account (a wallet's) and its POS name. Switch off is its `extra`, shown only while editing. After a refused Save (`typed`), the record reopens in edit mode with the
  * user's typing (DEF-617, T-389). The fields below always draw the STORED values; the browser applies the typing, so Cancel restores what is saved.
  */
-function TenderRecord({ storeId, x, t, typed }: { storeId: string; x: TenderAdminRow; t: StoreTenders; typed: TypedView | null }) {
+function TenderRecord({ storeId, x, t, typed }: { storeId: string; x: TenderAdminRow; t: StoreTenderRows; typed: TypedView | null }) {
   return (
     <EditableRecord
       action={updateTenderAction}

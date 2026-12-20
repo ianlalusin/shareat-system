@@ -29,6 +29,7 @@ import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firesto
 import type { MirrorDocument, MirrorDriver } from '@shareat/domain';
 import type { TerminalIdentityDriver } from '@shareat/domain';
 import type { InboxDriver } from '@shareat/domain';
+import type { LoginInviteDriver } from '@shareat/auth';
 
 /** Fixed name so a second call reuses the app — `initializeApp` is a singleton-per-name API. */
 const APP_NAME = 'shareat-sync';
@@ -182,6 +183,71 @@ export function createFirestoreTerminalDriver(): TerminalIdentityDriver {
         // legitimate act — and the Postgres row is what the ingestor checks, so nothing is weaker.
         if ((error as { code?: string }).code !== 'auth/user-not-found') throw error;
       }
+    },
+  };
+}
+
+// -------------------------------------------------------------------------------------
+// T-759 — the login invite driver (an administrator makes a person's email login)
+// -------------------------------------------------------------------------------------
+
+/** Thrown by every method of the login-invite driver when the server's sign-in project is not the configured one. */
+export class InviteProjectNotAllowedError extends Error {
+  readonly code = 'invite/project-not-allowed';
+  constructor() {
+    super('The sign-in project of this server is not the one configured for email invites.');
+    this.name = 'InviteProjectNotAllowedError';
+  }
+}
+
+/**
+ * The gate for the login-invite driver: returns the Admin app only when its OWN project id equals, character for character,
+ * the LOGIN_INVITE_FIREBASE_PROJECT_ID setting. Absent setting, absent app project id or any difference: throws, before any `getAuth(`.
+ * Strict `===` on purpose: no trimming and no case folding on the compare.
+ */
+function inviteApp(): App {
+  const a = app();
+  const allowed = process.env.LOGIN_INVITE_FIREBASE_PROJECT_ID;
+  const own = a.options.projectId;
+  if (!allowed || !allowed.trim() || own === undefined || own !== allowed) throw new InviteProjectNotAllowedError();
+  return a;
+}
+
+/**
+ * Makes a password-less account, makes a set-password link for it, says whether it was ever used, and deletes one.
+ * No password is ever set here, so nobody can sign in until the person uses the link.
+ *
+ * Never logs, and never lets a link into an error: the link is the credential until it is used.
+ */
+export function createLoginInviteDriver(): LoginInviteDriver {
+  return {
+    async createUser(email) {
+      const a = inviteApp();
+      // Rejects with code 'auth/email-already-exists' when the email has an account; the domain turns that into a sentence.
+      const user = await getAuth(a).createUser({ email, emailVerified: false });
+      return { uid: user.uid };
+    },
+    async passwordLink(email) {
+      const a = inviteApp();
+      // shortcut: Firebase's own page, no redirect back to the ERP; add a continue URL once the ERP origin is an authorized domain.
+      // If a continue URL is ever added it is a constant on the server, never taken from input.
+      return getAuth(a).generatePasswordResetLink(email);
+    },
+    async hasSignedIn(uid) {
+      const a = inviteApp();
+      const user = await getAuth(a).getUser(uid);
+      // lastSignInTime is null (typed as a string) for an account that has never signed in.
+      return Boolean(user.metadata.lastSignInTime) || Boolean(user.metadata.lastRefreshTime);
+    },
+    async emailOf(uid) {
+      const a = inviteApp();
+      // A missing user rejects with a code; the domain logs the code only.
+      const user = await getAuth(a).getUser(uid);
+      return user.email ?? null;
+    },
+    async deleteUser(uid) {
+      const a = inviteApp();
+      await getAuth(a).deleteUser(uid);
     },
   };
 }

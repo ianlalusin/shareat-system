@@ -144,6 +144,7 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/payroll/thirteenth-month/page.tsx',
   'app/sales-days/[id]/page.tsx',
   'app/sales-days/receipts/page.tsx', // T-737 S3: a read-only list of POS receipts; there is no receipt detail page to open
+  'app/settings/ai-hub/KnowledgeSection.tsx', // T-752: each document row has its own Edit or Replace and Approve or Retire; no record page to open
   'app/settings/customer-app/BannersSection.tsx', // T-727: each banner row has its own Edit and Delete; no record page to open
   'app/settings/customer-app/TableCodesSection.tsx', // T-727: each live code row has its own End code button; no record page to open
   'app/settings/face-clock/page.tsx', // T-659 S3: a clock-mode switch per store and a read-only weekly trial table; no row opens a record

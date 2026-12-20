@@ -255,6 +255,11 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     reason:
       'T-640. The log of every model call (who, feature, tokens, cost, the prompt hash). Pilot activity: the spend it counts is this month and this day only, and a purge only resets the usage report. It holds no prompt text and no key.',
   },
+  ai_knowledge: {
+    class: 'keep',
+    reason:
+      "T-752. The organisation's own private documents (manuals) that Ask ERP may read, with their audience and approval. Configuration the owner pasted in, not pilot activity: purging it would silence the manuals on 2 January until someone pasted them again. The texts live only in the database (never in git).",
+  },
   person_capability_blocks: {
     class: 'keep',
     reason:

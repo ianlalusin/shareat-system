@@ -39,14 +39,14 @@ describe('T-451 privileged roles do not require staff positions', () => {
   it.each(['manager', 'admin', 'super_admin'] as const)('%s hire does not silently assign a default staff position', async role => {
     const f = await roleFixture(`451-hire-${role}`);
     const target = role === 'manager' ? f.manager : role === 'admin' ? f.admin : f.superAdmin;
-    const hired = await asOrg(f.orgId, tx => createEmployment(tx, f.admin, { personId: target.personId, storeId: f.storeId, startedOn: '2026-01-01', employmentStatus: 'regular' }));
+    const hired = await asOrg(f.orgId, tx => createEmployment(tx, role === 'super_admin' ? f.superAdmin : f.admin, { personId: target.personId, storeId: f.storeId, startedOn: '2026-01-01', employmentStatus: 'regular' }));
     expect(await asOrg(f.orgId, tx => employmentRepo.listEmploymentPositions(tx, hired.id))).toEqual([]);
   });
 
   it.each(['manager', 'admin', 'super_admin'] as const)('%s cannot be assigned a staff job through an old form', async role => {
     const f = await roleFixture(`451-refuse-${role}`);
     const target = role === 'manager' ? f.manager : role === 'admin' ? f.admin : f.superAdmin;
-    const hired = await asOrg(f.orgId, tx => createEmployment(tx, f.admin, { personId: target.personId, storeId: f.storeId, startedOn: '2026-01-01', employmentStatus: 'regular' }));
+    const hired = await asOrg(f.orgId, tx => createEmployment(tx, role === 'super_admin' ? f.superAdmin : f.admin, { personId: target.personId, storeId: f.storeId, startedOn: '2026-01-01', employmentStatus: 'regular' }));
     const [cashier] = await sql`select id from positions where org_id=${f.orgId} and name='Cashier'`;
     if (!cashier) throw new Error('Canonical Cashier fixture is missing.');
     await expect(asOrg(f.orgId, tx => setEmploymentPositions(tx, f.admin, { employmentId: hired.id, positionIds: [cashier.id], primaryPositionId: cashier.id })))

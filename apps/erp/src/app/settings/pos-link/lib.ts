@@ -118,21 +118,26 @@ export interface StoreTenders {
   readonly methods: readonly string[] | null;
 }
 
-/** One store's tenders, its wallets' accounts, and POS's methods nothing answers to yet. Never throws on POS. */
-export async function storeTenders(actor: Actor, storeId: string, posStoreId: string | null): Promise<StoreTenders> {
+/** The database half of a store's tenders (T-704 S4): what the page awaits. No call leaves this server. */
+export type StoreTenderRows = Omit<StoreTenders, 'methods'>;
+
+/** The old POS's payment methods for a linked store, or null when not linked or POS is not answering. Never throws. */
+export async function posMethodsFor(posStoreId: string | null): Promise<readonly string[] | null> {
+  if (!posStoreId) return null;
+  try {
+    return [...(await fetchPosV1PaymentMethods(posStoreId))];
+  } catch {
+    return null;
+  }
+}
+
+/** One store's tenders and its wallets' accounts: the database half the page awaits (POS's methods come from `posMethodsFor`, apart). */
+export async function storeTenderRows(actor: Actor, storeId: string): Promise<StoreTenderRows> {
   const { rows, accounts } = await withOrgPrincipal(actor.orgId, async (tx) => ({
     rows: await posV1Repo.listTendersByStore(tx, actor.orgId, storeId),
     accounts: await moneyAccountsRepo.listMoneyAccounts(tx, actor.orgId, { storeId }),
   }));
   const names = new Map(accounts.map((a) => [a.id, a.name]));
-  let methods: string[] | null = null;
-  if (posStoreId) {
-    try {
-      methods = [...(await fetchPosV1PaymentMethods(posStoreId))];
-    } catch {
-      methods = null;
-    }
-  }
   return {
     tenders: rows.map((t) => ({
       id: t.id,
@@ -147,7 +152,6 @@ export async function storeTenders(actor: Actor, storeId: string, posStoreId: st
     })),
     // R6 (DEF-611): the screen is a convenience; the domain's own account check stays the rule.
     accounts: accounts.filter((a) => a.instrument !== 'cash').map((a) => ({ id: a.id, name: a.name })),
-    methods,
   };
 }
 

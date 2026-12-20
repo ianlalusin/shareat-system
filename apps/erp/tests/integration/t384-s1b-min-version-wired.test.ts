@@ -1,4 +1,5 @@
 import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
+import { resolveAsyncTree } from '../helpers/resolve-async-tree';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -90,7 +91,7 @@ const tenderRow = async (id: string) =>
 async function render(f: F): Promise<string> {
   h.actor = f.superAdmin;
   const el = await PosLinkSettingsPage({ searchParams: Promise.resolve({}) });
-  return renderToStaticMarkup(el as never);
+  return renderToStaticMarkup((await resolveAsyncTree(el as never)) as never);
 }
 
 /** Hidden inputs of every <form> that carries this tender id. */

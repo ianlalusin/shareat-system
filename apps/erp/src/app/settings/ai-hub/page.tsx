@@ -1,4 +1,4 @@
-import { getAiHubView, type AiHubView, type AiProviderView } from '@shareat/domain';
+import { getAiHubView, listKnowledge, type AiHubView, type AiProviderView } from '@shareat/domain';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { AI_SETTINGS_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { requirePageAccess } from '../../../lib/page-access';
@@ -9,6 +9,7 @@ import { withOrgPrincipal } from '../../expenses/lib';
 import { activateModelAction, removeKeyAction, saveSettingsAction, storeSwitchAction, testModelAction } from './actions';
 import { FallbackOrder } from './FallbackOrder';
 import { KeyEditor } from './KeyEditor';
+import { KnowledgeSection } from './KnowledgeSection';
 import { TestBadge } from './model-bits';
 import { AI_SETTINGS_EDIT } from './typed-forms';
 import { Page } from '@/components/shell/Page';
@@ -29,11 +30,13 @@ const when = (d: Date): string => formatBusinessDateTime(d, { dateStyle: 'medium
  * Provider keys (typed here, stored encrypted, never shown back: only the last 4 characters), the fallback order of the models that are switched on, the models still to test or switch on,
  * the monthly cap and the daily limit, the AI switches, and what this month has cost. ⛔ This page never receives a key or its ciphertext: the read model has neither.
  */
-export default async function AiHubPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function AiHubPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; knowledge?: string }> }) {
   const sp = await withFlash(searchParams);
   const { actor, refusal } = await requirePageAccess('/settings/ai-hub');
   if (refusal) return refusal;
   const view = await withOrgPrincipal(actor.orgId, (tx) => getAiHubView(tx, actor));
+  // T-752: the Knowledge section; `?knowledge=<id>` (an id, never a text) opens one document in the form, `new` opens it empty
+  const knowledge = await withOrgPrincipal(actor.orgId, (tx) => listKnowledge(tx, actor, { openId: sp.knowledge ?? null }));
 
   return (
     <Page
@@ -133,6 +136,7 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
           </section>
         </div>
       </div>
+      <KnowledgeSection view={knowledge} opened={sp.knowledge ?? null} />
     </Page>
   );
 }

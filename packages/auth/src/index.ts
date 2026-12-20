@@ -26,7 +26,7 @@ export type { Role, Capability, CapabilityScope, CapabilityArea } from './capabi
 
 // canAt answers "can THIS person do X at this store" for an arbitrary personId: operator scripts only
 // (T-391 S6 readiness). NEVER call it from a request path; tests/unit/t391-s6-can-at-callers.test.ts enforces it.
-export { authorize, can, canAt, heldCapabilities, isBlockedFor } from './authorize';
+export { authorize, can, canAt, heldCapabilities, isBlockedFor, storesWhereAllowed } from './authorize';
 /** T-402 S2: drains the security-event outbox (tests, graceful shutdown). */
 export { flushSecurityEvents, enqueueEventStoreMismatch, enqueueEventReplayConflict } from './security-events';
 /** ⭐ From the leaf, not from the modules that throw them — `packages/auth/src/errors.ts` says why.
@@ -34,8 +34,8 @@ export { flushSecurityEvents, enqueueEventStoreMismatch, enqueueEventReplayConfl
 export { AuthenticationError, AuthorizationError } from './errors';
 export type { Actor, AuthorizeContext } from './authorize';
 
-export { assertMayGiveCapability, assignRole, assignRoleAsActor, elevateManager, grantCapabilityAsActor, holdsSuperAdminAuthority, isAdministrative, isStoreManagerOrAbove } from './roles';
-export type { AssignRoleInput, AssignRoleAsActorInput, AssignRoleResult } from './roles';
+export { assertMayGiveCapability, assignRole, assignRoleAsActor, setStoreScopeAsActor, elevateManager, grantCapabilityAsActor, holdsSuperAdminAuthority, isAdministrative, isStoreManagerOrAbove, refuseIfPersonOutranksActor } from './roles';
+export type { AssignRoleInput, AssignRoleAsActorInput, AssignRoleResult, SetStoreScopeAsActorInput } from './roles';
 /** T-688 - block one permission for one person, and give it back. */
 export { assertMayChangeBlocksOn, blockCapabilityAsActor, bumpTabletsFor, unblockCapabilityAsActor, BLOCK_REASON_MIN_LENGTH } from './capability-blocks';
 export type { BlockCapabilityInput, UnblockCapabilityInput } from './capability-blocks';
@@ -104,11 +104,16 @@ export { resolvePosTerminalLink, isPosDeviceId, POS_DEVICE_ID_INVALID } from './
 export { hashPin, verifyPin, pinLookupHash, posTabletTokenHash, isValidPinFormat, newSessionToken, sessionTokenHash } from './credentials';
 /** T-237 / DEF-224 — administering someone else's sign-in credentials. Gated on `manage_users`,
  *  unlike everything in `sessions.ts`, which is why it is a separate module. */
-export { linkFirebaseCredential, unlinkCredential, reopenPinSignIn, reopenEmployeeIdPins, resetApprovalPinCap } from './credentials-admin';
+export { linkFirebaseCredential, unlinkCredential, reopenPinSignIn, reopenEmployeeIdPins, resetApprovalPinCap, inviteEmailLogin, newPasswordLink } from './credentials-admin';
 export type {
   LinkFirebaseCredentialInput,
   UnlinkCredentialInput,
   UnlinkCredentialResult,
+  LoginInviteDriver,
+  InviteEmailLoginInput,
+  InviteEmailLoginResult,
+  NewPasswordLinkInput,
+  NewPasswordLinkResult,
 } from './credentials-admin';
 /** T-232 §2.4 — the first-run setup identity's signature. Credential crypto stays in this package;
  *  `apps/erp/src/lib/session.ts` owns the cookie, never the key. */

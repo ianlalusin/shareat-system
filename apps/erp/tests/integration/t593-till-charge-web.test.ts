@@ -89,6 +89,12 @@ describe('DEF-870 - chargeShortageAction on a count line that is already charged
     const adminId = await person(orgId, storeId, 'Admin Anna', 'admin');
     const firstId = await person(orgId, storeId, 'Cashier Carla', 'staff');
     const secondId = await person(orgId, storeId, 'Cashier Dante', 'staff');
+    // T-754: a shortage is charged only to someone who works at the count's store, so both cashiers are employed there.
+    for (const id of [firstId, secondId]) {
+      await sql`
+        insert into employments (org_id, store_id, person_id, staff_code, employment_status, started_on)
+        values (${orgId}, ${storeId}, ${id}, ${`SE-${Date.now()}${Math.floor(Math.random() * 1e9)}`}, 'regular', '2025-01-01')`;
+    }
     const admin = actor(orgId, adminId);
     const [drawer] = await sql<{ id: string }[]>`
       select id from money_accounts where store_id = ${storeId} and instrument = 'cash' and custodian = 'cashier' and is_foundation`;
