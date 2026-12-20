@@ -1,7 +1,8 @@
 import 'server-only';
-import { DinerRefusal, LOYALTY_CONSENT, LOYALTY_SENTENCES, RefusalError, cancelRedemptionCode, changeMemberPassword, checkDinerParticipant, createRedemptionCode, linkCardByDiner, loadMemberCard, signInMember, signUpMember } from '@shareat/domain';
+import { DINER_SENTENCES, DinerRefusal, LOYALTY_CONSENT, LOYALTY_SENTENCES, RefusalError, cancelRedemptionCode, changeMemberPassword, checkDinerParticipant, createRedemptionCode, linkCardByDiner, loadMemberCard, signInMember, signUpMember } from '@shareat/domain';
 import { withDinerMemberPrincipal, withDinerPrincipal } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
+import { randomBytes } from 'node:crypto';
 import { BodyTooLarge, fail, json, readJsonObject, SENTENCES } from '../lobby/http';
 import { addressBucket, createFixedWindowLimiter } from '../lobby/rate-limit';
 import { clientIp, hmacHex, isUuid } from '../lobby/secrets';
@@ -27,6 +28,30 @@ const TOO_MANY_SIGNUPS = 'Too many new cards from this connection. Please try ag
 let signUps = createFixedWindowLimiter({ limit: 10, windowMs: 3_600_000, maxKeys: 20_000, now: Date.now });
 export function resetSignUpLimiterForTests(now: () => number = Date.now): void {
   signUps = createFixedWindowLimiter({ limit: 10, windowMs: 3_600_000, maxKeys: 20_000, now });
+}
+
+/**
+ * T-757 c (S-27, DEF-1073): a per-member limit on the routes that act for a signed-in member, per minute, keyed by a keyed hash of the member id read from the SIGNED cookie (never the
+ * address: a restaurant shares one wifi address). Checked after the cookie is verified and before the body is read or any domain call. A call with no valid cookie is refused as before and is not counted.
+ */
+export const MEMBER_CARD_LIMIT = 60; // honest worst case ~16: the card page reloads every 10 s only while a code is showing (6 a minute) plus one reload after each button press; 60 is ~4x that
+export const MEMBER_LINK_LIMIT = 10; // honest worst case ~2: one press of "use my card at this table", maybe a retry
+export const MEMBER_CODE_LIMIT = 10; // honest worst case ~3: one press per reward, a few rewards tried in a minute
+export const MEMBER_CODE_CANCEL_LIMIT = 10; // honest worst case ~3: one press per live code
+export const MEMBER_PASSWORD_LIMIT = 5; // honest worst case ~2: one form, a typo and a retry
+type MemberLimitName = 'card' | 'link' | 'code' | 'codeCancel' | 'password';
+const memberKey = randomBytes(32).toString('hex');
+function buildMemberLimiters(now: () => number): Record<MemberLimitName, ReturnType<typeof createFixedWindowLimiter>> {
+  const mk = (limit: number) => createFixedWindowLimiter({ limit, windowMs: 60_000, maxKeys: 20_000, now });
+  return { card: mk(MEMBER_CARD_LIMIT), link: mk(MEMBER_LINK_LIMIT), code: mk(MEMBER_CODE_LIMIT), codeCancel: mk(MEMBER_CODE_CANCEL_LIMIT), password: mk(MEMBER_PASSWORD_LIMIT) };
+}
+let memberLimiters = buildMemberLimiters(() => Date.now()); // a closure, so a test's clock moves it
+export function resetMemberLimitersForTests(now: () => number = () => Date.now()): void {
+  memberLimiters = buildMemberLimiters(now);
+}
+/** The 429 refusal when this member is over the limit of this route, else null. */
+function memberOver(name: MemberLimitName, memberId: string): Response | null {
+  return memberLimiters[name].hit(hmacHex(memberKey, `member:${memberId}`)) ? null : fail(429, DINER_SENTENCES.DINER_TOO_MANY);
 }
 
 function status(err: RefusalError): number {
@@ -142,6 +167,8 @@ export async function handleMemberCard(req: Request): Promise<Response> {
     const who = memberOf(req, cfg);
     if (!who) return fail(401, SIGN_IN_FIRST);
     const { memberId, epoch } = who;
+    const over = memberOver('card', memberId);
+    if (over) return over;
     const at = await tableOf(req, cfg);
     try {
       const card = await withDinerMemberPrincipal(cfg.orgId, { memberId, ...(at ? { sessionId: at.sessionId } : {}) }, (tx) => loadMemberCard(tx, { orgId: cfg.orgId, memberId, epoch }, at));
@@ -154,11 +181,13 @@ export async function handleMemberCard(req: Request): Promise<Response> {
 }
 
 /** Every member write: the member from the cookie, the table from the signed pass + the database. Both are required (the card is used AT a table). */
-async function atTable(req: Request, run: (a: { cfg: DinerConfig; memberId: string; epoch: string; table: { sessionId: string; storeId: string }; body: Record<string, unknown> }) => Promise<Response>): Promise<Response> {
+async function atTable(req: Request, limit: MemberLimitName, run: (a: { cfg: DinerConfig; memberId: string; epoch: string; table: { sessionId: string; storeId: string }; body: Record<string, unknown> }) => Promise<Response>): Promise<Response> {
   const cfg = readDinerConfig();
   if (!cfg) return fail(503, COUNTER);
   const who = memberOf(req, cfg);
   if (!who) return fail(401, SIGN_IN_FIRST);
+  const over = memberOver(limit, who.memberId);
+  if (over) return over;
   const body = (await readJsonObject(req)) ?? {};
   const table = await tableOf(req, cfg);
   if (!table) return fail(STATUS.DINER_ENDED, JOIN_FIRST);
@@ -168,7 +197,7 @@ async function atTable(req: Request, run: (a: { cfg: DinerConfig; memberId: stri
 /** "Use my card at this table". */
 export async function handleMemberLink(req: Request): Promise<Response> {
   return guarded('link', () =>
-    atTable(req, async ({ cfg, memberId, epoch, table }) => {
+    atTable(req, 'link', async ({ cfg, memberId, epoch, table }) => {
       await withDinerMemberPrincipal(cfg.orgId, { memberId, sessionId: table.sessionId }, (tx) => linkCardByDiner(tx, { orgId: cfg.orgId, memberId, epoch }, { storeId: table.storeId, sessionId: table.sessionId }));
       return json(200, { ok: true });
     }),
@@ -178,7 +207,7 @@ export async function handleMemberLink(req: Request): Promise<Response> {
 /** "Get code": holds the points. The store is the table's store, never from the body. */
 export async function handleMemberCode(req: Request): Promise<Response> {
   return guarded('code', () =>
-    atTable(req, async ({ cfg, memberId, epoch, table, body }) => {
+    atTable(req, 'code', async ({ cfg, memberId, epoch, table, body }) => {
       if (!isUuid(body.rewardId)) return fail(400, BAD);
       const made = await withDinerMemberPrincipal(cfg.orgId, { memberId, sessionId: table.sessionId }, (tx) => createRedemptionCode(tx, { orgId: cfg.orgId, memberId, epoch }, { storeId: table.storeId, sessionId: table.sessionId, rewardId: body.rewardId as string }));
       return json(200, { ok: true, code: made.code, expiresAt: made.expiresAt.toISOString(), rewardName: made.rewardName, pointsCost: made.pointsCost, redemptionId: made.redemptionId });
@@ -194,6 +223,8 @@ export async function handleMemberPassword(req: Request): Promise<Response> {
     const who = memberOf(req, cfg);
     if (!who) return fail(401, SIGN_IN_FIRST);
     const { memberId, epoch } = who;
+    const over = memberOver('password', memberId);
+    if (over) return over;
     const body = await readJsonObject(req);
     if (!body || typeof body.newPassword !== 'string' || typeof body.currentPassword !== 'string') return fail(400, BAD);
     const changed = await withDinerMemberPrincipal(cfg.orgId, { memberId }, (tx) =>
@@ -211,6 +242,8 @@ export async function handleMemberCodeCancel(req: Request): Promise<Response> {
     const who = memberOf(req, cfg);
     if (!who) return fail(401, SIGN_IN_FIRST);
     const { memberId, epoch } = who;
+    const over = memberOver('codeCancel', memberId);
+    if (over) return over;
     const body = await readJsonObject(req);
     if (!body || !isUuid(body.redemptionId)) return fail(400, BAD);
     await withDinerMemberPrincipal(cfg.orgId, { memberId }, (tx) => cancelRedemptionCode(tx, { orgId: cfg.orgId, memberId, epoch }, { redemptionId: body.redemptionId as string }));
