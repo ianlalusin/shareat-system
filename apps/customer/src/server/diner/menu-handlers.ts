@@ -63,6 +63,8 @@ export async function handleMenu(req: Request): Promise<Response> {
   return guarded('menu', async () => {
     const c = caller(req);
     if (c instanceof Response) return c;
+    const over = menuLimit(c);
+    if (over) return over;
     const menu = await withDinerPrincipal(c.cfg.orgId, (tx) => loadDinerMenu(tx, argsOf(c)));
     const photoUrl = (id: string, v: string | null) => (v === null ? null : photoPath(id, v));
     const card = (i: (typeof menu.items)[number]) => ({ ...i, photoVersion: undefined, photoUrl: photoUrl(i.id, i.photoVersion) });
@@ -86,6 +88,11 @@ export function phoneLimiter(limit: number, windowMs = MENU_HASH_WINDOW_MS): (c:
   const l = createFixedWindowLimiter({ limit, windowMs, maxKeys: 10_000, now: () => Date.now() });
   return (c) => (l.hit(createHmac('sha256', key).update(c.pass.participantId).digest('hex')) ? null : fail(STATUS.DINER_TOO_MANY, DINER_SENTENCES.DINER_TOO_MANY));
 }
+/** T-757 b (S-25): per joined phone, per minute. */
+export const MENU_LIMIT = 60; // honest worst case ~15: one read per screen opened (menu, cart, orders, bill) plus a reload on each freshness change
+export const MENU_PHOTO_LIMIT = 600; // not bounded by the menu size (photos load as they scroll into view; the browser keeps each ~2 min), so a wide ceiling
+const menuLimit = phoneLimiter(MENU_LIMIT);
+const menuPhotoLimit = phoneLimiter(MENU_PHOTO_LIMIT);
 const hashKey = randomBytes(32);
 const hashLimiter = createFixedWindowLimiter({ limit: MENU_HASH_LIMIT, windowMs: MENU_HASH_WINDOW_MS, maxKeys: 10_000, now: () => Date.now() }); // a closure, so a test's fake clock moves it
 
@@ -104,6 +111,8 @@ export async function handleMenuPhoto(req: Request): Promise<Response> {
   return guarded('menu-photo', async () => {
     const c = caller(req);
     if (c instanceof Response) return c;
+    const over = menuPhotoLimit(c);
+    if (over) return over;
     const signed = await signDinerMenuPhoto(argsOf(c), new URL(req.url).searchParams.get('item') ?? '');
     if (!signed) return new Response('', { status: 404, headers: { 'cache-control': 'no-store' } });
     // private, and valid for the life of the link only: the browser may reuse the picture for the link's own lifetime, never longer
