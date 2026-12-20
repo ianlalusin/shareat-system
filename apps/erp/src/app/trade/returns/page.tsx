@@ -8,10 +8,12 @@ import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, ConfirmDestructive, Field, FlashBanner, Input, SwitchField, statusLabel, EmptyNote } from '@/components/ui';
+import { Badge, ConfirmDestructive, DialogActions, Field, FlashBanner, FormModal, Input, SwitchField, statusLabel, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { RETURN_RECORD_RULES, RETURN_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
+import { typedFor } from '@/lib/keep-typing';
+import { RETURN_RECORD } from './typed-forms';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 
 export const metadata = { title: 'Customer returns — Shareat System' };
@@ -166,7 +168,15 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
             </tr>
           </thead>
           <tbody>
-            {returnableLines.map((l) => (
+            {returnableLines.map((l) => {
+              // T-767 S2b: a refused return reopens THIS line's window with what was typed (the action keeps it, keyed by the line id).
+              const typed = typedFor(sp, RETURN_RECORD, l.line_id, actor.personId);
+              const kept = typed?.kind === 'typed' ? typed.fields : {};
+              const one = (name: string): string | undefined => {
+                const v = kept[name];
+                return typeof v === 'string' ? v : undefined;
+              };
+              return (
               <tr key={l.line_id} className="border-b border-neutral-200 align-top dark:border-neutral-800">
                 <td className="py-2 pr-4">
                   {l.customer_name} {l.isInternal && <span className="text-xs text-neutral-500">(internal)</span>}
@@ -176,37 +186,52 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
                 </td>
                 <td className="py-2 pr-4 text-right tabular-nums">{l.cap}</td>
                 <td className="py-2">
-                  <CheckedForm rules={RETURN_RECORD_RULES} action={recordReturnAction} className="flex flex-wrap items-center gap-2">
+                  <FormModal
+                    trigger="Return"
+                    triggerVariant="secondary"
+                    triggerIcon={null}
+                    triggerLabel={`Return: ${l.item_name} from ${l.customer_name}`}
+                    title={`Return: ${l.item_name}`}
+                    description={l.customer_name}
+                    size="md"
+                    defaultOpen={typed !== null}
+                  >
+                  <CheckedForm rules={RETURN_RECORD_RULES} action={recordReturnAction} className="space-y-4">
                     <input type="hidden" name="store" value={storeId} />
                     <input type="hidden" name="tradeOrderId" value={l.order_id} />
                     <input type="hidden" name="tradeOrderLineId" value={l.line_id} />
-                    <Field label={<span className="sr-only">Quantity returned</span>} rule={RETURN_RECORD_RULES.quantity}>
+                    <Field label="Quantity returned" rule={RETURN_RECORD_RULES.quantity}>
                       <Input
                         {...nativeAttrs(RETURN_RECORD_RULES.quantity)}
+                        defaultValue={one('quantity')}
                         placeholder={`up to ${l.cap}`}
                         inputMode="decimal"
-                        className="w-24 text-xs tabular-nums"
+                        className="w-full tabular-nums"
                       />
                     </Field>
-                    <Field label={<span className="sr-only">Reason for the return</span>} rule={RETURN_RECORD_RULES.reason}>
-                      <Input {...nativeAttrs(RETURN_RECORD_RULES.reason)} placeholder="reason" className="w-32 text-xs" />
+                    <Field label="Reason for the return" rule={RETURN_RECORD_RULES.reason}>
+                      <Input {...nativeAttrs(RETURN_RECORD_RULES.reason)} defaultValue={one('reason')} placeholder="reason" className="w-full" />
                     </Field>
                     {!l.isInternal && (
-                      <SwitchField name="saleable" value="false" label="Unsellable" />
+                      <SwitchField name="saleable" value="false" label="Unsellable" defaultOn={one('saleable') === 'false'} />
                     )}
                     {!l.isInternal && moneyAccountId && (
-                      <span className="text-xs text-neutral-600 dark:text-neutral-400">
-                        <SwitchField name="refund" value="true" label="Cash refund" />
+                      <span className="block text-xs text-neutral-600 dark:text-neutral-400">
+                        <SwitchField name="refund" value="true" label="Cash refund" defaultOn={one('refund') === 'true'} />
                         <input type="hidden" name="moneyAccountId" value={moneyAccountId} />
                       </span>
                     )}
-                    <SubmitButton variant="secondary">
-                      Return
-                    </SubmitButton>
+                    <DialogActions>
+                      <SubmitButton variant="primary">
+                        Return
+                      </SubmitButton>
+                    </DialogActions>
                   </CheckedForm>
+                  </FormModal>
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
         </div>

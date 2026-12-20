@@ -14,6 +14,8 @@ import { withOrgPrincipal } from '../lib';
 import { requireActor } from '../../../lib/session';
 import { errorMessage } from '@/lib/constraint-messages';
 import { redirectWithFlash } from '@/lib/flash';
+import { keepTyping } from '@/lib/keep-typing';
+import { DUAL_RUN_DISPOSITION, dispositionRecord } from './typed-forms';
 
 function str(fd: FormData, key: string): string {
   const v = fd.get(key);
@@ -46,7 +48,7 @@ export async function recordDualRunDispositionAction(formData: FormData): Promis
       const code = await withOrgPrincipal(actor.orgId, async (tx) => (await dualRunReadsRepo.storesByIds(tx, actor.orgId, [input.storeId]))[0]?.code).catch(() => undefined);
       if (code && /^\d{4}-\d{2}-\d{2}$/.test(input.weekStart)) path = `/reports/dual-run/${encodeURIComponent(code)}/${input.weekStart}`;
     }
-    return await redirectWithFlash(path, {}, { error: errorMessage(err) });
+    return await redirectWithFlash(path, {}, { error: errorMessage(err), typed: keepTyping(formData, DUAL_RUN_DISPOSITION, dispositionRecord(input.kind, input.lineKey), { actorId: actor.personId }) });
   }
   return await redirectWithFlash(path, {}, { ok: 'Recorded. It counts from the next compare run; the pack shows "re-run compare" until then.' });
 }

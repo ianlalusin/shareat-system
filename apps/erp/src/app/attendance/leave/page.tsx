@@ -37,6 +37,8 @@ import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { CertificateView } from './CertificateView';
 import { Badge, Button, Field, FlashBanner, FormGrid, Input, Select, Textarea, FormSection, FormModal, DialogActions, LinkRow, RowAction, RowLink, Table, Td, Th, EmptyState } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
+import { typedFor } from '@/lib/keep-typing';
+import { LEAVE_DECISION } from './typed-forms';
 import { ACTION_LINK, NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Leave — Shareat System' };
@@ -317,37 +319,64 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                         <Th>Status</Th>
                       </tr>
                     </thead>
-                    {pending.map((g) => (
+                    {pending.map((g) => {
+                      // T-767 S2b: a refused decision reopens THIS request's Decide window with what was typed (the action keeps it, keyed by the request id).
+                      const decided = typedFor(sp, LEAVE_DECISION, g.requestId, actor.personId);
+                      const kept = decided?.kind === 'typed' ? decided.fields : {};
+                      const decision = (name: string): string | undefined => {
+                        const v = kept[name];
+                        return typeof v === 'string' ? v : undefined;
+                      };
+                      return (
                       <tbody key={g.requestId}>
                         <RequestCells group={g} kinds={kinds} />
                         <tr>
                           <Td colSpan={4} className="space-y-2">
                             <PendingFacts group={g} balance={balances.get(`${g.personId}:${(g.dates[0] ?? g.restDays[0] ?? today).slice(0, 4)}`)} />
-                            <div className="flex flex-wrap items-end gap-4">
-                              <form action={approveLeaveAction} className="flex flex-wrap items-end gap-2">
-                                <input type="hidden" name="requestId" value={g.requestId} />
-                                <Select name="pay" defaultValue="" aria-label="Pay">
-                                  <option value="">Pay as the kind decides</option>
-                                  <option value="paid">Approve as paid</option>
-                                  <option value="unpaid">Approve as unpaid</option>
-                                </Select>
-                                <SubmitButton variant="primary">
-                                  Approve
-                                </SubmitButton>
-                              </form>
-                              <form action={rejectLeaveAction} className="flex flex-wrap items-end gap-2">
-                                <input type="hidden" name="requestId" value={g.requestId} />
-                                <Input name="reason" placeholder="Reason (optional)" aria-label="Reason" />
-                                <SubmitButton variant="secondary">
-                                  Reject
-                                </SubmitButton>
-                              </form>
-                              <Certificate group={g} storeId={storeId ?? ''} proofFileId={proofFileIds.get(g.requestId) ?? null} />
-                            </div>
+                            <FormModal
+                              trigger="Decide"
+                              triggerVariant="secondary"
+                              triggerIcon={null}
+                              triggerLabel={`Decide: ${g.personName}`}
+                              title={`Decide: ${g.personName}`}
+                              size="md"
+                              defaultOpen={decided !== null}
+                            >
+                              <div className="space-y-8">
+                                <form action={approveLeaveAction} className="space-y-4">
+                                  <input type="hidden" name="requestId" value={g.requestId} />
+                                  <Field label="Pay" className="text-sm">
+                                    <Select name="pay" defaultValue={decision('pay') ?? ''} className="w-full">
+                                      <option value="">Pay as the kind decides</option>
+                                      <option value="paid">Approve as paid</option>
+                                      <option value="unpaid">Approve as unpaid</option>
+                                    </Select>
+                                  </Field>
+                                  <DialogActions>
+                                    <SubmitButton variant="primary">
+                                      Approve
+                                    </SubmitButton>
+                                  </DialogActions>
+                                </form>
+                                <Certificate group={g} storeId={storeId ?? ''} proofFileId={proofFileIds.get(g.requestId) ?? null} />
+                                <form action={rejectLeaveAction} className="space-y-4">
+                                  <input type="hidden" name="requestId" value={g.requestId} />
+                                  <Field label="Reason (optional)" className="text-sm">
+                                    <Input name="reason" defaultValue={decision('reason') ?? ''} className="w-full" />
+                                  </Field>
+                                  <DialogActions>
+                                    <SubmitButton variant="secondary">
+                                      Reject
+                                    </SubmitButton>
+                                  </DialogActions>
+                                </form>
+                              </div>
+                            </FormModal>
                           </Td>
                         </tr>
                       </tbody>
-                    ))}
+                      );
+                    })}
                   </Table>
                 )}
               </div>

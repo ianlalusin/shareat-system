@@ -237,6 +237,11 @@ function storePriceOf(data: PricesPageData, variantId: string): string | null {
   return r && !r.withdrawn && r.pricingMode === 'fixed' && r.bundleHeads == null ? r.amount : null;
 }
 
+/** The ⋯ list of one price row: every panel's extras, then every Withdraw (Withdraw last). */
+function moreOf(parts: readonly PanelParts[]): SheetItem[] {
+  return [...parts.flatMap((p) => p.more), ...parts.flatMap((p) => p.danger)];
+}
+
 function Grid({ data, costs, storeId, canPrice, canPair, q, clearHref }: { data: PricesPageData; costs: Map<string, VariantCost>; storeId: string; canPrice: boolean; canPair: boolean; q: string; clearHref: string }) {
   const byCategory = data.categories
     .map((c) => ({ c, items: data.items.filter((i) => i.categoryId === c.id && i.variants.length > 0) }))
@@ -266,54 +271,69 @@ function Grid({ data, costs, storeId, canPrice, canPair, q, clearHref }: { data:
                   ))}
                   <Th numeric>Cost</Th>
                   <Th numeric>Margin</Th>
+                  {canPrice && <Th className="w-0" data-card-heading="More actions"><span className="sr-only">More actions</span></Th>}
                 </tr>
               </thead>
               <tbody>
                 {items.flatMap((i) =>
-                  variantsOf(i).map((v) => (
-                    <tr key={v.id}>
-                      <Td className="align-top">
-                        <span className="font-medium">{i.name}</span>
-                        {i.variants.length > 1 && v.label ? <span className="block text-muted">{v.label}</span> : null}
-                      </Td>
-                      {CHANNELS.map((ch) => (
-                        <Td key={ch} className="align-top text-right tabular-nums">
-                          <Panel cell label={v.label && i.variants.length > 1 ? `${i.name} ${v.label}` : i.name} data={data} storeId={storeId} canPrice={canPrice} canPair={canPair} variantId={v.id} channel={ch} itemType={i.itemType} />
+                  variantsOf(i).map((v) => {
+                    const name = v.label && i.variants.length > 1 ? `${i.name} ${v.label}` : i.name;
+                    const parts = CHANNELS.map((ch) => panelParts({ cell: true, label: name, data, storeId, canPrice, canPair, variantId: v.id, channel: ch, itemType: i.itemType }));
+                    return (
+                      <tr key={v.id}>
+                        <Td className="align-top">
+                          <span className="font-medium">{i.name}</span>
+                          {i.variants.length > 1 && v.label ? <span className="block text-muted">{v.label}</span> : null}
                         </Td>
-                      ))}
-                      <Td className="align-top text-right">
-                        <CostCell cost={costs.get(v.id)} />
-                      </Td>
-                      <Td className="align-top text-right">
-                        <MarginCell cost={costs.get(v.id)} storePrice={storePriceOf(data, v.id)} />
-                      </Td>
-                    </tr>
-                  )),
+                        {CHANNELS.map((ch, n) => (
+                          <Td key={ch} className="align-top text-right tabular-nums">
+                            {parts[n]?.node}
+                          </Td>
+                        ))}
+                        <Td className="align-top text-right">
+                          <CostCell cost={costs.get(v.id)} />
+                        </Td>
+                        <Td className="align-top text-right">
+                          <MarginCell cost={costs.get(v.id)} storePrice={storePriceOf(data, v.id)} />
+                        </Td>
+                        {canPrice && (
+                          <Td className="align-top text-right">
+                            <RowActions more={{ name, items: moreOf(parts) }} />
+                          </Td>
+                        )}
+                      </tr>
+                    );
+                  }),
                 )}
               </tbody>
             </Table>
           </div>
           <div className="space-y-4 md:hidden">
             {items.flatMap((i) =>
-              variantsOf(i).map((v) => (
-                <div key={v.id} className="space-y-4 rounded-[14px] border border-surface-border p-4">
-                  <div className="flex flex-wrap items-baseline gap-4">
-                    <Link href={`/menu/items/${i.id}`} className="inline-flex min-h-6 items-center font-medium underline underline-offset-4">
-                      {i.name}
-                    </Link>
-                    {v.label ? <span className="text-muted">{v.label}</span> : null}
+              variantsOf(i).map((v) => {
+                const name = v.label ? `${i.name} ${v.label}` : i.name;
+                const parts = CHANNELS.map((ch) => panelParts({ label: name, data, storeId, canPrice, canPair, variantId: v.id, channel: ch, itemType: i.itemType }));
+                return (
+                  <div key={v.id} className="space-y-4 rounded-[14px] border border-surface-border p-4">
+                    <div className="flex flex-wrap items-baseline gap-4">
+                      <Link href={`/menu/items/${i.id}`} className="inline-flex min-h-6 items-center font-medium underline underline-offset-4">
+                        {i.name}
+                      </Link>
+                      {v.label ? <span className="text-muted">{v.label}</span> : null}
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                      <span><span className="font-medium">Cost </span><CostCell cost={costs.get(v.id)} /></span>
+                      <span><span className="font-medium">Margin </span><MarginCell cost={costs.get(v.id)} storePrice={storePriceOf(data, v.id)} /></span>
+                    </div>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {CHANNELS.map((ch, n) => (
+                        <div key={ch}>{parts[n]?.node}</div>
+                      ))}
+                    </div>
+                    {canPrice && <RowActions more={{ name, items: moreOf(parts) }} />}
                   </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-                    <span><span className="font-medium">Cost </span><CostCell cost={costs.get(v.id)} /></span>
-                    <span><span className="font-medium">Margin </span><MarginCell cost={costs.get(v.id)} storePrice={storePriceOf(data, v.id)} /></span>
-                  </div>
-                  <div className="grid gap-4 md:grid-cols-2">
-                    {CHANNELS.map((ch) => (
-                      <Panel key={ch} label={v.label ? `${i.name} ${v.label}` : i.name} data={data} storeId={storeId} canPrice={canPrice} canPair={canPair} variantId={v.id} channel={ch} itemType={i.itemType} />
-                    ))}
-                  </div>
-                </div>
-              )),
+                );
+              }),
             )}
           </div>
         </section>
@@ -473,7 +493,19 @@ function PriceForm({
   );
 }
 
-function Panel({
+/** What a price panel hands back: the panel itself, and the controls that sit behind the row's ⋯ (Withdraw and the other danger ones apart, so they can go last). */
+interface PanelParts {
+  node: ReactNode;
+  more: SheetItem[];
+  danger: SheetItem[];
+}
+
+/**
+ * T-767 S2b: a price panel keeps only what the row can show within 3 controls: the Sell online switch and the price figure (or "Set price"). Everything else is built
+ * into `more` / `danger` and shown in the row's ⋯ by the caller: a scheduled price's Clear, a time-of-day price's Change price, Add price, and every Withdraw (last).
+ * Same actions and field names as before; Withdraw still asks first.
+ */
+function panelParts({
   data,
   storeId,
   canPrice,
@@ -495,7 +527,9 @@ function Panel({
   label: string;
   /** T-647: a table cell. The price figure is the button that opens the price form, and there is no panel chrome. */
   cell?: boolean;
-}) {
+}): PanelParts {
+  const more: SheetItem[] = [];
+  const danger: SheetItem[] = [];
   const row = data.inForce.find((r) => r.variantId === variantId && r.channel === channel);
   const later = data.scheduled.filter((r: ScheduledOffer) => r.variantId === variantId && r.channel === channel);
   const resolved = row ? resolvedText(row) : null;
@@ -509,13 +543,14 @@ function Panel({
   const fault = data.faults.find((f) => f.variantId === variantId && f.channel === channel);
   const notNow = data.notOfferedNow.find((n) => n.variantId === variantId && n.channel === channel);
   const activeDayparts = data.dayparts.filter((d) => d.status === 'active');
-  // Windows with no live price yet: the only ones an "Add price" can still fill (a window that has one is changed, not added).
+  // Windows with no live price yet: the only ones an add-a-price can still fill (a window that has one is changed, not added).
   const freeWindows = activeDayparts.filter((d) => !slots.some((x) => x.daypartId === d.id && !x.withdrawn));
   // Slots exist but every one belongs to retired hours: only an all-day price can be set (anyone who may price can).
   const noActiveHours = dayparted && activeDayparts.length === 0;
   const canAdd = canPrice && (!dayparted ? true : noActiveHours || (canPair && freeWindows.length > 0));
   // In a cell the price figure itself opens the form of an all-day price, so the separate "Set price" button is not drawn.
   const showAdd = canAdd && !(cell && !dayparted);
+  const where = CHANNEL_SHORT[channel];
   const whenChoices = canPair && activeDayparts.length > 0 ? (dayparted ? freeWindows : activeDayparts) : [];
   const scheduledLabel = (s: ScheduledOffer): string => (s.daypartId === null ? '' : `${dayOf.get(s.daypartId)?.d.name ?? 'Hours'}: `);
   const hidden = (
@@ -564,65 +599,75 @@ function Panel({
   const soldLine = sellOnline && !switchOn && !switchOff && (
     <span className="inline-flex min-h-6 items-center text-sm font-medium">{soldText}</span>
   );
-  const laterLines = later.map((s) => (
-    <div key={s.id} className="flex flex-wrap items-center gap-2 text-sm">
-      <Badge tone="info" label="Scheduled" />
-      <span>{`${formatBusinessDateTime(s.effectiveFrom, { dateStyle: 'long', timeStyle: 'short' })}: ${scheduledLabel(s)}${figureText(s)}`}</span>
-      {canPrice && (s.daypartId === null ? !dayparted || canPair : canPair) && (
-        <form action={cancelScheduledPriceAction}>
-          <input type="hidden" name="storeId" value={storeId} />
-          <input type="hidden" name="offerId" value={s.id} />
-          <SubmitButton variant="ghost" aria-label="Clear (cancel the scheduled price)">
-            Clear
-          </SubmitButton>
-        </form>
-      )}
-    </div>
-  ));
+  const laterLines = later.map((s) => {
+    if (canPrice && (s.daypartId === null ? !dayparted || canPair : canPair)) {
+      more.push({
+        key: `clear-${s.id}`,
+        label: `${where} price scheduled`,
+        value: `${formatBusinessDateTime(s.effectiveFrom, { dateStyle: 'long', timeStyle: 'short' })}: ${scheduledLabel(s)}${figureText(s)}`,
+        node: (
+          <form action={cancelScheduledPriceAction}>
+            <input type="hidden" name="storeId" value={storeId} />
+            <input type="hidden" name="offerId" value={s.id} />
+            <SubmitButton variant="ghost" aria-label="Clear (cancel the scheduled price)">
+              Clear
+            </SubmitButton>
+          </form>
+        ),
+      });
+    }
+    return (
+      <div key={s.id} className="flex flex-wrap items-center gap-2 text-sm">
+        <Badge tone="info" label="Scheduled" />
+        <span>{`${formatBusinessDateTime(s.effectiveFrom, { dateStyle: 'long', timeStyle: 'short' })}: ${scheduledLabel(s)}${figureText(s)}`}</span>
+      </div>
+    );
+  });
+  if (fault && canPrice && canPair) {
+    for (const r of data.slots.filter((x) => x.variantId === variantId && x.channel === channel && !x.withdrawn)) {
+      const slotName = r.daypartId === null ? 'All day' : (dayOf.get(r.daypartId)?.d.name ?? 'Hours');
+      danger.push({
+        key: `fault-withdraw-${channel}-${r.id}`,
+        label: `${where} price: ${slotName}`,
+        node: (
+          <form action={withdrawPriceAction}>
+            {hidden}
+            {r.daypartId !== null && <input type="hidden" name="daypartId" value={r.daypartId} />}
+            <ConfirmDestructive
+              tier="confirm"
+              quiet
+              label="Withdraw"
+              name={`Withdraw the ${slotName} price`}
+              consequence={`Stops offering this item at the ${slotName} price. It is not sold at that price until you set a new one.`}
+            />
+          </form>
+        ),
+      });
+    }
+  }
   const faultBlock = fault && (
         <div className="space-y-2">
           <Badge tone="danger" label="Check this price" />
           <p role="alert" className="text-sm text-danger">
             {FAULT_SENTENCE[fault.reason]}
           </p>
-          {canPrice && canPair && (
-            <ul className="space-y-1 text-sm">
-              {data.slots
-                .filter((r) => r.variantId === variantId && r.channel === channel && !r.withdrawn)
-                .map((r) => {
-                  const label = r.daypartId === null ? 'All day' : (dayOf.get(r.daypartId)?.d.name ?? 'Hours');
-                  return (
-                    <li key={r.id} className="flex flex-wrap items-center justify-between gap-2">
-                      <span>{label}</span>
-                      <form action={withdrawPriceAction}>
-                        {hidden}
-                        {r.daypartId !== null && <input type="hidden" name="daypartId" value={r.daypartId} />}
-                        <ConfirmDestructive
-                          tier="confirm"
-                          quiet
-                          label="Withdraw"
-                          name={`Withdraw the ${label} price`}
-                          consequence={`Stops offering this item at the ${label} price. It is not sold at that price until you set a new one.`}
-                        />
-                      </form>
-                    </li>
-                  );
-                })}
-            </ul>
-          )}
         </div>
   );
   const frame = cell ? 'flex flex-col items-end gap-2' : 'space-y-4 rounded-[10px] bg-canvas p-4';
   // OFF: only the switch, plus any future-dated price (so nothing is hidden). No "Not set", no Withdraw.
   if (!isOn) {
-    return (
-      <div className={frame}>
-        {!cell && <h3 className="text-sm font-semibold">{CHANNEL_LABEL[channel]}</h3>}
-        {switchOn || soldLine}
-        {fault && faultBlock}
-        {laterLines}
-      </div>
-    );
+    return {
+      node: (
+        <div className={frame}>
+          {!cell && <h3 className="text-sm font-semibold">{CHANNEL_LABEL[channel]}</h3>}
+          {switchOn || soldLine}
+          {fault && faultBlock}
+          {laterLines}
+        </div>
+      ),
+      more,
+      danger,
+    };
   }
   const isStatus = row !== undefined && (row.withdrawn || (row.pricingMode === 'fixed' && row.amount === null));
   const cellForm = (trigger: string, triggerLabel: string, triggerClassName: string) => (
@@ -638,7 +683,84 @@ function Panel({
       {...(whenChoices.length > 0 ? { whenChoices } : {})}
     />
   );
-  return (
+  if (!fault && canPrice) {
+    for (const slot of slots) {
+      const info = dayOf.get(slot.daypartId as string)?.d;
+      if (slot.withdrawn || info?.status === 'retired') continue;
+      more.push({
+        key: `change-${slot.id}`,
+        label: `${where} price: ${info?.name ?? 'Hours'}`,
+        node: (
+          <PriceForm
+            channel={channel}
+            itemType={itemType}
+            hidden={hidden}
+            trigger="Change price"
+            title={`Change ${info?.name ?? 'price'} price — ${CHANNEL_LABEL[channel]}`}
+            fixedDaypartId={slot.daypartId as string}
+          />
+        ),
+      });
+      if (canPair) {
+        danger.push({
+          key: `withdraw-${slot.id}`,
+          label: `${where} price: ${info?.name ?? 'Hours'}`,
+          node: (
+            <form action={withdrawPriceAction}>
+              {hidden}
+              <input type="hidden" name="daypartId" value={slot.daypartId as string} />
+              <ConfirmDestructive
+                tier="confirm"
+                quiet
+                label="Withdraw"
+                name={`Withdraw the ${info?.name ?? ''} price`}
+                consequence={`Stops offering this item at the ${info?.name ?? 'hours'} price. It is not sold in those hours until you set a new price.`}
+              />
+            </form>
+          ),
+        });
+      }
+    }
+  }
+  // A time-of-day variant's add-another button and an all-day price's Withdraw are not drawn in the row: they go behind its ⋯.
+  if (canPrice && showAdd && dayparted) {
+    more.push({
+      key: `add-${channel}`,
+      label: `${where} price`,
+      node: (
+        <PriceForm
+          channel={channel}
+          itemType={itemType}
+          hidden={hidden}
+          trigger={!noActiveHours ? 'Add price' : 'Set price'}
+          {...(!noActiveHours ? { triggerLabel: 'Add price for another time' } : {})}
+          title={!noActiveHours ? `Add a price — ${CHANNEL_LABEL[channel]}` : `Set price — ${CHANNEL_LABEL[channel]}`}
+          {...(whenChoices.length > 0 ? { whenChoices } : {})}
+          // On a variant that already has time-of-day prices, "all day" would be refused: start on the first window with no price yet.
+          defaultWhen={freeWindows[0]?.id ?? ''}
+        />
+      ),
+    });
+  }
+  if (canPrice && !dayparted && row && !row.withdrawn && !switchOff) {
+    danger.push({
+      key: `withdraw-${channel}`,
+      label: `${where} price`,
+      node: (
+        <form action={withdrawPriceAction}>
+          {hidden}
+          <ConfirmDestructive
+            tier="confirm"
+            quiet
+            label="Withdraw"
+            name={`Withdraw the ${CHANNEL_SHORT[channel]} price for ${label}`}
+            consequence={`Stops offering ${label} at the ${CHANNEL_SHORT[channel]} price. It is not sold at that price until you set a new one.`}
+          />
+        </form>
+      ),
+    });
+  }
+  const node = (
     <div className={frame}>
       {!cell && <h3 className="text-sm font-semibold">{CHANNEL_LABEL[channel]}</h3>}
       {switchOff || soldLine}
@@ -665,31 +787,6 @@ function Panel({
                   <span className={`tabular-nums ${slot.withdrawn ? 'text-muted' : 'font-medium'}`}>{figureText(slot)}</span>
                 </div>
                 {slotResolved && <p className="text-sm">{slotResolved}</p>}
-                {canPrice && !slot.withdrawn && info?.status !== 'retired' && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <PriceForm
-                      channel={channel}
-                      itemType={itemType}
-                      hidden={hidden}
-                      trigger="Change price"
-                      title={`Change ${info?.name ?? 'price'} price — ${CHANNEL_LABEL[channel]}`}
-                      fixedDaypartId={slot.daypartId as string}
-                    />
-                    {canPair && (
-                      <form action={withdrawPriceAction}>
-                        {hidden}
-                        <input type="hidden" name="daypartId" value={slot.daypartId as string} />
-                        <ConfirmDestructive
-                          tier="confirm"
-                          quiet
-                          label="Withdraw"
-                          name={`Withdraw the ${info?.name ?? ''} price`}
-                          consequence={`Stops offering this item at the ${info?.name ?? 'hours'} price. It is not sold in those hours until you set a new price.`}
-                        />
-                      </form>
-                    )}
-                  </div>
-                )}
               </li>
             );
           })}
@@ -724,37 +821,21 @@ function Panel({
       {canPrice && canPair && dayparted && !noActiveHours && freeWindows.length === 0 && (
         <p className="text-sm text-muted">Every set of hours already has a price. Change a price above, or withdraw one first.</p>
       )}
-      {canPrice && (showAdd || (!dayparted && row && !row.withdrawn && !switchOff)) && (
+      {canPrice && showAdd && !dayparted && (
         <div className="flex flex-wrap items-center gap-2">
-          {showAdd && (
-            <PriceForm
-              channel={channel}
-              itemType={itemType}
-              hidden={hidden}
-              trigger={dayparted && !noActiveHours ? 'Add price' : 'Set price'}
-              {...(dayparted && !noActiveHours ? { triggerLabel: 'Add price for another time' } : {})}
-              title={dayparted && !noActiveHours ? `Add a price — ${CHANNEL_LABEL[channel]}` : `Set price — ${CHANNEL_LABEL[channel]}`}
-              {...(whenChoices.length > 0 ? { whenChoices } : {})}
-              // On a variant that already has time-of-day prices, "all day" would be refused: start on the first window with no price yet.
-              {...(dayparted ? { defaultWhen: freeWindows[0]?.id ?? '' } : {})}
-            />
-          )}
-          {!dayparted && row && !row.withdrawn && !switchOff && (
-            <form action={withdrawPriceAction}>
-              {hidden}
-              <ConfirmDestructive
-                tier="confirm"
-                quiet
-                label="Withdraw"
-                name={`Withdraw the ${CHANNEL_SHORT[channel]} price for ${label}`}
-                consequence={`Stops offering ${label} at the ${CHANNEL_SHORT[channel]} price. It is not sold at that price until you set a new one.`}
-              />
-            </form>
-          )}
+          <PriceForm
+            channel={channel}
+            itemType={itemType}
+            hidden={hidden}
+            trigger="Set price"
+            title={`Set price — ${CHANNEL_LABEL[channel]}`}
+            {...(whenChoices.length > 0 ? { whenChoices } : {})}
+          />
         </div>
       )}
     </div>
   );
+  return { node, more, danger };
 }
 
 /**

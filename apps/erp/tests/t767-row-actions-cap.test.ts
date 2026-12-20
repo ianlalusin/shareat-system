@@ -14,9 +14,11 @@
  *     inside it is a form, not a row action. Anything inside a RowActions `more={{ ... }}` is behind the ⋯ and not counted.
  *   - Tags in mutually exclusive branches (`a ? <Button/> : <Button/>`) are all counted, so a row that never shows more than 3 can still be flagged. Fix it by moving
  *     controls behind a ⋯, not by loosening the scan. A control hidden inside a component the row calls (`<PriceCell />` holds an input) counts as the one tag it is.
+ *   - A `sheetItems.push({ ... })` call (the list a RowActions `more` is later built from) is behind the ⋯ and not counted, like a literal `more={{ ... }}`.
  *   - A row-select checkbox is not a row action and is not counted. Rows built outside the file (`<Row />` components in another file) are scanned where they are written.
  *   - A control that lives inside a component the row calls (`<PriceCell />` holds an input, `<PriceBlock />` holds a price and a Withdraw) counts as the one tag it is; a
- *     control inside a `.map(` in a row is counted once, not once per item. The prices page item grid is therefore not measured here (the option grid is fixed by hand).
+ *     control inside a `.map(` in a row is counted once, not once per item. The prices page item grid is therefore not measured by this scan: its own block below reads
+ *     `panelParts` (what a price cell may draw in the row) instead.
  *   - Only .tsx under apps/erp/src/app is read; the POS and staff screens are skipped like the button-label ratchet.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -29,14 +31,9 @@ const MAX = 3;
 
 /** file -> number of table rows over the limit TODAY. Only ever shrinks. */
 const LONG: Readonly<Record<string, number>> = {
-  // Slice S3 (Decide window) took commissary/discrepancies, items and menu/requests off the list: each row now shows one Decide button.
-  // Found by the S2 re-count; not in T-767's scope yet (each is a decision or an inline form that wants the same Decide window).
-  'attendance/leave/page.tsx': 1, // Leave waiting for a decision: Pay select, Approve, Reason input, Reject (+ the certificate link)
-  'reports/dual-run/[store]/[week]/page.tsx': 1, // the disposition form under each line: Select, Input, Textarea, Record
-  'trade/returns/page.tsx': 1, // "Record a return" row: quantity, reason, two switches, Return
-  // A FALSE POSITIVE, pinned instead of exempted so a second offending row still fails: the DataTable's ⋯ items are built into `sheetItems` before the RowActions call,
-  // so the scan sees them in the cell. The row shows one control (Edit, or Set account) and the ⋯.
-  'settings/expense-categories/page.tsx': 1,
+  // Empty. S3 (Decide window) took commissary/discrepancies, items and menu/requests off; S2b took attendance/leave, reports/dual-run and trade/returns off (each row now shows
+  // one Decide / Return button) and fixed the scan so settings/expense-categories (its ⋯ items are built into `sheetItems` before the RowActions call) reads as the one
+  // control it shows. A file never comes back: a new row over the limit fails the test below.
 };
 
 /** RowActions call sites whose `controls` cannot be counted from the source, with why each is safe (at most 3 by construction). Empty today. */
@@ -134,8 +131,19 @@ function dropMore(src: string): string {
   return out;
 }
 
+/** Take out every `sheetItems.push( ... )` call: the items a RowActions `more` is built from, built before the call. */
+function dropSheetPushes(src: string): string {
+  let out = src;
+  const open = /\b\w*[sS]heetItems\.push\(/;
+  for (let m = open.exec(out); m; m = open.exec(out)) {
+    const body = balanced(out, m.index + m[0].length - 1);
+    out = out.slice(0, m.index) + out.slice(m.index + m[0].length - 1 + body.length);
+  }
+  return out;
+}
+
 export function countControls(chunk: string): number {
-  let s = dropMore(chunk);
+  let s = dropSheetPushes(dropMore(chunk));
   for (const w of ['FormModal', 'EditableRecord', 'EditDialog', 'Dialog', 'details']) s = collapse(s, w);
   let n = 0;
   for (const m of s.matchAll(CONTROL)) {
@@ -249,7 +257,7 @@ describe('T-767 S2: a row shows at most 3 controls, the rest are behind the ⋯'
   });
 
   it('hard ceiling on rows over the limit (lower it as pages are fixed)', () => {
-    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(4);
+    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(0);
   });
 });
 
@@ -276,8 +284,65 @@ describe('self-test: the scans catch what they claim to', () => {
     expect(rowActionsControlCounts('const controls: RowControl[] = [];\ncontrols.push({ key: "a" });\n<RowActions controls={controls} />')).toEqual([1]);
     expect(rowActionsControlCounts('<RowActions controls={make()} />')).toEqual([null]);
   });
+  it('does not count what a `sheetItems.push({ ... })` call builds for the ⋯', () => {
+    const cell = "const controls = []; sheetItems.push({ key: 'a', node: <FormModal trigger='x'><Input /></FormModal> }); sheetItems.push({ key: 'b', node: <ConfirmDestructive /> }); controls.push({ key: 'e', node: <Button>Edit</Button> });";
+    expect(countControls(cell)).toBe(1);
+    expect(countControls("<tr><Button>A</Button><Button>B</Button><Button>C</Button><Button>D</Button></tr>")).toBe(4); // a row with no push is still counted
+  });
   it('reads a DataTable columns array as one row', () => {
     const t = "<DataTable columns={[{ key: 'a', cell: () => <Button>A</Button> }, { key: 'b', cell: () => <Switch on /> }, { key: 'c', cell: () => <Select /> }, { key: 'd', cell: () => <Input /> }]} rows={[]} />";
     expect(tableRows(t).map(countControls)).toEqual([4]);
+  });
+});
+
+/**
+ * The prices item grid (prices/page.tsx) draws its cells through `panelParts`, a function the row scan above cannot read into. This reads it directly: whatever fills the
+ * ⋯ (`more.push` / `danger.push`) is cut out, and what is left is everything a cell may draw in the row. Worst case per row: the store cell's price button (1), the
+ * online cell's Sell online switch (1) and its price button (1) = 3. The row's own ⋯ holds the rest, with every Withdraw last.
+ */
+describe('T-767 S2b: the prices item grid keeps 3 controls in the row and the rest behind the ⋯', () => {
+  const src = readFileSync(join(appRoot, 'prices/page.tsx'), 'utf8');
+  const start = src.indexOf('function panelParts(');
+  const end = src.indexOf('return { node, more, danger };', start);
+  const dropPushes = (text: string): string => {
+    let out = text;
+    for (let m = /\b(more|danger)\.push\(/.exec(out); m; m = /\b(more|danger)\.push\(/.exec(out)) {
+      const body = balanced(out, m.index + m[0].length - 1);
+      out = out.slice(0, m.index) + out.slice(m.index + m[0].length - 1 + body.length);
+    }
+    return out;
+  };
+  const panel = src.slice(start, end);
+  const visible = dropPushes(panel);
+
+  it('finds panelParts and the two lists it fills', () => {
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    expect(panel).toMatch(/more\.push\(/);
+    expect(panel).toMatch(/danger\.push\(/);
+  });
+
+  it('what a cell draws in the row is at most the switch and the price button; no Withdraw, Clear, Change price or Add price is left in it', () => {
+    for (const gone of ['cancelScheduledPriceAction', 'label="Withdraw"', '>Clear<', 'Change price', 'Add price']) expect(visible.includes(gone), gone).toBe(false);
+    expect(visible.match(/withdrawPriceAction/g)).toHaveLength(1); // only the Sell online switch's own form (its toggle says "Stop selling online")
+    // the controls that remain: the switch (on: a Sell online PriceForm; off: its ConfirmDestructive), the price button (cellForm) and the card's "Set price"
+    expect([...visible.matchAll(/<PriceForm\b/g)]).toHaveLength(3);
+    expect([...visible.matchAll(/<ConfirmDestructive\b/g)]).toHaveLength(1);
+    for (const raw of ['SubmitButton', 'button', 'Select', 'Input', 'Switch', 'Textarea']) expect(new RegExp(`<${raw}\\b`).test(visible), raw).toBe(false);
+    expect(visible.match(/\bcellForm\(/g)).toHaveLength(2); // a figure, or a status with a small "Set price": one of them per channel
+  });
+
+  it('every Withdraw is built into `danger`, and the ⋯ list puts `danger` after everything else', () => {
+    expect(panel.match(/danger\.push\(/g)!.length).toBeGreaterThanOrEqual(3);
+    expect(src).toMatch(/\[\.\.\.parts\.flatMap\(\(p\) => p\.more\), \.\.\.parts\.flatMap\(\(p\) => p\.danger\)\]/);
+    for (const m of panel.matchAll(/danger\.push\(([\s\S]*?)\n {6}\}\);/g)) expect(m[1]).toContain('Withdraw');
+  });
+
+  it('the row (and the phone card) carries one RowActions for it, and no other control of its own', () => {
+    const grid = src.slice(src.indexOf('function Grid('), src.indexOf('const FAULT_SENTENCE'));
+    expect([...grid.matchAll(/<RowActions\b/g)]).toHaveLength(2); // the table row and the phone card
+    expect(grid.match(/moreOf\(parts\)/g)).toHaveLength(2);
+    expect(grid).not.toMatch(/<Panel\b/);
+    for (const row of tableRows(grid)) expect(countControls(row)).toBeLessThanOrEqual(MAX);
   });
 });

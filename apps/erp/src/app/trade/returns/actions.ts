@@ -15,6 +15,8 @@ import { requireActor } from '../../../lib/session';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { errorMessage } from '@/lib/constraint-messages';
 import { redirectWithFlash, type Nav } from '@/lib/flash';
+import { keepTyping } from '@/lib/keep-typing';
+import { RETURN_RECORD } from './typed-forms';
 import { verifyAdminApproval } from '@shareat/auth';
 import { refuse } from '@shareat/db';
 import { loadDestructiveTarget, recordApproval } from '@/lib/destructive';
@@ -63,7 +65,7 @@ export async function recordReturnAction(fd: FormData): Promise<void> {
       return outcome;
     });
   } catch (err) {
-    return await redirectWithFlash('/trade/returns', keep, { error: errorMessage(err) });
+    return await redirectWithFlash('/trade/returns', keep, { error: errorMessage(err), typed: keepTyping(fd, RETURN_RECORD, tradeOrderLineId, { actorId: actor.personId }) });
   }
 
   revalidatePath('/trade/returns');

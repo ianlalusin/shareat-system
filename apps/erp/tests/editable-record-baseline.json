@@ -3,6 +3,7 @@
  "admin/users/[personId]/page.tsx": 1,
  "ap/invoices/[id]/page.tsx": 1,
  "ap/suppliers/[id]/AutoAllocatePaymentForm.tsx": 1,
+ "attendance/leave/page.tsx": 2,
  "cash-requests/[id]/page.tsx": 3,
  "commissary/discrepancies/page.tsx": 2,
  "commissary/orders/[id]/page.tsx": 2,
@@ -31,6 +32,7 @@
  "payroll/page.tsx": 1,
  "prepaid/[id]/page.tsx": 3,
  "remittance/page.tsx": 1,
+ "reports/dual-run/[store]/[week]/page.tsx": 1,
  "sales-days/[id]/page.tsx": 1,
  "sales-days/new/page.tsx": 2,
  "service-charge/page.tsx": 1,
@@ -39,6 +41,7 @@
  "staff/hire/page.tsx": 1,
  "till/page.tsx": 1,
  "trade/orders/[id]/page.tsx": 1,
+ "trade/returns/page.tsx": 1,
  "wastage/[id]/page.tsx": 1,
  "wastage/page.tsx": 1
 }
