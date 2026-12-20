@@ -15,7 +15,7 @@ import { REJECT_REASONS } from './face-review-reasons';
  */
 const WORD: Record<FaceReviewItem['verdict'], { tone: 'warning' | 'info'; label: string; why: string }> = {
   flagged: { tone: 'warning', label: 'Check this photo', why: 'The face did not match the enrolled face well enough.' },
-  no_face: { tone: 'warning', label: 'No face found', why: 'The camera did not find a face, or the person has none enrolled.' },
+  no_face: { tone: 'warning', label: 'ID and PIN only', why: 'No face check was done: the person used their Employee ID and PIN, or the camera did not find a face.' },
   override: { tone: 'info', label: 'Manager override', why: 'A manager typed their own code instead of using the camera.' },
 };
 

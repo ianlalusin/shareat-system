@@ -13,7 +13,8 @@
  *
  * Every function returns metadata only (names are not here: the tablet's roster mirror has them). No vector ever comes back.
  */
-import { AuthorizationError, authorize, resolveClockTerminal, verifyClockPasscode, type Actor } from '@shareat/auth';
+import { AuthorizationError, ClockIdCeilingError, authorize, resolveClockTerminal, verifyClockPasscode, type Actor } from '@shareat/auth';
+import { raisePinCeilingItem } from './face-clock';
 import { attendanceFaceRepo, clockTerminalsRepo, personsRepo, withOrgPrincipal, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
 import { acknowledgeFaceNotice, currentFaceNotice, enrolFace, revokeFace, type FaceCapture, type FaceEnrolmentSummary } from './face';
@@ -22,7 +23,8 @@ export interface TabletEnrolIdentity {
   /** From the verified terminal token. */
   terminalId: string;
   storeId: string;
-  /** The manager's own six digits. */
+  /** The manager's own Employee ID (T-761) and six digits. */
+  managerEmployeeId: string;
   managerPasscode: string;
 }
 
@@ -34,7 +36,10 @@ async function managerAt(tx: Tx, orgId: string, id: TabletEnrolIdentity): Promis
   const terminal = await clockTerminalsRepo.getTerminal(tx, id.terminalId);
   if (!terminal || terminal.revokedAt || terminal.storeId !== id.storeId) throw refuse('tablet enrol: terminal not live', NOT_SET_UP);
   // The throttled door runs its own transactions (it must commit its charge before the lookup), so it is given `null`, as `beginFaceClock` does.
-  const { personId } = await verifyClockPasscode(null, { orgId, storeId: id.storeId, terminalId: id.terminalId, passcode: id.managerPasscode });
+  const { personId } = await verifyClockPasscode(null, { orgId, storeId: id.storeId, terminalId: id.terminalId, employeeId: id.managerEmployeeId, passcode: id.managerPasscode }).catch(async (err) => {
+    if (err instanceof ClockIdCeilingError) await raisePinCeilingItem({ orgId, storeId: id.storeId, employeeId: id.managerEmployeeId });
+    throw err;
+  });
   const actor: Actor = { orgId, personId };
   try {
     await authorize(tx, actor, 'manage_attendance', { storeId: id.storeId });

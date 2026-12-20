@@ -11,10 +11,11 @@
  *  - nobody suspends themself; the organisation's last administrator who can sign in cannot be suspended.
  * Lock order (shared with sign-in and `endEmployment`, so none of them can deadlock): persons -> employments -> org advisory lock.
  */
-import { authorize, holdsSuperAdminAuthority, isAdministrative, isStoreManagerOrAbove, type Actor } from '@shareat/auth';
+import { authorize, AuthorizationError, isAdministrative, type Actor } from '@shareat/auth';
 import { accessRepo, auditLogRepo, employmentRepo, personsRepo, sessionsRepo, type EmploymentRow, type Tx } from '@shareat/db';
 import type { AccountStatus } from '@shareat/db/schema';
 import { EmploymentError } from './index';
+import { assertNotOutranked } from './rank';
 
 type Move = 'activate' | 'suspend' | 'reinstate';
 
@@ -62,17 +63,23 @@ async function changeStatus(tx: Tx, actor: Actor, input: { employmentId: string;
   const target = (await accessRepo.activeRoleForPerson(tx, personId, orgId))?.role;
 
   if (!target || target === 'staff') {
-    await authorize(tx, actor, 'enrol_staff', { storeId: existing.storeId, orgId });
+    // T-754: account status is ONE value for the whole organisation, so a staff target needs `enrol_staff` at EVERY store where the person
+    // has an open job (at the store of this record when none is open).
+    const open = await employmentRepo.listOpenForPerson(tx, personId);
+    const stores = open.length > 0 ? [...new Set(open.map((o) => o.storeId))] : [existing.storeId];
+    for (const storeId of stores) {
+      try {
+        await authorize(tx, actor, 'enrol_staff', { storeId, orgId });
+      } catch (err) {
+        if (err instanceof AuthorizationError && stores.length > 1) {
+          throw new AuthorizationError(err.message, 'enrol_staff', 'This person also works at another store, so only someone who manages staff at all of their stores can do this.');
+        }
+        throw err;
+      }
+    }
   } else {
     await authorize(tx, actor, 'manage_users', { orgId });
-    const mine = (await accessRepo.activeRoleForPerson(tx, actor.personId, orgId))?.role;
-    const may = target === 'super_admin' ? await holdsSuperAdminAuthority(tx, actor, mine) : target === 'admin' ? isAdministrative(mine) : isStoreManagerOrAbove(mine);
-    if (!may) {
-      throw new EmploymentError(
-        `${move}: refusing - person ${personId} holds '${target}', which outranks '${mine ?? 'no role'}'`,
-        `This person is ${target === 'manager' ? 'a manager' : 'an administrator'}, so it needs somebody at least as senior as them.`,
-      );
-    }
+    await assertNotOutranked(tx, actor, personId, move);
   }
 
   if (status !== spec.from) throw wrongState(move, status);

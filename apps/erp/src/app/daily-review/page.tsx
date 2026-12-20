@@ -1,7 +1,5 @@
 import Link from 'next/link';
-import { cookies } from 'next/headers';
-import { requirePageAccess } from '../../lib/page-access';
-import { ACTIVE_STORE_COOKIE } from '@/lib/active-store';
+import { storeListScope } from '@/lib/store-scope';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Button, DataTable, DialogActions, Field, FlashBanner, FormGrid, Input, type DataColumn } from '@/components/ui';
@@ -40,16 +38,14 @@ const KIND_LABEL: Record<string, string> = {
 
 export default async function DailyReviewPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/daily-review');
-  if (refusal) return refusal;
+  // T-764: the top bar's choice (one store, or "All stores") decides which stores' hits show; there is no second switcher on this page.
+  const scope = await storeListScope('/daily-review', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeId: onlyStore } = scope;
 
   const day = pickDay(sp.date);
-  // "All stores" is allowed here (a consolidated view). The top bar's store narrows it when asked: the one link below sends the top bar's store as `?store=`; there is no second switcher.
-  const topBarStore = (await cookies()).get(ACTIVE_STORE_COOKIE)?.value;
-  const onlyStore = sp.store && /^[0-9a-f-]{36}$/i.test(sp.store) ? sp.store : undefined;
   const view = await reviewFor(actor, day, onlyStore);
   const mayChangeLimits = await canChangeLimits(actor);
-  const dayHref = (store?: string) => `/daily-review?date=${day}${store ? `&store=${store}` : ''}`;
 
   const columns: DataColumn<DailyReviewViewHit & { rank: number }>[] = [
     { key: 'rank', header: '#', numeric: true, cell: (h) => h.rank, sortValue: (h) => h.rank },
@@ -129,15 +125,6 @@ export default async function DailyReviewPage({ searchParams }: { searchParams: 
           <Button type="submit" variant="primary">
             Show
           </Button>
-          {onlyStore ? (
-            <Link href={dayHref()} className={NAV_LINK}>
-              Show all stores
-            </Link>
-          ) : topBarStore ? (
-            <Link href={dayHref(topBarStore)} className={NAV_LINK}>
-              Only the top bar’s store
-            </Link>
-          ) : null}
           {mayChangeLimits ? (
             <Link href="/settings/business-rules" className={NAV_LINK}>
               Change the limits

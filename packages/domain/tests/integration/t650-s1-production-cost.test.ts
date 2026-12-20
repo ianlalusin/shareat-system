@@ -100,7 +100,7 @@ async function fixture(hint: string, opts: { rates?: boolean } = {}) {
     values (${orgId}, ${`orgs/${orgId}/p.jpg`}, 'image/jpeg', 10, 'x', 'receipt_photo', ${adminId}) returning id`;
   const f = { orgId, storeId, locationId: loc!.id, adminId, samId, slab, sliceA, sliceB, tomato, sauce, fileId: file!.id, admin: actor(orgId, adminId) };
   if (opts.rates !== false) {
-    expect((await asOrg(orgId, (tx) => setSlicerPayRate(tx, f.admin, { storeId, itemId: null, ratePerKg: '5.00', effectiveFrom: '2026-01-01' }))).ok).toBe(true);
+    expect((await asOrg(orgId, (tx) => setSlicerPayRate(tx, f.admin, { itemId: null, ratePerKg: '5.00', effectiveFrom: '2026-01-01' }))).ok).toBe(true);
   }
   return f;
 }
@@ -291,7 +291,7 @@ describe('T-650 S1.6 - slicing labour fills itself from the slicer rate', () => 
     const f = await ready('l5', { rates: false });
     const d = await slice(f, { slabKg: '10', out: [{ itemId: f.sliceA, quantity: '9' }], post: false });
     expect(await labourOf(d.recordId)).toBe('0.00');
-    expect((await asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.admin, { storeId: f.storeId, itemId: null, ratePerKg: '5.00', effectiveFrom: '2026-01-01' }))).ok).toBe(true);
+    expect((await asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.admin, { itemId: null, ratePerKg: '5.00', effectiveFrom: '2026-01-01' }))).ok).toBe(true);
     const p = await asOrg(f.orgId, (tx) => postProduction(tx, f.admin, { recordId: d.recordId }));
     expect(p.ok, p.ok ? '' : p.reason).toBe(true);
     expect(await labourOf(d.recordId)).toBe('0.00');

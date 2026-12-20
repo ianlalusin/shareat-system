@@ -5,10 +5,11 @@
  * SQL in `scripts/dev-seed.ts:102` — `createEmployment` (T-154) requires an existing `personId`,
  * so a real onboarding screen could not work without this closing first (docs/tasks/202-*.md).
  */
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { persons, type AccountStatus } from '../../schema/persons';
 import { personGrants, personRoles, personStoreScope } from '../../schema/access';
+import { employments } from '../../schema/employment';
 import { LIST_PAGE_SIZE, clampPage, searchCondition, type Paged } from './list-search';
 
 export interface PersonRow {
@@ -203,6 +204,35 @@ export async function listWithAccessPage(tx: Tx, orgId: string, f: { q?: string;
     .limit(LIST_PAGE_SIZE)
     .offset((page - 1) * LIST_PAGE_SIZE);
   return { rows: rows as PersonWithAccessRow[], total, page, pageSize: LIST_PAGE_SIZE, rolelessTotal: r?.n ?? 0 };
+}
+
+export interface ActingPersonRow {
+  id: string;
+  displayName: string;
+  role: 'super_admin' | 'admin' | 'manager' | 'staff' | null;
+}
+
+/**
+ * Everyone in the org who currently holds an active role: the pool the "acting as" and "charge to a person" pickers offer.
+ * With `storeId`, only people with an open employment there (DEF-915) plus `alsoIds` (names a page must still resolve). With `personId`,
+ * only that one person, so a server can ask the picker's own question about a single id instead of keeping a second definition of it.
+ */
+export async function listActingPersons(
+  tx: Tx,
+  orgId: string,
+  opts: { storeId?: string; alsoIds?: readonly string[]; personId?: string } = {},
+): Promise<ActingPersonRow[]> {
+  const extra = opts.alsoIds ?? [];
+  const employedHere = opts.storeId
+    ? sql`exists (select 1 from ${employments} where ${employments.personId} = ${persons.id} and ${employments.storeId} = ${opts.storeId} and ${employments.endedOn} is null)`
+    : undefined;
+  const atStore = employedHere && (extra.length ? or(employedHere, inArray(persons.id, [...extra])) : employedHere);
+  return tx
+    .select({ id: persons.id, displayName: persons.displayName, role: personRoles.role })
+    .from(persons)
+    .innerJoin(personRoles, and(eq(personRoles.personId, persons.id), isNull(personRoles.revokedAt)))
+    .where(and(eq(persons.orgId, orgId), eq(persons.accountStatus, 'active'), eq(persons.kind, 'person'), atStore, opts.personId ? eq(persons.id, opts.personId) : undefined))
+    .orderBy(asc(persons.displayName));
 }
 
 export async function getPersonById(tx: Tx, orgId: string, id: string): Promise<PersonRow | undefined> {

@@ -102,7 +102,7 @@ function staticPrefix(route: string): string {
   return cut === -1 ? route : route.slice(0, cut);
 }
 
-const GATE_MARKERS = ['requirePageAccess(', 'reportScope(', 'storePageScope('];
+const GATE_MARKERS = ['requirePageAccess(', 'reportScope(', 'storePageScope(', 'storeListScope('];
 
 describe('T-288 — ROUTE_CAPABILITY covers what it claims, and only what it can', () => {
   const pages = trackedPages();
@@ -497,7 +497,7 @@ describe('T-617 - the 13 routes are mapped, and every page under them calls the 
     expect(accepts('/items/import')).toEqual(['approve_item_request']);
   });
 
-  it('every page under the 13 routes calls the gate (requirePageAccess or storePageScope), never bare requireSession - leave included, though it is open', () => {
+  it('every page under the 13 routes calls the gate (requirePageAccess, storePageScope or storeListScope), never bare requireSession - leave included, though it is open', () => {
     const roots = Object.keys(T617);
     const offenders: string[] = [];
     let seen = 0;
@@ -506,10 +506,22 @@ describe('T-617 - the 13 routes are mapped, and every page under them calls the 
       if (!roots.some((r) => route === r || route.startsWith(`${r}/`))) continue;
       seen++;
       const src = codeOnly(readFileSync(path.join(repoRoot, file), 'utf8'));
-      if (!(src.includes('requirePageAccess(') || src.includes('storePageScope('))) offenders.push(route);
+      if (!(src.includes('requirePageAccess(') || src.includes('storePageScope(') || src.includes('storeListScope('))) offenders.push(route);
     }
     expect(seen, 'the pages exist').toBeGreaterThanOrEqual(20);
     expect(offenders.sort()).toEqual([]);
+  });
+
+  it('T-764 - the store-scope markers do not lie: routeStores opens with requirePageAccess, and both scopes open with routeStores', () => {
+    const src = readFileSync(path.join(repoRoot, 'apps/erp/src/lib/store-scope.tsx'), 'utf8');
+    const body = (name: string) => {
+      const at = src.indexOf(`function ${name}(`);
+      expect(at, `${name} exists`).toBeGreaterThan(-1);
+      return src.slice(src.indexOf('{\n', at) + 2).trimStart();
+    };
+    expect(body('routeStores')).toMatch(/^const \{[^}]*\} = await requirePageAccess\(/);
+    expect(body('storePageScope')).toMatch(/^const base = await routeStores\(/);
+    expect(body('storeListScope')).toMatch(/^const base = await routeStores\(/);
   });
 
   it('⛔ PLANT - a page that goes back to bare requireSession is caught by the same predicate', () => {

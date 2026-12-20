@@ -44,3 +44,20 @@ export function faceRateLimiters(): Registry {
     enrol: createRateLimiter({ max: FACE_REQUESTS_PER_MINUTE, windowMs: 60_000 }),
   });
 }
+
+/**
+ * T-760 (S-20, S-22): two more in-memory limits built from the same limiter. The Meta webhook allows one address 120 requests a minute (Meta's real deliveries come from a few addresses and
+ * are far fewer; this only has to stop a flood reaching the database), and a cashier gets 30 member look-ups a minute, keyed by the signed-in person.
+ */
+export const WEBHOOK_REQUESTS_PER_MINUTE = 120;
+export const MEMBER_LOOKUPS_PER_MINUTE = 30;
+
+const EXTRA_KEY = '__shareat_t760_rate_limiters__';
+type Extra = Record<'metaWebhook' | 'memberLookup', RateLimiter>;
+export function t760RateLimiters(): Extra {
+  const g = globalThis as unknown as Record<string, Extra | undefined>;
+  return (g[EXTRA_KEY] ??= {
+    metaWebhook: createRateLimiter({ max: WEBHOOK_REQUESTS_PER_MINUTE, windowMs: 60_000 }),
+    memberLookup: createRateLimiter({ max: MEMBER_LOOKUPS_PER_MINUTE, windowMs: 60_000 }),
+  });
+}

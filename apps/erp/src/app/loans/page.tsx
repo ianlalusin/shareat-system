@@ -2,8 +2,7 @@ import { LOAN_ADD_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/fie
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { INTEREST_METHODS, PAYMENT_FREQUENCIES, RATE_PERIODS } from '@shareat/db';
-import { requirePageAccess } from '../../lib/page-access';
-import { listStoreIds } from '@/lib/store-scope';
+import { storeListScope } from '@/lib/store-scope';
 import { createLoanAction } from './actions';
 import { METHOD_LABEL, listRegister, listStores, peso, today } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
@@ -14,6 +13,7 @@ export const metadata = { title: 'Loans — Shareat System' };
 export const dynamic = 'force-dynamic';
 
 interface SearchParams {
+  store?: string;
   error?: string;
 }
 
@@ -23,11 +23,12 @@ export default async function LoansPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/loans');
+  // T-764: the top bar's choice (one store, or "All stores") decides which stores' rows show; the route gate and the viewer's stores are inside `storeListScope`.
+  const scope = await storeListScope('/loans', sp.store);
   // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
-  if (refusal) return refusal;
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeIds } = scope;
 
-  const storeIds = await listStoreIds(actor, '/loans');
   const [stores, loans] = await Promise.all([listStores(actor.orgId), listRegister(actor.orgId, storeIds)]);
   const storeById = new Map(stores.map((s) => [s.id, s]));
 

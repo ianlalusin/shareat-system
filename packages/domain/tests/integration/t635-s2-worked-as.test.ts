@@ -375,7 +375,7 @@ describe('T-635 S2 who may confirm, and late confirmations', () => {
     await sql`insert into production_record_lines (record_id, direction, item_id, quantity, unit, is_paid) values (${r!.id}, 'in', ${item}, '10', 'kg', true)`;
     return r!.id;
   }
-  const withRate = (f: F) => asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.admin, { storeId: f.storeId, itemId: null, ratePerKg: '5.00', effectiveFrom: '2026-01-01' }));
+  const withRate = (f: F) => asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.admin, { itemId: null, ratePerKg: '5.00', effectiveFrom: '2026-01-01' }));
 
   it('a person who holds the Slicer position cannot confirm slicing; another staff member can', async () => {
     const f = await fixture('e1');
@@ -391,7 +391,7 @@ describe('T-635 S2 who may confirm, and late confirmations', () => {
 
   it('postPayRun returns the unpriceable-skip warnings (no rate for one record) while still paying the priced one', async () => {
     const f = await fixture('e5');
-    await asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.admin, { storeId: f.storeId, itemId: null, ratePerKg: '5.00', effectiveFrom: '2026-01-10' })); // nothing in force on the 5th
+    await asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.admin, { itemId: null, ratePerKg: '5.00', effectiveFrom: '2026-01-10' })); // nothing in force on the 5th
     await slice(f, '2026-01-05', f.pat.personId); // unpriceable
     await slice(f, '2026-01-12', f.pat.personId); // priced
     const out = await post(f);
@@ -426,7 +426,7 @@ describe('T-635 S2 who may confirm, and late confirmations', () => {
     const f = await fixture('e4');
     await withRate(f);
     await sql`update employments set ended_on = '2025-12-31', employment_status = 'resigned' where id = ${f.sam.employmentId}`; // Sam's job ended after the slicing, before the run's period
-    await asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.admin, { storeId: f.storeId, itemId: null, ratePerKg: '5.00', effectiveFrom: '2025-01-01' }));
+    await asOrg(f.orgId, (tx) => setSlicerPayRate(tx, f.admin, { itemId: null, ratePerKg: '5.00', effectiveFrom: '2025-01-01' }));
     await slice(f, '2025-12-20', f.pat.personId);
     const pv = await preview(f);
     const slip = pv.slips.find((s) => s.personId === f.sam.personId)!;

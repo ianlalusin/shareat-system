@@ -28,6 +28,8 @@ vi.mock('@shareat/db', async (orig) => {
   return {
     ...real,
     auditLogRepo: { append },
+    // T-754: the person-at-store check reads the database; here the person is employed at the store.
+    employmentRepo: { ...real.employmentRepo, personEmployedAtStore: vi.fn(async () => true) },
     statutoryRepo: {
       ...real.statutoryRepo,
       lockPersons: vi.fn(async () => calls.push('lock')),

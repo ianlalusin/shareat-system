@@ -282,7 +282,7 @@ describe('T-S1-7 the leaf is pure (mutant: a leaf importing @shareat/db)', () =>
     return out;
   }
   const ALLOWED = (s: string) =>
-    /^\.\/[A-Za-z0-9_-]+$/.test(s) || s === '../shared/money-input' || s === '../shared/manual-cost-pattern' || s === '@shareat/core/datetime' || s === '@shareat/core/money' || s === '@shareat/core/sentence' || s === '../pos/rules-leaf'; // rules-leaf imports nothing (W-08: PARTY_SIZE_CEILING, one copy)
+    /^\.\/[A-Za-z0-9_-]+$/.test(s) || s === '../shared/money-input' || s === '../shared/manual-cost-pattern' || s === '@shareat/core/datetime' || s === '@shareat/core/money' || s === '@shareat/core/sentence' || s === '@shareat/core/pin-rules' || s === '../pos/rules-leaf'; // rules-leaf imports nothing (W-08: PARTY_SIZE_CEILING, one copy)
   const offenders = (source: string) => specifiers(source).filter((s) => !ALLOWED(s));
 
   it('positive controls: the detector flags db, auth, refusal, the barrel and a deep relative; allows the legal pure leaves/core modules', () => {

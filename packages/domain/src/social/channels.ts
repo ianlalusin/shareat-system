@@ -240,16 +240,18 @@ export async function openChannelSecrets(
 export async function openWebhookSecrets(
   rows: readonly { orgId: string; channelId: string }[],
   deps: HubDeps & { readonly readSecrets?: typeof socialRepo.webhookSecrets } = {},
-): Promise<{ secrets: Map<string, { appSecret: string; verifyToken: string }>; unreadable: string[] }> {
-  const secrets = new Map<string, { appSecret: string; verifyToken: string }>();
+  /** T-760 S-20: a POST needs only the app secret and the GET handshake only the verify token; the one not needed is not opened (it is `null`). */
+  which: 'app' | 'verify' | 'both' = 'both',
+): Promise<{ secrets: Map<string, { appSecret: string | null; verifyToken: string | null }>; unreadable: string[] }> {
+  const secrets = new Map<string, { appSecret: string | null; verifyToken: string | null }>();
   const unreadable: string[] = [];
   if (rows.length === 0) return { secrets, unreadable };
   const master = requireMasterKey(deps);
   for (const r of await (deps.readSecrets ?? socialRepo.webhookSecrets)(rows)) {
     try {
       secrets.set(r.channelId, {
-        appSecret: decryptSecret(r.appSecretEnc, master, secretContext(r.orgId, r.channelId, 'app_secret')),
-        verifyToken: decryptSecret(r.verifyTokenEnc, master, secretContext(r.orgId, r.channelId, 'verify_token')),
+        appSecret: which === 'verify' ? null : decryptSecret(r.appSecretEnc, master, secretContext(r.orgId, r.channelId, 'app_secret')),
+        verifyToken: which === 'app' ? null : decryptSecret(r.verifyTokenEnc, master, secretContext(r.orgId, r.channelId, 'verify_token')),
       });
     } catch {
       unreadable.push(r.channelId);

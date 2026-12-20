@@ -42,11 +42,12 @@ import { errorMessage } from '../../lib/constraint-messages';
 // runs FIRST, so a mapped constraint sentence is already in hand when the policy is asked
 // about it; that pairing is why `preSessionMessage` takes the error AND the message.
 import { preSessionMessage, SETUP_POLICY } from '../../lib/pre-session-message';
-import { setupFailureRedirect } from './lib';
+import { setupFailure } from './lib';
+import { redirectWithFlash } from '@/lib/flash';
+import { SETUP_WINDOW_CLOSED } from './copy';
 
 /** ⚠️ Ratified wording — §2.4. Absent, expired, malformed and tampered all say this one thing,
  *  because they all need the same action from the person reading it. */
-const WINDOW_CLOSED = 'Your setup window has closed. Sign in again to continue.';
 
 function str(fd: FormData, key: string): string {
   const v = fd.get(key);
@@ -57,12 +58,12 @@ export async function createFirstRunAction(formData: FormData): Promise<void> {
   // 1. THE control. Re-checked here rather than trusted from the page.
   const identity = await readSetupIdentity();
   if (!identity) {
-    redirect(`/sign-in?error=${encodeURIComponent(WINDOW_CLOSED)}`);
+    return await redirectWithFlash('/sign-in', {}, { error: SETUP_WINDOW_CLOSED });
   }
 
   // ⭐ The commit point. Everything before it can be retried on the same form; everything after it
   // happens in a world where the organisation exists, and a failure there must say so rather than
-  // send him back to a screen that will refuse him. `setupFailureRedirect` holds that rule and is
+  // send him back to a screen that will refuse him. `setupFailure` holds that rule and is
   // executed by `apps/erp/tests/setup-failure-redirect.test.ts`.
   let organisationCreated = false;
 
@@ -116,7 +117,8 @@ export async function createFirstRunAction(formData: FormData): Promise<void> {
     // no cookie and answer "your setup window has closed", which is false and would bury the real
     // reason. He goes to `/sign-in`, told what happened, where his own credential now works.
     const message = preSessionMessage(err, SETUP_POLICY, errorMessage(err));
-    redirect(setupFailureRedirect(organisationCreated, message));
+    const failure = setupFailure(organisationCreated, message);
+    return await redirectWithFlash(failure.path, {}, { error: failure.error });
   }
 
   // ⚠️ OUTSIDE the try, because `redirect()` works by throwing: called inside, its NEXT_REDIRECT

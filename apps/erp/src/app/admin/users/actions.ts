@@ -14,7 +14,6 @@
  * which is how DEF-180 happened. Scope and grant writes are gated here because they have no
  * equivalent orchestration layer and `accessRepo` deliberately holds no capability knowledge.
  */
-import { accessRepo } from '@shareat/db';
 import { applyPermissionReset, assertFieldRules, setPersonPermission } from '@shareat/domain';
 import { parseResetItems } from '../permissions/parse';
 import {
@@ -33,6 +32,7 @@ import {
   linkFirebaseCredential,
   newPasswordLink,
   resetApprovalPinCap,
+  setStoreScopeAsActor,
   unlinkCredential,
   type Capability,
   type Role,
@@ -118,24 +118,16 @@ export async function setStoreScopeAction(formData: FormData): Promise<void> {
 
   try {
     await withOrgPrincipal(actor.orgId, async (tx) => {
-      await authorize(tx, actor, 'manage_users', {});
-      // Even an org-scoped capability must not write a scope row for another org's store —
-      // `accessRepo` has the check already (`storeBelongsToOrg`), used here for the same reason
-      // `authorize()` uses it: a storeId arriving from a form is not evidence of anything.
-      const inOrg = await accessRepo.storeBelongsToOrg(tx, storeId, actor.orgId);
-      if (!inOrg) throw new Error('That store does not belong to this organisation.');
-
-      if (granted) {
-        // T-336 SCOPE LIFECYCLE fix, migration 0156 — 'manual' always wins, including over an
-        // 'employment' row: a human explicitly ticking this box must survive that hire ending.
-        await accessRepo.grantStoreScope(tx, { personId, storeId, grantedBy: actor.personId, source: 'manual' });
-      } else {
+      if (!granted) {
+        // The retype is judged only once the actor holds the gate (the domain re-checks it with the scope and rank rules).
+        await authorize(tx, actor, 'manage_users', {});
         // T-412 Tier R: removing scope needs the PERSON's name retyped; adding scope is the safe direction and needs none.
         const target = await destructiveTargetsRepo.targetOf(tx, actor.orgId, 'person', personId);
         if (!target) throw refuse(`person ${personId} does not exist in org ${actor.orgId}`, goneSentence('person'));
         if (!retypeMatches(str(formData, 'confirmName'), target.name ?? '')) throw retypeRefusalError(target.name ?? '');
-        await accessRepo.revokeStoreScope(tx, personId, storeId);
       }
+      // T-754 (S-02): the gate, the store-in-org check, the scope rule, the rank rule and the audit row all live in the domain.
+      await setStoreScopeAsActor(tx, actor, { personId, storeId, granted });
     });
   } catch (err) {
     return await redirectWithFlash(`/admin/users/${personId}`, {}, { error: errorMessage(err) });

@@ -29,6 +29,7 @@ import { DEFAULT_POSITION, type EmploymentStatus } from '@shareat/db/schema';
 // NOT re-exported here — `tests/unit/position-defaults-callers.test.ts` is the closed-importer
 // guard that keeps it reachable only from this file, its own definition, and its integration test.
 import { reconcilePositionGrants } from './position-defaults';
+import { assertNotOutranked } from './rank';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { STAFF_RENAME_RULES } from '../field-rules/staff';
 // `OFFERABLE_TO_POSITIONS` crosses the barrel too: T-290's screen renders from it and the spec
@@ -54,6 +55,8 @@ export * from './account-status';
 // T-695: the two permission screens' writers and the rows the person table shows.
 export * from './permission-reset';
 export * from './permission-rows';
+// T-754: the rank rule's yes/no twin, for screens.
+export { canActOnRank } from './rank';
 
 /** DEF-504: the ONE sentence for an employment id that does not exist, is another organisation's, or sits at a store the caller cannot manage. */
 const EMPLOYMENT_OUT_OF_REACH = 'That employment does not exist, or it is not at a store where you manage staff.';
@@ -129,6 +132,23 @@ export async function createEmployment(
 
   // T-612: the person row first (lock order persons -> employments -> org lock, shared with sign-in and endEmployment).
   const statusBefore = await personsRepo.lockAccountStatus(tx, actor.orgId, input.personId);
+
+  // T-754: an EXISTING person who already works at another store is changed for the whole organisation, so adding them here needs the
+  // authority over those stores too (`enrol_staff` at each, or `manage_users`), and never over someone whose role outranks the actor.
+  const elsewhere = (await employmentRepo.listOpenForPerson(tx, input.personId)).filter((o) => o.storeId !== input.storeId);
+  if (elsewhere.length > 0 && !(await can(tx, actor, 'manage_users', { orgId: actor.orgId }))) {
+    for (const storeId of new Set(elsewhere.map((o) => o.storeId))) {
+      try {
+        await authorize(tx, actor, 'enrol_staff', { storeId });
+      } catch (err) {
+        if (err instanceof AuthorizationError) {
+          throw new AuthorizationError(err.message, 'enrol_staff', 'This person already works at another store. Someone who manages staff at both stores has to add them here.');
+        }
+        throw err;
+      }
+    }
+  }
+  await assertNotOutranked(tx, actor, input.personId, 'createEmployment');
 
   // ⛔ Checked here for a comprehensible message, and enforced by a partial unique index regardless
   // (bible §16.4's principle: the database enforces the rule, the service explains it).
@@ -310,6 +330,11 @@ export async function renamePerson(
   const employment = await employmentRepo.getEmployment(tx, input.employmentId);
   if (!employment || employment.orgId !== actor.orgId) throw new EmploymentError('That employment was not found.');
   await authorize(tx, actor, 'enrol_staff', { storeId: employment.storeId });
+  // T-754: a name belongs to the whole organisation, so the job this rests on must be a current one, and nobody renames a person who outranks them.
+  if (employment.endedOn) {
+    throw new EmploymentError(`renamePerson: employment ${employment.id} has ended`, 'This person no longer works at this store.');
+  }
+  await assertNotOutranked(tx, actor, employment.personId, 'renamePerson');
   // T-440 S9 (ii): the screen's own rules, only once the gate has passed.
   assertFieldRules(STAFF_RENAME_RULES, { lastName: input.lastName, firstName: input.firstName });
 

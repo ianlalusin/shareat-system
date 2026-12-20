@@ -5,8 +5,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { add, compare, money, ZERO } from '@shareat/core/money';
 import { LIABILITY_CATEGORIES } from '@shareat/db/schema';
-import { requirePageAccess } from '../../lib/page-access';
-import { listStoreIds } from '@/lib/store-scope';
+import { storeListScope } from '@/lib/store-scope';
 import { createLiabilityAction } from './actions';
 import { CATEGORY_LABEL, listRegister, listStores, peso, today } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
@@ -18,6 +17,7 @@ export const metadata = { title: 'Liabilities — Shareat System' };
 export const dynamic = 'force-dynamic';
 
 interface SearchParams {
+  store?: string;
   error?: string;
 }
 
@@ -27,11 +27,12 @@ export default async function LiabilitiesPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/liabilities');
+  // T-764: the top bar's choice (one store, or "All stores") decides which stores' rows show; the route gate and the viewer's stores are inside `storeListScope`.
+  const scope = await storeListScope('/liabilities', sp.store);
   // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
-  if (refusal) return refusal;
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeIds } = scope;
 
-  const storeIds = await listStoreIds(actor, '/liabilities');
   const [stores, rows] = await Promise.all([listStores(actor.orgId), listRegister(actor.orgId, storeIds)]);
   const storeById = new Map(stores.map((s) => [s.id, s]));
 

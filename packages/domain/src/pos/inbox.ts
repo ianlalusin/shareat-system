@@ -33,7 +33,12 @@ export interface PosPairing {
   pairingId: string;
   orgId: string;
   storeId: string;
+  /** T-755 S1: when the cookie's pairing was made (the database's clock). Absent = unknown, and a carry-over is then refused. */
+  pairedAt?: Date;
 }
+/** T-755 S1: the two sentences a refused carry-over gets, under the same code POS_PAIRING_MISMATCH (the tablet keeps its events either way). */
+export const POS_PAIRING_ORIGIN_LIVE = 'These sales were made on another tablet that is still set up at this store, so this tablet cannot send them. A manager can remove or replace the old tablet in Settings, then they can be sent.';
+export const POS_PAIRING_NOT_SUCCESSOR = 'These sales were made on a tablet that was replaced before this one was set up, so this tablet cannot send them. Ask a manager to check the tablets set up at this store.';
 /** T-563: what a tablet answers when its batch was made under a pairing of ANOTHER store (or an unknown one): nothing is applied, the device keeps the events. */
 export const POS_PAIRING_MISMATCH_CODE = 'POS_PAIRING_MISMATCH';
 export const POS_PAIRING_MISMATCH = 'These sales were made on this tablet when it was paired to another store. Pair it back to that store to send them.';
@@ -50,6 +55,8 @@ export interface PosEventIn {
   personId: string;
   occurredAtDevice: string;
   payload: Record<string, unknown>;
+  /** T-755 S2: the tablet says this event was made under an offline sign-in. Absent (an old cached shell) = false. */
+  offlineActor?: boolean;
 }
 export interface PosEventResult {
   seq: number;
@@ -103,7 +110,7 @@ const lineSpec: Spec = {
 const refillLineSpec: Spec = { req: { lineId: uuid, menuItemId: uuid, qty: int, addedAtDevice: time }, opt: { optionValueIds: list(uuid, 1), note: str } }; // T-566: at most one flavour; T-670: an optional per-meat note
 
 /** T-576: `replayApprovedBy` is set only by a manager's replay of a quarantined line action, `madeOnPairingId` only by the inbox; both are always overwritten after the payload, so a payload can never name them (and the schema refuses the keys anyway). */
-type Base = { storeId: string; pairingId: string; replayApprovedBy?: string; madeOnPairingId?: string };
+type Base = { storeId: string; pairingId: string; replayApprovedBy?: string; madeOnPairingId?: string; offlineActor?: boolean };
 /** T-576: a line action's online manager approval (a signed token from POST /api/pos/line-approval - never the PIN) and the tablet's own "I was offline" flag. */
 const lineApproval = { approval: obj({ req: { token: str, approverId: uuid, exp: int } }), offline: bool };
 interface Handler {
@@ -299,7 +306,9 @@ export function parsePosEvents(body: unknown): { ok: true; events: PosEventIn[] 
     if (typeof e.personId !== 'string' || !UUID_RE.test(e.personId)) return { ok: false, error: `${at}: personId is missing or not valid.` };
     if (!time(e.occurredAtDevice)) return { ok: false, error: `${at}: occurredAtDevice is not a valid time.` };
     if (!isObj(e.payload)) return { ok: false, error: `${at}: payload must be an object.` };
-    events.push({ seq: e.seq, kind: e.kind, personId: e.personId.toLowerCase(), occurredAtDevice: e.occurredAtDevice as string, payload: e.payload });
+    // shortcut: offlineActor is a claim, not a proof; upgrade with T-761's verifier
+    if (e.offlineActor !== undefined && typeof e.offlineActor !== 'boolean') return { ok: false, error: `${at}: offlineActor must be true or false.` };
+    events.push({ seq: e.seq, kind: e.kind, personId: e.personId.toLowerCase(), occurredAtDevice: e.occurredAtDevice as string, payload: e.payload, ...(e.offlineActor === true ? { offlineActor: true } : {}) });
   }
   return { ok: true, events };
 }
@@ -359,6 +368,8 @@ interface Running {
   dateProblem?: string | null;
   /** T-576: the manager replaying this quarantined event (their approve_pos_correction stands in for the line action's manager approval). */
   replayApprovedBy?: string;
+  /** T-755 S2: the envelope's offlineActor flag (never stored; a replay is approved by the replaying manager instead). */
+  offlineActor?: boolean;
 }
 
 /** R4: the four clauses, then the actor the domain's own `authorize()` judges. `serverNow` is the server clock (for a replay, the moment the event arrived). */
@@ -393,7 +404,7 @@ async function runEvent(tx: Tx, pairing: PosPairing, e: Running, deps: PosDeps |
   if (e.preProblem) throw invalid(e.preProblem);
   const problem = problemOf(handler.spec, e.payload);
   if (problem) throw invalid(problem);
-  await handler.run(tx, actor, { storeId: pairing.storeId, pairingId: pairing.pairingId, replayApprovedBy: e.replayApprovedBy, madeOnPairingId: madeOn?.pairingId ?? pairing.pairingId }, e.payload, deps, e.occurredAt);
+  await handler.run(tx, actor, { storeId: pairing.storeId, pairingId: pairing.pairingId, replayApprovedBy: e.replayApprovedBy, madeOnPairingId: madeOn?.pairingId ?? pairing.pairingId, ...(e.offlineActor ? { offlineActor: true } : {}) }, e.payload, deps, e.occurredAt);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -420,7 +431,7 @@ async function applyOne(pairing: PosPairing, madeOn: PosMadeOn, e: PosEventIn, d
   try {
     await withOrgPrincipal(orgId, async (tx) => {
       await posV2Repo.insertPosEvent(tx, { ...row, status: 'applied', error: null });
-      await runEvent(tx, pairing, { kind: e.kind, personId: e.personId, payload: e.payload, occurredAt, preProblem: scrubbed.problem, dateProblem }, deps, deps?.now?.() ?? new Date(), madeOn);
+      await runEvent(tx, pairing, { kind: e.kind, personId: e.personId, payload: e.payload, occurredAt, preProblem: scrubbed.problem, dateProblem, offlineActor: e.offlineActor === true }, deps, deps?.now?.() ?? new Date(), madeOn);
     });
     return { seq: e.seq, status: 'applied' };
   } catch (err) {
@@ -479,6 +490,32 @@ async function applyOne(pairing: PosPairing, madeOn: PosMadeOn, e: PosEventIn, d
 }
 
 /**
+ * T-755 S2 (audit S-04): one `pos_events.offline_actor` row per batch and person for the events the tablet flagged as made under an offline sign-in and that were
+ * stored now (applied or quarantined; a replay of a batch already taken stores nothing, so it adds no row). Written after the events commit; a failed write is logged,
+ * never the batch's failure (the events are already safe).
+ */
+async function auditOfflineActors(pairing: PosPairing, madeOn: PosMadeOn, events: PosEventIn[], results: PosEventResult[]): Promise<void> {
+  const stored = new Set(results.filter((r) => r.status === 'applied' || r.status === 'quarantined').map((r) => r.seq));
+  const byPerson = new Map<string, number[]>();
+  for (const e of events) {
+    if (e.offlineActor === true && stored.has(e.seq)) byPerson.set(e.personId, [...(byPerson.get(e.personId) ?? []), e.seq]);
+  }
+  for (const [personId, seqs] of byPerson) {
+    const sorted = seqs.sort((a, b) => a - b);
+    await withOrgPrincipal(pairing.orgId, (tx) =>
+      auditLogRepo.appendSystem(tx, pairing.orgId, {
+        action: 'pos_events.offline_actor',
+        storeId: pairing.storeId,
+        entityId: madeOn.pairingId,
+        before: null,
+        after: { pairingId: madeOn.pairingId, personId, count: sorted.length, firstSeq: sorted[0]!, lastSeq: sorted[sorted.length - 1]! },
+        source: 'pos',
+      }),
+    ).catch((auditErr: unknown) => logger.warn({ code: sqlstateOf(auditErr) ?? 'unknown', pairingId: madeOn.pairingId }, 'pos inbox: could not write the offline-actor audit row'));
+  }
+}
+
+/**
  * Runs the events in ascending seq, each in its own transaction. A `retry` stops the batch (later events get no result). The store's POS switch is
  * checked first: `off` (or no switch row) refuses the whole batch with POS_NOT_SWITCHED_ON and the device keeps its outbox.
  */
@@ -493,6 +530,7 @@ export async function applyPosEvents(input: { pairing: PosPairing; events: PosEv
     results.push(r);
     if (r.status === 'retry') break;
   }
+  await auditOfflineActors(pairing, madeOn, input.events, results);
   const stateVersion = await withOrgPrincipal(pairing.orgId, (tx) => posV2Repo.getStateVersion(tx, pairing.orgId, pairing.storeId));
   return { stateVersion: stateVersion ?? 0, results };
 }
@@ -508,11 +546,17 @@ export async function applyPosEvents(input: { pairing: PosPairing; events: PosEv
 export async function applyPosBatch(
   input: { pairing: PosPairing; madeOn: string; events: PosEventIn[] },
   deps?: PosDeps,
-): Promise<{ ok: true; stateVersion: number; results: PosEventResult[] } | { ok: false }> {
+): Promise<{ ok: true; stateVersion: number; results: PosEventResult[] } | { ok: false; error: string }> {
   const { pairing, madeOn, events } = input;
   if (madeOn === pairing.pairingId) return { ok: true, ...(await applyPosEvents({ pairing, events }, deps)) };
   const known = await withOrgPrincipal(pairing.orgId, (tx) => posV2Repo.getPairingOfStore(tx, pairing.orgId, pairing.storeId, madeOn));
-  if (!known) return { ok: false };
+  if (!known) return { ok: false, error: POS_PAIRING_MISMATCH };
+  // T-755 S1 (audit S-04, ruling 1): a carry-over is taken only from a REPLACED tablet (its pairing revoked) and only by its SUCCESSOR (the cookie's pairing was made
+  // at or after that revocation; both stamps are the database's clock, so a replace in one transaction gives equal stamps and `>=` passes). A LIVE other tablet cannot
+  // post into this tablet's `(pairing, seq)` slots, and a tablet older than the revocation is not the one that replaced it.
+  if (!known.revokedAt) return { ok: false, error: POS_PAIRING_ORIGIN_LIVE };
+  // ms-precision compare; sub-ms ordering across transactions not distinguished
+  if (!pairing.pairedAt || pairing.pairedAt.getTime() < known.revokedAt.getTime()) return { ok: false, error: POS_PAIRING_NOT_SUCCESSOR };
   const answer = await applyPosEvents({ pairing, events, madeOn: { pairingId: known.id, revokedAt: known.revokedAt } }, deps);
   // a replay of a batch already taken stores nothing new, so it adds no second audit row
   const count = answer.results.filter((r) => r.status === 'applied' || r.status === 'quarantined').length;

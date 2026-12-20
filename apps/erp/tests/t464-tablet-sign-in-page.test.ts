@@ -18,7 +18,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { H, calls } = vi.hoisted(() => ({
   H: {
     token: null as string | null,
-    pairing: null as { pairingId: string; orgId: string; storeId: string; label: string } | null,
+    pairing: null as { pairingId: string; orgId: string; storeId: string; label: string; posEnabled: boolean } | null,
     dead: null as { dead: 'replaced' | 'removed' | 'unused'; label: string } | null, // T-667 S2
     superseded: null as { byTablet: string | null } | null, // T-676 R5
   },
@@ -36,6 +36,7 @@ vi.mock('@shareat/auth', async (orig) => ({
   resolvePosTabletState: vi.fn(async () => (H.pairing ? { kind: 'live', pairing: H.pairing } : H.dead ? { kind: 'dead', ...H.dead } : null)),
   signInOnPairedTablet: (...a: unknown[]) => calls.signInOnPairedTablet(...a),
   supersededNoticeForTablet: vi.fn(async () => H.superseded),
+  resolveTabletLinkStatus: vi.fn(async () => null), // T-766 S1: no waiting link request (the 2nd lookup when the tablet lookup is null)
 }));
 vi.mock('../src/lib/session', () => ({
   currentSession: vi.fn(async () => null),
@@ -66,6 +67,11 @@ vi.mock('@/components/ui', async (orig) => ({ ...(await orig<typeof import('@/co
 import { AuthenticationError, TABLET_NOT_PAIRED } from '@shareat/auth';
 import SignInPage from '../src/app/sign-in/page';
 import { signInWithTabletPinAction } from '../src/app/sign-in/actions';
+import { decodeFlash } from '../src/lib/flash';
+import { FLASH_COOKIE, currentJar } from './helpers/flash-jar';
+
+/** T-760 S-16: the refusal sentence now travels in the signed flash cookie, not in the address. */
+const flashedError = (): string => (decodeFlash(currentJar().get(FLASH_COOKIE)!.value) as { msg: { error?: string } }).msg.error ?? '';
 
 async function html(sp: Record<string, string> = {}): Promise<string> {
   const el = await SignInPage({ searchParams: Promise.resolve(sp) });
@@ -81,7 +87,7 @@ beforeEach(() => {
 });
 
 describe('/sign-in T-676 R5 the displaced cashier is told who took over', () => {
-  const live = { pairingId: 'p1', orgId: 'o1', storeId: 's1', label: 'Tablet 1' };
+  const live = { pairingId: 'p1', orgId: 'o1', storeId: 's1', label: 'Tablet 1', posEnabled: true };
   it('a LIVE tablet whose cashier was signed out by another tablet shows one plain line naming it', async () => {
     H.token = 'A'.repeat(43);
     H.pairing = live;
@@ -111,7 +117,7 @@ describe('/sign-in', () => {
 
   it('a LIVE pairing: only Employee ID + PIN and the small "Manager sign-in" link (which mounts the email form); no tenancy id reaches the markup', async () => {
     H.token = 'A'.repeat(43);
-    H.pairing = { pairingId: 'pairing-secret-1', orgId: 'org-secret-1', storeId: 'store-secret-1', label: 'Lipa counter' };
+    H.pairing = { pairingId: 'pairing-secret-1', orgId: 'org-secret-1', storeId: 'store-secret-1', label: 'Lipa counter', posEnabled: true };
     const out = await html();
     expect(out).toContain('name="staffCode"');
     expect(out).toContain('name="pin"');
@@ -195,7 +201,8 @@ describe('signInWithTabletPinAction', () => {
     calls.signInOnPairedTablet.mockRejectedValue(new AuthenticationError(TABLET_NOT_PAIRED));
     const to = await redirectOf(form({ staffCode: '7', pin: '123456' }));
     expect(to).toMatch(/^\/sign-in\?/);
-    expect(decodeURIComponent(to)).toContain(TABLET_NOT_PAIRED);
+    expect(decodeURIComponent(to), 'T-760: no sentence in the address').not.toContain(TABLET_NOT_PAIRED);
+    expect(flashedError()).toContain(TABLET_NOT_PAIRED);
     expect(calls.setSessionCookie).not.toHaveBeenCalled();
     expect(calls.clearPosTabletCookie, 'mutant: restore the clear on a refused submit').not.toHaveBeenCalled();
   });
@@ -204,7 +211,9 @@ describe('signInWithTabletPinAction', () => {
     H.token = 'D'.repeat(43);
     calls.signInOnPairedTablet.mockRejectedValue(new AuthenticationError('Sign-in failed: that Employee ID and PIN do not match.'));
     const to = await redirectOf(form({ staffCode: '7', pin: '000000', next: '/x' }));
-    expect(decodeURIComponent(to)).toContain('Employee ID and PIN do not match');
+    expect(decodeURIComponent(to)).toContain('next=/x');
+    expect(decodeURIComponent(to)).not.toContain('Employee ID and PIN do not match');
+    expect(flashedError()).toContain('Employee ID and PIN do not match');
     expect(calls.clearPosTabletCookie).not.toHaveBeenCalled();
   });
 });

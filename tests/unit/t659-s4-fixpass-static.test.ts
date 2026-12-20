@@ -12,7 +12,7 @@ describe('T-659 S4 fix pass - static guards', () => {
   it('1b: the storage rules suite runs in CI with Java and the storage emulator on 9199', () => {
     // mutant: the workflow is removed, or stops starting the emulator
     const wf = read('.github/workflows/firebase-rules.yml');
-    expect(wf).toMatch(/setup-java@v4/);
+    expect(wf).toMatch(/setup-java@[0-9a-f]{40} # v4/);
     expect(wf).toMatch(/distribution: temurin/);
     expect(wf).toMatch(/java-version: '21'/);
     expect(wf).toMatch(/firebase-tools@13 emulators:exec --only storage --project shareat-rules/);

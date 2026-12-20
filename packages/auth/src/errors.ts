@@ -28,10 +28,16 @@ export class AuthenticationError extends Error {
    * and retries it after the cooldown; only a definite wrong code is quarantined. Absent = a wrong credential, as every other caller has always read it.
    */
   readonly throttled: boolean;
-  constructor(message: string, opts: { throttled?: boolean } = {}) {
+  /** T-761 (C3): after a wrong Employee ID + PIN, how many tries are left before that ID is stopped (data; the sentence already carries it). Absent on every other refusal. */
+  readonly triesLeft?: number;
+  /** T-761 (C3): seconds the person must wait before the next try for that ID (after a wrong try, or while the wait is still running). Absent on every other refusal. */
+  readonly waitSeconds?: number;
+  constructor(message: string, opts: { throttled?: boolean; triesLeft?: number; waitSeconds?: number } = {}) {
     super(message);
     this.name = 'AuthenticationError';
     this.throttled = opts.throttled === true;
+    if (opts.triesLeft !== undefined) this.triesLeft = opts.triesLeft;
+    if (opts.waitSeconds !== undefined) this.waitSeconds = opts.waitSeconds;
   }
 }
 

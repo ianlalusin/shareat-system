@@ -26,7 +26,7 @@ export type { Role, Capability, CapabilityScope, CapabilityArea } from './capabi
 
 // canAt answers "can THIS person do X at this store" for an arbitrary personId: operator scripts only
 // (T-391 S6 readiness). NEVER call it from a request path; tests/unit/t391-s6-can-at-callers.test.ts enforces it.
-export { authorize, can, canAt, heldCapabilities, isBlockedFor } from './authorize';
+export { authorize, can, canAt, heldCapabilities, isBlockedFor, storesWhereAllowed } from './authorize';
 /** T-402 S2: drains the security-event outbox (tests, graceful shutdown). */
 export { flushSecurityEvents, enqueueEventStoreMismatch, enqueueEventReplayConflict } from './security-events';
 /** ⭐ From the leaf, not from the modules that throw them — `packages/auth/src/errors.ts` says why.
@@ -34,8 +34,8 @@ export { flushSecurityEvents, enqueueEventStoreMismatch, enqueueEventReplayConfl
 export { AuthenticationError, AuthorizationError } from './errors';
 export type { Actor, AuthorizeContext } from './authorize';
 
-export { assertMayGiveCapability, assignRole, assignRoleAsActor, elevateManager, grantCapabilityAsActor, holdsSuperAdminAuthority, isAdministrative, isStoreManagerOrAbove, refuseIfPersonOutranksActor } from './roles';
-export type { AssignRoleInput, AssignRoleAsActorInput, AssignRoleResult } from './roles';
+export { assertMayGiveCapability, assignRole, assignRoleAsActor, setStoreScopeAsActor, elevateManager, grantCapabilityAsActor, holdsSuperAdminAuthority, isAdministrative, isStoreManagerOrAbove, refuseIfPersonOutranksActor } from './roles';
+export type { AssignRoleInput, AssignRoleAsActorInput, AssignRoleResult, SetStoreScopeAsActorInput } from './roles';
 /** T-688 - block one permission for one person, and give it back. */
 export { assertMayChangeBlocksOn, blockCapabilityAsActor, bumpTabletsFor, unblockCapabilityAsActor, BLOCK_REASON_MIN_LENGTH } from './capability-blocks';
 export type { BlockCapabilityInput, UnblockCapabilityInput } from './capability-blocks';
@@ -46,10 +46,16 @@ export {
   resolveTerminalIdentity,
   /** T-464 - the paired POS tablet (bible row 382). */
   resolvePosTablet,
+  claimTabletLink,
+  resolveTabletLinkStatus,
+  type TabletLinkClaim,
+  type TabletLinkStatus,
   /** T-667 S2 - live / dead-with-reason / null, for the sign-in screen. */
   resolvePosTabletState,
   supersededNoticeForTablet,
   signInWithStaffCodeAndPin,
+  TillIdCeilingError,
+  TILL_ID_STOPPED,
   signInOnPairedTablet,
   TABLET_NOT_PAIRED,
   STAFF_CODE_PAUSED,
@@ -73,6 +79,19 @@ export {
 export type { SignInResult, ResolvedSession, TerminalIdentity, PosTabletIdentity, PosTabletState, PosTabletDeadReason } from './sessions';
 export { parseTabletEmployeeId, tabletEmployeeIdToStaffCode, staffCodeToTabletEmployeeId } from './tablet-employee-id';
 export { pairPosTablet, unpairPosTablet, POS_TABLET_COOKIE } from './pos-tablet';
+export {
+  TABLET_LINK_CODE_SECONDS,
+  TABLET_LINK_APPROVE_SECONDS,
+  TABLET_LINK_WRONG_CODE_LIMIT,
+  TABLET_LINK_ALREADY_USED,
+  TABLET_LINK_INVALID,
+  TABLET_POS_OFF,
+  deviceNoteFromUserAgent,
+  newMatchCode,
+  normaliseMatchCode,
+  parseTabletLinkCode,
+  tabletLinkQrString,
+} from './tablet-link';
 /** T-412 - the server-side admin-PIN check behind every Tier P destructive action. */
 export { verifyAdminApproval, ADMIN_PIN_REFUSED } from './admin-approval';
 export type { AdminApprovalInput } from './admin-approval';
@@ -85,7 +104,7 @@ export { resolvePosTerminalLink, isPosDeviceId, POS_DEVICE_ID_INVALID } from './
 export { hashPin, verifyPin, pinLookupHash, posTabletTokenHash, isValidPinFormat, newSessionToken, sessionTokenHash } from './credentials';
 /** T-237 / DEF-224 — administering someone else's sign-in credentials. Gated on `manage_users`,
  *  unlike everything in `sessions.ts`, which is why it is a separate module. */
-export { linkFirebaseCredential, unlinkCredential, reopenPinSignIn, resetApprovalPinCap, inviteEmailLogin, newPasswordLink } from './credentials-admin';
+export { linkFirebaseCredential, unlinkCredential, reopenPinSignIn, reopenEmployeeIdPins, resetApprovalPinCap, inviteEmailLogin, newPasswordLink } from './credentials-admin';
 export type {
   LinkFirebaseCredentialInput,
   UnlinkCredentialInput,
@@ -104,6 +123,7 @@ export { signPosLineApproval, posLineApprovalMatches } from './credentials';
 export type { PosLineApprovalClaim } from './credentials';
 // T-659 S2: the clock tablet's face-mode passcode door and the server-issued challenge token.
 export { resolveClockTerminal } from './sessions';
-export { verifyClockPasscode, clockBucketKey, CLOCK_PASSCODE_REFUSED, CLOCK_PASSCODE_PAUSED, CLOCK_TERMINAL_DAILY_MISS_CAP, CLOCK_TERMINAL_STOP_MINUTES } from './clock-passcode';
+export { IdWaitError } from './pin-id-door';
+export { verifyClockPasscode, clockBucketKey, ClockIdCeilingError, CLOCK_ID_PAUSED, CLOCK_PASSCODE_REFUSED, CLOCK_PASSCODE_PAUSED, CLOCK_TERMINAL_DAILY_MISS_CAP, CLOCK_TERMINAL_STOP_MINUTES } from './clock-passcode';
 export type { ClockPasscodeInput } from './clock-passcode';
 export { issueFaceChallengeNonce, readFaceChallengeNonce, type FaceNonceSubject } from './credentials';

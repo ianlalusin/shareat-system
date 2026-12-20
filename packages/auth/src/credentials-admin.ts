@@ -26,6 +26,7 @@
  */
 import { sessionsRepo, accessRepo, auditLogRepo, pinAttemptsRepo, goneSentence, personsRepo, refuse, UUID_SHAPE, withOrgPrincipal, type Tx } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
+import { staffNumberKey } from '@shareat/core/pin-rules';
 import { authorize, type Actor } from './authorize';
 import { refuseIfPersonOutranksActor } from './roles';
 import { AuthorizationError } from './errors';
@@ -330,6 +331,30 @@ export async function reopenPinSignIn(tx: Tx, actor: Actor, storeId: string): Pr
     source: 'web',
   });
   return { reopened: true };
+}
+
+/**
+ * T-761 (1.6b) - a manager clears ONE Employee ID's wrong-PIN stop at their store: the clock's 5-minute pause and the daily ceiling the clock and the till share.
+ * Same gate as `reopenPinSignIn` (`enrol_staff` at that store). Nothing stopped or paused: { cleared: false }, nothing written, no audit row. A real clear writes one `reopen_pin_sign_in` row
+ * (the store's entity, with the ID in the payload, never a PIN).
+ */
+export async function reopenEmployeeIdPins(tx: Tx, actor: Actor, input: { storeId: string; staffCode: string }): Promise<{ cleared: boolean }> {
+  if (!UUID_SHAPE.test(input.storeId)) throw refuse('Pick a store to clear this for.', 'Pick a store to clear this for.');
+  await authorize(tx, actor, 'enrol_staff', { storeId: input.storeId });
+  const number = staffNumberKey(input.staffCode.replace(/^SE-/i, ''));
+  if (!/^[0-9]+$/.test(number)) return { cleared: false };
+  const result = await pinAttemptsRepo.reopenEmployeeId(tx, input.storeId, number, actor.personId);
+  if (!result.cleared) return { cleared: false };
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'reopen_pin_sign_in',
+    storeId: input.storeId,
+    entityId: input.storeId,
+    before: { employeeId: number, stopped: true },
+    after: { employeeId: number, reopened: true },
+    source: 'web',
+  });
+  return { cleared: true };
 }
 
 /**

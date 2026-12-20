@@ -73,7 +73,7 @@ async function firstRun(firebaseUid: string | null) {
       adminDisplayName: 'Ian Lalusin',
       storeCode: 'MAIN01',
       storeName: 'First Store',
-      pin: '123456',
+      pin: '135246',
       firebaseUid,
     }),
   );

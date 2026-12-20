@@ -32,7 +32,7 @@ export default async function PosReconciliationPage({
 }) {
   const sp = await withFlash(searchParams);
 
-  const scope = await reportScope('/reports/pos-reconciliation', 'view_financial_reports', sp.store);
+  const scope = await reportScope('/reports/pos-reconciliation', 'view_financial_reports', sp.store, { followTopBar: true });
 
   if ('refusal' in scope) return scope.refusal;
   const orgId = scope.actor.orgId;

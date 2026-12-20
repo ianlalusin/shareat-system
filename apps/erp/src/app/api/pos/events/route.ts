@@ -1,4 +1,4 @@
-import { applyPosBatch, parsePosBatchPairingId, parsePosEvents, POS_PAIRING_MISMATCH, POS_PAIRING_MISMATCH_CODE } from '@shareat/domain';
+import { applyPosBatch, parsePosBatchPairingId, parsePosEvents, POS_PAIRING_MISMATCH_CODE } from '@shareat/domain';
 import { fail, guarded, json, POS_UNPAIRED, readCappedText, tabletPairing } from '@/lib/pos-api';
 
 export const dynamic = 'force-dynamic';
@@ -25,8 +25,8 @@ export async function POST(req: Request): Promise<Response> {
     // T-563: the batch says which pairing its events were made under; the domain takes them under it (same store) or not at all.
     const madeOn = parsePosBatchPairingId(body);
     if (!madeOn) return fail(400, 'Send the pairingId the events were made under.');
-    const answer = await applyPosBatch({ pairing: { pairingId: pairing.pairingId, orgId: pairing.orgId, storeId: pairing.storeId }, madeOn, events: parsed.events });
-    if (!answer.ok) return json(409, { ok: false, error: POS_PAIRING_MISMATCH, code: POS_PAIRING_MISMATCH_CODE });
+    const answer = await applyPosBatch({ pairing: { pairingId: pairing.pairingId, orgId: pairing.orgId, storeId: pairing.storeId, pairedAt: pairing.pairedAt }, madeOn, events: parsed.events });
+    if (!answer.ok) return json(409, { ok: false, error: answer.error, code: POS_PAIRING_MISMATCH_CODE });
     return json(200, { ok: true, stateVersion: answer.stateVersion, results: answer.results });
   });
 }

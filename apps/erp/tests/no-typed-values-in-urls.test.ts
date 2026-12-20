@@ -232,6 +232,8 @@ describe('G3 - stale-entry check (switched on at S6)', () => {
     expect(isExempt('app/items/actions.ts')).toBe(false);
     expect(isExempt('app/items/[id]/page.tsx')).toBe(false);
     expect(isExempt('app/zzz/actions.ts')).toBe(false);
-    expect(isExempt('app/sign-in/actions.ts')).toBe(true);
+    expect(isExempt('app/sign-in/actions.ts')).toBe(true); // T-760: kept for its computed landing redirect only
+    expect(isExempt('app/setup/actions.ts')).toBe(false);
+    expect(isExempt('app/setup/page.tsx')).toBe(false);
   });
 });

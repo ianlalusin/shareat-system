@@ -48,8 +48,7 @@ const EXEMPT: Record<string, string> = {
   'settings/tablets/StoreCard.tsx': 'T-667 S5: one tablet name saved in its own window; not an edit-in-place record',
   'admin/pos-tablets/TablesSection.tsx': 'T-655: one table name saved per row, one at a time; not an edit-in-place record',
   // T-634: the T-627 ChargesSection entry is gone: the store section is now on/off switches (no record-bound form), and the org list uses EditableRecord.
-  // T-635 (BOSS approved 25 Nov 2026, same precedent as TillsSection): the Set a rate window. The only hidden id is the store; the date default is the period start the picker is on, not a stored record. Rates are append-only, so there is nothing to edit in place.
-  'inventory/production/slicer-pay/page.tsx': 'T-635: a rate window that adds an append-only row; the date default is the picked period, not a record',
+  // T-754: the slicer-pay "Set a rate" window left this list: it no longer carries a record id (the rate is org-wide), so the form is not record-bound.
   // T-635 (BOSS approved 25 Nov 2026): the slicer pick and paid ticks on a DRAFT slice record, saved on their own with one click. A draft is still being composed, so the lock-then-Edit shape would add a tap to a two-control save.
   'inventory/production/[id]/page.tsx': 'T-635: the draft slicer and paid-line ticks, saved separately on an unposted draft; not an edit-in-place stored record',
   // T-193 S5: an add form (hidden request id and hidden month/agency inputs), not a record-bound edit-in-place form.

@@ -262,7 +262,7 @@ Detail and the closing tests in DEF-086's disposition.
 |---|---|
 | **T-180** ✅ | **The Firestore two-lane spike** — emulator, client SDK, a 50-line deny-by-default ruleset, a toy mirror doc and a toy inbox event. **Time-boxed and disposable.** Proves: an offline write survives a reload, replays on reconnect, and a client cannot write a mirror doc or update an inbox event |
 
-> ### ✅ **T-180 ran 2026-08-29. The contract HOLDS — 14/14 green.** Findings in `spike/firestore-two-lane/README.md`
+> ### ✅ **T-180 ran 2026-08-29. The contract HOLDS — 14/14 green.** Findings in `spike/firestore-two-lane/README.md (removed in T-763; last present at commit 9e7c17cc6)`
 >
 > All four gate assertions passed, and all four refusals were **watched failing** against a
 > permissive ruleset first. **Bible §5.2 is correct as written:** the client SDK's offline

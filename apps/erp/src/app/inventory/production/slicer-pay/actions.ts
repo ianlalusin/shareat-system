@@ -1,10 +1,9 @@
 'use server';
 
 /**
- * Server action for the slicer pay rates. T-635. Thin: the gate is `set_pay_rate` inside `setSlicerPayRate`, and the actor comes from the session.
+ * Server action for the slicer pay rates. T-635. Thin: the gate is `set_pay_rate` at every store, inside `setSlicerPayRate`, and the actor comes from the session.
  */
-import { assertFieldRules, setSlicerPayRate } from '@shareat/domain';
-import { authorize } from '@shareat/auth';
+import { assertCanSetSlicerRate, assertFieldRules, setSlicerPayRate } from '@shareat/domain';
 import { SLICER_RATE_RULES } from '@shareat/domain/field-rules';
 import { withOrgPrincipal } from '../lib';
 import { requireActor } from '../../../../lib/session';
@@ -18,16 +17,15 @@ function str(fd: FormData, key: string): string {
 
 export async function saveSlicerRateAction(fd: FormData): Promise<void> {
   const actor = await requireActor('/inventory/production/slicer-pay');
-  const storeId = str(fd, 'storeId');
+  const storeId = str(fd, 'store'); // which store's page to come back to; not an authorization input
   const back = '/inventory/production/slicer-pay';
   let result: Awaited<ReturnType<typeof setSlicerPayRate>> | undefined;
   try {
     // Authorize first (T-440 S9 G6), then the form's own rules; the domain call authorizes again and owns every sentence.
-    await withOrgPrincipal(actor.orgId, (tx) => authorize(tx, actor, 'set_pay_rate', { storeId }));
+    await withOrgPrincipal(actor.orgId, (tx) => assertCanSetSlicerRate(tx, actor));
     const checked = assertFieldRules(SLICER_RATE_RULES, fd);
     result = await withOrgPrincipal(actor.orgId, (tx) =>
       setSlicerPayRate(tx, actor, {
-        storeId,
         itemId: str(fd, 'itemId') || null,
         ratePerKg: checked.ratePerKg ?? '',
         effectiveFrom: checked.effectiveFrom ?? '',
