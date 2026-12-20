@@ -39,6 +39,14 @@ export interface TerminalIdentityDriver {
   disable(firebaseUid: string): Promise<void>;
 }
 
+/**
+ * ⭐ The ONE rule for what a terminal's custom token names: its uid and the three claims the rules read. `deviceId` is the terminal's own id, so one identifier travels from the token to the document to
+ * the row. Provisioning, re-pairing (`mintTerminalToken`) and the tablet's own exchange (T-766 S2, `exchangeClockToken`) all call this, so none can drift from the others.
+ */
+export function terminalTokenInput(terminal: Pick<ClockTerminalRow, 'id' | 'firebaseUid' | 'storeId' | 'orgId'>): Parameters<TerminalIdentityDriver['mintCustomToken']>[0] {
+  return { firebaseUid: terminal.firebaseUid, claims: { deviceId: terminal.id, storeId: terminal.storeId, orgId: terminal.orgId } };
+}
+
 export interface ProvisionResult {
   terminal: ClockTerminalRow;
   /** ⚠️ Shown once, as a QR code for the device to scan. Never logged, never stored. */
@@ -56,7 +64,7 @@ export async function provisionTerminal(
   tx: Tx,
   actor: Actor,
   driver: TerminalIdentityDriver,
-  input: { storeId: string; label: string },
+  input: { storeId: string; label: string; /** T-766 S2: the tablet this terminal belongs to (the Clock switch); absent for a terminal set up by the pasted token. */ pairingId?: string | null },
 ): Promise<ProvisionResult> {
   await authorize(tx, actor, 'provision_clock_terminal', { storeId: input.storeId });
 
@@ -71,14 +79,10 @@ export async function provisionTerminal(
     label,
     firebaseUid: terminalFirebaseUid(id),
     provisionedBy: actor.personId,
+    ...(input.pairingId ? { pairingId: input.pairingId } : {}),
   });
 
-  const customToken = await driver.mintCustomToken({
-    firebaseUid: terminal.firebaseUid,
-    // ⭐ `deviceId` is the terminal's own id. The rules compare it against the event's `deviceId`,
-    // so one identifier travels from the token to the document to the row.
-    claims: { deviceId: terminal.id, storeId: terminal.storeId, orgId: terminal.orgId },
-  });
+  const customToken = await driver.mintCustomToken(terminalTokenInput(terminal));
 
   return { terminal, customToken };
 }
@@ -100,10 +104,7 @@ export async function mintTerminalToken(
     storeId: terminal.storeId,
     orgId: terminal.orgId,
   });
-  const customToken = await driver.mintCustomToken({
-    firebaseUid: terminal.firebaseUid,
-    claims: { deviceId: terminal.id, storeId: terminal.storeId, orgId: terminal.orgId },
-  });
+  const customToken = await driver.mintCustomToken(terminalTokenInput(terminal));
   return { customToken };
 }
 

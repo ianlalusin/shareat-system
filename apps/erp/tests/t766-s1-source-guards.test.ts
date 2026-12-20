@@ -79,6 +79,8 @@ describe('C1 - every caller of resolvePosTablet refuses a switched-off tablet', 
   it('each file under apps/erp/src that calls resolvePosTablet( also reads posEnabled', () => {
     const callers = tracked().filter((f) => /^apps\/erp\/src\/.*\.(ts|tsx)$/.test(f) && /\bresolvePosTablet\s*\(/.test(codeOnly(read(f))));
     expect(callers.sort(), 'the closed list of POS callers (add a new one here ON PURPOSE, with its posEnabled refusal)').toEqual([
+      'apps/erp/src/app/api/clock/device-token/route.ts', // T-766 S2: mints the clock token for a tablet whatever its POS switch says; it reports posEnabled and does not refuse on it
+      'apps/erp/src/app/clock/layout.tsx', // T-766 S2: reads posEnabled to offer Cashier sign-in
       'apps/erp/src/app/pos/layout.tsx',
       'apps/erp/src/app/pos/lib.ts',
       'apps/erp/src/lib/back-to-pos-server.ts',
