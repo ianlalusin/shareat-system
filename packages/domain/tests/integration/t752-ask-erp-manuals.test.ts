@@ -152,6 +152,23 @@ describe('T-752 AUDIT condition 1b: the audience and status filters at the TOOL 
     expect(after.raw).not.toContain('green ladle');
   });
 
+  it('an owner whose view_financial_reports is blocked IS still read a private manager document; a plain manager still never gets owner documents [kills: the owner left out of the manager audience]', async () => {
+    const w = await world('tool-owner-mgr');
+    await stock(w, 'ownmgr');
+    // an admin holding the hub grant is an owner by grant; blocking view_financial_reports at both stores takes the manager audience away
+    await sql`insert into person_grants (person_id, grant_name) values (${w.admin.personId}, 'manage_ai_hub')`;
+    for (const s of [w.storeA, w.storeB]) await sql`insert into person_capability_blocks (org_id, person_id, capability, store_id, reason, blocked_by) values (${w.orgId}, ${w.admin.personId}, 'view_financial_reports', ${s}, 'Made-up reason', ${w.sup.personId})`;
+    const owner = await searchAs(w, w.admin, `${Q.manager} ${Q.owner}`);
+    expect(owner.raw).toContain('green ladle');
+    expect(owner.raw).toContain('purple answer');
+    expect(owner.sources.map((s) => s.label)).toContain('Ladle guide ownmgr');
+    expect(knowledgeAudiences({ manager: false, owner: true })).toEqual(['everyone', 'manager', 'owner']);
+    // a manager who is not an owner: manager documents yes, owner documents never
+    const mgr = await searchAs(w, w.manager, `${Q.manager} ${Q.owner}`);
+    expect(mgr.raw).toContain('green ladle');
+    expect(mgr.raw).not.toContain('purple answer');
+  });
+
   it('a person with a plain admin role but not the hub capability is not the owner audience', async () => {
     const w = await world('tool-admin');
     await stock(w, 'admin');

@@ -65,9 +65,9 @@ interface Out {
   sources?: AskSource[];
 }
 
-/** The audiences of the private documents one asker may be read to, from what they hold on THIS question: everyone always, manager and owner only when held. */
+/** The audiences of the private documents one asker may be read to, from what they hold on THIS question: everyone always, manager when held OR when the asker is an owner (who can open every manager document in the AI hub anyway), owner only when held. */
 export function knowledgeAudiences(c: { manager: boolean; owner: boolean }): KnowledgeAudienceName[] {
-  return ['everyone', ...(c.manager ? (['manager'] as const) : []), ...(c.owner ? (['owner'] as const) : [])];
+  return ['everyone', ...(c.manager || c.owner ? (['manager'] as const) : []), ...(c.owner ? (['owner'] as const) : [])];
 }
 interface Tool {
   def: ToolDef;

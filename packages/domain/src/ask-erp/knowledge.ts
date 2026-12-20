@@ -69,7 +69,7 @@ function indexOf(chunks: readonly KnowledgeChunk[]): Index {
 }
 
 export interface SearchOptions {
-  /** May this person read the "manager" audience? */
+  /** May this person read the "manager" audience? (An owner reads the private manager documents without it, never the built-in manager files.) */
   manager: boolean;
   /** May this person read the "owner" audience (the AI hub's own people)? Default no. */
   owner?: boolean;
@@ -84,7 +84,8 @@ export function searchChunks(chunks: readonly KnowledgeChunk[], query: string, o
   const n = idx.docs.length;
   const hits: KnowledgeHit[] = [];
   for (const d of idx.docs) {
-    if (d.chunk.audience === 'manager' && !opts.manager) continue;
+    // an owner is read the private manager DOCUMENTS ('doc:' ids) too; the built-in manager files still need `manager`
+    if (d.chunk.audience === 'manager' && !opts.manager && !(opts.owner && d.chunk.id.startsWith('doc:'))) continue;
     if (d.chunk.audience === 'owner' && !opts.owner) continue;
     let score = 0;
     for (const t of terms) {
