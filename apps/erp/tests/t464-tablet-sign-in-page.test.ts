@@ -36,6 +36,7 @@ vi.mock('@shareat/auth', async (orig) => ({
   resolvePosTabletState: vi.fn(async () => (H.pairing ? { kind: 'live', pairing: H.pairing } : H.dead ? { kind: 'dead', ...H.dead } : null)),
   signInOnPairedTablet: (...a: unknown[]) => calls.signInOnPairedTablet(...a),
   supersededNoticeForTablet: vi.fn(async () => H.superseded),
+  resolveTabletLinkStatus: vi.fn(async () => null), // T-766 S1: no waiting link request (the 2nd lookup when the tablet lookup is null)
 }));
 vi.mock('../src/lib/session', () => ({
   currentSession: vi.fn(async () => null),
