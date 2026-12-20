@@ -305,6 +305,19 @@ export async function lockPersonEmployments(tx: Tx, personId: string, orgId: str
     select id from employments where person_id = ${personId} and org_id = ${orgId} order by id for update`);
 }
 
+/**
+ * T-754: does `personId` have an employment of this org at `storeId`? Same reading as `setPayRate`'s employment check: where the employment
+ * IS, not whether it is still open, so an ended employment counts.
+ */
+export async function personEmployedAtStore(tx: Tx, orgId: string, personId: string, storeId: string): Promise<boolean> {
+  const rows = await tx
+    .select({ id: employments.id })
+    .from(employments)
+    .where(and(eq(employments.orgId, orgId), eq(employments.personId, personId), eq(employments.storeId, storeId)))
+    .limit(1);
+  return rows.length > 0;
+}
+
 export async function getEmployment(tx: Tx, id: string): Promise<EmploymentRow | undefined> {
   const [row] = await tx.select().from(employments).where(eq(employments.id, id)).limit(1);
   return row as EmploymentRow | undefined;

@@ -295,6 +295,15 @@ export async function chargeTillShortage(
       );
     }
 
+    // T-754 (S-18): the person must be someone the Till screen's picker offers for THIS count's store (current staff there). The store is the count line's,
+    // never the caller's, and the question is the picker's own query asked about one id (`personsRepo.listActingPersons`), not a second definition.
+    if ((await personsRepo.listActingPersons(trx, actor.orgId, { storeId: line.storeId, personId: input.personId })).length === 0) {
+      throw refuse(
+        'chargeTillShortage: the person is not on the picker for the store of the count.',
+        'That person does not work at this store - choose someone from the list.',
+      );
+    }
+
     const variance: Money = money(line.variance);
     const cmp = compare(variance, ZERO);
 
