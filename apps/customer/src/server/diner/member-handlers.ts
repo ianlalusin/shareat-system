@@ -1,5 +1,5 @@
 import 'server-only';
-import { DINER_SENTENCES, DinerRefusal, LOYALTY_CONSENT, LOYALTY_SENTENCES, RefusalError, cancelRedemptionCode, changeMemberPassword, checkDinerParticipant, createRedemptionCode, linkCardByDiner, loadMemberCard, signInMember, signUpMember } from '@shareat/domain';
+import { DINER_SENTENCES, DinerRefusal, LOYALTY_CONSENT, LOYALTY_SENTENCES, RefusalError, cancelRedemptionCode, changeMemberPassword, checkDinerParticipant, createRedemptionCode, linkCardByDiner, loadMemberCard, signInMember, signOutMember, signUpMember } from '@shareat/domain';
 import { withDinerMemberPrincipal, withDinerPrincipal } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
 import { randomBytes } from 'node:crypto';
@@ -155,8 +155,23 @@ export async function handleMemberSignIn(req: Request): Promise<Response> {
   });
 }
 
-export async function handleMemberSignOut(): Promise<Response> {
-  return guarded('sign-out', async () => withCookie(json(200, { ok: true }), memberClearCookie()));
+/**
+ * T-760 S-15: clears the cookie AND, when the cookie is a current session, moves the member's login epoch so a copy of the cookie stops working. A missing, stale or forged cookie bumps nothing
+ * and still gets the cleared cookie and a 200 (signing out never fails). Signing out on one phone signs the member out on all their phones.
+ */
+export async function handleMemberSignOut(req: Request): Promise<Response> {
+  return guarded('sign-out', async () => {
+    const cfg = readDinerConfig();
+    const who = cfg ? memberOf(req, cfg) : null;
+    if (cfg && who) {
+      try {
+        await withDinerMemberPrincipal(cfg.orgId, { memberId: who.memberId }, (tx) => signOutMember(tx, { orgId: cfg.orgId, memberId: who.memberId, epoch: who.epoch }));
+      } catch (err) {
+        logger.warn({ name: err instanceof Error ? err.name : 'error' }, 'diner: member sign-out could not end the session');
+      }
+    }
+    return withCookie(json(200, { ok: true }), memberClearCookie());
+  });
 }
 
 /** `GET /api/diner/member/card`: balance, held, history, live codes, and (when the phone has joined a table) the rewards of that table's store and the card's state on that table. */

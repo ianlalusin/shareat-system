@@ -6,7 +6,7 @@
  * back as a RESULT, never a thrown error. Each answer carries the table's loyalty bill as it stands, so the dialog shows the new line at once; the tablets' bills follow at their next state read.
  * The code the cashier types is never echoed back and never logged.
  */
-import { applyLoyaltyCodeToBill, findLoyaltyMembers, linkLoyaltyCard, readLoyaltyBill, removeLoyaltyCardFromBill, removeLoyaltyRewardFromBill, type LoyaltyBill, type MemberHit } from '@shareat/domain';
+import { applyLoyaltyCodeToBill, findLoyaltyMembers, t760RateLimiters, linkLoyaltyCard, readLoyaltyBill, removeLoyaltyCardFromBill, removeLoyaltyRewardFromBill, type LoyaltyBill, type MemberHit } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
 import { actionErrorMessage } from '@/lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
@@ -31,6 +31,8 @@ export async function readLoyaltyBillAction(input: { storeId: string; sessionId:
 
 export async function findLoyaltyMembersAction(input: { storeId: string; query: string }): Promise<FindMembersResult> {
   const actor = await requireActor(ROUTE);
+  // T-760 S-22: 30 look-ups a minute per signed-in person (a search is how a member's name and masked phone are read, so it is bounded like a sign-in try).
+  if (!t760RateLimiters().memberLookup.allow(actor.personId)) return { ok: false, error: 'Too many searches. Wait a minute.' };
   try {
     const store = await actionStore(actor, input?.storeId);
     if ('error' in store) return { ok: false, error: store.error };

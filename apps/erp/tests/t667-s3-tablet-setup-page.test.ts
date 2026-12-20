@@ -196,13 +196,14 @@ describe('setUpTabletAction', () => {
 });
 
 describe('the old settings pair form is gone (a tablet is set up on the tablet)', () => {
-  it('settings/pos-tablet has no pair action and no pair form; it points at "Set up this tablet"', () => {
+  it('settings/pos-tablet has no pair action and no pair form; T-766 S1: it points at Add tablet (a QR scanned by the tablet)', () => {
     const page = src('app/settings/tablets/StoreCard.tsx'); // T-667 S5: the page's cards (the old address is a redirect)
     const actions = src('app/settings/pos-tablet/actions.ts');
     expect(actions, 'mutant: the old action was restored (a second, ungated way to set a tablet up)').not.toMatch(/(?<!un)pairPosTabletAction/);
     expect(actions).not.toMatch(/(?<!un)pairPosTablet\(/);
     expect(page).not.toMatch(/(?<!un)pairPosTabletAction/);
     expect(page).not.toContain('Pair this tablet');
-    expect(page).toContain('Set up this tablet');
+    expect(page).toContain('Add tablet');
+    expect(src('app/settings/tablets/AddTablet.tsx')).not.toMatch(/(?<!un)pairPosTabletAction/);
   });
 });

@@ -54,9 +54,9 @@ chmod 700 /var/lib/shareat-backup /var/lib/shareat-backup/tmp
 chown -R shareat:shareat /srv/shareat-releases /srv/shareat-shared /var/log/shareat
 chmod 700 /srv/shareat-shared/secrets
 # Customer app / lobby logs (shareat-customer.service and shareat-lobby-nightly.service append here; docs/ops/customer-lobby-runbook.md). Idempotent.
-touch /var/log/shareat/customer.log /var/log/shareat/lobby-nightly.log
-chown shareat:shareat /var/log/shareat/customer.log /var/log/shareat/lobby-nightly.log
-chmod 640 /var/log/shareat/customer.log /var/log/shareat/lobby-nightly.log
+touch /var/log/shareat/customer.log /var/log/shareat/lobby-nightly.log /var/log/shareat/tablet-nightly.log
+chown shareat:shareat /var/log/shareat/customer.log /var/log/shareat/lobby-nightly.log /var/log/shareat/tablet-nightly.log
+chmod 640 /var/log/shareat/customer.log /var/log/shareat/lobby-nightly.log /var/log/shareat/tablet-nightly.log
 
 # The deploy's releases/current-symlink swap creates/replaces /srv/shareat itself, which needs
 # WRITE on the containing directory (/srv), not on shareat-releases or shareat-shared — found the
@@ -155,7 +155,14 @@ if [ -n "$DOMAIN" ]; then
   fi
   cat > /etc/caddy/Caddyfile <<EOF
 $DOMAIN {
-  reverse_proxy 127.0.0.1:9008
+  # T-760 S-21: the app's own upload limit is 26 MiB; Caddy counts MB as 1,000,000 bytes, so the proxy limit is written in MiB (27MiB) and stops anything bigger before the app sees it.
+  request_body {
+    max_size 27MiB
+  }
+  # The Meta webhook's per-address limit reads X-Real-IP only; overwrite it with the real peer, never pass one through.
+  reverse_proxy localhost:9008 {
+    header_up X-Real-IP {remote_host}
+  }
 }
 EOF
   # Customer lobby (order.shareat.net -> 127.0.0.1:9010), docs/ops/customer-lobby-runbook.md. The app reads the diner's address ONLY from X-Real-IP, so the proxy

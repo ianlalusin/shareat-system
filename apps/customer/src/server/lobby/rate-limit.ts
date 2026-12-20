@@ -13,8 +13,8 @@ import { LOBBY_CHECKIN_ATTEMPT_LIMIT, LOBBY_CHECKIN_ATTEMPT_WINDOW_MS, LOBBY_DEV
  * counts, never grow memory.
  *
  * The key is a keyed hash of the bucket derived from `x-real-ip` (the header OUR Caddy overwrites; `x-forwarded-for` is chosen by the diner and is never read), keyed by a random
- * per-process value, so the table never holds an address and nothing about it survives the process. A request with no `x-real-ip` is not limited: the store read
- * works without a proxy (S4 contract), and in production Caddy always sets the header.
+ * per-process value, so the table never holds an address and nothing about it survives the process. A request with no usable `x-real-ip` (missing, empty or over 64 characters) shares ONE bucket and is never unlimited (T-760 d); the proxy must send the header
+ * (`docs/ops/provision.sh`), otherwise every diner would share that one allowance.
  */
 
 export interface FixedWindowLimiter {
@@ -71,11 +71,11 @@ export function addressBucket(address: string): string {
   return `v6:${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':')}`;
 }
 
-/** True when this request may proceed. Reads only `x-real-ip`; none = not limited. */
+/** True when this request may proceed. Reads only `x-real-ip`; none = ONE shared bucket, never unlimited. */
 export function lobbyReadAllowed(req: Request): boolean {
   const ip = (req.headers.get('x-real-ip') ?? '').trim();
-  if (ip.length === 0 || ip.length > 64) return true;
-  return limiter.hit(createHmac('sha256', processKey).update(addressBucket(ip)).digest('hex'));
+  const bucket = ip.length === 0 || ip.length > 64 ? 'noaddr:shared' : addressBucket(ip);
+  return limiter.hit(createHmac('sha256', processKey).update(bucket).digest('hex'));
 }
 
 /**

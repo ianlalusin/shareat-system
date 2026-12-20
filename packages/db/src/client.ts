@@ -204,6 +204,10 @@ export async function systemTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<
  * in"*, and sign-out silently does nothing. Not degraded — the whole application unusable, at
  * once. It fails CLOSED, so it is an availability wall and never a leak.
  *
+ * ⭐ T-766 S1 adds TWO lookups to this door, both in `packages/auth/src/sessions.ts` (the one permitted file) and both with no session and no org yet: `claimTabletLink` (a tablet presents the QR
+ * secret it scanned; reads and claims ONE `tablet_link_requests` row by the keyed hash of that secret, first claim wins) and `resolveTabletLinkStatus` (the waiting tablet's own cookie, by its keyed hash:
+ * read-only, returns only waiting / approved / declined). Neither mints a session; before a manager approves, the cookie they set opens nothing (`resolvePosTablet` finds no pairing for it).
+ *
  * ## ⛔ The closed list, and it is FOUR lookups — not "the auth package"
  *
  *   - `findActiveCredentialByExternalId`  (Firebase sign-in, and T-304's terminal resolution)
