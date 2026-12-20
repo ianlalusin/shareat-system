@@ -186,7 +186,7 @@ describe('R5 the displaced tablet is told who took over; R4-offline: its earlier
     const f = await fixture();
     const [t1, t2] = await tablets(f, 2);
     const [a, b] = [await cashier(f, 'Ann'), await cashier(f, 'Bea')];
-    const id = (t: { id: string }) => ({ pairingId: t.id, orgId: f.orgId, storeId: f.storeId, label: '', posEnabled: true });
+    const id = (t: { id: string }) => ({ pairingId: t.id, orgId: f.orgId, storeId: f.storeId, label: '', pairedAt: new Date(), posEnabled: true });
     const first = await signIn(t1!.token, a);
     expect(await supersededNoticeForTablet(id(t1!)), 'signed in, not displaced').toBeNull();
     await signIn(t2!.token, b);
@@ -283,7 +283,7 @@ describe("T-676 audit fixes", () => {
     const f = await fixture();
     const [t1, t2] = await tablets(f, 2);
     const [a, b] = [await cashier(f, "Ann"), await cashier(f, "Bea")];
-    const id = (t: { id: string }) => ({ pairingId: t.id, orgId: f.orgId, storeId: f.storeId, label: "", posEnabled: true });
+    const id = (t: { id: string }) => ({ pairingId: t.id, orgId: f.orgId, storeId: f.storeId, label: "", pairedAt: new Date(), posEnabled: true });
     await setLimit(f, 2);
     await signIn(t1!.token, a);
     await signIn(t2!.token, b); // both live (another sign-in happened within the second)

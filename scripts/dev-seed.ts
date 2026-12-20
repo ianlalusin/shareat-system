@@ -35,9 +35,9 @@ const SEED_PEOPLE = [
   // super-admin only (T-148, `approve_item`), and the seed had no super-admin — so the item
   // screen's own create path could never be exercised against a seeded database.
   { displayName: 'Dev Super Admin', role: 'super_admin' as const, pin: '000000' },
-  { displayName: 'Dev Admin', role: 'admin' as const, pin: '111111' },
-  { displayName: 'Dev Manager', role: 'manager' as const, pin: '222222' },
-  { displayName: 'Dev Cashier', role: 'staff' as const, pin: '333333' },
+  { displayName: 'Dev Admin', role: 'admin' as const, pin: '135791' },
+  { displayName: 'Dev Manager', role: 'manager' as const, pin: '246802' },
+  { displayName: 'Dev Cashier', role: 'staff' as const, pin: '357913' },
 ];
 
 function databaseNameOf(url: string): string {

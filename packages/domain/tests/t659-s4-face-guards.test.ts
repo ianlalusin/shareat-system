@@ -51,7 +51,7 @@ describe('H2: the relay accepts only sealed secrets', () => {
 
   it('a sealed event opens with the key, its secrets are merged in, and the blob cannot override the plaintext identity', async () => {
     const { privateKeyPkcs8, publicKeySpki } = await generateSealKeyPair();
-    const faceCipher = await sealSecrets(publicKeySpki, { clientPunchId: base.clientPunchId, deviceId: base.deviceId, occurredAt: base.occurredAt }, { facePasscode: '123456', deviceId: 'EVIL', assertedIntent: 'out', challengeKind: 'blink' });
+    const faceCipher = await sealSecrets(publicKeySpki, { clientPunchId: base.clientPunchId, deviceId: base.deviceId, occurredAt: base.occurredAt }, { facePasscode: '123456', employeeId: '7', sealedClientPunchId: base.clientPunchId, sealedIntent: base.assertedIntent, sealedOccurredAt: base.occurredAt, deviceId: 'EVIL', assertedIntent: 'out', challengeKind: 'blink' });
     const r = await openFaceEvent({ ...base, faceCipher }, 'relay', { privateKey: privateKeyPkcs8 });
     expect(r.kind).toBe('ok');
     if (r.kind !== 'ok') return;
@@ -109,7 +109,8 @@ describe('H2 / M6 / M7: the ingestor and the clock path keep their promises in s
     expect(ingestor).toMatch(/if \(pass\.retry\) return deferFace\(/);
     expect(ingestor).toMatch(/return \{ kind: 'deferred', clientPunchId, detail \};\s*\}/);
     // ... while only a definite wrong code (no retry flag) reaches the quarantine, after the retry and online branches
-    expect(ingestor).toMatch(/if \(pass\.retry\) return deferFace\([^\n]*\s+if \(faceVia === 'online'\)[^\n]*\s+return quarantineAnd\(tx, raw, clientPunchId, 'unknown_credential'/);
+    // (T-761: between the online branch and the final quarantine sit the claimed-ID cases: the daily ceiling and an offline wrong PIN; each is still a quarantine, never a retry)
+    expect(ingestor).toMatch(/if \(pass\.retry\) return deferFace\([^\n]*\s+(?:\/\/[^\n]*\s+)*if \(faceVia === 'online'\)[^\n]*\s+if \(pass\.ceiling\)[^\n]*\s+(?:\/\/[^\n]*\s+)*if \(pass\.pinWrong[^\n]*\s+return quarantineAnd\(tx, raw, clientPunchId, 'unknown_credential'/);
     expect(ingestor).toMatch(/if \(faceVia === 'online'\) return \{ kind: 'refused'/);
   });
   it('consent is checked at ingest and, without it, no embedding and no photo are kept', () => {
