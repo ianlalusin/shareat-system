@@ -38,6 +38,10 @@ export function jobsFor(f: { maySell: boolean }): TabletJobName[] {
 
 export interface TabletRowView {
   readonly id: string;
+  /** T-766 S1: the tablet's number in its store (1, 2, 3 in link order; never reused). */
+  readonly tabletNo: number;
+  /** T-766 S1: the POS switch. */
+  readonly posEnabled: boolean;
   readonly label: string;
   readonly state: TabletState;
   readonly lastUsedAt: Date | null;
@@ -159,6 +163,8 @@ export async function loadTabletsPage(actor: Actor, stores: readonly { id: strin
         const t = tills.terminals.find((x) => x.pairingId === r.id);
         return {
           id: r.id,
+          tabletNo: r.tabletNo,
+          posEnabled: r.posEnabled,
           label: r.label,
           state: tabletState(r, now),
           lastUsedAt: r.lastUsedAt,
@@ -168,7 +174,7 @@ export async function loadTabletsPage(actor: Actor, stores: readonly { id: strin
           register: t ? { terminalId: t.id, terminalNo: t.terminalNo, copies: t.receiptCopies, autoPrint: t.autoPrintReceipt } : null,
         };
       })
-      .sort((a, b) => (a.register?.terminalNo ?? 999) - (b.register?.terminalNo ?? 999) || a.label.localeCompare(b.label));
+      .sort((a, b) => a.tabletNo - b.tabletNo);
     const earlier: EarlierTabletView[] = mine
       .filter((r) => r.revokedAt)
       .map((r) => ({ id: r.id, label: r.label, pairedByName: r.pairedByName, pairedAt: r.pairedAt, lastUsedAt: r.lastUsedAt, revokedAt: r.revokedAt! }));

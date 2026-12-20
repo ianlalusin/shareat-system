@@ -18,7 +18,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { H, calls } = vi.hoisted(() => ({
   H: {
     token: null as string | null,
-    pairing: null as { pairingId: string; orgId: string; storeId: string; label: string } | null,
+    pairing: null as { pairingId: string; orgId: string; storeId: string; label: string; posEnabled: boolean } | null,
     dead: null as { dead: 'replaced' | 'removed' | 'unused'; label: string } | null, // T-667 S2
     superseded: null as { byTablet: string | null } | null, // T-676 R5
   },
@@ -81,7 +81,7 @@ beforeEach(() => {
 });
 
 describe('/sign-in T-676 R5 the displaced cashier is told who took over', () => {
-  const live = { pairingId: 'p1', orgId: 'o1', storeId: 's1', label: 'Tablet 1' };
+  const live = { pairingId: 'p1', orgId: 'o1', storeId: 's1', label: 'Tablet 1', posEnabled: true };
   it('a LIVE tablet whose cashier was signed out by another tablet shows one plain line naming it', async () => {
     H.token = 'A'.repeat(43);
     H.pairing = live;
@@ -111,7 +111,7 @@ describe('/sign-in', () => {
 
   it('a LIVE pairing: only Employee ID + PIN and the small "Manager sign-in" link (which mounts the email form); no tenancy id reaches the markup', async () => {
     H.token = 'A'.repeat(43);
-    H.pairing = { pairingId: 'pairing-secret-1', orgId: 'org-secret-1', storeId: 'store-secret-1', label: 'Lipa counter' };
+    H.pairing = { pairingId: 'pairing-secret-1', orgId: 'org-secret-1', storeId: 'store-secret-1', label: 'Lipa counter', posEnabled: true };
     const out = await html();
     expect(out).toContain('name="staffCode"');
     expect(out).toContain('name="pin"');

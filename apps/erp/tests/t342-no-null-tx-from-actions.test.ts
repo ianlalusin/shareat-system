@@ -45,6 +45,12 @@ const NULL_FIRST_ARG_PATTERN = /\b\w+\(\s*(?:null|undefined)(?:\s+as\s+[\w<>[\].
  */
 const ALLOWLIST: ReadonlySet<string> = new Set([
   // signInWithFirebase(null, { verifiedUid }) — first-run setup, before any session/org exists.
+  // T-766 S1: the tablet that links by QR has NO session and no org yet - the QR secret / its own cookie is the proof. resolvePosTabletState(null, cookie) refuses a browser that is already a live tablet;
+  // claimTabletLink(null, ...) is the claim; resolveTabletLinkStatus(null, cookie) is the 3-second poll; a second resolvePosTabletState keeps a live tablet's cookie from being cleared.
+  'app/sign-in/tablet-link-actions.ts:27',
+  'app/sign-in/tablet-link-actions.ts:28',
+  'app/sign-in/tablet-link-actions.ts:36',
+  'app/sign-in/tablet-link-actions.ts:41',
   'app/setup/actions.ts:105', // T-440: was :102 - the setup fields moved onto rules above it
   // resolveTerminalIdentity(null, identity.uid) — resolving WHO is signing in, pre-session.
   'app/sign-in/actions.ts:58', // T-667 S2: was :60 (two import lines fewer)

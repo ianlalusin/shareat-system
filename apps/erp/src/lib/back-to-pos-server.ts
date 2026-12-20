@@ -9,7 +9,8 @@ export async function showBackToPos(tx: Tx, actor: Actor, held: ReadonlySet<stri
   try {
     const token = await readPosTabletToken();
     const pairing = token ? await resolvePosTablet(tx, token) : null;
-    const paired = pairing && pairing.orgId === actor.orgId ? pairing : null;
+    // T-766 S1 (C1): no "Back to POS" on a tablet whose POS switch is off.
+    const paired = pairing && pairing.posEnabled && pairing.orgId === actor.orgId ? pairing : null;
     const storesHeld = paired ? (await heldStoresFor(tx, actor, ['record_sale', 'serve_pos_ticket'])).map((s) => s.id) : [];
     return backToPosVisible({ pairedStoreId: paired?.storeId ?? null, storesHeld, holdsRecordSale: held.has('record_sale') });
   } catch {

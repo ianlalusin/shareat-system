@@ -1810,6 +1810,13 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     kind: 'validator',
     reason: 'Checks a new signature against the CURRENT version of its document and its void state (0259, T-584). It reads the mutable state of another row, so a replay must not re-run it.',
   },
+  // T-766 S1 (0354) - fills tablet_no with the store's next number when an insert omits it (so every writer and every hand-inserted fixture stays valid). Origin: a replay carries tablet_no already.
+  pos_tablet_pairings_set_tablet_no_trg: {
+    table: 'pos_tablet_pairings',
+    mode: 'origin',
+    kind: 'derivation',
+    reason: 'Computes the tablet number (the highest in its store plus 1) for an insert that left it empty (0354, T-766 S1). A restored or replayed row already carries its number, so a replay must not renumber it.',
+  },
   // T-681 S3 (0312) - a change request is decided once: history guard, ENABLE ALWAYS. Raises 23001 (already decided) or 23514 (not a valid next status).
   pos_change_requests_status_guard: {
     table: 'pos_change_requests',
