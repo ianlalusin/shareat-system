@@ -264,3 +264,6 @@ DEF-002.
 | **Ask manager** (T-742) | The till button that sends a refund or deposit request to the POS fixes page, where a manager approves or declines it |
 | **Admin bypass** (T-698) | An administrator's button to book a channel-settlement day before earlier days are decided. Only when that day balances to 0.00, and with a reason |
 | **Not sending** (T-663) | The POS status when waiting sales cannot be sent for a reason other than lost internet. Tell a manager |
+| **linked tablet** (T-766) | A tablet added under Settings, Tablets with Add tablet: a QR code, 4 digits a manager types, then Approve. Its POS switch allows cashier sign-in; its Clock switch makes it a clock-in tablet too |
+| **wrong-passcode stop** (T-761) | Five wrong passcodes for one Employee ID at a store stop that ID on the clock and the till until a manager presses Clear on the person's staff page, or a day passes |
+| **All stores** (T-764) | The top-bar store picker choice that shows every store you may see, on pages that can show several stores |
