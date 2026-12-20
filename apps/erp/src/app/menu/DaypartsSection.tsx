@@ -1,5 +1,5 @@
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, Checkbox, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, EmptyNote } from '@/components/ui';
+import { Badge, Checkbox, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, SignalTip, EmptyNote } from '@/components/ui';
 import { daysText, WEEK_ORDER, dayShort, windowText } from './daypart-text';
 import type { DaypartView } from './lib';
 import { createDaypartAction, retireDaypartAction, updateDaypartAction } from '../admin/stores/actions';
@@ -66,10 +66,12 @@ export function DaypartsSection({ storeId, dayparts, canManage, from }: { storeI
   const retired = dayparts.filter((d) => d.status === 'retired');
   return (
     <section id="dayparts" className={CARD}>
-      <h2 className="text-sm font-medium">Menu hours</h2>
-      <p className="text-xs text-neutral-500">
-        Hours a price can follow. A price tied to hours is only on sale in them, and the cashier sees when it opens next.
-      </p>
+      <h2 className="flex items-center text-sm font-medium">
+        Menu hours
+        <SignalTip kind="help" label="Menu hours">
+          Hours a price can follow. A price tied to hours is only on sale in them, and the cashier sees when it opens next.
+        </SignalTip>
+      </h2>
       {active.length === 0 ? (
         <EmptyNote>No hours yet. Every price here applies all day.</EmptyNote>
       ) : (

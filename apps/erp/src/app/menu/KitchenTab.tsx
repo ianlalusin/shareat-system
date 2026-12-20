@@ -8,7 +8,7 @@
  */
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { EditableRecord } from '@/components/forms';
-import { Badge, cell, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, MenuRow, RowActions, RowHead, SwitchField, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
+import { Badge, cell, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, MenuRow, RowActions, RowHead, SignalTip, SwitchField, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import type { TypedView } from '@/lib/keep-typing';
 import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';
 import type { CopyStoreChoice } from '../copy-from-store/lib';
@@ -55,7 +55,7 @@ function EditStation({ storeId, s, typed }: { storeId: string; s: StationRow; ty
           <Input name="sortOrder" inputMode="numeric" defaultValue={String(s.sortOrder)} className="mt-1 w-full tabular-nums" />
         </Field>
       </FormGrid>
-      <p className="mt-2 text-xs text-neutral-500">Retire is refused while any item still cooks at this station. Move those items first.</p>
+      <SignalTip kind="help" label="Retiring a station">Retire is refused while any item still cooks at this station. Move those items first.</SignalTip>
     </EditableRecord>
   );
 }
@@ -195,8 +195,10 @@ export function KitchenTab({
         <Stations data={data} typedStations={typedStations} />
         <section aria-label="Routing" className="space-y-0">
           <div className="border-b border-surface-border pb-1 pt-4">
-            <h2 className="text-xs font-semibold uppercase text-muted">Routing · which station cooks each item</h2>
-            <p className="pt-1 text-xs text-muted">{`All sizes of a dish go to the same station. An item with no station stays off the POS.${allMissing > 0 ? ` ${allMissing} ${allMissing === 1 ? 'item needs' : 'items need'} a station.` : ''}`}</p>
+            <h2 className="flex items-center text-xs font-semibold uppercase text-muted">
+              Routing · which station cooks each item
+              <SignalTip kind="help" label="Routing">{`All sizes of a dish go to the same station. An item with no station stays off the POS.${allMissing > 0 ? ` ${allMissing} ${allMissing === 1 ? 'item needs' : 'items need'} a station.` : ''}`}</SignalTip>
+            </h2>
           </div>
           <div role="row" className={`hidden border-b border-surface-border pb-1 pt-1 text-xs font-semibold text-muted ${ROUTE_GRID}`}>
             <span />

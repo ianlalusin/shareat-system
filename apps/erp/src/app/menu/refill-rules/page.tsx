@@ -8,7 +8,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { EditableRecord } from '@/components/forms';
-import { Banner, Field, FlashBanner, FormGrid, Input, Select } from '@/components/ui';
+import { Banner, Field, FlashBanner, FormGrid, Input, Select, SignalTip } from '@/components/ui';
 import { staffStoresFor } from '../../staff/lib';
 import { withOrgPrincipal } from '../lib';
 import { copyRefillRulesAction, saveRefillRulesAction } from './actions';
@@ -81,9 +81,9 @@ export default async function RefillRulesPage({ searchParams }: { searchParams: 
           </Field>
         </FormGrid>
       </EditableRecord>
-      <p className="text-xs text-muted">
+      <SignalTip kind="help" label="Refill timings">
         Seconds count from when the last refill was served (0 = no waiting). A refill this many minutes in the kitchen, or a first serving this many minutes pending, lets the table ask again.
-      </p>
+      </SignalTip>
 
       {others.length > 0 && (
         <form action={copyRefillRulesAction} className="flex flex-wrap items-end gap-2 text-sm">

@@ -17,7 +17,7 @@ import {
   MENU_VARIANT_RULES,
   nativeAttrs,
 } from '@shareat/domain/field-rules';
-import { Badge, Banner, Checkbox, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Textarea, Th, EmptyNote } from '@/components/ui';
+import { Badge, Banner, Checkbox, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SignalTip, SwitchField, Table, Td, Textarea, Th, EmptyNote } from '@/components/ui';
 import {
   addOptionValueAction,
   addVariantAction,
@@ -536,10 +536,10 @@ function FlavourCard({
               </Field>
             </FormGrid>
           )}
-          {!isRefill && <p className="text-sm text-muted">The numbers offered here follow the flavours ticked when the page loaded. Tick more flavours, Save, then raise how many guests can pick.</p>}
-          <p className="text-sm text-muted">
-            {isRefill ? 'A refill always carries exactly one flavour. Untick every flavour to give this refill none.' : 'Untick every flavour to give this package none.'}
-          </p>
+          <SignalTip kind="help" label="Flavours">
+            {!isRefill && <span className="block">The numbers offered here follow the flavours ticked when the page loaded. Tick more flavours, Save, then raise how many guests can pick.</span>}
+            <span className="block">{isRefill ? 'A refill always carries exactly one flavour. Untick every flavour to give this refill none.' : 'Untick every flavour to give this package none.'}</span>
+          </SignalTip>
           <SubmitButton variant="secondary" icon={null}>
             Save
           </SubmitButton>

@@ -7,7 +7,7 @@
  */
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { Button, Checkbox, Dialog, Field, FormGrid, Input, Select, Switch } from '@/components/ui';
+import { Button, Checkbox, Dialog, Field, FormGrid, Input, Select, SignalTip, Switch } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { savePackageSetupAction } from './package-actions';
 import { clampLimits, customersWillSee, hiddenLine, NO_FLAVOURS_HINT, PAIR_WORDS, willSeeLines, type HiddenRefill, type SetupProblem } from './setup-helpers';
@@ -271,7 +271,7 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
             </ul>
             {flavourChoices.length === 0 && <p className="text-sm text-muted">There are no flavours yet. Add them on the Flavours tab.</p>}
             {flavours.length === 0 ? (
-              <p className="mt-1 text-xs text-muted">{NO_FLAVOURS_HINT}</p>
+              <SignalTip kind="help" label="No flavours ticked">{NO_FLAVOURS_HINT}</SignalTip>
             ) : (
               <div className="mt-2 space-y-1 border-t border-surface-border pt-2">
                 <p className="text-sm font-semibold">{`Guests must pick ${shown.min} to ${shown.max}`}</p>

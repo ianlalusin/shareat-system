@@ -6,7 +6,7 @@
  */
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
+import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { AddToMenuButton, AUTO_CLEAR_NOTE, BatchBar, BatchProvider, CategoryPick, OnlinePriceCell, RowCheck, SelectCategory, SoldOutSwitch } from './ItemControls';
 import { KitchenPick, PriceCell, RowSwitch } from './PackageControls';
 import { stockWords } from './items-helpers';
@@ -204,7 +204,7 @@ export function ItemsTab({ data, rows: allRows, moveTo = [] }: { data: OnePageDa
           </section>
         ))}
         {allRows.length === 0 && <EmptyNote className="py-4">No items match.</EmptyNote>}
-        <p className="pt-2 text-xs text-muted">
+        <SignalTip kind="help" label="Items">
           {`Only items that use a stock item marked "Sold à la carte" at ${data.storeName}, and dishes made here, are listed.`}
           {data.itemsLeftOut > 0 && ` ${data.itemsLeftOut} ${data.itemsLeftOut === 1 ? 'item is' : 'items are'} left out (wholesale only or no stock link): `}
           {data.itemsLeftOut > 0 && (
@@ -212,7 +212,7 @@ export function ItemsTab({ data, rows: allRows, moveTo = [] }: { data: OnePageDa
               see the full list
             </Link>
           )}
-        </p>
+        </SignalTip>
         <BatchBar storeId={data.storeId} stations={data.stations} kitchenLockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} rows={rows.map((r) => ({ id: r.variantId, itemId: r.itemId, name: r.name, storeAmount: r.storePrice, needsSuperAdmin: data.canPrice && !r.mayFlip }))} lockedBecause={priceBlock} moveTo={moveTo} moveLockedBecause={MANAGE_LOCK(data)} />
       </div>
     </BatchProvider>

@@ -5,7 +5,7 @@
  */
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
+import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { AddFlavour, FlavourDeltaCell, FlavourMore, FlavourSwitch, RenameFlavour, StartFlavourList } from './FlavourControls';
 import { deltaWords, flavourUsedWords } from './items-helpers';
 import type { FlavourRow } from './items-data';
@@ -101,13 +101,13 @@ export function FlavoursTab({ data, rows, hasAny }: { data: OnePageData; rows: F
         </ul>
         {rows.length === 0 && <EmptyNote className="py-4">{hasAny ? 'No flavours match.' : 'No flavours yet. Add the first one above.'}</EmptyNote>}
       </div>
-      <p className="text-xs text-muted">
+      <SignalTip kind="help" label="Flavours">
         Which flavours a package or a refill allows is ticked in its own Edit window. The list is the same at every store; only "On" and the price change are per store.{' '}
         <Link href="/menu/flavours" className={NAV_LINK}>
           Retire a flavour, or merge old flavour groups
         </Link>
         .
-      </p>
+      </SignalTip>
     </div>
   );
 }

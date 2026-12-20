@@ -4,7 +4,7 @@
  * (`manage_store_settings` at the store); the controls are hidden for anyone else, with a sentence. On a phone a row is two lines: Edit, then ⋯ (Retire).
  */
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, cell, DialogActions, FormModal, MenuRow, RowActions, RowHead, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
+import { Badge, cell, DialogActions, FormModal, MenuRow, RowActions, RowHead, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';
 import type { CopyStoreChoice } from '../copy-from-store/lib';
 import { createDaypartAction, updateDaypartAction } from '../admin/stores/actions';
@@ -50,7 +50,7 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-        <p className="text-xs text-muted">{`The hours a price can follow at ${data.storeName}, like Lunch from 8:00 AM to 5:00 PM. A price tied to hours is only on sale in them.`}</p>
+        <SignalTip kind="help" label="Menu hours">{`The hours a price can follow at ${data.storeName}, like Lunch from 8:00 AM to 5:00 PM. A price tied to hours is only on sale in them.`}</SignalTip>
         <div className="flex flex-wrap items-center gap-2">
           {can && copyStores && <CopyFromStoreDialog kind="hours" currentStoreId={data.storeId} stores={copyStores} />}
           {can && (

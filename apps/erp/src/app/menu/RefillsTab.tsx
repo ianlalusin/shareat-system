@@ -5,7 +5,7 @@
  */
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
+import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { KitchenPick, RowSwitch } from './PackageControls';
 import { EditRefillWindow, KindPick } from './RefillControls';
 import { problemCount } from './setup-helpers';
@@ -109,12 +109,12 @@ export function RefillsTab({ data, rows, openEdit }: { data: OnePageData; rows: 
       <Group title="OTHER REFILLS · keep a quantity" rows={rows.filter((r) => r.isSide)} data={data} openEdit={openEdit} />
       {rows.length === 0 && <EmptyNote className="py-4">No refills match.</EmptyNote>}
       {rows.length > 0 && (
-        <p className="pt-2 text-xs text-muted">
+        <SignalTip kind="help" label="Refills">
           {`${rows.filter((r) => problemCount(r.problems) > 0 && r.on).length} need setup. Which refills a package allows is set in the package's Edit window. `}
           <Link href={`/menu/refill-rules?store=${data.storeId}`} className={NAV_LINK}>
             Refill rules
           </Link>
-        </p>
+        </SignalTip>
       )}
     </div>
   );

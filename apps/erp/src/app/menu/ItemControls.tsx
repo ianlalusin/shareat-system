@@ -6,7 +6,7 @@
  * Each calls one server action and shows its answer in words; none leaves the page.
  */
 import { createContext, useContext, useMemo, useState, useTransition, type ReactNode } from 'react';
-import { Button, Checkbox, Dialog, Segmented, Select, Switch } from '@/components/ui';
+import { Button, Checkbox, Dialog, Segmented, Select, SignalTip, Switch } from '@/components/ui';
 import { previewOnlinePrice, type OnlineRule } from '@shareat/domain/menu/online-price-rule';
 import { addToMenuAction, moveCategoryAction, onlinePriceAction, soldOutTodayAction } from './item-actions';
 import { quickKitchenAction, type RowResult } from './package-actions';
@@ -161,7 +161,7 @@ function OnlineWindow({ storeId, name, variantIds, view, storePrice, lockedBecau
             {after === null ? 'That would take the price below zero.' : `Customers pay ${peso(after)} online.`}
           </p>
         )}
-        {kind === 'own' && <p className="text-xs text-muted">It keeps its own online price and does not follow the store price. Choose another option to replace it.</p>}
+        {kind === 'own' && <SignalTip kind="help" label="Own online price">It keeps its own online price and does not follow the store price. Choose another option to replace it.</SignalTip>}
         {kind === 'not_online' && <p className="text-xs text-muted">Not shown on the website or the app.</p>}
         {lockedBecause && <p className="text-xs text-muted">{lockedBecause}</p>}
       </div>
