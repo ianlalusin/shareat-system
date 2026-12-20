@@ -22,7 +22,7 @@ vi.mock('../src/app/menu/item-actions', () => ({
   addToMenuAction: async () => ({ ok: true, message: 'ok' }),
 }));
 
-import { placePop } from '../src/components/ui/clamp-pop';
+import { centredLeft, placePop } from '../src/components/ui/clamp-pop';
 import { SignalTip } from '../src/components/ui/SignalTip';
 import { SignalCount } from '../src/components/ui/SignalCount';
 import { Banner } from '../src/components/ui/Banner';
@@ -219,6 +219,36 @@ describe('4. a disabled icon-only button keeps its reason', () => {
     expect(out).toContain('aria-disabled="true"');
     expect(out).toContain('data-tip="Add flavour: To add flavour, fill in New flavour."');
     expect(out).not.toMatch(/\sdisabled=""/);
+  });
+});
+
+describe('4a. TooltipLayer bubble stays inside the screen at 375px', () => {
+  const vw = 375;
+  it('trigger at the left edge: bubble left >= 8 [kills: bubble off the left edge]', () => {
+    expect(centredLeft(16 + 22, 238, vw)).toBe(8);
+  });
+  it('trigger at the right edge: bubble right <= 367 [kills: bubble off the right edge]', () => {
+    const left = centredLeft(335 + 22, 238, vw);
+    expect(left + 238).toBeLessThanOrEqual(vw - 8);
+  });
+  it('a centred trigger is unchanged: bubble centred on it', () => {
+    expect(centredLeft(187, 100, vw)).toBe(137);
+  });
+  it('rendered: the bubble style.left is clamped', async () => {
+    vi.stubGlobal('innerWidth', vw);
+    const gbr = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.classList.contains('erp-tip')) return rect(0, 0, 238, 24) as DOMRect;
+      if (this.id === 'add') return rect(16, 100, 44, 44) as DOMRect;
+      return gbr.call(this);
+    });
+    const host = await mount(h('div', null, h(TooltipLayer), h('button', { id: 'add', 'data-tip': 'Add flavour' }, 'add')));
+    const add = host.querySelector('#add') as HTMLButtonElement;
+    await act(async () => void add.dispatchEvent(new Event('pointerover', { bubbles: true })));
+    const tip = document.querySelector('.erp-tip') as HTMLElement;
+    expect(parseFloat(tip.style.left)).toBeGreaterThanOrEqual(8);
+    expect(parseFloat(tip.style.left) + 238).toBeLessThanOrEqual(vw - 8);
+    vi.unstubAllGlobals();
   });
 });
 

@@ -7,8 +7,9 @@
  * T-767 S1: a tablet has no hover, so a 500 ms touch long-press on a data-tip element shows the same tip (mouse and pen are unchanged);
  * the click that follows that press is swallowed once, and a tap elsewhere hides the tip.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { centredLeft } from './clamp-pop';
 
 interface Tip {
   readonly text: string;
@@ -25,6 +26,13 @@ function tipFor(el: Element | null): HTMLElement | null {
 
 export function TooltipLayer() {
   const [tip, setTip] = useState<Tip | null>(null);
+  const bubble = useRef<HTMLDivElement>(null);
+
+  // Centre on the trigger, then keep the bubble inside the screen (8px margin, both edges). Runs again on every show(), so a scroll re-clamps.
+  useLayoutEffect(() => {
+    const el = bubble.current;
+    if (tip && el) el.style.left = `${centredLeft(tip.x, el.getBoundingClientRect().width, window.innerWidth)}px`;
+  }, [tip]);
 
   useEffect(() => {
     let current: HTMLElement | null = null;
@@ -119,9 +127,10 @@ export function TooltipLayer() {
   // aria-hidden: the button already carries the same words as its accessible name.
   return createPortal(
     <div
+      ref={bubble}
       aria-hidden="true"
-      className="erp-tip pointer-events-none fixed z-[2147483647] whitespace-nowrap rounded-full bg-ink px-2 py-1 text-xs font-medium text-canvas shadow-lg"
-      style={{ left: tip.x, top: tip.y, transform: `translate(-50%, ${tip.below ? '0' : '-100%'})` }}
+      className="erp-tip pointer-events-none fixed z-[2147483647] w-max max-w-[calc(100vw-16px)] rounded-full bg-ink px-2 py-1 text-xs font-medium text-canvas shadow-lg"
+      style={{ left: 0, top: tip.y, transform: `translateY(${tip.below ? '0' : '-100%'})` }}
     >
       {tip.text}
     </div>,

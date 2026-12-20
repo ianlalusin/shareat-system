@@ -25,6 +25,11 @@ export function placePop(trigger: Box, pop: { readonly width: number; readonly h
   return { left, top, above };
 }
 
+/** Left edge for a pop centred on viewport x `centre`, pushed back inside the viewport (reuses placePop's clamp: its left is trigger.left - margin). */
+export function centredLeft(centre: number, width: number, viewportWidth: number, margin = POP_MARGIN): number {
+  return placePop({ left: centre - width / 2 + margin, top: 0, right: 0, bottom: 0 }, { width, height: 0 }, { width: viewportWidth, height: Number.MAX_SAFE_INTEGER }, margin).left;
+}
+
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /** While `open`, keep the `position: fixed` pop inside the viewport next to the trigger. */
