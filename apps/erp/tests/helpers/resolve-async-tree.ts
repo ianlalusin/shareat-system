@@ -14,6 +14,14 @@ export async function resolveAsyncTree(node: ReactNode): Promise<ReactNode> {
     const out = await (el.type as (p: unknown) => Promise<ReactNode>)(el.props);
     return resolveAsyncTree(out);
   }
+  if (typeof el.type === 'function' && !(el.type as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent) {
+    // A sync function component may return a tree holding an async part or a Suspense (StoreCard, TendersSection). Expand it;
+    // a client component that uses hooks throws outside a render, and is then left as it is with its children resolved.
+    let out: ReactNode;
+    let ok = true;
+    try { out = (el.type as (p: unknown) => ReactNode)(el.props); } catch { ok = false; out = null; }
+    if (ok) return resolveAsyncTree(out);
+  }
   if (el.type === Suspense) return resolveAsyncTree(el.props.children ?? null);
   if (el.props.children === undefined) return node;
   const kids = await resolveAsyncTree(el.props.children);

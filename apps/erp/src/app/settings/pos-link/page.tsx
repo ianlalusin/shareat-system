@@ -124,10 +124,10 @@ type PosStoreOutcome = Awaited<ReturnType<typeof posStoreOptionsOutcome>>;
 /** T-704 S4: what a part shows while an old-system read is still out. */
 function PartSkeleton({ label }: { label: string }) {
   return (
-    <div role="status" aria-label={label} className="min-w-0">
+    <div role="status" aria-label={label}>
       <span className="sr-only">{label}…</span>
       <div aria-hidden="true" className="space-y-2 motion-safe:animate-pulse">
-        <div className="h-3 w-1/3 bg-surface-border" />
+        <div className="h-3 w-full bg-surface-border" />
         <div className="h-5 w-full bg-surface-border" />
       </div>
     </div>
