@@ -1,7 +1,7 @@
 // busiest-first: exempt (field grid, not a split of cards). (T-683)
 import { accountLabel } from '@/lib/account-label';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
-import { authorize, heldCapabilities, can } from '@shareat/auth';
+import { authorize, heldCapabilities, storesWhereAllowed } from '@shareat/auth';
 import { auditLogRepo } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
 import { add, compare, money, ZERO } from '@shareat/core/money';
@@ -90,11 +90,8 @@ export default async function ChannelSettlementsPage({
   const canSetChannelPayoutByStore = await withOrgPrincipal(actor.orgId, async (tx) => {
     const held = await heldCapabilities(tx, actor);
     if (!held.has('set_channel_payout')) return new Set<string>();
-    const ok = new Set<string>();
-    for (const storeId of distinctStoreIds) {
-      if (await can(tx, actor, 'set_channel_payout', { storeId })) ok.add(storeId);
-    }
-    return ok;
+    // T-704 S1: one read of the person's permissions for every store (was `can` per store).
+    return storesWhereAllowed(tx, actor, 'set_channel_payout', distinctStoreIds);
   });
   const canSetChannelPayoutAt = (storeId: string) => canSetChannelPayoutByStore.has(storeId);
 
