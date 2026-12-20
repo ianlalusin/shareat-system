@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 const { principal, d } = vi.hoisted(() => ({
   principal: vi.fn(),
-  d: { changeMemberPassword: vi.fn(), signUpMember: vi.fn(), signInMember: vi.fn(), loadMemberCard: vi.fn(), createRedemptionCode: vi.fn(), cancelRedemptionCode: vi.fn(), linkCardByDiner: vi.fn(), checkDinerParticipant: vi.fn() },
+  d: { signOutMember: vi.fn(), changeMemberPassword: vi.fn(), signUpMember: vi.fn(), signInMember: vi.fn(), loadMemberCard: vi.fn(), createRedemptionCode: vi.fn(), cancelRedemptionCode: vi.fn(), linkCardByDiner: vi.fn(), checkDinerParticipant: vi.fn() },
 }));
 vi.mock('@shareat/db', async () => ({
   ...(await vi.importActual<object>('@shareat/db')),
@@ -125,7 +125,33 @@ describe('T-734 S3 member routes', () => {
   });
 
   it('sign-out clears the cookie [kills: a cookie that outlives sign-out]', async () => {
-    const res = await handleMemberSignOut();
+    const res = await handleMemberSignOut(req('sign-out', undefined));
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie().join(';')).toMatch(/diner_member=;.*Max-Age=0/);
+    expect(d.signOutMember).not.toHaveBeenCalled(); // no cookie: nothing to end
+  });
+
+  it('T-760 S-15: sign-out with a signed member cookie ends the session of the member named in the cookie, the member coming ONLY from the cookie [kills: sign-out that only clears the cookie]', async () => {
+    d.signOutMember.mockResolvedValue(true);
+    const res = await handleMemberSignOut(req('sign-out', { memberId: '99999999-9999-4999-8999-999999999999' }, { cookie: memberCookie() }));
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie().join(';')).toMatch(/diner_member=;.*Max-Age=0/);
+    expect(d.signOutMember).toHaveBeenCalledTimes(1);
+    expect(d.signOutMember.mock.calls[0]![1]).toEqual({ orgId: ORG, memberId: MEMBER, epoch: EPOCH });
+  });
+
+  it('T-760 S-15: a forged cookie ends nothing and still gets the cleared cookie and 200 [kills: a bump from an unsigned cookie]', async () => {
+    const forged = memberCookie().replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'));
+    const res = await handleMemberSignOut(req('sign-out', undefined, { cookie: forged }));
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie().join(';')).toMatch(/diner_member=;.*Max-Age=0/);
+    expect(d.signOutMember).not.toHaveBeenCalled();
+  });
+
+  it('T-760 S-15: a failure while ending the session still answers 200 with the cleared cookie', async () => {
+    d.signOutMember.mockRejectedValue(new Error('db down'));
+    const res = await handleMemberSignOut(req('sign-out', undefined, { cookie: memberCookie() }));
+    expect(res.status).toBe(200);
     expect(res.headers.getSetCookie().join(';')).toMatch(/diner_member=;.*Max-Age=0/);
   });
 

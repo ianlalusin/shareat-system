@@ -11,6 +11,7 @@
  */
 import { authorize, unpairPosTablet } from '@shareat/auth';
 import { posTabletPairingsRepo, refuse } from '@shareat/db';
+import { createFirestoreTerminalDriver } from '@shareat/sync-firestore';
 import { requireActor } from '../../../lib/session';
 import { errorMessage } from '../../../lib/constraint-messages';
 import { redirectWithFlash } from '../../../lib/flash';
@@ -41,7 +42,7 @@ export async function unpairPosTabletAction(fd: FormData): Promise<void> {
     // Authorize at the RECORD's store before the confirm is looked at: someone who may not un-pair learns nothing about the label.
     await withOrgPrincipal(actor.orgId, (tx) => authorize(tx, actor, 'pair_pos_tablet', { storeId: row.storeId }));
     if (!retypeMatches(str(fd, 'confirmName'), row.label)) throw retypeRefusalError(row.label);
-    await withOrgPrincipal(actor.orgId, (tx) => unpairPosTablet(tx, actor, { pairingId, confirmLabel: str(fd, 'confirmName') }));
+    await withOrgPrincipal(actor.orgId, (tx) => unpairPosTablet(tx, actor, { pairingId, confirmLabel: str(fd, 'confirmName'), terminalDriver: createFirestoreTerminalDriver() }));
   } catch (err) {
     return await redirectWithFlash('/settings/tablets', {}, { error: errorMessage(err) });
   }

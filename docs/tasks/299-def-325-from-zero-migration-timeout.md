@@ -203,7 +203,7 @@ finding, possibly collide) with everything else live on that server.
 **Q4 — existing override idiom.** None exists anywhere in this repo today: no `it(name, fn,
 timeoutMs)` usage, no `vi.setConfig`, no per-file `testTimeout`/`hookTimeout` outside three
 whole-project config blocks (root `integration` project, `firebase/vitest.config.ts`,
-`spike/firestore-two-lane/vitest.config.ts`) — checked by grep, not assumed. Vitest's own documented
+`spike/firestore-two-lane/vitest.config.ts (removed in T-763; last present at commit 9e7c17cc6)`) — checked by grep, not assumed. Vitest's own documented
 mechanism for exactly this need — a third `timeoutMs` argument to `it()` — is the boring, standard
 choice given no repo convention exists yet to follow, and it matches DEF-325's own register
 disposition wording: "a per-site override with a citation comment naming the measurement."

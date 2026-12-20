@@ -260,6 +260,11 @@ export async function updateOwnLogin(tx: Tx, o: { orgId: string; memberId: strin
   return String(r.epoch);
 }
 
+/** T-760 S-15: ends every session cookie the member holds by starting a new password epoch (`set_at` moves; the password and the flags do not). */
+export async function endSessions(tx: Tx, orgId: string, memberId: string): Promise<void> {
+  await tx.execute(sql`update loyalty_member_logins set set_at = now() where org_id = ${orgId} and member_id = ${memberId}`);
+}
+
 export async function deleteLogin(tx: Tx, orgId: string, memberId: string): Promise<void> {
   await tx.execute(sql`delete from loyalty_member_logins where org_id = ${orgId} and member_id = ${memberId}`);
 }

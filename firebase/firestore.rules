@@ -80,6 +80,12 @@ service cloud.firestore {
                              && (!('hasPhoto' in request.resource.data) || request.resource.data.hasPhoto is bool))
                           : !request.resource.data.keys().hasAny(['faceCipher', 'hasPhoto', 'expireAt']))
                     && request.resource.data.clientPunchId is string
+                    // T-760 S-19: the four short text fields are strings of at most 200 characters (real values: kind 'card'/'fingerprint'/'face', method 'qr'/'nfc'/'fingerprint'/'face',
+                    // intent 'in'/'out', a scanned card id or a 32-character match token). A doc cannot be padded with megabytes in them.
+                    && request.resource.data.credentialRef is string && request.resource.data.credentialRef.size() <= 200
+                    && request.resource.data.credentialKind is string && request.resource.data.credentialKind.size() <= 200
+                    && request.resource.data.method is string && request.resource.data.method.size() <= 200
+                    && request.resource.data.assertedIntent is string && request.resource.data.assertedIntent.size() <= 200
                     // The idempotency key IS the document id, so the SDK's own retry writes to the
                     // same path instead of creating a second event. Defence in depth, ahead of the
                     // ingestor's UNIQUE constraint.

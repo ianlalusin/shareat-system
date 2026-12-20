@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
  * CONTRACT (apps/customer/src/server/lobby/rate-limit.ts):
  *   createFixedWindowLimiter({ limit, windowMs, maxKeys, now }) -> { hit(key: string): boolean /* true = allowed *\/; size(): number }
  *   LOBBY_READ_LIMIT (60), LOBBY_READ_WINDOW_MS (60_000)
- *   lobbyReadAllowed(req: Request): boolean   // keyed by a keyed hash of x-real-ip; no x-real-ip = not limited (Caddy always sets it; the store route must work without one)
+ *   lobbyReadAllowed(req: Request): boolean   // keyed by a keyed hash of x-real-ip; no x-real-ip = ONE shared bucket, never unlimited (T-760 d)
  *   resetLobbyReadLimiterForTests(): void
  *
  * RED TODAY, for one reason: rate-limit.ts does not exist.
@@ -88,9 +88,14 @@ describe('lobbyReadAllowed', () => {
     expect(lobbyReadAllowed(forged(61))).toBe(false);
   });
 
-  it('L8 a request with no x-real-ip is not limited (the store route works without a proxy) [kills: one shared bucket for every no-ip request]', () => {
+  it('L8 no x-real-ip: one shared bucket, never unlimited [kills: no limit when the address is missing]', () => {
     resetLobbyReadLimiterForTests();
-    for (let i = 0; i < 100; i++) expect(lobbyReadAllowed(req())).toBe(true);
+    for (let i = 1; i <= 60; i++) expect(lobbyReadAllowed(req()), `hit ${i}`).toBe(true);
+    expect(lobbyReadAllowed(req())).toBe(false);
+    // the shared bucket is its own: a request that does carry an address still has its own allowance
+    expect(lobbyReadAllowed(req('203.0.113.77'))).toBe(true);
+    // an over-long header value is no address either
+    expect(lobbyReadAllowed(req('1'.repeat(65)))).toBe(false);
   });
 
   it('L9 resetLobbyReadLimiterForTests starts a fresh count [kills: a reset that does nothing]', () => {

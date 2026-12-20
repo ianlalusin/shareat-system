@@ -225,9 +225,12 @@ describe('T-659 S4 - the inbox accepts a SEALED face punch and never a clear sec
     }
   });
   it('a face punch needs its ciphertext and an expiry no more than 30 days away', async () => {
-    await assertFails(setDoc(doc(terminal(), 'inbox/face-4'), faceEvent('face-4', { faceCipher: undefined })));
+    // built WITHOUT the key (the SDK refuses an undefined field before any rule runs), so the rule is what refuses it
+    const { faceCipher: _omitted, ...withoutCipher } = faceEvent('face-4');
+    await assertFails(setDoc(doc(terminal(), 'inbox/face-4'), withoutCipher));
     await assertFails(setDoc(doc(terminal(), 'inbox/face-5'), faceEvent('face-5', { expireAt: days(60) })));
-    await assertFails(setDoc(doc(terminal(), 'inbox/face-5b'), faceEvent('face-5b', { expireAt: undefined })));
+    const { expireAt: _noExpiry, ...withoutExpiry } = faceEvent('face-5b');
+    await assertFails(setDoc(doc(terminal(), 'inbox/face-5b'), withoutExpiry));
   });
   it('a card punch smuggling face fields is refused', async () => {
     await assertFails(setDoc(doc(terminal(), 'inbox/face-2'), event('face-2', { faceCipher: 'x' })));
@@ -235,5 +238,19 @@ describe('T-659 S4 - the inbox accepts a SEALED face punch and never a clear sec
   });
   it('a terminal cannot stamp its own verdict on a punch', async () => {
     await assertFails(setDoc(doc(terminal(), 'inbox/face-6'), faceEvent('face-6', { faceVerdict: 'matched' })));
+  });
+});
+
+describe('T-760 S-19 - the inbox text fields are short strings', () => {
+  it('today’s real values are accepted (card, fingerprint with a 32-character match token, face)', async () => {
+    await assertSucceeds(setDoc(doc(terminal(), 'inbox/t760-ok-1'), event('t760-ok-1')));
+    await assertSucceeds(setDoc(doc(terminal(), 'inbox/t760-ok-2'), event('t760-ok-2', { credentialKind: 'fingerprint', credentialRef: 'a'.repeat(32), method: 'fingerprint', assertedIntent: 'out' })));
+    await assertSucceeds(setDoc(doc(terminal(), 'inbox/t760-ok-3'), event('t760-ok-3', { credentialRef: 'x'.repeat(200) })));
+  });
+  it('a 201-character value in any of the four fields is refused, and so is a non-string', async () => {
+    for (const f of ['credentialRef', 'credentialKind', 'method', 'assertedIntent']) {
+      await assertFails(setDoc(doc(terminal(), `inbox/t760-long-${f}`), event(`t760-long-${f}`, { [f]: 'x'.repeat(201) })));
+      await assertFails(setDoc(doc(terminal(), `inbox/t760-num-${f}`), event(`t760-num-${f}`, { [f]: 7 })));
+    }
   });
 });
