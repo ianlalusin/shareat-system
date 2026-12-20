@@ -53,3 +53,14 @@ Deleting the paste path or `/tablet-setup`; a typed short code; kiosk-mode chang
 2. Unauthenticated claim endpoint: which existing limiter (per IP) is the right one, and what number?
 3. A pairing that went 30-day dead still has a working Firebase device sign-in for its clock terminal until someone removes it. Acceptable, or must the dead pairing revoke the terminal?
 4. `resolvePosTablet`'s caller list grows by one route. Any objection to that route minting a token from a cookie (sameSite lax, httpOnly, POST only)?
+
+## Review conditions (AUDIT, 20 Dec 2026: GO with these; they are binding and win over the text above)
+- **Q1 match code.** Showing it on both screens is not enough. (a) Approve requires the manager to TYPE the 4 digits read off the tablet in their hand; the server compares; 3 wrong = the request is cancelled. The ERP panel never displays the code. (b) A second claim of an already-claimed code marks the request **contested**: Approve is disabled and the panel says "Another device tried this code. Make a new one."; the losing tablet says "This code was already used. Ask the manager for a new one." Tests for both.
+- **Q2 limiter.** The existing per-IP public limiter, 10 claims a minute per IP, with the T-760 A rule (no x-real-ip header = one shared bucket, never unlimited). Shape refusal comes before any database read. The 3-second poll is cookie-authenticated, does not count against the claim bucket, and returns only waiting / approved / declined.
+- **Q3 a 30-day-dead pairing must revoke its clock terminal.** The housekeeping job revokes the live terminal of a dead pairing (reason "Tablet unused 30 days", audited). Test. (S2.)
+- **Q4 the cookie-to-token route.** POST only, same-origin check, `Cache-Control: no-store`; uid and claims come from the pairing's linked live terminal row, never from the request; refuse when the pairing is dead or removed or the terminal is revoked; per-pairing limit of 10 an hour; the token is never logged. The auth door's caller list says why this caller mints. (S2.)
+- **C1** `pos_enabled` is enforced centrally: `resolvePosTablet` returns it and EVERY POS caller refuses when it is off, not only cashier sign-in. Only the poll and the clock-token route ignore it. Test one POS route that is not sign-in.
+- **C2** Approve: the request row FOR UPDATE; it must be claimed, undecided, not contested, same store. A double Approve makes one pairing (test). `cookie_digest` comes only from `request.device_digest` and stays unique.
+- **C3** Clock switch on: `provisionTerminal` returns a custom token today; the switch action drops it and never sends it to the page (source guard). (S2.)
+- **C4** The QR secret lives only in the server action's result and in page memory; hidden at 5 minutes; never shown again after a reload (a reload = make a new one).
+- **NIT** `device_note` is tablet-supplied text: rendered as text only, 80 characters, no links.
