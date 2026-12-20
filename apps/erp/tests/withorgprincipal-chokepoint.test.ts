@@ -178,6 +178,9 @@ const ALLOWLISTED_UNWRAPPED_NULL_TX_SITES: ReadonlySet<string> = new Set([
   'app/sign-in/tablet-link-actions.ts:resolvePosTabletState',
   // T-525 - the three POS v2 doors (/api/pos/*) resolve the paired tablet from its cookie through the same pre-sign-in lookup: it DISCOVERS the org and store, so there is no `actor.orgId` yet.
   'lib/pos-api.ts:resolvePosTablet',
+  // T-766 S2 - a tablet's clock-token exchange is known ONLY by its httpOnly tablet cookie, so there is no `actor.orgId` yet: the route resolves the pairing on the auth door (and mints a token, which is why it is named here), ignoring the POS switch; the /clock layout reads the same cookie to say whether POS is on.
+  'app/api/clock/device-token/route.ts:resolvePosTablet',
+  'app/clock/layout.tsx:resolvePosTablet',
   'app/tablet-setup/actions.ts:signOut', // T-667 S3: was app/settings/pos-tablet/actions.ts (the set-up action moved)
   'app/tablet-setup/page.tsx:resolvePosTabletState', // T-667 S3: a tablet that is already set up is told so before any session exists (same lookup as the sign-in page)
   'app/sign-in/lib.ts:signInWithFirebase',

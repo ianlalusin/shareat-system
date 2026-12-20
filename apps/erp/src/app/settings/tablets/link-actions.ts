@@ -9,7 +9,8 @@
  */
 import { revalidatePath } from 'next/cache';
 import { refuse } from '@shareat/db';
-import { approveTabletLink, createTabletLinkRequest, declineTabletLink, tabletLinkView, type TabletLinkView } from '@shareat/domain';
+import { approveTabletLink, createTabletLinkRequest, declineTabletLink, switchClockOn, tabletLinkView, type TabletLinkView } from '@shareat/domain';
+import { createFirestoreTerminalDriver } from '@shareat/sync-firestore';
 import { requireActor } from '../../../lib/session';
 import { errorMessage } from '../../../lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
@@ -52,12 +53,15 @@ export async function tabletLinkStatusAction(requestId: string): Promise<StatusR
   }
 }
 
-export async function approveTabletLinkAction(input: { requestId: string; storeId: string; typedCode: string; label: string; posEnabled: boolean }): Promise<ApproveActionResult> {
+export async function approveTabletLinkAction(input: { requestId: string; storeId: string; typedCode: string; label: string; posEnabled: boolean; clockEnabled?: boolean }): Promise<ApproveActionResult> {
   const actor = await requireActor(PAGE);
   try {
-    const r = await withOrgPrincipal(actor.orgId, (tx) =>
-      approveTabletLink(tx, actor, { requestId: asId(input.requestId, 'request'), storeId: asId(input.storeId, 'store'), typedCode: input.typedCode, label: String(input.label ?? ''), posEnabled: input.posEnabled === true }),
-    );
+    // T-766 S2: the approval and (when asked) the Clock switch are ONE transaction: a Clock switch-on the person may not make (no `provision_clock_terminal` at this store) refuses it, and nothing is linked.
+    const r = await withOrgPrincipal(actor.orgId, async (tx) => {
+      const approved = await approveTabletLink(tx, actor, { requestId: asId(input.requestId, 'request'), storeId: asId(input.storeId, 'store'), typedCode: input.typedCode, label: String(input.label ?? ''), posEnabled: input.posEnabled === true });
+      if (approved.ok && input.clockEnabled === true) await switchClockOn(tx, actor, createFirestoreTerminalDriver(), { pairingId: approved.pairingId });
+      return approved;
+    });
     if (r.ok) {
       revalidatePath(PAGE); // the table behind the panel shows the new tablet without a client router call
       return { kind: 'approved', label: r.label, tabletNo: r.tabletNo };

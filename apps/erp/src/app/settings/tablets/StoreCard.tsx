@@ -8,8 +8,8 @@ import { Badge, ConfirmDestructive, DialogActions, Field, FormModal, Input, Sele
 import { TillsSection } from '../../admin/pos-tablets/TillsSection';
 import { PendingSalesFence } from '../pos-tablet/PendingSalesFence';
 import { unpairPosTabletAction } from '../pos-tablet/actions';
-import { editTabletAction, setCashierLimitAction, setTabletPosAction } from './actions';
-import { AddTablet } from './AddTablet';
+import { editTabletAction, setCashierLimitAction, setTabletClockAction, setTabletPosAction } from './actions';
+import { AddTablet, CLOCK_NEEDS_ADMIN } from './AddTablet';
 import { StaffList } from './StaffList';
 import type { StoreTabletsView, TabletRowView } from './lib';
 
@@ -28,11 +28,11 @@ function StatePill({ tone, label }: { tone: 'success' | 'warning'; label: string
 }
 
 /**
- * T-766 S1: one store's tablets as a TABLE (stacked rows on a phone, by the shared Table): No. - Name - POS switch - Last used - Edit - Remove. One Edit per tablet: the name and the printer
+ * T-766 S1: one store's tablets as a TABLE (stacked rows on a phone, by the shared Table): No. - Name - POS switch - Clock switch - Last used - Edit - Remove (T-766 S2 added Clock: administrators only; a manager sees it disabled, with the reason). One Edit per tablet: the name and the printer
  * paper save together, all or nothing. The POS switch is a submit button in its own form (the hidden field carries the value it should BECOME); off = cashier sign-in on that tablet is
  * refused and its cashier is signed out.
  */
-function TabletsTable({ tablets, storeName }: { tablets: TabletRowView[]; storeName: string }) {
+function TabletsTable({ tablets, storeName, canClock }: { tablets: TabletRowView[]; storeName: string; canClock: boolean }) {
   return (
     <Table label={`Tablets at ${storeName}`} card={{ title: 'Name', subtitle: 'No.' }}>
       <thead>
@@ -40,6 +40,7 @@ function TabletsTable({ tablets, storeName }: { tablets: TabletRowView[]; storeN
           <Th>No.</Th>
           <Th>Name</Th>
           <Th>POS</Th>
+          <Th>Clock</Th>
           <Th>Last used</Th>
           <Th>
             <span className="sr-only">Actions</span>
@@ -49,7 +50,9 @@ function TabletsTable({ tablets, storeName }: { tablets: TabletRowView[]; storeN
       <tbody>
         {tablets.map((t) => (
           <tr key={t.id} data-tablet>
-            <Td className="tabular-nums">{t.tabletNo}</Td>
+            <Td className="tabular-nums">
+              <span className="max-md:before:content-['No._']">{t.tabletNo}</span>
+            </Td>
             <Td>
               <div className="flex flex-wrap items-center gap-x-2">
                 <span className="font-semibold text-ink">{t.label}</span>
@@ -66,6 +69,13 @@ function TabletsTable({ tablets, storeName }: { tablets: TabletRowView[]; storeN
                 <input type="hidden" name="pairingId" value={t.id} />
                 <input type="hidden" name="enabled" value={t.posEnabled ? 'off' : 'on'} />
                 <Switch on={t.posEnabled} label={`POS on ${t.label}`} />
+              </form>
+            </Td>
+            <Td>
+              <form action={setTabletClockAction}>
+                <input type="hidden" name="pairingId" value={t.id} />
+                <input type="hidden" name="enabled" value={t.clockOn ? 'off' : 'on'} />
+                <Switch on={t.clockOn} label={`Clock on ${t.label}`} blockedBecause={canClock ? null : CLOCK_NEEDS_ADMIN} />
               </form>
             </Td>
             <Td>{when(t.lastUsedAt)}</Td>
@@ -125,7 +135,7 @@ function PaperFields({ copies, autoPrint }: { copies: number; autoPrint: boolean
 }
 
 export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTabletsView; canClearLock: boolean; viewerId: string }) {
-  const { store, tablets, earlier, staff, tills, clock, cashierLimit, canSetLimit } = view;
+  const { store, tablets, earlier, staff, tills, clock, cashierLimit, canSetLimit, canClock } = view;
   const needPin = staff ? staff.filter((s) => s.status === 'no_pin').length : 0;
   return (
     <section data-store-card className="space-y-4 rounded-lg border border-surface-border p-4">
@@ -163,11 +173,11 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
             )}
             <p className="text-sm text-muted">When one more signs in, the tablet that signed in first is signed out.</p>
           </div>
-          {tablets.length === 0 ? <p className="text-sm text-muted">No tablet is linked to {store.name} yet. Press Add tablet.</p> : <TabletsTable tablets={tablets} storeName={store.name} />}
-          <AddTablet storeId={store.id} storeName={store.name} />
+          {tablets.length === 0 ? <p className="text-sm text-muted">No tablet is linked to {store.name} yet. Press Add tablet.</p> : <TabletsTable tablets={tablets} storeName={store.name} canClock={canClock} />}
+          <AddTablet storeId={store.id} storeName={store.name} canClock={canClock} />
           {clock && clock.length > 0 ? (
             <div data-clock className="flex flex-wrap items-center gap-x-4 text-sm">
-              <h4 className="font-medium">Clock-in tablets</h4>
+              <h4 className="font-medium">Clock-in tablets not linked here</h4>
               <span className="text-sm text-muted">
                 {clock.map((c) => `${c.label} · ${c.activatedAt ? `last seen ${when(c.lastSeenAt)}` : 'Clock-in not finished'}`).join('; ')}
               </span>

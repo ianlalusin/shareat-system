@@ -32,6 +32,7 @@ export * from './money-transfers';
 export * from './prepaid';
 export * from './scheduler';
 export * from './scheduler/lobby-nightly';
+export * from './scheduler/tablet-nightly';
 export * from './payroll';
 export * from './salary-advance';
 export * from './remittance';

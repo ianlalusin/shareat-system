@@ -9,7 +9,8 @@
  */
 import { authorize } from '@shareat/auth';
 import { posTabletPairingsRepo, posV2Repo, refuse } from '@shareat/db';
-import { renameStoreTablet, assertFieldRules, setMaxCashierSessions, setTabletPosEnabled, setTerminalPrinter } from '@shareat/domain';
+import { renameStoreTablet, assertFieldRules, setMaxCashierSessions, setTabletPosEnabled, setTerminalPrinter, switchClockOff, switchClockOn } from '@shareat/domain';
+import { createFirestoreTerminalDriver } from '@shareat/sync-firestore';
 import { TABLET_SETUP_RULES } from '@shareat/domain/field-rules';
 import { requireActor } from '../../../lib/session';
 import { errorMessage } from '../../../lib/constraint-messages';
@@ -52,6 +53,25 @@ export async function setTabletPosAction(fd: FormData): Promise<void> {
     if (!UUID.test(pairingId)) throw refuse(`setTabletPosAction: pairing ${pairingId} is not an id`, 'That tablet is not set up any more.');
     const r = await withOrgPrincipal(actor.orgId, (tx) => setTabletPosEnabled(tx, actor, { pairingId, enabled }));
     ok = r.enabled ? 'POS is on for that tablet.' : `POS is off for that tablet.${r.sessionsEnded > 0 ? ' Its cashier was signed out.' : ''}`;
+  } catch (err) {
+    return await redirectWithFlash(PAGE, {}, { error: errorMessage(err) });
+  }
+  return await redirectWithFlash(PAGE, {}, { ok });
+}
+
+/**
+ * T-766 S2: the Clock switch of one tablet. `switchClockOn` / `switchClockOff` authorize `provision_clock_terminal` at the tablet's OWN store, write, and audit. ⛔ Nothing about the clock terminal's token is
+ * returned or flashed here: `switchClockOn` drops it, and this action only ever words "Clock is on" or "Clock is off".
+ */
+export async function setTabletClockAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(PAGE);
+  const pairingId = str(fd, 'pairingId');
+  const enabled = str(fd, 'enabled') === 'on';
+  let ok: string;
+  try {
+    if (!UUID.test(pairingId)) throw refuse(`setTabletClockAction: pairing ${pairingId} is not an id`, 'That tablet is not set up any more.');
+    await withOrgPrincipal(actor.orgId, (tx) => (enabled ? switchClockOn(tx, actor, createFirestoreTerminalDriver(), { pairingId }) : switchClockOff(tx, actor, createFirestoreTerminalDriver(), { pairingId })));
+    ok = enabled ? 'Clock is on for that tablet. Open Clock on it to start.' : 'Clock is off for that tablet.';
   } catch (err) {
     return await redirectWithFlash(PAGE, {}, { error: errorMessage(err) });
   }

@@ -18,6 +18,9 @@ import { TabletQr } from './TabletQr';
 /** How often the panel asks the server what happened to its request. */
 export const LINK_POLL_MS = 3000;
 
+/** Why the Clock switch is disabled for a manager. */
+export const CLOCK_NEEDS_ADMIN = 'Only an administrator can switch the Clock on.';
+
 type Phase =
   | { readonly kind: 'idle' }
   | { readonly kind: 'qr'; readonly requestId: string; readonly qr: string; readonly endsAt: number }
@@ -26,7 +29,8 @@ type Phase =
 
 const clock = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-export function AddTablet({ storeId, storeName }: { storeId: string; storeName: string }) {
+/** `canClock`: the viewer holds `provision_clock_terminal` at this store (administrators). Without it the Clock switch shows disabled, with the reason. */
+export function AddTablet({ storeId, storeName, canClock }: { storeId: string; storeName: string; canClock: boolean }) {
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [left, setLeft] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
@@ -101,7 +105,7 @@ export function AddTablet({ storeId, storeName }: { storeId: string; storeName: 
     }
   };
 
-  const approve = async (posEnabled: boolean) => {
+  const approve = async (posEnabled: boolean, clockEnabled: boolean) => {
     if (phase.kind !== 'waiting') return;
     setBusy(true);
     setProblem(null);
@@ -112,6 +116,7 @@ export function AddTablet({ storeId, storeName }: { storeId: string; storeName: 
         typedCode: digits,
         label,
         posEnabled,
+        clockEnabled: canClock && clockEnabled,
       });
       if (r.kind === 'approved') {
         setPhase({ kind: 'ended', message: `${r.label} is linked as tablet ${r.tabletNo}.`, tone: 'success' });
@@ -157,7 +162,8 @@ export function AddTablet({ storeId, storeName }: { storeId: string; storeName: 
           className="space-y-2 border border-surface-border p-4"
           onSubmit={(e) => {
             e.preventDefault();
-            void approve(new FormData(e.currentTarget).get('posEnabled') === 'on');
+            const fd = new FormData(e.currentTarget);
+            void approve(fd.get('posEnabled') === 'on', fd.get('clockEnabled') === 'on');
           }}
         >
           <p className="text-sm font-semibold">A tablet is waiting</p>
@@ -174,6 +180,8 @@ export function AddTablet({ storeId, storeName }: { storeId: string; storeName: 
             </Field>
           </FormGrid>
           <SwitchField name="posEnabled" label="POS" text="POS (cashier sign-in)" defaultOn />
+          <SwitchField name="clockEnabled" label="Clock" text="Clock (staff clock in and out)" disabled={!canClock} />
+          {canClock ? null : <p data-clock-reason className="text-xs text-muted">{CLOCK_NEEDS_ADMIN}</p>}
           {problem ? <Banner tone="warning">{problem}</Banner> : null}
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" variant="primary" icon={null} disabled={busy}>

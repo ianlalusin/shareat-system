@@ -5,10 +5,14 @@ import { OldStoreSignIn } from './OldStoreSignIn';
 import { EmailSignInForm } from './EmailSignInForm';
 import { TabletSignInForm } from './TabletSignInForm';
 import { currentSession, readPosTabletToken } from '../../lib/session';
-import { TABLET_POS_OFF, resolvePosTabletState, resolveTabletLinkStatus, supersededNoticeForTablet } from '@shareat/auth';
+import { resolvePosTabletState, resolveTabletLinkStatus, supersededNoticeForTablet } from '@shareat/auth';
 import { TabletLinkPanel, type LinkStart } from './TabletLinkPanel';
 import { TABLET_SETUP_HREF, deadTabletSentence, supersededSentence } from './tablet-copy';
 import { FlashBanner } from '@/components/ui';
+import { clockTerminalsRepo } from '@shareat/db';
+import { withOrgPrincipal } from '../expenses/lib';
+import { ClockInButton } from './ClockInButton';
+import { NO_JOB_SENTENCE, tabletJobs } from './tablet-jobs';
 
 export const metadata = { title: 'Sign in — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -61,14 +65,20 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   // T-526b: a person already signed in on the paired tablet lands in the POS the same way a fresh tablet sign-in does (their own org's pairing only).
   if (existing) redirect(await landingForActor(existing.actor, sp.next ?? '', cashierPairing && cashierPairing.orgId === existing.actor.orgId ? { tabletStoreId: cashierPairing.storeId } : undefined));
 
-  if (pairing && !pairing.posEnabled) {
+  // T-766 S2: the tablet's other job. A live clock terminal is read under the tablet's own org (a lookup that fails reads as "no clock": the sign-in page must load).
+  const clockLive = pairing ? await withOrgPrincipal(pairing.orgId, (tx) => clockTerminalsRepo.getLiveByPairing(tx, pairing.orgId, pairing.pairingId)).then((t) => t !== undefined, () => false) : false;
+  const jobs = pairing ? tabletJobs(pairing.posEnabled, clockLive) : null;
+  // POS off + Clock on: this tablet has no cashier job, so it goes to the clock.
+  if (jobs === 'clock') redirect('/clock');
+
+  if (jobs === 'none') {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-8">
         <div className="space-y-4">
           <div>
             <h1 className="text-2xl font-semibold">Sign in</h1>
-            <p role="status" data-pos-off className="mt-1 text-sm font-semibold text-warning-ink">
-              {TABLET_POS_OFF}
+            <p role="status" data-no-job className="mt-1 text-sm font-semibold text-warning-ink">
+              {NO_JOB_SENTENCE}
             </p>
           </div>
           <FlashBanner flash={sp} />
@@ -91,6 +101,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           </div>
           <FlashBanner flash={sp} />
           <TabletSignInForm next={sp.next ?? ''} label={cashierPairing.label} />
+          {jobs === 'both' ? <ClockInButton /> : null}
         </div>
       </main>
     );
