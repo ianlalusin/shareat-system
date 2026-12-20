@@ -1480,6 +1480,11 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
       'Configuration: which browser is the paired POS tablet of a store (T-464). The same class as pos_terminal_links - a tablet is paired ' +
       'once, not on 1 January; a purged pairing would sign every paired tablet out to the full email screen until a manager pairs it again.',
   },
+  tablet_link_requests: {
+    class: 'purge',
+    reason:
+      'T-766 S1: a one-time QR request to link a tablet, the tablet that claimed it and the manager decision. Born in v2 (v1 linked a tablet by signing in on it), transient (a request lives minutes), so nothing to migrate; the pairing it makes is the kept record (pos_tablet_pairings).',
+  },
   tenders: {
     class: 'keep',
     reason:

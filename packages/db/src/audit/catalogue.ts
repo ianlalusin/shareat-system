@@ -143,6 +143,11 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos_tablet.paired', 'security', 'high', 'store', 'pos_tablet_pairings', 'T-464'),
   def('pos_tablet.unpaired', 'security', 'high', 'store', 'pos_tablet_pairings', 'T-464'),
   def('pos_tablet.renamed', 'settings', 'normal', 'store', 'pos_tablet_pairings', 'T-667'),
+  // T-766 S1: linking a tablet by QR (dotted: new). The approval itself is recorded as pos_tablet.paired (via: qr, request id). No secret, digest or match code is ever in a payload.
+  def('tablet_link.requested', 'security', 'normal', 'store', 'tablet_link_requests', 'T-766'),
+  def('tablet_link.declined', 'security', 'normal', 'store', 'tablet_link_requests', 'T-766'),
+  def('tablet_link.contested', 'security', 'high', 'store', 'tablet_link_requests', 'T-766', { actor: 'system' }),
+  def('pos_tablet.pos_set', 'settings', 'normal', 'store', 'pos_tablet_pairings', 'T-766'),
   // T-511 S2b: an admin names a sales channel's delivery platform and statement store code, and records a loan's expected daily repayment (dotted: new).
   def('sales_channel.platform_code_edited', 'settings', 'high', 'store', 'sales_channels', 'T-511'),
   def('loan.repayment_amount_edited', 'money', 'high', 'store', 'loans', 'T-511'),

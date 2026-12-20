@@ -171,6 +171,11 @@ const ALLOWLISTED_UNWRAPPED_NULL_TX_SITES: ReadonlySet<string> = new Set([
   // manager's session by raw token (DEF-288 shape, as above).
   'app/sign-in/actions.ts:signInOnPairedTablet',
   'app/sign-in/page.tsx:resolvePosTabletState',
+  // T-766 S1 - a tablet linking by QR has no session and no org yet (the QR secret / its own cookie is the proof): the claim, the 3-second poll, and the sign-in page's read of a waiting tablet are the auth door's two new lookups.
+  'app/sign-in/page.tsx:resolveTabletLinkStatus',
+  'app/sign-in/tablet-link-actions.ts:claimTabletLink',
+  'app/sign-in/tablet-link-actions.ts:resolveTabletLinkStatus',
+  'app/sign-in/tablet-link-actions.ts:resolvePosTabletState',
   // T-525 - the three POS v2 doors (/api/pos/*) resolve the paired tablet from its cookie through the same pre-sign-in lookup: it DISCOVERS the org and store, so there is no `actor.orgId` yet.
   'lib/pos-api.ts:resolvePosTablet',
   'app/tablet-setup/actions.ts:signOut', // T-667 S3: was app/settings/pos-tablet/actions.ts (the set-up action moved)

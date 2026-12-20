@@ -13,6 +13,7 @@ Parent blueprint: [up one directory](../README.md).
 - [OldStoreSignIn.tsx](./OldStoreSignIn.tsx) — `OldStoreSignIn` (T-667 S2: the old store sign-in as one small link; S9 removes it).
 - [tablet-copy.ts](./tablet-copy.ts) — `TABLET_SETUP_HREF`, `deadTabletSentence`.
 - [TabletSignInForm.tsx](./TabletSignInForm.tsx) — `TabletSignInForm`.
+- [TabletLinkPanel.tsx](./TabletLinkPanel.tsx), [CodeScanner.tsx](./CodeScanner.tsx), [tablet-link-actions.ts](./tablet-link-actions.ts) — T-766 S1: an unset-up tablet presses **Scan code**, reads the QR a manager shows on the Tablets page (BarcodeDetector, else bundled `jsqr`), then shows "Waiting for approval" and the 4-digit match code and asks the server every 3 seconds. `claimTabletLinkAction` is limited to 10 a minute per address (`x-real-ip`; no header = one shared bucket); `pollTabletLinkAction` is cookie-authenticated, read-only and not counted. A linked tablet whose POS switch is off shows one sentence instead of Employee ID + PIN.
 - [TerminalSignInForm.tsx](./TerminalSignInForm.tsx) — `firebaseSignInMessage`, `TerminalSignInForm`.
 - [actions.ts](./actions.ts) — `verifyTerminalAction`, `signInWithTerminalPinAction`, `signInWithTabletPinAction`, `signInWithEmailAction`, `signOutAction`.
 - [firebase-client.ts](./firebase-client.ts) — `signInFirebase`.

@@ -147,6 +147,7 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/settings/customer-app/TableCodesSection.tsx', // T-727: each live code row has its own End code button; no record page to open
   'app/settings/face-clock/page.tsx', // T-659 S3: a clock-mode switch per store and a read-only weekly trial table; no row opens a record
   'app/settings/pos-link/page.tsx',
+  'app/settings/tablets/StoreCard.tsx', // T-766 S1: the tablets table - a POS switch, Edit and Remove per row; no record page to open
   'app/till/page.tsx',
   'app/pos-reservations/page.tsx', // T-628: a read-only list of reservations and held deposits; the POS tablet owns them, there is no detail page
   'app/pos-fixes/DaysNotSent.tsx', // W-01 S1: a closed day's only action is its Resend button
