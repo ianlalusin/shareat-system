@@ -9,12 +9,17 @@
  *
  * Outside a checked form, or while checks are inactive (first render, a locked record), it renders nothing.
  */
-import { useContext, useEffect, useId, useLayoutEffect, useRef } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import type { FieldRule } from '@shareat/domain/field-rules';
 import { CheckContext } from './context';
 import { fieldCheckLine, planFieldAria, planFieldRelease, type FieldCheckLine } from './check-state';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+// T-704 S4 c: false while the browser is attaching to server HTML, true for every later render. A field that streams in after its form is
+// already checking (a Suspense part) is attached to HTML that was drawn with no line; drawing the line on that first pass is a hydration mismatch.
+const noSubscribe = () => () => {};
+const useAttached = () => useSyncExternalStore(noSubscribe, () => true, () => false);
 
 const ICON_PROPS = {
   viewBox: '0 0 24 24',
@@ -80,7 +85,8 @@ export function FieldCheck({ rule }: { rule: FieldRule }) {
   const ctx = useContext(CheckContext);
   const id = useId();
   const ownInvalid = useRef(false);
-  const shown = ctx !== null && ctx.active;
+  const attached = useAttached();
+  const shown = attached && ctx !== null && ctx.active;
   const result = shown ? ctx.result(rule.name) : undefined;
   const touched = shown ? ctx.touched(rule.name) : false;
   const failing = touched && result !== undefined && !result.ok;

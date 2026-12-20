@@ -14,7 +14,7 @@
  * reopen = `override_period_lock` (admin, whole org); override = `edit_loan_repayment_amount` at the line's store (admin).
  * Order in every writer: the gate first, then the typed fields, then the compare-and-set. A refusal changes nothing and writes no audit row.
  */
-import { authorize, AuthorizationError, can, type Actor, type Capability } from '@shareat/auth';
+import { authorize, AuthorizationError, can, storesWhereAllowed, type Actor, type Capability } from '@shareat/auth';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { logger } from '@shareat/core/logger';
 import { ZERO, add, compare, fromCentavos, isZero, money, subtract, toCentavos, type Money } from '@shareat/core/money';
@@ -97,10 +97,11 @@ export interface ReviewList {
 const isZeroText = (t: string | null): boolean => t !== null && isZero(money(t));
 
 /** Stores of the org the actor may review (the gate of recording a channel settlement, per store). */
-async function visibleStoreIds(tx: Tx, actor: Actor): Promise<{ ids: string[]; names: Map<string, string> }> {
+export async function visibleStoreIds(tx: Tx, actor: Actor): Promise<{ ids: string[]; names: Map<string, string> }> {
   const stores = await storesRepo.listForOrg(tx, actor.orgId);
-  const ids: string[] = [];
-  for (const s of stores) if (await can(tx, actor, 'record_ar_collection', { storeId: s.id })) ids.push(s.id);
+  // T-704 S1: one read of the person's permissions for the whole list (was `can` per store); same answer, same order.
+  const allowed = await storesWhereAllowed(tx, actor, 'record_ar_collection', stores.map((s) => s.id));
+  const ids = stores.filter((s) => allowed.has(s.id)).map((s) => s.id);
   return { ids, names: new Map(stores.map((s) => [s.id, s.name])) };
 }
 
