@@ -2,6 +2,8 @@ DesktopGrid
 GET
 MobileSections
 POST
+RowMore
+SheetEditButton
 __setPhase5AvailableForTests
 acknowledgementHistory
 addUsageLine

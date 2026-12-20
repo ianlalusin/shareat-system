@@ -5,7 +5,7 @@ import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { NAV_LINK } from '@/components/action-link';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, ConfirmDestructive, Field, FormGrid, Input, Select, Table, Td, Textarea, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, Field, FormGrid, Input, Select, SignalTip, Table, Td, Textarea, Th } from '@/components/ui';
 import { approveKnowledgeAction, retireKnowledgeAction, saveKnowledgeAction } from './actions';
 
 const when = (d: Date): string => formatBusinessDateTime(d, { dateStyle: 'medium' });
@@ -36,12 +36,12 @@ export function KnowledgeSection({ view, opened }: { view: KnowledgeView; opened
   const replacing = open !== null && open.status === 'approved';
   return (
     <section id="knowledge" className="space-y-4" aria-labelledby="knowledge-h">
-      <h2 id="knowledge-h" className="text-lg font-semibold">
-        Knowledge
-      </h2>
-      <p className="text-sm text-muted">
-        Company documents Ask ERP may answer from, such as a manual. Each is read only to the people its audience names, and only after you approve it. The text stays in the database and is never put in the code.
-      </p>
+      <div className="flex items-center">
+        <h2 id="knowledge-h" className="text-lg font-semibold">
+          Knowledge
+        </h2>
+        <SignalTip kind="help" label="Knowledge">Company documents Ask ERP may answer from, such as a manual. Each is read only to the people its audience names, and only after you approve it. The text stays in the database and is never put in the code.</SignalTip>
+      </div>
       {view.documents.length === 0 ? (
         <p className="text-sm text-muted">No documents yet.</p>
       ) : (
