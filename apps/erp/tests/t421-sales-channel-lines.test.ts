@@ -27,10 +27,19 @@ vi.mock('../src/lib/session', () => ({ requireSession: vi.fn(async () => ({ acto
 // T-692: the page asks the held set, then the domain's `can()` inside each tile.
 const HELD = new Set(['view_financial_reports', 'view_trial_balance']);
 vi.mock('@/lib/page-access', () => ({ holdsAny: vi.fn(async () => true), heldFor: vi.fn(async () => HELD) }));
-vi.mock('@shareat/auth', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@shareat/auth')>()),
-  can: vi.fn(async (_tx: unknown, _actor: unknown, cap: string) => HELD.has(cap)),
-}));
+vi.mock('@shareat/auth', async (importOriginal) => {
+  const can = vi.fn(async (_tx: unknown, _actor: unknown, cap: string) => HELD.has(cap));
+  return {
+    ...(await importOriginal<typeof import('@shareat/auth')>()),
+    can,
+    // T-704 S1: a tile asks `storesWhereAllowed` (one read) where it used to ask `can` per store; the stand-in answers from the same `can` stub, so the tiles are unchanged.
+    storesWhereAllowed: async (tx: unknown, actor: unknown, cap: string, ids: string[]) => {
+      const out = new Set<string>();
+      for (const id of new Set(ids)) if (await can(tx, actor, cap, { storeId: id })) out.add(id);
+      return out;
+    },
+  };
+});
 vi.mock('../src/app/reports/lib', () => ({
   reportScope: (...args: unknown[]) => reportScopeMock(...args),
   runReport: async (_orgId: string, fn: (tx: unknown) => unknown) => fn(TX),
