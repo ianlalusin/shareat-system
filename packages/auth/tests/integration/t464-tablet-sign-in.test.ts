@@ -8,7 +8,7 @@ import { sql as dsql } from 'drizzle-orm';
  * T-464 - POS tablet: pair once, then Employee ID + PIN. docs/tasks/464-pos-tablet-sign-in.md.
  *
  * Covers the spec's Verification section except the page render (apps/erp tests) and the 9008 smoke test:
- *   - the auth-door lookup refuses: unknown, revoked and stale tokens each resolve to nothing, and it exposes four fields only;
+ *   - the auth-door lookup refuses: unknown, revoked and stale tokens each resolve to nothing, and it exposes five fields only;
  *   - an unpaired device cannot use the ID+PIN path: no / forged / revoked / 31-day-stale cookie -> one flat refusal, no `sessions` row, no charge;
  *   - the lockout policy: 5 wrong PINs for SE-007 pause THAT ID (even a correct 6th), another ID still signs in, an unknown ID pauses
  *     identically, 5 minutes later the correct PIN works, and the store's own tiers still count every miss;
@@ -104,12 +104,12 @@ const sessionCount = async (orgId: string) =>
 const attemptCount = async (storeId: string) => (await sql<{ n: number }[]>`select count(*)::int as n from sign_in_attempts where store_id = ${storeId}`)[0]!.n;
 
 describe('resolvePosTablet - the auth-door lookup (bible row 382) refuses', () => {
-  it('unknown, revoked and stale tokens each resolve to nothing; a live one resolves to exactly four fields', async () => {
+  it('unknown, revoked and stale tokens each resolve to nothing; a live one resolves to exactly five fields', async () => {
     const f = await fixture();
     const live = await f.pair(f.managerA, f.storeA);
     const hit = await resolvePosTablet(null, live.token);
-    expect(hit, 'mutant: the live lookup is broken').toEqual({ pairingId: live.pairingId, orgId: f.orgId, storeId: f.storeA, label: 'Lipa counter', posEnabled: true });
-    expect(Object.keys(hit!).sort(), 'no other column is reachable through the door (T-766 S1 added the POS switch)').toEqual(['label', 'orgId', 'pairingId', 'posEnabled', 'storeId']);
+    expect(hit, 'mutant: the live lookup is broken').toEqual({ pairingId: live.pairingId, orgId: f.orgId, storeId: f.storeA, label: 'Lipa counter', pairedAt: expect.any(Date), posEnabled: true });
+    expect(Object.keys(hit!).sort(), 'no other column is reachable through the door (T-766 S1 added the POS switch; T-755 S1 added pairedAt, the one column the carry-over rule reads)').toEqual(['label', 'orgId', 'pairedAt', 'pairingId', 'posEnabled', 'storeId']);
 
     expect(await resolvePosTablet(null, 'A'.repeat(43)), 'an unknown (well-formed) token').toBeNull();
     expect(await resolvePosTablet(null, 'not-a-token'), 'a malformed token never reaches the database').toBeNull();

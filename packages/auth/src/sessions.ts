@@ -599,6 +599,8 @@ export interface PosTabletIdentity {
   readonly orgId: string;
   readonly storeId: string;
   readonly label: string;
+  /** T-755 S1: when this pairing was made (the database's clock). The carry-over rule reads it. */
+  readonly pairedAt: Date;
   /** T-766 S1: the POS switch. Every POS caller refuses a tablet whose switch is off; only the link poll and (S2) the clock-token route ignore it. */
   readonly posEnabled: boolean;
 }
@@ -610,7 +612,7 @@ const TABLET_TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
  * ⭐ T-464 / bible row 382 - the pre-sign-in lookup: a pairing cookie's token -> the live pairing it names, or null.
  *
  * This is the ONE lookup the paired tablet adds to `authTransaction`'s closed list: it must run before anyone knows the org, and it reads a
- * single table (`pos_tablet_pairings`) through `findLiveByTokenHash`, which selects four columns. Unknown token, revoked pairing and a
+ * single table (`pos_tablet_pairings`) through `findLiveByTokenHash`, which selects five columns. Unknown token, revoked pairing and a
  * pairing unused for 30 days are all `null`. It mints nothing and writes nothing: `last_used_at` is stamped later, under the org principal.
  * Re-resolved on EVERY submit (a revoke takes effect on the very next attempt), exactly as `resolveTerminalIdentity` is.
  */
@@ -618,7 +620,7 @@ export async function resolvePosTablet(tx: Tx | null, token: string | null | und
   if (!token || !TABLET_TOKEN_SHAPE.test(token)) return null;
   const run = async (trx: Tx): Promise<PosTabletIdentity | null> => {
     const p = await posTabletPairingsRepo.findLiveByTokenHash(trx, posTabletTokenHash(token));
-    return p ? { pairingId: p.id, orgId: p.orgId, storeId: p.storeId, label: p.label, posEnabled: p.posEnabled } : null;
+    return p ? { pairingId: p.id, orgId: p.orgId, storeId: p.storeId, label: p.label, pairedAt: p.pairedAt, posEnabled: p.posEnabled } : null;
   };
   if (tx) return run(tx);
   return authTransaction(run);
@@ -670,7 +672,7 @@ export async function resolvePosTabletState(tx: Tx | null, token: string | null 
   const run = async (trx: Tx): Promise<PosTabletState | null> => {
     const p = await posTabletPairingsRepo.findByTokenHash(trx, posTabletTokenHash(token));
     if (!p) return null;
-    if (p.live) return { kind: 'live', pairing: { pairingId: p.id, orgId: p.orgId, storeId: p.storeId, label: p.label, posEnabled: p.posEnabled } };
+    if (p.live) return { kind: 'live', pairing: { pairingId: p.id, orgId: p.orgId, storeId: p.storeId, label: p.label, pairedAt: p.pairedAt, posEnabled: p.posEnabled } };
     return { kind: 'dead', dead: deadReasonOf(p.revokeReason), label: p.label };
   };
   if (tx) return run(tx);
