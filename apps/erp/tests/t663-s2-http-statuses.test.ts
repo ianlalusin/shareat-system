@@ -16,6 +16,7 @@ vi.mock('@shareat/domain', () => ({
   draftReplyForConversation: vi.fn(),
   verifyWebhookHandshake: vi.fn(),
   MAX_WEBHOOK_BYTES: 262144,
+  t760RateLimiters: () => ({ metaWebhook: { allow: () => true } }),
 }));
 vi.mock('../src/lib/session', () => ({ requireActor: async () => ({ orgId: 'o1', personId: 'p1' }) }));
 vi.mock('../src/app/expenses/lib', () => ({ withOrgPrincipal: async (_o: string, fn: (tx: unknown) => unknown) => fn({}) }));

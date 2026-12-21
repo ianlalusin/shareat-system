@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import type { PosEvent } from '@/lib/pos-device';
 import { Banner } from '@/components/ui';
-import { enqueue, reserveTerminalSeq } from '@/lib/pos-device';
+import { reserveTerminalSeq } from '@/lib/pos-device';
 import { lastPrintFailure, printFailedNotice, printLines, type PrintResult } from '@/lib/pos-print/adapter';
 import { useDeviceLayout } from '@/lib/pos-print/device-layout';
 import { formatReceipt } from '@/lib/pos-print/receipt-text';
@@ -38,6 +38,7 @@ import { projectOrders, type GhostLine, type ServerStand, type SessionBody } fro
 import { droppedEvents, SETTLE_MAX_MS, stillSettling, type Settling } from './settle';
 import { depositForSession, type ReservationRow } from '../_reservations/logic';
 import { correctHeadsAction, unlockHeadsAction } from '../refills/actions';
+import { queueOf } from '../_shell/offline-flag';
 
 /** How many table reads run at once when the list changes. */
 const FETCH_AT_ONCE = 4;
@@ -222,7 +223,7 @@ export function Orders() {
   const access = ordersAccess({ paired: pos.paired });
   const personId = actingPersonId(pos.offlineActorPersonId ? { personId: pos.offlineActorPersonId } : null, pos.personId);
   const submit = async (event: ReturnType<typeof seatEvent>): Promise<string | null> => {
-    const result = await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, event);
+    const result = await submitPosEvent({ enqueue: queueOf(pos), requestDrain: pos.requestDrain }, event);
     setProblem(result.ok ? null : result.message);
     if (result.ok) void printOutage(result.event);
     return result.ok ? null : result.message;
@@ -303,8 +304,8 @@ export function Orders() {
             layout={deviceLayout}
             copies={printSettingsOf(payment.store, deviceLayout).copies}
             autoPrint={payment.store.autoPrintReceipt === true}
-            deps={{ reserveTerminalSeq, newId: newDeviceId, enqueue, requestDrain: pos.requestDrain, print: printLines, lastPrintFailure }}
-            sendEvent={async (event) => (await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, event).then((r) => (r.ok ? null : r.message)))}
+            deps={{ reserveTerminalSeq, newId: newDeviceId, enqueue: queueOf(pos), requestDrain: pos.requestDrain, print: printLines, lastPrintFailure }}
+            sendEvent={async (event) => (await submitPosEvent({ enqueue: queueOf(pos), requestDrain: pos.requestDrain }, event).then((r) => (r.ok ? null : r.message)))}
             newId={newDeviceId}
             onBack={() => setPaying(null)}
             onPaid={(done) => {
@@ -316,7 +317,7 @@ export function Orders() {
             }}
           />
         ) : (
-          <Banner tone="warning">This tablet has not loaded its price list yet. Connect it to the internet once, then try again.</Banner>
+          <Banner full tone="warning">This tablet has not loaded its price list yet. Connect it to the internet once, then try again.</Banner>
         )}
         {payment && draftBill ? null : (
           <button type="button" data-erp-size="free" className="min-h-12 inline-flex items-center rounded-full border border-surface-border bg-surface px-6 text-sm font-semibold hover:bg-canvas" onClick={() => setPaying(null)}>
@@ -330,9 +331,9 @@ export function Orders() {
   return (
     <div className="space-y-3">
       {receipt ? <ReceiptScreen printed={receipt.printed} lines={receipt.lines} receiptNo={receipt.receiptNo} notice={receipt.notice} onReprint={() => void reprintFromScreen()} onDone={() => setReceipt(null)} /> : null}
-      {problem ? <Banner tone="error">{problem}</Banner> : null}
+      {problem ? <Banner full tone="error">{problem}</Banner> : null}
       {Object.keys(loadFailed).length > 0 && pos?.online ? (
-        <Banner tone="warning">
+        <Banner full tone="warning">
           {ORDERS_LOAD_FAILED}{' '}
           <button type="button" data-erp-size="free" className="min-h-12 rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold" onClick={() => setReload((n) => n + 1)}>
             Retry
@@ -340,7 +341,7 @@ export function Orders() {
         </Banner>
       ) : null}
       <OutageBanner />
-      {notice ? <Banner tone="warning">{notice}</Banner> : null}
+      {notice ? <Banner full tone="warning">{notice}</Banner> : null}
       {access.canWrite && stands === null ? <p className="text-sm text-muted">Waiting for the open tables…</p> : null}
       {storeId && (pos.held?.has('record_sale') || pos.held?.has('request_pos_refill')) ? <PhoneRequests storeId={storeId} online={pos.online} version={version} /> : null}
       {pos.held?.has('record_sale') && Array.isArray(pos.changeRequests) ? <ApprovalQueue storeId={storeId ?? ''} rows={pos.changeRequests as ChangeRequestRow[]} online={pos.online} /> : null}

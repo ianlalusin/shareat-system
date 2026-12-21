@@ -8,6 +8,7 @@
  * not moved (the default size is always first on every screen) but are part of what is sent, because the server wants the whole list.
  * shortcut: no auto-scroll while dragging near the edge, upgrade if a list ever outgrows the screen (the buttons still work).
  */
+import { EmptyNote } from '@/components/ui';
 import Link from 'next/link';
 import { useRef, useState, type PointerEvent } from 'react';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -98,7 +99,7 @@ export function ArrangeList({
     if (list.current?.hasPointerCapture(e.pointerId)) list.current.releasePointerCapture(e.pointerId);
   };
 
-  if (rows.length === 0 && pinned.length === 0) return <p className="text-sm text-muted">{`There is no ${noun} to arrange yet.`}</p>;
+  if (rows.length === 0 && pinned.length === 0) return <EmptyNote>{`There is no ${noun} to arrange yet.`}</EmptyNote>;
   return (
     <form action={action} className="space-y-4">
       {Object.entries(hidden).map(([k, v]) => (

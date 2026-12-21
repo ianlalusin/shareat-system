@@ -2,7 +2,7 @@
 
 /** T-674 S0: the live demo of each kit piece. Nothing here saves anywhere; the handlers only change what is on screen. */
 import { useState } from 'react';
-import { BulkBar, DataTable, EditDialog, InlineCell, MenuRow, PageHeader, RowActions, RowHead, StatusBadge, StorePicker, Switch, Tabs, Toolbar, cell } from '@/components/ui';
+import { BulkBar, DataTable, EditDialog, InlineCell, MenuRow, PageHeader, RowActions, RowHead, SIGNAL_KINDS, SIGNAL_NAMES, SignalCount, SignalIcon, SignalTip, StatusBadge, StorePicker, Switch, Tabs, Toolbar, cell } from '@/components/ui';
 
 const STORES = ['Lipa', 'Batangas', 'Tanauan', 'Calamba', 'Santo Tomas'].map((name, i) => ({ id: `s${i + 1}`, name }));
 const ROWS = [
@@ -11,7 +11,7 @@ const ROWS = [
   { id: 'c', group: 'Sides', name: 'Garlic rice', price: '30.00', on: true },
 ];
 const H2 = 'text-sm font-semibold uppercase tracking-wide text-muted';
-const GRID = 'md:grid md:grid-cols-[1fr_9rem_8rem_6rem_auto] md:items-center md:gap-4';
+const GRID = 'md:grid md:grid-cols-[1fr_9rem_8rem_6rem_auto_5rem_2.75rem] md:items-center md:gap-4';
 const ROW_BTN = 'inline-flex min-h-11 items-center rounded-full border border-surface-border px-4 text-sm font-semibold hover:bg-canvas';
 const EDIT_BTN = 'inline-flex min-h-11 items-center rounded-full border border-surface-border px-4 text-sm font-semibold hover:bg-canvas md:order-5';
 
@@ -23,6 +23,30 @@ export function KitDemo() {
   return (
     <>
       <PageHeader wrapActions title="UI kit" description="Every piece of the one-look kit. Development only." actions={<a href="/menu" className="inline-flex min-h-11 items-center text-sm font-semibold underline">Open the menu</a>} />
+
+      <section className="space-y-2">
+        <h2 className={H2}>Signal icons: 8 kinds at 16, 20 and 24; one tip each; a count chip</h2>
+        <ul className="divide-y divide-surface-border rounded-[20px] border border-surface-border bg-surface px-4">
+          {SIGNAL_KINDS.map((k) => (
+            <li key={k} className="flex min-h-11 items-center gap-4 text-sm">
+              <span className="w-24 font-semibold">{SIGNAL_NAMES[k]}</span>
+              <SignalIcon kind={k} size={16} label={SIGNAL_NAMES[k]} />
+              <SignalIcon kind={k} size={20} label={SIGNAL_NAMES[k]} />
+              <SignalIcon kind={k} size={24} label={SIGNAL_NAMES[k]} />
+              <span className="text-muted">
+                Tip for {SIGNAL_NAMES[k].toLowerCase()}
+                <SignalTip kind={k} label="kit demo">This is the {SIGNAL_NAMES[k].toLowerCase()} tip. Hover, focus or tap to read it; Esc closes it.</SignalTip>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap gap-4">
+          <SignalCount kind="warning" count={2} what="requests out over 7 days">
+            <p className="text-sm">The two requests would show here.</p>
+          </SignalCount>
+          <SignalCount kind="error" count={1} what="refused save" />
+        </div>
+      </section>
 
       <section className="space-y-2">
         <h2 className={H2}>Store picker: 3 stores, then 5 stores</h2>
@@ -41,7 +65,7 @@ export function KitDemo() {
       </section>
 
       <section className="space-y-2">
-        <h2 className={H2}>Row: name, status, inline price, switch, Edit and the more menu</h2>
+        <h2 className={H2}>Row: name, status, then three controls (inline price, switch, Edit) and the ⋯ list</h2>
         <ul className="divide-y divide-surface-border rounded-[20px] border border-surface-border bg-surface px-4">
           <MenuRow grid={GRID}>
             <RowHead>
@@ -76,8 +100,8 @@ export function KitDemo() {
                     </button>
                   ),
                 },
-                { key: 'kitchen', node: <span className={`text-sm text-muted ${cell(6)}`}>Grill</span> },
               ]}
+              moreOrder={7}
               more={{
                 name: 'Pork belly',
                 items: [
@@ -92,7 +116,9 @@ export function KitDemo() {
                   },
                 ],
               }}
-            />
+            >
+              <span className={`text-sm text-muted max-md:hidden ${cell(6)}`}>Grill</span>
+            </RowActions>
           </MenuRow>
           <MenuRow grid={GRID} muted>
             <RowHead>

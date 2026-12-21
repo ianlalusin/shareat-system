@@ -50,7 +50,7 @@ import { ListRangeFields } from '@/components/ListRangeFields';
 import { listHref, lookupRange, monthRange, readListParams } from '@/lib/list-params';
 import { typedFor } from '@/lib/keep-typing';
 import { CUSTOMER_PRICE_LIST } from '../typed-forms';
-import { Badge, ConfirmDestructive, FlashBanner, Input, LinkRow, NumTd, RowAction, RowLink, FormModal, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, FlashBanner, Input, LinkRow, NumTd, RowAction, RowLink, FormModal, Select, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import {
   CHARGE_VOID_RULES,
@@ -380,10 +380,11 @@ export default async function CustomerDetailPage({
           </FormModal>
         </div>
       ) : (
-        <p className="rounded-lg border border-neutral-200 p-4 text-sm text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
+        <EmptyNote>
           Nothing outstanding — there is no open charge to collect against.
           {chargesPage.total === 0 && !lp.q && ' This customer has no charges in this range.'}
-        </p>
+        
+        </EmptyNote>
       )}
 
       {/* ------------------------------------------------------------------------------ Charges */}
@@ -456,10 +457,11 @@ export default async function CustomerDetailPage({
             </table>
           </div>
         ) : (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+          <EmptyNote>
             No charges in this range. A charge is raised when a trade order is dispatched — dispatch is the
             billing event.
-          </p>
+          
+          </EmptyNote>
         )}
         <ListPager label="Charges" page={chargesPage.page} pageSize={chargesPage.pageSize} total={chargesPage.total} hrefFor={(p) => listHref(`/customers/${customerId}`, { store: sp.store, from: lp.from ?? '', to: lp.to ?? '', q: lp.q, cpage: collectionsPage.page > 1 ? String(collectionsPage.page) : undefined }, p, ['from', 'to'])} />
       </section>
@@ -626,7 +628,7 @@ export default async function CustomerDetailPage({
             </table>
           </div>
         ) : (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">Nothing collected in this range.</p>
+          <EmptyNote>Nothing collected in this range.</EmptyNote>
         )}
         <ListPager label="Collections" page={collectionsPage.page} pageSize={collectionsPage.pageSize} total={collectionsPage.total} hrefFor={(p) => listHref(`/customers/${customerId}`, { store: sp.store, from: lp.from ?? '', to: lp.to ?? '', q: lp.q, cpage: String(p) }, chargesPage.page, ['from', 'to'])} />
       </section>

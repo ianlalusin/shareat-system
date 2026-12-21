@@ -1,20 +1,20 @@
 /**
- * T-672 S2 - the Packages tab: one line per package. Price per head per menu hour edits in place, the kitchen is a select, on/off is a switch, and the
- * status says Ready, Off, or "Needs setup" with a hover list that links to each fix. Edit opens the whole package in one window.
+ * T-672 S2 + T-767 S2 - the Packages tab: one line per package. EVERY control on a row counts toward Ian's 3 (board 5 = B): a row shows the On switch and Edit; Edit opens the
+ * whole package in one window and holds the price per head. ⋯ holds Online price, Kitchen station, and the rarer actions (copy price, move, retire). Price, Online price,
+ * Kitchen and Hours are read-only text in the row. The status says Ready, Off, or "Needs setup" with a hover list that links to each fix.
  */
-import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { EditPackageWindow } from './EditPackageWindow';
-import { KitchenPick, MoreActions, PriceCell, RowMore, RowSwitch } from './PackageControls';
+import { KitchenPick, MoreActions, RowSwitch } from './PackageControls';
 import { OnlinePriceCell } from './ItemControls';
 import { hiddenLine, PAIR_WORDS, willSeeLines } from './setup-helpers';
 import type { OnePageData, PackageRow } from './one-page-data';
 
 /**
  * T-687 fix pass: 16 px between columns on a laptop (8 on a tablet, where the row is tighter). The tracks are what the content needs, the name takes the rest:
- * price 10.25rem = the fixed menu-hour slot (T-682) + peso + 96 px box; kitchen 8.4rem = "Pick a station" in full with 8 px select sides; last 5.6rem =
- * Edit + the 44 px ⋯ target with no gap (the glyph is centred in its target, so it still reads as separate), which ends exactly at the page gutter.
+ * price 8rem = read-only text now (T-767 S2); kitchen 8.4rem = "Pick a station" in full; the last two = Edit (4.25rem) and the 44 px ⋯ target, which ends exactly at the page gutter.
  */
-const GRID = 'md:grid md:grid-cols-[minmax(6.5rem,1fr)_10.25rem_4.25rem_3.25rem_8.4rem_3.5rem_4.5rem_4.25rem_5.6rem] md:items-center md:gap-x-2 xl:gap-x-4';
+const GRID = 'md:grid md:grid-cols-[minmax(6.5rem,1fr)_8rem_4.25rem_3.25rem_8.4rem_3.5rem_4.5rem_4.25rem_4.25rem_2.75rem] md:items-center md:gap-x-2 xl:gap-x-4';
 
 function Status({ row }: { row: PackageRow }) {
   if (row.status === 'off') return <Badge tone="closed" label="Off" />;
@@ -31,25 +31,22 @@ export function priceLock(d: OnePageData, p: PackageRow): string | null {
 
 const countsWords = (p: PackageRow): string => `${p.refillItemIds.length} ${p.refillItemIds.length === 1 ? 'refill' : 'refills'} · ${p.flavourIds.length} ${p.flavourIds.length === 1 ? 'flavour' : 'flavours'}`;
 
-/** The row's controls in PHONE priority order (price, On switch, Edit); the kitchen is reached through the ⋯ sheet on a phone. */
+const peso = (v: string): string => `₱${v.replace(/\.00$/, '')}`;
+
+/** The price per head as plain words: "₱320", or "Lunch ₱320 · Dinner ₱340" per menu hour, plus "for up to N" on a bundle; a dash when none is set. */
+function priceText(p: PackageRow): string {
+  const parts = p.slots.map((s) => (s.amount === null ? null : `${s.daypartName ? `${s.daypartName} ` : ''}${peso(s.amount)}${s.bundleHeads != null ? ` for up to ${s.bundleHeads}` : ''}`));
+  const set = parts.filter((x): x is string => x !== null);
+  return set.length === 0 ? '—' : set.join(' · ');
+}
+
+/** The row's two controls (On, Edit); the price is typed inside Edit. Everything else is in the ⋯ list. */
 function controls(data: OnePageData, p: PackageRow, flipLock: string | null, defaultOpen: boolean): RowControl[] {
   return [
     {
-      key: 'price',
-      node: (
-        <div className={`flex flex-wrap items-start gap-x-4 gap-y-1 ${cell(2)}`}>
-          {p.slots.map((s, i) => (
-            <PriceCell key={s.daypartId ?? 'all'} storeId={data.storeId} variantId={p.variantId} slots={p.slots} slotIndex={i} lockedBecause={priceLock(data, p) ?? (p.isBundle ? 'A bundle is priced in Edit.' : p.on ? null : 'It is off here. Switch it on, or open Edit to price it.')} />
-          ))}
-          {p.isBundle && p.slots[0]?.bundleHeads != null && <span className="self-center text-xs text-muted">{`for up to ${p.slots[0].bundleHeads}`}</span>}
-        </div>
-      ),
-    },
-    {
       key: 'on',
-      phoneClass: 'ml-auto',
       node: (
-        <div className={`ml-auto md:ml-0 ${cell(8)}`}>
+        <div className={cell(8)}>
           <RowSwitch storeId={data.storeId} name={p.name} variantId={p.variantId} on={p.on} slots={p.slots} lockedBecause={flipLock} noKitchen={p.stationId === null} />
         </div>
       ),
@@ -57,7 +54,7 @@ function controls(data: OnePageData, p: PackageRow, flipLock: string | null, def
     {
       key: 'edit',
       node: (
-        <div className={`flex items-center gap-1 md:gap-0 ${cell(9)}`}>
+        <div className={cell(9)}>
           <EditPackageWindow
             storeId={data.storeId}
             storeName={data.storeName}
@@ -70,25 +67,6 @@ function controls(data: OnePageData, p: PackageRow, flipLock: string | null, def
             canManage={data.canManage}
             defaultOpen={defaultOpen}
           />
-          <span className="max-md:hidden">
-            <RowMore storeId={data.storeId} itemId={p.itemId} name={p.name} variantId={p.variantId} slots={p.slots} otherStores={data.otherStores} canPrice={data.canPrice} canManage={data.canManage} />
-          </span>
-        </div>
-      ),
-    },
-    {
-      key: 'online',
-      node: (
-        <div className={`min-w-0 ${cell(3)}`}>
-          <OnlinePriceCell storeId={data.storeId} name={p.name} variantIds={p.variantIds} view={p.online} storePrice={p.slots[0]?.amount ?? null} lockedBecause={priceLock(data, p)} />
-        </div>
-      ),
-    },
-    {
-      key: 'kitchen',
-      node: (
-        <div className={`min-w-0 md:flex-none ${cell(5)}`}>
-          <KitchenPick storeId={data.storeId} itemId={p.itemId} stationId={p.stationId} stations={data.stations} lockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} />
         </div>
       ),
     },
@@ -108,6 +86,7 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
         <span>Status</span>
         <span>{`On at ${data.storeName}`}</span>
         <span />
+        <span />
       </div>
       <ul className="divide-y divide-surface-border">
         {rows.map((p) => {
@@ -124,7 +103,7 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
                     {p.isBundle && <Badge tone="info" label="Bundle" />}
                   </div>
                   <p className="truncate text-xs text-muted">{see.other ? `${see.headline} + ${see.other.replace('Other refills: ', '')}` : see.headline}</p>
-                  <p className="truncate text-xs text-muted md:hidden">{`${p.hoursText} · ${countsWords(p)}`}</p>
+                  <p className="truncate text-xs text-muted md:hidden">{`${priceText(p)} · ${p.hoursText} · ${countsWords(p)}`}</p>
                   {hiddenLine(data.storeName, p.hidden) && <p className="truncate text-xs text-muted">{hiddenLine(data.storeName, p.hidden)}</p>}
                 </div>
                 <span className={`shrink-0 ${cell(7)}`}>
@@ -133,24 +112,30 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
               </RowHead>
               <RowActions
                 controls={controls(data, p, flipLock, openEdit === p.itemId)}
+                moreOrder={10}
                 more={{
                   name: p.name,
                   items: [
-                    { key: 'online', label: 'Online price', value: `${p.online.text}${p.online.amount ? ` · ₱${p.online.amount.replace(/.00$/, '')}` : ''}`, node: <OnlinePriceCell storeId={data.storeId} name={p.name} variantIds={p.variantIds} view={p.online} storePrice={p.slots[0]?.amount ?? null} lockedBecause={priceLock(data, p)} /> },
+                    { key: 'online', label: 'Online price', value: `${p.online.text}${p.online.amount ? ` · ${peso(p.online.amount)}` : ''}`, node: <OnlinePriceCell storeId={data.storeId} name={p.name} variantIds={p.variantIds} view={p.online} storePrice={p.slots[0]?.amount ?? null} lockedBecause={priceLock(data, p)} /> },
                     { key: 'kitchen', label: 'Kitchen station', value: data.stations.find((x) => x.id === p.stationId)?.name ?? 'Pick a station', node: <KitchenPick storeId={data.storeId} itemId={p.itemId} stationId={p.stationId} stations={data.stations} lockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} /> },
-                    { key: 'edit', node: <SheetEditButton id={p.itemId} label="Edit package" /> },
                     { key: 'more', node: <div className="flex flex-col"><MoreActions storeId={data.storeId} itemId={p.itemId} name={p.name} variantId={p.variantId} slots={p.slots} otherStores={data.otherStores} canPrice={data.canPrice} canManage={data.canManage} /></div> },
                   ] satisfies SheetItem[],
                 }}
               >
-                <span className={`hidden text-xs md:inline ${cell(4)}`}>{p.hoursText}</span>
-                <span className={`hidden text-xs tabular-nums md:inline ${cell(6)}`}>{countsWords(p)}</span>
+                <span className={`text-xs tabular-nums max-md:hidden ${cell(2)}`}>{priceText(p)}</span>
+                <span className={`min-w-0 text-xs max-md:hidden ${cell(3)}`}>
+                  <span className="block truncate">{p.online.text}</span>
+                  {p.online.amount !== null && <span className="font-semibold tabular-nums">{peso(p.online.amount)}</span>}
+                </span>
+                <span className={`text-xs max-md:hidden ${cell(4)}`}>{p.hoursText}</span>
+                <span className={`truncate text-xs max-md:hidden ${cell(5)}`}>{data.stations.find((x) => x.id === p.stationId)?.name ?? 'No station'}</span>
+                <span className={`text-xs tabular-nums max-md:hidden ${cell(6)}`}>{countsWords(p)}</span>
               </RowActions>
             </MenuRow>
           );
         })}
       </ul>
-      {rows.length === 0 && <p className="py-4 text-sm text-muted">No packages match.</p>}
+      {rows.length === 0 && <EmptyNote className="py-4">No packages match.</EmptyNote>}
     </div>
   );
 }

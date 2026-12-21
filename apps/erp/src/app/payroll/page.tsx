@@ -22,7 +22,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Badge, Banner, Button, ConfirmDestructive, Field, FlashBanner, DialogActions, DisclosureCard, FormGrid, FormModal, HelpTip, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, Field, FlashBanner, DialogActions, DisclosureCard, FormGrid, FormModal, HelpTip, Input, NumTd, Select, Table, Td, Th, EmptyState, SignalTip } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { PAYROLL_PAY_RATE_RULES, PAYROLL_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { chargeRepaymentLabel } from '../staff/deduction-labels';
@@ -207,9 +207,7 @@ export default async function PayrollPage({
                   : ''}
             </dd>
           </dl>
-          <p className="text-xs text-muted">
-            Hours count in half-hour steps. Anything under half an hour is not paid. Late time is counted exactly.
-          </p>
+          <SignalTip kind="help" label="Hours counted">Hours count in half-hour steps. Anything under half an hour is not paid. Late time is counted exactly.</SignalTip>
           <a href={`/settings/attendance?store=${storeId}`} className={NAV_LINK}>
             Change pay settings
           </a>
@@ -306,9 +304,7 @@ export default async function PayrollPage({
           )}
 
           {pv.slips.length === 0 ? (
-            <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">
-              Nothing is payable in this period. No attendance or leave in these dates produced a payslip.
-            </p>
+            <EmptyState size="sm" illustration="magnifier" title="Nothing is payable in this period." body="No attendance or leave in these dates produced a payslip." />
           ) : (
             <Table dense card={{ title: 'Person', keys: ['Net', 'Gross'] }}>
               <thead>
@@ -388,10 +384,9 @@ export default async function PayrollPage({
             const boxes =
               pv.advanceBoxes.length > 0 ? (
                 <div className="space-y-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800" data-advance-boxes>
-                  <h3 className="text-sm font-medium">Salary advances to take from this pay</h3>
-                  <p className="text-xs text-muted">
-                    Each box starts at the lower of what the person owes and 20% of their pay. Type any amount from 0 up to what they owe. What is in the box when you press Post is what is taken and saved with this run. A payslip never goes below zero: if the pay is smaller, less is taken and the rest stays owed.
-                  </p>
+                  <h3 className="flex items-center text-sm font-medium">Salary advances to take from this pay
+                    <SignalTip kind="help" label="Salary advances">Each box starts at the lower of what the person owes and 20% of their pay. Type any amount from 0 up to what they owe. What is in the box when you press Post is what is taken and saved with this run. A payslip never goes below zero: if the pay is smaller, less is taken and the rest stays owed.</SignalTip>
+                  </h3>
                   <ul className="space-y-2">
                     {pv.advanceBoxes.map((b) => (
                       <li key={b.personId} className="flex flex-wrap items-end gap-4">
@@ -470,9 +465,7 @@ export default async function PayrollPage({
       <section className="space-y-4">
         <h2 className="text-sm font-medium">Runs</h2>
         {runs.length === 0 ? (
-          <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">
-            No pay run yet at this store. Posting a preview creates the first run.
-          </p>
+          <EmptyState size="sm" illustration="truck" title="No pay run yet at this store." body="Posting a preview creates the first run." />
         ) : (
           <Table label="Pay runs">
             <thead>

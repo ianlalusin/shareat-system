@@ -7,11 +7,11 @@ import { Page } from '@/components/shell/Page';
 import { heldCapabilities } from '@shareat/auth';
 import { MENU_CATEGORY_RULES, MENU_ITEM_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
-import { Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, PageHeader, Select, Tabs, Toolbar } from '@/components/ui';
+import { Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, PageHeader, Select, Tabs, Toolbar, EmptyNote } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
 import { typedFor } from '@/lib/keep-typing';
-import { ACTIVE_STORE_COOKIE } from '@/lib/active-store';
+import { isAllStoresValue, rememberedStoreChoice } from '@/lib/active-store';
 import { KITCHEN_STATION_EDIT } from '../admin/stores/typed-forms';
 import { MENU_CATEGORY } from './typed-forms';
 import { copyChoicesFor } from '../copy-from-store/lib';
@@ -58,11 +58,11 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const sp = await withFlash(searchParams);
   const { actor, refusal } = await requirePageAccess('/menu');
   if (refusal) return refusal;
-  const remembered = (await cookies()).get(ACTIVE_STORE_COOKIE)?.value;
+  const jar = await cookies();
 
   const loaded = await withOrgPrincipal(actor.orgId, async (tx) => {
     const stores = await storesInScope(tx, actor);
-    const wanted = [sp.store, remembered].find((id) => id && isUuid(id) && stores.some((s) => s.id === id));
+    const wanted = [isAllStoresValue(sp.store) ? undefined : sp.store, rememberedStoreChoice(jar, stores).storeId].find((id) => id && isUuid(id) && stores.some((s) => s.id === id));
     const store = stores.find((s) => s.id === wanted) ?? stores[0];
     if (!store) return { stores, data: null, copyStores: null, extra: null };
     const data = await loadOnePage(tx, actor, store, stores);
@@ -262,19 +262,22 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
                 : {})}
             />
             {q && (tab === 'categories' ? catRows : tab === 'packages' ? rows : tab === 'refills' ? refillRows : tab === 'flavours' ? flavourRows : tab === 'kitchen' ? routeRows : itemRows).length === 0 && (
-              <p className="text-sm text-muted">
-                {`Nothing matches "${q}". `}
-                <Link
-                  href={clearSearchHref('/menu', {
-                    store: data.storeId,
-                    tab,
-                    show: (tab === 'items' ? itemShow : tab === 'categories' ? catShow : show) === 'all' ? undefined : tab === 'items' ? itemShow : tab === 'categories' ? catShow : show,
-                  })}
-                  className={NAV_LINK}
-                >
-                  Clear search
-                </Link>
-              </p>
+              <EmptyNote
+                action={
+                  <Link
+                    href={clearSearchHref('/menu', {
+                      store: data.storeId,
+                      tab,
+                      show: (tab === 'items' ? itemShow : tab === 'categories' ? catShow : show) === 'all' ? undefined : tab === 'items' ? itemShow : tab === 'categories' ? catShow : show,
+                    })}
+                    className={NAV_LINK}
+                  >
+                    Clear search
+                  </Link>
+                }
+              >
+                {`Nothing matches "${q}".`}
+              </EmptyNote>
             )}
             {tab === 'packages' ? (
               <PackagesTab data={data} rows={rows} openEdit={sp.edit && isUuid(sp.edit) ? sp.edit : null} />

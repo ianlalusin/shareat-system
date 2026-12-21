@@ -5,13 +5,14 @@
  * change it), the category select, the Sold out today switch, and the batch bar ("Online price for 6 items: Store price + 5 Apply" and "Move 6 items to Drinks", each with a preview before Apply).
  * Each calls one server action and shows its answer in words; none leaves the page.
  */
-import { createContext, useContext, useMemo, useState, useTransition, type ReactNode } from 'react';
-import { Button, Checkbox, Dialog, Segmented, Select, Switch } from '@/components/ui';
+import { createContext, useContext, useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
+import { Button, Checkbox, Dialog, Segmented, Select, SignalTip, Switch } from '@/components/ui';
 import { previewOnlinePrice, type OnlineRule } from '@shareat/domain/menu/online-price-rule';
 import { addToMenuAction, moveCategoryAction, onlinePriceAction, soldOutTodayAction } from './item-actions';
-import type { RowResult } from './package-actions';
+import { quickKitchenAction, type RowResult } from './package-actions';
 import { batchPreview, itemsWords, ruleFromFields, ruleToFields, type PreviewRow, type RuleFields } from './items-helpers';
 import type { OnlineView } from './online-data';
+import type { StationChoice } from './one-page-data';
 
 const peso = (v: string): string => `₱${v.replace(/\.00$/, '')}`;
 
@@ -160,7 +161,7 @@ function OnlineWindow({ storeId, name, variantIds, view, storePrice, lockedBecau
             {after === null ? 'That would take the price below zero.' : `Customers pay ${peso(after)} online.`}
           </p>
         )}
-        {kind === 'own' && <p className="text-xs text-muted">It keeps its own online price and does not follow the store price. Choose another option to replace it.</p>}
+        {kind === 'own' && <SignalTip kind="help" label="Own online price">It keeps its own online price and does not follow the store price. Choose another option to replace it.</SignalTip>}
         {kind === 'not_online' && <p className="text-xs text-muted">Not shown on the website or the app.</p>}
         {lockedBecause && <p className="text-xs text-muted">{lockedBecause}</p>}
       </div>
@@ -411,16 +412,84 @@ function MoveBlock({ itemIds, options, lockedBecause, onSaid }: { itemIds: strin
   );
 }
 
-export function BatchBar({ storeId, rows, lockedBecause, moveTo = [], moveLockedBecause = null }: { storeId: string; rows: (PreviewRow & { itemId?: string })[]; lockedBecause: string | null; moveTo?: CategoryChoice[]; moveLockedBecause?: string | null }) {
+/**
+ * T-767 S2: "Kitchen station: [pick] Set": the ticked items move to the station, ONE `quickKitchenAction` call per item (the same action a row's own select uses, so a
+ * row that is off or unpriced here is not refused as a group). A refusal is named per item; the ticks stay when any item was refused.
+ */
+function KitchenBlock({ storeId, items, stations, lockedBecause, onSaid }: { storeId: string; items: { id: string; name: string }[]; stations: StationChoice[]; lockedBecause: string | null; onSaid: (m: string) => void }) {
+  const b = useBatch();
+  const [target, setTarget] = useState('');
+  const { pending, error, run } = useAnswer();
+  const station = stations.find((s) => s.id === target);
+  const apply = (): void => {
+    run(
+      async () => {
+        const refused: string[] = [];
+        for (const it of items) {
+          const fd = new FormData();
+          fd.set('storeId', storeId);
+          fd.set('itemId', it.id);
+          fd.set('stationId', target);
+          const r = await quickKitchenAction(fd);
+          if (!r.ok) refused.push(`${it.name}: ${r.error}`);
+        }
+        if (refused.length === 0) return { ok: true, message: `${itemsWords(items.length)} now cook at ${station?.name ?? 'that station'}.` } as const;
+        return { ok: false, error: `${items.length - refused.length} of ${items.length} moved. Not moved: ${refused.join(' ')}` } as const;
+      },
+      (r) => {
+        onSaid(r.message);
+        b.clear();
+        setTarget('');
+      },
+    );
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm" data-kitchen-block>
+      <span className="font-semibold">Kitchen station:</span>
+      <Select aria-label="Kitchen station for the ticked items" value={target} onChange={(e) => setTarget(e.target.value)} disabled={lockedBecause !== null || pending} title={lockedBecause ?? undefined} className="w-full max-w-56">
+        <option value="">Pick a station</option>
+        {stations.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+      </Select>
+      <Button type="button" variant="primary" icon={null} disabled={pending || target === '' || lockedBecause !== null} title={lockedBecause ?? undefined} onClick={apply}>
+        Set
+      </Button>
+      {error && (
+        <p role="alert" className="w-full text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function BatchBar({ storeId, rows, lockedBecause, moveTo = [], moveLockedBecause = null, stations = [], kitchenLockedBecause = null }: { storeId: string; rows: (PreviewRow & { itemId?: string })[]; lockedBecause: string | null; moveTo?: CategoryChoice[]; moveLockedBecause?: string | null; stations?: StationChoice[]; kitchenLockedBecause?: string | null }) {
   const b = useBatch();
   const [sign, setSign] = useState<'+' | '-'>('+');
   const [unit, setUnit] = useState<'pesos' | 'percent'>('pesos');
   const [value, setValue] = useState('');
   const { pending, error, run, clear } = useAnswer();
   const [said, setSaid] = useState<string | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const sync = (): void => setPhone(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
   const ticked = rows.filter((r) => b.selected.has(r.id));
-  if (ticked.length === 0 && !said) return null;
+  const noneTicked = ticked.length === 0;
+  useEffect(() => {
+    if (noneTicked) setSheet(false);
+  }, [noneTicked]);
+  if (noneTicked && !said) return null;
   const tickedItems = [...new Set(ticked.flatMap((r) => (r.itemId ? [r.itemId] : [])))];
+  const tickedNamed = [...new Map(ticked.flatMap((r) => (r.itemId ? [[r.itemId, { id: r.itemId, name: r.name }] as const] : []))).values()];
   const parsed = ruleFromFields({ kind: unit, sign, value });
   const lines = parsed.ok ? batchPreview(ticked, parsed.rule) : [];
   const blocked = lockedBecause ?? (!parsed.ok ? parsed.error : lines.some((l) => l.problem) ? 'Untick the items marked in red: they have no store price here, or the price would go below zero.' : null);
@@ -436,73 +505,106 @@ export function BatchBar({ storeId, rows, lockedBecause, moveTo = [], moveLocked
       },
     );
   };
-  return (
-    <section aria-label="Online price for the ticked items" className="sticky bottom-2 z-10 space-y-2 rounded-[14px] border border-surface-border bg-surface p-4 shadow-lg max-sm:bottom-20">
-      {ticked.length > 0 && (
-        <>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="font-semibold">{`Online price for ${itemsWords(ticked.length)}:`}</span>
-            <span className="rounded-full bg-canvas px-2 py-1 text-xs">Store price</span>
-            <Segmented
-              label="Add or take off"
-              value={sign}
-              options={[
-                { value: '+', label: '+' },
-                { value: '-', label: '−' },
-              ]}
-              onPick={(v) => {
-                setSign(v);
-                clear();
-              }}
-            />
-            <Segmented
-              label="Pesos or percent"
-              value={unit}
-              options={[
-                { value: 'pesos', label: '₱' },
-                { value: 'percent', label: '%' },
-              ]}
-              onPick={setUnit}
-            />
-            <input
-              type="text"
-              inputMode="decimal"
-              aria-label="Amount to add or take off"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              data-erp-control="single"
-              className="min-h-11 w-full max-w-20 rounded-[12px] border border-field-border bg-field px-4 py-2 text-right text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-            />
-            <Button type="button" variant="primary" icon={null} disabled={pending || blocked !== null} title={blocked ?? undefined} onClick={apply}>
-              Apply
+  const controls = (
+    <>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-semibold">{`Online price for ${itemsWords(ticked.length)}:`}</span>
+        <span className="rounded-full bg-canvas px-2 py-1 text-xs">Store price</span>
+        <Segmented
+          label="Add or take off"
+          value={sign}
+          options={[
+            { value: '+', label: '+' },
+            { value: '-', label: '−' },
+          ]}
+          onPick={(v) => {
+            setSign(v);
+            clear();
+          }}
+        />
+        <Segmented
+          label="Pesos or percent"
+          value={unit}
+          options={[
+            { value: 'pesos', label: '₱' },
+            { value: 'percent', label: '%' },
+          ]}
+          onPick={setUnit}
+        />
+        <input
+          type="text"
+          inputMode="decimal"
+          aria-label="Amount to add or take off"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          data-erp-control="single"
+          className="min-h-11 w-full max-w-20 rounded-[12px] border border-field-border bg-field px-4 py-2 text-right text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+        />
+        <Button type="button" variant="primary" icon={null} disabled={pending || blocked !== null} title={blocked ?? undefined} onClick={apply}>
+          Apply
+        </Button>
+        {!phone && (
+          <Button type="button" variant="secondary" icon={null} disabled={pending} onClick={() => b.clear()}>
+            Clear ticks
+          </Button>
+        )}
+      </div>
+      {parsed.ok && (
+        <ul aria-label="Preview" className="relative max-h-32 space-y-0.5 overflow-auto text-xs">
+          {lines.map((l) => (
+            <li key={l.id} className={l.problem ? 'text-danger' : 'text-muted'}>
+              {l.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!parsed.ok && value !== '' && <p className="text-xs text-muted">{parsed.error}</p>}
+      {moveTo.length > 0 && <MoveBlock itemIds={tickedItems} options={moveTo} lockedBecause={moveLockedBecause} onSaid={setSaid} />}
+      {stations.length > 0 && <KitchenBlock storeId={storeId} items={tickedNamed} stations={stations} lockedBecause={kitchenLockedBecause} onSaid={setSaid} />}
+    </>
+  );
+  const errorLine = error && (
+    <p role="alert" className="text-sm text-danger">
+      {error}
+    </p>
+  );
+  const saidLine = said && !error && (
+    <p role="status" className="text-sm text-success">
+      {said}
+    </p>
+  );
+  if (phone) {
+    // T-767 render fix: at phone width the bar is one compact line (count, Actions, Clear); the controls open in a sheet, so the bar never sits on the rows it acts on.
+    return (
+      <section aria-label="Online price for the ticked items" className="sticky bottom-2 z-10 space-y-2 rounded-[14px] border border-surface-border bg-surface p-2 shadow-lg max-sm:bottom-20">
+        {ticked.length > 0 && (
+          <div className="flex items-center gap-2 text-sm" data-batch-compact>
+            <span className="min-w-0 flex-1 truncate font-semibold">{`${itemsWords(ticked.length)} ticked`}</span>
+            <Button type="button" variant="primary" icon={null} onClick={() => setSheet(true)}>
+              Actions
             </Button>
             <Button type="button" variant="secondary" icon={null} disabled={pending} onClick={() => b.clear()}>
-              Clear ticks
+              Clear
             </Button>
           </div>
-          {parsed.ok && (
-            <ul aria-label="Preview" className="relative max-h-32 space-y-0.5 overflow-auto text-xs">
-              {lines.map((l) => (
-                <li key={l.id} className={l.problem ? 'text-danger' : 'text-muted'}>
-                  {l.text}
-                </li>
-              ))}
-            </ul>
-          )}
-          {!parsed.ok && value !== '' && <p className="text-xs text-muted">{parsed.error}</p>}
-          {moveTo.length > 0 && <MoveBlock itemIds={tickedItems} options={moveTo} lockedBecause={moveLockedBecause} onSaid={setSaid} />}
-        </>
-      )}
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
-      {said && !error && (
-        <p role="status" className="text-sm text-success">
-          {said}
-        </p>
-      )}
+        )}
+        {saidLine}
+        {sheet && ticked.length > 0 && (
+          <Dialog open onClose={() => setSheet(false)} size="sheet" title={`${itemsWords(ticked.length)} ticked`}>
+            <div className="space-y-2">
+              {controls}
+              {errorLine}
+            </div>
+          </Dialog>
+        )}
+      </section>
+    );
+  }
+  return (
+    <section aria-label="Online price for the ticked items" className="sticky bottom-2 z-10 space-y-2 rounded-[14px] border border-surface-border bg-surface p-4 shadow-lg max-sm:bottom-20">
+      {ticked.length > 0 && controls}
+      {errorLine}
+      {saidLine}
     </section>
   );
 }

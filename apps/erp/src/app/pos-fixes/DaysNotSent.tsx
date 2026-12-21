@@ -6,7 +6,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Banner, Table, Td, Th } from '@/components/ui';
+import { Banner, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { actionFailureSentence } from '@/lib/action-failure';
 import { peso } from '@/lib/format';
 import { resendV1FixAction, type FixResult } from './actions';
@@ -48,7 +48,7 @@ export function DaysNotSent({ storeId, days, resend }: { storeId: string; days: 
       <h2 className="text-lg font-semibold">Days not sent to v1 ({days.length})</h2>
       {problem ? <Banner tone="error">{problem}</Banner> : null}
       {days.length === 0 ? (
-        <p className="text-sm text-muted">Every closed day reached v1.</p>
+        <EmptyNote>Every closed day reached v1.</EmptyNote>
       ) : (
         <Table dense label="Days not sent to v1">
           <thead>

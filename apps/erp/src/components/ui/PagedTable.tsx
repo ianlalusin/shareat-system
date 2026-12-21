@@ -288,6 +288,8 @@ export function PagedTable({ label, columns, items, prefix, noun = 'records', to
           </button>
         </p>
       ) : (
+        // overflow-x-auto: a wide table scrolls inside its own box instead of widening the page (the globals.css freeze-header rule already targets this class + shape)
+        <div className="relative overflow-x-auto">
         <table aria-label={label} data-phone-own className="w-full border-collapse text-sm text-ink max-md:block">
           <thead className="max-md:sr-only">
             <tr>
@@ -344,6 +346,7 @@ export function PagedTable({ label, columns, items, prefix, noun = 'records', to
             })}
           </tbody>
         </table>
+        </div>
       )}
       {!hidePager && !noMatch && (
         <nav aria-label={`${label} pages`} data-table-pager className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-border px-4 py-2 text-sm">

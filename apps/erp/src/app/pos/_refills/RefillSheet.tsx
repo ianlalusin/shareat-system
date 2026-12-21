@@ -9,7 +9,6 @@ import { useRef, useState } from 'react';
 import { Banner } from '@/components/ui';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { firstServingWarning, meatWarnings } from '@shareat/domain/pos/refill-pacing';
-import { enqueue } from '@/lib/pos-device';
 import { actingPersonId, submitPosEvent } from '../_orders/payloads';
 import { newDeviceId } from '../_orders/ids';
 import { usePos } from '../_shell/pos-context';
@@ -20,6 +19,7 @@ import { requestRefillAction } from '../refills/actions';
 import { flavoursLedBy, splitRefills, type RefillMeat } from './meats';
 import { refillEvent, refillRequestInput, splitCart, stepQty } from './payloads';
 import type { RefillTable } from './tables';
+import { queueOf } from '../_shell/offline-flag';
 
 export const NO_FLAVOUR_ON_SALE = 'No flavour is on sale for this meat at this store. Tell a manager.';
 // Plain literals: the touch-target census reads them.
@@ -80,7 +80,7 @@ export function RefillSheet({ table, meats, now, onClose, onSent }: { table: Ref
       const at = Date.now();
       for (const [i, part] of splitCart(cart).entries()) {
         if (pos.paired) {
-          const stored = await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, refillEvent({ personId, sessionId: table.sessionId, cart: part, now: new Date(at + i), newId }));
+          const stored = await submitPosEvent({ enqueue: queueOf(pos), requestDrain: pos.requestDrain }, refillEvent({ personId, sessionId: table.sessionId, cart: part, now: new Date(at + i), newId }));
           if (!stored.ok) return setProblem(stored.message);
           void printOutage(stored.event);
         } else {
@@ -108,7 +108,7 @@ export function RefillSheet({ table, meats, now, onClose, onSent }: { table: Ref
 
   return (
     <section aria-label={`Refill for ${table.label}`} className="space-y-3">
-      {problem ? <Banner tone="error">{problem}</Banner> : null}
+      {problem ? <Banner full tone="error">{problem}</Banner> : null}
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">{`Refill · ${table.label}`}</h2>
         <button type="button" data-erp-size="free" className={CLOSE} onClick={onClose}>

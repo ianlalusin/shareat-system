@@ -15,13 +15,22 @@
 import type { Tx } from '@shareat/db';
 // `transaction` remains for endShift / credential supersede — NOT auth-door work: both take a
 // person already resolved, and no caller passes null, so the fallback is unreached today.
-import { clockTerminalsRepo, sessionsRepo, pinAttemptsRepo, accessRepo, employmentRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, auditLogRepo, authzDenialCountsRepo, authTransaction, refuse, transaction, withOrgPrincipal } from '@shareat/db';
+import { clockTerminalsRepo, tabletLinkRequestsRepo, sessionsRepo, pinAttemptsRepo, accessRepo, employmentRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, auditLogRepo, authzDenialCountsRepo, authTransaction, refuse, transaction, withOrgPrincipal } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
+import { EASY_PIN_SENTENCE, PIN_DAY_MISS_CEILING, PIN_DAY_STOP_MINUTES, isEasyPin, pinDayBucketKey, staffNumberKey } from '@shareat/core/pin-rules';
+import { IdWaitError, afterWrongPin, peekIdDay, resetIdOnSuccess, wrongPinError } from './pin-id-door';
 import type { Actor } from './authorize';
 import { AuthenticationError } from './errors';
 import { accountNotActive } from './refusal-text';
 import { tabletEmployeeIdToStaffCode } from './tablet-employee-id';
+import {
+  TABLET_LINK_APPROVE_SECONDS,
+  TABLET_POS_OFF,
+  deviceNoteFromUserAgent,
+  newMatchCode,
+  parseTabletLinkCode,
+} from './tablet-link';
 import {
   enqueueFirebaseSignedIn,
   enqueuePinPaused,
@@ -128,7 +137,7 @@ export async function runChargedPinLookup<T>(
   tx: Tx | null,
   input: { orgId: string; bucket: pinAttemptsRepo.Bucket; deviceId?: string },
   lookup: (lookupTx: Tx) => Promise<T>,
-  opts: { dailyMissBudget?: number; stopAutoReopenMinutes?: number | null; keepCounterOnSuccess?: boolean } = {},
+  opts: { dailyMissBudget?: number; stopAutoReopenMinutes?: number | null; keepCounterOnSuccess?: boolean; dailyOnly?: boolean } = {},
 ): Promise<T> {
   const chargeInput = { orgId: input.orgId, bucket: input.bucket, deviceId: input.deviceId ?? null };
   if (tx) {
@@ -167,6 +176,52 @@ export async function runChargedPinLookup<T>(
     throw err;
   }
   await withOrgPrincipal(input.orgId, (ptx) => pinAttemptsRepo.refundOnSuccess(ptx, input.orgId, input.bucket, charge, { keepCounter: opts.keepCounterOnSuccess === true }));
+  return result;
+}
+
+type ChargeOpts = { dailyMissBudget?: number; stopAutoReopenMinutes?: number | null; keepCounterOnSuccess?: boolean; dailyOnly?: boolean };
+
+/**
+ * T-761 - SEVERAL buckets charged for ONE lookup, outermost first (the Employee ID doors: the day key, the store's or terminal's key, the ID's own key).
+ *
+ * Why not nest `runChargedPinLookup` calls: each layer opens a lookup transaction and holds it idle while the next layer runs, so ONE sign-in kept three
+ * connections checked out, plus one more for each charge. A few sign-ins at the same moment (or a pool of 4, as CI runs) starved the pool: no Postgres lock
+ * to see, every connection held by an idle outer transaction waiting for the connection its own next step needs (t676, "three sign-ins at the same moment").
+ *
+ * With `tx === null` each bucket is charged in its own committed transaction, in order, then the lookup runs in ONE transaction, then the refunds run innermost first,
+ * and a refusal or a failed lookup notes the pause for every bucket already charged, innermost first: what the nested form did, never more than one connection at a time.
+ * With a `tx` it IS the nested form on that one transaction.
+ */
+export async function runChargedPinLookups<T>(
+  tx: Tx | null,
+  orgId: string,
+  layers: readonly { bucket: pinAttemptsRepo.Bucket; opts?: ChargeOpts }[],
+  lookup: (lookupTx: Tx) => Promise<T>,
+): Promise<T> {
+  if (tx) {
+    const nest = (i: number): ((lookupTx: Tx) => Promise<T>) =>
+      i === layers.length ? lookup : () => runChargedPinLookup(tx, { orgId, bucket: layers[i]!.bucket }, nest(i + 1), layers[i]!.opts);
+    return nest(0)(tx);
+  }
+  const charged: { charge: Extract<AnyCharge, { refused: null }>; input: PinInput; opts: ChargeOpts }[] = [];
+  let result: T;
+  try {
+    for (const layer of layers) {
+      const opts = layer.opts ?? {};
+      const input: PinInput = { orgId, bucket: layer.bucket };
+      const charge = await withOrgPrincipal(orgId, (ptx) => pinAttemptsRepo.chargeAttempt(ptx, { orgId, bucket: layer.bucket, deviceId: null }, opts));
+      noteRefusedCharge(null, charge, input);
+      refuseIfCharged(charge, layer.bucket);
+      charged.push({ charge, input, opts });
+    }
+    result = await withOrgPrincipal(orgId, lookup);
+  } catch (err) {
+    for (const c of [...charged].reverse()) notePauseStarted(null, c.charge, c.input);
+    throw err;
+  }
+  for (const c of [...charged].reverse()) {
+    await withOrgPrincipal(orgId, (ptx) => pinAttemptsRepo.refundOnSuccess(ptx, orgId, c.input.bucket, c.charge, { keepCounter: c.opts.keepCounterOnSuccess === true }));
+  }
   return result;
 }
 
@@ -544,6 +599,10 @@ export interface PosTabletIdentity {
   readonly orgId: string;
   readonly storeId: string;
   readonly label: string;
+  /** T-755 S1: when this pairing was made (the database's clock). The carry-over rule reads it. */
+  readonly pairedAt: Date;
+  /** T-766 S1: the POS switch. Every POS caller refuses a tablet whose switch is off; only the link poll and (S2) the clock-token route ignore it. */
+  readonly posEnabled: boolean;
 }
 
 /** What the cookie holds: 32 random bytes as base64url. Anything of another shape cannot be a pairing and never reaches the database. */
@@ -553,7 +612,7 @@ const TABLET_TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
  * ⭐ T-464 / bible row 382 - the pre-sign-in lookup: a pairing cookie's token -> the live pairing it names, or null.
  *
  * This is the ONE lookup the paired tablet adds to `authTransaction`'s closed list: it must run before anyone knows the org, and it reads a
- * single table (`pos_tablet_pairings`) through `findLiveByTokenHash`, which selects four columns. Unknown token, revoked pairing and a
+ * single table (`pos_tablet_pairings`) through `findLiveByTokenHash`, which selects five columns. Unknown token, revoked pairing and a
  * pairing unused for 30 days are all `null`. It mints nothing and writes nothing: `last_used_at` is stamped later, under the org principal.
  * Re-resolved on EVERY submit (a revoke takes effect on the very next attempt), exactly as `resolveTerminalIdentity` is.
  */
@@ -561,7 +620,7 @@ export async function resolvePosTablet(tx: Tx | null, token: string | null | und
   if (!token || !TABLET_TOKEN_SHAPE.test(token)) return null;
   const run = async (trx: Tx): Promise<PosTabletIdentity | null> => {
     const p = await posTabletPairingsRepo.findLiveByTokenHash(trx, posTabletTokenHash(token));
-    return p ? { pairingId: p.id, orgId: p.orgId, storeId: p.storeId, label: p.label } : null;
+    return p ? { pairingId: p.id, orgId: p.orgId, storeId: p.storeId, label: p.label, pairedAt: p.pairedAt, posEnabled: p.posEnabled } : null;
   };
   if (tx) return run(tx);
   return authTransaction(run);
@@ -613,8 +672,96 @@ export async function resolvePosTabletState(tx: Tx | null, token: string | null 
   const run = async (trx: Tx): Promise<PosTabletState | null> => {
     const p = await posTabletPairingsRepo.findByTokenHash(trx, posTabletTokenHash(token));
     if (!p) return null;
-    if (p.live) return { kind: 'live', pairing: { pairingId: p.id, orgId: p.orgId, storeId: p.storeId, label: p.label } };
+    if (p.live) return { kind: 'live', pairing: { pairingId: p.id, orgId: p.orgId, storeId: p.storeId, label: p.label, pairedAt: p.pairedAt, posEnabled: p.posEnabled } };
     return { kind: 'dead', dead: deadReasonOf(p.revokeReason), label: p.label };
+  };
+  if (tx) return run(tx);
+  return authTransaction(run);
+}
+
+// -------------------------------------------------------------------------------------
+// T-766 S1 - linking a tablet by QR: the CLAIM and the POLL, the two lookups that run with no session
+// -------------------------------------------------------------------------------------
+
+export type TabletLinkClaim =
+  /** `deviceToken` is the tablet's NEW cookie secret (set once, never stored); null when this same tablet claimed the same code again (nothing changes). */
+  | { readonly kind: 'claimed'; readonly deviceToken: string | null; readonly matchCode: string }
+  /** Another device claimed this code first: the request is now contested and the manager must make a new one. */
+  | { readonly kind: 'used' }
+  /** Malformed, unknown, expired, already decided or a wrong secret: one flat answer. */
+  | { readonly kind: 'invalid' };
+
+/**
+ * ⭐ T-766 S1 - a tablet presents the string it scanned. The code is the only proof (no session, no org), so this is on the auth door's closed list - the claim and `resolveTabletLinkStatus`
+ * are the two lookups T-766 adds, both reading `tablet_link_requests` by the keyed hash of a secret the caller holds (QR secret / its own cookie). They write nothing but the claim itself
+ * (first claim wins, one atomic UPDATE) and the contested mark. The caller (a server action) has ALREADY applied the per-IP limit; the SHAPE check is here and first, before any database read.
+ *
+ * On a win: the server makes the tablet's own 32-byte secret (stored only as its keyed hash, the same helper as today's tablet cookie) and a random 4-digit match code, and returns the secret once
+ * for the caller to set as the tablet cookie. No pairing row exists yet, so that cookie opens nothing until a manager approves.
+ */
+export async function claimTabletLink(
+  tx: Tx | null,
+  input: { scanned: unknown; userAgent: string | null; currentCookie: string | null | undefined },
+): Promise<TabletLinkClaim> {
+  const parsed = parseTabletLinkCode(input.scanned);
+  if (!parsed) return { kind: 'invalid' };
+  const run = async (trx: Tx): Promise<TabletLinkClaim> => {
+    // The SAME tablet sending the same code twice (a double tap) is not a second device: it hears the same answer.
+    if (input.currentCookie && TABLET_TOKEN_SHAPE.test(input.currentCookie)) {
+      const mine = await tabletLinkRequestsRepo.findByDeviceDigest(trx, posTabletTokenHash(input.currentCookie), TABLET_LINK_APPROVE_SECONDS);
+      if (mine && mine.id === parsed.requestId && mine.decision === null && !mine.contested) return { kind: 'claimed', deviceToken: null, matchCode: mine.matchCode };
+    }
+    const codeDigest = posTabletTokenHash(parsed.secret);
+    const deviceToken = newSessionToken();
+    const won = await tabletLinkRequestsRepo.claim(trx, {
+      id: parsed.requestId,
+      codeDigest,
+      deviceDigest: posTabletTokenHash(deviceToken),
+      matchCode: newMatchCode(),
+      deviceNote: deviceNoteFromUserAgent(input.userAgent),
+    });
+    if (won) {
+      const mine = await tabletLinkRequestsRepo.findByDeviceDigest(trx, posTabletTokenHash(deviceToken), TABLET_LINK_APPROVE_SECONDS);
+      return { kind: 'claimed', deviceToken, matchCode: mine!.matchCode }; // ! is safe: the row was just claimed with this very digest
+    }
+    const contested = await tabletLinkRequestsRepo.markContested(trx, { id: parsed.requestId, codeDigest });
+    if (contested) {
+      if (contested.fresh) await auditLogRepo.appendSystem(trx, contested.orgId, {
+        action: 'tablet_link.contested',
+        storeId: contested.storeId,
+        entityId: parsed.requestId,
+        before: null,
+        after: { requestId: parsed.requestId },
+        source: 'web',
+      });
+      return { kind: 'used' };
+    }
+    return { kind: 'invalid' };
+  };
+  if (tx) return run(tx);
+  return authTransaction(run);
+}
+
+export type TabletLinkStatus =
+  /** Claimed, undecided, not contested, inside the approve window. The match code is shown on THIS tablet. */
+  | { readonly state: 'waiting'; readonly matchCode: string }
+  | { readonly state: 'approved' }
+  /** Declined, cancelled, contested or timed out: the tablet clears its cookie and says so in one sentence. */
+  | { readonly state: 'declined' };
+
+/**
+ * ⭐ T-766 S1 - what this tablet's own cookie is waiting for, or null when the cookie names no link request (an ordinary paired tablet's cookie, a forged one, none). Cookie-authenticated,
+ * read-only, never counted against the claim limit, returns only waiting / approved / declined. The cookie is the same one a paired tablet holds: before approval no pairing row has its
+ * digest, so `resolvePosTablet` returns null for it (a test pins that).
+ */
+export async function resolveTabletLinkStatus(tx: Tx | null, cookie: string | null | undefined): Promise<TabletLinkStatus | null> {
+  if (!cookie || !TABLET_TOKEN_SHAPE.test(cookie)) return null;
+  const run = async (trx: Tx): Promise<TabletLinkStatus | null> => {
+    const r = await tabletLinkRequestsRepo.findByDeviceDigest(trx, posTabletTokenHash(cookie), TABLET_LINK_APPROVE_SECONDS);
+    if (!r) return null;
+    if (r.decision === 'approved') return { state: 'approved' };
+    if (r.decision !== null || r.contested || !r.approveWindowOpen) return { state: 'declined' };
+    return { state: 'waiting', matchCode: r.matchCode };
   };
   if (tx) return run(tx);
   return authTransaction(run);
@@ -640,11 +787,53 @@ export async function signInWithStaffCodeAndPin(
   const code = tabletEmployeeIdToStaffCode(input.staffCode);
   // Public rules (1-3 digits, 6-digit PIN): refused before any charge, as `runPinSignIn` does for a malformed PIN.
   if (code === null || !isValidPinFormat(input.pin)) throw new AuthenticationError(BAD_ID_OR_PIN);
-  return runChargedPinLookup(tx, { orgId: input.orgId, bucket: { store: input.storeId } }, () =>
-    runChargedPinLookup(tx, { orgId: input.orgId, bucket: { store: input.storeId, staffCode: code } }, (lookupTx) =>
-      runStaffCodeSignIn(lookupTx, { ...input, staffCode: code }),
-    ),
-  );
+  // T-761 (1.6b): the claimed ID also spends the DAILY ceiling it shares with the clock's ID + PIN door (a count only, no pause of its own), so guesses at the same PIN cannot be split between the two doors.
+  // Past it this refuses with the existing stopped sentence, before any PIN is checked.
+  const number = staffNumberKey(code.slice(3));
+  const dayKey = pinDayBucketKey(number);
+  try {
+    const result = await runChargedPinLookups(
+      tx,
+      input.orgId,
+      [
+        { bucket: { store: input.storeId, staffCode: dayKey }, opts: { dailyMissBudget: PIN_DAY_MISS_CEILING, stopAutoReopenMinutes: PIN_DAY_STOP_MINUTES, keepCounterOnSuccess: true, dailyOnly: true } },
+        { bucket: { store: input.storeId } },
+        { bucket: { store: input.storeId, staffCode: code } },
+      ],
+      (lookupTx) => runStaffCodeSignIn(lookupTx, { ...input, staffCode: code }),
+    );
+    // T-761 (C3): a correct ID + PIN resets THIS ID's own rows at this store (daily key, clock key, the till's key); the store's own bucket is never reset by anybody's success.
+    await resetIdOnSuccess(tx, input.orgId, input.storeId, number);
+    return result;
+  } catch (err) {
+    if (err instanceof AuthenticationError && err.throttled && !(err instanceof TillIdCeilingError) && !(err instanceof IdWaitError)) {
+      // A refusal that came from the ID's own daily key says so in its own sentence (the stop, or the short wait); the store-wide stopped sentence stays for the store's bucket.
+      const day = await peekIdDay(tx, input.orgId, input.storeId, number);
+      if (day.stopped) throw new TillIdCeilingError(input.orgId, input.storeId, number);
+      if (day.waiting) throw new IdWaitError();
+    } else if (err instanceof AuthenticationError && !err.throttled && err.message === BAD_ID_OR_PIN) {
+      // A wrong try that WAS checked: at the ceiling the ID is stopped now (the till's sentence, which wins over the per-ID pause that starts at the same count); below it, the tries left and the short wait.
+      const r = await afterWrongPin(tx, input.orgId, input.storeId, number);
+      if (r.stopped) throw new TillIdCeilingError(input.orgId, input.storeId, number, true);
+      throw wrongPinError(BAD_ID_OR_PIN, r.triesLeft);
+    }
+    throw err;
+  }
+}
+
+/** T-761 (C2): the till's sentence when ONE Employee ID is stopped for the day. It names what the person can do; the store-wide stopped sentence stays for the store's own bucket. */
+export const TILL_ID_STOPPED = "Too many wrong PINs for that Employee ID today. A manager can clear it on that person's staff page.";
+
+/**
+ * T-761 (C2): the till refused because the claimed ID's daily ceiling is reached. It is a typed fact, not a side effect: packages/auth does not import packages/domain, so the caller
+ * that wraps the till sign-in (`raiseItemOnTillCeiling` in the domain) reads `orgId`, `storeId` and `number` and raises the manager's item in its own transaction.
+ */
+export class TillIdCeilingError extends AuthenticationError {
+  /** `checked`: this very try WAS checked and was wrong, and it reached the ceiling. */
+  constructor(readonly orgId: string, readonly storeId: string, readonly number: string, readonly checked: boolean = false) {
+    super(TILL_ID_STOPPED, { throttled: true });
+    this.name = 'TillIdCeilingError';
+  }
 }
 
 /** The flat refusal for a device with no live pairing: no cookie, a forged one, a revoked one, one unused for 30 days. Nothing is written. */
@@ -661,6 +850,8 @@ export async function signInOnPairedTablet(
 ): Promise<SignInResult & { pairing: PosTabletIdentity }> {
   const pairing = await resolvePosTablet(tx, input.cookieToken);
   if (!pairing) throw new AuthenticationError(TABLET_NOT_PAIRED);
+  // ⭐ T-766 S1 (C1): the POS switch. Refused before any charge, session or write, like every other "this tablet may not" refusal here.
+  if (!pairing.posEnabled) throw new AuthenticationError(TABLET_POS_OFF);
   const result = await signInWithStaffCodeAndPin(tx, {
     orgId: pairing.orgId,
     storeId: pairing.storeId,
@@ -986,6 +1177,8 @@ export async function setPin(
     if (!isValidPinFormat(input.pin)) {
       throw new AuthenticationError('A PIN must be exactly 6 digits.');
     }
+    // T-761 S2: the one writer refuses a PIN that is easy to guess; PINs already set are not touched.
+    if (isEasyPin(input.pin)) throw new AuthenticationError(EASY_PIN_SENTENCE);
     const lookupHash = pinLookupHash(input.orgId, input.pin);
     // ⛔ The lookup hash is UNIQUE and now ORG-scoped, so a collision means someone **in this
     // organisation** already uses this PIN — at any branch, not only this one. Refused with a

@@ -9,7 +9,7 @@ import { withFlash } from '@/lib/flash';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack } from '@/components/ui';
+import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SignalTip, SwitchTrack, EmptyState } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { isUuid, storesInScope, withOrgPrincipal } from '../../lib';
@@ -88,10 +88,10 @@ export default async function StoreSellsPage({ params, searchParams }: { params:
 
       {soldOut.length > 0 && (
         <section className="space-y-2" aria-labelledby="sold-out-h">
-          <h2 id="sold-out-h" className="text-lg font-semibold">
+          <h2 id="sold-out-h" className="flex items-center text-lg font-semibold">
             Sold out today
+            <SignalTip kind="help" label="Sold out today">Marked on the POS for today only. Tomorrow they are on sale again by themselves; press Available again to put one back sooner.</SignalTip>
           </h2>
-          <p className="text-sm text-muted">Marked on the POS for today only. Tomorrow they are on sale again by themselves; press Available again to put one back sooner.</p>
           <ul className="divide-y divide-surface-border rounded-[14px] border border-surface-border">
             {soldOut.map((s) => (
               <li key={`${s.menuItemId}:${s.variantId ?? 'all'}`} className="flex flex-wrap items-center gap-4 p-4">
@@ -116,7 +116,7 @@ export default async function StoreSellsPage({ params, searchParams }: { params:
       </p>
       {!canPrice && <p className="text-sm text-muted">You can see what this store sells but not change it.</p>}
       {canPrice && !canPair && data.hasDayparts && (
-        <p className="text-sm text-muted">This store prices by menu hours, so only a super admin can switch an item on or off. You can still change a price.</p>
+        <SignalTip kind="locked" label="Switching items on or off">This store prices by menu hours, so only a super admin can switch an item on or off. You can still change a price.</SignalTip>
       )}
 
       <FilterRow>
@@ -148,7 +148,7 @@ export default async function StoreSellsPage({ params, searchParams }: { params:
           </section>
         );
       })}
-      {data.items.filter(keep).length === 0 && <p className="text-sm text-muted">Nothing to show with this filter.</p>}
+      {data.items.filter(keep).length === 0 && <EmptyState size="sm" illustration="magnifier" title="Nothing to show with this filter." />}
     </Page>
   );
 }
@@ -300,9 +300,9 @@ function PriceForm({ item, variant: v, hidden, changing }: { item: SellsItem; va
             ))}
           </FormGrid>
           {v.formSlots.length > 1 && <p className="text-xs text-muted">{changing ? 'Leave a time of day empty to stop selling it then.' : 'Leave a time of day empty to not sell it then.'}</p>}
-          {!changing && v.prefill?.from === 'last_here' && <p className="text-sm text-muted">Starting from the price it had here before. Nothing is saved until you press Save.</p>}
+          {!changing && v.prefill?.from === 'last_here' && <SignalTip kind="note" label="Starting price">Starting from the price it had here before. Nothing is saved until you press Save.</SignalTip>}
           {!changing && v.prefill?.from === 'other_store' && (
-            <p className="text-sm text-muted">{`Suggested from ${v.prefill.storeName ?? 'another store'}. Nothing is saved until you press Save.`}</p>
+            <SignalTip kind="note" label="Starting price">{`Suggested from ${v.prefill.storeName ?? 'another store'}. Nothing is saved until you press Save.`}</SignalTip>
           )}
         </>
       )}
@@ -321,7 +321,7 @@ function Flavours({ item, storeId, canPrice }: { item: SellsItem; storeId: strin
     <details className="text-sm">
       <summary className="inline-flex min-h-11 cursor-pointer items-center underline underline-offset-4">{`Flavours and options (${all.filter((x) => x.on).length} of ${all.length} on)`}</summary>
       <div className="space-y-4 pb-2">
-        {flavoursOffEverywhere(all) && <p role="status" className="rounded-lg bg-warning-soft px-4 py-2 text-warning-ink">{FLAVOURS_OFF_WARNING}</p>}
+        {flavoursOffEverywhere(all) && <SignalTip kind="warning" label="Flavours">{FLAVOURS_OFF_WARNING}</SignalTip>}
         {item.flavourGroups.map((g) => (
           <div key={g.groupId}>
             <h3 className="font-medium">{g.name}</h3>

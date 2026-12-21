@@ -226,7 +226,7 @@ describe('the wiring: Seat on the row opens the Orders seat sheet; the action ta
     expect(lobby).toContain("import { OrderDialog, type OrderSend, type SeatPrefill } from '../_orders/OrderDialogs';");
     expect(lobby).toMatch(/<OrderDialog mode=\{\{ kind: 'seat' \}\}/);
     expect(lobby).toContain('seatEvent({ personId, menu');
-    expect(lobby).toContain('submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, event)');
+    expect(lobby).toContain('submitPosEvent({ enqueue: queueOf(pos), requestDrain: pos.requestDrain }, event)');
     expect(lobby).toContain('seatLobbyParty(seatDeps');
     expect(lobby).toMatch(/disabled=\{seat\.disabled\}/);
     const seat = read('_lobby/seat.ts');

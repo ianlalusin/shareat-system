@@ -9,7 +9,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { FilterRow } from '@/components/FilterRow';
-import { Banner, EmptyState, Field, FlashBanner, Select } from '@/components/ui';
+import { Banner, EmptyState, Field, FlashBanner, Select, SignalTip } from '@/components/ui';
 import { WordingField } from '@/components/documents/WordingField';
 import { validateDoc, type DocJson } from '@shareat/domain/documents/doc';
 
@@ -108,11 +108,13 @@ export default async function NewDocumentPage({ searchParams }: { searchParams: 
             <p className="text-muted">
               {draft.template.kindName} · template version {draft.template.versionNo} · for {employee ? `${employee.displayName} (${employee.staffCode}, ${employee.storeName})` : 'no one in particular'}
             </p>
-            <p className="text-muted">
-              Signatures needed:{' '}
-              {draft.template.signatureSlots.length === 0 ? 'none' : draft.template.signatureSlots.map((s) => SLOT_WORDS[s]).join(' and ')}. Each is added with the signer&apos;s own Employee ID and
-              PIN after the document is issued.
-            </p>
+            <div className="flex items-center text-muted">
+              <span>
+                Signatures needed:{' '}
+                {draft.template.signatureSlots.length === 0 ? 'none' : draft.template.signatureSlots.map((s) => SLOT_WORDS[s]).join(' and ')}.
+              </span>
+              <SignalTip kind="help" label="Signatures">Each is added with the signer&apos;s own Employee ID and PIN after the document is issued.</SignalTip>
+            </div>
           </div>
           {draft.missing.length > 0 && (
             <Banner tone="warning">

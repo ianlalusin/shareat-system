@@ -45,7 +45,7 @@ get a half-renamed tree. Attendance is finished and frozen, so its rename is saf
 
 **Suggested: the six move to T-180–T-185**, keeping 154–159 (which collide with nothing) where they
 are. ⚠️ Each is referenced by its own commit messages, `docs/plans/phase-4-attendance.md`, and in
-T-153's case `spike/firestore-two-lane/README.md`.
+T-153's case `spike/firestore-two-lane/README.md (removed in T-763; last present at commit 9e7c17cc6)`.
 
 ## 3. ⭐ REVERSED — the migration-timestamp fault is INVENTORY's, not attendance's
 

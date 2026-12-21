@@ -10,3 +10,12 @@ export const ITEM_REQUEST = defineTypedForm({
   fields: ['storeId', 'name', 'itemType', 'categoryId', 'note'],
   singleton: true,
 });
+
+/**
+ * T-767 S3: the "Decide" window of a menu request waiting for the head office. The record is the REQUEST id (also kept as `id`, so a refusal always has something to
+ * reopen with). One key for the three forms in the window (approve, mark duplicate, reject); no name is shared between them except that id.
+ */
+export const ITEM_REQUEST_DECISION = defineTypedForm({
+  form: 'menu.itemRequestDecision',
+  fields: ['id', 'categoryId', 'itemId', 'note'],
+});

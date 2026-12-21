@@ -19,6 +19,8 @@ import { describe, expect, it } from 'vitest';
  * write, and (T-464, bible row 382) the POS tablet pairing lookup `resolvePosTablet`, which reads
  * `pos_tablet_pairings` by the cookie's keyed hash before the org is known - its refusals (unknown,
  * revoked, 30-days-unused) are asserted in `packages/auth/tests/integration/t464-tablet-sign-in.test.ts`.
+ * ⭐ T-766 S1: two more lookups inside that same file - `claimTabletLink` and `resolveTabletLinkStatus` (a tablet linking by QR has no session and no org yet; the secret it holds is the proof; both
+ * read `tablet_link_requests` by keyed hash). The file-level list below is unchanged.
  * Everything downstream of a resolved session knows the actor's organisation and goes back
  * through `withOrgPrincipal`.
  *

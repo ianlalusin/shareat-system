@@ -1,5 +1,5 @@
 import { EditableRecord } from '@/components/forms';
-import { Badge, SwitchField } from '@/components/ui';
+import { Badge, SwitchField, SignalTip } from '@/components/ui';
 import { setStoreDinerAppAction } from './actions';
 import type { typedFor } from '@/lib/keep-typing';
 import { posModeWord, statusSentence, type CustomerAppView } from './lib';
@@ -29,7 +29,7 @@ export function StoreSwitchSection({ storeId, storeName, view, typed }: { storeI
       {view.canManage && (
         <EditableRecord action={setStoreDinerAppAction} label="Diner app switch" hidden={{ storeId }} typed={typed} quiet>
           <SwitchField name="enabled" defaultOn={view.storeOn} label="Diner app on at this store" />
-          <p className="text-xs text-muted">When it is off, diners cannot join a table here, whatever the company switch says. Switching it off signs joined phones out on their next tap.</p>
+          <SignalTip kind="help" label="Diner app switch">When it is off, diners cannot join a table here, whatever the company switch says. Switching it off signs joined phones out on their next tap.</SignalTip>
         </EditableRecord>
       )}
       <div className="flex flex-wrap gap-x-4 text-sm">

@@ -7,7 +7,7 @@ import { RepairButton } from './RepairButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { ConfirmDestructive, FlashBanner } from '@/components/ui';
+import { ConfirmDestructive, FlashBanner, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { ATTENDANCE_TERMINAL_REVOKE_RULES } from '@shareat/domain/field-rules';
 
@@ -103,9 +103,7 @@ export default async function TerminalsPage({
           Terminals at this store <span className="text-sm font-normal text-neutral-500">({terminals.length})</span>
         </h2>
         {terminals.length === 0 ? (
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            No terminal is set up here yet.
-          </p>
+          <EmptyNote>No terminal is set up here yet.</EmptyNote>
         ) : (
           <div className="relative overflow-x-auto rounded-lg border border-surface-border">
             <table aria-label="Terminals" className="w-full min-w-[640px] border-collapse text-sm">

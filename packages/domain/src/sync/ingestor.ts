@@ -14,7 +14,7 @@
  * `alreadyProcessed: true` as a **success**, because an ingestor that errors on a re-delivery
  * retries forever.
  */
-import { toBusinessDate } from '@shareat/core/datetime';
+import { formatBusinessDateTime, toBusinessDate } from '@shareat/core/datetime';
 import { errorFields, logger } from '@shareat/core/logger';
 import { humanDate } from '../shared/refusal';
 import { isDeterministicDbFault, isTransientDbFault, realReasonOf } from '../shared/pg-fault';
@@ -151,6 +151,8 @@ export interface IngestReport {
   transient: Record<string, string>;
   /** T-659 S4: ONLINE face punches the server refused for a definite reason (a wrong passcode) and did not quarantine: `clientPunchId` -> the sentence for the person. */
   refused: Record<string, string>;
+  /** T-761 (C3): for an ONLINE refusal, the server's numbers behind the sentence: tries left and the seconds to wait. Absent when there are none. */
+  refusedHints?: Record<string, { triesLeft?: number; waitSeconds?: number }>;
   /**
    * T-204/DEF-134 — a genuinely NEW punch (never a replay) recomputes the `attendance_days` row
    * for the day it lands in. This is the count of times that recompute actually ran.
@@ -274,6 +276,7 @@ export async function ingestEvents(
         report.deferred[outcome.clientPunchId] = outcome.detail;
       } else if (outcome.kind === 'refused') {
         report.refused[outcome.clientPunchId] = outcome.detail;
+        if (outcome.hints) (report.refusedHints ??= {})[outcome.clientPunchId] = outcome.hints;
       } else {
         report.quarantined++;
         report.byReason[outcome.reason] = (report.byReason[outcome.reason] ?? 0) + 1;
@@ -331,13 +334,13 @@ type Outcome =
   /** T-659 S4: neither processed nor quarantined; the transport leaves the document and it is read again later. */
   | { kind: 'deferred'; clientPunchId: string; detail: string }
   /** T-659 S4: an ONLINE face punch refused outright (wrong passcode): nothing recorded, nothing parked, the person is told. */
-  | { kind: 'refused'; clientPunchId: string; detail: string }
+  | { kind: 'refused'; clientPunchId: string; detail: string; hints?: { triesLeft?: number; waitSeconds?: number } }
   | { kind: 'quarantined'; reason: QuarantineReason };
 
 async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outcome> {
   // ---- 1. Shape ---------------------------------------------------------------------
   // T-659 S2: everything that can be stored from here on (a quarantine row) is the REDACTED copy of a face event: no passcodes, no embedding.
-  const raw = redactFaceEvent(rawIn);
+  let raw = redactFaceEvent(rawIn);
   let event = rawIn as Partial<InboxEvent>;
   const clientPunchId = typeof event?.clientPunchId === 'string' ? event.clientPunchId.trim() : '';
   if (!clientPunchId) {
@@ -367,6 +370,9 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
     if (opened.kind === 'defer') return deferFace(tx, rawIn, raw, clientPunchId, opened.detail);
     if (opened.kind === 'bad') return quarantineAnd(tx, raw, clientPunchId, 'malformed', opened.detail);
     event = opened.event as Partial<InboxEvent>;
+    // T-761 (1.6): the redacted copy a quarantine keeps holds the claimed Employee ID (not a secret: the PIN, the embedding and the blob stay out), so a wrong offline PIN can still be shown to a manager.
+    const claimed = (opened.event as { employeeId?: unknown }).employeeId;
+    if (typeof claimed === 'string' && raw && typeof raw === 'object') raw = { ...(raw as Record<string, unknown>), claimedEmployeeId: claimed };
   }
 
   const missing = shapeErrors(event);
@@ -426,11 +432,19 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
       terminalId: terminal.id,
       passcode: String(event.facePasscode),
       overridePasscode: typeof event.overridePasscode === 'string' ? event.overridePasscode : null,
+      employeeId: typeof event.employeeId === 'string' ? event.employeeId : null,
+      overrideEmployeeId: typeof event.overrideEmployeeId === 'string' ? event.overrideEmployeeId : null,
     });
     if (!pass.ok) {
       // M6: a throttle pause is "slow down", not "wrong": the document stays and is read again after the cooldown. ONLINE the person is simply told; nothing is parked.
+      // T-761 (C3): ONLINE, a try inside the short wait is answered at once ("wait a few seconds"); it is not queued. OFFLINE it is deferred like any throttle, and the relay retries it.
+      if (pass.wait && faceVia === 'online') return { kind: 'refused', clientPunchId, detail: pass.sentence ?? pass.detail, hints: { ...(pass.waitSeconds !== undefined ? { waitSeconds: pass.waitSeconds } : {}) } };
       if (pass.retry) return deferFace(tx, rawIn, raw, clientPunchId, pass.detail, terminal.storeId, terminal.id);
-      if (faceVia === 'online') return { kind: 'refused', clientPunchId, detail: pass.detail };
+      // T-761 (1.6b): past the claimed ID's daily ceiling nothing was checked; ONLINE the person is told, OFFLINE the event is parked unevaluated for the manager (the item itself was raised by the door).
+      if (faceVia === 'online') return { kind: 'refused', clientPunchId, detail: pass.sentence ?? pass.detail, ...(pass.triesLeft !== undefined || pass.waitSeconds !== undefined ? { hints: { ...(pass.triesLeft !== undefined ? { triesLeft: pass.triesLeft } : {}), ...(pass.waitSeconds !== undefined ? { waitSeconds: pass.waitSeconds } : {}) } } : {}) };
+      if (pass.ceiling) return quarantineAnd(tx, raw, clientPunchId, 'unknown_credential', `${claimedNote(event, pass.claimedId)}${pass.detail}`.slice(0, 500), terminal.storeId, terminal.id);
+      // T-761 (1.6): a wrong offline PIN records nothing but is not lost: the row names the ID, the in/out and the time.
+      if (pass.pinWrong && pass.claimedId) return quarantineAnd(tx, raw, clientPunchId, 'unknown_credential', `${claimedNote(event, pass.claimedId)}the PIN did not match`, terminal.storeId, terminal.id);
       return quarantineAnd(tx, raw, clientPunchId, 'unknown_credential', pass.detail, terminal.storeId, terminal.id);
     }
     overrideApproverId = pass.overrideApproverId;
@@ -565,6 +579,13 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
   return alreadyProcessed
     ? { kind: 'already', clientPunchId, punchId: punch.id }
     : { kind: 'ingested', clientPunchId, punchId: punch.id, healed, adjudicated, adjudicationFailure, ...(faceVerdict ? { faceVerdict } : {}) };
+}
+
+/** "ID 12 tried to clock in at 08:02; " - the claimed ID, the in/out intent and the device time of an offline punch whose PIN did not match. No secret is in it. */
+function claimedNote(event: Partial<InboxEvent>, claimedId: string | undefined): string {
+  if (!claimedId) return '';
+  const at = typeof event.occurredAt === 'number' ? formatBusinessDateTime(new Date(event.occurredAt), { timeStyle: 'short' }) : 'an unreadable time';
+  return `ID ${Number(claimedId)} tried to clock ${event.assertedIntent === 'out' ? 'out' : 'in'} at ${at}; `;
 }
 
 function shapeErrors(event: Partial<InboxEvent>): string | null {

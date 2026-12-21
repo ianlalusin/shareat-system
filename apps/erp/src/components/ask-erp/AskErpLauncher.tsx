@@ -28,7 +28,8 @@ const QUESTION_ID = 'ask-erp-question';
 
 interface Source {
   label: string;
-  href: string;
+  /** Absent for a private document (T-752): named by its title, no screen to open. */
+  href?: string;
 }
 interface Turn {
   role: 'user' | 'assistant';
@@ -238,10 +239,14 @@ export function AskErpLauncher() {
               {t.sources && t.sources.length > 0 ? (
                 <ul className="flex flex-wrap gap-x-4">
                   {t.sources.map((s) => (
-                    <li key={s.href}>
-                      <Link href={s.href} className={NAV_LINK}>
-                        {s.label}
-                      </Link>
+                    <li key={s.href ?? `doc:${s.label}`}>
+                      {s.href ? (
+                        <Link href={s.href} className={NAV_LINK}>
+                          {s.label}
+                        </Link>
+                      ) : (
+                        <span className="text-sm text-muted">{s.label}</span>
+                      )}
                     </li>
                   ))}
                 </ul>

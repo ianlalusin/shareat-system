@@ -78,15 +78,15 @@ export function PrinterScreen() {
 
   if (hasPlugin === null) return null;
   if (!hasPlugin) {
-    return <Banner tone="info">Printing from this browser uses the print dialog.</Banner>;
+    return <Banner full tone="info">Printing from this browser uses the print dialog.</Banner>;
   }
 
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">Printer</h1>
       <p className="text-sm">Pair the printer in Android Bluetooth settings first, then pick it here.</p>
-      {error ? <Banner tone="error">{error}</Banner> : null}
-      {note ? <Banner tone="info">{note}</Banner> : null}
+      {error ? <Banner full tone="error">{error}</Banner> : null}
+      {note ? <Banner full tone="info">{note}</Banner> : null}
       <div className="space-y-2">
         {devices.length === 0 ? <p className="text-sm">No paired printers found.</p> : null}
         {devices.map((d) => (

@@ -6,7 +6,7 @@ import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { MENU_REQUEST_REJECT_RULES, MENU_REQUEST_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import {
@@ -16,7 +16,7 @@ import {
   submitItemRequestAction,
   withdrawItemRequestAction,
 } from './actions';
-import { ITEM_REQUEST } from './typed-forms';
+import { ITEM_REQUEST, ITEM_REQUEST_DECISION } from './typed-forms';
 import { confirmTokenFor, listActiveItemNames, listCategories, myRequests, openRequests, storesInScope, withOrgPrincipal, type RequestRow } from '../lib';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -138,13 +138,13 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
         </div>
       } />
 
-      <FlashBanner flash={sp} />
+      <FlashBanner flash={sp} suppress={queue.some((q) => typedFor(sp, ITEM_REQUEST_DECISION, q.id, actor.personId) !== null)} />
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}
 
       {resolver && (
         <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">{queue.length > 0 ? `Waiting for a decision (${queue.length})` : 'Waiting for a decision'}</h2>
-          {queue.length === 0 && <p className="text-sm text-muted">Nothing is waiting.</p>}
+          {queue.length === 0 && <EmptyNote>Nothing is waiting.</EmptyNote>}
           {queue.length > 0 && (
             <Table label="Item requests waiting for a decision">
               <thead>
@@ -153,10 +153,18 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                   <Th>Type</Th>
                   <Th>Asked by / store</Th>
                   <Th>Note</Th>
+                  <Th>Decision</Th>
                 </tr>
               </thead>
               {queue.map((q) => {
                 const matches = likely.get(q.id) ?? [];
+                // T-767 S3: a refused decision reopens THIS request's Decide window with what was typed (the action keeps it, keyed by the request id).
+                const decided = typedFor(sp, ITEM_REQUEST_DECISION, q.id, actor.personId);
+                const keptDecision = decided?.kind === 'typed' ? decided.fields : {};
+                const decision = (name: string): string | undefined => {
+                  const v = keptDecision[name];
+                  return typeof v === 'string' ? v : undefined;
+                };
                 return (
                   <tbody key={q.id}>
                     <tr className="align-top">
@@ -167,14 +175,22 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                       <Td>{TYPE_LABEL[q.itemType] ?? q.itemType}</Td>
                       <Td className="text-muted">{`${q.requesterName} for ${q.storeName}`}</Td>
                       <Td className="text-muted">{q.note ?? ''}</Td>
-                    </tr>
-                    <tr>
-                      <Td colSpan={4} className="bg-canvas">
-                        <div className="grid gap-4 md:grid-cols-3">
-                  <form action={approveItemRequestAction} className="space-y-2">
+                      <Td>
+                        <FormModal
+                          trigger="Decide"
+                          triggerVariant="secondary"
+                          triggerIcon={null}
+                          triggerLabel={`Decide: ${q.name}`}
+                          title={`Decide: ${q.name}`}
+                          size="md"
+                          defaultOpen={decided !== null}
+                        >
+                        {decided !== null && <FlashBanner flash={sp} />}
+                        <div className="space-y-8">
+                  <form action={approveItemRequestAction} className="space-y-4">
                     {q.itemType === 'a_la_carte' && (
                       <Field label="Category for the new item" className="text-sm">
-                        <Select name="categoryId" defaultValue={q.categoryId ?? activeCategories[0]?.id} className="w-full">
+                        <Select name="categoryId" defaultValue={decision('categoryId') ?? q.categoryId ?? activeCategories[0]?.id} className="w-full">
                           {activeCategories.map((c) => (
                             <option key={c.id} value={c.id}>
                               {c.name}
@@ -183,13 +199,15 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                         </Select>
                       </Field>
                     )}
-                    <SubmitButton variant="primary" name="id" value={q.id}>
-                      Approve
-                    </SubmitButton>
+                    <DialogActions>
+                      <SubmitButton variant="primary" name="id" value={q.id}>
+                        Approve
+                      </SubmitButton>
+                    </DialogActions>
                   </form>
-                  <form action={markItemRequestDuplicateAction} className="space-y-2">
+                  <form action={markItemRequestDuplicateAction} className="space-y-4">
                     <Field label="Already on the menu as" className="text-sm">
-                      <Select name="itemId" defaultValue={matches[0]?.id ?? ''} className="w-full">
+                      <Select name="itemId" defaultValue={decision('itemId') ?? matches[0]?.id ?? ''} className="w-full">
                         <option value="">-</option>
                         {items.map((i) => (
                           <option key={i.id} value={i.id}>
@@ -198,20 +216,25 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                         ))}
                       </Select>
                     </Field>
-                    <SubmitButton variant="secondary" name="id" value={q.id}>
-                      Mark duplicate
-                    </SubmitButton>
+                    <DialogActions>
+                      <SubmitButton variant="secondary" name="id" value={q.id}>
+                        Mark duplicate
+                      </SubmitButton>
+                    </DialogActions>
                   </form>
-                  <CheckedForm rules={MENU_REQUEST_REJECT_RULES} action={rejectItemRequestAction} className="space-y-2">
+                  <CheckedForm rules={MENU_REQUEST_REJECT_RULES} action={rejectItemRequestAction} className="space-y-4">
                     <input type="hidden" name="id" value={q.id} />
                     <Field label="Reason" className="text-sm" rule={MENU_REQUEST_REJECT_RULES.note}>
-                      <Input {...nativeAttrs(MENU_REQUEST_REJECT_RULES.note)} className="w-full" />
+                      <Input {...nativeAttrs(MENU_REQUEST_REJECT_RULES.note)} defaultValue={decision('note') ?? ''} className="w-full" />
                     </Field>
-                    <SubmitButton variant="danger">
-                      Reject
-                    </SubmitButton>
+                    <DialogActions>
+                      <SubmitButton variant="danger">
+                        Reject
+                      </SubmitButton>
+                    </DialogActions>
                   </CheckedForm>
                         </div>
+                        </FormModal>
                       </Td>
                     </tr>
                   </tbody>
@@ -231,7 +254,7 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
 
       <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
         <h2 className="text-lg font-semibold">Your requests</h2>
-        {mine.length === 0 && <p className="text-sm text-muted">You have not asked for anything yet.</p>}
+        {mine.length === 0 && <EmptyNote>You have not asked for anything yet.</EmptyNote>}
         {mine.length > 0 && (
           <Table label="Your item requests">
             <thead>

@@ -9,7 +9,7 @@ Parent blueprint: [up one directory](../README.md).
 ## Interface
 
 - Page route `/settings/pos-link`; dynamic route segments are supplied through App Router params.
-- [lib.ts](./lib.ts) — `PosLinkStoreRow`, `canUnlink`, `posLinkRows`, `posStoreOptions`, `TenderAdminRow`, `StoreTenders`, `storeTenders`, `TenderMappingStatus`, `TenderMappingRow`, `tenderMapping`, `withOrgPrincipal`.
+- [lib.ts](./lib.ts) — `PosLinkStoreRow`, `canUnlink`, `posLinkRows`, `posStoreOptions`, `TenderAdminRow`, `StoreTenders`, `storeTenderRows`, `posMethodsFor`, `TenderMappingStatus`, `TenderMappingRow`, `tenderMapping`, `withOrgPrincipal`.
 - [actions.ts](./actions.ts) — `linkStoreToPosAction`, `createTenderAction`, `updateTenderAction`, `setTenderActiveAction`, `unlinkStoreFromPosAction`.
 - [page.tsx](./page.tsx) — `PosLinkSettingsPage`.
 - [v1-picks.ts](./v1-picks.ts) — `unambiguousV1Picks`: the suggested old ERP channel picks saved with a new old ERP store id (T-720).

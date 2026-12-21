@@ -5,7 +5,7 @@
  * `audit_log` row in the same transaction. Rows are IMMUTABLE once confirmed (migration 0206): there is no edit. A correction is a new
  * row with a later `effective_from`; only a row that was never confirmed and never used can be deleted.
  */
-import { auditLogRepo, statutoryPaymentsRepo, statutoryRepo, type Tx } from '@shareat/db';
+import { auditLogRepo, employmentRepo, statutoryPaymentsRepo, statutoryRepo, type Tx } from '@shareat/db';
 import { authorize, type Actor } from '@shareat/auth';
 import { parseDecimalInput } from '../shared/money-input';
 import { gone, refuse } from '../shared/refusal';
@@ -342,6 +342,16 @@ export function discardMinimumWage(tx: Tx, actor: Actor, input: { id: string }):
 }
 
 /**
+ * T-754 (S-18): the grant is for THIS store, so the person must have an employment here in the actor's org. Same shape as `setPayRate`'s check
+ * (an employment of this org at this store, ended ones included: that check asks where the employment is, not whether it is open).
+ */
+async function assertEmployedAtStore(trx: Tx, actor: Actor, personId: string, storeId: string): Promise<void> {
+  if (!(await employmentRepo.personEmployedAtStore(trx, actor.orgId, personId, storeId))) {
+    throw refuse('setGovernmentIds/setStatutoryDeductions: that person has no employment at this store.', 'That person does not work at this store.');
+  }
+}
+
+/**
  * Sets a person's government numbers (blank clears one). `enrol_staff` at the person's store, as the staff page: the numbers are
  * personal data and also decide which agencies a payslip deducts. A wrong format is refused with a plain sentence.
  */
@@ -352,6 +362,7 @@ export function setGovernmentIds(
 ): Promise<void> {
   return run(tx, async (trx) => {
     await authorize(trx, actor, 'enrol_staff', { storeId: input.storeId });
+    await assertEmployedAtStore(trx, actor, input.personId, input.storeId);
     // T-440: the shapes, the sentences and the stripping (dashes/spaces) live in ONE rule set shared with the screen; the
     // refusal's raw diagnostic names the field and never the number (government numbers are personal data).
     const ids = assertFieldRules(STAFF_GOV_ID_RULES, input) as Record<'sssNo' | 'philhealthNo' | 'pagibigNo' | 'tin', string | null>;
@@ -396,6 +407,7 @@ export function setStatutoryDeductions(
 ): Promise<{ changed: string[] }> {
   return run(tx, async (trx) => {
     await authorize(trx, actor, 'enrol_staff', { storeId: input.storeId });
+    await assertEmployedAtStore(trx, actor, input.personId, input.storeId);
     const next = { deductSss: input.deductSss === true, deductPhilhealth: input.deductPhilhealth === true, deductPagibig: input.deductPagibig === true };
     // The ticks decide which agencies a payslip deducts: lock the person like a post does, so a run cannot read half a change.
     await statutoryRepo.lockPersons(trx, actor.orgId, [input.personId]);

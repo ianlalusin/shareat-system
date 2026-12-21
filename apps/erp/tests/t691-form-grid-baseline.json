@@ -17,7 +17,7 @@
       "hygiene": 0
     },
     "menu": {
-      "violations": 14,
+      "violations": 13,
       "hygiene": 4
     },
     "daily": {
@@ -25,11 +25,11 @@
       "hygiene": 3
     },
     "people": {
-      "violations": 29,
+      "violations": 27,
       "hygiene": 12
     },
     "inventory": {
-      "violations": 58,
+      "violations": 53,
       "hygiene": 13
     },
     "money": {
@@ -37,11 +37,11 @@
       "hygiene": 10
     },
     "trade": {
-      "violations": 20,
+      "violations": 17,
       "hygiene": 2
     },
     "setup": {
-      "violations": 56,
+      "violations": 55,
       "hygiene": 13
     },
     "shared": {

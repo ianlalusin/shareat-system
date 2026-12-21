@@ -17,7 +17,7 @@ import type { LeaveRow } from '@shareat/domain';
 import { NAV_LINK } from '@/components/action-link';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Banner, Button, FlashBanner, Input, LinkRow, NumTd, RowLink, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, Button, FlashBanner, Input, LinkRow, NumTd, RowLink, Table, Td, Th, EmptyNote, EmptyState } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Attendance review — Shareat System' };
@@ -126,9 +126,7 @@ export default async function AttendanceReviewPage({
         </h2>
 
         {queued.length === 0 ? (
-          <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">
-            Nothing is waiting on a decision in this period.
-          </p>
+          <EmptyState size="sm" illustration="magnifier" title="Nothing is waiting on a decision in this period." />
         ) : (
           <ul className="space-y-2">
             {queued.map((d) => (
@@ -146,9 +144,7 @@ export default async function AttendanceReviewPage({
           <span className="text-sm font-normal text-neutral-500">({roster.length})</span>
         </h2>
         {roster.length === 0 ? (
-          <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">
-            No attendance days in this range.
-          </p>
+          <EmptyState size="sm" illustration="magnifier" title="No attendance days in this range." />
         ) : (
           <Table dense label="Attendance days" card={{ title: 'Person', subtitle: 'Day', keys: ['Status', 'Paid'] }}>
             <thead>
@@ -175,13 +171,14 @@ export default async function AttendanceReviewPage({
           Leave in the period <span className="text-sm font-normal text-neutral-500">({leave.length})</span>
         </h2>
         {leave.length === 0 ? (
-          <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">
+          <EmptyNote>
             No leave in this range. Ask for or decide leave on{' '}
             <a href="/attendance/leave" className={NAV_LINK}>
               the leave page
             </a>
             .
-          </p>
+          
+          </EmptyNote>
         ) : (
           <Table label="Leave in the period" card={{ title: 'Person', subtitle: 'Day', keys: ['Pay'] }}>
             <thead>

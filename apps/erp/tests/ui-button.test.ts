@@ -102,8 +102,9 @@ describe('Button — T-334 slice 2 contract', () => {
   // the census reads `min-h-N` as N*4 px, touch-target-geometry.ts:439), secondary hover:bg-canvas,
   // and the new `ghost` variant. The focus idiom is Amendment 6 (`ring-ink`) and is unchanged.
   // T-448: text buttons are PILLS (rounded-full, was rounded-[12px]); a word that names an action becomes a round icon button (tests below).
+  // UIUX Dec-19 S4: the press eases down 2% (motion-safe only), so BASE gains the two motion-safe tokens.
   const BASE_SNAPSHOT =
-    'inline-flex items-center gap-2 min-h-11 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+    'inline-flex items-center gap-2 min-h-11 whitespace-nowrap motion-safe:transition-transform motion-safe:active:scale-[0.98] rounded-full px-4 py-2 text-sm font-semibold disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
   const VARIANT_SNAPSHOT = {
     primary: 'border border-transparent bg-brand text-white hover:bg-brand-hover',
     secondary: 'border border-surface-border bg-surface text-ink hover:bg-canvas',

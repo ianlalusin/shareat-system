@@ -12,7 +12,7 @@ export function ReviewLinkSection({ storeId, view, typed }: { storeId: string; v
   return (
     <section data-review-link className="space-y-2 rounded-lg border border-surface-border p-4">
       <h2 className="font-medium">Feedback and Google review</h2>
-      <p className="text-sm">{view.reviewLink ? 'Diners who give enough stars are offered the Google review link below.' : 'No Google review link is set, so no diner is offered one.'}</p>
+      <p className="text-sm">{view.reviewLink ? 'Every diner who leaves feedback is offered the Google review link below.' : 'No Google review link is set, so no diner is offered one.'}</p>
       {view.canManage && (
         <EditableRecord action={setReviewLinkAction} label="Google review link" hidden={{ storeId }} typed={typed} quiet>
           <FormGrid>

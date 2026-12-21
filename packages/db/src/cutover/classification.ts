@@ -255,6 +255,11 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     reason:
       'T-640. The log of every model call (who, feature, tokens, cost, the prompt hash). Pilot activity: the spend it counts is this month and this day only, and a purge only resets the usage report. It holds no prompt text and no key.',
   },
+  ai_knowledge: {
+    class: 'keep',
+    reason:
+      "T-752. The organisation's own private documents (manuals) that Ask ERP may read, with their audience and approval. Configuration the owner pasted in, not pilot activity: purging it would silence the manuals on 2 January until someone pasted them again. The texts live only in the database (never in git).",
+  },
   person_capability_blocks: {
     class: 'keep',
     reason:
@@ -1479,6 +1484,11 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     reason:
       'Configuration: which browser is the paired POS tablet of a store (T-464). The same class as pos_terminal_links - a tablet is paired ' +
       'once, not on 1 January; a purged pairing would sign every paired tablet out to the full email screen until a manager pairs it again.',
+  },
+  tablet_link_requests: {
+    class: 'purge',
+    reason:
+      'T-766 S1: a one-time QR request to link a tablet, the tablet that claimed it and the manager decision. Born in v2 (v1 linked a tablet by signing in on it), transient (a request lives minutes), so nothing to migrate; the pairing it makes is the kept record (pos_tablet_pairings).',
   },
   tenders: {
     class: 'keep',

@@ -147,6 +147,7 @@ export * from './pos-bridge';
 // T-424 S5 - which POS v2 tablet is which ERP terminal person (the manager-approval bucket owner).
 export * from './pos-terminal-links';
 export * from './pos-tablet-pairings';
+export * from './tablet-link-requests';
 
 // T-392 S3 - the dual-run comparator: reports (one per store-week version), their lines, and dispositions.
 export * from './dual-run';
@@ -195,6 +196,7 @@ export * from './franchise';
 
 // T-640 - the AI hub: provider keys (encrypted), models, caps, store switches and the call log (migration 0284).
 export * from './ai-hub';
+export * from './ai-knowledge';
 export * from './social';
 export * from './menu-sold-out';
 export * from './menu-item-photos';

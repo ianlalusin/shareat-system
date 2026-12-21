@@ -10,7 +10,7 @@ import {
 } from '../lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
-import { Badge, Button, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, RowLink, Select, DialogActions, SwitchField } from '@/components/ui';
+import { Badge, Button, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, RowLink, Select, DialogActions, SwitchField, EmptyState } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { SUPPLIER_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -115,9 +115,7 @@ export default async function SuppliersPage({
       </p>
 
       {rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
-          {q ? `Nothing matches “${q}”.` : 'No suppliers yet.'}
-        </p>
+        <EmptyState size="sm" illustration={q ? 'magnifier' : 'truck'} title={q ? `Nothing matches “${q}”.` : 'No suppliers yet.'} />
       ) : (
         <div className="relative overflow-x-auto">
           <table aria-label="Suppliers" className="w-full min-w-[58rem] text-sm">

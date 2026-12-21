@@ -2,9 +2,10 @@ DesktopGrid
 GET
 MobileSections
 POST
+RowMore
+SheetEditButton
 __setPhase5AvailableForTests
 acknowledgementHistory
-activateTerminal
 addUsageLine
 adjudicateRange
 allocationsFor
@@ -100,6 +101,7 @@ remainingOf
 removeUsageLine
 replayQuarantinedEvent
 resetLobbyReadLimiterForTests
+resetMemberLimitersForTests
 resetSignUpLimiterForTests
 resetStandInWarningForTests
 resetWrongTriesForTests

@@ -4,7 +4,7 @@ import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { reportScope, runReport } from '../../lib';
 import { EmptyState } from '@/components/reports/EmptyState';
 import { Page } from '@/components/shell/Page';
-import { Badge, Button, Input } from '@/components/ui';
+import { Badge, Button, Input, EmptyNote } from '@/components/ui';
 import { FAMILY_LABEL, VerdictBadge, isMonday, peso } from '../ui';
 
 export const metadata = { title: 'Dual run pack — Shareat System' };
@@ -166,7 +166,7 @@ export default async function DualRunPackPage({ searchParams }: { searchParams: 
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">Differences by class (counted weeks)</h2>
         {pack.classTotals.length === 0 ? (
-          <p className="text-sm text-muted">No line differs.</p>
+          <EmptyNote>No line differs.</EmptyNote>
         ) : (
           <ul className="flex flex-col gap-1 text-sm">
             {pack.classTotals.map((c) => (
@@ -187,7 +187,7 @@ export default async function DualRunPackPage({ searchParams }: { searchParams: 
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">Defects</h2>
         {pack.defects.length === 0 ? (
-          <p className="text-sm text-muted">No line is classed as a defect.</p>
+          <EmptyNote>No line is classed as a defect.</EmptyNote>
         ) : (
           <ul className="flex flex-col gap-1 text-sm">
             {pack.defects.map((d) => (

@@ -35,12 +35,12 @@ const CHALLENGE = /^[A-Za-z0-9_-]{1,200}$/;
 export async function verifyWebhookHandshake(input: HandshakeInput, deps: WebhookDeps = {}): Promise<HandshakeResult> {
   if (input.mode !== 'subscribe' || !input.token || !input.challenge || !CHALLENGE.test(input.challenge)) return { ok: false };
   const dir = (await (deps.directory ?? socialRepo.channelDirectory)()).filter((c) => c.status === 'active');
-  const { secrets } = await openWebhookSecrets(dir, deps);
+  const { secrets } = await openWebhookSecrets(dir, deps, 'verify');
   let matched = false;
   for (const c of dir) {
     const s = secrets.get(c.channelId);
     // every active channel is compared, so the answer's timing does not say which one matched
-    if (s && secretsEqual(input.token, s.verifyToken)) matched = true;
+    if (s?.verifyToken != null && secretsEqual(input.token, s.verifyToken)) matched = true;
   }
   return matched ? { ok: true, challenge: input.challenge } : { ok: false };
 }
@@ -64,11 +64,11 @@ export async function receiveWebhook(raw: Buffer, signatureHeader: string | null
   }
   // 1. the signature, against the raw bytes, before anything else is read. All connected pages' secrets are read in ONE transaction.
   const dir = await (deps.directory ?? socialRepo.channelDirectory)();
-  const { secrets, unreadable } = await openWebhookSecrets(dir, deps);
+  const { secrets, unreadable } = await openWebhookSecrets(dir, deps, 'app');
   const verified = new Map<string, socialRepo.DirectoryRow>();
   for (const c of dir) {
     const s = secrets.get(c.channelId);
-    if (s && signatureMatches(raw, signatureHeader, s.appSecret)) verified.set(`${c.platform}:${c.externalPageId}`, c);
+    if (s?.appSecret != null && signatureMatches(raw, signatureHeader, s.appSecret)) verified.set(`${c.platform}:${c.externalPageId}`, c);
   }
   if (verified.size === 0) {
     // T-663 R8: a page whose saved secret cannot be opened can never verify; say that on the settings screen instead of "signature mismatch".

@@ -7,7 +7,7 @@ import { agencyLabel, isAgency, isMonthStart, monthDetailFor, monthWords, storeN
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, Banner, LinkRow, NumTd, RowLink, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, LinkRow, NumTd, RowLink, Table, Td, Th, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Government payments by month — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -77,9 +77,7 @@ export default async function StatutoryMonthPage({ searchParams }: { searchParam
       </div>
 
       {detail.rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
-          No payslip of a posted pay run falls in {monthWords(month)}.
-        </p>
+        <EmptyNote>No payslip of a posted pay run falls in {monthWords(month)}.</EmptyNote>
       ) : (
         <Table dense card={{ title: 'Person', subtitle: 'Store', keys: ['Government number', 'Employee', 'Employer', 'EC', 'Total'] }}>
           <thead>
@@ -126,7 +124,7 @@ export default async function StatutoryMonthPage({ searchParams }: { searchParam
       <section className="space-y-2">
         <h2 className="text-sm font-medium">Payments for {monthWords(month)}</h2>
         {detail.payments.length === 0 ? (
-          <p className="text-sm text-neutral-500">Nothing has been paid to {label} for this month yet.</p>
+          <EmptyNote>Nothing has been paid to {label} for this month yet.</EmptyNote>
         ) : (
           <Table card={{ title: 'Receipt', subtitle: 'Paid on', keys: ['Amount', 'Status'] }}>
             <thead>

@@ -10,6 +10,7 @@
  *
  * ⭐ The actor comes from `requireActor()`, never the form (T-138, bible §7.1).
  */
+import { storeIdFromForm } from '@/lib/store-id';
 import { createMoneyAccount, renameMoneyAccount, retireMoneyAccount } from '@shareat/domain';
 import type { Custodian, MoneyInstrument } from '@shareat/db';
 import { withOrgPrincipal } from './lib';
@@ -30,7 +31,7 @@ export async function createMoneyAccountAction(formData: FormData): Promise<void
   const actor = await requireActor();
 
   try {
-    const storeId = str(formData, 'storeId');
+    const storeId = storeIdFromForm(str(formData, 'storeId'));
 
     await withOrgPrincipal(actor.orgId, (tx) =>
       createMoneyAccount(tx, actor, {

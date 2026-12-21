@@ -16,7 +16,7 @@ import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
-import { Button, Field, FlashBanner, FormGrid, FormSection, Input, Select } from '@/components/ui';
+import { Button, Field, FlashBanner, FormGrid, FormSection, Input, Select, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Record a government payment — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -197,9 +197,7 @@ export default async function NewStatutoryPaymentPage({ searchParams }: { search
           </div>
         </CheckedForm>
       ) : (
-        <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
-          Nothing is outstanding to {agencyLabel(agency)}{month ? ` for ${monthWords(month)}` : ''}. Choose another agency or month.
-        </p>
+        <EmptyNote>Nothing is outstanding to {agencyLabel(agency)}{month ? ` for ${monthWords(month)}` : ''}. Choose another agency or month.</EmptyNote>
       )}
     </Page>
   );

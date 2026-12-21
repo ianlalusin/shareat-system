@@ -26,6 +26,7 @@ import { APP_ROLE, transaction, type Tx } from '@shareat/db';
 import {
   AuthenticationError,
   CLOCK_PASSCODE_PAUSED,
+  CLOCK_PASSCODE_REFUSED,
   CLOCK_TERMINAL_DAILY_MISS_CAP,
   hashPin,
   issueFaceChallengeNonce,
@@ -161,7 +162,7 @@ const nonceFor = (fx: Fx, over: { personId?: string; passcode?: string; issuedAt
     issuedAtMs: over.issuedAtMs ?? Date.now() - 3000,
   });
 /** A face punch as the ONLINE route hands it to the ingestor (the secrets in the clear, in memory only). */
-const faceEvent = (fx: Fx, over: Record<string, unknown> = {}) => ({
+const faceEventBase = (fx: Fx, over: Record<string, unknown> = {}) => ({
   clientPunchId: uid('cp'),
   occurredAt: at(14),
   deviceId: fx.terminal.id,
@@ -179,8 +180,16 @@ const faceEvent = (fx: Fx, over: Record<string, unknown> = {}) => ({
   challengeCompletedAt: at(14),
   ...over,
 });
+// T-761: the Employee ID each fixture PIN belongs to (the fixture hires Maria, Ana, the manager and the plain staffer in that order: staff numbers 1 to 4). Relay events here are sealed WITH their ID (and the punch's own id, in/out and time), as every sealed blob must be.
+const ID_OF_PIN: Record<string, string> = { '246810': '1', '135791': '2', '112233': '3', '998877': '4' };
+const faceEvent = (fx: Fx, over: Record<string, unknown> = {}) => {
+  const e = faceEventBase(fx, over);
+  const pin = String((e as Record<string, unknown>).facePasscode);
+  const manager = (e as Record<string, unknown>).overridePasscode;
+  return { ...e, employeeId: String(over.employeeId ?? ID_OF_PIN[pin] ?? '1'), ...(typeof manager === 'string' ? { overrideEmployeeId: String(over.overrideEmployeeId ?? ID_OF_PIN[manager] ?? '3') } : {}) };
+};
 const online = (fx: Fx, events: unknown[], storage: StorageDriver = inMemoryDriver()) => asOrg(fx.orgId, (tx) => ingestEvents(tx, events, { storage, faceVia: 'online' }));
-const SEALED = ['facePasscode', 'overridePasscode', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce', 'challengeStartedAt', 'challengeCompletedAt'];
+const SEALED = ['facePasscode', 'overridePasscode', 'employeeId', 'overrideEmployeeId', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce', 'challengeStartedAt', 'challengeCompletedAt'];
 async function sealDoc(e: Record<string, unknown>): Promise<Record<string, unknown>> {
   const secrets: Record<string, unknown> = {};
   const doc = { ...e };
@@ -188,6 +197,8 @@ async function sealDoc(e: Record<string, unknown>): Promise<Record<string, unkno
     secrets[k] = doc[k];
     delete doc[k];
   }
+  // Every sealed blob carries the Employee ID and the punch's own id, in/out and time.
+  Object.assign(secrets, { sealedClientPunchId: e.clientPunchId, sealedIntent: e.assertedIntent, sealedOccurredAt: e.occurredAt });
   doc.faceCipher = await sealSecrets(SEAL.publicKeySpki, { clientPunchId: String(e.clientPunchId), deviceId: String(e.deviceId), occurredAt: Number(e.occurredAt) }, secrets);
   return doc;
 }
@@ -204,43 +215,20 @@ const fakeTerminalId = () => '00000000-0000-4000-8000-' + String(Date.now() + ++
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 describe('T-659 S4 H1 - passcode brute force', () => {
-  it('a brute-force loop across tablets trips the STORE bucket (10 in 60 s), and a right passcode is then refused as a throttle without charging more', async () => {
-    // mutant: verifyClockPasscode charges only the tablet bucket -> ten tablets guess ten times as fast, and nothing ever pauses the store
+  // T-761 (C1): the clock no longer finds a person from a PIN alone, so it no longer charges the STORE's sign-in bucket (a stolen tablet cannot spread guesses across the store's people).
+  // The bounds that remain on the clock are per tablet (below), per claimed Employee ID (t761-s1), and the daily count of one ID shared with the till.
+  it('guesses across tablets and IDs never charge the STORE bucket; each tablet pauses on its own after 5 wrong in 5 minutes', async () => {
+    // mutant: verifyClockPasscode charges the store bucket again (or only the store bucket)
     const fx = await fixture('h1-store');
-    const guess = (terminalId: string, passcode: string) => verifyClockPasscode(null, { orgId: fx.orgId, storeId: fx.storeId, terminalId, passcode });
+    const guess = (terminalId: string, employeeId: string, passcode: string) => verifyClockPasscode(null, { orgId: fx.orgId, storeId: fx.storeId, terminalId, employeeId, passcode });
     const tablets = [fakeTerminalId(), fakeTerminalId(), fakeTerminalId()];
-    let refused = 0;
-    for (let i = 0; i < 12; i++) {
-      await guess(tablets[i % 3]!, String(100000 + i)).catch((e: AuthenticationError) => {
-        if (e.throttled) refused++;
-      });
-    }
-    // 10 misses spent the store's tier-1 budget; the 11th and 12th were refused as throttles (a pause), never as "wrong passcode"
-    expect(refused).toBe(2);
-    const [store] = await sql<{ fail_count: number; locked: boolean }[]>`select fail_count, (locked_until > now()) as locked from pin_attempt_throttle where store_id = ${fx.storeId} and staff_code is null`;
-    expect(store!.fail_count).toBe(10);
-    expect(store!.locked).toBe(true);
-    await expect(guess(tablets[0]!, '246810')).rejects.toMatchObject({ throttled: true, message: CLOCK_PASSCODE_PAUSED });
-    // the refusal wrote nothing: still 10
-    const [after] = await sql<{ fail_count: number }[]>`select fail_count from pin_attempt_throttle where store_id = ${fx.storeId} and staff_code is null`;
-    expect(after!.fail_count).toBe(10);
-  });
-
-  it('the STORE daily stop: 50 wrong passcodes in a day stop passcode entry at the store until a manager reopens it', async () => {
-    // mutant: the store bucket's daily budget is not applied (stopAutoReopenMinutes / dailyMissBudget overridden)
-    const fx = await fixture('h1-daily');
-    let stopped = false;
-    for (let i = 0; i < 60 && !stopped; i++) {
-      if (i % 9 === 8) await clearThrottle(fx.storeId); // step over the 2-minute pauses; the daily count (the miss rows) stays
-      await verifyClockPasscode(null, { orgId: fx.orgId, storeId: fx.storeId, terminalId: fakeTerminalId(), passcode: String(200000 + i) }).catch((e: AuthenticationError) => {
-        if (e.throttled) stopped = true;
-      });
-    }
-    expect(stopped).toBe(true);
-    const [store] = await sql<{ stopped_at: Date | null }[]>`select stopped_at from pin_attempt_throttle where store_id = ${fx.storeId} and staff_code is null`;
-    expect(store!.stopped_at).not.toBeNull();
-    await clearThrottle(fx.storeId);
-    await expect(verifyClockPasscode(null, { orgId: fx.orgId, storeId: fx.storeId, terminalId: fakeTerminalId(), passcode: '246810' })).rejects.toMatchObject({ throttled: true });
+    for (let i = 0; i < 12; i++) await guess(tablets[i % 3]!, String(100 + i), String(100000 + i)).catch(() => undefined);
+    expect(await sql`select 1 from pin_attempt_throttle where store_id = ${fx.storeId} and staff_code is null`, 'the store bucket was never charged').toHaveLength(0);
+    // four misses on each tablet so far: the fifth on tablet 0 is still CHECKED (a plain wrong), and then that tablet is paused, even for the right PIN
+    await expect(guess(tablets[0]!, '246', '246810')).rejects.toMatchObject({ message: expect.stringContaining(CLOCK_PASSCODE_REFUSED) });
+    await expect(guess(tablets[0]!, '1', '246810')).rejects.toMatchObject({ throttled: true, message: CLOCK_PASSCODE_PAUSED });
+    // the other tablets are not paused
+    expect((await guess(tablets[1]!, '1', '246810')).personId).toBe(fx.mariaId);
   });
 
   it('ONE tablet has its own daily cap, which a pause-clearing loop cannot get round', async () => {
@@ -250,7 +238,7 @@ describe('T-659 S4 H1 - passcode brute force', () => {
     let stopped = false;
     for (let i = 0; i < CLOCK_TERMINAL_DAILY_MISS_CAP + 6 && !stopped; i++) {
       if (i % 4 === 3) await sql`update pin_attempt_throttle set locked_until = null, fail_count = 0, window_started_at = null where store_id = ${fx.storeId}`;
-      await verifyClockPasscode(null, { orgId: fx.orgId, storeId: fx.storeId, terminalId: tablet, passcode: String(300000 + i) }).catch((e: AuthenticationError) => {
+      await verifyClockPasscode(null, { orgId: fx.orgId, storeId: fx.storeId, terminalId: tablet, employeeId: String(300 + i), passcode: String(300000 + i) }).catch((e: AuthenticationError) => {
         if (e.throttled) stopped = true;
       });
     }
@@ -263,18 +251,18 @@ describe('T-659 S4 H1 - passcode brute force', () => {
     // mutant: keepCounterOnSuccess is dropped (the old "a success clears it") -> one legitimate clock-in between two guesses resets a guesser
     const fx = await fixture('h1-keep');
     const tablet = fx.terminal.id;
-    const door = (passcode: string) => verifyClockPasscode(null, { orgId: fx.orgId, storeId: fx.storeId, terminalId: tablet, passcode });
-    for (const p of ['000001', '000002', '000003']) await expect(door(p)).rejects.toBeInstanceOf(AuthenticationError);
+    const door = (employeeId: string, passcode: string) => verifyClockPasscode(null, { orgId: fx.orgId, storeId: fx.storeId, terminalId: tablet, employeeId, passcode });
+    for (const [id, p] of [['11', '000001'], ['12', '000002'], ['13', '000003']] as const) await expect(door(id, p)).rejects.toBeInstanceOf(AuthenticationError);
     const q = () => sql<{ fail_count: number }[]>`select fail_count from pin_attempt_throttle where store_id = ${fx.storeId} and staff_code = ${`CLOCK-${tablet}`.toUpperCase()}`;
     expect((await q())[0]!.fail_count).toBe(3);
-    expect((await door('246810')).personId).toBe(fx.mariaId); // a legitimate clock-in
+    expect((await door('1', '246810')).personId).toBe(fx.mariaId); // a legitimate clock-in
     expect((await q())[0]!.fail_count).toBe(3); // NOT cleared (and its own charge was given back, not left as a 4th)
     const misses = await sql<{ n: number }[]>`select count(*)::int as n from sign_in_attempts where store_id = ${fx.storeId} and staff_code = ${`CLOCK-${tablet}`.toUpperCase()} and kind = 'miss'`;
     expect(misses[0]!.n).toBe(3);
     // and the guesser still has only two guesses left before the pause
-    await expect(door('000004')).rejects.toBeInstanceOf(AuthenticationError);
-    await expect(door('000005')).rejects.toBeInstanceOf(AuthenticationError);
-    await expect(door('246810')).rejects.toMatchObject({ throttled: true });
+    await expect(door('14', '000004')).rejects.toBeInstanceOf(AuthenticationError);
+    await expect(door('15', '000005')).rejects.toBeInstanceOf(AuthenticationError);
+    await expect(door('1', '246810')).rejects.toMatchObject({ throttled: true });
   });
 });
 
@@ -386,7 +374,7 @@ describe('T-659 S4 M6 - a throttle pause is retried, only a wrong code is quaran
     // mutant: a pause quarantines the event (a legitimate punch is lost behind someone else's typos)
     const fx = await fixture('m6');
     await fx.enrol(fx.empMaria, '246810', FACE_MARIA);
-    for (let i = 0; i < 5; i++) await verifyClockPasscode(null, { orgId: fx.orgId, storeId: fx.storeId, terminalId: fx.terminal.id, passcode: String(400000 + i) }).catch(() => undefined);
+    for (let i = 0; i < 5; i++) await verifyClockPasscode(null, { orgId: fx.orgId, storeId: fx.storeId, terminalId: fx.terminal.id, employeeId: String(50 + i), passcode: String(400000 + i) }).catch(() => undefined);
     const e = faceEvent(fx);
     const missesBefore = (await sql`select coalesce(sum(fail_count), 0)::int as n from pin_attempt_throttle where store_id = ${fx.storeId}`)[0]!.n;
     const r1 = await relay(fx, [e]);
@@ -417,7 +405,7 @@ describe('T-659 S4 M6 - a throttle pause is retried, only a wrong code is quaran
     };
     const wrong = await recordOnlineFacePunch({ terminalId: fx.terminal.id, storeId: fx.storeId, body: body({ facePasscode: '000010' }) }, { storage: inMemoryDriver() });
     expect(wrong).toMatchObject({ ok: false, kind: 'wrong_passcode' });
-    for (let i = 0; i < 5; i++) await verifyClockPasscode(null, { orgId: fx.orgId, storeId: fx.storeId, terminalId: fx.terminal.id, passcode: String(500000 + i) }).catch(() => undefined);
+    for (let i = 0; i < 5; i++) await verifyClockPasscode(null, { orgId: fx.orgId, storeId: fx.storeId, terminalId: fx.terminal.id, employeeId: String(50 + i), passcode: String(500000 + i) }).catch(() => undefined);
     const paused = await recordOnlineFacePunch({ terminalId: fx.terminal.id, storeId: fx.storeId, body: body() }, { storage: inMemoryDriver() });
     expect(paused).toMatchObject({ ok: false, kind: 'paused' });
     expect(await punchesOf(fx.orgId)).toHaveLength(0);
@@ -589,13 +577,15 @@ describe('T-659 S4 L9 - a punch photo cannot go through the generic upload path'
 });
 
 describe('T-659 S4 NEW - enrolment on the tablet records consent to the CURRENT notice version', () => {
-  const id = (fx: Fx, managerPasscode: string) => ({ terminalId: fx.terminal.id, storeId: fx.storeId, managerPasscode });
+  const id = (fx: Fx, managerPasscode: string) => ({ terminalId: fx.terminal.id, storeId: fx.storeId, managerEmployeeId: managerPasscode === '998877' ? '4' : '3', managerPasscode });
 
   it('start needs a manager passcode that holds manage_attendance here; a plain staffer or a wrong code is refused', async () => {
     // mutant: any valid passcode may enrol
     const fx = await fixture('enrol-auth');
     await expect(tabletEnrolStart(id(fx, '998877'))).rejects.toMatchObject({ userMessage: expect.stringMatching(/may enrol faces/) });
     await expect(tabletEnrolStart(id(fx, '000001'))).rejects.toBeInstanceOf(AuthenticationError);
+    // (the manager's own right try comes a moment after their wrong one: the short wait is its own tested rule)
+    await sql`update pin_attempt_throttle set locked_until = null where store_id = ${fx.storeId} and staff_code like 'PINDAY-%'`;
     const ok = await tabletEnrolStart(id(fx, '112233'));
     expect(ok.managerFirstName).toBe('Manager');
     expect(ok.notice).toMatchObject({ version: 1 });
@@ -660,6 +650,6 @@ describe('T-659 S4 NEW - enrolment on the tablet records consent to the CURRENT 
     const fx = await fixture('enrol-store');
     const other = await fixture('enrol-store2');
     // other.manager's passcode (112233 in its own org) is not a credential of this org at all
-    await expect(tabletEnrolStart({ terminalId: fx.terminal.id, storeId: other.storeId, managerPasscode: '112233' })).rejects.toThrow();
+    await expect(tabletEnrolStart({ terminalId: fx.terminal.id, storeId: other.storeId, managerEmployeeId: '3', managerPasscode: '112233' })).rejects.toThrow();
   });
 });

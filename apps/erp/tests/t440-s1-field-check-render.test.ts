@@ -194,27 +194,21 @@ describe('Field / FieldCheck render (SSR)', () => {
     expect(await renderField(set.name!, null)).not.toContain('aria-live');
     expect(await renderField(set.name!, await context({ values: { name: '' }, touched: {}, active: false }))).not.toContain('aria-live');
   });
-  it('active + untouched: a muted requirement line sits OUTSIDE the <label> (mutant: text inside the label)', async () => {
+  // T-704 S4 c: FieldCheck reads `active` through useSyncExternalStore with a server snapshot of false, so the server pass never
+  // draws the line, active form or not (a field that streams in later attaches to HTML drawn without it). The line itself, its place
+  // outside the <label> and the control's aria-describedby are proven after hydration in t440-s1c-field-check-client-render.test.ts.
+  it('the server pass draws NO line, whether the active form is untouched, touched-passing or touched-failing', async () => {
     const set = await rules();
-    const html = await renderField(set.name!, await context({ values: { name: '' }, touched: {}, active: true }));
-    expect(html).not.toContain('aria-live');
-    expect(labelInner(html)).not.toMatch(/Required/);
-    expect(html).toMatch(/<\/label>\s*<p\b[^>]*>[\s\S]*Required/);
-    expect(html).toMatch(/<p\b[^>]*\sid="[^"]+"/);
-  });
-  it('active + touched + passing: "Good" with an icon, outside the label', async () => {
-    const set = await rules();
-    const html = await renderField(set.name!, await context({ values: { name: 'Ana' }, touched: { name: true }, active: true }));
-    expect(html).toMatch(/>\s*Good\s*</);
-    expect(html).toMatch(/<svg\b/);
-    expect(labelInner(html)).not.toContain('Good');
-  });
-  it('active + touched + failing: the progress words, outside the label', async () => {
-    const set = await rules();
-    const html = await renderField(set.name!, await context({ values: { name: '' }, touched: { name: true }, active: true }));
-    expect(html).toContain('Required');
-    expect(labelInner(html)).not.toContain('Required');
-    expect(html).not.toContain('Good');
+    for (const [values, touched] of [
+      [{ name: '' }, {}],
+      [{ name: 'Ana' }, { name: true as const }],
+      [{ name: '' }, { name: true as const }],
+    ] as const) {
+      const html = await renderField(set.name!, await context({ values: { ...values }, touched: { ...touched }, active: true }));
+      expect(html).toMatch(/^<div\b/);
+      expect(html).not.toMatch(/<p\b/);
+      expect(html).not.toContain('Good');
+    }
   });
 });
 

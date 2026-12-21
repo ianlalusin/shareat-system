@@ -6,6 +6,7 @@ import {
   activateAccountAction,
   endEmploymentAction,
   issuePinAction,
+  reopenEmployeeIdPinsAction,
   reinstateAccountAction,
   suspendAccountAction,
   removeStaffPhotoAction,
@@ -145,7 +146,7 @@ export default async function EmploymentDetailPage({
             >
               <div className="space-y-3">
                 {otherBranches.branches.length + otherBranches.hiddenCount > 0 && (
-                  <Banner tone="warning">
+                  <Banner full tone="warning">
                     This person works at{' '}
                     <strong>
                       {[detail.storeName, ...otherBranches.branches.map((b) => b.storeName)].join(', ')}
@@ -170,6 +171,17 @@ export default async function EmploymentDetailPage({
                   <p className="text-xs text-neutral-500 dark:text-neutral-400">
                     Re-issuing replaces the current PIN and signs this person out everywhere right now, not only at {detail.storeName}.
                   </p>
+                )}
+                {livePin && (
+                  <form action={reopenEmployeeIdPinsAction} className="space-y-1 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+                    <input type="hidden" name="employmentId" value={employmentId} />
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                      Too many wrong PINs typed for this Employee ID stops the clock and the till from checking it for the rest of the day. Clear that here once the person is sure of their PIN.
+                    </p>
+                    <SubmitButton variant="secondary" icon={null} title="Clear wrong-PIN stop" aria-label="Clear wrong-PIN stop">
+                      Clear
+                    </SubmitButton>
+                  </form>
                 )}
               </div>
             </FormModal>
@@ -229,7 +241,7 @@ export default async function EmploymentDetailPage({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-semibold">{detail.personName}</h1>
-                {!isEnded && (
+                {!isEnded && detail.canRename && (
                   <FormModal
                     trigger="Edit name"
                     triggerVariant="ghost"
@@ -330,7 +342,7 @@ export default async function EmploymentDetailPage({
         )}
       </div>
 
-      <FlashBanner flash={sp} />
+      <FlashBanner full flash={sp} />
 
       <div className="grid gap-6 lg:grid-cols-3 xl:gap-4">
         {/* busiest-first: Deduction agreements (advances and deductions change every payroll), then Government numbers, Documents (T-683). */}

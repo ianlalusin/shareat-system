@@ -113,7 +113,7 @@ export default async function TradeOrderPage({
           Trade orders
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">
-          {sellingStore?.name ?? '—'} → {isInternal ? (receivingStore?.name ?? '—') : customer.name}
+          {sellingStore?.name ?? '—'} to {isInternal ? (receivingStore?.name ?? '—') : customer.name}
         </h1>
         <PageDescription className="mt-1">
           {formatBusinessDayLong(order.orderDate)} · {peso(order.totalAmount)}

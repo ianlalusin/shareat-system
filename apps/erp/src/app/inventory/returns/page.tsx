@@ -256,7 +256,6 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
               r.status === 'posted' ? (
                 <div className="flex items-center justify-end gap-1 whitespace-nowrap">
                   <RowActions
-                    moreOnLaptop
                     more={{
                       name: `return of ${formatBusinessDayLong(r.returnedOn)}`,
                       items: [

@@ -9,7 +9,7 @@ import { ClosedMonthOverride } from '@/components/ClosedMonthOverride';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { EXPENSE_REIMBURSEMENT_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
-import { FlashBanner, FormGrid, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
+import { FlashBanner, FormGrid, Input, NumTd, Select, Table, Td, Th, EmptyState } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Reimbursements — Shareat System' };
@@ -67,9 +67,7 @@ export default async function ReimbursementsPage({
       ) : (
         <>
           {owed.length === 0 ? (
-            <p className="text-sm text-neutral-500 dark:text-neutral-400">
-              Nobody is owed a reimbursement at this store.
-            </p>
+            <EmptyState size="sm" illustration="truck" title="Nobody is owed a reimbursement at this store." />
           ) : (
             <Table label="Reimbursements owed">
               <thead>

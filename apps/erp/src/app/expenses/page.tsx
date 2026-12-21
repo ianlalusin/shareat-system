@@ -6,11 +6,10 @@ import { ListPager } from '@/components/ListPager';
 import { SearchBox } from '@/components/SearchBox';
 import { FilterRow } from '@/components/FilterRow';
 import { listStores, listCategoriesGrouped, withOrgPrincipal } from './lib';
-import { requirePageAccess } from '../../lib/page-access';
-import { listStoreIds } from '@/lib/store-scope';
+import { storeListScope } from '@/lib/store-scope';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { FILTER_CHIP } from '@/components/action-link';
-import { Badge, Input, LinkRow, RowLink, Select } from '@/components/ui';
+import { Badge, Input, LinkRow, RowLink, Select, EmptyState, Table, Th, Td, NumTd } from '@/components/ui';
 
 export const metadata = { title: 'Expenses — Shareat System' };
 
@@ -34,15 +33,14 @@ export default async function ExpensesListPage({ searchParams }: { searchParams:
 
   // The org comes from the SESSION, never the URL — a person cannot reach another
   // org's spend by editing a query string, and RLS refuses them underneath in any case.
-  const { actor, refusal } = await requirePageAccess('/expenses');
-  if (refusal) return refusal;
+  // T-764: the top bar's choice (one store, or "All stores") decides which stores the list shows; the route gate and T-603's stores (where the viewer records or approves
+  // expenses; `storeIds` undefined = not store-limited) are inside `storeListScope`. A store the viewer does not hold is its one-sentence refusal.
+  const scope = await storeListScope('/expenses', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeId, storeIds } = scope;
   const orgId = actor.orgId;
-
-  // T-603: only the stores where the viewer records or approves expenses (`undefined` = not store-limited).
-  const storeIds = await listStoreIds(actor, '/expenses');
   const [allStores, categories] = await Promise.all([listStores(orgId), listCategoriesGrouped(orgId)]);
   const storeRows = storeIds ? allStores.filter((s) => storeIds.includes(s.id)) : allStores;
-  const storeId = sp.store && storeRows.some((s) => s.id === sp.store) ? sp.store : undefined;
 
   const status = sp.status === 'draft' || sp.status === 'posted' || sp.status === 'voided' ? sp.status : undefined;
 
@@ -83,18 +81,6 @@ export default async function ExpensesListPage({ searchParams }: { searchParams:
       />
 
       <FilterRow submitLabel="Apply" className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900">
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId ?? ''}>
-            <option value="">All stores</option>
-            {storeRows.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
-
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Status</span>
           <Select name="status" defaultValue={status ?? ''}>
@@ -144,42 +130,38 @@ export default async function ExpensesListPage({ searchParams }: { searchParams:
       )}
 
       {expenses.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">
-          No expenses match. Widen the dates or clear a filter.
-        </div>
+        <EmptyState size="sm" illustration="magnifier" title="No expenses match." body="Widen the dates or clear a filter." />
       ) : (
-        <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-          <table className="w-full min-w-[720px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-4 py-2 font-medium">Date</th>
-                <th className="px-4 py-2 font-medium">Store</th>
-                <th className="px-4 py-2 font-medium">Category</th>
-                <th className="px-4 py-2 font-medium">Particulars</th>
-                <th className="px-4 py-2 text-right font-medium">Total</th>
-                <th className="px-4 py-2 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {expenses.map((e) => (
-                <LinkRow key={e.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                  <td className="px-4 py-2 text-neutral-500 dark:text-neutral-400">{formatBusinessDayLong(e.businessDate)}</td>
-                  <td className="px-4 py-2">{storeById.get(e.storeId)?.code ?? e.storeId}</td>
-                  <td className="px-4 py-2">{categoryLabelById.get(e.categoryId) ?? e.categoryId}</td>
-                  <td className="px-4 py-2">
-                    <RowLink href={`/expenses/${e.id}?${carry}`}>
-                      {e.particulars}
-                    </RowLink>
-                  </td>
-                  <td className="px-4 py-2 text-right tabular-nums">{formatMoney(money(e.totalAmount))}</td>
-                  <td className="px-4 py-2">
-                    <Badge status={e.status} />
-                  </td>
-                </LinkRow>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table className="min-w-[720px]">
+          <thead>
+            <tr>
+              <Th>Date</Th>
+              <Th>Store</Th>
+              <Th>Category</Th>
+              <Th>Particulars</Th>
+              <Th numeric>Total</Th>
+              <Th>Status</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {expenses.map((e) => (
+              <LinkRow key={e.id}>
+                <Td className="text-neutral-500 dark:text-neutral-400">{formatBusinessDayLong(e.businessDate)}</Td>
+                <Td>{storeById.get(e.storeId)?.code ?? e.storeId}</Td>
+                <Td>{categoryLabelById.get(e.categoryId) ?? e.categoryId}</Td>
+                <Td>
+                  <RowLink href={`/expenses/${e.id}?${carry}`}>
+                    {e.particulars}
+                  </RowLink>
+                </Td>
+                <NumTd>{formatMoney(money(e.totalAmount))}</NumTd>
+                <Td>
+                  <Badge status={e.status} />
+                </Td>
+              </LinkRow>
+            ))}
+          </tbody>
+        </Table>
       )}
 
       <ListPager

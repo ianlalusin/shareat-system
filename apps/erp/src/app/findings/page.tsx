@@ -1,6 +1,5 @@
 import Link from 'next/link';
-import { requirePageAccess } from '../../lib/page-access';
-import { listStoreIds } from '@/lib/store-scope';
+import { storeListScope } from '@/lib/store-scope';
 import {
   acknowledgeFindingAction,
   bookMissedMonthAction,
@@ -25,13 +24,12 @@ import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { classifyHoles, missedMonths, type ClassifiedHolePiece, type MissedMonthRow } from '@shareat/domain';
 import { heldCapabilities } from '@shareat/auth';
 // T-345 Amendment R3.4 — the Manila month, not UTC.
-import { listStores } from '../expenses/lib';
 import { currentPeriod } from '../fixed-assets/lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { CheckedForm } from '@/components/forms';
-import { Badge, Button, Field, FlashBanner, Input, Select, Table, Th, Td, NumTd } from '@/components/ui';
+import { Badge, Button, Field, FlashBanner, Input, Select, Table, Th, Td, NumTd, EmptyState, SignalTip } from '@/components/ui';
 import { FINDINGS_MISSED_MONTH_RULES, FINDINGS_MISSING_PERIOD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -54,12 +52,13 @@ export default async function FindingsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/findings');
-  if (refusal) return refusal;
+  // T-764: the top bar's choice (one store, or "All stores") decides whose findings show. The route gate and the viewer's stores are inside `storeListScope`.
+  const scope = await storeListScope('/findings', firstParam(sp.store));
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeId: storeParam, storeIds, stores } = scope;
 
   const periods = selectablePeriods();
   const period = sp.period && periods.includes(sp.period) ? sp.period : lastCompletedPeriod();
-  const storeIds = await listStoreIds(actor, '/findings');
   const { feed, readiness } = await findingsFor(actor.orgId, period, storeIds);
 
   // T-344 / DEF-422 §3.6 — independent of the 12-month period selector above, so a hole older
@@ -83,9 +82,7 @@ export default async function FindingsPage({
   // transaction, and it swallows its own failure: the log is accountability, the page is the work.
   await noteFindingView(actor.orgId, actor.personId);
 
-  const storeParam = firstParam(sp.store);
-  // The banner names the store, but only one this viewer may see (a store outside their scope stays "one store").
-  const storeName = storeParam && (!storeIds || storeIds.includes(storeParam)) ? (await listStores(actor.orgId)).find((s) => s.id === storeParam)?.name : undefined;
+  const storeName = stores.find((s) => s.id === storeParam)?.name;
   const rows = filterFindings(feed.findings, { store: storeParam, only: sp.only }).sort(bySeverityThenStatus);
   const filtered = sp.only === 'saleStock' || Boolean(storeParam);
   const hard = rows.filter((f) => f.severity === 'hard');
@@ -199,10 +196,7 @@ export default async function FindingsPage({
       )}
 
       {rows.length === 0 && (
-        <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
-          No problems found by the checks this system runs. That does not prove nothing is wrong,
-          only that these checks passed.
-        </p>
+        <EmptyState size="sm" illustration="truck" title="No problems found by the checks this system runs." body="That does not prove nothing is wrong, only that these checks passed." />
       )}
 
       {hard.length > 0 && (
@@ -314,10 +308,10 @@ function FindingGroup({
                     </SubmitButton>
                   </form>
                 ) : (
-                  <p className="text-xs text-muted">
-                    Accepted for now. It is still counted above, and it leaves this list only when the
-                    problem is fixed.
-                  </p>
+                  <div className="flex items-center text-xs text-muted">
+                    <span>Accepted for now.</span>
+                    <SignalTip kind="note" label="Accepted finding">It is still counted above, and it leaves this list only when the problem is fixed.</SignalTip>
+                  </div>
                 )}
               </Td>
             </tr>

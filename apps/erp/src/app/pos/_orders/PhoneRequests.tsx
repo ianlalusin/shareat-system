@@ -99,7 +99,7 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
             <p className="text-base font-bold">{`${r.tableLabel} · ${r.kind === 'call_staff' ? 'Call staff' : r.kind === 'bill_request' ? CHECK_TABLE_LABEL : 'Add griller'}`}</p>
             {r.kind === 'call_staff' && r.reasonLabel ? <p className="text-sm">{r.reasonLabel}</p> : null}
             {r.kind === 'bill_request' ? <p className="text-sm">{`Asked for the bill ${billAskedClock(r.createdAt)}. Check the table, then tell the cashier.`}</p> : null}
-            {problem?.id === r.id ? <Banner tone="error">{problem.text}</Banner> : null}
+            {problem?.id === r.id ? <Banner full tone="error">{problem.text}</Banner> : null}
             {declining === r.id ? (
               <div className="space-y-2">
                 <label className="block text-sm font-semibold" htmlFor={`why-${r.id}`}>
@@ -165,7 +165,7 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
                 <li key={i}>{lineText(l)}</li>
               ))}
             </ul>
-            {problem?.id === r.id ? <Banner tone="error">{problem.text}</Banner> : null}
+            {problem?.id === r.id ? <Banner full tone="error">{problem.text}</Banner> : null}
             {declining === r.id ? (
               <div className="space-y-2">
                 <label className="block text-sm font-semibold" htmlFor={`why-${r.id}`}>

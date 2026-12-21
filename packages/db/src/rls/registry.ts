@@ -395,6 +395,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: "T-688. One person's blocked permissions: who an administrator took a permission away from, where, and why. Org-scoped: another organisation must never read or lift them.",
   },
+  ai_knowledge: {
+    scope: 'org_column',
+    reason: "T-752. An organisation's private documents (manuals) that Ask ERP reads to its people by audience. Org-scoped: another organisation must never read, let alone be answered from, them.",
+  },
   menu_sold_out: {
     scope: 'org_column',
     reason: "T-654 S2. An organisation's per-store, per-day sold-out marks on its menu. Org-scoped: one organisation must never read or set another's.",
@@ -1205,6 +1209,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
   pos_tablet_pairings: {
     scope: 'org_column',
     reason: 'Which browser is an org’s own paired POS tablet at its own store; one franchisee must not see or revoke another’s tablets.',
+  },
+  tablet_link_requests: {
+    scope: 'org_column',
+    reason: 'T-766 S1: a one-time request to link a tablet at an org own store, and the manager decision on it; one franchisee must not see or approve another tablet link. The claim and the poll run on the auth door (the org is not known yet) by keyed hash.',
   },
   lobby_stores: {
     scope: 'org_column',

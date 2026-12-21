@@ -9,7 +9,7 @@ Parent blueprint: [up one directory](../README.md).
 ## Interface
 
 - Page route `/setup`; dynamic route segments are supplied through App Router params.
-- [lib.ts](./lib.ts) — `systemIsAlreadySetUp`, `SetupView`, `setupView`, `setupFailureRedirect`.
+- [lib.ts](./lib.ts) — `systemIsAlreadySetUp`, `SetupView`, `setupView`, `setupFailure`.
 - [SubmitButton.tsx](./SubmitButton.tsx) — `SubmitButton`.
 - [actions.ts](./actions.ts) — `createFirstRunAction`.
 - [page.tsx](./page.tsx) — `SetupPage`.

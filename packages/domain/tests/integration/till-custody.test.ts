@@ -562,6 +562,10 @@ describe('DEF-870 - a count line is charged once, to one person', () => {
     await asOrg(f.orgId, (tx) => closeTillShift(tx, f.admin, { shiftId }));
     const [line] = await asOrg(f.orgId, (tx) => tillShiftsRepo.countsFor(tx, shiftId));
     const otherId = await person(f.orgId, f.storeId, 'Second staff', 'staff');
+    // T-754: a shortage is charged only to someone who works at the store, so the second person is a colleague there, and the refusal is the one-charge rule.
+    await sql`
+      insert into employments (org_id, store_id, person_id, staff_code, employment_status, started_on)
+      values (${f.orgId}, ${f.storeId}, ${otherId}, ${`SE-${Date.now()}${Math.floor(Math.random() * 1e6)}${Math.floor(Math.random() * 1e6)}`}, 'regular', '2025-01-01')`;
     return { f, line: line!, otherId };
   }
 

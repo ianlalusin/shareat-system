@@ -20,6 +20,8 @@ import {
   voidLeave,
 } from '@shareat/domain';
 import { redirectWithFlash } from '@/lib/flash';
+import { keepTyping } from '@/lib/keep-typing';
+import { LEAVE_DECISION, LEAVE_VOID } from './typed-forms';
 import { errorMessage } from '@/lib/constraint-messages';
 import { requireSession } from '../../../lib/session';
 import { expandRange, withOrgPrincipal } from './lib';
@@ -83,7 +85,7 @@ export async function approveLeaveAction(formData: FormData): Promise<void> {
   try {
     await withOrgPrincipal(actor.orgId, (tx) => approveLeave(tx, actor, { requestId: str(formData, 'requestId'), paid: payChoice(formData) }));
   } catch (err) {
-    return await redirectWithFlash(BACK, {}, { error: errorMessage(err) });
+    return await redirectWithFlash(BACK, {}, { error: errorMessage(err), typed: keepTyping(formData, LEAVE_DECISION, str(formData, 'requestId'), { actorId: actor.personId }) });
   }
   return await redirectWithFlash(BACK, {}, { ok: 'Leave approved.' });
 }
@@ -93,7 +95,7 @@ export async function rejectLeaveAction(formData: FormData): Promise<void> {
   try {
     await withOrgPrincipal(actor.orgId, (tx) => rejectLeave(tx, actor, { requestId: str(formData, 'requestId'), reason: str(formData, 'reason') }));
   } catch (err) {
-    return await redirectWithFlash(BACK, {}, { error: errorMessage(err) });
+    return await redirectWithFlash(BACK, {}, { error: errorMessage(err), typed: keepTyping(formData, LEAVE_DECISION, str(formData, 'requestId'), { actorId: actor.personId }) });
   }
   return await redirectWithFlash(BACK, {}, { ok: 'Leave rejected.' });
 }
@@ -113,7 +115,7 @@ export async function voidLeaveAction(formData: FormData): Promise<void> {
   try {
     await withOrgPrincipal(actor.orgId, (tx) => voidLeave(tx, actor, { requestId: str(formData, 'requestId'), reason: str(formData, 'reason') }));
   } catch (err) {
-    return await redirectWithFlash(BACK, {}, { error: errorMessage(err) });
+    return await redirectWithFlash(BACK, {}, { error: errorMessage(err), typed: keepTyping(formData, LEAVE_VOID, str(formData, 'requestId'), { actorId: actor.personId }) });
   }
   return await redirectWithFlash(BACK, {}, { ok: 'Leave voided.' });
 }

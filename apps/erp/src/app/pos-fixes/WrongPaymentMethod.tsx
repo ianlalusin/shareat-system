@@ -6,7 +6,7 @@
  * right (`canApprove` is always true here) and the server refuses anyone else.
  */
 import { FilterRow } from '@/components/FilterRow';
-import { Input, Table, Td, Th } from '@/components/ui';
+import { Input, Table, Td, Th, EmptyNote, SignalTip } from '@/components/ui';
 import { peso } from '@/lib/format';
 import { CorrectPayment, type CorrectionPayment, type CorrectionTender, type PostCorrection } from '../pos/receipts/CorrectPayment';
 import { recordTenderCorrectionFixAction } from './actions';
@@ -29,8 +29,9 @@ export function WrongPaymentMethod({ storeId, find, receipts, tenders, post }: {
     });
   return (
     <section className="space-y-2" aria-label="Wrong payment method">
-      <h2 className="text-lg font-semibold">Wrong payment method</h2>
-      <p className="text-sm text-muted">For a receipt that is not in a closed day yet. Type the number printed on it. After the Z, refund it and ring it again.</p>
+      <h2 className="flex items-center text-lg font-semibold">Wrong payment method
+        <SignalTip kind="help" label="Wrong payment method">For a receipt that is not in a closed day yet. Type the number printed on it. After the Z, refund it and ring it again.</SignalTip>
+      </h2>
       <FilterRow submitLabel="Find">
         <label className="space-y-2">
           <span className="block text-sm font-semibold">Receipt number</span>
@@ -38,7 +39,7 @@ export function WrongPaymentMethod({ storeId, find, receipts, tenders, post }: {
         </label>
       </FilterRow>
       {receipts === null ? null : receipts.length === 0 ? (
-        <p className="text-sm text-muted">No receipt numbered {find} at this store that is still open for a fix. Check the number; it may already be in a closed day.</p>
+        <EmptyNote>No receipt numbered {find} at this store that is still open for a fix. Check the number; it may already be in a closed day.</EmptyNote>
       ) : (
         <Table dense label="Receipt found">
           <thead>

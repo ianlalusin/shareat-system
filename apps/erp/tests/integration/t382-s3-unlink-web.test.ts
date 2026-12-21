@@ -1,4 +1,5 @@
 import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
+import { resolveAsyncTree } from '../helpers/resolve-async-tree';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -113,7 +114,7 @@ const plain = (html: string): string =>
 async function renderAs(who: { personId: string; orgId: string }, params: Record<string, string> = {}): Promise<{ html: string; text: string }> {
   h.actor = who;
   const el = await PosLinkSettingsPage({ searchParams: Promise.resolve(params) });
-  const html = renderToStaticMarkup(el as never);
+  const html = renderToStaticMarkup((await resolveAsyncTree(el as never)) as never);
   return { html, text: plain(html) };
 }
 

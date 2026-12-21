@@ -232,7 +232,6 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
                 cell: (loc) => (
                   <div className="flex items-center justify-end gap-1 whitespace-nowrap">
                     <RowActions
-                      moreOnLaptop
                       controls={[
                         {
                           key: 'edit',

@@ -1,6 +1,6 @@
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { EditableRecord } from '@/components/forms';
-import { Badge, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Th, EmptyNote, SignalTip } from '@/components/ui';
 import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import type { typedFor } from '@/lib/keep-typing';
@@ -30,7 +30,7 @@ function BannerFields({ b, storeId }: { b?: Banner; storeId: string }) {
         </Field>
       </FormGrid>
       <SwitchField name="active" defaultOn={b?.active ?? true} label="Shown to diners" />
-      <p className="text-xs text-muted">Diners see the first shown banner once when they join a table. Use a picture under 1 MB.</p>
+      <SignalTip kind="help" label="Banner">Diners see the first shown banner once when they join a table. Use a picture under 1 MB.</SignalTip>
     </>
   );
 }
@@ -57,7 +57,7 @@ export function BannersSection({ storeId, banners, typedOf }: { storeId: string;
         </FormModal>
       </div>
       {banners.length === 0 ? (
-        <p className="text-sm text-muted">No banners yet. Add one and diners see it once when they join a table.</p>
+        <EmptyNote>No banners yet. Add one and diners see it once when they join a table.</EmptyNote>
       ) : (
         <Table label="Banners" card={{ title: 'Banner', subtitle: 'Tap', keys: ['Shown', 'Order'] }}>
           <thead>

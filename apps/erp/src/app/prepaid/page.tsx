@@ -3,8 +3,7 @@ import { PREPAID_CATEGORIES } from '@shareat/db';
 import { add, ZERO } from '@shareat/core/money';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { SchedulerStatus } from '../../components/scheduler-status';
-import { requirePageAccess } from '../../lib/page-access';
-import { listStoreIds } from '@/lib/store-scope';
+import { storeListScope } from '@/lib/store-scope';
 import { createPrepaidItemAction } from './actions';
 import {
   CATEGORY_LABEL,
@@ -18,13 +17,14 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { PREPAID_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, statusTone, DialogActions } from '@/components/ui';
+import { Badge, Banner, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, statusTone, DialogActions, EmptyNote } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Prepaid expenses — Shareat System' };
 export const dynamic = 'force-dynamic';
 
 interface SearchParams {
+  store?: string;
   error?: string;
   review?: string;
 }
@@ -35,11 +35,12 @@ export default async function PrepaidPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/prepaid');
+  // T-764: the top bar's choice (one store, or "All stores") decides which stores' rows show; the route gate and the viewer's stores are inside `storeListScope`.
+  const scope = await storeListScope('/prepaid', sp.store);
   // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
-  if (refusal) return refusal;
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeIds } = scope;
 
-  const storeIds = await listStoreIds(actor, '/prepaid');
   const [stores, all, needingReview] = await Promise.all([
     listStores(actor.orgId),
     listRegister(actor.orgId, storeIds),
@@ -175,9 +176,7 @@ export default async function PrepaidPage({
           </div>
         </Banner>
       ) : (
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          Nothing is waiting for review.
-        </p>
+        <EmptyNote>Nothing is waiting for review.</EmptyNote>
       )}
 
       {all.length > 0 && (
@@ -235,9 +234,7 @@ export default async function PrepaidPage({
             </tbody>
           </Table>
       ) : (
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">
-          {onlyReview ? 'Nothing needs review.' : 'No prepaid items yet.'}
-        </p>
+        <EmptyNote>{onlyReview ? 'Nothing needs review.' : 'No prepaid items yet.'}</EmptyNote>
       )}
     </Page>
   );

@@ -24,7 +24,7 @@ import { InvoicePartsPicker } from '@/components/expenses/InvoicePartsPicker';
 import { invoicePartsView } from '../parts-view';
 import { EXPENSE_APPROVE_RULES, EXPENSE_DRAFT_EDIT_RULES, EXPENSE_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { accountCodeAndName } from '@/lib/account-label';
-import { Badge, CardGrid, ConfirmDestructive, Field, FlashBanner, FormGrid, Input } from '@/components/ui';
+import { Badge, CardGrid, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, Table, Th, Td, NumTd } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
 // Derived from the repo function rather than re-declared — the table renders exactly what
@@ -364,39 +364,37 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 
 function LedgerTable({ lines }: { lines: EntryLineWithAccountCode[] }) {
   return (
-    <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-      <table className="w-full min-w-[560px] border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-            <th className="px-4 py-2 font-medium">#</th>
-            <th className="px-4 py-2 font-medium">Account</th>
-            <th className="px-4 py-2 font-medium">Party</th>
-            <th className="px-4 py-2 text-right font-medium">Debit</th>
-            <th className="px-4 py-2 text-right font-medium">Credit</th>
+    <Table className="min-w-[560px]">
+      <thead>
+        <tr>
+          <Th>#</Th>
+          <Th>Account</Th>
+          <Th>Party</Th>
+          <Th numeric>Debit</Th>
+          <Th numeric>Credit</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map((l) => (
+          <tr key={l.lineNo}>
+            <Td className="text-neutral-500 dark:text-neutral-400">{l.lineNo}</Td>
+            <Td>{accountCodeAndName(l.accountCode)}</Td>
+            <Td className="text-xs text-neutral-500 dark:text-neutral-400">
+              {l.partyType ? `${l.partyType}:${l.partyId}` : '—'}
+            </Td>
+            {/* Blank, not ₱0.00 — a ledger reads by the shape of its two columns, and a zero
+                on every line destroys that. Compared NUMERICALLY: Postgres returns
+                numeric(14,2) as "0.00", so a string test against '0' never matches and every
+                cell prints. Found by looking at the rendered page, not by reading the code. */}
+            <NumTd>
+              {Number(l.debit) === 0 ? '' : formatMoney(money(l.debit))}
+            </NumTd>
+            <NumTd>
+              {Number(l.credit) === 0 ? '' : formatMoney(money(l.credit))}
+            </NumTd>
           </tr>
-        </thead>
-        <tbody>
-          {lines.map((l) => (
-            <tr key={l.lineNo} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-              <td className="px-4 py-2 text-neutral-500 dark:text-neutral-400">{l.lineNo}</td>
-              <td className="px-4 py-2">{accountCodeAndName(l.accountCode)}</td>
-              <td className="px-4 py-2 text-xs text-neutral-500 dark:text-neutral-400">
-                {l.partyType ? `${l.partyType}:${l.partyId}` : '—'}
-              </td>
-              {/* Blank, not ₱0.00 — a ledger reads by the shape of its two columns, and a zero
-                  on every line destroys that. Compared NUMERICALLY: Postgres returns
-                  numeric(14,2) as "0.00", so a string test against '0' never matches and every
-                  cell prints. Found by looking at the rendered page, not by reading the code. */}
-              <td className="px-4 py-2 text-right tabular-nums">
-                {Number(l.debit) === 0 ? '' : formatMoney(money(l.debit))}
-              </td>
-              <td className="px-4 py-2 text-right tabular-nums">
-                {Number(l.credit) === 0 ? '' : formatMoney(money(l.credit))}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </Table>
   );
 }

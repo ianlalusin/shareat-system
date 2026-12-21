@@ -102,7 +102,7 @@ export function WalletChecks({ storeId, payments, check }: { storeId: string; pa
       <Dialog open={asking !== null} onClose={close} title="Mark as checked" size="sm">
         <div className="space-y-4 p-5">
           <p className="text-base text-ink">{asking ? confirmText(asking) : ''}</p>
-          {problem ? <Banner tone="error">{problem}</Banner> : null}
+          {problem ? <Banner full tone="error">{problem}</Banner> : null}
           <button type="button" data-erp-size="free" className={PRIMARY} disabled={busy} aria-disabled={busy} onClick={() => void confirm()}>
             {busy ? 'Saving…' : 'Yes, mark as checked'}
           </button>

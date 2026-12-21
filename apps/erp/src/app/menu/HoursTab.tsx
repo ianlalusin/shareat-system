@@ -4,7 +4,7 @@
  * (`manage_store_settings` at the store); the controls are hidden for anyone else, with a sentence. On a phone a row is two lines: Edit, then ⋯ (Retire).
  */
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, cell, DialogActions, FormModal, MenuRow, RowActions, RowHead, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, cell, DialogActions, FormModal, MenuRow, RowActions, RowHead, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';
 import type { CopyStoreChoice } from '../copy-from-store/lib';
 import { createDaypartAction, updateDaypartAction } from '../admin/stores/actions';
@@ -13,7 +13,7 @@ import { daysText, windowText } from './daypart-text';
 import { pricedWords } from './hours-kitchen-helpers';
 import type { HourRow, OnePageData } from './one-page-data';
 
-const GRID = 'md:grid md:grid-cols-[minmax(7rem,1.2fr)_9.5rem_minmax(8rem,1.4fr)_9rem_6.5rem_4.5rem_8.5rem] md:items-center md:gap-x-2';
+const GRID = 'md:grid md:grid-cols-[minmax(7rem,1.2fr)_9.5rem_minmax(8rem,1.4fr)_9rem_6.5rem_4.5rem_2.75rem] md:items-center md:gap-x-2';
 
 function Hidden({ storeId }: { storeId: string }) {
   return (
@@ -26,7 +26,7 @@ function Hidden({ storeId }: { storeId: string }) {
 
 function EditHours({ storeId, d }: { storeId: string; d: HourRow }) {
   return (
-    <FormModal trigger="Edit" triggerIcon={null} triggerVariant="secondary" triggerLabel={`Edit ${d.name} hours`} title={`Edit ${d.name}`} size="md">
+    <FormModal trigger="Edit" triggerVariant="secondary" triggerLabel={`Edit ${d.name} hours`} title={`Edit ${d.name}`} size="md">
       <form action={updateDaypartAction} className="space-y-4">
         <Hidden storeId={storeId} />
         <input type="hidden" name="daypartId" value={d.id} />
@@ -50,7 +50,7 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-        <p className="text-xs text-muted">{`The hours a price can follow at ${data.storeName}, like Lunch from 8:00 AM to 5:00 PM. A price tied to hours is only on sale in them.`}</p>
+        <SignalTip kind="help" label="Menu hours">{`The hours a price can follow at ${data.storeName}, like Lunch from 8:00 AM to 5:00 PM. A price tied to hours is only on sale in them.`}</SignalTip>
         <div className="flex flex-wrap items-center gap-2">
           {can && copyStores && <CopyFromStoreDialog kind="hours" currentStoreId={data.storeId} stores={copyStores} />}
           {can && (
@@ -77,7 +77,7 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
         <span />
       </div>
       {data.hourRows.length === 0 ? (
-        <p className="py-4 text-sm text-muted">No hours yet. Every price here applies all day.</p>
+        <EmptyNote className="py-4">No hours yet. Every price here applies all day.</EmptyNote>
       ) : (
         <ul className="divide-y divide-surface-border">
           {data.hourRows.map((d) => {
@@ -88,14 +88,6 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
                     node: (
                       <div className={cell(6)}>
                         <EditHours storeId={data.storeId} d={d} />
-                      </div>
-                    ),
-                  },
-                  {
-                    key: 'retire',
-                    node: (
-                      <div className="max-md:hidden md:order-7">
-                        <RetireHours storeId={data.storeId} d={d} />
                       </div>
                     ),
                   },
@@ -118,7 +110,7 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
                   </div>
                   <span className={`shrink-0 ${cell(5)}`}>{d.pricedItems > 0 ? <Badge tone="success" label="In use" /> : <Badge tone="closed" label="Not used" />}</span>
                 </RowHead>
-                <RowActions controls={controls} phoneMax={1} more={{ name: d.name, items: more }}>
+                <RowActions controls={controls} moreOrder={7} more={{ name: d.name, items: more }}>
                   <span className={`hidden tabular-nums md:inline ${cell(2)}`}>{windowText(d.start, d.end)}</span>
                   <span className={`hidden text-xs md:inline ${cell(3)}`}>{daysText(d.days)}</span>
                   <span className={`hidden text-xs tabular-nums md:inline ${cell(4)}`}>{pricedWords(d.pricedItems)}</span>

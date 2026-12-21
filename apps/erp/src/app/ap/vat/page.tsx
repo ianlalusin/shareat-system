@@ -7,7 +7,7 @@ import { requirePageAccess } from '@/lib/page-access';
 import { listStores, peso, withOrgPrincipal } from '../lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, Input, LinkRow, RowLink } from '@/components/ui';
+import { Button, Input, LinkRow, RowLink, EmptyNote, Table, Th, Td, NumTd } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Invoices by VAT type and official receipt — Shareat System' };
@@ -69,78 +69,74 @@ export default async function VatListPage({ searchParams }: { searchParams: Prom
         <>
           <section className="space-y-2">
             <h2 className="font-medium">Summary</h2>
-            <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-              <table aria-label="VAT summary" className="w-full min-w-[600px] border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                    <th className="px-4 py-2 font-medium">VAT type</th>
-                    <th className="px-4 py-2 font-medium">Official receipt</th>
-                    <th className="px-4 py-2 font-medium">Not an official receipt</th>
+            <Table label="VAT summary" className="min-w-[600px]">
+              <thead>
+                <tr>
+                  <Th>VAT type</Th>
+                  <Th>Official receipt</Th>
+                  <Th>Not an official receipt</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {TYPES.map((t) => (
+                  <tr key={t.label}>
+                    <Td>{t.label}</Td>
+                    {[true, false].map((or) => {
+                      const c = cell(t.key, or);
+                      return (
+                        <Td key={String(or)} className="font-mono text-xs tabular-nums">
+                          {c ? (
+                            <>
+                              {c.count} {c.count === 1 ? 'invoice' : 'invoices'} · total {peso(c.total)}
+                              {c.vat != null && <> · VAT {peso(c.vat)}</>}
+                            </>
+                          ) : (
+                            '—'
+                          )}
+                        </Td>
+                      );
+                    })}
                   </tr>
-                </thead>
-                <tbody>
-                  {TYPES.map((t) => (
-                    <tr key={t.label} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                      <td className="px-4 py-2">{t.label}</td>
-                      {[true, false].map((or) => {
-                        const c = cell(t.key, or);
-                        return (
-                          <td key={String(or)} className="px-4 py-2 font-mono text-xs tabular-nums">
-                            {c ? (
-                              <>
-                                {c.count} {c.count === 1 ? 'invoice' : 'invoices'} · total {peso(c.total)}
-                                {c.vat != null && <> · VAT {peso(c.vat)}</>}
-                              </>
-                            ) : (
-                              '—'
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </Table>
           </section>
 
           <section className="space-y-2">
             <h2 className="font-medium">Invoices</h2>
             {data.invoices.length > 0 ? (
-              <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-                <table aria-label="Invoices" className="w-full min-w-[720px] border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                      <th className="px-4 py-2 font-medium">Date</th>
-                      <th className="px-4 py-2 font-medium">Supplier</th>
-                      <th className="px-4 py-2 font-medium">Invoice no.</th>
-                      <th className="px-4 py-2 text-right font-medium">Total</th>
-                      <th className="px-4 py-2 text-right font-medium">VAT</th>
-                      <th className="px-4 py-2 font-medium">VAT type</th>
-                      <th className="px-4 py-2 font-medium">Official receipt</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.invoices.map((i) => (
-                      <LinkRow key={i.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                        <td className="px-4 py-2">{formatBusinessDayLong(i.invoiceDate)}</td>
-                        <td className="px-4 py-2">{i.supplierName}</td>
-                        <td className="px-4 py-2">
-                          <RowLink href={`/ap/invoices/${i.id}`}>
-                            {i.invoiceNo ?? i.id.slice(0, 8)}
-                          </RowLink>
-                        </td>
-                        <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(i.totalAmount)}</td>
-                        <td className="px-4 py-2 text-right font-mono tabular-nums">{i.vatAmount != null ? peso(i.vatAmount) : '—'}</td>
-                        <td className="px-4 py-2">{TYPE_LABEL.get(i.vatType)}</td>
-                        <td className="px-4 py-2">{i.isOfficialReceipt ? 'Yes' : 'No'}</td>
-                      </LinkRow>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table label="Invoices" className="min-w-[720px]">
+                <thead>
+                  <tr>
+                    <Th>Date</Th>
+                    <Th>Supplier</Th>
+                    <Th>Invoice no.</Th>
+                    <Th numeric>Total</Th>
+                    <Th numeric>VAT</Th>
+                    <Th>VAT type</Th>
+                    <Th>Official receipt</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.invoices.map((i) => (
+                    <LinkRow key={i.id}>
+                      <Td>{formatBusinessDayLong(i.invoiceDate)}</Td>
+                      <Td>{i.supplierName}</Td>
+                      <Td>
+                        <RowLink href={`/ap/invoices/${i.id}`}>
+                          {i.invoiceNo ?? i.id.slice(0, 8)}
+                        </RowLink>
+                      </Td>
+                      <NumTd className="font-mono">{peso(i.totalAmount)}</NumTd>
+                      <NumTd className="font-mono">{i.vatAmount != null ? peso(i.vatAmount) : '—'}</NumTd>
+                      <Td>{TYPE_LABEL.get(i.vatType)}</Td>
+                      <Td>{i.isOfficialReceipt ? 'Yes' : 'No'}</Td>
+                    </LinkRow>
+                  ))}
+                </tbody>
+              </Table>
             ) : (
-              <p className="text-sm text-neutral-500 dark:text-neutral-400">No invoices for this store and month.</p>
+              <EmptyNote>No invoices for this store and month.</EmptyNote>
             )}
           </section>
         </>

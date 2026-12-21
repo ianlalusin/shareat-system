@@ -4,7 +4,7 @@ import { convertUnit, quantity } from '@shareat/domain';
 import { requirePageAccess } from '../../../../lib/page-access';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, ConfirmDestructive, FlashBanner } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, FlashBanner, Table, Th, Td } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { editRecipeAction, restoreRecipeAction, retireRecipeAction } from '../../production/recipes/actions';
 import { COOKBOOK_PATH, RECIPES_PATH, canManageRecipes, fmtQty, recipeDetail, recipeItemOptions, type RecipeItemOption } from '../../production/recipes/lib';
@@ -96,23 +96,23 @@ export default async function CookbookRecipePage({
         <>
           <section>
             <h2 className="text-lg font-medium">Ingredients</h2>
-            <div className="relative mt-4 overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-              <table className="w-full min-w-[320px] border-collapse text-sm">
+            <div className="mt-4">
+              <Table className="min-w-[320px]">
                 <thead>
-                  <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                    <th className="px-4 py-2 font-medium">Ingredient</th>
-                    <th className="px-4 py-2 font-medium">Quantity</th>
+                  <tr>
+                    <Th>Ingredient</Th>
+                    <Th>Quantity</Th>
                   </tr>
                 </thead>
                 <tbody>
                   {recipe.lines.map((l) => (
-                    <tr key={l.itemId} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                      <td className="px-4 py-2">{l.itemName}</td>
-                      <td className="px-4 py-2">{`${fmtQty(l.quantity)} ${l.unit}`}</td>
+                    <tr key={l.itemId}>
+                      <Td>{l.itemName}</Td>
+                      <Td>{`${fmtQty(l.quantity)} ${l.unit}`}</Td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           </section>
           <section>

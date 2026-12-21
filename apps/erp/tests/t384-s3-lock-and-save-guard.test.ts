@@ -35,6 +35,8 @@ const rel = (f: string) => relative(APP_ROOT, f).replace(/\\/g, '/');
 
 /** Files whose raw record-bound form is deliberate. Each needs a reason. Empty at the end of S3b. */
 const EXEMPT: Record<string, string> = {
+  // T-752: the Knowledge documents table: Approve and Retire are one-click commands on a row (hidden id), the add/edit form is a single paste-and-save form for a text too large to lock behind Edit; not an edit-in-place record
+  'settings/ai-hub/KnowledgeSection.tsx': 'T-752: row commands (approve, retire) with a hidden id, and one paste-and-save form for a large text; not an edit-in-place record',
   // T-678 (NEEDS BOSS APPROVAL, same precedent as money-transfers/RecordTransferForm.tsx and TillsSection): the record-advance and cash-repayment forms are ADD forms (hidden store, person and request ids; the only prefilled value is the default pay-from account), and the limits form is one small per-store settings block saved with one click and audited; none is an edit-in-place record.
   'salary-advances/page.tsx': 'T-678: add forms with hidden request ids, and a per-store limits block saved on its own; not an edit-in-place record',
   // T-693 (NEEDS BOSS APPROVAL, same precedent as salary-advances and TillsSection): the Licensees cards. Set a percentage, set the billing day and prepare a month's fee are three commands on one agreement, each with its own button and audited; rates and fees are append-only, so there is no record to lock behind Edit.
@@ -48,8 +50,7 @@ const EXEMPT: Record<string, string> = {
   'settings/tablets/StoreCard.tsx': 'T-667 S5: one tablet name saved in its own window; not an edit-in-place record',
   'admin/pos-tablets/TablesSection.tsx': 'T-655: one table name saved per row, one at a time; not an edit-in-place record',
   // T-634: the T-627 ChargesSection entry is gone: the store section is now on/off switches (no record-bound form), and the org list uses EditableRecord.
-  // T-635 (BOSS approved 25 Nov 2026, same precedent as TillsSection): the Set a rate window. The only hidden id is the store; the date default is the period start the picker is on, not a stored record. Rates are append-only, so there is nothing to edit in place.
-  'inventory/production/slicer-pay/page.tsx': 'T-635: a rate window that adds an append-only row; the date default is the picked period, not a record',
+  // T-754: the slicer-pay "Set a rate" window left this list: it no longer carries a record id (the rate is org-wide), so the form is not record-bound.
   // T-635 (BOSS approved 25 Nov 2026): the slicer pick and paid ticks on a DRAFT slice record, saved on their own with one click. A draft is still being composed, so the lock-then-Edit shape would add a tap to a two-control save.
   'inventory/production/[id]/page.tsx': 'T-635: the draft slicer and paid-line ticks, saved separately on an unposted draft; not an edit-in-place stored record',
   // T-193 S5: an add form (hidden request id and hidden month/agency inputs), not a record-bound edit-in-place form.
@@ -71,6 +72,8 @@ const EXEMPT: Record<string, string> = {
 // `<button>` labels written in app/ - they are the `label=` prop of <ConfirmDestructive>, whose own submit button is the one
 // control (apps/erp/tests/t412-destructive-census.test.ts is the guard for those). Their entries left this list with them.
 const COMMANDS: Record<string, string> = {
+  'Invite': 'T-759 (DEF-1065, bible row 572): an administrator makes an email login for a person and gets a set-password link to hand over (manage_users, rank rule; audited credential.linked + credential.invite_link_made). Not data entry.',
+  'New link': 'T-759 (DEF-1065): a fresh set-password link for an invited login that has never been used (refused once the person has signed in; audited credential.invite_link_made). Not data entry.',
   'Reverse': 'T-705 (NEEDS BOSS APPROVAL): reverses that record with the exact opposite entry (reason required; refused while the loan stores day is booked on it; audited settlement_loan.dock_statement_reversed)',
   'Book charge': 'T-511 S7b (BOSS approved): books one platform charge that belongs to no sales day (money out for good); audited; the uploader rule is applied in the domain',
   'Book day': 'T-698 (Ian, 10 Dec 2026; BOSS rulings R1-R8): the modal of the Admin bypass on a channel-settlement day books it before the earlier days are decided; admin only (override_period_lock), only for a day that balances to exactly 0.00, with a written reason; audited settlement_day.booked_out_of_order',
@@ -222,7 +225,7 @@ const COMMANDS: Record<string, string> = {
   'Assign role': 'grants access',
   'Cancel order': 'moves a status',
   'Issue PIN': 'issues a credential',
-  'Set up terminal': 'issues a device credential',
+  'Set up': 'issues a device credential (attendance terminals; full name Set up terminal is the hover title)',
   'Reinstate': 'moves a status',
   // T-434 staff photo/signature (managers only; bible rows 353/355)
   'Save photo': 'T-434 staff photo/signature (managers only; bible rows 353/355): uploads a photo; plain data entry that should read "Save"',

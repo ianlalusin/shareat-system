@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { SOCIAL_CHANNEL_COPY_RULES, SOCIAL_CHANNEL_EDIT_RULES, SOCIAL_CHANNEL_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Button, Field, Input, Select } from '@/components/ui';
+import { Button, Field, Input, Select, SignalTip } from '@/components/ui';
 import { connectChannelAction, editChannelAction } from './actions';
 
 export interface StoreChoice {
@@ -48,7 +48,7 @@ export function ConnectChannelForm({ stores, copySecrets = false }: { stores: re
       <Field label="Page token (from Meta)" rule={SOCIAL_CHANNEL_COPY_RULES.pageToken}>
         <Input {...nativeAttrs(SOCIAL_CHANNEL_COPY_RULES.pageToken)} type="password" autoComplete="off" spellCheck={false} className="w-full" />
       </Field>
-        <p className="text-sm text-muted">The app secret and verify token are copied from a page that already works (Meta uses the same ones for every page).</p>
+        <SignalTip kind="help" label="Copied secrets">The app secret and verify token are copied from a page that already works (Meta uses the same ones for every page).</SignalTip>
       <SubmitButton variant="primary" pendingLabel="Connecting…">
         Save
       </SubmitButton>
@@ -107,8 +107,8 @@ export function EditChannelForm({ channelId, pageName }: { channelId: string; pa
       <Field label="Page name" rule={SOCIAL_CHANNEL_EDIT_RULES.pageName}>
         <Input {...nativeAttrs(SOCIAL_CHANNEL_EDIT_RULES.pageName)} defaultValue={pageName} className="w-full" />
       </Field>
-      <p className="text-sm text-muted">A secret box left empty keeps the secret that is saved. Type in a box only to replace that secret.</p>
-      <p className="text-sm text-muted">Changing the app secret or verify token here changes it for this page only; Meta uses one secret for every page.</p>
+      <SignalTip kind="help" label="Secret boxes">A secret box left empty keeps the secret that is saved. Type in a box only to replace that secret.</SignalTip>
+      <SignalTip kind="help" label="Changing a secret">Changing the app secret or verify token here changes it for this page only; Meta uses one secret for every page.</SignalTip>
       <Field label="New page token" rule={SOCIAL_CHANNEL_EDIT_RULES.pageToken}>
         <Input {...nativeAttrs(SOCIAL_CHANNEL_EDIT_RULES.pageToken)} type="password" autoComplete="off" spellCheck={false} className="w-full" />
       </Field>

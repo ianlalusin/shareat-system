@@ -63,6 +63,7 @@ vi.mock('../src/app/staff/lib', async (orig) => {
       positions: [],
       accountStatus: 'active', // T-612
       canManageAccount: false,
+      canRename: true,
       isSelf: false,
     })),
   };

@@ -59,6 +59,31 @@ describe('no arrows on buttons or button-like links (Ian, 6 Dec)', () => {
     expect(found, found.join('\n')).toEqual([]);
   });
 
+  // T-750: visible text too. Only JSX text nodes and label-like props (title, aria-label, label, placeholder, alt, heading,
+  // description, hint, body) are checked; arrows in other strings, regexes and comments (any style) are fine.
+  // Skipped: surfaces other lanes own (POS, clock, sign-in, setup, api, access-defaults, dashboard).
+  const SKIPPED = /^(app\/(pos|clock|sign-in|setup|api|dashboard)\/|app\/admin\/access-defaults\/|components\/dashboard\/)/;
+  const JSX_TEXT = new RegExp(`>[^<>{}]*(?:${ARROW.source})[^<>{}]*<`, 'g');
+  const LABEL_PROP = new RegExp(`\\b(?:title|aria-label|label|placeholder|alt|heading|description|hint|body)=(?:["'\`{])[^\\n]*(?:${ARROW.source})`, 'g');
+  function labelArrows(source: string): string[] {
+    const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+    return [...code.matchAll(JSX_TEXT), ...code.matchAll(LABEL_PROP)].map((m) => m[0].trim().slice(0, 80));
+  }
+  it('labelArrows catches an arrow in JSX text and in a label prop, not in a comment or a plain string', () => {
+    expect(labelArrows('<b>Next \u2192</b>')).toHaveLength(1);
+    expect(labelArrows('<A title="Go \u2192 there" />')).toHaveLength(1);
+    expect(labelArrows('// a \u2192 b\n/* c \u2192 d */\nconst re = /\u2192/; const s = "x \u2192 y"; {/* e \u2192 f */}')).toEqual([]);
+  });
+  it('no screen file carries an arrow glyph in visible text (JSX text, titles, aria-labels, other label props)', () => {
+    const found: string[] = [];
+    for (const file of tsxFiles(SRC)) {
+      const rel = relative(SRC, file).split(sep).join('/');
+      if (ALLOWLIST[rel] || SKIPPED.test(rel)) continue;
+      for (const hit of labelArrows(readFileSync(file, 'utf8'))) found.push(`${rel}: ${hit}`);
+    }
+    expect(found, found.join('\n')).toEqual([]);
+  });
+
   it('the allowlist names only files that exist', () => {
     for (const rel of Object.keys(ALLOWLIST)) {
       expect(() => readFileSync(join(SRC, rel), 'utf8'), rel).not.toThrow();

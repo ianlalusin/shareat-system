@@ -55,6 +55,8 @@ export interface PageProps {
   readonly view?: 'dashboard' | 'detail';
   /** Independent record sections may share a row; tables and document-wide content retain full width. */
   readonly sectioned?: boolean;
+  /** The route fallback's page: skips the arrival animation, so the real page does not start from blank after it. */
+  readonly loading?: boolean;
   /**
    * ⚠️ Optional, and the T-234 sweep passes NEITHER this nor `actions`.
    *
@@ -90,11 +92,12 @@ export interface PageProps {
   readonly children: ReactNode;
 }
 
-export function Page({ density, view, sectioned = false, title, description, crumb, actions, className, children }: PageProps) {
+export function Page({ density, view, sectioned = false, loading = false, title, description, crumb, actions, className, children }: PageProps) {
   return (
     <div
       data-view={view}
       data-sectioned={sectioned || undefined}
+      data-loading={loading || undefined}
       // ⚠️ `w-full` matters: without it a short page inside a flex shell can shrink-to-fit and the
       // `mx-auto` centring silently stops applying.
       className={`erp-page mx-auto w-full${WIDTH[density] ? ` ${WIDTH[density]}` : ''} px-4 py-4 ${className ?? 'space-y-4'}`}

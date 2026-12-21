@@ -108,7 +108,7 @@ describe('T-563 R4 - held sales and the banner', () => {
 
   it('the shell shows the banner from the hook', () => {
     const shell = readFileSync('apps/erp/src/app/pos/_shell/PosShell.tsx', 'utf8');
-    expect(shell).toContain('posHeldSalesMessage(sync.heldSales)');
+    expect(shell).toContain('posHeldSalesMessage(sync.heldSales, sync.heldMessage)');
     const hook = readFileSync('apps/erp/src/app/pos/_shell/use-device-sync.ts', 'utf8');
     expect(hook).toContain('heldSalesCount(');
   });

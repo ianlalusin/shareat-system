@@ -34,21 +34,12 @@ const appRoot = resolve(here, '..', 'src', 'app');
 const NAMED: ReadonlyArray<{ readonly file: string; readonly label: string }> = [
   { file: 'dashboard/tiles.tsx', label: 'POS usage drafts' },
   { file: 'admin/access-defaults/grid.tsx', label: 'Position access defaults' },
-  { file: 'admin/prerequisite-refusals/page.tsx', label: 'Prerequisite walls' },
   { file: 'admin/stores/page.tsx', label: 'Stores' },
-  { file: 'ap/invoices/[id]/page.tsx', label: 'Invoice lines' },
   { file: 'ap/suppliers/page.tsx', label: 'Suppliers' },
-  { file: 'ap/suppliers/[id]/page.tsx', label: 'Open items' },
-  { file: 'ap/vat/page.tsx', label: 'VAT summary' },
-  { file: 'attendance/lane/page.tsx', label: 'Recently resolved' },
   { file: 'attendance/terminals/page.tsx', label: 'Terminals' },
-  { file: 'channel-settlements/page.tsx', label: 'Days to settle' },
-  { file: 'cash-requests/page.tsx', label: 'Cash requests' },
   { file: 'customers/page.tsx', label: 'Customers' },
   { file: 'customers/[customerId]/page.tsx', label: 'Charges' },
   { file: 'commissary/catalogue/page.tsx', label: 'Linked stores' },
-  { file: 'wastage/page.tsx', label: 'Open wastage' },
-  { file: 'commissary/orders/page.tsx', label: 'Branch orders' },
 ];
 
 /**
@@ -58,6 +49,15 @@ const NAMED: ReadonlyArray<{ readonly file: string; readonly label: string }> = 
 const NAMED_VIA_TABLE: ReadonlyArray<{ readonly file: string; readonly labels: readonly string[] }> = [
   { file: 'admin/users/page.tsx', labels: ['Users and roles'] },
   { file: 'attendance/page.tsx', labels: ['Attendance days', 'Leave in the period'] },
+  { file: 'admin/prerequisite-refusals/page.tsx', labels: ['Prerequisite walls'] },
+  { file: 'ap/invoices/[id]/page.tsx', labels: ['Invoice lines', 'What verifying will post', 'Payments against this bill'] },
+  { file: 'ap/suppliers/[id]/page.tsx', labels: ['Open items', 'Invoices'] },
+  { file: 'ap/vat/page.tsx', labels: ['VAT summary', 'Invoices'] },
+  { file: 'attendance/lane/page.tsx', labels: ['Recently resolved'] },
+  { file: 'wastage/page.tsx', labels: ['Open wastage', 'Recent history'] },
+  { file: 'commissary/orders/page.tsx', labels: ['Branch orders'] },
+  { file: 'channel-settlements/page.tsx', labels: ['What the platforms owe us', 'Days to settle', 'Recent settlements'] },
+  { file: 'cash-requests/page.tsx', labels: ['Cash requests'] },
 ];
 
 /** `//` and block comments out, newlines kept so a line number stays true. */

@@ -1810,11 +1810,26 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     kind: 'validator',
     reason: 'Checks a new signature against the CURRENT version of its document and its void state (0259, T-584). It reads the mutable state of another row, so a replay must not re-run it.',
   },
+  // T-766 S1 (0354) - fills tablet_no with the store's next number when an insert omits it (so every writer and every hand-inserted fixture stays valid). Origin: a replay carries tablet_no already.
+  // max+1 is safe only because every app insert holds the store row lock (approve and pairPosTablet both do); the unique (store_id, tablet_no) constraint is the backstop.
+  pos_tablet_pairings_set_tablet_no_trg: {
+    table: 'pos_tablet_pairings',
+    mode: 'origin',
+    kind: 'derivation',
+    reason: 'Computes the tablet number (the highest in its store plus 1) for an insert that left it empty (0354, T-766 S1). A restored or replayed row already carries its number, so a replay must not renumber it.',
+  },
   // T-681 S3 (0312) - a change request is decided once: history guard, ENABLE ALWAYS. Raises 23001 (already decided) or 23514 (not a valid next status).
   pos_change_requests_status_guard: {
     table: 'pos_change_requests',
     mode: 'always',
     kind: 'history_guard',
     reason: 'A change request moves only pending -> approved | rejected | closed, once; a decided request never changes again (0312, T-681 audit L7). Decides only from OLD/NEW.',
+  },
+  // T-752 (0355) - an approved private document is never edited and its status only moves forward: history guard, ENABLE ALWAYS. Raises 23514.
+  ai_knowledge_guard: {
+    table: 'ai_knowledge',
+    mode: 'always',
+    kind: 'history_guard',
+    reason: 'An approved or retired private document (a manual Ask ERP reads) never changes its title, audience or text, who approved it, or goes back a status; a correction is a new row (0355, T-752). Decides only from OLD/NEW.',
   },
 } as const;

@@ -99,9 +99,9 @@ describe('help tip tap area', () => {
     postcss.parse(css).walkRules(r => { if (r.selector.trim() === '.erp-help-tip::after') r.walkDecls(d => { ring[d.prop] = d.value; }); });
     expect(ring['position']).toBe('absolute');
     expect(ring['inset']).toBe('-10px'); // 24 + 2 x 10 = 44
-    const tip = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'components', 'ui', 'HelpTip.tsx'), 'utf8');
+    const tip = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'components', 'ui', 'SignalTip.tsx'), 'utf8');
     expect(tip).toContain('h-6 w-6'); // the box (and so the census reading) is unchanged
-    expect(tip).toContain('h-4 w-4'); // the visible glyph is unchanged
+    expect(tip).toContain('size={20}'); // T-767 S1: the glyph is the 20px signal icon
   });
 });
 

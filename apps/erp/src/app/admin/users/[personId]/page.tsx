@@ -26,6 +26,7 @@ import {
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
 import { PermissionsSection } from './permissions';
+import { InviteForm, NewLinkButton } from './InviteForms';
 
 export const metadata = { title: 'User access — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -49,6 +50,9 @@ export default async function UserAccessPage({
   if (!detail) notFound();
 
   const { person, stores, grants, credentials, openJobs, pinResetPending } = detail;
+  // T-759: Invite shows only for a role that may use email sign-in (the same rule sign-in applies) and never for yourself.
+  const hasEmailLogin = credentials.some((c) => c.kind === 'firebase');
+  const mayInvite = person.role !== null && person.role !== undefined && ['manager', 'admin', 'super_admin'].includes(person.role) && actor.personId !== personId;
   // T-688: the store the Permissions list is judged at - the `?store=` link if it names one of this org's stores, else the first store this person works at, else the first store.
   const permissionStoreId =
     (typeof sp.store === 'string' && stores.some((s) => s.id === sp.store) ? sp.store : undefined) ?? stores.find((s) => s.inScope)?.id ?? stores[0]?.id ?? null;
@@ -300,6 +304,7 @@ export default async function UserAccessPage({
                             />
                           </CheckedForm>
                         )}
+                        {c.kind === 'firebase' && actor.personId !== personId && <NewLinkButton personId={personId} />}
                       </Td>
                     </tr>
                   );
@@ -308,19 +313,26 @@ export default async function UserAccessPage({
             </Table>
           )}
 
-          <CheckedForm rules={ADMIN_LINK_FIREBASE_RULES} action={linkFirebaseAction} className="flex flex-wrap items-end gap-2">
-            <input type="hidden" name="personId" value={personId} />
-            <Field label="Link an email account" rule={ADMIN_LINK_FIREBASE_RULES.uid} className="flex-1">
-              <Input {...nativeAttrs(ADMIN_LINK_FIREBASE_RULES.uid)} placeholder="Account ID" className="w-full font-mono" />
-            </Field>
-            <SubmitButton variant="secondary">
-              Link
-            </SubmitButton>
-          </CheckedForm>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            Paste the account ID from the sign-in system. It is not an email address. The person signs in
-            with their own email and password; this only says which person that account belongs to.
-          </p>
+          {mayInvite && <InviteForm personId={personId} hasLogin={hasEmailLogin} />}
+
+          <details>
+            <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">Link by hand</summary>
+            <div className="space-y-2">
+              <CheckedForm rules={ADMIN_LINK_FIREBASE_RULES} action={linkFirebaseAction} className="flex flex-wrap items-end gap-2">
+                <input type="hidden" name="personId" value={personId} />
+                <Field label="Link an email account" rule={ADMIN_LINK_FIREBASE_RULES.uid} className="flex-1">
+                  <Input {...nativeAttrs(ADMIN_LINK_FIREBASE_RULES.uid)} placeholder="Account ID" className="w-full font-mono" />
+                </Field>
+                <SubmitButton variant="secondary">
+                  Link
+                </SubmitButton>
+              </CheckedForm>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                Paste the account ID from the sign-in system. It is not an email address. The person signs in
+                with their own email and password; this only says which person that account belongs to.
+              </p>
+            </div>
+          </details>
         </section>
       </div>
 

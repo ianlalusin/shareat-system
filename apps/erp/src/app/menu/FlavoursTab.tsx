@@ -1,11 +1,11 @@
 /**
  * T-672 S4 - the Flavours tab: the ONE flavour list (T-653). One compact row per flavour: name, who uses it ("Used by 3 refills · 2 packages"), the price change at this
- * store (inline), status (Ready / Off / "Needs setup" when a package that is on here ticks a flavour that is off here), the on-at-this-store switch, Rename, and a ⋯ with
- * Move up / Move down / Retire. Which flavours a package or refill allows is ticked in its own Edit window; this tab is where a flavour exists and where a store offers it.
+ * store (inline), status (Ready / Off / "Needs setup" when a package that is on here ticks a flavour that is off here), the on-at-this-store switch, Rename (3 controls, the most a row may show), and a ⋯ with
+ * Move up / Move down / Retire (the same ⋯ list on every width). Which flavours a package or refill allows is ticked in its own Edit window; this tab is where a flavour exists and where a store offers it.
  */
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { AddFlavour, FlavourDeltaCell, FlavourMore, FlavourSwitch, RenameFlavour, StartFlavourList } from './FlavourControls';
 import { deltaWords, flavourUsedWords } from './items-helpers';
 import type { FlavourRow } from './items-data';
@@ -88,35 +88,26 @@ export function FlavoursTab({ data, rows, hasAny }: { data: OnePageData; rows: F
               </RowHead>
               <RowActions
                 controls={controls(data, f)}
+                moreOrder={7}
                 more={{
                   name: f.name,
                   items: [{ key: 'more', node: <FlavourMore groupId={groupId} id={f.id} name={f.name} canManage={data.canManage} /> }] satisfies SheetItem[],
                 }}
               >
                 <span className={`hidden text-xs md:inline ${cell(2)}`}>{flavourUsedWords(f.refills, f.packages)}</span>
-                <span className={`hidden md:inline-flex ${cell(7)}`}>
-                  <details className="relative">
-                    <summary className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-full text-muted hover:text-ink" aria-label={`More for ${f.name}`}>
-                      ⋯
-                    </summary>
-                    <div className="absolute right-0 z-20 mt-1 w-56 rounded-[12px] border border-surface-border bg-surface p-2 text-sm shadow-lg">
-                      <FlavourMore groupId={groupId} id={f.id} name={f.name} canManage={data.canManage} />
-                    </div>
-                  </details>
-                </span>
               </RowActions>
             </MenuRow>
           ))}
         </ul>
-        {rows.length === 0 && <p className="py-4 text-sm text-muted">{hasAny ? 'No flavours match.' : 'No flavours yet. Add the first one above.'}</p>}
+        {rows.length === 0 && <EmptyNote className="py-4">{hasAny ? 'No flavours match.' : 'No flavours yet. Add the first one above.'}</EmptyNote>}
       </div>
-      <p className="text-xs text-muted">
+      <SignalTip kind="help" label="Flavours">
         Which flavours a package or a refill allows is ticked in its own Edit window. The list is the same at every store; only "On" and the price change are per store.{' '}
         <Link href="/menu/flavours" className={NAV_LINK}>
           Retire a flavour, or merge old flavour groups
         </Link>
         .
-      </p>
+      </SignalTip>
     </div>
   );
 }

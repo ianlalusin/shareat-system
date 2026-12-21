@@ -43,7 +43,7 @@ two-lane contract forbids.
 ## Scope — the exact files this task may create or modify
 
 **Create:**
-- `spike/firestore-two-lane/README.md` — the findings. **The durable artifact; the rest is disposable**
+- `spike/firestore-two-lane/README.md (removed in T-763; last present at commit 9e7c17cc6)` — the findings. **The durable artifact; the rest is disposable**
 - `spike/firestore-two-lane/firebase.json` — emulator config (firestore only)
 - `spike/firestore-two-lane/firestore.rules` — the ~30-line deny-by-default ruleset
 - `spike/firestore-two-lane/package.json` — its own dependencies, isolated from the workspace

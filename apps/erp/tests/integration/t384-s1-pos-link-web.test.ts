@@ -1,4 +1,5 @@
 import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
+import { resolveAsyncTree } from '../helpers/resolve-async-tree';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { readFileSync } from 'node:fs';
@@ -200,7 +201,7 @@ async function render(f: F, params: Record<string, string> = {}, methods: string
   h.methods = methods;
   seen.records = [];
   const el = await PosLinkSettingsPage({ searchParams: Promise.resolve(params) });
-  return renderToStaticMarkup(el as never);
+  return renderToStaticMarkup((await resolveAsyncTree(el as never)) as never);
 }
 
 /** The markup of one store's card: from its <details id="store-ID"> to the next card (or the end). */

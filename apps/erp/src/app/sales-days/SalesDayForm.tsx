@@ -130,7 +130,7 @@ export function SalesDayForm({ storeLabel, businessDate, dateEditable, dateField
                         {c.isRemittedDaily ? (
                           <p className="text-xs text-neutral-500 dark:text-neutral-400">reaches the till</p>
                         ) : (
-                          <p className="text-xs text-warning-ink">settles later → {accountLabel(c.receivableAccountCode)}</p>
+                          <p className="text-xs text-warning-ink">settles later, to {accountLabel(c.receivableAccountCode)}</p>
                         )}
                       </div>
                       <Input

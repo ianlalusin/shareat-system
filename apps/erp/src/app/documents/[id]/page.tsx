@@ -17,7 +17,7 @@ import { DOCUMENT_REVISE } from '../typed-forms';
 import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
 import { CheckedForm, EditableRecord } from '@/components/forms';
-import { Badge, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, Textarea } from '@/components/ui';
+import { Badge, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, Textarea, SignalTip } from '@/components/ui';
 
 export const metadata = { title: 'Document — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -106,10 +106,9 @@ export default async function DocumentPage({ params, searchParams }: { params: P
 
       {open && canIssue && (
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-          <h2 className="text-lg font-semibold">Change this document</h2>
-          <p className="text-sm text-muted">
-            Saving makes version {current.versionNo + 1} of {doc.number}. Every signature is needed again; version {current.versionNo} and its signatures stay in the history.
-          </p>
+          <h2 className="flex items-center text-lg font-semibold">Change this document
+            <SignalTip kind="help" label="Changing a document">Saving makes version {current.versionNo + 1} of {doc.number}. Every signature is needed again; version {current.versionNo} and its signatures stay in the history.</SignalTip>
+          </h2>
           <EditableRecord
             action={reviseDocumentAction}
             label={`${doc.number} wording`}
@@ -130,8 +129,9 @@ export default async function DocumentPage({ params, searchParams }: { params: P
 
       {open && canIssue && (
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-          <h2 className="text-lg font-semibold">Void this document</h2>
-          <p className="text-sm text-muted">Use this when it was issued by mistake. It stays in the register marked void, and its print says VOID. It cannot be changed or signed afterwards.</p>
+          <h2 className="flex items-center text-lg font-semibold">Void this document
+            <SignalTip kind="help" label="Voiding a document">Use this when it was issued by mistake. It stays in the register marked void, and its print says VOID. It cannot be changed or signed afterwards.</SignalTip>
+          </h2>
           <CheckedForm rules={DOCUMENT_REASON_RULES} action={voidDocumentAction} className="space-y-4 text-sm">
             <input type="hidden" name="documentId" value={doc.id} />
             <ConfirmDestructive tier="retype" label="Void document" reason={{ rule: DOCUMENT_REASON_RULES.reason, label: "Why is it void?" }} consequence={`${doc.number} will be marked void everywhere. This cannot be undone.`} expectedName={doc.number} />
@@ -195,9 +195,10 @@ function SignatureCard({ slot, documentId, version, open, waitingFor }: { slot: 
           <input type="hidden" name="documentId" value={documentId} />
           <input type="hidden" name="slot" value={slot} />
           <input type="hidden" name="versionNo" value={String(version.versionNo)} />
-          <p className="text-muted">
-            Waiting for {waitingFor}. They type their own Employee ID and PIN to add their saved signature.
-          </p>
+          <div className="flex items-center text-muted">
+            <span>Waiting for {waitingFor}.</span>
+            <SignalTip kind="help" label="Signing">They type their own Employee ID and PIN to add their saved signature.</SignalTip>
+          </div>
           <FormGrid>
             <Field label="Employee ID" rule={DOCUMENT_SIGN_RULES.employeeId} hint="The number on the staff badge, for example 7. Leave empty if there is none.">
               <Input {...nativeAttrs(DOCUMENT_SIGN_RULES.employeeId)} name="employeeId" autoComplete="off" className="w-full" />

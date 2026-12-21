@@ -1,13 +1,14 @@
 'use client';
 
 /**
- * RowActions - the phone half of MenuRow (T-672 S3): at most 3 quick controls on a phone, then a 4th ⋯ that opens a small modal with every other action stacked.
+ * RowActions - the action half of MenuRow (T-672 S3, T-767 S2): at most `max` (3) controls in the row on EVERY width (a button, a switch, a select and an in-place cell all count),
+ * then a ⋯ button that opens a small modal with every other action stacked. A control past `max` is NOT rendered in the row: the caller lists it in `more.items`.
  * A leaf client island (the sheet's open/closed state); `cell`, MenuRow and RowHead stay server-renderable in MenuRow.tsx.
  */
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Dialog } from './Dialog';
 
-/** One control of a row, in PHONE priority order. Only the first `phoneMax` show on a phone; the rest are reached through the ⋯ sheet. */
+/** One control of a row, in priority order. Only the first `max` render; the rest must be reached through the ⋯ sheet (`more.items`). */
 export interface RowControl {
   readonly key: string;
   readonly node: ReactNode;
@@ -75,23 +76,23 @@ function DotsIcon() {
 }
 
 /**
- * Phone line 2. On a laptop every control is its own grid cell (`md:contents`); under 768px only the first `phoneMax` (default 3) show, then a 4th ⋯ button opens a
- * small modal listing every `more` item stacked, one per line (Ian: "max 3 quick actions per row ... forth 1 must be 3 dots"). `children` render as given
- * (laptop-only cells that hide themselves on a phone).
+ * Line 2 of a MenuRow. On a laptop every control is its own grid cell (`md:contents`); on every width only the first `max` (default 3) render, then the ⋯ button
+ * (44 px, named, with a "More" tip) opens a small modal listing every `more` item stacked, one per line. Put Delete / Void / Reverse / Archive LAST in `more.items`.
+ * `moreOrder` places the ⋯ in a grid column (the n of `cell(n)`). `children` render as given (read-only cells).
  */
 export function RowActions({
   controls,
-  phoneMax = 3,
+  max = 3,
   more,
-  moreOnLaptop,
+  moreOrder,
   openMore = false,
   children,
 }: {
   controls?: readonly RowControl[];
-  phoneMax?: number;
+  max?: number;
   more?: { name: string; items: readonly SheetItem[] };
-  /** Show the ⋯ button on a laptop too (destructive, rarely used actions live behind it). Default: phone only. */
-  moreOnLaptop?: boolean;
+  /** The ⋯ button's grid column on a laptop (the same number `cell(n)` takes). On a phone it is last whatever the number. */
+  moreOrder?: number;
   /** Start with the ⋯ sheet open (a refused save of an editor inside it came back with typed values, which must be visible). */
   openMore?: boolean;
   children?: ReactNode;
@@ -100,8 +101,8 @@ export function RowActions({
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 max-md:flex-nowrap max-md:gap-x-1 md:contents">
       {children}
-      {controls?.map((c, i) => (
-        <div key={c.key} data-row-control={c.key} data-phone={i < phoneMax ? 'show' : 'hide'} className={i < phoneMax ? `max-md:flex max-md:min-w-0 max-md:items-center md:contents ${c.phoneClass ?? ''}` : 'max-md:hidden md:contents'}>
+      {controls?.slice(0, max).map((c) => (
+        <div key={c.key} data-row-control={c.key} className={`max-md:flex max-md:min-w-0 max-md:items-center md:contents ${c.phoneClass ?? ''}`}>
           {c.node}
         </div>
       ))}
@@ -110,9 +111,11 @@ export function RowActions({
           <button
             type="button"
             data-row-more
+            data-tip="More"
             aria-label={`More actions for ${more.name}`}
             aria-haspopup="dialog"
-            className={moreOnLaptop ? 'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink' : 'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink md:hidden'}
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+            style={moreOrder ? { order: moreOrder } : undefined}
             onClick={() => setOpen(true)}
           >
             <DotsIcon />

@@ -392,6 +392,7 @@ export * as posV1Repo from './repo/pos-v1';
 export * as posBridgeRepo from './repo/pos-bridge';
 export * as posTerminalLinksRepo from './repo/pos-terminal-links';
 export * as posTabletPairingsRepo from './repo/pos-tablet-pairings';
+export * as tabletLinkRequestsRepo from './repo/tablet-link-requests';
 // T-455 S2 - the customer lobby: the only place its SQL is written.
 export * as lobbyRepo from './repo/lobby';
 export * as dinerJoinRepo from './repo/diner-join';
@@ -459,6 +460,7 @@ export * as expenseItemsRepo from './repo/expense-items';
 
 // T-640 - the AI hub: keys (ciphertext never listed), models, settings, store switches and the call log.
 export * as aiHubRepo from './repo/ai-hub';
+export * as aiKnowledgeRepo from './repo/ai-knowledge';
 export * as socialRepo from './repo/social';
 export * as soldOutRepo from './repo/menu-sold-out';
 // T-701 S1 - the per-variant cost behind the Cost and Margin columns of /prices.

@@ -1,4 +1,4 @@
-import { getAiHubView, type AiHubView, type AiProviderView } from '@shareat/domain';
+import { getAiHubView, listKnowledge, type AiHubView, type AiProviderView } from '@shareat/domain';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { AI_SETTINGS_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { requirePageAccess } from '../../../lib/page-access';
@@ -9,12 +9,13 @@ import { withOrgPrincipal } from '../../expenses/lib';
 import { activateModelAction, removeKeyAction, saveSettingsAction, storeSwitchAction, testModelAction } from './actions';
 import { FallbackOrder } from './FallbackOrder';
 import { KeyEditor } from './KeyEditor';
+import { KnowledgeSection } from './KnowledgeSection';
 import { TestBadge } from './model-bits';
 import { AI_SETTINGS_EDIT } from './typed-forms';
 import { Page } from '@/components/shell/Page';
 import { EditableRecord } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, Banner, Card, Field, FlashBanner, FormGrid, Input, Switch, SwitchField } from '@/components/ui';
+import { Badge, Banner, Card, Field, FlashBanner, FormGrid, Input, Switch, SwitchField, EmptyNote, SignalTip } from '@/components/ui';
 
 export const metadata = { title: 'AI hub — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -29,11 +30,13 @@ const when = (d: Date): string => formatBusinessDateTime(d, { dateStyle: 'medium
  * Provider keys (typed here, stored encrypted, never shown back: only the last 4 characters), the fallback order of the models that are switched on, the models still to test or switch on,
  * the monthly cap and the daily limit, the AI switches, and what this month has cost. ⛔ This page never receives a key or its ciphertext: the read model has neither.
  */
-export default async function AiHubPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function AiHubPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; knowledge?: string }> }) {
   const sp = await withFlash(searchParams);
   const { actor, refusal } = await requirePageAccess('/settings/ai-hub');
   if (refusal) return refusal;
   const view = await withOrgPrincipal(actor.orgId, (tx) => getAiHubView(tx, actor));
+  // T-752: the Knowledge section; `?knowledge=<id>` (an id, never a text) opens one document in the form, `new` opens it empty
+  const knowledge = await withOrgPrincipal(actor.orgId, (tx) => listKnowledge(tx, actor, { openId: sp.knowledge ?? null }));
 
   return (
     <Page
@@ -95,17 +98,17 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
                 </Field>
               </FormGrid>
             </EditableRecord>
-            <p className="text-sm text-muted">
-              When the cap is reached every AI question is refused with a plain sentence until the 1st of next month (or until you raise it). The peso rate is what a call&apos;s cost is worked out at.
-            </p>
+            <SignalTip kind="help" label="Monthly cap">When the cap is reached every AI question is refused with a plain sentence until the 1st of next month (or until you raise it). The peso rate is what a call&apos;s cost is worked out at.</SignalTip>
           </section>
         </div>
         <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-8">
           <section className="order-3 space-y-4 lg:order-none" aria-labelledby="providers-h">
-            <h2 id="providers-h" className="text-lg font-semibold">
+            <div className="flex items-center">
+              <h2 id="providers-h" className="text-lg font-semibold">
               Providers and keys
             </h2>
-            <p className="text-sm text-muted">Paste a key from the provider. It is encrypted before it is saved and never shown again: only its last 4 characters. To change a key, press Edit and paste a new one.</p>
+              <SignalTip kind="help" label="Providers and keys">Paste a key from the provider. It is encrypted before it is saved and never shown again: only its last 4 characters. To change a key, press Edit and paste a new one.</SignalTip>
+            </div>
             <div className="space-y-4">
               {view.providers.map((p) => (
                 <ProviderCard key={`${p.provider}:${p.updatedAt?.getTime() ?? 0}`} p={p} />
@@ -133,6 +136,7 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
           </section>
         </div>
       </div>
+      <KnowledgeSection view={knowledge} opened={sp.knowledge ?? null} />
     </Page>
   );
 }
@@ -159,7 +163,7 @@ function Usage({ view }: { view: AiHubView }) {
         {u.level === 'capped' && <Banner tone="error">The monthly cap is reached, so every AI question is being refused until the 1st of next month. Raise the cap below to open it again.</Banner>}
         {u.level === 'warn' && <Banner tone="warning">Spending has passed {view.settings.warnAtPercent}% of the monthly cap.</Banner>}
         {u.byFeature.length === 0 ? (
-          <p className="text-sm text-muted">Nothing has been spent on AI this month.</p>
+          <EmptyNote>Nothing has been spent on AI this month.</EmptyNote>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
             <UsageList title="By feature" lines={u.byFeature} />
@@ -228,15 +232,15 @@ function Order({ view, sync }: { view: AiHubView; sync: string }) {
   const keyless = view.providers.filter((p) => !p.hasKey).map((p) => p.label);
   return (
     <section className="space-y-4" aria-labelledby="order-h">
-      <h2 id="order-h" className="text-lg font-semibold">
+      <div className="flex items-center">
+        <h2 id="order-h" className="text-lg font-semibold">
         Fallback order
       </h2>
-      <p className="text-sm text-muted">
-        Number 1 is tried first. If it times out, is rate-limited or is down, number 2 answers, and so on. The log shows which one did. Drag a card by its grip, or press Move earlier or Move later. A model can be switched on only after its Test passes (a tiny question with one tool); a failed test never switches off a model that already works.
-      </p>
+        <SignalTip kind="help" label="Fallback order">Number 1 is tried first. If it times out, is rate-limited or is down, number 2 answers, and so on. The log shows which one did. Drag a card by its grip, or press Move earlier or Move later. A model can be switched on only after its Test passes (a tiny question with one tool); a failed test never switches off a model that already works.</SignalTip>
+      </div>
       <Card className="space-y-4">
         {cards.length === 0 ? (
-          <p className="text-sm text-muted">No model is switched on yet, so AI questions are refused. Test a model below, then switch it on.</p>
+          <EmptyNote>No model is switched on yet, so AI questions are refused. Test a model below, then switch it on.</EmptyNote>
         ) : (
           // the key changes with the saved order and with every flash, so a refused drag snaps back to what the server holds
           <FallbackOrder key={`${cards.map((c) => `${c.provider}/${c.model}`).join('|')}#${sync}`} cards={cards.map((c) => ({ ...c }))} />
@@ -244,7 +248,7 @@ function Order({ view, sync }: { view: AiHubView; sync: string }) {
         <div className="space-y-2">
           <h3 className="text-base font-medium">Not in use</h3>
           {idle.length === 0 ? (
-            <p className="text-sm text-muted">Every model that has a key is already in the order.</p>
+            <EmptyNote>Every model that has a key is already in the order.</EmptyNote>
           ) : (
             <ul className="divide-y divide-surface-border">
               {idle.map((m) => (

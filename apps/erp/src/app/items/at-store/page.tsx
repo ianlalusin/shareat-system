@@ -3,8 +3,8 @@ import { cookies } from 'next/headers';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { KeepParams, NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
-import { Select } from '@/components/ui';
-import { ACTIVE_STORE_COOKIE } from '@/lib/active-store';
+import { Select, EmptyNote } from '@/components/ui';
+import { isAllStoresValue, rememberedStoreChoice } from '@/lib/active-store';
 import { clearSearchHref, readQ } from '@/lib/search';
 import { storePageScope } from '@/lib/store-scope';
 import { requireSession } from '../../../lib/session';
@@ -28,9 +28,9 @@ export default async function ItemsAtStorePage({ searchParams }: { searchParams:
   const scope = await storePageScope(ROUTE, undefined);
   if ('refusal' in scope) return scope.refusal;
   const { actor, stores } = scope;
-  const requested = typeof sp.store === 'string' && UUID.test(sp.store) ? sp.store : undefined;
-  const remembered = (await cookies()).get(ACTIVE_STORE_COOKIE)?.value;
-  const storeId = requested ?? stores.find((s) => s.id === remembered)?.id ?? scope.storeId;
+  const requested = typeof sp.store === 'string' && UUID.test(sp.store) && !isAllStoresValue(sp.store) ? sp.store : undefined;
+  const remembered = rememberedStoreChoice(await cookies(), stores).storeId;
+  const storeId = requested ?? remembered ?? scope.storeId;
   const q = readQ(sp.q);
   const show = parseShow(sp.show);
   const status = parseStatus(sp.status);
@@ -82,7 +82,7 @@ export default async function ItemsAtStorePage({ searchParams }: { searchParams:
               q ? (
                 <NoMatches q={q} clearHref={clearSearchHref(ROUTE, { store: storeId, show: show === 'all' ? undefined : show, status: status === 'active' ? undefined : status })} />
               ) : (
-                <p className="text-sm text-muted">No items to show here.</p>
+                <EmptyNote>No items to show here.</EmptyNote>
               )
             ) : (
               <TickTable key={storeId} storeId={storeId} rows={arrangeTickRows(data.rows)} />

@@ -17,6 +17,7 @@ import { printerMode } from '@/lib/pos-print/adapter';
 import { installPrinterBridge } from '@/lib/pos-print/native';
 import { purgePosShell, registerPosServiceWorker } from './offline-sw';
 import { POS_CONFLICT_MESSAGE, POS_STORE_ACCESS_LOST, POS_TABLET_UNPAIRED_MESSAGE, POS_UPDATE_HELD, posHeldSalesMessage, posHttpErrorMessage, testBandText } from './messages';
+import { makeShellEnqueue } from './offline-flag';
 import { SnapshotBanner } from './SnapshotBanner';
 import { SwitchCashierDialog } from './SwitchCashierDialog';
 import { posOfflineBandText } from './offline-band';
@@ -105,6 +106,10 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
 
   const offline = !state.online;
   const actor = sync.offlineActor;
+  // T-755 S2: read at the moment an event is queued (the latest sign-in state), so an event made under the offline cashier carries the flag on its stored row.
+  const actorRef = useRef(false);
+  actorRef.current = actor !== null;
+  const shellEnqueue = useMemo(() => makeShellEnqueue(() => actorRef.current), []);
   const caps = new Set(actor ? actor.posCapabilities : heldPos);
   const songShown = pairedStoreId !== null && caps.has('record_sale'); // T-644: the music button exists here; POS-FIX: the page leaves it a gutter
   const tabs = visibleTabs(caps);
@@ -206,6 +211,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
     pendingEvents: sync.pendingEvents,
     ordersSnapshot: sync.ordersSnapshot,
     clockAt,
+    enqueue: shellEnqueue,
     requestDrain: sync.requestDrain,
     setResultsHandler: sync.setResultsHandler,
     lobby,
@@ -335,22 +341,22 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
         ) : null}
 
         <main className={`min-w-0 flex-1 space-y-3 p-4 pb-24 sm:pb-4 ${songGutterClass(songShown)}`}>
-          {state.forbidden ? <Banner tone="error">{state.forbiddenMessage ?? POS_STORE_ACCESS_LOST}</Banner> : null}
-          {state.serverError ? <Banner tone="error">{state.serverError}</Banner> : null}
-          {state.httpError ? <Banner tone="error">{posHttpErrorMessage(state.httpError, state.httpMessage)}</Banner> : null}
-          {sync.unpaired ? <Banner tone="error">{POS_TABLET_UNPAIRED_MESSAGE}</Banner> : null}
-          {stuck ? <Banner tone="warning">{stuckBannerText(sync.pending, stuck)}</Banner> : null}
-          {sync.storageFault ? <Banner tone="error">{sync.storageFault}</Banner> : null}
+          {state.forbidden ? <Banner full tone="error">{state.forbiddenMessage ?? POS_STORE_ACCESS_LOST}</Banner> : null}
+          {state.serverError ? <Banner full tone="error">{state.serverError}</Banner> : null}
+          {state.httpError ? <Banner full tone="error">{posHttpErrorMessage(state.httpError, state.httpMessage)}</Banner> : null}
+          {sync.unpaired ? <Banner full tone="error">{POS_TABLET_UNPAIRED_MESSAGE}</Banner> : null}
+          {stuck ? <Banner full tone="warning">{stuckBannerText(sync.pending, stuck)}</Banner> : null}
+          {sync.storageFault ? <Banner full tone="error">{sync.storageFault}</Banner> : null}
           {sync.needsInternet ? <SnapshotBanner reason={sync.snapshotReason} /> : null}
           {notices.map((n, i) => (
-            <Banner key={`${i}-${n}`} tone="warning">
+            <Banner full key={`${i}-${n}`} tone="warning">
               {n}{' '}
               <Button icon={null} className="min-h-12" data-erp-size="free" onClick={() => setNotices((all) => all.filter((_, j) => j !== i))}>
                 OK
               </Button>
             </Banner>
           ))}
-          {sync.heldSales > 0 ? <Banner tone="warning">{posHeldSalesMessage(sync.heldSales)}</Banner> : null}
+          {sync.heldSales > 0 ? <Banner full tone="warning">{posHeldSalesMessage(sync.heldSales, sync.heldMessage)}</Banner> : null}
           {/* T-621 S4: no printer (or it failed): the offline X-slip on screen, with Print. Selling goes on around it. */}
           {xslip.onScreen ? (
             <section aria-label="Offline X-slip" className="rounded-2xl border border-surface-border bg-surface p-4">
@@ -366,7 +372,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
             </section>
           ) : null}
           {sync.conflicts > 0 ? (
-            <Banner tone="warning">
+            <Banner full tone="warning">
               {POS_CONFLICT_MESSAGE}{' '}
               <Button icon={null} className="min-h-12" onClick={sync.clearConflicts}>
                 OK

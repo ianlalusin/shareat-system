@@ -2,7 +2,7 @@ import { POS_DISCOUNT_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { peso } from '@/lib/format';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select } from '@/components/ui';
+import { ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select, EmptyNote } from '@/components/ui';
 import { CopyFromStoreDialog } from '../../copy-from-store/CopyFromStoreDialog';
 import type { CopyStoreChoice } from '../../copy-from-store/lib';
 import { retirePresetAction, savePresetAction } from './actions';
@@ -82,7 +82,7 @@ export function DiscountsSection({
         Senior and PWD discounts are fixed by law and are not listed here. To rename one, retire it and add it again.
       </p>
       {presets.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">No named discounts at {store.name} yet.{canManage ? ' Add one, or copy them from another store.' : ''}</p>
+        <EmptyNote>No named discounts at {store.name} yet.{canManage ? ' Add one, or copy them from another store.' : ''}</EmptyNote>
       ) : (
         <ul className="divide-y divide-surface-border text-sm">
           {presets.map((p) => (

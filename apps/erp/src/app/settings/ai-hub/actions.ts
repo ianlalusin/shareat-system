@@ -12,7 +12,7 @@
  * Each action does its work inside the `try`, and redirects AFTER it: a redirect throws, and inside the `try` it would be shown as an error.
  */
 import { revalidatePath } from 'next/cache';
-import { activateAiModel, deactivateAiModel, moveAiModel, setAiModelOrder, removeProviderKey, saveAiSettings, saveProviderKey, setAiStoreSwitch, testAiModel, type TxRunner } from '@shareat/domain';
+import { approveKnowledge, retireKnowledge, saveKnowledgeDraft, activateAiModel, deactivateAiModel, moveAiModel, setAiModelOrder, removeProviderKey, saveAiSettings, saveProviderKey, setAiStoreSwitch, testAiModel, type TxRunner } from '@shareat/domain';
 import { requireActor } from '../../../lib/session';
 import { errorMessage } from '../../../lib/constraint-messages';
 import { redirectWithFlash } from '../../../lib/flash';
@@ -154,4 +154,45 @@ export async function storeSwitchAction(fd: FormData): Promise<void> {
   }
   revalidatePath(ROUTE);
   return await redirectWithFlash(ROUTE, {}, { ok: enabled ? 'AI features are on for that store.' : 'AI features are off for that store.' });
+}
+
+// T-752: the Knowledge section. ⛔ The pasted text goes straight to the domain and is kept nowhere else: not in the address, not in a flash, not in a log. A refused save shows only the refusal
+// sentence (a 100,000-character text cannot ride in the one-minute flash cookie, and must not); the form's own checks stop a too-short or too-long text before it is sent.
+
+export async function saveKnowledgeAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(ROUTE);
+  const id = str(fd, 'id');
+  const replacesId = str(fd, 'replacesId');
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) =>
+      saveKnowledgeDraft(tx, actor, { id: id || null, replacesId: replacesId || null, title: String(fd.get('title') ?? ''), audience: str(fd, 'audience'), body: String(fd.get('body') ?? '') }),
+    );
+  } catch (err) {
+    return await redirectWithFlash(ROUTE, {}, { error: errorMessage(err) });
+  }
+  revalidatePath(ROUTE);
+  return await redirectWithFlash(ROUTE, {}, { ok: 'The document is saved as a draft. Ask ERP cannot read it until you press Approve.' });
+}
+
+export async function approveKnowledgeAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(ROUTE);
+  let retired: string | null;
+  try {
+    retired = (await withOrgPrincipal(actor.orgId, (tx) => approveKnowledge(tx, actor, { id: str(fd, 'id') }))).retiredId;
+  } catch (err) {
+    return await redirectWithFlash(ROUTE, {}, { error: errorMessage(err) });
+  }
+  revalidatePath(ROUTE);
+  return await redirectWithFlash(ROUTE, {}, { ok: retired ? 'The document is approved, and the one it replaces is retired. Ask ERP now answers from the new one.' : 'The document is approved. Ask ERP can now answer from it, for the people it is meant for.' });
+}
+
+export async function retireKnowledgeAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(ROUTE);
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) => retireKnowledge(tx, actor, { id: str(fd, 'id'), reason: str(fd, 'reason') }));
+  } catch (err) {
+    return await redirectWithFlash(ROUTE, {}, { error: errorMessage(err) });
+  }
+  revalidatePath(ROUTE);
+  return await redirectWithFlash(ROUTE, {}, { ok: 'The document is retired. Ask ERP no longer reads it to anyone.' });
 }

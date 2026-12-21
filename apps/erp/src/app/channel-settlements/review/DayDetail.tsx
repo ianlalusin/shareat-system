@@ -13,7 +13,7 @@ import { LOAN_DOCK_STATEMENT_RULES, SETTLEMENT_ADMIN_BYPASS_RULES, SETTLEMENT_DA
 import { ACTION_LINK } from '@/components/action-link';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, Banner, DialogActions, Field, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Textarea, Th } from '@/components/ui';
+import { Badge, Banner, DialogActions, Field, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Textarea, Th, EmptyNote } from '@/components/ui';
 import { peso } from '@/lib/format';
 import type { LoanOption } from '../lib';
 import { approveDayAction, bookChargeAction, overrideLoanAllocationAction, recordLoanDockAction, rejectDayAction, reopenDayAction, reverseLoanDockAction } from './actions';
@@ -111,7 +111,7 @@ export function ChargeList({ charges, filters, lineId }: { readonly charges: rea
   const booked = charges.filter((c) => c.state === 'booked');
   return (
     <div className="space-y-2">
-      {todo.length > 0 ? <ChargeTable charges={todo} filters={filters} lineId={lineId} label="Charges to book" /> : <p className="text-sm">Every charge here is booked.</p>}
+      {todo.length > 0 ? <ChargeTable charges={todo} filters={filters} lineId={lineId} label="Charges to book" /> : <EmptyNote>Every charge here is booked.</EmptyNote>}
       {booked.length > 0 ? (
         <details className="rounded-[20px] border border-surface-border">
           <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">Booked charges ({booked.length})</summary>
@@ -235,7 +235,7 @@ export function DayDetail({
         <div className="space-y-1">
           <h3 className="font-medium">What stops this day from being booked</h3>
           {detail.blockers.length === 0 ? (
-            <p className="text-sm">Nothing. This day is ready.</p>
+            <EmptyNote>Nothing. This day is ready.</EmptyNote>
           ) : (
             <ul className="list-disc space-y-1 pl-4 text-sm">
               {detail.blockers.map((b) => (
@@ -315,7 +315,7 @@ export function DayDetail({
               }))}
             />
           ) : (
-            <p className="text-sm">This day has no loan lines.</p>
+            <EmptyNote>This day has no loan lines.</EmptyNote>
           )}
           {access.canOverrideLoans && detail.reviewState === 'pending' && deductions.length > 0 ? (
             <FormModal trigger={<span>Change</span>} triggerLabel="Change the loan allocation" triggerVariant="secondary" title="Change the loan allocation"

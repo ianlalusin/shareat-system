@@ -23,9 +23,12 @@ import { requireActor } from '../../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
 import { confirmTokenFor, menuErrorMessage, opt, requireId, str, withOrgPrincipal } from '../lib';
-import { ITEM_REQUEST } from './typed-forms';
+import { ITEM_REQUEST, ITEM_REQUEST_DECISION } from './typed-forms';
 
 const PATH = '/menu/requests';
+
+/** T-767 S3: a refused decision reopens that request's Decide window with what was typed (keyed by the request id). */
+const decisionTyping = (fd: FormData, actorId: string) => keepTyping(fd, ITEM_REQUEST_DECISION, str(fd, 'id'), { actorId });
 
 export async function submitItemRequestAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PATH);
@@ -97,7 +100,7 @@ export async function approveItemRequestAction(fd: FormData): Promise<void> {
     const categoryId = opt(fd, 'categoryId');
     await withOrgPrincipal(actor.orgId, (tx) => approveMenuItemRequest(actor, { id, ...(categoryId ? { categoryId } : {}) }, tx));
   } catch (err) {
-    return await redirectWithFlash(PATH, {}, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, {}, { error: menuErrorMessage(err), typed: decisionTyping(fd, actor.personId) });
   }
   return await redirectWithFlash(PATH, {}, { ok: 'Item added from the request.' });
 }
@@ -109,7 +112,7 @@ export async function markItemRequestDuplicateAction(fd: FormData): Promise<void
     const itemId = requireId(fd, 'itemId', 'Choose the item this is a duplicate of.');
     await withOrgPrincipal(actor.orgId, (tx) => markMenuItemRequestDuplicate(actor, { id, itemId }, tx));
   } catch (err) {
-    return await redirectWithFlash(PATH, {}, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, {}, { error: menuErrorMessage(err), typed: decisionTyping(fd, actor.personId) });
   }
   return await redirectWithFlash(PATH, {}, { ok: 'Marked as a duplicate.' });
 }
@@ -120,7 +123,7 @@ export async function rejectItemRequestAction(fd: FormData): Promise<void> {
     const id = requireId(fd, 'id', 'Choose a request.');
     await withOrgPrincipal(actor.orgId, (tx) => rejectMenuItemRequest(actor, { id, note: str(fd, 'note') }, tx));
   } catch (err) {
-    return await redirectWithFlash(PATH, {}, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, {}, { error: menuErrorMessage(err), typed: decisionTyping(fd, actor.personId) });
   }
   return await redirectWithFlash(PATH, {}, { ok: 'Request rejected.' });
 }

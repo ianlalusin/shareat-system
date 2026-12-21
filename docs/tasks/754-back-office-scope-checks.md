@@ -20,6 +20,9 @@ Rules, all enforced in the domain function:
 - Tests (integration), one per rule, each proving the refusal fires and nothing was written: out-of-scope store grant to self; out-of-scope store grant to another; removal against a higher rank; plus one success that asserts the audit row.
 - `docs/decisions/CAPABILITY-MATRIX.md`: no new capability. If the matrix describes `manage_users`, add one line for the scope and rank limits.
 
+## Not in scope
+S-11 (slicer rate org-wide) and S-18 (shortage charge target): next slice of this task.
+
 ## Gates
 `tsc -p apps/erp` · the new/changed test files (typecheck them too) · unit project · CI runs the full suite.
 

@@ -18,7 +18,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { actionFailureSentence } from '@/lib/action-failure';
-import { signInWithCustomToken, onAuthStateChanged, type User } from 'firebase/auth';
+import { signInWithCustomToken, signOut, onAuthStateChanged, type User } from 'firebase/auth';
 import { disableNetwork, enableNetwork } from 'firebase/firestore';
 import { requestPersistentStorage, terminalFirebase } from '../../lib/terminal/firebase';
 import {
@@ -36,7 +36,10 @@ import {
 } from '../../lib/terminal/lane';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Badge, Banner, Button, Textarea } from '@/components/ui';
+import { CashierSignInButton } from './CashierSignInButton';
+import { NOT_CLOCK_SENTENCE, requestDeviceToken } from './clock-exchange';
 import { FaceClock } from './FaceClock';
+import { useTabletPosOn } from './TabletJobsContext';
 import { usePhotoBucket } from './PhotoBucketContext';
 
 /**
@@ -69,6 +72,12 @@ export default function ClockTerminalPage() {
   const [user, setUser] = useState<User | null>(null);
   const [claims, setClaims] = useState<Claims | null>(null);
   const [pairError, setPairError] = useState<string | null>(null);
+  /** T-766 S2: what the device's own sign-in is doing. 'checking' until the SDK says whether there is a user; then at most one exchange with the server (a linked tablet). */
+  const [link, setLink] = useState<'checking' | 'none' | 'no_clock'>('checking');
+  const layoutPosOn = useTabletPosOn();
+  const [exchangePosOn, setExchangePosOn] = useState<boolean | null>(null);
+  const posOn = exchangePosOn ?? layoutPosOn;
+  const exchangeStarted = useRef(false);
   const [durable, setDurable] = useState<boolean | null>(null);
 
   const [roster, setRoster] = useState<MirroredRoster[]>([]);
@@ -99,9 +108,44 @@ export default function ClockTerminalPage() {
   // ── Identity ────────────────────────────────────────────────────────────────────────
   useEffect(() => {
     const { auth } = terminalFirebase();
+    /**
+     * T-766 S2: no device sign-in -> ask the server ONCE whether this is a linked tablet with a clock terminal (the httpOnly tablet cookie is the proof; nothing is typed). A token comes back: sign in with it
+     * and drop it. "No clock": say so and make sure the device user is signed out. Not a tablet (401): today's pairing screen. A terminal whose Clock was switched off while signed in has its Firebase user
+     * disabled, so the SDK drops the user at the next token refresh and this same path runs, ending at the same sentence.
+     */
+    async function exchange() {
+      const out = await requestDeviceToken();
+      if (out.kind === 'token') {
+        setExchangePosOn(out.posEnabled);
+        try {
+          await signInWithCustomToken(auth, out.customToken);
+        } catch (err) {
+          setLink('none');
+          setPairError((err as { code?: unknown } | null)?.code === 'auth/network-request-failed' ? 'This tablet could not sign in. A terminal must sign in once while online, so check the connection and reload.' : `This tablet could not sign in. ${actionFailureSentence(err)}`);
+        }
+        return;
+      }
+      if (out.kind === 'no_clock') {
+        setExchangePosOn(out.posEnabled);
+        setLink('no_clock');
+        void signOut(auth).catch(() => undefined);
+        return;
+      }
+      setLink('none');
+      if (out.kind === 'error') setPairError('Could not reach the server to sign this tablet in. Check the connection and reload.');
+    }
     return onAuthStateChanged(auth, async (u) => {
       setUser(u);
-      if (!u) return setClaims(null);
+      if (!u) {
+        setClaims(null);
+        if (!exchangeStarted.current) {
+          exchangeStarted.current = true;
+          void exchange();
+        }
+        return;
+      }
+      exchangeStarted.current = false;
+      setLink('none');
       const token = await u.getIdTokenResult();
       // ⭐ The device principal, proved by a claim this server minted (T-159). The same `deviceId`
       // travels from the token to the rules to the document to the Postgres row.
@@ -350,6 +394,22 @@ export default function ClockTerminalPage() {
 
   // ── Render ──────────────────────────────────────────────────────────────────────────
   if (!user || !claims?.deviceId) {
+    if (link === 'checking') {
+      return (
+        <main className="mx-auto max-w-md space-y-5 p-6">
+          <p role="status" className="text-sm text-muted">Checking this tablet.</p>
+        </main>
+      );
+    }
+    if (link === 'no_clock') {
+      return (
+        <main className="mx-auto max-w-md space-y-5 p-6">
+          <h1 className="text-2xl font-semibold">Clock in / out</h1>
+          <p role="status" data-not-clock className="text-sm font-semibold text-warning-ink">{NOT_CLOCK_SENTENCE}</p>
+          {posOn ? <CashierSignInButton /> : null}
+        </main>
+      );
+    }
     return (
       <main className="mx-auto max-w-md space-y-5 p-6">
         <div>
@@ -360,7 +420,7 @@ export default function ClockTerminalPage() {
             offline, and it will not be able to record anything until this succeeds once.
           </p>
         </div>
-        {pairError && <Banner tone="error">{pairError}</Banner>}
+        {pairError && <Banner full tone="error">{pairError}</Banner>}
         <form action={pair} className="space-y-3">
           <Textarea name="token" rows={4} placeholder="Pairing token" className="w-full font-mono text-xs" />
           <SubmitButton variant="primary" className="w-full justify-center">
@@ -375,6 +435,7 @@ export default function ClockTerminalPage() {
     <main className="mx-auto max-w-md space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-xl font-semibold">Clock in / out</h1>
+        {posOn ? <CashierSignInButton /> : null}
         {/* ⭐ Offline is a NORMAL state here, not an error — the whole design assumes it. */}
         <Badge
           tone={online ? 'success' : 'warning'}
@@ -396,7 +457,7 @@ export default function ClockTerminalPage() {
         {durable === false && ' · ⚠️ This browser would not promise to keep offline data.'}
       </p>
 
-      {mirrorError && <Banner tone="warning">{mirrorError}</Banner>}
+      {mirrorError && <Banner full tone="warning">{mirrorError}</Banner>}
 
       {/*
         ⛔ **THE IN/OUT TOGGLE IS GONE, deliberately.** It asked the staffer to declare an intent
@@ -463,7 +524,7 @@ export default function ClockTerminalPage() {
         )}
       </div>
 
-      {message && <Banner tone={message.tone === 'ok' ? 'success' : 'error'}>{message.text}</Banner>}
+      {message && <Banner full tone={message.tone === 'ok' ? 'success' : 'error'}>{message.text}</Banner>}
 
       {/* ⭐ HOT-SET ITEM 4, RENDERED AT LAST. The mirror has carried this since T-181 and nothing
           had ever read it (DEF-116, DEF-118). Two panels, stacked on a phone and side by side on a

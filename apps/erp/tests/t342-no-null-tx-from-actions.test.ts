@@ -45,19 +45,27 @@ const NULL_FIRST_ARG_PATTERN = /\b\w+\(\s*(?:null|undefined)(?:\s+as\s+[\w<>[\].
  */
 const ALLOWLIST: ReadonlySet<string> = new Set([
   // signInWithFirebase(null, { verifiedUid }) — first-run setup, before any session/org exists.
-  'app/setup/actions.ts:105', // T-440: was :102 - the setup fields moved onto rules above it
+  'app/setup/actions.ts:106', // T-760: was :105 (flash import) - T-440: was :102 - the setup fields moved onto rules above it
+  // T-766 S1: the tablet that links by QR has NO session and no org yet - the QR secret / its own cookie is the proof. resolvePosTabletState(null, cookie) refuses a browser that is already a live tablet;
+  // claimTabletLink(null, ...) is the claim; resolveTabletLinkStatus(null, cookie) is the 3-second poll; a second resolvePosTabletState keeps a live tablet's cookie from being cleared.
+  // T-766 S2: the tablet's clock-token exchange is known ONLY by its httpOnly tablet cookie: resolvePosTablet(null, cookie) is the pre-sign-in lookup that DISCOVERS the org (the auth door, bible row 382); there is no actor yet.
+  'app/api/clock/device-token/route.ts:40',
+  'app/sign-in/tablet-link-actions.ts:27',
+  'app/sign-in/tablet-link-actions.ts:28',
+  'app/sign-in/tablet-link-actions.ts:36',
+  'app/sign-in/tablet-link-actions.ts:41',
   // resolveTerminalIdentity(null, identity.uid) — resolving WHO is signing in, pre-session.
-  'app/sign-in/actions.ts:58', // T-667 S2: was :60 (two import lines fewer)
-  'app/sign-in/actions.ts:85', // T-667 S2: was :87
+  'app/sign-in/actions.ts:60', // T-761: was :59 (the clock-ID imports) - T-760: was :58 - T-667 S2: was :60
+  'app/sign-in/actions.ts:87', // T-760: was :85 - T-667 S2: was :87
   // signInWithPin(null, { orgId, storeId, pin, deviceId }) — the call that CREATES the session;
   // no actor/principal can exist before it returns.
-  'app/sign-in/actions.ts:86', // T-667 S2: was :88
+  'app/sign-in/actions.ts:88', // T-761: was :86 (the signInWithPin call) - T-760: was :84/:86 - T-667 S2: was :88
   // signOut(null, token) — second arg is a raw session token, not an Actor/Ctx; DEF-288 already
   // covers why this one is deliberately a bare transaction (see its own comment at that line).
-  'app/sign-in/actions.ts:189', // T-667 S2: was :202 - forgetDeadPosTabletAction deleted
+  'app/sign-in/actions.ts:197', // T-761: was :193 - T-760: was :189 - T-667 S2: was :202 - forgetDeadPosTabletAction deleted
   // signInOnPairedTablet(null, { cookieToken, staffCode, pin }) - T-464: the paired tablet's sign-in. The pairing it resolves from the cookie
   // DISCOVERS the org and store, so there is no actor to scope a principal to; it opens the auth door / org principal itself.
-  'app/sign-in/actions.ts:122', // T-667 S2: was :124
+  'app/sign-in/actions.ts:126', // T-761: was :124 (now wrapped in raiseItemOnTillCeiling; the null is still signInOnPairedTablet's pre-session first argument) - T-760: was :122
   // signOut(null, token) - T-464: pairing ends the manager's own session (a raw session token, not an Actor), the same DEF-288 shape as above.
   'app/tablet-setup/actions.ts:49', // T-667 S3: the set-up action moved here from app/settings/pos-tablet/actions.ts (the same signOut(null, token) shape)
   // runDepreciation(null, actor, { through }) — Amendment A1 (spec ruling): deliberate, NOT the

@@ -14,12 +14,12 @@
  * which is how DEF-180 happened. Scope and grant writes are gated here because they have no
  * equivalent orchestration layer and `accessRepo` deliberately holds no capability knowledge.
  */
-import { accessRepo } from '@shareat/db';
 import { applyPermissionReset, assertFieldRules, setPersonPermission } from '@shareat/domain';
 import { parseResetItems } from '../permissions/parse';
 import {
   ADMIN_ASSIGN_ROLE_RULES,
   ADMIN_BLOCK_CAPABILITY_RULES,
+  ADMIN_INVITE_RULES,
   ADMIN_LINK_FIREBASE_RULES,
   ADMIN_UNLINK_RULES,
 } from '@shareat/domain/field-rules';
@@ -28,12 +28,17 @@ import {
   authorize,
   can,
   capabilityTitle,
+  inviteEmailLogin,
   linkFirebaseCredential,
+  newPasswordLink,
   resetApprovalPinCap,
+  setStoreScopeAsActor,
   unlinkCredential,
   type Capability,
   type Role,
 } from '@shareat/auth';
+import { revalidatePath } from 'next/cache';
+import { createLoginInviteDriver } from '@shareat/sync-firestore';
 import { withOrgPrincipal } from './lib';
 import { clearSessionCookie, requireActor } from '../../../lib/session';
 import { errorMessage as sharedErrorMessage } from '@/lib/constraint-messages';
@@ -113,24 +118,16 @@ export async function setStoreScopeAction(formData: FormData): Promise<void> {
 
   try {
     await withOrgPrincipal(actor.orgId, async (tx) => {
-      await authorize(tx, actor, 'manage_users', {});
-      // Even an org-scoped capability must not write a scope row for another org's store —
-      // `accessRepo` has the check already (`storeBelongsToOrg`), used here for the same reason
-      // `authorize()` uses it: a storeId arriving from a form is not evidence of anything.
-      const inOrg = await accessRepo.storeBelongsToOrg(tx, storeId, actor.orgId);
-      if (!inOrg) throw new Error('That store does not belong to this organisation.');
-
-      if (granted) {
-        // T-336 SCOPE LIFECYCLE fix, migration 0156 — 'manual' always wins, including over an
-        // 'employment' row: a human explicitly ticking this box must survive that hire ending.
-        await accessRepo.grantStoreScope(tx, { personId, storeId, grantedBy: actor.personId, source: 'manual' });
-      } else {
+      if (!granted) {
+        // The retype is judged only once the actor holds the gate (the domain re-checks it with the scope and rank rules).
+        await authorize(tx, actor, 'manage_users', {});
         // T-412 Tier R: removing scope needs the PERSON's name retyped; adding scope is the safe direction and needs none.
         const target = await destructiveTargetsRepo.targetOf(tx, actor.orgId, 'person', personId);
         if (!target) throw refuse(`person ${personId} does not exist in org ${actor.orgId}`, goneSentence('person'));
         if (!retypeMatches(str(formData, 'confirmName'), target.name ?? '')) throw retypeRefusalError(target.name ?? '');
-        await accessRepo.revokeStoreScope(tx, personId, storeId);
       }
+      // T-754 (S-02): the gate, the store-in-org check, the scope rule, the rank rule and the audit row all live in the domain.
+      await setStoreScopeAsActor(tx, actor, { personId, storeId, granted });
     });
   } catch (err) {
     return await redirectWithFlash(`/admin/users/${personId}`, {}, { error: errorMessage(err) });
@@ -164,6 +161,46 @@ export async function linkFirebaseAction(formData: FormData): Promise<void> {
     return await redirectWithFlash(`/admin/users/${personId}`, {}, { error: errorMessage(err) });
   }
   return await redirectWithFlash(`/admin/users/${personId}`, {}, { ok: 'Email account linked. They can sign in with it now.' });
+}
+
+/**
+ * T-759 (DEF-1065) — what the Invite and New link forms get back. ⛔ The link lives ONLY in this return value, which the client form
+ * holds in its own state: never in a URL, a flash cookie, a log or an audit row, and a reload loses it on purpose.
+ */
+export type InviteActionState =
+  | { readonly kind: 'link'; readonly link: string }
+  | { readonly kind: 'no-link'; readonly message: string }
+  | { readonly kind: 'error'; readonly message: string };
+
+/** T-759 — an administrator makes this person's email login and gets a set-password link to hand over. The gate and every rule live in `inviteEmailLogin`. */
+export async function inviteLoginAction(formData: FormData): Promise<InviteActionState> {
+  const actor = await requireActor('/admin/users');
+  const personId = str(formData, 'personId');
+  const email = str(formData, 'email');
+  try {
+    // Judged only once the actor holds the gate, as linkFirebaseAction does (T-440 S9).
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      if (await can(tx, actor, 'manage_users', {})) assertFieldRules(ADMIN_INVITE_RULES, formData);
+    });
+    const result = await inviteEmailLogin(actor, createLoginInviteDriver(), { personId, email });
+    revalidatePath(`/admin/users/${personId}`);
+    if (result.link === null) return { kind: 'no-link', message: 'Login made. The link could not be made; press New link.' };
+    return { kind: 'link', link: result.link };
+  } catch (err) {
+    return { kind: 'error', message: errorMessage(err) };
+  }
+}
+
+/** T-759 — a fresh link for an invited login that has never been used. Refused once the person has signed in. */
+export async function newLinkAction(formData: FormData): Promise<InviteActionState> {
+  const actor = await requireActor('/admin/users');
+  const personId = str(formData, 'personId');
+  try {
+    const { link } = await newPasswordLink(actor, createLoginInviteDriver(), { personId });
+    return { kind: 'link', link };
+  } catch (err) {
+    return { kind: 'error', message: errorMessage(err) };
+  }
 }
 
 /**
