@@ -90,6 +90,14 @@ export const ALL_STORES_ROUTES: readonly AllStoresRoute[] = [
   { path: '/settings/pos-link' },
   { path: '/settings/social' },
   { path: '/settings/ai-hub' },
+  // T-771 S3: the lists that had their own store filter now follow the top bar; "All stores" is every store the viewer holds.
+  { path: '/sales-days' },
+  { path: '/sales-days/receipts' },
+  { path: '/fixed-assets' },
+  { path: '/documents' },
+  { path: '/payroll/statutory-payments' },
+  { path: '/channel-settlements/review' },
+  { path: '/statutory-discounts' },
   { path: '/', orgWideOnly: true },
   { path: '/reports', prefix: true, orgWideOnly: true },
 ];

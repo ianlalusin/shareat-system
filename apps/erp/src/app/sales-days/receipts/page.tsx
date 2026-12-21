@@ -1,7 +1,8 @@
 import { posV2Repo } from '@shareat/db';
 import { addDays, formatBusinessDateTime, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { formatMoney, money, add } from '@shareat/core/money';
-import { reportScope } from '../../reports/lib';
+import { storeListScope } from '@/lib/store-scope';
+import { StoreNotAvailable } from '@/lib/page-access';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
@@ -25,24 +26,26 @@ export default async function PosReceiptsListPage({ searchParams }: { searchPara
   const raw = await searchParams;
   const month = monthRange(toBusinessDate());
   const sp = readListParams(raw, ['store'], month);
-  const scope = await reportScope('/sales-days/receipts', 'submit_sales_day', sp.filters.store);
+  const scope = await storeListScope('/sales-days/receipts', sp.filters.store);
   if ('refusal' in scope) return scope.refusal;
   const { actor, stores } = scope;
-  const storeId = sp.filters.store && stores.some((s) => s.id === sp.filters.store) ? sp.filters.store : undefined;
+  const storeId = scope.storeId;
 
   const find = readQ(raw.find).slice(0, 40);
   const parsed = find ? parseReceiptNo(find) : null;
   // A number looked up searches every month unless the person narrowed the dates themselves (the form's pre-filled month is not narrowing).
   const { from, to } = lookupRange({ q: find, from: sp.from, to: sp.to, rangeDefaulted: sp.rangeDefaulted }, month);
 
+  // T-771 S3: a store code typed in the number is a store the viewer holds (it then wins over the top bar's store) or the one-sentence refusal; never a quiet other store.
   const codeStore = parsed?.storeCode ? stores.find((s) => s.code.toUpperCase() === parsed.storeCode) : undefined;
-  const noMatch = find !== '' && (parsed === null || (parsed.storeCode !== '' && !codeStore));
+  if (parsed?.storeCode && !codeStore) return <StoreNotAvailable />;
+  const noMatch = find !== '' && parsed === null;
   const result = noMatch
     ? { rows: [], total: 0, page: 1, pageSize: 50 }
     : await withOrgPrincipal(actor.orgId, (tx) =>
         posV2Repo.listReceiptsPage(tx, actor.orgId, {
           storeIds: stores.map((s) => s.id),
-          storeId: storeId ?? codeStore?.id,
+          storeId: codeStore?.id ?? storeId,
           fromAt: from ? manilaDayStart(from) : undefined,
           toAt: to ? manilaDayStart(addDays(parseBusinessDate(to), 1)) : undefined,
           match: parsed ? { terminalNo: parsed.terminalNo, terminalSeq: parsed.terminalSeq } : undefined,

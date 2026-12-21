@@ -16,16 +16,12 @@ export function BalanceSheetFilters({
   basePath,
   orgs,
   currentOrgId,
-  stores,
-  currentStoreId,
   asOfDate,
   includeYearClose,
 }: {
   basePath: string;
   orgs: FilterOption[];
   currentOrgId: string;
-  stores: FilterOption[];
-  currentStoreId?: string;
   asOfDate: string;
   includeYearClose: boolean;
 }) {
@@ -37,16 +33,6 @@ export function BalanceSheetFilters({
             {orgs.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Store" size="M">
-          <Select name="store" defaultValue={currentStoreId ?? ''} className="w-full">
-            <option value="">All stores</option>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
               </option>
             ))}
           </Select>

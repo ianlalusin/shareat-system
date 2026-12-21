@@ -8,7 +8,8 @@ import { PosReconciliationCard } from '@/components/reports/PosReconciliationCar
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Banner, Button, Input, Select, EmptyState } from '@/components/ui';
+import { PickOneStore } from '@/lib/page-access';
+import { Banner, Button, Input, EmptyState } from '@/components/ui';
 
 export const metadata = { title: 'POS Reconciliation — Shareat System' };
 
@@ -37,10 +38,10 @@ export default async function PosReconciliationPage({
   if ('refusal' in scope) return scope.refusal;
   const orgId = scope.actor.orgId;
   const storeRows = scope.stores;
-  // ⚠️ Unlike every other report, this screen has no "all stores" reading — fall back to the
-  // first store this person may see when none is explicitly chosen (an org-wide viewer's
-  // `scope.storeId` is undefined; a store-scoped viewer's is already their one store).
-  const storeId = scope.storeId ?? storeRows[0]?.id;
+  // ⚠️ Unlike every other report, this screen has no "all stores" reading: under "All stores" (`scope.storeId` undefined, only an org-wide viewer)
+  // it asks for one store and never picks one. A store-scoped viewer's `scope.storeId` is already their store.
+  const storeId = scope.storeId;
+  if (!storeId) return <PickOneStore />;
   const currentStore = storeId ? storeRows.find((s) => s.id === storeId) : undefined;
   const businessDate = sp.date ?? toBusinessDate();
 
@@ -77,14 +78,6 @@ export default async function PosReconciliationPage({
         action="/reports/pos-reconciliation"
         className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
       >
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId ?? ''}>
-            {storeRows.map((s) => (
-              <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-            ))}
-          </Select>
-        </label>
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Date</span>
           <Input type="date" name="date" defaultValue={businessDate} />

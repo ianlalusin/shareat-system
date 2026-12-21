@@ -44,25 +44,10 @@ const ALLOW_NAV: Record<string, string> = {
   'app/liabilities/unpaid/page.tsx': 'report chips whose first choice is All stores; the top bar cannot say "all"',
 };
 const ALLOW_SELECT: Record<string, string> = {
-  'app/channel-settlements/review/page.tsx': 'filter with an All stores choice',
   'app/dev/form-grid/page.tsx': 'the dev form-grid demo, not a product screen',
   'app/documents/new/page.tsx': 'the store a new document is filed under',
-  'app/documents/page.tsx': 'filter with an All stores choice',
-  'app/fixed-assets/page.tsx': 'filter with an All stores choice',
   'app/inventory/deliveries/inbound/[shipmentId]/page.tsx': 'the store that receives this shipment',
-  'app/payroll/statutory-payments/page.tsx': 'filter with an All stores choice',
-  'app/reports/dual-run/page.tsx': 'report filter with an All stores choice',
-  'app/reports/expense-items/page.tsx': 'report filter with an All stores choice',
-  'app/reports/pos-data/page.tsx': 'report filter with an All stores choice',
-  'app/reports/pos-reconciliation/page.tsx': 'report filter with an All stores choice',
-  'app/reports/sales-rollup/page.tsx': 'report filter with an All stores choice',
-  'app/sales-days/page.tsx': 'filter with an All stores choice',
   'app/staff/hire/page.tsx': 'the store a new hire is employed at',
-  'app/statutory-discounts/page.tsx': 'filter with an All stores choice',
-  'components/dashboard/RangeForm.tsx': 'dashboard range with an All stores choice',
-  'components/reports/AgingFilters.tsx': 'report filter with an All stores choice',
-  'components/reports/BalanceSheetFilters.tsx': 'report filter with an All stores choice',
-  'components/reports/ReportFilters.tsx': 'report filter with an All stores choice',
 };
 const ALLOW_LINK: Record<string, string> = {
   'app/ap/suppliers/[id]/page.tsx': 'chooses WHICH store\'s open bills to pay, each chip shows what that store owes',

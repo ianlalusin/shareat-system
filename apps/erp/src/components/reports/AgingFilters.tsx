@@ -16,15 +16,11 @@ export function AgingFilters({
   basePath,
   orgs,
   currentOrgId,
-  stores,
-  currentStoreId,
   asOfDate,
 }: {
   basePath: string;
   orgs: FilterOption[];
   currentOrgId: string;
-  stores: FilterOption[];
-  currentStoreId?: string;
   asOfDate: string;
 }) {
   return (
@@ -42,21 +38,6 @@ export function AgingFilters({
           {orgs.map((o) => (
             <option key={o.id} value={o.id}>
               {o.label}
-            </option>
-          ))}
-        </Select>
-      </label>
-
-      <label className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-neutral-500">Store</span>
-        <Select
-          name="store"
-          defaultValue={currentStoreId ?? ''}
-        >
-          <option value="">All stores</option>
-          {stores.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label}
             </option>
           ))}
         </Select>

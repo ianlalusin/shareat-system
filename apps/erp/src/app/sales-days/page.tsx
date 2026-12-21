@@ -4,7 +4,7 @@ import { SchedulerStatus } from '../../components/scheduler-status';
 import { formatMoney, money } from '@shareat/core/money';
 import { addDays, formatBusinessDayLong, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { receiptCheckLine } from './receipt-check';
-import { reportScope } from '../reports/lib';
+import { storeListScope } from '@/lib/store-scope';
 import { withOrgPrincipal } from '../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Badge, Banner, Button, Input, LinkRow, RowLink, Select, EmptyState, Table, Th, Td, NumTd } from '@/components/ui';
@@ -29,14 +29,14 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
   // ⭐ The org comes from the SESSION, not the URL. A person cannot browse another org's sales
   // days by editing a query string, and RLS refuses them underneath even if they try.
   // DEF-809: the list shows every day's totals, cash and online money, so it is for people who may submit a sales day (managers
-  // and up, never staff), and only at the stores they hold. `reportScope` refuses otherwise and drops a forged ?store=.
-  const scope = await reportScope('/sales-days', 'submit_sales_day', sp.store);
+  // and up, never staff), and only at the stores they hold. T-771 S3: the store is the top bar's (`?store=` wins for one load); a store the viewer does not hold is refused.
+  const scope = await storeListScope('/sales-days', sp.store);
   if ('refusal' in scope) return scope.refusal;
   const { actor, stores } = scope;
   const orgId = actor.orgId;
 
   // "All stores" for a multi-store person means all of THEIR stores (storeIds below), never the org's.
-  const storeId = sp.store && stores.some((s) => s.id === sp.store) ? sp.store : undefined;
+  const storeId = scope.storeId;
   const viewerStoreIds = stores.map((s) => s.id);
   const status =
     sp.status === 'open' || sp.status === 'submitted' || sp.status === 'verified' || sp.status === 'voided'
@@ -64,6 +64,8 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
     return ok;
   });
   const storeById = new Map(stores.map((s) => [s.id, s]));
+  // The New sales day link is for a viewer who can submit at the store shown (or, under all their stores, at any of them).
+  const canSubmitHere = storeId ? submitStoreIds.includes(storeId) : submitStoreIds.length > 0;
 
   // T-472 S3: the nightly receipt bridge's one-line note, only for stores this person may submit for, last 14 days.
   const mismatches = await withOrgPrincipal(orgId, (tx) =>
@@ -92,12 +94,14 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
             A day&apos;s selling, per store. <strong>Verifying a day is what counts its revenue.</strong>{' '}
             An unverified day posts nothing.
           </>} actions={
-        <a
-          href={`/sales-days/new?${carry.toString()}`}
-          className="inline-flex min-h-11 shrink-0 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas"
-        >
-          New sales day
-        </a>
+        canSubmitHere ? (
+          <a
+            href={`/sales-days/new?${carry.toString()}`}
+            className="inline-flex min-h-11 shrink-0 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas"
+          >
+            New sales day
+          </a>
+        ) : undefined
       } />
 
       {submitStoreIds.length > 0 && (
@@ -131,12 +135,6 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
         action="/sales-days"
         className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
       >
-        <Picker
-          name="store"
-          label="Store"
-          value={storeId ?? ''}
-          options={[{ v: '', t: 'All stores' }, ...stores.map((s) => ({ v: s.id, t: `${s.name} (${s.code})` }))]}
-        />
         <Picker
           name="status"
           label="Status"

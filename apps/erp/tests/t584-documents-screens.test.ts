@@ -33,7 +33,7 @@ describe('T-584 route gates (test 2: by URL, not only by a hidden link)', () => 
   });
 
   it('every page of the family calls requirePageAccess with its own literal path, so a hidden link is never the only gate [kills: an ungated print page]', () => {
-    expect(code('page.tsx')).toMatch(/requirePageAccess\(\s*'\/documents'/);
+    expect(code('page.tsx')).toMatch(/(?:requirePageAccess|storeListScope)\(\s*'\/documents'/);
     expect(code('new/page.tsx')).toMatch(/requirePageAccess\(\s*'\/documents\/new'/);
     expect(code('[id]/page.tsx')).toMatch(/requirePageAccess\(\s*`\/documents\/\$\{id\}`/);
     expect(code('[id]/print/page.tsx')).toMatch(/requirePageAccess\(\s*`\/documents\/\$\{id\}\/print`/);

@@ -545,6 +545,8 @@ export interface DocumentFilter {
   storeIds?: readonly string[] | undefined;
   includeOrgWide: boolean;
   storeId?: string;
+  /** With `storeId`: also the whole-company (storeless) documents, when `includeOrgWide` lets the viewer read them. */
+  alsoOrgWide?: boolean;
   employmentId?: string;
   personId?: string;
   kindId?: string;
@@ -570,7 +572,7 @@ function documentsWhere(orgId: string, f: DocumentFilter) {
   return and(
     eq(issuedDocuments.orgId, orgId),
     scope,
-    f.storeId ? eq(issuedDocuments.storeId, f.storeId) : undefined,
+    f.storeId ? (f.alsoOrgWide ? or(eq(issuedDocuments.storeId, f.storeId), isNull(issuedDocuments.storeId)) : eq(issuedDocuments.storeId, f.storeId)) : undefined,
     f.employmentId ? eq(issuedDocuments.employmentId, f.employmentId) : undefined,
     f.personId ? eq(employments.personId, f.personId) : undefined,
     f.kindId ? eq(documentTemplates.kindId, f.kindId) : undefined,

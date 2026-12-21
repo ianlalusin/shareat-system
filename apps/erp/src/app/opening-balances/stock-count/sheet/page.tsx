@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { requirePageAccess } from '../../../../lib/page-access';
+import { storePageScope } from '@/lib/store-scope';
 import { CONVERSION_DATE, listStores, loadRooms, loadSheetItems } from '../../lib';
 import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
@@ -30,10 +30,11 @@ const BLANK_ROWS = 10;
  */
 export default async function CountSheetPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/opening-balances/stock-count/sheet');
-  if (refusal) return refusal;
-  const stores = await listStores(actor.orgId);
-  const store = stores.find((s) => s.id === sp.store) ?? stores[0];
+  // T-771 S3: the top bar's store (`?store=` wins for one load); a store this viewer cannot count at is one sentence, never the first store.
+  const scope = await storePageScope('/opening-balances/stock-count/sheet', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor } = scope;
+  const store = (await listStores(actor.orgId)).find((s) => s.id === scope.storeId);
   if (!store) {
     return (
       <Page density="table" className="">

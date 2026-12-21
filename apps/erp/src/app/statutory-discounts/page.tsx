@@ -5,7 +5,7 @@ import { listStatutoryDiscounts, summariseStatutoryDiscounts } from '@shareat/do
 // five screens each grew their own broken copy, which is why there is one helper.
 import { peso } from '../../lib/format';
 import { listStores, withOrgPrincipal } from '../expenses/lib';
-import { requirePageAccess } from '../../lib/page-access';
+import { storeListScope } from '@/lib/store-scope';
 import { recordStatutoryDiscountAction, voidStatutoryDiscountAction } from './actions';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { STATUTORY_DISCOUNT_RECORD_RULES, STATUTORY_DISCOUNT_VOID_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
@@ -51,11 +51,13 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
   // ⭐ The org comes from the SESSION, not the URL — and RLS refuses cross-org reads underneath
   // even if someone edits the query string. That matters more here than on most screens: this
   // table holds customers' names and government ID numbers.
-  const { actor, refusal } = await requirePageAccess('/statutory-discounts');
-  if (refusal) return refusal;
+  // T-771 S3: the list's store is the top bar's (`?store=` wins for one load). The Add form below keeps its own store field until S4.
+  const scope = await storeListScope('/statutory-discounts', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor } = scope;
   const stores = await listStores(actor.orgId);
 
-  const storeId = sp.store && stores.some((s) => s.id === sp.store) ? sp.store : undefined;
+  const storeId = scope.storeId;
   const defaults = monthBounds(toBusinessDate());
   const from = isRealDate(sp.from) ? sp.from : defaults.from;
   const to = isRealDate(sp.to) ? sp.to : defaults.to;
@@ -167,14 +169,6 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
       {/* ── Filters ──────────────────────────────────────────────────────────────────── */}
       <form method="GET" className="rounded border border-neutral-200 p-4 dark:border-neutral-800">
         <FormGrid>
-        <Field label="Store" size="M">
-          <Select name="store" defaultValue={storeId ?? ''} className="w-full">
-            <option value="">All stores</option>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </Select>
-        </Field>
         <Field label="From" size="S">
           <Input type="date" name="from" defaultValue={from} className="w-full" />
         </Field>

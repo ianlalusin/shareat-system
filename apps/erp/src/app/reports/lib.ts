@@ -31,13 +31,13 @@
  * scoped to every store in the org sees the org-wide view.
  */
 import { accessRepo, type Tx } from '@shareat/db';
-import { authorize, can, type Actor, type Capability } from '@shareat/auth';
+import { authorize, can, CAPABILITY_SCOPE, type Actor, type Capability } from '@shareat/auth';
 import { asc, eq } from 'drizzle-orm';
 import { schema } from '@shareat/db';
-import type { ReactNode } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { cookies } from 'next/headers';
-import { ALL_STORES, rememberedStoreChoice } from '../../lib/active-store';
-import { requirePageAccess } from '../../lib/page-access';
+import { ALL_STORES, rememberedStoreChoice, topBarStoreIdFromJar } from '../../lib/active-store';
+import { requirePageAccess, StoreNotOpenableHere } from '../../lib/page-access';
 import { withOrgPrincipal } from '../expenses/lib';
 
 export { withOrgPrincipal } from '../expenses/lib';
@@ -106,15 +106,27 @@ export async function reportScope(
     // store the top bar remembers when they still hold it, else their FIRST store (never a total). With no `?store=` at all, a page that follows the top bar
     // (`followTopBar`: the dashboard and the report pages, not the exports or the fixed-scope pages) takes the remembered choice. `all:<id>` is parsed by `storeChoice`, so the id behind
     // it is checked against `stores` like any other; a plain `?store=` (even an empty one from a filter form) is never overridden by the cookie.
-    const remembered = opts.followTopBar ? rememberedStoreChoice(await cookies(), stores) : undefined;
+    const jar = opts.followTopBar ? await cookies() : undefined;
+    const remembered = jar ? rememberedStoreChoice(jar, stores) : undefined;
+    // T-771 S3: a viewer who is not org-wide has the top bar offering exactly `stores`, so the store it shows is the one a page that follows it takes (never another).
+    // Where a page does not follow the top bar (an export, a fixed-scope page) the first store they hold is still the default.
+    const [firstHeld] = stores;
+    const topBar = jar ? topBarStoreIdFromJar(jar, stores.map((s) => ({ id: s.id, isActive: true }))) : firstHeld?.id;
     const useMemory = remembered !== undefined && requestedStoreId === undefined;
     const askedAll = requestedStoreId === ALL_STORES || (useMemory && remembered.all);
     const named = requestedStoreId && stores.some((s) => s.id === requestedStoreId) ? requestedStoreId : undefined;
     let storeId: string | undefined;
     if (named) storeId = named;
-    else if (askedAll) storeId = coversWholeOrg ? undefined : (remembered?.storeId ?? stores[0]?.id);
+    else if (askedAll) storeId = coversWholeOrg ? undefined : (remembered?.storeId ?? topBar);
     else if (useMemory && remembered.storeId) storeId = remembered.storeId;
-    else storeId = coversWholeOrg ? undefined : stores[0]?.id;
+    else storeId = coversWholeOrg ? undefined : topBar;
+
+    // T-771 S3: a page that follows the top bar, on a store where this viewer's words are blocked, says so in one sentence naming that store; it never shows another store's figures
+    // and never throws a denial at a person who only picked a store in the top bar. (A store named in the URL keeps the data gate's error: that is a forged or stale link.)
+    if (opts.followTopBar && storeId && !named && (await storeBlocked(tx, actor, capability, storeId))) {
+      const name = stores.find((s) => s.id === storeId)?.name;
+      if (name) return { refusal: createElement(StoreNotOpenableHere, { storeName: name, canPickAnother: stores.length >= 2 }) };
+    }
 
     await authorizeForScope(tx, actor, capability, storeId, stores);
 
@@ -161,6 +173,12 @@ export async function scopedStores(
   return { stores, coversWholeOrg };
 }
 
+/** True when `capability` is store-scoped and `actor` does not hold it at `storeId`. */
+async function storeBlocked(tx: Tx, actor: Actor, capability: Capability, storeId: string): Promise<boolean> {
+  if (CAPABILITY_SCOPE[capability] !== 'store') return false;
+  return !(await can(tx, actor, capability, { storeId }));
+}
+
 async function authorizeForScope(
   tx: Tx,
   actor: Actor,
@@ -168,7 +186,6 @@ async function authorizeForScope(
   storeId: string | undefined,
   stores: StoreOption[],
 ): Promise<void> {
-  const { CAPABILITY_SCOPE } = await import('@shareat/auth');
 
   if (CAPABILITY_SCOPE[capability] !== 'store') {
     await authorize(tx, actor, capability, {});

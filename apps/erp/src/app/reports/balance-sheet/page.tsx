@@ -58,8 +58,6 @@ export default async function BalanceSheetPage({
         basePath="/reports/balance-sheet"
         orgs={[{ id: orgId, label: `${scope.orgName} (${scope.orgCode})` }]}
         currentOrgId={orgId}
-        stores={storeRows.map((s) => ({ id: s.id, label: `${s.name} (${s.code})` }))}
-        currentStoreId={storeId}
         asOfDate={asOfDate}
         includeYearClose={includeYearClose}
       />

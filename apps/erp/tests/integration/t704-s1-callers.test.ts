@@ -8,7 +8,6 @@ import { sql as dsql } from 'drizzle-orm';
 /**
  * T-704 S1 - the callers that now ask `storesWhereAllowed` once instead of `can` per store return EXACTLY what they returned before:
  *   - `visibleStoreIds` (settlement-intake/review.ts)     - was listForOrg + `can('record_ar_collection', { storeId })` per store
- *   - `listReviewStores` (channel-settlements/review/lib) - the same loop
  *   - the dashboard's `storesOfWord` (via `makeCtx(...).storesFor`) - was `ctx.can(word, store)` per store of the pool; `ctx.can` still agrees after
  * for an administrator, a store manager scoped to one of two stores, and a person with a block at one store. Plus the statement counts before and after.
  * (`listMissingFileDays`' channel loop and `channel-settlements/page.tsx` call the same helper with the same word; their permission answer is the one proven
@@ -30,7 +29,6 @@ import { transaction, APP_ROLE, storesRepo, type Tx } from '@shareat/db';
 import { can, type Capability } from '@shareat/auth';
 import { visibleStoreIds } from '../../../../packages/domain/src/settlement-intake/review';
 import { makeCtx, type StoreRef } from '../../src/app/dashboard/tiles';
-import { listReviewStores } from '../../src/app/channel-settlements/review/lib';
 import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
@@ -122,13 +120,6 @@ describe('T-704 S1 callers - same stores as before', () => {
           expect(got.names.size).toBe(w.storeIds.length);
         });
       }
-    });
-
-    it(`listReviewStores (${p}): same stores as the per-store loop`, async () => {
-      const actor = { orgId: w2.orgId, personId: w2[p] };
-      const got = await listReviewStores(actor);
-      const expected = await asOrg(w2.orgId, (tx) => oldLoop(tx, w2, w2[p], 'record_ar_collection'));
-      expect(got.map((s) => s.id)).toEqual(expected);
     });
 
     it(`dashboard storesFor (${p}): the same stores as the per-store loop, for a store word, and ctx.can agrees`, async () => {

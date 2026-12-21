@@ -339,14 +339,15 @@ export async function listIssuedDocuments(
 export async function listIssuedDocumentsPage(
   tx: Tx,
   actor: Actor,
-  filter: { storeId?: string; kindId?: string; fromAt?: Date; toAt?: Date; q?: string; page?: number } = {},
+  filter: { storeId?: string; alsoOrgWide?: boolean; kindId?: string; fromAt?: Date; toAt?: Date; q?: string; page?: number } = {},
 ): Promise<Paged<IssuedDocumentSummary>> {
   if (filter.storeId) await authorize(tx, actor, 'view_documents', { storeId: filter.storeId });
   const scope = await scopeOf(tx, actor, 'view_documents');
   const found = await documentsRepo.listDocumentsPage(tx, actor.orgId, {
     storeIds: scope.storeIds,
-    includeOrgWide: scope.includeOrgWide && !filter.storeId,
-    ...(filter.storeId ? { storeId: filter.storeId } : {}),
+    // One store picked: that store's documents, plus the whole-company ones when the caller asks (`alsoOrgWide`) and the viewer may read them.
+    includeOrgWide: scope.includeOrgWide && (!filter.storeId || !!filter.alsoOrgWide),
+    ...(filter.storeId ? { storeId: filter.storeId, ...(filter.alsoOrgWide ? { alsoOrgWide: true } : {}) } : {}),
     ...(filter.kindId ? { kindId: filter.kindId } : {}),
     ...(filter.fromAt ? { fromAt: filter.fromAt } : {}),
     ...(filter.toAt ? { toAt: filter.toAt } : {}),

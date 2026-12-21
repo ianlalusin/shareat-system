@@ -1,24 +1,15 @@
 import Link from 'next/link';
-import { Button, Input, Select } from '@/components/ui';
+import { Button, Input } from '@/components/ui';
 import { RANGE_PRESETS, type RangePreset } from '@/app/dashboard/lib';
-
-export interface DashboardStoreOption {
-  id: string;
-  label: string;
-}
 
 /** T-211, reshaped in T-387 S5. Preset links (a segmented control of 12px rectangles) plus the custom
  *  store + from/to form. Deliberately not a fork of `ReportFilters` (org and year-close are
  *  report-specific; this page is always the signed-in actor's one org). */
 export function RangeForm({
-  stores,
-  currentStoreId,
   fromDate,
   toDate,
   activePreset = null,
 }: {
-  stores: DashboardStoreOption[];
-  currentStoreId?: string;
   fromDate: string;
   toDate: string;
   activePreset?: RangePreset | null;
@@ -32,7 +23,7 @@ export function RangeForm({
       >
         {RANGE_PRESETS.map((p) => {
           const on = activePreset === p.key;
-          const href = '/?range=' + p.key + (currentStoreId ? '&store=' + encodeURIComponent(currentStoreId) : '');
+          const href = '/?range=' + p.key;
           return (
             <Link
               key={p.key}
@@ -53,17 +44,6 @@ export function RangeForm({
         action="/"
         className="flex flex-wrap items-end gap-4 rounded-[14px] border border-surface-border bg-surface p-4 text-sm xl:items-center xl:p-1 xl:pl-4"
       >
-        <label className="flex flex-col gap-1 xl:flex-row xl:items-center xl:gap-2">
-          <span className="text-xs font-medium text-muted">Store</span>
-          <Select name="store" defaultValue={currentStoreId ?? ''}>
-            <option value="">All stores</option>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-          </Select>
-        </label>
         <label className="flex flex-col gap-1 xl:flex-row xl:items-center xl:gap-2">
           <span className="text-xs font-medium text-muted">From</span>
           <Input type="date" name="from" defaultValue={fromDate} />

@@ -81,14 +81,6 @@ export default async function SalesRollupPage({
 
       <form method="GET" action="/reports/sales-rollup" className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900">
         <FormGrid>
-          <Field label="Store" size="M">
-            <Select name="store" defaultValue={storeId ?? ''} className="w-full">
-              <option value="">All stores</option>
-              {storeRows.map((s) => (
-                <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-              ))}
-            </Select>
-          </Field>
           <Field label="From" size="S">
             <Input type="date" name="from" defaultValue={fromDate} className="w-full" />
           </Field>

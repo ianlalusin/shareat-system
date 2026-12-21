@@ -9,7 +9,7 @@
       "hygiene": 0
     },
     "reports": {
-      "violations": 10,
+      "violations": 9,
       "hygiene": 3
     },
     "pos": {
@@ -21,7 +21,7 @@
       "hygiene": 4
     },
     "daily": {
-      "violations": 40,
+      "violations": 39,
       "hygiene": 3
     },
     "people": {

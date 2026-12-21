@@ -1,6 +1,6 @@
 import { formatMoney, money } from '@shareat/core/money';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
-import { requirePageAccess } from '../../lib/page-access';
+import { storeListScope } from '@/lib/store-scope';
 import { SchedulerStatus } from '../../components/scheduler-status';
 import { runDepreciationAction } from './actions';
 import {
@@ -36,12 +36,14 @@ export default async function FixedAssetsPage({
 
   // ⭐ The org comes from the SESSION, not the URL — the same rule every screen built after
   // T-138 follows, and the one the two reports pages still do not (DEF-064).
-  const { actor, refusal } = await requirePageAccess('/fixed-assets');
+  // T-771 S3: the store is the top bar's (`?store=` wins for one load); the route gate is inside `storeListScope`.
+  const scope = await storeListScope('/fixed-assets', sp.store);
   // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
-  if (refusal) return refusal;
+  if ('refusal' in scope) return scope.refusal;
+  const { actor } = scope;
   const stores = await listStores(actor.orgId);
 
-  const storeId = sp.store && stores.some((s) => s.id === sp.store) ? sp.store : undefined;
+  const storeId = scope.storeId;
   const status =
     sp.status === 'active' || sp.status === 'disposed' || sp.status === 'pending_valuation'
       ? sp.status
@@ -146,15 +148,6 @@ export default async function FixedAssetsPage({
         action="/fixed-assets"
         className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
       >
-        <Picker
-          name="store"
-          label="Store"
-          value={storeId ?? ''}
-          options={[
-            { v: '', t: 'All stores' },
-            ...stores.map((s) => ({ v: s.id, t: `${s.name} (${s.code})` })),
-          ]}
-        />
         <Picker
           name="status"
           label="Status"
