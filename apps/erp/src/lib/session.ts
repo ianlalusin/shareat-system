@@ -34,13 +34,28 @@ import {
  * - **`path: '/'`** — one session for the whole app.
  */
 
-const COOKIE = 'shareat_session';
+const LEGACY_SESSION_COOKIE = 'shareat_session';
+const LEGACY_SETUP_COOKIE = 'shareat_setup';
 
-function cookieOptions(expiresAt: Date) {
+/**
+ * In production (HTTPS), bind ERP session & setup cookies to this exact host with the `__Host-`
+ * prefix (`Secure`, `Path=/`, no `Domain`) so a compromised sibling subdomain cannot inject or
+ * overwrite them. In dev/test (`http://localhost`) browsers drop `__Host-` without HTTPS, so the
+ * unprefixed name is used. Never fall back to the unprefixed name in production.
+ */
+export function sessionCookieName(prod: boolean = process.env.NODE_ENV === 'production'): string {
+  return prod ? '__Host-shareat_session' : LEGACY_SESSION_COOKIE;
+}
+
+export function setupCookieName(prod: boolean = process.env.NODE_ENV === 'production'): string {
+  return prod ? '__Host-shareat_setup' : LEGACY_SETUP_COOKIE;
+}
+
+export function sessionCookieOptions(expiresAt: Date, prod: boolean = process.env.NODE_ENV === 'production') {
   return {
     httpOnly: true,
     sameSite: 'lax' as const,
-    secure: process.env.NODE_ENV === 'production',
+    secure: prod,
     path: '/',
     expires: expiresAt,
   };
@@ -48,12 +63,14 @@ function cookieOptions(expiresAt: Date) {
 
 /** Called by the sign-in action after `signInWithPin` / `signInWithFirebase` mints a token. */
 export async function setSessionCookie(token: string, expiresAt: Date): Promise<void> {
-  (await cookies()).set(COOKIE, token, cookieOptions(expiresAt));
+  (await cookies()).set(sessionCookieName(), token, sessionCookieOptions(expiresAt));
 }
 
 export async function clearSessionCookie(): Promise<void> {
   const jar = await cookies();
-  jar.delete(COOKIE);
+  const name = sessionCookieName();
+  jar.delete(name);
+  if (name !== LEGACY_SESSION_COOKIE) jar.delete(LEGACY_SESSION_COOKIE);
   // T-380: the next person on a shared PC inherits no banner or refill from the last one.
   jar.delete(flashCookieName());
 }
@@ -96,7 +113,7 @@ export async function readPosTabletToken(): Promise<string | null> {
 }
 
 export async function readSessionToken(): Promise<string | null> {
-  return (await cookies()).get(COOKIE)?.value ?? null;
+  return (await cookies()).get(sessionCookieName())?.value ?? null;
 }
 
 /**
@@ -185,8 +202,6 @@ export async function requireActor(returnTo?: string) {
  * owns the cookie and its flags, and nothing else.
  */
 
-const SETUP_COOKIE = 'shareat_setup';
-
 /** The 10-minute window in which a verified-but-unknown Firebase identity may create the org. */
 export const SETUP_IDENTITY_TTL_MS = 10 * 60 * 1000;
 
@@ -227,7 +242,7 @@ export async function setSetupIdentityCookie(identity: {
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const value = `${encoded}.${signSetupIdentity(encoded)}`;
 
-  (await cookies()).set(SETUP_COOKIE, value, {
+  (await cookies()).set(setupCookieName(), value, {
     httpOnly: true,
     sameSite: 'lax' as const,
     secure: process.env.NODE_ENV === 'production',
@@ -244,7 +259,7 @@ export async function setSetupIdentityCookie(identity: {
  * distinguishing them would only tell an attacker which half of the value to keep working on.
  */
 export async function readSetupIdentity(): Promise<SetupIdentity | null> {
-  const raw = (await cookies()).get(SETUP_COOKIE)?.value;
+  const raw = (await cookies()).get(setupCookieName())?.value;
   if (!raw) return null;
 
   const dot = raw.indexOf('.');
@@ -288,5 +303,8 @@ export async function readSetupIdentity(): Promise<SetupIdentity | null> {
  * looked stricter and bought nothing, because a copied cookie is not a threat a deletion can address.
  */
 export async function clearSetupIdentityCookie(): Promise<void> {
-  (await cookies()).delete(SETUP_COOKIE);
+  const jar = await cookies();
+  const name = setupCookieName();
+  jar.delete(name);
+  if (name !== LEGACY_SETUP_COOKIE) jar.delete(LEGACY_SETUP_COOKIE);
 }

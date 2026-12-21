@@ -300,19 +300,48 @@ export default function Page() {
   if (mustChange) return <SetPassword onDone={() => void reload()} onSignedOut={() => setMustChange(false)} />;
   if (card) return <CardView card={card} reload={reload} onSignedOut={() => setCard(null)} />;
 
+  const tabs: readonly { key: 'signin' | 'signup'; label: string }[] = [
+    { key: 'signin', label: 'Sign in' },
+    { key: 'signup', label: 'Sign up' },
+  ];
+
   return (
     <div className="motion-screen">
       <PageTitle hint="A card is optional. You can order without one.">My loyalty card</PageTitle>
-      <div className="mb-4 grid grid-cols-2 gap-2" role="tablist">
-        <Button role="tab" aria-selected={mode === 'signin'} variant={mode === 'signin' ? 'primary' : 'secondary'} onClick={() => setMode('signin')}>
-          Sign in
-        </Button>
-        <Button role="tab" aria-selected={mode === 'signup'} variant={mode === 'signup' ? 'primary' : 'secondary'} onClick={() => setMode('signup')}>
-          Sign up
-        </Button>
+      <div className="mb-4 grid grid-cols-2 gap-2" role="tablist" aria-label="Account mode">
+        {tabs.map(({ key, label }, idx) => {
+          const selected = mode === key;
+          return (
+            <Button
+              key={key}
+              id={`account-tab-${key}`}
+              role="tab"
+              aria-selected={selected}
+              aria-controls="account-panel"
+              tabIndex={selected ? 0 : -1}
+              variant={selected ? 'primary' : 'secondary'}
+              onClick={() => setMode(key)}
+              onKeyDown={(e) => {
+                let next: number | null = null;
+                if (e.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+                else if (e.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+                else if (e.key === 'Home') next = 0;
+                else if (e.key === 'End') next = tabs.length - 1;
+                if (next === null) return;
+                e.preventDefault();
+                setMode(tabs[next]!.key);
+                e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+              }}
+            >
+              {label}
+            </Button>
+          );
+        })}
       </div>
       {error ? <ErrorLine>{error}</ErrorLine> : null}
-      <Card>{mode === 'signin' ? <SignIn onDone={() => void reload()} /> : <SignUp onDone={() => void reload()} />}</Card>
+      <div id="account-panel" role="tabpanel" aria-labelledby={`account-tab-${mode}`}>
+        <Card>{mode === 'signin' ? <SignIn onDone={() => void reload()} /> : <SignUp onDone={() => void reload()} />}</Card>
+      </div>
     </div>
   );
 }
