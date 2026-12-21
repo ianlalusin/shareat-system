@@ -37,7 +37,6 @@ import {
   openItemsFor,
   peso,
   priceListChoicesFor,
-  storesWithOpenItems,
   today,
   withOrgPrincipal,
 } from '../lib';
@@ -126,11 +125,10 @@ export default async function CustomerDetailPage({
   const customer = await getCustomer(actor, customerId);
   if (!customer) notFound();
 
-  const [owedOverall, overLimit, credit, storeOptions] = await Promise.all([
+  const [owedOverall, overLimit, credit] = await Promise.all([
     getPosition(actor, customerId),
     isOverLimit(actor, customerId),
     creditBalance(actor, customerId),
-    storesWithOpenItems(actor, customerId),
   ]);
   // A requested store the viewer does not hold: one sentence, nothing of that store (and no quiet fallback).
   if (sp.store && !arStores.some((x) => x.id === sp.store)) return <StoreNotAvailable />;
@@ -164,7 +162,7 @@ export default async function CustomerDetailPage({
   );
   const receiptKinds = await photoKinds(actor, [...viewableReceipts]);
   const now = today();
-  const storeName = (id: string) => storeOptions.find((s) => s.storeId === id)?.storeName ?? arStores.find((x) => x.id === id)?.name ?? '—';
+  const storeName = (id: string) => arStores.find((x) => x.id === id)?.name ?? '—';
 
   // T-367 S1 audit finding 4 — see the file header. `write_off_receivable` and `approve_buyer`
   // (`voidCharge`'s own capability) are checked per store, over only the stores a POSTED charge
@@ -349,7 +347,7 @@ export default async function CustomerDetailPage({
         </div>
       ) : (
         <EmptyNote>
-          Nothing outstanding — there is no open charge to collect against.
+          Nothing owed at {storeName(storeId)}.
           {chargesPage.total === 0 && !lp.q && ' This customer has no charges in this range.'}
         
         </EmptyNote>

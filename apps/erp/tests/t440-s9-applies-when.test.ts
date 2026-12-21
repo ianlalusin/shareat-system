@@ -154,7 +154,6 @@ vi.mock('../src/app/ap/lib', async (orig) => {
     apStoreIds: vi.fn(async () => undefined),
     listOpenItems: vi.fn(async () => []),
     moneyAccountsFor: vi.fn(async () => []),
-    storesWithOpenItems: vi.fn(async () => []),
     apHeldStores: vi.fn(async () => [{ id: 's-1', name: 'Store 1', code: 'S1' }]),
   };
 });

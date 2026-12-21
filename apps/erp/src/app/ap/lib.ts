@@ -219,29 +219,6 @@ export async function getPosition(orgId: string, supplierId: string, storeId?: s
   return withOrgPrincipal(orgId, async (tx) => (await apRepo.positionOf(tx, orgId, supplierId, storeId)).controlBalance);
 }
 
-/** Which stores this supplier actually has open payables at — the store picker's options. */
-export async function storesWithOpenItems(
-  orgId: string,
-  supplierId: string,
-  storeIds?: readonly string[],
-): Promise<{ storeId: string; storeName: string; outstanding: string; count: number }[]> {
-  return withOrgPrincipal(orgId, async (tx) => {
-    const stores = (await listStores(orgId)).filter((s) => !storeIds || storeIds.includes(s.id)); // T-577: only the viewer's stores
-    const out: { storeId: string; storeName: string; outstanding: string; count: number }[] = [];
-    for (const s of stores) {
-      const items = await apRepo.openItems(tx, orgId, supplierId, s.id);
-      if (items.length === 0) continue;
-      out.push({
-        storeId: s.id,
-        storeName: s.name,
-        outstanding: items.reduce((t, i) => t + Number(i.outstanding), 0).toFixed(2),
-        count: items.length,
-      });
-    }
-    return out;
-  });
-}
-
 export async function moneyAccountsFor(orgId: string, storeId: string) {
   return withOrgPrincipal(orgId, async (tx) => {
     const accounts = await moneyAccountsRepo.listMoneyAccounts(tx, orgId, { storeId });

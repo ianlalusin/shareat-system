@@ -18,6 +18,7 @@ import { withOrgPrincipal } from '../lib';
 export async function PermissionsSection({
   actor,
   personId,
+  personName,
   role,
   stores,
   storeId,
@@ -25,6 +26,7 @@ export async function PermissionsSection({
 }: {
   actor: Actor;
   personId: string;
+  personName: string;
   role: Role | null;
   stores: ReadonlyArray<{ id: string; name: string; inScope: boolean }>;
   /** The store being looked at; null when the person has none. */
@@ -43,6 +45,9 @@ export async function PermissionsSection({
   });
   const storeName = stores.find((s) => s.id === storeId)?.name ?? null;
   const here = { storeId, storeName };
+  // T-771 S5: the top bar can sit on a store this person does not work at; the per-store switches are then read-only (nothing there to change), the org-wide ones stay.
+  const offScope = storeId !== null && !stores.some((s) => s.id === storeId && s.inScope);
+  const offScopeSentence = `${personName} does not work at ${storeName ?? 'this store'}.`;
   const jobsHere = [...new Set(state.jobs.filter((j) => j.storeId === storeId).map((j) => j.positionName))];
 
   const tableRows: PersonTableRow[] = rows
@@ -92,11 +97,13 @@ export async function PermissionsSection({
       </div>
       {isSelf && <p className="text-xs text-warning-ink">This is you. You cannot change your own permissions — ask another admin.</p>}
       {role === 'super_admin' && <p className="text-xs text-muted">A Super admin can never be blocked from a permission.</p>}
+      {offScope && <p className="text-sm text-muted">{offScopeSentence}</p>}
       <PersonTable
         personId={personId}
         storeId={storeId}
         rows={tableRows}
         action={setPersonPermissionAction}
+        hereBlockedBecause={offScope ? offScopeSentence : null}
         blockedBecause={canChange ? null : isSelf ? 'You cannot change your own permissions' : 'You may not change this person’s permissions'}
       />
     </section>

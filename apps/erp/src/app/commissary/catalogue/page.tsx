@@ -41,10 +41,63 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
   const allStores = await listStores(actor.orgId);
   const stores = scope.stores;
 
-  const [{ links, offerings, purchasableItems, prices }, categories] = await Promise.all([
+  const [{ links, offerings, purchasableItems, prices, isCommissary, orgHasCommissary }, categories] = await Promise.all([
     catalogueData(actor.orgId, commissaryStoreId),
     listCategoriesGrouped(actor.orgId),
   ]);
+  // DEF-220: only a commissary is worked here. Another store is a refusal sentence while the org already has one; with none, the first link makes one.
+  if (!isCommissary && orgHasCommissary) {
+    const name = allStores.find((s) => s.id === commissaryStoreId)?.name ?? 'This store';
+    return (
+      <Page density="table" className="">
+        <h1 className="text-2xl font-semibold">Commissary catalogue</h1>
+        <p className="mt-4 text-sm text-neutral-600">{name} is not a commissary. Pick a commissary in the top bar.</p>
+      </Page>
+    );
+  }
+  if (!isCommissary) {
+    return (
+      <Page density="table" className="">
+        <h1 className="text-2xl font-semibold">Commissary catalogue</h1>
+        <p className="mt-4 text-sm text-neutral-600">No store is set up as a commissary yet. Link a store to a commissary to get started.</p>
+        {/* T-589 B8 G3: the way out sits in the empty state itself. No commissary exists to be pre-chosen, so the person names both stores. */}
+        <div className="mt-4">
+          <FormModal trigger="+ Link store" title="Link a store to a commissary" size="md">
+            <CheckedForm rules={COMMISSARY_FIRST_LINK_RULES} action={upsertLinkAction} className="flex flex-wrap items-end gap-4">
+              <Field label={<span className="text-neutral-600 dark:text-neutral-400">Commissary</span>} className="text-sm" rule={COMMISSARY_FIRST_LINK_RULES.commissaryStoreId}>
+                <Select {...nativeAttrs(COMMISSARY_FIRST_LINK_RULES.commissaryStoreId)} defaultValue="">
+                  <option value="" disabled>
+                    Select the commissary
+                  </option>
+                  {allStores.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label={<span className="text-neutral-600 dark:text-neutral-400">Store</span>} className="text-sm" rule={COMMISSARY_FIRST_LINK_RULES.branchStoreId}>
+                <Select {...nativeAttrs(COMMISSARY_FIRST_LINK_RULES.branchStoreId)} defaultValue="">
+                  <option value="" disabled>
+                    Select a store
+                  </option>
+                  {allStores.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <input type="hidden" name="status" value="active" />
+              <DialogActions className="w-full">
+                <SubmitButton variant="primary">Save</SubmitButton>
+              </DialogActions>
+            </CheckedForm>
+          </FormModal>
+        </div>
+      </Page>
+    );
+  }
   const storeName = new Map(allStores.map((s) => [s.id, s.name]));
   const otherStores = stores.filter((s) => s.id !== commissaryStoreId);
   // T-645: the search is for the offerings list (the long one), by item name and code.

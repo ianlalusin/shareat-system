@@ -161,3 +161,99 @@ describe('T-771 S5: the copy-from choices exclude the working store (own world: 
     expect(opts).not.toContain(w.names[0]);
   });
 });
+
+describe('T-771 S5 audit fixes: commissary catalogue, permissions off-scope, supplier refusal', () => {
+  interface Mini {
+    orgId: string;
+    A: string;
+    B: string;
+    names: [string, string];
+    admin: Actor;
+    adminId: string;
+    scoped: Actor;
+  }
+  async function mini(): Promise<Mini> {
+    const code = uid('t771f').replace(/[^A-Za-z0-9]/g, '');
+    const [org] = await sql<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
+    const orgId = org!.id;
+    const names: [string, string] = [`Delta${code}A`, `Ember${code}B`];
+    const mk = async (n: string, c: string) => (await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${orgId}, ${c}, ${n}) returning id`)[0]!.id;
+    const A = await mk(names[0], `FA${code.slice(-8)}`);
+    const B = await mk(names[1], `FB${code.slice(-8)}`);
+    const person = async (name: string, role: string, stores: string[]): Promise<Actor> => {
+      const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${orgId}, ${name}) returning id`;
+      await sql`insert into person_roles (person_id, org_id, role) values (${p!.id}, ${orgId}, ${role})`;
+      for (const s of stores) await sql`insert into person_store_scope (person_id, store_id) values (${p!.id}, ${s})`;
+      return { personId: p!.id, orgId };
+    };
+    const admin = await person('Ada Admin', 'admin', [A, B]);
+    const scoped = await person(`Sam Scoped${code}`, 'manager', [A]);
+    return { orgId, A, B, names, admin, adminId: admin.personId, scoped };
+  }
+  const catalogue = () => import('../../src/app/commissary/catalogue/page');
+
+  it('catalogue: the org already has a commissary at A; cookie on B shows the sentence and no commissaryStoreId input', async () => {
+    const w = await mini();
+    await sql`insert into commissary_links (org_id, commissary_store_id, branch_store_id, created_by) values (${w.orgId}, ${w.A}, ${w.B}, ${w.adminId})`;
+    jar.store = w.B;
+    const html = await render(catalogue, w.admin);
+    expect(plain(html)).toContain(`${w.names[1]} is not a commissary. Pick a commissary in the top bar.`);
+    expect(html).not.toContain('name="commissaryStoreId"');
+    // the one-load override follows the same rule
+    jar.store = w.A;
+    const viaOverride = await render(catalogue, w.admin, { commissary: w.B });
+    expect(plain(viaOverride)).toContain(`${w.names[1]} is not a commissary.`);
+    expect(viaOverride).not.toContain('name="commissaryStoreId"');
+  });
+  it('catalogue: cookie on the commissary A shows the forms', async () => {
+    const w = await mini();
+    await sql`insert into commissary_links (org_id, commissary_store_id, branch_store_id, created_by) values (${w.orgId}, ${w.A}, ${w.B}, ${w.adminId})`;
+    jar.store = w.A;
+    const html = await render(catalogue, w.admin);
+    expect(plain(html)).not.toContain('is not a commissary');
+    expect(html).toContain('name="commissaryStoreId"');
+  });
+  it('catalogue: an org with no commissary at all shows the first-link form (the way to make the first one)', async () => {
+    const w = await mini();
+    jar.store = w.B;
+    const html = await render(catalogue, w.admin);
+    expect(plain(html)).toContain('No store is set up as a commissary yet');
+    expect(plain(html)).toContain('Link store');
+    expect(html).toContain('name="commissaryStoreId"');
+    expect(html).toContain('name="branchStoreId"');
+  });
+
+  const userPage = () => import('../../src/app/admin/users/[personId]/page');
+  const hereSwitches = (html: string) => [...html.matchAll(/<button[^>]*aria-label="[^"]* at this store"[^>]*>/g)].map((m) => m[0]);
+  const allSwitches = (html: string) => [...html.matchAll(/<button[^>]*aria-label="[^"]* at all stores"[^>]*>/g)].map((m) => m[0]);
+
+  it('admin/users: person scoped to A only, cookie B - the sentence, and the per-store switches are read-only', async () => {
+    const w = await mini();
+    jar.store = w.B;
+    const html = await render(userPage, w.admin, {}, { personId: w.scoped.personId });
+    expect(plain(html)).toContain(`does not work at ${w.names[1]}.`);
+    const here = hereSwitches(html);
+    expect(here.length, 'per-store switches are drawn').toBeGreaterThan(0);
+    for (const b of here) expect(b, 'a per-store switch off-scope').toContain(' disabled=""');
+    expect(allSwitches(html).some((b) => !b.includes(' disabled=""')), 'org-wide rows stay editable').toBe(true);
+  });
+  it('admin/users: cookie A (the person works there) - no sentence, the switches are editable', async () => {
+    const w = await mini();
+    jar.store = w.A;
+    const html = await render(userPage, w.admin, {}, { personId: w.scoped.personId });
+    expect(plain(html)).not.toContain('does not work at');
+    const here = hereSwitches(html);
+    expect(here.some((b) => !b.includes(' disabled=""'))).toBe(true);
+  });
+
+  it('ap/suppliers/[id]: a ?store= the viewer cannot open is the explicit refusal, not a quiet fallback to the top-bar store', async () => {
+    const w = await mini();
+    const [sup] = await sql<{ id: string }[]>`insert into suppliers (org_id, name, created_by) values (${w.orgId}, ${`Sup ${uid('s')}`}, ${w.adminId}) returning id`;
+    jar.store = w.A;
+    const supplier = () => import('../../src/app/ap/suppliers/[id]/page');
+    const ok = await render(supplier, w.admin, {}, { id: sup!.id });
+    expect(plain(ok)).not.toContain('This store is not available to you');
+    const forged = await render(supplier, w.admin, { store: '00000000-0000-4000-8000-000000000001' }, { id: sup!.id });
+    expect(plain(forged)).toContain('This store is not available to you');
+  });
+});

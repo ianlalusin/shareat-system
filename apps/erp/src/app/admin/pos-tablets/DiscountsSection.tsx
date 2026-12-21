@@ -70,7 +70,7 @@ export function DiscountsSection({
         <h2 className="font-medium">Discounts</h2>
         {canManage && (
           <div className="flex flex-wrap items-center gap-2">
-            {copyStores && <CopyFromStoreDialog kind="presets" currentStoreId={store.id} stores={copyStores} />}
+            {copyStores && <CopyFromStoreDialog key={store.id} kind="presets" currentStoreId={store.id} stores={copyStores} />}
             <FormModal trigger="+ Add discount" title="Add a discount" size="md">
               <PresetForm storeId={store.id} />
             </FormModal>

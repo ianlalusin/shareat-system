@@ -189,7 +189,7 @@ export function KitchenTab({
       <div className="space-y-1">
         {data.canKitchen && copyStores && (
           <div className="flex justify-end pb-1">
-            <CopyFromStoreDialog kind="kitchen" currentStoreId={data.storeId} stores={copyStores} />
+            <CopyFromStoreDialog key={data.storeId} kind="kitchen" currentStoreId={data.storeId} stores={copyStores} />
           </div>
         )}
         <Stations data={data} typedStations={typedStations} />

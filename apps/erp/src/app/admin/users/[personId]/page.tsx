@@ -343,7 +343,7 @@ export default async function UserAccessPage({
       </div>
 
       {/* T-695: ONE Permissions table (the T-688 list and the old "Capability grants" card, merged). */}
-      <PermissionsSection actor={actor} personId={personId} role={person.role} stores={stores} storeId={permissionStoreId} isSelf={isSelf} />
+      <PermissionsSection actor={actor} personId={personId} personName={person.displayName} role={person.role} stores={stores} storeId={permissionStoreId} isSelf={isSelf} />
     </Page>
   );
 }

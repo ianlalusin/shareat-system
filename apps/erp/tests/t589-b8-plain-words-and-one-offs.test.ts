@@ -54,6 +54,15 @@ describe('G3 - the commissary catalogue carries the Link store button', () => {
     expect(page).toContain('COMMISSARY_LINK_RULES');
     expect(page).not.toContain('if (!commissaryStoreId)');
   });
+  // T-771 S5 / DEF-220: with NO commissary anywhere the page is the first-link empty state (the way to make the first one); with one, a non-commissary store is refused.
+  it('the no-commissary-at-all branch renders the first-link Link store modal', () => {
+    const page = src('app/commissary/catalogue/page.tsx');
+    const empty = page.slice(page.indexOf('if (!isCommissary) {'), page.indexOf('const storeName = new Map'));
+    expect(empty).toContain('<FormModal trigger="+ Link store"');
+    expect(empty).toContain('action={upsertLinkAction}');
+    expect(empty).toContain('COMMISSARY_FIRST_LINK_RULES.commissaryStoreId');
+    expect(empty).toContain('<div className="mt-4">'); // MUTANT: drop the wrapper margin -> the button touches the sentence above
+  });
 });
 
 describe('G4 - the count sheet Cancel count button shows its words', () => {

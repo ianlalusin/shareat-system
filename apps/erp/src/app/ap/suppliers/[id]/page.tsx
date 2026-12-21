@@ -6,7 +6,7 @@ import { ListPager } from '@/components/ListPager';
 import { ListRangeFields } from '@/components/ListRangeFields';
 import { listHref, lookupRange, monthRange, readListParams } from '@/lib/list-params';
 import { peso } from '../../../../lib/format';
-import { requirePageAccess } from '@/lib/page-access';
+import { requirePageAccess, StoreNotAvailable } from '@/lib/page-access';
 import { viewingStoreFor } from '../../../../lib/viewing-store-page';
 import { editSupplierAction, recordPaymentAction, autoAllocatePaymentAction } from '../../actions';
 import { apHeldStores, apStoreIds, getSupplier, getPosition, getPositionInScope, listOpenItems, supplierInvoicesPage, moneyAccountsFor, today } from '../../lib';
@@ -77,6 +77,8 @@ export default async function SupplierDetailPage({
   // never cleared.
   // T-771 S5: the store is the TOP BAR's (`?store=` stays a one-load override, through the helper), never whichever store sorted first.
   const heldStores = await apHeldStores(actor);
+  // A requested store the viewer cannot open is one sentence, never a quiet fallback to the top-bar store.
+  if (sp.store && !heldStores.some((x) => x.id === sp.store)) return <StoreNotAvailable />;
   const viewing = await viewingStoreFor(actor, sp.store, heldStores);
   if ('refusal' in viewing) return viewing.refusal;
   const storeId = viewing.storeId;

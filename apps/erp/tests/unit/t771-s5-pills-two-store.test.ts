@@ -76,28 +76,31 @@ describe('T-771 S5: two-store forms keep only the other-store field', () => {
     expect(t).toMatch(/name="storeId" value=\{storeId\}/);
     expect(TOP_BAR.test(t)).toBe(true);
   });
-  it('commissary/catalogue: no `commissary` select over every store; the working store is the top-bar store; the branch chooser lists the others', () => {
+  it('commissary/catalogue: no `commissary` select; the working store is the top-bar store; the link branch chooser lists the others; the first-link form is the no-commissary-at-all case only', () => {
     const t = code('app/commissary/catalogue/page.tsx');
-    expect(t).not.toMatch(/<Select\b[^>]*name="commissary"/);
-    expect(t).not.toMatch(/<Select\b[^>]*COMMISSARY_FIRST_LINK_RULES\.commissaryStoreId/);
-    // the remaining store selects (first-link branch, link branch) draw from otherStores, not stores
-    for (const m of t.matchAll(/<Select\b[^>]*(?:COMMISSARY_FIRST_LINK_RULES\.branchStoreId|COMMISSARY_LINK_RULES\.branchStoreId)[\s\S]*?<\/Select>/g)) {
+    expect(t).not.toMatch(/<Select[^>]*name="commissary"/);
+    for (const m of t.matchAll(/<Select[^>]*COMMISSARY_LINK_RULES\.branchStoreId[\s\S]*?<\/Select>/g)) {
       expect(m[0]).toMatch(/otherStores\.map\(/);
-      expect(m[0]).not.toMatch(/\bstores\.map\(/);
+      expect(m[0]).not.toMatch(/allStores\.map\(/);
     }
+    // DEF-220: a non-commissary store is refused while the org has a commissary; the first-link form (every store) sits behind that refusal only.
+    expect(t).toMatch(/!isCommissary && orgHasCommissary/);
+    expect(t.indexOf('!isCommissary && orgHasCommissary')).toBeLessThan(t.indexOf('COMMISSARY_FIRST_LINK_RULES.commissaryStoreId'));
     expect(TOP_BAR.test(t), 'storePageScope / viewingStoreFor ...').toBe(true);
-    expect(t).not.toMatch(/\bstores\[0\]/);
+    expect(t).not.toMatch(/stores\[0\]/);
+  });
+  it('CopyFromStoreDialog call sites key the dialog by the working store, so its state resets when the top bar changes', () => {
+    const sites = ['app/prices/page.tsx', 'app/menu/HoursTab.tsx', 'app/menu/KitchenTab.tsx', 'app/admin/pos-tablets/DiscountsSection.tsx'];
+    for (const rel of sites) expect(code(rel), rel).toMatch(/<CopyFromStoreDialog\s+key=\{(?:store\.id|data\.storeId)\}/);
   });
   it('recipe-form: exactly one store chooser (the "Made at" set)', () => {
     const t = code('app/inventory/production/recipes/recipe-form.tsx');
     expect([...t.matchAll(/name="storeId"/g)].length).toBe(1);
-    expect(t).not.toMatch(/<\s*StorePicker\b/);
-    expect(t).not.toMatch(/<Select\b[^>]*name="store/);
+    expect(t).not.toMatch(/<\s*StorePicker/);
+    expect(t).not.toMatch(/<Select[^>]*name="store/);
   });
-  it('channel-settlements DayDetail: one chooser (payingStoreId) that does not offer the working store', () => {
+  it('channel-settlements DayDetail: one chooser (payingStoreId); the domain already excludes the day’s own store, so there is no page filter', () => {
     const t = code('app/channel-settlements/review/DayDetail.tsx');
-    expect([...t.matchAll(/<Select\b[^>]*name="(?:payingStoreId|store\w*)"/g)].length).toBe(1);
-    const both = t + '\n' + code('app/channel-settlements/review/lib.ts');
-    expect(both, 'the paying-store list drops the top-bar store').toMatch(/stores\s*\.filter\([^)]*(?:store|working|viewing)\w*/i);
+    expect([...t.matchAll(/<Select[^>]*name="(?:payingStoreId|store\w*)"/g)].length).toBe(1);
   });
 });
