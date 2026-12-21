@@ -36,6 +36,7 @@
  "sales-days/[id]/page.tsx": 1,
  "sales-days/new/page.tsx": 2,
  "service-charge/page.tsx": 1,
+ "settings/attendance/page.tsx": 1,
  "settings/sales-channels/page.tsx": 1,
  "staff/[employmentId]/page.tsx": 3,
  "staff/hire/page.tsx": 1,

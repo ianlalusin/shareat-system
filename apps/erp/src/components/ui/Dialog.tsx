@@ -71,7 +71,7 @@ export function Dialog({ open, onClose, title, description, size = 'md', childre
     >
       <div className="flex h-full max-h-[inherit] flex-col">
         {size === 'sheet' ? <div data-sheet-handle aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-surface-border" /> : null}
-        <div className={`erp-dialog-head flex shrink-0 items-start justify-between gap-4 border-b border-surface-border ${HEADER_PAD}`}>
+        <div className={`erp-dialog-head erp-keep-border flex shrink-0 items-start justify-between gap-4 border-b border-surface-border ${HEADER_PAD}`}>
           <div className="min-w-0">
             <h2 id={titleId} className="text-base font-semibold text-ink">{title}</h2>
             {description ? <p className="mt-0.5 text-xs text-muted">{description}</p> : null}

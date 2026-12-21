@@ -14,7 +14,7 @@
  * `authorize()` call, not here. Parsing before the gate let a non-holder's malformed field draw a
  * field sentence instead of the authorization refusal.
  */
-import { addLeaveType, setLeaveCap, setLeaveTypeActive, supersedeConfig, type ConfigChangesInput } from '@shareat/domain';
+import { addLeaveType, createFirstConfig, setLeaveCap, setLeaveTypeActive, supersedeConfig, type ConfigChangesInput } from '@shareat/domain';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { requireActor } from '../../../lib/session';
 import { errorMessage } from '../../../lib/constraint-messages';
@@ -32,11 +32,8 @@ function bool(fd: FormData, key: string): boolean {
   return fd.get(key) === 'on';
 }
 
-export async function updateAttendanceConfigAction(formData: FormData): Promise<void> {
-  const actor = await requireActor();
-  const store = str(formData, 'storeId');
-  const effectiveFrom = str(formData, 'effectiveFrom');
-
+/** The policy form's fields, RAW, as `supersedeConfig` and `createFirstConfig` both take them (they parse after their own `authorize`). One copy for the edit and the set-up form. */
+function policyChanges(formData: FormData): ConfigChangesInput {
   const overtimeMode = (str(formData, 'overtimeMode') || 'multiplier') as 'multiplier' | 'fixed';
   const latePolicy = (str(formData, 'latePolicy') || 'record_only') as
     | 'record_only'
@@ -49,54 +46,62 @@ export async function updateAttendanceConfigAction(formData: FormData): Promise<
   const payoutMode = (str(formData, 'payoutMode') || 'lag') as 'lag' | 'fixed_days';
   const timeMode = (str(formData, 'timeMode') || 'open') as 'open' | 'fixed' | 'hours_first';
 
+  return {
+    requiredHoursPerShift: str(formData, 'requiredHoursPerShift'),
+    halfDayHours: str(formData, 'halfDayHours'),
+    allowedShiftStartHours: str(formData, 'allowedShiftStartHours'),
+    anchorWindowMinutes: str(formData, 'anchorWindowMinutes'),
+    timeMode,
+    defaultWorkHours: str(formData, 'defaultWorkHours'),
+    defaultBreakHours: str(formData, 'defaultBreakHours'),
+    breakEnabled: bool(formData, 'breakEnabled'),
+    halfDayOnMissingTap: bool(formData, 'halfDayOnMissingTap'),
+
+    credentialNfc: bool(formData, 'credentialNfc'),
+    credentialFingerprint: bool(formData, 'credentialFingerprint'),
+    credentialFace: bool(formData, 'credentialFace'),
+
+    shortShiftHalfDayOt: bool(formData, 'shortShiftHalfDayOt'),
+    nightDiffEnabled: bool(formData, 'nightDiffEnabled'),
+    nightDiffStartHour: str(formData, 'nightDiffStartHour'),
+    nightDiffEndHour: str(formData, 'nightDiffEndHour'),
+    nightDiffMultiplier: str(formData, 'nightDiffMultiplier'),
+    overtimeMode,
+    overtimeMultiplier: str(formData, 'overtimeMultiplier'),
+    // R6 — the mode choice stays here: it never throws, and a malformed rate in multiplier
+    // mode is silently discarded today, unchanged by T-352.
+    overtimeFixedHourly: overtimeMode === 'fixed' ? str(formData, 'overtimeFixedHourly') : null,
+
+    holidayRegularMultiplier: str(formData, 'holidayRegularMultiplier'),
+    holidaySpecialNonWorkingMultiplier: str(formData, 'holidaySpecialNonWorkingMultiplier'),
+    holidaySpecialWorkingMultiplier: str(formData, 'holidaySpecialWorkingMultiplier'),
+
+    latePolicy,
+    lateChargePerMinute: str(formData, 'lateChargePerMinute'),
+    lateInfractionPoints: str(formData, 'lateInfractionPoints'),
+    lateGraceMinutes: str(formData, 'lateGraceMinutes'),
+    earlyOutGraceMinutes: str(formData, 'earlyOutGraceMinutes'),
+    undertimeGraceMinutes: str(formData, 'undertimeGraceMinutes'),
+    shortConfirmThresholdMinutes: str(formData, 'shortConfirmThresholdMinutes'),
+
+    payrollPeriodType,
+    semiMonthlyCutoffDay: str(formData, 'semiMonthlyCutoffDay'),
+    payoutMode,
+    payoutLagDays: str(formData, 'payoutLagDays'),
+    payoutDays: str(formData, 'payoutDays'),
+
+    autoClockOutHour: str(formData, 'autoClockOutHour'),
+    maxShiftHours: str(formData, 'maxShiftHours'),
+  };
+}
+
+export async function updateAttendanceConfigAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  const store = str(formData, 'storeId');
+  const effectiveFrom = str(formData, 'effectiveFrom');
+
   try {
-    const changes: ConfigChangesInput = {
-      requiredHoursPerShift: str(formData, 'requiredHoursPerShift'),
-      halfDayHours: str(formData, 'halfDayHours'),
-      allowedShiftStartHours: str(formData, 'allowedShiftStartHours'),
-      anchorWindowMinutes: str(formData, 'anchorWindowMinutes'),
-      timeMode,
-      defaultWorkHours: str(formData, 'defaultWorkHours'),
-      defaultBreakHours: str(formData, 'defaultBreakHours'),
-      breakEnabled: bool(formData, 'breakEnabled'),
-      halfDayOnMissingTap: bool(formData, 'halfDayOnMissingTap'),
-
-      credentialNfc: bool(formData, 'credentialNfc'),
-      credentialFingerprint: bool(formData, 'credentialFingerprint'),
-      credentialFace: bool(formData, 'credentialFace'),
-
-      shortShiftHalfDayOt: bool(formData, 'shortShiftHalfDayOt'),
-      nightDiffEnabled: bool(formData, 'nightDiffEnabled'),
-      nightDiffStartHour: str(formData, 'nightDiffStartHour'),
-      nightDiffEndHour: str(formData, 'nightDiffEndHour'),
-      nightDiffMultiplier: str(formData, 'nightDiffMultiplier'),
-      overtimeMode,
-      overtimeMultiplier: str(formData, 'overtimeMultiplier'),
-      // R6 — the mode choice stays here: it never throws, and a malformed rate in multiplier
-      // mode is silently discarded today, unchanged by T-352.
-      overtimeFixedHourly: overtimeMode === 'fixed' ? str(formData, 'overtimeFixedHourly') : null,
-
-      holidayRegularMultiplier: str(formData, 'holidayRegularMultiplier'),
-      holidaySpecialNonWorkingMultiplier: str(formData, 'holidaySpecialNonWorkingMultiplier'),
-      holidaySpecialWorkingMultiplier: str(formData, 'holidaySpecialWorkingMultiplier'),
-
-      latePolicy,
-      lateChargePerMinute: str(formData, 'lateChargePerMinute'),
-      lateInfractionPoints: str(formData, 'lateInfractionPoints'),
-      lateGraceMinutes: str(formData, 'lateGraceMinutes'),
-      earlyOutGraceMinutes: str(formData, 'earlyOutGraceMinutes'),
-      undertimeGraceMinutes: str(formData, 'undertimeGraceMinutes'),
-      shortConfirmThresholdMinutes: str(formData, 'shortConfirmThresholdMinutes'),
-
-      payrollPeriodType,
-      semiMonthlyCutoffDay: str(formData, 'semiMonthlyCutoffDay'),
-      payoutMode,
-      payoutLagDays: str(formData, 'payoutLagDays'),
-      payoutDays: str(formData, 'payoutDays'),
-
-      autoClockOutHour: str(formData, 'autoClockOutHour'),
-      maxShiftHours: str(formData, 'maxShiftHours'),
-    };
+    const changes = policyChanges(formData);
 
     await withOrgPrincipal(actor.orgId, (tx) =>
       supersedeConfig(tx, actor, {
@@ -109,6 +114,20 @@ export async function updateAttendanceConfigAction(formData: FormData): Promise<
     return await redirectWithFlash('/settings/attendance', { store: store }, { error: errorMessage(err), typed: keepTyping(formData, ATTENDANCE_POLICY, store, { actorId: actor.personId }) });
   }
   return await redirectWithFlash('/settings/attendance', { store: store }, { ok: `Saved. The new policy takes effect from ${formatBusinessDayLong(effectiveFrom)}.` });
+}
+
+/** T-771 A: the first policy of a store that has none, typed by hand. Same fields, same flash as the edit; `createFirstConfig` holds the gate and the refusals. */
+export async function createAttendanceConfigAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  const store = str(formData, 'storeId');
+  const effectiveFrom = str(formData, 'effectiveFrom');
+  try {
+    const changes = policyChanges(formData);
+    await withOrgPrincipal(actor.orgId, (tx) => createFirstConfig(tx, actor, { storeId: store, effectiveFrom, changes }));
+  } catch (err) {
+    return await redirectWithFlash('/settings/attendance', { store }, { error: errorMessage(err), typed: keepTyping(formData, ATTENDANCE_POLICY, store, { actorId: actor.personId }) });
+  }
+  return await redirectWithFlash('/settings/attendance', { store }, { ok: `Saved. The policy takes effect from ${formatBusinessDayLong(effectiveFrom)}.` });
 }
 
 // ---------------------------------------------------------------------------------------------

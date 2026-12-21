@@ -28,7 +28,7 @@ describe('T-660 settings: the start-hour grid hides in hours_first only', () => 
   });
 
   it('the page asks showStartGrid, keeps the two grid values in hidden inputs, and says why with one line', () => {
-    const page = readFileSync(new URL('../src/app/settings/attendance/page.tsx', import.meta.url), 'utf8');
+    const page = readFileSync(new URL('../src/app/settings/attendance/PolicyFields.tsx', import.meta.url), 'utf8');
     expect(page).toContain('showStartGrid(cfg.timeMode)');
     expect(page).toContain('type="hidden" name="allowedShiftStartHours"');
     expect(page).toContain('type="hidden" name="anchorWindowMinutes"');
@@ -40,7 +40,7 @@ describe('T-660 settings: the start-hour grid hides in hours_first only', () => 
 
 describe('T-660 amendment: the short-day threshold field and the two review actions (Ian, 30 Nov)', () => {
   it('the settings screen has the threshold field, kept when a refused save is retyped, and it is sent by the action', () => {
-    const page = readFileSync(new URL('../src/app/settings/attendance/page.tsx', import.meta.url), 'utf8');
+    const page = readFileSync(new URL('../src/app/settings/attendance/PolicyFields.tsx', import.meta.url), 'utf8');
     expect(page).toContain('label="Short time a manager must confirm (minutes)"');
     expect(page).toContain('name="shortConfirmThresholdMinutes"');
     const actions = readFileSync(new URL('../src/app/settings/attendance/actions.ts', import.meta.url), 'utf8');

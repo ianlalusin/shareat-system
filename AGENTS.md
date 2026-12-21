@@ -197,6 +197,26 @@ Stuck? Write the step, the exact error and what you tried under **Builder notes*
 with "BLOCKED" at its top, and go on to the next one. A blocked report beats a silent workaround.
 
 
+## ⭐ After EVERY merge: clean up, on the laptop AND on GitHub — Ian, 11 Nov, re-stated 21 Dec 2026
+
+Ian, 11 Nov 2026: after a merge, delete the branch locally AND on GitHub, and remove its worktree.
+Ian, 21 Dec 2026: "put to agent file to always cleanup after merge on local and remote".
+Applies to every agent and every machine (laptop, BIBO, DELL), straight after the merge, not at wrap-up:
+
+1. Delete the GitHub branch: `gh pr merge --delete-branch`, or `git push origin --delete <branch>`.
+2. Remove the branch's worktree folder ONLY with the junction-safe script
+   `C:\Users\ianla\webapps\shareat-coord\tools\remove-merged-worktrees.ps1 -Names <folder>`.
+   It unlinks every junction/symlink first, verifies none remain, deletes the folder, runs
+   `git worktree prune`, and prints the main checkout's deleted-file count (must be 0).
+   ⛔ Never `git worktree remove --force` or `rm -rf` a worktree: links into main have deleted main's
+   source three times (memory "worktree node_modules junction").
+3. Delete the local branch: `git branch -D <branch>` (a squash merge leaves it "unmerged" to git; the
+   merged PR is the proof).
+4. Drop the lane's scratch database (`shareat_<lane>_test`) once nothing uses it.
+
+Skip a worktree that has uncommitted or unpushed work, or that another live session still owns, and say so.
+A worktree that belongs to a scheduled job (e.g. `wt-askerp`) is not a merge leftover.
+
 ## ⭐ Ian's closing line — "wrap up today's work"
 
 **When Ian says *"wrap up today's work"*, run the `wrap-up` skill** (`.claude/skills/wrap-up/`).
@@ -216,3 +236,9 @@ from.
 
 **Not to be confused with `/daily-review`**, which is a critic: it reviews a diff for defects, works
 on a branch, and never touches `main`. This one is a closer.
+
+## Communication rules (Ian)
+
+- **Be concise.** Lead with the point, the problem, or the decision. No fluff, no recaps, no over-explaining.
+- **Flag token-heavy approaches first.** If a request will burn more tokens than a cheaper alternative, stop and give the cheaper option with a 1-line trade-off so Ian can pick.
+- **Teach non-negotiable standards.** Ian is self-taught (vibe coding). Whenever a request touches a non-negotiable practice or risks data, money, security, or integrity, call it out briefly: what the standard is, why it matters, and the safe way.
