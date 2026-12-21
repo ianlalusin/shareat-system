@@ -50,7 +50,7 @@ export function EditDialog({ open, onClose, title, description, attention = [], 
       description={description}
       size={size}
       footer={
-        <div data-edit-footer className="sticky bottom-0 flex w-full flex-wrap items-center justify-end gap-2 border-t border-surface-border bg-surface px-4 py-2">
+        <div data-edit-footer className="erp-keep-border sticky bottom-0 flex w-full flex-wrap items-center justify-end gap-2 border-t border-surface-border bg-surface px-4 py-2">
           {shownError && (
             <p role="alert" className="mr-auto text-sm text-danger">
               {shownError}
