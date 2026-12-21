@@ -125,7 +125,7 @@ export async function createAttendanceConfigAction(formData: FormData): Promise<
     const changes = policyChanges(formData);
     await withOrgPrincipal(actor.orgId, (tx) => createFirstConfig(tx, actor, { storeId: store, effectiveFrom, changes }));
   } catch (err) {
-    return await redirectWithFlash('/settings/attendance', { store }, { error: errorMessage(err) });
+    return await redirectWithFlash('/settings/attendance', { store }, { error: errorMessage(err), typed: keepTyping(formData, ATTENDANCE_POLICY, store, { actorId: actor.personId }) });
   }
   return await redirectWithFlash('/settings/attendance', { store }, { ok: `Saved. The policy takes effect from ${formatBusinessDayLong(effectiveFrom)}.` });
 }

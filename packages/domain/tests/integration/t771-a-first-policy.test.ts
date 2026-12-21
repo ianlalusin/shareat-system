@@ -205,4 +205,35 @@ describe('T-771 A - createFirstConfig and previewDefaultConfig', () => {
     expect(again).toBeNull();
     expect(await rowsOf(fx.storeId)).toHaveLength(1);
   });
+
+  it('10. authorization comes first: a cashier gets AuthorizationError, not "already has a policy" and not a field sentence', async () => {
+    const fx = await fixture('c10');
+    const { today } = await manilaDays();
+    // (a) the store already HAS a live policy
+    await asOrg(fx.orgId, (tx) => seedAttendanceConfig(tx, { orgId: fx.orgId, storeId: fx.storeId, effectiveFrom: '2026-01-01' }));
+    const a = await err(asOrg(fx.orgId, (tx) => createFirstConfig(tx, fx.cashier, { storeId: fx.storeId, effectiveFrom: today, changes: {} })));
+    expect(a).toBeInstanceOf(AuthorizationError);
+    // (b) a malformed field, on a store with no policy
+    const fx2 = await fixture('c10b');
+    const b = await err(asOrg(fx2.orgId, (tx) => createFirstConfig(tx, fx2.cashier, { storeId: fx2.storeId, effectiveFrom: today, changes: { halfDayHours: 'x' } })));
+    expect(b).toBeInstanceOf(AuthorizationError);
+    expect(await rowsOf(fx2.storeId)).toHaveLength(0);
+  });
+
+  it('11. a semi-monthly fixed_days policy with two days that leave a gap over 16 days is refused with the Art. 103 sentence, and no row remains', async () => {
+    const fx = await fixture('c11');
+    const { today } = await manilaDays();
+    const e = await err(
+      asOrg(fx.orgId, (tx) =>
+        createFirstConfig(tx, fx.admin, {
+          storeId: fx.storeId,
+          effectiveFrom: today,
+          changes: { payrollPeriodType: 'semi_monthly', payoutMode: 'fixed_days', payoutDays: '1,2', semiMonthlyCutoffDay: 15 },
+        }),
+      ),
+    );
+    expect(e).toMatchObject({ userMessage: expect.stringMatching(/Art. 103/) });
+    expect(await rowsOf(fx.storeId)).toHaveLength(0);
+    expect(await auditOf(fx.orgId, 'attendance.config_created')).toHaveLength(0);
+  });
 });

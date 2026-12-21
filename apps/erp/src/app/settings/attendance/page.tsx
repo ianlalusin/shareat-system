@@ -1,7 +1,8 @@
 import { requirePageAccess } from '../../../lib/page-access';
 import { viewingStoreId } from '@/lib/viewing-store';
 import { addShiftDays, previewDefaultConfig, toShiftDay } from '@shareat/domain';
-import { AuthorizationError } from '@shareat/auth';
+import { AuthorizationError, can } from '@shareat/auth';
+import type { AttendanceConfigRow } from '@shareat/db';
 import { serverFailureSentence } from '@/lib/server-failure';
 import { addLeaveTypeAction, createAttendanceConfigAction, saveLeaveCapAction, setLeaveTypeActiveAction, updateAttendanceConfigAction } from './actions';
 import { leaveSettingsFor, liveConfigFor, listStores, withOrgPrincipal } from './lib';
@@ -13,7 +14,7 @@ import { SETTINGS_ATTENDANCE_POLICY_RULES, SETTINGS_LEAVE_CAP_RULES, SETTINGS_LE
 import { DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Th } from '@/components/ui';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { withFlash } from '@/lib/flash';
-import { typedFor } from '@/lib/keep-typing';
+import { typedFor, type TypedView } from '@/lib/keep-typing';
 import { ATTENDANCE_POLICY } from './typed-forms';
 import { decisionPointMinutes, formatDecisionPoint } from './hours-first';
 
@@ -42,6 +43,29 @@ function policySummary(cfg: NonNullable<Awaited<ReturnType<typeof liveConfigFor>
     { label: 'Payout', value: fixedPay ? `On day ${cfg.payoutDays.join(' and ')} of the month` : `${cfg.payoutLagDays} days after the period ends` },
     { label: 'Auto clock-out', value: cfg.autoClockOutHour === null ? 'Never' : `${cfg.autoClockOutHour}:00` },
   ];
+}
+
+/**
+ * The Set up form re-fills from what was typed before a refused save. The edit form does that in the browser (EditableRecord); a plain CheckedForm has no such consumer,
+ * so the typed text is laid over the defaults here, on the server. Text stays text (the boxes take strings); an unticked box is simply absent from the typing.
+ */
+function withTyped(defaults: AttendanceConfigRow, typed: TypedView | null): AttendanceConfigRow {
+  if (!typed || typed.kind !== 'typed') return defaults;
+  const out: Record<string, unknown> = { ...defaults };
+  for (const [name, base] of Object.entries(defaults as unknown as Record<string, unknown>)) {
+    if (name === 'effectiveFrom') continue;
+    const raw = typed.fields[name];
+    if (raw === undefined) {
+      if (typeof base === 'boolean') out[name] = false;
+      continue;
+    }
+    const list = Array.isArray(raw) ? raw : [raw];
+    const first = list[0] ?? '';
+    out[name] = typeof base === 'boolean' ? list.includes('on') : Array.isArray(base) ? first.split(',').map((x) => x.trim()) : first;
+  }
+  const from = typed.fields.effectiveFrom;
+  if (from !== undefined) out.effectiveFrom = Array.isArray(from) ? (from[0] ?? '') : from;
+  return out as unknown as AttendanceConfigRow;
 }
 
 interface SearchParams {
@@ -93,7 +117,10 @@ export default async function AttendanceSettingsPage({
   const cfg = await liveConfigFor(actor.orgId, storeId);
   const defaultEffectiveFrom = addShiftDays(toShiftDay(), 1);
   // T-771 A: a store with no policy gets the defaults the seed WOULD insert (one place for them), starting today (Manila).
-  const defaults = cfg ? null : await withOrgPrincipal(actor.orgId, (tx) => previewDefaultConfig(tx, { orgId: actor.orgId, storeId }));
+  // Only a manager who runs this store's settings sees the form (and the defaults are read only for them); `createFirstConfig` holds the gate either way.
+  const canSetUp = cfg ? false : await withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'manage_store_settings', { storeId }));
+  const defaults = cfg || !canSetUp ? null : await withOrgPrincipal(actor.orgId, (tx) => previewDefaultConfig(tx, { orgId: actor.orgId, storeId }));
+  const setUpValues = defaults ? withTyped(defaults, typedFor(sp, ATTENDANCE_POLICY, storeId, actor.personId)) : null;
   // T-663 S-15: no manage_attendance here = no leave panel (normal). Any other failure is logged once and SAID on the page, not shown as an empty panel.
   let leaveFailure: string | null = null;
   const leave = await leaveSettingsFor(actor, storeId).catch((err: unknown) => {
@@ -108,15 +135,17 @@ export default async function AttendanceSettingsPage({
       <FlashBanner flash={sp} />
 
       {!cfg ? (
-        defaults ? (
+        !canSetUp ? (
+          <p className="text-sm">This store has no attendance policy yet. A manager who runs store settings can set it up.</p>
+        ) : defaults && setUpValues ? (
           <section className="space-y-4">
             <p className="text-sm">This store has no attendance policy yet. Set it up below.</p>
             <CheckedForm rules={SETTINGS_ATTENDANCE_POLICY_RULES} action={createAttendanceConfigAction} className="space-y-4">
               <input type="hidden" name="storeId" value={storeId} />
-              <PolicyFields values={defaults} effectiveFrom={
+              <PolicyFields values={setUpValues} effectiveFrom={
                   <FormGrid>
                     <Field label="Effective from" rule={SETTINGS_ATTENDANCE_POLICY_RULES.effectiveFrom} hint={'Today or later.'}>
-                    <Input {...nativeAttrs(SETTINGS_ATTENDANCE_POLICY_RULES.effectiveFrom)} type="date" defaultValue={defaults.effectiveFrom} className="w-full" />
+                    <Input {...nativeAttrs(SETTINGS_ATTENDANCE_POLICY_RULES.effectiveFrom)} type="date" defaultValue={setUpValues.effectiveFrom} className="w-full" />
                   </Field>
                   </FormGrid>
                 } />
