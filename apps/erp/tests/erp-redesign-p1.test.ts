@@ -29,12 +29,16 @@ const ALL_ICONS: ShareatIconName[] = [
 ];
 
 describe('Phase 1 ERP redesign — ShareatIcon', () => {
-  it('ShareatIconDefs defines explicit hex gradients for both themes', () => {
+  it('ShareatIconDefs is one gradient whose stops read the --se-grad-* tokens, light and dark values live in globals.css', () => {
     const html = renderToStaticMarkup(h(ShareatIconDefs));
-    expect(html).toContain('id="se-grad-light"');
-    expect(html).toContain('id="se-grad-dark"');
-    expect(html).not.toContain('var(--');
+    expect(html).toContain('id="se-grad"');
+    for (const i of [0, 1, 2, 3]) expect(html).toContain(`stop-color:var(--se-grad-${i})`);
+    expect(html).not.toMatch(/#[0-9a-f]{3,6}/i);
     expect(html).not.toContain('<use');
+    const css = readFileSync(join(import.meta.dirname, '..', 'src', 'app', 'globals.css'), 'utf8');
+    expect(css).toMatch(/\nhtml \{[^}]*--se-grad-0: #14110f;/);
+    expect(css).toMatch(/\nhtml\[data-theme='dark'\] \{[^}]*--se-grad-0: #faf6ee;/);
+    expect(css).toContain('stroke: url(#se-grad);');
   });
 
   it('every ShareatIcon renders inline outline geometry with no <use> or enclosing fill', () => {

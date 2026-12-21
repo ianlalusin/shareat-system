@@ -97,7 +97,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       {/* T-537: first in DOM = first Tab stop, so keyboard users skip the sidebar (WCAG 2.4.1). Hidden until focused; see `.erp-skip-link`. */}
       <a href="#erp-main" className="erp-skip-link">Skip to content</a>
       <div className="flex min-h-dvh">
-        <Sidebar allowedHrefs={allowedHrefs} signedInAs={signedInAs} scope={`${session.actor.orgId}:${session.actor.personId}`} />
+        <Sidebar allowedHrefs={allowedHrefs} signedInAs={signedInAs} scope={`${session.actor.orgId}:${session.actor.personId}`} theme={theme} />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar theme={theme} signedInAs={signedInAs} showAppSwitch={backToPos} freezeHeader={freezeHeader} stores={headerStores} storeId={headerStoreId} initialAll={remembered.all} chosen={remembered.all || remembered.storeId !== undefined} orgWide={orgWide} />
           <main id="erp-main" tabIndex={-1} className={`erp-workspace min-w-0 flex-1${askErp ? ` ${ASK_ERP_CLEARANCE}` : ""}`}><PhoneTableCards><Suspense fallback={null}><ScreenState scope={`${session.actor.orgId}:${session.actor.personId}`} /></Suspense><Breadcrumbs held={[...held]} />{children}</PhoneTableCards></main>

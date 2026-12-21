@@ -96,12 +96,12 @@ export function SignOutIcon(props: IconProps) {
 export type GroupIconKey = 'daily' | 'people' | 'inventory' | 'menu' | 'money' | 'trade' | 'reports' | 'setup';
 
 export const GROUP_ICONS: Record<GroupIconKey, (props: IconProps) => React.JSX.Element> = {
-  daily: (props) => <ShareatIcon name="today" {...props} />,
-  people: (props) => <ShareatIcon name="staff" {...props} />,
-  inventory: (props) => <ShareatIcon name="inventory" {...props} />,
-  menu: (props) => <ShareatIcon name="menu" {...props} />,
-  money: (props) => <ShareatIcon name="peso" {...props} />,
-  trade: (props) => <ShareatIcon name="trade" {...props} />,
-  reports: (props) => <ShareatIcon name="sales" {...props} />,
-  setup: (props) => <ShareatIcon name="setup" {...props} />,
+  daily: (props) => <ShareatIcon {...props} name="today" />,
+  people: (props) => <ShareatIcon {...props} name="staff" />,
+  inventory: (props) => <ShareatIcon {...props} name="inventory" />,
+  menu: (props) => <ShareatIcon {...props} name="menu" />,
+  money: (props) => <ShareatIcon {...props} name="peso" />,
+  trade: (props) => <ShareatIcon {...props} name="trade" />,
+  reports: (props) => <ShareatIcon {...props} name="sales" />,
+  setup: (props) => <ShareatIcon {...props} name="setup" />,
 };

@@ -23,7 +23,8 @@ export function ThemeToggle({ initial }: { initial: Theme }) {
   }
 
   function onClick(e: MouseEvent<HTMLButtonElement>) {
-    const next: Theme = theme === 'light' ? 'dark' : 'light';
+    // read the live attribute, not state: the phone drawer and the desktop bar each mount a toggle, so state can be stale after a resize
+    const next: Theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const doc = document as DocumentWithVT;
 
@@ -63,15 +64,15 @@ export function ThemeToggle({ initial }: { initial: Theme }) {
       aria-label={label}
       title={label}
       data-erp-size="free"
-      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-surface-border bg-surface text-ink hover:bg-canvas motion-safe:transition-transform motion-safe:active:scale-95 ${FOCUS_RING}`}
+      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-surface-border bg-surface text-ink hover:bg-canvas motion-safe:transition-transform motion-safe:active:scale-95 ${FOCUS_RING}`}
     >
       {theme === 'dark' ? (
-        <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="4" />
           <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l1.41-1.41M19.07 4.93l1.41 1.41" />
         </svg>
       ) : (
-        <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
         </svg>
       )}

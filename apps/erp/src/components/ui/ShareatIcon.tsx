@@ -1,9 +1,9 @@
 /**
  * Bespoke SharEat clean-outline SVG icon set (24×24 grid, 1.7px rounded strokes, zero boxes or fills).
  *
- * Uses explicit hex `<linearGradient>` paint servers (`se-grad-light` / `se-grad-dark`) mounted once by
- * `<ShareatIconDefs />` inside `AppShell`, with direct inline `<path>`/`<circle>` elements (no `<use>`
- * shadow DOM, which drops CSS-variable gradient stops in Chromium/WebView).
+ * One `<linearGradient id="se-grad">` paint server mounted once by `<ShareatIconDefs />` inside `AppShell`; its stop
+ * colours are the `--se-grad-0..3` tokens in globals.css (black -> red in light, cream -> red in dark). Icons are direct
+ * inline `<path>`/`<circle>` elements (no `<use>` shadow DOM, which drops CSS-variable gradient stops in Chromium/WebView).
  */
 import type { SVGProps } from 'react';
 
@@ -37,16 +37,11 @@ export function ShareatIconDefs() {
       style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden', pointerEvents: 'none' }}
     >
       <defs>
-        <linearGradient id="se-grad-light" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#14110f" />
-          <stop offset="35%" stopColor="#2a0d0b" />
-          <stop offset="72%" stopColor="#c90808" />
-          <stop offset="100%" stopColor="#f01e1e" />
-        </linearGradient>
-        <linearGradient id="se-grad-dark" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#faf6ee" />
-          <stop offset="40%" stopColor="#ff998f" />
-          <stop offset="100%" stopColor="#ff2e24" />
+        <linearGradient id="se-grad" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" style={{ stopColor: 'var(--se-grad-0)' }} />
+          <stop offset="35%" style={{ stopColor: 'var(--se-grad-1)' }} />
+          <stop offset="72%" style={{ stopColor: 'var(--se-grad-2)' }} />
+          <stop offset="100%" style={{ stopColor: 'var(--se-grad-3)' }} />
         </linearGradient>
       </defs>
     </svg>

@@ -1100,40 +1100,25 @@ html { scrollbar-gutter: stable; }
   html:not([data-freeze-header='off']) :is([data-table-wrap], main .overflow-x-auto:has(> table > thead)) > table > thead > tr > th { position: sticky; top: 0; z-index: 10; }
 }
 
-/* Ian 15 Dec (borders pilot): inside the ERP workspace, boxes are drawn with space and one thin divider, not a frame. SCOPED to `.erp-workspace` (the <main> that only AppShell renders):
-   /pos, /clock and sign-in return bare children, so POS (copy v1 exactly) keeps every border. The shared Card and Table need no change: they are plain divs with the same border class.
-   A box is a plain block element carrying the neutral/surface border class; it loses its frame, fill and side padding and keeps one soft divider on top. NOT touched: dashed empty
-   states, coloured (amber/red) banners, dialogs, pills (rounded-full / inline-flex), form controls (not div/section). A page that needs its frame back adds `erp-keep-border`. */
-:root { --erp-divider: color-mix(in srgb, var(--surface-border) 60%, transparent); }
-.erp-workspace :is(div, section, details, aside, article):is(.border-surface-border, .border-neutral-200, .border-neutral-300):not(.border-dashed, .rounded-full, .inline-flex, .erp-keep-border, [role='dialog'], [role='alert'], [role='status']) {
-  border-width: 0;
-  border-top-width: 1px;
-  border-color: var(--erp-divider);
-  border-radius: 0 !important; /* beats the T-448 20px rule (higher specificity), which would round this 1px top divider into a curve */
-  background-color: transparent;
-  box-shadow: none;
-  padding-left: 0;
-  padding-right: 0;
-}
-.erp-workspace :is(div, section, details, aside, article):is(.border-surface-border, .border-neutral-200, .border-neutral-300):not(.border-dashed, .rounded-full, .inline-flex, .erp-keep-border, [role='dialog'], [role='alert'], [role='status']):first-child {
-  border-top-width: 0;
-}
-.erp-workspace [data-table-wrap] { border-bottom: 1px solid var(--erp-divider); }
-/* Ian 15 Dec: tables have square corners (sharp), whatever wrapper draws them. */
-.erp-workspace :is([data-table-wrap], div:has(> table), section:has(> table), table) { border-radius: 0; }
-.erp-workspace table :is(td, th) { border-color: var(--erp-divider); }
-
-/* Phase 1 redesign — Warm Ledger Precision foundation (strictly scoped outside /pos, /clock, sign-in). */
+/* Phase 1 redesign - Warm Ledger Precision foundation (strictly scoped outside /pos, /clock, sign-in). */
 html {
   --erp-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --erp-shadow-card: 0 1px 2px rgba(38, 33, 27, 0.05), 0 12px 32px -18px rgba(38, 33, 27, 0.16);
   --erp-shadow-dock: 0 18px 46px -10px rgba(38, 33, 27, 0.22), 0 2px 6px rgba(38, 33, 27, 0.08), 0 0 0 1px rgba(38, 33, 27, 0.06);
-  --erp-dot: rgba(43, 38, 32, 0.045);
+  /* Icon outline gradient stops (ShareatIconDefs): black -> red. */
+  --se-grad-0: #14110f;
+  --se-grad-1: #2a0d0b;
+  --se-grad-2: #c90808;
+  --se-grad-3: #f01e1e;
 }
 html[data-theme='dark'] {
   --erp-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 14px 34px -16px rgba(0, 0, 0, 0.8);
   --erp-shadow-dock: 0 1px 0 rgba(255, 255, 255, 0.07) inset, 0 24px 56px -10px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --erp-dot: rgba(245, 239, 228, 0.04);
+  /* cream -> red (offsets 0/35/72/100 sampled from the old 0/40/100 ramp) */
+  --se-grad-0: #faf6ee;
+  --se-grad-1: #fea59b;
+  --se-grad-2: #ff6056;
+  --se-grad-3: #ff2e24;
 }
 
 /* Custom SharEat clean-outline icons (black -> red gradient stroke, no boxes/fills). */
@@ -1146,28 +1131,14 @@ html[data-theme='dark'] {
   stroke-linejoin: round;
 }
 .se-icon path,
-.se-icon circle { stroke: url(#se-grad-light); }
-:root[data-theme='dark'] .se-icon path,
-:root[data-theme='dark'] .se-icon circle { stroke: url(#se-grad-dark); }
+.se-icon circle { stroke: url(#se-grad); }
 .se-icon.se-icon-mono path,
 .se-icon.se-icon-mono circle,
 [aria-current='true'] .se-icon path,
 [aria-current='true'] .se-icon circle { stroke: currentColor; }
 
-/* Circular View Transition theme reveal (originates from the toggle button). */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-::view-transition-old(root) { z-index: 1; }
-::view-transition-new(root) { z-index: 9999; }
 
-/* Subtle workspace atmosphere + tighter heading tracking + glassy sticky bar. */
-.erp-workspace {
-  background-image: radial-gradient(var(--erp-dot) 1px, transparent 1px);
-  background-size: 20px 20px;
-}
+/* Tighter heading tracking + glassy sticky bar. (The workspace itself stays flat white: t446.) */
 .erp-workspace h1 { letter-spacing: -0.025em; }
 .erp-workspace h2 { letter-spacing: -0.015em; }
 .erp-topbar {
@@ -1214,17 +1185,48 @@ html[data-theme='dark'] {
     radial-gradient(36% 40% at 78% 24%, rgba(244, 185, 66, 0.14) 0%, transparent 72%),
     radial-gradient(40% 44% at 62% 82%, rgba(255, 79, 68, 0.16) 0%, transparent 74%);
 }
-@keyframes erp-aurora-drift {
-  0% { transform: translate3d(-4%, -2%, 0) rotate(0deg) scale(1); }
-  33% { transform: translate3d(6%, 3%, 0) rotate(4deg) scale(1.06); }
-  66% { transform: translate3d(-2%, 6%, 0) rotate(-3deg) scale(1.03); }
-  100% { transform: translate3d(-4%, -2%, 0) rotate(0deg) scale(1); }
-}
-@keyframes erp-ask-up {
-  from { opacity: 0; transform: translate(-50%, 10px) scale(0.98); }
-  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
-}
 @media (prefers-reduced-motion: no-preference) {
+  /* Circular View Transition theme reveal (originates from the toggle button; ThemeToggle animates the clip-path). */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-old(root) { z-index: 1; }
+  ::view-transition-new(root) { z-index: 9999; }
+  @keyframes erp-aurora-drift {
+    0% { transform: translate3d(-4%, -2%, 0) rotate(0deg) scale(1); }
+    33% { transform: translate3d(6%, 3%, 0) rotate(4deg) scale(1.06); }
+    66% { transform: translate3d(-2%, 6%, 0) rotate(-3deg) scale(1.03); }
+    100% { transform: translate3d(-4%, -2%, 0) rotate(0deg) scale(1); }
+  }
+  @keyframes erp-ask-up {
+    from { opacity: 0; transform: translate(-50%, 10px) scale(0.98); }
+    to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  }
   .erp-hero-aurora::before { animation: erp-aurora-drift 14s ease-in-out infinite; }
   .erp-ask-panel { animation: erp-ask-up 200ms var(--erp-ease) both; }
 }
+
+/* Ian 15 Dec (borders pilot): inside the ERP workspace, boxes are drawn with space and one thin divider, not a frame. SCOPED to `.erp-workspace` (the <main> that only AppShell renders):
+   /pos, /clock and sign-in return bare children, so POS (copy v1 exactly) keeps every border. The shared Card and Table need no change: they are plain divs with the same border class.
+   A box is a plain block element carrying the neutral/surface border class; it loses its frame, fill and side padding and keeps one soft divider on top. NOT touched: dashed empty
+   states, coloured (amber/red) banners, dialogs, pills (rounded-full / inline-flex), form controls (not div/section). A page that needs its frame back adds `erp-keep-border`. */
+:root { --erp-divider: color-mix(in srgb, var(--surface-border) 60%, transparent); }
+.erp-workspace :is(div, section, details, aside, article):is(.border-surface-border, .border-neutral-200, .border-neutral-300):not(.border-dashed, .rounded-full, .inline-flex, .erp-keep-border, [role='dialog'], [role='alert'], [role='status']) {
+  border-width: 0;
+  border-top-width: 1px;
+  border-color: var(--erp-divider);
+  border-radius: 0 !important; /* beats the T-448 20px rule (higher specificity), which would round this 1px top divider into a curve */
+  background-color: transparent;
+  box-shadow: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+.erp-workspace :is(div, section, details, aside, article):is(.border-surface-border, .border-neutral-200, .border-neutral-300):not(.border-dashed, .rounded-full, .inline-flex, .erp-keep-border, [role='dialog'], [role='alert'], [role='status']):first-child {
+  border-top-width: 0;
+}
+.erp-workspace [data-table-wrap] { border-bottom: 1px solid var(--erp-divider); }
+/* Ian 15 Dec: tables have square corners (sharp), whatever wrapper draws them. */
+.erp-workspace :is([data-table-wrap], div:has(> table), section:has(> table), table) { border-radius: 0; }
+.erp-workspace table :is(td, th) { border-color: var(--erp-divider); }

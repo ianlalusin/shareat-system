@@ -21,7 +21,7 @@ import { CheckedForm } from '@/components/forms';
 import { NAV_LINK } from '@/components/action-link';
 import { ShareatIcon } from '@/components/ui/ShareatIcon';
 import { askErpAction, askErpFormAction, type AskReply } from '../../app/ask-erp/actions';
-import { DEFAULT_DOCK, clampDock, dockInsets, isDrag, readDock, snapDock, writeDock, type Dock } from './dock';
+import { DEFAULT_DOCK, clampDock, dockInsets, isDefaultDock, isDrag, readDock, snapDock, writeDock, type Dock } from './dock';
 
 /** The turns sent back with a question (the server keeps the last ten too; a test pins both to the domain's number). */
 const KEEP_TURNS = 10;
@@ -155,7 +155,7 @@ export function AskErpLauncher() {
       writeDock(next);
     };
     // Default resting state: sleek centered bottom textbar dock (matches Ian's redesign spec). Dragging snaps it to either side edge.
-    const atDefault = !live && !phone && dock.side === DEFAULT_DOCK.side && dock.topPct === DEFAULT_DOCK.topPct;
+    const atDefault = !live && !phone && isDefaultDock(dock);
     const style: CSSProperties = phone
       ? { bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)', left: '50%', transform: 'translateX(-50%)', borderRadius: 9999 }
       : live
@@ -187,11 +187,11 @@ export function AskErpLauncher() {
           }
           setOpen(true);
         }}
-        className={`erp-ask-dock fixed z-40 inline-flex min-h-11 min-w-11 touch-none select-none items-center gap-2 border border-surface-border bg-surface text-sm font-medium text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink print:hidden ${atDefault ? 'w-[min(32rem,calc(100vw-18rem))] justify-start px-4' : 'justify-center px-3'}`}
+        className={`erp-ask-dock fixed z-40 inline-flex min-h-11 min-w-11 touch-none select-none items-center gap-2 border border-surface-border bg-surface text-sm font-medium text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink print:hidden ${atDefault ? 'w-[min(32rem,calc(100vw-18rem))] justify-start px-4' : 'justify-center px-2'}`}
       >
         <ShareatIcon name="spark" className="h-5 w-5 shrink-0" />
         <span className={atDefault ? 'flex-1 text-left' : 'hidden sm:inline'}>{atDefault ? 'Ask ERP about sales, expenses, or how to…' : 'Ask ERP'}</span>
-        {atDefault ? <span className="rounded-lg bg-brand px-2.5 py-1 text-xs font-semibold text-white">Ask</span> : null}
+        {atDefault ? <span className="rounded-lg bg-brand px-2 py-1 text-xs font-semibold text-white">Ask</span> : null}
       </button>
     );
   }
