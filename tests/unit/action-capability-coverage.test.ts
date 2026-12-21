@@ -4,10 +4,10 @@
  * Guarantees:
  *  1. `ActionGate` renders children only when allowed (disappears completely when false — no placeholder).
  *  2. Every PIN-verified destructive action (`PIN_VERIFIED_ACTIONS`) really calls `verifyAdminApproval` in its body (comments stripped).
- *  3. Every PR 1, PR 2, PR 3 & PR 4 page wraps each non-PIN action control in its capability guard (stops the `verifyFacts`-checked-elsewhere bug).
+ *  3. Every PR 1, PR 2, PR 3, PR 4 & PR 5 page wraps each non-PIN action control in its capability guard (stops the `verifyFacts`-checked-elsewhere bug).
  *  4. `canAct` uses non-logging `can()` and fails closed on unknown keys.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -20,7 +20,8 @@ const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
 
 const PIN_VERIFIED_ACTIONS = ['ap/actions.ts:voidInvoiceAction', 'ap/actions.ts:voidPaymentAction', 'expenses/actions.ts:voidExpenseAction',
   'fixed-assets/actions.ts:disposeAssetAction', 'liabilities/actions.ts:reverseAction', 'loans/actions.ts:reverseEntryAction', 'prepaid/actions.ts:reverseMonthAction', 'prepaid/actions.ts:writeOffAction', 'statutory-discounts/actions.ts:voidStatutoryDiscountAction', 'wastage/actions.ts:reverseAutoChargeAction',
-  'attendance/[dayId]/actions.ts:voidDayAction', 'payroll/actions.ts:voidPayRunAction', 'payroll/separations/actions.ts:postSeparationAction', 'payroll/separations/actions.ts:voidSeparationAction', 'payroll/statutory-payments/actions.ts:voidStatutoryPaymentAction', 'payroll/thirteenth-month/actions.ts:void13thMonthRunAction', 'remittance/actions.ts:reverseRemittanceAction', 'staff/actions.ts:endEmploymentAction', 'money-transfers/actions.ts:voidMoneyTransferAction', 'opening-balances/actions.ts:removeOpeningFigureAction', 'opening-balances/actions.ts:postOpeningBalancesAction', 'copy-from-store/actions.ts:copyFromStoreAction'] as const;
+  'attendance/[dayId]/actions.ts:voidDayAction', 'payroll/actions.ts:voidPayRunAction', 'payroll/separations/actions.ts:postSeparationAction', 'payroll/separations/actions.ts:voidSeparationAction', 'payroll/statutory-payments/actions.ts:voidStatutoryPaymentAction', 'payroll/thirteenth-month/actions.ts:void13thMonthRunAction', 'remittance/actions.ts:reverseRemittanceAction', 'staff/actions.ts:endEmploymentAction', 'money-transfers/actions.ts:voidMoneyTransferAction', 'opening-balances/actions.ts:removeOpeningFigureAction', 'opening-balances/actions.ts:postOpeningBalancesAction', 'copy-from-store/actions.ts:copyFromStoreAction',
+  'inventory/usage/actions.ts:voidUsageAction', 'inventory/production/actions.ts:voidProductionAction', 'inventory/transfers/actions.ts:voidTransferAction', 'inventory/returns/actions.ts:voidReturnAction', 'trade/orders/actions.ts:voidOrderAction'] as const;
 
 // Map keys that name a branch of one Server Action (the owners SettleForm options), not an exported function.
 const VIRTUAL_KEYS = new Set(['owners/actions.ts:settleCash', 'owners/actions.ts:settleApprove']);
@@ -43,7 +44,7 @@ describe('ActionGate', () => {
 
 describe('ACTION_CAPABILITY invariants', () => {
   it('every PIN-verified destructive action actually verifies admin approval on the server', () => {
-    expect(PIN_VERIFIED_ACTIONS).toHaveLength(22);
+    expect(PIN_VERIFIED_ACTIONS).toHaveLength(27);
     for (const key of PIN_VERIFIED_ACTIONS) {
       const body = fnBody(key).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
       expect(body, `${key} must call verifyAdminApproval`).toContain('verifyAdminApproval(');
@@ -227,4 +228,87 @@ describe('PR 4 pages gate every non-PIN action control', () => {
       for (const s of p.mustContain) expect(src, `${p.page}: ${s}`).toContain(s);
     });
   }
+});
+
+describe('PR 5 pages gate every non-PIN action control', () => {
+  const PINNED: { page: string; mustContain: string[] }[] = [
+    { page: 'app/commissary/orders/page.tsx', mustContain: ["actionsAllowed(actor, ['commissary/orders/actions.ts:createOrderAction'], storeId)", '<ActionGate allowed={canPlaceOrder}>'] },
+    { page: 'app/commissary/orders/[id]/page.tsx', mustContain: ["canAct(tx, actor, 'commissary/orders/[id]/actions.ts:submitOrderAction', order.requestedByStoreId)", "canAct(tx, actor, 'commissary/orders/[id]/actions.ts:acceptOrderAction', order.storeId)", "canAct(tx, actor, 'commissary/orders/[id]/actions.ts:dispatchOrderAction', order.storeId)", "canAct(tx, actor, 'commissary/orders/[id]/actions.ts:postMessageAction'", '{draft && canBranchAct && (', '{stage === \'submitted\' && canCommissaryPack && (', '{stage === \'accepted\' && canCommissaryPack && (', '{stage === \'ready\' && canCommissaryDispatch && (', '<ActionGate allowed={(draft || stage === \'submitted\' || packing) && canWithdraw}>', '<ActionGate allowed={may.canPostMessage}>'] },
+    { page: 'app/customers/page.tsx', mustContain: ["actionsAllowed(actor, ['customers/actions.ts:createCustomerAction', 'customers/actions.ts:reconcileCustomerAction'])", "<ActionGate allowed={may['customers/actions.ts:reconcileCustomerAction']}>", "<ActionGate allowed={may['customers/actions.ts:createCustomerAction']}>"] },
+    { page: 'app/trade/orders/[id]/page.tsx', mustContain: ["canAct(tx, actor, 'trade/orders/actions.ts:setBirInvoiceNoAction', order.storeId)", 'const canDispatch = (order.status === \'draft\' || order.status === \'confirmed\') && may.canDispatch;', 'const canReceive = order.status === \'dispatched\' && treatment !== \'inter_entity\' && may.canReceive;', '<ActionGate allowed={may.canSetBir}>'] },
+    { page: 'app/inventory/counts/page.tsx', mustContain: ["actionsAllowed(actor, ['inventory/counts/actions.ts:openCountSessionAction'], storeId)", "locations.length > 0 && may['inventory/counts/actions.ts:openCountSessionAction'] ? ("] },
+    { page: 'app/inventory/counts/[id]/page.tsx', mustContain: ["'inventory/counts/actions.ts:recordCountAction'", "'inventory/counts/actions.ts:advanceCountAction'", "'inventory/counts/actions.ts:commitCountAction'", "'inventory/counts/actions.ts:cancelCountAction'", "may['inventory/counts/actions.ts:recordCountAction']", "may['inventory/counts/actions.ts:advanceCountAction']", "may['inventory/counts/actions.ts:commitCountAction']", "may['inventory/counts/actions.ts:cancelCountAction']"] },
+    { page: 'app/inventory/deliveries/page.tsx', mustContain: ["actionsAllowed(actor, ['inventory/deliveries/actions.ts:createDeliveryAction'], storeId)", "may['inventory/deliveries/actions.ts:createDeliveryAction'] ? ("] },
+    { page: 'app/inventory/deliveries/[id]/page.tsx', mustContain: ["canAct(tx, actor, 'inventory/deliveries/actions.ts:receiveDeliveryAction', doc.storeId)", "can(tx, actor, 'allow_over_receipt', { storeId: doc.storeId })", 'const canReceive = doc.status === \'draft\' && may.canReceiveDelivery;', '<ActionGate allowed={may.canOverReceipt}>'] },
+    { page: 'app/inventory/locations/page.tsx', mustContain: ["actionsAllowed(actor, ['inventory/locations/actions.ts:createLocationAction'], storeId)", "locations.length > 0 && canManageLocations ? (", '<ActionGate allowed={canManageLocations}>'] },
+    { page: 'app/inventory/low-stock/page.tsx', mustContain: ["actionsAllowed(actor, ['inventory/low-stock/actions.ts:setThresholdAction'], storeId)", '!canSetThreshold ? ('] },
+    { page: 'app/inventory/production/page.tsx', mustContain: ["actionsAllowed(actor, ['inventory/production/actions.ts:saveProductionDraftAction'], storeId)", "locations.length > 0 && !cookNeedsRecipe && may['inventory/production/actions.ts:saveProductionDraftAction'] ? ("] },
+    { page: 'app/inventory/production/[id]/page.tsx', mustContain: ["can(tx, actor, 'record_stock_movement', { storeId: record.storeId })", "can(tx, actor, 'post_production', { storeId: record.storeId, orgId: record.orgId })", "record.status === 'draft' && may.canRecord ? (", '{!record.confirmedAt && record.performedByPersonId !== actor.personId && may.canRecord && (', '{record.confirmedAt && may.canRecord && (', "<ActionGate allowed={record.status === 'draft' && may.canPost}>"] },
+    { page: 'app/inventory/returns/page.tsx', mustContain: ["actionsAllowed(actor, ['inventory/returns/actions.ts:recordReturnAction', 'inventory/returns/actions.ts:refundCreditAction', 'inventory/returns/actions.ts:voidReturnAction'], storeId)", "<ActionGate allowed={may['inventory/returns/actions.ts:refundCreditAction']}>", "<ActionGate allowed={may['inventory/returns/actions.ts:recordReturnAction']}>"] },
+    { page: 'app/inventory/transfers/page.tsx', mustContain: ["actionsAllowed(actor, ['inventory/transfers/actions.ts:createTransferAction', 'inventory/transfers/actions.ts:voidTransferAction'], storeId)", "locations.length >= 2 && canTransfer ? (", "canTransfer && t.status === 'draft'", "canTransfer && t.status === 'in_transit'"] },
+    { page: 'app/inventory/usage/page.tsx', mustContain: ["can(tx, actor, 'record_stock_movement', { storeId })", "can(tx, actor, 'record_wastage', { storeId })", "locations.length > 0 && (canRecordUsage || canRecordWastage) ? (", 'canRecordUsage={canRecordUsage}', 'canRecordWastage={canRecordWastage}'] },
+    { page: 'app/inventory/usage/[id]/page.tsx', mustContain: ["canAct(tx, actor, 'inventory/usage/actions.ts:postUsageAction', record.storeId)", "can(tx, actor, record.kind === 'wastage' ? 'record_wastage' : 'record_stock_movement', { storeId: record.storeId })", '<ActionGate allowed={canPost}>', '<ActionGate allowed={canDeleteDraft}>'] },
+    { page: 'app/sales-days/[id]/page.tsx', mustContain: ["{day.status === 'open' && can.edit && ("] },
+  ];
+
+  for (const p of PINNED) {
+    it(`${p.page} gates all non-PIN actions`, () => {
+      const src = read(p.page);
+      for (const s of p.mustContain) expect(src, `${p.page}: ${s}`).toContain(s);
+    });
+  }
+});
+
+describe('PR 5 audit fixes', () => {
+  it('pins the pre-PIN capability each PR 5 PIN control is shown for', () => {
+    const want: Record<string, unknown> = {
+      'inventory/usage/actions.ts:voidUsageAction': 'void_usage_record',
+      'inventory/production/actions.ts:voidProductionAction': 'void_production',
+      'inventory/transfers/actions.ts:voidTransferAction': 'void_transfer',
+      'inventory/returns/actions.ts:voidReturnAction': 'void_supplier_return',
+      'trade/orders/actions.ts:voidOrderAction': ['approve_buyer', 'dispatch_branch_order'],
+      'commissary/orders/[id]/actions.ts:dispatchOrderAction': 'dispatch_branch_order',
+      'commissary/orders/[id]/actions.ts:acceptOrderAction': 'fulfil_branch_order',
+      'commissary/orders/[id]/actions.ts:submitOrderAction': 'place_branch_order',
+      'trade/orders/actions.ts:setBirInvoiceNoAction': 'approve_buyer',
+    };
+    for (const [k, v] of Object.entries(want)) expect(ACTION_CAPABILITY[k as keyof typeof ACTION_CAPABILITY], k).toEqual(v);
+  });
+
+  it('withdrawOrderAction is NOT in the map or the PIN list: its rule is two-store and the PIN applies only to a dispatched/received order', () => {
+    expect(ACTION_CAPABILITY).not.toHaveProperty('commissary/orders/[id]/actions.ts:withdrawOrderAction');
+    expect(PIN_VERIFIED_ACTIONS as readonly string[]).not.toContain('commissary/orders/[id]/actions.ts:withdrawOrderAction');
+    const body = fnBody('commissary/orders/[id]/actions.ts:withdrawOrderAction').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+    expect(body.replace(/\s+/g, ' ')).toContain('if (needsPin(target.status)) { approval = await verifyAdminApproval(');
+    expect(body.split('verifyAdminApproval(')).toHaveLength(2);
+  });
+
+  it('commissary order page: Void dispatch needs dispatch_branch_order; Withdraw follows what the action allows; receiving is the branch side as before', () => {
+    const src = read('app/commissary/orders/[id]/page.tsx');
+    expect(src).toContain("const receiving = stage === 'dispatched' && branchSide && may.canReceive;");
+    expect(src).toContain("{stage === 'dispatched' && canCommissaryDispatch && !receiving && (");
+    expect(src).toContain('const canCommissaryDispatch = commissarySide && may.canDispatch;');
+    expect(src).toContain('(may.canPlaceAtOrderStore || may.canFulfil || may.canDispatch)');
+    expect(src).not.toContain('canReceiveOrder');
+  });
+
+  it('usage and production voids read their own map capability, not one another', () => {
+    expect(read('app/inventory/usage/[id]/page.tsx')).toContain("canAct(tx, actor, 'inventory/usage/actions.ts:voidUsageAction', record.storeId)");
+    expect(read('app/inventory/production/[id]/page.tsx')).toContain("canAct(tx, actor, 'inventory/production/actions.ts:voidProductionAction', record.storeId)");
+    expect(read('app/inventory/transfers/page.tsx')).toContain('items: canVoidTransfer ? [');
+    expect(read('app/inventory/returns/page.tsx')).toContain("items: may['inventory/returns/actions.ts:voidReturnAction'] ? [");
+    expect(read('app/trade/orders/[id]/page.tsx')).toContain("canAct(tx, actor, 'trade/orders/actions.ts:voidOrderAction', order.storeId)");
+  });
+
+  it('no PR 5 map entry is dead: every page-gating key is read by some page', () => {
+    const files: string[] = [];
+    const walk = (d: string) => { for (const e of readdirSync(join(ROOT, d), { withFileTypes: true })) { const rel = d + '/' + e.name; if (e.isDirectory()) walk(rel); else if (/\.tsx?$/.test(e.name) && rel !== 'lib/action-capability.ts') files.push(rel); } };
+    walk('app'); walk('components');
+    const all = files.map(read).join(' ');
+    const PRE_EXISTING = /^(ap|channel-settlements|commissary\/discrepancies|customers\/actions\.ts:(void|writeOff)|trade\/orders\/actions\.ts:postFranchise|trade\/returns|wastage|settings\/attendance|copy-from-store)/;
+    for (const k of Object.keys(ACTION_CAPABILITY)) {
+      if (PRE_EXISTING.test(k) || VIRTUAL_KEYS.has(k)) continue;
+      expect(all.includes("'" + k + "'"), k + ' is in the map but no page reads it').toBe(true);
+    }
+  });
 });
