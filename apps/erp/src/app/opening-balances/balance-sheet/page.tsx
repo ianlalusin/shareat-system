@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { compare, isZero, money, ZERO } from '@shareat/core/money';
 import { accountLabel } from '@/lib/account-label';
 import { requirePageAccess } from '../../../lib/page-access';
+import { actionsAllowed } from '@/lib/action-access';
+import { ActionGate } from '@/components/ActionGate';
 import { viewingStoreFor } from '@/lib/viewing-store-page';
 import {
   addOpeningFigureAction,
@@ -60,6 +62,8 @@ export default async function OpeningPage({
     loadTieOut(actor.orgId),
   ]);
   // T-771 S4: the figure's store is the top bar's, not a pick in the form.
+  // Organisation-level (the cutover has no store): run_cutover, the capability the action authorises before the PIN.
+  const may = await actionsAllowed(actor, ['opening-balances/actions.ts:removeOpeningFigureAction', 'opening-balances/actions.ts:postOpeningBalancesAction']);
   const vs = await viewingStoreFor(actor, undefined, stores);
   if ('refusal' in vs) return vs.refusal;
   const { storeId } = vs;
@@ -369,6 +373,7 @@ export default async function OpeningPage({
                   </NumTd>
                   <Td>
                     {/* A draft was never final, so removing one is a delete rather than a reversal. */}
+                    <ActionGate allowed={may['opening-balances/actions.ts:removeOpeningFigureAction']}>
                     <form action={removeOpeningFigureAction}>
                       <input type="hidden" name="entryId" value={d.id} />
                       <ConfirmDestructive
@@ -379,6 +384,7 @@ export default async function OpeningPage({
                         consequence="Removes this opening figure. An administrator must approve with their own PIN."
                       />
                     </form>
+                    </ActionGate>
                   </Td>
                 </tr>
               ))}
@@ -399,6 +405,7 @@ export default async function OpeningPage({
           where the button would be. A greyed-out control invites clicking it to find out why.
         */}
         {balanced && drafts.length > 0 ? (
+          <ActionGate allowed={may['opening-balances/actions.ts:postOpeningBalancesAction']}>
           <form action={postOpeningBalancesAction} className="mt-4">
             <ConfirmDestructive
               tier="admin-pin"
@@ -408,6 +415,7 @@ export default async function OpeningPage({
               consequence="Posts the opening balances to the books. An administrator must approve with their own PIN."
             />
           </form>
+          </ActionGate>
         ) : (
           <Banner tone="warning" className="mt-4">
             {drafts.length === 0

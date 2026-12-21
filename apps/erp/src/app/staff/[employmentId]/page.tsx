@@ -26,6 +26,8 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { SignaturePad } from '@/components/SignaturePad';
 import { Page } from '@/components/shell/Page';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { staffRoleTitle } from '../role-title';
 import { STAFF_END_RULES, STAFF_GOV_ID_RULES, STAFF_PIN_RULES, STAFF_RENAME_RULES, STAFF_SUSPEND_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -87,7 +89,7 @@ export default async function EmploymentDetailPage({
 
   const isEnded = detail.employment.endedOn !== null;
   const roleOnly = detail.role === 'manager' || detail.role === 'admin' || detail.role === 'super_admin';
-  const [positions, livePin, otherBranches, govIds, media, agreements, documents, accessOff, pinReset] = await Promise.all([
+  const [positions, livePin, otherBranches, govIds, media, agreements, documents, accessOff, pinReset, may, adminPin] = await Promise.all([
     positionsForStore(actor.orgId, detail.employment.storeId),
     livePinFor(actor, detail.employment.personId),
     // ⭐ T-302 — read BEFORE the form renders, because the warning it feeds has to be on screen
@@ -103,7 +105,33 @@ export default async function EmploymentDetailPage({
     isEnded ? accessOffAtStoreFor(actor, detail.employment.personId, detail.employment.storeId) : Promise.resolve(false),
     // T-619: a promotion retired the PIN; say so until a new one is set.
     pinResetPendingFor(actor, detail.employment.personId),
+    actionsAllowed(
+      actor,
+      [
+        'staff/actions.ts:issuePinAction',
+        'staff/actions.ts:renamePersonAction',
+        'staff/actions.ts:setGovernmentIdsAction',
+        'staff/actions.ts:setPositionsAction',
+        'staff/actions.ts:setStaffPhotoAction',
+        'staff/actions.ts:removeStaffPhotoAction',
+        'staff/actions.ts:setStaffSignatureAction',
+        'staff/actions.ts:removeStaffSignatureAction',
+        'staff/actions.ts:endEmploymentAction',
+      ],
+      detail.employment.storeId,
+    ),
+    // issuePinAction needs manage_users (organisation-wide) on top when the target is a manager or above.
+    actionsAllowed(actor, ['staff/actions.ts:issueAdminPinAction']),
   ]);
+  const mayAdminPin = adminPin['staff/actions.ts:issueAdminPinAction'];
+  const ownManagerPin = detail.role === 'manager' && detail.isSelf;
+  // Domain people/staff-media.ts refuses a person editing their OWN photo or signature, so those controls are not drawn for self.
+  const canPin = may['staff/actions.ts:issuePinAction'] && (!roleOnly || ownManagerPin || mayAdminPin);
+  const canPhoto = may['staff/actions.ts:setStaffPhotoAction'] && !detail.isSelf;
+  const canRemovePhoto = may['staff/actions.ts:removeStaffPhotoAction'] && !detail.isSelf;
+  const canSignature = may['staff/actions.ts:setStaffSignatureAction'] && !detail.isSelf;
+  const canRemoveSignature = may['staff/actions.ts:removeStaffSignatureAction'] && !detail.isSelf;
+  const canPositions = may['staff/actions.ts:setPositionsAction'];
   const assignedIds = new Set(detail.positions.map((p) => p.positionId));
   const primaryId = detail.positions.find((p) => p.isPrimary)?.positionId;
   const typedName = typedFor(sp, STAFF_RENAME, employmentId, actor.personId);
@@ -111,7 +139,7 @@ export default async function EmploymentDetailPage({
   // Every assigned position, primary first; "(primary)" only says something when there is more than one.
   const ordered = [...detail.positions].sort((x, y) => Number(y.isPrimary) - Number(x.isPrimary));
   const positionsText = ordered.map((p) => (p.isPrimary && ordered.length > 1 ? `${p.name} (primary)` : p.name)).join(', ');
-  const editPositions = !isEnded && (roleOnly ? detail.positions.length > 0 : true);
+  const editPositions = !isEnded && canPositions && (roleOnly ? detail.positions.length > 0 : true);
   const rest = [detail.storeName, capital(detail.employment.employmentStatus), `Started ${formatBusinessDayLong(detail.employment.startedOn)}`]
     .map((t) => ` · ${t}`)
     .join('');
@@ -130,7 +158,7 @@ export default async function EmploymentDetailPage({
   );
 
   // One modal, shown in the header and again in the Access card so the PIN can be set from either place.
-  const issuePinModal = isEnded ? null : (
+  const issuePinModal = isEnded || !canPin ? null : (
             /*
               ⛔ T-302 — the warning sits BEFORE the field on purpose. A person now holds ONE PIN for the
               whole organisation, so issuing one here changes the six digits they type at every other
@@ -195,7 +223,7 @@ export default async function EmploymentDetailPage({
         </a>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex min-w-0 items-center gap-4">
-            {isEnded ? (
+            {isEnded || !canPhoto ? (
               <Avatar name={detail.personName} photoFileId={media.photoFileId} />
             ) : (
               <FormModal
@@ -229,7 +257,7 @@ export default async function EmploymentDetailPage({
                       Save photo
                     </SubmitButton>
                   </form>
-                  {media.photoFileId && (
+                  {media.photoFileId && canRemovePhoto && (
                     <form action={removeStaffPhotoAction}>
                       <input type="hidden" name="employmentId" value={employmentId} />
                       <SubmitButton variant="secondary" icon={null}>Remove photo</SubmitButton>
@@ -241,7 +269,7 @@ export default async function EmploymentDetailPage({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-semibold">{detail.personName}</h1>
-                {!isEnded && detail.canRename && (
+                {!isEnded && detail.canRename && may['staff/actions.ts:renamePersonAction'] && (
                   <FormModal
                     trigger="Edit name"
                     triggerVariant="ghost"
@@ -349,7 +377,7 @@ export default async function EmploymentDetailPage({
         <div className="min-w-0 space-y-4 lg:col-span-2">
           <DeductionAgreementsSection view={agreements} employmentId={employmentId} storeId={detail.employment.storeId} />
 
-          {govIds && (
+          {govIds && may['staff/actions.ts:setGovernmentIdsAction'] && (
             <section className={CARD}>
               <h2 className="font-medium">
                 Government numbers
@@ -480,7 +508,7 @@ export default async function EmploymentDetailPage({
             <div className="space-y-2 text-sm">
               {!media.hasSignature && <p className="text-neutral-500 dark:text-neutral-400">No signature on file.</p>}
               {media.hasSignature && !media.signatureFileId && <p>Signature on file.</p>}
-              {!isEnded ? (
+              {!isEnded && canSignature ? (
                 <SignaturePad
                   personId={detail.employment.personId}
                   employmentId={employmentId}
@@ -496,13 +524,13 @@ export default async function EmploymentDetailPage({
                   readOnly
                 />
               )}
-              {!isEnded && media.hasSignature && (
+              <ActionGate allowed={!isEnded && canRemoveSignature && media.hasSignature}>
                 <form action={removeStaffSignatureAction}>
                   <input type="hidden" name="employmentId" value={employmentId} />
                   <input type="hidden" name="personId" value={detail.employment.personId} />
                   <SubmitButton variant="secondary">Remove signature</SubmitButton>
                 </form>
-              )}
+              </ActionGate>
             </div>
           </section>
         </div>
@@ -529,6 +557,7 @@ export default async function EmploymentDetailPage({
                 The record stays visible. An administrator approves with their own PIN.
               </p>
             </div>
+            <ActionGate allowed={may['staff/actions.ts:endEmploymentAction']}>
             <FormModal trigger="End employment" triggerVariant="danger" triggerIcon={null} title="End employment" size="md">
               <CheckedForm rules={STAFF_END_RULES} action={endEmploymentAction} className="flex flex-wrap items-end gap-3">
                 <input type="hidden" name="employmentId" value={employmentId} />
@@ -563,6 +592,7 @@ export default async function EmploymentDetailPage({
                 />
               </CheckedForm>
             </FormModal>
+            </ActionGate>
           </div>
         )}
       </section>

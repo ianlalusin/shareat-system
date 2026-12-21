@@ -7,6 +7,8 @@ import { voidMoneyTransferAction } from './actions';
 import { RecordTransferForm } from './RecordTransferForm';
 import { SettleBetweenStoresForm, type SettlePairOption } from './SettleBetweenStoresForm';
 import { listAccountBalances, listSettlementPairs, listStores, listTransfersPage, listTransferableAccounts, peso } from './lib';
+import { withOrgPrincipal } from '../expenses/lib';
+import { canAct } from '@/lib/action-access';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
@@ -57,6 +59,13 @@ export default async function MoneyTransfersPage({
   // T-369 S9: the pairs of stores where one owes the other, only where this person holds `transfer_funds` at both.
   const settlementPairs = await listSettlementPairs(actor, usable);
   const storeById = new Map(stores.map((s) => [s.id, s]));
+  // Reverse is shown per row, at that row's store (the domain checks transfer_funds there before the PIN).
+  const mayVoidAt = new Set<string>();
+  await withOrgPrincipal(actor.orgId, async (tx) => {
+    for (const sid of new Set(transfers.rows.map((r) => r.storeId))) {
+      if (await canAct(tx, actor, 'money-transfers/actions.ts:voidMoneyTransferAction', sid)) mayVoidAt.add(sid);
+    }
+  });
   const today = toBusinessDate();
 
   // ⭐ Grouped by store because names REPEAT across stores — "Office safe" exists at every
@@ -381,7 +390,7 @@ export default async function MoneyTransfersPage({
                         // DEF-875: a handover's transfer is undone by reversing the handover, never on its own.
                         <span className="text-xs text-neutral-500 dark:text-neutral-400">Part of a remittance. Reverse the remittance instead.</span>
                       )}
-                      {t.status === 'posted' && !t.inRemittance && (
+                      {t.status === 'posted' && !t.inRemittance && mayVoidAt.has(t.storeId) && (
                         <CheckedForm rules={TRANSFER_VOID_RULES} action={voidMoneyTransferAction} className="flex justify-end gap-1">
                           <input type="hidden" name="moneyTransferId" value={t.id} />
                           {/* T-740: a reversal without a reason is a gap, so the reason is asked inside the confirm modal. */}

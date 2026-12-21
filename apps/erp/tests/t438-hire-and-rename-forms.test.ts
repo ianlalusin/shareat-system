@@ -39,6 +39,10 @@ vi.mock('../src/lib/page-access', () => ({
 }));
 // T-771 S4: the hire's store is the top bar's.
 vi.mock('../src/lib/viewing-store-page', () => ({ viewingStoreFor: vi.fn(async () => ({ storeId: 'store-1' })) }));
+vi.mock('@/lib/action-access', () => ({
+  actionsAllowed: vi.fn(async (_a: unknown, keys: string[]) => Object.fromEntries(keys.map((k) => [k, true]))),
+  canAct: vi.fn(async () => true),
+}));
 vi.mock('../src/app/staff/lib', async (orig) => {
   const actual = await orig<typeof import('../src/app/staff/lib')>();
   const parts = () => H.parts;

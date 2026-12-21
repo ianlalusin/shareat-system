@@ -5,6 +5,8 @@ import { ProvisionForm } from './ProvisionForm';
 import { RepairButton } from './RepairButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { ConfirmDestructive, FlashBanner, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
@@ -71,7 +73,18 @@ export default async function TerminalsPage({
     );
   }
 
-  const terminals = await terminalsForStore(actor.orgId, actor, storeId);
+  const [terminals, may] = await Promise.all([
+    terminalsForStore(actor.orgId, actor, storeId),
+    actionsAllowed(
+      actor,
+      [
+        'attendance/terminals/actions.ts:provisionTerminalAction',
+        'attendance/terminals/actions.ts:mintTerminalTokenAction',
+        'attendance/terminals/actions.ts:revokeTerminalAction',
+      ],
+      storeId,
+    ),
+  ]);
 
   return (
     <Page density="table">
@@ -86,15 +99,17 @@ export default async function TerminalsPage({
 
       <FlashBanner flash={sp} />
 
-      <section className="space-y-4 rounded-lg border border-surface-border p-4">
-        <h2 className="font-medium">Set up a new terminal</h2>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          The pairing token is shown <strong>once</strong>, right after setting up, and cannot be
-          shown again. If it is lost before pairing finishes, use &ldquo;Re-pair&rdquo; on the
-          terminal&rsquo;s row below instead of setting up a duplicate.
-        </p>
-        <ProvisionForm storeId={storeId} action={provisionTerminalAction} />
-      </section>
+      <ActionGate allowed={may['attendance/terminals/actions.ts:provisionTerminalAction']}>
+        <section className="space-y-4 rounded-lg border border-surface-border p-4">
+          <h2 className="font-medium">Set up a new terminal</h2>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            The pairing token is shown <strong>once</strong>, right after setting up, and cannot be
+            shown again. If it is lost before pairing finishes, use &ldquo;Re-pair&rdquo; on the
+            terminal&rsquo;s row below instead of setting up a duplicate.
+          </p>
+          <ProvisionForm storeId={storeId} action={provisionTerminalAction} />
+        </section>
+      </ActionGate>
 
       <section className="space-y-4">
         <h2 className="font-medium">
@@ -136,18 +151,22 @@ export default async function TerminalsPage({
                       </td>
                       <td className="px-4 py-2">
                         <div className="flex flex-col items-start gap-2">
-                          <RepairButton terminalId={t.id} label={t.label} action={mintTerminalTokenAction} />
-                          <CheckedForm rules={ATTENDANCE_TERMINAL_REVOKE_RULES} action={revokeTerminalAction} className="flex flex-wrap items-center gap-2">
-                            <input type="hidden" name="terminalId" value={t.id} />
-                            <input type="hidden" name="storeId" value={storeId} />
-                            <ConfirmDestructive
-                              tier="retype"
-                              label="Revoke terminal"
-                              reason={{ rule: ATTENDANCE_TERMINAL_REVOKE_RULES.reason, label: 'Reason to revoke' }}
-                              consequence="Revokes this terminal. It can no longer punch, and it cannot be revived."
-                              expectedName={t.label}
-                            />
-                          </CheckedForm>
+                          <ActionGate allowed={may['attendance/terminals/actions.ts:mintTerminalTokenAction']}>
+                            <RepairButton terminalId={t.id} label={t.label} action={mintTerminalTokenAction} />
+                          </ActionGate>
+                          <ActionGate allowed={may['attendance/terminals/actions.ts:revokeTerminalAction']}>
+                            <CheckedForm rules={ATTENDANCE_TERMINAL_REVOKE_RULES} action={revokeTerminalAction} className="flex flex-wrap items-center gap-2">
+                              <input type="hidden" name="terminalId" value={t.id} />
+                              <input type="hidden" name="storeId" value={storeId} />
+                              <ConfirmDestructive
+                                tier="retype"
+                                label="Revoke terminal"
+                                reason={{ rule: ATTENDANCE_TERMINAL_REVOKE_RULES.reason, label: 'Reason to revoke' }}
+                                consequence="Revokes this terminal. It can no longer punch, and it cannot be revived."
+                                expectedName={t.label}
+                              />
+                            </CheckedForm>
+                          </ActionGate>
                         </div>
                       </td>
                     </tr>

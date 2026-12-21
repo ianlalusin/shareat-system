@@ -5,6 +5,8 @@ import { issueAdminPinAction, upsertStorePositionAction } from './actions';
 import { positionHolders } from './role-title';
 import { positionsForStore, rosterForStore, staffStoresFor, withOrgPrincipal } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
+import { ActionGate } from '@/components/ActionGate';
+import { canAct } from '@/lib/action-access';
 import { FilterRow } from '@/components/FilterRow';
 import { Field, FlashBanner, FormGrid, Input, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
@@ -104,6 +106,11 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const today = toBusinessDate(now);
   const storeName = stores.find((s) => s.id === storeId)?.name ?? '';
 
+  const canManagePositions =
+    view === 'positions'
+      ? await withOrgPrincipal(actor.orgId, (tx) => canAct(tx, actor, 'staff/actions.ts:upsertStorePositionAction', storeId))
+      : false;
+
   // T-395 S2 - the PIN sign-in panel is for anyone holding enrol_staff at this store (R5).
   const pinStatus = await withOrgPrincipal(actor.orgId, async (tx) => {
     if (!(await can(tx, actor, 'enrol_staff', { storeId }))) return null;
@@ -113,7 +120,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   // T-412 (Ian Q1 "a"): an administrator approves destructive actions with their own PIN, and one who signs in by email only
   // has none - so whoever holds manage_users can issue one here, without an employment page.
   const adminPins = await withOrgPrincipal(actor.orgId, async (tx) => {
-    if (!(await can(tx, actor, 'manage_users', {}))) return null;
+    if (!(await canAct(tx, actor, 'staff/actions.ts:issueAdminPinAction'))) return null;
     return accessRepo.listActiveAdminsWithPinState(tx, actor.orgId);
   });
 
@@ -176,19 +183,21 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
             );
           })}
         </ul>
-        <CheckedForm
-          rules={STAFF_POSITION_RULES}
-          action={upsertStorePositionAction}
-          className="flex flex-wrap items-end gap-3 border-t border-neutral-200 pt-3 dark:border-neutral-800"
-        >
-          <input type="hidden" name="storeId" value={storeId} />
-          <Field label="Add a position" rule={STAFF_POSITION_RULES.name}>
-            <Input {...nativeAttrs(STAFF_POSITION_RULES.name)} placeholder="Barista" />
-          </Field>
-          <SubmitButton variant="secondary">
-            Save
-          </SubmitButton>
-        </CheckedForm>
+        <ActionGate allowed={canManagePositions}>
+          <CheckedForm
+            rules={STAFF_POSITION_RULES}
+            action={upsertStorePositionAction}
+            className="flex flex-wrap items-end gap-3 border-t border-neutral-200 pt-3 dark:border-neutral-800"
+          >
+            <input type="hidden" name="storeId" value={storeId} />
+            <Field label="Add a position" rule={STAFF_POSITION_RULES.name}>
+              <Input {...nativeAttrs(STAFF_POSITION_RULES.name)} placeholder="Barista" />
+            </Field>
+            <SubmitButton variant="secondary">
+              Save
+            </SubmitButton>
+          </CheckedForm>
+        </ActionGate>
       </section>
       ) : (
       <section className="space-y-3">
