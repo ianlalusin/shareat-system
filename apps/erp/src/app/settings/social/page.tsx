@@ -104,7 +104,7 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
           <SignalTip kind="help" label="Connect a page">The secrets are encrypted before they are saved and are never shown again. When another page already works, only the page's own id and token are asked: the app secret and verify token are copied from it. To change one later, press Edit on the page and type the new value.</SignalTip>
         </div>
         <Card>
-          <ConnectChannelForm stores={scope.stores.map((s) => ({ id: s.id, name: s.name }))} copySecrets={copySecrets} />
+          <ConnectChannelForm storeId={storeId} storeName={scope.stores.find((s) => s.id === storeId)?.name} copySecrets={copySecrets} />
         </Card>
       </section>
 

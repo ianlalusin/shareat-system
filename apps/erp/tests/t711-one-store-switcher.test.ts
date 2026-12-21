@@ -45,9 +45,6 @@ const ALLOW_NAV: Record<string, string> = {
 };
 const ALLOW_SELECT: Record<string, string> = {
   'app/dev/form-grid/page.tsx': 'the dev form-grid demo, not a product screen',
-  'app/documents/new/page.tsx': 'the store a new document is filed under',
-  'app/inventory/deliveries/inbound/[shipmentId]/page.tsx': 'the store that receives this shipment',
-  'app/staff/hire/page.tsx': 'the store a new hire is employed at',
 };
 const ALLOW_LINK: Record<string, string> = {
   'app/ap/suppliers/[id]/page.tsx': 'chooses WHICH store\'s open bills to pay, each chip shows what that store owes',

@@ -31,7 +31,7 @@ export default async function LiabilitiesPage({
   const scope = await storeListScope('/liabilities', sp.store);
   // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
   if ('refusal' in scope) return scope.refusal;
-  const { actor, storeIds } = scope;
+  const { actor, storeIds, storeId } = scope;
 
   const [stores, rows] = await Promise.all([listStores(actor.orgId), listRegister(actor.orgId, storeIds)]);
   const storeById = new Map(stores.map((s) => [s.id, s]));
@@ -66,18 +66,11 @@ export default async function LiabilitiesPage({
           <CheckedForm rules={LIABILITY_ADD_RULES} action={createLiabilityAction} className="space-y-4">
             <FormSection title="Obligation">
               <FormGrid layout="fields">
-                <Field label="Store" width="name" rule={LIABILITY_ADD_RULES.storeId}>
-                  <Select {...nativeAttrs(LIABILITY_ADD_RULES.storeId)} defaultValue="" className="w-full">
-                    <option value="" disabled>
-                      Choose…
-                    </option>
-                    {stores.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
+                {storeId ? (
+                  <input type="hidden" name="storeId" value={storeId} />
+                ) : (
+                  <p className="text-sm text-muted">Pick one store in the top bar to add.</p>
+                )}
                 <Field label="What it is" width="name" rule={LIABILITY_ADD_RULES.name}>
                   <Input {...nativeAttrs(LIABILITY_ADD_RULES.name)} placeholder="Accrued rent — January" className="w-full" />
                 </Field>
@@ -111,7 +104,7 @@ export default async function LiabilitiesPage({
               </FormGrid>
             </FormSection>
             <DialogActions>
-              <SubmitButton variant="primary">
+              <SubmitButton variant="primary" disabled={!storeId} title={storeId ? undefined : 'Pick one store in the top bar to add.'}>
                 Record obligation
               </SubmitButton>
             </DialogActions>

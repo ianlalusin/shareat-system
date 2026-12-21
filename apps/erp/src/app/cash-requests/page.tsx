@@ -4,6 +4,7 @@ import { ListPager } from '@/components/ListPager';
 import { ListRangeFields } from '@/components/ListRangeFields';
 import { listHref, monthRange, readListParams } from '@/lib/list-params';
 import { requirePageAccess } from '@/lib/page-access';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { createRequestAction } from './actions';
 import {
   STATUS_LABEL,
@@ -54,6 +55,10 @@ export default async function CashRequestsPage({
   ]);
   const requests = found.rows;
   const stores = allStores.filter((s) => !storeIds || storeIds.includes(s.id));
+  // T-771 S4: the form's store is the top bar's, never a pick inside the form.
+  const vs = await viewingStoreFor(actor, undefined, stores);
+  if ('refusal' in vs) return vs.refusal;
+  const { storeId } = vs;
   const storeById = new Map(stores.map((s) => [s.id, s]));
   const personById = new Map(persons.map((p) => [p.id, p]));
 
@@ -75,18 +80,7 @@ export default async function CashRequestsPage({
           description="This records the ask only. No money moves until it is approved and handed over.">
           <CheckedForm rules={CASH_REQUEST_CREATE_RULES} action={createRequestAction} className="space-y-4">
             <FormGrid>
-              <Field label="Store" size="S" rule={CASH_REQUEST_CREATE_RULES.storeId}>
-                <Select id="store" {...nativeAttrs(CASH_REQUEST_CREATE_RULES.storeId)} defaultValue="" invalid={sp.field === 'store'} className="w-full">
-                  <option value="" disabled>
-                    Choose…
-                  </option>
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
+              <input type="hidden" name="storeId" value={storeId} />
               <Field
                 size="M"
                 label="Who holds the money"
@@ -125,6 +119,7 @@ export default async function CashRequestsPage({
                 <Input name="notes" className="w-full" />
               </Field>
             </FormGrid>
+            <p className="mt-2 text-sm text-muted">For: <strong>{stores.find((s) => s.id === storeId)?.name}</strong></p>
             <DialogActions>
               <SubmitButton variant="primary">
                 Submit request

@@ -27,7 +27,7 @@ export default async function LoansPage({
   const scope = await storeListScope('/loans', sp.store);
   // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
   if ('refusal' in scope) return scope.refusal;
-  const { actor, storeIds } = scope;
+  const { actor, storeIds, storeId } = scope;
 
   const [stores, loans] = await Promise.all([listStores(actor.orgId), listRegister(actor.orgId, storeIds)]);
   const storeById = new Map(stores.map((s) => [s.id, s]));
@@ -52,16 +52,11 @@ export default async function LoansPage({
                                           <Field size="M" rule={LOAN_ADD_RULES.lenderName} label="Lender">
                         <Input {...nativeAttrs(LOAN_ADD_RULES.lenderName)}    placeholder="Grab" className="w-full" />
                       </Field>
-                    <Field rule={LOAN_ADD_RULES.storeId} label="Store">
-                        <Select {...nativeAttrs(LOAN_ADD_RULES.storeId)}   defaultValue="" className="w-full">
-                          <option value="">Choose a store…</option>
-                          {stores.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name} ({s.code})
-                            </option>
-                          ))}
-                        </Select>
-                      </Field>
+                    {storeId ? (
+                      <input type="hidden" name="storeId" value={storeId} />
+                    ) : (
+                      <p className="text-sm text-muted">Pick one store in the top bar to add.</p>
+                    )}
                     <Field rule={LOAN_ADD_RULES.principalAmount} label="Amount agreed">
                         <input {...nativeAttrs(LOAN_ADD_RULES.principalAmount)}
 
@@ -129,7 +124,7 @@ export default async function LoansPage({
               </FormGrid>
 
               <DialogActions>
-                <SubmitButton variant="primary">
+                <SubmitButton variant="primary" disabled={!storeId} title={storeId ? undefined : 'Pick one store in the top bar to add.'}>
                   Record loan
                 </SubmitButton>
               </DialogActions>

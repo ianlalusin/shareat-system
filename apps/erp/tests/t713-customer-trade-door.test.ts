@@ -27,7 +27,7 @@ async function render(over: Record<string, unknown> = {}) {
   return renderToStaticMarkup(
     createElement(NewOrderForm, {
       action: () => undefined,
-      stores: [{ id: 'store-1', code: 'S1', name: 'Store One' }, { id: 'store-2', code: 'S2', name: 'Store Two' }],
+      storeName: 'Store One',
       storeId: 'store-1',
       customers: [cust('c1', 'external'), cust('c2', 'external')],
       items: [PORK, BENTO],
@@ -86,7 +86,7 @@ describe('T-713 only wholesale items on a sale', () => {
   });
 
   it('3c. the list follows the selling store, and an empty one says so', async () => {
-    const html = (await render({ storeId: 'store-2' })).replace(/<!-- -->/g, '');
+    const html = (await render({ storeId: 'store-2', storeName: 'Store Two' })).replace(/<!-- -->/g, '');
     expect(html).not.toContain('Pork belly (kg)</option>');
     expect(html).toContain('No item is sold wholesale at Store Two yet.');
   });

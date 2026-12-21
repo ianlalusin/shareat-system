@@ -113,6 +113,16 @@ const ALL_CAPABLE = [
   'app/statutory-discounts/page.tsx',
 ];
 const ONE_STORE = [
+  // T-771 S4: the create forms that now take the top-bar store (no store select in the form).
+  'app/ap/page.tsx',
+  'app/cash-requests/page.tsx',
+  'app/documents/new/page.tsx',
+  'app/fixed-assets/new/page.tsx',
+  'app/inventory/deliveries/inbound/[shipmentId]/page.tsx',
+  'app/menu/requests/page.tsx',
+  'app/opening-balances/balance-sheet/page.tsx',
+  'app/payroll/rates/page.tsx',
+  'app/staff/hire/page.tsx',
   'app/admin/access-defaults/page.tsx',
   'app/ap/vat/page.tsx',
   'app/attendance/lane/page.tsx',

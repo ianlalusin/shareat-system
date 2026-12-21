@@ -46,7 +46,7 @@ export default async function MoneyAccountsPage({
   // stores' accounts show; the gate and the viewer's stores are inside `storeListScope`, and there is no second store filter on this page.
   const scope = await storeListScope('/money-accounts', sp.store);
   if ('refusal' in scope) return scope.refusal;
-  const { actor, storeIds } = scope;
+  const { actor, storeIds, storeId } = scope;
   const [stores, accounts] = await Promise.all([listStores(actor.orgId), listAll(actor.orgId, storeIds)]);
   const storeById = new Map(stores.map((s) => [s.id, s]));
 
@@ -240,16 +240,11 @@ export default async function MoneyAccountsPage({
                 <Field label="Name" width="name" hint="What staff call it — “GCash — cashier”, “BDO — office”" rule={MONEY_ACCOUNT_CREATE_RULES.name}>
                   <Input {...nativeAttrs(MONEY_ACCOUNT_CREATE_RULES.name)} placeholder="GCash — cashier" className="w-full" />
                 </Field>
-                <Field label="Store" width="name" rule={MONEY_ACCOUNT_CREATE_RULES.storeId}>
-                  <Select {...nativeAttrs(MONEY_ACCOUNT_CREATE_RULES.storeId)} defaultValue="" className="w-full">
-                    <option value="">Choose a store…</option>
-                    {stores.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({s.code})
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
+                {storeId ? (
+                  <input type="hidden" name="storeId" value={storeId} />
+                ) : (
+                  <p className="text-sm text-muted">Pick one store in the top bar to add.</p>
+                )}
                 <Field label="Kind" width="code">
                   <Select name="instrument" defaultValue="ewallet" className="w-full">
                     {MONEY_INSTRUMENTS.map((i) => (
@@ -285,7 +280,7 @@ export default async function MoneyAccountsPage({
               </p>
 
               <DialogActions>
-                <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
+                <SubmitButton pendingLabel="Saving…" disabled={!storeId} title={storeId ? undefined : 'Pick one store in the top bar to add.'}>Save</SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>

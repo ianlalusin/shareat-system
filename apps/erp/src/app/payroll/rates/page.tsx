@@ -3,6 +3,7 @@ import { PAYROLL_BRACKET_SET_RULES, PAYROLL_MIN_WAGE_RULES, nativeAttrs } from '
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { requirePageAccess } from '../../../lib/page-access';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { withFlash } from '../../../lib/flash';
 import {
   addMinimumWageAction,
@@ -46,6 +47,10 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
   const { actor, refusal } = await requirePageAccess('/payroll/rates');
   if (refusal) return refusal;
   const [view, stores, employerView] = await Promise.all([ratesView(actor.orgId), listStores(actor.orgId), employersView(actor.orgId)]);
+  // T-771 S4: a new minimum wage is for the top bar's store; there is no store select in the form.
+  const vs = await viewingStoreFor(actor, undefined, stores);
+  if ('refusal' in vs) return vs.refusal;
+  const { storeId } = vs;
 
   return (
     <Page density="table" className="space-y-4">
@@ -192,15 +197,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
           <FormModal trigger="+ Add wage" triggerIcon={null} triggerVariant="secondary" triggerLabel="Add wage (a minimum wage)" title="Add a minimum wage" size="sm">
             <CheckedForm rules={PAYROLL_MIN_WAGE_RULES} action={addMinimumWageAction}>
               <FormGrid layout="fields">
-                <Field label="Store" width="name">
-                  <Select name="storeId" defaultValue={stores[0]?.id}>
-                    {stores.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
+                <input type="hidden" name="storeId" value={storeId} />
                 <Field label="Effective from" width="date" rule={PAYROLL_MIN_WAGE_RULES.effectiveFrom}>
                   <Input {...nativeAttrs(PAYROLL_MIN_WAGE_RULES.effectiveFrom)} placeholder="2026-01-01" className="w-full" />
                 </Field>
@@ -211,6 +208,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                   <Input {...nativeAttrs(PAYROLL_MIN_WAGE_RULES.wageOrderRef)} className="w-full" />
                 </Field>
               </FormGrid>
+              <p className="mt-2 text-sm text-muted">For: <strong>{stores.find((s) => s.id === storeId)?.name}</strong></p>
               <DialogActions>
                 <SubmitButton variant="primary">
                   Save
