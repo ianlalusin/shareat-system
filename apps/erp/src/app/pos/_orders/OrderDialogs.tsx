@@ -185,7 +185,7 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
           <button type="button" data-erp-size="free" className={SEND} disabled={!ready || busy} aria-disabled={!ready || busy} onClick={send}>
             {busy ? 'Saving…' : sendLabel}
           </button>
-          {!ready ? <p className="text-center text-xs text-muted">{seat ? 'Pick a stand first.' : 'Pick at least one item first.'}</p> : null}
+          {!ready ? <p className="text-center text-xs text-muted">{seat ? 'Pick a table first.' : 'Pick at least one item first.'}</p> : null}
         </div>
       </aside>
     </section>
@@ -235,7 +235,7 @@ export function CancelLineDialog({ lineName, reasons, approvalMode = 'none', onC
         {pick === 'Other' ? (
           <label className="block space-y-2 text-sm font-semibold text-muted">
             <span className="block">Reason</span>
-            <input type="text" data-erp-size="free" className={FIELD} value={other} onChange={(e) => setOther(e.target.value.slice(0, CANCEL_REASON_MAX))} />
+            <input type="text" data-erp-size="free" autoFocus className={FIELD} value={other} onChange={(e) => setOther(e.target.value.slice(0, CANCEL_REASON_MAX))} />
           </label>
         ) : null}
         <LineApprovalField mode={approvalMode} pin={pin} onPin={setPin} />
@@ -289,7 +289,7 @@ export function VoidStandDialog({ label, reasons, onClose, onConfirm }: { label:
         {pick === 'Other' ? (
           <label className="block space-y-2 text-sm font-semibold text-muted">
             <span className="block">Reason</span>
-            <input type="text" data-erp-size="free" className={FIELD} value={other} onChange={(e) => setOther(e.target.value.slice(0, CANCEL_REASON_MAX))} />
+            <input type="text" data-erp-size="free" autoFocus className={FIELD} value={other} onChange={(e) => setOther(e.target.value.slice(0, CANCEL_REASON_MAX))} />
           </label>
         ) : null}
       </div>
@@ -342,7 +342,7 @@ export function UnlockHeadsDialog({ label, reasons, needsPin, onClose, onConfirm
         {pick === 'Other' ? (
           <label className="block space-y-2 text-sm font-semibold text-muted">
             <span className="block">Reason</span>
-            <input type="text" data-erp-size="free" className={FIELD} value={other} onChange={(e) => setOther(e.target.value.slice(0, CANCEL_REASON_MAX))} />
+            <input type="text" data-erp-size="free" autoFocus className={FIELD} value={other} onChange={(e) => setOther(e.target.value.slice(0, CANCEL_REASON_MAX))} />
           </label>
         ) : null}
         <LineApprovalField mode={needsPin ? 'pin' : 'none'} pin={pin} onPin={setPin} />
@@ -451,6 +451,7 @@ export function VoucherDialog({ label, onClose, onRedeem }: { label: string; onC
           spellCheck={false}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
           onKeyDown={(e: ReactKeyboardEvent<HTMLInputElement>) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
             if (e.key === 'Enter') {
               e.preventDefault();
               void submit();
@@ -563,6 +564,7 @@ export function LoyaltyDialog({ label, onClose, api }: { label: string; onClose:
                 spellCheck={false}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e: ReactKeyboardEvent<HTMLInputElement>) => {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     void search();
@@ -611,6 +613,7 @@ export function LoyaltyDialog({ label, onClose, api }: { label: string; onClose:
               spellCheck={false}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               onKeyDown={(e: ReactKeyboardEvent<HTMLInputElement>) => {
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                 if (e.key === 'Enter') {
                   e.preventDefault();
                   if (code.trim().length > 0) void run(() => api.apply(code.trim()), () => setCode(''));
