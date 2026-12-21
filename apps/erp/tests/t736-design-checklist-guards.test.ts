@@ -83,7 +83,7 @@ describe('T-736 design checklist guards', () => {
 
   it('A3: no raw hex colour outside token, print, receipt, QR and canvas files', () => {
     const ALLOW: Allow = {
-      'erp/app/globals.css': { n: 88, why: 'the token file: every colour token is defined here, once' },
+      'erp/app/globals.css': { n: 96, why: 'the token file: every colour token is defined here, once (88 + 8 icon-gradient stops, 15 Dec redesign)' },
       'erp/app/global-error.tsx': { n: 4, why: 'T-736 ruling 1: the crash screen cannot rely on the stylesheet, so it carries inline hex on purpose' },
       'erp/app/settings/tablets/TabletQr.tsx': { n: 2, why: 'T-766 S1: the tablet link QR module colours: a scanner needs fixed black on white, whatever the theme' },
       'erp/app/attendance/terminals/TokenReveal.tsx': { n: 2, why: 'QR code module colours: a scanner needs fixed black on white, whatever the theme' },

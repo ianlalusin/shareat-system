@@ -3,6 +3,8 @@ import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import Link from 'next/link';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { requirePageAccess } from '@/lib/page-access';
+import { actionsAllowed } from '@/lib/action-access';
+import { ActionGate } from '@/components/ActionGate';
 import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { recordInvoiceAction } from './actions';
 import { apStoreIds, countPendingInvoices, listSuppliersWithPosition, listInvoicesWithStanding, standingPills, listStores, peso, today } from './lib';
@@ -72,6 +74,7 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
   const vs = await viewingStoreFor(actor, undefined, stores);
   if ('refusal' in vs) return vs.refusal;
   const { storeId } = vs;
+  const may = await actionsAllowed(actor, ['ap/actions.ts:recordInvoiceAction'], storeId);
   const supplierName = new Map(suppliers.map((s) => [s.id, s.name]));
   // T-475: the facts the live business-rule lines read (each supplier's status and vatStatus), built by the SAME function the domain uses; no status or VAT rule is derived here.
   const supplierFacts = buildSupplierFacts(suppliers);
@@ -86,6 +89,7 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
           </>} actions={
         <div className="flex items-center gap-2">
           <Link href="/ap/suppliers" className={NAV_LINK}>Suppliers</Link>
+          <ActionGate allowed={may['ap/actions.ts:recordInvoiceAction']}>
           {/* T-448: invoices are logged daily, so the form opens from the header instead of sitting under the list. */}
           <FormModal
             trigger="+ Log invoice"
@@ -180,6 +184,7 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
               </DialogActions>
             </CheckedForm>
           </FormModal>
+          </ActionGate>
         </div>
       } />
 

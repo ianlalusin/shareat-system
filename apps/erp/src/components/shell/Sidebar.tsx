@@ -33,6 +33,8 @@ import Link from 'next/link';
 import { signOutAction } from '../../app/sign-in/actions';
 import { purgePosShell } from '../../app/pos/_shell/offline-sw';
 import { CloseIcon, CollapseIcon, MenuIcon, SignOutIcon } from './icons';
+import { ThemeToggle } from './ThemeToggle';
+import type { Theme } from './theme-state';
 import { FOCUS_RING, writeSidebarStateCookie, type SidebarState } from './sidebar-state';
 import { SidebarNav } from './SidebarNav';
 
@@ -200,7 +202,7 @@ export function SignOutForm({ children }: { children: ReactNode }) {
 
 /** The phone (< 768) off-canvas drawer, plus its scrim. Always in the DOM (so SSR/hydration never
  *  disagree); `hidden` below the open state and always `md:hidden` regardless of it. */
-function Drawer({ allowedHrefs, scope }: { allowedHrefs: readonly string[]; scope?: string }) {
+function Drawer({ allowedHrefs, scope, theme }: { allowedHrefs: readonly string[]; scope?: string; theme: Theme }) {
   const { drawerOpen, closeDrawer } = useSidebarContext();
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -303,6 +305,11 @@ function Drawer({ allowedHrefs, scope }: { allowedHrefs: readonly string[]; scop
             recentScope={scope}
           />
         </div>
+        {/* The phone header has no room for a theme button (390px), so it lives here. */}
+        <div className="flex shrink-0 items-center justify-between border-t border-neutral-100 px-4 py-2 dark:border-neutral-900">
+          <span className="text-sm text-neutral-500">Light / dark</span>
+          <ThemeToggle initial={theme} />
+        </div>
       </div>
     </div>
   );
@@ -317,11 +324,13 @@ export function Sidebar({
   allowedHrefs,
   signedInAs,
   scope,
+  theme = 'light',
 }: {
   allowedHrefs: readonly string[];
   signedInAs: string | null;
   /** UIUX Dec-19 S2: the `orgId:personId` scope for this person's recent-pages list (same string `ScreenState` gets). */
   scope?: string;
+  theme?: Theme;
 }) {
   const ctx = useSidebarContext();
   const ctxRef = useRef(ctx);
@@ -359,7 +368,7 @@ export function Sidebar({
   return (
     <>
       <PersistentSidebar allowedHrefs={allowedHrefs} signedInAs={signedInAs} scope={scope} />
-      <Drawer allowedHrefs={allowedHrefs} scope={scope} />
+      <Drawer allowedHrefs={allowedHrefs} scope={scope} theme={theme} />
     </>
   );
 }
