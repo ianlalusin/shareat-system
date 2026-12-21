@@ -26,7 +26,7 @@ import { GROUPS } from '../nav';
 import { commissaryNavAllowed, navHrefAllowed } from '../../lib/route-capability';
 import { KIOSK_HEADER } from './kiosk';
 import { SIDEBAR_COOKIE_NAME, parseSidebarState } from './sidebar-state';
-import { rememberedStoreChoice } from '../../lib/active-store';
+import { rememberedStoreChoice, topBarStoreIdFromJar } from '../../lib/active-store';
 import { headerStoresFor } from '../../lib/header-stores';
 import { FREEZE_HEADER_COOKIE, parseFreezeHeader } from './freeze-header';
 import { Sidebar, SidebarProvider } from './Sidebar';
@@ -80,7 +80,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
     })),
   ]);
   const remembered = rememberedStoreChoice(cookieStore, headerStores);
-  const headerStoreId = remembered.storeId ?? headerStores[0]?.id ?? '';
+  const headerStoreId = topBarStoreIdFromJar(cookieStore, headerStores) ?? '';
   // T-652: the Ask ERP tab floats over the page, so while it renders the workspace keeps bottom room and the last control on every page can scroll clear of it.
   const askErp = (held as ReadonlySet<string>).has('use_ask_erp');
   const allowedHrefs = GROUPS.flatMap((g) => g.links.map((l) => l.href)).filter(

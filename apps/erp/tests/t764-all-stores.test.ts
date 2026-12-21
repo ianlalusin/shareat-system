@@ -169,7 +169,7 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 const rel = (p: string): string => relative(SRC, p).split(sep).join('/');
 const ALL_FILES = walk(SRC).map((p) => ({ file: rel(p), src: readFileSync(p, 'utf8') }));
-const IMPORTS = /(?:from|import)\s+'[^']*(?:store-scope|viewing-store|active-store)'/;
+const IMPORTS = /(?:from|import)\s+'[^']*(?:store-scope|viewing-store(?:-page)?|active-store)'/;
 const TOUCHING = ALL_FILES.filter((f) => /^app\/.*(?:\/page\.tsx|\/lib\.ts)$/.test(f.file) && IMPORTS.test(f.src)).map((f) => f.file);
 
 describe('census - every page that follows the top-bar store is classified', () => {

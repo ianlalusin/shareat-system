@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { requirePageAccess } from '../../../lib/page-access';
+import { storePageScope } from '@/lib/store-scope';
 import { recordCountAction } from '../actions';
-import { countedValueFor, listStores, loadMergedLines, loadOpeningPosted, loadRoomCountSheet, loadRooms, peso } from '../lib';
+import { countedValueFor, loadMergedLines, loadOpeningPosted, loadRoomCountSheet, loadRooms, peso } from '../lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
@@ -9,7 +9,6 @@ import { FilterRow } from '@/components/FilterRow';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
-import { viewingStoreId } from '@/lib/viewing-store';
 import { CUTOVER_COUNT } from './typed-forms';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { CUTOVER_COUNT_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -36,11 +35,10 @@ export default async function CountPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/opening-balances/stock-count');
-  if (refusal) return refusal;
-  const stores = await listStores(actor.orgId);
-
-  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  // T-771 S1: the page shows the top-bar store, or says it cannot (stores = where this viewer holds the route's word).
+  const scope = await storePageScope('/opening-balances/stock-count', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, stores, storeId } = scope;
   if (!storeId) {
     return (
       <Page density="table" className="">

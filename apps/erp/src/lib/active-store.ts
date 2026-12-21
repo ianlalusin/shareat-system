@@ -34,6 +34,25 @@ export function storeChoice(cookieValue: string | undefined | null, stores: read
   return { all, storeId: stores.find((s) => s.id === id)?.id };
 }
 
+/**
+ * T-771 S1 - the ONE store the top bar shows: the remembered single store when it is in `headerStores`, else the first ACTIVE store, else the first.
+ * `AppShell` and every store page ask this, so the header and the page cannot name different stores.
+ */
+export function topBarStoreId(cookieValue: string | undefined | null, headerStores: readonly { id: string; isActive: boolean }[]): string | undefined {
+  return storeChoice(cookieValue, headerStores).storeId ?? (headerStores.find((s) => s.isActive) ?? headerStores[0])?.id;
+}
+
+/** `topBarStoreId` reading the cookie jar (`await cookies()`). */
+export function topBarStoreIdFromJar(jar: { get(name: string): { value: string } | undefined }, headerStores: readonly { id: string; isActive: boolean }[]): string | undefined {
+  return topBarStoreId(jar.get(ACTIVE_STORE_COOKIE)?.value, headerStores);
+}
+
+/** True when the cookie names some store (single, or behind `all:`), whether or not this viewer holds it. */
+export function cookieNamesAStore(jar: { get(name: string): { value: string } | undefined }): boolean {
+  const raw = jar.get(ACTIVE_STORE_COOKIE)?.value ?? '';
+  return (isAllStoresValue(raw) ? raw.slice(ALL_STORES.length + 1) : raw) !== '';
+}
+
 /** Reads the remembered choice from a cookie jar (`await cookies()`); the pure part stays testable without next/headers. */
 export function rememberedStoreChoice(jar: { get(name: string): { value: string } | undefined }, stores: readonly { id: string }[]): StoreChoice {
   return storeChoice(jar.get(ACTIVE_STORE_COOKIE)?.value, stores);

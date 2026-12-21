@@ -30,7 +30,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), Page: ({ children }: { children: unknown }) => children }));
 vi.mock('@/lib/flash', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), withFlash: vi.fn(async (p: Promise<unknown>) => p), redirectWithFlash: vi.fn() }));
 vi.mock('../../src/lib/page-access', () => ({ requirePageAccess: vi.fn(async () => ({ actor: { orgId: 'org-1', personId: 'admin-1' }, refusal: null })) }));
-vi.mock('@/lib/viewing-store', () => ({ viewingStoreId: vi.fn(async () => 'store-1') }));
+vi.mock('@/lib/store-scope', () => ({
+  storePageScope: vi.fn(async () => ({ actor: { orgId: 'org-1', personId: 'admin-1' }, stores: [STORE], storeId: 'store-1' })),
+}));
 vi.mock('../../src/app/settings/attendance/actions', () => ({
   addLeaveTypeAction: vi.fn(), saveLeaveCapAction: vi.fn(), setLeaveTypeActiveAction: vi.fn(), updateAttendanceConfigAction: vi.fn(), createAttendanceConfigAction: vi.fn(),
 }));

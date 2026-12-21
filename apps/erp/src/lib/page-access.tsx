@@ -141,3 +141,18 @@ export function StoreNotAvailable() {
     </div>
   );
 }
+
+/**
+ * T-771 S1 - the top bar is on a store where the viewer does not hold this page's words. One honest sentence naming that store, never a quiet
+ * switch to another one. The "pick another" line shows only when the top bar has another store to offer.
+ */
+export function StoreNotOpenableHere({ storeName, canPickAnother }: { storeName: string; canPickAnother: boolean }) {
+  return (
+    <div className="mx-auto max-w-xl p-8">
+      <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+        <p>{`You can't open this page at ${storeName}.`}</p>
+        {canPickAnother ? <p className="mt-2">Pick another store in the top bar.</p> : null}
+      </div>
+    </div>
+  );
+}

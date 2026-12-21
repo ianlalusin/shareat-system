@@ -15,6 +15,7 @@ import { dinerMenuRepo, menuRepo, soldOutRepo, type Tx } from '@shareat/db';
 import { loadStoreMenu } from '../menu/load-store-menu';
 import { canonicalJson, type ProjectedItem, type ProjectedOptionGroup, type ProjectedVariant } from '../menu/project';
 import { businessDateOf } from '../pos/shared';
+import { packageAllows, packageFlavours, type FlavourRef } from '../pos/refill-flavours';
 import { checkDinerParticipant } from './join';
 
 export interface DinerMenuOption {
@@ -68,11 +69,15 @@ export interface DinerMenu {
 
 const hashOf = (body: unknown): string => createHash('sha256').update(canonicalJson(body), 'utf8').digest('hex');
 
-function groupsOf(v: ProjectedVariant): DinerMenuOptionGroup[] {
+function groupsOf(v: ProjectedVariant, allowedFlavours?: readonly FlavourRef[]): DinerMenuOptionGroup[] {
   const out: DinerMenuOptionGroup[] = [];
   for (const g of v.optionGroups as readonly ProjectedOptionGroup[]) {
     const values: DinerMenuOption[] = [];
-    for (const val of g.values) if (val.channels.store.orderable) values.push({ id: val.id, name: val.name, priceDelta: val.channels.store.priceDelta });
+    for (const val of g.values) {
+      if (!val.channels.store.orderable) continue;
+      if (allowedFlavours && !packageAllows(allowedFlavours, val)) continue;
+      values.push({ id: val.id, name: val.name, priceDelta: val.channels.store.priceDelta });
+    }
     if (values.length > 0) out.push({ id: g.id, name: g.name, mode: g.selectionMode, min: Math.min(g.minSelections, values.length), max: Math.min(g.maxSelections, values.length), values });
   }
   return out;
@@ -83,7 +88,7 @@ function dinerItemsFrom(
   items: readonly ProjectedItem[],
   marks: readonly { menuItemId: string; variantId: string | null }[],
   photos: ReadonlyMap<string, Date>,
-  refillItemIds: ReadonlySet<string>,
+  refillFlavours: ReadonlyMap<string, readonly FlavourRef[]>,
   hasPackage: boolean,
 ): { items: DinerMenuItem[]; refills: DinerMenuItem[] } {
   const out: DinerMenuItem[] = [];
@@ -93,13 +98,13 @@ function dinerItemsFrom(
     // T-722f: a table with NO package is an a la carte table: only a la carte items the store sells (T-730: sold_in_package_session = item_type = 'a_la_carte'), never an item switched off for a la carte.
     if (!hasPackage && !(i.itemType === 'a_la_carte' && i.soldALaCarte)) continue;
     const isRefill = i.itemType === 'refill';
-    if (isRefill && !refillItemIds.has(i.id)) continue; // a refill is shown only inside the table's own package
+    if (isRefill && !refillFlavours.has(i.id)) continue; // a refill is shown only inside the table's own package
     const variants: DinerMenuVariant[] = [];
     for (const v of i.variants) {
       const offer = v.channels.store;
       if (!offer.orderable) continue; // not on the store channel now: closed daypart, withdrawn, no offer
       const soldOut = marks.some((m) => m.menuItemId === i.id && (m.variantId === null || m.variantId === v.id));
-      variants.push({ id: v.id, label: v.label, isDefault: v.isDefault, price: isRefill ? null : offer.amount, soldOut, optionGroups: groupsOf(v) });
+      variants.push({ id: v.id, label: v.label, isDefault: v.isDefault, price: isRefill ? null : offer.amount, soldOut, optionGroups: groupsOf(v, isRefill ? refillFlavours.get(i.id) : undefined) });
     }
     if (variants.length === 0) continue;
     const taken = photos.get(i.id);
@@ -133,11 +138,15 @@ export async function loadDinerMenu(tx: Tx, a: { orgId: string; sessionId: strin
     dinerMenuRepo.photoVersions(tx, a.orgId),
     dinerMenuRepo.packageVariantsOfSession(tx, a.orgId, a.sessionId),
   ]);
-  const heldPackages = new Set(packageVariantIds);
-  const refillItemIds = new Set<string>();
-  for (const item of projected.menu.items) if (item.itemType === 'package') for (const v of item.variants) if (heldPackages.has(v.id)) for (const r of v.refillItemIds) refillItemIds.add(r);
+  // As POS requestRefill (T-670 S4): a refill's flavours are narrowed by the FIRST held package that lists that meat; a package with no flavour links is no limit.
+  const packageVariants = new Map(projected.menu.items.filter((i) => i.itemType === 'package').flatMap((i) => i.variants).map((v) => [v.id, v]));
+  const refillFlavours = new Map<string, FlavourRef[]>();
+  for (const id of packageVariantIds) {
+    const v = packageVariants.get(id);
+    if (v) for (const r of v.refillItemIds) if (!refillFlavours.has(r)) refillFlavours.set(r, packageFlavours(v));
+  }
 
-  const { items, refills } = dinerItemsFrom(projected.menu.items, marks, photos, refillItemIds, heldPackages.size > 0);
+  const { items, refills } = dinerItemsFrom(projected.menu.items, marks, photos, refillFlavours, packageVariantIds.length > 0);
   const shown = new Set(items.map((i) => i.categoryId)); // the Refills section is its own, not a category tab
   const categories = projected.menu.categories.filter((c) => shown.has(c.id)).map((c) => ({ id: c.id, name: c.name }));
   const body = { storeId: who.storeId, categories, items, refills };

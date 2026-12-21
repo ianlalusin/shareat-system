@@ -1,10 +1,9 @@
 import { formatBusinessDateTime } from '@shareat/core/datetime';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { storePageScope } from '@/lib/store-scope';
 import { add, money } from '@shareat/core/money';
 import { listReservationsForOffice } from '@shareat/domain';
 import { peso } from '../../lib/format';
-import { listStores, withOrgPrincipal } from '../expenses/lib';
-import { requirePageAccess } from '../../lib/page-access';
+import { withOrgPrincipal } from '../expenses/lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { Banner, NumTd, Table, Td, Th } from '@/components/ui';
@@ -14,11 +13,11 @@ export const dynamic = 'force-dynamic';
 
 /** T-628: the office's read-only view of the POS table reservations and the deposits held per store. Editing stays on the POS (Reservations tab). `approve_pos_correction` at the store. */
 export default async function PosReservationsPage({ searchParams }: { searchParams: Promise<{ store?: string }> }) {
-  const { actor, refusal } = await requirePageAccess('/pos-reservations');
-  if (refusal) return refusal;
   const sp = await searchParams;
-  const stores = await listStores(actor.orgId);
-  const viewing = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  // T-771 S1: the top-bar store, or one honest sentence; the stores are where this viewer holds approve_pos_correction.
+  const scope = await storePageScope('/pos-reservations', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, stores, storeId: viewing } = scope;
   const store = stores.find((s) => s.id === viewing);
   const rows = store ? (await withOrgPrincipal(actor.orgId, (tx) => listReservationsForOffice(tx, actor, { storeId: store.id }))).reservations : [];
   const held = rows.reduce((a, r) => add(a, money(r.held)), money('0'));

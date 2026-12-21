@@ -7,20 +7,22 @@ import {
 import { serverFailureSentence } from '@/lib/server-failure';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { viewingStoreId } from '@/lib/viewing-store';
+import type { ReactNode } from 'react';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
+import { heldStoresIncludingClosed } from '@/lib/held-stores';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { requirePageAccess } from '../../../lib/page-access';
 import {
   groupByRequest,
   holdsManageAttendance,
   labelFor,
-  listStores,
   loadBalanceOf,
   loadMine,
   loadProofFileId,
   loadRequestDetail,
   loadRoster,
   loadStoreLeave,
+  withOrgPrincipal,
   type RequestGroup,
 } from './lib';
 import {
@@ -75,8 +77,15 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
   const mine = await loadMine(actor);
   const isManager = await holdsManageAttendance(actor);
 
-  const stores = isManager ? await listStores(actor.orgId) : [];
-  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  // T-771 S1: only the stores where this manager holds manage_attendance (not every store of the org); no top-bar store there is one honest sentence.
+  const stores = isManager ? await withOrgPrincipal(actor.orgId, (tx) => heldStoresIncludingClosed(tx, actor, ['manage_attendance'])) : [];
+  let storeId: string | undefined;
+  let storeRefusal: ReactNode = null;
+  if (isManager) {
+    const vs = await viewingStoreFor(actor, sp.store, stores);
+    if ('refusal' in vs) storeRefusal = vs.refusal;
+    else storeId = vs.storeId;
+  }
   const today = toBusinessDate();
   const from = sp.from || `${today.slice(0, 7)}-01`;
   const to = sp.to || addDays(today, 60);
@@ -290,6 +299,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
             </Button>
           </form>
 
+          {storeRefusal}
           {managerError && <p className="rounded border border-warning p-4 text-sm text-warning-ink">{managerError}</p>}
           {proofError && <p role="alert" className="rounded border border-warning p-4 text-sm text-warning-ink">Couldn&apos;t check the medical certificates just now. {proofError}</p>}
 
@@ -301,7 +311,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
             </p>
           )}
 
-          {!managerError && (
+          {!managerError && !storeRefusal && (
             <>
               <div className="space-y-2">
                 <h3 className="font-medium">

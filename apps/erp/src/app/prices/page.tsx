@@ -2,6 +2,9 @@
 // T-701 S1: this is the Menu tab of the one Prices page (it was /menu/prices). The tab bar grows in S2 (Branch) and S3 (Price setups).
 import Link from 'next/link';
 import { viewingStoreId } from '@/lib/viewing-store';
+import { cookies } from 'next/headers';
+import { topBarStoreIdFromJar } from '@/lib/active-store';
+import { headerStoresFor } from '@/lib/header-stores';
 import type { ReactNode } from 'react';
 import { can, type Actor } from '@shareat/auth';
 import { variantCostsFor, type Tx, type VariantCost } from '@shareat/db';
@@ -9,7 +12,7 @@ import type { LiveOfferFault } from '@shareat/domain';
 import { resolveOfferPrice } from '@shareat/domain';
 import type { OfferInForce } from '@shareat/db';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
-import { requirePageAccess } from '@/lib/page-access';
+import { requirePageAccess, StoreNotOpenableHere } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { ITEM_PRICING } from '../items/typed-forms';
@@ -118,6 +121,7 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
   const { actor, refusal } = await requirePageAccess('/prices');
   if (refusal) return refusal;
 
+  const notOpenable: { v: { storeName: string; canPickAnother: boolean } | null } = { v: null };
   const loaded = await withOrgPrincipal(actor.orgId, async (tx) => {
     const stores = await storesInScope(tx, actor);
     // R8: a tab shows only to someone who holds its word (the Menu tab: set_menu_price at one of their stores). Presentation; every write is gated again in the domain.
@@ -139,7 +143,14 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
       const setups = await loadSetups(tx, actor, sp.setup);
       return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), canPrice: false, canPair: false, canHours: false, copyStores: null, branch: null as { lines: BranchLine[]; mayEdit: boolean } | null, setups: setups as SetupsData | null };
     }
-    const viewing = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+    // T-771 S1: the top bar's store; when it is not one of this viewer's stores the Menu tab says so by name instead of showing another store.
+    const headerStores = await headerStoresFor(tx, actor);
+    const viewing = await viewingStoreId(sp.store, stores, headerStores);
+    if (!viewing) {
+      const top = topBarStoreIdFromJar(await cookies(), headerStores);
+      const topName = headerStores.find((h) => h.id === top)?.name;
+      if (topName) notOpenable.v = { storeName: topName, canPickAnother: headerStores.length >= 2 };
+    }
     const store = stores.find((s) => s.id === viewing) ?? null;
     if (!store) return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), canPrice: false, canPair: false, canHours: false, copyStores: null, branch: null as { lines: BranchLine[]; mayEdit: boolean } | null, setups: null as SetupsData | null };
     const data = await loadPricesPage(tx, actor.orgId, store.id);
@@ -185,6 +196,8 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
         <BranchTab lines={branch.lines} mayEdit={branch.mayEdit} q={q} typedOf={(id) => typedFor(sp, ITEM_PRICING, id, actor.personId)} />
       ) : tab === 'setups' && setups ? (
         <SetupsTab data={setups} errorText={sp.error} typed={sp.setup ? typedFor(sp, PRICE_SETUP_EDIT, sp.setup, actor.personId) : null} />
+      ) : !store && notOpenable.v ? (
+        <StoreNotOpenableHere storeName={notOpenable.v.storeName} canPickAnother={notOpenable.v.canPickAnother} />
       ) : !store || !data ? (
         <p className="text-sm text-muted">You are not assigned to any store, so there are no prices for you to see here.</p>
       ) : (

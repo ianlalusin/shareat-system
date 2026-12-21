@@ -1,7 +1,7 @@
 import { compare, money, ZERO } from '@shareat/core/money';
 import { formatBusinessDateTime, toBusinessDate } from '@shareat/core/datetime';
 import { findSalesReceiptByNo, listDayCloses, listPendingApprovals, listWalletPaymentsToCheck } from '@shareat/domain';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { withOrgPrincipal } from '../expenses/lib';
 import { heldStoresFor } from '../../lib/held-stores';
 import { requirePageAccess, StoreNotAvailable } from '../../lib/page-access';
@@ -28,7 +28,10 @@ export default async function PosFixesPage({ searchParams }: { searchParams: Pro
   // T-742 audit N3: only the stores where this person can approve a correction - a store they cannot act at is not offered. None at all: the normal no-access card.
   const stores = await withOrgPrincipal(actor.orgId, (tx) => heldStoresFor(tx, actor, ['approve_pos_correction']));
   if (stores.length === 0) return <StoreNotAvailable />;
-  const viewing = await viewingStoreId(sp.store, stores);
+  // T-771 S1: the top-bar store, or one honest sentence when this viewer does not hold this page's word there.
+  const vs = await viewingStoreFor(actor, sp.store, stores);
+  if ('refusal' in vs) return vs.refusal;
+  const viewing = vs.storeId;
   const store = stores.find((s) => s.id === viewing);
   const data = store
     ? await withOrgPrincipal(actor.orgId, async (tx) => {
