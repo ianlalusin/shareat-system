@@ -26,7 +26,7 @@ async function render(over: Record<string, unknown> = {}) {
   return renderToStaticMarkup(
     createElement(NewOrderForm, {
       action: () => undefined,
-      stores: [{ id: 'store-1', code: 'S1', name: 'Store One' }],
+      storeName: 'Store One',
       storeId: 'store-1',
       customers: [cust('c1', 'external'), cust('c2', 'external')],
       items: [PORK, RICE],

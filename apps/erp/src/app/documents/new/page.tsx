@@ -1,5 +1,6 @@
 import { documentDraft, documentIssueOptions, SLOT_WORDS } from '@shareat/domain';
 import { requirePageAccess } from '../../../lib/page-access';
+import { viewingStoreIdFor } from '@/lib/viewing-store-page';
 import { withFlash } from '../../../lib/flash';
 import { typedFor } from '../../../lib/keep-typing';
 import { withOrgPrincipal } from '../lib';
@@ -26,22 +27,24 @@ const uuidOrUndefined = (v: string | undefined): string | undefined => (v && UUI
  * issuer may edit it, and a gap that could not be filled reads `[missing: …]` and must be filled in or taken out before the document can be issued.
  * Issuing freezes the wording as version 1 and gives it a number. Needs `issue_documents` at the employee's store.
  */
-export default async function NewDocumentPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; template?: string; employmentId?: string; store?: string }> }) {
+export default async function NewDocumentPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; template?: string; employmentId?: string; whole?: string }> }) {
   const sp = await withFlash(searchParams);
   const { actor, refusal } = await requirePageAccess('/documents/new');
   if (refusal) return refusal;
 
   const templateId = uuidOrUndefined(sp.template);
   const employmentId = uuidOrUndefined(sp.employmentId);
-  const storeId = uuidOrUndefined(sp.store);
+  // T-771 S4: a general memo belongs to the top bar's store (or, for an org-wide issuer who ticks it, the whole company); there is no store select in the form.
+  const options = await withOrgPrincipal(actor.orgId, (tx) => documentIssueOptions(tx, actor));
+  const whole = options.canIssueOrgWide && sp.whole === '1';
+  const storeId = whole ? undefined : await viewingStoreIdFor(actor, undefined, options.stores);
 
-  const { options, draft, draftError } = await withOrgPrincipal(actor.orgId, async (tx) => {
-    const options = await documentIssueOptions(tx, actor);
-    if (!templateId) return { options, draft: null, draftError: null as string | null };
+  const { draft, draftError } = await withOrgPrincipal(actor.orgId, async (tx) => {
+    if (!templateId) return { draft: null, draftError: null as string | null };
     try {
-      return { options, draft: await documentDraft(tx, actor, { templateId, employmentId: employmentId ?? null, storeId: storeId ?? null }), draftError: null };
+      return { draft: await documentDraft(tx, actor, { templateId, employmentId: employmentId ?? null, storeId: storeId ?? null }), draftError: null };
     } catch (err) {
-      return { options, draft: null, draftError: err instanceof Error ? ((err as { userMessage?: string }).userMessage ?? err.message) : 'This draft could not be made.' };
+      return { draft: null, draftError: err instanceof Error ? ((err as { userMessage?: string }).userMessage ?? err.message) : 'This draft could not be made.' };
     }
   });
   const typed = templateId ? typedFor(sp, DOCUMENT_ISSUE, templateId, actor.personId) : null;
@@ -87,17 +90,15 @@ export default async function NewDocumentPage({ searchParams }: { searchParams: 
               ))}
             </Select>
           </label>
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="text-muted">Store, for a general memo</span>
-            <Select name="store" defaultValue={storeId ?? ''}>
-              {options.canIssueOrgWide ? <option value="">Whole company</option> : <option value="">Pick a store</option>}
-              {options.stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
-          </label>
+          {options.canIssueOrgWide && (
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="text-muted">A general memo is for</span>
+              <Select name="whole" defaultValue={whole ? '1' : ''}>
+                <option value="">This store</option>
+                <option value="1">The whole company</option>
+              </Select>
+            </label>
+          )}
         </FilterRow>
       )}
 

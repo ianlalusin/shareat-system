@@ -94,7 +94,7 @@ describe('N3 — NewOrderForm shows a visible line number per row, with every co
       const html = renderToStaticMarkup(
         createElement(NewOrderForm, {
           action: () => undefined,
-          stores: [{ id: 'store-1', code: 'S1', name: 'Store One' }],
+          storeName: 'Store One',
           storeId: 'store-1',
           customers: [
             {

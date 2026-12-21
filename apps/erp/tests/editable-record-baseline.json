@@ -25,7 +25,6 @@
  "items/page.tsx": 2,
  "liabilities/[id]/page.tsx": 2,
  "loans/[id]/page.tsx": 3,
- "menu/requests/page.tsx": 1,
  "money-transfers/SettleBetweenStoresForm.tsx": 1,
  "owners/[id]/SettleForm.tsx": 1,
  "owners/[id]/page.tsx": 3,

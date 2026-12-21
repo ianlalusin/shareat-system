@@ -16,7 +16,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Button, DialogActions, FormGrid, FormSection, Input, Select , Field } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
-import type { AppliedPriceList, CustomerOption, ItemOption, StoreOption } from './lib';
+import type { AppliedPriceList, CustomerOption, ItemOption } from './lib';
 
 interface LineDraft {
   key: number;
@@ -34,8 +34,8 @@ const TREATMENT_HINT: Record<string, string> = {
 export function NewOrderForm({
   // T-440: the prop is the page's `createOrderAction`; it keeps that name here so the form's server action is the one the guard traces.
   action: createOrderAction,
-  stores,
   storeId,
+  storeName,
   customers,
   initialCustomerId,
   items,
@@ -47,9 +47,9 @@ export function NewOrderForm({
   today,
 }: {
   action: (fd: FormData) => void | Promise<void>;
-  stores: readonly StoreOption[];
-  /** The store the register is showing — the default SELLING store. */
+  /** T-771 S4: the top bar's store is the SELLING store; the form carries it hidden and has no store select. */
   storeId: string;
+  storeName: string;
   customers: readonly CustomerOption[];
   /** T-713: a customer to start on (the profile's door); ignored unless it is one of `customers`. */
   initialCustomerId?: string;
@@ -68,7 +68,7 @@ export function NewOrderForm({
   today: string;
 }) {
   const [customerId, setCustomerId] = useState(customers.find((c) => c.id === initialCustomerId)?.id ?? customers[0]?.id ?? '');
-  const [sellingStoreId, setSellingStoreId] = useState(storeId);
+  const sellingStoreId = storeId;
   const [lines, setLines] = useState<LineDraft[]>([{ key: 1, itemId: items[0]?.id ?? '', quantity: '', rate: '' }]);
   const [nextKey, setNextKey] = useState(2);
 
@@ -83,7 +83,7 @@ export function NewOrderForm({
   const priceFiltered = treatment !== 'internal' && appliedLists !== undefined;
   const appliedList = appliedLists?.[customerId] ?? null;
   const visibleItems = priceFiltered ? wholesaleItems.filter((i) => quotes[customerId]?.[i.id] !== undefined) : wholesaleItems;
-  const sellingStoreName = stores.find((s) => s.id === sellingStoreId)?.name ?? 'this store';
+  const sellingStoreName = storeName;
   const effectiveItemId = (itemId: string) => (visibleItems.some((i) => i.id === itemId) ? itemId : (visibleItems[0]?.id ?? ''));
 
   function defaultRate(itemId: string): string | null {
@@ -131,20 +131,8 @@ export function NewOrderForm({
     <CheckedForm rules={TRADE_ORDER_RULES} action={createOrderAction} className="mt-4 space-y-4">
       <FormSection title="Document">
         <FormGrid layout="fields">
-          <Field label="Selling store" rule={TRADE_ORDER_RULES.storeId} className={`${label} erp-field-code`}>
-            <Select {...nativeAttrs(TRADE_ORDER_RULES.storeId)}
-
-
-              value={sellingStoreId}
-              onChange={(e) => setSellingStoreId(e.target.value)}
-            >
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <input type="hidden" name="storeId" value={sellingStoreId} />
+          <p className="text-sm">Selling store: <strong>{storeName}</strong></p>
           <Field label="Customer" rule={TRADE_ORDER_RULES.customerId} className={`${label} erp-field-long`}>
             <Select {...nativeAttrs(TRADE_ORDER_RULES.customerId)}
 

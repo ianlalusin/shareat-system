@@ -37,6 +37,8 @@ vi.mock('../src/lib/page-access', () => ({
   requirePageAccess: vi.fn(async () => ({ actor: { orgId: 'org-1', personId: 'viewer-1' }, refusal: null })),
   StoreNotAvailable: () => 'NOT_AVAILABLE',
 }));
+// T-771 S4: the hire's store is the top bar's.
+vi.mock('../src/lib/viewing-store-page', () => ({ viewingStoreFor: vi.fn(async () => ({ storeId: 'store-1' })) }));
 vi.mock('../src/app/staff/lib', async (orig) => {
   const actual = await orig<typeof import('../src/app/staff/lib')>();
   const parts = () => H.parts;

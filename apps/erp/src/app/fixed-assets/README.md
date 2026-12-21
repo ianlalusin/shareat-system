@@ -9,7 +9,7 @@ Parent blueprint: [up one directory](../README.md).
 ## Interface
 
 - Page route `/fixed-assets`; dynamic route segments are supplied through App Router params.
-- [lib.ts](./lib.ts) — `listActiveStores`, `RegisterRow`, `listRegister`, `getAsset`, `readPolicyForDisplay`, `CATEGORY_LABEL`, `INTERVAL_LABEL`, `currentPeriod`, `listStores`, `withOrgPrincipal`, `StoreOption`.
+- [lib.ts](./lib.ts) — `RegisterRow`, `listRegister`, `getAsset`, `readPolicyForDisplay`, `CATEGORY_LABEL`, `INTERVAL_LABEL`, `currentPeriod`, `listStores`, `withOrgPrincipal`, `StoreOption`.
 - [actions.ts](./actions.ts) — `createAssetAction`, `saveAssetAction`, `disposeAssetAction`, `runDepreciationAction`.
 - [page.tsx](./page.tsx) — `FixedAssetsPage`.
 - [typed-forms.ts](./typed-forms.ts) — `ASSET_EDIT`, `ASSET_EDIT_FIELD_IDS`.

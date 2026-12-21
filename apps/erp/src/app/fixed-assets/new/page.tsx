@@ -1,9 +1,9 @@
 import { ASSET_CATEGORIES } from '@shareat/db';
 import { formatMoney, money } from '@shareat/core/money';
 import { toBusinessDate } from '@shareat/core/datetime';
-import { requirePageAccess } from '../../../lib/page-access';
+import { storePageScope } from '@/lib/store-scope';
 import { createAssetAction } from '../actions';
-import { CATEGORY_LABEL, INTERVAL_LABEL, listActiveStores, readPolicyForDisplay } from '../lib';
+import { CATEGORY_LABEL, INTERVAL_LABEL, readPolicyForDisplay } from '../lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { ASSET_CREATE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
@@ -26,10 +26,11 @@ export default async function NewAssetPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/fixed-assets/new');
+  // T-771 S4: the new asset's store is the top bar's, not a pick in the form.
   // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
-  if (refusal) return refusal;
-  const stores = await listActiveStores(actor.orgId);
+  const scope = await storePageScope('/fixed-assets/new', undefined);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeId } = scope;
   const policy = await readPolicyForDisplay(actor.orgId);
   const today = toBusinessDate();
 
@@ -60,16 +61,7 @@ export default async function NewAssetPage({
                 className="w-full"
               />
             </Field>
-            <Field label="Store" rule={ASSET_CREATE_RULES.storeId}>
-              <Select {...nativeAttrs(ASSET_CREATE_RULES.storeId)} defaultValue={sp.store ?? ''} className="w-full">
-                <option value="">Choose a store…</option>
-                {stores.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.code})
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            <input type="hidden" name="storeId" value={storeId} />
             <Field label="Category" rule={ASSET_CREATE_RULES.category}>
               <Select {...nativeAttrs(ASSET_CREATE_RULES.category)} defaultValue="equipment" className="w-full">
                 {ASSET_CATEGORIES.map((c) => (
