@@ -99,6 +99,7 @@ export default async function InvoiceDetailPage({
     editLines: await canAct(tx, actor, 'ap/actions.ts:setInvoiceLinesAction', invoice.storeId),
     verify: await canAct(tx, actor, 'ap/actions.ts:verifyInvoiceAction', invoice.storeId),
     recordExpense: await canAct(tx, actor, 'ap/actions.ts:recordInvoiceExpenseAction', invoice.storeId),
+    voidInvoice: await canAct(tx, actor, 'ap/actions.ts:voidInvoiceAction', invoice.storeId),
   }));
   const canRecord = invoice.status === 'verified' && Number(capacity?.remaining ?? 0) >= 1 && may.recordExpense;
   // C1 (Ian, bible row 247): a supplier WITH terms defaults the payment to Credit - the part picker does that (creditFirst) now that
@@ -633,7 +634,7 @@ return (
         </div>
       )}
 
-      {invoice.status !== 'voided' && (
+      {invoice.status !== 'voided' && may.voidInvoice && (
         <CheckedForm rules={INVOICE_VOID_RULES} action={voidInvoiceAction} quietSummary className="flex flex-wrap items-end gap-4 rounded-lg border border-danger p-4 text-sm gap-y-2">
           <input type="hidden" name="invoiceId" value={invoice.id} />
           <ConfirmDestructive

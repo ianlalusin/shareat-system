@@ -8,6 +8,7 @@ import { listStores, listActingPersons, listCategoriesGrouped } from '../lib';
 import { requirePageAccess } from '../../../lib/page-access';
 import { canReadAtStore } from '@/lib/can-read-at-store';
 import { can } from '@shareat/auth';
+import { editCapabilityFor } from '@shareat/domain';
 import { canAct } from '@/lib/action-access';
 import { ActionGate } from '@/components/ActionGate';
 import { approveExpenseAction, voidExpenseAction, updateDraftAction, deleteDraftAction } from '../actions';
@@ -116,9 +117,13 @@ export default async function ExpenseDetailPage({
   const may = isDraft
     ? await withOrgPrincipal(orgId, async (tx) => ({
         approve: await canAct(tx, actor, 'expenses/actions.ts:approveExpenseAction', expense.storeId),
-        editOrDelete: await can(tx, actor, expense.createdBy === actor.personId ? 'edit_own_expense' : 'edit_any_expense', { storeId: expense.storeId }),
+        editOrDelete: await can(tx, actor, editCapabilityFor(expense, actor), { storeId: expense.storeId }),
       }))
     : { approve: false, editOrDelete: false };
+  // The domain's loadDestructiveTarget requires void_expense at the expense's store BEFORE the admin PIN.
+  const mayVoid = isPosted
+    ? await withOrgPrincipal(orgId, (tx) => canAct(tx, actor, 'expenses/actions.ts:voidExpenseAction', expense.storeId))
+    : false;
 
   // T-369 S5b: the closed-month control is offered only to a holder of `override_period_lock`, and only for a draft
   // whose own date is in a closed month. T-475 F7: whether the viewer holds it is asked of everyone (can(), no denial row),
@@ -340,7 +345,7 @@ export default async function ExpenseDetailPage({
         </form>
       )}
 
-      {isPosted && (
+      {isPosted && mayVoid && (
         <CheckedForm
           rules={EXPENSE_VOID_RULES}
           action={voidExpenseAction}

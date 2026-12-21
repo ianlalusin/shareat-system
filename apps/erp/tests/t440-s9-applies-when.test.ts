@@ -131,6 +131,8 @@ vi.mock('../src/lib/session', () => ({
   requireActor: vi.fn(async () => ({ orgId: 'org-1', personId: 'p-1' })),
 }));
 // T-577: /ap is route-gated now; this test is about the form's rules, so the gate (which reads the database) is stubbed open.
+// Action gates p1: the pages ask which controls to show; this render test has no database, so every control is shown.
+vi.mock('@/lib/action-access', () => ({ actionsAllowed: async (_a: unknown, keys: readonly string[]) => Object.fromEntries(keys.map((k) => [k, true])), canAct: async () => true }));
 vi.mock('../src/lib/page-access', () => ({ requirePageAccess: async () => ({ actor: { orgId: 'org-1', personId: 'p-1' }, refusal: null }) }));
 vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), Page: ({ children }: { children: unknown }) => children }));
 vi.mock('../src/app/ap/actions', () => ({

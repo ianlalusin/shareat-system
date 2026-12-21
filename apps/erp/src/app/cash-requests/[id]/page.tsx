@@ -70,12 +70,12 @@ export default async function CashRequestPage({
   const outstanding = money(req.float.outstanding);
   const may = await actionsAllowed(
     actor,
-    ['cash-requests/actions.ts:decideAction', 'cash-requests/actions.ts:cancelAction'],
+    ['cash-requests/actions.ts:decideAction', 'cash-requests/actions.ts:releaseAction', 'cash-requests/actions.ts:settleAction', 'cash-requests/actions.ts:cancelAction'],
     req.storeId,
   );
   const canDecide = req.status === 'requested' && may['cash-requests/actions.ts:decideAction'];
-  const canRelease = req.status === 'approved' && may['cash-requests/actions.ts:decideAction'];
-  const canSettle = req.status === 'released' && may['cash-requests/actions.ts:decideAction'];
+  const canRelease = req.status === 'approved' && may['cash-requests/actions.ts:releaseAction'];
+  const canSettle = req.status === 'released' && may['cash-requests/actions.ts:settleAction'];
   const canCancel = (req.status === 'requested' || req.status === 'approved') && may['cash-requests/actions.ts:cancelAction'];
 
   return (

@@ -5,7 +5,6 @@ import { ListRangeFields } from '@/components/ListRangeFields';
 import { listHref, monthRange, readListParams } from '@/lib/list-params';
 import { requirePageAccess } from '@/lib/page-access';
 import { actionsAllowed } from '@/lib/action-access';
-import { ActionGate } from '@/components/ActionGate';
 import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { createRequestAction } from './actions';
 import {
@@ -78,8 +77,7 @@ export default async function CashRequestsPage({
             Money handed to a person for an errand, then spent and accounted for.{' '}
             <strong>A request closes when the cash handed out is fully accounted for</strong>, not when
             someone marks it done.
-          </>} actions={
-        <ActionGate allowed={may['cash-requests/actions.ts:createRequestAction']}>
+          </>} actions={may['cash-requests/actions.ts:createRequestAction'] ?
         <FormModal trigger="+ New request" triggerLabel="New request: ask for cash" title="Ask for cash" size="md"
           description="This records the ask only. No money moves until it is approved and handed over.">
           <CheckedForm rules={CASH_REQUEST_CREATE_RULES} action={createRequestAction} className="space-y-4">
@@ -130,8 +128,7 @@ export default async function CashRequestsPage({
               </SubmitButton>
             </DialogActions>
           </CheckedForm>
-        </FormModal>
-        </ActionGate>
+        </FormModal> : undefined
       } />
 
       <FlashBanner flash={sp} fieldLabels={{ store: 'Store', 'requested-for': 'Who holds the money' }} />
