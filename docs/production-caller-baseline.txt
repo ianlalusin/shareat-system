@@ -65,6 +65,7 @@ listPayRates
 listPosQuarantine
 listPunchesForDay
 listReviewDays
+listReviewStores
 listRoster
 listWriteOffsForCharge
 loadPosTablets

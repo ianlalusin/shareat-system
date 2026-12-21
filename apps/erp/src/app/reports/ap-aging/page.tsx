@@ -69,8 +69,6 @@ export default async function ApAgingPage({
         basePath="/reports/ap-aging"
         orgs={[{ id: orgId, label: `${scope.orgName} (${scope.orgCode})` }]}
         currentOrgId={orgId}
-        stores={storeRows.map((s) => ({ id: s.id, label: `${s.name} (${s.code})` }))}
-        currentStoreId={storeId}
         asOfDate={asOfDate}
       />
 

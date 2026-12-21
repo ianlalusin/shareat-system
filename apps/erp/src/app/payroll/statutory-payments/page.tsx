@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { compare, formatMoney, money, ZERO } from '@shareat/core/money';
-import { requirePageAccess } from '../../../lib/page-access';
+import { storeListScope } from '@/lib/store-scope';
 import { AGENCIES, agencyLabel, isAgency, mismatches, monthWords, monthsFor, reconciliationFor, storeNamesFor } from './lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
@@ -30,12 +30,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  */
 export default async function StatutoryPaymentsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/payroll/statutory-payments');
-  if (refusal) return refusal;
+  // T-771 S3: the store is the top bar's (`?store=` wins for one load); "All stores" is every store the viewer holds.
+  const scope = await storeListScope('/payroll/statutory-payments', sp.store && UUID.test(sp.store) ? sp.store : undefined);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor } = scope;
 
   const agency = isAgency(sp.agency) ? sp.agency : undefined;
   const year = /^\d{4}$/.test(sp.year ?? '') ? sp.year : undefined;
-  const storeId = sp.store && UUID.test(sp.store) ? sp.store : undefined;
+  const storeId = scope.storeId;
 
   const [rows, reconciliation, storeNames] = await Promise.all([
     monthsFor(actor, { ...(agency ? { agency } : {}), ...(year ? { year } : {}), ...(storeId ? { storeId } : {}) }),
@@ -80,17 +82,6 @@ export default async function StatutoryPaymentsPage({ searchParams }: { searchPa
         <label className="flex min-w-0 flex-1 basis-32 flex-col gap-1">
           <span className={LABEL}>Year</span>
           <input name="year" type="number" step={1} defaultValue={year ?? ''} placeholder="All years" className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink" />
-        </label>
-        <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-          <span className={LABEL}>Store</span>
-          <Select name="store" defaultValue={storeId ?? ''} className="w-full">
-            <option value="">All stores</option>
-            {[...storeNames].map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </Select>
         </label>
         <Button type="submit" variant="secondary">
           Filter

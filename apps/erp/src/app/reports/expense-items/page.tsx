@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/reports/EmptyState';
 import { CsvExportLink } from '@/components/reports/CsvExportLink';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, Field, FormGrid, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, EmptyNote } from '@/components/ui';
+import { Button, Field, FormGrid, Input, LinkRow, NumTd, RowLink, Table, Td, Th, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Spending by Item — Shareat System' };
 
@@ -76,16 +76,6 @@ export default async function ExpenseItemsPage({ searchParams }: { searchParams:
         className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
       >
         <FormGrid layout="fields" className="[&.erp-form-fields]:items-end">
-          <Field label="Store" width="name">
-            <Select name="store" defaultValue={storeId ?? ''} className="w-full">
-              {scope.coversWholeOrg || scope.stores.length > 1 ? <option value="">All stores</option> : null}
-              {scope.stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </Select>
-          </Field>
           <Field label="From" width="date">
             <Input type="date" name="from" defaultValue={from} className="w-full" />
           </Field>

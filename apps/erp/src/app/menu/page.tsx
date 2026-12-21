@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { cookies } from 'next/headers';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -11,7 +10,7 @@ import { Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid
 import { NAV_LINK } from '@/components/action-link';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
 import { typedFor } from '@/lib/keep-typing';
-import { isAllStoresValue, rememberedStoreChoice } from '@/lib/active-store';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { KITCHEN_STATION_EDIT } from '../admin/stores/typed-forms';
 import { MENU_CATEGORY } from './typed-forms';
 import { copyChoicesFor } from '../copy-from-store/lib';
@@ -58,12 +57,13 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const sp = await withFlash(searchParams);
   const { actor, refusal } = await requirePageAccess('/menu');
   if (refusal) return refusal;
-  const jar = await cookies();
 
+  // T-771 S3: the store is the top bar's (`?store=` wins for one load). When the top-bar store is not one this viewer's menu covers, that is one honest sentence, never the first store.
+  const stores = await withOrgPrincipal(actor.orgId, (tx) => storesInScope(tx, actor));
+  const viewing = stores.length > 0 ? await viewingStoreFor(actor, sp.store, stores) : null;
+  if (viewing && 'refusal' in viewing) return viewing.refusal;
   const loaded = await withOrgPrincipal(actor.orgId, async (tx) => {
-    const stores = await storesInScope(tx, actor);
-    const wanted = [isAllStoresValue(sp.store) ? undefined : sp.store, rememberedStoreChoice(jar, stores).storeId].find((id) => id && isUuid(id) && stores.some((s) => s.id === id));
-    const store = stores.find((s) => s.id === wanted) ?? stores[0];
+    const store = viewing ? stores.find((s) => s.id === viewing.storeId) : undefined;
     if (!store) return { stores, data: null, copyStores: null, extra: null };
     const data = await loadOnePage(tx, actor, store, stores);
     // The administrator's "Copy from another store" window sits on the Hours and Kitchen stations tabs (the domain and a PIN gate the write; this is presentation).

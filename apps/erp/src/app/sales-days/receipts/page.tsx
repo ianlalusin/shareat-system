@@ -1,7 +1,7 @@
 import { posV2Repo } from '@shareat/db';
 import { addDays, formatBusinessDateTime, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { formatMoney, money, add } from '@shareat/core/money';
-import { reportScope } from '../../reports/lib';
+import { storeListScope } from '@/lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
@@ -25,10 +25,10 @@ export default async function PosReceiptsListPage({ searchParams }: { searchPara
   const raw = await searchParams;
   const month = monthRange(toBusinessDate());
   const sp = readListParams(raw, ['store'], month);
-  const scope = await reportScope('/sales-days/receipts', 'submit_sales_day', sp.filters.store);
+  const scope = await storeListScope('/sales-days/receipts', sp.filters.store);
   if ('refusal' in scope) return scope.refusal;
   const { actor, stores } = scope;
-  const storeId = sp.filters.store && stores.some((s) => s.id === sp.filters.store) ? sp.filters.store : undefined;
+  const storeId = scope.storeId;
 
   const find = readQ(raw.find).slice(0, 40);
   const parsed = find ? parseReceiptNo(find) : null;

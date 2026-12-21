@@ -3,7 +3,7 @@ import { POS_EXPORT_MAX_DAYS } from '@shareat/domain';
 import { reportScope } from '../lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, Field, FormGrid, Input, Select } from '@/components/ui';
+import { Button, Field, FormGrid, Input } from '@/components/ui';
 
 export const metadata = { title: 'POS data download — Shareat System' };
 
@@ -57,15 +57,6 @@ export default async function PosDataPage({ searchParams }: { searchParams: Prom
         className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
       >
         <FormGrid layout="fields" className="[&.erp-form-fields]:items-end">
-          <Field label="Store" width="name">
-            <Select name="store" defaultValue={storeId ?? ''} className="w-full">
-              {scope.stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </Select>
-          </Field>
           <Field label="From" width="date">
             <Input type="date" name="from" defaultValue={from} className="w-full" />
           </Field>

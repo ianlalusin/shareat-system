@@ -53,9 +53,9 @@ describe('W3-W5 the pages and actions', () => {
     it(`${p} exists and asks requirePageAccess for a /payroll/statutory-payments route before it reads`, () => {
       expect(existsSync(resolve(src, p)), `${p} exists`).toBe(true);
       const code = codeOnly(read(p));
-      const call = code.search(/requirePageAccess\(\s*['"`]\/payroll\/statutory-payments/);
+      const call = code.search(/(?:requirePageAccess|storeListScope)\(\s*['"`]\/payroll\/statutory-payments/);
       expect(call, `${p} calls requirePageAccess('/payroll/statutory-payments...')`).toBeGreaterThanOrEqual(0);
-      expect(code, `${p} returns the refusal`).toMatch(/if\s*\(\s*refusal\s*\)\s*return\s+refusal/);
+      expect(code, `${p} returns the refusal`).toMatch(/if\s*\(\s*(?:refusal|'refusal' in scope)\s*\)\s*return\s+(?:scope\.)?refusal/);
       const firstRead = code.search(/\b(monthsFor|reconciliationFor|paymentFor|payFromAccountsFor)\(/);
       if (firstRead >= 0) expect(call, `${p}: the gate comes before the first read`).toBeLessThan(firstRead);
     });
