@@ -582,6 +582,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('face.consent_given', 'security', 'normal', 'store', 'persons', 'T-659'),
   def('face.override_approved', 'security', 'normal', 'store', 'attendance_punch_faces', 'T-659'),
   def('attendance.clock_mode_changed', 'settings', 'high', 'store', 'store_attendance_config', 'T-659'),
+  def('attendance.config_created', 'settings', 'high', 'store', 'store_attendance_config', 'T-771'),
   def('role.assigned', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   // T-754 (S-02): a store added to or removed from one person's scope. entity_id = the person; store_id = the store; before/after = inScope.
   def('store_scope.granted', 'security', 'high', 'store', 'persons', 'T-754', ADMIN),

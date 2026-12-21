@@ -1,10 +1,12 @@
 import { requirePageAccess } from '../../../lib/page-access';
 import { viewingStoreId } from '@/lib/viewing-store';
-import { addShiftDays, toShiftDay } from '@shareat/domain';
-import { AuthorizationError } from '@shareat/auth';
+import { addShiftDays, previewDefaultConfig, toShiftDay } from '@shareat/domain';
+import { AuthorizationError, can } from '@shareat/auth';
+import type { AttendanceConfigRow } from '@shareat/db';
 import { serverFailureSentence } from '@/lib/server-failure';
-import { addLeaveTypeAction, saveLeaveCapAction, setLeaveTypeActiveAction, updateAttendanceConfigAction } from './actions';
-import { leaveSettingsFor, liveConfigFor, listStores } from './lib';
+import { addLeaveTypeAction, createAttendanceConfigAction, saveLeaveCapAction, setLeaveTypeActiveAction, updateAttendanceConfigAction } from './actions';
+import { leaveSettingsFor, liveConfigFor, listStores, withOrgPrincipal } from './lib';
+import { PolicyFields } from './PolicyFields';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
@@ -12,9 +14,9 @@ import { SETTINGS_ATTENDANCE_POLICY_RULES, SETTINGS_LEAVE_CAP_RULES, SETTINGS_LE
 import { DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Th } from '@/components/ui';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { withFlash } from '@/lib/flash';
-import { typedFor } from '@/lib/keep-typing';
+import { typedFor, type TypedView } from '@/lib/keep-typing';
 import { ATTENDANCE_POLICY } from './typed-forms';
-import { HOURS_FIRST_GRID_NOTE, decisionPointMinutes, formatDecisionPoint, showStartGrid } from './hours-first';
+import { decisionPointMinutes, formatDecisionPoint } from './hours-first';
 
 export const metadata = { title: 'Attendance & payroll settings — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -41,6 +43,29 @@ function policySummary(cfg: NonNullable<Awaited<ReturnType<typeof liveConfigFor>
     { label: 'Payout', value: fixedPay ? `On day ${cfg.payoutDays.join(' and ')} of the month` : `${cfg.payoutLagDays} days after the period ends` },
     { label: 'Auto clock-out', value: cfg.autoClockOutHour === null ? 'Never' : `${cfg.autoClockOutHour}:00` },
   ];
+}
+
+/**
+ * The Set up form re-fills from what was typed before a refused save. The edit form does that in the browser (EditableRecord); a plain CheckedForm has no such consumer,
+ * so the typed text is laid over the defaults here, on the server. Text stays text (the boxes take strings); an unticked box is simply absent from the typing.
+ */
+function withTyped(defaults: AttendanceConfigRow, typed: TypedView | null): AttendanceConfigRow {
+  if (!typed || typed.kind !== 'typed') return defaults;
+  const out: Record<string, unknown> = { ...defaults };
+  for (const [name, base] of Object.entries(defaults as unknown as Record<string, unknown>)) {
+    if (name === 'effectiveFrom') continue;
+    const raw = typed.fields[name];
+    if (raw === undefined) {
+      if (typeof base === 'boolean') out[name] = false;
+      continue;
+    }
+    const list = Array.isArray(raw) ? raw : [raw];
+    const first = list[0] ?? '';
+    out[name] = typeof base === 'boolean' ? list.includes('on') : Array.isArray(base) ? first.split(',').map((x) => x.trim()) : first;
+  }
+  const from = typed.fields.effectiveFrom;
+  if (from !== undefined) out.effectiveFrom = Array.isArray(from) ? (from[0] ?? '') : from;
+  return out as unknown as AttendanceConfigRow;
 }
 
 interface SearchParams {
@@ -91,6 +116,11 @@ export default async function AttendanceSettingsPage({
 
   const cfg = await liveConfigFor(actor.orgId, storeId);
   const defaultEffectiveFrom = addShiftDays(toShiftDay(), 1);
+  // T-771 A: a store with no policy gets the defaults the seed WOULD insert (one place for them), starting today (Manila).
+  // Only a manager who runs this store's settings sees the form (and the defaults are read only for them); `createFirstConfig` holds the gate either way.
+  const canSetUp = cfg ? false : await withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'manage_store_settings', { storeId }));
+  const defaults = cfg || !canSetUp ? null : await withOrgPrincipal(actor.orgId, (tx) => previewDefaultConfig(tx, { orgId: actor.orgId, storeId }));
+  const setUpValues = defaults ? withTyped(defaults, typedFor(sp, ATTENDANCE_POLICY, storeId, actor.personId)) : null;
   // T-663 S-15: no manage_attendance here = no leave panel (normal). Any other failure is logged once and SAID on the page, not shown as an empty panel.
   let leaveFailure: string | null = null;
   const leave = await leaveSettingsFor(actor, storeId).catch((err: unknown) => {
@@ -105,180 +135,40 @@ export default async function AttendanceSettingsPage({
       <FlashBanner flash={sp} />
 
       {!cfg ? (
-        <EmptyState size="sm" illustration="truck" title="This store has no attendance config yet." />
+        !canSetUp ? (
+          <p className="text-sm">This store has no attendance policy yet. A manager who runs store settings can set it up.</p>
+        ) : defaults && setUpValues ? (
+          <section className="space-y-4">
+            <p className="text-sm">This store has no attendance policy yet. Set it up below.</p>
+            <CheckedForm rules={SETTINGS_ATTENDANCE_POLICY_RULES} action={createAttendanceConfigAction} className="space-y-4">
+              <input type="hidden" name="storeId" value={storeId} />
+              <PolicyFields values={setUpValues} effectiveFrom={
+                  <FormGrid>
+                    <Field label="Effective from" rule={SETTINGS_ATTENDANCE_POLICY_RULES.effectiveFrom} hint={'Today or later.'}>
+                    <Input {...nativeAttrs(SETTINGS_ATTENDANCE_POLICY_RULES.effectiveFrom)} type="date" defaultValue={setUpValues.effectiveFrom} className="w-full" />
+                  </Field>
+                  </FormGrid>
+                } />
+              <DialogActions>
+                <SubmitButton variant="primary" title="Set up this store's attendance policy" aria-label="Set up this store's attendance policy">Set up</SubmitButton>
+              </DialogActions>
+            </CheckedForm>
+          </section>
+        ) : (
+          <EmptyState size="sm" illustration="truck" title="This store has no attendance policy yet. Reload the page." />
+        )
       ) : (
         <EditableRecord action={updateAttendanceConfigAction} label="attendance policy" summary={policySummary(cfg)} hidden={{ storeId }} typed={typedFor(sp, ATTENDANCE_POLICY, storeId, actor.personId)} rules={SETTINGS_ATTENDANCE_POLICY_RULES}>
-          <div className="space-y-4">
-          <Field
-            label="Effective from"
-            rule={SETTINGS_ATTENDANCE_POLICY_RULES.effectiveFrom}
-            hint={
-              <>
-                Must be after {formatBusinessDayLong(cfg.effectiveFrom)} (the policy in force now) and cannot fall on
-                or before a day that is already settled.
-              </>
+          <PolicyFields
+            values={cfg}
+            effectiveFrom={
+              <FormGrid>
+                <Field label="Effective from" rule={SETTINGS_ATTENDANCE_POLICY_RULES.effectiveFrom} hint={<>Must be after {formatBusinessDayLong(cfg.effectiveFrom)} (the policy in force now) and cannot fall on or before a day that is already settled.</>}>
+                    <Input {...nativeAttrs(SETTINGS_ATTENDANCE_POLICY_RULES.effectiveFrom)} type="date" defaultValue={defaultEffectiveFrom} className="w-full" />
+                  </Field>
+              </FormGrid>
             }
-          >
-            <Input
-              {...nativeAttrs(SETTINGS_ATTENDANCE_POLICY_RULES.effectiveFrom)}
-              type="date"
-              defaultValue={defaultEffectiveFrom}
-              className="w-full"
-            />
-          </Field>
-
-          <Group title="Shift & capture">
-            <NumField label="Required hours / shift" name="requiredHoursPerShift" defaultValue={cfg.requiredHoursPerShift} />
-            <NumField label="Half-day hours" name="halfDayHours" defaultValue={cfg.halfDayHours} />
-            {showStartGrid(cfg.timeMode) ? (
-              <>
-                <TextField
-                  label="Allowed shift-start hours"
-                  name="allowedShiftStartHours"
-                  defaultValue={cfg.allowedShiftStartHours.join(',')}
-                  hint="Comma-separated, 0–23, e.g. 9,10,11,14"
-                />
-                <IntField label="Anchor window (min)" name="anchorWindowMinutes" defaultValue={cfg.anchorWindowMinutes} />
-              </>
-            ) : (
-              <>
-                {/* Kept in the form so saving does not blank them; the screen simply stops asking. */}
-                <input type="hidden" name="allowedShiftStartHours" defaultValue={cfg.allowedShiftStartHours.join(',')} />
-                <input type="hidden" name="anchorWindowMinutes" defaultValue={cfg.anchorWindowMinutes} />
-                <p className="col-span-full text-sm text-neutral-600 dark:text-neutral-400" data-testid="hours-first-grid-note">
-                  {HOURS_FIRST_GRID_NOTE}
-                </p>
-                <p className="col-span-full text-sm" data-testid="hours-first-decision-point">
-                  <strong>{formatDecisionPoint(decisionPointMinutes(cfg.halfDayHours, cfg.requiredHoursPerShift))}</strong>: from here a day counts as whole. Below it, and from {cfg.halfDayHours} h, it is a half day.
-                </p>
-              </>
-            )}
-            <SelectField
-              label="Time mode"
-              name="timeMode"
-              defaultValue={cfg.timeMode}
-              options={[
-                ['open', 'Open: free clock in and out'],
-                ['fixed', 'Fixed: posted shift grid'],
-                ['hours_first', 'Hours first: no start times, the shift is read from the clock-out'],
-              ]}
-            />
-            <NumField label="Default work hours" name="defaultWorkHours" defaultValue={cfg.defaultWorkHours} />
-            <NumField label="Default break hours" name="defaultBreakHours" defaultValue={cfg.defaultBreakHours} />
-            <CheckField label="Break enabled" name="breakEnabled" defaultChecked={cfg.breakEnabled} />
-            <CheckField
-              label="Half day on missing tap"
-              name="halfDayOnMissingTap"
-              defaultChecked={cfg.halfDayOnMissingTap}
-              hint="A forgotten tap-out pays a half day rather than the full shift"
-            />
-          </Group>
-
-          <Group title="Clock-in credentials">
-            <CheckField label="NFC" name="credentialNfc" defaultChecked={cfg.credentialNfc} />
-            <CheckField label="Fingerprint" name="credentialFingerprint" defaultChecked={cfg.credentialFingerprint} />
-            <CheckField label="Face" name="credentialFace" defaultChecked={cfg.credentialFace} />
-          </Group>
-
-          <Group title="Overtime & premiums">
-            <CheckField
-              label="Short-shift half-day OT"
-              name="shortShiftHalfDayOt"
-              defaultChecked={cfg.shortShiftHalfDayOt}
-            />
-            <SelectField
-              label="Overtime mode"
-              name="overtimeMode"
-              defaultValue={cfg.overtimeMode}
-              options={[
-                ['multiplier', 'Multiplier: times the hourly rate'],
-                ['fixed', 'Fixed: flat pesos per overtime hour'],
-              ]}
-            />
-            <NumField label="Overtime multiplier" name="overtimeMultiplier" defaultValue={cfg.overtimeMultiplier} hint="Used when the mode is multiplier" />
-            <NumField
-              label="Overtime fixed hourly (₱)"
-              name="overtimeFixedHourly"
-              defaultValue={cfg.overtimeFixedHourly ?? ''}
-              hint="Needed when the mode is fixed"
-            />
-            <CheckField label="Night differential enabled" name="nightDiffEnabled" defaultChecked={cfg.nightDiffEnabled} />
-            <IntField label="Night diff start hour" name="nightDiffStartHour" defaultValue={cfg.nightDiffStartHour} />
-            <IntField label="Night diff end hour" name="nightDiffEndHour" defaultValue={cfg.nightDiffEndHour} />
-            <NumField label="Night diff multiplier" name="nightDiffMultiplier" defaultValue={cfg.nightDiffMultiplier} />
-          </Group>
-
-          <Group title="Holiday multipliers">
-            <NumField label="Regular holiday" name="holidayRegularMultiplier" defaultValue={cfg.holidayRegularMultiplier} />
-            <NumField label="Special non-working" name="holidaySpecialNonWorkingMultiplier" defaultValue={cfg.holidaySpecialNonWorkingMultiplier} />
-            <NumField label="Special working" name="holidaySpecialWorkingMultiplier" defaultValue={cfg.holidaySpecialWorkingMultiplier} />
-          </Group>
-
-          <Group title="Late policy">
-            <SelectField
-              label="Late policy"
-              name="latePolicy"
-              defaultValue={cfg.latePolicy}
-              options={[
-                ['record_only', 'Record only: no money'],
-                ['charge_per_minute', 'Charge per minute: deducted from the payslip'],
-                ['infraction', 'Points only: no money'],
-              ]}
-            />
-            <NumField label="Late charge / minute (₱)" name="lateChargePerMinute" defaultValue={cfg.lateChargePerMinute} hint="Needed when the late policy is charge per minute" />
-            <IntField label="Late infraction points" name="lateInfractionPoints" defaultValue={cfg.lateInfractionPoints} />
-            <IntField label="Late grace (min)" name="lateGraceMinutes" defaultValue={cfg.lateGraceMinutes} />
-            <IntField label="Early-out grace (min)" name="earlyOutGraceMinutes" defaultValue={cfg.earlyOutGraceMinutes} />
-            <IntField label="Undertime grace (min)" name="undertimeGraceMinutes" defaultValue={cfg.undertimeGraceMinutes} />
-            <IntField
-              label="Short time a manager must confirm (minutes)"
-              name="shortConfirmThresholdMinutes"
-              defaultValue={cfg.shortConfirmThresholdMinutes}
-              hint="Hours-first mode. A whole day short by this many minutes or fewer waits for a manager to choose Deduct or Approve early out. A longer short is deducted automatically. 0 to 240."
-            />
-          </Group>
-
-          <Group title="Pay periods">
-            <SelectField
-              label="Period type"
-              name="payrollPeriodType"
-              defaultValue={cfg.payrollPeriodType}
-              options={[
-                ['monthly', 'Monthly'],
-                ['semi_monthly', 'Twice a month'],
-                ['weekly', 'Weekly'],
-              ]}
-            />
-            <IntField label="Semi-monthly cutoff day" name="semiMonthlyCutoffDay" defaultValue={cfg.semiMonthlyCutoffDay} hint="Used when pay periods are twice a month" />
-            <SelectField
-              label="Payout mode"
-              name="payoutMode"
-              defaultValue={cfg.payoutMode}
-              options={[
-                ['lag', 'A set number of days after the period ends'],
-                ['fixed_days', 'Fixed days, for example the 10th and 25th'],
-              ]}
-            />
-            <IntField label="Payout lag (days)" name="payoutLagDays" defaultValue={cfg.payoutLagDays} hint="Used when pay comes a set number of days after the period ends" />
-            <TextField
-              label="Payout days"
-              name="payoutDays"
-              defaultValue={cfg.payoutDays.join(',')}
-              hint="Days of the month, separated by commas. Needed when pay is on fixed days. For twice a month, give two different days no more than 16 days apart, for example 10,25 with cut-off 15."
-            />
-          </Group>
-
-          <Group title="Sweep & terminal">
-            <IntField
-              label="Auto clock-out hour"
-              name="autoClockOutHour"
-              defaultValue={cfg.autoClockOutHour ?? ''}
-              hint="Blank = this store never auto-clears"
-            />
-            <IntField label="Max shift hours" name="maxShiftHours" defaultValue={cfg.maxShiftHours} />
-          </Group>
-
-          </div>
+          />
         </EditableRecord>
       )}
 
@@ -426,135 +316,3 @@ export default async function AttendanceSettingsPage({
     </Page>
   );
 }
-
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-      <h2 className="text-sm font-medium">{title}</h2>
-      <FormGrid className="gap-4">{children}</FormGrid>
-    </section>
-  );
-}
-
-function FieldShell({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className={LABEL}>{label}</span>
-      {children}
-      {hint && <span className="text-xs text-neutral-500">{hint}</span>}
-    </label>
-  );
-}
-
-function NumField({
-  label,
-  name,
-  defaultValue,
-  hint,
-}: {
-  label: string;
-  name: string;
-  defaultValue: string;
-  hint?: string;
-}) {
-  return (
-    <FieldShell label={label} hint={hint}>
-      <input name={name} inputMode="decimal" defaultValue={defaultValue} className={RAW_FIELD} />
-    </FieldShell>
-  );
-}
-
-function IntField({
-  label,
-  name,
-  defaultValue,
-  hint,
-}: {
-  label: string;
-  name: string;
-  defaultValue: number | string;
-  hint?: string;
-}) {
-  return (
-    <FieldShell label={label} hint={hint}>
-      <input name={name} inputMode="numeric" defaultValue={defaultValue} className={RAW_FIELD} />
-    </FieldShell>
-  );
-}
-
-function TextField({
-  label,
-  name,
-  defaultValue,
-  hint,
-}: {
-  label: string;
-  name: string;
-  defaultValue: string;
-  hint?: string;
-}) {
-  return (
-    <FieldShell label={label} hint={hint}>
-      <Input type="text" name={name} defaultValue={defaultValue} className="w-full" />
-    </FieldShell>
-  );
-}
-
-function SelectField({
-  label,
-  name,
-  defaultValue,
-  options,
-  hint,
-}: {
-  label: string;
-  name: string;
-  defaultValue: string;
-  options: [string, string][];
-  hint?: string;
-}) {
-  return (
-    <FieldShell label={label} hint={hint}>
-      <Select name={name} defaultValue={defaultValue} className="w-full">
-        {options.map(([value, text]) => (
-          <option key={value} value={value}>
-            {text}
-          </option>
-        ))}
-      </Select>
-    </FieldShell>
-  );
-}
-
-function CheckField({
-  label,
-  name,
-  defaultChecked,
-  hint,
-}: {
-  label: string;
-  name: string;
-  defaultChecked: boolean;
-  hint?: string;
-}) {
-  return (
-    <div className="rounded border border-neutral-200 px-2 py-2 dark:border-neutral-800">
-      <SwitchField
-        name={name}
-        defaultOn={defaultChecked}
-        label={label}
-        text={
-          <span>
-            <span className="block text-xs font-medium">{label}</span>
-            {hint && <span className="block text-xs text-neutral-500">{hint}</span>}
-          </span>
-        }
-      />
-    </div>
-  );
-}
-
-// Raw <input> kept: t343-s5-5w-number-boxes.test.ts reads the helper's element text, so it cannot become <Input>.
-const RAW_FIELD =
-  'w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink';
-const LABEL = 'text-xs font-medium text-neutral-600 dark:text-neutral-400';

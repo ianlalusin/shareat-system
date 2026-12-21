@@ -63,6 +63,26 @@ A task-to-document router. **Most work needs two or three of these, not the whol
 > contents.** Read the index, then `offset`/`limit` to the one section you need — neither is meant
 > to be read whole, and the ranges are build-verified so they cannot misdirect you.
 
+## ⭐ After EVERY merge: clean up, on the laptop AND on GitHub — Ian, 11 Nov, re-stated 21 Dec 2026
+
+Ian, 11 Nov 2026: after a merge, delete the branch locally AND on GitHub, and remove its worktree.
+Ian, 21 Dec 2026: "put to agent file to always cleanup after merge on local and remote".
+Applies to every agent and every machine (laptop, BIBO, DELL), straight after the merge, not at wrap-up:
+
+1. Delete the GitHub branch: `gh pr merge --delete-branch`, or `git push origin --delete <branch>`.
+2. Remove the branch's worktree folder ONLY with the junction-safe script
+   `C:\Users\ianla\webapps\shareat-coord\tools\remove-merged-worktrees.ps1 -Names <folder>`.
+   It unlinks every junction/symlink first, verifies none remain, deletes the folder, runs
+   `git worktree prune`, and prints the main checkout's deleted-file count (must be 0).
+   ⛔ Never `git worktree remove --force` or `rm -rf` a worktree: links into main have deleted main's
+   source three times (memory "worktree node_modules junction").
+3. Delete the local branch: `git branch -D <branch>` (a squash merge leaves it "unmerged" to git; the
+   merged PR is the proof).
+4. Drop the lane's scratch database (`shareat_<lane>_test`) once nothing uses it.
+
+Skip a worktree that has uncommitted or unpushed work, or that another live session still owns, and say so.
+A worktree that belongs to a scheduled job (e.g. `wt-askerp`) is not a merge leftover.
+
 ## ⭐ Ian's closing line — "wrap up today's work"
 
 **When Ian says *"wrap up today's work"*, run the `wrap-up` skill** (`.claude/skills/wrap-up/`).

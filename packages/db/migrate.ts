@@ -7,6 +7,7 @@ import { config } from 'dotenv';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
+import { formatMigrationError } from './migrate-error';
 import { skippedJournalEntries, type JournalEntry } from './migrate-check';
 
 config({ path: '../../.env.local' });
@@ -18,12 +19,6 @@ async function main() {
   if (!url) {
     throw new Error('DATABASE_URL is not set. Copy .env.example to .env.local first.');
   }
-
-  // Redact credentials before logging. The `.*` is GREEDY on purpose: it must match to
-  // the LAST '@', not the first. A password containing '@' (or any URL-special character)
-  // otherwise leaks its tail into the log — which this exact line did until 2026-08-23.
-  // See docs/DEFECTS-REGISTER.md DEF-030. Never make this lazy.
-  const redacted = url.replace(/:\/\/.*@/, '://***:***@');
 
   // Drizzle needs a generated journal. Before the first `npm run db:generate` there is
   // nothing to apply. That is a legitimate empty state, not a failure — but say so
@@ -37,7 +32,7 @@ async function main() {
     return;
   }
 
-  console.log(`Applying migrations to ${redacted}`);
+  console.log('Applying migrations');
   const sql = postgres(url, { max: 1 });
   const start = Date.now();
 
@@ -57,6 +52,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error('Migration FAILED:', error);
+  console.error(`Migration FAILED: ${formatMigrationError(error)}`);
   process.exit(1);
 });
