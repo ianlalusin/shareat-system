@@ -12,7 +12,7 @@ import {
   type SupplierRow,
 } from '@shareat/db';
 import { withOrgPrincipal, listStores } from '../expenses/lib';
-import { heldStoreIdsOrAll } from '../../lib/held-stores';
+import { heldStoreIdsOrAll, heldStoresIncludingClosed } from '../../lib/held-stores';
 import type { Actor, Capability } from '@shareat/auth';
 import { compare, money } from '@shareat/core/money';
 
@@ -42,6 +42,11 @@ export const AP_STORE_CAPABILITIES: readonly Capability[] = ['record_supplier_in
 /** The store ids the AP lists may show; `undefined` = every store (no filtering). See `heldStoreIdsOrAll`. */
 export async function apStoreIds(actor: Actor): Promise<readonly string[] | undefined> {
   return withOrgPrincipal(actor.orgId, (tx) => heldStoreIdsOrAll(tx, actor, AP_STORE_CAPABILITIES));
+}
+
+/** T-771 S5: the stores (closed ones included) where the actor holds an AP word - what the top-bar store is checked against on a supplier's page. */
+export async function apHeldStores(actor: Actor) {
+  return withOrgPrincipal(actor.orgId, (tx) => heldStoresIncludingClosed(tx, actor, AP_STORE_CAPABILITIES));
 }
 
 /** What a supplier is owed across `storeIds` only (`undefined` = the whole org, one query). */

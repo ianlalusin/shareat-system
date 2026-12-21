@@ -9,7 +9,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { ACTION_LINK, NAV_LINK } from '@/components/action-link';
 import { requirePageAccess, StoreNotAvailable } from '../../../lib/page-access';
-import { viewingStoreIdFor } from '@/lib/viewing-store-page';
+import { viewingStoreFor, viewingStoreIdFor } from '@/lib/viewing-store-page';
 import { tradeStoresFor } from '../../trade/orders/lib';
 import {
   recordCollectionAction,
@@ -119,7 +119,8 @@ export default async function CustomerDetailPage({
   const { actor, refusal } = await requirePageAccess(`/customers/${customerId}`);
   if (refusal) return refusal;
   const orgId = actor.orgId;
-  if ((await arStoresFor(actor)).length === 0) return <StoreNotAvailable />;
+  const arStores = await arStoresFor(actor);
+  if (arStores.length === 0) return <StoreNotAvailable />;
 
   // The same notFound() for a customer outside the viewer's stores as for a forged id (DEF-497).
   const customer = await getCustomer(actor, customerId);
@@ -132,20 +133,13 @@ export default async function CustomerDetailPage({
     storesWithOpenItems(actor, customerId),
   ]);
   // A requested store the viewer does not hold: one sentence, nothing of that store (and no quiet fallback).
-  if (sp.store) {
-    const heldIds = new Set((await arStoresFor(actor)).map((x) => x.id));
-    if (!heldIds.has(sp.store)) return <StoreNotAvailable />;
-  }
+  if (sp.store && !arStores.some((x) => x.id === sp.store)) return <StoreNotAvailable />;
 
-  // ⭐ CHOSEN, never inferred from whichever open item sorted first — `/ap/suppliers/[id]`'s rule,
-  // copied with its reason: that older AP behaviour booked every leg of a payment at one store when
-  // the supplier was owed at two, so one store's control account went negative and the other's
-  // never cleared. ⚠️ A customer with nothing open still renders; the actions that need an open
-  // item are simply absent, with the reason on screen.
-  const storeId =
-    sp.store && storeOptions.some((s) => s.storeId === sp.store)
-      ? sp.store
-      : (storeOptions[0]?.storeId ?? '');
+  // T-771 S5: the store is the TOP BAR's (`?store=` stays a one-load override, through the helper), never whichever store sorted first. A collection still
+  // settles ONE store's charges. A customer with nothing open there still renders; the actions that need an open item are absent, with the reason on screen.
+  const viewing = await viewingStoreFor(actor, sp.store, arStores);
+  if ('refusal' in viewing) return viewing.refusal;
+  const storeId = viewing.storeId;
 
   // T-737 S4: charges and collections open on this month, 50 a page; a reference-no lookup finds one from any month; an unpaid charge always shows.
   const month = monthRange(today());
@@ -170,7 +164,7 @@ export default async function CustomerDetailPage({
   );
   const receiptKinds = await photoKinds(actor, [...viewableReceipts]);
   const now = today();
-  const storeName = (id: string) => storeOptions.find((s) => s.storeId === id)?.storeName ?? '—';
+  const storeName = (id: string) => storeOptions.find((s) => s.storeId === id)?.storeName ?? arStores.find((x) => x.id === id)?.name ?? '—';
 
   // T-367 S1 audit finding 4 — see the file header. `write_off_receivable` and `approve_buyer`
   // (`voidCharge`'s own capability) are checked per store, over only the stores a POSTED charge
@@ -321,32 +315,6 @@ export default async function CustomerDetailPage({
             </form>
           )}
         </div>
-      )}
-
-      {storeOptions.length > 1 && (
-        <section className="space-y-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-          <h2 className="font-medium">Which store&rsquo;s receivables?</h2>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            This customer owes money at more than one store. A collection settles ONE store&rsquo;s
-            charges and lands in that store&rsquo;s own account &mdash; collecting across stores
-            would clear a receivable the receiving store never recorded.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {storeOptions.map((s) => (
-              <Link
-                key={s.storeId}
-                href={`/customers/${customerId}?store=${s.storeId}`}
-                className={
-                  s.storeId === storeId
-                    ? 'rounded-lg border border-neutral-900 bg-neutral-900 px-4 py-2 text-sm text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900'
-                    : 'rounded-lg border border-neutral-300 px-4 py-2 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900'
-                }
-              >
-                {s.storeName} &mdash; {peso(s.outstanding)} <span className="opacity-60">({s.count})</span>
-              </Link>
-            ))}
-          </div>
-        </section>
       )}
 
       {/* ------------------------------------------------------------------ Record a collection */}

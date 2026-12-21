@@ -37,7 +37,6 @@ const STORE_LINK_IN_LIST = /\?store=\$\{(?:s|st)\.(?:id|storeId)\}/;
 
 /** file -> why it may keep the control. */
 const ALLOW_PICKER: Record<string, string> = {
-  'app/admin/users/[personId]/permissions.tsx': 'the store a person\'s store-scoped capability grants are judged at, not the screen\'s viewing store',
   'app/dev/kit/KitDemo.tsx': 'the dev kit demo of the component itself',
 };
 const ALLOW_NAV: Record<string, string> = {
@@ -47,8 +46,6 @@ const ALLOW_SELECT: Record<string, string> = {
   'app/dev/form-grid/page.tsx': 'the dev form-grid demo, not a product screen',
 };
 const ALLOW_LINK: Record<string, string> = {
-  'app/ap/suppliers/[id]/page.tsx': 'chooses WHICH store\'s open bills to pay, each chip shows what that store owes',
-  'app/customers/[customerId]/page.tsx': 'chooses WHICH store\'s receivables to collect, each chip shows what that store is owed',
   'app/liabilities/unpaid/page.tsx': 'report chips whose first choice is All stores',
   'app/opening-balances/page.tsx': 'the progress list of ALL stores, one row per store, each linking to that store\'s count',
 };

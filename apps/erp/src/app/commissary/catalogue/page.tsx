@@ -1,6 +1,4 @@
-import { commissaryCatalogueRepo } from '@shareat/db';
-import { requireSession } from '../../../lib/session';
-import { requirePageAccess } from '../../../lib/page-access';
+import { storePageScope } from '@/lib/store-scope';
 import { removeMapAction, upsertLinkAction, upsertMapAction, upsertOfferingAction } from './actions';
 import {
   EXPENSE_GROUPS,
@@ -9,9 +7,7 @@ import {
   listStores,
   mapData,
   peso,
-  withOrgPrincipal,
 } from './lib';
-import { selectDefaultCommissaryStoreId } from './default-store';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Select, SwitchField, statusLabel, EmptyNote } from '@/components/ui';
@@ -37,80 +33,19 @@ interface SearchParams {
 
 export default async function CommissaryCataloguePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await withFlash(searchParams);
-  // T-617: the route gate first; the session is read again only for the terminal's store (which commissary to open by default).
-  const { refusal } = await requirePageAccess('/commissary/catalogue');
-  if (refusal) return refusal;
-  const session = await requireSession('/commissary/catalogue');
-  const { actor } = session;
-  const stores = await listStores(actor.orgId);
-
-  // DEF-220: which stores ARE commissaries (hold at least one outgoing commissary_links row,
-  // either status) — the property the default must respect, never a name, code or position.
-  const allLinks = await withOrgPrincipal(actor.orgId, (tx) => commissaryCatalogueRepo.listLinks(tx, actor.orgId));
-  const commissaryStoreIds = new Set(allLinks.map((l) => l.commissaryStoreId));
-
-  const commissaryStoreId =
-    sp.commissary && stores.some((s) => s.id === sp.commissary)
-      ? sp.commissary
-      : selectDefaultCommissaryStoreId(stores, commissaryStoreIds, session.storeId);
-
-  if (!commissaryStoreId) {
-    return (
-      <Page density="table" className="">
-        <h1 className="text-2xl font-semibold">Commissary catalogue</h1>
-        <p className="mt-4 text-sm text-neutral-600">
-          {stores.length === 0
-            ? 'This organisation has no stores yet.'
-            : 'No store is set up as a commissary yet. Link a store to a commissary to get started.'}
-        </p>
-        {stores.length > 0 && (
-          // T-589 B8 G3: the way out sits in the empty state itself. Here no commissary exists to be pre-chosen, so the person names both stores.
-          <div className="mt-4">
-          <FormModal trigger="+ Link store" title="Link a store to a commissary" size="md">
-            <CheckedForm rules={COMMISSARY_FIRST_LINK_RULES} action={upsertLinkAction} className="flex flex-wrap items-end gap-4">
-              <Field label={<span className="text-neutral-600 dark:text-neutral-400">Commissary</span>} className="text-sm" rule={COMMISSARY_FIRST_LINK_RULES.commissaryStoreId}>
-                <Select {...nativeAttrs(COMMISSARY_FIRST_LINK_RULES.commissaryStoreId)} defaultValue="">
-                  <option value="" disabled>
-                    Select the commissary
-                  </option>
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.code})
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label={<span className="text-neutral-600 dark:text-neutral-400">Store</span>} className="text-sm" rule={COMMISSARY_FIRST_LINK_RULES.branchStoreId}>
-                <Select {...nativeAttrs(COMMISSARY_FIRST_LINK_RULES.branchStoreId)} defaultValue="">
-                  <option value="" disabled>
-                    Select a store
-                  </option>
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.code})
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <input type="hidden" name="status" value="active" />
-              <DialogActions className="w-full">
-                <SubmitButton variant="primary">
-                  Save
-                </SubmitButton>
-              </DialogActions>
-            </CheckedForm>
-          </FormModal>
-          </div>
-        )}
-      </Page>
-    );
-  }
+  // T-771 S5: the commissary is the TOP BAR's store (`?commissary=` stays a one-load override, through the scope helper); there is no commissary select.
+  // The route gate and the one-sentence refusal come from the scope. A store with no links yet shows the empty tables and the "+ Link store" button.
+  const scope = await storePageScope('/commissary/catalogue', sp.commissary);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeId: commissaryStoreId } = scope;
+  const allStores = await listStores(actor.orgId);
+  const stores = scope.stores;
 
   const [{ links, offerings, purchasableItems, prices }, categories] = await Promise.all([
     catalogueData(actor.orgId, commissaryStoreId),
     listCategoriesGrouped(actor.orgId),
   ]);
-  const storeName = new Map(stores.map((s) => [s.id, s.name]));
+  const storeName = new Map(allStores.map((s) => [s.id, s.name]));
   const otherStores = stores.filter((s) => s.id !== commissaryStoreId);
   // T-645: the search is for the offerings list (the long one), by item name and code.
   const q = readQ(sp.q);
@@ -133,18 +68,8 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
       <FlashBanner flash={sp} />
 
       <FilterRow>
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Commissary</span>
-          <Select name="commissary" defaultValue={commissaryStoreId}>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
         <SearchBox q={q} placeholder="Offered item name or code…" />
-        <KeepParams params={{ branch: sp.branch }} />
+        <KeepParams params={{ branch: sp.branch, commissary: sp.commissary }} />
       </FilterRow>
 
       {/* ---- Links ---------------------------------------------------------------------- */}

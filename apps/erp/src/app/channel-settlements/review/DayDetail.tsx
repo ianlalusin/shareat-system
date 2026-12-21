@@ -379,6 +379,7 @@ export function DayDetail({
           ) : null}
           {detail.reviewState === 'pending'
             ? dock.offers
+                .map((o) => ({ ...o, stores: o.stores.filter(st => st.storeId !== detail.storeId) })) // T-771 S5: the day's own store is the working store; only OTHER stores can pay
                 .filter((o) => o.stores.length > 0)
                 .map((o) => (
                   <FormModal
