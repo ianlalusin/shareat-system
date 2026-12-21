@@ -315,16 +315,17 @@ export async function sweepFaceIntake(orgId: string, storage: StorageDriver, cap
 export interface ClockModeRow {
   storeId: string;
   storeName: string;
-  mode: ClockMode;
+  /** null: the store has no attendance policy yet (T-771 A), so there is no mode to show. */
+  mode: ClockMode | null;
 }
 
-/** Every store the actor may change settings for, with its clock mode. */
+/** Every store the actor may change settings for, with its clock mode (null for a store with no policy yet). */
 export async function listClockModes(tx: Tx, actor: Actor, stores: readonly { id: string; name: string }[]): Promise<ClockModeRow[]> {
   const out: ClockModeRow[] = [];
   for (const s of stores) {
     if (!(await can(tx, actor, 'manage_store_settings', { storeId: s.id }))) continue;
     const live = await attendanceConfigRepo.findLive(tx, s.id);
-    if (live) out.push({ storeId: s.id, storeName: s.name, mode: live.clockMode });
+    out.push({ storeId: s.id, storeName: s.name, mode: live ? live.clockMode : null });
   }
   return out;
 }

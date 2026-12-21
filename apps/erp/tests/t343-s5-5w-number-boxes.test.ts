@@ -120,16 +120,16 @@ describe('R-legs — source-text: each converted box has no type="number"/step/m
     expect(tag).toMatch(/inputMode=["']numeric["']/);
   });
 
-  it('settings/attendance/page.tsx — NumField helper element (decimal; drops step/min)', () => {
-    const tag = helperInputTag('apps/erp/src/app/settings/attendance/page.tsx', 'NumField');
+  it('settings/attendance/PolicyFields.tsx — NumField helper element (decimal; drops step/min)', () => {
+    const tag = helperInputTag('apps/erp/src/app/settings/attendance/PolicyFields.tsx', 'NumField');
     expect(tag).not.toMatch(/type=["']number["']/);
     expect(tag).not.toMatch(/\bstep=/);
     expect(tag).not.toMatch(/\bmin=/);
     expect(tag).toMatch(/inputMode=["']decimal["']/);
   });
 
-  it('settings/attendance/page.tsx — IntField helper element (numeric; drops min/max)', () => {
-    const tag = helperInputTag('apps/erp/src/app/settings/attendance/page.tsx', 'IntField');
+  it('settings/attendance/PolicyFields.tsx — IntField helper element (numeric; drops min/max)', () => {
+    const tag = helperInputTag('apps/erp/src/app/settings/attendance/PolicyFields.tsx', 'IntField');
     expect(tag).not.toMatch(/type=["']number["']/);
     expect(tag).not.toMatch(/\bmin=/);
     expect(tag).not.toMatch(/\bmax=/);

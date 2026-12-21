@@ -61,9 +61,19 @@ export default async function FaceClockSettingsPage({ searchParams }: { searchPa
                 <tr key={m.storeId}>
                   <Td>{m.storeName}</Td>
                   <Td>
-                    <Badge tone={m.mode === 'face' ? 'info' : 'closed'} label={m.mode === 'face' ? 'The camera' : 'The scanner'} />
+                    {m.mode === null ? (
+                      <Badge tone="closed" label="No attendance policy" />
+                    ) : (
+                      <Badge tone={m.mode === 'face' ? 'info' : 'closed'} label={m.mode === 'face' ? 'The camera' : 'The scanner'} />
+                    )}
                   </Td>
                   <Td>
+                    {m.mode === null ? (
+                      <form action="/settings/attendance" method="get">
+                        <input type="hidden" name="store" value={m.storeId} />
+                        <SubmitButton variant="secondary" title="Set up this store's attendance policy first">Set up</SubmitButton>
+                      </form>
+                    ) : (
                     <form action={setClockModeAction} className="flex flex-wrap items-center gap-2">
                       <input type="hidden" name="storeId" value={m.storeId} />
                       <input type="hidden" name="mode" value={m.mode === 'face' ? 'scanner' : 'face'} />
@@ -83,6 +93,7 @@ export default async function FaceClockSettingsPage({ searchParams }: { searchPa
                         />
                       )}
                     </form>
+                    )}
                   </Td>
                 </tr>
               ))}
