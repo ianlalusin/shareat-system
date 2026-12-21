@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '@shareat/core/logger';
-import { POST } from '@/app/api/csp-report/route';
+import { POST } from '@/app/api/diner/csp-report/route';
 
-/** T-772 - POST /api/csp-report (ERP): public, capped, throttled, one warn line per violation, never a token in a log field. */
+/** T-772 - POST /api/diner/csp-report (customer): public, capped, throttled, one warn line per violation, never a token in a log field. */
 const LIMITER_KEY = '__shareat_csp_report_limiter__';
 const legacyBody = () => JSON.stringify({ 'csp-report': { 'document-uri': 'https://erp2.shareat.net/pos', 'effective-directive': 'script-src', 'blocked-uri': 'inline' } });
 const post = (body: string, type = 'application/csp-report') =>
-  POST(new Request('http://x.test/api/csp-report', { method: 'POST', headers: { 'content-type': type }, body }));
+  POST(new Request('http://x.test/api/diner/csp-report', { method: 'POST', headers: { 'content-type': type }, body }));
 const apiBody = (n: number) =>
   JSON.stringify(Array.from({ length: n }, () => ({ type: 'csp-violation', url: 'https://x.test/pos', body: { effectiveDirective: 'script-src', blockedURL: 'inline' } })));
 
@@ -17,7 +17,7 @@ beforeEach(() => {
   warn.mockClear();
 });
 
-describe('POST /api/csp-report (customer)', () => {
+describe('POST /api/diner/csp-report (customer)', () => {
   it('answers 204 and logs one csp.violation line per violation', async () => {
     const res = await post(apiBody(3), 'application/reports+json');
     expect(res.status).toBe(204);

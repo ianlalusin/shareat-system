@@ -36,8 +36,8 @@ const nextConfig = {
             "frame-ancestors 'none'",
             "object-src 'none'",
             "base-uri 'self'",
-            // T-772: violations go to /api/csp-report (the app log).
-            'report-uri /api/csp-report',
+            // T-772: violations go to /api/diner/csp-report (the app log).
+            'report-uri /api/diner/csp-report',
             'report-to csp',
           ].join('; ');
           return [
@@ -51,7 +51,7 @@ const nextConfig = {
                 { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
                 { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=()' },
                 { key: 'Content-Security-Policy-Report-Only', value: customerCspReportOnly },
-                { key: 'Reporting-Endpoints', value: 'csp="/api/csp-report"' },
+                { key: 'Reporting-Endpoints', value: 'csp="/api/diner/csp-report"' },
               ],
             },
           ];
