@@ -1,11 +1,10 @@
-import { requirePageAccess } from '../../../lib/page-access';
 import { storePageScope } from '@/lib/store-scope';
 import { addShiftDays, previewDefaultConfig, toShiftDay } from '@shareat/domain';
 import { AuthorizationError, can } from '@shareat/auth';
 import type { AttendanceConfigRow } from '@shareat/db';
 import { serverFailureSentence } from '@/lib/server-failure';
 import { addLeaveTypeAction, createAttendanceConfigAction, saveLeaveCapAction, setLeaveTypeActiveAction, updateAttendanceConfigAction } from './actions';
-import { leaveSettingsFor, liveConfigFor, listStores, withOrgPrincipal } from './lib';
+import { leaveSettingsFor, liveConfigFor, withOrgPrincipal } from './lib';
 import { PolicyFields } from './PolicyFields';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';

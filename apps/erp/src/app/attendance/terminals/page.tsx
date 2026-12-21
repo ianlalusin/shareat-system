@@ -1,7 +1,6 @@
-import { requirePageAccess } from '@/lib/page-access';
 import { storePageScope } from '@/lib/store-scope';
 import { mintTerminalTokenAction, provisionTerminalAction, revokeTerminalAction } from './actions';
-import { isReady, listStores, terminalsForStore, type ClockTerminalRow } from './lib';
+import { isReady, terminalsForStore, type ClockTerminalRow } from './lib';
 import { ProvisionForm } from './ProvisionForm';
 import { RepairButton } from './RepairButton';
 import { Page } from '@/components/shell/Page';

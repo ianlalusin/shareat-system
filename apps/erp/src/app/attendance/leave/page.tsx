@@ -9,7 +9,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import type { ReactNode } from 'react';
 import { viewingStoreFor } from '@/lib/viewing-store-page';
-import { heldStoresFor } from '@/lib/held-stores';
+import { heldStoresIncludingClosed } from '@/lib/held-stores';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { requirePageAccess } from '../../../lib/page-access';
 import {
@@ -78,7 +78,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
   const isManager = await holdsManageAttendance(actor);
 
   // T-771 S1: only the stores where this manager holds manage_attendance (not every store of the org); no top-bar store there is one honest sentence.
-  const stores = isManager ? await withOrgPrincipal(actor.orgId, (tx) => heldStoresFor(tx, actor, ['manage_attendance'], { includeRetired: true })) : [];
+  const stores = isManager ? await withOrgPrincipal(actor.orgId, (tx) => heldStoresIncludingClosed(tx, actor, ['manage_attendance'])) : [];
   let storeId: string | undefined;
   let storeRefusal: ReactNode = null;
   if (isManager) {

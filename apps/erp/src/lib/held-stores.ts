@@ -6,7 +6,7 @@
  */
 import { can, type Actor, type Capability } from '@shareat/auth';
 import { schema, type Tx } from '@shareat/db';
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { blockedAtStore, isOrgWideRole } from './can-read-at-store';
 import { scopedStores, type StoreOption } from '../app/reports/lib';
 
@@ -27,6 +27,23 @@ export async function heldStoresFor(
     }
   }
   return out;
+}
+
+/**
+ * The stores where `actor` holds one of `capabilities` (closed stores included). An org-wide role (admin, super_admin) is never store-filtered on a read, whatever
+ * its scope rows say (T-577 round 3), so it gets every store EXCEPT one where a per-person block removes every word (T-688 audit M2); anyone else gets the stores
+ * where one of the words is held (`includeRetired`: only where they have a scope row, as `can()` does). Shared by `routeStores` and pages with their own store list.
+ */
+export async function heldStoresIncludingClosed(tx: Tx, actor: Actor, capabilities: readonly Capability[]): Promise<StoreOption[]> {
+  if (!(await isOrgWideRole(tx, actor))) return heldStoresFor(tx, actor, capabilities, { includeRetired: true });
+  const all = await tx
+    .select({ id: schema.stores.id, name: schema.stores.name, code: schema.stores.code })
+    .from(schema.stores)
+    .where(eq(schema.stores.orgId, actor.orgId))
+    .orderBy(asc(schema.stores.name));
+  const held: StoreOption[] = [];
+  for (const st of all) if (!(await blockedAtStore(tx, actor, st.id, capabilities))) held.push(st);
+  return held;
 }
 
 /**

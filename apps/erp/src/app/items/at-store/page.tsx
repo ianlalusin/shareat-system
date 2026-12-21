@@ -1,10 +1,9 @@
 import Link from 'next/link';
-import { cookies } from 'next/headers';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { KeepParams, NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { Select, EmptyNote } from '@/components/ui';
-import { isAllStoresValue, rememberedStoreChoice } from '@/lib/active-store';
+import { isAllStoresValue } from '@/lib/active-store';
 import { clearSearchHref, readQ } from '@/lib/search';
 import { storePageScope } from '@/lib/store-scope';
 import { requireSession } from '../../../lib/session';
@@ -24,13 +23,12 @@ const DESCRIPTION = 'Tick what this store buys from suppliers, sells à la carte
 export default async function ItemsAtStorePage({ searchParams }: { searchParams: Promise<{ store?: string; q?: string; show?: string; status?: string }> }) {
   const sp = await searchParams;
   await requireSession(ROUTE);
-  // The route gate (manage_items) and the stores this person may open; a refusal is the page's own card.
-  const scope = await storePageScope(ROUTE, undefined);
-  if ('refusal' in scope) return scope.refusal;
-  const { actor, stores } = scope;
+  // The route gate (manage_items) and the stores this person may open; a refusal is the page's own card. A plain `?store=<id>` is the store asked for (the page's own
+  // store links carry it), whatever store the top bar is on; with none, the top bar's store.
   const requested = typeof sp.store === 'string' && UUID.test(sp.store) && !isAllStoresValue(sp.store) ? sp.store : undefined;
-  const remembered = rememberedStoreChoice(await cookies(), stores).storeId;
-  const storeId = requested ?? remembered ?? scope.storeId;
+  const scope = await storePageScope(ROUTE, requested);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeId } = scope;
   const q = readQ(sp.q);
   const show = parseShow(sp.show);
   const status = parseStatus(sp.status);

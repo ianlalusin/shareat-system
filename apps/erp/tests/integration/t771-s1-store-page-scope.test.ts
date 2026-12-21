@@ -46,6 +46,8 @@ interface World {
   A: string;
   B: string;
   soloStore: string;
+  closed: string;
+  adminC: Actor;
   viewer: Actor;
   solo: Actor;
   soloBlocked: Actor;
@@ -63,6 +65,8 @@ async function build(): Promise<World> {
   const B = await mkStore(orgId, 'Bravo Badger');
   const org2 = await mkOrg(`${code}b`);
   const soloStore = await mkStore(org2, 'Solo Sparrow');
+  const closed = await mkStore(orgId, 'Zulu Closed');
+  await sql`update stores set is_active = false where id = ${closed}`;
   const person = async (org: string, name: string, role: string, stores: string[]): Promise<Actor> => {
     const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${org}, ${name}) returning id`;
     await sql`insert into person_roles (person_id, org_id, role) values (${p!.id}, ${org}, ${role})`;
@@ -71,6 +75,7 @@ async function build(): Promise<World> {
   };
   const viewer = await person(orgId, 'Vera Viewer', 'admin', [A, B]);
   const solo = await person(orgId, 'Sol Solo', 'manager', [A]);
+  const adminC = await person(orgId, 'Ada Admin', 'admin', [A, B]); // org-wide, no scope row at the closed store
   const soloBlocked = await person(org2, 'Sue Soloblocked', 'admin', [soloStore]);
   const block = async (org: string, who: Actor, store: string) => {
     for (const capability of WORDS) {
@@ -80,7 +85,7 @@ async function build(): Promise<World> {
   };
   await block(orgId, viewer, B);
   await block(org2, soloBlocked, soloStore);
-  return { A, B, soloStore, viewer, solo, soloBlocked };
+  return { A, B, soloStore, closed, adminC, viewer, solo, soloBlocked };
 }
 
 const html = (node: unknown) => plain(renderToStaticMarkup(node as never));
@@ -108,6 +113,12 @@ describe('storePageScope - the page shows the top-bar store or says why not', ()
     const s = await scope(w.viewer, undefined);
     expect('refusal' in s ? null : s.storeId).toBe(w.A);
   });
+  it('?store=A (held) with the cookie on B (not openable here) -> A, not the refusal [kills: ?store= ignored when the top-bar store is refused]', async () => {
+    const w = await world();
+    jar.store = w.B;
+    const s = await scope(w.viewer, w.A);
+    expect('refusal' in s ? null : s.storeId).toBe(w.A);
+  });
   it('?store=B (not held) -> the unchanged refusal', async () => {
     const w = await world();
     jar.store = w.A;
@@ -129,5 +140,27 @@ describe('storePageScope - the page shows the top-bar store or says why not', ()
       expect(text).toContain("You can't open this page at Solo Sparrow.");
       expect(text).not.toContain('Pick another store');
     }
+  });
+});
+
+describe('T-771 S1 audit - an org-wide admin on a CLOSED store (leave page store list)', () => {
+  it('heldStoresIncludingClosed lists the closed store for an admin with no scope row there; heldStoresFor does not [kills: leave page back on heldStoresFor]', async () => {
+    const w = await world();
+    const { withOrgPrincipal } = await import('../../src/app/expenses/lib');
+    const { heldStoresFor, heldStoresIncludingClosed } = await import('../../src/lib/held-stores');
+    const ids = (r: { id: string }[]) => r.map((x) => x.id);
+    expect(ids(await withOrgPrincipal(w.adminC.orgId, (tx) => heldStoresIncludingClosed(tx, w.adminC, ['manage_attendance'])))).toContain(w.closed);
+    expect(ids(await withOrgPrincipal(w.adminC.orgId, (tx) => heldStoresFor(tx, w.adminC, ['manage_attendance'], { includeRetired: true })))).not.toContain(w.closed);
+  });
+  it('cookie on the closed store: viewingStoreFor over that list shows the closed store, not the refusal', async () => {
+    const w = await world();
+    const { withOrgPrincipal } = await import('../../src/app/expenses/lib');
+    const { heldStoresIncludingClosed } = await import('../../src/lib/held-stores');
+    const { viewingStoreFor } = await import('../../src/lib/viewing-store-page');
+    session.actor = w.adminC;
+    jar.store = w.closed;
+    const stores = await withOrgPrincipal(w.adminC.orgId, (tx) => heldStoresIncludingClosed(tx, w.adminC, ['manage_attendance']));
+    const v = await viewingStoreFor(w.adminC, undefined, stores);
+    expect('refusal' in v ? 'refused' : v.storeId).toBe(w.closed);
   });
 });

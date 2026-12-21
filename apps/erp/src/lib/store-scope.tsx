@@ -8,42 +8,29 @@
 import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { ALL_STORES, isAllStoresValue, rememberedStoreChoice, topBarStoreIdFromJar } from './active-store';
-import { asc, eq } from 'drizzle-orm';
 import type { Actor } from '@shareat/auth';
-import { schema } from '@shareat/db';
 import { withOrgPrincipal } from '../app/expenses/lib';
 import type { StoreOption } from '../app/reports/lib';
-import { blockedAtStore, canReadAtStore, isOrgWideRole } from './can-read-at-store';
-import { heldStoreIdsOrAll, heldStoresFor } from './held-stores';
+import { canReadAtStore } from './can-read-at-store';
+import { heldStoreIdsOrAll, heldStoresIncludingClosed } from './held-stores';
 import { headerStoresFor } from './header-stores';
 import { requirePageAccess, StoreNotAvailable, StoreNotOpenableHere } from './page-access';
 import { capabilitiesForRoute } from './route-capability';
 
 export type StorePageScope = { actor: Actor; stores: StoreOption[]; storeId: string } | { refusal: ReactNode };
 
-/** The route gate, then the stores where the actor holds one of the route's words (closed stores included) and which of them are open. Shared by the one-store and the list scope. */
-async function routeStores(route: string): Promise<{ actor: Actor; stores: StoreOption[]; activeIds: Set<string>; headerStores: { id: string; name: string; isActive: boolean }[] } | { refusal: ReactNode }> {
+/** The route gate, then the stores where the actor holds one of the route's words (closed stores included). Shared by the one-store and the list scope. */
+async function routeStores(route: string, withHeader: boolean): Promise<{ actor: Actor; stores: StoreOption[]; headerStores: { id: string; name: string; isActive: boolean }[] } | { refusal: ReactNode }> {
   const { actor, refusal } = await requirePageAccess(route);
   if (refusal) return { refusal };
   const capabilities = capabilitiesForRoute(route);
   // Closed (retired) stores stay pickable where the viewer holds them: cash, stock and money screens still have to be worked for a closed branch.
-  // An org-wide role (admin, super_admin) is never store-filtered on a read, whatever its scope rows say (T-577 round 3), so it gets every store;
-  // anyone else gets the stores where one of the route's words is held (`includeRetired`: only where they have a scope row, as `can()` does).
-  const { stores, activeIds, headerStores } = await withOrgPrincipal(actor.orgId, async (tx) => {
-    const all = await tx
-      .select({ id: schema.stores.id, name: schema.stores.name, code: schema.stores.code, isActive: schema.stores.isActive })
-      .from(schema.stores)
-      .where(eq(schema.stores.orgId, actor.orgId))
-      .orderBy(asc(schema.stores.name));
-    // T-688 audit M2: an org-wide role sees every store EXCEPT one where a per-person block removes every word of this route.
-    const held: StoreOption[] = [];
-    if (await isOrgWideRole(tx, actor)) {
-      for (const st of all) if (!(await blockedAtStore(tx, actor, st.id, capabilities))) held.push(st);
-    } else held.push(...(await heldStoresFor(tx, actor, capabilities, { includeRetired: true })));
-    // T-771 S1: the stores the top bar offers, so a store page and the header name the same store.
-    return { stores: held.map(({ id, name, code }) => ({ id, name, code })), activeIds: new Set(all.filter((r) => r.isActive).map((r) => r.id)), headerStores: await headerStoresFor(tx, actor) };
-  });
-  return { actor, stores, activeIds, headerStores };
+  const { stores, headerStores } = await withOrgPrincipal(actor.orgId, async (tx) => ({
+    stores: (await heldStoresIncludingClosed(tx, actor, capabilities)).map(({ id, name, code }) => ({ id, name, code })),
+    // T-771 S1: the stores the top bar offers, so a store page and the header name the same store (only the one-store scope needs it).
+    headerStores: withHeader ? await headerStoresFor(tx, actor) : [],
+  }));
+  return { actor, stores, headerStores };
 }
 
 /**
@@ -52,7 +39,7 @@ async function routeStores(route: string): Promise<{ actor: Actor; stores: Store
  * gives the last single store when this viewer holds it on this route, else today's default.
  */
 export async function storePageScope(route: string, requested: string | undefined): Promise<StorePageScope> {
-  const base = await routeStores(route);
+  const base = await routeStores(route, true);
   if ('refusal' in base) return base;
   const { actor, stores, headerStores } = base;
   if (isAllStoresValue(requested)) return { refusal: <StoreNotAvailable /> };
@@ -78,7 +65,7 @@ export type StoreListScope =
  * always showed). `storeIds` is exactly what `listStoreIds` gives (`undefined` = no store limit), narrowed to the one store when one is chosen: hand it to the repo as is.
  */
 export async function storeListScope(route: string, requested: string | undefined): Promise<StoreListScope> {
-  const base = await routeStores(route);
+  const base = await routeStores(route, false);
   if ('refusal' in base) return base;
   const { actor, stores } = base;
   let storeId: string | undefined;

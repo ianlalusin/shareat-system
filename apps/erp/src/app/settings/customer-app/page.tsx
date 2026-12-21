@@ -1,10 +1,9 @@
-import { requirePageAccess } from '../../../lib/page-access';
 import { storePageScope } from '@/lib/store-scope';
 import { Page } from '@/components/shell/Page';
 import { EmptyState, FlashBanner } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
-import { listStores, loadCustomerApp } from './lib';
+import { loadCustomerApp } from './lib';
 import { StoreSwitchSection } from './StoreSwitchSection';
 import { BannersSection } from './BannersSection';
 import { TableCodesSection } from './TableCodesSection';

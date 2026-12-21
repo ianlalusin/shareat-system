@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import { storePageScope } from '@/lib/store-scope';
-import { requirePageAccess } from '../../../lib/page-access';
 import { recordCountAction } from '../actions';
-import { countedValueFor, listStores, loadMergedLines, loadOpeningPosted, loadRoomCountSheet, loadRooms, peso } from '../lib';
+import { countedValueFor, loadMergedLines, loadOpeningPosted, loadRoomCountSheet, loadRooms, peso } from '../lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';

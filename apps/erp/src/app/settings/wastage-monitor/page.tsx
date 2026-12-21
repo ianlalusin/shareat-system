@@ -1,7 +1,6 @@
-import { requirePageAccess } from '../../../lib/page-access';
 import { storePageScope } from '@/lib/store-scope';
 import { setWastageMonitorAction } from './actions';
-import { listActivePersons, listStores, monitorView } from './lib';
+import { listActivePersons, monitorView } from './lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { EditableRecord } from '@/components/forms';
