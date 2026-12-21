@@ -163,6 +163,12 @@ export function createHttpCustomerData(base: string): CustomerData {
     joinByPin: (pin) => post('/api/diner/join-code', { code: pin }),
     joinByQr: (qrToken) => post('/api/diner/join-qr', { token: qrToken }),
     getMenu: () => call<MenuItem[]>('GET', '/api/diner/menu', null, (j) => (j.menu ? menuItemsFromWire(j.menu as WireMenu) : null)),
+    getMenuWithHash: () =>
+      call<{ items: MenuItem[]; hash: string | null }>('GET', '/api/diner/menu', null, (j) => {
+        if (!j.menu) return null;
+        const menu = j.menu as WireMenu & { hash?: unknown };
+        return { items: menuItemsFromWire(menu), hash: typeof menu.hash === 'string' ? menu.hash : null };
+      }),
     getMenuHash: () => call<string>('GET', '/api/diner/menu/hash', null, (j) => (typeof j.hash === 'string' ? j.hash : null)),
     getBanners: () => get<PromoBanner[]>(`${base}/api/diner/banners`, 'banners'),
     placeOrder: (_session, lines, clientRequestId, kind = 'addon') =>

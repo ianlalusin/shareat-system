@@ -24,6 +24,8 @@ export interface CustomerData {
   joinByPin(pin: string, deviceId: string): Promise<Result<TableSession>>;
   joinByQr(qrToken: string, deviceId: string): Promise<Result<TableSession>>;
   getMenu(sessionId: string): Promise<Result<MenuItem[]>>;
+  /** Single-round-trip menu + content hash from `/api/diner/menu`, so cold load needs no separate hash call. */
+  getMenuWithHash?(sessionId: string): Promise<Result<{ items: MenuItem[]; hash: string | null }>>;
   /** T-722: the store menu's content hash, polled while the menu is open; the phone re-reads the menu when it changes. */
   getMenuHash(sessionId: string): Promise<Result<string>>;
   /** T-727: the store's active promo banners, first one shown once per session. */

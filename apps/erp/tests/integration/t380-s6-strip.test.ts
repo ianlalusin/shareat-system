@@ -35,6 +35,8 @@ vi.mock('../../src/lib/page-access', () => ({
   requirePageAccess: vi.fn(async () => ({ actor: ACTOR, refusal: null })),
 }));
 // T-603 S3: the page's store gate reads the DB; this fixture actor is a stub that is in no store, so it stands in for a viewer who holds store-1.
+// Action gates p1: /ap asks which controls to show; this test's actor is a fake id, so every control is shown.
+vi.mock('@/lib/action-access', () => ({ actionsAllowed: async (_a: unknown, keys: readonly string[]) => Object.fromEntries(keys.map((k) => [k, true])), canAct: async () => true }));
 vi.mock('@/lib/store-scope', () => ({ recordInScope: async () => true }));
 vi.mock('@/lib/viewing-store-page', () => ({ viewingStoreFor: async (_a: unknown, req: string | undefined, stores: { id: string }[]) => ({ storeId: req ?? stores[0]?.id ?? 'store-1' }) }));
 vi.mock('@/lib/constraint-messages', async () => await import('../../src/lib/constraint-messages'));

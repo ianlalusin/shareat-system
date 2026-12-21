@@ -178,6 +178,11 @@ export function createFixtureCustomerData(options?: { now?: () => number; refill
       return succeed(DEMO_MENU.map((m) => ({ ...m })));
     },
 
+    async getMenuWithHash(sessionId) {
+      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      return succeed({ items: DEMO_MENU.map((m) => ({ ...m })), hash: 'fixture' });
+    },
+
     async getMenuHash(sessionId) {
       if (!sessions.has(sessionId)) return fail(NO_SESSION);
       return succeed('fixture');
