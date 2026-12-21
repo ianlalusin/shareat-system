@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1932` 13. Decision log
-- `1933–1952` 14. Amendment protocol
-- `1953–1957` 15. Engineering standards — the industry practices this project follows
-  - `1958–1963` 15.1 Build order: walking skeleton first
-  - `1964–1975` 15.2 Golden-master testing — the most important practice here
-  - `1976–1984` 15.3 Strangler Fig, not big-bang cutover
-  - `1985–1989` 15.4 No dual-write
-  - `1990–1998` 15.5 Expand/contract migrations
-  - `1999–2007` 15.6 Observability from day zero, not later
-  - `2008–2012` 15.7 CI gates
-  - `2013–2017` 15.8 Backups and a tested restore
-  - `2018–2022` 15.9 Twelve-Factor config
-  - `2023–2030` 15.10 Append-only ledgers — but not event sourcing
-  - `2031–2035` 15.11 Defence in depth
-  - `2036–2064` 15.12 Skills are lenses, not assurance
-  - `2065–2071` 15.13 Reconciliation is a permanent feature
-- `2072–2076` 16. The accounting spine
-  - `2077–2108` 16.0 What we are actually fixing — the diagnosis
-  - `2109–2152` 16.1 The ten invariants — non-negotiable
-  - `2153–2167` 16.2 The oracle: how "correct" is tested
-  - `2168–2189` 16.3 The model — header + lines, not legs
-  - `2190–2209` 16.4 Deliberately simpler than ERPNext
-  - `2210–2279` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2280–2304` 16.6 What v1 already gets right — preserve the intent
-  - `2305–2326` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2327–2341` 16.8 What v1's accounting already gets right
-  - `2342–2385` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2386–2436` 16.10 Posting patterns — one canonical pattern per business event
-  - `2437–2469` 16.11 Inventory's accounting integration
+- `1350–1933` 13. Decision log
+- `1934–1953` 14. Amendment protocol
+- `1954–1958` 15. Engineering standards — the industry practices this project follows
+  - `1959–1964` 15.1 Build order: walking skeleton first
+  - `1965–1976` 15.2 Golden-master testing — the most important practice here
+  - `1977–1985` 15.3 Strangler Fig, not big-bang cutover
+  - `1986–1990` 15.4 No dual-write
+  - `1991–1999` 15.5 Expand/contract migrations
+  - `2000–2008` 15.6 Observability from day zero, not later
+  - `2009–2013` 15.7 CI gates
+  - `2014–2018` 15.8 Backups and a tested restore
+  - `2019–2023` 15.9 Twelve-Factor config
+  - `2024–2031` 15.10 Append-only ledgers — but not event sourcing
+  - `2032–2036` 15.11 Defence in depth
+  - `2037–2065` 15.12 Skills are lenses, not assurance
+  - `2066–2072` 15.13 Reconciliation is a permanent feature
+- `2073–2077` 16. The accounting spine
+  - `2078–2109` 16.0 What we are actually fixing — the diagnosis
+  - `2110–2153` 16.1 The ten invariants — non-negotiable
+  - `2154–2168` 16.2 The oracle: how "correct" is tested
+  - `2169–2190` 16.3 The model — header + lines, not legs
+  - `2191–2210` 16.4 Deliberately simpler than ERPNext
+  - `2211–2280` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2281–2305` 16.6 What v1 already gets right — preserve the intent
+  - `2306–2327` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2328–2342` 16.8 What v1's accounting already gets right
+  - `2343–2386` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2387–2437` 16.10 Posting patterns — one canonical pattern per business event
+  - `2438–2470` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1929,6 +1929,7 @@ just a patch.**
 | 596 | 2026-12-20 | **v2 HAS NO LIVE USERS UNTIL LIPA SWITCHES ON 1 FEBRUARY 2027, SO NO v2 OPERATIONS ITEM IS URGENT.** Clock, tablet and server items are planned, not rushed; only something that touches v1 can be urgent. | Ian, 20 Dec 2026: "no one is using the v2 for now no one is clocking in no one is doing anything" | Yes |
 | 597 | 2026-12-21 | **A ROW SHOWS AT MOST THREE CONTROLS AND THE REST GO IN ITS MORE MENU; APPROVALS OPEN IN A DECIDE WINDOW THAT SHOWS ANY REFUSAL INSIDE IT; SIGNAL ICONS EXPLAIN THEMSELVES WITH A TIP THAT STAYS ON SCREEN (T-767).** A disabled icon button says why on hover or keyboard focus. The 44 x 32 More button at 768 px and wider is accepted, not a defect. | T-767 plan and rulings, 20 Dec 2026; PR #621 | Yes |
 | 598 | 2026-12-21 | **PLANNED, NOT BUILT: A CASHIER CANNOT SIGN IN TO THE POS UNLESS CLOCKED IN (T-770).** Open questions for the spec: which store's clock-in counts, whether a manager can override, what a tablet does while offline. | Ian, 21 Dec 2026: "put on plan not to build now, cashier cant log in when hes not clocked in" | Yes |
+| 599 | 2026-12-21 | **THE STORE IS NEVER CHOSEN INSIDE A FORM: ON A TABLET IT IS THE STORE THE TABLET IS LINKED TO; IN THE ERP IT IS THE STORE IN THE TOP BAR (T-771).** The top-bar store picker lists only stores the person may access. A tablet shows no store picker: it belongs to its linked store, and moving it to another store means linking it again. Every form in the app is mapped and loses its own store selector. | Ian, 21 Dec 2026: "all forms must not have a store selector, store is decided on tablets linked store and on navbars active store map every form on the app" | Yes |
 
 ## 14. Amendment protocol
 
