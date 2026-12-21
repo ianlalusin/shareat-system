@@ -16,23 +16,11 @@ import { exchangeClockToken } from '@shareat/domain';
 import { createFirestoreTerminalDriver } from '@shareat/sync-firestore';
 import { clockTokenAllowed } from '@/lib/clock-token-limit';
 import { readPosTabletToken } from '@/lib/session';
+import { sameOrigin } from '@/lib/same-origin';
 import { withOrgPrincipal } from '../../../expenses/lib';
 
 const reply = (status: number, body: Record<string, unknown>): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
-
-/** Origin must be present and its host must equal `x-forwarded-host ?? host` (the app sits behind a proxy). Same rule as the upload route. */
-function sameOrigin(headers: Headers): boolean {
-  const origin = headers.get('origin');
-  if (!origin) return false;
-  const expected = (headers.get('x-forwarded-host') ?? headers.get('host') ?? '').split(',')[0]?.trim().toLowerCase();
-  if (!expected) return false;
-  try {
-    return new URL(origin).host.toLowerCase() === expected;
-  } catch {
-    return false;
-  }
-}
 
 export async function POST(request: Request): Promise<Response> {
   if (!sameOrigin(request.headers)) return reply(403, { ok: false, result: 'refused' });

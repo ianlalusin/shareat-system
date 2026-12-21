@@ -27,10 +27,15 @@ export function ClaimsStrip({ ready }: { ready: boolean }) {
   useEffect(() => {
     if (!ready) return;
     void poller.poll();
-    const t = setInterval(() => {
+    const onVisible = () => {
       if (document.visibilityState === 'visible') void poller.poll();
-    }, LOBBY_POLL_MS);
-    return () => clearInterval(t);
+    };
+    const t = setInterval(onVisible, LOBBY_POLL_MS);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [ready, poller]);
 
   if (!ready || (claims.length === 0 && !error && !notice && !openId)) return null;

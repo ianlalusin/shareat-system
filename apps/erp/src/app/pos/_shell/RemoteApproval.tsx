@@ -84,12 +84,15 @@ export function useRemoteApproval(online: boolean): RemoteApprovalControl {
       }
     };
     void tick();
-    const timer = setInterval(() => {
+    const onVisible = () => {
       if (document.visibilityState === 'visible') void tick();
-    }, REMOTE_POLL_MS);
+    };
+    const timer = setInterval(onVisible, REMOTE_POLL_MS);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       live = false;
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [state]);
 

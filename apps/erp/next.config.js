@@ -69,10 +69,23 @@ const nextConfig = {
   // T-532 S4: the build id the POS service worker puts in its cache name (`/sw.js?v=...`), so every deploy installs a fresh worker and clears the old caches.
   env: { NEXT_PUBLIC_POS_SW_VERSION: (process.env.GITHUB_SHA || '').slice(0, 12) || Date.now().toString(36) },
   // The worker script is never served from the browser's HTTP cache, or a deploy could not replace it.
-  // DEF-845: no `X-Powered-By`, and the four browser-safety headers on every page. No CSP yet (it needs testing against the inline scripts);
+  // DEF-845: no `X-Powered-By`, and browser-safety headers on every page. CSP is Report-Only first so inline scripts and the face engine can be verified before enforcing;
   // HSTS without `includeSubDomains` or preload, so it cannot reach other hosts or be hard to undo.
   poweredByHeader: false,
   async headers() {
+    const erpCspReportOnly = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self' data:",
+      "connect-src 'self' https:",
+      "worker-src 'self' blob:",
+      "media-src 'self' blob:",
+      "frame-ancestors 'none'",
+      "object-src 'none'",
+      "base-uri 'self'",
+    ].join('; ');
     return [
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, max-age=0' }] },
       { source: '/models/human/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=604800' }] },
@@ -84,6 +97,10 @@ const nextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
+          { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=()' },
+          { key: 'Content-Security-Policy-Report-Only', value: erpCspReportOnly },
         ],
       },
     ];
