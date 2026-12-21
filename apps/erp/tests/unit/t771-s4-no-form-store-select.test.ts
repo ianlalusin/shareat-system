@@ -121,6 +121,22 @@ describe('T-771 S4: on an All-stores route the Add button is disabled with the t
   }
 });
 
+describe('T-771 S4: on an All-stores route the submit really is disabled when there is no store', () => {
+  for (const [route, files] of ALL_STORES_FORMS) {
+    it(`${route}: the submit button has disabled={!storeId}`, () => {
+      expect(stripComments(files.map(read).join('\n'))).toMatch(/<SubmitButton\b[^>]*\bdisabled=\{!storeId\}/);
+    });
+  }
+});
+
+describe('T-771 S4: the money forms name the store they file at ("For: <store>")', () => {
+  for (const f of ['app/ap/page.tsx', 'app/cash-requests/page.tsx', 'app/fixed-assets/new/page.tsx', 'app/opening-balances/balance-sheet/page.tsx', 'app/payroll/rates/page.tsx', 'app/menu/requests/page.tsx']) {
+    it(`${f} shows a For: line with the store's name`, () => {
+      expect(stripComments(read(f))).toMatch(/For: <strong>\{[^}]*\.name\}<\/strong>/);
+    });
+  }
+});
+
 describe('T-771 S4: the two-store / out-of-scope forms are left alone', () => {
   it('vouchers/IssueForm.tsx keeps its store-set checkboxes (which stores honour the voucher - not the working store)', () => {
     const t = read('app/vouchers/IssueForm.tsx');

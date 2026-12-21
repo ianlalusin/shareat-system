@@ -1,6 +1,6 @@
 import { documentDraft, documentIssueOptions, SLOT_WORDS } from '@shareat/domain';
 import { requirePageAccess } from '../../../lib/page-access';
-import { viewingStoreIdFor } from '@/lib/viewing-store-page';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { withFlash } from '../../../lib/flash';
 import { typedFor } from '../../../lib/keep-typing';
 import { withOrgPrincipal } from '../lib';
@@ -37,7 +37,10 @@ export default async function NewDocumentPage({ searchParams }: { searchParams: 
   // T-771 S4: a general memo belongs to the top bar's store (or, for an org-wide issuer who ticks it, the whole company); there is no store select in the form.
   const options = await withOrgPrincipal(actor.orgId, (tx) => documentIssueOptions(tx, actor));
   const whole = options.canIssueOrgWide && sp.whole === '1';
-  const storeId = whole ? undefined : await viewingStoreIdFor(actor, undefined, options.stores);
+  // Never a quiet company-wide memo: when the viewer cannot issue at the top-bar store and did not choose "The whole company", the page says so.
+  const vs = whole ? null : await viewingStoreFor(actor, undefined, options.stores);
+  if (vs && 'refusal' in vs) return vs.refusal;
+  const storeId = vs?.storeId;
 
   const { draft, draftError } = await withOrgPrincipal(actor.orgId, async (tx) => {
     if (!templateId) return { draft: null, draftError: null as string | null };

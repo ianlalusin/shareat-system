@@ -179,7 +179,10 @@ describe('/menu/requests - what each person sees', () => {
     expect(hidden.map((t) => /value="([^"]*)"/.exec(t)?.[1])).toEqual([w.c.storeA]);
     expect(html).not.toContain(w.c.storeB);
     const both = await render(PAGE, w.c.manager, {});
-    expect(both).toMatch(/name="storeId"/);
+    // The administrator holds both stores: the hidden storeId is the top-bar store (no cookie: the first open store by name: Batangas = storeB).
+    const adminHidden = [...both.matchAll(/<input[^>]*>/g)].map((x) => x[0]).filter((t) => /type="hidden"/.test(t) && /name="storeId"/.test(t)).map((t) => /value="([^"]*)"/.exec(t)?.[1]);
+    expect(adminHidden).toHaveLength(1);
+    expect(adminHidden[0]).toBe(w.c.storeB); // Batangas sorts before Lipa
   });
 
   it("a manager sees THEIR requests with outcomes (Open, Approved, Rejected with the reason, Duplicate of <item>) and not another manager's", async () => {

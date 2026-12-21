@@ -131,7 +131,7 @@ export function NewOrderForm({
     <CheckedForm rules={TRADE_ORDER_RULES} action={createOrderAction} className="mt-4 space-y-4">
       <FormSection title="Document">
         <FormGrid layout="fields">
-          <input type="hidden" name="storeId" value={sellingStoreId} />
+          <input type="hidden" name="storeId" value={storeId} />
           <p className="text-sm">Selling store: <strong>{storeName}</strong></p>
           <Field label="Customer" rule={TRADE_ORDER_RULES.customerId} className={`${label} erp-field-long`}>
             <Select {...nativeAttrs(TRADE_ORDER_RULES.customerId)}

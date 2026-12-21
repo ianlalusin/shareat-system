@@ -60,6 +60,7 @@ interface World {
   worker: string;
   admin: Actor;
   mgrA: Actor;
+  mgrAB: Actor;
 }
 let cached: Promise<World> | null = null;
 const world = () => (cached ??= build());
@@ -81,8 +82,14 @@ async function build(): Promise<World> {
   };
   const admin = await person('Ada Admin', 'admin', [A, B]);
   const mgrA = await person('Mia Manager', 'manager', [A]);
+  // Scoped to A and B (so the top bar offers both) but blocked at B from the loans and documents words: B is in the header, not openable on those routes.
+  const mgrAB = await person('Max Manager', 'manager', [A, B]);
+  for (const capability of ['view_financial_reports', 'issue_documents']) {
+    await sql`insert into person_capability_blocks (org_id, person_id, capability, store_id, reason, blocked_by)
+      values (${orgId}, ${mgrAB.personId}, ${capability}, ${B}, 'T-771 S4 test', ${mgrAB.personId})`;
+  }
   const [w] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${orgId}, 'Wendy Worker') returning id`;
-  return { orgId, A, B, nameA, nameB, worker: w!.id, admin, mgrA };
+  return { orgId, A, B, nameA, nameB, worker: w!.id, admin, mgrA, mgrAB };
 }
 
 type Page = { default: (props: { searchParams: Promise<Record<string, string>> }) => Promise<unknown> };
@@ -95,6 +102,7 @@ async function render(load: () => Promise<unknown>, who: Actor, search: Record<s
 const loans = () => import('../../src/app/loans/page');
 const cashRequests = () => import('../../src/app/cash-requests/page');
 const staffHire = () => import('../../src/app/staff/hire/page');
+const documentsNew = () => import('../../src/app/documents/new/page');
 
 /** Hidden inputs named storeId, as their values. */
 function hiddenStoreIds(raw: string): string[] {
@@ -138,6 +146,59 @@ describe('T-771 S4: a create form takes the top-bar store (cookie = A)', () => {
     const ids = hiddenStoreIds(await render(loans, w.admin));
     expect(ids).toContain(w.B);
     expect(ids).not.toContain(w.A);
+  });
+});
+
+describe('T-771 S4: a one-store viewer gets their store, and a store held in the header but not openable here is refused', () => {
+  it('loans, the A-only manager with NO store cookie: Add is enabled, hidden storeId = A, no "Pick one store" sentence', async () => {
+    const w = await world();
+    const raw = await render(loans, w.mgrA);
+    expect(plain(raw)).not.toContain(SENTENCE);
+    expect(disabledSubmits(raw)).toEqual([]);
+    expect(hiddenStoreIds(raw)).toEqual([w.A]);
+  });
+  it('loans, a 2-store manager blocked at B, cookie = B (in the top bar, not openable on loans): the refusal naming B, no form', async () => {
+    const w = await world();
+    jar.store = w.B;
+    const raw = await render(loans, w.mgrAB);
+    expect(plain(raw)).toContain(`You can't open this page at ${w.nameB}.`);
+    expect(plain(raw)).toContain('Pick another store in the top bar.');
+    expect(hiddenStoreIds(raw)).toEqual([]);
+    expect(raw).not.toContain('<form');
+  });
+  it('loans, the same manager with cookie = A: the form works at A', async () => {
+    const w = await world();
+    jar.store = w.A;
+    const raw = await render(loans, w.mgrAB);
+    expect(hiddenStoreIds(raw)).toEqual([w.A]);
+    expect(disabledSubmits(raw)).toEqual([]);
+  });
+});
+
+describe('T-771 S4: /documents/new never files a memo company-wide by default', () => {
+  it('the top bar is on a store the issuer cannot issue at, and "The whole company" is not chosen: the refusal naming that store', async () => {
+    const w = await world();
+    jar.store = w.B;
+    const raw = await render(documentsNew, w.mgrAB);
+    expect(plain(raw)).toContain(`You can't open this page at ${w.nameB}.`);
+    expect(raw).not.toContain('Fill it in');
+  });
+  it('the same issuer at A gets the page; the whole-company choice for an org-wide issuer is not refused', async () => {
+    const w = await world();
+    jar.store = w.A;
+    expect(plain(await render(documentsNew, w.mgrAB))).not.toContain("You can't open this page");
+    jar.store = w.B;
+    expect(plain(await render(documentsNew, w.admin, { whole: '1' }))).not.toContain("You can't open this page");
+  });
+});
+
+describe('T-771 S4: ?store= in the URL never moves a create form off the top-bar store', () => {
+  it('cash-requests, cookie = A and ?store=B: the hidden storeId is A, never B', async () => {
+    const w = await world();
+    jar.store = w.A;
+    const ids = hiddenStoreIds(await render(cashRequests, w.admin, { store: w.B }));
+    expect(ids).toContain(w.A);
+    expect(ids).not.toContain(w.B);
   });
 });
 

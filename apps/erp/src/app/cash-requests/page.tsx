@@ -119,6 +119,7 @@ export default async function CashRequestsPage({
                 <Input name="notes" className="w-full" />
               </Field>
             </FormGrid>
+            <p className="mt-2 text-sm text-muted">For: <strong>{stores.find((s) => s.id === storeId)?.name}</strong></p>
             <DialogActions>
               <SubmitButton variant="primary">
                 Submit request

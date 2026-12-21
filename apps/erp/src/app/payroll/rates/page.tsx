@@ -208,6 +208,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                   <Input {...nativeAttrs(PAYROLL_MIN_WAGE_RULES.wageOrderRef)} className="w-full" />
                 </Field>
               </FormGrid>
+              <p className="mt-2 text-sm text-muted">For: <strong>{stores.find((s) => s.id === storeId)?.name}</strong></p>
               <DialogActions>
                 <SubmitButton variant="primary">
                   Save
