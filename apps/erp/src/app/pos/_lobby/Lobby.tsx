@@ -190,7 +190,7 @@ export function Lobby() {
   const sendSeat = async (e: LobbyEntryView, o: OrderSend): Promise<string | null> => {
     const stand = snapshot?.stands.find((s) => s.id === o.standId);
     if (!menu || !storeId) return 'The menu is not on this tablet yet.';
-    if (!stand || o.standId === null) return 'Pick a stand first.';
+    if (!stand || o.standId === null) return 'Pick a table first.';
     let event: ReturnType<typeof seatEvent>;
     try {
       event = seatEvent({ personId, menu, now: new Date(), newId: newDeviceId, cart: o.cart, standId: o.standId, heads: o.heads });
@@ -356,7 +356,10 @@ export function Lobby() {
 
           <Dialog open={sheet?.kind === 'walkin'} onClose={close} title="Add walk-in" description="Put a customer on the waiting line. They get a code." size="md">
             <div className="flex flex-col gap-3">
-              <input className={FIELD} {...NAME_ATTRS} aria-label="Name" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
+              <label className="block space-y-1 text-sm font-semibold text-muted">
+                <span>Name</span>
+                <input className={FIELD} {...NAME_ATTRS} autoComplete="name" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
+              </label>
               <div className="flex items-center gap-2">
                 <span className="text-base text-ink">Guests</span>
                 <button type="button" className={STEP} aria-label="One fewer guest" disabled={saving || party <= 1} onClick={() => setParty((p) => Math.max(1, p - 1))}>
@@ -369,8 +372,14 @@ export function Lobby() {
                   +
                 </button>
               </div>
-              <input className={FIELD} {...PHONE_ATTRS} aria-label="Phone number" placeholder="Phone (optional)" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+\-\s]/g, ''))} />
-              <input className={FIELD} {...NOTE_ATTRS} aria-label="Note" placeholder="Note (optional): birthday, window seat" value={note} onChange={(e) => setNote(e.target.value)} />
+              <label className="block space-y-1 text-sm font-semibold text-muted">
+                <span>Phone (optional)</span>
+                <input className={FIELD} {...PHONE_ATTRS} autoComplete="tel" placeholder="Phone (optional)" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+\-\s]/g, ''))} />
+              </label>
+              <label className="block space-y-1 text-sm font-semibold text-muted">
+                <span>Note (optional)</span>
+                <input className={FIELD} {...NOTE_ATTRS} placeholder="Birthday, window seat" value={note} onChange={(e) => setNote(e.target.value)} />
+              </label>
               {problem ? <Banner full tone="error">{problem}</Banner> : null}
               <button type="button" className={PRIMARY} disabled={saving || !checkAll(POS_LOBBY_WALKIN_RULES, { displayName: name, phone, note }).ok} onClick={saveWalkIn}>
                 Add to the line

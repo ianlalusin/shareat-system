@@ -6,6 +6,7 @@
  * `readOnly` (a phone or a kitchen browser, row 447) draws the tiles and the panel with NO Seat, Take-out, Add, heads or cancel control.
  * Money is shown only as qty x unit price for the eye: the bill and its total are the Payment screen's (T-528). Tokens only; every control is 3rem or taller and opts out of the compact rule.
  */
+import { useEffect, useRef } from 'react';
 import { standLabel as standLabelOf } from '@shareat/domain/pos/stand-label';
 import { Badge } from '@/components/ui';
 import { billAskedClock, SETTLING_TAG } from './bill-asked';
@@ -280,6 +281,15 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLi
 export function OrdersView(p: OrdersViewProps) {
   const selected = p.tiles.find((t) => t.sessionId === p.selectedSessionId) ?? null;
   const heads = p.tiles.reduce((n, t) => n + t.headsCashier, 0);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const prevSelected = useRef<string | null>(p.selectedSessionId);
+  useEffect(() => {
+    const changed = p.selectedSessionId !== null && p.selectedSessionId !== prevSelected.current;
+    prevSelected.current = p.selectedSessionId;
+    if (!changed || window.innerWidth >= 1024) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    panelRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  }, [p.selectedSessionId]);
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
       <section aria-labelledby="pos-orders-title" className="min-w-0 flex-1">
@@ -320,22 +330,24 @@ export function OrdersView(p: OrdersViewProps) {
         )}
       </section>
       {selected ? (
-        <Panel
-          tile={selected}
-          session={p.sessions[selected.sessionId]}
-          readOnly={p.readOnly}
-          nowMs={p.nowMs}
-          onHeads={(d) => p.onHeads(selected.sessionId, d)}
-          onAddItems={() => p.onAddItems(selected.sessionId)}
-          onCancelLine={p.onCancelLine}
-          {...(p.onPay ? { onPay: () => p.onPay!(selected.sessionId) } : {})}
-          {...(p.unlockHeads ? { onUnlockHeads: () => p.unlockHeads!.onUnlock(selected.sessionId), unlockNote: p.unlockHeads.note } : {})}
-          {...(p.correctHeads ? { onCorrectHeads: () => p.correctHeads!.onCorrect(selected.sessionId), correctNote: p.correctHeads.note } : {})}
-          {...(p.voucher ? { onVoucher: () => p.voucher!.onOpen(selected.sessionId), voucherNote: p.voucher.note } : {})}
-          {...(p.loyalty ? { onLoyalty: () => p.loyalty!.onOpen(selected.sessionId), loyaltyNote: p.loyalty.note } : {})}
-          {...(p.tableCode ? { onTableCode: () => p.tableCode!.onOpen(selected.sessionId), tableCodeNote: p.tableCode.note } : {})}
-          {...(p.voidTable ? { onVoid: () => p.voidTable!.onVoid(selected.sessionId), voidBlockedNote: p.voidTable.blockedNote } : {})}
-        />
+        <div ref={panelRef} className="w-full lg:w-auto lg:shrink-0">
+          <Panel
+            tile={selected}
+            session={p.sessions[selected.sessionId]}
+            readOnly={p.readOnly}
+            nowMs={p.nowMs}
+            onHeads={(d) => p.onHeads(selected.sessionId, d)}
+            onAddItems={() => p.onAddItems(selected.sessionId)}
+            onCancelLine={p.onCancelLine}
+            {...(p.onPay ? { onPay: () => p.onPay!(selected.sessionId) } : {})}
+            {...(p.unlockHeads ? { onUnlockHeads: () => p.unlockHeads!.onUnlock(selected.sessionId), unlockNote: p.unlockHeads.note } : {})}
+            {...(p.correctHeads ? { onCorrectHeads: () => p.correctHeads!.onCorrect(selected.sessionId), correctNote: p.correctHeads.note } : {})}
+            {...(p.voucher ? { onVoucher: () => p.voucher!.onOpen(selected.sessionId), voucherNote: p.voucher.note } : {})}
+            {...(p.loyalty ? { onLoyalty: () => p.loyalty!.onOpen(selected.sessionId), loyaltyNote: p.loyalty.note } : {})}
+            {...(p.tableCode ? { onTableCode: () => p.tableCode!.onOpen(selected.sessionId), tableCodeNote: p.tableCode.note } : {})}
+            {...(p.voidTable ? { onVoid: () => p.voidTable!.onVoid(selected.sessionId), voidBlockedNote: p.voidTable.blockedNote } : {})}
+          />
+        </div>
       ) : null}
     </div>
   );

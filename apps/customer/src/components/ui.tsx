@@ -45,6 +45,7 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 }
 
 export function Stars({ value, onChange, disabled, big = false }: { value: number; onChange: (n: number) => void; disabled?: boolean; big?: boolean }) {
+  const active = value >= 1 && value <= 5 ? value : 1;
   return (
     <div className="flex justify-center gap-2" role="radiogroup" aria-label="Rating">
       {[1, 2, 3, 4, 5].map((n) => (
@@ -53,13 +54,27 @@ export function Stars({ value, onChange, disabled, big = false }: { value: numbe
           type="button"
           role="radio"
           aria-checked={value === n}
+          tabIndex={n === active ? 0 : -1}
           aria-label={`${n} star${n === 1 ? '' : 's'}`}
           disabled={disabled}
           onClick={() => onChange(n)}
+          onKeyDown={(e) => {
+            if (disabled) return;
+            let next: number | null = null;
+            if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = Math.min(5, (value || 0) + 1);
+            else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = Math.max(1, (value || 2) - 1);
+            else if (e.key === 'Home') next = 1;
+            else if (e.key === 'End') next = 5;
+            if (next === null) return;
+            e.preventDefault();
+            onChange(next);
+            const target = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next - 1];
+            target?.focus();
+          }}
           className={`flex items-center justify-center rounded-md transition-transform duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-90 disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100 ${big ? 'h-14 w-14' : 'h-12 w-12'}`}
         >
           {/* T-731: the star just tapped pops (keyed on the value so a new tap replays it); the others stay still. */}
-          <Star key={n === value ? `on-${value}` : 'rest'} className={`${big ? 'h-10 w-10' : 'h-9 w-9'} ${n <= value ? 'fill-gold text-gold' : 'text-muted-foreground'} ${n === value ? MOTION.starPop : ''}`} />
+          <Star key={n === value ? `on-${value}` : 'rest'} aria-hidden="true" className={`${big ? 'h-10 w-10' : 'h-9 w-9'} ${n <= value ? 'fill-gold text-gold' : 'text-muted-foreground'} ${n === value ? MOTION.starPop : ''}`} />
         </button>
       ))}
     </div>
@@ -119,13 +134,13 @@ export function Stepper({
   return (
     <div className={`inline-flex items-center rounded-full border-2 ${red ? 'border-primary bg-primary text-primary-foreground' : 'border-foreground bg-card text-card-foreground'}`}>
       <button type="button" aria-label={`One less ${label}`} onClick={onLess} className="flex h-11 w-11 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <Minus className="h-5 w-5" />
+        <Minus className="h-5 w-5" aria-hidden="true" />
       </button>
       <output key={value} aria-live="polite" className={`min-w-6 text-center font-display text-base font-bold tabular-nums motion-pop`}>
         {value}
       </output>
       <button type="button" aria-label={`One more ${label}`} onClick={onMore} disabled={moreDisabled} className="flex h-11 w-11 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
-        <Plus className="h-5 w-5" />
+        <Plus className="h-5 w-5" aria-hidden="true" />
       </button>
     </div>
   );

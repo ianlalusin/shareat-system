@@ -219,6 +219,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
 
   return (
     <>
+      <a href="#pos-main" className="erp-skip-link">Skip to content</a>
       <div className="flex min-h-dvh flex-col bg-canvas text-ink">
         <header className="flex items-center gap-2 border-b border-surface-border px-3 py-2 sm:gap-4 sm:px-4">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -340,7 +341,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
           </nav>
         ) : null}
 
-        <main className={`min-w-0 flex-1 space-y-3 p-4 pb-24 sm:pb-4 ${songGutterClass(songShown)}`}>
+        <main id="pos-main" tabIndex={-1} className={`min-w-0 flex-1 space-y-3 p-4 pb-24 sm:pb-4 ${songGutterClass(songShown)}`}>
           {state.forbidden ? <Banner full tone="error">{state.forbiddenMessage ?? POS_STORE_ACCESS_LOST}</Banner> : null}
           {state.serverError ? <Banner full tone="error">{state.serverError}</Banner> : null}
           {state.httpError ? <Banner full tone="error">{posHttpErrorMessage(state.httpError, state.httpMessage)}</Banner> : null}
