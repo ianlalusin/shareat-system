@@ -19,8 +19,9 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Banner, Button, Field, Textarea } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { NAV_LINK } from '@/components/action-link';
+import { ShareatIcon } from '@/components/ui/ShareatIcon';
 import { askErpAction, askErpFormAction, type AskReply } from '../../app/ask-erp/actions';
-import { DEFAULT_DOCK, clampDock, dockInsets, isDrag, readDock, snapDock, writeDock, type Dock } from './dock';
+import { DEFAULT_DOCK, clampDock, dockInsets, isDefaultDock, isDrag, readDock, snapDock, writeDock, type Dock } from './dock';
 
 /** The turns sent back with a question (the server keeps the last ten too; a test pins both to the domain's number). */
 const KEEP_TURNS = 10;
@@ -153,15 +154,17 @@ export function AskErpLauncher() {
       setDock(next);
       writeDock(next);
     };
-    // While dragging the tab follows the pointer (top/left in px); at rest it sits on its edge at topPct of the viewport height.
-    // (inline style, not classes, so the touch-target census can still resolve the className statically)
+    // Default resting state: sleek centered bottom textbar dock (matches Ian's redesign spec). Dragging snaps it to either side edge.
+    const atDefault = !live && !phone && isDefaultDock(dock);
     const style: CSSProperties = phone
-      ? { bottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)', left: 8, borderRadius: 9999 }
+      ? { bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)', left: '50%', transform: 'translateX(-50%)', borderRadius: 9999 }
       : live
-      ? { top: live.y, left: live.x - 22, borderRadius: 12 }
-      : dock.side === 'left'
-        ? { top: `${dock.topPct}%`, left: 0, borderRadius: '0 12px 12px 0', borderLeftWidth: 0 }
-        : { top: `${dock.topPct}%`, right: 0, borderRadius: '12px 0 0 12px', borderRightWidth: 0 };
+        ? { top: live.y, left: live.x - 22, borderRadius: 16 }
+        : atDefault
+          ? { bottom: 16, left: '50%', transform: 'translateX(-50%)', borderRadius: 18 }
+          : dock.side === 'left'
+            ? { top: `${dock.topPct}%`, left: 0, borderRadius: '0 12px 12px 0', borderLeftWidth: 0 }
+            : { top: `${dock.topPct}%`, right: 0, borderRadius: '12px 0 0 12px', borderRightWidth: 0 };
     return (
       <button
         type="button"
@@ -184,12 +187,11 @@ export function AskErpLauncher() {
           }
           setOpen(true);
         }}
-        className="fixed z-40 inline-flex min-h-11 min-w-11 touch-none select-none items-center justify-center gap-1 border border-transparent bg-brand px-2 text-xs font-semibold text-white shadow-lg hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink print:hidden"
+        className={`erp-ask-dock fixed z-40 inline-flex min-h-11 min-w-11 touch-none select-none items-center gap-2 border border-surface-border bg-surface text-sm font-medium text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink print:hidden ${atDefault ? 'w-[min(32rem,calc(100vw-18rem))] justify-start px-4' : 'justify-center px-2'}`}
       >
-        <span aria-hidden="true" className="text-base leading-none">
-          ?
-        </span>
-        <span className="hidden sm:inline">Ask ERP</span>
+        <ShareatIcon name="spark" className="h-5 w-5 shrink-0" />
+        <span className={atDefault ? 'flex-1 text-left' : 'hidden sm:inline'}>{atDefault ? 'Ask ERP about sales, expenses, or how to…' : 'Ask ERP'}</span>
+        {atDefault ? <span className="rounded-lg bg-brand px-2 py-1 text-xs font-semibold text-white">Ask</span> : null}
       </button>
     );
   }
@@ -197,7 +199,7 @@ export function AskErpLauncher() {
   return (
     <aside
       aria-label="Ask ERP"
-      className="fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-surface-border bg-surface shadow-xl sm:max-w-md print:hidden"
+      className="erp-ask-panel fixed bottom-4 left-1/2 z-50 flex max-h-[75dvh] w-[min(42rem,calc(100vw-1.5rem))] -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-surface-border bg-surface print:hidden"
       onKeyDown={(e) => {
         if (e.key === 'Escape') setOpen(false);
       }}
