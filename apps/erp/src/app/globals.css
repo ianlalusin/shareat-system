@@ -417,6 +417,7 @@
 }
 /* The skip target takes focus programmatically (tabIndex -1); a ring round the whole workspace is noise. */
 #erp-main:focus { outline: none; }
+#pos-main:focus { outline: none; } /* the POS shell's own skip target */
 /* T-630: the page under a breadcrumb starts closer to it, so the trail reads as part of the page header. */
 .erp-crumbs ~ .erp-page { padding-top: 0.5rem; }
 /* Scope content surfaces to the page, keeping the sidebar and semantic status fills unchanged. */
@@ -683,7 +684,11 @@
   box-shadow: 0 20px 50px rgb(0 0 0 / 0.18);
 }
 .erp-dialog-head, .erp-dialog-body { padding-inline: var(--erp-dialog-pad); }
-.erp-dialog::backdrop { background: rgb(20 16 12 / 0.45); }
+.erp-dialog:modal { overscroll-behavior: contain; }
+.erp-dialog::backdrop {
+  background: rgb(20 16 12 / 0.45);
+  overscroll-behavior: contain;
+}
 .erp-dialog[data-size="sm"] { --erp-dialog-width: 28rem; }
 .erp-dialog[data-size="lg"] { --erp-dialog-width: 64rem; }
 .erp-dialog[data-size="xl"] { --erp-dialog-width: 80rem; }

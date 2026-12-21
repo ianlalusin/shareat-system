@@ -76,15 +76,29 @@ function MenuScreen() {
 
       {groups.length > 0 ? (
         <div className="sticky top-0 z-10 -mx-4 mb-2 mt-2 flex gap-2 overflow-x-auto bg-background px-4 py-2" role="tablist" aria-label="Menu categories">
-          {groups.map(([name]) => {
+          {groups.map(([name], idx) => {
             const on = current?.[0] === name;
             return (
               <button
                 key={name}
+                id={`menu-tab-${idx}`}
                 type="button"
                 role="tab"
                 aria-selected={on}
+                aria-controls={`menu-panel-${idx}`}
+                tabIndex={on ? 0 : -1}
                 onClick={() => setTab(name)}
+                onKeyDown={(e) => {
+                  let next: number | null = null;
+                  if (e.key === 'ArrowRight') next = (idx + 1) % groups.length;
+                  else if (e.key === 'ArrowLeft') next = (idx - 1 + groups.length) % groups.length;
+                  else if (e.key === 'Home') next = 0;
+                  else if (e.key === 'End') next = groups.length - 1;
+                  if (next === null) return;
+                  e.preventDefault();
+                  setTab(groups[next]![0]);
+                  e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+                }}
                 className={`min-h-[44px] shrink-0 rounded-full border-2 px-4 text-sm font-semibold transition-colors duration-150 ease-out motion-reduce:transition-none ${on ? 'border-foreground bg-foreground text-background' : 'border-border bg-card text-card-foreground'}`}
               >
                 {name}
@@ -95,7 +109,7 @@ function MenuScreen() {
       ) : null}
 
       {current ? (
-        <section aria-label={current[0]}>
+        <section id={`menu-panel-${Math.max(0, groups.findIndex(([n]) => n === current[0]))}`} role="tabpanel" aria-labelledby={`menu-tab-${Math.max(0, groups.findIndex(([n]) => n === current[0]))}`}>
           <div className="flex items-baseline justify-between pb-2 pt-2">
             <h2 className="font-display text-lg font-bold">{current[0]}</h2>
             <span className="text-sm text-muted-foreground">{current[0] === REFILLS ? 'Included in your package' : 'Billed when confirmed'}</span>
