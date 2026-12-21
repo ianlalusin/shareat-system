@@ -154,9 +154,10 @@ vi.mock('../src/app/ap/lib', async (orig) => {
     apStoreIds: vi.fn(async () => undefined),
     listOpenItems: vi.fn(async () => []),
     moneyAccountsFor: vi.fn(async () => []),
-    storesWithOpenItems: vi.fn(async () => []),
+    apHeldStores: vi.fn(async () => [{ id: 's-1', name: 'Store 1', code: 'S1' }]),
   };
 });
+vi.mock('../src/lib/viewing-store-page', () => ({ viewingStoreFor: async (_a: unknown, _r: unknown, stores: readonly { id: string }[]) => ({ storeId: stores[0]!.id }) })); // T-771 S5
 vi.mock('@/lib/money-lines/load', () => ({ payableFloatsForStore: vi.fn(async () => ({ floats: [], unrouted: false })) }));
 
 const inputTag = (html: string, name: string): string => {

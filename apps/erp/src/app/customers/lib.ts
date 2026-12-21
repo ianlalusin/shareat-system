@@ -199,35 +199,6 @@ export async function openItemsFor(actor: Actor, customerId: string, storeId: st
   });
 }
 
-/**
- * Which of the VIEWER'S stores this customer owes money at, with the total and the count.
- *
- * ⭐ Mirrors `/ap/suppliers/[id]`'s helper deliberately, including the reason it exists: the store
- * is **CHOSEN**, never inferred from whichever open item sorted first. AP's older behaviour booked
- * every leg of a payment at one store when the supplier was owed at two, so one store's control
- * account went negative and the other's never cleared.
- */
-export async function storesWithOpenItems(
-  actor: Actor,
-  customerId: string,
-): Promise<{ storeId: string; storeName: string; outstanding: string; count: number }[]> {
-  return withOrgPrincipal(actor.orgId, async (tx) => {
-    const stores = await heldArStores(tx, actor);
-    const out: { storeId: string; storeName: string; outstanding: string; count: number }[] = [];
-    for (const s of stores) {
-      const items = await arRepo.openItems(tx, actor.orgId, customerId, s.id);
-      if (items.length === 0) continue;
-      out.push({
-        storeId: s.id,
-        storeName: s.name,
-        outstanding: add(...items.map((i) => money(i.outstanding))),
-        count: items.length,
-      });
-    }
-    return out;
-  });
-}
-
 export async function moneyAccountsFor(actor: Actor, storeId: string) {
   const orgId = actor.orgId;
   return withOrgPrincipal(orgId, async (tx) => {

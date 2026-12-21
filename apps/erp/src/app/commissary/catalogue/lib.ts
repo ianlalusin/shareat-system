@@ -41,6 +41,10 @@ export interface CataloguePageData {
   purchasableItems: ItemOption[];
   /** T-638: the price each offered item charges stores, by item id (read-only here; it is edited on the item page). */
   prices: Record<string, PriceToStores>;
+  /** T-771 S5 (DEF-220): this store IS a commissary - it has an outgoing link or an offering, either status. */
+  isCommissary: boolean;
+  /** Some store in the org is a commissary (any link row). With none, the first link is how one is made. */
+  orgHasCommissary: boolean;
 }
 
 /** Everything the Links and Offerings sections need, in one org-scoped transaction. */
@@ -53,9 +57,12 @@ export async function catalogueData(orgId: string, commissaryStoreId: string): P
     ]);
     const prices: Record<string, PriceToStores> = {};
     for (const o of offerings) prices[o.itemId] = await priceToStores(tx, orgId, commissaryStoreId, o.itemId);
+    const links = allLinks.filter((l) => l.commissaryStoreId === commissaryStoreId);
     return {
-      links: allLinks.filter((l) => l.commissaryStoreId === commissaryStoreId),
+      links,
       offerings,
+      isCommissary: links.length > 0 || offerings.length > 0,
+      orgHasCommissary: allLinks.length > 0,
       purchasableItems: items.filter((i) => i.isPurchasable).map(toItemOption),
       prices,
     };

@@ -113,6 +113,10 @@ const ALL_CAPABLE = [
   'app/statutory-discounts/page.tsx',
 ];
 const ONE_STORE = [
+  // T-771 S5: the pill choosers and the commissary catalogue follow the top bar.
+  'app/admin/users/[personId]/page.tsx',
+  'app/ap/suppliers/[id]/page.tsx',
+  'app/commissary/catalogue/page.tsx',
   // T-771 S4: the create forms that now take the top-bar store (no store select in the form).
   'app/ap/page.tsx',
   'app/cash-requests/page.tsx',
