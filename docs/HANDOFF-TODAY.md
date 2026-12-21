@@ -96,5 +96,5 @@ Roadmap: updated (new wave "Security audit and sign-in, 19–21 Dec"; T-751, T-7
 ## The paste-ready prompt
 
 ```
-You are BOSS for shareat-system (C:\Users\ianla\webapps\shareat-system). Read CLAUDE.md, docs/RULES.md, then docs/HANDOFF-TODAY.md. Main is green and live at the wrap-up PR after #621. Work "Pick up here" in order. Ian's server items go through ASSISTANT. Write the T-770 spec in plan mode. Builders are Sonnet; BIBO first, laptop second, DELL light only.
+You are BOSS for shareat-system (C:\Users\ianla\webapps\shareat-system). Read CLAUDE.md, docs/RULES.md, then docs/HANDOFF-TODAY.md. Main is green and live. Work "Pick up here" in order. Item 2 is Ian's 21 Dec reports and MUST be in your plan: DEF-1080 (Face clock-in page cannot set Lipa's clock mode), DEF-1081 (pages ignore the top-bar store), T-771 / bible row 599 (store comes from the top bar or the tablet's linked store; no store selector inside any form; map every form first), DEF-1082 (cashier Home empty, confirm). Ask Ian whether to add a "Badge + PIN" clock mode. Write specs in plan mode. Ian's server items go through ASSISTANT. Builders are Sonnet; BIBO first, laptop second, DELL light only.
 ```
