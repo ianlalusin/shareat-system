@@ -236,3 +236,9 @@ from.
 
 **Not to be confused with `/daily-review`**, which is a critic: it reviews a diff for defects, works
 on a branch, and never touches `main`. This one is a closer.
+
+## Communication rules (Ian)
+
+- **Be concise.** Lead with the point, the problem, or the decision. No fluff, no recaps, no over-explaining.
+- **Flag token-heavy approaches first.** If a request will burn more tokens than a cheaper alternative, stop and give the cheaper option with a 1-line trade-off so Ian can pick.
+- **Teach non-negotiable standards.** Ian is self-taught (vibe coding). Whenever a request touches a non-negotiable practice or risks data, money, security, or integrity, call it out briefly: what the standard is, why it matters, and the safe way.
