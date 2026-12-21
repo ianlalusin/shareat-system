@@ -7,6 +7,8 @@ import { ListRangeFields } from '@/components/ListRangeFields';
 import { listHref, lookupRange, monthRange, readListParams } from '@/lib/list-params';
 import { peso } from '../../../../lib/format';
 import { requirePageAccess } from '@/lib/page-access';
+import { actionsAllowed } from '@/lib/action-access';
+import { ActionGate } from '@/components/ActionGate';
 import { editSupplierAction, recordPaymentAction, autoAllocatePaymentAction } from '../../actions';
 import { apStoreIds, getSupplier, getPosition, getPositionInScope, listOpenItems, supplierInvoicesPage, moneyAccountsFor, storesWithOpenItems, today } from '../../lib';
 import { SUPPLIER_CLASSIFICATIONS, SUPPLIER_STATUSES, SUPPLIER_VAT_STATUSES } from '@shareat/db';
@@ -88,6 +90,11 @@ export default async function SupplierDetailPage({
     : { floats: [], unrouted: false };
   // T-432 ruling 7: a `bill` that is none of THIS supplier's open items here is ignored.
   const prefillBill = sp.bill && openItems.some((i) => i.supplierInvoiceId === sp.bill) ? sp.bill : null;
+  const may = await actionsAllowed(
+    actor,
+    ['ap/actions.ts:editSupplierAction', 'ap/actions.ts:recordPaymentAction'],
+    storeId || undefined,
+  );
 
   return (
     <Page view="detail" sectioned density="table">
@@ -117,6 +124,7 @@ export default async function SupplierDetailPage({
               existed in the repo with no caller — so a typo in a name was permanent.
               T-571: the pencil stands beside the facts it edits. It used to sit alone inside a collapsed
               "Edit this supplier" card, so expanding that card revealed nothing but the button. */}
+          <ActionGate allowed={may['ap/actions.ts:editSupplierAction']}>
           <EditableRecord rules={SUPPLIER_ADD_RULES} action={editSupplierAction} label={supplier.name} hidden={{ supplierId: supplier.id }} typed={typed}>
             <div className="space-y-4">
 
@@ -214,6 +222,7 @@ export default async function SupplierDetailPage({
 
             </div>
           </EditableRecord>
+          </ActionGate>
         </div>
         <dl className="mt-4 grid grid-cols-1 gap-x-8 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <Detail label="Status"><Badge status={supplier.status} /></Detail>
@@ -303,7 +312,7 @@ export default async function SupplierDetailPage({
         )}
       </section>
 
-      {openItems.length > 0 && (
+      {openItems.length > 0 && may['ap/actions.ts:recordPaymentAction'] && (
         <div className="flex justify-end">
           <FormModal
             trigger="Record payment"

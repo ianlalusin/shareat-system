@@ -11,6 +11,8 @@ import { buildDraftsFacts, buildReceiptFacts, buildVerifySupplierFacts } from '@
 import { canViewPhoto, photoKinds } from '../../../../lib/photo-link';
 import { peso } from '../../../../lib/format';
 import { requirePageAccess } from '@/lib/page-access';
+import { canAct } from '@/lib/action-access';
+import { ActionGate } from '@/components/ActionGate';
 import { canReadAtStore } from '@/lib/can-read-at-store';
 import { verifyInvoiceAction, voidInvoiceAction, setInvoiceLinesAction, voidPaymentAction, recordInvoiceExpenseAction } from '../../actions';
 import { AP_STORE_CAPABILITIES, getInvoice, getSupplier, listCategoriesGrouped, itemPickerFor, invoiceLines, INVOICE_LINE_ROWS } from '../../lib';
@@ -93,7 +95,12 @@ export default async function InvoiceDetailPage({
       if (!(await can(tx, actor, 'create_expense', { storeId: invoice.storeId }))) return false;
       return invoice.status !== 'verified' || (await can(tx, actor, 'approve_expense', { storeId: invoice.storeId }));
     }));
-  const canRecord = invoice.status === 'verified' && Number(capacity?.remaining ?? 0) >= 1;
+  const may = await withOrgPrincipal(orgId, async (tx) => ({
+    editLines: await canAct(tx, actor, 'ap/actions.ts:setInvoiceLinesAction', invoice.storeId),
+    verify: await canAct(tx, actor, 'ap/actions.ts:verifyInvoiceAction', invoice.storeId),
+    recordExpense: await canAct(tx, actor, 'ap/actions.ts:recordInvoiceExpenseAction', invoice.storeId),
+  }));
+  const canRecord = invoice.status === 'verified' && Number(capacity?.remaining ?? 0) >= 1 && may.recordExpense;
   // C1 (Ian, bible row 247): a supplier WITH terms defaults the payment to Credit - the part picker does that (creditFirst) now that
   // the amount follows the part chosen (T-502 section 12).
 
@@ -257,7 +264,7 @@ return (
       </section>
 
 
-      {invoice.status === 'pending' && (
+      {invoice.status === 'pending' && may.editLines && (
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="font-medium">What was on this bill</h2>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -419,7 +426,7 @@ return (
         </section>
       )}
 
-      {invoice.status === 'pending' && (
+      <ActionGate allowed={invoice.status === 'pending' && may.verify}>
         <CheckedForm
           rules={INVOICE_VERIFY_RULES}
           action={verifyInvoiceAction}
@@ -465,7 +472,7 @@ return (
             Verify
           </SubmitButton>
         </CheckedForm>
-      )}
+      </ActionGate>
 
       {linkedExpenses.length > 0 && (
         <section className="space-y-2">

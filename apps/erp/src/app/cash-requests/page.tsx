@@ -4,6 +4,8 @@ import { ListPager } from '@/components/ListPager';
 import { ListRangeFields } from '@/components/ListRangeFields';
 import { listHref, monthRange, readListParams } from '@/lib/list-params';
 import { requirePageAccess } from '@/lib/page-access';
+import { actionsAllowed } from '@/lib/action-access';
+import { ActionGate } from '@/components/ActionGate';
 import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { createRequestAction } from './actions';
 import {
@@ -59,6 +61,7 @@ export default async function CashRequestsPage({
   const vs = await viewingStoreFor(actor, undefined, stores);
   if ('refusal' in vs) return vs.refusal;
   const { storeId } = vs;
+  const may = await actionsAllowed(actor, ['cash-requests/actions.ts:createRequestAction'], storeId);
   const storeById = new Map(stores.map((s) => [s.id, s]));
   const personById = new Map(persons.map((p) => [p.id, p]));
 
@@ -76,6 +79,7 @@ export default async function CashRequestsPage({
             <strong>A request closes when the cash handed out is fully accounted for</strong>, not when
             someone marks it done.
           </>} actions={
+        <ActionGate allowed={may['cash-requests/actions.ts:createRequestAction']}>
         <FormModal trigger="+ New request" triggerLabel="New request: ask for cash" title="Ask for cash" size="md"
           description="This records the ask only. No money moves until it is approved and handed over.">
           <CheckedForm rules={CASH_REQUEST_CREATE_RULES} action={createRequestAction} className="space-y-4">
@@ -127,6 +131,7 @@ export default async function CashRequestsPage({
             </DialogActions>
           </CheckedForm>
         </FormModal>
+        </ActionGate>
       } />
 
       <FlashBanner flash={sp} fieldLabels={{ store: 'Store', 'requested-for': 'Who holds the money' }} />

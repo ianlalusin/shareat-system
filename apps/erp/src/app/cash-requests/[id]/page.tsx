@@ -5,6 +5,7 @@ import { compare, money, ZERO } from '@shareat/core/money';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { requirePageAccess } from '@/lib/page-access';
 import { canReadAtStore } from '@/lib/can-read-at-store';
+import { actionsAllowed } from '@/lib/action-access';
 import { cancelAction, decideAction, releaseAction, settleAction } from '../actions';
 import {
   CASH_REQUEST_CAPABILITIES,
@@ -67,10 +68,15 @@ export default async function CashRequestPage({
   const holder = persons.find((p) => p.id === req.requestedFor);
 
   const outstanding = money(req.float.outstanding);
-  const canDecide = req.status === 'requested';
-  const canRelease = req.status === 'approved';
-  const canSettle = req.status === 'released';
-  const canCancel = req.status === 'requested' || req.status === 'approved';
+  const may = await actionsAllowed(
+    actor,
+    ['cash-requests/actions.ts:decideAction', 'cash-requests/actions.ts:cancelAction'],
+    req.storeId,
+  );
+  const canDecide = req.status === 'requested' && may['cash-requests/actions.ts:decideAction'];
+  const canRelease = req.status === 'approved' && may['cash-requests/actions.ts:decideAction'];
+  const canSettle = req.status === 'released' && may['cash-requests/actions.ts:decideAction'];
+  const canCancel = (req.status === 'requested' || req.status === 'approved') && may['cash-requests/actions.ts:cancelAction'];
 
   return (
     <Page view="detail" density="table">
