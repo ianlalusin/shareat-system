@@ -17,13 +17,26 @@ const nextConfig = {
   trailingSlash: cap,
   images: { unoptimized: cap },
   ...(cap ? { output: 'export' } : {}),
-  // T-756 (audit S-10, DEF-1048): the ERP's four browser-safety headers (DEF-845), server build only: a static export cannot serve headers.
-  // No CSP yet (it needs testing against the inline scripts); HSTS without `includeSubDomains` or preload.
+  // T-756 (audit S-10, DEF-1048): the ERP's browser-safety headers (DEF-845), server build only: a static export cannot serve headers.
+  // CSP is Report-Only first (tighter than ERP: no WASM eval); HSTS without `includeSubDomains` or preload.
   ...(cap
     ? {}
     : {
         poweredByHeader: false,
         async headers() {
+          const customerCspReportOnly = [
+            "default-src 'self'",
+            "script-src 'self' 'unsafe-inline'",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data: blob: https:",
+            "font-src 'self' data:",
+            "connect-src 'self' https:",
+            "worker-src 'self' blob:",
+            "media-src 'self'",
+            "frame-ancestors 'none'",
+            "object-src 'none'",
+            "base-uri 'self'",
+          ].join('; ');
           return [
             {
               source: '/(.*)',
@@ -32,6 +45,10 @@ const nextConfig = {
                 { key: 'X-Content-Type-Options', value: 'nosniff' },
                 { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
                 { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+                { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
+                { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+                { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=()' },
+                { key: 'Content-Security-Policy-Report-Only', value: customerCspReportOnly },
               ],
             },
           ];

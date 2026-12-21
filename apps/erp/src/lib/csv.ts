@@ -16,16 +16,22 @@ export function toCsv(headers: string[], rows: (string | number)[][]): string {
  * A CSV download response - `Content-Disposition: attachment` so the browser saves it.
  * `bom` puts a UTF-8 byte-order mark first so Excel reads names with n-tilde or the peso sign correctly; `noStore` keeps the file out of shared caches (personal data).
  */
+export function sanitizeCsvFilename(filename: string): string {
+  const cleaned = filename.replace(/["\r\n\\]/g, '').trim();
+  return cleaned || 'export.csv';
+}
+
 export function csvResponse(
   filename: string,
   headers: string[],
   rows: (string | number)[][],
   opts: { bom?: boolean; noStore?: boolean } = {},
 ): Response {
+  const safeName = sanitizeCsvFilename(filename);
   return new Response((opts.bom ? '\uFEFF' : '') + toCsv(headers, rows), {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Disposition': `attachment; filename="${safeName}"`,
       ...(opts.noStore ? { 'Cache-Control': 'private, no-store' } : {}),
     },
   });

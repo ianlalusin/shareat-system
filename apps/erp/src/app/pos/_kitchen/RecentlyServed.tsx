@@ -40,10 +40,15 @@ export function RecentlyServed({ storeId, stationId = null }: { storeId: string;
   }, [storeId]);
   useEffect(() => {
     void load();
-    const t = setInterval(() => {
+    const onVisible = () => {
       if (document.visibilityState === 'visible') void load();
-    }, REFRESH_MS);
-    return () => clearInterval(t);
+    };
+    const t = setInterval(onVisible, REFRESH_MS);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [load]);
 
   const shownRows = rowsOfStation(rows ?? [], stationId);

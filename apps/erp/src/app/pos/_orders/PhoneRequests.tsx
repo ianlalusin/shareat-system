@@ -60,10 +60,15 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
     void load();
   }, [load, version]);
   useEffect(() => {
-    const t = setInterval(() => {
+    const onVisible = () => {
       if (document.visibilityState === 'visible') void load();
-    }, POLL_MS);
-    return () => clearInterval(t);
+    };
+    const t = setInterval(onVisible, POLL_MS);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [load]);
 
   const run = async (id: string, act: () => Promise<{ ok: true } | { ok: false; error: string }>) => {

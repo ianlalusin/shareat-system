@@ -1,5 +1,6 @@
 import { applyPosBatch, parsePosBatchPairingId, parsePosEvents, POS_PAIRING_MISMATCH_CODE } from '@shareat/domain';
 import { fail, guarded, json, POS_UNPAIRED, readCappedText, tabletPairing } from '@/lib/pos-api';
+import { isAllowedFetchSite } from '@/lib/same-origin';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,6 +11,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function POST(req: Request): Promise<Response> {
   return guarded('events', async () => {
+    if (!isAllowedFetchSite(req.headers)) return fail(403, 'Cross-site request refused.');
     const pairing = await tabletPairing();
     if (!pairing) return fail(401, POS_UNPAIRED);
     if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return fail(415, 'Send the events as application/json.');

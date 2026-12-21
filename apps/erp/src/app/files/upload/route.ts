@@ -28,6 +28,7 @@ import {
 import { logger } from '@shareat/core/logger';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { currentSession } from '../../../lib/session';
+import { sameOrigin } from '@/lib/same-origin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -43,19 +44,6 @@ function reply(status: number, body: Record<string, unknown>): Response {
   });
 }
 const refusal = (status: number, error: string) => reply(status, { error });
-
-/** Origin must be present and its host must equal `x-forwarded-host ?? host` (the app sits behind a proxy). */
-function sameOrigin(headers: Headers): boolean {
-  const origin = headers.get('origin');
-  if (!origin) return false;
-  const expected = (headers.get('x-forwarded-host') ?? headers.get('host') ?? '').split(',')[0]?.trim().toLowerCase();
-  if (!expected) return false;
-  try {
-    return new URL(origin).host.toLowerCase() === expected;
-  } catch {
-    return false;
-  }
-}
 
 /** Reads the body, stopping (and cancelling) the moment it passes `cap` bytes. Returns null when it did. */
 async function readCapped(request: Request, cap: number): Promise<Uint8Array | null> {

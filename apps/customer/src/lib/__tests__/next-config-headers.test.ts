@@ -21,7 +21,7 @@ describe('apps/customer next.config.mjs', () => {
     else process.env.BUILD_TARGET = saved;
   });
 
-  it('server build: four browser-safety headers on every path, no X-Powered-By', async () => {
+  it('server build: browser-safety headers (plus Report-Only CSP) on every path, no X-Powered-By', async () => {
     const cfg = await loadConfig();
     expect(cfg.poweredByHeader).toBe(false);
     expect(cfg.output).toBeUndefined();
@@ -33,6 +33,14 @@ describe('apps/customer next.config.mjs', () => {
       { key: 'X-Content-Type-Options', value: 'nosniff' },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+      { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
+      { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+      { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=()' },
+      {
+        key: 'Content-Security-Policy-Report-Only',
+        value:
+          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; media-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+      },
     ]);
   });
 
