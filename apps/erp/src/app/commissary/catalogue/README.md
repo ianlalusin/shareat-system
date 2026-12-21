@@ -11,7 +11,6 @@ Parent blueprint: [up one directory](../README.md).
 - Page route `/commissary/catalogue`; dynamic route segments are supplied through App Router params.
 - [lib.ts](./lib.ts) — `ItemOption`, `CataloguePageData`, `catalogueData`, `MapPageData`, `mapData`, `EXPENSE_GROUPS`, `peso`, `listStores`, `withOrgPrincipal`, `listCategoriesGrouped`, `StoreOption`, `CategoryOption`.
 - [actions.ts](./actions.ts) — `upsertLinkAction`, `upsertOfferingAction`, `upsertMapAction`, `removeMapAction`.
-- [default-store.ts](./default-store.ts) — `StoreCandidate`, `selectDefaultCommissaryStoreId`.
 - [page.tsx](./page.tsx) — `CommissaryCataloguePage`.
 
 ## Invariants

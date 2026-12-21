@@ -24,7 +24,7 @@ const CHECKLIST: { control: string; terms: string[] }[] = [
   { control: '+/- pesos over the store price', terms: ['fixed_markup', 'fixedMarkupAmount'] },
   { control: 'bundles (guests and extra head)', terms: ['bundleHeads', 'extraHeadAmount'] },
   { control: 'daypart pairing (When)', terms: ['daypartId', 'pair_menu_dayparts'] },
-  { control: 'copy prices from another store', terms: ['<CopyFromStoreDialog kind="prices"'] },
+  { control: 'copy prices from another store', terms: ['<CopyFromStoreDialog key={store.id} kind="prices"'] },
   { control: 'option prices (set, withdraw, cancel scheduled)', terms: ['setOptionPriceAction', 'cancelScheduledOptionPriceAction'] },
   { control: 'search box', terms: ['<SearchBox'] },
   { control: 'link to what the store sells, and the menu hours', terms: ['/menu/stores/', 'tab=hours'] },

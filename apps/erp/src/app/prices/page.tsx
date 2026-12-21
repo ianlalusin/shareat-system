@@ -220,7 +220,7 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
                 Change the menu hours
               </Link>
             )}
-            {copyStores && <CopyFromStoreDialog kind="prices" currentStoreId={store.id} stores={copyStores} />}
+            {copyStores && <CopyFromStoreDialog key={store.id} kind="prices" currentStoreId={store.id} stores={copyStores} />}
           </div>
           <Grid data={data} costs={costs} storeId={store.id} canPrice={canPrice} canPair={canPair} q={q} clearHref={clearSearchHref('/prices', { tab: 'menu', store: store.id })} />
           <OptionPrices data={data} storeId={store.id} canPrice={canPrice} />

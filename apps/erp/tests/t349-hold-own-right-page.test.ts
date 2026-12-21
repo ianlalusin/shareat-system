@@ -59,6 +59,8 @@ vi.mock('@/lib/constraint-messages', () => ({
   errorMessage: (err: unknown) => (err instanceof Error ? err.message : String(err)),
 }));
 
+// T-771 S5: the page reads the top-bar store through this helper (it pulls in the DB layer); here it answers the first store.
+vi.mock('../src/lib/viewing-store-page', () => ({ viewingStoreFor: async (_a: unknown, _r: unknown, stores: readonly { id: string }[]) => ({ storeId: stores[0]!.id }) }));
 vi.mock('@/components/shell/Page', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Page: ({ children }: { children: unknown }) => children,

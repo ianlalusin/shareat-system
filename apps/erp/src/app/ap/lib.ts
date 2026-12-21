@@ -12,7 +12,7 @@ import {
   type SupplierRow,
 } from '@shareat/db';
 import { withOrgPrincipal, listStores } from '../expenses/lib';
-import { heldStoreIdsOrAll } from '../../lib/held-stores';
+import { heldStoreIdsOrAll, heldStoresIncludingClosed } from '../../lib/held-stores';
 import type { Actor, Capability } from '@shareat/auth';
 import { compare, money } from '@shareat/core/money';
 
@@ -42,6 +42,11 @@ export const AP_STORE_CAPABILITIES: readonly Capability[] = ['record_supplier_in
 /** The store ids the AP lists may show; `undefined` = every store (no filtering). See `heldStoreIdsOrAll`. */
 export async function apStoreIds(actor: Actor): Promise<readonly string[] | undefined> {
   return withOrgPrincipal(actor.orgId, (tx) => heldStoreIdsOrAll(tx, actor, AP_STORE_CAPABILITIES));
+}
+
+/** T-771 S5: the stores (closed ones included) where the actor holds an AP word - what the top-bar store is checked against on a supplier's page. */
+export async function apHeldStores(actor: Actor) {
+  return withOrgPrincipal(actor.orgId, (tx) => heldStoresIncludingClosed(tx, actor, AP_STORE_CAPABILITIES));
 }
 
 /** What a supplier is owed across `storeIds` only (`undefined` = the whole org, one query). */
@@ -212,29 +217,6 @@ export async function listOpenItems(orgId: string, supplierId: string, storeId: 
 /** Omit `storeId` for the supplier's whole-org total; pass one for that store's liability alone. */
 export async function getPosition(orgId: string, supplierId: string, storeId?: string): Promise<string> {
   return withOrgPrincipal(orgId, async (tx) => (await apRepo.positionOf(tx, orgId, supplierId, storeId)).controlBalance);
-}
-
-/** Which stores this supplier actually has open payables at — the store picker's options. */
-export async function storesWithOpenItems(
-  orgId: string,
-  supplierId: string,
-  storeIds?: readonly string[],
-): Promise<{ storeId: string; storeName: string; outstanding: string; count: number }[]> {
-  return withOrgPrincipal(orgId, async (tx) => {
-    const stores = (await listStores(orgId)).filter((s) => !storeIds || storeIds.includes(s.id)); // T-577: only the viewer's stores
-    const out: { storeId: string; storeName: string; outstanding: string; count: number }[] = [];
-    for (const s of stores) {
-      const items = await apRepo.openItems(tx, orgId, supplierId, s.id);
-      if (items.length === 0) continue;
-      out.push({
-        storeId: s.id,
-        storeName: s.name,
-        outstanding: items.reduce((t, i) => t + Number(i.outstanding), 0).toFixed(2),
-        count: items.length,
-      });
-    }
-    return out;
-  });
 }
 
 export async function moneyAccountsFor(orgId: string, storeId: string) {

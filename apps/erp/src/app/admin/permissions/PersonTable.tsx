@@ -34,12 +34,15 @@ export function PersonTable({
   rows,
   action,
   blockedBecause,
+  hereBlockedBecause = null,
 }: {
   personId: string;
   storeId: string | null;
   rows: readonly PersonTableRow[];
   action: (formData: FormData) => void | Promise<void>;
   blockedBecause: string | null;
+  /** T-771 S5: why the per-store ('here') switches are read-only when the store looked at is not one this person works at; null = same as `blockedBecause`. */
+  hereBlockedBecause?: string | null;
 }) {
   const [query, setQuery] = useState('');
   const [changedOnly, setChangedOnly] = useState(false);
@@ -129,7 +132,7 @@ export function PersonTable({
                         {r.scope === 'org' ? (
                           <span>works everywhere</span>
                         ) : (
-                          <Switch on={r.personHere} label={`${r.label} at this store`} onToggle={() => toggle(r, 'here')} blockedBecause={blockedBecause} busy={busy} />
+                          <Switch on={r.personHere} label={`${r.label} at this store`} onToggle={() => toggle(r, 'here')} blockedBecause={hereBlockedBecause ?? blockedBecause} busy={busy} />
                         )}
                       </span>
                       <span role="cell" className="flex flex-col text-xs text-muted">
