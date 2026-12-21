@@ -1,29 +1,14 @@
 /**
- * T-511 S5b - what /channel-settlements/review reads besides the day table: the stores the person may review, and the days staff recorded sales for that no file
+ * T-511 S5b - what /channel-settlements/review reads besides the day table: the days staff recorded sales for that no file
  * covers yet, each with its blocker sentence from the domain's `dayBlockers`. Composes repo and domain calls; no SQL here.
  */
 import { storesWhereAllowed, type Actor } from '@shareat/auth';
 import { dayBlockers } from '@shareat/domain';
-import { settlementIntakeRepo, storesRepo } from '@shareat/db';
+import { settlementIntakeRepo } from '@shareat/db';
 import { withOrgPrincipal } from '../lib';
 
 /** More than this many missing days are counted, not listed, so a long gap cannot make the page slow. */
 export const MISSING_DAYS_SHOWN = 40;
-
-export interface ReviewStore {
-  id: string;
-  name: string;
-}
-
-/** The stores whose days this person may review: the same word the domain checks (recording a channel settlement), asked per store. */
-export async function listReviewStores(actor: Actor): Promise<ReviewStore[]> {
-  return withOrgPrincipal(actor.orgId, async (tx) => {
-    // T-704 S1: one read of the person's permissions for the whole list (was `can` per store).
-    const stores = await storesRepo.listForOrg(tx, actor.orgId);
-    const allowed = await storesWhereAllowed(tx, actor, 'record_ar_collection', stores.map((s) => s.id));
-    return stores.filter((s) => allowed.has(s.id)).map((s) => ({ id: s.id, name: s.name }));
-  });
-}
 
 export interface MissingFileDay {
   storeName: string;

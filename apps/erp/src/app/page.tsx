@@ -85,8 +85,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </div>
           {scope ? (
             <RangeForm
-              stores={scope.stores.map((s) => ({ id: s.id, label: `${s.name} (${s.code})` }))}
-              currentStoreId={scope.storeId}
               fromDate={range.from}
               toDate={range.to}
               activePreset={range.preset}

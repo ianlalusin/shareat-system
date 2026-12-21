@@ -1,6 +1,6 @@
 import { can } from '@shareat/auth';
 import { getReviewDayDetail, listActiveReviewDays, listBookedReviewDays, listPeriodCharges, loanDockPanel, type PeriodChargeView, type ReviewDayDetail, type SettlementReviewRow } from '@shareat/domain';
-import { requirePageAccess } from '../../../lib/page-access';
+import { storeListScope } from '@/lib/store-scope';
 import { ACTION_LINK } from '@/components/action-link';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
@@ -11,7 +11,7 @@ import { listActiveLoans, withOrgPrincipal, type LoanOption } from '../lib';
 import { ChargeList, DayDetail, FilterFields, type DayDetailAccess, type LoanDockPanel } from './DayDetail';
 import { DayModal } from './DayModal';
 import { reopenDayAction } from './actions';
-import { listMissingFileDays, listReviewStores } from './lib';
+import { listMissingFileDays } from './lib';
 import { BOOKED_PAGE_SIZE, attentionWords, differenceShort, isNonZero, listLoanWord, listStateWord, pageNumber, pageSlice, paidWord, parseAck, platformWord, reviewHref, shortDate, type ReviewFilterValues } from './words';
 
 export const metadata = { title: 'Review settlement days — Shareat System' };
@@ -43,14 +43,16 @@ const one = (v: string | string[] | undefined): string | undefined => (typeof v 
  */
 export default async function ReviewSettlementDaysPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/channel-settlements/review');
-  if (refusal) return refusal;
-
+  // T-771 S3: the store is the top bar's (`?store=` wins for one load); the domain still narrows every list to the stores the person may review.
   const storeParam = one(sp.store);
+  const scope = await storeListScope('/channel-settlements/review', storeParam && UUID.test(storeParam) ? storeParam : undefined);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor } = scope;
+
   const platformParam = one(sp.platform);
   const periodParam = one(sp.period);
   const filters: { store?: string; platform?: 'grab' | 'foodpanda'; period?: string; needs: boolean } = {
-    store: storeParam && UUID.test(storeParam) ? storeParam : undefined,
+    store: scope.storeId,
     platform: platformParam === 'grab' || platformParam === 'foodpanda' ? platformParam : undefined,
     period: periodParam && PERIOD.test(periodParam) ? periodParam : undefined,
     needs: sp.needs === '1',
@@ -58,7 +60,6 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
   const dayParam = one(sp.day);
   const bookedOpen = sp.booked === 'open';
 
-  const stores = await listReviewStores(actor);
   const missing = await listMissingFileDays(actor);
   const data = await withOrgPrincipal(actor.orgId, async (tx) => {
     const list = await listActiveReviewDays(tx, actor, { needsAttention: filters.needs, storeId: filters.store, platform: filters.platform, period: filters.period });
@@ -117,16 +118,7 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
       ) : null}
 
       <form method="get" className="flex flex-wrap items-end gap-4" aria-label="Filter the days">
-        <Field label="Store">
-          <Select name="store" defaultValue={filters.store ?? ''} className="w-full">
-            <option value="">All stores</option>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {filters.store ? <input type="hidden" name="store" value={filters.store} /> : null}
         <Field label="Platform">
           <Select name="platform" defaultValue={filters.platform ?? ''} className="w-full">
             <option value="">Grab and Foodpanda</option>

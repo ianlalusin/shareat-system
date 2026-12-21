@@ -1,7 +1,5 @@
 {
   "files": [
-    "app/reports/store-comparison/page.tsx",
-    "components/dashboard/RangeForm.tsx",
-    "components/reports/AgingFilters.tsx"
+    "app/reports/store-comparison/page.tsx"
   ]
 }

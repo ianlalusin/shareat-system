@@ -80,8 +80,6 @@ export default async function CashFlowPage({
         basePath="/reports/cash-flow"
         orgs={[{ id: orgId, label: `${scope.orgName} (${scope.orgCode})` }]}
         currentOrgId={orgId}
-        stores={storeRows.map((s) => ({ id: s.id, label: `${s.name} (${s.code})` }))}
-        currentStoreId={storeId}
         fromDate={fromDate}
         toDate={toDate}
         includeYearClose={includeYearClose}

@@ -5,7 +5,7 @@ import { reportScope, runReport } from '../lib';
 import { EmptyState } from '@/components/reports/EmptyState';
 import { Page } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
-import { Button, FlashBanner, LinkRow, RowLink, Select, Table, Td, Th, SignalTip } from '@/components/ui';
+import { Button, FlashBanner, LinkRow, RowLink, Table, Td, Th, SignalTip } from '@/components/ui';
 import { FAMILY_LABEL, VerdictBadge } from './ui';
 
 export const metadata = { title: 'Dual run — Shareat System' };
@@ -39,17 +39,6 @@ export default async function DualRunOverviewPage({ searchParams }: { searchPara
       <FlashBanner flash={sp} />
 
       <form method="GET" action="/reports/dual-run" className="flex flex-wrap items-end gap-4 text-sm">
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-muted">Store</span>
-          <Select name="store" defaultValue={scope.storeId ?? ''}>
-            {scope.coversWholeOrg ? <option value="">All stores</option> : null}
-            {scope.stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
         <Button type="submit" variant="primary">
           Apply
         </Button>

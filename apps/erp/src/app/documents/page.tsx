@@ -1,9 +1,8 @@
 import { heldCapabilities } from '@shareat/auth';
 import { listIssuedDocumentsPage, documentKindOptions } from '@shareat/domain';
 import { formatBusinessDateTime, toBusinessDate } from '@shareat/core/datetime';
-import { requirePageAccess } from '../../lib/page-access';
+import { storeListScope } from '@/lib/store-scope';
 import { withFlash } from '../../lib/flash';
-import { heldStoresFor } from '../../lib/held-stores';
 import { withOrgPrincipal } from './lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
@@ -31,16 +30,18 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   const month = monthRange(toBusinessDate());
   const lp = readListParams(sp, [], month);
   const range = lookupRange(lp, month);
-  const { actor, refusal } = await requirePageAccess('/documents');
-  if (refusal) return refusal;
+  // T-771 S3: the store is the top bar's (`?store=` wins for one load); "All stores" lists every store the viewer holds.
+  const scope = await storeListScope('/documents', sp.store && UUID.test(sp.store) ? sp.store : undefined);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor } = scope;
 
-  const storeFilter = sp.store && UUID.test(sp.store) ? sp.store : undefined;
-  const { rows, total, page, pageSize, stores, held, kinds, kindFilter } = await withOrgPrincipal(actor.orgId, async (tx) => {
+  const storeFilter = scope.storeId;
+  const { rows, total, page, pageSize, held, kinds, kindFilter } = await withOrgPrincipal(actor.orgId, async (tx) => {
     // The kinds are the organisation's own list (T-637); a filter value that is not one of them is ignored.
     const kinds = await documentKindOptions(tx, actor);
     const kindFilter = kinds.find((k) => k.id === sp.kind)?.id;
     const found = await listIssuedDocumentsPage(tx, actor, {
-      ...(storeFilter ? { storeId: storeFilter } : {}),
+      ...(storeFilter ? { storeId: storeFilter, alsoOrgWide: true } : {}),
       ...(kindFilter ? { kindId: kindFilter } : {}),
       ...rangeInstants(range),
       q: lp.q,
@@ -50,7 +51,6 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
       kinds,
       kindFilter,
       ...found,
-      stores: await heldStoresFor(tx, actor, ['view_documents']),
       held: await heldCapabilities(tx, actor),
     };
   });
@@ -81,17 +81,6 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
       <FlashBanner flash={sp} />
 
       <FilterRow>
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted">Store</span>
-          <Select name="store" defaultValue={storeFilter ?? ''}>
-            <option value="">All my stores</option>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
-        </label>
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-muted">Kind</span>
           <Select name="kind" defaultValue={kindFilter ?? ''}>

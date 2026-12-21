@@ -23,8 +23,6 @@ export function ReportFilters({
   basePath,
   orgs,
   currentOrgId,
-  stores,
-  currentStoreId,
   fromDate,
   toDate,
   includeYearClose,
@@ -33,8 +31,6 @@ export function ReportFilters({
   basePath: string;
   orgs: FilterOption[];
   currentOrgId: string;
-  stores: FilterOption[];
-  currentStoreId?: string;
   fromDate: string;
   toDate: string;
   includeYearClose: boolean;
@@ -52,16 +48,6 @@ export function ReportFilters({
             {orgs.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Store" width="code">
-          <Select name="store" defaultValue={currentStoreId ?? ''} className="w-full">
-            <option value="">All stores</option>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
               </option>
             ))}
           </Select>
