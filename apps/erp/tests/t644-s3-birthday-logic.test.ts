@@ -491,15 +491,23 @@ describe('the player: a plain audio element, no native plugin', () => {
     expect(() => p.stop()).not.toThrow();
   });
 
-  it('both song files are in the ERP public folder and are real audio, byte for byte what the old POS served [kills: a playlist that points at a missing file]', () => {
+  it('both song files are in the ERP public folder as stripped v2 MP3s (old unversioned names removed for 30-day cache bust) [kills: a playlist that points at a missing file]', () => {
     const pub = resolve(__dirname, '..', 'public');
     for (const url of BIRTHDAY_PLAYLIST) {
       const file = resolve(pub, url.replace(/^\//, ''));
       expect(existsSync(file), url).toBe(true);
-      expect(statSync(file).size, url).toBeGreaterThan(100_000);
+      const size = statSync(file).size;
+      expect(size, url).toBeGreaterThan(100_000);
+      expect(size, url).toBeLessThan(700_000);
+      const head = readFileSync(file).subarray(0, 3);
+      const isId3 = head.toString('ascii') === 'ID3';
+      const isMpegSync = head[0] === 0xff && (head[1]! & 0xe0) === 0xe0;
+      expect(isId3 || isMpegSync, `${url} should start with ID3 or MPEG frame sync`).toBe(true);
     }
-    expect(statSync(resolve(pub, 'sounds/birthday-shareat.mp3')).size).toBe(1_802_847);
-    expect(statSync(resolve(pub, 'sounds/happy-birthday.mp3')).size).toBe(2_020_608);
+    expect(existsSync(resolve(pub, 'sounds/birthday-shareat.mp3'))).toBe(false);
+    expect(existsSync(resolve(pub, 'sounds/happy-birthday.mp3'))).toBe(false);
+    expect(statSync(resolve(pub, 'sounds/birthday-shareat-v2.mp3')).size).toBe(618_205);
+    expect(statSync(resolve(pub, 'sounds/happy-birthday-v2.mp3')).size).toBe(505_774);
   });
 });
 
