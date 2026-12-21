@@ -61,6 +61,14 @@ export function sessionCookieOptions(expiresAt: Date, prod: boolean = process.en
   };
 }
 
+/**
+ * A plain `jar.delete(name)` emits no `Secure`, and browsers ignore any `Set-Cookie` for a `__Host-` name without
+ * `Secure; Path=/` - so sign-out would leave the production cookie alive. Delete with the same flags it was set with.
+ */
+function hostDeleteOptions(name: string, prod: boolean = process.env.NODE_ENV === 'production') {
+  return { name, path: '/', secure: prod };
+}
+
 /** Called by the sign-in action after `signInWithPin` / `signInWithFirebase` mints a token. */
 export async function setSessionCookie(token: string, expiresAt: Date): Promise<void> {
   (await cookies()).set(sessionCookieName(), token, sessionCookieOptions(expiresAt));
@@ -69,7 +77,7 @@ export async function setSessionCookie(token: string, expiresAt: Date): Promise<
 export async function clearSessionCookie(): Promise<void> {
   const jar = await cookies();
   const name = sessionCookieName();
-  jar.delete(name);
+  jar.delete(hostDeleteOptions(name));
   if (name !== LEGACY_SESSION_COOKIE) jar.delete(LEGACY_SESSION_COOKIE);
   // T-380: the next person on a shared PC inherits no banner or refill from the last one.
   jar.delete(flashCookieName());
@@ -305,6 +313,6 @@ export async function readSetupIdentity(): Promise<SetupIdentity | null> {
 export async function clearSetupIdentityCookie(): Promise<void> {
   const jar = await cookies();
   const name = setupCookieName();
-  jar.delete(name);
+  jar.delete(hostDeleteOptions(name));
   if (name !== LEGACY_SETUP_COOKIE) jar.delete(LEGACY_SETUP_COOKIE);
 }
