@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
 vi.mock('next/navigation', async () => (await import('./helpers/flash-jar-core')).nextNavigationMock());
 vi.mock('../src/lib/session', () => ({ requireActor: vi.fn(), requireSession: vi.fn() }));
 vi.mock('../src/lib/page-access', () => ({ requirePageAccess: async () => ({ actor: { personId: 'p1', orgId: 'o1' }, refusal: null }) }));
+vi.mock('../src/lib/store-scope', () => ({ storePageScope: async () => ({ actor: { personId: 'p1', orgId: 'o1' }, stores: [{ id: 'store-1', name: 'Lipa', code: 'LIP' }], storeId: 'store-1' }) }));
 vi.mock('../src/app/expenses/lib', () => ({ listStores: async () => [{ id: 'store-1', name: 'Lipa', code: 'LIP' }] }));
 vi.mock('../src/app/settings/sales-channels/actions', () => {
   const noop = async () => {};

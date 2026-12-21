@@ -1,5 +1,5 @@
 import { getRefillTimings, refillTimingsAreSet } from '@shareat/domain';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { POS_REFILL_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { requirePageAccess, StoreNotAvailable } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
@@ -36,7 +36,10 @@ export default async function RefillRulesPage({ searchParams }: { searchParams: 
       </Page>
     );
   }
-  const viewing = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  // T-771 S1: the top-bar store, or one honest sentence when this viewer does not hold this page's word there.
+  const vs = await viewingStoreFor(actor, sp.store, stores);
+  if ('refusal' in vs) return vs.refusal;
+  const viewing = vs.storeId;
   const store = stores.find((s) => s.id === viewing);
   if (!store) return <StoreNotAvailable />;
   const { timings, isSet } = await withOrgPrincipal(actor.orgId, async (tx) => ({

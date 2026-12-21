@@ -9,7 +9,7 @@ import { schema, type Tx } from '@shareat/db';
 import { scopedStores } from '../app/reports/lib';
 import { isOrgWideRole } from './can-read-at-store';
 
-export async function headerStoresFor(tx: Tx, actor: Actor): Promise<{ id: string; name: string }[]> {
+export async function headerStoresFor(tx: Tx, actor: Actor): Promise<{ id: string; name: string; isActive: boolean }[]> {
   const all = await tx
     .select({ id: schema.stores.id, name: schema.stores.name, isActive: schema.stores.isActive })
     .from(schema.stores)
@@ -17,5 +17,5 @@ export async function headerStoresFor(tx: Tx, actor: Actor): Promise<{ id: strin
     .orderBy(asc(schema.stores.name));
   const held = (await isOrgWideRole(tx, actor)) ? null : new Set((await scopedStores(tx, actor, { includeRetired: true })).stores.map((s) => s.id));
   const mine = all.filter((s) => held === null || held.has(s.id));
-  return [...mine.filter((s) => s.isActive), ...mine.filter((s) => !s.isActive)].map(({ id, name }) => ({ id, name }));
+  return [...mine.filter((s) => s.isActive), ...mine.filter((s) => !s.isActive)].map(({ id, name, isActive }) => ({ id, name, isActive }));
 }

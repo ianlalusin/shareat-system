@@ -1,5 +1,5 @@
 import { toBusinessDate } from '@shareat/core/datetime';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { requirePageAccess } from '../../../lib/page-access';
 import { payReimbursementAction } from './actions';
 import { canOverrideClosedMonth, listOwedAtStore, listPayFromAccounts, listPayableStores, peso } from './lib';
@@ -40,7 +40,10 @@ export default async function ReimbursementsPage({
   if (refusal) return refusal;
 
   const stores = await listPayableStores(actor);
-  const viewing = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  // T-771 S1: the top-bar store, or one honest sentence when this viewer does not hold this page's word there.
+  const vs = await viewingStoreFor(actor, sp.store, stores);
+  if ('refusal' in vs) return vs.refusal;
+  const viewing = vs.storeId;
   const store = stores.find((s) => s.id === viewing);
 
   const [owed, accounts] = store

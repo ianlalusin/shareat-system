@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { requirePageAccess, StoreNotAvailable } from '../../lib/page-access';
 import { issueAdminPinAction, upsertStorePositionAction } from './actions';
 import { positionHolders } from './role-title';
@@ -42,7 +42,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   if (stores.length === 0) return <StoreNotAvailable />;
   // A requested store the viewer does not hold is one sentence - never a quiet fallback to another store.
   if (sp.store && !stores.some((s) => s.id === sp.store)) return <StoreNotAvailable />;
-  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  // T-771 S1: the top-bar store, or one honest sentence when this viewer does not hold this page's word there.
+  const vs = await viewingStoreFor(actor, sp.store, stores);
+  if ('refusal' in vs) return vs.refusal;
+  const storeId = vs.storeId;
 
   if (!storeId) {
     return (

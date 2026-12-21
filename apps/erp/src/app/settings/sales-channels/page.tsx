@@ -1,6 +1,6 @@
 import { requirePageAccess } from '../../../lib/page-access';
+import { storePageScope } from '@/lib/store-scope';
 import { listStores } from '../../expenses/lib';
-import { viewingStoreId } from '../../../lib/viewing-store';
 import {
   createSalesChannelAction,
   moveChannelReceivableAction,
@@ -93,11 +93,10 @@ export default async function SalesChannelsSettingsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/settings/sales-channels');
-  // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
-  if (refusal) return refusal;
-  const stores = await listStores(actor.orgId);
-  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  // T-771 S1: the page shows the top-bar store, or says it cannot (stores = where this viewer holds the route's word).
+  const scope = await storePageScope('/settings/sales-channels', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, stores, storeId } = scope;
 
   if (!storeId) {
     return (

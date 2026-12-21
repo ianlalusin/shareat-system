@@ -1,5 +1,5 @@
 import { requirePageAccess } from '../../../lib/page-access';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { storePageScope } from '@/lib/store-scope';
 import { addShiftDays, previewDefaultConfig, toShiftDay } from '@shareat/domain';
 import { AuthorizationError, can } from '@shareat/auth';
 import type { AttendanceConfigRow } from '@shareat/db';
@@ -100,12 +100,10 @@ export default async function AttendanceSettingsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/settings/attendance');
-  // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
-  if (refusal) return refusal;
-
-  const stores = await listStores(actor.orgId);
-  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  // T-771 S1: the page shows the top-bar store, or says it cannot (stores = where this viewer holds the route's word).
+  const scope = await storePageScope('/settings/attendance', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, stores, storeId } = scope;
   if (!storeId) {
     return (
       <Page density="table" className="space-y-4" title="Attendance & payroll settings" description={DESCRIPTION}>

@@ -442,7 +442,7 @@ describe('T-577 - /ap, /budgets and /cash-requests are mapped, and every page un
   it('every page under them calls requirePageAccess, never bare requireSession', () => {
     const under = trackedPages().filter((f) => /^\/(ap|budgets|cash-requests)(\/|$)/.test(routeOf(f)));
     expect(under.length, 'the three screens and their children exist').toBeGreaterThanOrEqual(8);
-    const offenders = under.filter((f) => !codeOnly(readFileSync(path.join(repoRoot, f), 'utf8')).includes('requirePageAccess(')).map(routeOf);
+    const offenders = under.filter((f) => !codeOnly(readFileSync(path.join(repoRoot, f), 'utf8')).includes('requirePageAccess(') && !codeOnly(readFileSync(path.join(repoRoot, f), 'utf8')).includes('storePageScope(')).map(routeOf); // T-771 S1: storePageScope runs the gate first
     expect(offenders.sort()).toEqual([]);
   });
 

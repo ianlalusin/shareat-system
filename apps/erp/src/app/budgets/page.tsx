@@ -1,6 +1,6 @@
 // busiest-first: exempt (field grid inside a row, not a split of cards). (T-683)
 import { formatBusinessDateTime } from '@shareat/core/datetime';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 import Link from 'next/link';
 import { REISSUE_INTERVALS } from '@shareat/db/schema';
 import { compare, money, toCentavos, ZERO } from '@shareat/core/money';
@@ -82,7 +82,10 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
   // T-577: only stores where the viewer holds manage_expense_budgets (org-wide roles: all). A forged ?store= for another store falls back to the first allowed one.
   const storeIds = await withOrgPrincipal(orgId, (tx) => heldStoreIdsOrAll(tx, actor, ['manage_expense_budgets']));
   const stores = (await listStores(orgId)).filter((s) => !storeIds || storeIds.includes(s.id));
-  const storeId = (await viewingStoreId(sp.store, stores)) ?? ''; // T-711: ?store= or the top bar's store
+  // T-771 S1: the top-bar store, or one honest sentence when this viewer does not hold this page's word there.
+  const vs = await viewingStoreFor(actor, sp.store, stores);
+  if ('refusal' in vs) return vs.refusal;
+  const storeId = vs.storeId;
   const periods = periodOptions();
   const periodKey = sp.period && /^\d{6}$/.test(sp.period) ? sp.period : currentPeriodKey();
 

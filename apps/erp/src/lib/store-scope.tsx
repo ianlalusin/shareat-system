@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
-import { ALL_STORES, isAllStoresValue, rememberedStoreChoice } from './active-store';
+import { ALL_STORES, isAllStoresValue, rememberedStoreChoice, topBarStoreIdFromJar } from './active-store';
 import { asc, eq } from 'drizzle-orm';
 import type { Actor } from '@shareat/auth';
 import { schema } from '@shareat/db';
@@ -15,20 +15,21 @@ import { withOrgPrincipal } from '../app/expenses/lib';
 import type { StoreOption } from '../app/reports/lib';
 import { blockedAtStore, canReadAtStore, isOrgWideRole } from './can-read-at-store';
 import { heldStoreIdsOrAll, heldStoresFor } from './held-stores';
-import { requirePageAccess, StoreNotAvailable } from './page-access';
+import { headerStoresFor } from './header-stores';
+import { requirePageAccess, StoreNotAvailable, StoreNotOpenableHere } from './page-access';
 import { capabilitiesForRoute } from './route-capability';
 
 export type StorePageScope = { actor: Actor; stores: StoreOption[]; storeId: string } | { refusal: ReactNode };
 
 /** The route gate, then the stores where the actor holds one of the route's words (closed stores included) and which of them are open. Shared by the one-store and the list scope. */
-async function routeStores(route: string): Promise<{ actor: Actor; stores: StoreOption[]; activeIds: Set<string> } | { refusal: ReactNode }> {
+async function routeStores(route: string): Promise<{ actor: Actor; stores: StoreOption[]; activeIds: Set<string>; headerStores: { id: string; name: string; isActive: boolean }[] } | { refusal: ReactNode }> {
   const { actor, refusal } = await requirePageAccess(route);
   if (refusal) return { refusal };
   const capabilities = capabilitiesForRoute(route);
   // Closed (retired) stores stay pickable where the viewer holds them: cash, stock and money screens still have to be worked for a closed branch.
   // An org-wide role (admin, super_admin) is never store-filtered on a read, whatever its scope rows say (T-577 round 3), so it gets every store;
   // anyone else gets the stores where one of the route's words is held (`includeRetired`: only where they have a scope row, as `can()` does).
-  const { stores, activeIds } = await withOrgPrincipal(actor.orgId, async (tx) => {
+  const { stores, activeIds, headerStores } = await withOrgPrincipal(actor.orgId, async (tx) => {
     const all = await tx
       .select({ id: schema.stores.id, name: schema.stores.name, code: schema.stores.code, isActive: schema.stores.isActive })
       .from(schema.stores)
@@ -39,9 +40,10 @@ async function routeStores(route: string): Promise<{ actor: Actor; stores: Store
     if (await isOrgWideRole(tx, actor)) {
       for (const st of all) if (!(await blockedAtStore(tx, actor, st.id, capabilities))) held.push(st);
     } else held.push(...(await heldStoresFor(tx, actor, capabilities, { includeRetired: true })));
-    return { stores: held.map(({ id, name, code }) => ({ id, name, code })), activeIds: new Set(all.filter((r) => r.isActive).map((r) => r.id)) };
+    // T-771 S1: the stores the top bar offers, so a store page and the header name the same store.
+    return { stores: held.map(({ id, name, code }) => ({ id, name, code })), activeIds: new Set(all.filter((r) => r.isActive).map((r) => r.id)), headerStores: await headerStoresFor(tx, actor) };
   });
-  return { actor, stores, activeIds };
+  return { actor, stores, activeIds, headerStores };
 }
 
 /**
@@ -52,13 +54,16 @@ async function routeStores(route: string): Promise<{ actor: Actor; stores: Store
 export async function storePageScope(route: string, requested: string | undefined): Promise<StorePageScope> {
   const base = await routeStores(route);
   if ('refusal' in base) return base;
-  const { actor, stores, activeIds } = base;
+  const { actor, stores, headerStores } = base;
   if (isAllStoresValue(requested)) return { refusal: <StoreNotAvailable /> };
-  // The default is an open store, never a closed one that sorts first by name.
-  // §6b: with no store in the URL, the header's remembered store wins when the viewer holds it; otherwise the first open store.
-  const remembered = rememberedStoreChoice(await cookies(), stores).storeId;
-  const storeId = requested ?? remembered ?? (stores.find((s) => activeIds.has(s.id)) ?? stores[0])?.id;
-  if (!storeId || !stores.some((s) => s.id === storeId)) return { refusal: <StoreNotAvailable /> };
+  // T-771 S1: with no store in the URL the page shows the store the TOP BAR shows (`topBarStoreId`). When the viewer does not hold this page's words there,
+  // that is one honest sentence naming the store - never a quiet switch to another one.
+  const storeId = requested ?? topBarStoreIdFromJar(await cookies(), headerStores);
+  if (!storeId) return { refusal: <StoreNotAvailable /> };
+  if (!stores.some((s) => s.id === storeId)) {
+    const name = requested ? undefined : headerStores.find((h) => h.id === storeId)?.name;
+    return { refusal: name ? <StoreNotOpenableHere storeName={name} canPickAnother={headerStores.length >= 2} /> : <StoreNotAvailable /> };
+  }
   return { actor, stores, storeId };
 }
 

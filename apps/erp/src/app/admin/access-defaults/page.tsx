@@ -11,7 +11,7 @@ import { ConfirmDestructive, Field, FlashBanner, Select } from '@/components/ui'
 import { CheckedForm } from '@/components/forms';
 import { ADMIN_COPY_DEFAULTS_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 
 export const metadata = { title: 'Position access defaults — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -75,7 +75,9 @@ export default async function AccessDefaultsPage({
     );
   }
 
-  const storeId = (await viewingStoreId(sp.store, stores))!; // T-711: ?store= or the top bar's store
+  const vs = await viewingStoreFor(actor, sp.store, stores);
+  if ('refusal' in vs) return vs.refusal;
+  const storeId = vs.storeId; // T-711 / T-771 S1: ?store= or the top bar's store
   const otherStores = stores.filter((s) => s.id !== storeId);
 
   const { positions, activeDefaults, overlapCounts, blockedPeople } = await gridDataForStore(actor, storeId);

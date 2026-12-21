@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { storePageScope } from '@/lib/store-scope';
 import { authorize } from '@shareat/auth';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { apRepo } from '@shareat/db';
@@ -25,12 +25,11 @@ const TYPE_LABEL = new Map<string | null, string>(TYPES.map((t) => [t.key, t.lab
 
 export default async function VatListPage({ searchParams }: { searchParams: Promise<{ store?: string; month?: string }> }) {
   const sp = await searchParams;
-  const { actor, refusal } = await requirePageAccess('/ap/vat');
-  if (refusal) return refusal;
-  const stores = await listStores(actor.orgId);
+  // T-771 S1: the page shows the top-bar store, or says it cannot (stores = where this viewer holds the route's word).
+  const scope = await storePageScope('/ap/vat', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, stores, storeId } = scope;
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.month ?? '') ? sp.month! : toBusinessDate().slice(0, 7);
-  // Only a store of this org is ever queried: a garbage or foreign id is treated as "no store chosen" (T-408 audit #2).
-  const storeId = (await viewingStoreId(sp.store, stores)) ?? ''; // T-711: ?store= or the top bar's store
 
   // The gate is the verifier's capability at the chosen store: the manager who checks bills against the paper.
   const data = storeId
