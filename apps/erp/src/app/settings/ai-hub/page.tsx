@@ -124,7 +124,7 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
             </h2>
             <p className="text-sm text-muted">Switch AI features off for one store. A store with no choice made is on.</p>
             <ul className="divide-y divide-surface-border rounded-2xl border border-surface-border">
-              {view.stores.filter((s) => !storeId || s.storeId === storeId).map((s) => (
+              {view.stores.filter((s) => (storeId ? s.storeId === storeId : scope.stores.some((h) => h.id === s.storeId))).map((s) => (
                 <li key={s.storeId} className="flex flex-wrap items-center gap-4 p-4">
                   <span className="min-w-0 flex-1 font-medium">{s.name}</span>
                   <form action={storeSwitchAction}>

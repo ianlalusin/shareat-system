@@ -178,3 +178,16 @@ describe('/settings/ai-hub keeps its org-wide pieces', () => {
     expect(page).not.toContain(w.nameB);
   });
 });
+
+describe('All stores lists only the stores the viewer holds', () => {
+  it('/settings/face-clock: a manager holding the route word at A only, cookie all:A, sees A and never B', async () => {
+    const w = await world();
+    const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${w.orgId}, 'Mara Managera') returning id`;
+    await sql`insert into person_roles (person_id, org_id, role) values (${p!.id}, ${w.orgId}, 'manager')`;
+    await sql`insert into person_store_scope (person_id, store_id) values (${p!.id}, ${w.A})`;
+    jar.store = `all:${w.A}`;
+    const page = await render(CASES[0]!, { personId: p!.id, orgId: w.orgId });
+    expect(page).toContain(w.nameA);
+    expect(page).not.toContain(w.nameB);
+  });
+});
