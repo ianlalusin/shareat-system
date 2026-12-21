@@ -1,6 +1,6 @@
 # T-764 — "All stores" in the top-bar store picker
 
-**Status:** spec, AUDIT-approved 20 Dec with conditions A to D (folded at the end). **Branch:** `feat/t764-all-stores-option` from `origin/main`. **Asked by:** Ian, 20 Dec, BOSS session:
+**Status (21 Dec 2026):** S1 shipped, PR #614. **Earlier:** spec, AUDIT-approved 20 Dec with conditions A to D (folded at the end). **Branch:** `feat/t764-all-stores-option` from `origin/main`. **Asked by:** Ian, 20 Dec, BOSS session:
 "on store selector on navbar add all stores to display all stores within the org data on the active screen".
 
 ## The goal

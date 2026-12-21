@@ -1,6 +1,6 @@
 # T-758 — a loyalty card needs a card code from the cashier (security audit S-09)
 
-**Status:** spec. **Branch:** `fix/t758-loyalty-card-code`. **Register:** DEF-1047. **Owner ruling (Ian, 19 Dec):** a cashier-issued
+**Status (21 Dec 2026):** not built; waits on Ian's choices. **Earlier:** spec. **Branch:** `fix/t758-loyalty-card-code`. **Register:** DEF-1047. **Owner ruling (Ian, 19 Dec):** a cashier-issued
 claim code, no SMS; the code's length and lifetime are ERP settings.
 
 ## What is wrong today

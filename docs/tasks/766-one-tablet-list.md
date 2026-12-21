@@ -1,6 +1,6 @@
 # T-766: one tablet list. Link by QR with approval; each tablet has a POS switch and a Clock switch
 
-Status: SPEC, waiting for AUDIT's design review. Replaces T-765 (its scanner idea is reused; its bigger token QR is dropped).
+**Status (21 Dec 2026):** S1 and S2 shipped, PRs #605 and #606. QR linking was proven on a real tablet by Ian on 21 Dec. **Earlier:** SPEC, waiting for AUDIT's design review. Replaces T-765 (its scanner idea is reused; its bigger token QR is dropped).
 Owner's words (Ian, 20 Dec 2026): "on erp i will generate qr and a tablet with installed pos apk will scan it. on erp the new device will be waiting for approval once approved ... the tablet will be a pos automatically." Then: "a table of the tablets, like id, name and 2 toggle pos and clock so any tablet can be dedicated as pos and/or clock terminal."
 
 ## Goal

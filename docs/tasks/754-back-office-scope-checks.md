@@ -1,5 +1,7 @@
 # T-754 — back-office scope checks (audit S-02 DEF-1040, S-03 DEF-1041)
 
+**Status (21 Dec 2026):** slices 1 to 3 shipped, PR #617. Known nit for the handoff: the staff page check for a non-staff target ignores rank.
+
 **Source:** security audit 19 Dec 2026, findings S-02 and S-03. Ian, 19 Dec, via AUDIT: "ok do 1 and 2 and close other gaps too". Rulings below are BOSS, 19 Dec, security-default; Ian may amend.
 
 ## S1 — pay rate only for an employment at the gated store (S-03)

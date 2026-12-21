@@ -1,6 +1,6 @@
 # T-759 — "Invite": an admin makes a person's email login from the Users screen (bible row 591)
 
-**Status:** spec, AUDIT-approved with conditions 20 Dec (all folded in below). **Branch:** `feat/t759-admin-invite`.
+**Status (21 Dec 2026):** b and c shipped, PR #618. Admin invites stay off until Ian sets the server setting LOGIN_INVITE_FIREBASE_PROJECT_ID. **Earlier:** spec, AUDIT-approved with conditions 20 Dec (all folded in below). **Branch:** `feat/t759-admin-invite`.
 **Register:** DEF-1065 (audit S-23, MED). **Owner ruling (Ian, 19 Dec, row 591):** no public sign-up; every login is
 made by an admin or super admin, or by an admin-sent invite link. Self sign-up is off in the Firebase project.
 

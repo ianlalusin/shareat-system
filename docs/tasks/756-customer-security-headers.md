@@ -1,6 +1,6 @@
 # T-756 — Customer app: the four browser-safety headers (audit S-10, DEF-1048)
 
-**Status:** specced 19 Dec 2026 (BOSS). **Model:** Sonnet builder. **Migration:** none. **Size:** one config block and one test.
+**Status (21 Dec 2026):** shipped, PR #612. **Earlier:** specced 19 Dec 2026 (BOSS). **Model:** Sonnet builder. **Migration:** none. **Size:** one config block and one test.
 
 ## The gap
 `apps/customer/next.config.mjs` has no `headers()`. Sign-up, sign-in and card redemption on `order.shareat.net` can be put inside

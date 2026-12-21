@@ -1,6 +1,6 @@
 # T-760 — the audit's low findings: fix the cheap ones, write down the rest (S-14 to S-22, without S-18)
 
-**Status:** spec, AUDIT-approved 20 Dec with one change (folded in). **Branch:** `fix/t760-audit-lows`. **Register:** DEF-1052 (S-14), 1053 (S-15), 1054 (S-16), 1055 (S-17),
+**Status (21 Dec 2026):** shipped, PR #608. **Earlier:** spec, AUDIT-approved 20 Dec with one change (folded in). **Branch:** `fix/t760-audit-lows`. **Register:** DEF-1052 (S-14), 1053 (S-15), 1054 (S-16), 1055 (S-17),
 1057 (S-19), 1058 (S-20), 1059 (S-21), 1060 (S-22). S-18 (DEF-1056) is in T-754 slice 2. Source: AUDIT security audit 19 Dec 2026.
 
 Three slices. **A** is code with no outside step. **B** changes the build files and needs GitHub's own run as proof. **C** is what

@@ -1,6 +1,6 @@
 # T-757 — Customer app abuse limits (audit S-06, S-07, S-08, S-12, S-13; DEF-1044, 1045, 1046, 1050, 1051)
 
-**Status:** specced 20 Dec 2026 (BOSS); design approved by AUDIT the same day, amendment B is folded in; amendment A was weighed and not taken (see ruling 3). **Model:** Sonnet builder. **Migration:** none.
+**Status (21 Dec 2026):** shipped, PR #615. **Earlier:** specced 20 Dec 2026 (BOSS); design approved by AUDIT the same day, amendment B is folded in; amendment A was weighed and not taken (see ruling 3). **Model:** Sonnet builder. **Migration:** none.
 **Rule kept:** a whole restaurant shares one Wi-Fi address, so no limit may let one phone lock its neighbours out.
 
 ## Facts (origin/main 2261c20a3)

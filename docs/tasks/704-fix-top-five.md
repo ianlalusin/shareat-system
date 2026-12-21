@@ -1,6 +1,6 @@
 # T-704 — Fix the top five slow spots (from the T-703 measurement)
 
-**Status:** specced 20 Dec 2026 (BOSS) from one week of real timing. **Model:** Sonnet builders; S1 touches `packages/auth`, so AUDIT audits it.
+**Status (21 Dec 2026):** S0, S1 and S4 shipped (PRs #609, #616). S5 is on hold until the actions are measured. The rest is open. **Earlier:** specced 20 Dec 2026 (BOSS) from one week of real timing. **Model:** Sonnet builders; S1 touches `packages/auth`, so AUDIT audits it.
 **Data:** `webapps\speed-2026-12-19.log` (543 timed requests, 12 to 19 Dec, production) and `webapps\top-queries-2026-12-19.csv`.
 **Limits of the sample:** almost all one back-office user (455 lines `firebase`, 0 `pin`), so it says nothing about the till or tablets.
 Server-action lines record 0 statements (S0 below), so action causes are read from code.

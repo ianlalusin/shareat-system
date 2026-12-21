@@ -1,6 +1,6 @@
 # T-765: pair a clock tablet by scanning the QR shown on the ERP
 
-**Status:** spec, 20 Dec 2026. **Asked by:** Ian, 20 Dec ("tablet must scan qr shown on erp (erp are more likely to be used in laptop) then it will pair"). **Branch:** `feat/t765-clock-pairing-qr-scan`. **Scope:** clock terminals only. POS tablets pair another way (no code is copied) and are not touched.
+**Status (21 Dec 2026):** superseded by T-766 (QR linking with approval). **Earlier:** spec, 20 Dec 2026. **Asked by:** Ian, 20 Dec ("tablet must scan qr shown on erp (erp are more likely to be used in laptop) then it will pair"). **Branch:** `feat/t765-clock-pairing-qr-scan`. **Scope:** clock terminals only. POS tablets pair another way (no code is copied) and are not touched.
 
 ## What exists
 - ERP, Attendance, Terminals: after "Set up" or "Re-pair", `TokenReveal.tsx` shows the pairing token as text AND as a QR code. The card shows it once, but the token itself is NOT single-use: it is a sign-in token that works for 1 hour for anyone who holds it, and a re-pair does not cancel the old one.

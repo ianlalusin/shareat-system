@@ -1,6 +1,6 @@
 # T-763 — dependency pass (the package warnings GitHub now shows)
 
-**Status:** spec, AUDIT-approved 20 Dec with one correction to the zod rule (folded in). **Branch:** `chore/t763-dependency-pass`. **Register:** DEF-1069. **Why now:** the repository's dependency
+**Status (21 Dec 2026):** shipped, PR #607. **Earlier:** spec, AUDIT-approved 20 Dec with one correction to the zod rule (folded in). **Branch:** `chore/t763-dependency-pass`. **Register:** DEF-1069. **Why now:** the repository's dependency
 alerts were switched on 20 Dec 2026 and opened 90 alerts (7 critical, 47 high, 27 medium, 9 low; 33 runtime, 57 build-time).
 AUDIT asked for this pass and set its order and its close rule.
 

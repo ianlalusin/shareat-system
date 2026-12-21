@@ -1,6 +1,6 @@
 # T-752 — company manuals as a private source for Ask ERP
 
-**Status:** spec, AUDIT-approved 20 Dec with three test conditions (folded in). **Branch:** `feat/t752-ask-erp-manuals`. **Owner approval (relayed by AI BRAIN 20 Dec, to confirm with Ian in
+**Status (21 Dec 2026):** shipped, PR #620 (migration 0355), including the b part. **Earlier:** spec, AUDIT-approved 20 Dec with three test conditions (folded in). **Branch:** `feat/t752-ask-erp-manuals`. **Owner approval (relayed by AI BRAIN 20 Dec, to confirm with Ian in
 his own words before the build is merged):** three manuals become a source for Ask ERP: Store Manager Guide v2, Manager Training
 Trainer Notes v2, Franchise Roles and Responsibilities v3. About 68,000 characters together; AI BRAIN's scan found no names,
 phone numbers, e-mail addresses or pay amounts in them.

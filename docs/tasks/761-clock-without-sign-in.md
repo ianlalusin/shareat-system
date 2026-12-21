@@ -1,6 +1,6 @@
 # T-761 — clock in or out without a staff sign-in; Employee ID + PIN at every PIN door
 
-**Status:** spec, AUDIT-approved 20 Dec with conditions (folded in: 1.3, 1.5, 1.6b, 4.3, 4.4). **Bible:** row 593 (Ian, 19 Dec 2026, relayed through AUDIT; his own confirmation is owed
+**Status (21 Dec 2026):** S1, S2, b and c shipped, PR #613. Later slices (remove the passcode-only lookups at the other PIN doors) are open. **Earlier:** spec, AUDIT-approved 20 Dec with conditions (folded in: 1.3, 1.5, 1.6b, 4.3, 4.4). **Bible:** row 593 (Ian, 19 Dec 2026, relayed through AUDIT; his own confirmation is owed
 before slice 4 is built). **Branches:** one per slice, `feat/t761-s1-clock-id-pin` first. **Register:** closes the LOW
 remainder of DEF-1042 (S-04) in slice 5.
 

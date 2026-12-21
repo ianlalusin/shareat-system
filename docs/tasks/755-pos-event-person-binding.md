@@ -1,6 +1,6 @@
 # T-755 — POS events: who may be named, and which tablet may carry (audit S-04, DEF-1042)
 
-**Status:** specced 19 Dec 2026 (BOSS); design reviewed and approved by AUDIT the same day, its four amendments are folded in below. **Model:** Sonnet builder.
+**Status (21 Dec 2026):** S1 and S2 shipped, PR #610. **Earlier:** specced 19 Dec 2026 (BOSS); design reviewed and approved by AUDIT the same day, its four amendments are folded in below. **Model:** Sonnet builder.
 **Migration:** none. **POS rule:** nothing a cashier sees or does changes in an honest flow (v1 parity, Ian 5 Dec).
 
 ## The gap (facts, origin/main)
