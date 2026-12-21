@@ -21,7 +21,7 @@ export async function photoVersions(tx: Tx, orgId: string): Promise<Map<string, 
 
 /** The package variant(s) a table was sold (a live package line: not cancelled). Empty = the table is a la carte only. Read through the view, never the lines. */
 export async function packageVariantsOfSession(tx: Tx, orgId: string, sessionId: string): Promise<string[]> {
-  const rows = (await tx.execute(sql`select variant_id::text as variant_id from diner_session_package where org_id = ${orgId} and session_id = ${sessionId}`)) as unknown as { variant_id: string }[];
+  const rows = (await tx.execute(sql`select variant_id::text as variant_id from diner_session_package where org_id = ${orgId} and session_id = ${sessionId} order by variant_id`)) as unknown as { variant_id: string }[]; // the view has no order of its own: a fixed one keeps the menu hash stable
   return rows.map((r) => r.variant_id);
 }
 

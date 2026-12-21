@@ -10,10 +10,10 @@ import { AuthorizationError } from '@shareat/auth';
 import { withDinerPrincipal } from '@shareat/db';
 import { inMemoryDriver, setStorageDriver, uploadFile } from '../../src/files';
 import { issueDinerJoinCode, joinTableByCode, loadDinerMenu, signDinerMenuPhoto, DINER_PHOTO_LINK_SECONDS, type DinerMenu } from '../../src/diner';
-import { removeMenuItemPhoto, setMenuItemPhoto } from '../../src/menu';
+import { addFlavour, removeMenuItemPhoto, setAllowedFlavours, setMenuItemPhoto, startFlavourList } from '../../src/menu';
 import { openStand } from '../../src/pos';
 import { asOrg, closeAll, fixture, makeStaff, newStand, nowIso, sql, uuid, type Fx } from './_fixtures/t525-pos';
-import { insDaypart, insDaypartOffer, insOffer, insRule, newItem } from '../../../db/tests/integration/_fixtures/t401-menu';
+import { insDaypart, insDaypartOffer, insOffer, insOptionOffer, insRule, newItem } from '../../../db/tests/integration/_fixtures/t401-menu';
 
 afterAll(closeAll);
 
@@ -132,6 +132,39 @@ describe('T-722 sold out', () => {
   });
 });
 
+/** Package-flavour fixtures (as t670-s4): a fresh org, flavours A/B/C on the one flavour list, items with the offers and kitchen route a diner needs. */
+async function flavourFx() {
+  const x = await fixture();
+  await appOn(x);
+  await asOrg(x.orgId, (tx) => startFlavourList(x.admin, tx));
+  const ids = {} as Record<'A' | 'B' | 'C', string>;
+  for (const n of ['A', 'B', 'C'] as const) {
+    const v = await asOrg(x.orgId, (tx) => addFlavour(x.admin, { name: `Flavour ${n}` }, tx));
+    await insOptionOffer(x, v.id, '0.00');
+    ids[n] = v.id;
+  }
+  return { x, ids };
+}
+async function offered(x: Fx, type: 'refill' | 'package' | 'a_la_carte', name: string, amount: string | null) {
+  const it = await newItem(x, type, name);
+  await insRule(x, it.variantId);
+  await sql`insert into menu_offers (org_id, store_id, variant_id, channel, daypart_id, amount, bundle_heads, extra_head_amount, withdrawn, created_by)
+            values (${x.orgId}, ${x.storeId}, ${it.variantId}, 'store', ${null}, ${amount}, ${null}, ${null}, false, ${x.personId})`;
+  await sql`insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, created_by) values (${x.orgId}, ${x.storeId}, ${it.itemId}, ${x.grill}, ${x.personId})`;
+  return it;
+}
+const listRefill = (x: Fx, packageVariantId: string, refillItemId: string) =>
+  sql`insert into menu_package_refills (org_id, package_variant_id, refill_item_id, created_by) values (${x.orgId}, ${packageVariantId}, ${refillItemId}, ${x.personId})`;
+const allow = (x: Fx, input: Parameters<typeof setAllowedFlavours>[1]) => asOrg(x.orgId, (tx) => setAllowedFlavours(x.admin, input, tx));
+async function settle(x: Fx) {
+  const [last] = await sql<{ at: Date }[]>`select max(effective_from) as at from menu_option_offers where org_id = ${x.orgId}`;
+  while (last?.at && Date.now() <= last.at.getTime()) await new Promise((r) => setTimeout(r, 5));
+  await new Promise((r) => setTimeout(r, 60)); // offers start at the DB clock
+}
+/** The Pork refill as the diner sees it: its option groups (or none). */
+const porkGroups = (m: DinerMenu) => m.refills.find((r) => r.name === 'Pork refill')!.variants[0]!.optionGroups;
+const valueIds = (m: DinerMenu) => porkGroups(m).flatMap((g) => g.values.map((v) => v.id)).sort();
+
 describe('T-722 refills', () => {
   it('✅ a package table sees its package\'s refills in the Refills section; an a la carte table sees none [kills: rule 3 refills]', async () => {
     const withPackage = await menuOf(f, tPackage);
@@ -148,6 +181,91 @@ describe('T-722 refills', () => {
     expect((await menuOf(f, x)).refills).toHaveLength(1);
     await sql`update table_session_lines set kitchen_status = 'cancelled', cancelled_qty = qty where session_id = ${x.sessionId} and kind = 'package'`;
     expect((await menuOf(f, x)).refills).toEqual([]);
+  });
+
+  it('a package with NO flavour links = no limit: the refill keeps all the meat\'s flavours [kills: empty links read as "allow nothing"]', async () => {
+    const { x, ids } = await flavourFx();
+    const pork = await offered(x, 'refill', 'Pork refill', null);
+    await listRefill(x, x.menu.unli.variantId, pork.itemId);
+    await allow(x, { menuItemId: pork.itemId, optionValueIds: [ids.A, ids.B, ids.C], min: 1, max: 1 });
+    await settle(x);
+    expect(valueIds(await menuOf(x, await table(x, { package: true })))).toEqual([ids.A, ids.B, ids.C].sort());
+  });
+
+  it('the package allows {A,B}, the meat offers {A,B,C}: the diner sees {A,B}; min stays 1 (a meat takes exactly one) [kills: package side of the intersection]', async () => {
+    const { x, ids } = await flavourFx();
+    const pork = await offered(x, 'refill', 'Pork refill', null);
+    await listRefill(x, x.menu.unli.variantId, pork.itemId);
+    await allow(x, { menuItemId: pork.itemId, optionValueIds: [ids.A, ids.B, ids.C], min: 1, max: 1 });
+    await allow(x, { variantId: x.menu.unli.variantId, optionValueIds: [ids.A, ids.B], min: 0, max: 2 });
+    await settle(x);
+    const m = await menuOf(x, await table(x, { package: true }));
+    expect(valueIds(m)).toEqual([ids.A, ids.B].sort());
+    expect(porkGroups(m)).toHaveLength(1);
+    expect(porkGroups(m)[0]).toMatchObject({ min: 1, max: 1 });
+  });
+
+  it('the package allows only flavours the meat does not offer: no option group, a plain refill [kills: an empty intersection shown as the full list]', async () => {
+    const { x, ids } = await flavourFx();
+    const pork = await offered(x, 'refill', 'Pork refill', null);
+    await listRefill(x, x.menu.unli.variantId, pork.itemId);
+    await allow(x, { menuItemId: pork.itemId, optionValueIds: [ids.A, ids.B], min: 1, max: 1 });
+    await allow(x, { variantId: x.menu.unli.variantId, optionValueIds: [ids.C], min: 0, max: 1 });
+    await settle(x);
+    expect(porkGroups(await menuOf(x, await table(x, { package: true })))).toEqual([]);
+  });
+
+  it('an add-on (not a refill) on a package table keeps all its option values [kills: the narrowing applied to every item]', async () => {
+    const { x, ids } = await flavourFx();
+    const addon = await offered(x, 'a_la_carte', 'Saucy add-on', '90.00');
+    // an ordinary option group (flavours are only for packages and refills) whose values share names with flavours the package does NOT link
+    const [g] = await sql<{ id: string }[]>`insert into menu_option_groups (org_id, name, selection_mode, min_selections, max_selections, created_by) values (${x.orgId}, 'Sauce', 'multi', 0, 2, ${x.personId}) returning id`;
+    const sauceIds: string[] = [];
+    for (const [i, n] of ['Flavour B', 'Flavour C'].entries()) {
+      const [v] = await sql<{ id: string }[]>`insert into menu_option_values (org_id, option_group_id, name, sort_order, created_by) values (${x.orgId}, ${g!.id}, ${n}, ${i}, ${x.personId}) returning id`;
+      await sql`insert into menu_option_offers (org_id, store_id, option_value_id, channel, price_delta, created_by) values (${x.orgId}, ${x.storeId}, ${v!.id}, 'store', 0, ${x.personId})`;
+      sauceIds.push(v!.id);
+    }
+    await sql`insert into menu_option_group_links (org_id, option_group_id, menu_item_id, variant_id, sort_order, created_by) values (${x.orgId}, ${g!.id}, ${addon.itemId}, null, 0, ${x.personId})`;
+    await allow(x, { variantId: x.menu.unli.variantId, optionValueIds: [ids.A], min: 0, max: 1 });
+    await settle(x);
+    const item = (await menuOf(x, await table(x, { package: true }))).items.find((i) => i.name === 'Saucy add-on')!;
+    expect(item.variants[0]!.optionGroups.flatMap((g) => g.values.map((v) => v.id)).sort()).toEqual(sauceIds.sort());
+  });
+
+  it('two held packages: the FIRST one that lists the meat decides, as POS requestRefill - no links there = no limit, whatever the second links [kills: flavours unioned over all held packages]', async () => {
+    const { x, ids } = await flavourFx();
+    const pork = await offered(x, 'refill', 'Pork refill', null);
+    const second = await offered(x, 'package', 'Second Grill', '300.00');
+    await listRefill(x, x.menu.unli.variantId, pork.itemId);
+    await listRefill(x, second.variantId, pork.itemId);
+    await allow(x, { menuItemId: pork.itemId, optionValueIds: [ids.A, ids.B, ids.C], min: 1, max: 1 });
+    const [first, later] = [x.menu.unli, second].sort((a, b) => (a.variantId < b.variantId ? -1 : 1)); // held packages are read in variant-id order
+    await allow(x, { variantId: later!.variantId, optionValueIds: [ids.A], min: 0, max: 1 }); // only the LATER package limits flavours
+    await settle(x);
+    const tb = await table(x, { package: true });
+    await sql`insert into table_session_lines (org_id, store_id, session_id, kind, menu_item_id, menu_item_variant_id, name, qty, unit_price, added_by, added_at_device)
+              values (${x.orgId}, ${x.storeId}, ${tb.sessionId}, 'package', ${second.itemId}, ${second.variantId}, 'Second Grill', 2, 300, ${x.counterId}, now())`;
+    expect(valueIds(await menuOf(x, tb)), 'the first package has no links').toEqual([ids.A, ids.B, ids.C].sort());
+    // and when the limiting package is the first, it rules
+    await allow(x, { variantId: first!.variantId, optionValueIds: [ids.B], min: 0, max: 1 });
+    await settle(x);
+    expect(valueIds(await menuOf(x, tb))).toEqual([ids.B]);
+  });
+
+  it('the menu hash moves when the package\'s flavour links change [kills: hash blind to the flavour filter]', async () => {
+    const { x, ids } = await flavourFx();
+    const pork = await offered(x, 'refill', 'Pork refill', null);
+    await listRefill(x, x.menu.unli.variantId, pork.itemId);
+    await allow(x, { menuItemId: pork.itemId, optionValueIds: [ids.A, ids.B, ids.C], min: 1, max: 1 });
+    await allow(x, { variantId: x.menu.unli.variantId, optionValueIds: [ids.A, ids.B], min: 0, max: 2 });
+    await settle(x);
+    const tb = await table(x, { package: true });
+    const h0 = (await menuOf(x, tb)).hash;
+    expect((await menuOf(x, tb)).hash, 'unchanged, same hash').toBe(h0);
+    await allow(x, { variantId: x.menu.unli.variantId, optionValueIds: [ids.A], min: 0, max: 1 });
+    await settle(x);
+    expect((await menuOf(x, tb)).hash, 'the package now links fewer flavours').not.toBe(h0);
   });
 });
 

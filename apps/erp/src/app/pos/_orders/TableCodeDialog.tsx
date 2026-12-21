@@ -24,21 +24,10 @@ const CONFIRM_TEXT = 'Make a new code? The old code and QR stop working, and eve
 export const expiryText = (iso: string): string =>
   formatBusinessDateTime(new Date(iso), { hour: '2-digit', minute: '2-digit', hour12: false });
 
-/** The slip as plain text lines for the thermal printer: store, table, the join link (when configured), the code, how to use it, when it ends. (The QR is on screen; the printer path is text only.) */
+/** The slip as plain text lines for the thermal printer: store, table, the code, how to use it, when it ends. (The QR is on screen; the printer path is text only.) */
 export function slipLines(v: TableCodeView, layout: PrintLayout): string[] {
   const cols = columnsFor(layout);
-  return [
-    center(v.storeName, cols),
-    center(v.tableLabel, cols),
-    rule(cols),
-    center('ORDER FROM YOUR PHONE', cols),
-    ...(v.joinUrl ? ['', v.joinUrl] : []),
-    '',
-    center(v.code, cols),
-    '',
-    center(`Valid until ${expiryText(v.expiresAt)}`, cols),
-    rule(cols),
-  ];
+  return [center(v.storeName, cols), center(v.tableLabel, cols), rule(cols), center('ORDER FROM YOUR PHONE', cols), '', center(v.code, cols), '', center(`Valid until ${expiryText(v.expiresAt)}`, cols), rule(cols)];
 }
 
 function Qr({ text }: { text: string }) {
