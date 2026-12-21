@@ -111,14 +111,18 @@ async function cacheStatic(cache, urls) {
   );
 }
 
-/** T-614 S3: fetch each tab's HTML once and save the hashed files it names. The HTML itself is never saved (only /pos as the shell). A signed-out answer (a redirect) saves nothing. */
+const precachedTabs = new Set();
+
+/** T-614 S3: fetch each tab's HTML once per worker and save the hashed files it names (and /pos as the shell). A signed-out answer (a redirect) saves nothing. */
 async function precacheTabs() {
   const cache = await caches.open(CACHE);
   for (const tab of POS_TAB_PATHS) {
+    if (precachedTabs.has(tab)) continue;
     try {
       const res = await fetch(tab);
       if (res.status !== 200 || res.redirected || res.type !== 'basic') continue;
       await cacheStatic(cache, chunkUrlsIn(await res.text()));
+      precachedTabs.add(tab);
     } catch {
       // offline: the next online load tries again
     }

@@ -28,7 +28,7 @@ import type { HeadsSource } from './heads';
 const CLOCK_MS = 15_000;
 // Plain literals: the touch-target census reads them.
 const ACT = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-3 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
-const COUNT_CARD = 'min-h-16 w-full rounded-2xl border border-danger bg-danger-soft p-3 text-left text-danger-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-70';
+const COUNT_CARD = 'min-h-16 w-full rounded-2xl border border-danger bg-danger-surface p-3 text-left text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-70';
 
 type Open = { sessionId: string; kind: 'count' | 'refill' | 'addon' | 'change' } | null;
 type Row = RefillTable & { counted: number | null; billed: number };
