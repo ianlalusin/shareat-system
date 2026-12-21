@@ -21,6 +21,8 @@ import { CheckedForm, FieldCheck } from '@/components/forms';
 import { TILL_OPEN_SHIFT_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { FlashBanner, FormGrid, Input, Select, statusLabel, EmptyState, Table, Th, Td, NumTd } from '@/components/ui';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
@@ -56,8 +58,20 @@ export default async function TillPage({
     );
   }
 
-  const { open, recent, accounts, chargedLineIds } = await tillOverview(actor.orgId, storeId);
-  const people = await listActingPersons(actor.orgId, storeId);
+  const [{ open, recent, accounts, chargedLineIds }, people, may] = await Promise.all([
+    tillOverview(actor.orgId, storeId),
+    listActingPersons(actor.orgId, storeId),
+    actionsAllowed(
+      actor,
+      [
+        'till/actions.ts:openShiftAction',
+        'till/actions.ts:recordCountAction',
+        'till/actions.ts:closeShiftAction',
+        'till/actions.ts:chargeShortageAction',
+      ],
+      storeId,
+    ),
+  ]);
 
   // The shift a new one would take over from: the most recent CLOSED shift that nobody has
   // already inherited. A branching chain is refused by the database; this stops it being offered.
@@ -80,34 +94,42 @@ export default async function TillPage({
 
       {/* ---------------------------------------------------------------- the open shift */}
       {open ? (
-        <OpenShift view={open} storeId={storeId} accounts={accounts} />
+        <OpenShift
+          view={open}
+          storeId={storeId}
+          accounts={accounts}
+          canRecordCount={may['till/actions.ts:recordCountAction']}
+          canCloseShift={may['till/actions.ts:closeShiftAction']}
+        />
       ) : (
         <section className="space-y-4 rounded-lg border border-dashed border-neutral-300 p-4 dark:border-neutral-700">
           <h2 className="text-sm font-medium">Nobody is holding this till</h2>
           <p className="max-w-2xl text-xs text-neutral-500">
             A store can have only one open shift at a time. Two open shifts would mean two people think they hold the same cash.
           </p>
-          <CheckedForm rules={TILL_OPEN_SHIFT_RULES} action={openShiftAction} className="space-y-4">
-            <input type="hidden" name="storeId" value={storeId} />
-            <FormGrid>
-            <Field label="Trading date" rule={TILL_OPEN_SHIFT_RULES.businessDate}>
-              <Input {...nativeAttrs(TILL_OPEN_SHIFT_RULES.businessDate)} type="date" defaultValue={today()} className="w-full" />
-            </Field>
-            {handoverFrom && (
-              <label className="flex flex-col gap-1">
-                <span className={LABEL}>Taking over from</span>
-                <Select name="prevShiftId" defaultValue="" className="w-full">
-                  <option value="">Nobody — first shift of the day</option>
-                  <option value={handoverFrom.shift.id}>
-                    Shift {handoverFrom.shift.shiftNo}, {formatBusinessDayLong(handoverFrom.shift.businessDate)} (
-                    {handoverFrom.shift.closedByName ?? 'unknown'})
-                  </option>
-                </Select>
-              </label>
-            )}
-            </FormGrid>
-            <SubmitButton pendingLabel="Saving…">Open shift</SubmitButton>
-          </CheckedForm>
+          <ActionGate allowed={may['till/actions.ts:openShiftAction']}>
+            <CheckedForm rules={TILL_OPEN_SHIFT_RULES} action={openShiftAction} className="space-y-4">
+              <input type="hidden" name="storeId" value={storeId} />
+              <FormGrid>
+              <Field label="Trading date" rule={TILL_OPEN_SHIFT_RULES.businessDate}>
+                <Input {...nativeAttrs(TILL_OPEN_SHIFT_RULES.businessDate)} type="date" defaultValue={today()} className="w-full" />
+              </Field>
+              {handoverFrom && (
+                <label className="flex flex-col gap-1">
+                  <span className={LABEL}>Taking over from</span>
+                  <Select name="prevShiftId" defaultValue="" className="w-full">
+                    <option value="">Nobody — first shift of the day</option>
+                    <option value={handoverFrom.shift.id}>
+                      Shift {handoverFrom.shift.shiftNo}, {formatBusinessDayLong(handoverFrom.shift.businessDate)} (
+                      {handoverFrom.shift.closedByName ?? 'unknown'})
+                    </option>
+                  </Select>
+                </label>
+              )}
+              </FormGrid>
+              <SubmitButton pendingLabel="Saving…">Open shift</SubmitButton>
+            </CheckedForm>
+          </ActionGate>
         </section>
       )}
 
@@ -124,6 +146,7 @@ export default async function TillPage({
               storeId={storeId}
               people={people}
               chargedLineIds={chargedLineIds}
+              canChargeShortage={may['till/actions.ts:chargeShortageAction']}
             />
           ))
         )}
@@ -138,10 +161,14 @@ function OpenShift({
   view,
   storeId,
   accounts,
+  canRecordCount,
+  canCloseShift,
 }: {
   view: ShiftView;
   storeId: string;
   accounts: { id: string; name: string; glAccountCode: string; floatTarget: string | null }[];
+  canRecordCount: boolean;
+  canCloseShift: boolean;
 }) {
   const { shift, counts } = view;
   const closeCounts = counts.filter((c) => c.moment === 'close');
@@ -166,6 +193,7 @@ function OpenShift({
 
       {counts.length > 0 && <CountTable counts={counts} />}
 
+      <ActionGate allowed={Boolean(nextMoment) && canRecordCount}>
       {nextMoment && (
       <form action={recordCountAction} className="space-y-4">
         <input type="hidden" name="storeId" value={storeId} />
@@ -200,15 +228,16 @@ function OpenShift({
         </SubmitButton>
       </form>
       )}
+      </ActionGate>
 
-      {closeCounts.length > 0 && (
+      <ActionGate allowed={closeCounts.length > 0 && canCloseShift}>
         <form action={closeShiftAction} className="flex flex-wrap items-end gap-4 border-t border-neutral-200 pt-4 dark:border-neutral-800">
           <input type="hidden" name="storeId" value={storeId} />
           <input type="hidden" name="shiftId" value={shift.id} />
           <Input name="notes" placeholder="Handover notes (optional)" className="w-full min-w-0 flex-1 basis-64" />
           <SubmitButton variant="secondary">Close shift</SubmitButton>
         </form>
-      )}
+      </ActionGate>
     </section>
   );
 }
@@ -218,11 +247,13 @@ function ClosedShift({
   storeId,
   people,
   chargedLineIds,
+  canChargeShortage,
 }: {
   view: ShiftView;
   storeId: string;
   people: { id: string; displayName: string }[];
   chargedLineIds: ReadonlySet<string>;
+  canChargeShortage: boolean;
 }) {
   const { shift, counts } = view;
   // Already-charged shortages are NOT offered again — the debt is on the books against a
@@ -255,6 +286,7 @@ function ClosedShift({
         </p>
       ))}
 
+      <ActionGate allowed={canChargeShortage}>
       {shortages.map((c) => (
         <form
           key={c.id}
@@ -284,6 +316,7 @@ function ClosedShift({
           <SubmitButton variant="secondary" icon={null} title="Charge to this person" aria-label="Charge to this person">Charge</SubmitButton>
         </form>
       ))}
+      </ActionGate>
     </div>
   );
 }

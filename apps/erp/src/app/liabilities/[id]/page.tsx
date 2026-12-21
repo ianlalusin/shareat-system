@@ -20,6 +20,8 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { DetailLayout } from '@/components/shell/DetailLayout';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { ConfirmDestructive, FlashBanner, FormModal, Input, Select, DialogActions, EmptyNote } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
@@ -53,10 +55,15 @@ export default async function LiabilityPage({
   // transaction on the same day carries its own id (the entry is keyed on it, never on the figures).
   const requestId = crypto.randomUUID();
 
-  const [accounts, targets, stores] = await Promise.all([
+  const [accounts, targets, stores, may] = await Promise.all([
     moneyAccounts(actor.orgId, liability.storeId),
     chargeableAccounts(actor.orgId),
     listStores(actor.orgId),
+    actionsAllowed(
+      actor,
+      ['liabilities/actions.ts:chargeAction', 'liabilities/actions.ts:payAction', 'liabilities/actions.ts:retireAction', 'liabilities/actions.ts:reverseAction'],
+      liability.storeId,
+    ),
   ]);
   const store = stores.find((s) => s.id === liability.storeId);
   // T-371 — the ledger's figure is re-minted and ordered in scaled bigint, never as a float.
@@ -100,7 +107,9 @@ export default async function LiabilityPage({
           </section>
         }
       >
+      {(may['liabilities/actions.ts:chargeAction'] || may['liabilities/actions.ts:payAction']) && (
       <div className="grid gap-4 sm:grid-cols-2">
+        <ActionGate allowed={may['liabilities/actions.ts:chargeAction']}>
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div>
             <h2 className="font-medium">Charge it</h2>
@@ -145,7 +154,9 @@ export default async function LiabilityPage({
             </CheckedForm>
           </FormModal>
         </section>
+        </ActionGate>
 
+        <ActionGate allowed={may['liabilities/actions.ts:payAction']}>
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div>
             <h2 className="font-medium">Pay it</h2>
@@ -198,7 +209,9 @@ export default async function LiabilityPage({
             </FormModal>
           )}
         </section>
+        </ActionGate>
       </div>
+      )}
 
       {/* ── The trail ────────────────────────────────────────────────────────────────── */}
       <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
@@ -237,7 +250,8 @@ export default async function LiabilityPage({
                       {e.paid === '0.00' ? '—' : peso(e.paid)}
                     </td>
                     <td className="px-4 py-2">
-                      <CheckedForm rules={LIABILITY_REVERSE_RULES} action={reverseAction} className="flex items-center gap-2">
+                      <ActionGate allowed={may['liabilities/actions.ts:reverseAction']}>
+<CheckedForm rules={LIABILITY_REVERSE_RULES} action={reverseAction} className="flex items-center gap-2">
                         <input type="hidden" name="liabilityId" value={liability.id} />
                         <input type="hidden" name="entryId" value={e.entryId} />
                         <ConfirmDestructive
@@ -248,6 +262,7 @@ export default async function LiabilityPage({
                           consequence="Reverses this entry; both stay on the ledger. An administrator must approve with their own PIN." reason={{ rule: LIABILITY_REVERSE_RULES.reason }}
                         />
                       </CheckedForm>
+</ActionGate>
                     </td>
                   </tr>
                 ))}
@@ -264,7 +279,7 @@ export default async function LiabilityPage({
       </section>
 
       {/* ── Retire ───────────────────────────────────────────────────────────────────── */}
-      {owing <= 0 && !liability.retiredAt && (
+      <ActionGate allowed={owing <= 0 && !liability.retiredAt && may['liabilities/actions.ts:retireAction']}>
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div>
             <h2 className="font-medium">Retire</h2>
@@ -278,7 +293,7 @@ export default async function LiabilityPage({
             <ConfirmDestructive tier="retype" label="Retire" consequence="Retires this obligation. It stays on the ledger and its history is untouched." expectedName={liability.name} />
           </form>
         </section>
-      )}
+      </ActionGate>
       </DetailLayout>
     </Page>
   );

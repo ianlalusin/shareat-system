@@ -6,6 +6,8 @@ import { CheckedForm, FieldCheck } from '@/components/forms';
 import { SERVICE_CHARGE_DISTRIBUTE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { FlashBanner, Input, Select, FormModal, DialogActions, EmptyNote } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -39,9 +41,10 @@ export default async function ServiceChargePage({
     );
   }
 
-  const [balance, accounts] = await Promise.all([
+  const [balance, accounts, may] = await Promise.all([
     floatBalance(actor.orgId, storeId),
     moneyAccounts(actor.orgId, storeId),
+    actionsAllowed(actor, ['service-charge/actions.ts:distributeAction'], storeId),
   ]);
   const store = stores.find((s) => s.id === storeId);
   // ⛔ T-371 R4/C4 — the ledger figure re-minted and ordered exactly, never as a float.
@@ -75,7 +78,7 @@ export default async function ServiceChargePage({
         {!hasFloat && (
           <EmptyNote>Nothing is held for this store yet.</EmptyNote>
         )}
-        {hasFloat && (
+        <ActionGate allowed={hasFloat && may['service-charge/actions.ts:distributeAction']}>
           <FormModal
             trigger="Distribute"
             title="Distribute"
@@ -110,7 +113,7 @@ export default async function ServiceChargePage({
             </DialogActions>
           </CheckedForm>
           </FormModal>
-        )}
+        </ActionGate>
       </div>
     </Page>
   );

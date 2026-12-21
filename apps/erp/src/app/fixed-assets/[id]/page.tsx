@@ -9,6 +9,8 @@ import { disposeAssetAction, saveAssetAction } from '../actions';
 import { CATEGORY_LABEL, INTERVAL_LABEL, getAsset, listStores } from '../lib';
 import { DetailLayout } from '@/components/shell/DetailLayout';
 import { Page } from '@/components/shell/Page';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { CheckedForm, EditableRecord, FieldCheck } from '@/components/forms';
 import {
   ASSET_DISPOSE_RULES,
@@ -53,7 +55,10 @@ export default async function AssetDetailPage({
   if (!found) notFound();
   const { asset, accumulated, periods } = found;
 
-  const stores = await listStores(actor.orgId);
+  const [stores, may] = await Promise.all([
+    listStores(actor.orgId),
+    actionsAllowed(actor, ['fixed-assets/actions.ts:saveAssetAction', 'fixed-assets/actions.ts:disposeAssetAction'], asset.storeId),
+  ]);
   const store = stores.find((s) => s.id === asset.storeId);
   const carry = new URLSearchParams();
   if (sp.store) carry.set('store', sp.store);
@@ -105,7 +110,7 @@ export default async function AssetDetailPage({
             {CATEGORY_LABEL[asset.category] ?? asset.category} · {store?.name ?? '—'} · acquired{' '}
             {asset.acquiredOn ? formatBusinessDayLong(asset.acquiredOn) : '—'}
           </p>
-      {isActive && (
+      <ActionGate allowed={isActive && may['fixed-assets/actions.ts:saveAssetAction']}>
         <div className="max-sm:w-full max-sm:[&>span]:flex max-sm:[&>span>button]:w-full">
           {/* T-689 S2: ONE Edit button for the asset (terms + when it goes into service). Dispose stays its own section below. */}
           <EditableRecord
@@ -204,7 +209,7 @@ export default async function AssetDetailPage({
             </div>
           </EditableRecord>
         </div>
-      )}
+      </ActionGate>
         </div>
       </div>
 
@@ -336,7 +341,7 @@ export default async function AssetDetailPage({
             )}
           </div>
 
-          {isActive && (
+          {isActive && may['fixed-assets/actions.ts:disposeAssetAction'] && (
             <section className="space-y-4 rounded-lg border border-danger p-4">
               <h2 className="font-medium text-danger">Dispose / write off</h2>
               <p className="text-sm text-neutral-600 dark:text-neutral-400">

@@ -72,6 +72,11 @@ vi.mock('../src/app/expenses/lib', async (orig) => {
     ]),
   };
 });
+// The data layer is mocked (tx = {}), so the real capability probe cannot run; every action is shown.
+vi.mock('@/lib/action-access', () => ({
+  canAct: async () => true,
+  actionsAllowed: async (_actor: unknown, keys: readonly string[]) => Object.fromEntries(keys.map((k) => [k, true])),
+}));
 vi.mock('../src/lib/session', () => ({
   requireActor: vi.fn(async () => ACTOR),
   requireSession: vi.fn(async () => ({ actor: ACTOR, sessionId: 's1', credentialKind: 'pin' as const, storeId: null, expiresAt: new Date('2099-01-01') })),

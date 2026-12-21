@@ -40,6 +40,11 @@ vi.mock('../src/lib/page-access', () => ({
 }));
 
 // T-603: the store scope reads the database; these tests render with the session and page-access stubbed, so the scope is stubbed open too.
+// Render-only test with no database: show every action (the capability gates are covered elsewhere).
+vi.mock('@/lib/action-access', () => ({
+  canAct: async () => true,
+  actionsAllowed: async (_actor: unknown, keys: readonly string[]) => Object.fromEntries(keys.map((k) => [k, true])),
+}));
 vi.mock('../src/lib/store-scope', () => ({ recordInScope: async () => true, listStoreIds: async () => undefined }));
 // ⛔ NOT a stub — forwards to the real module (the bare `@/...` specifier the root
 // `vitest.config.mts` never resolves; s5-5p/s5-5q precedent).

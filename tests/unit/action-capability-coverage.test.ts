@@ -1,10 +1,10 @@
 /**
- * PR 1 permanent guard for Action Capability Gates (`apps/erp/src/lib/action-capability.ts`).
+ * Permanent guard for Action Capability Gates (`apps/erp/src/lib/action-capability.ts`).
  *
  * Guarantees:
  *  1. `ActionGate` renders children only when allowed (disappears completely when false — no placeholder).
  *  2. Every PIN-verified destructive action (`PIN_VERIFIED_ACTIONS`) really calls `verifyAdminApproval` in its body (comments stripped).
- *  3. Every PR 1 page wraps each non-PIN action control in its capability guard (stops the `verifyFacts`-checked-elsewhere bug).
+ *  3. Every PR 1 & PR 2 page wraps each non-PIN action control in its capability guard (stops the `verifyFacts`-checked-elsewhere bug).
  *  4. `canAct` uses non-logging `can()` and fails closed on unknown keys.
  */
 import { readFileSync } from 'node:fs';
@@ -18,7 +18,11 @@ import { ActionGate } from '../../apps/erp/src/components/ActionGate';
 const ROOT = join(import.meta.dirname, '..', '..', 'apps', 'erp', 'src');
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
 
-const PIN_VERIFIED_ACTIONS = ['ap/actions.ts:voidInvoiceAction', 'ap/actions.ts:voidPaymentAction', 'expenses/actions.ts:voidExpenseAction'] as const;
+const PIN_VERIFIED_ACTIONS = ['ap/actions.ts:voidInvoiceAction', 'ap/actions.ts:voidPaymentAction', 'expenses/actions.ts:voidExpenseAction',
+  'fixed-assets/actions.ts:disposeAssetAction', 'liabilities/actions.ts:reverseAction', 'loans/actions.ts:reverseEntryAction', 'prepaid/actions.ts:reverseMonthAction', 'prepaid/actions.ts:writeOffAction', 'statutory-discounts/actions.ts:voidStatutoryDiscountAction'] as const;
+
+// Map keys that name a branch of one Server Action (the owners SettleForm options), not an exported function.
+const VIRTUAL_KEYS = new Set(['owners/actions.ts:settleCash', 'owners/actions.ts:settleApprove']);
 
 function fnBody(key: string): string {
   const [relFile, fnName] = key.split(':');
@@ -38,7 +42,7 @@ describe('ActionGate', () => {
 
 describe('ACTION_CAPABILITY invariants', () => {
   it('every PIN-verified destructive action actually verifies admin approval on the server', () => {
-    expect(PIN_VERIFIED_ACTIONS).toHaveLength(3);
+    expect(PIN_VERIFIED_ACTIONS).toHaveLength(9);
     for (const key of PIN_VERIFIED_ACTIONS) {
       const body = fnBody(key).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
       expect(body, `${key} must call verifyAdminApproval`).toContain('verifyAdminApproval(');
@@ -52,10 +56,19 @@ describe('ACTION_CAPABILITY invariants', () => {
     expect(ACTION_CAPABILITY['ap/actions.ts:voidInvoiceAction']).toBe('void_supplier_invoice');
     expect(ACTION_CAPABILITY['ap/actions.ts:voidPaymentAction']).toBe('record_ap_payment');
     expect(ACTION_CAPABILITY['expenses/actions.ts:voidExpenseAction']).toBe('void_expense');
+    expect(ACTION_CAPABILITY['fixed-assets/actions.ts:disposeAssetAction']).toBe('manage_fixed_assets');
+    expect(ACTION_CAPABILITY['liabilities/actions.ts:reverseAction']).toBe('approve_expense');
+    expect(ACTION_CAPABILITY['loans/actions.ts:reverseEntryAction']).toBe('record_ap_payment');
+    expect(ACTION_CAPABILITY['prepaid/actions.ts:reverseMonthAction']).toBe('run_amortisation');
+    expect(ACTION_CAPABILITY['prepaid/actions.ts:writeOffAction']).toBe('manage_prepaid_items');
+    expect(ACTION_CAPABILITY['statutory-discounts/actions.ts:voidStatutoryDiscountAction']).toBe('void_statutory_discount');
+    expect(ACTION_CAPABILITY['owners/actions.ts:settleCash']).toBe('transfer_funds');
+    expect(ACTION_CAPABILITY['owners/actions.ts:settleApprove']).toBe('approve_expense');
+    for (const dead of ['channel-settlements/actions.ts:setPayoutDestinationAction', 'channel-settlements/actions.ts:voidSettlementAction', 'loans/actions.ts:updateLoanRepaymentAmountAction']) expect(ACTION_CAPABILITY, dead).not.toHaveProperty(dead);
   });
 
   it('every map key names an existing exported function in its actions file', () => {
-    for (const key of Object.keys(ACTION_CAPABILITY)) expect(() => fnBody(key), key).not.toThrow();
+    for (const key of Object.keys(ACTION_CAPABILITY).filter((k) => !VIRTUAL_KEYS.has(k))) expect(() => fnBody(key), key).not.toThrow();
   });
 
   it('canAct helper uses non-logging can() and never calls authorize()', () => {
@@ -111,6 +124,33 @@ describe('every *Action a pinned page imports is gated or explicitly allow-liste
         const viaEdit = (n === 'updateDraftAction' || n === 'deleteDraftAction') && src.includes('editCapabilityFor(expense, actor)');
         expect(gated || viaEdit, `${page}: ${n} is neither gated nor allow-listed`).toBe(true);
       }
+    });
+  }
+});
+
+describe('PR 2 pages gate every non-PIN action control', () => {
+  const PINNED: { page: string; mustContain: string[] }[] = [
+    { page: 'app/findings/page.tsx', mustContain: ["canAct(tx, actor, 'findings/actions.ts:closePeriodAction')", "canAct(tx, actor, 'findings/actions.ts:createMissingClosedPeriodAction')", "canAct(tx, actor, 'findings/actions.ts:bookMissedMonthAction')", "canAct(tx, actor, 'findings/actions.ts:acknowledgeFindingAction', sid || undefined)", '<ActionGate allowed={Boolean(readiness?.ready) && canClosePeriod}>', '<ActionGate allowed={canAcknowledge(f.storeId)}>'] },
+    { page: 'app/fixed-assets/page.tsx', mustContain: ["'fixed-assets/actions.ts:createAssetAction'", "'fixed-assets/actions.ts:runDepreciationAction'", "actions={may['fixed-assets/actions.ts:createAssetAction'] ? (", ') : undefined}', "<ActionGate allowed={may['fixed-assets/actions.ts:runDepreciationAction']}>"] },
+    { page: 'app/fixed-assets/[id]/page.tsx', mustContain: ["'fixed-assets/actions.ts:disposeAssetAction'], asset.storeId)", "may['fixed-assets/actions.ts:disposeAssetAction']", "<ActionGate allowed={isActive && may['fixed-assets/actions.ts:saveAssetAction']}>"] },
+    { page: 'app/liabilities/page.tsx', mustContain: ["actionsAllowed(actor, ['liabilities/actions.ts:createLiabilityAction'], storeId)", "<ActionGate allowed={!storeId || may['liabilities/actions.ts:createLiabilityAction']}>"] },
+    { page: 'app/liabilities/[id]/page.tsx', mustContain: ["'liabilities/actions.ts:chargeAction'", "'liabilities/actions.ts:payAction'", "'liabilities/actions.ts:retireAction'", "allowed={may['liabilities/actions.ts:reverseAction']}", "<ActionGate allowed={may['liabilities/actions.ts:chargeAction']}>", "<ActionGate allowed={may['liabilities/actions.ts:payAction']}>", "<ActionGate allowed={owing <= 0 && !liability.retiredAt && may['liabilities/actions.ts:retireAction']}>"] },
+    { page: 'app/loans/page.tsx', mustContain: ["actionsAllowed(actor, ['loans/actions.ts:createLoanAction'])", "actions={may['loans/actions.ts:createLoanAction'] ? (", ') : undefined}'] },
+    { page: 'app/loans/[id]/page.tsx', mustContain: ["'loans/actions.ts:recordPaymentAction'", "'loans/actions.ts:disburseLoanAction'", "may['loans/actions.ts:reverseEntryAction']", "<ActionGate allowed={owes && accounts.length > 0 && may['loans/actions.ts:recordPaymentAction']}>", "<ActionGate allowed={compare(undrawn, ZERO) > 0 && accounts.length > 0 && may['loans/actions.ts:disburseLoanAction']}>"] },
+    { page: 'app/money-accounts/page.tsx', mustContain: ["'money-accounts/actions.ts:createMoneyAccountAction'", "'money-accounts/actions.ts:renameMoneyAccountAction'", "'money-accounts/actions.ts:retireMoneyAccountAction'", "<ActionGate allowed={may['money-accounts/actions.ts:createMoneyAccountAction']}>", "<ActionGate allowed={a.isActive && a.isFoundation && may['money-accounts/actions.ts:renameMoneyAccountAction']}>", "<ActionGate allowed={a.isActive && !a.isFoundation && may['money-accounts/actions.ts:retireMoneyAccountAction']}>"] },
+    { page: 'app/owners/page.tsx', mustContain: ["actionsAllowed(actor, ['owners/actions.ts:createOwnerAction'], storeId)", "actions={!storeId || may['owners/actions.ts:createOwnerAction'] ? (", ') : undefined}'] },
+    { page: 'app/owners/[id]/page.tsx', mustContain: ["'owners/actions.ts:settleAction'", "'owners/actions.ts:drawingAction'", "'owners/actions.ts:contributionAction'", "'owners/actions.ts:closeMonthAction'", "<ActionGate allowed={owes && may['owners/actions.ts:settleAction']}>", "<ActionGate allowed={may['owners/actions.ts:drawingAction']}>", "<ActionGate allowed={may['owners/actions.ts:contributionAction']}>", "<ActionGate allowed={may['owners/actions.ts:closeMonthAction']}>", "canCash={may['owners/actions.ts:settleCash']}", "canApprove={may['owners/actions.ts:settleApprove']}"] },
+    { page: 'app/prepaid/page.tsx', mustContain: ["actionsAllowed(actor, ['prepaid/actions.ts:createPrepaidItemAction'])", "actions={may['prepaid/actions.ts:createPrepaidItemAction'] ? (", ') : undefined}'] },
+    { page: 'app/prepaid/[id]/page.tsx', mustContain: ["'prepaid/actions.ts:confirmTermAction'", "'prepaid/actions.ts:amortiseAction'", "may['prepaid/actions.ts:reverseMonthAction']", "may['prepaid/actions.ts:writeOffAction']", "<ActionGate allowed={may['prepaid/actions.ts:confirmTermAction']}>", "<ActionGate allowed={active && may['prepaid/actions.ts:amortiseAction']}>"] },
+    { page: 'app/service-charge/page.tsx', mustContain: ["actionsAllowed(actor, ['service-charge/actions.ts:distributeAction'], storeId)", "<ActionGate allowed={hasFloat && may['service-charge/actions.ts:distributeAction']}>"] },
+    { page: 'app/statutory-discounts/page.tsx', mustContain: ["actionsAllowed(actor, ['statutory-discounts/actions.ts:recordStatutoryDiscountAction'], storeId)", "actions={!storeId || may['statutory-discounts/actions.ts:recordStatutoryDiscountAction'] ? (", ') : undefined}', '!mayVoidAt.has(r.storeId) ? null'] },
+    { page: 'app/till/page.tsx', mustContain: ["'till/actions.ts:openShiftAction'", "'till/actions.ts:recordCountAction'", "'till/actions.ts:closeShiftAction'", "'till/actions.ts:chargeShortageAction'", "<ActionGate allowed={may['till/actions.ts:openShiftAction']}>", '<ActionGate allowed={Boolean(nextMoment) && canRecordCount}>', '<ActionGate allowed={closeCounts.length > 0 && canCloseShift}>', '<ActionGate allowed={canChargeShortage}>'] },
+  ];
+
+  for (const p of PINNED) {
+    it(`${p.page} gates all non-PIN actions`, () => {
+      const src = read(p.page);
+      for (const s of p.mustContain) expect(src, `${p.page}: ${s}`).toContain(s);
     });
   }
 });
