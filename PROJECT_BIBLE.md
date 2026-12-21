@@ -1031,7 +1031,7 @@ Device identities authenticate with a server-issued credential, and that credent
    §13 rows 112 and 181). **A path that carries a tenant id it did not derive from the session
    has neither layer** — see DEF-210.
 5. **Firestore security rules in v2 are trivially small** and deny-by-default:
-   mirror = read-only to provisioned terminals of that store (row 571, S-05); inbox = create-only
+   mirror = read-only to provisioned terminals of that store (row 590, S-05); inbox = create-only
    with shape validation; everything else denied. If the ruleset grows past ~100
    lines, something has leaked into Firestore that belongs in Postgres.
 6. **Self-dealing is blocked in the service layer** — no one approves, pays,

@@ -1,7 +1,7 @@
-# T-759 — "Invite": an admin makes a person's email login from the Users screen (bible row 572)
+# T-759 — "Invite": an admin makes a person's email login from the Users screen (bible row 591)
 
 **Status:** spec, AUDIT-approved with conditions 20 Dec (all folded in below). **Branch:** `feat/t759-admin-invite`.
-**Register:** DEF-1065 (audit S-23, MED). **Owner ruling (Ian, 19 Dec, row 572):** no public sign-up; every login is
+**Register:** DEF-1065 (audit S-23, MED). **Owner ruling (Ian, 19 Dec, row 591):** no public sign-up; every login is
 made by an admin or super admin, or by an admin-sent invite link. Self sign-up is off in the Firebase project.
 
 ## What is wrong today

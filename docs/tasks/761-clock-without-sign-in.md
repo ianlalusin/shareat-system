@@ -1,6 +1,6 @@
 # T-761 — clock in or out without a staff sign-in; Employee ID + PIN at every PIN door
 
-**Status:** spec, AUDIT-approved 20 Dec with conditions (folded in: 1.3, 1.5, 1.6b, 4.3, 4.4). **Bible:** row 574 (Ian, 19 Dec 2026, relayed through AUDIT; his own confirmation is owed
+**Status:** spec, AUDIT-approved 20 Dec with conditions (folded in: 1.3, 1.5, 1.6b, 4.3, 4.4). **Bible:** row 593 (Ian, 19 Dec 2026, relayed through AUDIT; his own confirmation is owed
 before slice 4 is built). **Branches:** one per slice, `feat/t761-s1-clock-id-pin` first. **Register:** closes the LOW
 remainder of DEF-1042 (S-04) in slice 5.
 
@@ -49,7 +49,7 @@ wrong; ruling 1.6 covers that.
     clock (a PIN alone finds nobody any more). The pause sentence says what still works: "Too many wrong tries for that
     Employee ID. Use your face or badge, or ask a manager." (AUDIT accepts that a coworker can pause someone's backup this
     way: face, fingerprint and badge are not affected.)
-1.4 **The backup (row 574 point 4).** On every "no camera" stage (`not_enrolled`, `camera`, `engine`) and on a new plain
+1.4 **The backup (row 593 point 4).** On every "no camera" stage (`not_enrolled`, `camera`, `engine`) and on a new plain
     button under the camera, "Use ID and PIN", the person may finish without a face. The punch is recorded with verdict
     `no_face` and so lands on the manager's existing check list. The label there becomes "ID and PIN only". No manager needs
     to be present. Manager override stays for its own purpose (born approved).
@@ -88,13 +88,13 @@ wrong; ruling 1.6 covers that.
     listed; a sealed offline event with a wrong PIN leaves a quarantine row that holds the ID and no secret (scan the row for
     the PIN and for a marker in the blob); a legacy sealed event without an ID still ingests.
 
-## Slice 2 — easy PINs are refused (row 574 point 3)
+## Slice 2 — easy PINs are refused (row 593 point 3)
 `setPin` (`sessions.ts:974`, the only writer) refuses a PIN that is one digit six times, or six digits each one more or one
 less than the one before (123456, 654321, 012345, 987654; no wrap-around). A format rule beside the length rule in
 `packages/core/src/pin-rules.ts`, a code constant like row 568. Sentence: "Choose a PIN that is harder to guess." PINs already
 set are not touched (the server cannot read them). One unit test over the rule, one through each caller's action.
 
-## Slice 3 — "Clock in/out" on the till tablet's sign-in screen (row 574 point 1)
+## Slice 3 — "Clock in/out" on the till tablet's sign-in screen (row 593 point 1)
 3.1 `TabletSignInForm.tsx` gains a "Clock in/out" button. It opens Employee ID, PIN and In / Out. Nobody is signed in and no
     session is created.
 3.2 The server action proves the device with the pairing cookie (`resolvePosTablet`, re-checked on submit), takes the store
@@ -107,7 +107,7 @@ set are not touched (the server cannot read them). One unit test over the rule, 
 3.4 **Online only in this slice.** Whether the till tablet must also clock people while offline is a question for Ian (it
     needs a sealing key on the till and a new outbox event; the scanner clock already covers offline).
 
-## Slice 4 — the remaining PIN-only doors, then PINs may repeat (row 574 points 2 and 3)
+## Slice 4 — the remaining PIN-only doors, then PINs may repeat (row 593 points 2 and 3)
 Blocked on two things: Ian's own word on the question below, and 30 days after slice 1 (ruling 1.7).
 4.1 Signature PIN: verify against the expected signer's PIN directly (it already asks for the ID).
 4.2 The sign-in page's "terminal" step and both approval doors ask for Employee ID + PIN; the one-sentence refusals and the
