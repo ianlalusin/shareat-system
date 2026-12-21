@@ -1,7 +1,7 @@
 /**
  * T-368 S3 (DEF-436, DEF-442) W2 — source pins for the two web seams of S3 (`docs/tasks/368-periods-depreciation.md` §S3).
  *
- *   - `fixed-assets/new/page.tsx` draws its store list from `listActiveStores` (a deactivated store is not offered), while the
+ *   - `fixed-assets/new/page.tsx` takes its store from the top bar (T-771 S4; it listed active stores only before), while the
  *     register and the `[id]` page keep `listStores` (they must still NAME assets at inactive stores).
  *   - `saveAssetAction` (T-689 S2, was `updateTermsAction`) calls the domain's `saveAsset` (which calls `updateAssetTerms`) and
  *     nothing else: no inline `authorize`, no `fixedAssetsRepo.updateTerms`, no inline life parse.
@@ -35,10 +35,9 @@ function bodyOf(src: string, name: string): string {
 }
 
 describe('W2 — S3 web seams', () => {
-  it('fixed-assets/lib.ts exports listActiveStores; new/page.tsx uses it and not listStores', () => {
-    expect(code('fixed-assets/lib.ts')).toMatch(/export\s+(async\s+)?function\s+listActiveStores|export\s*\{[^}]*listActiveStores/);
+  it('new/page.tsx takes the top-bar store and lists no stores (T-771 S4)', () => {
     const page = code('fixed-assets/new/page.tsx');
-    expect(page, 'the new-asset form does not use listActiveStores').toMatch(/listActiveStores/);
+    expect(page, 'the new-asset form takes the top-bar store').toMatch(/storePageScope/);
     expect(page, 'the new-asset form still lists every store').not.toMatch(/\blistStores\b/);
   });
 

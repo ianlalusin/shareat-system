@@ -81,7 +81,8 @@ export interface CommissaryKpiFilter {
 }
 
 /** `and <alias>.store_id = X` / `in (...)` / nothing: the one scope clause every KPI shares. */
-function storeScope(alias: string, filter: CommissaryKpiFilter) {
+type StoreAlias = 'd' | 'o';
+function storeScope(alias: StoreAlias, filter: CommissaryKpiFilter) {
   const col = sql.raw(`${alias}.store_id`);
   if (filter.storeId) return sql`and ${col} = ${filter.storeId}`;
   if (filter.storeIds) return filter.storeIds.length ? sql`and ${col} in (${sql.join(filter.storeIds.map((id) => sql`${id}`), sql`, `)})` : sql`and false`;

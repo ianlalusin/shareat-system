@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
-import { ALL_STORES, isAllStoresValue, rememberedStoreChoice, topBarStoreIdFromJar } from './active-store';
+import { ALL_STORES, cookieNamesAStore, isAllStoresValue, rememberedStoreChoice, topBarStoreIdFromJar } from './active-store';
 import type { Actor } from '@shareat/auth';
 import { withOrgPrincipal } from '../app/expenses/lib';
 import type { StoreOption } from '../app/reports/lib';
@@ -62,7 +62,7 @@ export type StoreListScope =
  * T-764 - the scope of a screen that CAN show several stores (a route in `ALL_STORES_ROUTES`). Same gate and same stores as `storePageScope`.
  * `?store=<id>` wins (a store the viewer does not hold on this route is the one-sentence refusal, never a quiet fallback), `?store=all` asks for every store,
  * else the remembered choice: "All stores", or the last single store when this viewer holds it. A viewer who never chose gets every store (what these lists
- * always showed). `storeIds` is exactly what `listStoreIds` gives (`undefined` = no store limit), narrowed to the one store when one is chosen: hand it to the repo as is.
+ * always showed), except one who holds exactly one store here: that store. `storeIds` is exactly what `listStoreIds` gives (`undefined` = no store limit), narrowed to the one store when one is chosen: hand it to the repo as is.
  */
 export async function storeListScope(route: string, requested: string | undefined): Promise<StoreListScope> {
   const base = await routeStores(route, false);
@@ -74,9 +74,19 @@ export async function storeListScope(route: string, requested: string | undefine
     if (isAllStoresValue(requested) || !stores.some((s) => s.id === requested)) return { refusal: <StoreNotAvailable /> };
     storeId = requested;
   } else {
-    const choice = rememberedStoreChoice(await cookies(), stores);
+    const jar = await cookies();
+    const choice = rememberedStoreChoice(jar, stores);
     storeId = choice.all ? undefined : choice.storeId;
+    // T-771 S4: the top bar is on a single store the viewer holds in the header but not on this route: the one-sentence refusal (as `storePageScope`), never a disabled form.
+    if (!choice.all && !choice.storeId && cookieNamesAStore(jar)) {
+      const headerStores = await withOrgPrincipal(actor.orgId, (tx) => headerStoresFor(tx, actor));
+      const top = topBarStoreIdFromJar(jar, headerStores);
+      const name = headerStores.find((h) => h.id === top)?.name;
+      if (name && !stores.some((s) => s.id === top)) return { refusal: <StoreNotOpenableHere storeName={name} canPickAnother={headerStores.length >= 2} /> };
+    }
   }
+  // T-771 S4: a viewer with exactly one store here is never offered "All stores", so "no choice yet" means that store (their Add form works).
+  if (storeId === undefined && requested !== ALL_STORES && stores.length === 1) storeId = stores[0]!.id;
   const held = await listStoreIds(actor, route);
   return { actor, stores, all: storeId === undefined, storeId, storeIds: storeId ? [storeId] : held };
 }

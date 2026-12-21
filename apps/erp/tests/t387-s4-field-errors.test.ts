@@ -76,11 +76,10 @@ describe('pilot: /cash-requests', () => {
 
   it('the page gives the controls those ids, marks the flagged one invalid, and shows the error through FlashBanner with labels', () => {
     const p = read('cash-requests/page.tsx');
-    expect(p).toMatch(/id="store"/);
+    // T-771 S4: the store is the top bar's, so the form has no store control (no id="store", nothing to mark invalid); it carries it hidden.
     expect(p).toMatch(/id="requested-for"/);
     expect(p).toMatch(/name="storeId"/); // the action still reads the same names
     expect(p).toMatch(/name="requestedFor"/);
-    expect(p).toMatch(/invalid=\{[^}]*\.field\s*===\s*'store'[^}]*\}|invalid=\{[^}]*store[^}]*\}/);
     expect(p).toMatch(/invalid=\{[^}]*requested-for[^}]*\}/);
     expect(p).toMatch(/<FlashBanner\b[^>]*fieldLabels=/);
   });

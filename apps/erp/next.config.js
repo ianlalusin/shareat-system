@@ -85,6 +85,9 @@ const nextConfig = {
       "frame-ancestors 'none'",
       "object-src 'none'",
       "base-uri 'self'",
+      // T-772: violations go to /api/csp-report (the app log); `report-uri` for older browsers, `report-to` + Reporting-Endpoints for the rest.
+      'report-uri /api/csp-report',
+      'report-to csp',
     ].join('; ');
     return [
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, max-age=0' }] },
@@ -101,6 +104,7 @@ const nextConfig = {
           { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
           { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=()' },
           { key: 'Content-Security-Policy-Report-Only', value: erpCspReportOnly },
+          { key: 'Reporting-Endpoints', value: 'csp="/api/csp-report"' },
         ],
       },
     ];

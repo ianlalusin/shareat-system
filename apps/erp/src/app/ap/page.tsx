@@ -3,6 +3,7 @@ import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import Link from 'next/link';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { requirePageAccess } from '@/lib/page-access';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { recordInvoiceAction } from './actions';
 import { apStoreIds, countPendingInvoices, listSuppliersWithPosition, listInvoicesWithStanding, standingPills, listStores, peso, today } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
@@ -67,6 +68,10 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
   ]);
   const invoices = invoicesPage.rows;
   const stores = allStores.filter((s) => !storeIds || storeIds.includes(s.id));
+  // T-771 S4: the form's store is the top bar's, never a pick inside the form.
+  const vs = await viewingStoreFor(actor, undefined, stores);
+  if ('refusal' in vs) return vs.refusal;
+  const { storeId } = vs;
   const supplierName = new Map(suppliers.map((s) => [s.id, s.name]));
   // T-475: the facts the live business-rule lines read (each supplier's status and vatStatus), built by the SAME function the domain uses; no status or VAT rule is derived here.
   const supplierFacts = buildSupplierFacts(suppliers);
@@ -100,19 +105,10 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
                       ))}
                     </Select>
                   </Field>
-                  <FieldGroup>
-                    <Field rule={SUPPLIER_INVOICE_LOG_RULES.storeId} label="Store" size="S">
-                      <Select {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.storeId)} defaultValue="">
-                        <option value="" disabled>Choose…</option>
-                        {stores.map((s) => (
-                          <option key={s.id} value={s.id}>{s.name}</option>
-                        ))}
-                      </Select>
-                    </Field>
-                    <Field size="S" label="Invoice no." hint="Optional.">
-                      <Input name="invoiceNo" />
-                    </Field>
-                  </FieldGroup>
+                  <input type="hidden" name="storeId" value={storeId} />
+                  <Field size="S" label="Invoice no." hint="Optional.">
+                    <Input name="invoiceNo" />
+                  </Field>
                   <FieldGroup>
                     <Field rule={SUPPLIER_INVOICE_LOG_RULES.invoiceDate} size="S" label="Invoice date">
                       <Input {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.invoiceDate)} type="date" defaultValue={today()} />
@@ -178,6 +174,7 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
                   </Field>
                 </FormSection>
               </FormGrid>
+              <p className="mt-2 text-sm text-muted">For: <strong>{stores.find((s) => s.id === storeId)?.name}</strong></p>
               <DialogActions>
                 <SubmitButton variant="primary">Log invoice</SubmitButton>
               </DialogActions>

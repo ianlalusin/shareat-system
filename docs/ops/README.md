@@ -1006,6 +1006,12 @@ detector consults it, T-135's rule is broken and v1's suppression defect is back
 test asserts this by deleting every row and re-reading the feed. The gap is real; closing it this
 way costs more than it buys.
 
+## CSP reports (T-772)
+
+Both apps send `Content-Security-Policy-Report-Only` with a report address, `POST /api/csp-report` on the ERP, `POST /api/diner/csp-report` on the customer app (public, no database, 16 KB cap, 120 lines a minute per process). Each violation a browser sees becomes one `warn` line, event `csp.violation`, with `surface` (`erp` or `customer`), `directive`, `blocked` (scheme + host, or `inline`/`eval`/...), `page` (path only, never a query), `source`, `line`, `column`.
+Read them: `journalctl -u shareat-erp | grep csp.violation` and `journalctl -u shareat-customer | grep csp.violation`. Count by directive and blocked host to see what the tablets and phones really load.
+Enforcing the policy is a later decision for BOSS + Ian, once a few days of real tablet (POS, clock) and phone traffic show no unexpected violations.
+
 ## `shareat-pos.service` — retired (T-588, 26 Nov 2026)
 
 POS v2 is a module of the ERP (`/pos` on `erp2.shareat.net`), so the old Firebase POS v2 web process is gone from

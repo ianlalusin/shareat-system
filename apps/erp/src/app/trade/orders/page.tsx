@@ -95,8 +95,8 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
         >
           <NewOrderForm
             action={createOrderAction}
-            stores={stores}
             storeId={storeId}
+            storeName={storeName.get(storeId) ?? 'this store'}
             customers={form.customers}
             initialCustomerId={sp.customer}
             items={form.items}

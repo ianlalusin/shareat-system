@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requirePageAccess } from '../../../../../lib/page-access';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { peso } from '../../../../../lib/format';
 import { receiveInterEntityShipmentAction } from '../actions';
 import { inboundReceiveChoices, inboundShipment, listStores } from '../lib';
@@ -31,6 +32,11 @@ export default async function InboundShipmentPage({
   if (!shipment || !choices) notFound();
   const { supplierName, items } = choices;
   const stores = await listStores(actor.orgId);
+  // T-771 S4: the shipment is received into the top bar's store; there is no store select in the form.
+  const vs = await viewingStoreFor(actor, undefined, stores);
+  if ('refusal' in vs) return vs.refusal;
+  const { storeId } = vs;
+  const storeName = stores.find((s) => s.id === storeId)?.name;
   const canReceive = shipment.status === 'in_transit';
   const action = receiveInterEntityShipmentAction.bind(null, shipment.id);
 
@@ -124,16 +130,8 @@ export default async function InboundShipmentPage({
 
         {canReceive && (
           <div className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-            <label className="text-sm">
-              <span className="block text-neutral-600 dark:text-neutral-400">Receive into store</span>
-              <Select name="store" defaultValue={stores[0]?.id ?? ''} className="mt-1">
-                {stores.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.code})
-                  </option>
-                ))}
-              </Select>
-            </label>
+            <input type="hidden" name="store" value={storeId} />
+            <p className="text-sm">Receive into: <strong>{storeName}</strong></p>
             <p className="grow text-xs text-neutral-500 dark:text-neutral-400">
               Count what actually arrived; enter 0 for a line that did not. Your stock goes up at the shipment rate, and what you owe the sender is
               for what you counted, not what was shipped.

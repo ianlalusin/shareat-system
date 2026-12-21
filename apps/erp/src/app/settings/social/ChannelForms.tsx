@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { SOCIAL_CHANNEL_COPY_RULES, SOCIAL_CHANNEL_EDIT_RULES, SOCIAL_CHANNEL_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Button, Field, Input, Select, SignalTip } from '@/components/ui';
+import { Button, Field, Input, SignalTip } from '@/components/ui';
 import { connectChannelAction, editChannelAction } from './actions';
 
 export interface StoreChoice {
@@ -23,22 +23,19 @@ export interface StoreChoice {
  * Page id and Page token and the server copies the other two from that page (never sent to this browser). The first page of an org gets the full form. Two forms, not one with a
  * conditional rule set: each `<CheckedForm rules={...}>` names one rule set (the T-440 guard reads it as an identifier).
  */
-export function ConnectChannelForm({ stores, copySecrets = false }: { stores: readonly StoreChoice[]; copySecrets?: boolean }) {
+/** T-771 S4: the page answers for the top bar's store (`storeId`, absent on "All stores": then Save is disabled). No store select. */
+export function ConnectChannelForm({ storeId, storeName, copySecrets = false }: { storeId?: string | undefined; storeName?: string | undefined; copySecrets?: boolean }) {
   if (copySecrets) {
     return (
       <CheckedForm rules={SOCIAL_CHANNEL_COPY_RULES} action={connectChannelAction} quietSummary className="space-y-4" autoComplete="off">
-      <Field label="Store this page answers for">
-        <Select name="storeId" defaultValue="" className="w-full">
-          <option value="" disabled>
-            Choose a store
-          </option>
-          {stores.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      {storeId ? (
+        <>
+          <input type="hidden" name="storeId" value={storeId} />
+          <p className="text-sm">Store: <strong>{storeName}</strong></p>
+        </>
+      ) : (
+        <p className="text-sm text-muted">Pick one store in the top bar to add.</p>
+      )}
       <Field label="Page name (for the screen)" rule={SOCIAL_CHANNEL_COPY_RULES.pageName}>
         <Input {...nativeAttrs(SOCIAL_CHANNEL_COPY_RULES.pageName)} className="w-full" />
       </Field>
@@ -49,7 +46,7 @@ export function ConnectChannelForm({ stores, copySecrets = false }: { stores: re
         <Input {...nativeAttrs(SOCIAL_CHANNEL_COPY_RULES.pageToken)} type="password" autoComplete="off" spellCheck={false} className="w-full" />
       </Field>
         <SignalTip kind="help" label="Copied secrets">The app secret and verify token are copied from a page that already works (Meta uses the same ones for every page).</SignalTip>
-      <SubmitButton variant="primary" pendingLabel="Connecting…">
+      <SubmitButton variant="primary" pendingLabel="Connecting…" disabled={!storeId} title={storeId ? undefined : 'Pick one store in the top bar to add.'}>
         Save
       </SubmitButton>
       </CheckedForm>
@@ -57,18 +54,14 @@ export function ConnectChannelForm({ stores, copySecrets = false }: { stores: re
   }
   return (
     <CheckedForm rules={SOCIAL_CHANNEL_RULES} action={connectChannelAction} quietSummary className="space-y-4" autoComplete="off">
-      <Field label="Store this page answers for">
-        <Select name="storeId" defaultValue="" className="w-full">
-          <option value="" disabled>
-            Choose a store
-          </option>
-          {stores.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      {storeId ? (
+        <>
+          <input type="hidden" name="storeId" value={storeId} />
+          <p className="text-sm">Store: <strong>{storeName}</strong></p>
+        </>
+      ) : (
+        <p className="text-sm text-muted">Pick one store in the top bar to add.</p>
+      )}
       <Field label="Page name (for the screen)" rule={SOCIAL_CHANNEL_RULES.pageName}>
         <Input {...nativeAttrs(SOCIAL_CHANNEL_RULES.pageName)} className="w-full" />
       </Field>
@@ -84,7 +77,7 @@ export function ConnectChannelForm({ stores, copySecrets = false }: { stores: re
       <Field label="Verify token (you make it up; paste the same one into Meta)" rule={SOCIAL_CHANNEL_RULES.verifyToken}>
         <Input {...nativeAttrs(SOCIAL_CHANNEL_RULES.verifyToken)} type="password" autoComplete="off" spellCheck={false} className="w-full" />
       </Field>
-      <SubmitButton variant="primary" pendingLabel="Connecting…">
+      <SubmitButton variant="primary" pendingLabel="Connecting…" disabled={!storeId} title={storeId ? undefined : 'Pick one store in the top bar to add.'}>
         Save
       </SubmitButton>
     </CheckedForm>

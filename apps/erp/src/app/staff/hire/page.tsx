@@ -11,6 +11,7 @@ import { CheckedForm } from '@/components/forms';
 import { STAFF_HIRE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 
 export const metadata = { title: 'Hire — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -43,8 +44,12 @@ export default async function HireStaffPage({ searchParams }: { searchParams: Pr
   if (refusal) return refusal;
   const stores = await staffStoresFor(actor, ['enrol_staff']);
   if (stores.length === 0) return <StoreNotAvailable />;
+  // T-435: a forged ?store= is one sentence, never a quiet fallback.
   if (sp.store && !stores.some((s) => s.id === sp.store)) return <StoreNotAvailable />;
-  const storeId = sp.store || stores[0]?.id;
+  // T-771 S4: the hire's store is the top bar's (never stores[0], never the URL); the search form has no store select.
+  const vs = await viewingStoreFor(actor, undefined, stores);
+  if ('refusal' in vs) return vs.refusal;
+  const { storeId } = vs;
 
   if (!storeId) {
     return (
@@ -68,22 +73,12 @@ export default async function HireStaffPage({ searchParams }: { searchParams: Pr
           Staff
         </a>
         <h1 className="mt-1 text-2xl font-semibold">Hire someone</h1>
-        <PageDescription>Search first, so a typo does not make a duplicate.</PageDescription>
+        <PageDescription>Hiring at <strong>{stores.find((s) => s.id === storeId)?.name}</strong>. Search first, so a typo does not make a duplicate.</PageDescription>
       </div>
 
       <FlashBanner full flash={sp} />
 
       <FilterRow submitLabel="Search">
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <select name="store" defaultValue={storeId} className={`${INPUT} mt-1 w-full`}>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </select>
-        </label>
         <label className="text-sm">
           <span className="block text-neutral-600 dark:text-neutral-400">Find a person</span>
           <Input name="q" defaultValue={query} placeholder="Maria" className="w-full sm:w-auto sm:min-w-48 sm:flex-1" />

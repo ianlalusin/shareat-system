@@ -152,7 +152,7 @@ const TRANCHE1_FILES: readonly TrancheFile[] = [
   {
     rel: 'apps/erp/src/app/staff/hire/page.tsx',
     convertingInputs: ['q', 'startedOn'],
-    nonConvertedSelects: ['store', 'employmentStatus'],
+    nonConvertedSelects: ['employmentStatus'], // T-771 S4: the store select left the search form (the top bar picks the store)
     constantSurvives: true,
   },
   {

@@ -81,7 +81,7 @@ describe('T-445 approved compact controls', () => {
   it('preserves trade order defaults and the inter-entity customer being allowed while sectioning fields', () => {
     const props: Parameters<typeof NewOrderForm>[0] = {
       action: () => {}, storeId: 'store', today: '2026-10-19',
-      stores: [{ id: 'store', name: 'Lipa', code: 'LIPA' }],
+      storeName: 'Lipa',
       customers: [{ id: 'buyer', name: 'Sample buyer', customerGroup: 'wholesale', treatment: 'external', counterpartyStoreId: null, priceListId: null }],
       items: [{ id: 'item', code: 'KMCH-001', name: 'Kimchi', baseUnit: 'g' }],
       quotes: { buyer: { item: '0.1800' } }, branchPrices: {},
