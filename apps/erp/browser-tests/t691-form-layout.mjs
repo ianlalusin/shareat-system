@@ -4,7 +4,7 @@
  * It is NOT part of `vitest`: it needs a server, a seeded org and a session, so it runs on BIBO / CI (the laptop does not). The static half is
  * `apps/erp/tests/t691-form-grid-guard.test.ts`.
  *
- *   BASE=http://localhost:9669 TOKEN=<session token> [BROWSER=<path to msedge/chrome>] node apps/erp/browser-tests/t691-form-layout.mjs
+ *   BASE=http://localhost:9669 TOKEN=<session token> [PROD_BUILD=1 when BASE serves `next start`] [BROWSER=<path to msedge/chrome>] node apps/erp/browser-tests/t691-form-layout.mjs
  *
  * For each width in {360, 390, 768, 1280, 1920, 2560}, and again at a 125% root font (20px) at 390 and 1920, for the page form, a 42rem body, a
  * 26rem body and the real `lg` dialog, it asserts (spec 691 "Tests"):
@@ -153,7 +153,9 @@ function judge(name, m, opts) {
   const send = (method, params = {}) => new Promise((r) => { id += 1; pending[id] = r; ws.send(JSON.stringify({ id, method, params })); });
   const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value;
   await send('Network.enable'); await send('Page.enable');
-  await send('Network.setCookie', { name: 'shareat_session', value: TOKEN, url: `${BASE}/` });
+  // Production build: `__Host-` name, which browsers accept only with Secure (allowed on http://localhost). Dev/test: plain name.
+  const prodBuild = process.env.PROD_BUILD === '1';
+  await send('Network.setCookie', { name: prodBuild ? '__Host-shareat_session' : 'shareat_session', value: TOKEN, url: `${BASE}/`, path: '/', secure: prodBuild });
 
   const runs = [[360, 16], [390, 16], [768, 16], [1280, 16], [1920, 16], [2560, 16], [390, 20], [1920, 20]];
   for (const [width, rootPx] of runs) {

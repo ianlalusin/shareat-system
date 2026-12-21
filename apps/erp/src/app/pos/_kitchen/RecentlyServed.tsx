@@ -4,7 +4,7 @@
  * T-671 S4 (v1: the recently served view) - the lines served or cancelled in the last 2 hours at this store (the selected station chip's only; cancelled ones are labelled), newest first, one compact row each: what, which table,
  * who served it and when. READ-ONLY - Ian, 3 Dec 2026: "Server cant undo that, cashier voids item if needed", so no button changes anything. Opened from the Kitchen header; reads on demand and again every few seconds while open.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Banner } from '@/components/ui';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { standLabel } from '@shareat/domain/pos/stand-label';
@@ -25,17 +25,31 @@ export const rowsOfStation = (rows: readonly ServedTicket[], stationId: string |
 export function RecentlyServed({ storeId, stationId = null }: { storeId: string; stationId?: string | null }) {
   const [rows, setRows] = useState<ServedTicket[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  const inFlightRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     try {
       const r = await recentlyServedAction({ storeId });
-      if (isNavigating(r)) return;
+      if (!mountedRef.current || isNavigating(r)) return;
       if (r.ok) {
         setRows(r.tickets);
         setProblem(null);
       } else setProblem(r.error);
     } catch (err) {
+      if (!mountedRef.current) return;
       setProblem(actionFailureSentence(err));
+    } finally {
+      inFlightRef.current = false;
     }
   }, [storeId]);
   useEffect(() => {

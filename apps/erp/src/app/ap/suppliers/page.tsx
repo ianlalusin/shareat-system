@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { requirePageAccess } from '@/lib/page-access';
+import { actionsAllowed } from '@/lib/action-access';
+import { ActionGate } from '@/components/ActionGate';
 import {
   CLASSIFICATION_LABEL,
   apStoreIds,
@@ -51,6 +53,7 @@ export default async function SuppliersPage({
   const suppliersPage = await listSuppliersPage(actor.orgId, await apStoreIds(actor), { q, includeInactive, page }); // T-577: balances at the viewer's stores only
   const rows = suppliersPage.rows;
   const inactiveCount = suppliersPage.inactiveCount;
+  const may = await actionsAllowed(actor, ['ap/actions.ts:createSupplierAction']);
 
   return (
     <Page density="table">
@@ -60,6 +63,7 @@ export default async function SuppliersPage({
           </>} actions={
         <div className="flex items-center gap-2">
           <Link data-screen-return href="/ap" className={NAV_LINK}>Payables</Link>
+          <ActionGate allowed={may['ap/actions.ts:createSupplierAction']}>
           {/* T-448: suppliers change rarely, so adding one is a header action, not a form on the invoices page. */}
           <FormModal trigger="+ Add supplier" title="Add a supplier" size="md">
             <CheckedForm rules={SUPPLIER_ADD_RULES} action={createSupplierAction} className="space-y-4">
@@ -92,6 +96,7 @@ export default async function SuppliersPage({
               </DialogActions>
             </CheckedForm>
           </FormModal>
+          </ActionGate>
         </div>
       } />
 

@@ -11,7 +11,7 @@ import { readToastFlash } from '../lib/flash-toast';
 import { THEME_COOKIE_NAME, parseTheme } from '../components/shell/theme-state';
 import { FREEZE_HEADER_COOKIE, parseFreezeHeader } from '../components/shell/freeze-header';
 
-// T-496 — fonts are committed woff2 files (./fonts); the build never calls Google. Latin subset, variable weight.
+// T-496 — fonts are committed woff2 files (./fonts); the build never calls Google. Baloo 2 is Latin subset (titles); Plus Jakarta Sans is Latin + ₱ (U+20B1) subset (body), variable weight.
 const fontDisplay = localFont({
   src: './fonts/baloo-2-latin-wght-normal.woff2',
   weight: '400 800',
@@ -19,7 +19,7 @@ const fontDisplay = localFont({
   display: 'swap',
 });
 const fontBody = localFont({
-  src: './fonts/plus-jakarta-sans-latin-wght-normal.woff2',
+  src: './fonts/plus-jakarta-sans-latin-peso-wght-normal.woff2',
   weight: '200 800',
   variable: '--font-body',
   display: 'swap',

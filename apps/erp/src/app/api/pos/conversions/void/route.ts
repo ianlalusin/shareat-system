@@ -2,6 +2,7 @@ import { voidConversion } from '@shareat/domain';
 import { currentSession } from '@/lib/session';
 import { fail, guarded, json, POS_UNPAIRED, readCappedText, tabletPairing } from '@/lib/pos-api';
 import { withOrgPrincipal } from '@/app/expenses/lib';
+import { isAllowedFetchSite } from '@/lib/same-origin';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,6 +13,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function POST(req: Request): Promise<Response> {
   return guarded('conversions-void', async () => {
+    if (!isAllowedFetchSite(req.headers)) return fail(403, 'Cross-site request refused.');
     const session = await currentSession();
     if (!session) return fail(401, 'Sign in to void a Convert.');
     const pairing = await tabletPairing();
