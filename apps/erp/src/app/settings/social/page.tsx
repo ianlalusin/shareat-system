@@ -1,9 +1,9 @@
 import { headers } from 'next/headers';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { canCopyAppSecrets, describeWebhookDelivery, listSocialChannels, recentWebhookDeliveries, socialSecretsReady, type SocialChannelView } from '@shareat/domain';
-import { requirePageAccess } from '../../../lib/page-access';
+import { storeListScope } from '../../../lib/store-scope';
 import { withFlash } from '../../../lib/flash';
-import { listStores, withOrgPrincipal } from '../../expenses/lib';
+import { withOrgPrincipal } from '../../expenses/lib';
 import { ConnectChannelForm, EditChannelForm } from './ChannelForms';
 import { purgeMessagesAction, setChannelStatusAction } from './actions';
 import { Page } from '@/components/shell/Page';
@@ -19,15 +19,18 @@ export const dynamic = 'force-dynamic';
  * The Facebook pages the Messenger inbox answers for, each tied to one store. ⛔ This page never receives a token or a secret: the read model has none, and each connected page shows
  * "set" for the three secrets. The webhook address is what the admin pastes into Meta (with the verify token they chose); the setup notes are docs/runbooks/meta-messenger-setup.md.
  */
-export default async function SocialSettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function SocialSettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; store?: string }> }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/settings/social');
-  if (refusal) return refusal;
-  const [channels, stores, copySecrets] = await Promise.all([
+  // T-771 S2: the connected pages follow the top bar (one store, or All stores). The webhook, deliveries and the Connect form stay organisation-wide.
+  const scope = await storeListScope('/settings/social', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeId } = scope;
+  const [allChannels, copySecrets] = await Promise.all([
     withOrgPrincipal(actor.orgId, (tx) => listSocialChannels(tx, actor)),
-    listStores(actor.orgId),
     withOrgPrincipal(actor.orgId, (tx) => canCopyAppSecrets(tx, actor)),
   ]);
+  const heldIds = new Set(scope.stores.map((s) => s.id));
+  const channels = allChannels.filter((c) => (storeId ? c.storeId === storeId : heldIds.has(c.storeId)));
   const h = await headers();
   const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'your-erp-address';
   const proto = h.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https');
@@ -101,7 +104,7 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
           <SignalTip kind="help" label="Connect a page">The secrets are encrypted before they are saved and are never shown again. When another page already works, only the page's own id and token are asked: the app secret and verify token are copied from it. To change one later, press Edit on the page and type the new value.</SignalTip>
         </div>
         <Card>
-          <ConnectChannelForm stores={stores.map((s) => ({ id: s.id, name: s.name }))} copySecrets={copySecrets} />
+          <ConnectChannelForm stores={scope.stores.map((s) => ({ id: s.id, name: s.name }))} copySecrets={copySecrets} />
         </Card>
       </section>
 

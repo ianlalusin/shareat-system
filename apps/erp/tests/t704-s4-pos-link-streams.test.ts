@@ -14,6 +14,14 @@ const never = <T>() => new Promise<T>(() => undefined);
 vi.mock('../src/lib/page-access', () => ({
   requirePageAccess: async () => ({ actor: { personId: 'p1', orgId: 'o1' }, refusal: null }),
 }));
+vi.mock('../src/lib/store-scope', async () => ({
+  // T-771 S2: the page asks storeListScope; here it is the same gate as the mocked requirePageAccess, with no store narrowing.
+  storeListScope: async (route: string) => {
+    const { requirePageAccess } = await import('../src/lib/page-access');
+    const r = await requirePageAccess(route);
+    return r.refusal ? { refusal: r.refusal } : { actor: r.actor, stores: [{ id: 's1', name: 'Alpha', code: 'A' }, { id: 's2', name: 'Beta', code: 'B' }], all: true, storeId: undefined, storeIds: undefined };
+  },
+}));
 vi.mock('../src/lib/flash', async (orig) => ({ ...(await orig<Record<string, unknown>>()), withFlash: async (sp: Promise<object>) => await sp }));
 vi.mock('../src/app/expenses/lib', () => ({
   listStores: async () => [

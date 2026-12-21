@@ -1,5 +1,5 @@
-import { requirePageAccess } from '../../../lib/page-access';
-import { listStores, loadClockModes, loadFaceNotice, loadTrial, percent, weekLabel } from './lib';
+import { storeListScope } from '@/lib/store-scope';
+import { loadClockModes, loadFaceNotice, loadTrial, percent, weekLabel } from './lib';
 import { publishFaceNoticeAction, setClockModeAction } from './actions';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
@@ -14,6 +14,7 @@ export const dynamic = 'force-dynamic';
 interface SearchParams {
   ok?: string;
   error?: string;
+  store?: string;
 }
 
 // busiest-first: "How each store clocks in" first (the switch is the one thing done here); the privacy notice (edited rarely, by an administrator) second; the trial results are read-only and come last. (T-683)
@@ -30,10 +31,13 @@ interface SearchParams {
  */
 export default async function FaceClockSettingsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/settings/face-clock');
-  if (refusal) return refusal;
-  const stores = (await listStores(actor.orgId)).map((s) => ({ id: s.id, name: s.name }));
-  const [modes, weeks, { notice, canPublish }] = await Promise.all([loadClockModes(actor, stores), loadTrial(actor, stores), loadFaceNotice(actor)]);
+  // T-771 S2: the clock-mode table follows the top bar (one store, or All stores). The privacy notice and the camera trial stay organisation-wide.
+  const scope = await storeListScope('/settings/face-clock', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeId } = scope;
+  const stores = scope.stores.map((s) => ({ id: s.id, name: s.name }));
+  const shown = storeId ? stores.filter((s) => s.id === storeId) : stores;
+  const [modes, weeks, { notice, canPublish }] = await Promise.all([loadClockModes(actor, shown), loadTrial(actor, stores), loadFaceNotice(actor)]);
 
   return (
     <Page

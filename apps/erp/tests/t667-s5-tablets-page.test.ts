@@ -26,6 +26,14 @@ vi.mock('../src/lib/flash', () => ({ withFlash: vi.fn(async (p: Promise<unknown>
 vi.mock('../src/lib/page-access', () => ({
   requirePageAccess: vi.fn(async () => ({ actor: { orgId: 'org-1', personId: 'mgr-1' }, refusal: H.allowed ? null : 'REFUSED' })),
 }));
+vi.mock('../src/lib/store-scope', async () => ({
+  // T-771 S2: the page asks storeListScope; here it is the same gate as the mocked requirePageAccess, with no store narrowing.
+  storeListScope: async (route: string) => {
+    const { requirePageAccess } = await import('../src/lib/page-access');
+    const r = await requirePageAccess(route);
+    return r.refusal ? { refusal: r.refusal } : { actor: r.actor, stores: [], all: true, storeId: undefined, storeIds: undefined };
+  },
+}));
 vi.mock('../src/app/staff/lib', () => ({ staffStoresFor: vi.fn(async () => H.stores) }));
 vi.mock('../src/app/settings/tablets/lib', async (orig) => ({ ...(await orig<Record<string, unknown>>()), loadTabletsPage: vi.fn(async () => H.view) }));
 vi.mock('../src/app/settings/tablets/actions', () => ({ editTabletAction: vi.fn(), setTabletPosAction: vi.fn(), setTabletClockAction: vi.fn(), setCashierLimitAction: vi.fn() }));

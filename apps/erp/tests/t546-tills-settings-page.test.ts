@@ -22,6 +22,14 @@ vi.mock('../src/lib/flash', () => ({ withFlash: vi.fn(async (p: Promise<unknown>
 vi.mock('../src/lib/page-access', () => ({
   requirePageAccess: vi.fn(async () => ({ actor: { orgId: 'org-1', personId: 'mgr-1' }, refusal: H.allowed ? null : 'REFUSED' })),
 }));
+vi.mock('../src/lib/store-scope', async () => ({
+  // T-771 S2: the page asks storeListScope; here it is the same gate as the mocked requirePageAccess, with no store narrowing.
+  storeListScope: async (route: string) => {
+    const { requirePageAccess } = await import('../src/lib/page-access');
+    const r = await requirePageAccess(route);
+    return r.refusal ? { refusal: r.refusal } : { actor: r.actor, stores: [], all: true, storeId: undefined, storeIds: undefined };
+  },
+}));
 vi.mock('../src/app/staff/lib', async () => ({ staffStoresFor: vi.fn(async () => H.stores), rosterForStore: vi.fn(async () => []), withOrgPrincipal: vi.fn(async (_o: string, fn: (tx: unknown) => unknown) => fn({})) }));
 vi.mock('../src/app/expenses/lib', async () => ({ withOrgPrincipal: vi.fn(async (_org: string, fn: (tx: unknown) => unknown) => fn({})) }));
 // T-676: the page also reads who is signed in and the cashier limit (fake tx here: both are stubbed).
