@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1923` 13. Decision log
-- `1924–1943` 14. Amendment protocol
-- `1944–1948` 15. Engineering standards — the industry practices this project follows
-  - `1949–1954` 15.1 Build order: walking skeleton first
-  - `1955–1966` 15.2 Golden-master testing — the most important practice here
-  - `1967–1975` 15.3 Strangler Fig, not big-bang cutover
-  - `1976–1980` 15.4 No dual-write
-  - `1981–1989` 15.5 Expand/contract migrations
-  - `1990–1998` 15.6 Observability from day zero, not later
-  - `1999–2003` 15.7 CI gates
-  - `2004–2008` 15.8 Backups and a tested restore
-  - `2009–2013` 15.9 Twelve-Factor config
-  - `2014–2021` 15.10 Append-only ledgers — but not event sourcing
-  - `2022–2026` 15.11 Defence in depth
-  - `2027–2055` 15.12 Skills are lenses, not assurance
-  - `2056–2062` 15.13 Reconciliation is a permanent feature
-- `2063–2067` 16. The accounting spine
-  - `2068–2099` 16.0 What we are actually fixing — the diagnosis
-  - `2100–2143` 16.1 The ten invariants — non-negotiable
-  - `2144–2158` 16.2 The oracle: how "correct" is tested
-  - `2159–2180` 16.3 The model — header + lines, not legs
-  - `2181–2200` 16.4 Deliberately simpler than ERPNext
-  - `2201–2270` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2271–2295` 16.6 What v1 already gets right — preserve the intent
-  - `2296–2317` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2318–2332` 16.8 What v1's accounting already gets right
-  - `2333–2376` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2377–2427` 16.10 Posting patterns — one canonical pattern per business event
-  - `2428–2460` 16.11 Inventory's accounting integration
+- `1350–1932` 13. Decision log
+- `1933–1952` 14. Amendment protocol
+- `1953–1957` 15. Engineering standards — the industry practices this project follows
+  - `1958–1963` 15.1 Build order: walking skeleton first
+  - `1964–1975` 15.2 Golden-master testing — the most important practice here
+  - `1976–1984` 15.3 Strangler Fig, not big-bang cutover
+  - `1985–1989` 15.4 No dual-write
+  - `1990–1998` 15.5 Expand/contract migrations
+  - `1999–2007` 15.6 Observability from day zero, not later
+  - `2008–2012` 15.7 CI gates
+  - `2013–2017` 15.8 Backups and a tested restore
+  - `2018–2022` 15.9 Twelve-Factor config
+  - `2023–2030` 15.10 Append-only ledgers — but not event sourcing
+  - `2031–2035` 15.11 Defence in depth
+  - `2036–2064` 15.12 Skills are lenses, not assurance
+  - `2065–2071` 15.13 Reconciliation is a permanent feature
+- `2072–2076` 16. The accounting spine
+  - `2077–2108` 16.0 What we are actually fixing — the diagnosis
+  - `2109–2152` 16.1 The ten invariants — non-negotiable
+  - `2153–2167` 16.2 The oracle: how "correct" is tested
+  - `2168–2189` 16.3 The model — header + lines, not legs
+  - `2190–2209` 16.4 Deliberately simpler than ERPNext
+  - `2210–2279` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2280–2304` 16.6 What v1 already gets right — preserve the intent
+  - `2305–2326` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2327–2341` 16.8 What v1's accounting already gets right
+  - `2342–2385` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2386–2436` 16.10 Posting patterns — one canonical pattern per business event
+  - `2437–2469` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1924,6 +1924,11 @@ just a patch.**
 | 591 | 2026-12-19 | **NO PUBLIC SIGN-UP: EVERY LOGIN IS MADE BY AN ADMIN OR SUPER ADMIN, OR BY THEIR INVITE LINK (T-759).** Nobody creates their own staff account. An admin adds the person and sends an invite link to set a password; the invite replaces pasting a Firebase id by hand. Phone and Google sign-in are switched off in the Firebase project; email and password stays. | Ian, 19 Dec 2026 (via AUDIT): "make all users manually added by admin or super admin only" and "or invite link only not open to publick". | Yes |
 | 592 | 2026-12-19 | **A LOYALTY PHONE NUMBER IS CLAIMED ONLY WITH A CODE THE CASHIER GIVES AT THE COUNTER (S-09, DEF-1047, T-758).** Signing up a number, or claiming a parked v1 card, needs a one-time code issued by the cashier. No text message is sent. The code's length and lifetime are ERP settings, not constants (row on no hard-coded business settings). | Ian, 19 Dec 2026 (via AUDIT): "go with the cashier claim code for loyalty". | Yes |
 | 593 | 2026-12-19 | **CLOCKING IN OR OUT NEVER NEEDS A STAFF SIGN-IN; ONE PIN PER PERSON, USED WITH THEIR EMPLOYEE ID EVERYWHERE (T-761).** (1) A registered tablet can punch with nobody signed in; an unregistered device cannot, because pay comes from the clock. POS tablets get a "Clock in/out" button on the sign-in screen. (2) Sign-in stays Employee ID + PIN. (3) Two people may hold the same PIN, since the ID tells them apart; a uniqueness check would reveal a coworker's PIN. Easy PINs are refused (one repeated digit, straight runs such as 123456 or 654321). (4) Face, fingerprint and badge stay the main way to clock. ID + PIN is the backup when the scan fails; it works offline, and those punches are flagged for a manager to review. PIN length and lockout stay as row 568. | Ian, 19 Dec 2026 (via AUDIT, agreeing to AUDIT's wording): "agree, send it to boss". | Yes |
+| 594 | 2026-12-20 | **EVERY BUILD, FIX AND TEST CHANGE IS WRITTEN BY SONNET; HAIKU ONLY READS; OPUS PLANS, RULES AND VERIFIES.** Every builder session and subagent passes its model by name. This replaces the Haiku-for-simple-fixes part of row 184 (§3.1a). | Ian, 20 Dec 2026: "use sonnet always in building" | Yes |
+| 595 | 2026-12-20 | **v1 IS LEFT OUT OF OUR WORK: IT IS READ AS REQUIREMENTS ONLY.** No v1 checks, fixes or questions go to Ian; a v1-only finding is one line on the coordination board, with no task. Our own documents that quote v1 are still ours to keep right. | Ian, 20 Dec 2026: "leave v1 out of our work" | Yes |
+| 596 | 2026-12-20 | **v2 HAS NO LIVE USERS UNTIL LIPA SWITCHES ON 1 FEBRUARY 2027, SO NO v2 OPERATIONS ITEM IS URGENT.** Clock, tablet and server items are planned, not rushed; only something that touches v1 can be urgent. | Ian, 20 Dec 2026: "no one is using the v2 for now no one is clocking in no one is doing anything" | Yes |
+| 597 | 2026-12-21 | **A ROW SHOWS AT MOST THREE CONTROLS AND THE REST GO IN ITS MORE MENU; APPROVALS OPEN IN A DECIDE WINDOW THAT SHOWS ANY REFUSAL INSIDE IT; SIGNAL ICONS EXPLAIN THEMSELVES WITH A TIP THAT STAYS ON SCREEN (T-767).** A disabled icon button says why on hover or keyboard focus. The 44 x 32 More button at 768 px and wider is accepted, not a defect. | T-767 plan and rulings, 20 Dec 2026; PR #621 | Yes |
+| 598 | 2026-12-21 | **PLANNED, NOT BUILT: A CASHIER CANNOT SIGN IN TO THE POS UNLESS CLOCKED IN (T-770).** Open questions for the spec: which store's clock-in counts, whether a manager can override, what a tablet does while offline. | Ian, 21 Dec 2026: "put on plan not to build now, cashier cant log in when hes not clocked in" | Yes |
 
 ## 14. Amendment protocol
 
