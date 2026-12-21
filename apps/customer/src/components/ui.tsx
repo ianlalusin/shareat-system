@@ -69,7 +69,7 @@ export function Stars({ value, onChange, disabled, big = false }: { value: numbe
 export function PageTitle({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
   return (
     <div className="mb-4">
-      <h2 className="font-display text-2xl font-bold leading-tight">{children}</h2>
+      <h1 className="font-display text-2xl font-bold leading-tight">{children}</h1>
       {hint ? <p className="mt-1 text-sm text-muted-foreground">{hint}</p> : null}
     </div>
   );

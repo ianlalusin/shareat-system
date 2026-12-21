@@ -15,6 +15,7 @@ import { dinerMenuRepo, menuRepo, soldOutRepo, type Tx } from '@shareat/db';
 import { loadStoreMenu } from '../menu/load-store-menu';
 import { canonicalJson, type ProjectedItem, type ProjectedOptionGroup, type ProjectedVariant } from '../menu/project';
 import { businessDateOf } from '../pos/shared';
+import { packageAllows, packageFlavours, type FlavourRef } from '../pos/refill-flavours';
 import { checkDinerParticipant } from './join';
 
 export interface DinerMenuOption {
@@ -68,11 +69,15 @@ export interface DinerMenu {
 
 const hashOf = (body: unknown): string => createHash('sha256').update(canonicalJson(body), 'utf8').digest('hex');
 
-function groupsOf(v: ProjectedVariant): DinerMenuOptionGroup[] {
+function groupsOf(v: ProjectedVariant, allowedFlavours?: readonly FlavourRef[]): DinerMenuOptionGroup[] {
   const out: DinerMenuOptionGroup[] = [];
   for (const g of v.optionGroups as readonly ProjectedOptionGroup[]) {
     const values: DinerMenuOption[] = [];
-    for (const val of g.values) if (val.channels.store.orderable) values.push({ id: val.id, name: val.name, priceDelta: val.channels.store.priceDelta });
+    for (const val of g.values) {
+      if (!val.channels.store.orderable) continue;
+      if (allowedFlavours && !packageAllows(allowedFlavours, val)) continue;
+      values.push({ id: val.id, name: val.name, priceDelta: val.channels.store.priceDelta });
+    }
     if (values.length > 0) out.push({ id: g.id, name: g.name, mode: g.selectionMode, min: Math.min(g.minSelections, values.length), max: Math.min(g.maxSelections, values.length), values });
   }
   return out;
@@ -85,6 +90,7 @@ function dinerItemsFrom(
   photos: ReadonlyMap<string, Date>,
   refillItemIds: ReadonlySet<string>,
   hasPackage: boolean,
+  pkgFlavours: readonly FlavourRef[],
 ): { items: DinerMenuItem[]; refills: DinerMenuItem[] } {
   const out: DinerMenuItem[] = [];
   const refills: DinerMenuItem[] = [];
@@ -99,7 +105,7 @@ function dinerItemsFrom(
       const offer = v.channels.store;
       if (!offer.orderable) continue; // not on the store channel now: closed daypart, withdrawn, no offer
       const soldOut = marks.some((m) => m.menuItemId === i.id && (m.variantId === null || m.variantId === v.id));
-      variants.push({ id: v.id, label: v.label, isDefault: v.isDefault, price: isRefill ? null : offer.amount, soldOut, optionGroups: groupsOf(v) });
+      variants.push({ id: v.id, label: v.label, isDefault: v.isDefault, price: isRefill ? null : offer.amount, soldOut, optionGroups: groupsOf(v, isRefill ? pkgFlavours : undefined) });
     }
     if (variants.length === 0) continue;
     const taken = photos.get(i.id);
@@ -135,9 +141,17 @@ export async function loadDinerMenu(tx: Tx, a: { orgId: string; sessionId: strin
   ]);
   const heldPackages = new Set(packageVariantIds);
   const refillItemIds = new Set<string>();
-  for (const item of projected.menu.items) if (item.itemType === 'package') for (const v of item.variants) if (heldPackages.has(v.id)) for (const r of v.refillItemIds) refillItemIds.add(r);
+  const pkgFlavours: FlavourRef[] = [];
+  for (const item of projected.menu.items) {
+    if (item.itemType !== 'package') continue;
+    for (const v of item.variants) {
+      if (!heldPackages.has(v.id)) continue;
+      for (const r of v.refillItemIds) refillItemIds.add(r);
+      pkgFlavours.push(...packageFlavours(v));
+    }
+  }
 
-  const { items, refills } = dinerItemsFrom(projected.menu.items, marks, photos, refillItemIds, heldPackages.size > 0);
+  const { items, refills } = dinerItemsFrom(projected.menu.items, marks, photos, refillItemIds, heldPackages.size > 0, pkgFlavours);
   const shown = new Set(items.map((i) => i.categoryId)); // the Refills section is its own, not a category tab
   const categories = projected.menu.categories.filter((c) => shown.has(c.id)).map((c) => ({ id: c.id, name: c.name }));
   const body = { storeId: who.storeId, categories, items, refills };

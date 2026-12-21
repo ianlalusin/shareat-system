@@ -291,6 +291,14 @@ describe('T-614 S3 precache of every /pos tab', () => {
     expect([...cacheOf(w.store)!.keys()].sort()).toEqual([...ALL_CHUNKS, SW_SHELL_KEY].sort());
   });
 
+  it('install followed by precache fetches each tab HTML only once (no duplicate SSR storm)', async () => {
+    const w = boot('t1', tabNet);
+    await w.install();
+    await w.message({ type: 'precache', urls: [] });
+    for (const tab of Object.keys(TAB_HTML).filter((t) => t !== '/pos')) expect(w.fetched.filter((f) => f === tab)).toHaveLength(1);
+    expect(w.fetched.filter((f) => f === '/pos').length).toBeLessThanOrEqual(2); // once for tab precache, once for shell if not saved yet
+  });
+
   it('MUTANT empty tab list -> red (install saves no tab files)', async () => {
     const w = boot('t1', tabNet, new Map(), SRC.replace(/const POS_TAB_PATHS = \[[^\]]*\];/, 'const POS_TAB_PATHS = [];'));
     await w.install();
