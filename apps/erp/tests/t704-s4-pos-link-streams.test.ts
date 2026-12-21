@@ -19,7 +19,7 @@ vi.mock('../src/lib/store-scope', async () => ({
   storeListScope: async (route: string) => {
     const { requirePageAccess } = await import('../src/lib/page-access');
     const r = await requirePageAccess(route);
-    return r.refusal ? { refusal: r.refusal } : { actor: r.actor, stores: [], all: true, storeId: undefined, storeIds: undefined };
+    return r.refusal ? { refusal: r.refusal } : { actor: r.actor, stores: [{ id: 's1', name: 'Alpha', code: 'A' }, { id: 's2', name: 'Beta', code: 'B' }], all: true, storeId: undefined, storeIds: undefined };
   },
 }));
 vi.mock('../src/lib/flash', async (orig) => ({ ...(await orig<Record<string, unknown>>()), withFlash: async (sp: Promise<object>) => await sp }));

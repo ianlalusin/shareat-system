@@ -94,7 +94,7 @@ export function ServicePanel() {
             setSheet('call');
           }}
         >
-          <BellRing className="h-4 w-4" />
+          <BellRing className="h-4 w-4" aria-hidden="true" />
           Call staff
         </Button>
         {state?.griller ? (
@@ -107,7 +107,7 @@ export function ServicePanel() {
               setSheet('griller');
             }}
           >
-            <Flame className="h-4 w-4" />
+            <Flame className="h-4 w-4" aria-hidden="true" />
             Add griller
           </Button>
         ) : null}
@@ -129,17 +129,26 @@ export function ServicePanel() {
 
       {/* The sheets go to <body>: inside <main> (an animated, stacked layer) they would sit under the bottom tabs and hide their own buttons. */}
       {sheet === 'call' ? createPortal(
-        <div ref={sheetRef} className="motion-backdrop fixed inset-0 z-30 flex items-end bg-black/40" role="dialog" aria-modal="true" aria-label="Call staff">
+        <div
+          ref={sheetRef}
+          className="motion-backdrop fixed inset-0 z-30 flex items-end bg-black/40"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Call staff"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !busy) setSheet(null);
+          }}
+        >
           <div className="motion-sheet w-full rounded-t-lg border border-border bg-card p-2 text-card-foreground">
-            <p className="px-2 py-2 text-base font-semibold">What do you need?</p>
-            <div className="space-y-2" role="radiogroup" aria-label="Reason">
+            <fieldset className="space-y-2">
+              <legend className="px-2 py-2 text-base font-semibold">What do you need?</legend>
               {CALL_REASONS.map((o) => (
                 <label key={o.code} className="flex min-h-[44px] items-center gap-2 rounded-md border border-border px-2">
                   <input type="radio" name="reason" checked={reason === o.code} onChange={() => setReason(o.code)} />
                   <span className="text-sm">{o.label}</span>
                 </label>
               ))}
-            </div>
+            </fieldset>
             {error ? (
               <div className="mt-2">
                 <ErrorLine>{error}</ErrorLine>
@@ -159,7 +168,16 @@ export function ServicePanel() {
       ) : null}
 
       {sheet === 'griller' && state?.griller ? createPortal(
-        <div ref={sheetRef} className="motion-backdrop fixed inset-0 z-30 flex items-end bg-black/40" role="dialog" aria-modal="true" aria-label="Add griller">
+        <div
+          ref={sheetRef}
+          className="motion-backdrop fixed inset-0 z-30 flex items-end bg-black/40"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Add griller"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !busy) setSheet(null);
+          }}
+        >
           <div className="motion-sheet w-full rounded-t-lg border border-border bg-card p-2 text-card-foreground">
             <Card className="border-0 shadow-none">
               <p className="text-base font-semibold">Add a griller to your table?</p>
