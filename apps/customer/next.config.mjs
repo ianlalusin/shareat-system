@@ -46,7 +46,6 @@ const nextConfig = {
                 { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
                 { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
                 { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
-                { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
                 { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=()' },
                 { key: 'Content-Security-Policy-Report-Only', value: customerCspReportOnly },
               ],

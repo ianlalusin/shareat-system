@@ -9,7 +9,7 @@ import type { LiveState } from './use-live';
 export const MENU_POLL_MS = 30_000;
 
 /**
- * The joined table's menu, kept fresh. Hash and menu are requested together (hash started first), so cold loads take one round-trip and any change made mid-flight is caught by the next beat.
+ * The joined table's menu, kept fresh. The hash is read BEFORE the menu, so a change made between the two reads is caught by the next beat (one extra read, never a stale screen).
  * A poll is skipped while the page is hidden and made at once when it shows again. No push channel: this is the whole mechanism.
  */
 export function useMenu(pollMs: number = MENU_POLL_MS): LiveState<MenuItem[]> & { reload: () => void } {
@@ -29,7 +29,8 @@ export function useMenu(pollMs: number = MENU_POLL_MS): LiveState<MenuItem[]> & 
     if (!sessionId) return;
     let alive = true;
     const load = async () => {
-      const [h, m] = await Promise.all([data.getMenuHash(sessionId), data.getMenu(sessionId)]);
+      const h = await data.getMenuHash(sessionId);
+      const m = await data.getMenu(sessionId);
       if (!alive) return;
       if (m.ok) {
         known.current = h.ok ? h.value : null;
