@@ -72,7 +72,7 @@ const EXEMPT: Record<string, string> = {
 // `<button>` labels written in app/ - they are the `label=` prop of <ConfirmDestructive>, whose own submit button is the one
 // control (apps/erp/tests/t412-destructive-census.test.ts is the guard for those). Their entries left this list with them.
 const COMMANDS: Record<string, string> = {
-  'Invite': 'T-759 (DEF-1065, bible row 572): an administrator makes an email login for a person and gets a set-password link to hand over (manage_users, rank rule; audited credential.linked + credential.invite_link_made). Not data entry.',
+  'Invite': 'T-759 (DEF-1065, bible row 591): an administrator makes an email login for a person and gets a set-password link to hand over (manage_users, rank rule; audited credential.linked + credential.invite_link_made). Not data entry.',
   'New link': 'T-759 (DEF-1065): a fresh set-password link for an invited login that has never been used (refused once the person has signed in; audited credential.invite_link_made). Not data entry.',
   'Reverse': 'T-705 (NEEDS BOSS APPROVAL): reverses that record with the exact opposite entry (reason required; refused while the loan stores day is booked on it; audited settlement_loan.dock_statement_reversed)',
   'Book charge': 'T-511 S7b (BOSS approved): books one platform charge that belongs to no sales day (money out for good); audited; the uploader rule is applied in the domain',

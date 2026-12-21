@@ -387,7 +387,7 @@ export async function resetApprovalPinCap(tx: Tx, actor: Actor, personId: string
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// T-759 (DEF-1065, bible row 572): an administrator makes a person's email login from the Users screen.
+// T-759 (DEF-1065, bible row 591): an administrator makes a person's email login from the Users screen.
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**

@@ -1,6 +1,6 @@
 # T-767 Signal icons, tidy pages, row actions (3 + ⋯)
 
-Status: SPEC. No build until Ian says go. All rulings in (board 5 = B, 20 Dec).
+**Status (21 Dec 2026):** shipped with the UI UX re-audit, PR #621. **Earlier:** SPEC. No build until Ian says go. All rulings in (board 5 = B, 20 Dec).
 Branch `uiux/signal-icons` cut from `3c5af38ec` in `wt-uiux`. It gets its own PR after the re-audit PR (`uiux/re-audit-dec19`).
 Design board (private to Ian): https://claude.ai/artifact/SHKxnwhnh2sNBoWewuxwyE (boards 1 to 5).
 
@@ -104,3 +104,15 @@ POS, the customer app and the website. ERP only.
 ## Gates per slice
 
 `tsc -p apps/erp` clean, plus the touched packages' test files through a temp tsconfig; unit project green (the 3 known load-only failures noted, not hidden); the guard tests above green; BIBO rendered check with the shots listed in the report. Integration tests run in CI on the PR.
+
+## Leftovers (unbuilt)
+Found at the end of the build, 21 Dec 2026. None blocks the merge.
+1. The Tablets row has 4 controls. The row-cap ratchet ceiling is 1; lower it to 0 when this is fixed (T-766).
+2. The ai-hub knowledge-section tip has not been checked on screen.
+3. A reopened Decide window loses some typed values (the Reject reason, the defer note).
+4. The "Retire (on the item page)" and "Retire (on the flavours page)" links land on /menu.
+5. /menu scrolls sideways at 1024 px wide (page 1136 px, content 1100 px). Older than T-767.
+6. The floating "?" help button can cover a bottom-left tip icon.
+7. The phone bulk bar covers about one row (accepted).
+8. Delete `RowMore` and `SheetEditButton` (no callers).
+9. Ian to confirm: on /prices, the per-slot "Change price" of a dayparted price is now in the More menu.

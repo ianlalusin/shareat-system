@@ -679,6 +679,28 @@
       </div>
     </div>
     <div class="wave">
+      <div class="wave-head"><h3>Security audit and sign-in, 19&ndash;21 Dec</h3><span class="chip c-part">five items open</span><span class="why">Audit findings closed, one login and PIN per person, tablets linked by QR. v2 has no live users until Lipa on 1 Feb 2027 (bible row 596).</span></div>
+      <div class="tasks">
+        <div class="task t-active"><div class="task-id"><span class="dot"></span>T-704</div><div class="task-what">Fix the top five slow spots</div><div class="task-note">S0, S1, S4 shipped (PR #609, #616); S5 on hold until actions are measured; rest open</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-752</div><div class="task-what">Ask ERP answers from the owners&rsquo; own manuals</div><div class="task-note">PR #620, migration 0355</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-754</div><div class="task-what">Back-office scope checks: pay rate, store scope, rank, till shortage</div><div class="task-note">Slices 1&ndash;3 shipped, PR #617</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-755</div><div class="task-what">Offline POS actions carry over and keep who did them</div><div class="task-note">S1 + S2, PR #610</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-756</div><div class="task-what">Customer app browser-safety headers</div><div class="task-note">PR #612</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-757</div><div class="task-what">Per-member limits on the customer ordering app</div><div class="task-note">PR #615</div></div>
+        <div class="task "><div class="task-id"><span class="dot"></span>T-758</div><div class="task-what">Loyalty card code issued by the cashier</div><div class="task-note">Not built; waits on Ian&rsquo;s choices</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-759</div><div class="task-what">Admin invite login: safer admin sign-in invites</div><div class="task-note">b + c shipped, PR #618; invites stay off until Ian sets the server setting</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-760</div><div class="task-what">Security audit low findings and workflow hardening</div><div class="task-note">PR #608</div></div>
+        <div class="task t-active"><div class="task-id"><span class="dot"></span>T-761</div><div class="task-what">Clock in with Employee ID + PIN; five wrong PINs stop the ID</div><div class="task-note">S1, S2, b, c shipped, PR #613; PIN-only doors at other screens still open</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-763</div><div class="task-what">Dependency updates (runtime, build and test tools)</div><div class="task-note">PR #607</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-764</div><div class="task-what">&ldquo;All stores&rdquo; in the top-bar store picker</div><div class="task-note">S1, PR #614</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-765</div><div class="task-what">Clock pairing by QR scan</div><div class="task-note">Superseded by T-766; nothing built</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-766</div><div class="task-what">One tablet list: link by QR with approval; POS and Clock switches</div><div class="task-note">S1 + S2, PR #605, #606; QR linking proven on a real tablet, 21 Dec</div></div>
+        <div class="task "><div class="task-id"><span class="dot"></span>T-768</div><div class="task-what">A private repository for company manuals and private checklists</div><div class="task-note">Waiting on Ian to create it</div></div>
+        <div class="task "><div class="task-id"><span class="dot"></span>T-769</div><div class="task-what">Small fixes so the public repository and its logs show nothing about our servers</div><div class="task-note">Open; first item DEF-1079</div></div>
+        <div class="task "><div class="task-id"><span class="dot"></span>T-770</div><div class="task-what">A cashier cannot sign in to the POS unless clocked in</div><div class="task-note">Plan only, spec after the wrap-up (bible row 598)</div></div>
+      </div>
+    </div>
+    <div class="wave">
       <div class="wave-head"><h3>Screens and messages</h3><span class="chip c-active">in progress</span><span class="why">Layout, tap targets, plain-language refusals, input boxes.</span></div>
       <div class="tasks">
         <div class="task t-done"><div class="task-id"><span class="dot"></span>T-234</div><div class="task-what">A responsive shell &mdash; sidebar navigation, and a layout that uses a laptop screen</div></div>
@@ -702,6 +724,8 @@
         <div class="task t-done"><div class="task-id"><span class="dot"></span>T-360</div><div class="task-what">Attendance day actions parse the shift day after the permission check (DEF-488)</div></div>
         <div class="task t-done"><div class="task-id"><span class="dot"></span>T-361</div><div class="task-what">The cash-on-delivery credit rule lives in the domain (DEF-492)</div></div>
         <div class="task t-active"><div class="task-id"><span class="dot"></span>T-343</div><div class="task-what">Every message a user sees names things in human terms, never a raw id</div><div class="task-note">S5.4, S8, S9 left; about 180 domain refusals still name ids</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-751</div><div class="task-what">ERP UI/UX re-audit: every screen on widescreen, tablet and phone</div><div class="task-note">Shipped inside PR #621</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-767</div><div class="task-what">Signal icons, tidy pages, at most three row controls plus a More menu, Decide windows</div><div class="task-note">PR #621; nine leftovers listed in the task doc</div></div>
       </div>
     </div>
     <div class="wave">

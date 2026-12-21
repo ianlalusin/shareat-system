@@ -30,6 +30,13 @@ describe('motion kit', () => {
     }
   });
 
+  it('.motion-screen keeps no lasting transform [kills: DEF-1038, fixed children captured by <main>]', () => {
+    const rule = kit.match(/\.motion-screen\s*\{([^}]*)\}/);
+    expect(rule).not.toBeNull();
+    expect(rule![1]).toMatch(/animation:/);
+    expect(rule![1]).not.toMatch(/\b(both|forwards)\b/);
+  });
+
   it('animations are applied only inside the no-preference media query [kills: motion for reduced-motion users]', () => {
     const outside = kit.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*$/, '');
     expect(outside).not.toMatch(/animation:/);
