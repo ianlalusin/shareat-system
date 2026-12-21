@@ -138,6 +138,7 @@ export default async function OpeningPage({
             </Field>
           </FormGrid>
           <Input type="text" name="memo" placeholder="What this is (optional)" className="w-full" />
+          <p className="mt-2 text-sm text-muted">For: <strong>{stores.find((s) => s.id === storeId)?.name}</strong></p>
           <DialogActions>
             <SubmitButton variant="primary" className="w-full sm:w-auto">
               Save

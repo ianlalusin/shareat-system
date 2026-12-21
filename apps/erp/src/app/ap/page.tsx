@@ -174,6 +174,7 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
                   </Field>
                 </FormSection>
               </FormGrid>
+              <p className="mt-2 text-sm text-muted">For: <strong>{stores.find((s) => s.id === storeId)?.name}</strong></p>
               <DialogActions>
                 <SubmitButton variant="primary">Log invoice</SubmitButton>
               </DialogActions>

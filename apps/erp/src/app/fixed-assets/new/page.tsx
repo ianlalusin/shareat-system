@@ -151,6 +151,7 @@ export default async function NewAssetPage({
         </section>
 
         <div className="flex flex-wrap items-center gap-4">
+          <p className="text-sm text-muted">For: <strong>{scope.stores.find((s) => s.id === storeId)?.name}</strong></p>
           <SubmitButton variant="primary">
             Save
           </SubmitButton>

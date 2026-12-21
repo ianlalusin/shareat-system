@@ -44,7 +44,6 @@ const EXEMPT: Record<string, string> = {
   // T-546 (BOSS approved): the Cash registers cards (T-582; were a table). One small settings block per cash register (its tablet; its paper and copies), each saved on its own with one click and audited; locking a block behind Edit would add a tap to a two-control setting.
   'admin/pos-tablets/TillsSection.tsx': 'T-546: per-cash-register settings blocks saved one at a time, not an edit-in-place record',
   // T-622 (BOSS approved 21 Nov 2026, same precedent as TillsSection): the Add / Change discount window. Change is already behind its own button and modal (T-448), the name is locked, and the only hidden id is the store; the prefilled value is the one preset being changed. The edit-in-place Change / Apply shape would add a tap to a one-value edit.
-  'admin/pos-tablets/DiscountsSection.tsx': 'T-622: the Change window is opened by its own button and saves one preset; not an edit-in-place record',
   // T-655 (approved by BOSS 29 Nov (PR #401 audit), same precedent as TillsSection): the Tables rows. Each active table is one row with its own Name box and Save, saved one table at a time and audited; the prefilled name is the live one, so a lock-then-Edit step would add a tap to a one-field save on every row.
   // T-667 S5 (pending BOSS approval, the same precedent as TillsSection and TablesSection): the Rename window on a tablet row. Opened by its own button, saves one tablet's name (the only hidden id is the tablet), audited; the prefilled name is the live one, so a lock-then-Edit step would add a tap to a one-box save.
   'settings/tablets/StoreCard.tsx': 'T-667 S5: one tablet name saved in its own window; not an edit-in-place record',
@@ -59,15 +58,6 @@ const EXEMPT: Record<string, string> = {
   'money-transfers/RecordTransferForm.tsx': 'DEF-778: an add form with a hidden request id, not record-bound',
   // T-584 (NEEDS BOSS APPROVAL): the issue form. Its hidden template / employee / store ids say WHAT to draft; the textarea default is the server-filled draft (or what the issuer typed), not a stored record's value. The edit-in-place shape A0 outlaws is the revise form, which IS an EditableRecord.
   // T-632 (NEEDS BOSS APPROVAL, same precedent as TillsSection): the flavour rows and the price dialog on "What this store sells". Each row or dialog saves one price and is audited; the prefilled price is the live one, shown so it can be changed, not an edit-in-place record.
-  // T-771 S4 (NEEDS BOSS APPROVAL): the create forms now carry the top bar's store as a hidden storeId (it replaced a store select), so the guard sees a hidden *Id plus a default read from a variable (today(), a kept-typing value). They are ADD forms, not edit-in-place records; the hidden store is the page's own store, not a record id.
-  'ap/page.tsx': 'T-771 S4: an add form whose hidden storeId is the top bar store; not an edit-in-place record',
-  'cash-requests/page.tsx': 'T-771 S4: an add form whose hidden storeId is the top bar store; not an edit-in-place record',
-  'fixed-assets/new/page.tsx': 'T-771 S4: an add form whose hidden storeId is the top bar store; not an edit-in-place record',
-  'liabilities/page.tsx': 'T-771 S4: an add form whose hidden storeId is the top bar store; not an edit-in-place record',
-  'loans/page.tsx': 'T-771 S4: an add form whose hidden storeId is the top bar store; not an edit-in-place record',
-  'menu/requests/page.tsx': 'T-771 S4: an add form whose hidden storeId is the top bar store; not an edit-in-place record',
-  'statutory-discounts/page.tsx': 'T-771 S4: an add form whose hidden storeId is the top bar store; not an edit-in-place record',
-  'trade/orders/NewOrderForm.tsx': 'T-771 S4: an add form whose hidden storeId is the top bar store; not an edit-in-place record',
   'menu/stores/[storeId]/page.tsx': 'T-632: per-flavour and per-price saves, one at a time; not an edit-in-place record',
 };
 
@@ -369,6 +359,8 @@ function lockFindings(source: string, file: string): Finding[] {
       const o = opening(k)!;
       if (nativeTag(o) !== 'input' || attrString(o, 'type') !== 'hidden') return false;
       const nm = attrString(o, 'name');
+      // T-771 S4: the create forms' hidden `storeId` = `value={storeId}` is the page's top-bar store (context), not a record id. `value={store.id}` / `s.id` stay guarded.
+      if (nm === 'storeId' && isBareIdentifier(attr(o, 'value'), 'storeId')) return false;
       return nm !== undefined && /^(id|version|code|slug)$|Id$/.test(nm);
     });
     if (!hasHiddenId) continue;
@@ -477,6 +469,11 @@ function baseline(name: string): Record<string, number> {
   if (!existsSync(p)) return {};
   const j = JSON.parse(readFileSync(p, 'utf8')) as Record<string, unknown>;
   return Object.fromEntries(Object.entries(j).filter(([k]) => !k.startsWith('_'))) as Record<string, number>;
+}
+/** `value={name}`: a JSX expression that is exactly the bare identifier `name` (no member access, no `??`). */
+function isBareIdentifier(a: ts.JsxAttribute | undefined, name: string): boolean {
+  const i = a?.initializer;
+  return !!i && ts.isJsxExpression(i) && !!i.expression && ts.isIdentifier(i.expression) && i.expression.text === name;
 }
 function ratchet(actual: Record<string, number>, base: Record<string, number>): string[] {
   const errs: string[] = [];
@@ -643,6 +640,12 @@ describe('G9: positive controls on literal fixtures', () => {
     expect(lockFindings(destructured, F)).toHaveLength(1);
     const literal = destructured.replace("defaultValue={name ?? ''}", 'defaultValue="x"');
     expect(lockFindings(literal, F)).toEqual([]);
+  });
+  it('G7: a hidden storeId with value={storeId} (the top-bar store) is not a record id; value={store.id} still is', () => {
+    const f = (value: string) => `export default function P({ store, storeId }: any) { return (<form action={act}><input type="hidden" name="storeId" value={${value}} /><input name="n" defaultValue={today()} /></form>); }`;
+    expect(lockFindings(f('storeId'), F)).toEqual([]);
+    expect(lockFindings(f('store.id'), F)).toHaveLength(1);
+    expect(lockFindings(f('storeId ?? ""'), F)).toHaveLength(1);
   });
   it('G7: a raw record form inside the extra={...} prop of EditableRecord still counts', () => {
     const inExtra = `export default function P({ row }: any) { return (

@@ -124,6 +124,7 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                   <Input name="note" defaultValue={one('note')} className="w-full" />
                 </Field>
               </FormGrid>
+              <p className="mt-2 text-sm text-muted">For: <strong>{stores.find((s) => s.id === storeId)?.name}</strong></p>
               <DialogActions>
                 <SubmitButton variant="primary" title={showAnyway ? 'Send anyway (send the request anyway)' : undefined} name={showAnyway ? 'confirmed' : undefined} value={showAnyway ? confirmTokenFor(one('name')) : undefined}>
                   {showAnyway ? 'Send anyway' : 'Request item'}
