@@ -48,6 +48,7 @@
   body {
     @apply bg-background font-body text-foreground;
     -webkit-font-smoothing: antialiased;
+    font-size-adjust: from-font;
   }
   :focus-visible {
     outline: 3px solid hsl(var(--ring));

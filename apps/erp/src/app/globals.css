@@ -134,6 +134,7 @@
     background: var(--canvas);
     color: var(--ink);
     font-family: var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size-adjust: from-font;
   }
 
   h1,
