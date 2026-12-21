@@ -1,6 +1,6 @@
 /**
  * Server-only helpers for `/settings/face-clock`. T-659 S3. The reads go through the domain (`listClockModes`, `faceTrialReport`), which skips every store the viewer may not change
- * settings for; nothing here returns a name, a photo, a score or a vector.
+ * settings for and lists a store with no attendance policy yet (mode null); nothing here returns a name, a photo, a score or a vector.
  */
 import { can } from '@shareat/auth';
 import { currentFaceNotice, faceTrialReport, listClockModes, type ClockModeRow, type FaceTrialWeek } from '@shareat/domain';

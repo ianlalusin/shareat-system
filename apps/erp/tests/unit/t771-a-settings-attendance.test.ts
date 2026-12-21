@@ -18,8 +18,9 @@ const TEXT_DEFAULTS = {
 };
 const ROW = { id: 'cfg-1', orgId: 'org-1', storeId: STORE.id, effectiveFrom: '2026-01-01', supersededAt: null, ...TEXT_DEFAULTS };
 
-const H: { live: Record<string, unknown> | undefined } = { live: undefined };
+const H: { live: Record<string, unknown> | undefined; canManage: boolean } = { live: undefined, canManage: true };
 
+vi.mock('@shareat/auth', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), can: vi.fn(async () => H.canManage) }));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/settings/attendance',
   useSearchParams: () => new URLSearchParams(),
@@ -46,14 +47,15 @@ vi.mock('@shareat/domain', async (importOriginal) => ({
   previewDefaultConfig: vi.fn(async () => ({ id: 'preview', orgId: 'org-1', storeId: STORE.id, effectiveFrom: '2026-12-21', supersededAt: null, ...TEXT_DEFAULTS })),
 }));
 
-async function render(): Promise<string> {
+async function render(sp: Record<string, unknown> = {}): Promise<string> {
   const mod = await import('../../src/app/settings/attendance/page');
-  const element = await mod.default({ searchParams: Promise.resolve({}) });
+  const element = await mod.default({ searchParams: Promise.resolve(sp) });
   return renderToStaticMarkup(element as never);
 }
 
 beforeEach(() => {
   H.live = undefined;
+  H.canManage = true;
 });
 
 describe('T-771 A - /settings/attendance with no policy', () => {
@@ -81,5 +83,23 @@ describe('T-771 A - /settings/attendance with no policy', () => {
     expect(html).not.toMatch(/>\s*Set up\s*</);
     expect(html).toContain('name="requiredHoursPerShift"');
     expect(html).toContain('Must be after');
+  });
+
+  it('after a refused Set up the form shows what was typed, not the default', async () => {
+    H.live = undefined;
+    const typed = { form: 'attendance.policy', record: 'store-1', actor: 'admin-1', fields: { requiredHoursPerShift: '7.50', effectiveFrom: '2027-01-05' } };
+    const html = await render({ typed });
+    expect(html).toContain('value="7.50"');
+    expect(html).not.toContain('value="9.00"');
+    expect(html).toContain('value="2027-01-05"');
+  });
+
+  it('a viewer without manage_store_settings sees the plain sentence, no form', async () => {
+    H.live = undefined;
+    H.canManage = false;
+    const html = await render();
+    expect(html).toContain('A manager who runs store settings can set it up.');
+    expect(html).not.toMatch(/>s*Set ups*</);
+    expect(html).not.toContain('name="requiredHoursPerShift"');
   });
 });
