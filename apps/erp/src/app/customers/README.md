@@ -9,7 +9,7 @@ Parent blueprint: [up one directory](../README.md).
 ## Interface
 
 - Page route `/customers`; dynamic route segments are supplied through App Router params.
-- [lib.ts](./lib.ts) — `CustomerListRow`, `arStoresFor`, `listRegister`, `listLists`, `PriceListDetail`, `getListDetail`, `CustomerDetail`, `getCustomer`, `getPosition`, `isOverLimit`, `creditBalance`, `listCharges`, `listCollections`, `openItemsFor`, `storesWithOpenItems`, `moneyAccountsFor`, `otherOrgs`, `today`, `TREATMENT_LABEL`, `TREATMENT_TONE`, `GROUP_LABEL`, `peso`, `listStores`, `withOrgPrincipal`, `StoreOption`.
+- [lib.ts](./lib.ts) — `CustomerListRow`, `arStoresFor`, `listRegister`, `listLists`, `PriceListDetail`, `getListDetail`, `CustomerDetail`, `getCustomer`, `getPosition`, `isOverLimit`, `creditBalance`, `listCharges`, `listCollections`, `openItemsFor`, `moneyAccountsFor`, `otherOrgs`, `today`, `TREATMENT_LABEL`, `TREATMENT_TONE`, `GROUP_LABEL`, `peso`, `listStores`, `withOrgPrincipal`, `StoreOption`.
 - [actions.ts](./actions.ts) — `createCustomerAction`, `reconcileCustomerAction`, `AutoAllocateCollectionRequest`, `AutoAllocateCollectionResponse`, `autoAllocateCollectionAction`, `recordCollectionAction`, `voidCollectionAction`, `voidChargeAction`, `writeOffChargeAction`.
 - [page.tsx](./page.tsx) — `CustomersPage`.
 - [[customerId]](./[customerId]/README.md) — Customer at `/customers/[customerId]`. Customer credit, receivables, collections and wholesale price lists.

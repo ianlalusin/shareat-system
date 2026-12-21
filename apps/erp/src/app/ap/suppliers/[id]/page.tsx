@@ -6,9 +6,10 @@ import { ListPager } from '@/components/ListPager';
 import { ListRangeFields } from '@/components/ListRangeFields';
 import { listHref, lookupRange, monthRange, readListParams } from '@/lib/list-params';
 import { peso } from '../../../../lib/format';
-import { requirePageAccess } from '@/lib/page-access';
+import { requirePageAccess, StoreNotAvailable } from '@/lib/page-access';
+import { viewingStoreFor } from '../../../../lib/viewing-store-page';
 import { editSupplierAction, recordPaymentAction, autoAllocatePaymentAction } from '../../actions';
-import { apStoreIds, getSupplier, getPosition, getPositionInScope, listOpenItems, supplierInvoicesPage, moneyAccountsFor, storesWithOpenItems, today } from '../../lib';
+import { apHeldStores, apStoreIds, getSupplier, getPosition, getPositionInScope, listOpenItems, supplierInvoicesPage, moneyAccountsFor, today } from '../../lib';
 import { SUPPLIER_CLASSIFICATIONS, SUPPLIER_STATUSES, SUPPLIER_VAT_STATUSES } from '@shareat/db';
 import { CLASSIFICATION_LABEL, VAT_STATUS_LABEL, maskAccountNumber } from '../../lib';
 import { Page } from '@/components/shell/Page';
@@ -61,10 +62,9 @@ export default async function SupplierDetailPage({
   const month = monthRange(toBusinessDate());
   const lp = readListParams(sp, [], month);
   const range = lookupRange(lp, month);
-  const [balance, found, storeOptions] = await Promise.all([
+  const [balance, found] = await Promise.all([
     getPositionInScope(orgId, id, storeIds),
     supplierInvoicesPage(orgId, { supplierId: id, q: lp.q, page: lp.page, ...(range.from ? { from: range.from } : {}), ...(range.to ? { to: range.to } : {}), ...(storeIds ? { storeIds } : {}) }),
-    storesWithOpenItems(orgId, id, storeIds),
   ]);
   // T-389: the typing (or the "too long to keep" notice) for THIS supplier's edit record, from the signed flash.
   const typed = typedFor(sp, SUPPLIER_EDIT, supplier.id, actor.personId);
@@ -75,9 +75,13 @@ export default async function SupplierDetailPage({
   // to sort first — that older behaviour silently booked every leg of a payment at one store even
   // when the supplier was owed money at two, so one store's 2110 went negative and the other's
   // never cleared.
-  const storeId = sp.store && storeOptions.some((s) => s.storeId === sp.store)
-    ? sp.store
-    : (storeOptions[0]?.storeId ?? '');
+  // T-771 S5: the store is the TOP BAR's (`?store=` stays a one-load override, through the helper), never whichever store sorted first.
+  const heldStores = await apHeldStores(actor);
+  // A requested store the viewer cannot open is one sentence, never a quiet fallback to the top-bar store.
+  if (sp.store && !heldStores.some((x) => x.id === sp.store)) return <StoreNotAvailable />;
+  const viewing = await viewingStoreFor(actor, sp.store, heldStores);
+  if ('refusal' in viewing) return viewing.refusal;
+  const storeId = viewing.storeId;
   const openItems = storeId ? await listOpenItems(orgId, id, storeId) : [];
   const storeBalance = storeId ? await getPosition(orgId, id, storeId) : '0.00';
   const wallets = storeId ? await moneyAccountsFor(orgId, storeId) : [];
@@ -241,39 +245,12 @@ export default async function SupplierDetailPage({
         </dl>
       </section>
 
-      {storeOptions.length > 1 && (
-        <section className="space-y-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-          <h2 className="font-medium">Which store&rsquo;s payables?</h2>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            This supplier is owed money by more than one store. A payment settles ONE store&rsquo;s
-            open items and is funded from that store&rsquo;s own account &mdash; paying across
-            stores would clear a liability the paying store never carried.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {storeOptions.map((s) => (
-              <a
-                key={s.storeId}
-                href={`/ap/suppliers/${id}?store=${s.storeId}`}
-                className={
-                  s.storeId === storeId
-                    ? 'rounded-lg border border-neutral-900 bg-neutral-900 px-4 py-2 text-sm text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900'
-                    : 'rounded-lg border border-neutral-300 px-4 py-2 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900'
-                }
-              >
-                {s.storeName} &mdash; {peso(s.outstanding)}{' '}
-                <span className="opacity-60">({s.count})</span>
-              </a>
-            ))}
-          </div>
-        </section>
-      )}
-
       <section className="space-y-2">
         <h2 className="font-medium">
           Open items
           {storeId && (
             <span className="ml-2 text-sm font-normal text-neutral-500 dark:text-neutral-400">
-              {storeOptions.find((s) => s.storeId === storeId)?.storeName} &middot; {peso(storeBalance)} owed by this store
+              {heldStores.find((s) => s.id === storeId)?.name} &middot; {peso(storeBalance)} owed by this store
             </span>
           )}
         </h2>

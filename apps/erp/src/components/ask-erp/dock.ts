@@ -11,6 +11,10 @@ export interface Dock {
 
 /** Default: right edge, near the bottom (where the old round button sat). */
 export const DEFAULT_DOCK: Dock = { side: 'right', topPct: 80 };
+/** True when `d` is the default resting place. `clampDock` round-trips topPct through pixels, which misses 80 by a float hair (80.00000000000001 at 768px high), so compare with a tolerance. */
+export function isDefaultDock(d: Dock): boolean {
+  return d.side === DEFAULT_DOCK.side && Math.abs(d.topPct - DEFAULT_DOCK.topPct) < 0.5;
+}
 /** A pointer must travel this far (px) before a press becomes a drag; a shorter press opens the panel. */
 export const DRAG_THRESHOLD_PX = 6;
 export const DOCK_STORAGE_KEY = 'shareat.askErpDock';
