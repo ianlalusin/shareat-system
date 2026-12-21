@@ -109,7 +109,8 @@ describe('A3/A5 - the route file', () => {
     expect(s).toMatch(/currentSession\(/);
     expect(s).not.toMatch(/requireActor|requireSession/);
     expect(s).not.toMatch(/\.formData\(/);
-    expect(s).toMatch(/x-forwarded-host/i);
+    expect(s).toMatch(/import \{ sameOrigin \} from '@\/lib\/same-origin'/);
+    expect(read('apps/erp/src/lib/same-origin.ts')).toMatch(/x-forwarded-host/i);
     expect(s).toMatch(/no-store/);
     expect(s).toMatch(/uploadFile\(/);
   });

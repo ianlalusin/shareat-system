@@ -19,11 +19,18 @@ export default async function VoucherPrintPage({ params }: { params: Promise<{ b
   if (refusal) return refusal;
   const { batch, codes } = await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadVoucherBatch(tx, actor, batchId));
   const cards = codes.filter((c) => c.status === 'active' && !c.expired);
-  const svgOf = (code: string): string => {
+  const qrOf = (code: string): { size: number; path: string } => {
     const qr = qrcode(0, 'M');
     qr.addData(code);
     qr.make();
-    return qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
+    const size = qr.getModuleCount();
+    const parts: string[] = [];
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (qr.isDark(r, c)) parts.push(`M${c},${r}h1v1h-1z`);
+      }
+    }
+    return { size, path: parts.join('') };
   };
   return (
     <Page density="table">
@@ -36,15 +43,27 @@ export default async function VoucherPrintPage({ params }: { params: Promise<{ b
         <span className="text-sm text-muted">{cards.length} cards (unused and not expired).</span>
       </div>
       <div className="grid grid-cols-2 gap-4 print:gap-2 md:grid-cols-3" data-voucher-cards>
-        {cards.map((c) => (
-          <div key={c.id} className="break-inside-avoid space-y-2 rounded-lg border border-neutral-400 p-4 text-center">
-            <p className="text-sm font-medium">Shareat voucher</p>
-            <p className="text-sm">One free {batch.itemName}</p>
-            <div className="mx-auto size-28" dangerouslySetInnerHTML={{ __html: svgOf(c.code) }} />
-            <p className="font-mono text-xl font-semibold tracking-widest">{c.code}</p>
-            <p className="text-xs">Use once, until {toBusinessDate(new Date(batch.expiresAt))}</p>
-          </div>
-        ))}
+        {cards.map((c) => {
+          const qr = qrOf(c.code);
+          return (
+            <div key={c.id} className="break-inside-avoid space-y-2 rounded-lg border border-neutral-400 p-4 text-center">
+              <p className="text-sm font-medium">Shareat voucher</p>
+              <p className="text-sm">One free {batch.itemName}</p>
+              <svg
+                viewBox={`0 0 ${qr.size} ${qr.size}`}
+                className="mx-auto size-28 bg-white"
+                shapeRendering="crispEdges"
+                role="img"
+                aria-label={`QR code for voucher ${c.code}`}
+              >
+                <rect width={qr.size} height={qr.size} fill="white" />
+                <path d={qr.path} fill="black" />
+              </svg>
+              <p className="font-mono text-xl font-semibold tracking-widest">{c.code}</p>
+              <p className="text-xs">Use once, until {toBusinessDate(new Date(batch.expiresAt))}</p>
+            </div>
+          );
+        })}
       </div>
     </Page>
   );
