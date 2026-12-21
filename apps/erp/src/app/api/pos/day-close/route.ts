@@ -4,6 +4,7 @@ import { currentSession } from '@/lib/session';
 import { fail, guarded, json, POS_UNPAIRED, readCappedText, tabletPairing } from '@/lib/pos-api';
 import { createV1BridgeWriter } from '@/lib/v1-bridge';
 import { withOrgPrincipal } from '@/app/expenses/lib';
+import { isAllowedFetchSite } from '@/lib/same-origin';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +21,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  */
 export async function POST(req: Request): Promise<Response> {
   return guarded('day-close', async () => {
+    if (!isAllowedFetchSite(req.headers)) return fail(403, 'Cross-site request refused.');
     const session = await currentSession();
     if (!session) return fail(401, 'Sign in to close the day.');
     const pairing = await tabletPairing();

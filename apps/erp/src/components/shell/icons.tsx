@@ -10,6 +10,7 @@
  * original artwork, not a derivative of any icon library's path data.
  */
 import type { SVGProps } from 'react';
+import { ShareatIcon } from '../ui/ShareatIcon';
 
 type IconProps = SVGProps<SVGSVGElement>;
 
@@ -88,91 +89,6 @@ export function SignOutIcon(props: IconProps) {
   );
 }
 
-/** Daily — sales days, attendance, payroll, expenses: the day-to-day operating group. */
-function DailyIcon(props: IconProps) {
-  return (
-    <IconBase {...props}>
-      <rect x="3.75" y="5.25" width="16.5" height="15" rx="2" />
-      <path d="M8 3v4.5M16 3v4.5M3.75 9.75h16.5" />
-    </IconBase>
-  );
-}
-
-/** Menu - what the stores sell: items, prices, tables, refill rules. A cloche over a plate. */
-function SetMenuIcon(props: IconProps) {
-  return (
-    <IconBase {...props}>
-      <path d="M4 17.25a8 8 0 0 1 16 0H4Z" />
-      <path d="M12 6.5V9M2.75 20.25h18.5" />
-    </IconBase>
-  );
-}
-
-/** Inventory — stock, receiving, production. */
-function InventoryIcon(props: IconProps) {
-  return (
-    <IconBase {...props}>
-      <path d="M3.75 8.25h16.5v11.25a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5V8.25Z" />
-      <path d="M3 5.25A1.5 1.5 0 0 1 4.5 3.75h15A1.5 1.5 0 0 1 21 5.25v3H3v-3Z" />
-      <path d="M10.25 12h3.5" />
-    </IconBase>
-  );
-}
-
-/** Money — accounts, transfers, fixed assets, owners. */
-function MoneyIcon(props: IconProps) {
-  return (
-    <IconBase {...props}>
-      <rect x="2.25" y="6.75" width="19.5" height="10.5" rx="1.5" />
-      <circle cx="12" cy="12" r="2.25" />
-      <path d="M5.5 9h.01M18.5 15h.01" />
-    </IconBase>
-  );
-}
-
-/** Trade — supplier invoices, customers, trade orders. */
-function TradeIcon(props: IconProps) {
-  return (
-    <IconBase {...props}>
-      <path d="M3 7.5h13.5M16.5 7.5 12.75 3.75M16.5 7.5 12.75 11.25" />
-      <path d="M21 16.5H7.5M7.5 16.5 11.25 12.75M7.5 16.5 11.25 20.25" />
-    </IconBase>
-  );
-}
-
-/** People — staff, attendance, payroll; two figures (head and shoulders), one behind the other. */
-function PeopleIcon(props: IconProps) {
-  return (
-    <IconBase {...props}>
-      <circle cx="9" cy="8" r="3" />
-      <path d="M3 19.5c0-3.3 2.7-5.25 6-5.25s6 1.95 6 5.25" />
-      <path d="M15.75 5.25a3 3 0 0 1 0 5.5M18 14.6c1.8.7 3 2.2 3 4.9" />
-    </IconBase>
-  );
-}
-
-/** Reports — findings, statements, reconciliation. */
-function ReportsIcon(props: IconProps) {
-  return (
-    <IconBase {...props}>
-      <path d="M4 20.25h16.5M6.75 20.25V13.5M12 20.25V8.25M17.25 20.25v-9" />
-    </IconBase>
-  );
-}
-
-/** Setup — users, stores, settings; drawn as adjustment sliders rather than a gear, which is much
- *  easier to hand-draw correctly at this size. */
-function SetupIcon(props: IconProps) {
-  return (
-    <IconBase {...props}>
-      <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h13M21 18h-1" />
-      <circle cx="15" cy="6" r="2" />
-      <circle cx="7" cy="12" r="2" />
-      <circle cx="19" cy="18" r="2" />
-    </IconBase>
-  );
-}
-
 /** The `GROUPS` labels in `nav.tsx`, as string keys — never a component reference. A component
  *  function cannot cross the server → client boundary as a prop (T-234 QUESTION 4 / the
  *  orchestrator's answer), so every consumer imports this map itself and looks the icon up
@@ -180,12 +96,12 @@ function SetupIcon(props: IconProps) {
 export type GroupIconKey = 'daily' | 'people' | 'inventory' | 'menu' | 'money' | 'trade' | 'reports' | 'setup';
 
 export const GROUP_ICONS: Record<GroupIconKey, (props: IconProps) => React.JSX.Element> = {
-  daily: DailyIcon,
-  people: PeopleIcon,
-  inventory: InventoryIcon,
-  menu: SetMenuIcon,
-  money: MoneyIcon,
-  trade: TradeIcon,
-  reports: ReportsIcon,
-  setup: SetupIcon,
+  daily: (props) => <ShareatIcon {...props} name="today" />,
+  people: (props) => <ShareatIcon {...props} name="staff" />,
+  inventory: (props) => <ShareatIcon {...props} name="inventory" />,
+  menu: (props) => <ShareatIcon {...props} name="menu" />,
+  money: (props) => <ShareatIcon {...props} name="peso" />,
+  trade: (props) => <ShareatIcon {...props} name="trade" />,
+  reports: (props) => <ShareatIcon {...props} name="sales" />,
+  setup: (props) => <ShareatIcon {...props} name="setup" />,
 };

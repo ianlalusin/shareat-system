@@ -9,7 +9,8 @@ import type { LiveState } from './use-live';
 export const MENU_POLL_MS = 30_000;
 
 /**
- * The joined table's menu, kept fresh. The hash is read BEFORE the menu, so a change made between the two reads is caught by the next beat (one extra read, never a stale screen).
+ * The joined table's menu, kept fresh. Cold load uses `getMenuWithHash` (one round-trip carrying the atomic hash of that snapshot) and falls back to hash-before-menu for doubles that only
+ * implement `getMenu`/`getMenuHash`, so a change made between reads is caught by the next beat. `inFlight` stops overlapping polls.
  * A poll is skipped while the page is hidden and made at once when it shows again. No push channel: this is the whole mechanism.
  */
 export function useMenu(pollMs: number = MENU_POLL_MS): LiveState<MenuItem[]> & { reload: () => void } {
@@ -28,7 +29,17 @@ export function useMenu(pollMs: number = MENU_POLL_MS): LiveState<MenuItem[]> & 
   useEffect(() => {
     if (!sessionId) return;
     let alive = true;
-    const load = async () => {
+    let inFlight = false;
+    const fetchMenu = async () => {
+      if (data.getMenuWithHash) {
+        const m = await data.getMenuWithHash(sessionId);
+        if (!alive) return;
+        if (m.ok) {
+          known.current = m.value.hash;
+          setState({ value: m.value.items, error: null, loading: false });
+        } else setState((s) => ({ value: s.value, error: m.reason, loading: false })); // keep the last good menu on screen while saying why
+        return;
+      }
       const h = await data.getMenuHash(sessionId);
       const m = await data.getMenu(sessionId);
       if (!alive) return;
@@ -37,11 +48,25 @@ export function useMenu(pollMs: number = MENU_POLL_MS): LiveState<MenuItem[]> & 
         setState({ value: m.value, error: null, loading: false });
       } else setState((s) => ({ value: s.value, error: m.reason, loading: false })); // keep the last good menu on screen while saying why
     };
+    const load = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        await fetchMenu();
+      } finally {
+        inFlight = false;
+      }
+    };
     const beat = async () => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      const h = await data.getMenuHash(sessionId);
-      if (!alive || !h.ok) return;
-      if (h.value !== known.current) await load();
+      if (inFlight || (typeof document !== 'undefined' && document.hidden)) return;
+      inFlight = true;
+      try {
+        const h = await data.getMenuHash(sessionId);
+        if (!alive || !h.ok) return;
+        if (h.value !== known.current) await fetchMenu();
+      } finally {
+        inFlight = false;
+      }
     };
     void load();
     const timer = setInterval(() => void beat(), pollMs);

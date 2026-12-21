@@ -3,6 +3,7 @@ import { currentSession } from '@/lib/session';
 import { fail, guarded, json, POS_UNPAIRED, readCappedText, tabletPairing } from '@/lib/pos-api';
 import { createV1BridgeWriter } from '@/lib/v1-bridge';
 import { withOrgPrincipal } from '@/app/expenses/lib';
+import { isAllowedFetchSite } from '@/lib/same-origin';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +15,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
  */
 export async function POST(req: Request): Promise<Response> {
   return guarded('day-close-resend-v1', async () => {
+    if (!isAllowedFetchSite(req.headers)) return fail(403, 'Cross-site request refused.');
     const session = await currentSession();
     if (!session) return fail(401, 'Sign in to send a day to v1.');
     const pairing = await tabletPairing();

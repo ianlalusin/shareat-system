@@ -34,6 +34,13 @@ describe('apps/erp/next.config.js security headers (DEF-845)', () => {
     expect(h['Strict-Transport-Security']).toBe('max-age=31536000');
   });
 
+  it('T-772: the Report-Only policy reports to /api/csp-report, in both formats', async () => {
+    const all = (await (await loadConfig()).headers()).find((r) => r.source === '/(.*)')!;
+    const h = Object.fromEntries(all.headers.map((x) => [x.key, x.value]));
+    expect(h['Content-Security-Policy-Report-Only']).toMatch(/; report-uri \/api\/csp-report; report-to csp$/);
+    expect(h['Reporting-Endpoints']).toBe('csp="/api/csp-report"');
+  });
+
   it('keeps the service worker uncached', async () => {
     const rules = await (await loadConfig()).headers();
     expect(rules.find((r) => r.source === '/sw.js')?.headers[0]).toEqual({ key: 'Cache-Control', value: 'no-cache, max-age=0' });

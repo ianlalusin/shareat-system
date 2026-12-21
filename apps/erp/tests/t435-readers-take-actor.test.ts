@@ -28,7 +28,6 @@ const READERS: Record<string, string[]> = {
     'listCharges',
     'listCollections',
     'openItemsFor',
-    'storesWithOpenItems',
     'moneyAccountsFor',
   ],
   'staff/lib.ts': ['rosterForStore', 'employmentDetail', 'livePinFor', 'otherOpenBranchesFor'],

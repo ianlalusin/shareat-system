@@ -52,7 +52,7 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
         <SignalTip kind="help" label="Menu hours">{`The hours a price can follow at ${data.storeName}, like Lunch from 8:00 AM to 5:00 PM. A price tied to hours is only on sale in them.`}</SignalTip>
         <div className="flex flex-wrap items-center gap-2">
-          {can && copyStores && <CopyFromStoreDialog kind="hours" currentStoreId={data.storeId} stores={copyStores} />}
+          {can && copyStores && <CopyFromStoreDialog key={data.storeId} kind="hours" currentStoreId={data.storeId} stores={copyStores} />}
           {can && (
             <FormModal trigger="Add hours" triggerIcon={null} triggerVariant="secondary" title="Add menu hours" size="md">
               <form action={createDaypartAction} className="space-y-4">

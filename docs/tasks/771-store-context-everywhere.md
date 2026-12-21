@@ -147,6 +147,13 @@ In-page store selectors:
   - With "All stores" chosen, the Add button is disabled with the tip "Pick one store in the top bar to add."
   - Every action still runs `authorize(…, { storeId })` server-side; the hidden field is never trusted.
 - **S5 — the 3 pill choosers follow the top bar.** Two-store forms keep only the other-store field.
+  - **As built (audit fixes).** Catalogue branch lists now come from the viewer's held stores (narrower than before, on purpose).
+    1. `/commissary/catalogue`: a commissary = a store with an outgoing link or an offering. A non-commissary working store (cookie or `?commissary=`) while the org has one gets "<store> is not a commissary. Pick a commissary in the top bar." and no forms (DEF-220 stays closed); an org with no commissary keeps the first-link form. No "Make commissary" button.
+    2. `CopyFromStoreDialog` is keyed by the working store at every call site (prices, hours, kitchen, discounts), so its state resets when the top bar changes.
+    3. `admin/users/[personId]`: when the top-bar store is not one the person works at, "<person> does not work at <store>." and the per-store switches are read-only; the org-wide ones are unchanged.
+    4. `customers/[customerId]`: empty note is "Nothing owed at <store>."; the `storesWithOpenItems` query is gone (the name comes from the held-store list).
+    5. `ap/suppliers/[id]`: a `?store=` the viewer cannot open is the same explicit refusal as customers, not a fallback to the top-bar store.
+    6. `DayDetail`: no paying-store filter in the page; the domain already excludes the day's own store.
 - **S6 — guard (ratchet).** A test that fails when a new store selector (a `name` containing `store` on a select, or a `StorePicker`) appears in an `apps/erp/src/app` form outside the allow-list (two-store fields, tablet-setup, settings/pos-link, dev/*).
 
 Each S-slice brings its own tests, then the same gates as Slice A. Smoke test: change the top-bar store on face-clock, sales-days and ap, and the page follows; with "All stores", Add is disabled.

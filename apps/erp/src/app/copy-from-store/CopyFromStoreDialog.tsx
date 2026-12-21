@@ -26,8 +26,10 @@ const MARK = { add: 'Add', same: 'Same', different: 'Different', skip: 'Skipped'
 
 export function CopyFromStoreDialog({ kind, currentStoreId, stores }: { kind: CopyKindName; currentStoreId: string; stores: CopyStoreChoice[] }) {
   const w = WORDS[kind];
-  const [source, setSource] = useState(currentStoreId);
-  const [targets, setTargets] = useState<string[]>([]);
+  // T-771 S5: the top-bar store is the working store: it is where the copy lands by default, and "Copy from" offers only the OTHER stores.
+  const otherStores = stores.filter((s) => s.id !== currentStoreId);
+  const [source, setSource] = useState(otherStores[0]?.id ?? '');
+  const [targets, setTargets] = useState<string[]>([currentStoreId]);
   const [replace, setReplace] = useState(false);
   const [preview, setPreview] = useState<CopyPreviewResult[] | null>(null);
   const [pending, start] = useTransition();
@@ -55,7 +57,7 @@ export function CopyFromStoreDialog({ kind, currentStoreId, stores }: { kind: Co
         <FormGrid>
           <Field size="M" label="Copy from">
             <Select name="sourceStoreId" value={source} onChange={(e) => changed(() => setSource(e.target.value))} className="w-full">
-              {stores.map((s) => (
+              {otherStores.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} ({s.code})
                 </option>

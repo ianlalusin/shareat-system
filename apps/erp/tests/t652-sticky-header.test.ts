@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PageHeader } from '../src/components/shell/Page';
-import { ASK_ERP_CLEARANCE, DEFAULT_DOCK, clampDock, dockInsets, DRAG_THRESHOLD_PX, isDrag, parseDock, snapDock } from '../src/components/ask-erp/dock';
+import { ASK_ERP_CLEARANCE, DEFAULT_DOCK, clampDock, dockInsets, isDefaultDock, DRAG_THRESHOLD_PX, isDrag, parseDock, snapDock } from '../src/components/ask-erp/dock';
 
 const read = (p: string) => readFileSync(`apps/erp/src/${p}`, 'utf8').split('\r\n').join('\n');
 
@@ -91,6 +91,16 @@ describe('T-652 F5 - item page right column has no gap when Item details is tall
 
 describe('T-652 F8 - the Ask ERP tab stays in view', () => {
   const v = { viewportHeight: 800, topInset: 64, bottomInset: 16, tabHeight: 44 };
+  it('the default dock stays the default after clampDock at any viewport height (768 and 900 used to miss by a float hair)', () => {
+    for (const h of [600, 720, 768, 800, 900, 1080]) {
+      const c = clampDock(DEFAULT_DOCK, { viewportHeight: h, ...dockInsets(1366), tabHeight: 44 });
+      expect(isDefaultDock(c), `h=${h} topPct=${c.topPct}`).toBe(true);
+    }
+    expect(clampDock(DEFAULT_DOCK, { viewportHeight: 768, ...dockInsets(1366), tabHeight: 44 }).topPct).not.toBe(80); // the float miss this guards
+    expect(isDefaultDock({ side: 'left', topPct: 80 })).toBe(false);
+    expect(isDefaultDock({ side: 'right', topPct: 60 })).toBe(false);
+  });
+
   it('clampDock pulls a stored position back inside the band and keeps the side', () => {
     expect(clampDock({ side: 'left', topPct: 95 }, v)).toEqual({ side: 'left', topPct: ((800 - 16 - 44) / 800) * 100 });
     expect(clampDock({ side: 'right', topPct: 0 }, v).topPct).toBeCloseTo((64 / 800) * 100);

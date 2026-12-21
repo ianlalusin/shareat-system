@@ -1,14 +1,13 @@
 /**
  * T-695 - "Permissions" on a person's page, ONE table (it replaces T-688's list AND the old "Capability grants" card). The same permission list as the job table (`../../capability-list.ts`,
  * one shared source), each row showing what this person holds at the store being looked at and across all their stores, with the sentence that says where it comes from.
- * The store is chosen with the shared StorePicker (`?store=`). Everything that decides whether a change is allowed is in the domain (`setPersonPermission`, `applyPermissionReset`) and the
+ * The store is the top bar's (T-771 S5; no picker here). Everything that decides whether a change is allowed is in the domain (`setPersonPermission`, `applyPermissionReset`) and the
  * grant / block / unblock functions it calls; nothing here hides a rule - a switch that is disabled is a courtesy, the server action refuses the same change.
  */
 import { can, holdsSuperAdminAuthority, type Role } from '@shareat/auth';
 import { accessRepo } from '@shareat/db';
 import { personHolds } from '@shareat/domain';
 import type { Actor } from '@shareat/auth';
-import { StorePicker } from '@/components/ui';
 import { loadPermissionRows } from '../../permissions/effective';
 import { permissionSentence, roleTitle } from '../../permissions/sentence';
 import { PersonTable, type PersonTableRow } from '../../permissions/PersonTable';
@@ -19,6 +18,7 @@ import { withOrgPrincipal } from '../lib';
 export async function PermissionsSection({
   actor,
   personId,
+  personName,
   role,
   stores,
   storeId,
@@ -26,6 +26,7 @@ export async function PermissionsSection({
 }: {
   actor: Actor;
   personId: string;
+  personName: string;
   role: Role | null;
   stores: ReadonlyArray<{ id: string; name: string; inScope: boolean }>;
   /** The store being looked at; null when the person has none. */
@@ -42,9 +43,11 @@ export async function PermissionsSection({
     // T-754: a reset line with no store on it is changed with the organisation-wide permission; without it the line is not offered.
     return { ...loaded, canChange: may, orgWide: await can(tx, actor, 'grant_capability', {}) };
   });
-  const assigned = stores.filter((s) => s.inScope);
-  const storeName = assigned.find((s) => s.id === storeId)?.name ?? null;
+  const storeName = stores.find((s) => s.id === storeId)?.name ?? null;
   const here = { storeId, storeName };
+  // T-771 S5: the top bar can sit on a store this person does not work at; the per-store switches are then read-only (nothing there to change), the org-wide ones stay.
+  const offScope = storeId !== null && !stores.some((s) => s.id === storeId && s.inScope);
+  const offScopeSentence = `${personName} does not work at ${storeName ?? 'this store'}.`;
   const jobsHere = [...new Set(state.jobs.filter((j) => j.storeId === storeId).map((j) => j.positionName))];
 
   const tableRows: PersonTableRow[] = rows
@@ -94,12 +97,13 @@ export async function PermissionsSection({
       </div>
       {isSelf && <p className="text-xs text-warning-ink">This is you. You cannot change your own permissions — ask another admin.</p>}
       {role === 'super_admin' && <p className="text-xs text-muted">A Super admin can never be blocked from a permission.</p>}
-      {assigned.length > 1 && storeId && <StorePicker stores={assigned.map((s) => ({ id: s.id, name: s.name }))} currentId={storeId} basePath={`/admin/users/${personId}`} />}
+      {offScope && <p className="text-sm text-muted">{offScopeSentence}</p>}
       <PersonTable
         personId={personId}
         storeId={storeId}
         rows={tableRows}
         action={setPersonPermissionAction}
+        hereBlockedBecause={offScope ? offScopeSentence : null}
         blockedBecause={canChange ? null : isSelf ? 'You cannot change your own permissions' : 'You may not change this person’s permissions'}
       />
     </section>

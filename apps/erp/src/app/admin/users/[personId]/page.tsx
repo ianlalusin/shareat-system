@@ -5,6 +5,7 @@ import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { logger } from '@shareat/core/logger';
 import { ROLES, ROLE_LABEL } from '@shareat/auth';
 import { requirePageAccess } from '../../../../lib/page-access';
+import { viewingStoreFor } from '../../../../lib/viewing-store-page';
 import {
   assignRoleAction,
   linkFirebaseAction,
@@ -53,9 +54,14 @@ export default async function UserAccessPage({
   // T-759: Invite shows only for a role that may use email sign-in (the same rule sign-in applies) and never for yourself.
   const hasEmailLogin = credentials.some((c) => c.kind === 'firebase');
   const mayInvite = person.role !== null && person.role !== undefined && ['manager', 'admin', 'super_admin'].includes(person.role) && actor.personId !== personId;
-  // T-688: the store the Permissions list is judged at - the `?store=` link if it names one of this org's stores, else the first store this person works at, else the first store.
-  const permissionStoreId =
-    (typeof sp.store === 'string' && stores.some((s) => s.id === sp.store) ? sp.store : undefined) ?? stores.find((s) => s.inScope)?.id ?? stores[0]?.id ?? null;
+  // T-771 S5: the store the Permissions list is judged at is the TOP BAR's (`?store=` stays a one-load override, through the helper). The list is judged at it
+  // whether or not this person works there (`stores` is every store of the org), so there is no in-page picker. No store at all (none in the org) = no list.
+  let permissionStoreId: string | null = null;
+  if (stores.length > 0) {
+    const viewing = await viewingStoreFor(actor, typeof sp.store === 'string' ? sp.store : undefined, stores);
+    if ('refusal' in viewing) return viewing.refusal;
+    permissionStoreId = viewing.storeId;
+  }
   // T-416: is this person's administrator-PIN approval bucket capped right now (auto-lift applied)?
   // Informational banner only: if the status read fails the page still renders, just without the banner.
   const approvalCap = await withOrgPrincipal(actor.orgId, (tx) => pinAttemptsRepo.statusForActor(tx, actor.orgId, personId)).catch((err: unknown): { capped: boolean; cappedAt: Date | null } => {
@@ -337,7 +343,7 @@ export default async function UserAccessPage({
       </div>
 
       {/* T-695: ONE Permissions table (the T-688 list and the old "Capability grants" card, merged). */}
-      <PermissionsSection actor={actor} personId={personId} role={person.role} stores={stores} storeId={permissionStoreId} isSelf={isSelf} />
+      <PermissionsSection actor={actor} personId={personId} personName={person.displayName} role={person.role} stores={stores} storeId={permissionStoreId} isSelf={isSelf} />
     </Page>
   );
 }

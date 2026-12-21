@@ -44,11 +44,20 @@ describe('G2 - the upload button is a primary button with its words', () => {
   });
 });
 
-describe('G3 - the commissary empty state carries the Link store button', () => {
-  // MUTANT: remove the FormModal from the empty branch -> a sentence with no action.
-  it('the no-commissary branch renders a Link store modal that posts the link action', () => {
+describe('G3 - the commissary catalogue carries the Link store button', () => {
+  // MUTANT: remove the FormModal -> a store with no links yet has no way out. T-771 S5: the page always opens on the top-bar store, so the one
+  // "+ Link store" button (the commissary is that store; only the other stores are offered) is the way out, empty or not.
+  it('the page renders a Link store modal that posts the link action', () => {
     const page = src('app/commissary/catalogue/page.tsx');
-    const empty = page.slice(page.indexOf('if (!commissaryStoreId)'), page.indexOf('const [{ links, offerings'));
+    expect(page).toContain('<FormModal trigger="+ Link store"');
+    expect(page).toContain('action={upsertLinkAction}');
+    expect(page).toContain('COMMISSARY_LINK_RULES');
+    expect(page).not.toContain('if (!commissaryStoreId)');
+  });
+  // T-771 S5 / DEF-220: with NO commissary anywhere the page is the first-link empty state (the way to make the first one); with one, a non-commissary store is refused.
+  it('the no-commissary-at-all branch renders the first-link Link store modal', () => {
+    const page = src('app/commissary/catalogue/page.tsx');
+    const empty = page.slice(page.indexOf('if (!isCommissary) {'), page.indexOf('const storeName = new Map'));
     expect(empty).toContain('<FormModal trigger="+ Link store"');
     expect(empty).toContain('action={upsertLinkAction}');
     expect(empty).toContain('COMMISSARY_FIRST_LINK_RULES.commissaryStoreId');

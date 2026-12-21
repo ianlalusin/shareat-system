@@ -25,33 +25,15 @@
 export type Theme = 'light' | 'dark';
 
 export const THEME_COOKIE_NAME = 'shareat_theme';
+export const THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
-/**
- * ⭐ **Anything that is not exactly `'dark'` resolves to `'light'`** — absent cookie, empty string,
- * wrong case, a stale value from some future experiment, or a hand-edited one.
- *
- * ⛔ **The fallback DIRECTION is the ruling, not a detail.** A corrupted cookie degrades toward the
- * mode the user is guaranteed to be able to read, never toward the one this task exists to stop
- * happening by accident. Unlike `parseSidebarState`, this never returns `undefined`: there is no
- * "no preference" state to fall back to, because the whole point of the ruling is that the absence
- * of a preference has exactly one answer.
- */
 export function parseTheme(raw: string | undefined | null): Theme {
   return raw === 'dark' ? 'dark' : 'light';
 }
 
-/*
- * ⛔ **THE COOKIE WRITER IS DELIBERATELY NOT HERE.** Slice 1 ships the MECHANISM and the DEFAULT:
- * the cookie is READ, never written.
- *
- * ⭐ A `writeThemeCookie` was drafted here and removed when the production-caller ratchet (T-295)
- * correctly flagged it as an export nothing reaches — **DEF-129's shape, and the guard doing its
- * job on its own author.** It ships with the toggle that calls it, in a later slice, together with
- * the `THEME_COOKIE_MAX_AGE` whose only consumer it is. Copy `writeSidebarStateCookie`'s shape
- * then: a plain `document.cookie` write, not a Server Action, and not httpOnly — a display
- * preference carries no security weight, so the client owning it is correct rather than a
- * shortcut.
- *
- * ⚠️ Until that slice, the theme is settable only by a cookie set out of band. That is enough to
- * drive the §9.4 screen check in both modes, and it is why slice 1 can ship without a control.
- */
+/** Client-side display preference write (not httpOnly, carries no security weight — matches `writeSidebarStateCookie`). */
+export function writeThemeCookie(theme: Theme): void {
+  if (typeof document === 'undefined') return;
+  const secure = typeof window !== 'undefined' && window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${THEME_COOKIE_NAME}=${theme}; Path=/; Max-Age=${THEME_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
+}
