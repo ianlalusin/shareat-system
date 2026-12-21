@@ -1,4 +1,4 @@
-import { requirePageAccess } from '../../../lib/page-access';
+import { storeListScope } from '../../../lib/store-scope';
 import { withFlash } from '../../../lib/flash';
 import { staffStoresFor } from '../../staff/lib';
 import { loadTabletsPage } from './lib';
@@ -12,6 +12,7 @@ export const dynamic = 'force-dynamic';
 interface SearchParams {
   ok?: string;
   error?: string;
+  store?: string;
 }
 
 /**
@@ -23,10 +24,13 @@ interface SearchParams {
  */
 export default async function TabletsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/settings/tablets');
-  if (refusal) return refusal;
+  // T-771 S2: the cards follow the top bar (one store, or All stores).
+  const scope = await storeListScope('/settings/tablets', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeId } = scope;
 
-  const stores = await staffStoresFor(actor, ['pair_pos_tablet']);
+  const held = await staffStoresFor(actor, ['pair_pos_tablet']);
+  const stores = storeId ? held.filter((s) => s.id === storeId) : held;
   const view = await loadTabletsPage(actor, stores);
 
   return (

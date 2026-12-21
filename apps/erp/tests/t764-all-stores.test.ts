@@ -98,7 +98,12 @@ const ALL_CAPABLE = [
   'app/owners/page.tsx',
   'app/prepaid/page.tsx',
   'app/reports/lib.ts',
+  'app/settings/ai-hub/page.tsx',
   'app/settings/customer-app/feedback/page.tsx',
+  'app/settings/face-clock/page.tsx',
+  'app/settings/pos-link/page.tsx',
+  'app/settings/social/page.tsx',
+  'app/settings/tablets/page.tsx',
 ];
 const ONE_STORE = [
   'app/admin/access-defaults/page.tsx',

@@ -3,7 +3,7 @@ import { formatBusinessDateTime } from '@shareat/core/datetime';
 import type { BusinessDate } from '@shareat/core/datetime';
 import { humanDate } from '@shareat/domain/refusal-leaf';
 import type { Actor } from '@shareat/auth';
-import { requirePageAccess } from '../../../lib/page-access';
+import { storeListScope } from '../../../lib/store-scope';
 import { withFlash, type FlashFields } from '../../../lib/flash';
 import { typedFor, type TypedView } from '../../../lib/keep-typing';
 import { listStores } from '../../expenses/lib';
@@ -64,9 +64,12 @@ interface SearchParams {
  */
 export default async function PosLinkSettingsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await withFlash(searchParams); // T-380: the banner arrives in the flash cookie, never the address
-  const { actor, refusal } = await requirePageAccess('/settings/pos-link');
-  if (refusal) return refusal;
-  const stores = await listStores(actor.orgId);
+  // T-771 S2: the store cards follow the top bar (one store, or All stores). The payment options stay organisation-wide.
+  const scope = await storeListScope('/settings/pos-link', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeId } = scope;
+  const orgStores = await listStores(actor.orgId);
+  const stores = storeId ? orgStores.filter((s) => s.id === storeId) : orgStores;
   // T-704 S4: the old POS store list starts now and is NOT awaited here; the parts that need it wait for it inside their own boundary.
   const optionsOutcome = posStoreOptionsOutcome();
   const [rows, mayUnlink, payOptions] = await Promise.all([posLinkRows(actor, stores), canUnlink(actor), paymentOptionRows(actor)]);

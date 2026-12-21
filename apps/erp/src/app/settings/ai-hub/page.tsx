@@ -1,7 +1,7 @@
 import { getAiHubView, listKnowledge, type AiHubView, type AiProviderView } from '@shareat/domain';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { AI_SETTINGS_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { requirePageAccess } from '../../../lib/page-access';
+import { storeListScope } from '../../../lib/store-scope';
 import { withFlash } from '../../../lib/flash';
 import { typedFor } from '../../../lib/keep-typing';
 import { peso } from '../../../lib/format';
@@ -30,10 +30,12 @@ const when = (d: Date): string => formatBusinessDateTime(d, { dateStyle: 'medium
  * Provider keys (typed here, stored encrypted, never shown back: only the last 4 characters), the fallback order of the models that are switched on, the models still to test or switch on,
  * the monthly cap and the daily limit, the AI switches, and what this month has cost. ⛔ This page never receives a key or its ciphertext: the read model has neither.
  */
-export default async function AiHubPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; knowledge?: string }> }) {
+export default async function AiHubPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; knowledge?: string; store?: string }> }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/settings/ai-hub');
-  if (refusal) return refusal;
+  // T-771 S2: the Stores list follows the top bar (one store, or All stores). Spend, providers, caps and knowledge stay organisation-wide.
+  const scope = await storeListScope('/settings/ai-hub', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, storeId } = scope;
   const view = await withOrgPrincipal(actor.orgId, (tx) => getAiHubView(tx, actor));
   // T-752: the Knowledge section; `?knowledge=<id>` (an id, never a text) opens one document in the form, `new` opens it empty
   const knowledge = await withOrgPrincipal(actor.orgId, (tx) => listKnowledge(tx, actor, { openId: sp.knowledge ?? null }));
@@ -122,7 +124,7 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
             </h2>
             <p className="text-sm text-muted">Switch AI features off for one store. A store with no choice made is on.</p>
             <ul className="divide-y divide-surface-border rounded-2xl border border-surface-border">
-              {view.stores.map((s) => (
+              {view.stores.filter((s) => !storeId || s.storeId === storeId).map((s) => (
                 <li key={s.storeId} className="flex flex-wrap items-center gap-4 p-4">
                   <span className="min-w-0 flex-1 font-medium">{s.name}</span>
                   <form action={storeSwitchAction}>

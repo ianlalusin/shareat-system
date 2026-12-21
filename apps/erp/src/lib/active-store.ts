@@ -84,6 +84,12 @@ export const ALL_STORES_ROUTES: readonly AllStoresRoute[] = [
   { path: '/money-accounts' },
   { path: '/money-transfers' },
   { path: '/settings/customer-app/feedback' },
+  // T-771 S2: the settings screens with one row or card per store follow the top bar (the org-wide pieces on them stay org-wide).
+  { path: '/settings/face-clock' },
+  { path: '/settings/tablets' },
+  { path: '/settings/pos-link' },
+  { path: '/settings/social' },
+  { path: '/settings/ai-hub' },
   { path: '/', orgWideOnly: true },
   { path: '/reports', prefix: true, orgWideOnly: true },
 ];

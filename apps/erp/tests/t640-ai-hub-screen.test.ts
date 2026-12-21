@@ -19,8 +19,8 @@ describe('T-640 /settings/ai-hub', () => {
   const order = code(read('FallbackOrder.tsx'));
 
   it('is gated by the page check and the route key is manage_ai_hub (super admin only) [kills: an open page]', () => {
-    expect(page).toContain("requirePageAccess('/settings/ai-hub')");
-    expect(page).toContain('if (refusal) return refusal');
+    expect(page).toContain("storeListScope('/settings/ai-hub'");
+    expect(page).toContain("if ('refusal' in scope) return scope.refusal");
     expect(ROUTE_CAPABILITY['/settings/ai-hub']).toBe('manage_ai_hub');
     expect(CRUMB_PAGES).toContain('/settings/ai-hub');
     expect(crumbSteps('/settings/ai-hub').map((s) => s.label)).toEqual(['Settings', 'AI hub']);
