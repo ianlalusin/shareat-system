@@ -55,7 +55,8 @@ class FakeJar {
     const value = this.store.get(name);
     return value === undefined ? undefined : { name, value };
   }
-  delete(name: string) {
+  delete(arg: string | { name: string }) {
+    const name = typeof arg === 'string' ? arg : arg.name;
     this.store.delete(name);
   }
 }
