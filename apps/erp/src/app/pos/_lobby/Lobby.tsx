@@ -356,9 +356,9 @@ export function Lobby() {
 
           <Dialog open={sheet?.kind === 'walkin'} onClose={close} title="Add walk-in" description="Put a customer on the waiting line. They get a code." size="md">
             <div className="flex flex-col gap-3">
-              <label className="block space-y-1 text-sm font-semibold text-muted">
+              <label className="block space-y-2 text-sm font-semibold text-muted">
                 <span>Name</span>
-                <input className={FIELD} {...NAME_ATTRS} autoComplete="name" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
+                <input className={FIELD} {...NAME_ATTRS} autoComplete="off" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
               </label>
               <div className="flex items-center gap-2">
                 <span className="text-base text-ink">Guests</span>
@@ -372,11 +372,11 @@ export function Lobby() {
                   +
                 </button>
               </div>
-              <label className="block space-y-1 text-sm font-semibold text-muted">
+              <label className="block space-y-2 text-sm font-semibold text-muted">
                 <span>Phone (optional)</span>
-                <input className={FIELD} {...PHONE_ATTRS} autoComplete="tel" placeholder="Phone (optional)" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+\-\s]/g, ''))} />
+                <input className={FIELD} {...PHONE_ATTRS} autoComplete="off" placeholder="Phone (optional)" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+\-\s]/g, ''))} />
               </label>
-              <label className="block space-y-1 text-sm font-semibold text-muted">
+              <label className="block space-y-2 text-sm font-semibold text-muted">
                 <span>Note (optional)</span>
                 <input className={FIELD} {...NOTE_ATTRS} placeholder="Birthday, window seat" value={note} onChange={(e) => setNote(e.target.value)} />
               </label>
