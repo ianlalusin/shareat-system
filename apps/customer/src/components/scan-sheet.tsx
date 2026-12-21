@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button, Strip } from '@/components/ui';
 import { tokenFromScan } from '@/lib/qr-token';
+import { useSheetA11y } from '@/lib/use-sheet-a11y';
 
 /** The browser's built-in barcode reader (Chrome and Android). Not in TypeScript's DOM types yet, so the little we use is written out here. No library. */
 interface Detector {
@@ -17,7 +19,9 @@ const detectorCtor = (): DetectorCtor | null => (typeof window === 'undefined' ?
  */
 export function ScanSheet({ onToken, onClose }: { onToken: (token: string) => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  useSheetA11y(dialogRef, onClose);
 
   useEffect(() => {
     const Ctor = detectorCtor();
@@ -58,9 +62,15 @@ export function ScanSheet({ onToken, onClose }: { onToken: (token: string) => vo
     };
   }, [onToken]);
 
-  return (
-    <div className="motion-backdrop fixed inset-0 z-30 flex items-end justify-center bg-foreground/50" role="dialog" aria-modal="true" aria-label="Scan the table QR">
-      <div className="motion-sheet w-full max-w-md rounded-t-3xl bg-card p-4 text-card-foreground">
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div
+      className="motion-backdrop fixed inset-0 z-30 flex items-end justify-center bg-foreground/50"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div ref={dialogRef} className="motion-sheet w-full max-w-md rounded-t-3xl bg-card p-4 text-card-foreground" role="dialog" aria-modal="true" aria-label="Scan the table QR">
         <p className="font-display text-xl font-bold">Scan the table QR</p>
         <video ref={video} playsInline muted className="mt-4 aspect-square w-full rounded-2xl bg-foreground object-cover" />
         {problem ? <Strip tone="warn" className="mt-4">{problem}</Strip> : null}
@@ -68,6 +78,7 @@ export function ScanSheet({ onToken, onClose }: { onToken: (token: string) => vo
           Close
         </Button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

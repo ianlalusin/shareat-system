@@ -36,6 +36,7 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
+  const [stale, setStale] = useState(false);
 
   const load = useCallback(async () => {
     if (!storeId || !online) return;
@@ -47,9 +48,11 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
         setService(sv.rows);
         setGrillerAmount(sv.grillerAmount);
       }
+      setStale(!r.ok || !sv.ok);
     } catch (err) {
-      // keep what is shown; the next read tries again (the poll must not shout), but the cause is logged
-      void actionFailureSentence(err, online); // logs the cause; the sentence is not shown
+      // keep what is shown and mark stale so staff know the list could not refresh
+      setStale(true);
+      void actionFailureSentence(err, online); // logs the cause
     }
   }, [storeId, online]);
 
@@ -79,13 +82,14 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
     }
   };
 
-  if (rows.length === 0 && service.length === 0) return null;
+  if (rows.length === 0 && service.length === 0 && !stale) return null;
   const perTable = new Map<string, number>();
   for (const r of [...service, ...rows]) perTable.set(r.tableLabel, (perTable.get(r.tableLabel) ?? 0) + 1);
   const reviewRow = service.find((r) => r.id === reviewing && r.kind === 'griller');
   return (
     <section aria-label="From phones" className="space-y-2 rounded-2xl border border-brand bg-surface p-4">
-      <h2 className="text-lg font-semibold">{`From phones (${rows.length + service.length})`}</h2>
+      <h2 className="text-lg font-semibold" aria-live="polite">{`From phones (${rows.length + service.length})`}</h2>
+      {stale ? <Banner full tone="warning">Could not refresh phone orders. Showing the last list.</Banner> : null}
       <ul className="flex flex-wrap gap-2" aria-label="Tables waiting">
         {[...perTable].map(([label, n]) => (
           <li key={label} data-table-badge={label} className="rounded-full border border-surface-border bg-canvas px-4 py-2 text-sm font-semibold">
@@ -105,7 +109,19 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
                 <label className="block text-sm font-semibold" htmlFor={`why-${r.id}`}>
                   {r.kind === 'bill_request' ? 'Why close it?' : 'Why? The table reads this on their phone.'}
                 </label>
-                <input id={`why-${r.id}`} className={FIELD} value={reason} onChange={(e) => setReason(e.target.value)} />
+                <input
+                  id={`why-${r.id}`}
+                  className={FIELD}
+                  value={reason}
+                  autoFocus
+                  onChange={(e) => setReason(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      setDeclining(null);
+                    }
+                  }}
+                />
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -171,7 +187,19 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
                 <label className="block text-sm font-semibold" htmlFor={`why-${r.id}`}>
                   Why? The table reads this on their phone.
                 </label>
-                <input id={`why-${r.id}`} className={FIELD} value={reason} onChange={(e) => setReason(e.target.value)} />
+                <input
+                  id={`why-${r.id}`}
+                  className={FIELD}
+                  value={reason}
+                  autoFocus
+                  onChange={(e) => setReason(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      setDeclining(null);
+                    }
+                  }}
+                />
                 <div className="flex gap-2">
                   <button type="button" data-erp-size="free" className={NO} disabled={busy || !online || reason.trim().length < REASON_MIN} onClick={() => void run(r.id, () => declinePhoneRequestAction({ storeId, requestId: r.id, reason: reason.trim() }))}>
                     Decline

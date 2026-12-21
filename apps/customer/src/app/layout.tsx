@@ -10,7 +10,7 @@ const display = localFont({ src: './fonts/baloo-2-latin-wght-normal.woff2', weig
 const body = localFont({ src: './fonts/plus-jakarta-sans-latin-wght-normal.woff2', weight: '200 800', variable: '--font-body', display: 'swap' });
 
 export const metadata = {
-  title: 'Shareat Customer v2',
+  title: 'SharEat',
 };
 
 export const viewport: Viewport = {

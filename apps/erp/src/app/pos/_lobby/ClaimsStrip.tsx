@@ -27,7 +27,9 @@ export function ClaimsStrip({ ready }: { ready: boolean }) {
   useEffect(() => {
     if (!ready) return;
     void poller.poll();
-    const t = setInterval(() => void poller.poll(), LOBBY_POLL_MS);
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') void poller.poll();
+    }, LOBBY_POLL_MS);
     return () => clearInterval(t);
   }, [ready, poller]);
 

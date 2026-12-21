@@ -53,7 +53,7 @@ export function PromoBannerCard() {
   };
   const picture = (
     // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link from the server; next/image cannot optimise it
-    <img src={banner.imageUrl} alt="Promotion" className="max-h-24 w-full rounded-xl object-cover" />
+    <img src={banner.imageUrl} alt="Promotion" decoding="async" className="h-24 w-full rounded-xl object-cover" />
   );
   return (
     <div className="motion-item mt-2 flex items-center gap-2 rounded-2xl bg-gold p-2 pl-4 text-foreground" role="region" aria-label="Promotion">

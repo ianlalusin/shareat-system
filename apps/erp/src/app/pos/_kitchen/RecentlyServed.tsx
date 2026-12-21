@@ -40,7 +40,9 @@ export function RecentlyServed({ storeId, stationId = null }: { storeId: string;
   }, [storeId]);
   useEffect(() => {
     void load();
-    const t = setInterval(() => void load(), REFRESH_MS);
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') void load();
+    }, REFRESH_MS);
     return () => clearInterval(t);
   }, [load]);
 
