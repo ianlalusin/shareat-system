@@ -1,4 +1,6 @@
-import { posV2Repo } from '@shareat/db';
+import { can } from '@shareat/auth';
+import { organizationsRepo, posV2Repo, storesRepo } from '@shareat/db';
+import { receiptIdentityOf } from '@shareat/domain';
 import { addDays, formatBusinessDateTime, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { formatMoney, money, add } from '@shareat/core/money';
 import { storeListScope } from '@/lib/store-scope';
@@ -6,11 +8,12 @@ import { StoreNotAvailable } from '@/lib/page-access';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
-import { Banner, Input, EmptyNote, Table, Th, Td, NumTd } from '@/components/ui';
+import { Banner, Input, EmptyNote } from '@/components/ui';
 import { ListPager } from '@/components/ListPager';
 import { readQ } from '@/lib/search';
 import { listHref, lookupRange, monthRange, readListParams } from '@/lib/list-params';
 import { manilaDayStart, parseReceiptNo } from './receipt-no';
+import { PosReceiptsTable, type PosReceiptListRow, type PosReceiptStoreMeta } from './PosReceiptsTable';
 
 export const metadata = { title: 'POS receipts — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -40,19 +43,51 @@ export default async function PosReceiptsListPage({ searchParams }: { searchPara
   const codeStore = parsed?.storeCode ? stores.find((s) => s.code.toUpperCase() === parsed.storeCode) : undefined;
   if (parsed?.storeCode && !codeStore) return <StoreNotAvailable />;
   const noMatch = find !== '' && parsed === null;
-  const result = noMatch
-    ? { rows: [], total: 0, page: 1, pageSize: 50 }
-    : await withOrgPrincipal(actor.orgId, (tx) =>
-        posV2Repo.listReceiptsPage(tx, actor.orgId, {
+  const data = noMatch
+    ? { result: { rows: [], total: 0, page: 1, pageSize: 50 }, storeMetaById: {} as Record<string, PosReceiptStoreMeta> }
+    : await withOrgPrincipal(actor.orgId, async (tx) => {
+        const result = await posV2Repo.listReceiptsPage(tx, actor.orgId, {
           storeIds: stores.map((s) => s.id),
           storeId: codeStore?.id ?? storeId,
           fromAt: from ? manilaDayStart(from) : undefined,
           toAt: to ? manilaDayStart(addDays(parseBusinessDate(to), 1)) : undefined,
           match: parsed ? { terminalNo: parsed.terminalNo, terminalSeq: parsed.terminalSeq } : undefined,
           page: sp.page,
-        }),
-      );
+        });
+        const storeMetaById: Record<string, PosReceiptStoreMeta> = {};
+        if (result.rows.length > 0) {
+          const vatRegistered = (await posV2Repo.getOrgTaxType(tx, actor.orgId)) === 'vat';
+          const org = await organizationsRepo.identityOf(tx, actor.orgId);
+          const uniqueStoreIds = [...new Set(result.rows.map((r) => r.storeId))];
+          for (const sid of uniqueStoreIds) {
+            const store = await storesRepo.getById(tx, actor.orgId, sid);
+            const posStore = await posV2Repo.getPosStore(tx, actor.orgId, sid);
+            const canReprint = await can(tx, actor, 'record_sale', { storeId: sid });
+            const canFix = await can(tx, actor, 'approve_pos_correction', { storeId: sid });
+            storeMetaById[sid] = {
+              context: {
+                storeName: store?.name ?? 'Store',
+                vatRegistered,
+                identity: org && store ? receiptIdentityOf(org, store) : undefined,
+                mode: posStore?.mode,
+              },
+              canReprint,
+              canFix,
+            };
+          }
+        }
+        return { result, storeMetaById };
+      });
+  const { result, storeMetaById } = data;
   const storeById = new Map(stores.map((s) => [s.id, s]));
+  const rows: PosReceiptListRow[] = result.rows.map((r) => ({
+    receiptId: r.receiptId,
+    storeId: r.storeId,
+    receiptNo: `${storeById.get(r.storeId)?.code ?? ''}-${pad(r.terminalNo, 2)}-${pad(r.terminalSeq, 6)}`,
+    issuedLabel: formatBusinessDateTime(r.issuedAtDevice, { dateStyle: 'medium', timeStyle: 'short' }),
+    totalLabel: formatMoney(add(money(r.total), money(r.chargeTotal))),
+    offline: r.offline,
+  }));
   const keep = { store: storeId, find: find || undefined, from: sp.from ?? '', to: sp.to ?? '' };
 
   return (
@@ -81,26 +116,7 @@ export default async function PosReceiptsListPage({ searchParams }: { searchPara
       {result.total === 0 ? (
         <EmptyNote>No receipts match.</EmptyNote>
       ) : (
-        <Table className="min-w-[640px]">
-          <thead>
-            <tr className="bg-canvas">
-              <Th>Receipt</Th>
-              <Th>Issued</Th>
-              <Th numeric>Total</Th>
-              <Th>Note</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {result.rows.map((r) => (
-              <tr key={r.receiptId}>
-                <Td className="font-mono">{`${storeById.get(r.storeId)?.code ?? ''}-${pad(r.terminalNo, 2)}-${pad(r.terminalSeq, 6)}`}</Td>
-                <Td>{formatBusinessDateTime(r.issuedAtDevice, { dateStyle: 'medium', timeStyle: 'short' })}</Td>
-                <NumTd>{formatMoney(add(money(r.total), money(r.chargeTotal)))}</NumTd>
-                <Td className="text-xs text-muted">{r.offline ? 'Rang offline' : ''}</Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+        <PosReceiptsTable rows={rows} storeMetaById={storeMetaById} />
       )}
       <ListPager label="Receipts" page={result.page} pageSize={result.pageSize} total={result.total} hrefFor={(p) => listHref('/sales-days/receipts', keep, p, ['from', 'to'])} />
     </Page>
