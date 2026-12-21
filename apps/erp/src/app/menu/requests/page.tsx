@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { heldCapabilities } from '@shareat/auth';
 import { menuRepo } from '@shareat/db';
 import { requirePageAccess } from '@/lib/page-access';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -64,6 +65,10 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
     return { resolver, stores, categories, mine, queue, likely, items };
   });
   const { resolver, stores, categories, mine, queue, likely, items } = loaded;
+  // T-771 S4: the request is for the top bar's store; there is no store select in the form.
+  const vs = stores.length > 0 ? await viewingStoreFor(actor, undefined, stores) : null;
+  if (vs && 'refusal' in vs) return vs.refusal;
+  const storeId = vs?.storeId;
   const activeCategories = categories.filter((c) => c.status === 'active');
 
   const typed = typedFor(sp, ITEM_REQUEST, '', actor.personId);
@@ -85,7 +90,7 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
           <Link href="/menu" className={NAV_LINK}>
             Back to the menu
           </Link>
-          {stores.length > 0 && (
+          {stores.length > 0 && storeId && (
             <FormModal
               trigger="+ Request item"
               title="Request an item"
@@ -94,15 +99,7 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
             >
               <CheckedForm rules={MENU_REQUEST_RULES} action={submitItemRequestAction} className="space-y-4">
               <FormGrid>
-                <Field label="For store" className="text-sm">
-                  <Select name="storeId" defaultValue={one('storeId') || stores[0]?.id} className="w-full">
-                    {stores.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
+                <input type="hidden" name="storeId" value={storeId} />
                 <Field label="Name" className="text-sm" rule={MENU_REQUEST_RULES.name}>
                   <Input {...nativeAttrs(MENU_REQUEST_RULES.name)} defaultValue={one('name')} className="w-full" />
                 </Field>
@@ -127,6 +124,7 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                   <Input name="note" defaultValue={one('note')} className="w-full" />
                 </Field>
               </FormGrid>
+              <p className="mt-2 text-sm text-muted">For: <strong>{stores.find((s) => s.id === storeId)?.name}</strong></p>
               <DialogActions>
                 <SubmitButton variant="primary" title={showAnyway ? 'Send anyway (send the request anyway)' : undefined} name={showAnyway ? 'confirmed' : undefined} value={showAnyway ? confirmTokenFor(one('name')) : undefined}>
                   {showAnyway ? 'Send anyway' : 'Request item'}

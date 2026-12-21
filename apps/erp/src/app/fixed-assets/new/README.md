@@ -19,7 +19,7 @@ Parent blueprint: [up one directory](../README.md).
 ## Side Effects
 
 - Submitted forms invoke `createAssetAction`; these adapters perform the authorized workflow and return feedback/navigation.
-- Loads screen/report data through `listActiveStores`.
+- Takes the new asset's store from the top bar (`storePageScope`).
 
 ## Verification
 

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { compare, isZero, money, ZERO } from '@shareat/core/money';
 import { accountLabel } from '@/lib/account-label';
 import { requirePageAccess } from '../../../lib/page-access';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 import {
   addOpeningFigureAction,
   attestStepAction,
@@ -58,6 +59,10 @@ export default async function OpeningPage({
     loadPendingShells(actor.orgId),
     loadTieOut(actor.orgId),
   ]);
+  // T-771 S4: the figure's store is the top bar's, not a pick in the form.
+  const vs = await viewingStoreFor(actor, undefined, stores);
+  if ('refusal' in vs) return vs.refusal;
+  const { storeId } = vs;
   const [progress, counted] = await Promise.all([
     loadProgress(actor.orgId, stores.map((s) => s.id)),
     Promise.all(stores.map(async (s) => ({ store: s, value: await countedValueFor(actor.orgId, s.id) }))),
@@ -99,15 +104,7 @@ export default async function OpeningPage({
                 ))}
               </Select>
             </Field>
-            <Field label="Store" rule={CUTOVER_FIGURE_RULES.storeId}>
-              <Select {...nativeAttrs(CUTOVER_FIGURE_RULES.storeId)} className="mt-1 w-full">
-                {stores.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            <input type="hidden" name="storeId" value={storeId} />
             <Field label="Owns or owes" rule={CUTOVER_FIGURE_RULES.direction}>
               <Select {...nativeAttrs(CUTOVER_FIGURE_RULES.direction)} className="mt-1 w-full">
                 {/* Plain words, because "debit" and "credit" are the thing people get backwards. */}
@@ -141,6 +138,7 @@ export default async function OpeningPage({
             </Field>
           </FormGrid>
           <Input type="text" name="memo" placeholder="What this is (optional)" className="w-full" />
+          <p className="mt-2 text-sm text-muted">For: <strong>{stores.find((s) => s.id === storeId)?.name}</strong></p>
           <DialogActions>
             <SubmitButton variant="primary" className="w-full sm:w-auto">
               Save

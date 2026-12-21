@@ -171,16 +171,18 @@ describe('the duplicate check cannot be skipped by reusing a confirmation', () =
 });
 
 describe('/menu/requests - what each person sees', () => {
-  it("the manager's form offers only the stores they are scoped to", async () => {
+  it("the manager's form carries the top-bar store hidden, never a store they are not scoped to (T-771 S4: no store select)", async () => {
     const w = await world('picker');
     const html = await render(PAGE, w.c.managerA, {});
-    const m = /<select\b[^>]*\sname="storeId"[^>]*>([\s\S]*?)<\/select>/.exec(html);
-    expect(m, 'a <select name="storeId"> is drawn').not.toBeNull();
-    const values = [...m![1]!.matchAll(/<option\b[^>]*\svalue="([^"]*)"/g)].map((x) => x[1]);
-    expect(values).toEqual([w.c.storeA]);
+    expect(/<select[^>]*\sname="storeId"/.test(html), 'no <select name="storeId">').toBe(false);
+    const hidden = [...html.matchAll(/<input[^>]*>/g)].map((x) => x[0]).filter((t) => /type="hidden"/.test(t) && /name="storeId"/.test(t));
+    expect(hidden.map((t) => /value="([^"]*)"/.exec(t)?.[1])).toEqual([w.c.storeA]);
     expect(html).not.toContain(w.c.storeB);
     const both = await render(PAGE, w.c.manager, {});
-    expect(both).toContain(w.c.storeB);
+    // The administrator holds both stores: the hidden storeId is the top-bar store (no cookie: the first open store by name: Batangas = storeB).
+    const adminHidden = [...both.matchAll(/<input[^>]*>/g)].map((x) => x[0]).filter((t) => /type="hidden"/.test(t) && /name="storeId"/.test(t)).map((t) => /value="([^"]*)"/.exec(t)?.[1]);
+    expect(adminHidden).toHaveLength(1);
+    expect(adminHidden[0]).toBe(w.c.storeB); // Batangas sorts before Lipa
   });
 
   it("a manager sees THEIR requests with outcomes (Open, Approved, Rejected with the reason, Duplicate of <item>) and not another manager's", async () => {

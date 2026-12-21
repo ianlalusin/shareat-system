@@ -39,7 +39,7 @@ export default async function PrepaidPage({
   const scope = await storeListScope('/prepaid', sp.store);
   // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
   if ('refusal' in scope) return scope.refusal;
-  const { actor, storeIds } = scope;
+  const { actor, storeIds, storeId } = scope;
 
   const [stores, all, needingReview] = await Promise.all([
     listStores(actor.orgId),
@@ -76,16 +76,11 @@ export default async function PrepaidPage({
                 <Field label="Name" width="name" hint="What it is, as somebody would say it out loud" rule={PREPAID_ADD_RULES.name}>
                   <Input {...nativeAttrs(PREPAID_ADD_RULES.name)} placeholder="Fire insurance 2026" className="w-full" />
                 </Field>
-                <Field label="Store" width="name" rule={PREPAID_ADD_RULES.storeId}>
-                  <Select {...nativeAttrs(PREPAID_ADD_RULES.storeId)} defaultValue="" className="w-full">
-                    <option value="">Choose a store…</option>
-                    {stores.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({s.code})
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
+                {storeId ? (
+                  <input type="hidden" name="storeId" value={storeId} />
+                ) : (
+                  <p className="text-sm text-muted">Pick one store in the top bar to add.</p>
+                )}
                 <Field label="Kind" width="code">
                   <Select name="category" defaultValue="insurance" className="w-full">
                     {PREPAID_CATEGORIES.map((c) => (
@@ -132,7 +127,7 @@ export default async function PrepaidPage({
                 charging it quarterly would recognise cost for months not yet covered, which is the
                 error prepaid accounting exists to prevent. */}
             <DialogActions>
-              <SubmitButton pendingLabel="Recording…" title="Record prepaid item" aria-label="Record prepaid item">Record prepaid</SubmitButton>
+              <SubmitButton pendingLabel="Recording…" disabled={!storeId} title={storeId ? 'Record prepaid item' : 'Pick one store in the top bar to add.'} aria-label="Record prepaid item">Record prepaid</SubmitButton>
             </DialogActions>
           </CheckedForm>
         </FormModal>

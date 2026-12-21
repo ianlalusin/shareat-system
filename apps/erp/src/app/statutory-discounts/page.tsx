@@ -90,14 +90,11 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
           <input type="hidden" name="to" value={carry.to} />
           <FormGrid>
             <FormSection title="Sale document">
-              <Field label="Store" size="M" rule={STATUTORY_DISCOUNT_RECORD_RULES.storeId}>
-                <Select {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.storeId)} defaultValue={storeId ?? ''}>
-                  <option value="" disabled>Choose a store</option>
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
-                </Select>
-              </Field>
+              {storeId ? (
+                <input type="hidden" name="storeId" value={storeId} />
+              ) : (
+                <p className="text-sm text-muted">Pick one store in the top bar to add.</p>
+              )}
               <Field size="S" label="Date of sale" rule={STATUTORY_DISCOUNT_RECORD_RULES.businessDate}>
                 <Input {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.businessDate)} type="date" defaultValue={to} />
               </Field>
@@ -137,7 +134,7 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
             </FormSection>
           </FormGrid>
           <DialogActions>
-            <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
+            <SubmitButton pendingLabel="Saving…" disabled={!storeId} title={storeId ? undefined : 'Pick one store in the top bar to add.'}>Save</SubmitButton>
           </DialogActions>
         </CheckedForm>
         </FormModal>

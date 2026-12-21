@@ -34,7 +34,7 @@ export default async function OwnersPage({
   const scope = await storeListScope('/owners', sp.store);
   // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
   if ('refusal' in scope) return scope.refusal;
-  const { actor, storeIds } = scope;
+  const { actor, storeIds, storeId } = scope;
 
   const [stores, persons, owners] = await Promise.all([
     listStores(actor.orgId),
@@ -65,18 +65,11 @@ export default async function OwnersPage({
           <CheckedForm rules={OWNERS_CREATE_RULES} action={createOwnerAction} className="space-y-4">
             <FormSection title="Ownership">
               <FormGrid layout="fields">
-                <Field label="Store" width="name" rule={OWNERS_CREATE_RULES.storeId}>
-                  <Select {...nativeAttrs(OWNERS_CREATE_RULES.storeId)} defaultValue="" className="w-full">
-                    <option value="" disabled>
-                      Choose…
-                    </option>
-                    {stores.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
+                {storeId ? (
+                  <input type="hidden" name="storeId" value={storeId} />
+                ) : (
+                  <p className="text-sm text-muted">Pick one store in the top bar to add.</p>
+                )}
                 <Field label="Who" width="name" rule={OWNERS_CREATE_RULES.personId}>
                   <Select {...nativeAttrs(OWNERS_CREATE_RULES.personId)} defaultValue="" className="w-full">
                     <option value="" disabled>
@@ -132,7 +125,7 @@ export default async function OwnersPage({
               </Field>
             </FormGrid>
             <DialogActions>
-              <SubmitButton variant="primary">
+              <SubmitButton variant="primary" disabled={!storeId} title={storeId ? undefined : 'Pick one store in the top bar to add.'}>
                 Save
               </SubmitButton>
             </DialogActions>
