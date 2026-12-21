@@ -50,10 +50,11 @@ export function verifyJoinToken(token: unknown, secret: string): JoinTokenPayloa
   }
 }
 
-/** The full link, or null when the secret or the base address is not configured. */
+/** The full link, or null when the secret or the base address is not configured. Production requires https:// so bearer join tokens are never sent in plaintext. */
 export function joinUrlFor(payload: { storeId: string; sessionId: string; version: number; expiresAt: Date }, deps: JoinLinkDeps): string | null {
   const base = (deps.baseUrl ?? '').trim().replace(/\/+$/, '');
-  if (!secretUsable(deps.secret) || base.length === 0 || !/^https?:\/\//i.test(base)) return null;
+  const schemeOk = process.env.NODE_ENV === 'production' ? /^https:\/\//i.test(base) : /^https?:\/\//i.test(base);
+  if (!secretUsable(deps.secret) || base.length === 0 || !schemeOk) return null;
   const token = signJoinToken({ s: payload.storeId, i: payload.sessionId, v: payload.version, e: Math.floor(payload.expiresAt.getTime() / 1000) }, deps.secret);
   return `${base}/join?t=${token}`;
 }
