@@ -1122,3 +1122,109 @@ html { scrollbar-gutter: stable; }
 /* Ian 15 Dec: tables have square corners (sharp), whatever wrapper draws them. */
 .erp-workspace :is([data-table-wrap], div:has(> table), section:has(> table), table) { border-radius: 0; }
 .erp-workspace table :is(td, th) { border-color: var(--erp-divider); }
+
+/* Phase 1 redesign — Warm Ledger Precision foundation (strictly scoped outside /pos, /clock, sign-in). */
+html {
+  --erp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --erp-shadow-card: 0 1px 2px rgba(38, 33, 27, 0.05), 0 12px 32px -18px rgba(38, 33, 27, 0.16);
+  --erp-shadow-dock: 0 18px 46px -10px rgba(38, 33, 27, 0.22), 0 2px 6px rgba(38, 33, 27, 0.08), 0 0 0 1px rgba(38, 33, 27, 0.06);
+  --erp-dot: rgba(43, 38, 32, 0.045);
+}
+html[data-theme='dark'] {
+  --erp-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 14px 34px -16px rgba(0, 0, 0, 0.8);
+  --erp-shadow-dock: 0 1px 0 rgba(255, 255, 255, 0.07) inset, 0 24px 56px -10px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --erp-dot: rgba(245, 239, 228, 0.04);
+}
+
+/* Custom SharEat clean-outline icons (black -> red gradient stroke, no boxes/fills). */
+.se-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.se-icon path,
+.se-icon circle { stroke: url(#se-grad-light); }
+:root[data-theme='dark'] .se-icon path,
+:root[data-theme='dark'] .se-icon circle { stroke: url(#se-grad-dark); }
+.se-icon.se-icon-mono path,
+.se-icon.se-icon-mono circle,
+[aria-current='true'] .se-icon path,
+[aria-current='true'] .se-icon circle { stroke: currentColor; }
+
+/* Circular View Transition theme reveal (originates from the toggle button). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 9999; }
+
+/* Subtle workspace atmosphere + tighter heading tracking + glassy sticky bar. */
+.erp-workspace {
+  background-image: radial-gradient(var(--erp-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.erp-workspace h1 { letter-spacing: -0.025em; }
+.erp-workspace h2 { letter-spacing: -0.015em; }
+.erp-topbar {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.erp-ask-dock,
+.erp-ask-panel {
+  box-shadow: var(--erp-shadow-dock);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.erp-peso {
+  font-size: 0.78em;
+  font-weight: 500;
+  opacity: 0.56;
+  margin-right: 0.07em;
+}
+
+/* Moving hero gradient utility (ready for Phase 3 dashboard hero card). */
+.erp-hero-aurora {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  box-shadow: var(--erp-shadow-card);
+}
+.erp-hero-aurora > * { position: relative; z-index: 1; }
+.erp-hero-aurora::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 42% at 22% 28%, color-mix(in srgb, var(--brand) 16%, transparent) 0%, transparent 72%),
+    radial-gradient(36% 40% at 78% 24%, color-mix(in srgb, var(--warning) 24%, transparent) 0%, transparent 72%),
+    radial-gradient(40% 44% at 62% 82%, color-mix(in srgb, var(--brand) 11%, transparent) 0%, transparent 74%);
+  will-change: transform;
+}
+:root[data-theme='dark'] .erp-hero-aurora::before {
+  background:
+    radial-gradient(38% 42% at 22% 28%, rgba(212, 9, 9, 0.24) 0%, transparent 72%),
+    radial-gradient(36% 40% at 78% 24%, rgba(244, 185, 66, 0.14) 0%, transparent 72%),
+    radial-gradient(40% 44% at 62% 82%, rgba(255, 79, 68, 0.16) 0%, transparent 74%);
+}
+@keyframes erp-aurora-drift {
+  0% { transform: translate3d(-4%, -2%, 0) rotate(0deg) scale(1); }
+  33% { transform: translate3d(6%, 3%, 0) rotate(4deg) scale(1.06); }
+  66% { transform: translate3d(-2%, 6%, 0) rotate(-3deg) scale(1.03); }
+  100% { transform: translate3d(-4%, -2%, 0) rotate(0deg) scale(1); }
+}
+@keyframes erp-ask-up {
+  from { opacity: 0; transform: translate(-50%, 10px) scale(0.98); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .erp-hero-aurora::before { animation: erp-aurora-drift 14s ease-in-out infinite; }
+  .erp-ask-panel { animation: erp-ask-up 200ms var(--erp-ease) both; }
+}
