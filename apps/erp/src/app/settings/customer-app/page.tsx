@@ -1,10 +1,9 @@
-import { requirePageAccess } from '../../../lib/page-access';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { storePageScope } from '@/lib/store-scope';
 import { Page } from '@/components/shell/Page';
 import { EmptyState, FlashBanner } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
-import { listStores, loadCustomerApp } from './lib';
+import { loadCustomerApp } from './lib';
 import { StoreSwitchSection } from './StoreSwitchSection';
 import { BannersSection } from './BannersSection';
 import { TableCodesSection } from './TableCodesSection';
@@ -31,10 +30,10 @@ interface SearchParams {
  */
 export default async function CustomerAppPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/settings/customer-app');
-  if (refusal) return refusal;
-  const stores = await listStores(actor.orgId);
-  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  // T-771 S1: the page shows the top-bar store, or says it cannot (stores = where this viewer holds the route's word).
+  const scope = await storePageScope('/settings/customer-app', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, stores, storeId } = scope;
   const description = 'The phone ordering app for diners at this store: switch it on, set its lobby check-in, show a promo banner, and end a table code.';
   if (!storeId) {
     return (

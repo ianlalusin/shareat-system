@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { listAdvanceablePeople, listSalaryAdvanceHistory, listStoreSalaryAdvances, readSalaryAdvancePolicy, type AdvanceHistoryRow } from '@shareat/domain';
 import { ZERO, compare, formatMoney } from '@shareat/core/money';
 import { toBusinessDate } from '@shareat/core/datetime';
@@ -35,7 +35,10 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
 
   const stores = await advanceStoresFor(actor);
   if (stores.length === 0) return <StoreNotAvailable />;
-  const viewing = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  // T-771 S1: the top-bar store, or one honest sentence when this viewer does not hold this page's word there.
+  const vs = await viewingStoreFor(actor, sp.store, stores);
+  if ('refusal' in vs) return vs.refusal;
+  const viewing = vs.storeId;
   const store = stores.find((s) => s.id === viewing);
   if (!store) return <StoreNotAvailable />;
 

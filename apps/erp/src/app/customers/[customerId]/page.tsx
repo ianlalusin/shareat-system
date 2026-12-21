@@ -9,7 +9,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { ACTION_LINK, NAV_LINK } from '@/components/action-link';
 import { requirePageAccess, StoreNotAvailable } from '../../../lib/page-access';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { viewingStoreIdFor } from '@/lib/viewing-store-page';
 import { tradeStoresFor } from '../../trade/orders/lib';
 import {
   recordCollectionAction,
@@ -195,7 +195,7 @@ export default async function CustomerDetailPage({
   // T-713 - the door to a wholesale invoice: a trade order for THIS customer. createTradeOrder needs `approve_buyer` at the selling store,
   // so the buttons show only when the viewer holds it at the store the top bar is viewing (the store /trade/orders will open on).
   const tradeStores = await tradeStoresFor(actor);
-  const tradeStoreId = await viewingStoreId(undefined, tradeStores);
+  const tradeStoreId = await viewingStoreIdFor(actor, undefined, tradeStores); // T-771 S1: none = no button (the top bar is on a store where this viewer cannot start one)
   const canStartTradeOrder = tradeStoreId
     ? await withOrgPrincipal(orgId, (tx) => can(tx, actor, 'approve_buyer', { storeId: tradeStoreId }))
     : false;

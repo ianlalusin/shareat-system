@@ -1,13 +1,12 @@
 // busiest-first: exempt (grid of identical lane cards; their order is the sort order). (T-683)
 import Link from 'next/link';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { storePageScope } from '@/lib/store-scope';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { NAV_LINK } from '@/components/action-link';
 import type { LaneHealthReport, QuarantineView } from '@shareat/domain';
 import { LANE_HEALTH } from '@shareat/domain';
-import { requirePageAccess } from '@/lib/page-access';
 import { discardEventAction, retryEventAction } from './actions';
-import { ago, listStores, loadHealth, loadQuarantine, rawJson, when } from './lib';
+import { ago, loadHealth, loadQuarantine, rawJson, when } from './lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
@@ -48,12 +47,10 @@ export default async function LanePage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/attendance/lane');
-  // T-587 S2: the READ gate (`manage_attendance`), same map the sidebar filters by.
-  if (refusal) return refusal;
-
-  const stores = await listStores(actor.orgId);
-  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  // T-771 S1: the page shows the top-bar store, or says it cannot (stores = where this viewer holds the route's word).
+  const scope = await storePageScope('/attendance/lane', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, stores, storeId } = scope;
 
   if (!storeId) {
     return (

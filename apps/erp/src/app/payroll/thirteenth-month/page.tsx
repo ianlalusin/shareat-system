@@ -1,5 +1,5 @@
 import { toBusinessDate } from '@shareat/core/datetime';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { requirePageAccess, StoreNotAvailable } from '../../../lib/page-access';
 import { compare, money, ZERO } from '@shareat/core/money';
 import { post13thMonthRunAction, void13thMonthRunAction } from './actions';
@@ -43,7 +43,10 @@ export default async function ThirteenthMonthPage({
   if (stores.length === 0) return <StoreNotAvailable />;
   // T-435: a requested store the actor does not hold is one sentence — never a fallback to another store.
   if (sp.store && !stores.some((s) => s.id === sp.store)) return <StoreNotAvailable />;
-  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  // T-771 S1: the top-bar store, or one honest sentence when this viewer does not hold this page's word there.
+  const vs = await viewingStoreFor(actor, sp.store, stores);
+  if ('refusal' in vs) return vs.refusal;
+  const storeId = vs.storeId;
   const parsedYear = parseYearParam(sp.year, Number(toBusinessDate().slice(0, 4)));
   if ('error' in parsedYear) {
     return (

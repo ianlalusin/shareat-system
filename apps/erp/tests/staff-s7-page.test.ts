@@ -52,6 +52,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), Page: ({ children }: { children: unknown }) => children }));
+vi.mock('../src/lib/viewing-store-page', () => ({ viewingStoreFor: async (_a: unknown, req: string | undefined, stores: { id: string }[]) => ({ storeId: req ?? stores[0]!.id }) }));
 vi.mock('../src/app/staff/actions', () => ({ upsertStorePositionAction: vi.fn() }));
 vi.mock('../src/app/staff/PinSignInPanel', () => ({ PinSignInPanel: () => null }));
 

@@ -193,8 +193,9 @@ describe('T-587 S2 - the two clock pages have route keys, so a cashier no longer
   it('both pages call the gate, so the URL is refused too, not just the link hidden [kills: a hidden link over an open page]', () => {
     for (const p of ['attendance/terminals', 'attendance/lane']) {
       const src = codeOnly(read(`${A}/${p}/page.tsx`));
-      expect(src, p).toContain(`requirePageAccess('/${p}')`);
-      expect(src, p).toContain('if (refusal) return refusal');
+      // T-771 S1: these pages gate through storePageScope, which calls requirePageAccess(route) first and hands its refusal back.
+      expect(src, p).toContain(`storePageScope('/${p}'`);
+      expect(src, p).toContain("if ('refusal' in scope) return scope.refusal");
     }
   });
 

@@ -22,6 +22,7 @@ describe('M2 - the store reaches the block checks', () => {
     expect(read('src/app/pos/lib.ts')).toMatch(/isBlockedFor\(tx, actor\.orgId, actor\.personId, capability, storeId\)/);
     expect(read('src/lib/can-read-at-store.ts')).toMatch(/return !\(await blockedAtStore\(tx, actor, storeId, capabilities\)\)/);
     expect(read('src/lib/held-stores.ts')).toMatch(/blockedAtStore/);
-    expect(read('src/lib/store-scope.tsx')).toMatch(/blockedAtStore/);
+    expect(read('src/lib/store-scope.tsx')).toMatch(/heldStoresIncludingClosed\(/);
+    expect(read('src/lib/held-stores.ts')).toMatch(/export async function heldStoresIncludingClosed(?:(?!\nexport )[\s\S])*?blockedAtStore\(/);
   });
 });

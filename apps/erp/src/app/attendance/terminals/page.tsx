@@ -1,7 +1,6 @@
-import { requirePageAccess } from '@/lib/page-access';
-import { viewingStoreId } from '@/lib/viewing-store';
+import { storePageScope } from '@/lib/store-scope';
 import { mintTerminalTokenAction, provisionTerminalAction, revokeTerminalAction } from './actions';
-import { isReady, listStores, terminalsForStore, type ClockTerminalRow } from './lib';
+import { isReady, terminalsForStore, type ClockTerminalRow } from './lib';
 import { ProvisionForm } from './ProvisionForm';
 import { RepairButton } from './RepairButton';
 import { Page } from '@/components/shell/Page';
@@ -56,11 +55,10 @@ export default async function TerminalsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
-  const { actor, refusal } = await requirePageAccess('/attendance/terminals');
-  // T-587 S2: the READ gate (`manage_attendance`), same map the sidebar filters by.
-  if (refusal) return refusal;
-  const stores = await listStores(actor.orgId);
-  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  // T-771 S1: the page shows the top-bar store, or says it cannot (stores = where this viewer holds the route's word).
+  const scope = await storePageScope('/attendance/terminals', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, stores, storeId } = scope;
 
   if (!storeId) {
     return (

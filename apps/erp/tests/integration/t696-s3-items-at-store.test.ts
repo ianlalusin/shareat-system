@@ -10,8 +10,8 @@ import { createElement } from 'react';
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => undefined, refresh: () => undefined }), usePathname: () => '/items/at-store', useSearchParams: () => new URLSearchParams() }));
-vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
-const h = vi.hoisted(() => ({ actor: null as null | { personId: string; orgId: string } }));
+const h = vi.hoisted(() => ({ actor: null as null | { personId: string; orgId: string }, topBar: undefined as string | undefined }));
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: (name: string) => (name === 'shareat_store' && h.topBar ? { name, value: h.topBar } : undefined) }) }));
 vi.mock('../../src/lib/session', () => ({
   requireActor: vi.fn(async () => h.actor),
   requireSession: vi.fn(async () => ({ actor: h.actor, sessionId: 'session-1', credentialKind: 'pin' as const, storeId: null, expiresAt: new Date('2099-01-01') })),
@@ -256,7 +256,22 @@ describe('T-696 S3 page - the gate and the held store', () => {
     expect(mine).toContain('Items at this store');
     expect(mine).toContain(s.name);
     const theirs = await render({ store: c.storeB });
-    expect(theirs).toContain('You don&#x27;t work at this store.');
+    expect(theirs).toContain('This store is not available to you.');
     expect(theirs).not.toContain(s.name);
+  });
+
+  it('T-771 S1: ?store=A shows A even when the top bar is on B (the page\'s own store links carry ?store=) [kills: ?store= ignored, top-bar store shown]', async () => {
+    const c = await cast('s3-page-topbar');
+    const s = await stockItem(c, {});
+    as(c.manager);
+    h.topBar = c.storeB;
+    try {
+      const own = await render({ store: c.storeA });
+      expect(own).toContain(s.name);
+      expect(own).toContain(`store=${c.storeA}`);
+      expect(own).not.toContain(`store=${c.storeB}`);
+    } finally {
+      h.topBar = undefined;
+    }
   });
 });

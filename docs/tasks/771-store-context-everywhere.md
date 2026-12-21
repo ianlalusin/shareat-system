@@ -142,6 +142,7 @@ In-page store selectors:
   - One store chosen → that store's row only.
   - "All stores" → every store the person holds. Add the routes to `ALL_STORES_ROUTES`.
 - **S3 — remove the 16 report/list store filters.** Each page reads `storeListScope` or `reportScope({followTopBar:true})`. Export routes keep taking `store` from the URL the page builds.
+  - Also found in S1 audit (still show a store other than the top bar; fix with S2/S3): `app/menu/page.tsx:66` (`stores[0]` fallback), `opening-balances/stock-count/sheet/page.tsx:36`, `reports/lib.ts:115,117` (`followTopBar` for a scoped viewer).
 - **S4 — the 21 create/record forms lose their store select** and carry a hidden `storeId` = the top-bar store.
   - With "All stores" chosen, the Add button is disabled with the tip "Pick one store in the top bar to add."
   - Every action still runs `authorize(…, { storeId })` server-side; the hidden field is never trusted.

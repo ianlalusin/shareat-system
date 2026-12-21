@@ -1,9 +1,8 @@
 import { notFound } from 'next/navigation';
+import { storePageScope } from '@/lib/store-scope';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { isAfterV1LastDay, v1LastDaySentence } from '@shareat/domain';
-import { listStores, listChannels, listStoreMoneyAccounts, getStoreLink } from '../lib';
-import { viewingStoreId } from '@/lib/viewing-store';
-import { requirePageAccess } from '@/lib/page-access';
+import { listChannels, listStoreMoneyAccounts, getStoreLink } from '../lib';
 import { createSalesDayAction, importSalesDayAction } from '../actions';
 import { SalesDayForm } from '../SalesDayForm';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -28,11 +27,11 @@ const LABEL = 'text-xs font-medium text-neutral-500 dark:text-neutral-400';
 export default async function NewSalesDayPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await withFlash(searchParams);
 
-  const { actor, refusal } = await requirePageAccess('/sales-days/new');
-  if (refusal) return refusal;
+  // T-771 S1: the page shows the top-bar store, or says it cannot (stores = where this viewer holds the route's word).
+  const scope = await storePageScope('/sales-days/new', sp.store);
+  if ('refusal' in scope) return scope.refusal;
+  const { actor, stores, storeId } = scope;
   const orgId = actor.orgId;
-  const stores = await listStores(orgId);
-  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
 
   // T-375 S3 (R13): the store's link is its switch. Linked: Import from POS, no figure is typed. Unlinked: the typed form.
   const link = storeId ? await getStoreLink(orgId, storeId) : null;

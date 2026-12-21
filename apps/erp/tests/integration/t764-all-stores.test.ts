@@ -211,7 +211,7 @@ describe('the one-store scopes never answer "all"', () => {
     }
   });
 
-  it('viewingStoreId: All stores gives the last single store or the first; `all` in the URL is never an id [audit A, B]', async () => {
+  it('viewingStoreId: All stores gives the last single store, else none (T-771 S1: never stores[0]); `all` in the URL is never an id [audit A, B]', async () => {
     const w = await world();
     const { viewingStoreId } = await import('../../src/lib/viewing-store');
     const stores = [{ id: w.X }, { id: w.Y }];
@@ -220,9 +220,9 @@ describe('the one-store scopes never answer "all"', () => {
     expect(await viewingStoreId('all', stores)).toBe(w.Y);
     expect(await viewingStoreId(`all:${w.X}`, stores)).toBe(w.Y);
     jar.store = `all:${w.Z}`;
-    expect(await viewingStoreId(undefined, stores)).toBe(w.X);
+    expect(await viewingStoreId(undefined, stores)).toBeUndefined();
     jar.store = `all:${w.foreignStore}`;
-    expect(await viewingStoreId(undefined, stores)).toBe(w.X);
+    expect(await viewingStoreId(undefined, stores)).toBeUndefined();
     jar.store = 'all:';
     expect(await viewingStoreId('all', stores)).toBe(w.X);
   });
