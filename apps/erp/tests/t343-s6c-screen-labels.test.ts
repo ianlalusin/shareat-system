@@ -679,6 +679,8 @@ describe('D1 — a resolved late_receipt row shows "Late receipt" in the status 
         },
       ],
       people: [],
+      canResolve: true,
+      canChargeStaff: true,
     });
 
     const { default: DiscrepanciesPage } = await import('../src/app/commissary/discrepancies/page');
@@ -776,7 +778,7 @@ describe('OW1 — a recent platform_paid row shows "Platform paid"; a null-dispo
           },
         ],
       })
-      .mockResolvedValueOnce({ businessDates: new Map(), settlements: [] });
+      .mockResolvedValueOnce({ businessDates: new Map(), settlements: [], canRecord: true });
 
     const { default: WastagePage } = await import('../src/app/wastage/page');
     const html = renderToStaticMarkup(await WastagePage({ searchParams: Promise.resolve({}) }));

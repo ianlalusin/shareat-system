@@ -17,6 +17,8 @@ import {
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { ActionGate } from '@/components/ActionGate';
+import { canAct } from '@/lib/action-access';
 import { Banner, ConfirmDestructive, FlashBanner, Input, Select } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { WASTAGE_REVERSE_RULES } from '@shareat/domain/field-rules';
@@ -68,11 +70,16 @@ export default async function WastageDetailPage({
       row.resolvedBySettlement && row.settlementId
         ? ((await channelSettlementsRepo.getById(tx, actor.orgId, row.settlementId))?.reference?.trim() || row.settlementId.slice(0, 8))
         : null;
-    return { row, allocations, businessDate: salesDay?.businessDate ?? null, people, settlements, settlementRef };
+    const [canResolve, canChargeStaff, canReverseCharge] = await Promise.all([
+      canAct(tx, actor, 'wastage/actions.ts:resolveOrderWastageAction', row.storeId),
+      can(tx, actor, 'charge_staff_for_wastage', { storeId: row.storeId }),
+      canAct(tx, actor, 'wastage/actions.ts:reverseAutoChargeAction', row.storeId),
+    ]);
+    return { row, allocations, businessDate: salesDay?.businessDate ?? null, people, settlements, settlementRef, canResolve, canChargeStaff, canReverseCharge };
   });
 
   if (!data) notFound();
-  const { row, allocations, businessDate, people, settlements, settlementRef } = data;
+  const { row, allocations, businessDate, people, settlements, settlementRef, canResolve, canChargeStaff, canReverseCharge } = data;
 
   const match =
     businessDate && row.status !== 'resolved'
@@ -141,7 +148,7 @@ export default async function WastageDetailPage({
         </Banner>
       )}
 
-      {row.status !== 'resolved' && (
+      <ActionGate allowed={row.status !== 'resolved' && canResolve}>
         <section className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="font-medium">Decide</h2>
           <form action={resolveOrderWastageAction} className="mt-4 space-y-4 text-sm">
@@ -152,9 +159,10 @@ export default async function WastageDetailPage({
               <span className="text-neutral-600 dark:text-neutral-400">Disposition</span>
               <select name="disposition" defaultValue="absorbed" className="min-h-11 rounded-[10px] border border-field-border bg-field px-4 py-2 text-sm text-ink">
                 <option value="absorbed">Store absorbs — booked as wastage</option>
-                <option value="charged">Charge staff — split by allocation, as staff advances</option>
+                {canChargeStaff && <option value="charged">Charge staff — split by allocation, as staff advances</option>}
               </select>
             </label>
+            {canChargeStaff && (
             <div>
               <p className="text-xs text-neutral-500 dark:text-neutral-500">
                 For &ldquo;Charge staff&rdquo; — leave blank to reuse the allocation already on
@@ -170,6 +178,7 @@ export default async function WastageDetailPage({
                 </div>
               ))}
             </div>
+            )}
             <SubmitButton variant="primary">Resolve</SubmitButton>
           </form>
 
@@ -181,9 +190,9 @@ export default async function WastageDetailPage({
             </form>
           )}
         </section>
-      )}
+      </ActionGate>
 
-      {row.status === 'resolved' && row.autoCharged && (
+      {row.status === 'resolved' && row.autoCharged && canReverseCharge && (
         <section className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="font-medium">Reverse the automatic charge</h2>
           {canReverse ? (

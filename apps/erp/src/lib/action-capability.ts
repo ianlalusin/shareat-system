@@ -86,6 +86,34 @@ export const ACTION_CAPABILITY = {
   'till/actions.ts:recordCountAction': 'record_till_count',
   'till/actions.ts:closeShiftAction': 'record_till_count',
   'till/actions.ts:chargeShortageAction': 'resolve_till_variance',
+
+  // PR 3 — Operations, Commissary, Inventory & Trade
+  'commissary/catalogue/actions.ts:upsertLinkAction': 'manage_commissary_offerings',
+  'commissary/catalogue/actions.ts:upsertOfferingAction': 'manage_commissary_offerings',
+  'commissary/catalogue/actions.ts:upsertMapAction': 'manage_commissary_map',
+  'commissary/catalogue/actions.ts:removeMapAction': 'manage_commissary_map',
+
+  'commissary/discrepancies/actions.ts:resolveDiscrepancyAction': 'resolve_trade_discrepancy',
+  'commissary/discrepancies/actions.ts:deferDiscrepancyAction': 'resolve_trade_discrepancy',
+  'commissary/orders/[id]/actions.ts:withdrawOrderAction': 'admin-pin',
+
+  'customers/actions.ts:voidCollectionAction': 'admin-pin',
+  'customers/actions.ts:voidChargeAction': 'admin-pin',
+  'customers/actions.ts:writeOffChargeAction': 'admin-pin',
+
+  'inventory/production/actions.ts:voidProductionAction': 'admin-pin',
+  'inventory/returns/actions.ts:voidReturnAction': 'admin-pin',
+  'inventory/transfers/actions.ts:voidTransferAction': 'admin-pin',
+  'inventory/usage/actions.ts:voidUsageAction': 'admin-pin',
+
+  'trade/orders/actions.ts:postFranchiseCreditAction': 'resolve_trade_discrepancy',
+  'trade/orders/actions.ts:voidOrderAction': 'admin-pin',
+  'trade/returns/actions.ts:voidReturnAction': 'admin-pin',
+
+  'wastage/actions.ts:recordOrderWastageAction': 'record_order_wastage',
+  'wastage/actions.ts:disputeOrderWastageAction': 'resolve_order_wastage',
+  'wastage/actions.ts:resolveOrderWastageAction': 'resolve_order_wastage',
+  'wastage/actions.ts:reverseAutoChargeAction': 'reverse_auto_charge',
 } as const satisfies Readonly<Record<string, ActionRequirement>>;
 
 export type ActionKey = keyof typeof ACTION_CAPABILITY;

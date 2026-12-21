@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { asc, eq } from 'drizzle-orm';
 import { discrepancyDispositionLabel, lowStockRepo, schema } from '@shareat/db';
+import { can } from '@shareat/auth';
+import { ActionGate } from '@/components/ActionGate';
+import { canAct } from '@/lib/action-access';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { deferDiscrepancyAction, resolveDiscrepancyAction } from './actions';
 import { storePageScope } from '../../../lib/store-scope';
@@ -57,8 +60,8 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
     );
   }
 
-  const { open, resolved, people, recount = [] } = await withOrgPrincipal(actor.orgId, async (tx) => {
-    const [list, persons, recountRows] = await Promise.all([
+  const { open, resolved, people, recount = [], canResolve, canChargeStaff } = await withOrgPrincipal(actor.orgId, async (tx) => {
+    const [list, persons, recountRows, resolveAllowed, chargeAllowed] = await Promise.all([
       lowStockRepo.discrepancyList(tx, actor.orgId, storeId, { includeResolved, page: lp.page, ...(fromAt ? { fromAt } : {}), ...(toAt ? { toAt } : {}) }),
       tx
         .select({ id: schema.persons.id, name: schema.persons.displayName })
@@ -66,8 +69,10 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
         .where(eq(schema.persons.orgId, actor.orgId))
         .orderBy(asc(schema.persons.displayName)),
       lowStockRepo.branchRecountList(tx, actor.orgId, storeId),
+      canAct(tx, actor, 'commissary/discrepancies/actions.ts:resolveDiscrepancyAction', storeId),
+      can(tx, actor, 'charge_staff_for_discrepancy', { storeId }),
     ]);
-    return { open: list.open, resolved: list.resolved, people: persons, recount: recountRows };
+    return { open: list.open, resolved: list.resolved, people: persons, recount: recountRows, canResolve: resolveAllowed, canChargeStaff: chargeAllowed };
   });
 
   const rows = [...open, ...resolved.rows];
@@ -165,7 +170,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                     </span>
                   </Td>
                   <Td>
-                    {row.status !== 'resolved' && (
+                    <ActionGate allowed={row.status !== 'resolved' && canResolve}>
                       <RowAction>
                         <FormModal
                           trigger="Decide"
@@ -206,11 +211,12 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                                   className="min-h-11 rounded-[10px] border border-field-border bg-field px-2 py-1 text-ink"
                                 >
                                   <option value="loss">Loss (wastage)</option>
-                                  <option value="charge">Charge a person (advance)</option>
+                                  {canChargeStaff && <option value="charge">Charge a person (advance)</option>}
                                   <option value="audit">Audit only — posts nothing</option>
                                   <option value="late_receipt">Late receipt — the rest turned up</option>
                                 </select>
                                 </Field>
+                                {canChargeStaff && (
                                 <Field label="Person, for a charge" size="M">
                                 <select
                                   name="chargePersonId"
@@ -225,6 +231,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                                   ))}
                                 </select>
                                 </Field>
+                                )}
                               </>
                             )}
                             <Field label="What happened?" size="L">
@@ -273,7 +280,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                         </div>
                         </FormModal>
                       </RowAction>
-                    )}
+                    </ActionGate>
                   </Td>
                 </LinkRow>
                 {row.status === 'resolved' && (
@@ -310,7 +317,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                 <tr>
                   <Th>Goods</Th>
                   <Th>From / order</Th>
-                  <Th>Return</Th>
+                  {canResolve && <Th>Return</Th>}
                 </tr>
               </thead>
               <tbody>
@@ -325,6 +332,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                         view order
                       </RowLink>
                     </Td>
+                    <ActionGate allowed={canResolve}>
                     <Td>
                       <RowAction className="block">
                       <CheckedForm rules={COMMISSARY_RETURN_RULES} action={resolveDiscrepancyAction} className="space-y-2 text-sm">
@@ -347,6 +355,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                       </CheckedForm>
                       </RowAction>
                     </Td>
+                    </ActionGate>
                   </LinkRow>
                 ))}
               </tbody>
