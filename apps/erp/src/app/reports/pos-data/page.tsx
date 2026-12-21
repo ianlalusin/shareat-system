@@ -1,6 +1,7 @@
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { POS_EXPORT_MAX_DAYS } from '@shareat/domain';
 import { reportScope } from '../lib';
+import { PickOneStore } from '@/lib/page-access';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { Button, Field, FormGrid, Input } from '@/components/ui';
@@ -36,8 +37,9 @@ export default async function PosDataPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const scope = await reportScope('/reports/pos-data', 'view_financial_reports', sp.store, { followTopBar: true });
   if ('refusal' in scope) return scope.refusal;
-  // A download is for ONE store: someone who covers the whole org still starts on their first store, never "all".
-  const storeId = scope.storeId ?? scope.stores[0]?.id;
+  // A download is for ONE store: under "All stores" the page asks for one, it never picks a store for the viewer.
+  const storeId = scope.storeId;
+  if (!storeId) return <PickOneStore />;
   const today = toBusinessDate();
   const from = sp.from ?? firstOfMonth(today);
   const to = sp.to ?? today;

@@ -41,7 +41,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
     const kinds = await documentKindOptions(tx, actor);
     const kindFilter = kinds.find((k) => k.id === sp.kind)?.id;
     const found = await listIssuedDocumentsPage(tx, actor, {
-      ...(storeFilter ? { storeId: storeFilter } : {}),
+      ...(storeFilter ? { storeId: storeFilter, alsoOrgWide: true } : {}),
       ...(kindFilter ? { kindId: kindFilter } : {}),
       ...rangeInstants(range),
       q: lp.q,

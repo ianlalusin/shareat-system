@@ -156,3 +156,14 @@ export function StoreNotOpenableHere({ storeName, canPickAnother }: { storeName:
     </div>
   );
 }
+
+/** T-771 S3 - a report that is for ONE store, opened while the top bar says "All stores": one plain sentence, never a quiet pick of some store. */
+export function PickOneStore() {
+  return (
+    <div className="mx-auto max-w-xl p-8">
+      <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+        <p>Pick one store in the top bar to see this report.</p>
+      </div>
+    </div>
+  );
+}

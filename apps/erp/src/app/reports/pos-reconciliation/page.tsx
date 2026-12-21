@@ -8,6 +8,7 @@ import { PosReconciliationCard } from '@/components/reports/PosReconciliationCar
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
+import { PickOneStore } from '@/lib/page-access';
 import { Banner, Button, Input, EmptyState } from '@/components/ui';
 
 export const metadata = { title: 'POS Reconciliation — Shareat System' };
@@ -37,10 +38,10 @@ export default async function PosReconciliationPage({
   if ('refusal' in scope) return scope.refusal;
   const orgId = scope.actor.orgId;
   const storeRows = scope.stores;
-  // ⚠️ Unlike every other report, this screen has no "all stores" reading — fall back to the
-  // first store this person may see when none is explicitly chosen (an org-wide viewer's
-  // `scope.storeId` is undefined; a store-scoped viewer's is already their one store).
-  const storeId = scope.storeId ?? storeRows[0]?.id;
+  // ⚠️ Unlike every other report, this screen has no "all stores" reading: under "All stores" (`scope.storeId` undefined, only an org-wide viewer)
+  // it asks for one store and never picks one. A store-scoped viewer's `scope.storeId` is already their store.
+  const storeId = scope.storeId;
+  if (!storeId) return <PickOneStore />;
   const currentStore = storeId ? storeRows.find((s) => s.id === storeId) : undefined;
   const businessDate = sp.date ?? toBusinessDate();
 

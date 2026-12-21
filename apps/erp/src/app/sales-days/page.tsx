@@ -64,6 +64,8 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
     return ok;
   });
   const storeById = new Map(stores.map((s) => [s.id, s]));
+  // The New sales day link is for a viewer who can submit at the store shown (or, under all their stores, at any of them).
+  const canSubmitHere = storeId ? submitStoreIds.includes(storeId) : submitStoreIds.length > 0;
 
   // T-472 S3: the nightly receipt bridge's one-line note, only for stores this person may submit for, last 14 days.
   const mismatches = await withOrgPrincipal(orgId, (tx) =>
@@ -92,12 +94,14 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
             A day&apos;s selling, per store. <strong>Verifying a day is what counts its revenue.</strong>{' '}
             An unverified day posts nothing.
           </>} actions={
-        <a
-          href={`/sales-days/new?${carry.toString()}`}
-          className="inline-flex min-h-11 shrink-0 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas"
-        >
-          New sales day
-        </a>
+        canSubmitHere ? (
+          <a
+            href={`/sales-days/new?${carry.toString()}`}
+            className="inline-flex min-h-11 shrink-0 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas"
+          >
+            New sales day
+          </a>
+        ) : undefined
       } />
 
       {submitStoreIds.length > 0 && (

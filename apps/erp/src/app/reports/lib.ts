@@ -31,7 +31,7 @@
  * scoped to every store in the org sees the org-wide view.
  */
 import { accessRepo, type Tx } from '@shareat/db';
-import { authorize, can, type Actor, type Capability } from '@shareat/auth';
+import { authorize, can, CAPABILITY_SCOPE, type Actor, type Capability } from '@shareat/auth';
 import { asc, eq } from 'drizzle-orm';
 import { schema } from '@shareat/db';
 import { createElement, type ReactNode } from 'react';
@@ -175,7 +175,6 @@ export async function scopedStores(
 
 /** True when `capability` is store-scoped and `actor` does not hold it at `storeId`. */
 async function storeBlocked(tx: Tx, actor: Actor, capability: Capability, storeId: string): Promise<boolean> {
-  const { CAPABILITY_SCOPE } = await import('@shareat/auth');
   if (CAPABILITY_SCOPE[capability] !== 'store') return false;
   return !(await can(tx, actor, capability, { storeId }));
 }
@@ -187,7 +186,6 @@ async function authorizeForScope(
   storeId: string | undefined,
   stores: StoreOption[],
 ): Promise<void> {
-  const { CAPABILITY_SCOPE } = await import('@shareat/auth');
 
   if (CAPABILITY_SCOPE[capability] !== 'store') {
     await authorize(tx, actor, capability, {});
