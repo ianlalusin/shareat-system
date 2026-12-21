@@ -118,7 +118,7 @@ export async function handleCspReport(req: Request, app: 'erp' | 'customer', all
   }
   for (const v of parseCspReports(type, text)) {
     if (!allow()) break;
-    logger.warn({ event: 'csp.violation', app, ...v }, 'csp violation');
+    logger.warn({ event: 'csp.violation', surface: app, ...v }, 'csp violation');
   }
   return new Response(null, { status: 204 });
 }

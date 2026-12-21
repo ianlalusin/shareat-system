@@ -22,7 +22,7 @@ describe('POST /api/csp-report (customer)', () => {
     const res = await post(apiBody(3), 'application/reports+json');
     expect(res.status).toBe(204);
     expect(warn).toHaveBeenCalledTimes(3);
-    expect(warn.mock.calls[0]![0]).toMatchObject({ event: 'csp.violation', app: 'customer', directive: 'script-src', blocked: 'inline', page: '/pos' });
+    expect(warn.mock.calls[0]![0]).toMatchObject({ event: 'csp.violation', surface: 'customer', directive: 'script-src', blocked: 'inline', page: '/pos' });
   });
 
   it('refuses another content type with 415 and logs nothing', async () => {
