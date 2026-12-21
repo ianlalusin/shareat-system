@@ -1,5 +1,5 @@
 import { storeListScope } from '@/lib/store-scope';
-import { listStores, loadClockModes, loadFaceNotice, loadTrial, percent, weekLabel } from './lib';
+import { loadClockModes, loadFaceNotice, loadTrial, percent, weekLabel } from './lib';
 import { publishFaceNoticeAction, setClockModeAction } from './actions';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
@@ -35,7 +35,7 @@ export default async function FaceClockSettingsPage({ searchParams }: { searchPa
   const scope = await storeListScope('/settings/face-clock', sp.store);
   if ('refusal' in scope) return scope.refusal;
   const { actor, storeId } = scope;
-  const stores = (await listStores(actor.orgId)).map((s) => ({ id: s.id, name: s.name }));
+  const stores = scope.stores.map((s) => ({ id: s.id, name: s.name }));
   const shown = storeId ? stores.filter((s) => s.id === storeId) : stores;
   const [modes, weeks, { notice, canPublish }] = await Promise.all([loadClockModes(actor, shown), loadTrial(actor, stores), loadFaceNotice(actor)]);
 

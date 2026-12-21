@@ -6,7 +6,6 @@ import type { Actor } from '@shareat/auth';
 import { storeListScope } from '../../../lib/store-scope';
 import { withFlash, type FlashFields } from '../../../lib/flash';
 import { typedFor, type TypedView } from '../../../lib/keep-typing';
-import { listStores } from '../../expenses/lib';
 import { POS_STORE_LIST_SENTENCES } from './store-list-reason';
 import {
   createPaymentOptionAction,
@@ -68,8 +67,7 @@ export default async function PosLinkSettingsPage({ searchParams }: { searchPara
   const scope = await storeListScope('/settings/pos-link', sp.store);
   if ('refusal' in scope) return scope.refusal;
   const { actor, storeId } = scope;
-  const orgStores = await listStores(actor.orgId);
-  const stores = storeId ? orgStores.filter((s) => s.id === storeId) : orgStores;
+  const stores = storeId ? scope.stores.filter((s) => s.id === storeId) : scope.stores;
   // T-704 S4: the old POS store list starts now and is NOT awaited here; the parts that need it wait for it inside their own boundary.
   const optionsOutcome = posStoreOptionsOutcome();
   const [rows, mayUnlink, payOptions] = await Promise.all([posLinkRows(actor, stores), canUnlink(actor), paymentOptionRows(actor)]);
