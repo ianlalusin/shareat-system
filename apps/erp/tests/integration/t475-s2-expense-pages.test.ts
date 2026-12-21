@@ -406,7 +406,8 @@ describe('T-475 S2 / R10 - looking at the page never writes a denial row', () =>
     await renderNew(f.staff, f.storeId);
     expect(CAPTURED.length, 'control: /expenses/new mounts its rule checks even for a viewer who may not create').toBeGreaterThan(0);
     await renderDetail(f.staff, id);
-    expect(CAPTURED.some((c) => c.id === ID.invoiceVerified), 'control: the draft page mounts P1 for a viewer who may not approve (the loader runs for everyone)').toBe(true);
+    // Action gates p1: the Approve card (and, for a draft someone else made, the edit card) is hidden from this viewer, so P1 is no longer mounted for them.
+    expect(CAPTURED.some((c) => c.id === ID.invoiceVerified), 'the approve card (P1) is hidden from a viewer who may not approve').toBe(false);
 
     await flushSecurityEvents();
     expect(await counts(), 'a page view wrote an audit or denial row').toEqual(before);
