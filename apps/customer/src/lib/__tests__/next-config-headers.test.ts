@@ -38,8 +38,9 @@ describe('apps/customer next.config.mjs', () => {
       {
         key: 'Content-Security-Policy-Report-Only',
         value:
-          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; media-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; worker-src 'self' blob:; media-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; report-uri /api/diner/csp-report; report-to csp",
       },
+      { key: 'Reporting-Endpoints', value: 'csp="/api/diner/csp-report"' },
     ]);
   });
 

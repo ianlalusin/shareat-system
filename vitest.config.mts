@@ -37,6 +37,7 @@ const alias = {
   '@shareat/core/production-hosts': `${root}packages/core/src/production-hosts.ts`,
   '@shareat/core/pin-rules': `${root}packages/core/src/pin-rules.ts`,
   '@shareat/core/lobby-limits': `${root}packages/core/src/lobby-limits.ts`,
+  '@shareat/core/csp-report': `${root}packages/core/src/csp-report.ts`,
   '@shareat/core': `${root}packages/core/src/index.ts`,
   '@shareat/db/pos-v1/wire': `${root}packages/db/src/pos-v1/wire.ts`,
   '@shareat/db/schema': `${root}packages/db/schema/index.ts`,

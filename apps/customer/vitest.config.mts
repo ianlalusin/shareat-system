@@ -25,6 +25,7 @@ export default defineConfig({
       '@shareat/core/production-hosts': `${repo}packages/core/src/production-hosts.ts`,
       '@shareat/core/pin-rules': `${repo}packages/core/src/pin-rules.ts`,
       '@shareat/core/lobby-limits': `${repo}packages/core/src/lobby-limits.ts`,
+      '@shareat/core/csp-report': `${repo}packages/core/src/csp-report.ts`,
       '@shareat/core': `${repo}packages/core/src/index.ts`,
       '@shareat/db/pos-v1/wire': `${repo}packages/db/src/pos-v1/wire.ts`,
       '@shareat/db/schema': `${repo}packages/db/schema/index.ts`,
