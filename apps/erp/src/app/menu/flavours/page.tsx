@@ -9,7 +9,7 @@ import { withFlash } from '@/lib/flash';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { CheckedForm } from '@/components/forms';
-import { Badge, Banner, Field, FlashBanner, FormGrid, Input } from '@/components/ui';
+import { Badge, Banner, Field, FlashBanner, FormGrid, Input, SignalTip, EmptyNote } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { storesInScope, withOrgPrincipal } from '../lib';
 import { ArrangeList } from '../arrange/ArrangeList';
@@ -95,7 +95,7 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
               </CheckedForm>
             )}
             {active.length === 0 ? (
-              <p className="text-sm text-muted">No flavours yet. Add the first one above.</p>
+              <EmptyNote>No flavours yet. Add the first one above.</EmptyNote>
             ) : canManage ? (
               <ArrangeList
                 key={`f:${active.map((v) => v.id).join()}`}
@@ -113,9 +113,9 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
             )}
             {canManage && active.some((v) => !offered.has(v.id)) && (
               <div className="space-y-1 text-sm">
-                <p className="font-medium">Not offered at any store yet</p>
-                <p>{active.filter((v) => !offered.has(v.id)).map((v) => v.name).join(', ')}</p>
-                <p className="text-muted">
+                <p className="flex items-center font-medium">
+                  Not offered at any store yet
+                  <SignalTip kind="warning" label="Not offered at any store">
                   A flavour no store offers cannot be picked at the till. Switch it on, with its price change, on each store's menu page:{' '}
                   {stores.map((s, i) => (
                     <span key={s.id}>
@@ -126,7 +126,9 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
                     </span>
                   ))}
                   .
+                  </SignalTip>
                 </p>
+                <p>{active.filter((v) => !offered.has(v.id)).map((v) => v.name).join(', ')}</p>
               </div>
             )}
           </section>
@@ -177,11 +179,13 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
 
       {canManage && preview && (
         <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
-          <h2 className="text-lg font-semibold">Use these flavours</h2>
-          <p className="text-sm">
-            You already built flavour groups on individual items. This brings them into the one list. Nothing is deleted: the old groups are retired and keep their history. Each item keeps the same flavours it offers now, and each new flavour goes on sale at the same stores, with the same price change, as the old one is today.
-          </p>
-          <Banner tone="warning">Do this when no table is being seated: tablets keep the old flavours for up to 5 minutes.</Banner>
+          <h2 className="flex items-center text-lg font-semibold">
+            Use these flavours
+            <SignalTip kind="help" label="Use these flavours">
+              You already built flavour groups on individual items. This brings them into the one list. Nothing is deleted: the old groups are retired and keep their history. Each item keeps the same flavours it offers now, and each new flavour goes on sale at the same stores, with the same price change, as the old one is today.
+            </SignalTip>
+            <SignalTip kind="warning" label="Use these flavours">Do this when no table is being seated: tablets keep the old flavours for up to 5 minutes.</SignalTip>
+          </h2>
           {preview.clashes.length > 0 && (
             <Banner tone="error">
               <p className="font-medium">These flavours cannot be merged yet. Make the price change the same for each, then come back.</p>

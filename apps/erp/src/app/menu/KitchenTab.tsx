@@ -4,11 +4,11 @@
  *      (refused while an item still cooks there), plus "Add station" (createKitchenStationAction / updateKitchenStationAction / retireKitchenStationAction).
  *   2. Routing: every item with a price here and its station. Items with NO station come FIRST as "Needs a station" (they stay off the POS); the rest are grouped by category.
  *      A row's select saves at once; ticking rows and "Move N items to ..." moves many in one go (bulkKitchenAction).
- * On a phone a row is two lines (name + status, then the controls) and a station row keeps Edit with Retire under ⋯.
+ * On a phone a row is two lines (name + status, then the controls). A station row keeps Edit; Retire is under ⋯ on every width.
  */
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { EditableRecord } from '@/components/forms';
-import { Badge, cell, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, MenuRow, RowActions, RowHead, SwitchField, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, cell, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, MenuRow, RowActions, RowHead, SignalTip, SwitchField, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import type { TypedView } from '@/lib/keep-typing';
 import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';
 import type { CopyStoreChoice } from '../copy-from-store/lib';
@@ -19,7 +19,7 @@ import { KitchenPick } from './PackageControls';
 import { stationWords } from './hours-kitchen-helpers';
 import type { OnePageData, RoutingRow, StationRow } from './one-page-data';
 
-const STATION_GRID = 'md:grid md:grid-cols-[minmax(8rem,1.4fr)_minmax(14rem,3fr)_9rem] md:items-center md:gap-x-2';
+const STATION_GRID = 'md:grid md:grid-cols-[minmax(8rem,1.4fr)_minmax(14rem,3fr)_5rem_2.75rem] md:items-center md:gap-x-2';
 const ROUTE_GRID = 'md:grid md:grid-cols-[1.75rem_minmax(8rem,1.6fr)_minmax(7rem,1fr)_minmax(9rem,1.2fr)_6.5rem] md:items-center md:gap-x-2';
 
 function RetireStation({ storeId, s }: { storeId: string; s: StationRow }) {
@@ -55,7 +55,7 @@ function EditStation({ storeId, s, typed }: { storeId: string; s: StationRow; ty
           <Input name="sortOrder" inputMode="numeric" defaultValue={String(s.sortOrder)} className="mt-1 w-full tabular-nums" />
         </Field>
       </FormGrid>
-      <p className="mt-2 text-xs text-neutral-500">Retire is refused while any item still cooks at this station. Move those items first.</p>
+      <SignalTip kind="help" label="Retiring a station">Retire is refused while any item still cooks at this station. Move those items first.</SignalTip>
     </EditableRecord>
   );
 }
@@ -88,7 +88,7 @@ function Stations({ data, typedStations }: { data: OnePageData; typedStations: R
         )}
       </div>
       {data.stationRows.length === 0 ? (
-        <p className="py-4 text-sm text-muted">No kitchen station yet. Add one, then choose which items cook there.</p>
+        <EmptyNote className="py-4">No kitchen station yet. Add one, then choose which items cook there.</EmptyNote>
       ) : (
         <ul className="divide-y divide-surface-border">
           {data.stationRows.map((s) => {
@@ -117,7 +117,7 @@ function Stations({ data, typedStations }: { data: OnePageData; typedStations: R
                 <RowHead>
                   <span className={`font-semibold ${cell(1)}`}>{s.name}</span>
                 </RowHead>
-                <RowActions controls={controls} phoneMax={1} more={{ name: s.name, items: more }}>
+                <RowActions controls={controls} moreOrder={4} more={{ name: s.name, items: more }}>
                   <span className={`text-xs text-muted ${cell(2)}`}>{stationWords(s)}</span>
                 </RowActions>
               </MenuRow>
@@ -195,8 +195,10 @@ export function KitchenTab({
         <Stations data={data} typedStations={typedStations} />
         <section aria-label="Routing" className="space-y-0">
           <div className="border-b border-surface-border pb-1 pt-4">
-            <h2 className="text-xs font-semibold uppercase text-muted">Routing · which station cooks each item</h2>
-            <p className="pt-1 text-xs text-muted">{`All sizes of a dish go to the same station. An item with no station stays off the POS.${allMissing > 0 ? ` ${allMissing} ${allMissing === 1 ? 'item needs' : 'items need'} a station.` : ''}`}</p>
+            <h2 className="flex items-center text-xs font-semibold uppercase text-muted">
+              Routing · which station cooks each item
+              <SignalTip kind="help" label="Routing">{`All sizes of a dish go to the same station. An item with no station stays off the POS.${allMissing > 0 ? ` ${allMissing} ${allMissing === 1 ? 'item needs' : 'items need'} a station.` : ''}`}</SignalTip>
+            </h2>
           </div>
           <div role="row" className={`hidden border-b border-surface-border pb-1 pt-1 text-xs font-semibold text-muted ${ROUTE_GRID}`}>
             <span />
@@ -206,7 +208,7 @@ export function KitchenTab({
             <span>Status</span>
           </div>
           {data.routing.length === 0 ? (
-            <p className="py-4 text-sm text-muted">No item has a price at this store yet. Set prices on the other tabs, then come back to choose stations.</p>
+            <EmptyNote className="py-4">No item has a price at this store yet. Set prices on the other tabs, then come back to choose stations.</EmptyNote>
           ) : data.stations.length === 0 ? (
             <p className="py-4 text-sm text-muted">Add a kitchen station first.</p>
           ) : (
@@ -216,7 +218,7 @@ export function KitchenTab({
                 const inCat = routed.filter((r) => r.categoryId === id);
                 return <Group key={id} title={name} ids={inCat.map((r) => r.itemId)} rows={inCat} data={data} select={name} />;
               })}
-              {rows.length === 0 && <p className="py-4 text-sm text-muted">No item matches.</p>}
+              {rows.length === 0 && <EmptyNote className="py-4">No item matches.</EmptyNote>}
             </>
           )}
         </section>

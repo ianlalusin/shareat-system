@@ -95,7 +95,7 @@ export function Refills() {
 
   return (
     <div className="space-y-4">
-      {access.note ? <Banner tone="info">{access.note}</Banner> : null}
+      {access.note ? <Banner full tone="info">{access.note}</Banner> : null}
       <OutageBanner />
       <div>
         <h1 className="font-display text-3xl font-bold">Server</h1>

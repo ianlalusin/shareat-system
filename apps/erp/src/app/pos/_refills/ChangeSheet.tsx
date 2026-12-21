@@ -79,7 +79,7 @@ export function ChangeSheet({ storeId, sessionId, label, currentHeads, currentPa
           Close
         </button>
       </div>
-      {problem ? <Banner tone="error">{problem}</Banner> : null}
+      {problem ? <Banner full tone="error">{problem}</Banner> : null}
       <div role="tablist" aria-label="What to change" className="flex gap-2">
         {(['heads', 'package'] as const).map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} data-erp-size="free" className={`${TAB} ${tab === k ? 'border-transparent bg-brand text-white' : 'border-surface-border bg-surface text-ink'}`} onClick={() => (setProblem(null), setTab(k))}>
@@ -87,7 +87,7 @@ export function ChangeSheet({ storeId, sessionId, label, currentHeads, currentPa
           </button>
         ))}
       </div>
-      {waiting ? <Banner tone="info">{`A ${tab === 'heads' ? 'guest-count' : 'package'} change is already waiting for the cashier on this table.`}</Banner> : null}
+      {waiting ? <Banner full tone="info">{`A ${tab === 'heads' ? 'guest-count' : 'package'} change is already waiting for the cashier on this table.`}</Banner> : null}
       {tab === 'heads' ? (
         <div className="space-y-2">
           <p className="text-sm text-muted">{`Now ${currentHeads} guests. How many should it be?`}</p>

@@ -6,7 +6,7 @@ import { positionHolders } from './role-title';
 import { positionsForStore, rosterForStore, staffStoresFor, withOrgPrincipal } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
-import { Field, FlashBanner, FormGrid, Input } from '@/components/ui';
+import { Field, FlashBanner, FormGrid, Input, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { IssueAdminPinConfirm } from './IssueAdminPinConfirm';
 import { STAFF_PIN_RULES, STAFF_POSITION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -131,7 +131,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         </Link>
       } />
 
-      <FlashBanner flash={sp} />
+      <FlashBanner full flash={sp} />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <ViewSwitch view={view} storeId={storeId} />
@@ -155,7 +155,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     <span className="ml-1">· {holders.length}</span>
                   </summary>
                   {holders.length === 0 ? (
-                    <p className="px-3 pb-2 text-xs text-neutral-500 dark:text-neutral-400">Nobody holds this position here.</p>
+                    <EmptyNote className="px-3 pb-2">Nobody holds this position here.</EmptyNote>
                   ) : (
                     <ul className="space-y-1 px-3 pb-2">
                       {holders.map((h) => (
@@ -193,9 +193,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         {q && roster.length > 0 && people.length === 0 ? (
           <NoMatches q={q} clearHref={clearSearchHref('/staff', { store: storeId, view })} />
         ) : people.length === 0 ? (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            Nobody hired here yet. &ldquo;Hire&rdquo; above starts one.
-          </p>
+          <EmptyNote>Nobody hired here yet. &ldquo;Hire&rdquo; above starts one.</EmptyNote>
         ) : view === 'roster' ? (
           <Roster people={people} today={today} now={now} states={states} />
         ) : (

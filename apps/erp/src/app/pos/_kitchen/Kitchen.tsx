@@ -188,8 +188,8 @@ export function Kitchen() {
   return (
     <div className="space-y-4">
       <h1 className="sr-only">Kitchen</h1>
-      {problem ? <Banner tone="error">{problem}</Banner> : null}
-      {access.note ? <Banner tone="info">{access.note}</Banner> : null}
+      {problem ? <Banner full tone="error">{problem}</Banner> : null}
+      {access.note ? <Banner full tone="info">{access.note}</Banner> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <StationChips chips={stationChips(stations)} selected={stationId} onSelect={choose} />
         <div className="flex flex-wrap items-center gap-2">

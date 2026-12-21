@@ -24,7 +24,7 @@ import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { monthName } from '@/lib/format';
-import { ConfirmDestructive, Field, FlashBanner, FormGrid, FormModal, Input, Select, DialogActions } from '@/components/ui';
+import { ConfirmDestructive, Field, FlashBanner, FormGrid, FormModal, Input, Select, DialogActions, Table, Th, Td, NumTd } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import {
   OWNERS_CLOSE_MONTH_RULES,
@@ -286,41 +286,39 @@ export default async function OwnerPage({
         )}
 
         {owner.closes.length > 0 && (
-          <div className="relative overflow-x-auto rounded border border-neutral-200 dark:border-neutral-800">
-            <table className="w-full min-w-[560px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-4 py-2 font-medium">Month</th>
-                  <th className="px-4 py-2 text-right font-medium">Agreed</th>
-                  <th className="px-4 py-2 text-right font-medium">Adjustment</th>
-                  <th className="px-4 py-2 font-medium">Closed</th>
+          <Table className="min-w-[560px]">
+            <thead>
+              <tr>
+                <Th>Month</Th>
+                <Th numeric>Agreed</Th>
+                <Th numeric>Adjustment</Th>
+                <Th>Closed</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {owner.closes.map((c) => (
+                <tr key={c.id}>
+                  <Td className="font-mono">{monthName(c.periodMonth)}</Td>
+                  <NumTd className="font-mono">
+                    {peso(c.acknowledgedAmount)}
+                  </NumTd>
+                  <NumTd className="font-mono">
+                    {c.adjustmentAmount ? (
+                      <>
+                        {peso(c.adjustmentAmount)}
+                        <div className="text-xs font-sans text-neutral-500 dark:text-neutral-400">
+                          {c.adjustmentReason}
+                        </div>
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </NumTd>
+                  <Td className="text-xs">{formatBusinessDayLong(c.closedOn)}</Td>
                 </tr>
-              </thead>
-              <tbody>
-                {owner.closes.map((c) => (
-                  <tr key={c.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-4 py-2 font-mono">{monthName(c.periodMonth)}</td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">
-                      {peso(c.acknowledgedAmount)}
-                    </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">
-                      {c.adjustmentAmount ? (
-                        <>
-                          {peso(c.adjustmentAmount)}
-                          <div className="text-xs font-sans text-neutral-500 dark:text-neutral-400">
-                            {c.adjustmentReason}
-                          </div>
-                        </>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td className="px-4 py-2 text-xs">{formatBusinessDayLong(c.closedOn)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </Table>
         )}
       </section>
       </DetailLayout>

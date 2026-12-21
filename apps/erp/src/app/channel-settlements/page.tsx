@@ -28,7 +28,7 @@ import { typedFor } from '@/lib/keep-typing';
 import { PAYOUT_DESTINATION_EDIT } from './typed-forms';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { CHANNEL_PAYOUT_DESTINATION_RULES, CHANNEL_SETTLEMENT_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { ConfirmDestructive, Field, FlashBanner, LinkRow, NumTd, RowLink, Select, Table, Td, Th } from '@/components/ui';
+import { ConfirmDestructive, Field, FlashBanner, LinkRow, NumTd, RowLink, Select, Table, Td, Th, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Channel settlements — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -228,9 +228,7 @@ export default async function ChannelSettlementsPage({
       <section className="space-y-2">
         <h2 className="font-medium">What the platforms owe us</h2>
         {channels.length === 0 ? (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            No platform owes us anything yet.
-          </p>
+          <EmptyNote>No platform owes us anything yet.</EmptyNote>
         ) : (
           <>
             <Table
@@ -331,57 +329,46 @@ export default async function ChannelSettlementsPage({
       <section className="space-y-2">
         <h2 className="font-medium">Days waiting to be settled</h2>
         {waiting.length === 0 ? (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            Nothing waiting. Only a <strong>verified</strong> sales day appears here.
-          </p>
+          <EmptyNote>Nothing waiting. Only a <strong>verified</strong> sales day appears here.</EmptyNote>
         ) : (
           <>
-            <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-              <table aria-label="Days to settle" className="w-full min-w-[640px] border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                    <th className="px-2 py-2 font-medium">Day</th>
-                    <th className="px-2 py-2 font-medium">Store</th>
-                    <th className="px-2 py-2 font-medium">Channel</th>
-                    <th className="px-2 py-2 text-right font-medium">Reported</th>
-                    <th className="px-2 py-2 text-right font-medium">Waiting</th>
-                    <th className="px-2 py-2" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {waiting.map((d) => (
-                    <LinkRow
-                      key={`${d.salesDayId}:${d.channelId}`}
-                      className="border-b border-neutral-100 last:border-0 dark:border-neutral-900"
-                    >
-                      <td className="px-2 py-2 whitespace-nowrap">{formatBusinessDayLong(d.businessDate)}</td>
-                      <td className="px-2 py-2">{d.storeName}</td>
-                      <td className="px-2 py-2">{d.channelName}</td>
-                      <td className="px-2 py-2 text-right font-mono tabular-nums">
-                        {peso(d.reportedAmount)}
-                      </td>
-                      {/* ⭐ Age, not only amount — ₱200 waiting 40 days is a worse finding than
-                          ₱9,000 waiting since yesterday (bible row 147). */}
-                      <td
-                        className={`px-2 py-2 text-right tabular-nums ${
-                          d.ageDays >= 14 ? 'font-medium text-warning-ink' : ''
-                        }`}
+            <Table label="Days to settle" className="min-w-[640px]">
+              <thead>
+                <tr>
+                  <Th>Day</Th>
+                  <Th>Store</Th>
+                  <Th>Channel</Th>
+                  <Th numeric>Reported</Th>
+                  <Th numeric>Waiting</Th>
+                  <Th />
+                </tr>
+              </thead>
+              <tbody>
+                {waiting.map((d) => (
+                  <LinkRow key={`${d.salesDayId}:${d.channelId}`}>
+                    <Td className="whitespace-nowrap">{formatBusinessDayLong(d.businessDate)}</Td>
+                    <Td>{d.storeName}</Td>
+                    <Td>{d.channelName}</Td>
+                    <NumTd className="font-mono">
+                      {peso(d.reportedAmount)}
+                    </NumTd>
+                    {/* ⭐ Age, not only amount — ₱200 waiting 40 days is a worse finding than
+                        ₱9,000 waiting since yesterday (bible row 147). */}
+                    <NumTd className={d.ageDays >= 14 ? 'font-medium text-warning-ink' : ''}>
+                      {d.ageDays}d
+                    </NumTd>
+                    <NumTd>
+                      <RowLink
+                        href={`/channel-settlements/record?channel=${d.channelId}&day=${d.salesDayId}`}
+                        className="inline-flex min-h-11 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas"
                       >
-                        {d.ageDays}d
-                      </td>
-                      <td className="px-2 py-2 text-right">
-                        <RowLink
-                          href={`/channel-settlements/record?channel=${d.channelId}&day=${d.salesDayId}`}
-                          className="inline-flex min-h-11 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas"
-                        >
-                          Settle
-                        </RowLink>
-                      </td>
-                    </LinkRow>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                        Settle
+                      </RowLink>
+                    </NumTd>
+                  </LinkRow>
+                ))}
+              </tbody>
+            </Table>
             {oldest >= 14 && (
               <p className="text-xs text-warning-ink">
                 The oldest is {oldest} days old. A platform receivable that keeps ageing is either a

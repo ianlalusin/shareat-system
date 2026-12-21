@@ -1,14 +1,17 @@
+import { cookies } from 'next/headers';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { reportScope, runReport, scopedStores } from './reports/lib';
 import { heldFor, holdsAny } from '@/lib/page-access';
 import { requireSession } from '@/lib/session';
 import { WelcomeFallback } from '@/components/dashboard/WelcomeFallback';
-import { CouldNotLoad } from '@/components/dashboard/TileCard';
+import { BoardBand, CompactBand, One } from '@/components/dashboard/LookBands';
+import { LookToggle } from '@/components/dashboard/LookToggle';
+import { DASH_LOOK_COOKIE, parseDashLook, type DashLook } from '@/components/dashboard/dash-look';
 import { RangeForm } from '@/components/dashboard/RangeForm';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { resolveRange } from './dashboard/lib';
-import { BAND_TITLE, loadTiles, makeCtx, sectionHead, TILES, visibleTiles, type AnyTile, type BandId, type TileCtx, type TileOutcome } from './dashboard/tiles';
+import { BAND_TITLE, loadTiles, makeCtx, sectionHead, TILES, visibleTiles, type BandId, type TileCtx, type TileOutcome } from './dashboard/tiles';
 
 export const metadata = { title: 'Dashboard — Shareat System' };
 
@@ -35,6 +38,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const { actor } = await requireSession('/');
   const held = await heldFor(actor.orgId, actor.personId);
+  const look = parseDashLook((await cookies()).get(DASH_LOOK_COOKIE)?.value);
   const visible = visibleTiles(held);
 
   // T-589 B3a: `/` has no route key (everyone lands here), so `reportScope`'s data gate would THROW for a person without the word: only call it for a holder.
@@ -72,9 +76,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     <Page density="wide" view="dashboard">
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-col gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold">{scope ? 'Dashboard' : 'Home'}</h1>
-            <PageDescription className="mt-1">{scope ? `${scope.orgName} · ${storeLabel}` : 'What is waiting for you today'}</PageDescription>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h1 className="text-2xl font-semibold">{scope ? 'Dashboard' : 'Home'}</h1>
+              <PageDescription className="mt-1">{scope ? `${scope.orgName} · ${storeLabel}` : 'What is waiting for you today'}</PageDescription>
+            </div>
+            <LookToggle look={look} />
           </div>
           {scope ? (
             <RangeForm
@@ -88,7 +95,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
         {/* busiest-first: exempt (Ian 6 Dec: dashboard keeps its original layout; sales hero first, Waiting on you last of the original tiles) */}
         {bands(outcomes).map(({ band, group }) => (
-          <Band key={`${band}-${group[0]!.tile.id}`} band={band} group={group} />
+          <Band key={`${band}-${group[0]!.tile.id}`} look={look} band={band} group={group} />
         ))}
       </div>
     </Page>
@@ -106,13 +113,10 @@ function bands(outcomes: TileOutcome[]): Array<{ band: BandId; group: TileOutcom
   return out;
 }
 
-function One({ o }: { o: TileOutcome }) {
-  const t = o.tile as AnyTile & { Render: (p: { data: unknown }) => React.ReactNode };
-  if (o.failed) return <CouldNotLoad id={t.id} kicker={t.title} />;
-  return <>{t.Render({ data: o.data })}</>;
-}
-
-function Band({ band, group }: { band: BandId; group: TileOutcome[] }) {
+/** The same loaded outcomes, drawn in the chosen look. Classic is the original layout, untouched. */
+function Band({ look, band, group }: { look: DashLook; band: BandId; group: TileOutcome[] }) {
+  if (look === 'compact') return <CompactBand band={band} group={group} />;
+  if (look === 'board') return <BoardBand band={band} group={group} />;
   switch (band) {
     case 'ops': {
       const left = group.filter((o) => o.tile.slot !== 'right');

@@ -29,7 +29,7 @@ import { NoMatches, SearchBox } from '@/components/SearchBox';
 import { listHref, readListParams } from '@/lib/list-params';
 import { ListPager } from '@/components/ListPager';
 import { withFlash } from '@/lib/flash';
-import { Badge, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, type FieldProps, FormModal, DialogActions, Field } from '@/components/ui';
+import { Badge, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, type FieldProps, FormModal, DialogActions, Field, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Customers — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -217,7 +217,7 @@ export default async function CustomersPage({
           </table>
         </div>
       ) : (
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">{status === 'retired' ? 'No retired customers.' : 'No customers recorded.'}</p>
+        <EmptyNote>{status === 'retired' ? 'No retired customers.' : 'No customers recorded.'}</EmptyNote>
       )}
 
       <ListPager

@@ -1,17 +1,17 @@
 /**
- * T-672 S3 - the Refills tab: MEAT REFILLS · 1 per order, then OTHER REFILLS · keep a quantity. One compact row per refill (two lines on a phone): name, kitchen station (red
- * "Pick a station" when missing), Other refill (tick), flavours, "in N packages", status, the on-at-this-store switch, and Edit (the flavours this refill offers).
- * Everything shared with Packages (row layout, switch, status badge) is the same component.
+ * T-672 S3 + T-767 S2 - the Refills tab: MEAT REFILLS · 1 per order, then OTHER REFILLS · keep a quantity. One compact row per refill (two lines on a phone): name, flavours,
+ * "in N packages", status, and three controls (board 5 = B, 3 at most): the On switch, Edit (the flavours this refill offers) and the kitchen station (red "Pick a station" when
+ * missing). ⋯ holds "Other refill" (meat or other); the row shows it as plain text. Everything shared with Packages (row layout, switch, status badge) is the same component.
  */
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { KitchenPick, RowSwitch } from './PackageControls';
 import { EditRefillWindow, KindPick } from './RefillControls';
 import { problemCount } from './setup-helpers';
 import type { OnePageData, RefillRow } from './one-page-data';
 
-const GRID = 'md:grid md:grid-cols-[minmax(7.5rem,1.6fr)_minmax(8.5rem,1.4fr)_9rem_6rem_6.5rem_7.5rem_6.5rem_5.5rem] md:items-center md:gap-x-2';
+const GRID = 'md:grid md:grid-cols-[minmax(7.5rem,1.6fr)_minmax(8.5rem,1.4fr)_9rem_6rem_6.5rem_7.5rem_6.5rem_5.5rem_2.75rem] md:items-center md:gap-x-2';
 
 export const flavoursWords = (r: Pick<RefillRow, 'isSide' | 'flavourIds'>): string => (r.isSide ? 'No flavours' : r.flavourIds.length === 0 ? 'Plain' : `${r.flavourIds.length} ${r.flavourIds.length === 1 ? 'flavour' : 'flavours'}`);
 export const packagesWords = (n: number): string => (n === 0 ? 'in no package' : `in ${n} ${n === 1 ? 'package' : 'packages'}`);
@@ -22,22 +22,13 @@ function Status({ row }: { row: RefillRow }) {
   return <Badge tone="success" label="Ready" />;
 }
 
-/** The row's controls in PHONE priority order (kitchen station, On switch, Edit); Other refill is reached through the ⋯ sheet on a phone. */
+/** The row's three controls, in order: On, Edit, Kitchen. "Other refill" (kind) is reached through ⋯. */
 function controls(data: OnePageData, r: RefillRow, defaultOpen: boolean): RowControl[] {
   return [
     {
-      key: 'kitchen',
-      phoneClass: 'flex-1',
-      node: (
-        <div className={`min-w-0 flex-1 basis-20 md:flex-none ${cell(2)}`}>
-          <KitchenPick storeId={data.storeId} itemId={r.itemId} stationId={r.stationId} stations={data.stations} lockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} />
-        </div>
-      ),
-    },
-    {
       key: 'on',
       node: (
-        <div className={`ml-auto md:ml-0 ${cell(7)}`}>
+        <div className={cell(7)}>
           <RowSwitch storeId={data.storeId} name={r.name} variantId={r.variantId} on={r.on} slots={[]} free noKitchen={r.stationId === null} lockedBecause={data.canPrice ? null : 'You can see this but not change it.'} />
         </div>
       ),
@@ -51,10 +42,11 @@ function controls(data: OnePageData, r: RefillRow, defaultOpen: boolean): RowCon
       ),
     },
     {
-      key: 'kind',
+      key: 'kitchen',
+      phoneClass: 'flex-1',
       node: (
-        <div className={cell(3)}>
-          <KindPick itemId={r.itemId} name={r.name} isSide={r.isSide} lockedBecause={data.canManage ? null : 'Only a menu manager can change this.'} />
+        <div className={`min-w-0 flex-1 basis-20 md:flex-none ${cell(2)}`}>
+          <KitchenPick storeId={data.storeId} itemId={r.itemId} stationId={r.stationId} stations={data.stations} lockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} />
         </div>
       ),
     },
@@ -82,14 +74,13 @@ function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow
             </RowHead>
             <RowActions
               controls={controls(data, r, openEdit === r.itemId)}
+              moreOrder={9}
               more={{
                 name: r.name,
-                items: [
-                  { key: 'kind', label: 'Other refill', value: r.isSide ? 'Yes' : 'No (meat)', node: <KindPick itemId={r.itemId} name={r.name} isSide={r.isSide} lockedBecause={data.canManage ? null : 'Only a menu manager can change this.'} /> },
-                  { key: 'edit', node: <SheetEditButton id={r.itemId} label="Edit flavours" /> },
-                ] satisfies SheetItem[],
+                items: [{ key: 'kind', label: 'Other refill', value: r.isSide ? 'Yes' : 'No (meat)', node: <KindPick itemId={r.itemId} name={r.name} isSide={r.isSide} lockedBecause={data.canManage ? null : 'Only a menu manager can change this.'} /> }] satisfies SheetItem[],
               }}
             >
+              <span className={`text-xs max-md:hidden ${cell(3)}`}>{r.isSide ? 'Yes' : 'No (meat)'}</span>
               <span className={`hidden text-xs tabular-nums md:inline ${cell(4)}`}>{flavoursWords(r)}</span>
               <span className={`hidden text-xs tabular-nums md:inline ${cell(5)}`}>{packagesWords(r.packageCount)}</span>
             </RowActions>
@@ -112,17 +103,18 @@ export function RefillsTab({ data, rows, openEdit }: { data: OnePageData; rows: 
         <span>Status</span>
         <span>{`On at ${data.storeName}`}</span>
         <span />
+        <span />
       </div>
       <Group title="MEAT REFILLS · 1 per order" rows={rows.filter((r) => !r.isSide)} data={data} openEdit={openEdit} />
       <Group title="OTHER REFILLS · keep a quantity" rows={rows.filter((r) => r.isSide)} data={data} openEdit={openEdit} />
-      {rows.length === 0 && <p className="py-4 text-sm text-muted">No refills match.</p>}
+      {rows.length === 0 && <EmptyNote className="py-4">No refills match.</EmptyNote>}
       {rows.length > 0 && (
-        <p className="pt-2 text-xs text-muted">
+        <SignalTip kind="help" label="Refills">
           {`${rows.filter((r) => problemCount(r.problems) > 0 && r.on).length} need setup. Which refills a package allows is set in the package's Edit window. `}
           <Link href={`/menu/refill-rules?store=${data.storeId}`} className={NAV_LINK}>
             Refill rules
           </Link>
-        </p>
+        </SignalTip>
       )}
     </div>
   );

@@ -341,22 +341,22 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
         ) : null}
 
         <main className={`min-w-0 flex-1 space-y-3 p-4 pb-24 sm:pb-4 ${songGutterClass(songShown)}`}>
-          {state.forbidden ? <Banner tone="error">{state.forbiddenMessage ?? POS_STORE_ACCESS_LOST}</Banner> : null}
-          {state.serverError ? <Banner tone="error">{state.serverError}</Banner> : null}
-          {state.httpError ? <Banner tone="error">{posHttpErrorMessage(state.httpError, state.httpMessage)}</Banner> : null}
-          {sync.unpaired ? <Banner tone="error">{POS_TABLET_UNPAIRED_MESSAGE}</Banner> : null}
-          {stuck ? <Banner tone="warning">{stuckBannerText(sync.pending, stuck)}</Banner> : null}
-          {sync.storageFault ? <Banner tone="error">{sync.storageFault}</Banner> : null}
+          {state.forbidden ? <Banner full tone="error">{state.forbiddenMessage ?? POS_STORE_ACCESS_LOST}</Banner> : null}
+          {state.serverError ? <Banner full tone="error">{state.serverError}</Banner> : null}
+          {state.httpError ? <Banner full tone="error">{posHttpErrorMessage(state.httpError, state.httpMessage)}</Banner> : null}
+          {sync.unpaired ? <Banner full tone="error">{POS_TABLET_UNPAIRED_MESSAGE}</Banner> : null}
+          {stuck ? <Banner full tone="warning">{stuckBannerText(sync.pending, stuck)}</Banner> : null}
+          {sync.storageFault ? <Banner full tone="error">{sync.storageFault}</Banner> : null}
           {sync.needsInternet ? <SnapshotBanner reason={sync.snapshotReason} /> : null}
           {notices.map((n, i) => (
-            <Banner key={`${i}-${n}`} tone="warning">
+            <Banner full key={`${i}-${n}`} tone="warning">
               {n}{' '}
               <Button icon={null} className="min-h-12" data-erp-size="free" onClick={() => setNotices((all) => all.filter((_, j) => j !== i))}>
                 OK
               </Button>
             </Banner>
           ))}
-          {sync.heldSales > 0 ? <Banner tone="warning">{posHeldSalesMessage(sync.heldSales, sync.heldMessage)}</Banner> : null}
+          {sync.heldSales > 0 ? <Banner full tone="warning">{posHeldSalesMessage(sync.heldSales, sync.heldMessage)}</Banner> : null}
           {/* T-621 S4: no printer (or it failed): the offline X-slip on screen, with Print. Selling goes on around it. */}
           {xslip.onScreen ? (
             <section aria-label="Offline X-slip" className="rounded-2xl border border-surface-border bg-surface p-4">
@@ -372,7 +372,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
             </section>
           ) : null}
           {sync.conflicts > 0 ? (
-            <Banner tone="warning">
+            <Banner full tone="warning">
               {POS_CONFLICT_MESSAGE}{' '}
               <Button icon={null} className="min-h-12" onClick={sync.clearConflicts}>
                 OK

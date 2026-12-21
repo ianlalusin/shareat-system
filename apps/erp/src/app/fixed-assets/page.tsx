@@ -13,7 +13,7 @@ import {
 } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
-import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, LinkRow, RowLink, Select, Input } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, LinkRow, RowLink, Select, Input, EmptyState } from '@/components/ui';
 
 export const metadata = { title: 'Fixed assets — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -181,9 +181,7 @@ export default async function FixedAssetsPage({
       </form>
 
       {rows.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">
-          No assets match this filter.
-        </div>
+        <EmptyState size="sm" illustration="magnifier" title="No assets match this filter." />
       ) : (
         <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
           <table className="w-full min-w-[860px] border-collapse text-sm">

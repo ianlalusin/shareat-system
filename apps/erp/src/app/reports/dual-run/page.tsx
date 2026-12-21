@@ -5,7 +5,7 @@ import { reportScope, runReport } from '../lib';
 import { EmptyState } from '@/components/reports/EmptyState';
 import { Page } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
-import { Button, FlashBanner, LinkRow, RowLink, Select, Table, Td, Th } from '@/components/ui';
+import { Button, FlashBanner, LinkRow, RowLink, Select, Table, Td, Th, SignalTip } from '@/components/ui';
 import { FAMILY_LABEL, VerdictBadge } from './ui';
 
 export const metadata = { title: 'Dual run — Shareat System' };
@@ -31,10 +31,9 @@ export default async function DualRunOverviewPage({ searchParams }: { searchPara
   return (
     <Page density="wide">
       <div>
-        <h1 className="text-2xl font-semibold">Dual run</h1>
-        <p className="mt-1 text-sm text-muted">
-          The old system against the new one, one row per store and week. Open a week to see each line, its difference and why.
-        </p>
+        <h1 className="flex items-center text-2xl font-semibold">Dual run
+          <SignalTip kind="help" label="Dual run">The old system against the new one, one row per store and week. Open a week to see each line, its difference and why.</SignalTip>
+        </h1>
       </div>
 
       <FlashBanner flash={sp} />

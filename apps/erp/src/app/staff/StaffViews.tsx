@@ -7,7 +7,7 @@
  * shift table to draw one from (t387-q6).
  */
 import Link from 'next/link';
-import { Badge, LinkRow, RowLink, Table, Td, Th } from '@/components/ui';
+import { Badge, LinkRow, RowLink, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { businessDayRange, toBusinessDate } from '@shareat/core/datetime';
 import { formatTenure } from './tenure';
@@ -371,7 +371,7 @@ export function Roster({
         </tbody>
       </Table>
       {people.length === 0 ? (
-        <p className="text-sm text-muted">Nobody is on this store&rsquo;s roster yet.</p>
+        <EmptyNote>Nobody is on this store&rsquo;s roster yet.</EmptyNote>
       ) : null}
     </div>
   );

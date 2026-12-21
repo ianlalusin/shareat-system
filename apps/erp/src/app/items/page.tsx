@@ -41,9 +41,9 @@ import { redirect } from 'next/navigation';
 import { NAV_LINK } from '@/components/action-link';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
-import { ITEM_EDIT } from './typed-forms';
+import { ITEM_EDIT, ITEM_REQUEST_DECISION } from './typed-forms';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Banner, DialogActions, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, Table, Td, Th, statusLabel } from '@/components/ui';
+import { Banner, DialogActions, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, Table, Td, Th, statusLabel, EmptyState } from '@/components/ui';
 import { FilterRow } from '@/components/FilterRow';
 import { KeepParams, NoMatches, SearchBox } from '@/components/SearchBox';
 import { listHref, readListParams } from '@/lib/list-params';
@@ -232,7 +232,7 @@ export default async function ItemsPage({
         </div>
       } />
 
-      <FlashBanner flash={sp} />
+      <FlashBanner flash={sp} suppress={requests.some((r) => typedFor(sp, ITEM_REQUEST_DECISION, r.id, actor.personId) !== null)} />
 
       <div className="min-w-0 space-y-4">
       <section className="space-y-4">
@@ -366,11 +366,7 @@ export default async function ItemsPage({
             </table>
           </div>
         ) : (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            {kind
-              ? 'No items of this kind.'
-              : 'No items yet. Their price history builds itself from the invoices you record.'}
-          </p>
+          <EmptyState size="sm" illustration={kind ? 'magnifier' : 'truck'} title={kind ? 'No items of this kind.' : 'No items yet.'} body={kind ? undefined : 'Their price history builds itself from the invoices you record.'} />
         )}
         <ListPager label="Items" page={items.page} pageSize={items.pageSize} total={items.total} hrefFor={hrefFor} />
       </section>
@@ -488,7 +484,20 @@ export default async function ItemsPage({
               </tr>
             </thead>
             <tbody>
-            {requests.map((r) => (
+            {requests.map((r) => {
+              // T-767 S3: a refused Approve / Reject reopens THIS request's Decide window with what was typed (the action keeps it, keyed by the request id).
+              const typed = typedFor(sp, ITEM_REQUEST_DECISION, r.id, actor.personId);
+              const kept = typed?.kind === 'typed' ? typed.fields : null;
+              const text = (name: string, fallback: string): string => {
+                const v = kept?.[name];
+                return typeof v === 'string' ? v : fallback;
+              };
+              // Approve was the form sent when it carried the unit; an unticked switch is simply absent from what was sent.
+              const approveSent = kept !== null && 'baseUnit' in kept;
+              const on = (name: string, fallback: boolean): boolean => (approveSent ? kept !== null && name in kept : fallback);
+              const keptCategoryId = text('expenseCategoryId', r.expenseCategoryId ?? '');
+              const keptParentId = text('variantOfItemId', r.variantOfItemId ?? '');
+              return (
               <tr key={r.id}>
                 <Td className="align-top">
                 <div className="font-medium">{r.name}</div>
@@ -523,12 +532,23 @@ export default async function ItemsPage({
                 )}
                 </Td>
                 <Td className="align-top">
-                <div className="flex flex-wrap items-end gap-2">
-                  <CheckedForm rules={ITEMS_APPROVE_RULES} action={approveItemRequestAction} className="flex flex-wrap items-end gap-2 gap-y-2">
+                  <FormModal
+                    trigger="Decide"
+                    triggerVariant="secondary"
+                    triggerIcon={null}
+                    triggerLabel={`Decide: ${r.name}`}
+                    title={`Decide: ${r.name}`}
+                    size="lg"
+                    defaultOpen={typed !== null}
+                  >
+                  {typed !== null && <FlashBanner flash={sp} />}
+                  <div className="space-y-8">
+                  <CheckedForm rules={ITEMS_APPROVE_RULES} action={approveItemRequestAction} className="space-y-4">
                     <input type="hidden" name="requestId" value={r.id} />
                     {/* T-378 R5: the approver confirms the unit (pre-selected to the requester's choice) and the three ticks. */}
+                    <FormGrid>
                     <Field label={<span className="text-xs text-neutral-500 dark:text-neutral-400">Measured in</span>} rule={ITEMS_APPROVE_RULES.baseUnit} className="flex flex-col gap-1 text-xs text-neutral-500 dark:text-neutral-400">
-                      <Select {...nativeAttrs(ITEMS_APPROVE_RULES.baseUnit)}   defaultValue={r.baseUnit}>
+                      <Select {...nativeAttrs(ITEMS_APPROVE_RULES.baseUnit)}   defaultValue={text('baseUnit', r.baseUnit)}>
                         {BASE_UNITS.map((u) => (
                           <option key={u} value={u}>{u}</option>
                         ))}
@@ -537,7 +557,7 @@ export default async function ItemsPage({
                     {/* T-502 S1/S2: the expense category (the requester's, pre-selected). A purchasable item needs one to be approved. */}
                     <label className="flex flex-col gap-1 text-xs text-neutral-500 dark:text-neutral-400">
                       Expense category
-                      <Select name="expenseCategoryId" defaultValue={r.expenseCategoryId ?? ''}>
+                      <Select name="expenseCategoryId" defaultValue={keptCategoryId}>
                         <option value="">Choose a category…</option>
                         {categoryOptions.map((c) => (
                           <option key={c.id} value={c.id}>{c.label}</option>
@@ -546,12 +566,12 @@ export default async function ItemsPage({
                     </label>
                     <label className="flex flex-col gap-1 text-xs text-neutral-500 dark:text-neutral-400">
                       Sub-category
-                      <SubcategorySelect options={subcategoryOptions} defaultCategoryId={r.expenseCategoryId ?? ''} defaultValue={r.expenseSubcategoryId ?? ''} />
+                      <SubcategorySelect options={subcategoryOptions} defaultCategoryId={keptCategoryId} defaultValue={text('expenseSubcategoryId', r.expenseSubcategoryId ?? '')} />
                     </label>
                     {/* T-443 R1: the requester's "variation of", which the approver may change or clear. */}
                     <label className="flex flex-col gap-1 text-xs text-neutral-500 dark:text-neutral-400">
                       Variation of
-                      <VariationParentPicker name="variantOfItemId" selected={r.variantOfItemId ? { id: r.variantOfItemId, label: parentLabel.get(r.variantOfItemId) ?? 'Chosen item' } : null} />
+                      <VariationParentPicker name="variantOfItemId" selected={keptParentId ? { id: keptParentId, label: parentLabel.get(keptParentId) ?? 'Chosen item' } : null} />
                     </label>
                     {canOverride && (
                       <Field label={<span className="text-xs text-neutral-500 dark:text-neutral-400">Use a different code</span>} rule={ITEMS_APPROVE_RULES.code} className="flex flex-col gap-1 text-xs text-neutral-500 dark:text-neutral-400">
@@ -560,27 +580,37 @@ export default async function ItemsPage({
 
                           autoComplete="off"
 
+                          defaultValue={text('code', '')}
                           placeholder={willBe.get(r.id)?.code ?? 'CHWN-001'}
                           className="font-mono"
                         />
                       </Field>
                     )}
-                    <SwitchField name="isPurchasable" defaultOn={r.isPurchasable} label="Bought" />
-                    <SwitchField name="sellableRetail" defaultOn={r.sellableRetail} label="Sold à la carte" />
-                    <SwitchField name="sellableWholesale" defaultOn={r.sellableWholesale} label="Sold to other stores/buyers" />
-                    <SubmitButton variant="secondary">Approve</SubmitButton>
+                    </FormGrid>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <SwitchField name="isPurchasable" defaultOn={on('isPurchasable', r.isPurchasable)} label="Bought" />
+                      <SwitchField name="sellableRetail" defaultOn={on('sellableRetail', r.sellableRetail)} label="Sold à la carte" />
+                      <SwitchField name="sellableWholesale" defaultOn={on('sellableWholesale', r.sellableWholesale)} label="Sold to other stores/buyers" />
+                    </div>
+                    <DialogActions>
+                      <SubmitButton variant="secondary">Approve</SubmitButton>
+                    </DialogActions>
                   </CheckedForm>
-                  <CheckedForm rules={ITEMS_REJECT_RULES} action={rejectItemRequestAction} className="flex flex-wrap items-end gap-2 gap-y-2">
+                  <CheckedForm rules={ITEMS_REJECT_RULES} action={rejectItemRequestAction} className="space-y-4">
                     <input type="hidden" name="requestId" value={r.id} />
-                    <Field label={<span className="text-xs text-neutral-500 dark:text-neutral-400">Why not?</span>} rule={ITEMS_REJECT_RULES.note}><Input {...nativeAttrs(ITEMS_REJECT_RULES.note)}   placeholder="Why not?" /></Field>
-                    <SubmitButton variant="danger">
-                      Reject
-                    </SubmitButton>
+                    <Field label={<span className="text-xs text-neutral-500 dark:text-neutral-400">Why not?</span>} rule={ITEMS_REJECT_RULES.note}><Input {...nativeAttrs(ITEMS_REJECT_RULES.note)} defaultValue={text('note', '')} placeholder="Why not?" /></Field>
+                    <DialogActions>
+                      <SubmitButton variant="danger">
+                        Reject
+                      </SubmitButton>
+                    </DialogActions>
                   </CheckedForm>
-                </div>
+                  </div>
+                  </FormModal>
                 </Td>
               </tr>
-            ))}
+              );
+            })}
             </tbody>
           </Table>
         </section>

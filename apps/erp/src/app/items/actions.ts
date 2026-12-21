@@ -43,7 +43,7 @@ import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
-import { ITEM_EDIT, ITEM_EDIT_FIELD_IDS, ITEM_STORE_SELLABILITY } from './typed-forms';
+import { ITEM_EDIT, ITEM_EDIT_FIELD_IDS, ITEM_REQUEST_DECISION, ITEM_STORE_SELLABILITY } from './typed-forms';
 import { errorMessage as sharedErrorMessage, resolveConstraintName } from '@/lib/constraint-messages';
 import { isPresentable } from '../../lib/error-shape';
 import { loadDestructiveTarget, retypeRefusalError } from '@/lib/destructive';
@@ -372,7 +372,8 @@ export async function approveItemRequestAction(formData: FormData): Promise<void
     );
     approvedCode = approved.code;
   } catch (err) {
-    return await redirectWithFlash('/items', {}, { error: errorMessage(err) });
+    // T-767 S3: the refusal reopens this request's Decide window with what was typed.
+    return await redirectWithFlash('/items', {}, { error: errorMessage(err), typed: keepTyping(formData, ITEM_REQUEST_DECISION, str(formData, 'requestId'), { actorId: actor.personId }) });
   }
   return await redirectWithFlash('/items', {}, { ok: `Approved as ${approvedCode}.` });
 }
@@ -438,7 +439,7 @@ export async function rejectItemRequestAction(formData: FormData): Promise<void>
       });
     });
   } catch (err) {
-    return await redirectWithFlash('/items', {}, { error: errorMessage(err) });
+    return await redirectWithFlash('/items', {}, { error: errorMessage(err), typed: keepTyping(formData, ITEM_REQUEST_DECISION, str(formData, 'requestId'), { actorId: actor.personId }) });
   }
   return await redirectWithFlash('/items', {}, { ok: 'Rejected, with your reason recorded for the requester.' });
 }

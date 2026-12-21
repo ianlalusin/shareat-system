@@ -40,7 +40,7 @@ import { Page } from '@/components/shell/Page';
 import { ChevronIcon } from '@/components/shell/icons';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_POS_LINK_RULES, SETTINGS_PAYMENT_OPTION_RULES, SETTINGS_POS_UNLINK_RULES, SETTINGS_V1_ERP_LINK_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Td, Th, NumTd, Textarea } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Td, Th, NumTd, Textarea, EmptyNote } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Old POS (v1) link — Shareat System' };
@@ -574,7 +574,7 @@ function PaymentOptionsSection({ options, flash, actorId }: { options: readonly 
           </FormModal>
         </div>
 
-        {active.length === 0 && <p className="text-xs text-neutral-500 dark:text-neutral-400">No payment options yet.</p>}
+        {active.length === 0 && <EmptyNote>No payment options yet.</EmptyNote>}
 
         {active.length > 0 && (
           <Table label="Payment options" card={{ title: 'Payment option', subtitle: 'Type', keys: ['Stores using'] }}>
@@ -716,7 +716,7 @@ function TendersSection({
         <PosMethodsMapping storeName={storeName} linked={linked} t={t} methods={methods} />
       </Suspense>
 
-      {rows.length === 0 && <p className="text-xs text-neutral-500 dark:text-neutral-400">No payment options yet. Add them in the list above.</p>}
+      {rows.length === 0 && <EmptyNote>No payment options yet. Add them in the list above.</EmptyNote>}
 
       {rows.length > 0 && (
         <Table label={`Payment options at ${storeName}`} card={{ title: 'Payment option', subtitle: 'Type', keys: ['Status'] }}>

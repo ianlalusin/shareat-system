@@ -4,7 +4,7 @@ import { storeListScope } from '@/lib/store-scope';
 import { scorecardFor, scorecardRange } from '../lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Banner } from '@/components/ui';
+import { Banner, EmptyRow } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Responsiveness scorecard — Shareat System' };
@@ -142,11 +142,7 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
               </tr>
             ))}
             {card.stores.length === 0 && (
-              <tr>
-                <td className="p-4 text-neutral-500" colSpan={9}>
-                  No findings were raised in this window.
-                </td>
-              </tr>
+              <EmptyRow colSpan={9}>No findings were raised in this window.</EmptyRow>
             )}
           </tbody>
         </table>

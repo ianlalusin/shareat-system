@@ -15,7 +15,7 @@ import { CheckedForm, EditableRecord } from '@/components/forms';
 import { CUTOVER_COUNT_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { decimal, multiplyToMoney } from '@shareat/core/money';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
-import { Banner, FlashBanner, FormGrid, Field, Input, NumTd, SectionTabs, Table, Td, Th } from '@/components/ui';
+import { Banner, FlashBanner, FormGrid, Field, Input, NumTd, SectionTabs, Table, Td, Th, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Opening stock count — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -346,17 +346,18 @@ export default async function CountPage({
       )}
 
       {allRows.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">
-          There are no active items to count. Import the item master first.
-        </p>
+        <EmptyNote>There are no active items to count. Import the item master first.</EmptyNote>
       ) : (
         rows.length === 0 && (
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            {q !== '' ? `No items match "${q}".` : 'Every item in this room has a count.'}{' '}
-            <Link href={roomHref} className={ACTION_LINK}>
-              Show all items
-            </Link>
-          </p>
+          <EmptyNote
+            action={
+              <Link href={roomHref} className={ACTION_LINK}>
+                Show all items
+              </Link>
+            }
+          >
+            {q !== '' ? `No items match "${q}".` : 'Every item in this room has a count.'}
+          </EmptyNote>
         )
       )}
     </Page>

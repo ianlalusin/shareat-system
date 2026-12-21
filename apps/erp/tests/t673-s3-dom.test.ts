@@ -139,7 +139,7 @@ describe('sold-out badge says why', () => {
     const host = await mount(h(ItemsTab, { data, rows }));
     const coke = host.querySelector(`#row-${VA}`)!;
     expect(coke.querySelector('[data-auto-sold-out]')?.getAttribute('title')).toContain('goes sold out again at the next sale if stock is still 0');
-    // the phone sheet (the ⋯) spells it out in a visible line
+    // the ⋯ list spells it out in a visible line (the Sold out switch itself is in the row now, so the note moved to the ⋯)
     await act(async () => (coke.querySelector('[data-row-more]') as HTMLButtonElement).click());
     expect(document.querySelector(`#row-${VA} dialog [data-auto-clear-note], dialog [data-auto-clear-note]`)?.textContent).toContain('next sale if stock is still 0');
     const sprite = host.querySelector(`#row-${VM}`)!;
@@ -160,10 +160,10 @@ describe('sold-out badge says why', () => {
     expect(text(host.querySelector(`#row-${VA} [title^="On hand"]`))).toBe('0 pcs');
     expect(text(host.querySelector(`#row-${VN} [title^="On hand"]`))).toBe('—');
   });
-  it('phone: still at most three quick controls and the ⋯ [kills: a fourth quick control added]', async () => {
+  it('every width: still at most three controls (On, Edit, Sold out) and the ⋯ [kills: a fourth control added]', async () => {
     const host = await mount(h(ItemsTab, { data, rows }));
     const li = host.querySelector(`#row-${VA}`)!;
-    expect([...li.querySelectorAll('[data-row-control][data-phone="show"]')].map((n) => n.getAttribute('data-row-control'))).toEqual(['price', 'on', 'edit']);
+    expect([...li.querySelectorAll('[data-row-control]')].map((n) => n.getAttribute('data-row-control'))).toEqual(['on', 'edit', 'soldout']);
     expect(li.querySelector('[data-row-more]')).not.toBeNull();
   });
 });

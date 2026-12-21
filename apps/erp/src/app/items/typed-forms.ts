@@ -35,3 +35,9 @@ export const ITEM_STORE_SELLABILITY = defineTypedForm({
   fields: ['isPurchasable', 'sellableRetail', 'sellableWholesale', 'note'],
 });
 export const ITEM_PRICING = defineTypedForm({ form: 'item.pricing', fields: ['pricingMode', 'fixedAmount', 'fixedMarkupAmount', 'markupPercent', 'marginAlertThresholdPct'] }); // T-638
+
+/** T-767 S3: the "Decide" window of an item request waiting for an admin. The record is the REQUEST id (also kept as `requestId`, so a refusal always has something to reopen with). One key for both forms in the window; no name is shared. */
+export const ITEM_REQUEST_DECISION = defineTypedForm({
+  form: 'item.requestDecision',
+  fields: ['requestId', 'baseUnit', 'expenseCategoryId', 'expenseSubcategoryId', 'variantOfItemId', 'code', 'isPurchasable', 'sellableRetail', 'sellableWholesale', 'note'],
+});

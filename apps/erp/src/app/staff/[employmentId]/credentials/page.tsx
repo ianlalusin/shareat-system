@@ -10,7 +10,7 @@ import { enrolCardAction, enrolFingerprintAction, revokeCredentialAction } from 
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
-import { ConfirmDestructive, Field, FlashBanner, Input, Textarea } from '@/components/ui';
+import { ConfirmDestructive, Field, FlashBanner, Input, Textarea, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { STAFF_CARD_RULES, STAFF_CREDENTIAL_REVOKE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { PageDescription } from '@/components/shell/PageDescription';
@@ -106,14 +106,14 @@ export default async function CredentialsPage({
         </PageDescription>
       </div>
 
-      <FlashBanner flash={sp} />
+      <FlashBanner full flash={sp} />
 
       <section className="space-y-3">
         <h2 className="font-medium">
           Enrolled <span className="text-sm font-normal text-neutral-500">({credentials.length})</span>
         </h2>
         {credentials.length === 0 ? (
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">Nothing enrolled yet.</p>
+          <EmptyNote>Nothing enrolled yet.</EmptyNote>
         ) : (
           <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
             {credentials.map((c) => (

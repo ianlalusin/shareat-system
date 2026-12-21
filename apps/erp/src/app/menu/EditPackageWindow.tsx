@@ -7,7 +7,7 @@
  */
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { Button, Checkbox, Dialog, Field, FormGrid, Input, Select, Switch } from '@/components/ui';
+import { Button, Checkbox, Dialog, Field, FormGrid, Input, Select, SignalTip, Switch } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { savePackageSetupAction } from './package-actions';
 import { clampLimits, customersWillSee, hiddenLine, NO_FLAVOURS_HINT, PAIR_WORDS, willSeeLines, type HiddenRefill, type SetupProblem } from './setup-helpers';
@@ -41,7 +41,7 @@ export function EditPackageWindow({ storeId, storeName, pkg, stations, refillCho
   const [open, setOpen] = useState(defaultOpen);
   return (
     <>
-      <Button type="button" variant="secondary" icon={null} className="max-sm:px-4" aria-label={`Edit ${pkg.name}`} data-edit-for={pkg.itemId} onClick={() => setOpen(true)}>
+      <Button type="button" variant="secondary" aria-label={`Edit ${pkg.name}`} data-edit-for={pkg.itemId} onClick={() => setOpen(true)}>
         Edit
       </Button>
       {/* Mounted only while open, so every opening starts from what the page now holds. */}
@@ -271,7 +271,7 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
             </ul>
             {flavourChoices.length === 0 && <p className="text-sm text-muted">There are no flavours yet. Add them on the Flavours tab.</p>}
             {flavours.length === 0 ? (
-              <p className="mt-1 text-xs text-muted">{NO_FLAVOURS_HINT}</p>
+              <SignalTip kind="help" label="No flavours ticked">{NO_FLAVOURS_HINT}</SignalTip>
             ) : (
               <div className="mt-2 space-y-1 border-t border-surface-border pt-2">
                 <p className="text-sm font-semibold">{`Guests must pick ${shown.min} to ${shown.max}`}</p>

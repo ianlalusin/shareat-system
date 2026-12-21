@@ -6,7 +6,7 @@ import { peso } from '@/lib/format';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, Select, type DataColumn } from '@/components/ui';
+import { Badge, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, Select, type DataColumn, SignalTip } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { LICENSEE_FEE_VOID_RULES } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -182,7 +182,7 @@ export default async function LicenseesPage({ searchParams }: { searchParams: Pr
             </form>
 
             <DataTable label={`Monthly fees, ${agreement.customerName}`} columns={invoiceColumns} rows={invoices} rowKey={(r) => r.id} emptyWords="No fee prepared yet." noun="fees" pagePrefix={`fe${agreement.id.slice(0, 4)}`} />
-            <p className="text-xs text-muted">A draft is not in the books. Booking it needs an income account and a posting rule that are not set up yet.</p>
+            <SignalTip kind="warning" label="Draft fees">A draft is not in the books. Booking it needs an income account and a posting rule that are not set up yet.</SignalTip>
           </section>
         );
       })}

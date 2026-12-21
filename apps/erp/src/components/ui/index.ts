@@ -24,6 +24,9 @@ export { Table, Th, Td, NumTd, LinkRow, RowLink, RowAction, ROW_LINK_STRETCH } f
 export type { TableCardSummary } from './Table';
 export { EmptyState } from './EmptyState';
 export type { EmptyStateProps, EmptyStateIllustration } from './EmptyState';
+// UIUX Dec-19 S5: the one-line empties.
+export { EmptyRow, EmptyNote } from './Empty';
+export type { EmptyRowProps, EmptyNoteProps } from './Empty';
 export { StatusIcon, STATUS_ICON_KINDS } from './StatusIcon';
 export type { StatusIconKind } from './StatusIcon';
 export { statusTone, statusLabel, STATUS_TONE, unmappedStatuses } from './status-tone';
@@ -38,6 +41,9 @@ export type { ConfirmDestructiveProps } from './ConfirmDestructive';
 
 export { SplitWorkspace } from './SplitWorkspace';
 
+// UIUX Dec-19 S1: loading outlines.
+export { SkeletonBlock, SkeletonTable, SkeletonRecord, SkeletonForm, SkeletonDashboard } from './Skeleton';
+
 // T-448: forms live in modals; long help lives behind (?).
 export { Dialog, FormModal } from './Dialog';
 export type { DialogProps, DialogSize, FormModalProps } from './Dialog';
@@ -45,6 +51,12 @@ export { DialogActions } from './DialogActions';
 export type { DialogActionsProps } from './DialogActions';
 export { HelpTip } from './HelpTip';
 export type { HelpTipProps } from './HelpTip';
+// T-767 S1: signal icons, the generalised tip, the count chip.
+export { SignalIcon, SIGNAL_KINDS, SIGNAL_NAMES } from './SignalIcon';
+export type { SignalKind } from './SignalIcon';
+export { SignalTip } from './SignalTip';
+export type { SignalTipProps } from './SignalTip';
+export { SignalCount } from './SignalCount';
 export { DisclosureCard } from './DisclosureCard';
 export { AttentionDisclosure } from './AttentionDisclosure';
 export { SectionTabs } from './SectionTabs';

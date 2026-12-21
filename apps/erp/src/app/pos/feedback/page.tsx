@@ -28,7 +28,7 @@ export default async function PosFeedbackPage({ searchParams }: { searchParams: 
   if (!data) {
     return (
       <Page density="table">
-        <Banner tone="info">Choose a store to see its feedback alerts.</Banner>
+        <Banner full tone="info">Choose a store to see its feedback alerts.</Banner>
       </Page>
     );
   }

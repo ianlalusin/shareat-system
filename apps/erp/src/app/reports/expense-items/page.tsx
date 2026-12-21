@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/reports/EmptyState';
 import { CsvExportLink } from '@/components/reports/CsvExportLink';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, Field, FormGrid, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th } from '@/components/ui';
+import { Button, Field, FormGrid, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Spending by Item — Shareat System' };
 
@@ -117,7 +117,7 @@ export default async function ExpenseItemsPage({ searchParams }: { searchParams:
         <section className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
           <h2 className="mb-2 text-base font-semibold">Bill lines behind this item</h2>
           {lines.length === 0 ? (
-            <p>No bill lines in this range.</p>
+            <EmptyNote>No bill lines in this range.</EmptyNote>
           ) : (
             <Table>
               <thead>
@@ -153,7 +153,7 @@ export default async function ExpenseItemsPage({ searchParams }: { searchParams:
         <section className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
           <h2 className="mb-2 text-base font-semibold">Expenses with money not matched to an item</h2>
           {loose.length === 0 ? (
-            <p>None in this range.</p>
+            <EmptyNote>None in this range.</EmptyNote>
           ) : (
             <Table>
               <thead>

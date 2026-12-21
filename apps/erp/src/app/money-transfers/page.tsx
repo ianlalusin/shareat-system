@@ -10,7 +10,7 @@ import { listAccountBalances, listSettlementPairs, listStores, listTransfersPage
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Badge, Banner, ConfirmDestructive, FlashBanner, FormModal, NumTd, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, FlashBanner, FormModal, NumTd, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { TRANSFER_VOID_RULES } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -311,7 +311,7 @@ export default async function MoneyTransfersPage({
           </div>
         </FormModal>
         ) : (
-          <p className="text-sm text-muted">No store owes another.</p>
+          <EmptyNote>No store owes another.</EmptyNote>
         )}
         </div>
       )}

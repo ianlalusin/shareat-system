@@ -49,6 +49,13 @@
   --warning-soft: #fce8b8;
   --warning-ink: #7a4f00;
 
+  /* T-767 S1: signal icons. The yellow fill stays yellow in dark (--warning goes #2b2210 there). */
+  --signal-warning: #f4b942;
+  --signal-warning-glyph: #2b2620;
+  --signal-error: #a00606;
+  --signal-error-glyph: #ffffff;
+  --signal-done-glyph: #ffffff;
+
   --success: #0e6b45;
   --success-soft: #e2f1e8;
 
@@ -105,6 +112,13 @@
   --warning-soft: #2b2210;
   --warning-ink: #f4b942;
 
+  /* T-767 S1: signal icons. The yellow fill stays yellow in dark (--warning goes #2b2210 there). */
+  --signal-warning: #f4b942;
+  --signal-warning-glyph: #2b2620;
+  --signal-error: #c81e1e;
+  --signal-error-glyph: #ffffff;
+  --signal-done-glyph: #121110;
+
   --success: #4ade80;
   --success-soft: #0f2a1c;
   --info: #93b4ff;
@@ -160,6 +174,13 @@
   --warning: #2b2210;
   --warning-soft: #2b2210;
   --warning-ink: #f4b942;
+
+  /* T-767 S1: signal icons. The yellow fill stays yellow in dark (--warning goes #2b2210 there). */
+  --signal-warning: #f4b942;
+  --signal-warning-glyph: #2b2620;
+  --signal-error: #c81e1e;
+  --signal-error-glyph: #ffffff;
+  --signal-done-glyph: #121110;
 
   --success: #4ade80;
   --success-soft: #0f2a1c;
@@ -301,6 +322,20 @@
   .status-icon-counting .si-spin { transform-box: fill-box; transform-origin: center; animation: si-spin 2.4s linear infinite; }
   .erp-tip { animation: erp-tip-in 0.12s ease-out both; }
   @keyframes erp-tip-in { from { opacity: 0; } to { opacity: 1; } }
+  /* UIUX Dec-19 S1: the loading bars' sheen. A light band slides across by transform; under reduced motion none of this exists and the bars are still. */
+  .skeleton-sheen { position: relative; overflow: hidden; }
+  .skeleton-sheen::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 55%, transparent), transparent); transform: translateX(-100%); animation: skeleton-sheen 1.2s linear infinite; }
+  @keyframes skeleton-sheen { to { transform: translateX(100%); } }
+  /* UIUX Dec-19 S4: quiet motion. Transform and opacity only, 200ms at most; reduced motion gets the finished state. */
+  .erp-page:not([data-view="dashboard"]):not([data-loading]) { animation: erp-page-in 160ms ease-out; }
+  @keyframes erp-page-in { from { transform: translateY(4px); } to { transform: none; } }
+  .erp-dialog[open] { animation: erp-dialog-in 140ms ease-out; }
+  @keyframes erp-dialog-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
+  .erp-dialog[open]::backdrop { animation: erp-backdrop-in 140ms ease-out; }
+  @keyframes erp-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+  .erp-linkrow { transition: background-color 120ms ease-out; }
+  .shell-sublist { animation: shell-sublist-in 120ms ease-out; }
+  @keyframes shell-sublist-in { from { opacity: 0; } to { opacity: 1; } }
   .toast-in { animation: toast-in 0.55s cubic-bezier(.34, 1.56, .64, 1) both; }
   .toast-progress { animation: toast-progress 4s linear forwards; }
   @keyframes toast-progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
@@ -728,12 +763,13 @@ html { scrollbar-gutter: stable; }
 .erp-help-tip { position: relative; }
 .erp-help-tip::after { content: ''; position: absolute; inset: -10px; }
 .erp-help-tip-pop {
-  position: absolute;
+  /* T-767: fixed and placed by useClampedPop (clamp-pop.ts), so it never runs past the screen edge. */
+  position: fixed;
   z-index: 40;
-  top: calc(100% + 6px);
-  left: -0.5rem;
+  left: 0;
+  top: 0;
   width: max-content;
-  max-width: min(20rem, 80vw);
+  max-width: min(20rem, calc(100vw - 16px));
   padding: 0.5rem;
   border: 1px solid var(--surface-border);
   border-radius: 12px;
@@ -1067,7 +1103,7 @@ html { scrollbar-gutter: stable; }
   border-width: 0;
   border-top-width: 1px;
   border-color: var(--erp-divider);
-  border-radius: 0;
+  border-radius: 0 !important; /* beats the T-448 20px rule (higher specificity), which would round this 1px top divider into a curve */
   background-color: transparent;
   box-shadow: none;
   padding-left: 0;

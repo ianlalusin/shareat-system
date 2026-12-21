@@ -42,14 +42,14 @@ export function TabletSetupForm({ stores, appCheck }: { stores: readonly SetUpSt
   const replacing = store?.liveTablets.find((t) => t.id === replaceId) ?? null;
 
   if (appCheck === 'erp') {
-    return <Banner tone="warning">{APP_CHECK_LINE.erp}</Banner>;
+    return <Banner full tone="warning">{APP_CHECK_LINE.erp}</Banner>;
   }
   if (!store) return null;
 
   if (appCheck === 'browser' && !useAnyway) {
     return (
       <div className="space-y-4">
-        <Banner tone="warning">{APP_CHECK_LINE.browser}</Banner>
+        <Banner full tone="warning">{APP_CHECK_LINE.browser}</Banner>
         <button
           type="button"
           onClick={() => setUseAnyway(true)}

@@ -7,7 +7,7 @@ import { recordInvoiceAction } from './actions';
 import { apStoreIds, countPendingInvoices, listSuppliersWithPosition, listInvoicesWithStanding, standingPills, listStores, peso, today } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
-import { Badge, Field, FieldGroup, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, DialogActions } from '@/components/ui';
+import { Badge, Field, FieldGroup, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, DialogActions, EmptyState } from '@/components/ui';
 import { CheckedForm, RuleCheck } from '@/components/forms';
 import { buildSupplierFacts } from '@shareat/domain/business-rules';
 import { InvoiceNumberCheck } from './InvoiceNumberCheck';
@@ -306,7 +306,7 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
             </tbody>
           </Table>
         ) : (
-          <p className="text-sm text-muted">{onlySelfVerified ? 'No invoice has been self-verified.' : status === 'pending' && !otherFilters ? 'Every invoice has been verified.' : otherFilters || status ? 'No invoices match. Widen the dates or clear a filter.' : 'No invoices logged yet.'}</p>
+          <EmptyState size="sm" illustration={onlySelfVerified || otherFilters || status ? 'magnifier' : 'truck'} title={onlySelfVerified ? 'No invoice has been self-verified.' : status === 'pending' && !otherFilters ? 'Every invoice has been verified.' : otherFilters || status ? 'No invoices match.' : 'No invoices logged yet.'} body={!onlySelfVerified && !(status === 'pending' && !otherFilters) && (otherFilters || status) ? 'Widen the dates or clear a filter.' : undefined} />
         )}
         <ListPager
           label="Invoices"

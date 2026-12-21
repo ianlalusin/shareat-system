@@ -83,7 +83,7 @@ export function TerminalSignInForm({ next }: { next: string }) {
     // (Contract 3), wherever page.tsx places it. This form only needs to stop offering a PIN box
     // it cannot honour.
     return (
-      <Banner tone="warning">
+      <Banner full tone="warning">
         Terminal sign-in is unavailable on this server. See the sign-in notice on this page for
         why.
       </Banner>
@@ -166,7 +166,7 @@ export function TerminalSignInForm({ next }: { next: string }) {
   if (step === 'terminal') {
     return (
       <form onSubmit={onTerminalSubmit} className="space-y-4 text-sm">
-        {error && <Banner tone="error">{error}</Banner>}
+        {error && <Banner full tone="error">{error}</Banner>}
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
             Terminal email
@@ -204,7 +204,7 @@ export function TerminalSignInForm({ next }: { next: string }) {
 
   return (
     <form onSubmit={onPinSubmit} className="space-y-4 text-sm">
-      {error && <Banner tone="error">{error}</Banner>}
+      {error && <Banner full tone="error">{error}</Banner>}
       <label className="flex flex-col gap-1">
         <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">PIN</span>
         <Input

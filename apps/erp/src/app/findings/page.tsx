@@ -29,7 +29,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { CheckedForm } from '@/components/forms';
-import { Badge, Button, Field, FlashBanner, Input, Select, Table, Th, Td, NumTd } from '@/components/ui';
+import { Badge, Button, Field, FlashBanner, Input, Select, Table, Th, Td, NumTd, EmptyState, SignalTip } from '@/components/ui';
 import { FINDINGS_MISSED_MONTH_RULES, FINDINGS_MISSING_PERIOD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -196,10 +196,7 @@ export default async function FindingsPage({
       )}
 
       {rows.length === 0 && (
-        <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
-          No problems found by the checks this system runs. That does not prove nothing is wrong,
-          only that these checks passed.
-        </p>
+        <EmptyState size="sm" illustration="truck" title="No problems found by the checks this system runs." body="That does not prove nothing is wrong, only that these checks passed." />
       )}
 
       {hard.length > 0 && (
@@ -311,10 +308,10 @@ function FindingGroup({
                     </SubmitButton>
                   </form>
                 ) : (
-                  <p className="text-xs text-muted">
-                    Accepted for now. It is still counted above, and it leaves this list only when the
-                    problem is fixed.
-                  </p>
+                  <div className="flex items-center text-xs text-muted">
+                    <span>Accepted for now.</span>
+                    <SignalTip kind="note" label="Accepted finding">It is still counted above, and it leaves this list only when the problem is fixed.</SignalTip>
+                  </div>
                 )}
               </Td>
             </tr>

@@ -11,7 +11,7 @@ import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { CheckedForm } from '@/components/forms';
 import { PAYROLL_VOID_RULES } from '@shareat/domain/field-rules';
-import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, Input, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, Input, Select, Table, Td, Th, EmptyNote, EmptyState, NumTd } from '@/components/ui';
 
 export const metadata = { title: '13th-month pay — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -110,40 +110,36 @@ export default async function ThirteenthMonthPage({
           </div>
 
           {pv.payouts.length === 0 ? (
-            <p className="rounded border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
-              Nobody has posted basic pay for {year} at this store yet.
-            </p>
+            <EmptyNote>Nobody has posted basic pay for {year} at this store yet.</EmptyNote>
           ) : (
-            <div className="relative overflow-x-auto">
-              <table className="w-full min-w-[42rem] text-sm">
-                <thead>
-                  <tr className="text-left text-xs uppercase tracking-wide text-neutral-500">
-                    <th className="py-1 pr-4 font-medium">Person</th>
-                    <th className="py-1 pr-4 text-right font-medium">Basic pay earned</th>
-                    <th className="py-1 pr-4 text-right font-medium">Gross (÷12)</th>
-                    <th className="py-1 pr-4 text-right font-medium">Advance</th>
-                    <th className="py-1 text-right font-medium">Net</th>
+            <Table className="min-w-[42rem]">
+              <thead>
+                <tr>
+                  <Th>Person</Th>
+                  <Th numeric>Basic pay earned</Th>
+                  <Th numeric>Gross (÷12)</Th>
+                  <Th numeric>Advance</Th>
+                  <Th numeric>Net</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {pv.payouts.map((p) => (
+                  <tr key={p.employmentId}>
+                    <Td>{p.personName}</Td>
+                    <NumTd className="font-mono text-neutral-500">
+                      {peso(Number(p.basicPayEarned))}
+                    </NumTd>
+                    <NumTd className="font-mono">{peso(Number(p.grossPay))}</NumTd>
+                    <NumTd className="font-mono text-warning-ink">
+                      {compare(money(p.advanceRecovered), ZERO) > 0 ? `−${peso(Number(p.advanceRecovered))}` : '—'}
+                    </NumTd>
+                    <NumTd className="font-mono font-medium">
+                      {peso(Number(p.netPay))}
+                    </NumTd>
                   </tr>
-                </thead>
-                <tbody>
-                  {pv.payouts.map((p) => (
-                    <tr key={p.employmentId} className="border-t border-neutral-200 dark:border-neutral-800">
-                      <td className="py-2 pr-4">{p.personName}</td>
-                      <td className="py-2 pr-4 text-right font-mono tabular-nums text-neutral-500">
-                        {peso(Number(p.basicPayEarned))}
-                      </td>
-                      <td className="py-2 pr-4 text-right font-mono tabular-nums">{peso(Number(p.grossPay))}</td>
-                      <td className="py-2 pr-4 text-right font-mono tabular-nums text-warning-ink">
-                        {compare(money(p.advanceRecovered), ZERO) > 0 ? `−${peso(Number(p.advanceRecovered))}` : '—'}
-                      </td>
-                      <td className="py-2 text-right font-mono font-medium tabular-nums">
-                        {peso(Number(p.netPay))}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </Table>
           )}
 
           {pv.payouts.length > 0 && (
@@ -173,9 +169,7 @@ export default async function ThirteenthMonthPage({
       <section className="space-y-4">
         <h2 className="text-sm font-medium">Runs</h2>
         {runs.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
-            No 13th-month run yet at this store.
-          </p>
+          <EmptyState size="sm" illustration="truck" title="No 13th-month run yet at this store." />
         ) : (
           <Table label="13th-month runs">
             <thead>

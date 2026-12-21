@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
- * T-672 S3 (Ian, 3 Dec 2026, phone rows): at most 3 quick controls per row on a phone, then a 4th ⋯ that opens a small modal with every other action stacked.
- * happy-dom does not run CSS, so "what a phone shows" is read from the contract the CSS classes carry (`max-md:hidden` on the 4th+ control, `md:hidden` on ⋯).
+ * T-672 S3 (Ian, 3 Dec 2026, phone rows) + T-767 S2 (board 5 = B, 20 Dec): at most 3 controls per row on EVERY width, then a ⋯ that opens a small modal with every other action stacked.
+ * A control past `max` is not rendered in the row at all (the caller lists it in the ⋯ items); the ⋯ is never hidden by a width class.
  * Each case says [kills: ...] the mutant it goes red on.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -62,21 +62,22 @@ const ctl = (k: string) => ({ key: k, node: h('button', { type: 'button' }, k) }
 const FIVE = ['price', 'on', 'edit', 'kitchen', 'extra'].map(ctl);
 const dots = (host: HTMLElement) => host.querySelector('[data-row-more]') as HTMLButtonElement;
 
-describe('RowActions phone contract', () => {
-  it('shows exactly 3 controls on a phone, the rest hidden under 768px, and one ⋯ [kills: 4th control shown / ⋯ missing / phoneMax ignored]', async () => {
+describe('RowActions cap contract', () => {
+  it('renders exactly 3 controls on every width, drops the rest from the row, and shows one ⋯ on every width [kills: 4th control rendered / ⋯ missing / ⋯ hidden on a laptop / max ignored]', async () => {
     const host = await mount(h(RowActions, { controls: FIVE, more: { name: 'Pork', items: [{ key: 'a', node: h('span', null, 'A') }] } }));
     const boxes = [...host.querySelectorAll('[data-row-control]')] as HTMLElement[];
-    expect(boxes.filter((b) => !b.className.includes('max-md:hidden')).map((b) => b.dataset.rowControl)).toEqual(['price', 'on', 'edit']);
-    expect(boxes.filter((b) => b.className.includes('max-md:hidden')).map((b) => b.dataset.rowControl)).toEqual(['kitchen', 'extra']);
+    expect(boxes.map((b) => b.dataset.rowControl)).toEqual(['price', 'on', 'edit']);
+    expect(boxes.some((b) => b.className.includes('hidden'))).toBe(false);
     expect(host.querySelectorAll('[data-row-more]').length).toBe(1);
     expect(dots(host).getAttribute('aria-label')).toBe('More actions for Pork');
-    expect(dots(host).className).toContain('md:hidden');
+    expect(dots(host).className).not.toContain('hidden');
+    expect(dots(host).getAttribute('data-tip')).toBe('More');
     expect(dots(host).className).toContain('min-h-11');
     expect(dots(host).querySelector('svg')).not.toBeNull();
   });
-  it('phoneMax is honoured [kills: 3 hard-coded]', async () => {
-    const host = await mount(h(RowActions, { controls: FIVE, phoneMax: 2 }));
-    expect([...host.querySelectorAll('[data-row-control]')].filter((b) => !b.className.includes('max-md:hidden')).length).toBe(2);
+  it('max is honoured [kills: 3 hard-coded]', async () => {
+    const host = await mount(h(RowActions, { controls: FIVE, max: 2 }));
+    expect(host.querySelectorAll('[data-row-control]').length).toBe(2);
   });
   it('no ⋯ when nothing is hidden [kills: empty sheet button]', async () => {
     const host = await mount(h(RowActions, { controls: FIVE.slice(0, 3) }));

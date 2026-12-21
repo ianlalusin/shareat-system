@@ -50,7 +50,7 @@ export function RefillForm({ typed }: { typed: TypedView | null; formKey: string
   return (
     <>
       <input ref={changed} type="hidden" defaultValue="" />
-      {message ? <Banner tone="warning">{message}</Banner> : null}
+      {message ? <Banner full tone="warning">{message}</Banner> : null}
     </>
   );
 }

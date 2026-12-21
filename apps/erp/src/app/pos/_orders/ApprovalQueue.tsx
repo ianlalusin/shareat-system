@@ -73,7 +73,7 @@ export function ApprovalQueue({ storeId, rows, online }: { storeId: string; rows
   return (
     <section aria-label="Change requests" className="space-y-2 rounded-2xl border border-warning bg-warning-soft p-4">
       <h2 className="text-lg font-semibold">{`Change requests (${rows.length})`}</h2>
-      {online ? null : <Banner tone="info">Approving needs the internet. Connect, then decide.</Banner>}
+      {online ? null : <Banner full tone="info">Approving needs the internet. Connect, then decide.</Banner>}
       <ul className="space-y-2">
         {rows.map((r) => {
           const table = standLabel({ number: r.standNumber ?? 0, name: r.standName });
@@ -82,12 +82,12 @@ export function ApprovalQueue({ storeId, rows, online }: { storeId: string; rows
             <li key={r.id} data-request={r.id} className="space-y-2 rounded-2xl border border-surface-border bg-surface p-4">
               <p className="text-base font-bold">{`${table} · ${describeChange(r)}`}</p>
               <p className="text-sm text-muted">{`Asked by ${r.requestedByName} · ${r.reasonLabel}${r.reasonNote ? `: ${r.reasonNote}` : ''}`}</p>
-              {problem?.id === r.id ? <Banner tone="error">{problem.text}</Banner> : null}
+              {problem?.id === r.id ? <Banner full tone="error">{problem.text}</Banner> : null}
               {asking ? (
                 <div className="space-y-2">
                   <p className="text-sm font-semibold">{asking === 'approve' ? `Approve this change for ${table}?` : `Reject this request for ${table}?`}</p>
-                  {asking === 'approve' && preview?.id === r.id && preview.blocked ? <Banner tone="error">{preview.blocked}</Banner> : null}
-                  {asking === 'approve' && preview?.id === r.id ? preview.notes.map((n) => <Banner key={n} tone="info">{n}</Banner>) : null}
+                  {asking === 'approve' && preview?.id === r.id && preview.blocked ? <Banner full tone="error">{preview.blocked}</Banner> : null}
+                  {asking === 'approve' && preview?.id === r.id ? preview.notes.map((n) => <Banner full key={n} tone="info">{n}</Banner>) : null}
                   <div className="flex gap-2">
                     <button type="button" data-erp-size="free" className={asking === 'approve' ? GO : NO} disabled={busy || !online || (asking === 'approve' && (preview?.id !== r.id || preview.blocked !== null))} onClick={() => void decide(r.id, asking)}>
                       {asking === 'approve' ? 'Yes, approve' : 'Yes, reject'}

@@ -7,7 +7,7 @@ import { createLoanAction } from './actions';
 import { METHOD_LABEL, listRegister, listStores, peso, today } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
-import { Badge, FlashBanner, Input, LinkRow, NumTd, RowLink, Select, FormModal, FormGrid, FormSection, Table, Td, Th, type FieldProps, DialogActions, Field } from '@/components/ui';
+import { Badge, FlashBanner, Input, LinkRow, NumTd, RowLink, Select, FormModal, FormGrid, FormSection, Table, Td, Th, type FieldProps, DialogActions, Field, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Loans — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -190,7 +190,7 @@ export default async function LoansPage({
             </tbody>
           </Table>
       ) : (
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">No loans recorded.</p>
+        <EmptyNote>No loans recorded.</EmptyNote>
       )}
     </Page>
   );

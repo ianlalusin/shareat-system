@@ -1,5 +1,5 @@
 import { peso } from '@/lib/format';
-import { ConfirmDestructive, Switch, SwitchTrack, Table, Td, Th } from '@/components/ui';
+import { ConfirmDestructive, Switch, SwitchTrack, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { setStoreChargeAction } from './actions';
 import { chargeText, type ChargeOptionView } from './lib';
 
@@ -25,7 +25,7 @@ export function ChargesSection({ store, rows, canManage }: { store: { id: string
         refresh. The names and amounts are set once for all stores, in the list above.
       </p>
       {rows.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">No charges yet. They are added once for all stores, in the list above.</p>
+        <EmptyNote>No charges yet. They are added once for all stores, in the list above.</EmptyNote>
       ) : (
         <Table label={`Charges at ${store.name}`} card={{ title: 'Charge', subtitle: 'Amount', keys: ['Status'] }}>
           <thead>

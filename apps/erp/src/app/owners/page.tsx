@@ -14,7 +14,7 @@ import {
 } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
-import { Banner, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, DialogActions } from '@/components/ui';
+import { Banner, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, DialogActions, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Owners — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -215,7 +215,7 @@ export default async function OwnersPage({
             </tbody>
           </Table>
       ) : (
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">No owners recorded.</p>
+        <EmptyNote>No owners recorded.</EmptyNote>
       )}
     </Page>
   );

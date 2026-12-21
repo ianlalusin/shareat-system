@@ -226,10 +226,11 @@ describe('the shared table scroll wrapper is positioned', () => {
   it('kit Table wrapper carries `relative` (mutant: removed)', () => {
     expect(readFileSync(join(SRC, 'components/ui/Table.tsx'), 'utf8')).toMatch(/<div data-table-wrap className="relative /);
   });
-  it('every raw overflow-x-auto table wrapper on /channel-settlements carries `relative`', () => {
+  it('every table on /channel-settlements is the kit Table (positioned above), and any raw overflow-x-auto wrapper carries `relative`', () => {
     const src = readFileSync(join(SRC, 'app/channel-settlements/page.tsx'), 'utf8');
+    expect(src.match(/<table\b/g) ?? [], 'T-750: no raw <table> left on this page').toHaveLength(0);
+    expect(src.match(/<Table\b/g)?.length ?? 0).toBeGreaterThan(0);
     const wraps = src.match(/className="[^"]*overflow-x-auto[^"]*"/g) ?? [];
-    expect(wraps.length).toBeGreaterThan(0);
     for (const w of wraps) expect(w).toMatch(/\brelative\b/);
   });
 });

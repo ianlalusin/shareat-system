@@ -35,8 +35,10 @@ import {
 import { Page } from '@/components/shell/Page';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { CertificateView } from './CertificateView';
-import { Badge, Button, Field, FlashBanner, FormGrid, Input, Select, Textarea , FormSection, FormModal, DialogActions, LinkRow, RowAction, RowLink, Table, Td, Th } from '@/components/ui';
+import { Badge, Button, Field, FlashBanner, FormGrid, Input, Select, Textarea, FormSection, FormModal, DialogActions, LinkRow, RowAction, RowLink, Table, Td, Th, EmptyState } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
+import { typedFor } from '@/lib/keep-typing';
+import { LEAVE_DECISION, LEAVE_VOID } from './typed-forms';
 import { ACTION_LINK, NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Leave — Shareat System' };
@@ -126,7 +128,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
       title="Leave"
       description="Ask for a day off, and see where your request stands. Managers decide requests and record absences here. The monthly and yearly limits and the 5 paid Service Incentive Leave days are checked when a manager approves."
     >
-      <FlashBanner flash={sp} />
+      <FlashBanner flash={sp} suppress={isManager && groups.some((g) => (g.status === 'pending' && typedFor(sp, LEAVE_DECISION, g.requestId, actor.personId) !== null) || (g.status === 'approved' && typedFor(sp, LEAVE_VOID, g.requestId, actor.personId) !== null))} />
 
       {wanted && (
         <section className="space-y-2 rounded border border-surface-border p-4">
@@ -306,9 +308,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                   Waiting for a decision <span className="text-sm font-normal text-neutral-500">({pending.length})</span>
                 </h3>
                 {pending.length === 0 ? (
-                  <p className="rounded border border-dashed border-surface-border p-4 text-center text-sm text-neutral-500">
-                    Nothing is waiting in this period.
-                  </p>
+                  <EmptyState size="sm" illustration="magnifier" title="Nothing is waiting in this period." />
                 ) : (
                   <Table label="Leave waiting for a decision">
                     <thead>
@@ -319,37 +319,65 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                         <Th>Status</Th>
                       </tr>
                     </thead>
-                    {pending.map((g) => (
+                    {pending.map((g) => {
+                      // T-767 S2b: a refused decision reopens THIS request's Decide window with what was typed (the action keeps it, keyed by the request id).
+                      const decided = typedFor(sp, LEAVE_DECISION, g.requestId, actor.personId);
+                      const kept = decided?.kind === 'typed' ? decided.fields : {};
+                      const decision = (name: string): string | undefined => {
+                        const v = kept[name];
+                        return typeof v === 'string' ? v : undefined;
+                      };
+                      return (
                       <tbody key={g.requestId}>
                         <RequestCells group={g} kinds={kinds} />
                         <tr>
                           <Td colSpan={4} className="space-y-2">
                             <PendingFacts group={g} balance={balances.get(`${g.personId}:${(g.dates[0] ?? g.restDays[0] ?? today).slice(0, 4)}`)} />
-                            <div className="flex flex-wrap items-end gap-4">
-                              <form action={approveLeaveAction} className="flex flex-wrap items-end gap-2">
-                                <input type="hidden" name="requestId" value={g.requestId} />
-                                <Select name="pay" defaultValue="" aria-label="Pay">
-                                  <option value="">Pay as the kind decides</option>
-                                  <option value="paid">Approve as paid</option>
-                                  <option value="unpaid">Approve as unpaid</option>
-                                </Select>
-                                <SubmitButton variant="primary">
-                                  Approve
-                                </SubmitButton>
-                              </form>
-                              <form action={rejectLeaveAction} className="flex flex-wrap items-end gap-2">
-                                <input type="hidden" name="requestId" value={g.requestId} />
-                                <Input name="reason" placeholder="Reason (optional)" aria-label="Reason" />
-                                <SubmitButton variant="secondary">
-                                  Reject
-                                </SubmitButton>
-                              </form>
-                              <Certificate group={g} storeId={storeId ?? ''} proofFileId={proofFileIds.get(g.requestId) ?? null} />
-                            </div>
+                            <FormModal
+                              trigger="Decide"
+                              triggerVariant="secondary"
+                              triggerIcon={null}
+                              triggerLabel={`Decide: ${g.personName}`}
+                              title={`Decide: ${g.personName}`}
+                              size="md"
+                              defaultOpen={decided !== null}
+                            >
+                              {decided !== null && <FlashBanner flash={sp} />}
+                              <div className="space-y-8">
+                                <form action={approveLeaveAction} className="space-y-4">
+                                  <input type="hidden" name="requestId" value={g.requestId} />
+                                  <Field label="Pay" className="text-sm">
+                                    <Select name="pay" defaultValue={decision('pay') ?? ''} className="w-full">
+                                      <option value="">Pay as the kind decides</option>
+                                      <option value="paid">Approve as paid</option>
+                                      <option value="unpaid">Approve as unpaid</option>
+                                    </Select>
+                                  </Field>
+                                  <DialogActions>
+                                    <SubmitButton variant="primary">
+                                      Approve
+                                    </SubmitButton>
+                                  </DialogActions>
+                                </form>
+                                <Certificate group={g} storeId={storeId ?? ''} proofFileId={proofFileIds.get(g.requestId) ?? null} />
+                                <form action={rejectLeaveAction} className="space-y-4">
+                                  <input type="hidden" name="requestId" value={g.requestId} />
+                                  <Field label="Reason (optional)" className="text-sm">
+                                    <Input name="reason" defaultValue={decision('reason') ?? ''} className="w-full" />
+                                  </Field>
+                                  <DialogActions>
+                                    <SubmitButton variant="secondary">
+                                      Reject
+                                    </SubmitButton>
+                                  </DialogActions>
+                                </form>
+                              </div>
+                            </FormModal>
                           </Td>
                         </tr>
                       </tbody>
-                    ))}
+                      );
+                    })}
                   </Table>
                 )}
               </div>
@@ -359,9 +387,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                   Approved <span className="text-sm font-normal text-neutral-500">({approved.length})</span>
                 </h3>
                 {approved.length === 0 ? (
-                  <p className="rounded border border-dashed border-surface-border p-4 text-center text-sm text-neutral-500">
-                    No approved leave in this period.
-                  </p>
+                  <EmptyState size="sm" illustration="magnifier" title="No approved leave in this period." />
                 ) : (
                   <Table label="Approved leave">
                     <thead>
@@ -372,27 +398,50 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                         <Th>Status</Th>
                       </tr>
                     </thead>
-                    {approved.map((g) => (
+                    {approved.map((g) => {
+                      // T-767 S5: the row shows the certificate to look at and ONE Void button; the reason and the certificate's attach form live in the Void window. A refused void reopens it.
+                      const voided = typedFor(sp, LEAVE_VOID, g.requestId, actor.personId);
+                      const voidKept = voided?.kind === 'typed' && typeof voided.fields.reason === 'string' ? voided.fields.reason : undefined;
+                      const proofFileId = proofFileIds.get(g.requestId) ?? null;
+                      const when = g.dates[0] ? formatBusinessDayLong(g.dates[0]) : 'no dates';
+                      return (
                       <tbody key={g.requestId}>
                         <RequestCells group={g} kinds={kinds} />
                         <tr>
                           <Td colSpan={4}>
-                            <div className="flex flex-wrap items-end gap-4">
-                              <CheckedForm rules={ATTENDANCE_LEAVE_VOID_RULES} action={voidLeaveAction} className="flex flex-wrap items-end gap-2">
-                                <input type="hidden" name="requestId" value={g.requestId} />
-                                <Field label="Reason to void" rule={ATTENDANCE_LEAVE_VOID_RULES.reason}>
-                                  <Input {...nativeAttrs(ATTENDANCE_LEAVE_VOID_RULES.reason)} placeholder="Why void it?" />
-                                </Field>
-                                <SubmitButton variant="secondary">
-                                  Void
-                                </SubmitButton>
-                              </CheckedForm>
-                              <Certificate group={g} storeId={storeId ?? ''} proofFileId={proofFileIds.get(g.requestId) ?? null} />
+                            <div className="flex flex-wrap items-center gap-2">
+                              {proofFileId ? <CertificateView fileId={proofFileId} /> : g.hasProof ? <span className="text-xs text-neutral-500">Proof attached</span> : null}
+                              <FormModal
+                                trigger="Void"
+                                triggerVariant="danger"
+                                triggerIcon={null}
+                                triggerLabel={`Void leave: ${g.personName}, ${when}`}
+                                title={`Void leave: ${g.personName}`}
+                                size="md"
+                                defaultOpen={voided !== null}
+                              >
+                                {voided !== null && <FlashBanner flash={sp} />}
+                                <div className="space-y-8">
+                                  <Certificate group={g} storeId={storeId ?? ''} proofFileId={null} />
+                                  <CheckedForm rules={ATTENDANCE_LEAVE_VOID_RULES} action={voidLeaveAction} className="space-y-4">
+                                    <input type="hidden" name="requestId" value={g.requestId} />
+                                    <Field label="Reason to void" rule={ATTENDANCE_LEAVE_VOID_RULES.reason}>
+                                      <Input {...nativeAttrs(ATTENDANCE_LEAVE_VOID_RULES.reason)} defaultValue={voidKept ?? ''} placeholder="Why void it?" className="w-full" />
+                                    </Field>
+                                    <DialogActions>
+                                      <SubmitButton variant="secondary">
+                                        Void
+                                      </SubmitButton>
+                                    </DialogActions>
+                                  </CheckedForm>
+                                </div>
+                              </FormModal>
                             </div>
                           </Td>
                         </tr>
                       </tbody>
-                    ))}
+                      );
+                    })}
                   </Table>
                 )}
               </div>

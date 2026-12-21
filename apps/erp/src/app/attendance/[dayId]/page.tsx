@@ -19,7 +19,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Banner, Button, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, Select, statusLabel } from '@/components/ui';
+import { Banner, Button, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, Select, statusLabel, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { ATTENDANCE_EARLY_OUT_RULES, ATTENDANCE_OVERTIME_RULES, ATTENDANCE_START_ANCHOR_RULES, ATTENDANCE_DAY_VOID_RULES, SLICER_NO_OVERTIME_SENTENCE, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -139,7 +139,7 @@ function Evidence({ detail }: { detail: DayReviewDetail }) {
           Recorded taps — never edited
         </h3>
         {punches.length === 0 ? (
-          <p className="mt-2 text-sm text-neutral-500">No punches on this day.</p>
+          <EmptyNote className="mt-2">No punches on this day.</EmptyNote>
         ) : (
           <ul className="mt-2 space-y-1 text-sm tabular-nums">
             {punches.map((p) => (

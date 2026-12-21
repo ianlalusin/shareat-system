@@ -4,7 +4,7 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { ACTION_LINK } from '@/components/action-link';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { Badge, Banner, Button, Field, FlashBanner, Input, LinkRow, NumTd, RowAction, RowLink, Select, SwitchField, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, Button, Field, FlashBanner, Input, LinkRow, NumTd, RowAction, RowLink, Select, SwitchField, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
 import { listActiveLoans, withOrgPrincipal, type LoanOption } from '../lib';
@@ -151,9 +151,9 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
       <section className="space-y-2" aria-label="Settlement days">
         <h2 className="text-lg font-semibold">Days from the files</h2>
         {activeDays.length === 0 && bookedTotal === 0 ? (
-          <p className="text-sm">{filtered ? 'No day matches these filters.' : 'No file has been uploaded yet. Upload the Grab and Foodpanda files first.'}</p>
+          <EmptyNote>{filtered ? 'No day matches these filters.' : 'No file has been uploaded yet. Upload the Grab and Foodpanda files first.'}</EmptyNote>
         ) : activeDays.length === 0 ? (
-          <p className="text-sm">{filters.needs ? 'No day needs attention.' : 'Every day here is booked. Open “Booked days” below to look back.'}</p>
+          <EmptyNote>{filters.needs ? 'No day needs attention.' : 'Every day here is booked. Open “Booked days” below to look back.'}</EmptyNote>
         ) : (
           <>
             <p className="text-sm">
@@ -297,7 +297,7 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
       <section className="space-y-2" aria-label="Days with sales and no file yet">
         <h2 className="text-lg font-semibold">Days with sales and no file yet</h2>
         {missing.days.length === 0 ? (
-          <p className="text-sm">Every day with recorded sales has a file.</p>
+          <EmptyNote>Every day with recorded sales has a file.</EmptyNote>
         ) : (
           <>
             <Table card={{ title: 'Store', subtitle: 'Sales day', keys: ['Channel'] }}>

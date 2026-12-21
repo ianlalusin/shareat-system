@@ -4,6 +4,9 @@
  * Page-level checks read the page SOURCE (the data layer needs a database; the shape does not). Every check is a function of
  * the source; each mutant runs THE SAME function on the source with one keep removed and must get the opposite answer, so a
  * guard that cannot fail cannot pass.
+ *
+ * T-767 S2b: a price panel is now built by `panelParts` (it returns the cell AND the controls that sit behind the row's ⋯), so the checks that named `<Panel>` read
+ * `panelParts({...})`, and "Withdraw is reachable" reads "Withdraw is built into the ⋯ list (`danger`)". Each check still asks the same question.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -27,10 +30,10 @@ const tableOk = (source: string): boolean => {
 };
 const cardsOk = (source: string): boolean => {
   const cards = cardBlock(source);
-  return cards.includes('<Panel key={ch}') && !cards.includes('<Panel cell') && tableBlock(source) !== '';
+  return cards.includes('panelParts({ label: name,') && !cards.includes('panelParts({ cell: true') && tableBlock(source) !== '';
 };
 const triggerOk = (source: string): boolean =>
-  /<Panel cell\b/.test(tableBlock(source)) &&
+  tableBlock(source).includes('panelParts({ cell: true,') &&
   source.includes('{cell && canAdd ? (') &&
   // the cell's trigger is the figure itself, and its accessible name starts with those words (WCAG 2.5.3)
   source.includes('cellForm(figure, `${figure} — set the ${CHANNEL_SHORT[channel]} price for ${label}`, FIGURE_TRIGGER)') &&
@@ -38,13 +41,15 @@ const triggerOk = (source: string): boolean =>
   /<FormModal trigger=\{trigger\} [^>]*triggerLabel: accessibleName/.test(source);
 const withdrawOk = (source: string): boolean =>
   source.includes('const showAdd = canAdd && !(cell && !dayparted);') &&
-  // the plain all-day Withdraw stays (the Store channel's), and is dropped only where the Sell online switch shows
-  /\(showAdd \|\| \(!dayparted && row && !row\.withdrawn && !switchOff\)\)/.test(source) &&
-  source.includes('{!dayparted && row && !row.withdrawn && !switchOff && (') &&
+  // the plain all-day Withdraw stays (the Store channel's), is built into the row's ⋯ list (`danger`, so it sits last), and is dropped only where the Sell online switch shows
+  source.includes('if (canPrice && !dayparted && row && !row.withdrawn && !switchOff) {\n    danger.push({') &&
+  // each row (and phone card) has the ⋯ that lists them, Withdraw after everything else
+  source.includes('<RowActions more={{ name, items: moreOf(parts) }} />') &&
+  source.includes('[...parts.flatMap((p) => p.more), ...parts.flatMap((p) => p.danger)]') &&
   // each Withdraw asks first (tier="confirm") and keeps its distinguishing accessible name (the button's visible words stay "Withdraw")
   source.includes('name={`Withdraw the ${CHANNEL_SHORT[channel]} price for ${label}`}') &&
   source.includes("name={`Withdraw the ${info?.name ?? ''} price`}") &&
-  source.includes('name={`Withdraw the ${label} price`}') &&
+  source.includes('name={`Withdraw the ${slotName} price`}') &&
   (source.match(/<ConfirmDestructive\s+tier="confirm"\s+quiet\s+label="Withdraw"/g) ?? []).length === 4 &&
   // UX-P1b: the option-price Withdraw asks first too (its own form, same action, withdraw=1)
   source.includes("name={`Withdraw the ${CHANNEL_LABEL[ch]} price of ${o.label}`}");
@@ -124,32 +129,36 @@ describe('T-647 menu prices table', () => {
     expect(tableOk(s.replace('<Th>Item / variant</Th>', ''))).toBe(false);
   });
 
-  it('the card layout is hidden from tablet (md) up and still draws a Panel per channel', () => {
+  it('the card layout is hidden from tablet (md) up and still draws a panel per channel', () => {
     expect(cardsOk(s)).toBe(true);
     // mutant: cards left visible on wide screens beside the table
     expect(cardsOk(s.replace('space-y-4 md:hidden', 'space-y-4'))).toBe(false);
     // mutant: the cards draw the cell layout
-    expect(cardsOk(s.replace('<Panel key={ch} label', '<Panel cell key={ch} label'))).toBe(false);
+    expect(cardsOk(s.replace('panelParts({ label: name,', 'panelParts({ cell: true, label: name,'))).toBe(false);
   });
 
-  it('a table cell is a Panel in cell mode, and the price figure is the FormModal trigger', () => {
+  it('a table cell is a panel in cell mode, and the price figure is the FormModal trigger', () => {
     expect(triggerOk(s)).toBe(true);
     // mutant: the cell falls back to plain text -> the price is no longer the way in
     expect(triggerOk(s.replace('{cell && canAdd ? (', '{false ? ('))).toBe(false);
     // mutant: the accessible name no longer carries the visible figure
     expect(triggerOk(s.replace('`${figure} — set the ', '`Set the '))).toBe(false);
     // mutant: the table draws plain Panels, not cells
-    expect(triggerOk(s.replace('<Panel cell label', '<Panel label'))).toBe(false);
+    expect(triggerOk(s.replace('panelParts({ cell: true,', 'panelParts({'))).toBe(false);
   });
 
   it('Withdraw is still reachable from the table path (all-day and time-of-day cells)', () => {
     expect(withdrawOk(s)).toBe(true);
-    // mutant: the actions row gated on showAdd alone would lose the all-day Withdraw
-    expect(withdrawOk(s.replace('(showAdd || (!dayparted && row && !row.withdrawn && !switchOff))', '(showAdd)'))).toBe(false);
+    // mutant: the all-day Withdraw gated on showAdd alone would lose it (the Store channel's)
+    expect(withdrawOk(s.replace('if (canPrice && !dayparted && row && !row.withdrawn && !switchOff) {', 'if (canPrice && showAdd) {'))).toBe(false);
     // mutant: the plain Withdraw is gone altogether (the Store channel would lose it)
-    expect(withdrawOk(s.replace('{!dayparted && row && !row.withdrawn && !switchOff && (', '{false && ('))).toBe(false);
+    expect(withdrawOk(s.replace('if (canPrice && !dayparted && row && !row.withdrawn && !switchOff) {', 'if (false) {'))).toBe(false);
     // mutant: the plain online Withdraw is drawn beside the switch again
-    expect(withdrawOk(s.replace('{!dayparted && row && !row.withdrawn && !switchOff && (', '{!dayparted && row && !row.withdrawn && ('))).toBe(false);
+    expect(withdrawOk(s.replace('if (canPrice && !dayparted && row && !row.withdrawn && !switchOff) {', 'if (canPrice && !dayparted && row && !row.withdrawn) {'))).toBe(false);
+    // mutant: the row loses its ⋯, so nothing lists the Withdraw
+    expect(withdrawOk(s.replaceAll('<RowActions more={{ name, items: moreOf(parts) }} />', ''))).toBe(false);
+    // mutant: Withdraw is listed before the other items
+    expect(withdrawOk(s.replace('[...parts.flatMap((p) => p.more), ...parts.flatMap((p) => p.danger)]', '[...parts.flatMap((p) => p.danger), ...parts.flatMap((p) => p.more)]'))).toBe(false);
     // mutant: the per-slot Withdraw label gone
     expect(withdrawOk(s.replace("name={`Withdraw the ${info?.name ?? ''} price`}", ''))).toBe(false);
     // mutant: a Withdraw loses its confirm step
@@ -166,9 +175,9 @@ describe('T-647 menu prices table', () => {
   it('Sell online: OFF shows only the switch (and any scheduled price)', () => {
     expect(offOnlySwitchOk(s)).toBe(true);
     // mutant: the OFF cell also draws the price figure ("Not set")
-    expect(offOnlySwitchOk(s.replace('{switchOn || soldLine}\n        {fault && faultBlock}', '{figure}{switchOn || soldLine}\n        {fault && faultBlock}'))).toBe(false);
+    expect(offOnlySwitchOk(s.replace('{switchOn || soldLine}\n          {fault && faultBlock}', '{figure}{switchOn || soldLine}\n          {fault && faultBlock}'))).toBe(false);
     // mutant: the scheduled line is hidden when OFF
-    expect(offOnlySwitchOk(s.replace('        {laterLines}\n      </div>\n    );\n  }', '      </div>\n    );\n  }'))).toBe(false);
+    expect(offOnlySwitchOk(s.replace('          {laterLines}\n        </div>\n      ),', '        </div>\n      ),'))).toBe(false);
   });
 
   it('Sell online: ON/OFF is "a live online price that is not withdrawn", by the day or by time of day', () => {
@@ -209,7 +218,7 @@ describe('T-647 menu prices table', () => {
   it('Sell online: a fault is drawn even when the switch is OFF', () => {
     expect(faultOk(s)).toBe(true);
     // mutant: the OFF return forgets the fault
-    expect(faultOk(s.replace('        {fault && faultBlock}\n', ''))).toBe(false);
+    expect(faultOk(s.replace('          {fault && faultBlock}\n', ''))).toBe(false);
     // mutant: the fault block is built after the early return
     expect(faultOk(s.replace('  const faultBlock = fault && (', '  const faultBlockLate = fault && ('))).toBe(false);
   });

@@ -2,7 +2,7 @@ import { POS_STAND_NAME_RULES, POS_TABLE_ADD_RULES, nativeAttrs } from '@shareat
 import { standLabel } from '@shareat/domain/pos/stand-label';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select } from '@/components/ui';
+import { ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select, EmptyNote, SignalTip } from '@/components/ui';
 import { addTablesAction, renameTableAction, retireTableAction } from './actions';
 import type { TableView } from './lib';
 
@@ -100,7 +100,7 @@ export function TablesSection({
                       ))}
                     </Select>
                   </label>
-                  <p className="text-xs text-muted">A table with an open bill cannot be retired. A retired number is never used again at {store.name}.</p>
+                  <SignalTip kind="help" label="Retiring a table">A table with an open bill cannot be retired. A retired number is never used again at {store.name}.</SignalTip>
                   <DialogActions>
                     <ConfirmDestructive tier="confirm" label="Retire" consequence="Retire this table? The tablet stops showing it after its next refresh. Past sales keep it." />
                   </DialogActions>
@@ -115,7 +115,7 @@ export function TablesSection({
                     <Input {...nativeAttrs(POS_TABLE_ADD_RULES.numbers)} autoComplete="off" inputMode="text" placeholder="1 to 20" />
                   </Field>
                 </FormGrid>
-                <p className="text-xs text-muted">One number like 5, or a range like 1 to 20 or 1-20 (up to 200 at a time). Numbers already there are skipped.</p>
+                <SignalTip kind="help" label="Table numbers">One number like 5, or a range like 1 to 20 or 1-20 (up to 200 at a time). Numbers already there are skipped.</SignalTip>
                 <DialogActions>
                   <SubmitButton variant="primary">
                     Add
@@ -130,7 +130,7 @@ export function TablesSection({
         The tables a cashier at {store.name} can seat a party at. A change reaches the tablet after its next refresh. Name is optional. Shown on the tablet, kitchen slips and receipts instead of the number.
       </p>
       {active.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">No tables at {store.name} yet.{canManage ? ' Add a range like 1 to 20.' : ''}</p>
+        <EmptyNote>No tables at {store.name} yet.{canManage ? ' Add a range like 1 to 20.' : ''}</EmptyNote>
       ) : (
         <ul aria-label="Tables" className="divide-y divide-surface-border">
           {sorted.map((t) => (

@@ -50,6 +50,7 @@ const ROW_LINK: readonly string[] = [
   'app/prepaid/page.tsx',
   'app/sales-days/page.tsx',
   'components/reports/PlatformAgingSection.tsx', // T-507: each channel row opens its settlements (LinkRow/RowLink)
+  'components/dashboard/LookBands.tsx', // UIUX S3: the Compact look's figure rows open their report (LinkRow/RowLink)
   'app/staff/StaffViews.tsx', // T-568: the roster table, one whole-row link per person
   'app/trade/orders/[id]/page.tsx',
   'app/trade/orders/page.tsx',

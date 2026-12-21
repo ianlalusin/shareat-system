@@ -93,7 +93,7 @@ export function PhoneAddons({ storeId, sessionId, label, onClose, onSent }: { st
         </button>
       </div>
       <p className="text-xs text-muted">Add-ons and à la carte only. A package is sold at the till.</p>
-      {problem ? <Banner tone="error">{problem}</Banner> : null}
+      {problem ? <Banner full tone="error">{problem}</Banner> : null}
       <input type="search" data-erp-size="free" className={FIELD} aria-label="Search the menu" placeholder="Search the menu" value={search} onChange={(e) => setSearch(e.target.value)} />
       {shown ? (
         <MenuPicker menu={shown} packageOpen hidePackages heads={null} cart={cart} onChange={change} />

@@ -94,10 +94,10 @@ export function ClaimDialog({ claimId, reasons, onClose }: { claimId: string; /*
       {loading ? (
         <p className="text-base text-muted">Opening the claim…</p>
       ) : !opened ? (
-        <Banner tone="error">{problem ?? 'Could not open this claim.'}</Banner>
+        <Banner full tone="error">{problem ?? 'Could not open this claim.'}</Banner>
       ) : (
         <div className="flex flex-col gap-4">
-          {problem ? <Banner tone="error">{problem}</Banner> : null}
+          {problem ? <Banner full tone="error">{problem}</Banner> : null}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-base text-ink">
             <dt className="text-muted">Kind</dt>
             <dd className="font-semibold">{kindLabel}</dd>
@@ -107,7 +107,7 @@ export function ClaimDialog({ claimId, reasons, onClose }: { claimId: string; /*
             <dd className="font-semibold break-all">{opened.idNumber}</dd>
           </dl>
           {opened.sessionRef === null ? (
-            <Banner tone="info">Seat the party first, then approve the claim. You can still decline it.</Banner>
+            <Banner full tone="info">Seat the party first, then approve the claim. You can still decline it.</Banner>
           ) : (
             <section aria-label="Diner" className="flex flex-col gap-2">
               <h3 className="text-sm font-semibold text-muted">Diner number at the table</h3>

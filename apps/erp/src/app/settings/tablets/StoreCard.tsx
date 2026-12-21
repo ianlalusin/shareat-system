@@ -4,7 +4,7 @@ import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { TABLET_SETUP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { Badge, ConfirmDestructive, DialogActions, Field, FormModal, Input, Select, Switch, SwitchField, Table, Td, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, DialogActions, Field, FormModal, Input, Select, Switch, SwitchField, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { TillsSection } from '../../admin/pos-tablets/TillsSection';
 import { PendingSalesFence } from '../pos-tablet/PendingSalesFence';
 import { unpairPosTabletAction } from '../pos-tablet/actions';
@@ -173,7 +173,7 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
             )}
             <p className="text-sm text-muted">When one more signs in, the tablet that signed in first is signed out.</p>
           </div>
-          {tablets.length === 0 ? <p className="text-sm text-muted">No tablet is linked to {store.name} yet. Press Add tablet.</p> : <TabletsTable tablets={tablets} storeName={store.name} canClock={canClock} />}
+          {tablets.length === 0 ? <EmptyNote>No tablet is linked to {store.name} yet. Press Add tablet.</EmptyNote> : <TabletsTable tablets={tablets} storeName={store.name} canClock={canClock} />}
           <AddTablet storeId={store.id} storeName={store.name} canClock={canClock} />
           {clock && clock.length > 0 ? (
             <div data-clock className="flex flex-wrap items-center gap-x-4 text-sm">
@@ -193,7 +193,7 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
           {staff === null ? (
             <p className="text-sm text-muted">You can see this store&apos;s tablets but not its staff.</p>
           ) : staff.length === 0 ? (
-            <p className="text-sm text-muted">Nobody works at {store.name} yet. Add staff first.</p>
+            <EmptyNote>Nobody works at {store.name} yet. Add staff first.</EmptyNote>
           ) : (
             <StaffList staff={staff} storeId={store.id} storeName={store.name} canClear={canClearLock} viewerId={viewerId} />
           )}

@@ -23,13 +23,19 @@
  * already imports THIS file, so importing back from it would be a circular module dependency;
  * passing the two functions down is one prop wider and avoids that entirely.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { GROUPS } from '../nav';
 import { ChevronIcon, GROUP_ICONS } from './icons';
 import { InboxCount } from './InboxCount';
 import { FOCUS_RING, activeHref, type SidebarState } from './sidebar-state';
+import { matchLinks, parseRecent, pushRecent, recentStorageKey } from './nav-find';
+
+/** UIUX Dec-19 S2: the list keeps one more than it shows, so the page you are on can be left out and still leave four. */
+const RECENT_KEEP = 5;
+const RECENT_SHOWN = 4;
+const RECENT_LABEL = 'Recent';
 
 function groupContaining(
   groups: { label: string; links: { href: string }[] }[],
@@ -66,6 +72,7 @@ export function SidebarNav({
   isRailNow,
   expandFromRail,
   explicitState,
+  recentScope,
 }: {
   /**
    * ⭐ T-288 — the hrefs this actor may be SHOWN, computed server-side in `AppShell` from
@@ -80,8 +87,20 @@ export function SidebarNav({
    *  viewport width same as everywhere else in the shell; the `Drawer` instance passes the fixed
    *  literal `'expanded'`, since the drawer is never a rail regardless of any cookie. */
   explicitState: SidebarState | undefined;
+  /** UIUX Dec-19 S2: the `orgId:personId` scope `ScreenState` already uses; keys this person's recent-pages list. Absent = no list. */
+  recentScope?: string;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const navRef = useRef<HTMLElement>(null);
+  const [query, setQuery] = useState('');
+  const searching = query.trim() !== '';
+  const [recent, setRecent] = useState<string[]>([]);
+  // "Ctrl K" on the server and first render (no hydration mismatch); the effect switches a Mac to its own key.
+  const [shortcutHint, setShortcutHint] = useState('Ctrl K');
+  useEffect(() => {
+    if (/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)) setShortcutHint('\u2318K');
+  }, []);
   /**
    * ⭐ T-288 — the nav this actor actually sees. A group whose every link is filtered away is
    * dropped entirely rather than rendered as an empty heading that opens to nothing.
@@ -99,6 +118,53 @@ export function SidebarNav({
   const currentGroup = groupContaining(visibleGroups, current);
   const isRailReactive = useIsRailReactive(explicitState);
 
+  // UIUX Dec-19 S2: remember where this person has been, per person. Read in an effect (never during render) so the
+  // server render and the first client render agree; unreadable or full storage just means no Recent group.
+  useEffect(() => {
+    if (!recentScope) return;
+    try {
+      const key = recentStorageKey(recentScope);
+      const stored = parseRecent(localStorage.getItem(key));
+      const next = current ? pushRecent(stored, current, RECENT_KEEP) : stored;
+      if (current) localStorage.setItem(key, JSON.stringify(next));
+      setRecent(next);
+    } catch {
+      /* storage blocked or full: no Recent group, nothing else changes */
+    }
+  }, [recentScope, current]);
+
+  // Only hrefs this person may see can come back out of storage; the current page is left out of its own shortcut list.
+  const labelByHref = new Map(visibleGroups.flatMap((g) => g.links.map((l) => [l.href, l.label] as const)));
+  const recentLinks = recent
+    .filter((href) => href !== current && labelByHref.has(href))
+    .slice(0, RECENT_SHOWN)
+    .map((href) => ({ href, label: labelByHref.get(href)! }));
+  // The search runs over `visibleGroups` ONLY (never the raw GROUPS list), so it cannot find a page this person cannot open.
+  const shownGroups = searching
+    ? matchLinks(visibleGroups, query)
+    : recentLinks.length > 0 && !isRailReactive
+      ? [{ label: RECENT_LABEL, icon: 'daily' as const, links: recentLinks }, ...visibleGroups]
+      : visibleGroups;
+
+  function onFindKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Escape' && query !== '') {
+      // Clears the box and stops there: the phone drawer's own Escape (close) only fires on an empty box.
+      e.preventDefault();
+      e.stopPropagation();
+      setQuery('');
+    } else if (e.key === 'Enter') {
+      const first = searching ? shownGroups[0]?.links[0] : undefined;
+      if (!first) return;
+      e.preventDefault();
+      router.push(first.href);
+      setQuery('');
+      onLinkClick?.();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      navRef.current?.querySelector<HTMLElement>('ul a[href]')?.focus();
+    }
+  }
+
   // ⭐ Seeded from the current route on first render, then kept true across client-side
   // navigations by the effect below — without it, "the current group is open" would only ever be
   // true on the page the sidebar first mounted on. Manually opened OTHER groups are never closed
@@ -110,7 +176,7 @@ export function SidebarNav({
   // would fix it, but only for someone actively dragging a browser window across that exact width,
   // which is nobody on a touch device — not worth the extra state-sharing surface for this slice.
   const [openGroups, setOpenGroups] = useState<Set<string>>(
-    () => new Set(currentGroup ? [currentGroup] : []),
+    () => new Set(currentGroup ? [RECENT_LABEL, currentGroup] : [RECENT_LABEL]),
   );
   useEffect(() => {
     if (!currentGroup) return;
@@ -138,10 +204,31 @@ export function SidebarNav({
   }
 
   return (
-    <nav aria-label="Main" className="flex flex-col gap-1 overflow-y-auto px-2 py-2">
-      {visibleGroups.map((group) => {
+    <nav ref={navRef} aria-label="Main" className="flex flex-col gap-1 overflow-y-auto px-2 py-2">
+      <div className="shell-sidebar-expanded-only relative">
+        <input
+          type="search"
+          data-find-input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onFindKeyDown}
+          aria-label="Find a page"
+          placeholder="Find a page"
+          autoComplete="off"
+          spellCheck={false}
+          className={`min-h-11 w-full rounded-md border border-neutral-200 bg-surface px-2 text-sm text-ink placeholder:text-muted dark:border-neutral-800 ${FOCUS_RING}`}
+        />
+        {!searching && (
+          <kbd aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted hidden md:inline">{shortcutHint}</kbd>
+        )}
+      </div>
+      {searching && shownGroups.length === 0 && (
+        <p role="status" className="shell-sidebar-expanded-only px-2 py-2 text-sm text-muted">No page matches</p>
+      )}
+      {shownGroups.map((group) => {
         const Icon = GROUP_ICONS[group.icon];
-        const open = openGroups.has(group.label);
+        // A search opens every group that has a match; otherwise the person's own open/closed choices stand.
+        const open = searching || openGroups.has(group.label);
         // The rail's own "you are here" — live only while the rail is actually what's showing, so
         // it never doubles up with the link's own `aria-current="page"` at expanded/drawer widths.
         const isCurrentOnRail = group.label === currentGroup && isRailReactive;
@@ -168,7 +255,7 @@ export function SidebarNav({
               />
             </button>
             {open && (
-              <ul className="shell-sidebar-expanded-only ml-2 flex flex-col gap-0.5 border-l border-neutral-200 pl-4 dark:border-neutral-800">
+              <ul className="shell-sublist shell-sidebar-expanded-only ml-2 flex flex-col gap-0.5 border-l border-neutral-200 pl-4 dark:border-neutral-800">
                 {group.links.map((link) => {
                   const isActive = link.href === current;
                   return (

@@ -173,7 +173,7 @@ export function EmailSignInForm({ next }: { next: string }) {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 text-sm">
-      {error && <Banner tone="error">{error}</Banner>}
+      {error && <Banner full tone="error">{error}</Banner>}
 
       <label className="flex flex-col gap-1">
         <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Email</span>

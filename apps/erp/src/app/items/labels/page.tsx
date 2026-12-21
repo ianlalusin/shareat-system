@@ -2,7 +2,7 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { itemsRepo } from '@shareat/db';
 import { MAX_LABELS, withOrgPrincipal } from '../lib';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Banner } from '@/components/ui';
+import { Banner, EmptyNote } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { PrintButton } from './PrintButton';
 import { qrSvg } from './qr';
@@ -35,7 +35,7 @@ export default async function ItemLabelsPage({ searchParams }: { searchParams: P
         <PageHeader title="Item labels" description="Print on A4, three labels across. Each QR code holds the item code; scan it into the Items search to open the item." actions={<PrintButton />} />
         <a data-screen-return href="/items" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>Items</a>
         {cut && <Banner tone="warning">{`Only the first ${MAX_LABELS} of ${asked.length} items are shown. Narrow the list and print the rest separately.`}</Banner>}
-        {labels.length === 0 && <p className="text-sm text-neutral-600 dark:text-neutral-400">No items to print. Open the Items list and use Print labels, or open one item and use Print label.</p>}
+        {labels.length === 0 && <EmptyNote>No items to print. Open the Items list and use Print labels, or open one item and use Print label.</EmptyNote>}
       </div>
       {labels.length > 0 && (
         <>

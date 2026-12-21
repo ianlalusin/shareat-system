@@ -93,7 +93,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
   const itemName = new Map(items.map((i) => [i.id, `${i.name} (${i.baseUnit})`]));
   const tab = pickTab(sp.tab, ['all', 'draft', 'in_transit'] as const, 'all');
   const shown = tab === 'all' ? open : open.filter((t) => t.status === tab);
-  const routeOf = (t: (typeof open)[number]) => `${locName.get(t.fromLocationId) ?? '?'} → ${locName.get(t.toLocationId) ?? '?'}`;
+  const routeOf = (t: (typeof open)[number]) => `${locName.get(t.fromLocationId) ?? '?'} to ${locName.get(t.toLocationId) ?? '?'}`;
 
   return (
     <Page density="table" className="space-y-4">
@@ -172,7 +172,6 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
             cell: (t) => (
               <div className="flex items-center justify-end gap-1 whitespace-nowrap">
                 <RowActions
-                  moreOnLaptop
                   more={{
                     name: routeOf(t),
                     items: [
@@ -212,7 +211,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                             <input type="hidden" name="transferId" value={t.id} />
                             <input type="hidden" name="storeId" value={storeId} />
                             <input type="hidden" name="tab" value={tab} />
-                            <SubmitButton variant="secondary" icon={null}>
+                            <SubmitButton variant="secondary">
                               Receive
                             </SubmitButton>
                           </form>

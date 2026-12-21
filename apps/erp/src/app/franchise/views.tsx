@@ -7,7 +7,7 @@ import { add, ZERO, type Money } from '@shareat/core/money';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import type { FranchiseSalesLine, FranchiseStockLine } from '@shareat/domain';
 import { peso } from '../../lib/format';
-import { Banner, NumTd, Table, Td, Th } from '@/components/ui';
+import { Banner, NumTd, Table, Td, Th, EmptyNote } from '@/components/ui';
 
 const m = (v: Money | null): Money => v ?? ZERO;
 const show = (v: Money | null): string => (v === null ? '-' : peso(v));
@@ -21,7 +21,7 @@ export function SalesResult({ lines }: { lines: FranchiseSalesLine[] }) {
   const channelsOf = (d: FranchiseSalesLine) => lines.filter((l) => l.rowKind === 'channel' && l.storeId === d.storeId && l.businessDate === d.businessDate);
   const checked = days.filter((d) => d.dayStatus === 'verified');
   const total = (pick: (d: FranchiseSalesLine) => Money | null): Money => add(ZERO, ...checked.map((d) => m(pick(d))));
-  if (days.length === 0) return <p className="text-sm text-muted">No sales days in that range.</p>;
+  if (days.length === 0) return <EmptyNote>No sales days in that range.</EmptyNote>;
   return (
     <section className="space-y-4" aria-label="Sales looked at">
       <h2 className="text-lg font-semibold">Sales looked at</h2>
@@ -85,7 +85,7 @@ export function SalesResult({ lines }: { lines: FranchiseSalesLine[] }) {
 }
 
 export function StockResult({ lines }: { lines: FranchiseStockLine[] }) {
-  if (lines.length === 0) return <p className="text-sm text-muted">No stock to show.</p>;
+  if (lines.length === 0) return <EmptyNote>No stock to show.</EmptyNote>;
   return (
     <section className="space-y-4" aria-label="Stock looked at">
       <h2 className="text-lg font-semibold">Stock looked at</h2>

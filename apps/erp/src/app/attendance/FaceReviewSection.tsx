@@ -1,7 +1,7 @@
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import type { FaceReviewItem } from '@shareat/domain';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, Select } from '@/components/ui';
+import { Badge, Select, EmptyState } from '@/components/ui';
 import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { approveFacePunchAction, rejectFacePunchAction } from './face-review-actions';
 import { REJECT_REASONS } from './face-review-reasons';
@@ -93,7 +93,7 @@ export function FaceReviewSection({ items, storeId }: { items: FaceReviewItem[];
         Camera clock-ins to check <span className="text-sm font-normal text-neutral-500">({waiting.length} waiting)</span>
       </h2>
       {waiting.length === 0 ? (
-        <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">Every camera clock-in of the last 30 days has been decided.</p>
+        <EmptyState size="sm" illustration="truck" title="Every camera clock-in of the last 30 days has been decided." />
       ) : (
         <ul className="space-y-2">
           {waiting.map((i) => (

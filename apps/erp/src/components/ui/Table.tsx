@@ -12,7 +12,7 @@ const join = (base: string, extra?: string) => (extra ? `${base} ${extra}` : bas
 export const ROW_LINK_STRETCH = "after:absolute after:inset-0 after:content-['']";
 /** A row that is one tap target. `relative` is what the RowLink's ::after stretches to; h-11 = 44px minimum. */
 export function LinkRow({ className, ...rest }: HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={join('relative h-11 hover:bg-canvas focus-within:bg-canvas', className)} {...rest} />;
+  return <tr className={join('erp-linkrow relative h-11 hover:bg-canvas focus-within:bg-canvas', className)} {...rest} />;
 }
 /** The row's ONE link: a real anchor with an accessible name (T-258 point 4), stretched over the whole row. */
 export function RowLink({ className, ...rest }: ComponentProps<typeof Link>) {

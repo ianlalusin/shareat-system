@@ -182,7 +182,7 @@ export function AddTablet({ storeId, storeName, canClock }: { storeId: string; s
           <SwitchField name="posEnabled" label="POS" text="POS (cashier sign-in)" defaultOn />
           <SwitchField name="clockEnabled" label="Clock" text="Clock (staff clock in and out)" disabled={!canClock} />
           {canClock ? null : <p data-clock-reason className="text-xs text-muted">{CLOCK_NEEDS_ADMIN}</p>}
-          {problem ? <Banner tone="warning">{problem}</Banner> : null}
+          {problem ? <Banner full tone="warning">{problem}</Banner> : null}
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" variant="primary" icon={null} disabled={busy}>
               Approve
@@ -194,7 +194,7 @@ export function AddTablet({ storeId, storeName, canClock }: { storeId: string; s
         </form>
       ) : null}
 
-      {problem && phase.kind !== 'waiting' ? <Banner tone="warning">{problem}</Banner> : null}
+      {problem && phase.kind !== 'waiting' ? <Banner full tone="warning">{problem}</Banner> : null}
     </div>
   );
 }

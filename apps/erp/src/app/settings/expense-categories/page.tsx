@@ -15,7 +15,7 @@ import { ACTION_LINK } from '@/components/action-link';
 import { Page } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_EXPENSE_CATEGORY_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, ConfirmDestructive, DataTable, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, RowActions, Select, Toolbar, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, ConfirmDestructive, DataTable, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, RowActions, Select, Toolbar, type RowControl, type SheetItem, SignalTip } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { EXPENSE_CATEGORY_ACCOUNT, EXPENSE_CATEGORY_RENAME, EXPENSE_SUBCATEGORY_RENAME } from './typed-forms';
@@ -125,9 +125,7 @@ export default async function ExpenseCategoriesSettingsPage({
               </Select>
             </Field>
           </FormGrid>
-          <p className="text-xs text-muted">
-            A category is <strong>retired, never deleted</strong>, so everything already recorded in it keeps working.
-          </p>
+          <SignalTip kind="help" label="Retiring a category">A category is <strong>retired, never deleted</strong>, so everything already recorded in it keeps working.</SignalTip>
           <DialogActions>
             <SubmitButton variant="primary">
               Save
@@ -430,7 +428,7 @@ export default async function ExpenseCategoriesSettingsPage({
                 });
                 return (
                   <div className="md:flex md:items-center md:gap-2 md:whitespace-nowrap">
-                    <RowActions controls={controls} moreOnLaptop openMore={sheetHoldsTyped} more={{ name: c.category, items: sheetItems }} />
+                    <RowActions controls={controls} openMore={sheetHoldsTyped} more={{ name: c.category, items: sheetItems }} />
                   </div>
                 );
               },

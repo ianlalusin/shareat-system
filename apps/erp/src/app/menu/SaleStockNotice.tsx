@@ -3,7 +3,7 @@
  * setting is On but this store's new POS is not live yet) says so and links to the page that fixes it. Setting Off = no notice at all.
  */
 import Link from 'next/link';
-import { Banner } from '@/components/ui';
+import { Banner, SignalTip } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import type { SaleStockStatus } from '@shareat/domain';
 
@@ -11,11 +11,13 @@ export function SaleStockNotice({ status, storeId, storeName, canManageStores = 
   if (!status.orgFlagOn) return null;
   if (status.lowers) {
     return (
-      <Banner tone="info">
-        <span data-sale-stock-notice="on">
-          This store lowers stock at each sale. An item that reaches 0 stock goes sold out by itself, and comes back when stock arrives.
-        </span>
-      </Banner>
+      <div>
+        <SignalTip kind="help" label="Stock at each sale">
+          <span data-sale-stock-notice="on">
+            This store lowers stock at each sale. An item that reaches 0 stock goes sold out by itself, and comes back when stock arrives.
+          </span>
+        </SignalTip>
+      </div>
     );
   }
   return (

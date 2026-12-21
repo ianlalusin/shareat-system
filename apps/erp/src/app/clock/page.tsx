@@ -420,7 +420,7 @@ export default function ClockTerminalPage() {
             offline, and it will not be able to record anything until this succeeds once.
           </p>
         </div>
-        {pairError && <Banner tone="error">{pairError}</Banner>}
+        {pairError && <Banner full tone="error">{pairError}</Banner>}
         <form action={pair} className="space-y-3">
           <Textarea name="token" rows={4} placeholder="Pairing token" className="w-full font-mono text-xs" />
           <SubmitButton variant="primary" className="w-full justify-center">
@@ -457,7 +457,7 @@ export default function ClockTerminalPage() {
         {durable === false && ' · ⚠️ This browser would not promise to keep offline data.'}
       </p>
 
-      {mirrorError && <Banner tone="warning">{mirrorError}</Banner>}
+      {mirrorError && <Banner full tone="warning">{mirrorError}</Banner>}
 
       {/*
         ⛔ **THE IN/OUT TOGGLE IS GONE, deliberately.** It asked the staffer to declare an intent
@@ -524,7 +524,7 @@ export default function ClockTerminalPage() {
         )}
       </div>
 
-      {message && <Banner tone={message.tone === 'ok' ? 'success' : 'error'}>{message.text}</Banner>}
+      {message && <Banner full tone={message.tone === 'ok' ? 'success' : 'error'}>{message.text}</Banner>}
 
       {/* ⭐ HOT-SET ITEM 4, RENDERED AT LAST. The mirror has carried this since T-181 and nothing
           had ever read it (DEF-116, DEF-118). Two panels, stacked on a phone and side by side on a

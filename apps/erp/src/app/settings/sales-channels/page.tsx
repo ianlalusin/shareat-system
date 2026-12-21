@@ -210,7 +210,6 @@ export default async function SalesChannelsSettingsPage({
                       ),
                     },
                   ]}
-                  moreOnLaptop
                   more={{
                     name: c.name,
                     items: [

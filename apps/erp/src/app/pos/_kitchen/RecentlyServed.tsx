@@ -48,7 +48,7 @@ export function RecentlyServed({ storeId, stationId = null }: { storeId: string;
   return (
     <section aria-label="Recently served" className="space-y-1">
       <p className="px-1 text-xs text-muted">{SERVED_BY_MISTAKE}</p>
-      {problem ? <Banner tone="error">{problem}</Banner> : null}
+      {problem ? <Banner full tone="error">{problem}</Banner> : null}
       {rows === null ? (
         <p className="text-sm text-muted">Loading…</p>
       ) : shownRows.length === 0 ? (

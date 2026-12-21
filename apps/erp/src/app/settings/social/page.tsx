@@ -8,7 +8,7 @@ import { ConnectChannelForm, EditChannelForm } from './ChannelForms';
 import { purgeMessagesAction, setChannelStatusAction } from './actions';
 import { Page } from '@/components/shell/Page';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, Banner, Card, ConfirmDestructive, FlashBanner } from '@/components/ui';
+import { Badge, Banner, Card, ConfirmDestructive, FlashBanner, EmptyNote, SignalTip } from '@/components/ui';
 
 export const metadata = { title: 'Inbox pages — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -49,10 +49,12 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
       )}
 
       <section className="space-y-4" aria-labelledby="webhook-h">
-        <h2 id="webhook-h" className="text-lg font-semibold">
+        <div className="flex items-center">
+          <h2 id="webhook-h" className="text-lg font-semibold">
           Webhook address
         </h2>
-        <p className="text-sm text-muted">Paste this address into the Messenger settings of your Meta app, with the verify token you chose for the page, and subscribe to the field <code>messages</code>.</p>
+          <SignalTip kind="help" label="Webhook address">Paste this address into the Messenger settings of your Meta app, with the verify token you chose for the page, and subscribe to the field <code>messages</code>.</SignalTip>
+        </div>
         <p className="break-all rounded-xl border border-surface-border bg-surface-muted p-4 font-mono text-sm">{webhookUrl}</p>
       </section>
 
@@ -61,7 +63,7 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
           Recent deliveries from Facebook
         </h2>
         {deliveries.length === 0 ? (
-          <p className="text-sm text-muted">Nothing has arrived from Facebook since the server last started. If you sent a test message, check the webhook subscription in Meta.</p>
+          <EmptyNote>Nothing has arrived from Facebook since the server last started. If you sent a test message, check the webhook subscription in Meta.</EmptyNote>
         ) : (
           <Card>
             <ul className="divide-y divide-surface-border text-sm">
@@ -81,7 +83,7 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
           Connected pages
         </h2>
         {channels.length === 0 ? (
-          <p className="text-sm text-muted">No page is connected yet. Connect one below.</p>
+          <EmptyNote>No page is connected yet. Connect one below.</EmptyNote>
         ) : (
           <div className="space-y-4">
             {channels.map((c) => (
@@ -92,22 +94,24 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
       </section>
 
       <section className="space-y-4" aria-labelledby="connect-h">
-        <h2 id="connect-h" className="text-lg font-semibold">
+        <div className="flex items-center">
+          <h2 id="connect-h" className="text-lg font-semibold">
           Connect a page
         </h2>
-        <p className="text-sm text-muted">The secrets are encrypted before they are saved and are never shown again. When another page already works, only the page's own id and token are asked: the app secret and verify token are copied from it. To change one later, press Edit on the page and type the new value.</p>
+          <SignalTip kind="help" label="Connect a page">The secrets are encrypted before they are saved and are never shown again. When another page already works, only the page's own id and token are asked: the app secret and verify token are copied from it. To change one later, press Edit on the page and type the new value.</SignalTip>
+        </div>
         <Card>
           <ConnectChannelForm stores={stores.map((s) => ({ id: s.id, name: s.name }))} copySecrets={copySecrets} />
         </Card>
       </section>
 
       <section className="space-y-4" aria-labelledby="retention-h">
-        <h2 id="retention-h" className="text-lg font-semibold">
+        <div className="flex items-center">
+          <h2 id="retention-h" className="text-lg font-semibold">
           Old messages
         </h2>
-        <p className="text-sm text-muted">
-          Customer messages are kept for the number of days set in Business rules (Customer messages). This button deletes the older ones now, and any conversation left empty.
-        </p>
+          <SignalTip kind="help" label="Old messages">Customer messages are kept for the number of days set in Business rules (Customer messages). This button deletes the older ones now, and any conversation left empty.</SignalTip>
+        </div>
         <form action={purgeMessagesAction}>
           <ConfirmDestructive
             tier="confirm"

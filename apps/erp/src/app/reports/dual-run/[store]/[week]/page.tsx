@@ -8,9 +8,11 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { EmptyState } from '@/components/reports/EmptyState';
 import { Page } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
+import { typedFor } from '@/lib/keep-typing';
 import { CheckedForm } from '@/components/forms';
-import { Badge, Field, FlashBanner, FormGrid, Input, NumTd, Select, Table, Td, Textarea, Th } from '@/components/ui';
+import { Badge, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Textarea, Th } from '@/components/ui';
 import { REPORTS_DUAL_RUN_DISPOSITION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { DUAL_RUN_DISPOSITION, dispositionRecord } from '../../typed-forms';
 import { FAMILY_LABEL, VerdictBadge, isMonday, manilaDateTime, peso } from '../../ui';
 
 export const metadata = { title: 'Dual run week — Shareat System' };
@@ -81,6 +83,13 @@ export default async function DualRunWeekPage({
     );
   }
 
+  // T-767 S2b: a refused disposition reopens THAT line's Decide window with what was typed (the action keeps it, keyed by the line).
+  const kept = (l: { kind: string; lineKey: string }, name: string): string | undefined => {
+    const t = typedFor(sp, DUAL_RUN_DISPOSITION, dispositionRecord(l.kind, l.lineKey), scope.actor.personId);
+    const v = t?.kind === 'typed' ? t.fields[name] : undefined;
+    return typeof v === 'string' ? v : undefined;
+  };
+
   const groups = new Map<string, typeof view.lines>();
   for (const l of view.lines) groups.set(l.kind, [...(groups.get(l.kind) ?? []), l]);
 
@@ -108,7 +117,7 @@ export default async function DualRunWeekPage({
         </div>
       </div>
 
-      <FlashBanner flash={sp} />
+      <FlashBanner flash={sp} suppress={canRecord && view.report.isCurrent && view.lines.some((l) => l.dispositionable && typedFor(sp, DUAL_RUN_DISPOSITION, dispositionRecord(l.kind, l.lineKey), scope.actor.personId) !== null)} />
 
       {view.versions.length > 1 ? (
         <section className="flex flex-col gap-1">
@@ -215,31 +224,44 @@ export default async function DualRunWeekPage({
                         ) : null}
 
                         {showForm ? (
-                          <CheckedForm rules={REPORTS_DUAL_RUN_DISPOSITION_RULES} action={recordDualRunDispositionAction} className="mt-4 flex flex-col gap-2 border-t border-surface-border pt-4">
-                            <input type="hidden" name="storeId" value={view.store.id} />
-                            <input type="hidden" name="weekStart" value={view.report.weekStart} />
-                            <input type="hidden" name="kind" value={l.kind} />
-                            <input type="hidden" name="lineKey" value={l.lineKey} />
-                            <p className="text-xs font-medium">Record a disposition (counts from the next compare run)</p>
-                            <FormGrid>
-                              <Field label="Whose defect">
-                                <Select name="class" defaultValue="V2_DEFECT" className="w-full">
-                                  <option value="V1_DEFECT">V1_DEFECT (old system is wrong)</option>
-                                  <option value="V2_DEFECT">V2_DEFECT (new system is wrong)</option>
-                                </Select>
-                              </Field>
-                              <Field label="Defect reference" rule={REPORTS_DUAL_RUN_DISPOSITION_RULES.ref}>
-                                {/* The browser pattern is the rule's own regex (anchored by HTML), so it is never stricter than the server. */}
-                                <Input {...nativeAttrs(REPORTS_DUAL_RUN_DISPOSITION_RULES.ref)} pattern="DEF-[0-9]+" placeholder="DEF-123" className="w-full" />
-                              </Field>
-                              <Field label="Note" span="full" rule={REPORTS_DUAL_RUN_DISPOSITION_RULES.note}>
-                                <Textarea {...nativeAttrs(REPORTS_DUAL_RUN_DISPOSITION_RULES.note)} className="w-full" />
-                              </Field>
-                            </FormGrid>
-                            <SubmitButton variant="primary">
-                              Record
-                            </SubmitButton>
-                          </CheckedForm>
+                          <FormModal
+                            trigger="Decide"
+                            triggerVariant="secondary"
+                            triggerIcon={null}
+                            triggerLabel={`Decide: ${l.label}`}
+                            title={`Decide: ${l.label}`}
+                            description="Record a disposition (counts from the next compare run)"
+                            size="md"
+                            defaultOpen={typedFor(sp, DUAL_RUN_DISPOSITION, dispositionRecord(l.kind, l.lineKey), scope.actor.personId) !== null}
+                          >
+                            {typedFor(sp, DUAL_RUN_DISPOSITION, dispositionRecord(l.kind, l.lineKey), scope.actor.personId) !== null && <FlashBanner flash={sp} />}
+                            <CheckedForm rules={REPORTS_DUAL_RUN_DISPOSITION_RULES} action={recordDualRunDispositionAction} className="space-y-4">
+                              <input type="hidden" name="storeId" value={view.store.id} />
+                              <input type="hidden" name="weekStart" value={view.report.weekStart} />
+                              <input type="hidden" name="kind" value={l.kind} />
+                              <input type="hidden" name="lineKey" value={l.lineKey} />
+                              <FormGrid>
+                                <Field label="Whose defect">
+                                  <Select name="class" defaultValue={kept(l, 'class') ?? 'V2_DEFECT'} className="w-full">
+                                    <option value="V1_DEFECT">V1_DEFECT (old system is wrong)</option>
+                                    <option value="V2_DEFECT">V2_DEFECT (new system is wrong)</option>
+                                  </Select>
+                                </Field>
+                                <Field label="Defect reference" rule={REPORTS_DUAL_RUN_DISPOSITION_RULES.ref}>
+                                  {/* The browser pattern is the rule's own regex (anchored by HTML), so it is never stricter than the server. */}
+                                  <Input {...nativeAttrs(REPORTS_DUAL_RUN_DISPOSITION_RULES.ref)} defaultValue={kept(l, 'ref')} pattern="DEF-[0-9]+" placeholder="DEF-123" className="w-full" />
+                                </Field>
+                                <Field label="Note" span="full" rule={REPORTS_DUAL_RUN_DISPOSITION_RULES.note}>
+                                  <Textarea {...nativeAttrs(REPORTS_DUAL_RUN_DISPOSITION_RULES.note)} defaultValue={kept(l, 'note')} className="w-full" />
+                                </Field>
+                              </FormGrid>
+                              <DialogActions>
+                                <SubmitButton variant="primary">
+                                  Record
+                                </SubmitButton>
+                              </DialogActions>
+                            </CheckedForm>
+                          </FormModal>
                         ) : null}
                       </Td>
                     </tr>,

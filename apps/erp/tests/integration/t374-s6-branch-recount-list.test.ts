@@ -35,6 +35,8 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('notFound() called — fixture is broken');
   },
+  usePathname: () => '/commissary/discrepancies',
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 

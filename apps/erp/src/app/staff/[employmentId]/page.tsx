@@ -146,7 +146,7 @@ export default async function EmploymentDetailPage({
             >
               <div className="space-y-3">
                 {otherBranches.branches.length + otherBranches.hiddenCount > 0 && (
-                  <Banner tone="warning">
+                  <Banner full tone="warning">
                     This person works at{' '}
                     <strong>
                       {[detail.storeName, ...otherBranches.branches.map((b) => b.storeName)].join(', ')}
@@ -342,7 +342,7 @@ export default async function EmploymentDetailPage({
         )}
       </div>
 
-      <FlashBanner flash={sp} />
+      <FlashBanner full flash={sp} />
 
       <div className="grid gap-6 lg:grid-cols-3 xl:gap-4">
         {/* busiest-first: Deduction agreements (advances and deductions change every payroll), then Government numbers, Documents (T-683). */}

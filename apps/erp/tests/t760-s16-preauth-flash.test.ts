@@ -68,7 +68,7 @@ describe('T-760 S-16 the pages and writers are wired to the flash', () => {
       expect(page).toMatch(/await withFlash\(searchParams\)/);
       expect(page).not.toMatch(/=\s*await searchParams;/);
     }
-    expect(signIn).toMatch(/FlashBanner flash=\{banner\}/);
+    expect(signIn).toMatch(/FlashBanner (full )?flash=\{banner\}/);
   });
   it('no writer puts an error sentence in the address [kills: ?error= written again]', () => {
     for (const f of ['app/sign-in/actions.ts', 'app/sign-in/page.tsx', 'app/setup/actions.ts', 'app/setup/lib.ts', 'app/setup/page.tsx']) {

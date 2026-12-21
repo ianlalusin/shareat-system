@@ -11,7 +11,7 @@ import { CATEGORY_LABEL, listRegister, listStores, peso, today } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
-import { Banner, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, RowLink, Select, DialogActions } from '@/components/ui';
+import { Banner, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, RowLink, Select, DialogActions, EmptyNote, Table, Th, Td, NumTd } from '@/components/ui';
 
 export const metadata = { title: 'Liabilities — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -151,59 +151,50 @@ export default async function LiabilitiesPage({
       )}
 
       {rows.length > 0 ? (
-        <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-          <table className="w-full min-w-[820px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-4 py-2 font-medium">Obligation</th>
-                <th className="px-4 py-2 font-medium">Store</th>
-                <th className="px-4 py-2 font-medium">Due</th>
-                <th className="px-4 py-2 text-right font-medium">Charged</th>
-                <th className="px-4 py-2 text-right font-medium">Paid</th>
-                <th className="px-4 py-2 text-right font-medium">Outstanding</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <LinkRow
-                  key={r.id}
-                  className={`border-b border-neutral-100 last:border-0 dark:border-neutral-900 ${
-                    compare(money(r.position.outstanding), ZERO) > 0 ? '' : 'opacity-60'
-                  }`}
-                >
-                  <td className="px-4 py-2">
-                    <RowLink href={`/liabilities/${r.id}`}>
-                      {r.name}
-                    </RowLink>
-                    <div className="text-xs text-neutral-500 dark:text-neutral-400">
-                      {CATEGORY_LABEL[r.category] ?? r.category}
-                    </div>
-                  </td>
-                  <td className="px-4 py-2">{storeById.get(r.storeId)?.code ?? '—'}</td>
-                  <td
-                    className={`px-4 py-2 text-xs whitespace-nowrap ${
+        <Table className="min-w-[820px]">
+          <thead>
+            <tr>
+              <Th>Obligation</Th>
+              <Th>Store</Th>
+              <Th>Due</Th>
+              <Th numeric>Charged</Th>
+              <Th numeric>Paid</Th>
+              <Th numeric>Outstanding</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <LinkRow key={r.id} className={compare(money(r.position.outstanding), ZERO) > 0 ? '' : 'opacity-60'}>
+                <Td>
+                  <RowLink href={`/liabilities/${r.id}`}>
+                    {r.name}
+                  </RowLink>
+                  <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                    {CATEGORY_LABEL[r.category] ?? r.category}
+                  </div>
+                </Td>
+                <Td>{storeById.get(r.storeId)?.code ?? '—'}</Td>
+                <Td className={`text-xs whitespace-nowrap ${
                       r.overdue ? 'text-warning-ink' : ''
-                    }`}
-                  >
-                    {r.dueOn ? formatBusinessDayLong(r.dueOn) : '—'}
-                    {r.overdue && ' · overdue'}
-                  </td>
-                  <td className="px-4 py-2 text-right font-mono tabular-nums">
-                    {peso(r.position.charged)}
-                  </td>
-                  <td className="px-4 py-2 text-right font-mono tabular-nums">
-                    {peso(r.position.paid)}
-                  </td>
-                  <td className="px-4 py-2 text-right font-mono tabular-nums">
-                    {peso(r.position.outstanding)}
-                  </td>
-                </LinkRow>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    }`}>
+                  {r.dueOn ? formatBusinessDayLong(r.dueOn) : '—'}
+                  {r.overdue && ' · overdue'}
+                </Td>
+                <NumTd className="font-mono">
+                  {peso(r.position.charged)}
+                </NumTd>
+                <NumTd className="font-mono">
+                  {peso(r.position.paid)}
+                </NumTd>
+                <NumTd className="font-mono">
+                  {peso(r.position.outstanding)}
+                </NumTd>
+              </LinkRow>
+            ))}
+          </tbody>
+        </Table>
       ) : (
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">No obligations recorded.</p>
+        <EmptyNote>No obligations recorded.</EmptyNote>
       )}
     </Page>
   );

@@ -493,7 +493,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       <IdPinPad title="Clock in or out" idHint="Type your Employee ID." pinHint="Now your PIN, then look at the camera." error={stage.s === 'keypad' ? stage.error : null} busy={false} waitUntil={waitUntil} onComplete={(id, c) => void submitPasscode(id, c)} />
       {!photoBucket && <p className="text-center text-sm text-neutral-600 dark:text-neutral-400">{PHOTO_CAPTURE_OFF_LINE}</p>}
       {engineState === 'loading' && <p className="text-center text-xs text-neutral-500">Getting the camera check ready…</p>}
-      {engineState === 'failed' && <Banner tone="warning">The camera check could not start on this tablet. Ask your manager to clock you in.</Banner>}
+      {engineState === 'failed' && <Banner full tone="warning">The camera check could not start on this tablet. Ask your manager to clock you in.</Banner>}
       <Button type="button" variant="secondary" disabled={!online} onClick={() => setStage({ s: 'enrol' })} className="min-h-12 w-full justify-center">
         Manager: enrol or change a face
       </Button>

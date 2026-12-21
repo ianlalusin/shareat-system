@@ -54,9 +54,9 @@ export default async function TabletSetupPage({ searchParams }: { searchParams: 
 
   return (
     <Page density="narrow" title="Set up this tablet" description="Choose the store and a name. After this, staff sign in on this tablet with their Employee ID and PIN.">
-      <FlashBanner flash={sp} />
+      <FlashBanner full flash={sp} />
       {options.length === 0 ? (
-        <Banner tone="warning">You do not manage any store, so you cannot set up a tablet.</Banner>
+        <Banner full tone="warning">You do not manage any store, so you cannot set up a tablet.</Banner>
       ) : (
         <TabletSetupForm stores={options} appCheck={appCheck} />
       )}

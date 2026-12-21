@@ -232,13 +232,15 @@ describe('Items tab - two prices on every row', () => {
     expect(text(host)).toContain('2 items are left out');
     expect(host.querySelector(`a[href="/menu/stores/${S}"]`)).not.toBeNull();
   });
-  it('phone: the second line shows price, On and Edit, then the ⋯ (everything else is in the sheet) [kills: more than 3 quick controls on a phone]', async () => {
+  it('T-767 S2, every width: a row shows exactly On, Edit and Sold out, then the ⋯; store price, online price, kitchen and category are in the ⋯ list [kills: more than 3 controls / an editor left in the row / store price no longer editable anywhere]', async () => {
     const host = await mount(h(ItemsTab, { data, rows }));
     const li = host.querySelector(`#row-${V1}`)!;
-    const shown = [...li.querySelectorAll('[data-row-control][data-phone="show"]')].map((n) => n.getAttribute('data-row-control'));
-    expect(shown).toEqual(['price', 'on', 'edit']);
-    expect([...li.querySelectorAll('[data-row-control]')].map((n) => n.getAttribute('data-row-control'))).toContain('category');
+    expect([...li.querySelectorAll('[data-row-control]')].map((n) => n.getAttribute('data-row-control'))).toEqual(['on', 'edit', 'soldout']);
     expect(li.querySelector('[data-row-more]')).not.toBeNull();
+    expect([...li.querySelectorAll('[data-row-sheet-closed] > ul > li')].map((n) => n.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('Store price'), expect.stringContaining('Online price'), expect.stringContaining('Kitchen station'), expect.stringContaining('Category')]));
+    // exactly three controls in the row itself (outside the closed ⋯ holder): the two switches and Edit
+    const own = [...li.querySelectorAll('button, a, select, input:not([type="checkbox"])')].filter((n) => !n.closest('[data-row-sheet-closed]') && !n.hasAttribute('data-row-more') && (n.tagName !== 'A' || n.textContent === 'Edit'));
+    expect(own.length).toBe(3);
   });
 });
 
@@ -491,8 +493,8 @@ describe('Flavours tab', () => {
   });
   it('Move up and Move down send the list and the direction [kills: direction swapped]', async () => {
     const host = await mount(h(FlavoursTab, { data: fdata, rows: flavours, hasAny: true }));
-    const more = host.querySelector('#row-f2 details')!;
-    await click([...more.querySelectorAll('button')].find((b) => b.textContent === 'Move up') ?? null);
+    await click(host.querySelector('#row-f2 [data-row-more]'));
+    await click([...document.querySelectorAll('dialog [data-row-sheet] button')].find((b) => b.textContent === 'Move up') ?? null);
     expect(Object.fromEntries(calls[0]!.fd.entries())).toEqual({ optionGroupId: 'grp1', id: 'f2', direction: 'up' });
   });
   it('with no flavour list yet it offers to start one (a manager) or says who can (everyone else) [kills: a blank tab]', async () => {
@@ -561,6 +563,37 @@ describe('T-730 S2 - the category in the row and in the batch bar', () => {
     expect(calls[0]!.fd.get('categoryId')).toBe('cat-extra');
     expect(text(host.querySelector('section[aria-label="Online price for the ticked items"]'))).toContain('Moved 2 items to the new category.');
     expect(host.querySelectorAll('input[type="checkbox"]:checked').length).toBe(0);
+  });
+  it('T-767 S2: the batch bar sets the kitchen station of the ticked items, one quick call per item; a refusal names the item and keeps the ticks; no kitchen right = locked [kills: no batch kitchen / one item skipped / a refusal swallowed / lock ignored]', async () => {
+    const three = [item({ variantId: V1, name: 'Coke' }), item({ variantId: V3, name: 'Fries', categoryId: 'cat-sides', categoryName: 'Sides' })];
+    const host = await mount(h(ItemsTab, { data, rows: three, moveTo: MOVE_TO }));
+    const tick = async (name: string) => click([...host.querySelectorAll('label')].find((l) => l.textContent === `Select ${name}`)?.querySelector('input') ?? null);
+    await tick('Coke');
+    await tick('Fries');
+    const block = host.querySelector('[data-kitchen-block]')!;
+    const sel = block.querySelector<HTMLSelectElement>('select[aria-label="Kitchen station for the ticked items"]')!;
+    const set = [...block.querySelectorAll('button')].find((b) => b.textContent === 'Set') as HTMLButtonElement;
+    expect(set.disabled).toBe(true);
+    await choose(sel, 'st1');
+    state.answer = { ok: false, error: 'Not allowed.' };
+    await click(set);
+    expect(calls.filter((c) => c.name === 'kitchen').map((c) => Object.fromEntries(c.fd.entries()))).toEqual([
+      { storeId: S, itemId: `item-${V1}`, stationId: 'st1' },
+      { storeId: S, itemId: `item-${V3}`, stationId: 'st1' },
+    ]);
+    expect(text(block.querySelector('[role="alert"]'))).toContain('Coke: Not allowed.');
+    expect(host.querySelectorAll('input[type="checkbox"]:checked').length).toBe(2);
+    calls.length = 0;
+    state.answer = { ok: true, message: 'ok' };
+    await click(set);
+    expect(calls.filter((c) => c.name === 'kitchen')).toHaveLength(2);
+    expect(host.querySelectorAll('input[type="checkbox"]:checked').length).toBe(0);
+    document.body.replaceChildren();
+    const locked = await mount(h(ItemsTab, { data: { ...data, canKitchen: false } as OnePageData, rows: three, moveTo: MOVE_TO }));
+    await click([...locked.querySelectorAll('label')].find((l) => l.textContent === 'Select Coke')?.querySelector('input') ?? null);
+    const lsel = locked.querySelector<HTMLSelectElement>('select[aria-label="Kitchen station for the ticked items"]')!;
+    expect(lsel.disabled).toBe(true);
+    expect(lsel.title).toBe('You can see the kitchen station but not change it.');
   });
   it('without a category list there is no Move block (the Items tab of a store with no owner categories) [kills: an empty select offered]', async () => {
     const host = await mount(h(ItemsTab, { data, rows }));

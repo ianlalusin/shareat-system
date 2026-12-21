@@ -317,7 +317,7 @@ export function Orders() {
             }}
           />
         ) : (
-          <Banner tone="warning">This tablet has not loaded its price list yet. Connect it to the internet once, then try again.</Banner>
+          <Banner full tone="warning">This tablet has not loaded its price list yet. Connect it to the internet once, then try again.</Banner>
         )}
         {payment && draftBill ? null : (
           <button type="button" data-erp-size="free" className="min-h-12 inline-flex items-center rounded-full border border-surface-border bg-surface px-6 text-sm font-semibold hover:bg-canvas" onClick={() => setPaying(null)}>
@@ -331,9 +331,9 @@ export function Orders() {
   return (
     <div className="space-y-3">
       {receipt ? <ReceiptScreen printed={receipt.printed} lines={receipt.lines} receiptNo={receipt.receiptNo} notice={receipt.notice} onReprint={() => void reprintFromScreen()} onDone={() => setReceipt(null)} /> : null}
-      {problem ? <Banner tone="error">{problem}</Banner> : null}
+      {problem ? <Banner full tone="error">{problem}</Banner> : null}
       {Object.keys(loadFailed).length > 0 && pos?.online ? (
-        <Banner tone="warning">
+        <Banner full tone="warning">
           {ORDERS_LOAD_FAILED}{' '}
           <button type="button" data-erp-size="free" className="min-h-12 rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold" onClick={() => setReload((n) => n + 1)}>
             Retry
@@ -341,7 +341,7 @@ export function Orders() {
         </Banner>
       ) : null}
       <OutageBanner />
-      {notice ? <Banner tone="warning">{notice}</Banner> : null}
+      {notice ? <Banner full tone="warning">{notice}</Banner> : null}
       {access.canWrite && stands === null ? <p className="text-sm text-muted">Waiting for the open tables…</p> : null}
       {storeId && (pos.held?.has('record_sale') || pos.held?.has('request_pos_refill')) ? <PhoneRequests storeId={storeId} online={pos.online} version={version} /> : null}
       {pos.held?.has('record_sale') && Array.isArray(pos.changeRequests) ? <ApprovalQueue storeId={storeId ?? ''} rows={pos.changeRequests as ChangeRequestRow[]} online={pos.online} /> : null}

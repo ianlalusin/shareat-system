@@ -117,10 +117,10 @@ describe('HoursTab', () => {
     expect([...viewer.querySelectorAll('button')].some((b) => b.textContent === 'Add hours')).toBe(false);
     expect(viewer.textContent).toContain('Only an admin or this store');
   });
-  it('on a phone keeps Edit as the one quick control and puts Retire under the three dots [kills: phoneMax ignored / sheet missing]', async () => {
+  it('on every width keeps Edit as the one control and puts Retire under the three dots [kills: max ignored / sheet missing / Retire loose in the row]', async () => {
     const host = await mount(h(HoursTab, { data: data(), copyStores: null }));
     const row = host.querySelector('li#row-dp1')!;
-    const shown = [...row.querySelectorAll('[data-row-control]')].filter((c) => c.getAttribute('data-phone') === 'show').map((c) => c.getAttribute('data-row-control'));
+    const shown = [...row.querySelectorAll('[data-row-control]')].map((c) => c.getAttribute('data-row-control'));
     expect(shown).toEqual(['edit']);
     const more = row.querySelector('[data-row-more]') as HTMLButtonElement;
     expect(more).not.toBeNull();

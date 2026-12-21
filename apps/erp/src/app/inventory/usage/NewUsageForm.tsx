@@ -76,7 +76,7 @@ export function NewUsageForm({
   if (items.length === 0) {
     return (
       <Banner tone="warning">
-        No active items yet — add one under Inventory › Items first.
+        No active items yet — add one under Items in Inventory first.
       </Banner>
     );
   }

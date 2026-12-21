@@ -203,7 +203,7 @@ export function BirthdayPrompt({ storeId, online, reasons }: { storeId: string |
         {current ? (
           declining ? (
             <div className="flex flex-col gap-2">
-              {problem ? <Banner tone="error">{problem}</Banner> : null}
+              {problem ? <Banner full tone="error">{problem}</Banner> : null}
               {reasons.map((p) => (
                 <button key={p.id} type="button" className={SECONDARY} disabled={busy || !online} onClick={() => void decline(p.id)}>
                   {p.label}
@@ -215,7 +215,7 @@ export function BirthdayPrompt({ storeId, online, reasons }: { storeId: string |
             </div>
           ) : (
             <div className="flex flex-col gap-3">
-              {problem ? <Banner tone="error">{problem}</Banner> : null}
+              {problem ? <Banner full tone="error">{problem}</Banner> : null}
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" aria-pressed={when === 'now'} className={`${CHOICE} ${when === 'now' ? 'border-ink bg-warning-soft text-ink' : 'border-surface-border bg-surface text-ink hover:bg-canvas'}`} onClick={() => setWhen('now')}>
                   Now

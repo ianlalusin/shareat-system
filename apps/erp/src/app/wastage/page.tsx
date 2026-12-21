@@ -13,7 +13,7 @@ import { WASTAGE_RECORD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, DialogActions, FlashBanner, FormGrid, Field, FormModal, Input, LinkRow, RowLink, Select } from '@/components/ui';
+import { Badge, Banner, DialogActions, FlashBanner, FormGrid, Field, FormModal, Input, LinkRow, RowLink, Select, EmptyNote, Table, Th, Td, NumTd } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Order wastage — Shareat System' };
@@ -210,72 +210,70 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
       )}
 
       {open.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">Nothing open at this store.</p>
+        <EmptyNote>Nothing open at this store.</EmptyNote>
       ) : (
-        <div className="relative overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-          <table aria-label="Open wastage" className="w-full min-w-[640px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-4 py-2 font-medium">Opened</th>
-                <th className="px-4 py-2 font-medium">Channel</th>
-                <th className="px-4 py-2 font-medium">Order ref</th>
-                <th className="px-4 py-2 text-right font-medium">Amount</th>
-                <th className="px-4 py-2 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {open.map((w) => (
-                <LinkRow key={w.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                  <td className="px-4 py-2 tabular-nums">
-                    <RowLink href={`/wastage/${w.id}`}>
-                      {formatBusinessDayLong(toBusinessDate(w.openedAt))}
-                    </RowLink>
-                  </td>
-                  <td className="px-4 py-2">{w.channel}</td>
-                  <td className="px-4 py-2 text-neutral-600 dark:text-neutral-400">{w.orderRef ?? '—'}</td>
-                  <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(w.amount)}</td>
-                  <td className="px-4 py-2">
-                    <Badge status={w.status} />
-                    {w.typeMode === 'tracked' && <span className="ml-2 text-neutral-600 dark:text-neutral-400">Waiting for the platform&apos;s payout</span>}
-                  </td>
-                </LinkRow>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table label="Open wastage" className="min-w-[640px]">
+          <thead>
+            <tr>
+              <Th>Opened</Th>
+              <Th>Channel</Th>
+              <Th>Order ref</Th>
+              <Th numeric>Amount</Th>
+              <Th>Status</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {open.map((w) => (
+              <LinkRow key={w.id}>
+                <Td className="tabular-nums">
+                  <RowLink href={`/wastage/${w.id}`}>
+                    {formatBusinessDayLong(toBusinessDate(w.openedAt))}
+                  </RowLink>
+                </Td>
+                <Td>{w.channel}</Td>
+                <Td className="text-neutral-600 dark:text-neutral-400">{w.orderRef ?? '—'}</Td>
+                <NumTd className="font-mono">{peso(w.amount)}</NumTd>
+                <Td>
+                  <Badge status={w.status} />
+                  {w.typeMode === 'tracked' && <span className="ml-2 text-neutral-600 dark:text-neutral-400">Waiting for the platform&apos;s payout</span>}
+                </Td>
+              </LinkRow>
+            ))}
+          </tbody>
+        </Table>
       )}
 
       {resolvedHistory.length > 0 && (
         <section>
           <h2 className="font-medium">Recent history</h2>
-          <div className="relative mt-2 overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-            <table aria-label="Recent history" className="w-full min-w-[640px] border-collapse text-sm">
+          <div className="mt-2">
+            <Table label="Recent history" className="min-w-[640px]">
               <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-4 py-2 font-medium">Opened</th>
-                  <th className="px-4 py-2 font-medium">Channel</th>
-                  <th className="px-4 py-2 text-right font-medium">Amount</th>
-                  <th className="px-4 py-2 font-medium">Disposition</th>
+                <tr>
+                  <Th>Opened</Th>
+                  <Th>Channel</Th>
+                  <Th numeric>Amount</Th>
+                  <Th>Disposition</Th>
                 </tr>
               </thead>
               <tbody>
                 {resolvedHistory.map((w) => (
-                  <LinkRow key={w.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-4 py-2 tabular-nums">
+                  <LinkRow key={w.id}>
+                    <Td className="tabular-nums">
                       <RowLink href={`/wastage/${w.id}`}>
                         {formatBusinessDayLong(toBusinessDate(w.openedAt))}
                       </RowLink>
-                    </td>
-                    <td className="px-4 py-2">{w.channel}</td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(w.amount)}</td>
-                    <td className="px-4 py-2 text-neutral-600 dark:text-neutral-400">
+                    </Td>
+                    <Td>{w.channel}</Td>
+                    <NumTd className="font-mono">{peso(w.amount)}</NumTd>
+                    <Td className="text-neutral-600 dark:text-neutral-400">
                       {w.disposition ? orderWastageDispositionLabel(w.disposition) : ''}
                       {w.autoCharged ? ' (charged after 15 days)' : ''}
-                    </td>
+                    </Td>
                   </LinkRow>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         </section>
       )}

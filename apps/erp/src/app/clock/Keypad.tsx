@@ -59,7 +59,7 @@ export function Keypad({
           <span key={i} className={`h-4 w-4 rounded-full border-2 ${i < digits.length ? 'border-ink bg-ink' : 'border-neutral-400'}`} />
         ))}
       </div>
-      {error && <Banner tone="error">{error}</Banner>}
+      {error && <Banner full tone="error">{error}</Banner>}
       {waiting > 0 && (
         <p role="status" className="text-center text-base font-semibold tabular-nums">
           {waitLabel(waiting)}

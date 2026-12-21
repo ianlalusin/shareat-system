@@ -26,7 +26,7 @@ import { peso } from '@/lib/format';
 import { ZERO, compare, money as parseMoney } from '@shareat/core/money';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { Banner, Button, Field, FormGrid, FormSection, Input, Select, SplitWorkspace, Textarea } from '@/components/ui';
+import { Banner, Button, Field, FormGrid, FormSection, Input, Select, SplitWorkspace, Textarea, SignalTip } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CHANNEL_SETTLEMENT_RECORD_RULES, SETTLEMENT_DIFFERENCE_REASON_MAX, nativeAttrs } from '@shareat/domain/field-rules';
@@ -372,9 +372,7 @@ export function SettlementForm({
         single place these legs are written.
       */}
       <FormSection title="What the platform deducted">
-        <p className="mb-2 text-xs text-muted">
-          Each fee posts to its own account. A deduction can be negative: a promo credit stays a minus.
-        </p>
+        <SignalTip kind="help" label="Platform deductions">Each fee posts to its own account. A deduction can be negative: a promo credit stays a minus.</SignalTip>
         {/* Two columns on a phone, three once the form column itself is wide (a container query, not the viewport). */}
         <div className="[container-type:inline-size]">
           <div className="grid grid-cols-2 gap-x-4 gap-y-4 [@container_(min-width:36rem)]:grid-cols-3">
@@ -491,8 +489,8 @@ export function SettlementForm({
         )}
 
         <div className="flex flex-wrap items-center gap-4">
-          <Button type="button" onClick={check} disabled={pending || salesDayId === ''} variant="secondary">
-            {pending ? 'Checking…' : 'Check the numbers'}
+          <Button type="button" onClick={check} disabled={pending || salesDayId === ''} variant="secondary" title="Check the numbers" aria-label="Check the numbers">
+            {pending ? 'Checking…' : 'Check numbers'}
           </Button>
           <SubmitButton disabled={!canPost} icon={null}>Post settlement</SubmitButton>
         </div>
@@ -503,7 +501,7 @@ export function SettlementForm({
               ? 'Choose the day this payout settles.'
               : checked
                 ? 'Resolve what is listed above first.'
-                : 'Check the numbers first — the variance is shown before it is posted, not after.'}
+                : 'Check numbers first — the variance is shown before it is posted, not after.'}
           </p>
         )}
         <p className="text-xs text-muted">Book platform fees here only. Don&apos;t also log them as an expense.</p>
@@ -604,10 +602,10 @@ export function SettlementPreviewFigures({ preview }: { preview: PreviewShape })
       {!isZeroAmount(preview.loanDeduction) && <Row label="Loan docked" value={money(preview.loanDeduction)} />}
       <Row label="Banked" value={money(preview.netDeposited)} />
       {!isZeroAmount(preview.variance) && (
-        <Row label="Shortfall → Channel settlement variance" value={money(preview.variance)} tone="warn" />
+        <Row label="Shortfall, to Channel settlement variance" value={money(preview.variance)} tone="warn" />
       )}
       {!isZeroAmount(preview.settlementGain) && (
-        <Row label="Excess → Platform settlement gain" value={money(preview.settlementGain)} tone="warn" />
+        <Row label="Excess, to Platform settlement gain" value={money(preview.settlementGain)} tone="warn" />
       )}
       {reconciles && (
         <Row

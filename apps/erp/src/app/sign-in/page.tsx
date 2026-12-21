@@ -91,7 +91,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
               {NO_JOB_SENTENCE}
             </p>
           </div>
-          <FlashBanner flash={banner} />
+          <FlashBanner full flash={banner} />
           <EmailSignInForm next={sp.next ?? ''} />
         </div>
       </main>
@@ -109,7 +109,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Your Employee ID and PIN.</p>
             {superseded ? <p role="status" className="mt-2 text-sm font-semibold text-warning-ink">{supersededSentence(superseded.byTablet)}</p> : null}
           </div>
-          <FlashBanner flash={banner} />
+          <FlashBanner full flash={banner} />
           <TabletSignInForm next={sp.next ?? ''} label={cashierPairing.label} waitSeconds={waitSecondsOf(sp.wait)} />
           {jobs === 'both' ? <ClockInButton /> : null}
         </div>
@@ -131,7 +131,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           </p>
         </div>
 
-        <FlashBanner flash={banner} />
+        <FlashBanner full flash={banner} />
 
         <TabletLinkPanel start={linkStart} />
 

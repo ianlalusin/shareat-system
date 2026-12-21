@@ -10,7 +10,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { DOCUMENT_KIND_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm, EditableRecord } from '@/components/forms';
-import { Badge, ConfirmDestructive, EmptyState, Field, FlashBanner, Input, LinkRow, RowAction, RowLink, Table, Td, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, EmptyState, Field, FlashBanner, Input, LinkRow, RowAction, RowLink, Table, Td, Th, SignalTip } from '@/components/ui';
 
 export const metadata = { title: 'Document templates — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -107,13 +107,15 @@ export default async function DocumentTemplatesPage({ searchParams }: { searchPa
       )}
 
       <section className="space-y-4" aria-labelledby="kinds-h">
-        <h2 id="kinds-h" className="text-lg font-semibold">
+        <div className="flex items-center">
+          <h2 id="kinds-h" className="text-lg font-semibold">
           Document kinds
         </h2>
-        <p className="text-sm text-muted">
+          <SignalTip kind="help" label="Document kinds">
           The kinds you can pick for a template, and filter the register by. Add your own, for example Warning letter. A kind cannot be retired while a template that is in use has it; documents already
           issued keep the name they were issued with.
-        </p>
+        </SignalTip>
+        </div>
         <div className="space-y-2">
           {kinds.map((k) => (
             <div key={k.id} className="flex flex-wrap items-center gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">

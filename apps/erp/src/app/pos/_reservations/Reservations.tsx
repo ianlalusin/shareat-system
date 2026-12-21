@@ -228,9 +228,9 @@ export function Reservations() {
           New reservation
         </button>
       </div>
-      {!paired ? <Banner tone="info">Reservations are taken on the store tablet.</Banner> : null}
-      {notice ? <Banner tone="success">{notice}</Banner> : null}
-      {snapshot === null ? <Banner tone="warning">This tablet has not loaded the store list yet. Open it once with the internet on.</Banner> : null}
+      {!paired ? <Banner full tone="info">Reservations are taken on the store tablet.</Banner> : null}
+      {notice ? <Banner full tone="success">{notice}</Banner> : null}
+      {snapshot === null ? <Banner full tone="warning">This tablet has not loaded the store list yet. Open it once with the internet on.</Banner> : null}
       {rows.length === 0 && snapshot !== null ? <p className="text-base text-muted">No reservations today or coming up.</p> : null}
       <ul className="flex flex-col gap-3">
         {rows.map((r) => (
@@ -298,7 +298,7 @@ export function Reservations() {
               <input className={FIELD} aria-label="Note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value.slice(0, 200))} />
             </Field>
           </FormGrid>
-          {problem ? <Banner tone="error">{problem}</Banner> : null}
+          {problem ? <Banner full tone="error">{problem}</Banner> : null}
           <DialogActions>
             <button type="button" className={PRIMARY} disabled={busy} onClick={saveNew}>
               Book table
@@ -319,7 +319,7 @@ export function Reservations() {
             </div>
             <input className={FIELD} aria-label="Deposit amount" placeholder="Amount (pesos)" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, '').slice(0, 15))} />
             {tender?.kind === 'wallet' ? <input className={FIELD} aria-label="Reference number" placeholder="Reference number" value={reference} onChange={(e) => setReference(e.target.value.slice(0, 40))} /> : null}
-            {problem ? <Banner tone="error">{problem}</Banner> : null}
+            {problem ? <Banner full tone="error">{problem}</Banner> : null}
             <DialogActions>
               <button type="button" className={PRIMARY} disabled={busy} onClick={() => saveDeposit(sheet.r)}>
                 Take deposit
@@ -339,7 +339,7 @@ export function Reservations() {
                 </button>
               ))}
             </div>
-            {problem ? <Banner tone="error">{problem}</Banner> : null}
+            {problem ? <Banner full tone="error">{problem}</Banner> : null}
           </div>
         ) : null}
       </Dialog>
@@ -375,8 +375,8 @@ export function Reservations() {
             )}
             {!isManager ? <input className={FIELD} aria-label="Manager PIN" placeholder="Manager PIN" type="password" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /> : null}
             {!isManager && heldCents(sheet.r) > 0n ? <RemoteApprovalField remote={remote} canAsk={settleReady(sheet.r)} busy={busy} onAsk={() => askSettleManager(sheet.r)} onComplete={() => void saveSettle(sheet.r, true)} /> : null}
-            {!pos.online ? <Banner tone="warning">{SENTENCES.manager}</Banner> : null}
-            {problem ? <Banner tone="error">{problem}</Banner> : null}
+            {!pos.online ? <Banner full tone="warning">{SENTENCES.manager}</Banner> : null}
+            {problem ? <Banner full tone="error">{problem}</Banner> : null}
             <DialogActions>
               <button type="button" className={PRIMARY} disabled={busy || !pos.online} onClick={() => saveSettle(sheet.r)}>
                 {heldCents(sheet.r) > 0n ? 'Settle and close' : 'Close reservation'}

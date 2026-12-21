@@ -2,7 +2,7 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { listUsers } from './lib';
 import { ROLE_LABEL } from '@shareat/auth';
 import { Page } from '@/components/shell/Page';
-import { Banner, Input, LinkRow, NumTd, RowLink, Table, Td, Th } from '@/components/ui';
+import { Banner, Input, LinkRow, NumTd, RowLink, Table, Td, Th, EmptyRow } from '@/components/ui';
 import { FilterRow } from '@/components/FilterRow';
 import { ListPager } from '@/components/ListPager';
 import { listHref, readListParams } from '@/lib/list-params';
@@ -63,15 +63,13 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         </thead>
         <tbody>
           {users.length === 0 && (
-            <tr>
-              <Td colSpan={5} className="py-4 text-muted">
-                {lp.q ? 'Nobody matches that name.' : 'Nobody in this organisation yet.'} People are created by hiring them on{' '}
-                <a href="/staff" className="underline underline-offset-4">
-                  Staff
-                </a>
-                .
-              </Td>
-            </tr>
+            <EmptyRow colSpan={5}>
+              {lp.q ? 'Nobody matches that name.' : 'Nobody in this organisation yet.'} People are created by hiring them on{' '}
+              <a href="/staff" className="underline underline-offset-4">
+                Staff
+              </a>
+              .
+            </EmptyRow>
           )}
           {users.map((u) => (
             <LinkRow key={u.id}>

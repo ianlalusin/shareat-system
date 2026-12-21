@@ -83,7 +83,7 @@ describe('T-736 design checklist guards', () => {
 
   it('A3: no raw hex colour outside token, print, receipt, QR and canvas files', () => {
     const ALLOW: Allow = {
-      'erp/app/globals.css': { n: 73, why: 'the token file: every colour token is defined here, once' },
+      'erp/app/globals.css': { n: 88, why: 'the token file: every colour token is defined here, once' },
       'erp/app/global-error.tsx': { n: 4, why: 'T-736 ruling 1: the crash screen cannot rely on the stylesheet, so it carries inline hex on purpose' },
       'erp/app/settings/tablets/TabletQr.tsx': { n: 2, why: 'T-766 S1: the tablet link QR module colours: a scanner needs fixed black on white, whatever the theme' },
       'erp/app/attendance/terminals/TokenReveal.tsx': { n: 2, why: 'QR code module colours: a scanner needs fixed black on white, whatever the theme' },
@@ -144,7 +144,6 @@ describe('T-736 design checklist guards', () => {
       'erp/app/opening-balances/stock-count/sheet/page.tsx': { n: 2, why: 'a printed count sheet laid out for paper, not a screen table' },
       'erp/app/trade/orders/[id]/print/page.tsx': { n: 1, why: 'a printed trade order laid out for paper, not a screen table' },
       'erp/components/documents/DocumentDoc.tsx': { n: 1, why: 'the printed document body: tables are the author content inside the document sheet, which scrolls itself' },
-      'erp/components/ui/PagedTable.tsx': { n: 1, why: 'the shared paged table, phone cards via max-md:block; render-checked at 768px (T-736, /dev/kit): the page body does not scroll sideways' },
     };
     const wrapper = /overflow-(?:x-)?auto|overflow-x-scroll|data-table-wrap|data-screen-scroll/;
     check(

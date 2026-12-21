@@ -6,7 +6,7 @@
  * Phone: each row stacks (name, the two switches on one line, the sentence).
  */
 import { useState, useTransition } from 'react';
-import { Button, ConfirmDestructive, Field, FormGrid, Input, Switch, SwitchTrack } from '@/components/ui';
+import { Button, ConfirmDestructive, Field, FormGrid, Input, Switch, SwitchTrack, EmptyNote } from '@/components/ui';
 import { setPersonPermissionAction } from '@/app/admin/users/actions';
 
 export interface PersonTableRow {
@@ -99,7 +99,7 @@ export function PersonTable({
           Changed for this person
         </button>
       </div>
-      {shown.length === 0 && <p className="text-sm text-muted">{changedOnly ? 'Nothing is changed for this person.' : 'No permission matches that search.'}</p>}
+      {shown.length === 0 && <EmptyNote>{changedOnly ? 'Nothing is changed for this person.' : 'No permission matches that search.'}</EmptyNote>}
       {groups.map((g) => {
         const inGroup = shown.filter((r) => r.group === g);
         return (
