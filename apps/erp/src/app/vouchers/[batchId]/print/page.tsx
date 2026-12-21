@@ -56,8 +56,8 @@ export default async function VoucherPrintPage({ params }: { params: Promise<{ b
                 role="img"
                 aria-label={`QR code for voucher ${c.code}`}
               >
-                <rect width={qr.size} height={qr.size} fill="#fff" />
-                <path d={qr.path} fill="#000" />
+                <rect width={qr.size} height={qr.size} fill="white" />
+                <path d={qr.path} fill="black" />
               </svg>
               <p className="font-mono text-xl font-semibold tracking-widest">{c.code}</p>
               <p className="text-xs">Use once, until {toBusinessDate(new Date(batch.expiresAt))}</p>
