@@ -167,10 +167,14 @@ describe('T-774 S2 the terminal knows itself offline', () => {
   });
 
   it('"no clock" clears the record', async () => {
-    save('u1');
     online = true;
-    H.fetch.mockResolvedValue({ status: 200, ok: true, json: async () => ({ result: 'no_clock', posEnabled: false }) });
+    let answer!: (v: unknown) => void;
+    H.fetch.mockReturnValue(new Promise((r) => (answer = r)));
     await open(null);
+    // saved after the missing user already cleared, so only the "no clock" answer can remove it
+    save('u1');
+    await act(async () => answer({ status: 200, ok: true, json: async () => ({ result: 'no_clock', posEnabled: false }) }));
+    await settle();
     expect(saved()).toBeNull();
     expect(H.signOut).toHaveBeenCalledTimes(1);
   });

@@ -114,12 +114,12 @@ describe('T-774 S3 camera mode from a cold start with no internet', () => {
     ['the tablet says online but nothing answers', true],
   ] as const)
     it(`${name}: ID and PIN reach the camera step, and the punch is sealed and queued`, async () => {
-      await enter({ online });
+      await enter({ online, roster: [ANA, BEN], id: '2' });
       await tap('Clock in');
+      await tap('Slicer');
       await finishByPin();
       expect(queued()).toHaveLength(1);
-      expect(queued()[0]!.event.assertedIntent).toBe('in');
-      expect(queued()[0]!.event).not.toHaveProperty('workedAs');
+      expect(queued()[0]!.event).toMatchObject({ assertedIntent: 'in', workedAs: 'slicer' });
       expect(text()).toContain('Saved on this tablet.');
     });
 
