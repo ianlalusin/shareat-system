@@ -58,7 +58,7 @@ export async function requirePageAccess(route: string): Promise<PageAccess> {
     const isAdmin = await withOrgPrincipal(actor.orgId, (tx) => isOrgWideRole(tx, actor));
     return { actor, refusal: <NoRuleRefused isAdmin={isAdmin} /> };
   }
-  // Admin-controlled staff page switches (Settings > Staff pages): hidden from non-admins across nav, tiles, actions AND direct URLs.
+  // Admin-controlled page switches (Settings > Staff pages, Managers + Staff): hidden for the role across nav, tiles, actions AND direct URLs.
   if (!(await canSeeStaffRoute(actor, route))) {
     markOutcome('refused');
     return { actor, refusal: <PageTurnedOffRefused /> };
@@ -94,7 +94,7 @@ function PageTurnedOffRefused() {
     <div className="mx-auto max-w-xl p-8" data-page-turned-off="true">
       <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
         <h1 className="text-base font-semibold">Page turned off</h1>
-        <p className="mt-2">This page is currently turned off for non-admin staff. Ask an admin if you need access.</p>
+        <p className="mt-2">This page is currently turned off for your role. Ask an admin if you need access.</p>
         <a
           href="/"
           className="mt-4 inline-flex min-h-[44px] items-center rounded border border-amber-400 px-4 py-2 font-medium hover:bg-amber-100 dark:border-amber-700 dark:hover:bg-amber-900"

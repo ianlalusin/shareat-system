@@ -20,7 +20,7 @@ import { refuse } from '../shared/refusal';
 import { internalFault } from '../shared/refusal-leaf';
 import { buildRuleBook, type RuleBook, type RuleValue } from './book';
 import { RULE_ADMIN_CAPABILITY, RULE_REGISTRY, isBusinessRuleKey, type BusinessRuleKey, type RuleDefinition, type RuleUnit } from './registry';
-import { STAFF_PAGE_RULE_KEYS, STAFF_PAGE_SWITCHES, staffPageSwitchForRoute, type StaffPageSwitch } from './staff-pages';
+import { STAFF_PAGE_RULE_KEYS, STAFF_PAGE_SWITCHES, normaliseStaffPageState, staffPageAudience, type StaffPageAudience, type StaffPageState, type StaffPageSwitch } from './staff-pages';
 
 const ALL_KEYS = Object.keys(RULE_REGISTRY) as BusinessRuleKey[];
 
@@ -157,29 +157,22 @@ export async function listBusinessRules(tx: Tx, actor: Actor): Promise<BusinessR
 }
 
 // -------------------------------------------------------------------------------------------------------------------
-// Staff page visibility switches (backed by `business_rule_values` flag rules)
+// Staff page visibility switches (backed by two `business_rule_values` flag rules per page: Managers and Staff)
 // -------------------------------------------------------------------------------------------------------------------
-export interface StaffPageSwitchState extends StaffPageSwitch {
-  readonly visibleToStaff: boolean;
+export interface StaffPageSwitchState extends StaffPageSwitch, StaffPageState {
+  readonly audience: StaffPageAudience;
   readonly lastChangedAt: Date | null;
   readonly lastChangedByName: string | null;
 }
 
-/** One query for all registered staff-page switches; returns the routes currently hidden from non-admin staff. */
-export async function readHiddenStaffRoutes(tx: Tx, orgId: string, onDate: string = toBusinessDate()): Promise<ReadonlySet<string>> {
+/** One query for every registered switch; each page's state today, keyed by route. `staff` is already ANDed with `managers` (a hand edit on Business rules cannot open staff while managers is closed). */
+export async function readStaffPageStates(tx: Tx, orgId: string, onDate: string = toBusinessDate()): Promise<ReadonlyMap<string, StaffPageState>> {
   const book = await loadRuleBook(tx, orgId, STAFF_PAGE_RULE_KEYS);
-  const hidden = new Set<string>();
+  const states = new Map<string, StaffPageState>();
   for (const sw of STAFF_PAGE_SWITCHES) {
-    if (!book.valueOn(sw.ruleKey, onDate).flag()) hidden.add(sw.route);
+    states.set(sw.route, normaliseStaffPageState(book.valueOn(sw.managersRuleKey, onDate).flag(), book.valueOn(sw.ruleKey, onDate).flag()));
   }
-  return hidden;
-}
-
-/** True when `route` belongs to a switch that is currently OFF for non-admin staff. Zero DB queries for unswitched routes. */
-export async function isRouteHiddenForNonAdmins(tx: Tx, orgId: string, route: string, onDate: string = toBusinessDate()): Promise<boolean> {
-  const sw = staffPageSwitchForRoute(route);
-  if (!sw) return false;
-  return !(await ruleValue(tx, orgId, sw.ruleKey, onDate)).flag();
+  return states;
 }
 
 /** Every registered staff-page switch with its current state and last change metadata. Admin only (`manage_business_rules`). */
@@ -188,41 +181,46 @@ export async function listStaffPageSwitches(tx: Tx, actor: Actor): Promise<Staff
   const items = await listBusinessRules(tx, actor);
   const byKey = new Map(items.map((item) => [item.key, item]));
   const today = toBusinessDate();
+  const flagOf = (key: BusinessRuleKey): boolean => {
+    const item = byKey.get(key);
+    return item ? item.current.split('.')[0] !== '0' : RULE_REGISTRY[key].default !== '0';
+  };
   return STAFF_PAGE_SWITCHES.map((sw) => {
-    const item = byKey.get(sw.ruleKey);
-    const visibleToStaff = item ? item.current.split('.')[0] !== '0' : RULE_REGISTRY[sw.ruleKey].default !== '0';
-    const latest = item?.history.find((h) => h.effectiveFrom.localeCompare(today) <= 0 && h.setByName !== null) ?? null;
-    return {
-      ...sw,
-      visibleToStaff,
-      lastChangedAt: latest?.createdAt ?? null,
-      lastChangedByName: latest?.setByName ?? null,
-    };
+    const state = normaliseStaffPageState(flagOf(sw.managersRuleKey), flagOf(sw.ruleKey));
+    const latest = [byKey.get(sw.managersRuleKey), byKey.get(sw.ruleKey)]
+      .map((item) => item?.history.find((h) => h.effectiveFrom.localeCompare(today) <= 0 && h.setByName !== null))
+      .filter((h): h is BusinessRuleChange => !!h)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null;
+    return { ...sw, ...state, audience: staffPageAudience(state), lastChangedAt: latest?.createdAt ?? null, lastChangedByName: latest?.setByName ?? null };
   });
 }
 
-/** Turns a registered staff page ON or OFF for non-admin staff starting today. Admin only (`manage_business_rules`). */
+/**
+ * Sets who sees a registered page, starting today. Admin only (`manage_business_rules`). The hierarchy is enforced HERE, not by the screen: `staff` is stored ON only while
+ * `managers` is ON (managers OFF wins), so staff-ON-managers-OFF is never written. Both flags are written in the caller's one transaction, one audit row per flag that changed.
+ */
 export async function setStaffPageVisible(
   tx: Tx,
   actor: Actor,
-  input: { route: string; visibleToStaff: boolean; reason?: string },
-): Promise<{ outcome: 'changed' | 'unchanged'; visibleToStaff: boolean }> {
+  input: { route: string; managers: boolean; staff: boolean; reason?: string },
+): Promise<{ outcome: 'changed' | 'unchanged'; managers: boolean; staff: boolean }> {
   await authorize(tx, actor, RULE_ADMIN_CAPABILITY, {});
   const sw = STAFF_PAGE_SWITCHES.find((s) => s.route === input.route);
   if (!sw) throw refuse(`staff page switch: unknown route ${JSON.stringify(input.route)}`, 'That page does not have a visibility switch.');
+  const want = normaliseStaffPageState(input.managers, input.staff);
   const today = toBusinessDate();
-  const current = (await ruleValue(tx, actor.orgId, sw.ruleKey, today)).flag();
-  if (current === input.visibleToStaff) {
-    return { outcome: 'unchanged', visibleToStaff: input.visibleToStaff };
+  const book = await loadRuleBook(tx, actor.orgId, [sw.managersRuleKey, sw.ruleKey]);
+  const writes: Array<{ key: BusinessRuleKey; on: boolean; text: string }> = [
+    { key: sw.managersRuleKey, on: want.managers, text: `${sw.label} page for managers` },
+    { key: sw.ruleKey, on: want.staff, text: `${sw.label} page for staff` },
+  ].filter((w) => book.valueOn(w.key, today).flag() !== w.on);
+  for (const w of writes) {
+    await setBusinessRule(tx, actor, {
+      key: w.key,
+      value: w.on ? '1' : '0',
+      effectiveFrom: today,
+      reason: input.reason?.trim() || `Turned ${w.on ? 'on' : 'off'} ${w.text}`,
+    });
   }
-  const defaultReason = input.visibleToStaff
-    ? `Turned on ${sw.label} page for non-admin staff`
-    : `Turned off ${sw.label} page for non-admin staff (admins only)`;
-  await setBusinessRule(tx, actor, {
-    key: sw.ruleKey,
-    value: input.visibleToStaff ? '1' : '0',
-    effectiveFrom: today,
-    reason: input.reason?.trim() || defaultReason,
-  });
-  return { outcome: 'changed', visibleToStaff: input.visibleToStaff };
+  return { outcome: writes.length > 0 ? 'changed' : 'unchanged', ...want };
 }

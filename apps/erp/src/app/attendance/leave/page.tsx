@@ -12,7 +12,7 @@ import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { heldStoresIncludingClosed } from '@/lib/held-stores';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { requirePageAccess } from '../../../lib/page-access';
-import { hiddenStaffRoutesFor } from '../../../lib/staff-page-visibility';
+import { limitedAudienceForAdmin } from '../../../lib/staff-page-visibility';
 import {
   groupByRequest,
   holdsManageAttendance,
@@ -74,7 +74,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
   // T-617: the route is open by decision (every signed-in person sees their OWN leave); the manager half below is drawn only for `manage_attendance`.
   const { actor, refusal } = await requirePageAccess('/attendance/leave');
   if (refusal) return refusal;
-  const leaveHiddenForStaff = (await hiddenStaffRoutesFor(actor.orgId)).has('/attendance/leave');
+  const limitedTo = await limitedAudienceForAdmin(actor, '/attendance/leave');
 
   const mine = await loadMine(actor);
   const isManager = await holdsManageAttendance(actor);
@@ -141,9 +141,9 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
     >
       <FlashBanner flash={sp} suppress={isManager && groups.some((g) => (g.status === 'pending' && typedFor(sp, LEAVE_DECISION, g.requestId, actor.personId) !== null) || (g.status === 'approved' && typedFor(sp, LEAVE_VOID, g.requestId, actor.personId) !== null))} />
 
-      {leaveHiddenForStaff && (
+      {limitedTo && (
         <Banner tone="info">
-          Leave is currently turned off for non-admin staff. Only admins can see this page.{' '}
+          Leave is limited to {limitedTo === 'managers' ? 'managers and admins' : 'admins only'}. Others do not see this page.{' '}
           <a href="/settings/pages" className="inline-flex min-h-11 items-center text-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink">
             Staff pages
           </a>

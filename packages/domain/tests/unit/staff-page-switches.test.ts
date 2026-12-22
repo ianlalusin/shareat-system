@@ -4,26 +4,35 @@ import { buildRuleBook } from '../../src/business-rules/book';
 import {
   STAFF_PAGE_RULE_KEYS,
   STAFF_PAGE_SWITCHES,
+  canSeeStaffPage,
+  hiddenRoutesForRole,
+  normaliseStaffPageState,
+  staffPageAudience,
   staffPageSwitchForRoute,
   staffRouteVisible,
+  type StaffPageState,
 } from '../../src/business-rules/staff-pages';
 
 const LEAVE_KEY = 'pages.leave_visible_to_staff' as const;
+const LEAVE_MANAGERS_KEY = 'pages.leave_visible_to_managers' as const;
 
 describe('staff page switches - registry & pure helpers', () => {
-  it('registers pages.leave_visible_to_staff as a flag rule defaulting ON (1) under namespace pages', () => {
-    expect(isBusinessRuleKey(LEAVE_KEY)).toBe(true);
-    expect(RULE_REGISTRY[LEAVE_KEY]).toMatchObject({
-      unit: 'flag',
-      default: '1',
-      min: '0',
-      max: '1',
-      capability: 'manage_business_rules',
-      namespace: 'pages',
-    });
-    expect(STAFF_PAGE_RULE_KEYS).toContain(LEAVE_KEY);
+  it('registers the managers and staff Leave switches as flag rules defaulting ON (1) under namespace pages', () => {
+    for (const key of [LEAVE_KEY, LEAVE_MANAGERS_KEY]) {
+      expect(isBusinessRuleKey(key)).toBe(true);
+      expect(RULE_REGISTRY[key]).toMatchObject({
+        unit: 'flag',
+        default: '1',
+        min: '0',
+        max: '1',
+        capability: 'manage_business_rules',
+        namespace: 'pages',
+      });
+      expect(STAFF_PAGE_RULE_KEYS).toContain(key);
+    }
     expect(STAFF_PAGE_SWITCHES.find((s) => s.key === 'leave')).toMatchObject({
       ruleKey: LEAVE_KEY,
+      managersRuleKey: LEAVE_MANAGERS_KEY,
       route: '/attendance/leave',
       label: 'Leave',
     });
@@ -74,3 +83,50 @@ describe('staff page switches - registry & pure helpers', () => {
     expect(book.valueOn(LEAVE_KEY, '2026-12-25').flag()).toBe(true);
   });
 });
+
+describe('staff page switches - the hierarchy (3 states x 4 roles)', () => {
+  const EVERYONE: StaffPageState = { managers: true, staff: true };
+  const MANAGERS: StaffPageState = { managers: true, staff: false };
+  const ADMINS: StaffPageState = { managers: false, staff: false };
+  // [state, super_admin, admin, manager, staff]
+  const MATRIX: ReadonlyArray<readonly [string, StaffPageState, boolean, boolean, boolean, boolean]> = [
+    ['everyone', EVERYONE, true, true, true, true],
+    ['managers and admins', MANAGERS, true, true, true, false],
+    ['admins only', ADMINS, true, true, false, false],
+  ];
+
+  it.each(MATRIX)('%s: super_admin, admin, manager, staff', (_name, state, superAdmin, admin, manager, staff) => {
+    expect(canSeeStaffPage('super_admin', state)).toBe(superAdmin);
+    expect(canSeeStaffPage('admin', state)).toBe(admin);
+    expect(canSeeStaffPage('manager', state)).toBe(manager);
+    expect(canSeeStaffPage('staff', state)).toBe(staff);
+  });
+
+  it('a person with no active role is treated as staff', () => {
+    expect(canSeeStaffPage(undefined, ADMINS)).toBe(false);
+    expect(canSeeStaffPage(null, MANAGERS)).toBe(false);
+    expect(canSeeStaffPage(undefined, EVERYONE)).toBe(true);
+  });
+
+  it('staff never sees a page while managers is OFF, even if a hand-edited staff flag says ON [kills: staff read without the managers flag]', () => {
+    expect(canSeeStaffPage('staff', { managers: false, staff: true })).toBe(false);
+    expect(normaliseStaffPageState(false, true)).toEqual({ managers: false, staff: false });
+    expect(normaliseStaffPageState(true, true)).toEqual({ managers: true, staff: true });
+    expect(normaliseStaffPageState(true, false)).toEqual({ managers: true, staff: false });
+  });
+
+  it('staffPageAudience gives the one plain line per state', () => {
+    expect(staffPageAudience(EVERYONE)).toBe('everyone');
+    expect(staffPageAudience(MANAGERS)).toBe('managers');
+    expect(staffPageAudience(ADMINS)).toBe('admins');
+  });
+
+  it('hiddenRoutesForRole lists exactly the routes the role may not see', () => {
+    const states = new Map([['/attendance/leave', MANAGERS]]);
+    expect([...hiddenRoutesForRole('staff', states)]).toEqual(['/attendance/leave']);
+    expect(hiddenRoutesForRole('manager', states).size).toBe(0);
+    expect(hiddenRoutesForRole('admin', new Map([['/attendance/leave', ADMINS]])).size).toBe(0);
+    expect([...hiddenRoutesForRole('manager', new Map([['/attendance/leave', ADMINS]]))]).toEqual(['/attendance/leave']);
+  });
+});
+

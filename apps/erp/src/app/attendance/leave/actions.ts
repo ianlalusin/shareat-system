@@ -28,7 +28,7 @@ import { canActOnStaffRoute } from '../../../lib/staff-page-visibility';
 import { expandRange, withOrgPrincipal } from './lib';
 
 const BACK = '/attendance/leave';
-const PAGE_OFF_MSG = 'Leave is currently turned off for non-admin staff.';
+const PAGE_OFF_MSG = 'Leave is currently turned off for your role.';
 
 function str(fd: FormData, key: string): string {
   const v = fd.get(key);

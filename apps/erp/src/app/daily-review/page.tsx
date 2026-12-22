@@ -5,10 +5,11 @@ import { Page, PageHeader } from '@/components/shell/Page';
 import { Button, DataTable, DialogActions, Field, FlashBanner, FormGrid, Input, type DataColumn } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { withFlash } from '@/lib/flash';
+import { hiddenRoutesForViewer } from '@/lib/staff-page-visibility';
 import { peso } from '@/lib/format';
 import { NAV_LINK } from '@/components/action-link';
 import { formatBusinessDateTime, formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
-import type { DailyReviewViewHit } from '@shareat/domain';
+import { staffRouteVisible, type DailyReviewViewHit } from '@shareat/domain';
 import { DAILY_REVIEW_ACK_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { acknowledgeDailyHitAction } from './actions';
 import { canChangeLimits, pickDay, reviewFor } from './lib';
@@ -46,6 +47,8 @@ export default async function DailyReviewPage({ searchParams }: { searchParams: 
   const day = pickDay(sp.date);
   const view = await reviewFor(actor, day, onlyStore);
   const mayChangeLimits = await canChangeLimits(actor);
+  // Settings > Staff pages: no link to a page turned off for this viewer (it would land on the "Page turned off" card).
+  const hiddenRoutes = await hiddenRoutesForViewer(actor);
 
   const columns: DataColumn<DailyReviewViewHit & { rank: number }>[] = [
     { key: 'rank', header: '#', numeric: true, cell: (h) => h.rank, sortValue: (h) => h.rank },
@@ -68,11 +71,12 @@ export default async function DailyReviewPage({ searchParams }: { searchParams: 
       key: 'record',
       header: 'Record',
       sortable: false,
-      cell: (h) => (
-        <Link href={h.recordHref} className={NAV_LINK}>
-          Open record
-        </Link>
-      ),
+      cell: (h) =>
+        staffRouteVisible(h.recordHref, hiddenRoutes) ? (
+          <Link href={h.recordHref} className={NAV_LINK}>
+            Open record
+          </Link>
+        ) : null,
     },
     {
       key: 'seen',

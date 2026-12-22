@@ -10,7 +10,9 @@ import { revalidatePath } from 'next/cache';
 import { setStaffPageVisible, staffPageSwitchForRoute } from '@shareat/domain';
 import { requireActor } from '../../../lib/session';
 import { errorMessage } from '../../../lib/constraint-messages';
+import { keepTyping } from '../../../lib/keep-typing';
 import { redirectWithFlash } from '@/lib/flash';
+import { STAFF_PAGE_EDIT } from './typed-forms';
 import { withOrgPrincipal } from './lib';
 
 const PAGE = '/settings/pages';
@@ -23,27 +25,18 @@ function str(fd: FormData, key: string): string {
 export async function setStaffPageSwitchAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PAGE);
   const route = str(fd, 'route');
-  const enabled = str(fd, 'enabled') === 'on';
+  const managers = str(fd, 'managers') === 'on';
+  const staff = str(fd, 'staff') === 'on';
   const sw = staffPageSwitchForRoute(route);
-  let r: { outcome: 'changed' | 'unchanged'; visibleToStaff: boolean };
+  let r: { outcome: 'changed' | 'unchanged'; managers: boolean; staff: boolean };
   try {
-    r = await withOrgPrincipal(actor.orgId, (tx) => setStaffPageVisible(tx, actor, { route, visibleToStaff: enabled }));
+    r = await withOrgPrincipal(actor.orgId, (tx) => setStaffPageVisible(tx, actor, { route, managers, staff }));
   } catch (err) {
-    return await redirectWithFlash(PAGE, {}, { error: errorMessage(err) });
+    return await redirectWithFlash(PAGE, {}, { error: errorMessage(err), typed: keepTyping(fd, STAFF_PAGE_EDIT, sw?.key ?? 'unknown', { actorId: actor.personId }) });
   }
   revalidatePath(PAGE);
   revalidatePath('/', 'layout');
   if (sw) revalidatePath(sw.route);
-  return await redirectWithFlash(
-    PAGE,
-    {},
-    {
-      ok:
-        r.outcome === 'unchanged'
-          ? 'Nothing changed.'
-          : enabled
-            ? `${sw?.label ?? 'Page'} is now visible to all staff.`
-            : `${sw?.label ?? 'Page'} is now hidden from non-admin staff (admins only).`,
-    },
-  );
+  const who = r.staff ? 'everyone' : r.managers ? 'managers and admins' : 'admins only';
+  return await redirectWithFlash(PAGE, {}, { ok: r.outcome === 'unchanged' ? 'Nothing changed.' : `${sw?.label ?? 'Page'} is now visible to ${who}.` });
 }

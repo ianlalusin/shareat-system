@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request): Promise<Response> {
   const actor = await requireActor();
   if (!(await canActOnStaffRoute(actor, '/attendance/leave/export'))) {
-    return new Response('This page is currently turned off for non-admin staff.', {
+    return new Response('This page is currently turned off for your role.', {
       status: 403,
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' },
     });
