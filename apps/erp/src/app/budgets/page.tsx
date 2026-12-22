@@ -128,7 +128,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
         </Banner>
       ) : (
         <>
-          <section className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-surface-border pb-4">
             <FilterRow>
               <input type="hidden" name="store" value={storeId} />
               <label className="flex flex-col gap-1">
@@ -142,18 +142,17 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
                 </Select>
               </label>
             </FilterRow>
-            <div className="ml-auto text-right text-sm">
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">Capped this period</p>
-              <p className="text-lg font-semibold tabular-nums">{peso(totalCapped.toFixed(2))}</p>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                {peso(totalSpent.toFixed(2))} spent against it
-              </p>
+            <div className="flex flex-wrap items-baseline gap-x-4 text-sm tabular-nums">
+              <span className="text-xs text-muted">Capped</span>
+              <span className="font-semibold">{peso(totalCapped.toFixed(2))}</span>
+              <span className="text-muted">·</span>
+              <span className="text-xs text-muted">Spent</span>
+              <span className="font-medium">{peso(totalSpent.toFixed(2))}</span>
             </div>
-          </section>
+          </div>
 
           {budgets.length > 0 && (
-          <section className="space-y-2">
-            <h2 className="font-medium">Caps for {periodLabel(periodKey)}</h2>
+          <section aria-label={`Caps for ${periodLabel(periodKey)}`} className="space-y-2">
             {(
               <div className="space-y-4">
                 {inGroups(budgets, (b) => b.categoryGroup).map(([group, groupBudgets]) => (

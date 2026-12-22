@@ -52,7 +52,7 @@ vi.mock('../../src/lib/session', () => ({
 }));
 
 vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()),
-  Page: ({ children }: { children: unknown }) => children,
+  Page: ({ children, actions }: { children: unknown; actions?: unknown }) => [actions ?? null, children], // the header's `actions` (the Add/Record modal forms) are rendered too
 }));
 // Only W10/W11 render the invoice detail page, which mounts <MoneyLines> — forwarded to the real
 // modules for the same reason `@/lib/constraint-messages` no longer needs forwarding at all: these
@@ -410,12 +410,12 @@ describe('W10 (row 247, end to end) — W1 on the supplier, then renderInvoicePa
     const capacity = await asOrg(f.orgId, (tx) => apRepo.capacityOf(tx, f.orgId, invoiceId));
     const remaining = capacity?.remaining ?? '1000.00';
 
-    const methodIdx = html.indexOf('lineMethod_0');
+    const methodIdx = html.indexOf('lineMethod_0', html.indexOf('data-batch-record'));
     expect(methodIdx, `expected to find the method select in: ${html}`).toBeGreaterThanOrEqual(0);
     const methodWindow = html.slice(Math.max(0, methodIdx - 100), methodIdx + 600);
     expect(methodWindow, `today's red — window: ${methodWindow}`).toMatch(/<option value="credit"[^>]*selected/);
 
-    const amountIdx = html.indexOf('lineAmount_0');
+    const amountIdx = html.indexOf('lineAmount_0', html.indexOf('data-batch-record'));
     const amountWindow = html.slice(Math.max(0, amountIdx - 50), amountIdx + 300);
     expect(amountWindow, `today's red — window: ${amountWindow}`).toContain(`value="${remaining}"`);
   });
@@ -474,7 +474,7 @@ describe('the 0-day render leg (Amendment A1 §2a) — editSupplierAction sets t
     expect(await creditTermsOf(s.id), "editSupplierAction did not persist 0 — W1's own defect, 0 days here too").toBe(0);
 
     const html = await renderInvoicePage(f, invoiceId);
-    const methodIdx = html.indexOf('lineMethod_0');
+    const methodIdx = html.indexOf('lineMethod_0', html.indexOf('data-batch-record'));
     expect(methodIdx, `expected to find the method select in: ${html}`).toBeGreaterThanOrEqual(0);
     const window = html.slice(Math.max(0, methodIdx - 100), methodIdx + 600);
     expect(window, `today's red — window: ${window}`).not.toMatch(/no terms set/);

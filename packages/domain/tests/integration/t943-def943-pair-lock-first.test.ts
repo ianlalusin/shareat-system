@@ -19,7 +19,7 @@ import { sql as dsql } from 'drizzle-orm';
  * their pairs from changeable rows (the approval's payments, a person's agreements) re-read after the lock and refuse to retry when the set grew.
  *
  * Writers here: recordPayment (AP), recordCollection (AR), payReimbursement, approveExpense, the verify-invoice cascade, disburseLoan, recordLoanPayment, recordStatutoryPayment,
- * recordSalaryAdvanceRepayment. The payroll trio and the internal return live beside their own worlds (t597-payroll-draw, customer-returns).
+ * recordSalaryAdvance, recordSalaryAdvanceRepayment (+ voidSalaryAdvance below). The payroll trio and the internal return live beside their own worlds (t597-payroll-draw, customer-returns).
  */
 config({ path: '.env.local' });
 
@@ -58,6 +58,7 @@ import {
   voidExpense,
   voidInvoice,
   voidPayment,
+  voidSalaryAdvance,
   voidStatutoryPayment,
 } from '@shareat/domain';
 import { lockLendingPairs } from '../../src/payroll/deduction-agreements';
@@ -158,6 +159,14 @@ async function bill(f: Fixture, amount: string, by: Actor = f.admin): Promise<st
 }
 const verify = (f: Fixture, invoiceId: string) =>
   asOrg(f.orgId, (tx) => verifyInvoice(tx, f.manager, invoiceId, { supplier: true, invoice: true, items: true, price: true }));
+
+/** Ana works at Lipa; the advance is paid out of Malvar's safe, so it posts a 1250/2150 pair. */
+async function anaAtLipa(f: Fixture) {
+  await asOrg(f.orgId, (tx) => seedCanonicalPositions(tx, f.orgId));
+  await asOrg(f.orgId, (tx) => createEmployment(tx, f.admin, { storeId: f.lipaId, personId: f.anaId, employmentStatus: 'regular', startedOn: '2025-01-01' }));
+}
+const crossAdvance = (f: Fixture) =>
+  (tx: Tx) => recordSalaryAdvance(tx, f.admin, { storeId: f.lipaId, personId: f.anaId, amount: '300.00', reason: 'Tuition for a child', moneyAccountId: f.malvarSafe.id, requestId: crypto.randomUUID() } as never);
 
 describe('DEF-943 - the pair lock comes first in every inter-store writer', () => {
   it('payReimbursement (Lipa owes Ana, paid from Malvar\'s safe)', async () => {
@@ -281,6 +290,13 @@ describe('DEF-943 - the pair lock comes first in every inter-store writer', () =
     await expectOnePairBalanced(paid.entryId, 'recordLoanPayment');
   });
 
+  it('recordSalaryAdvance (Ana works at Lipa, the advance is paid from Malvar\'s safe)', async () => {
+    const f = await fixture('adv-rec');
+    await anaAtLipa(f);
+    const r = await pairFirst(asOrg, f.orgId, [f.lipaId, f.malvarId], crossAdvance(f), { sql });
+    await expectOnePairBalanced(r.entryId, 'recordSalaryAdvance');
+  });
+
   it('recordSalaryAdvanceRepayment (Ana owes Lipa an advance and repays in cash at Malvar)', async () => {
     const f = await fixture('advance');
     const [x] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${f.orgId}, 'Fifo Four') returning id`;
@@ -388,6 +404,14 @@ describe('DEF-1032 - the voids of the inter-store writers take the pair lock fir
     await asOrg(f.orgId, (tx) => verifyInvoice(tx, f.admin, invoiceId, { supplier: true, invoice: true, items: true, price: true }));
     return { invoiceId, expenseId: created.id };
   }
+
+  it('voidSalaryAdvance (a Lipa advance paid from Malvar\'s safe)', async () => {
+    const f = await fixture('v-adv');
+    await anaAtLipa(f);
+    const paid = await asOrg(f.orgId, crossAdvance(f));
+    const r = await pairFirst(asOrg, f.orgId, [f.lipaId, f.malvarId], (tx) => voidSalaryAdvance(tx, f.admin, { advanceId: paid.advanceId, reason: REASON }), { sql });
+    await expectOnePairBalanced(r.reversalEntryId, 'voidSalaryAdvance');
+  });
 
   it('voidExpense (a Lipa expense, 400.00 of it paid from Malvar\'s safe)', async () => {
     const f = await fixture('v-exp');

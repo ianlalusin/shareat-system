@@ -154,32 +154,33 @@ export default async function PrepaidPage({
         to do, because a counter that is only ever present is a counter people stop seeing.
       */}
       {needingReview > 0 ? (
-        <Banner tone="warning">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
+        <Banner
+          tone="warning"
+          detail="The amount and date came off the invoice; the coverage length was a guess. A wrong term is wrong in every month it posts."
+        >
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span>
               <strong className="font-medium">
                 {needingReview} item{needingReview === 1 ? '' : 's'} need
                 {needingReview === 1 ? 's' : ''} a term confirmed.
-              </strong>{' '}
-              The amount and date came off the invoice; the coverage length was a guess. A wrong
-              term is wrong in every month it posts.
-            </div>
+              </strong>
+            </span>
             <Link
               href={onlyReview ? '/prepaid' : '/prepaid?review=1'}
-              className="inline-flex min-h-11 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas"
+              className="inline-flex min-h-11 items-center font-semibold underline"
             >
               {onlyReview ? 'Show all items' : 'Show only these'}
             </Link>
-          </div>
+          </span>
         </Banner>
       ) : (
         <EmptyNote>Nothing is waiting for review.</EmptyNote>
       )}
 
       {all.length > 0 && (
-        <div className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-          <span className="text-neutral-600 dark:text-neutral-400">Still unused, across every active item</span>{' '}
-          <span className="font-mono font-medium tabular-nums">{peso(totalRemaining)}</span>
+        <div className="flex flex-wrap items-baseline gap-x-2 border-y border-surface-border py-2 text-sm">
+          <span className="text-xs text-muted">Still unused, across every active item</span>
+          <span className="font-mono font-semibold tabular-nums">{peso(totalRemaining)}</span>
           {/* ⛔ Summed from the register's derived figures, not read from a column. v1 had two
               independent code paths computing this number that never read from each other. */}
         </div>

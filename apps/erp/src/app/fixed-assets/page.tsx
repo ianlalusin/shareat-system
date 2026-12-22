@@ -16,7 +16,7 @@ import { FilterRow } from '@/components/FilterRow';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
-import { Badge, Banner, ConfirmDestructive, FlashBanner, LinkRow, RowLink, Select, Input, EmptyState } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, FlashBanner, HelpTip, LinkRow, RowLink, Select, Input, EmptyState } from '@/components/ui';
 
 export const metadata = { title: 'Fixed assets — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -106,13 +106,14 @@ export default async function FixedAssetsPage({
       <SchedulerStatus orgId={actor.orgId} job="depreciation" label="Depreciation" meanwhile="Until it is switched on, press Run depreciation each month." />
 
       {reviewCount > 0 && !needsReviewOnly && (
-        <Banner tone="warning">
+        <Banner
+          tone="warning"
+          detail="They were added automatically from an expense, so their life and scrap value are a guess."
+        >
           <strong className="font-medium">
             {reviewCount} asset{reviewCount === 1 ? '' : 's'} still carry default terms nobody has
             confirmed.
           </strong>{' '}
-          They were added automatically from an expense, so their life and scrap value are a
-          guess.{' '}
           <a
             href={`/fixed-assets?${new URLSearchParams({ ...Object.fromEntries(carry), review: '1' }).toString()}`}
             className="underline hover:no-underline"
@@ -129,12 +130,13 @@ export default async function FixedAssetsPage({
       <ActionGate allowed={may['fixed-assets/actions.ts:runDepreciationAction']}>
         <form
           action={runDepreciationAction}
-          className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+          className="flex flex-wrap items-end gap-4 border-y border-surface-border py-2 text-sm"
         >
           <input type="hidden" name="filterStore" value={storeId ?? ''} />
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+            <span className="flex items-center text-xs font-medium text-muted">
               Run depreciation through
+              <HelpTip label="Run depreciation">Safe to run more than once — periods already posted are skipped, and a month that was missed is caught up by running it again.</HelpTip>
             </span>
             <Input type="month" name="through" defaultValue={currentPeriod()} />
           </label>
@@ -144,10 +146,6 @@ export default async function FixedAssetsPage({
             label="Run depreciation"
             consequence="Posts depreciation for every asset up to the month you chose. Months already posted are skipped."
           />
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            Safe to run more than once — periods already posted are skipped, and a month that was
-            missed is caught up by running it again.
-          </p>
         </form>
       </ActionGate>
 

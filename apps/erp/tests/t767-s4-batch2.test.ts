@@ -68,6 +68,23 @@ describe('Banner: a long plain-text message shows its first sentence and a tip',
     expect(g).not.toContain('role="tooltip"');
     expect(g).toContain(LONG_ERR);
   });
+  it('detail prop hides extra JSX-banner explanation inside a tip while keeping it in sr-only', () => {
+    const h = renderToStaticMarkup(
+      createElement(Banner as never, { tone: 'warning', detail: 'Extra context.' } as never, createElement('strong', null, 'Lead.')),
+    );
+    expect(h).toContain('<strong>Lead.</strong>');
+    expect(h).toContain('aria-label="Warning: More about this"');
+    expect(h).toContain('<span class="sr-only">Extra context.</span>');
+    expect(h).toMatch(/<span id="[^"]+" role="tooltip"[^>]*hidden="">Extra context\.<\/span>/);
+  });
+  it('detail prop renders inline with no tip when full is set', () => {
+    const h = renderToStaticMarkup(
+      createElement(Banner as never, { tone: 'warning', full: true, detail: 'Extra context.' } as never, createElement('strong', null, 'Lead.')),
+    );
+    expect(h).toContain('<strong>Lead.</strong>');
+    expect(h).toContain('Extra context.');
+    expect(h).not.toContain('role="tooltip"');
+  });
 });
 
 describe('every Banner in the out-of-scope surfaces keeps its whole text', () => {

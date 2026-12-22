@@ -255,14 +255,39 @@ export default async function SupplierDetailPage({
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-medium">
-          Open items
-          {storeId && (
-            <span className="ml-2 text-sm font-normal text-neutral-500 dark:text-neutral-400">
-              {heldStores.find((s) => s.id === storeId)?.name} &middot; {peso(storeBalance)} owed by this store
-            </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-medium">
+            Open items
+            {storeId && (
+              <span className="ml-2 text-sm font-normal text-neutral-500 dark:text-neutral-400">
+                {heldStores.find((s) => s.id === storeId)?.name} &middot; {peso(storeBalance)} owed by this store
+              </span>
+            )}
+          </h2>
+          {openItems.length > 0 && may['ap/actions.ts:recordPaymentAction'] && (
+            <FormModal
+              trigger="Record payment"
+              title="Record a payment"
+              size="lg"
+              defaultOpen={Boolean(prefillBill)}
+              description="Tick the open items this payment covers and enter how much goes to each. Or press “Auto-allocate” to fill the empty boxes, most overdue first, and edit from there. Anything paid beyond the items is kept as an advance to the supplier."
+            >
+              <AutoAllocatePaymentForm
+                postAction={recordPaymentAction}
+                previewAction={autoAllocatePaymentAction}
+                supplierId={id}
+                storeId={storeId}
+                requestId={crypto.randomUUID()}
+                items={openItems}
+                wallets={wallets}
+                floats={floats}
+                hasUnroutedFloat={unroutedFloat}
+                prefillBill={prefillBill}
+                today={today()}
+              />
+            </FormModal>
           )}
-        </h2>
+        </div>
         {openItems.length > 0 ? (
           <Table label="Open items" className="min-w-[640px]">
             <thead>
@@ -289,31 +314,6 @@ export default async function SupplierDetailPage({
         )}
       </section>
 
-      {openItems.length > 0 && may['ap/actions.ts:recordPaymentAction'] && (
-        <div className="flex justify-end">
-          <FormModal
-            trigger="Record payment"
-            title="Record a payment"
-            size="lg"
-            defaultOpen={Boolean(prefillBill)}
-            description="Tick the open items this payment covers and enter how much goes to each. Or press “Auto-allocate” to fill the empty boxes, most overdue first, and edit from there. Anything paid beyond the items is kept as an advance to the supplier."
-          >
-          <AutoAllocatePaymentForm
-            postAction={recordPaymentAction}
-            previewAction={autoAllocatePaymentAction}
-            supplierId={id}
-            storeId={storeId}
-            requestId={crypto.randomUUID()}
-            items={openItems}
-            wallets={wallets}
-            floats={floats}
-            hasUnroutedFloat={unroutedFloat}
-            prefillBill={prefillBill}
-            today={today()}
-          />
-          </FormModal>
-        </div>
-      )}
       {/* Ian 2026-10-14 (T-404): "manager can see invoices by supplier on supplier page". The list was
           already loaded here and never rendered. The whole row opens the invoice (T-258 technique). */}
       <section className="space-y-2">

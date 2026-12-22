@@ -24,7 +24,7 @@ export default async function DinerFeedbackPage({ searchParams }: { searchParams
   if (stores.length === 0) {
     return (
       <Page density="table" title="Diner feedback" description={description}>
-        <EmptyState illustration="magnifier" title="No stores to show" body="You do not manage the customer app at any store." />
+        <EmptyState illustration="store" title="No stores to show" body="You do not manage the customer app at any store." />
       </Page>
     );
   }
@@ -57,12 +57,12 @@ export default async function DinerFeedbackPage({ searchParams }: { searchParams
         </fieldset>
       </FilterRow>
 
-      <section data-feedback-summary className="space-y-2 rounded-lg border border-surface-border p-4">
-        <h2 className="font-medium">
+      <section data-feedback-summary className="flex flex-wrap items-baseline gap-x-4 gap-y-2 border-y border-surface-border py-2 text-sm">
+        <h2 className="font-semibold">
           {report.total} {report.total === 1 ? 'feedback' : 'feedbacks'}
           {report.average === null ? '' : `, average ${report.average.toFixed(2)} stars`}
         </h2>
-        <dl className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        <dl className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
           {report.byStar.map((b) => (
             <div key={b.rating} className="flex gap-2">
               <dt className="text-muted">{b.rating} {b.rating === 1 ? 'star' : 'stars'}</dt>

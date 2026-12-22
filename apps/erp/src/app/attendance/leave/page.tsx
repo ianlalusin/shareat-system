@@ -131,11 +131,132 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
   const approved = groups.filter((g) => g.status === 'approved');
   const kinds = mine.types;
 
+  const canRequestLeave = mine.employments.length > 0;
+  const canRecordLeave = isManager && !managerError && !storeRefusal;
+  const leaveActions =
+    canRequestLeave || canRecordLeave ? (
+      <>
+        {canRequestLeave && (
+          <FormModal trigger="Request leave" title="Request leave" size="lg">
+            <CheckedForm rules={ATTENDANCE_LEAVE_REQUEST_RULES} action={requestLeaveAction} className="space-y-4">
+              <FormGrid>
+                <FormSection title="Leave request">
+                  {mine.employments.length > 1 ? (
+                    <Field label="Job" size="M">
+                      <Select name="employmentId" className="w-full">
+                        {mine.employments.map((e) => (
+                          <option key={e.employmentId} value={e.employmentId}>
+                            {e.storeName}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  ) : (
+                    <input type="hidden" name="employmentId" value={mine.employments[0]!.employmentId} />
+                  )}
+                  <Field label="Kind of leave" size="M">
+                    <Select name="leaveType" className="w-full">
+                      {kinds.map((k) => (
+                        <option key={k.code} value={k.code}>
+                          {k.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </FormSection>
+                <FormSection title="Dates and entitlement">
+                  <Field size="S" rule={ATTENDANCE_LEAVE_REQUEST_RULES.from} label="First day">
+                    <Input {...nativeAttrs(ATTENDANCE_LEAVE_REQUEST_RULES.from)} type="date" className="w-full" />
+                  </Field>
+                  <Field size="S" rule={ATTENDANCE_LEAVE_REQUEST_RULES.to} label="Last day" hint="Leave empty for a single day.">
+                    <Input {...nativeAttrs(ATTENDANCE_LEAVE_REQUEST_RULES.to)} type="date" className="w-full" />
+                  </Field>
+                  <Field label="Days in that range you have off anyway" hint="Dates like 2026-03-04, 2026-03-05 - not counted as leave." size="M">
+                    <Input name="restDays" className="w-full" />
+                  </Field>
+                  <Field size="S" rule={ATTENDANCE_LEAVE_REQUEST_RULES.birthDate} label="Date of the birth" hint="Maternity and paternity leave only.">
+                    <Input {...nativeAttrs(ATTENDANCE_LEAVE_REQUEST_RULES.birthDate)} type="date" className="w-full" />
+                  </Field>
+                </FormSection>
+                <FormSection title="Note">
+                  <Field label="Reason or medical note" hint="Only you and your managers can read this." size="L">
+                    <Textarea name="note" rows={2} className="w-full" />
+                  </Field>
+                </FormSection>
+              </FormGrid>
+              <DialogActions>
+                <SubmitButton variant="primary">
+                  Request leave
+                </SubmitButton>
+              </DialogActions>
+            </CheckedForm>
+          </FormModal>
+        )}
+        {canRecordLeave && (
+          <FormModal
+            trigger="Record leave"
+            triggerVariant={canRequestLeave ? 'secondary' : 'primary'}
+            title="Record an absence that already happened"
+            size="lg"
+          >
+            <CheckedForm rules={ATTENDANCE_LEAVE_RECORD_RULES} action={recordLeaveAction} className="space-y-4">
+              <FormGrid>
+                <Field label="Person" size="M">
+                  <Select name="employmentId" className="w-full">
+                    {roster.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.displayName} ({r.staffCode})
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Kind" size="M">
+                  <Select name="leaveType" className="w-full">
+                    <option value="no_show">Absent without notice</option>
+                    {kinds.map((k) => (
+                      <option key={k.code} value={k.code}>
+                        {k.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="First day" size="S" rule={ATTENDANCE_LEAVE_RECORD_RULES.from}>
+                  <Input type="date" {...nativeAttrs(ATTENDANCE_LEAVE_RECORD_RULES.from)} className="w-full" />
+                </Field>
+                <Field label="Last day" size="S" hint="Leave empty for a single day." rule={ATTENDANCE_LEAVE_RECORD_RULES.to}>
+                  <Input type="date" {...nativeAttrs(ATTENDANCE_LEAVE_RECORD_RULES.to)} className="w-full" />
+                </Field>
+                <Field label="Pay" size="M">
+                  <Select name="pay" defaultValue="" className="w-full">
+                    <option value="">As the kind decides</option>
+                    <option value="paid">Paid</option>
+                    <option value="unpaid">Unpaid</option>
+                  </Select>
+                </Field>
+                <Field label="Date of the birth" size="S" hint="Maternity and paternity only." rule={ATTENDANCE_LEAVE_RECORD_RULES.birthDate}>
+                  <Input type="date" {...nativeAttrs(ATTENDANCE_LEAVE_RECORD_RULES.birthDate)} className="w-full" />
+                </Field>
+                <Field label="Note" hint="Only managers of this store can read it." size="L">
+                  <Textarea name="note" rows={2} className="w-full" />
+                </Field>
+              </FormGrid>
+              <DialogActions>
+                <SubmitButton variant="primary">
+                  Record absence
+                </SubmitButton>
+              </DialogActions>
+            </CheckedForm>
+          </FormModal>
+        )}
+      </>
+    ) : undefined;
+
   return (
     <Page
       density="table"
       title="Leave"
       description="Ask for a day off, and see where your request stands. Managers decide requests and record absences here. The monthly and yearly limits and the 5 paid Service Incentive Leave days are checked when a manager approves."
+      actions={leaveActions}
     >
       <FlashBanner flash={sp} suppress={isManager && groups.some((g) => (g.status === 'pending' && typedFor(sp, LEAVE_DECISION, g.requestId, actor.personId) !== null) || (g.status === 'approved' && typedFor(sp, LEAVE_VOID, g.requestId, actor.personId) !== null))} />
 
@@ -168,67 +289,10 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
             Unused days are paid out in cash at year end.
           </p>
         )}
-        {mine.employments.length === 0 ? (
+        {mine.employments.length === 0 && (
           <p className="rounded border border-dashed border-surface-border p-4 text-center text-sm text-neutral-500">
             You have no open job on record, so there is nothing to request leave against.
           </p>
-        ) : (
-          <div className="flex justify-end">
-            <FormModal trigger="Request leave" title="Request leave" size="lg">
-            <CheckedForm rules={ATTENDANCE_LEAVE_REQUEST_RULES} action={requestLeaveAction} className="space-y-4">
-              <FormGrid>
-                <FormSection title="Leave request">
-                      {mine.employments.length > 1 ? (
-                        <Field label="Job" size="M">
-                          <Select name="employmentId" className="w-full">
-                            {mine.employments.map((e) => (
-                              <option key={e.employmentId} value={e.employmentId}>
-                                {e.storeName}
-                              </option>
-                            ))}
-                          </Select>
-                        </Field>
-                      ) : (
-                        <input type="hidden" name="employmentId" value={mine.employments[0]!.employmentId} />
-                      )}
-                      <Field label="Kind of leave" size="M">
-                        <Select name="leaveType" className="w-full">
-                          {kinds.map((k) => (
-                            <option key={k.code} value={k.code}>
-                              {k.label}
-                            </option>
-                          ))}
-                        </Select>
-                      </Field>
-                </FormSection>
-                <FormSection title="Dates and entitlement">
-                                          <Field size="S" rule={ATTENDANCE_LEAVE_REQUEST_RULES.from} label="First day">
-                        <Input {...nativeAttrs(ATTENDANCE_LEAVE_REQUEST_RULES.from)}  type="date"  className="w-full" />
-                      </Field>
-                                          <Field size="S" rule={ATTENDANCE_LEAVE_REQUEST_RULES.to} label="Last day" hint="Leave empty for a single day.">
-                        <Input {...nativeAttrs(ATTENDANCE_LEAVE_REQUEST_RULES.to)}  type="date" className="w-full" />
-                      </Field>
-                                          <Field label="Days in that range you have off anyway" hint="Dates like 2026-03-04, 2026-03-05 - not counted as leave." size="M">
-                        <Input name="restDays" className="w-full" />
-                      </Field>
-                                          <Field size="S" rule={ATTENDANCE_LEAVE_REQUEST_RULES.birthDate} label="Date of the birth" hint="Maternity and paternity leave only.">
-                        <Input {...nativeAttrs(ATTENDANCE_LEAVE_REQUEST_RULES.birthDate)}  type="date" className="w-full" />
-                      </Field>
-                  </FormSection>
-                <FormSection title="Note">
-                                          <Field label="Reason or medical note" hint="Only you and your managers can read this." size="L">
-                        <Textarea name="note" rows={2} className="w-full" />
-                      </Field>
-                  </FormSection>
-              </FormGrid>
-              <DialogActions>
-                <SubmitButton variant="primary">
-                  Request leave
-                </SubmitButton>
-              </DialogActions>
-            </CheckedForm>
-            </FormModal>
-          </div>
         )}
 
         {mine.requests.length > 0 && (
@@ -318,7 +382,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                   Waiting for a decision <span className="text-sm font-normal text-neutral-500">({pending.length})</span>
                 </h3>
                 {pending.length === 0 ? (
-                  <EmptyState size="sm" illustration="magnifier" title="Nothing is waiting in this period." />
+                  <EmptyState size="sm" illustration="calendar" title="Nothing is waiting in this period." />
                 ) : (
                   <Table label="Leave waiting for a decision">
                     <thead>
@@ -397,7 +461,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                   Approved <span className="text-sm font-normal text-neutral-500">({approved.length})</span>
                 </h3>
                 {approved.length === 0 ? (
-                  <EmptyState size="sm" illustration="magnifier" title="No approved leave in this period." />
+                  <EmptyState size="sm" illustration="calendar" title="No approved leave in this period." />
                 ) : (
                   <Table label="Approved leave">
                     <thead>
@@ -454,58 +518,6 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                     })}
                   </Table>
                 )}
-              </div>
-
-              <div className="flex justify-end">
-              <FormModal trigger="Record leave" title="Record an absence that already happened" size="lg">
-              <CheckedForm rules={ATTENDANCE_LEAVE_RECORD_RULES} action={recordLeaveAction} className="space-y-4">
-                <FormGrid>
-                  <Field label="Person" size="M">
-                    <Select name="employmentId" className="w-full">
-                      {roster.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.displayName} ({r.staffCode})
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                  <Field label="Kind" size="M">
-                    <Select name="leaveType" className="w-full">
-                      <option value="no_show">Absent without notice</option>
-                      {kinds.map((k) => (
-                        <option key={k.code} value={k.code}>
-                          {k.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                  <Field label="First day" size="S" rule={ATTENDANCE_LEAVE_RECORD_RULES.from}>
-                    <Input type="date" {...nativeAttrs(ATTENDANCE_LEAVE_RECORD_RULES.from)} className="w-full" />
-                  </Field>
-                  <Field label="Last day" size="S" hint="Leave empty for a single day." rule={ATTENDANCE_LEAVE_RECORD_RULES.to}>
-                    <Input type="date" {...nativeAttrs(ATTENDANCE_LEAVE_RECORD_RULES.to)} className="w-full" />
-                  </Field>
-                  <Field label="Pay" size="M">
-                    <Select name="pay" defaultValue="" className="w-full">
-                      <option value="">As the kind decides</option>
-                      <option value="paid">Paid</option>
-                      <option value="unpaid">Unpaid</option>
-                    </Select>
-                  </Field>
-                  <Field label="Date of the birth" size="S" hint="Maternity and paternity only." rule={ATTENDANCE_LEAVE_RECORD_RULES.birthDate}>
-                    <Input type="date" {...nativeAttrs(ATTENDANCE_LEAVE_RECORD_RULES.birthDate)} className="w-full" />
-                  </Field>
-                  <Field label="Note" hint="Only managers of this store can read it." size="L">
-                    <Textarea name="note" rows={2} className="w-full" />
-                  </Field>
-                </FormGrid>
-                <DialogActions>
-                  <SubmitButton variant="primary">
-                    Record absence
-                  </SubmitButton>
-                </DialogActions>
-              </CheckedForm>
-              </FormModal>
               </div>
             </>
           )}

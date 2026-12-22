@@ -36,11 +36,18 @@ export function KnowledgeSection({ view, opened }: { view: KnowledgeView; opened
   const replacing = open !== null && open.status === 'approved';
   return (
     <section id="knowledge" className="space-y-4" aria-labelledby="knowledge-h">
-      <div className="flex items-center">
-        <h2 id="knowledge-h" className="text-lg font-semibold">
-          Knowledge
-        </h2>
-        <SignalTip kind="help" label="Knowledge">Company documents Ask ERP may answer from, such as a manual. Each is read only to the people its audience names, and only after you approve it. The text stays in the database and is never put in the code.</SignalTip>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center">
+          <h2 id="knowledge-h" className="text-lg font-semibold">
+            Knowledge
+          </h2>
+          <SignalTip kind="help" label="Knowledge">Company documents Ask ERP may answer from, such as a manual. Each is read only to the people its audience names, and only after you approve it. The text stays in the database and is never put in the code.</SignalTip>
+        </div>
+        {!showForm && (
+          <Link href="/settings/ai-hub?knowledge=new#knowledge" className={NAV_LINK}>
+            Add
+          </Link>
+        )}
       </div>
       {view.documents.length === 0 ? (
         <p className="text-sm text-muted">No documents yet.</p>
@@ -100,7 +107,7 @@ export function KnowledgeSection({ view, opened }: { view: KnowledgeView; opened
         </Table>
       )}
 
-      {showForm ? (
+      {showForm && (
         <CheckedForm rules={KNOWLEDGE_RULES} action={saveKnowledgeAction} quietSummary className="space-y-4" autoComplete="off">
           {open && open.status === 'draft' && <input type="hidden" name="id" value={open.id} />}
           {replacing && open && <input type="hidden" name="replacesId" value={open.id} />}
@@ -132,10 +139,6 @@ export function KnowledgeSection({ view, opened }: { view: KnowledgeView; opened
             </Link>
           </div>
         </CheckedForm>
-      ) : (
-        <Link href="/settings/ai-hub?knowledge=new#knowledge" className={NAV_LINK}>
-          Add
-        </Link>
       )}
     </section>
   );
