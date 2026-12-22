@@ -472,6 +472,64 @@ export async function stampPosSeen(tx: Tx, orgId: string, storeId: string): Prom
   return rows.length > 0;
 }
 
+/**
+ * Throttled heartbeat stamp for `/api/pos/state`: updates `pos_seen_at` only when null or older than `staleSeconds` (default 30s)
+ * so a 3s poll does not write 20 rows/min while staying well inside the 5-minute diner check-in window.
+ */
+export async function stampPosSeenIfStale(tx: Tx, orgId: string, storeId: string, staleSeconds = 30): Promise<boolean> {
+  const rows = await tx
+    .update(lobbyStores)
+    .set({ posSeenAt: sql`now()` })
+    .where(
+      and(
+        eq(lobbyStores.orgId, orgId),
+        eq(lobbyStores.storeId, storeId),
+        or(sql`${lobbyStores.posSeenAt} is null`, sql`${lobbyStores.posSeenAt} < now() - make_interval(secs => ${staleSeconds})`),
+      ),
+    )
+    .returning({ storeId: lobbyStores.storeId });
+  return rows.length > 0;
+}
+
+/** Lightweight change fingerprints for live lobby entries and open birthday requests (piggybacked on `/api/pos/state`). */
+export async function lobbyPollSignals(tx: Tx, orgId: string, storeId: string): Promise<{ lobby: string; birthday: string }> {
+  const [st] = await tx
+    .select({ enabled: lobbyStores.enabled, paused: lobbyStores.paused })
+    .from(lobbyStores)
+    .where(and(eq(lobbyStores.orgId, orgId), eq(lobbyStores.storeId, storeId)))
+    .limit(1);
+  if (!st) return { lobby: '0', birthday: '0' };
+  const [entry] = (await tx.execute(sql`
+    select count(*)::int as n,
+           count(*) filter (where status = 'called')::int as called,
+           coalesce(max(created_at)::text, '') as max_c,
+           coalesce(max(called_at)::text, '') as max_k
+      from lobby_entries
+     where org_id = ${orgId} and store_id = ${storeId} and status in ('waiting', 'called')`)) as unknown as {
+    n: number;
+    called: number;
+    max_c: string;
+    max_k: string;
+  }[];
+  const [bday] = (await tx.execute(sql`
+    select count(*)::int as n,
+           count(*) filter (where b.status = 'accepted')::int as acc,
+           coalesce(max(b.created_at)::text, '') as max_c,
+           coalesce(max(b.scheduled_at)::text, '') as max_s
+      from lobby_birthday_requests b
+      join lobby_entries e on e.org_id = b.org_id and e.id = b.entry_id
+     where b.org_id = ${orgId} and e.store_id = ${storeId} and b.status in ('requested', 'accepted')`)) as unknown as {
+    n: number;
+    acc: number;
+    max_c: string;
+    max_s: string;
+  }[];
+  return {
+    lobby: `${st.enabled ? 1 : 0}${st.paused ? 1 : 0}:${entry?.n ?? 0}:${entry?.called ?? 0}:${entry?.max_c ?? ''}:${entry?.max_k ?? ''}`,
+    birthday: `${bday?.n ?? 0}:${bday?.acc ?? 0}:${bday?.max_c ?? ''}:${bday?.max_s ?? ''}`,
+  };
+}
+
 /** Set the store's pause switch. Returns false when the store has no `lobby_stores` row (none is created). */
 export async function setPaused(tx: Tx, orgId: string, storeId: string, paused: boolean): Promise<boolean> {
   const rows = await tx

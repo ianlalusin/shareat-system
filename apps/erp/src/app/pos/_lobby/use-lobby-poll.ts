@@ -16,7 +16,9 @@ export interface LobbyPoll extends LobbyPollState {
   approvedClaims: (sessionId: string) => Promise<ApprovedClaimView[]>;
 }
 
-export function useLobbyPoll({ enabled, storeId }: { enabled: boolean; storeId: string | null }): LobbyPoll {
+const SAFETY_POLL_MS = 60_000;
+
+export function useLobbyPoll({ enabled, storeId, signal = null }: { enabled: boolean; storeId: string | null; signal?: string | null }): LobbyPoll {
   const [state, setState] = useState<LobbyPollState>(LOBBY_IDLE);
   const poller = useMemo(
     () =>
@@ -27,12 +29,24 @@ export function useLobbyPoll({ enabled, storeId }: { enabled: boolean; storeId: 
     [storeId],
   );
   const live = enabled && storeId !== null;
+  const intervalMs = signal !== null ? SAFETY_POLL_MS : LOBBY_POLL_MS;
   useEffect(() => {
     if (!live) return;
-    void poller.poll();
-    const t = setInterval(() => void poller.poll(), LOBBY_POLL_MS);
-    return () => clearInterval(t);
-  }, [live, poller]);
+    if (document.visibilityState === 'visible') void poller.poll();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void poller.poll();
+    };
+    const t = setInterval(onVisible, intervalMs);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [live, poller, intervalMs]);
+  useEffect(() => {
+    if (!live || signal === null) return;
+    if (document.visibilityState === 'visible') void poller.poll();
+  }, [live, poller, signal]);
   const refresh = useCallback(() => poller.poll(), [poller]);
   const approvedClaims = useCallback((sessionId: string) => loadApprovedClaims((id) => approvedClaimsForSessionAction({ sessionId: id }), sessionId), []);
   return { ...state, refresh, approvedClaims };

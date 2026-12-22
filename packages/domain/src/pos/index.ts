@@ -72,6 +72,7 @@ export type { PosEventIn, PosEventResult, PosPairing } from './inbox';
 export { receiptIdentityOf } from './receipt-identity';
 export type { ReceiptIdentity } from './receipt-identity';
 export { buildPosSnapshot, loadPosSnapshot, readPosState, NO_TILL_NUMBER } from './snapshot';
+export type { PosPollSignals } from './snapshot';
 // `listTerminals` is already the clock terminals' (attendance) in this barrel, so only the list is aliased.
 export { listTerminals as listPosTerminals, createTerminal, linkTerminal, setTerminalPrinter } from './terminals';
 export { getMaxCashierSessions, setMaxCashierSessions, CASHIER_SESSIONS_MAX } from './cashier-sessions';

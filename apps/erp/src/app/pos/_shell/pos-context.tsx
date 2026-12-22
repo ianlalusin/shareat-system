@@ -9,6 +9,7 @@ import type { NewPosEvent, PosEvent, PosEventResult } from '@/lib/pos-device';
 import type { SessionBody } from '../_orders/project';
 import type { SnapshotOrdersPart } from './use-device-sync';
 import type { LobbyPoll } from '../_lobby/use-lobby-poll';
+import type { PosPollSignals } from './pos-state';
 
 export interface PosContextValue {
   storeId: string | null;
@@ -41,6 +42,8 @@ export interface PosContextValue {
   bodiesRef: MutableRefObject<Record<string, SessionBody | undefined>>;
   /** T-644: the waiting line the shell polls on every tab (the poll is what keeps diner check-in open); idle until the first answer, and always idle off the store tablet. */
   lobby?: LobbyPoll;
+  /** Lightweight change fingerprints from `/api/pos/state` so PhoneRequests and BirthdayPrompt skip idle polls. */
+  pollSignals?: PosPollSignals | null;
   /** T-755 S2: queues a till event, marking it `offlineActor` when it is made under an offline sign-in. Every screen queues through `queueOf(pos)`, never `enqueue` directly; only a test context may leave it out. */
   enqueue?: (event: NewPosEvent) => Promise<PosEvent>;
   requestDrain: () => void;

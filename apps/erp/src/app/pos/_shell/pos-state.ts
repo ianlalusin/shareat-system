@@ -18,10 +18,18 @@ export interface PosStateBody {
   /** T-654 S2: the business day `soldOut` was made for (null when soldOut is; absent from an older server). */
   soldOutDate?: string | null;
 }
+export interface PosPollSignals {
+  p?: string;
+  l?: string;
+  b?: string;
+  f?: number;
+}
 export interface PosState {
   body: PosStateBody | null;
   failures: number;
   online: boolean;
+  /** Lightweight change fingerprints from `/api/pos/state`'s `x-pos-signals` header; absent when the server did not send one. */
+  signals?: PosPollSignals;
   /** Clock time (ms) of the FIRST failed poll of the current streak: "No internet since HH:MM". Absent while the last poll got an answer. */
   failingSinceMs?: number;
   /** 401: the server answered, so we are online, but the session ended. Set only while true. */
@@ -41,8 +49,8 @@ export interface PosState {
   httpMessage?: string;
 }
 export type PosStateEvent =
-  | { type: 'ok'; body: PosStateBody }
-  | { type: 'not_modified' }
+  | { type: 'ok'; body: PosStateBody; signals?: PosPollSignals }
+  | { type: 'not_modified'; signals?: PosPollSignals }
   | { type: 'failure'; atMs?: number }
   | { type: 'unauthorized'; reason?: 'superseded'; byTablet?: string | null }
   | { type: 'forbidden'; message?: string }
@@ -54,9 +62,39 @@ export const initialPosState: PosState = { body: null, failures: 0, online: true
 /** Failures in a row before the pill says Offline (about 6 s at the 3 s poll). A protocol rhythm, not a setting. */
 const OFFLINE_AFTER_FAILURES = 2;
 
+function sameSignals(a: PosPollSignals | undefined, b: PosPollSignals | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.p === b.p && a.l === b.l && a.b === b.b && a.f === b.f;
+}
+
+function parseSignals(res: Response): PosPollSignals | undefined {
+  const raw = res.headers?.get?.('x-pos-signals');
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object') return undefined;
+    const o = parsed as Record<string, unknown>;
+    const out: PosPollSignals = {};
+    if (typeof o.p === 'string') out.p = o.p;
+    if (typeof o.l === 'string') out.l = o.l;
+    if (typeof o.b === 'string') out.b = o.b;
+    if (typeof o.f === 'number' && Number.isFinite(o.f)) out.f = o.f;
+    return Object.keys(out).length > 0 ? out : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function reducePosState(state: PosState, event: PosStateEvent): PosState {
-  if (event.type === 'ok') return { body: event.body, failures: 0, online: true };
-  if (event.type === 'not_modified') return { body: state.body, failures: 0, online: true };
+  if (event.type === 'ok') {
+    const nextSig = event.signals ?? state.signals;
+    return { body: event.body, failures: 0, online: true, ...(nextSig ? { signals: sameSignals(state.signals, nextSig) ? state.signals : nextSig } : {}) };
+  }
+  if (event.type === 'not_modified') {
+    const nextSig = event.signals ?? state.signals;
+    return { body: state.body, failures: 0, online: true, ...(nextSig ? { signals: sameSignals(state.signals, nextSig) ? state.signals : nextSig } : {}) };
+  }
   // 401 and 403 are answers from the server: reachable, so never "offline" and the failure streak resets.
   if (event.type === 'unauthorized') {
     return { body: state.body, failures: 0, online: true, signedOut: true, ...(event.reason === 'superseded' ? { signedOutReason: 'superseded' as const, signedOutBy: event.byTablet ?? null } : {}) };
@@ -78,7 +116,8 @@ export async function pollPosState(
   const failure = (): PosState => reducePosState(state, { type: 'failure', atMs: (deps.nowMs ?? Date.now)() });
   try {
     const res = await deps.fetch(`/api/pos/state?since=${since}&storeId=${encodeURIComponent(deps.storeId)}`, { credentials: 'same-origin' });
-    if (res.status === 304) return reducePosState(state, { type: 'not_modified' });
+    const signals = parseSignals(res);
+    if (res.status === 304) return reducePosState(state, signals ? { type: 'not_modified', signals } : { type: 'not_modified' });
     if (res.status === 401) {
       // T-676 R5: the 401 body may say another tablet signed in. A body that is not JSON (a proxy page) is just a plain sign-out.
       const why = (await res.json().catch(() => null)) as { reason?: unknown; byTablet?: unknown } | null;
@@ -98,7 +137,8 @@ export async function pollPosState(
       if (res.status >= 500) return reducePosState(state, { type: 'server_error', message: (await serverSentence(res)) ?? SERVER_FAILED_SENTENCE });
       return failure();
     }
-    return reducePosState(state, { type: 'ok', body: (await res.json()) as PosStateBody });
+    const body = (await res.json()) as PosStateBody;
+    return reducePosState(state, signals ? { type: 'ok', body, signals } : { type: 'ok', body });
   } catch (err) {
     // LOW: the poll runs every 3 s; log once per streak (its first failure), not on every tick of an outage.
     if (state.failures === 0) console.error('[pos state poll failed]', err);

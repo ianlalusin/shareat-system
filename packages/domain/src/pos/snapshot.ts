@@ -8,7 +8,7 @@
  */
 import { createHash } from 'node:crypto';
 import { can, type Actor } from '@shareat/auth';
-import { accessRepo, organizationsRepo, posStoreSetupRepo, posV1Repo, posV2Repo, RefusalError, storesRepo, withOrgPrincipal, type Tx } from '@shareat/db';
+import { accessRepo, dinerFeedbackRepo, dinerOrdersRepo, dinerServiceRepo, lobbyRepo, organizationsRepo, posStoreSetupRepo, posV1Repo, posV2Repo, RefusalError, storesRepo, withOrgPrincipal, type Tx } from '@shareat/db';
 import { canonicalJson } from '../menu/project';
 import { loadStoreMenu } from '../menu/load-store-menu';
 import { refuse } from '../shared/refusal';
@@ -124,17 +124,56 @@ export function loadPosSnapshot(pairing: PosPairing, deps?: PosDeps): Promise<Po
 // ---------------------------------------------------------------------------------------------------------------------
 // R8 - the state poll
 // ---------------------------------------------------------------------------------------------------------------------
+export interface PosPollSignals {
+  /** Pending phone orders + open phone service requests fingerprint (`orders|service`). */
+  p?: string;
+  /** Live lobby entries + enabled/paused fingerprint (paired tablet with `record_sale` only). */
+  l?: string;
+  /** Open birthday song requests fingerprint (paired tablet with `record_sale` only). */
+  b?: string;
+  /** Open feedback alert count (`manage_diner_feedback` only). */
+  f?: number;
+}
+
 export type PosStateAnswer =
   | { status: 'forbidden' }
-  | { status: 'not_modified' }
-  | { status: 'ok'; body: { stateVersion: number; openStands: unknown[] | null; kitchenQueue: unknown[] | null; refillQueue: unknown[] | null; refillTables: unknown[] | null; /** T-681 S3: the pending change requests: full rows for a person who holds record_sale (the cashier list), just {sessionId, kind} for one who only asks for refills (a table badge); null for the rest. */ changeRequests: unknown[] | null; /** T-654 S2: today's sold-out marks of the store, for a person who sells or asks for refills; null for the others. */ soldOut: { menuItemId: string; variantId: string | null }[] | null; /** The business day of `soldOut` (null when soldOut is). */ soldOutDate: string | null } };
+  | { status: 'not_modified'; signals?: PosPollSignals }
+  | { status: 'ok'; signals?: PosPollSignals; body: { stateVersion: number; openStands: unknown[] | null; kitchenQueue: unknown[] | null; refillQueue: unknown[] | null; refillTables: unknown[] | null; /** T-681 S3: the pending change requests: full rows for a person who holds record_sale (the cashier list), just {sessionId, kind} for one who only asks for refills (a table badge); null for the rest. */ changeRequests: unknown[] | null; /** T-654 S2: today's sold-out marks of the store, for a person who sells or asks for refills; null for the others. */ soldOut: { menuItemId: string; variantId: string | null }[] | null; /** The business day of `soldOut` (null when soldOut is). */ soldOutDate: string | null } };
+
+async function readSignals(
+  tx: Tx,
+  actor: Actor,
+  storeId: string,
+  opts: { canSell: boolean; canRefill: boolean; touchLobby: boolean },
+): Promise<PosPollSignals> {
+  const signals: PosPollSignals = {};
+  if (opts.canSell || opts.canRefill) {
+    const [oSig, sSig] = await Promise.all([
+      dinerOrdersRepo.pendingSignal(tx, actor.orgId, storeId),
+      dinerServiceRepo.openSignal(tx, actor.orgId, storeId),
+    ]);
+    signals.p = `${oSig}|${sSig}`;
+  }
+  if (opts.touchLobby && opts.canSell) {
+    await lobbyRepo.stampPosSeenIfStale(tx, actor.orgId, storeId, 30);
+    const lb = await lobbyRepo.lobbyPollSignals(tx, actor.orgId, storeId);
+    signals.l = lb.lobby;
+    signals.b = lb.birthday;
+  }
+  if (await can(tx, actor, 'manage_diner_feedback', { storeId })) {
+    signals.f = await dinerFeedbackRepo.countOpenAlerts(tx, actor.orgId, storeId);
+  }
+  return signals;
+}
 
 /**
  * `since` is the version the screen already holds (-1 when it has none). Store scope is judged FIRST, so a 304 never confirms another store's version;
  * then the one-row `state_version` check; only a changed version runs the lists, and each list only for a person who holds its capability (the others are
  * `null`, not a refusal: a cashier's tablet gets stands, a kitchen screen gets its queue).
+ * Lightweight `signals` (and the throttled `lobby_stores.pos_seen_at` heartbeat for paired tablets holding `record_sale`) ride on both 304 and 200 so the
+ * shell's Lobby, Birthday, PhoneRequests and Feedback pollers stay quiet until something actually changes.
  */
-export function readPosState(actor: Actor, input: { storeId: string; since: number; stationId?: string }): Promise<PosStateAnswer> {
+export function readPosState(actor: Actor, input: { storeId: string; since: number; stationId?: string; touchLobby?: boolean }): Promise<PosStateAnswer> {
   return withOrgPrincipal(actor.orgId, async (tx): Promise<PosStateAnswer> => {
     try {
       await requireStoreScope(tx, actor, input.storeId);
@@ -142,22 +181,27 @@ export function readPosState(actor: Actor, input: { storeId: string; since: numb
       if (err instanceof RefusalError) return { status: 'forbidden' };
       throw err;
     }
-    const stateVersion = (await posV2Repo.getStateVersion(tx, actor.orgId, input.storeId)) ?? 0;
-    if (input.since === stateVersion) return { status: 'not_modified' };
     const at = { storeId: input.storeId };
+    const [stateVersion, canSell, canRefill] = await Promise.all([
+      posV2Repo.getStateVersion(tx, actor.orgId, input.storeId),
+      can(tx, actor, 'record_sale', at),
+      can(tx, actor, 'request_pos_refill', at),
+    ]);
+    const version = stateVersion ?? 0;
+    const signals = await readSignals(tx, actor, input.storeId, { canSell, canRefill, touchLobby: input.touchLobby === true });
+    if (input.since === version) return { status: 'not_modified', signals };
     // T-671 S5 (v1 SessionCard shows "Add-on" on EVERY open table): a server (request_pos_refill, no record_sale) reads the open tables too, to pick the one to add add-ons to.
-    const openStands = (await can(tx, actor, 'record_sale', at)) || (await can(tx, actor, 'request_pos_refill', at)) ? (await listOpenStands(tx, actor, at)).stands : null;
+    const openStands = canSell || canRefill ? (await listOpenStands(tx, actor, at)).stands : null;
     const kitchenQueue = (await can(tx, actor, 'serve_pos_ticket', at))
       ? (await listKitchenQueue(tx, actor, input.stationId ? { ...at, stationId: input.stationId } : at)).tickets
       : null;
-    const refillQueue = (await can(tx, actor, 'request_pos_refill', at)) ? (await listRefillQueue(tx, actor, at)).tickets : null;
+    const refillQueue = canRefill ? (await listRefillQueue(tx, actor, at)).tickets : null;
     // T-529: the open package tables, for a person who may ask for a refill or confirm heads.
-    const refillTables = (await can(tx, actor, 'request_pos_refill', at)) || (await can(tx, actor, 'confirm_pos_heads', at)) ? (await listRefillableTables(tx, actor, at)).tables : null;
+    const refillTables = canRefill || (await can(tx, actor, 'confirm_pos_heads', at)) ? (await listRefillableTables(tx, actor, at)).tables : null;
     // T-681 S3: the cashier's list of pending change requests, and the servers' badges (the write bumps state_version, so one poll shows it).
-    const canDecide = await can(tx, actor, 'record_sale', at);
-    const changeRequests: unknown[] | null = canDecide ? await listPendingChangeRequests(tx, actor, at) : (await can(tx, actor, 'request_pos_refill', at)) ? await listPendingChangeKinds(tx, actor, at) : null;
+    const changeRequests: unknown[] | null = canSell ? await listPendingChangeRequests(tx, actor, at) : canRefill ? await listPendingChangeKinds(tx, actor, at) : null;
     // T-654 S2: the store's sold-out marks of today, so every tablet greys the item within one poll (the mark bumps state_version).
-    const soldToday = (await can(tx, actor, 'record_sale', at)) || (await can(tx, actor, 'request_pos_refill', at)) ? await soldOutToday(tx, actor.orgId, input.storeId) : null;
-    return { status: 'ok', body: { stateVersion, openStands, kitchenQueue, refillQueue, refillTables, changeRequests, soldOut: soldToday?.marks ?? null, soldOutDate: soldToday?.businessDate ?? null } };
+    const soldToday = canSell || canRefill ? await soldOutToday(tx, actor.orgId, input.storeId) : null;
+    return { status: 'ok', signals, body: { stateVersion: version, openStands, kitchenQueue, refillQueue, refillTables, changeRequests, soldOut: soldToday?.marks ?? null, soldOutDate: soldToday?.businessDate ?? null } };
   });
 }
