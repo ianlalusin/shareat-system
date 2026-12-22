@@ -31,7 +31,7 @@ import { FaceEnrol } from './FaceEnrol';
 import { UploadError, classifyUploadError, flushQueue, indexedDbQueueStore } from '../../lib/terminal/face/queue';
 import { Banner, Button } from '@/components/ui';
 import { IdPinPad, Keypad } from './Keypad';
-import { PIN_MISS_WAIT_SECONDS } from '@shareat/core/pin-rules';
+import { PIN_MISS_WAIT_SECONDS, staffNumberKey } from '@shareat/core/pin-rules';
 import { waitFromNow } from '../../lib/pin-wait';
 
 export { IdPinPad, Keypad };
@@ -177,7 +177,7 @@ type Stage =
   | { s: 'checking' }
   /** No answer from the server, so the tablet does not guess: the person says in or out. */
   | { s: 'which'; employeeId: string; passcode: string }
-  | { s: 'asking'; name: string; employeeId: string; passcode: string; answer: BeginAnswer | null }
+  | { s: 'asking'; name: string | null; employeeId: string; passcode: string; answer: BeginAnswer | null }
   | { s: 'camera'; employeeId: string; passcode: string; answer: BeginAnswer | null; intent: PunchIntent; workedAs?: WorkedAs; name: string | null }
   | { s: 'timeout'; employeeId: string; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs }
   | { s: 'nocamera'; employeeId: string; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs; why: 'camera' | 'not_enrolled' | 'engine' | 'sealed' }
@@ -380,6 +380,14 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     openCamera(employeeId, passcode, answer, intent, name);
   }
 
+  /** No answer from the server: the typed Employee ID is looked up in the mirrored roster (`SE-007` is 7) so a slicer is still asked. An ID it does not know is asked if the store has any slicer. */
+  function chooseIntent(employeeId: string, passcode: string, intent: PunchIntent) {
+    const who = roster.find((r) => /^SE-[0-9]+$/.test(r.staffCode ?? '') && staffNumberKey(r.staffCode!.slice(3)) === staffNumberKey(employeeId));
+    const ask = who ? mustChooseWorkedAs(intent, who) : intent === 'in' && roster.some((r) => r.isSlicer === true);
+    if (ask) return setStage({ s: 'asking', name: who?.displayName ?? null, employeeId, passcode, answer: null });
+    openCamera(employeeId, passcode, null, intent, null);
+  }
+
   function openCamera(employeeId: string, passcode: string, answer: BeginAnswer | null, intent: PunchIntent, name: string | null, workedAs?: WorkedAs) {
     if (engineState === 'failed') return setStage({ s: 'nocamera', employeeId, passcode, intent, name, ...(workedAs ? { workedAs } : {}), why: 'engine' });
     // Offline (or no answer in time): the tablet picks the step itself; the server will mark that nonce as a terminal's.
@@ -408,10 +416,10 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       <div className="w-full space-y-4 text-center">
         <p className="text-2xl font-semibold leading-tight">Clock in or out?</p>
         <div className="grid grid-cols-2 gap-4">
-          <Button type="button" variant="primary" className="min-h-14 justify-center text-base" onClick={() => openCamera(w.employeeId, w.passcode, null, 'in', null)}>
+          <Button type="button" variant="primary" className="min-h-14 justify-center text-base" onClick={() => chooseIntent(w.employeeId, w.passcode, 'in')}>
             Clock in
           </Button>
-          <Button type="button" variant="secondary" className="min-h-14 justify-center text-base" onClick={() => openCamera(w.employeeId, w.passcode, null, 'out', null)}>
+          <Button type="button" variant="secondary" className="min-h-14 justify-center text-base" onClick={() => chooseIntent(w.employeeId, w.passcode, 'out')}>
             Clock out
           </Button>
         </div>
@@ -422,7 +430,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     const a = stage;
     return (
       <div className="w-full space-y-4 text-center">
-        <p className="text-2xl font-semibold leading-tight">{a.name}</p>
+        {a.name && <p className="text-2xl font-semibold leading-tight">{a.name}</p>}
         <p className="text-sm uppercase tracking-widest text-neutral-500">Working today as</p>
         <div className="grid grid-cols-2 gap-4">
           <Button type="button" variant="primary" className="min-h-14 justify-center text-base" onClick={() => openCamera(a.employeeId, a.passcode, a.answer, 'in', a.name, 'slicer')}>

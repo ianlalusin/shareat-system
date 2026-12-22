@@ -167,3 +167,53 @@ describe('T-774 audit 1: with no answer the person says in or out', () => {
     expect(text()).toContain('The camera is not available.');
   });
 });
+
+describe('T-774 audit 2: the slicer question with no answer', () => {
+  it.each([
+    ['2', 'Slicer', 'slicer'],
+    ['002', 'Regular staff', 'regular'],
+  ])('Employee ID %s is found in the roster: asked, and %s is queued', async (id, label, workedAs) => {
+    await enter({ roster: [ANA, BEN], id });
+    await tap('Clock in');
+    expect(text()).toContain('Ben Diaz');
+    expect(queued()).toHaveLength(0);
+    await tap(label);
+    await finishByPin();
+    expect(queued()[0]!.event).toMatchObject({ assertedIntent: 'in', workedAs });
+  });
+
+  it('a found person who is not a slicer is not asked', async () => {
+    await enter({ roster: [ANA, BEN], id: '1' });
+    await tap('Clock in');
+    expect(button('Slicer')).toBeUndefined();
+  });
+
+  it('clocking out is never asked', async () => {
+    await enter({ roster: [BEN], id: '2' });
+    await tap('Clock out');
+    expect(button('Slicer')).toBeUndefined();
+  });
+
+  it('an ID the roster does not know is asked when the store has a slicer', async () => {
+    await enter({ roster: [ANA, BEN], id: '9' });
+    await tap('Clock in');
+    expect(button('Slicer')).toBeDefined();
+  });
+
+  it('an ID the roster does not know is not asked when the store has no slicer', async () => {
+    await enter({ roster: [ANA], id: '9' });
+    await tap('Clock in');
+    expect(button('Slicer')).toBeUndefined();
+    expect(text()).toContain('The camera is not available.');
+  });
+
+  it('an unanswered slicer question records nothing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await enter({ roster: [BEN], id: '2' });
+    await tap('Clock in');
+    await act(async () => void (await vi.advanceTimersByTimeAsync(30_100)));
+    expect(button('Slicer')).toBeUndefined();
+    expect(text()).toContain('nothing was recorded');
+    expect(queued()).toHaveLength(0);
+  });
+});
