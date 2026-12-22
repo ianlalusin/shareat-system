@@ -88,6 +88,7 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   // T-401 S6: the usage tolerance band is org policy, admin-only like the menu depletion rules (`set_menu_depletion`); the setters check the same word.
   '/settings/usage-tolerance': 'set_menu_depletion',
   '/settings/business-rules': 'manage_business_rules',
+  '/settings/pages': 'manage_business_rules',
   '/settings/reasons': 'manage_business_rules', // T-741 S3: the company reason lists the POS offers (cancel, void, unlock, birthday decline, claim reject)
   '/loyalty': 'manage_loyalty', // T-734: the rewards, the per-store switch and the programme numbers (admin by default)
   '/loyalty/members': 'view_loyalty_members', // T-734: find a member, read the points history (reset a password and delete need manage_loyalty, adjusting points needs adjust_loyalty_points, owner only)
@@ -152,6 +153,10 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   // capabilities its own actions already check (any ONE opens it), so nobody who works the screen is locked out and nobody else reads it. Children inherit.
   // /ap: log, verify or pay a supplier invoice, or approve a supplier (the screen's writes). /cash-requests: the ask (`create_expense`) and the decision (`approve_expense`).
   '/ap': ['record_supplier_invoice', 'verify_supplier_invoice', 'record_ap_payment', 'approve_supplier'],
+  // Ian, 22 Dec 2026: a cashier gets the Add supplier form ONLY. The longer key re-scopes this one page; /ap, /ap/suppliers and /ap/suppliers/[id] stay with the keys above.
+  // The supplier list and supplier pages are the managers' (bank and TIN are on them). A cashier holds record_supplier_invoice, which opens /ap for logging bills, so this longer key keeps them off /ap/suppliers and /ap/suppliers/[id] (children inherit).
+  '/ap/suppliers': ['approve_supplier', 'record_ap_payment', 'verify_supplier_invoice'],
+  '/ap/suppliers/new': ['create_supplier', 'approve_supplier'],
   // /budgets only sets and removes caps (`manage_expense_budgets`). A spender still sees what is left on /expenses/new, which stays open.
   '/budgets': 'manage_expense_budgets',
   '/cash-requests': ['create_expense', 'approve_expense'],
@@ -178,7 +183,7 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   // --- T-435 / bible row 353: personal data is read only by people whose job needs it, for their own stores. The page also
   //     filters the store list and every loader authorizes (two layers). ----------------------------------------------------
   // Customers are org master data; AR is per store. Everyone with a reason to see a B2B customer collects from them.
-  '/customers': 'record_ar_collection',
+  '/customers': ['record_ar_collection', 'create_customer'],
   // Ian Q3 (16 Oct): price lists stay open. The longer `null` key wins over the `/customers` prefix.
   '/customers/price-lists': null,
   // Ian Q2: holding only manage_attendance at a store is enough to see that store's roster.
@@ -203,6 +208,8 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/findings': 'view_financial_reports',
   // T-717 S1: the daily review - yesterday's flagged records, at the stores the viewer holds the word.
   '/daily-review': 'view_daily_review',
+  // Ian, 22 Dec 2026: the manager's list of customers and suppliers that were added, with a Reviewed mark. The longer key wins over /daily-review.
+  '/daily-review/vendors': 'approve_supplier',
   // T-398 S5d: goods another company sent us are received by whoever may receive a delivery. The longer key wins over the open /inventory.
   '/inventory/deliveries/inbound': 'receive_delivery',
   // T-583 S2 (Ian, 2026-11-15, revised 16 Nov: "cooks can read recipes"): the cookbook is READ by whoever may record a cook run

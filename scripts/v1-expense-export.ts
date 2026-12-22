@@ -40,9 +40,10 @@ async function main(): Promise<number> {
   const rawKey = readFileSync(V1_ENV, 'utf8').match(/FIREBASE_SERVICE_ACCOUNT_KEY=(.*)/)?.[1]?.trim().replace(/^['"]|['"]$/g, '');
   if (!rawKey) fail(`FIREBASE_SERVICE_ACCOUNT_KEY not found in ${V1_ENV}.`);
   const sa = parseServiceAccountKey(rawKey);
-  const { default: admin } = await import('firebase-admin');
-  admin.initializeApp({ credential: admin.credential.cert(sa as never) });
-  const result = await runV1ExpenseExport(makeReadOnlyV1Client(admin.firestore()), {
+  const { cert, initializeApp } = await import('firebase-admin/app');
+  const { getFirestore } = await import('firebase-admin/firestore');
+  const app = initializeApp({ credential: cert(sa as never) });
+  const result = await runV1ExpenseExport(makeReadOnlyV1Client(getFirestore(app)), {
     from, through, outDir: resolve(out),
     stores: arg('--stores')?.split(',').map((s) => s.trim()).filter(Boolean),
     env: process.env,

@@ -136,6 +136,8 @@ export async function editSupplierAction(formData: FormData): Promise<void> {
 
 export async function createSupplierAction(formData: FormData): Promise<void> {
   const actor = await requireActor();
+  // The cashier's add-only page (/ap/suppliers/new) sends from=new and gets sent back there, never to the list it may not open.
+  const back = str(formData, 'from') === 'new' ? '/ap/suppliers/new' : '/ap/suppliers';
   let id = '';
   try {
     const created = await withOrgPrincipal(actor.orgId, (tx) =>
@@ -149,9 +151,9 @@ export async function createSupplierAction(formData: FormData): Promise<void> {
     );
     id = created.id;
   } catch (err) {
-    return await redirectWithFlash('/ap/suppliers', {}, { error: errorMessage(err) });
+    return await redirectWithFlash(back, {}, { error: errorMessage(err) });
   }
-  return await redirectWithFlash('/ap/suppliers', { supplier: id }, { ok: `Supplier recorded.` });
+  return await redirectWithFlash(back, back === '/ap/suppliers' ? { supplier: id } : {}, { ok: `Supplier recorded.` });
 }
 
 /**

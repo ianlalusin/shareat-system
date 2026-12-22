@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 
 /**
@@ -372,9 +373,7 @@ describe('I5 — an explicit in-service date at creation ("set")', () => {
     // through to the INSERT, `fixed_assets_in_service_shape_check` (§3.3 step 3, "in_service_on
     // IS NULL OR in_service_on >= acquired_on") rejects it with SQLSTATE 23514.
     const f = await rolesFixture('i5-early');
-    await expect(
-      makeAsset(f, { inServiceSource: 'set', inServiceOn: '2026-03-01' } as Record<string, unknown>),
-    ).rejects.toMatchObject({ code: '23514' });
+    await expectPgError(makeAsset(f, { inServiceSource: 'set', inServiceOn: '2026-03-01' } as Record<string, unknown>), { code: '23514' });
   });
 });
 

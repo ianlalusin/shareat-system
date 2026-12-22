@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -466,21 +467,17 @@ describe('H12 — R1.2: the order-guard trigger refuses an open row that starts 
     const { orgId, personId } = await bareOrg('h12');
     await insertMonths(orgId, 2026, 7, 2026, 8, { status: 'closed', closedAt: '2026-09-01T00:00:00Z', closedBy: personId });
 
-    await expect(
-      asOrg(orgId, (tx) =>
+    await expectPgError(asOrg(orgId, (tx) =>
         tx.execute(
           dsql`insert into fiscal_periods (org_id, starts_on, ends_on, status) values (${orgId}, '2026-06-01', '2026-06-30', 'open')`,
         ),
-      ),
-    ).rejects.toThrow(/an open period cannot start on 2026-06-01/);
+      ), { message: /an open period cannot start on 2026-06-01/ });
 
-    await expect(
-      asOrg(orgId, (tx) =>
+    await expectPgError(asOrg(orgId, (tx) =>
         tx.execute(
           dsql`update fiscal_periods set status = 'open' where org_id = ${orgId} and starts_on = '2026-07-01'`,
         ),
-      ),
-    ).rejects.toThrow(/an open period cannot start on 2026-07-01/);
+      ), { message: /an open period cannot start on 2026-07-01/ });
   });
 });
 

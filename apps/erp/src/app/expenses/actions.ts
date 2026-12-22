@@ -34,6 +34,7 @@ import {
   type MoneyLine,
 } from '@shareat/domain';
 import { apRepo, expensesRepo, goneSentence, refuse } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { EXPENSE_APPROVE_RULES, EXPENSE_DRAFT_EDIT_RULES, EXPENSE_CREATE_RULES, EXPENSE_VOID_RULES } from '@shareat/domain/field-rules';
 import { withOrgPrincipal } from './lib';
 import { closedMonthOf, closedMonths, periodOverrideProblem, readPeriodOverride } from '../../lib/period-override';
@@ -68,7 +69,7 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
 };
 
 function errorMessage(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = pgMessageOf(err);
   for (const [constraint, message] of Object.entries(CONSTRAINT_MESSAGES)) {
     if (raw.includes(constraint)) return message;
   }

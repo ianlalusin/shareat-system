@@ -13,6 +13,7 @@
  * independent local fallback that never references this file at all. What changes below closes
  * DEF-246 only for the callers that route through this module.
  */
+import { driverErrorOf, pgErrorOf, pgMessageOf } from '@shareat/db/pg-error';
 import { recordConstraintRefusal } from '@shareat/domain';
 import { logger } from '@shareat/core/logger';
 import { rethrowNextControlFlow } from './next-control-flow';
@@ -235,20 +236,11 @@ export function parseConstraintName(raw: string): string | null {
  * the fallback, unchanged, for anything that doesn't expose the field.
  */
 export function resolveConstraintName(err: unknown): string | null {
-  // Drizzle wraps the driver's structured error in cause; never parse or display its SQL dump.
-  const seen = new Set<unknown>();
-  let current = err;
-  while (current !== null && current !== undefined && !seen.has(current)) {
-    seen.add(current);
-    if (typeof current === 'object' && 'constraint_name' in current) {
-      const name = (current as { constraint_name?: unknown }).constraint_name;
-      if (typeof name === 'string' && name.length > 0) return name;
-    }
-    const parsed = parseConstraintName(current instanceof Error ? current.message : String(current));
-    if (parsed) return parsed;
-    current = typeof current === 'object' && 'cause' in current ? current.cause : undefined;
-  }
-  return null;
+  // drizzle wraps the driver's structured error in `cause`; read the database's own error, never the wrapper's SQL dump.
+  const db = pgErrorOf(err) ?? err;
+  const name = (db as { constraint_name?: unknown } | null)?.constraint_name;
+  if (typeof name === 'string' && name.length > 0) return name;
+  return parseConstraintName(db instanceof Error ? db.message : String(db));
 }
 
 /**
@@ -407,14 +399,16 @@ function sanitiseForScreen(candidate: string, raw: string, err: unknown): string
  *      raw text. The raw text still reaches the server log at `error` level (Invariant 3) —
  *      sanitising is not discarding.
  */
-export function errorMessage(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err);
-
+export function errorMessage(thrown: unknown): string {
   // Step 0 (T-343 S1) — a presentable error's own sentence wins outright, ahead of every other
   // resolution step; steps 1-4 below run only when it is not.
-  if (isPresentable(err)) {
-    return sanitiseForScreen(err.userMessage, raw, err);
+  if (isPresentable(thrown)) {
+    return sanitiseForScreen(thrown.userMessage, thrown.message, thrown);
   }
+
+  // drizzle >= 0.44 wraps a failed query (message = the SQL, code/constraint on `cause`): from here on read the database's own error.
+  const err = pgErrorOf(thrown) ?? driverErrorOf(thrown) ?? thrown;
+  const raw = pgMessageOf(thrown);
 
   const constraintName = resolveConstraintName(err);
   const mapped = constraintName ? mappedMessage(constraintName) : undefined;
@@ -453,7 +447,7 @@ export function actionErrorMessage(err: unknown, action: string): string {
   // An AuthorizationError / AuthenticationError with no sentence of its own is an ordinary refusal, not a fault: not logged as an error.
   const refusal = err instanceof Error && (err.name === 'AuthorizationError' || err.name === 'AuthenticationError');
   // Ian 16 Dec: a codeless error that is not a refusal (TypeError, ReferenceError, a plain Error) is a bug; its message is never shown, only logged.
-  if (!isPresentable(err) && !hasStringCode(err) && !refusal) {
+  if (!isPresentable(err) && !hasStringCode(driverErrorOf(err) ?? err) && !refusal) {
     logger.error({ err }, `${action} failed`);
     return ACTION_BUG_SENTENCE;
   }

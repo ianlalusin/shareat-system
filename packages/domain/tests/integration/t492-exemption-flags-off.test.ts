@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -87,7 +88,7 @@ describe('F17 - app.reversal_posting is switched off after reverseEntry', () => 
         ],
       });
     });
-    await expect(run).rejects.toThrow(/cannot be posted to|status/i);
+    await expectPgError(run, { message: /cannot be posted to|status/i });
     expect(flagAfterReverse).not.toBe('on');
   });
 
@@ -154,7 +155,7 @@ describe('F17 - app.period_override is switched off after an override posting', 
       await journalRepo.postDraftEntry(tx, id, null);
       return id;
     });
-    await expect(run).rejects.toThrow(/cannot post journal entry into period|status = closed/i);
+    await expectPgError(run, { message: /cannot post journal entry into period|status = closed/i });
     expect(flagAfterOverride).not.toBe('on');
   });
 });

@@ -1,3 +1,5 @@
+import { pgErrorOf } from '@shareat/db/pg-error';
+
 /**
  * T-663 S-01 / S-05 - telling a database fault that WILL pass (a dropped connection, a deadlock, a full disk, a
  * lock that was busy) from one that will fail the same way every time (a bad value, a missing row).
@@ -7,13 +9,7 @@
 
 /** The SQLSTATE (5 characters) of the nearest error in the cause chain that carries one, else null. */
 export function sqlStateOf(err: unknown): string | null {
-  let current: unknown = err;
-  for (let depth = 0; depth < 6 && current && typeof current === 'object'; depth++) {
-    const code = (current as { code?: unknown }).code;
-    if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) return code;
-    current = (current as { cause?: unknown }).cause;
-  }
-  return null;
+  return pgErrorOf(err)?.code ?? null;
 }
 
 /** postgres.js raises these with a NAME as `code` (not a SQLSTATE): the socket was closed, reset or refused. They are the connection dropping, so they pass. */

@@ -2,6 +2,7 @@ import { logger } from '@shareat/core/logger';
 import { UUID_SHAPE } from '@shareat/db';
 import { exportLeaveCsv } from '@shareat/domain';
 import { requireActor } from '../../../../lib/session';
+import { canActOnStaffRoute } from '../../../../lib/staff-page-visibility';
 import { withOrgPrincipal } from '../../../expenses/lib';
 import { exportFailureStatus } from './status';
 
@@ -13,6 +14,12 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(request: Request): Promise<Response> {
   const actor = await requireActor();
+  if (!(await canActOnStaffRoute(actor, '/attendance/leave/export'))) {
+    return new Response('This page is currently turned off for your role.', {
+      status: 403,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' },
+    });
+  }
   const url = new URL(request.url);
   const storeId = url.searchParams.get('store') ?? '';
   const from = url.searchParams.get('from') ?? '';

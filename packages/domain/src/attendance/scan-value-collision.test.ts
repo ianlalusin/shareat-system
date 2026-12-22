@@ -66,3 +66,11 @@ describe('isScanValueCollision — the tolerant catch matches by CODE plus a pin
     expect(isScanValueCollision({ code: '23505' })).toBe(false); // no constraint_name at all
   });
 });
+
+describe('isScanValueCollision reads the database error under drizzle\'s DrizzleQueryError wrapper', () => {
+  it('recognises a wrapped unique violation on the scan-value index, and still refuses another constraint', () => {
+    const wrap = (pg: object) => new Error('Failed query: insert into "person_credentials" ...', { cause: Object.assign(new Error('duplicate key'), pg) });
+    expect(isScanValueCollision(wrap(uniqueViolation(ATTENDANCE_CREDENTIALS_SCAN_VALUE_LIVE_UNIQUE)))).toBe(true);
+    expect(isScanValueCollision(wrap(uniqueViolation('some_other_unique')))).toBe(false);
+  });
+});

@@ -35,6 +35,7 @@ import {
   type SchedulerJob,
   type Tx,
 } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { runDepreciationAsSystem } from '../fixed-assets/depreciate';
 import { runAmortisationAsSystem } from '../prepaid';
 import { runOrderWastageBackstop } from '../wastage/orders';
@@ -136,7 +137,7 @@ export async function runJobForOrg(
   try {
     runId = await systemTransaction((tx) => schedulerRepo.startRun(tx, { orgId: org.id, job, period, trigger, ...(startedAt ? { startedAt } : {}) }));
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = pgMessageOf(err);
     return {
       ...base,
       posted: 0,
@@ -153,7 +154,7 @@ export async function runJobForOrg(
   try {
     result = await work();
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = pgMessageOf(err);
     const note = await closeFailedRun(runId, message);
     return { ...base, posted: 0, skipped: 0, failed: 0, failures: [], error: message + note };
   }
@@ -171,7 +172,7 @@ export async function runJobForOrg(
     );
     return { ...base, ...result, failed: countFailures(result.failures) };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = pgMessageOf(err);
     return {
       ...base,
       ...result,
@@ -194,7 +195,7 @@ async function closeFailedRun(runId: string, message: string): Promise<string> {
     await systemTransaction((tx) => schedulerRepo.failRun(tx, runId, message));
     return '';
   } catch (err) {
-    const note = err instanceof Error ? err.message : String(err);
+    const note = pgMessageOf(err);
     return ` (and the run row could not be closed: ${note})`;
   }
 }
@@ -408,7 +409,7 @@ async function runSweepForOrg(
         failures.push({
           subjectId: store.id,
           subjectName: `${store.name} (${store.code})`,
-          reason: err instanceof Error ? err.message : String(err),
+          reason: pgMessageOf(err),
         });
       }
     }
@@ -551,7 +552,7 @@ async function runInboxRelayJobs(
     // The read itself blew up, before any org could even be attempted. Every org named in this
     // run still gets a row saying so — DEF-044's rule applies to the whole job, not just to a
     // per-org slice of it.
-    const message = err instanceof Error ? err.message : String(err);
+    const message = pgMessageOf(err);
     return Promise.all(orgs.map((org) => failedInboxRun(org, period, trigger, message)));
   }
 
@@ -566,7 +567,7 @@ async function runInboxRelayJobs(
     // before any org's inbox_relay could be attempted, so every org named in this run still gets a
     // row saying so — DEF-044's rule, and the reason this can't be allowed to reject the whole
     // `Promise.all`/loop the way it used to.
-    const message = err instanceof Error ? err.message : String(err);
+    const message = pgMessageOf(err);
     return Promise.all(orgs.map((org) => failedInboxRun(org, period, trigger, message)));
   }
 
@@ -1138,7 +1139,7 @@ export async function runBudgetReissue(
                 store && category
                   ? `${store.name} (${store.code}) · ${category.category} · ${periodLabel(b.periodKey)}`
                   : `a budget for ${periodLabel(b.periodKey)}`,
-              reason: e instanceof Error ? e.message : String(e),
+              reason: pgMessageOf(e),
             });
           }
         }

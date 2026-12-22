@@ -35,6 +35,7 @@ if (!isTestDatabaseUrl(url)) {
 }
 
 import { closeDb, journalRepo, stockLedgerRepo, withOrgPrincipal, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { decimal } from '@shareat/core/money';
 import { testItemCode } from './_fixtures/item-code';
 import { uniqueStamp } from '../../../../tests/helpers/unique-id';
@@ -95,7 +96,7 @@ async function rejectionMessage(p: Promise<unknown>): Promise<string> {
   try {
     await p;
   } catch (err) {
-    return err instanceof Error ? err.message : String(err);
+    return pgMessageOf(err);
   }
   throw new Error('expected the promise to reject, but it resolved');
 }

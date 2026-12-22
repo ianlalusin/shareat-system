@@ -7,5 +7,5 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "dependencies": { "@shareat/domain": "*", "firebase-admin": "^13.0.2" }
+  "dependencies": { "@shareat/domain": "*", "firebase-admin": "^14.7.0" }
 }

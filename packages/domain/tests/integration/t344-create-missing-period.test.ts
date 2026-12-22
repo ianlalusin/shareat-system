@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -523,56 +524,49 @@ describe('F12 — DB, APP role, raw SQL: audit shape is write-once and DELETE st
 
   it('fill_reason on an INSERT must be non-blank when set (23514)', async () => {
     const f = await rolesFixture('f12-b');
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         tx.execute(
           dsql`insert into fiscal_periods (org_id, starts_on, ends_on, status, closed_at, closed_by, created_by, fill_reason)
                values (${f.orgId}, '2026-01-01', '2026-01-31', 'closed', now(), ${f.adminId}, ${f.adminId}, '  ')`,
         ),
-      ),
-    ).rejects.toThrow(/fiscal_periods_fill_shape_check/);
+      ), { message: /fiscal_periods_fill_shape_check/ });
   });
 
   it('fill_reason on an open row is refused (23514)', async () => {
     const f = await rolesFixture('f12-c');
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         tx.execute(
           dsql`insert into fiscal_periods (org_id, starts_on, ends_on, status, created_by, fill_reason)
                values (${f.orgId}, '2026-01-01', '2026-01-31', 'open', ${f.adminId}, 'x')`,
         ),
-      ),
-    ).rejects.toThrow(/fiscal_periods_fill_shape_check/);
+      ), { message: /fiscal_periods_fill_shape_check/ });
   });
 
   it('fill_reason/created_by are write-once — NULL to a value on UPDATE is refused', async () => {
     const f = await rolesFixture('f12-d');
     await insertMonths(f.orgId, 2026, 1, 2026, 1, { status: 'closed', closedAt: '2026-02-01T00:00:00Z', closedBy: f.adminId });
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         tx.execute(dsql`update fiscal_periods set fill_reason = 'x' where org_id = ${f.orgId} and starts_on = '2026-01-01'`),
-      ),
-    ).rejects.toThrow(/a filled period's creator and reason are set only when it is created/);
+      ), { message: /a filled period's creator and reason are set only when it is created/ });
   });
 
   it('created_by is write-once — NULL to a value on UPDATE is refused, on a plain closed row', async () => {
     const f = await rolesFixture('f12-e');
     await insertMonths(f.orgId, 2026, 1, 2026, 1, { status: 'closed', closedAt: '2026-02-01T00:00:00Z', closedBy: f.adminId });
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         tx.execute(dsql`update fiscal_periods set created_by = ${f.adminId} where org_id = ${f.orgId} and starts_on = '2026-01-01'`),
-      ),
-    ).rejects.toThrow(/a filled period's creator and reason are set only when it is created/);
+      ), { message: /a filled period's creator and reason are set only when it is created/ });
   });
 
   it('fill_reason/created_by are write-once — changing either on an already-filled row is refused', async () => {
     const f = await h3Shape('f12-f');
     await create(f.admin, { startsOn: '2026-04-01', endsOn: '2026-04-30', reason: 'original' });
-    await expect(
+    await expectPgError(
       asOrg(f.orgId, (tx) =>
         tx.execute(dsql`update fiscal_periods set fill_reason = 'changed' where org_id = ${f.orgId} and starts_on = '2026-04-01'`),
       ),
-    ).rejects.toThrow(/a filled period's creator and reason are set only when it is created/);
+      { message: /a filled period's creator and reason are set only when it is created/ },
+    );
   });
 });
 

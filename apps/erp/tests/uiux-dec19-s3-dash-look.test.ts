@@ -93,7 +93,7 @@ describe('summary output', () => {
       'cash-sales': { total: '5.00', stores: 1 }, 'cash-day': { line: 'Not started' }, 'cash-till': { open: 1, owed: 0, stores: 1 }, 'cash-tables': { count: 1, oldestMinutes: 3 },
       'cash-mine': { count: 1, total: '2.00' }, 'cash-receive': { onTheWay: 1 },
       'mgr-waiting': { rows: [{ label: 'a', count: 1, href: '/attendance/leave' }, { label: 'b', count: 1, href: '/pos' }] },
-      'mgr-shift': { people: [{ name: 'Ana', since: null }] }, 'mgr-remit': { days: 1 },
+      'mgr-shift': { people: [{ name: 'Ana', since: null }] }, 'mgr-remit': { days: 1 }, 'mgr-added-vendors': { total: 2, unreviewed: 1 },
       'floor-kitchen': { queued: 1 }, 'floor-refills': { open: 1 }, 'floor-tables': { needHeads: 1 },
     };
     for (const t of TILES) {

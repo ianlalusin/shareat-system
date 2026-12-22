@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -308,15 +309,13 @@ describe('T-155 invariant 4 — a superseded row cannot be edited or deleted, by
 describe('T-155 invariant 8 — a charge policy with a zero rate is refused', () => {
   it('charge_per_minute at rate 0 is a control that looks real and costs nothing', async () => {
     const f = await fixture('zero-rate');
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         supersedeConfig(tx, f.admin, {
           storeId: f.storeId,
           effectiveFrom: parseShiftDay('2026-04-01'),
           changes: { latePolicy: 'charge_per_minute' },
         }),
-      ),
-    ).rejects.toThrow(/charge_rate|check/i);
+      ), { message: /charge_rate|check/i });
   });
 
   it('charge_per_minute with a real rate is accepted', async () => {
@@ -335,28 +334,24 @@ describe('T-155 invariant 8 — a charge policy with a zero rate is refused', ()
 describe('T-155 invariant 9 — allowed start hours are always sorted and distinct as stored', () => {
   it('an unsorted or duplicated array is REFUSED, not silently normalised', async () => {
     const f = await fixture('hours-unsorted');
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         supersedeConfig(tx, f.admin, {
           storeId: f.storeId,
           effectiveFrom: parseShiftDay('2026-04-01'),
           changes: { allowedShiftStartHours: [14, 9, 9] },
         }),
-      ),
-    ).rejects.toThrow(/allowed_hours|check/i);
+      ), { message: /allowed_hours|check/i });
   });
 
   it('an hour outside 0-23 is refused', async () => {
     const f = await fixture('hours-range');
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         supersedeConfig(tx, f.admin, {
           storeId: f.storeId,
           effectiveFrom: parseShiftDay('2026-04-01'),
           changes: { allowedShiftStartHours: [9, 24] },
         }),
-      ),
-    ).rejects.toThrow(/allowed_hours|check/i);
+      ), { message: /allowed_hours|check/i });
   });
 
   it('an empty set is refused — a store with no allowed start is not "unrestricted"', async () => {

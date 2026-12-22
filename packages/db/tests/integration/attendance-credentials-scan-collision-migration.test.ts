@@ -21,6 +21,7 @@
 import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
@@ -181,10 +182,10 @@ describe('T-321 Contract 2 / spec test 7 — migration 0153 refuses on pre-exist
   }, 120_000);
 
   it('rejects the whole migration run, naming the offending organisation and staff code', async () => {
-    await expect(applyTarget(sql)).rejects.toThrow(new RegExp(cardEmploymentStaffCode));
+    await expectPgError(applyTarget(sql), { message: new RegExp(cardEmploymentStaffCode) });
     // Same rejection, orthogonal assertion: the organisation name is named too, not only the
     // staff code — Contract 2 requires both, and a message could satisfy one without the other.
-    await expect(applyTarget(sql)).rejects.toThrow(new RegExp(orgName));
+    await expectPgError(applyTarget(sql), { message: new RegExp(orgName) });
   });
 
   it('writes NOTHING when it refuses — no partial scan_value column, no index swap', async () => {

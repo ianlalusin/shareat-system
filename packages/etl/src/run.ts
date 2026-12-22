@@ -24,6 +24,7 @@
  * work rolled back.
  */
 import { etlRepo, systemTransaction } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { postEntry } from '@shareat/domain';
 import {
   assertCaptureTallyReconciles,
@@ -55,7 +56,7 @@ async function withRun<T>(
     await etlRepo.finishRun(runId, 'succeeded');
     return { runId, result };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = pgMessageOf(err);
     // Must succeed even though `body` may have already rolled back its own
     // transaction(s) — finishRun opens and commits its OWN transaction (repo/etl.ts).
     await etlRepo.finishRun(runId, 'failed', message);

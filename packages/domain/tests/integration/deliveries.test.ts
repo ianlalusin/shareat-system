@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
@@ -395,14 +396,12 @@ describe('T-166 doc — over-receipt needs an explicit flag AND a manager', () =
     ).rejects.toThrow(/allow_over_receipt/);
 
     // A manager who forgets the flag is refused by the DATABASE trigger, not by JS.
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         receiveDeliveryDocument(tx, f.manager, {
           deliveryId: created.deliveryId,
           lines: [{ lineId: line!.id, receivedQuantity: '12' }],
         }),
-      ),
-    ).rejects.toThrow(/over-receipt approval/);
+      ), { message: /over-receipt approval/ });
 
     // Nothing was written by either failed attempt — the delivery is still draft, receivable.
     const result = await asOrg(f.orgId, (tx) =>
@@ -432,14 +431,12 @@ describe('T-166 doc — a short line must explain itself', () => {
     );
     const [line] = await linesOf(created.deliveryId);
 
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         receiveDeliveryDocument(tx, f.staff, {
           deliveryId: created.deliveryId,
           lines: [{ lineId: line!.id, receivedQuantity: '8' }],
         }),
-      ),
-    ).rejects.toThrow(/shortage reason/);
+      ), { message: /shortage reason/ });
 
     const result = await asOrg(f.orgId, (tx) =>
       receiveDeliveryDocument(tx, f.staff, {

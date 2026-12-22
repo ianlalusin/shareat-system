@@ -9,6 +9,7 @@ import { redactDbUrl } from '../../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { randomBytes } from 'node:crypto';
 import postgres from 'postgres';
+import { pgErrorOf } from '../../../src/pg-error';
 
 import { APP_ROLE } from '../../../src/rls/registry';
 
@@ -28,7 +29,7 @@ export const uid = (p: string) => `${p}-${Date.now()}-${++seq}-${randomBytes(3).
 /** items_code_shape_check (0192): 4 upper-case letters or digits, a dash, 3 digits, never 000. */
 const itemCode = () => `${Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'A')}-${String(1 + Math.floor(Math.random() * 998)).padStart(3, '0')}`;
 
-export type PgErr = Error & { code?: string };
+export type PgErr = Error & { code?: string; constraint_name?: string };
 
 /** Resolves with the error the statement raised, or undefined when it was accepted. */
 export async function refusal(fn: () => PromiseLike<unknown>): Promise<PgErr | undefined> {
@@ -36,7 +37,8 @@ export async function refusal(fn: () => PromiseLike<unknown>): Promise<PgErr | u
     await fn();
     return undefined;
   } catch (e) {
-    return e as PgErr;
+    // drizzle >= 0.44 wraps a failed query; callers read `.code`, `.constraint_name` and the database's message.
+    return (pgErrorOf(e) ?? e) as PgErr;
   }
 }
 
@@ -55,7 +57,7 @@ export async function asApp<T>(org: string, fn: (tx: postgres.TransactionSql) =>
           out.value = await fn(sp as unknown as postgres.TransactionSql);
         });
       } catch (e) {
-        out.err = e as PgErr;
+        out.err = (pgErrorOf(e) ?? e) as PgErr;
       }
       throw new Rollback();
     });

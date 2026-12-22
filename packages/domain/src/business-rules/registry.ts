@@ -27,7 +27,7 @@ export interface RuleDefinition {
   readonly max: string;
   readonly capability: typeof RULE_ADMIN_CAPABILITY;
   /** The key's first dotted segment; the screen groups by it. */
-  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer' | 'loyalty' | 'replay';
+  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer' | 'loyalty' | 'replay' | 'pages';
 }
 
 export const RULE_REGISTRY = {
@@ -199,6 +199,27 @@ export const RULE_REGISTRY = {
     default: '0',
     min: '0',
     max: '1',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'stock',
+  },
+  // Ian, 22 Dec 2026: a physical count freezes its rooms for a time limit, then is cancelled automatically. Unseeded on purpose: the reader falls back to these defaults.
+  'stock.count_time_limit_default_hours': {
+    label: 'Hours a physical count may stay open (default)',
+    help: 'A new physical count freezes its rooms for this many hours unless the person opening it asks for less. When the time runs out and the count was not committed, it is cancelled automatically and the rooms are free again. Nothing is posted. Counts already open when this was added have no time limit.',
+    unit: 'hours',
+    default: '24',
+    min: '1',
+    max: '168',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'stock',
+  },
+  'stock.count_time_limit_max_hours': {
+    label: 'Most hours a physical count may stay open',
+    help: 'The longest time limit anyone may give a physical count. A request for more is refused. If the default above is longer than this, this is used instead.',
+    unit: 'hours',
+    default: '48',
+    min: '1',
+    max: '168',
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'stock',
   },
@@ -548,6 +569,27 @@ export const RULE_REGISTRY = {
     max: '1',
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'replay',
+  },
+  // Org-wide page switches (Settings > Staff pages). Two flags per page, hierarchical: Staff counts only while Managers is also On. Default ON so behavior is unchanged until an admin turns one off.
+  'pages.leave_visible_to_managers': {
+    label: 'Show Leave page to managers',
+    help: 'When Off, the Leave page is hidden from the menu, dashboard and direct links for managers and staff. Admins can still open and manage Leave at any time.',
+    unit: 'flag',
+    default: '1',
+    min: '0',
+    max: '1',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'pages',
+  },
+  'pages.leave_visible_to_staff': {
+    label: 'Show Leave page to staff',
+    help: 'When Off, the Leave page is hidden from staff (managers keep it while Managers is On). Staff see it only while Managers is also On. Admins can still open it at any time.',
+    unit: 'flag',
+    default: '1',
+    min: '0',
+    max: '1',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'pages',
   },
 } as const satisfies Record<string, RuleDefinition>;
 

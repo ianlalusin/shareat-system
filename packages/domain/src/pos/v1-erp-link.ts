@@ -7,6 +7,7 @@
  * `updated_at` of the link is NOT bumped (see `setV1ErpStoreId`): the POS import compares it to detect a changed link, and nothing here changes what POS imports.
  */
 import { auditLogRepo, posV1Repo, salesDaysRepo, type Tx } from '@shareat/db';
+import { isUniqueViolation } from '@shareat/db/pg-error';
 import { authorize, type Actor } from '@shareat/auth';
 import { gone, refuse } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
@@ -81,11 +82,7 @@ export async function saveV1ErpLink(tx: Tx, actor: Actor, input: SaveV1ErpLinkIn
     await posV1Repo.setV1ErpStoreId(tx, actor.orgId, input.storeId, v1Id === '' ? null : v1Id);
     await posV1Repo.replaceV1ErpChannelLinks(tx, actor.orgId, input.storeId, actor.personId, channels);
   } catch (err) {
-    for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-      if ((e as { code?: string }).code === '23505') {
-        throw refuse('saveV1ErpLink: unique violation', 'That v1 ERP store is already set on another store.');
-      }
-    }
+    if (isUniqueViolation(err)) throw refuse('saveV1ErpLink: unique violation', 'That v1 ERP store is already set on another store.');
     throw err;
   }
 

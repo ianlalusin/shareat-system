@@ -19,6 +19,7 @@
 import { createHash } from 'node:crypto';
 import { authorize, type Actor, can } from '@shareat/auth';
 import { filesRepo, goneSentence, refuse, RefusalError, UUID_SHAPE, withSystemOrgPrincipal, type FilePurpose, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { stripImageMetadata } from '@shareat/core/exif';
 import { logger } from '@shareat/core/logger';
 import { resolveStorageDriver } from './driver';
@@ -469,7 +470,7 @@ export async function sweepOrphanedFiles(
       // ⚠️ One unreachable object must not stop the sweep — and it must be visible, not swallowed.
       // ⚠️ If this fires after the row-delete above already committed, the row is gone and these
       // bytes are the accepted residual described above — findable here by `path`, not silent.
-      failed.push({ path: o.storagePath, error: err instanceof Error ? err.message : String(err) });
+      failed.push({ path: o.storagePath, error: pgMessageOf(err) });
     }
   }
   return { removed, claimed, candidates: orphans.length, referencedUnlinked, failed };

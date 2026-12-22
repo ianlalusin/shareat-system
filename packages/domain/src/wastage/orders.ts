@@ -31,6 +31,7 @@ import { humanDate, refuse } from '../shared/refusal';
 import { toBusinessDate, type BusinessDate } from '@shareat/core/datetime';
 import { lockLiveSalesDay } from '../sales-days/live-day';
 import { channelSettlementsRepo, orderWastageRepo, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { authorize, type Actor } from '@shareat/auth';
 import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
@@ -701,7 +702,7 @@ export async function runOrderWastageBackstop(
         wastageId: row.id,
         storeId: row.storeId,
         label: `${row.channel} order ${row.orderRef ?? 'without an order number'} · ₱${row.amount}`,
-        reason: err instanceof Error ? err.message : String(err),
+        reason: pgMessageOf(err),
       });
     }
   }

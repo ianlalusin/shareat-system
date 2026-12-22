@@ -25,6 +25,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 
 import { closeDb, systemTransaction, withOrgPrincipal } from '@shareat/db';
 import { sql as dsql } from 'drizzle-orm';
@@ -211,7 +212,7 @@ describe('re-run completes a half-done onboarding (s5: two transactions)', () =>
     await sql.unsafe(`create function ${fn}() returns trigger language plpgsql as $f$ begin if new.name = '${fault}' then raise exception 's7c injected fault'; end if; return new; end $f$`);
     await sql.unsafe(`create trigger ${fn} before insert on price_lists for each row execute function ${fn}()`);
     try {
-      await expect(onboard(file, l.adminId)).rejects.toThrow(/injected fault/);
+      await expectPgError(onboard(file, l.adminId), { message: /injected fault/ });
     } finally {
       await sql.unsafe(`drop trigger if exists ${fn} on price_lists`);
       await sql.unsafe(`drop function if exists ${fn}()`);

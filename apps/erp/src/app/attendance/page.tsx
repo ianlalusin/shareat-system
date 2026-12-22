@@ -1,6 +1,7 @@
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import Link from 'next/link';
 import { storePageScope } from '../../lib/store-scope';
+import { canActOnStaffRoute } from '../../lib/staff-page-visibility';
 import {
   REVIEW_REASON_TEXT,
   asHours,
@@ -75,10 +76,12 @@ export default async function AttendanceReviewPage({
   const from = sp.from || fallback.from;
   const to = sp.to || fallback.to;
 
+  // Settings > Staff pages: when Leave is off for this viewer, leave is not loaded or drawn here at all (pay math still reads it elsewhere; it is not a page).
+  const showLeave = await canActOnStaffRoute(actor, '/attendance/leave');
   const [queued, roster, leave, faceReview] = await Promise.all([
     loadQueue(actor.orgId, actor, { storeId, from, to }),
     loadRoster(actor.orgId, actor, { storeId, from, to }),
-    loadLeaveGrid(actor.orgId, actor, { storeId, from, to }),
+    showLeave ? loadLeaveGrid(actor.orgId, actor, { storeId, from, to }) : Promise.resolve([] as LeaveRow[]),
     loadFaceReview(actor.orgId, actor, { storeId }),
   ]);
 
@@ -166,37 +169,38 @@ export default async function AttendanceReviewPage({
         )}
       </section>
 
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold">
-          Leave in the period <span className="text-sm font-normal text-neutral-500">({leave.length})</span>
-        </h2>
-        {leave.length === 0 ? (
-          <EmptyNote>
-            No leave in this range. Ask for or decide leave on{' '}
-            <a href="/attendance/leave" className={NAV_LINK}>
-              the leave page
-            </a>
-            .
-          
-          </EmptyNote>
-        ) : (
-          <Table label="Leave in the period" card={{ title: 'Person', subtitle: 'Day', keys: ['Pay'] }}>
-            <thead>
-              <tr>
-                <Th>Day</Th>
-                <Th>Person</Th>
-                <Th>Kind</Th>
-                <Th>Pay</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {leave.map((l) => (
-                <LeaveGridRow key={`${l.requestId}:${l.date}`} row={l} />
-              ))}
-            </tbody>
-          </Table>
-        )}
-      </section>
+      {showLeave && (
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold">
+            Leave in the period <span className="text-sm font-normal text-neutral-500">({leave.length})</span>
+          </h2>
+          {leave.length === 0 ? (
+            <EmptyNote>
+              No leave in this range. Ask for or decide leave on{' '}
+              <a href="/attendance/leave" className={NAV_LINK}>
+                the leave page
+              </a>
+              .
+            </EmptyNote>
+          ) : (
+            <Table label="Leave in the period" card={{ title: 'Person', subtitle: 'Day', keys: ['Pay'] }}>
+              <thead>
+                <tr>
+                  <Th>Day</Th>
+                  <Th>Person</Th>
+                  <Th>Kind</Th>
+                  <Th>Pay</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {leave.map((l) => (
+                  <LeaveGridRow key={`${l.requestId}:${l.date}`} row={l} />
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </section>
+      )}
     </Page>
   );
 }

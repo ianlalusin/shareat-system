@@ -16,6 +16,7 @@ import { STATUTORY_DISCOUNT_RECORD_RULES, STATUTORY_DISCOUNT_VOID_RULES } from '
 import { withOrgPrincipal } from '../expenses/lib';
 import { requireActor } from '../../lib/session';
 import { redirectWithFlash, type Nav } from '@/lib/flash';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { errorMessage as sharedErrorMessage } from '@/lib/constraint-messages';
 import { can, verifyAdminApproval } from '@shareat/auth';
 import { loadDestructiveTarget, recordApproval } from '@/lib/destructive';
@@ -26,7 +27,7 @@ function str(fd: FormData, key: string): string {
 }
 
 function errorMessage(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = pgMessageOf(err);
   // ⭐ Constraint names are the truth but they are not English. Translate the three a person can
   // actually hit; everything else surfaces verbatim rather than being swallowed.
   if (raw.includes('statutory_discount_records_live_invoice_key')) {
