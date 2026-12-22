@@ -13,6 +13,8 @@ import { CheckedForm } from '@/components/forms';
 import { INVENTORY_PRODUCTION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
 import { FILTER_CHIP, FILTER_CHIP_ON, NAV_LINK } from '@/components/action-link';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 
 export const metadata = { title: 'Production — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -48,9 +50,10 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
   }
 
   const kind: Kind = KINDS.find((k) => k === sp.kind) ?? 'slice';
-  const [{ locations, items, inputItems, recipes, records, slicers }, shortcut] = await Promise.all([
+  const [{ locations, items, inputItems, recipes, records, slicers }, shortcut, may] = await Promise.all([
     productionScreenData(actor.orgId, storeId),
     kind === 'cook' ? cookbookShortcut(actor.orgId, actor) : Promise.resolve(null),
+    actionsAllowed(actor, ['inventory/production/actions.ts:saveProductionDraftAction'], storeId),
   ]);
   // T-583 S2: the Cook tab's shortcut to the cookbook, matching what the recipes screens' read gate lets this person do (a hidden button is not a permission).
   const cookbookLink = shortcut ? (
@@ -79,7 +82,8 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
             A slicing run or prep batch takes the inputs out of stock and puts the outputs in. A floor worker records it; a manager posts it.
           </>}
         actions={
-          locations.length === 0 || cookNeedsRecipe ? null : (
+          locations.length > 0 && !cookNeedsRecipe && may['inventory/production/actions.ts:saveProductionDraftAction'] ? (
+
           <FormModal trigger="+ New record" triggerLabel="New record (a production record)" title={`New production record — ${KIND_LABEL[kind]}`} size="lg">
           <CheckedForm rules={INVENTORY_PRODUCTION_RULES} action={saveProductionDraftAction} className="mt-4 space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
@@ -156,7 +160,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
             </DialogActions>
           </CheckedForm>
           </FormModal>
-          )
+          ) : undefined
         }
       />
       <LinkRowBar>

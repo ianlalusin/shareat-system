@@ -43,6 +43,8 @@ export function NewUsageForm({
   items,
   reasons,
   today,
+  canRecordUsage = true,
+  canRecordWastage = true,
 }: {
   action: (fd: FormData) => void | Promise<void>;
   storeId: string;
@@ -53,8 +55,10 @@ export function NewUsageForm({
   items: readonly ItemOption[];
   reasons: readonly { value: string; label: string }[];
   today: string;
+  canRecordUsage?: boolean;
+  canRecordWastage?: boolean;
 }) {
-  const [kind, setKind] = useState<'usage' | 'wastage'>('usage');
+  const [kind, setKind] = useState<'usage' | 'wastage'>(canRecordUsage ? 'usage' : 'wastage');
   const [lines, setLines] = useState<LineDraft[]>([{ key: 1, itemId: items[0]?.id ?? '', quantity: '' }]);
   const [nextKey, setNextKey] = useState(2);
 
@@ -105,8 +109,8 @@ export function NewUsageForm({
             onChange={(e) => setKind(e.target.value === 'wastage' ? 'wastage' : 'usage')}
             className={FULL}
           >
-            <option value="usage">Usage — consumed</option>
-            <option value="wastage">Wastage — spoiled, damaged, lost</option>
+            {canRecordUsage && <option value="usage">Usage — consumed</option>}
+            {canRecordWastage && <option value="wastage">Wastage — spoiled, damaged, lost</option>}
           </Select>
         </Field>
         <Field label="Used on" width="date" className={FLABEL}>
