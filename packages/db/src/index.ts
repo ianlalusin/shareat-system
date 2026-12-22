@@ -17,6 +17,7 @@ export { getSql, getDb, closeDb, transaction } from './client';
 export type { RecordGoneError } from './repo/record-gone';
 export { recordGone } from './repo/record-gone';
 export { RefusalError, refuse, goneSentence, UUID_SHAPE } from './refusal';
+// drizzle >= 0.44 wraps a failed query in DrizzleQueryError: the one unwrapper is `@shareat/db/pg-error` (a pure subpath, so a `vi.mock('@shareat/db')` never hides it).
 // ⭐ T-332 — the one definition of "today" (`sql-time.ts`), made reachable outside the repo layer
 // so a caller never has to hand-spell `(now() at time zone 'Asia/Manila')::date` again (DEF-172).
 // `manilaToday` returns it as a plain string for a caller that needs a value, not a fragment.

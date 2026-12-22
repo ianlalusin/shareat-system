@@ -31,6 +31,7 @@ import {
 } from '@shareat/domain';
 import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../../lib/session';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { errorMessage as sharedErrorMessage } from '@/lib/constraint-messages';
 import { isPresentable } from '../../../lib/error-shape';
 import { loadDestructiveTarget, retypeRefusalError } from '@/lib/destructive';
@@ -52,7 +53,7 @@ function str(fd: FormData, key: string): string {
  */
 function errorMessage(err: unknown): string {
   if (isPresentable(err)) return sharedErrorMessage(err);
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = pgMessageOf(err);
 
   if (/is single_room and already has an active non-Receiving room/.test(raw)) {
     return 'This store keeps stock in ONE room. Deactivate or repurpose the existing room before adding another.';

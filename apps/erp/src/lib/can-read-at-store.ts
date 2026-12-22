@@ -17,7 +17,12 @@ import { accessRepo, type Tx } from '@shareat/db';
  * people who answer for it (Opus ruling, T-577 round 3). Reads only: `can()` and every write gate are untouched.
  */
 export async function isOrgWideRole(tx: Tx, actor: Actor): Promise<boolean> {
-  return isAdministrative((await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId))?.role);
+  return isAdministrative(await roleOf(tx, actor));
+}
+
+/** The person's active role in the org, or undefined (the Staff pages switches treat that as staff). */
+export async function roleOf(tx: Tx, actor: Actor): Promise<string | undefined> {
+  return (await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId))?.role;
 }
 
 /**

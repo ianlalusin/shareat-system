@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -273,9 +274,7 @@ describe('T-188 §2.1 — org-scoping is what removes v1’s duplication', () =>
     // one vendor was filed 20 separate times. v2 makes that unrepresentable.
     const f = await fixture('dupe');
     await asOrg(f.orgId, (tx) => createSupplier(tx, f.manager, { name: 'Fleetwide Trading' }));
-    await expect(
-      asOrg(f.orgId, (tx) => createSupplier(tx, f.manager, { name: 'Fleetwide Trading' })),
-    ).rejects.toThrow(/suppliers_org_name_key/);
+    await expectPgError(asOrg(f.orgId, (tx) => createSupplier(tx, f.manager, { name: 'Fleetwide Trading' })), { message: /suppliers_org_name_key/ });
   });
 });
 

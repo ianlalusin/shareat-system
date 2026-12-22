@@ -170,6 +170,8 @@ export type Capability =
   | 'commit_count'
   // Suppliers, buyers and credit
   | 'approve_supplier'
+  | 'create_supplier'
+  | 'create_customer'
   | 'approve_buyer'
   | 'set_credit_limit'
   | 'manage_expense_budgets'
@@ -435,6 +437,8 @@ export const CAPABILITIES: readonly Capability[] = [
   'open_count_session',
   'commit_count',
   'approve_supplier',
+  'create_supplier',
+  'create_customer',
   'approve_buyer',
   'set_credit_limit',
   'manage_expense_budgets',
@@ -624,6 +628,8 @@ export const CAPABILITY_SCOPE: Readonly<Record<Capability, CapabilityScope>> = {
   // (grep-verified: no caller anywhere). `approve_buyer` is untouched — that is T-131's own
   // schema decision to make, not assumed here.
   approve_supplier: 'org',
+  create_supplier: 'org',
+  create_customer: 'org',
   approve_buyer: 'store',
   // T-215. STORE-scoped, matching `approve_buyer` rather than `set_credit_limit`: a budget IS a
   // store's envelope, and a cap set org-wide would mean the same peso figure for a branch doing
@@ -886,6 +892,8 @@ export const CAPABILITY_AREA: Readonly<Record<Capability, CapabilityArea>> = {
   receive_delivery: 'suppliers',
   allow_over_receipt: 'suppliers',
   approve_supplier: 'suppliers',
+  create_supplier: 'suppliers',
+  create_customer: 'customers',
   record_ap_payment: 'suppliers',
   record_supplier_invoice: 'suppliers',
   verify_supplier_invoice: 'suppliers',
@@ -1083,6 +1091,8 @@ export const CAPABILITY_MATRIX: Readonly<Record<Capability, Readonly<Record<Role
   commit_count: { super_admin: true, admin: true, manager: true, staff: false },
 
   approve_supplier: { super_admin: true, admin: true, manager: true, staff: false },
+  create_supplier: { super_admin: true, admin: true, manager: true, staff: false },
+  create_customer: { super_admin: true, admin: true, manager: true, staff: false },
   approve_buyer: { super_admin: true, admin: true, manager: true, staff: false },
   // DECIDED — Ian 2026-08-25 (bible row 121): manager too. A manager already approves the
   // buyer, and a FRANCHISE manager setting their own buyers' limits is risking their own
@@ -1449,6 +1459,8 @@ export const CAPABILITY_LABEL: Readonly<Record<Capability, string>> = {
   open_count_session: 'open a count session',
   commit_count: 'commit or cancel a stock count',
   approve_supplier: 'approve a supplier',
+  create_supplier: 'add a supplier',
+  create_customer: 'add a customer',
   approve_buyer: 'approve a buyer',
   set_credit_limit: 'set a credit limit',
   manage_expense_budgets: 'manage expense budgets',

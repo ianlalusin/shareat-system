@@ -49,6 +49,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/ap/invoices/[id]',
   '/ap/suppliers',
   '/ap/suppliers/[id]',
+  '/ap/suppliers/new',
   '/ap/vat',
   '/attendance',
   '/attendance/[dayId]',
@@ -84,6 +85,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/expenses/reimbursements',
   '/findings',
   '/daily-review',
+  '/daily-review/vendors',
   '/findings/scorecard',
   '/fixed-assets',
   '/fixed-assets/[id]',
@@ -201,6 +203,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/settings/expense-categories',
   '/settings/face-clock',
   '/settings/organization',
+  '/settings/pages',
   '/settings/pos-link',
   '/settings/pos-tablet',
   '/settings/reasons', // T-741 S3
@@ -234,6 +237,7 @@ export const NO_CRUMB_PREFIXES: readonly string[] = ['/pos', '/clock', '/sign-in
 export const SEGMENT_LABELS: Readonly<Record<string, string>> = {
   '/admin': 'Admin',
   '/settings/ai-hub': 'AI hub',
+  '/settings/pages': 'Staff pages',
   '/settings/social': 'Inbox pages',
   '/inbox/[id]': 'Conversation',
   '/loyalty/members': 'Members',

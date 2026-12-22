@@ -8,6 +8,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { auditLogRepo, documentsRepo, type Tx } from '@shareat/db';
+import { uniqueConstraintOf } from '@shareat/db/pg-error';
 import type { DocumentKindStatus } from '@shareat/db/schema';
 import { DOCUMENT_KIND_RULES } from '../field-rules/documents';
 import { assertFieldRules } from '../shared/field-rules-assert';
@@ -25,11 +26,7 @@ export interface DocumentKindItem {
 const asItem = (k: documentsRepo.DocumentKindRow): DocumentKindItem => ({ id: k.id, name: k.name, active: k.status === 'active' });
 
 function constraintOf(err: unknown): string | undefined {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const x = e as { code?: string; constraint_name?: string };
-    if (x.code === '23505' && x.constraint_name) return x.constraint_name;
-  }
-  return undefined;
+  return uniqueConstraintOf(err);
 }
 
 /** A race past the pre-check lands on the unique index: say it in words. */

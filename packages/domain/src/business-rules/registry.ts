@@ -27,7 +27,7 @@ export interface RuleDefinition {
   readonly max: string;
   readonly capability: typeof RULE_ADMIN_CAPABILITY;
   /** The key's first dotted segment; the screen groups by it. */
-  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer' | 'loyalty' | 'replay';
+  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer' | 'loyalty' | 'replay' | 'pages';
 }
 
 export const RULE_REGISTRY = {
@@ -569,6 +569,27 @@ export const RULE_REGISTRY = {
     max: '1',
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'replay',
+  },
+  // Org-wide page switches (Settings > Staff pages). Two flags per page, hierarchical: Staff counts only while Managers is also On. Default ON so behavior is unchanged until an admin turns one off.
+  'pages.leave_visible_to_managers': {
+    label: 'Show Leave page to managers',
+    help: 'When Off, the Leave page is hidden from the menu, dashboard and direct links for managers and staff. Admins can still open and manage Leave at any time.',
+    unit: 'flag',
+    default: '1',
+    min: '0',
+    max: '1',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'pages',
+  },
+  'pages.leave_visible_to_staff': {
+    label: 'Show Leave page to staff',
+    help: 'When Off, the Leave page is hidden from staff (managers keep it while Managers is On). Staff see it only while Managers is also On. Admins can still open it at any time.',
+    unit: 'flag',
+    default: '1',
+    min: '0',
+    max: '1',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'pages',
   },
 } as const satisfies Record<string, RuleDefinition>;
 

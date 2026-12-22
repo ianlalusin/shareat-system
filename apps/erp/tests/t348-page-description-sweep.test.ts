@@ -157,7 +157,7 @@ describe('T-348 S2 / T-652 — a page on <PageHeader actions> carries its prose 
 });
 
 describe('T-348 S2 — the population lands exactly, nothing dropped or doubled (SW4)', () => {
-  it('SW4: exactly 82 <PageDescription> call sites exist under app/', () => {
+  it('SW4: exactly 80 <PageDescription> call sites exist under app/', () => {
     let count = 0;
     for (const file of walk(appRoot)) {
       const content = readFileSync(file, 'utf8');
@@ -206,7 +206,8 @@ describe('T-348 S2 — the population lands exactly, nothing dropped or doubled 
     // T-725: /replay has a <PageDescription>; 85 -> 86.
     // 87 -> 86, Ian 16 Dec: /expenses/recurring moved onto <Page title description> (shared header); measured by walking app/.
     // T-734 S2: the three loyalty pages use <Page title description> (no <PageDescription>), so the count is unchanged.
-    expect(count).toBe(84); // 86 -> 84, T-701 S3: /customers/price-lists and /customers/price-lists/[id] became redirects to the Price setups tab, so their two <PageDescription> call sites left app/. 86 -> 86 -> 87, T-729 S3: /vouchers carries its <PageDescription>
+    // 84 -> 80: channel-settlements, customers, money-accounts and money-transfers moved onto <Page title description actions> (shared sticky header).
+    expect(count).toBe(80); // 86 -> 84, T-701 S3: /customers/price-lists and /customers/price-lists/[id] became redirects to the Price setups tab, so their two <PageDescription> call sites left app/. 86 -> 86 -> 87, T-729 S3: /vouchers carries its <PageDescription>
   });
 });
 
@@ -218,12 +219,10 @@ describe('T-348 S2 — the 9 linked descriptions keep their link target (SW5)', 
   // href below is the OTHER site, the one with real content.
   const LINKED_SITES: Record<string, string> = {
     'budgets/page.tsx': '/expenses/new',
-    'customers/page.tsx': '/prices?tab=setups',
     'expenses/new/page.tsx': '/ap',
-    'money-accounts/page.tsx': '/money-transfers',
-    'money-transfers/page.tsx': '/money-accounts',
     'payroll/separations/page.tsx': '/payroll',
     // T-586: settings/attendance and settings/organization now pass their description to <Page description={...}> (PageHeader renders it), so no <PageDescription> block remains in the page; their /payroll and /admin/stores links are covered by SW5b below. T-592: settings/sales-channels did the same (its /admin/stores link is in SW5b too).
+    // customers, money-accounts and money-transfers moved onto <Page title description actions>; their links are covered by SW5b below.
   };
 
   it('SW5: each of the 9 pre-sweep hrefs is still present, now inside a <PageDescription> block', () => {
@@ -238,9 +237,16 @@ describe('T-348 S2 — the 9 linked descriptions keep their link target (SW5)', 
   });
 });
 
-describe('T-586 — SW5b: the three migrated linked descriptions keep their link target', () => {
-  it('SW5b: attendance, organization and sales-channels still link from the description prop of <Page>', () => {
-    for (const [rel, href] of [['settings/attendance/page.tsx', '/payroll'], ['settings/organization/page.tsx', '/admin/stores'], ['settings/sales-channels/page.tsx', '/admin/stores']] as const) {
+describe('T-586 — SW5b: migrated linked descriptions keep their link target', () => {
+  it('SW5b: attendance, organization, sales-channels, customers, money-accounts and money-transfers still link from the description prop of <Page>', () => {
+    for (const [rel, href] of [
+      ['settings/attendance/page.tsx', '/payroll'],
+      ['settings/organization/page.tsx', '/admin/stores'],
+      ['settings/sales-channels/page.tsx', '/admin/stores'],
+      ['customers/page.tsx', '/prices?tab=setups'],
+      ['money-accounts/page.tsx', '/money-transfers'],
+      ['money-transfers/page.tsx', '/money-accounts'],
+    ] as const) {
       const content = readFileSync(resolve(appRoot, rel), 'utf8');
       // The description JSX sits between its `description={` / `DESCRIPTION = (` opener and the next top-level prop or function.
       const at = content.includes('const DESCRIPTION = (') ? content.indexOf('const DESCRIPTION = (') : content.indexOf('description={');

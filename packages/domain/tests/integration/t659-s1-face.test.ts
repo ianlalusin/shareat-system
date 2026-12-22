@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 import { toBusinessDate } from '@shareat/core/datetime';
@@ -127,7 +128,7 @@ describe('T-659 S1 - notice and consent', () => {
     expect(await asOrg(fx.orgId, (tx) => publishFaceNotice(tx, fx.admin, { body: 'Version two.' }))).toEqual({ version: 2 });
     const audits = await sql`select action from audit_log where org_id = ${fx.orgId} and action = 'attendance.face_notice_published'`;
     expect(audits.length).toBe(2);
-    await expect(sql`update attendance_face_notices set body = 'edited' where org_id = ${fx.orgId}`.then(() => asOrg(fx.orgId, (tx) => tx.execute(dsql`update attendance_face_notices set body = 'x'`)))).rejects.toThrow(/permission denied/);
+    await expectPgError(sql`update attendance_face_notices set body = 'edited' where org_id = ${fx.orgId}`.then(() => asOrg(fx.orgId, (tx) => tx.execute(dsql`update attendance_face_notices set body = 'x'`))), { message: /permission denied/ });
   });
 
   it('the staff member acknowledges with THEIR OWN passcode: a wrong passcode, the manager\'s own, or another staff member\'s writes no consent', async () => {
@@ -436,8 +437,8 @@ describe('T-659 S1 - database guards', () => {
     const fx = await fixture('rls');
     const other = await fixture('rls-other');
     await enrol(fx);
-    await expect(asOrg(fx.orgId, (tx) => tx.execute(dsql`delete from attendance_face_templates`))).rejects.toThrow(/permission denied/);
-    await expect(asOrg(fx.orgId, (tx) => tx.execute(dsql`update attendance_face_templates set quality = 0.1`))).rejects.toThrow(/permission denied/);
+    await expectPgError(asOrg(fx.orgId, (tx) => tx.execute(dsql`delete from attendance_face_templates`)), { message: /permission denied/ });
+    await expectPgError(asOrg(fx.orgId, (tx) => tx.execute(dsql`update attendance_face_templates set quality = 0.1`)), { message: /permission denied/ });
     const seen = await asOrg(other.orgId, (tx) => tx.execute(dsql`select id from attendance_face_templates`));
     expect((seen as unknown as unknown[]).length).toBe(0);
     const mine = await asOrg(fx.orgId, (tx) => tx.execute(dsql`select id from attendance_face_templates`));

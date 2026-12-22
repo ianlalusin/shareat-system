@@ -91,11 +91,12 @@ async function main(): Promise<void> {
   }
 
   const { makeReadOnlyV1Client, parseServiceAccountKey } = await import('../packages/etl/src/master-data/snapshot');
-  const { default: admin } = await import('firebase-admin');
-  const app = admin.initializeApp({ credential: admin.credential.cert(parseServiceAccountKey(keyText) as never) }, 't511-read-store-day-figures');
+  const { cert, deleteApp, initializeApp } = await import('firebase-admin/app');
+  const { getFirestore } = await import('firebase-admin/firestore');
+  const app = initializeApp({ credential: cert(parseServiceAccountKey(keyText) as never) }, 't511-read-store-day-figures');
 
   try {
-    const reader = makeGuardedReader(makeReadOnlyV1Client(admin.firestore(app)));
+    const reader = makeGuardedReader(makeReadOnlyV1Client(getFirestore(app)));
 
     const roster = (await reader.readCollection('stores')).map(toStoreRef);
     const store = pickStore(roster, opts);
@@ -115,7 +116,7 @@ async function main(): Promise<void> {
       console.log('Compare by hand with docs/discovery/t511-exit5-store-day-comparison.md. Do not paste anything except this output.');
     }
   } finally {
-    await app.delete();
+    await deleteApp(app);
   }
 }
 

@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -155,9 +156,7 @@ describe('the store key is unique and cannot be changed', () => {
   it('the app role has no UPDATE on store_key at all (the database backs the domain rule)', async () => {
     const f = await fixture('grant');
     await asOrg(f.orgId, (tx) => saveStoreChannelSettlement(tx, f.manager, { storeId: f.storeId, storeKey: 'malvar' }));
-    await expect(
-      asOrg(f.orgId, (tx) => tx.execute(dsql`update store_channel_settlement_configs set store_key = 'renamed' where org_id = ${f.orgId}`)),
-    ).rejects.toThrow(/permission denied/i);
+    await expectPgError(asOrg(f.orgId, (tx) => tx.execute(dsql`update store_channel_settlement_configs set store_key = 'renamed' where org_id = ${f.orgId}`)), { message: /permission denied/i });
   });
 
   it('a key that breaks the field rule is refused before anything is written', async () => {

@@ -18,6 +18,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { authorize, type Actor } from '@shareat/auth';
 import { auditLogRepo, canonicalJson, posV1Repo, v1ReplayRepo, withOrgPrincipal, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import { addDays, parseBusinessDate } from '@shareat/core/datetime';
 import { logger } from '@shareat/core/logger';
@@ -138,7 +139,7 @@ function validate(input: ReplayInput, kinds: Readonly<Record<string, AnyReplayKi
 }
 
 function sentenceOf(e: unknown): string {
-  return e instanceof RefusalError ? e.userMessage : e instanceof Error ? e.message : String(e);
+  return e instanceof RefusalError ? e.userMessage : pgMessageOf(e);
 }
 
 function note(counts: ReplayCounts, text: string): void {
@@ -191,7 +192,7 @@ export async function replayRun(input: ReplayInput, ports: ReplayPorts): Promise
         try {
           await judge(ports, begun.actor, begun.runId, kind, store, doc, counts);
         } catch (e) {
-          logger.warn({ path: doc.path, err: e instanceof Error ? e.message : String(e) }, 'replay: a record stopped on an error');
+          logger.warn({ path: doc.path, err: pgMessageOf(e) }, 'replay: a record stopped on an error');
           note(counts, `${doc.path}: ${sentenceOf(e)}`);
         }
       }
@@ -350,7 +351,7 @@ async function runOrgKind(ports: ReplayPorts, actor: Actor, runId: string, kind:
     try {
       await judgeOrg(ports, actor, runId, kind, doc, counts);
     } catch (e) {
-      logger.warn({ path: doc.path, err: e instanceof Error ? e.message : String(e) }, 'replay: a loyalty record stopped on an error');
+      logger.warn({ path: doc.path, err: pgMessageOf(e) }, 'replay: a loyalty record stopped on an error');
       note(counts, `${doc.path}: ${sentenceOf(e)}`);
     }
   }

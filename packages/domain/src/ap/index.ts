@@ -29,6 +29,7 @@
  * projection, and a CAPEX asset's live-depreciation guard. `voidInvoice` below does the same.
  */
 import { advisoryLocksRepo, apRepo, auditLogRepo, cashRequestsRepo, itemsRepo, journalRepo, expensesRepo, filesRepo, moneyAccountsRepo, personsRepo, storesRepo, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type {
   SupplierClassification,
   SupplierInvoiceVatType,
@@ -190,7 +191,16 @@ export async function createSupplier(
   input: CreateSupplierInput,
 ): Promise<{ id: string }> {
   const run = async (trx: Tx) => {
-    await authorize(trx, actor, 'approve_supplier', {});
+    // Ian, 22 Dec 2026: a cashier may ADD a supplier (create_supplier), active at once; managers review each one daily. Changing an existing supplier (bank, TIN, terms) stays approve_supplier in editSupplier.
+    const mayApprove = await can(trx, actor, 'approve_supplier', {});
+    await authorize(trx, actor, mayApprove ? 'approve_supplier' : 'create_supplier', {});
+    // TIN, bank details and days to pay decide where money goes: refused (never silently dropped) without approve_supplier.
+    if (!mayApprove && (orNull(input.tin) || orNull(input.bankName) || orNull(input.bankAccountName) || orNull(input.bankAccountNumber) || input.creditTermsDays != null)) {
+      throw refuse(
+        'createSupplier: tin, bank details and creditTermsDays need approve_supplier.',
+        'Only a manager can set a TIN, bank details or payment terms on a supplier. Leave them blank and a manager can add them later.',
+      );
+    }
     const name = input.name.trim();
     if (!name) throw refuse('createSupplier: a supplier needs a name people will recognise.', nameRequirement());
     const creditTermsDays = judgeCreditTerms(input.creditTermsDays, 'createSupplier');
@@ -842,7 +852,7 @@ export async function verifyInvoice(
       try {
         await approveExpense(trx, actor, d.id, { periodOverride: options?.periodOverride });
       } catch (err) {
-        const reason = err instanceof Error ? err.message : String(err);
+        const reason = pgMessageOf(err);
         const innerUserMessage = err instanceof Error ? (err as { userMessage?: unknown }).userMessage : undefined;
         // Rewrap: keeps the inner userMessage (rule 5) rather than re-deriving one from `.message`.
         // ⚠️ Presentable, not `instanceof RefusalError` — `AuthorizationError` (e.g. S2's

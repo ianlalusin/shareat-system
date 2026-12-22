@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -360,13 +361,11 @@ describe('T-229 slice 2 — creating, renaming and retiring a category (DEF-205)
     //     INDEX's. Before 0134 the index was `(org_id, category)` — case- and whitespace-SENSITIVE
     //     — and BOTH of these inserted. That is the duplicate-Rent defect bible §4.4 exists to
     //     close, and it was still open on this table until this slice.
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         expensesRepo.insertCategory(tx, {
           orgId: f.orgId, group: 'OPEX', category: 'RENT  ', accountCode: null,
         }),
-      ),
-    ).rejects.toThrow(/expense_categories_org_id_category_unique/);
+      ), { message: /expense_categories_org_id_category_unique/ });
 
     // ⛔ And a different GROUP does not buy a second "Rent": `group` is deliberately NOT in the key.
     await expect(

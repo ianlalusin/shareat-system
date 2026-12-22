@@ -25,6 +25,7 @@
  */
 import { can, type Actor } from '@shareat/auth';
 import { posMappingRepo, posV2Repo, storesRepo, stockLayersRepo, stockLedgerRepo, stockLocationsRepo, itemsRepo, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { add, isZero, ZERO } from '@shareat/core/money';
 import { audit, businessDateOf } from './shared';
@@ -121,7 +122,7 @@ class SaleStockError extends Error {
 }
 
 const short = (e: unknown): string => {
-  const text = e instanceof Error ? e.message : String(e);
+  const text = pgMessageOf(e);
   return (text.split('\n')[0] ?? text).slice(0, 200);
 };
 

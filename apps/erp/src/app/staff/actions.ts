@@ -45,6 +45,7 @@ import type { EmploymentStatus } from '@shareat/db/schema';
 import { authorize, can, isStoreManagerOrAbove, reopenEmployeeIdPins, reopenPinSignIn, setPin, type Actor } from '@shareat/auth';
 import { logger } from '@shareat/core/logger';
 import { accessRepo, auditLogRepo, employmentRepo, refuse, storesRepo, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { listStores, withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
 import { errorMessage as sharedErrorMessage } from '@/lib/constraint-messages';
@@ -68,7 +69,7 @@ function strs(fd: FormData, key: string): string[] {
  *  exception." */
 function errorMessage(err: unknown): string {
   if (isPresentable(err)) return sharedErrorMessage(err);
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = pgMessageOf(err);
   if (/already has an open employment/.test(raw)) return raw;
   if (/needs a terminal status/.test(raw)) return raw;
   if (/before the start date/.test(raw)) return raw;

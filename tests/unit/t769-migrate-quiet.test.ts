@@ -61,6 +61,17 @@ describe('formatMigrationError', () => {
     expect(text).not.toContain('db.example.com');
   });
 
+  it('shows the Postgres cause of a drizzle-orm DrizzleQueryError, not the wrapper full of SQL', () => {
+    // mutant: unwrapDrizzle returns its argument unchanged -> the migration's SQL text is printed and the SQLSTATE is lost
+    class DrizzleQueryError extends Error {}
+    const pg = Object.assign(new Error('0152: staff SE-900002 has no position'), { code: 'P0001' });
+    const wrapped = new DrizzleQueryError('Failed query: select secret_sql_text from t', { cause: pg });
+    const text = formatMigrationError(wrapped);
+    expect(text).toContain('P0001');
+    expect(text).toContain('SE-900002');
+    expect(text).not.toContain('secret_sql_text');
+  });
+
   it('handles a non-Error throw', () => {
     expect(formatMigrationError('postgres://u:p@h/db')).not.toContain('postgres://');
   });

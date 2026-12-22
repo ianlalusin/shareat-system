@@ -38,6 +38,8 @@ const STORE_B = { id: 'store-b', name: 'Beta Branch', code: 'BET' };
 
 const scopeState = { stores: [STORE_A] as Array<typeof STORE_A>, storeId: undefined as string | undefined };
 // T-589 B3a: the page probes the financial word before `reportScope`; this suite is about the dashboard a holder sees.
+// Staff page switches: every page is on for everyone in this test (the switches have their own tests).
+vi.mock('../src/lib/staff-page-visibility', () => ({ hiddenRoutesForViewer: async () => new Set<string>(), canSeeStaffRoute: async () => true, canActOnStaffRoute: async () => true, limitedAudienceForAdmin: async () => null }));
 vi.mock('../src/lib/session', () => ({ requireSession: vi.fn(async () => ({ actor: { orgId: 'org-1', personId: 'p-1' } })) }));
 // T-692: the page asks the held set, then the domain's own `can()` per store inside each tile; this suite is the money dashboard a holder sees.
 const HELD = new Set(['view_financial_reports', 'view_trial_balance', 'set_item_threshold', 'resolve_trade_discrepancy', 'create_expense']);

@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -496,8 +497,7 @@ describe('invariant 5 — non-remitted channels, and DEF-059 refused', () => {
 describe('invariant 6 — a day that cannot balance blocks, and stays fixable', () => {
   it('the schema refuses a revenue split that does not equal the total', async () => {
     const f = await setup('inv6a');
-    await expect(
-      asPerson(f.orgId, (tx) =>
+    await expectPgError(asPerson(f.orgId, (tx) =>
         createSalesDay(tx, actor(f.orgId, f.staffId), {
           storeId: f.storeId,
           businessDate: D1,
@@ -506,8 +506,7 @@ describe('invariant 6 — a day that cannot balance blocks, and stays fixable', 
           alaCarteSales: '0.00',
           cashCollected: '1000.00',
         }),
-      ),
-    ).rejects.toThrow(/revenue_identity/);
+      ), { message: /revenue_identity/ });
   });
 
   it('a COLLECTED-vs-EARNED mismatch blocks at verify, and the day is left untouched and re-verifiable', async () => {

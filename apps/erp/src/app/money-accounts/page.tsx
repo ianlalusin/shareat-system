@@ -15,7 +15,6 @@ import {
   listStores,
 } from './lib';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
@@ -23,7 +22,7 @@ import { typedFor } from '@/lib/keep-typing';
 import { MONEY_ACCOUNT_RENAME } from './typed-forms';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { MONEY_ACCOUNT_CREATE_RULES, MONEY_ACCOUNT_RENAME_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Banner, Card, ConfirmDestructive, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Th, DialogActions } from '@/components/ui';
+import { Banner, ConfirmDestructive, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Th, DialogActions } from '@/components/ui';
 import { FilterRow } from '@/components/FilterRow';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
@@ -85,20 +84,88 @@ export default async function MoneyAccountsPage({
     return foundation || nameA.localeCompare(nameB);
   });
 
+  const addAccountAction = (
+      <FormModal
+        trigger="+ Money account"
+        triggerLabel="Money account (add one)"
+        title="Add a money account"
+        description={
+          <>
+            <strong>Admin only.</strong> A money account is an account in the books, not a setting.
+          </>
+        }
+        size="md"
+      >
+        <CheckedForm rules={MONEY_ACCOUNT_CREATE_RULES} action={createMoneyAccountAction} className="space-y-4">
+          <FormGrid layout="fields">
+            <Field label="Name" width="name" hint="What staff call it — “GCash — cashier”, “BDO — office”" rule={MONEY_ACCOUNT_CREATE_RULES.name}>
+              <Input {...nativeAttrs(MONEY_ACCOUNT_CREATE_RULES.name)} placeholder="GCash — cashier" className="w-full" />
+            </Field>
+            {storeId ? (
+              <input type="hidden" name="storeId" value={storeId} />
+            ) : (
+              <p className="text-sm text-muted">Pick one store in the top bar to add.</p>
+            )}
+            <Field label="Kind" width="code">
+              <Select name="instrument" defaultValue="ewallet" className="w-full">
+                {MONEY_INSTRUMENTS.map((i) => (
+                  <option key={i} value={i}>
+                    {INSTRUMENT_LABEL[i] ?? i}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field
+              label="Held by"
+              width="code"
+              hint="A staff float belongs to one person. Each line shows whose it is."
+            >
+              <Select name="custodian" defaultValue="cashier" className="w-full">
+                {CUSTODIANS.map((c) => (
+                  <option key={c} value={c}>
+                    {CUSTODIAN_LABEL[c] ?? c}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Notes" width="long">
+              <Input name="notes" className="w-full" />
+            </Field>
+          </FormGrid>
+
+          {/* ⭐ No GL-code field, deliberately. The books account is DERIVED from kind + holder —
+              putting the chart of accounts in a form is how a typo becomes a wallet that reports
+              as cash. */}
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            The books account is chosen for you from the kind and the holder.
+          </p>
+
+          <DialogActions>
+            <SubmitButton pendingLabel="Saving…" disabled={!storeId} title={storeId ? undefined : 'Pick one store in the top bar to add.'}>Save</SubmitButton>
+          </DialogActions>
+        </CheckedForm>
+      </FormModal>
+  );
+
+  const DESCRIPTION = (
+    <>
+      Every place money sits (a drawer, a safe, each e-wallet and bank account) and{' '}
+      <strong>who holds it</strong>. Five are marked <em>always present</em>: every store has
+      them from the day it opens and cannot close them while it trades, but you can rename them.{' '}
+      <Link href="/money-transfers" className="underline underline-offset-2">
+        Move money between them
+      </Link>
+      .
+    </>
+  );
+
   return (
-    <Page density="table">
-      <div>
-        <h1 className="text-2xl font-semibold">Money accounts</h1>
-        <PageDescription>
-          Every place money sits (a drawer, a safe, each e-wallet and bank account) and{' '}
-          <strong>who holds it</strong>. Five are marked <em>always present</em>: every store has
-          them from the day it opens and cannot close them while it trades, but you can rename them.{' '}
-          <Link href="/money-transfers" className="underline underline-offset-2">
-            Move money between them
-          </Link>
-          .
-        </PageDescription>
-      </div>
+    <Page
+      density="table"
+      title="Money accounts"
+      description={DESCRIPTION}
+      actions={may['money-accounts/actions.ts:createMoneyAccountAction'] ? addAccountAction : undefined}
+    >
 
       <FlashBanner flash={sp} />
 
@@ -238,69 +305,6 @@ export default async function MoneyAccountsPage({
           )}
         </>
       )}
-
-      {/* ── Add one ──────────────────────────────────────────────────────────────────── */}
-      {/* T-448: the add form opens from a button, not sitting open on the page. */}
-      <ActionGate allowed={may['money-accounts/actions.ts:createMoneyAccountAction']}>
-      <Card className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-semibold">Add a money account</h2>
-          <FormModal trigger="+ Money account" triggerLabel="Money account (add one)" title="Add a money account" size="md">
-            <CheckedForm rules={MONEY_ACCOUNT_CREATE_RULES} action={createMoneyAccountAction} className="space-y-4">
-              <FormGrid layout="fields">
-                <Field label="Name" width="name" hint="What staff call it — “GCash — cashier”, “BDO — office”" rule={MONEY_ACCOUNT_CREATE_RULES.name}>
-                  <Input {...nativeAttrs(MONEY_ACCOUNT_CREATE_RULES.name)} placeholder="GCash — cashier" className="w-full" />
-                </Field>
-                {storeId ? (
-                  <input type="hidden" name="storeId" value={storeId} />
-                ) : (
-                  <p className="text-sm text-muted">Pick one store in the top bar to add.</p>
-                )}
-                <Field label="Kind" width="code">
-                  <Select name="instrument" defaultValue="ewallet" className="w-full">
-                    {MONEY_INSTRUMENTS.map((i) => (
-                      <option key={i} value={i}>
-                        {INSTRUMENT_LABEL[i] ?? i}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field
-                  label="Held by"
-                  width="code"
-                  hint="A staff float belongs to one person. Each line shows whose it is."
-                >
-                  <Select name="custodian" defaultValue="cashier" className="w-full">
-                    {CUSTODIANS.map((c) => (
-                      <option key={c} value={c}>
-                        {CUSTODIAN_LABEL[c] ?? c}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Notes" width="long">
-                  <Input name="notes" className="w-full" />
-                </Field>
-              </FormGrid>
-
-              {/* ⭐ No GL-code field, deliberately. The books account is DERIVED from kind + holder —
-                  putting the chart of accounts in a form is how a typo becomes a wallet that reports
-                  as cash. */}
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                The books account is chosen for you from the kind and the holder.
-              </p>
-
-              <DialogActions>
-                <SubmitButton pendingLabel="Saving…" disabled={!storeId} title={storeId ? undefined : 'Pick one store in the top bar to add.'}>Save</SubmitButton>
-              </DialogActions>
-            </CheckedForm>
-          </FormModal>
-        </div>
-        <p className="text-sm text-muted">
-          <strong>Admin only.</strong> A money account is an account in the books, not a setting.
-        </p>
-      </Card>
-      </ActionGate>
     </Page>
   );
 }

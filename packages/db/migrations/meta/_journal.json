@@ -2173,6 +2173,13 @@
       "breakpoints": true
     },
     {
+      "idx": 356,
+      "version": "7",
+      "when": 1816831907084,
+      "tag": "0356_cashier_add_customer_supplier",
+      "breakpoints": true
+    },
+    {
       "idx": 357,
       "version": "7",
       "when": 1816918307084,

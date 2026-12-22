@@ -232,8 +232,10 @@ export { RULE_REGISTRY, isBusinessRuleKey } from './business-rules/registry';
 export type { BusinessRuleKey, RuleDefinition } from './business-rules/registry';
 export { buildRuleBook } from './business-rules/book';
 export type { RuleBook, RuleValue } from './business-rules/book';
-export { listBusinessRules, loadRuleBook, ruleValue, setBusinessRule } from './business-rules/rules';
-export type { BusinessRuleChange, BusinessRuleItem, SetBusinessRuleInput } from './business-rules/rules';
+export { listBusinessRules, loadRuleBook, ruleValue, setBusinessRule, readStaffPageStates, listStaffPageSwitches, setStaffPageVisible } from './business-rules/rules';
+export type { BusinessRuleChange, BusinessRuleItem, SetBusinessRuleInput, StaffPageSwitchState } from './business-rules/rules';
+export { STAFF_PAGE_SWITCHES, STAFF_PAGE_RULE_KEYS, canSeeStaffPage, hiddenRoutesForRole, normaliseStaffPageState, staffPageAudience, staffPageSwitchForRoute, staffRouteVisible } from './business-rules/staff-pages';
+export type { StaffPageAudience, StaffPageState, StaffPageSwitch } from './business-rules/staff-pages';
 export { readPartySizeMax, readPosRules, readReceiptLookupDays } from './business-rules/pos-rules';
 
 // T-640 - the AI hub: keys, models, caps and switches (Settings > AI hub), the Test call, and the one door every AI feature calls.

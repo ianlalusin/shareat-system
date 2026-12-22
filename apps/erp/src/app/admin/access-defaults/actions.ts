@@ -17,6 +17,7 @@
  * (`tests/unit/no-client-supplied-actor.test.ts`, bible §7.1).
  */
 import { accessRepo, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { applyPermissionReset, assertFieldRules, retireStorePosition, setPositionDefault, setPositionDefaultAllStores } from '@shareat/domain';
 import { parseResetItems } from '../permissions/parse';
 import { ADMIN_BLOCK_CAPABILITY_RULES, ADMIN_COPY_DEFAULTS_RULES } from '@shareat/domain/field-rules';
@@ -43,7 +44,7 @@ function str(fd: FormData, key: string): string {
  */
 function errorMessage(err: unknown): string {
   if (isPresentable(err)) return sharedErrorMessage(err);
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = pgMessageOf(err);
   if (/does not belong to this organisation/.test(raw)) {
     return 'That store does not belong to this organisation.';
   }

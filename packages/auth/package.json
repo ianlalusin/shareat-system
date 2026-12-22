@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@shareat/core": "*",
-    "@shareat/db": "*"
+    "@shareat/db": "*",
+    "drizzle-orm": "^0.45.4"
   }
 }

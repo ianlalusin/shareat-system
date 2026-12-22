@@ -8,6 +8,7 @@
  * SLA 1-240); the checks here only word the refusal. Screens are S2b.
  */
 import { auditLogRepo, kitchenRepo, menuRepo, storesRepo, type Tx } from '@shareat/db';
+import { isUniqueViolation } from '@shareat/db/pg-error';
 import { authorize, type Actor } from '@shareat/auth';
 import { gone, refuse } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
@@ -70,11 +71,7 @@ async function assertStore(tx: Tx, actor: Actor, storeId: string): Promise<void>
 
 /** ⚠️ Only to WORD the refusal: the unique index `kitchen_stations_store_active_name_key` is what refuses a duplicate, races included. */
 function isNameTaken(err: unknown): boolean {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const x = e as { code?: string; constraint_name?: string };
-    if (x.code === '23505' && x.constraint_name === 'kitchen_stations_store_active_name_key') return true;
-  }
-  return false;
+  return isUniqueViolation(err, 'kitchen_stations_store_active_name_key');
 }
 const nameTaken = (name: string) =>
   refuse(

@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -355,8 +356,7 @@ describe('invariant 3 — undeposited funds is a GROUP BY, not an account', () =
 describe('invariant 4 — a money account must be a money location', () => {
   it('⛔ refuses a GL code outside the 11xx money range', async () => {
     const f = await setup('glguard');
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         moneyAccountsRepo.insertMoneyAccount(tx, {
           orgId: f.orgId,
           storeId: f.storeId,
@@ -365,8 +365,7 @@ describe('invariant 4 — a money account must be a money location', () => {
           glAccountCode: '4100',
           custodian: 'office',
         }),
-      ),
-    ).rejects.toThrow(/money_accounts_gl_code_is_money_check/);
+      ), { message: /money_accounts_gl_code_is_money_check/ });
   });
 
   it('refuses a second account with the same name at one store, and allows it at another', async () => {
@@ -385,7 +384,7 @@ describe('invariant 4 — a money account must be a money location', () => {
     await mk(f.storeId);
     // Per ACCOUNT, not per provider (bible row 142) — two "GCash" rows at one branch is the exact
     // ambiguity this table removes, so they must be named apart.
-    await expect(mk(f.storeId)).rejects.toThrow(/money_accounts_org_store_name_unique/);
+    await expectPgError(mk(f.storeId), { message: /money_accounts_org_store_name_unique/ });
     // A different branch's GCash is a different place, and is fine.
     await expect(mk(f.storeId2)).resolves.toBeTruthy();
   });

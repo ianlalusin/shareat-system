@@ -100,6 +100,7 @@ export default async function SettingsPage() {
         <Section title="People and access" held={held}>
           <SettingsRow href="/admin/users" title="Users and roles" hint="Who can sign in, their role, their stores and their extra rights." writeCap="manage_users" />
           <SettingsRow href="/admin/access-defaults" title="Position access defaults" hint="What each position can do, store by store." writeCap="grant_capability" />
+          <SettingsRow href="/settings/pages" title="Staff pages" hint="Turn specific pages on or off for non-admin staff (for example, Leave)." also="Page switches, Hide pages" writeCap="manage_business_rules" />
         </Section>
 
         <Section title="Devices and connections" held={held}>

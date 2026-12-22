@@ -17,7 +17,7 @@ import {
 } from '@shareat/db';
 import type { CustomerTreatment } from '@shareat/db/schema';
 import { add, compare, money } from '@shareat/core/money';
-import { authorize, AuthorizationError, type Actor } from '@shareat/auth';
+import { authorize, can, AuthorizationError, type Actor } from '@shareat/auth';
 import { costBasisReader, priceOfRow, spendableStoreCredit } from '@shareat/domain';
 import type { Tx } from '@shareat/db';
 import { withOrgPrincipal } from '../expenses/lib';
@@ -61,6 +61,11 @@ async function heldArStores(tx: Tx, actor: Actor): Promise<StoreOption[]> {
     throw new AuthorizationError('authorize: no store is held for record_ar_collection', 'record_ar_collection');
   }
   return held;
+}
+
+/** Ian, 22 Dec 2026: may this person link a new customer to one of our own stores or another company? That decides whether a sale is revenue, so only manage_chart_of_accounts. A cashier adds external buyers only. */
+export async function canLinkCounterparty(actor: Actor): Promise<boolean> {
+  return withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'manage_chart_of_accounts', {}));
 }
 
 /** The stores the viewer may see, for the page's pickers and counterparty names. */

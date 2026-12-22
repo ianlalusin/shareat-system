@@ -479,6 +479,18 @@ describe('deadlock retry (40P01)', () => {
     expect(runs).toBe(1);
   });
 
+  it('retries when drizzle >= 0.44 wraps the deadlock (the real shape: SQL message, the 40P01 on `cause`)', async () => {
+    const f = await fx('retry-wrapped');
+    let runs = 0;
+    const r = await inTxRetry(undefined, f.c.orgId, async () => {
+      runs++;
+      if (runs === 1) throw new Error('Failed query: update "menu_item_offers" set ...', { cause: deadlock() });
+      return 'ok';
+    });
+    expect(r).toBe('ok');
+    expect(runs).toBe(2);
+  });
+
   it('an outer tx handed in is never retried: a 40P01 inside it runs the work exactly once and propagates', async () => {
     const f = await fx('retry-outer');
     let runs = 0;

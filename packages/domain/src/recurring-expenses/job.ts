@@ -54,6 +54,7 @@ import {
   withOrgPrincipal,
   type SchedulerFailure,
 } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type { Actor } from '@shareat/auth';
 import { money } from '@shareat/core/money';
 import { createExpense } from '../expenses';
@@ -296,7 +297,7 @@ export async function runRecurringExpenses(
               // The name, not the uuid — a failure line nobody can act on without a database
               // session is a failure line nobody acts on.
               subjectName: template.name,
-              reason: e instanceof Error ? e.message : String(e),
+              reason: pgMessageOf(e),
             });
           }
         }

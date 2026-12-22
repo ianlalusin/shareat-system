@@ -30,6 +30,7 @@ import { authorize, type Actor } from '@shareat/auth';
 // ⭐ No `transaction` import, and that is the point of DEF-287: nothing in this file may open a
 // transaction without saying who it is acting as.
 import { fixedAssetsRepo, journalRepo, withOrgPrincipal, withSystemOrgPrincipal, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { money } from '@shareat/core/money';
 import { postEntry } from '../ledger/post-entry';
 import { periodsThrough, type ScheduleInput } from './schedule';
@@ -329,7 +330,7 @@ async function runDepreciationCore(
       failed.push({
         assetId: asset.id,
         assetName: asset.name,
-        error: err instanceof Error ? err.message : String(err),
+        error: pgMessageOf(err),
       });
     }
   }

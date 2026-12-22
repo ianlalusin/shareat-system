@@ -27,7 +27,6 @@
       20
     ],
     "app/customers/page.tsx": [
-      20,
       22
     ],
     "app/customers/[customerId]/page.tsx": [
@@ -57,12 +56,6 @@
       20
     ],
     "app/liabilities/page.tsx": [
-      20
-    ],
-    "app/money-accounts/page.tsx": [
-      20
-    ],
-    "app/money-transfers/page.tsx": [
       20
     ],
     "app/not-found.tsx": [
@@ -215,8 +208,8 @@
     ]
   },
   "_totals": {
-    "fail": 44,
+    "fail": 41,
     "unresolved": 40,
-    "total": 2011
+    "total": 2023
   }
 }
