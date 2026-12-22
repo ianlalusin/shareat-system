@@ -151,7 +151,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
 
       {everything === 0 ? (
         <EmptyState
-          illustration="magnifier"
+          illustration="clipboard"
           title="No counts in this range"
           body="Widen the dates (or clear them to see every month). To start one, use Open count, tick the rooms to freeze, and the resulting lines will appear here."
         />

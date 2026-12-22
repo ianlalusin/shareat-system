@@ -97,7 +97,7 @@ export default async function SeparationsPage({
       <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <h2 className="text-sm font-medium">Worklist — ended, not yet processed</h2>
         {worklist.length === 0 ? (
-          <EmptyState size="sm" illustration="truck" title="Nobody is waiting on separation processing at this store." />
+          <EmptyState size="sm" illustration="wallet" title="Nobody is waiting on separation processing at this store." />
         ) : (
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {worklist.map((w) => (
@@ -196,7 +196,7 @@ export default async function SeparationsPage({
       <section className="space-y-4">
         <h2 className="text-sm font-medium">Processed</h2>
         {separations.length === 0 ? (
-          <EmptyState size="sm" illustration="truck" title="No separation processed yet at this store." />
+          <EmptyState size="sm" illustration="wallet" title="No separation processed yet at this store." />
         ) : (
           <Table label="Processed separations">
             <thead>

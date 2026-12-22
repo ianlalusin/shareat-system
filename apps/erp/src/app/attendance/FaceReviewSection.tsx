@@ -93,7 +93,7 @@ export function FaceReviewSection({ items, storeId }: { items: FaceReviewItem[];
         Camera clock-ins to check <span className="text-sm font-normal text-neutral-500">({waiting.length} waiting)</span>
       </h2>
       {waiting.length === 0 ? (
-        <EmptyState size="sm" illustration="truck" title="Every camera clock-in of the last 30 days has been decided." />
+        <EmptyState size="sm" illustration="camera" title="Every camera clock-in of the last 30 days has been decided." />
       ) : (
         <ul className="space-y-2">
           {waiting.map((i) => (

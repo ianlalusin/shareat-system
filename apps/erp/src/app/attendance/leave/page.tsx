@@ -382,7 +382,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                   Waiting for a decision <span className="text-sm font-normal text-neutral-500">({pending.length})</span>
                 </h3>
                 {pending.length === 0 ? (
-                  <EmptyState size="sm" illustration="magnifier" title="Nothing is waiting in this period." />
+                  <EmptyState size="sm" illustration="calendar" title="Nothing is waiting in this period." />
                 ) : (
                   <Table label="Leave waiting for a decision">
                     <thead>
@@ -461,7 +461,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                   Approved <span className="text-sm font-normal text-neutral-500">({approved.length})</span>
                 </h3>
                 {approved.length === 0 ? (
-                  <EmptyState size="sm" illustration="magnifier" title="No approved leave in this period." />
+                  <EmptyState size="sm" illustration="calendar" title="No approved leave in this period." />
                 ) : (
                   <Table label="Approved leave">
                     <thead>

@@ -108,7 +108,7 @@ export default async function AttendanceSettingsPage({
   if (!storeId) {
     return (
       <Page density="table" className="space-y-4" title="Attendance & payroll settings" description={DESCRIPTION}>
-        <EmptyState illustration="magnifier" title="No stores yet" body="Create a store under Stores first. An attendance policy belongs to a store." />
+        <EmptyState illustration="store" title="No stores yet" body="Create a store under Stores first. An attendance policy belongs to a store." />
       </Page>
     );
   }
@@ -159,7 +159,7 @@ export default async function AttendanceSettingsPage({
             </CheckedForm>
           </section>
         ) : (
-          <EmptyState size="sm" illustration="truck" title="This store has no attendance policy yet. Reload the page." />
+          <EmptyState size="sm" illustration="clipboard" title="This store has no attendance policy yet. Reload the page." />
         )
       ) : !canEditPolicy ? (
         <RecordSummary rows={policySummary(cfg)} />

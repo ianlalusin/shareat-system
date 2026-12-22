@@ -190,13 +190,8 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
 
       <FlashBanner flash={sp} />
 
-      <p className="text-sm">
-        <Link href="/ap/vat" className={NAV_LINK}>Monthly list by VAT type and official receipt</Link>
-      </p>
-
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-medium">Invoices</h2>
           {/* Plain GET links: each filter is a flag, so no typing is read from the URL. A blank from/to means every date, so these look back past this month. */}
           <span className="flex flex-wrap items-center gap-2">
             {onlySelfVerified || status === 'pending' ? (
@@ -208,6 +203,7 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
               </>
             )}
           </span>
+          <Link href="/ap/vat" className={NAV_LINK}>Monthly list by VAT type and official receipt</Link>
         </div>
         {/* T-645 / T-737: the lookup is the start of an invoice number; supplier, status and the date range narrow it. The self-verified chip rides along as a hidden field. */}
         <FilterRow submitLabel="Search">
