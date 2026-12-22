@@ -235,6 +235,18 @@ function SetupDetail({ data, open, errorText, typed }: { data: SetupsData; open:
             </FormGrid>
           </EditableRecord>
         )}
+        {data.mayRows && (
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <FormModal
+              trigger="+ Exception"
+              title="Set an exception"
+              size="md"
+              description={<>An item with its own row is priced by that row, not by the rule. Setting a row for an item that has one <strong>replaces</strong> it.</>}
+            >
+              <PriceRateForm listId={list.id} items={data.items} />
+            </FormModal>
+          </div>
+        )}
       </div>
       <p className={`text-sm ${list.defaultMode ? '' : 'text-muted'}`}>
         Rule for any item without its own row: <strong>{rule}</strong>
@@ -290,18 +302,6 @@ function SetupDetail({ data, open, errorText, typed }: { data: SetupsData; open:
             })}
           </div>
         </>
-      )}
-      {data.mayRows && (
-        <div className="flex justify-end">
-          <FormModal
-            trigger="+ Exception"
-            title="Set an exception"
-            size="md"
-            description={<>An item with its own row is priced by that row, not by the rule. Setting a row for an item that has one <strong>replaces</strong> it.</>}
-          >
-            <PriceRateForm listId={list.id} items={data.items} />
-          </FormModal>
-        </div>
       )}
     </>
   );

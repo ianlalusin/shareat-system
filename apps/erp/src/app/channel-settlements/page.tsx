@@ -22,7 +22,6 @@ import {
 } from './lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
 import { redirectWithFlash, withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { PAYOUT_DESTINATION_EDIT } from './typed-forms';
@@ -146,14 +145,19 @@ export default async function ChannelSettlementsPage({
   const oldest = waiting.reduce((max, d) => Math.max(max, d.ageDays), 0);
 
   return (
-    <Page density="table">
-      <div>
-        <h1 className="text-2xl font-semibold">Channel settlements</h1>
-        <PageDescription>
-          Foodpanda and Grab sell today and pay days later. Record here what each platform paid: its
-          gross, every deduction it made, and what actually reached the bank.
-        </PageDescription>
-      </div>
+    <Page
+      density="table"
+      title="Channel settlements"
+      description="Foodpanda and Grab sell today and pay days later. Record here what each platform paid: its gross, every deduction it made, and what actually reached the bank."
+      actions={
+        <Link
+          href="/channel-settlements/record"
+          className="inline-flex min-h-11 items-center rounded-[12px] border border-transparent bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover"
+        >
+          + Record settlement
+        </Link>
+      }
+    >
 
       <FlashBanner flash={sp} />
       {okMessage && (
@@ -379,16 +383,6 @@ export default async function ChannelSettlementsPage({
           </>
         )}
       </section>
-
-      {/* ── Record one ───────────────────────────────────────────────────────────────── */}
-      <div className="flex justify-end">
-        <Link
-          href="/channel-settlements/record"
-          className="inline-flex min-h-11 items-center rounded-[12px] border border-transparent bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover"
-        >
-          + Record settlement
-        </Link>
-      </div>
 
       {/* ── History ──────────────────────────────────────────────────────────────────── */}
       {settlements.length > 0 && (

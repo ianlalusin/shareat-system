@@ -97,7 +97,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
       </FilterRow>
 
       {rows.length === 0 ? (
-        <EmptyState illustration="magnifier" title="No documents yet" body={canIssue ? 'Issue the first one with “Issue a document”.' : 'Nothing has been issued for your stores.'} />
+        <EmptyState illustration="document" title="No documents yet" body={canIssue ? 'Issue the first one with “Issue a document”.' : 'Nothing has been issued for your stores.'} />
       ) : (
         <Table dense label="Issued documents" card={{ title: 'Document', subtitle: 'For', keys: ['Store', 'Issued', 'Version', 'Status'] }}>
           <thead>

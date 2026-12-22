@@ -119,7 +119,7 @@ export default async function FaceClockSettingsPage({ searchParams }: { searchPa
             <p className="whitespace-pre-wrap text-sm">{notice.body}</p>
           </div>
         ) : (
-          <EmptyState size="sm" illustration="truck" title="No privacy notice has been published yet." body="Nobody can be enrolled until one is." />
+          <EmptyState size="sm" illustration="document" title="No privacy notice has been published yet." body="Nobody can be enrolled until one is." />
         )}
         {canPublish ? (
           <CheckedForm rules={ATTENDANCE_FACE_NOTICE_RULES} action={publishFaceNoticeAction} className="space-y-4">
@@ -144,7 +144,7 @@ export default async function FaceClockSettingsPage({ searchParams }: { searchPa
         </SignalTip>
         </h2>
         {weeks.length === 0 ? (
-          <EmptyState size="sm" illustration="truck" title="No camera clock-ins yet." />
+          <EmptyState size="sm" illustration="camera" title="No camera clock-ins yet." />
         ) : (
           <Table dense label="Camera trial by store and week" card={{ title: 'Store', subtitle: 'Week of', keys: ['Clock-ins', 'Matched', 'Checked', 'Overrides', 'Median'] }}>
             <thead>

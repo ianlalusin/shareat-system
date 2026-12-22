@@ -75,7 +75,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         </FilterRow>
       )}
       {rows.length === 0 ? (
-        <EmptyState illustration="magnifier" title="No conversations" body={status === 'open' ? 'Nothing is waiting for an answer.' : lp.q ? 'No conversation matches that name.' : lp.from || lp.to ? 'No conversations in this date range.' : 'Nothing to show here.'} />
+        <EmptyState illustration="inbox" title="No conversations" body={status === 'open' ? 'Nothing is waiting for an answer.' : lp.q ? 'No conversation matches that name.' : lp.from || lp.to ? 'No conversations in this date range.' : 'Nothing to show here.'} />
       ) : (
         <ul className="divide-y divide-surface-border rounded-xl border border-surface-border">
           {rows.map((r) => (

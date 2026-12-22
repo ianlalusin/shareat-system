@@ -133,18 +133,18 @@ export default async function CashRequestsPage({
 
       <FlashBanner flash={sp} fieldLabels={{ store: 'Store', 'requested-for': 'Who holds the money' }} />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-          <div className="text-xs text-neutral-500 dark:text-neutral-400">
-            Cash still held by staff, across {open.length} {open.length === 1 ? 'request' : 'requests'}
-          </div>
-          <div className="font-mono text-lg tabular-nums">{peso(outstanding)}</div>
+      <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-2 border-y border-surface-border py-2 text-sm">
+        <div className="flex items-baseline gap-2">
+          <dt className="text-xs text-muted">
+            Cash held by staff ({open.length} {open.length === 1 ? 'request' : 'requests'})
+          </dt>
+          <dd className="font-mono font-semibold tabular-nums">{peso(outstanding)}</dd>
         </div>
-        <div className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-          <div className="text-xs text-neutral-500 dark:text-neutral-400">Waiting on a decision</div>
-          <div className="font-mono text-lg tabular-nums">{waiting.length}</div>
+        <div className="flex items-baseline gap-2">
+          <dt className="text-xs text-muted">Waiting on a decision</dt>
+          <dd className="font-mono font-semibold tabular-nums">{waiting.length}</dd>
         </div>
-      </div>
+      </dl>
 
       {/* ── The register ─────────────────────────────────────────────────────────────── */}
       <FilterRow>
