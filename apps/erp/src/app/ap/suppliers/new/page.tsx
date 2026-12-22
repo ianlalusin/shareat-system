@@ -1,4 +1,6 @@
-import { requirePageAccess } from '@/lib/page-access';
+import { requirePageAccess, StoreNotAvailable } from '@/lib/page-access';
+import { heldStoresFor } from '@/lib/held-stores';
+import { withOrgPrincipal } from '../../../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { Field, FlashBanner, FormGrid, FormSection, Input } from '@/components/ui';
@@ -17,8 +19,10 @@ export const dynamic = 'force-dynamic';
  */
 export default async function AddSupplierPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await withFlash(searchParams);
-  const { refusal } = await requirePageAccess('/ap/suppliers/new');
+  const { actor, refusal } = await requirePageAccess('/ap/suppliers/new');
   if (refusal) return refusal;
+  const stores = await withOrgPrincipal(actor.orgId, (tx) => heldStoresFor(tx, actor, ['create_supplier', 'approve_supplier']));
+  if (stores.length === 0) return <StoreNotAvailable />;
   return (
     <Page density="narrow">
       <PageHeader title="Add a supplier" description="The supplier is active right away and a manager looks it over. Bank details and payment terms are added by a manager." />

@@ -6,6 +6,7 @@ import { isReviewDay, readAddedVendors, type AddedVendorRow } from '@shareat/dom
 import { addDays, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import type { Actor } from '@shareat/auth';
 import { withOrgPrincipal } from '../../expenses/lib';
+import { heldStoresFor } from '@/lib/held-stores';
 
 export { withOrgPrincipal };
 export type { AddedVendorRow };
@@ -18,6 +19,10 @@ export function pickRange(from: string | undefined, to: string | undefined): { f
   const t = to && isReviewDay(to) ? to : today;
   const f = from && isReviewDay(from) ? from : addDays(parseBusinessDate(t), -6);
   return f <= t ? { from: f, to: t } : { from: t, to: t };
+}
+
+export async function holdsVendorReviewStore(actor: Actor): Promise<boolean> {
+  return (await withOrgPrincipal(actor.orgId, (tx) => heldStoresFor(tx, actor, ['approve_supplier']))).length > 0;
 }
 
 export async function addedVendorsFor(actor: Actor, range: { from: string; to: string }): Promise<AddedVendorRow[]> {

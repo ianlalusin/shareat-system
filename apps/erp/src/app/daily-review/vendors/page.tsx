@@ -4,14 +4,14 @@ import { Page, PageHeader } from '@/components/shell/Page';
 import { CheckedForm } from '@/components/forms';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
-import { requirePageAccess } from '@/lib/page-access';
+import { requirePageAccess, StoreNotAvailable } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
 import { ADDED_VENDOR_REVIEW_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Badge, Button, DialogActions, EmptyState, Field, FlashBanner, FormGrid, Input, LinkRow, RowAction, RowLink, Select, Table, Td, Th } from '@/components/ui';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { reviewAddedVendorAction } from './actions';
-import { addedVendorsFor, pickRange } from './lib';
+import { addedVendorsFor, holdsVendorReviewStore, pickRange } from './lib';
 
 export const metadata = { title: 'Added customers and suppliers — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -28,6 +28,7 @@ export default async function AddedVendorsPage({ searchParams }: { searchParams:
   const sp = await withFlash(searchParams);
   const { actor, refusal } = await requirePageAccess('/daily-review/vendors');
   if (refusal) return refusal;
+  if (!(await holdsVendorReviewStore(actor))) return <StoreNotAvailable />;
 
   const range = pickRange(sp.from, sp.to);
   const status = sp.status === 'reviewed' || sp.status === 'all' ? sp.status : 'unreviewed';
