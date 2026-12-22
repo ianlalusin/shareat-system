@@ -30,6 +30,7 @@
  *   pick a posture the ledger cannot honour.
  */
 import { auditLogRepo, channelSettlementsRepo, fiscalPeriodsRepo, journalRepo, manilaToday, posV1Repo, salesDaysRepo, storesRepo, type Tx } from '@shareat/db';
+import { isUniqueViolation as pgIsUniqueViolation } from '@shareat/db/pg-error';
 import { authorize, can, type Actor } from '@shareat/auth';
 import { add, compare, formatMoney, negate, ZERO } from '@shareat/core/money';
 import { refuse } from '../shared/refusal';
@@ -409,11 +410,7 @@ const PLATFORM_NAME = { grab: 'Grab', foodpanda: 'Foodpanda' } as const;
  * so the cause chain is walked, as `pos/store-link.ts` does for its own index.
  */
 function isUniqueViolation(err: unknown, constraint: string): boolean {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const x = e as { code?: string; constraint_name?: string };
-    if (x.code === '23505' && x.constraint_name === constraint) return true;
-  }
-  return false;
+  return pgIsUniqueViolation(err, constraint);
 }
 
 /** T-592 R2: the sentence for "this store already has an active channel on this platform" (pre-read and the index's 23505 say the same). */

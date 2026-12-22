@@ -28,6 +28,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { payrollRepo, productionRepo, stockLayersRepo, journalRepo, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { stockLayers as stockLayersTable } from '@shareat/db/schema';
 import { eq, sql as drizzleSql } from 'drizzle-orm';
 import { add, compare, decimal, money, subtract, toCentavos, ZERO, type Decimal, type Money } from '@shareat/core/money';
@@ -1128,7 +1129,7 @@ async function voidProductionUnbatched(tx: Tx, actor: Actor, input: { recordId: 
       // `journal_lines` are immutable once posted (a DB trigger refuses UPDATE/DELETE, T-105), so
       // in THIS schema "the row itself vanished" cannot happen post-FK — "already reversed" is
       // the reachable shape of "not there for me" that survives.
-      const message = err instanceof Error ? err.message : String(err);
+      const message = pgMessageOf(err);
       if (!/already reversed|does not exist/.test(message)) throw err;
       ledgerGap = true;
       ledgerGapReason = message;

@@ -14,6 +14,7 @@ import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
 import postgres from 'postgres';
+import { pgErrorOf } from '../../src/pg-error';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -40,7 +41,7 @@ async function refusal(fn: () => PromiseLike<unknown>): Promise<PgErr | undefine
     await fn();
     return undefined;
   } catch (e) {
-    return e as PgErr;
+    return (pgErrorOf(e) ?? e) as PgErr;
   }
 }
 const CHECK = '23514';

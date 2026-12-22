@@ -15,6 +15,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { closeDb, systemTransaction, withOrgPrincipal, accessRepo } from '@shareat/db';
 import { authorize, AuthorizationError, type Actor } from '@shareat/auth';
@@ -83,9 +84,7 @@ describe('(b) NEGATIVE: a person already holding admin/manager keeps exactly tha
     await withOrgPrincipal(boot.orgId, (tx) => createEmployment(tx, adminActor, { storeId: boot.storeId, personId: boot.personId, employmentStatus: 'probationary', startedOn: '2026-09-24' }));
     // The real hire above already ran the GUARDED insert (and correctly skipped it, since admin
     // was already active). This is the naive, unconditional version the guard must not be.
-    await expect(
-      withOrgPrincipal(boot.orgId, (tx) => accessRepo.insertRole(tx, { personId: boot.personId, orgId: boot.orgId, role: 'staff', grantedBy: adminActor.personId })),
-    ).rejects.toThrow(/duplicate key|unique/i);
+    await expectPgError(withOrgPrincipal(boot.orgId, (tx) => accessRepo.insertRole(tx, { personId: boot.personId, orgId: boot.orgId, role: 'staff', grantedBy: adminActor.personId })), { message: /duplicate key|unique/i });
   });
 });
 
@@ -196,14 +195,12 @@ describe('(d) a second hire of the same person does not duplicate the role', () 
     await withOrgPrincipal(boot.orgId, (tx) => createEmployment(tx, adminActor, { storeId: boot.storeId, personId: worker!.id, employmentStatus: 'probationary', startedOn: '2026-09-24' }));
     // T-612: a hire of a person with no open job starts pending; this fixture person already works
     await sql`update persons set account_status = 'active' where id = ${worker!.id}`;
-    await expect(
-      withOrgPrincipal(boot.orgId, async (tx) => {
+    await expectPgError(withOrgPrincipal(boot.orgId, async (tx) => {
         // Real code: guarded, sees worker's existing active role, does not insert again — succeeds.
         await createEmployment(tx, adminActor, { storeId: storeB!.id, personId: worker!.id, employmentStatus: 'probationary', startedOn: '2026-09-24' });
         // The naive, unconditional version the guard must not be.
         await accessRepo.insertRole(tx, { personId: worker!.id, orgId: boot.orgId, role: 'staff', grantedBy: adminActor.personId });
-      }),
-    ).rejects.toThrow(/duplicate key|unique/i);
+      }), { message: /duplicate key|unique/i });
   });
 
   it('real behavior: a second hire at a different store leaves exactly one active staff role', async () => {

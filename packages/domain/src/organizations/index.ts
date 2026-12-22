@@ -53,6 +53,7 @@ import {
   type OrganizationRow,
   type Tx,
 } from '@shareat/db';
+import { isUniqueViolation as pgIsUniqueViolation } from '@shareat/db/pg-error';
 import { toBusinessDate } from '@shareat/core';
 // ⭐ T-229 slice 4 — the FIRST gated function in this module. Everything above it runs before a
 // principal exists (bootstrap), which is why the import was not needed until now.
@@ -90,9 +91,6 @@ export interface CreateOrganizationResult {
   readonly periodsSeeded: number;
   readonly positionsSeeded: number;
 }
-
-/** Postgres unique-violation. */
-const UNIQUE_VIOLATION = '23505';
 
 /**
  * ⭐ T-264 / DEF-284 slice 1 — the SINGLE definition of "how far ahead a fresh org is seeded."
@@ -187,7 +185,7 @@ export async function createOrganization(
 }
 
 function isUniqueViolation(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === UNIQUE_VIOLATION;
+  return pgIsUniqueViolation(err);
 }
 
 export interface CreateFirstAdminInput {

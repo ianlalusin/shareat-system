@@ -1,5 +1,6 @@
 import { config } from 'dotenv';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { closeDb, withOrgPrincipal } from '@shareat/db';
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
@@ -319,7 +320,7 @@ describe('T-166 — ⭐ all three or none', () => {
       locations: locations(), receivedBy: personA, lines: [line],
     };
     await withOrgPrincipal(orgA, (tx) => receiveDelivery(tx, input));
-    await expect(withOrgPrincipal(orgA, (tx) => receiveDelivery(tx, input))).rejects.toThrow(/source_pair_key/);
+    await expectPgError(withOrgPrincipal(orgA, (tx) => receiveDelivery(tx, input)), { message: /source_pair_key/ });
     expect(await onHand(itemA, kitchen)).toBe('10.000');
   });
 });

@@ -25,6 +25,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -207,11 +208,9 @@ describe('DEF-224 — a uid that was unlinked can be linked again', () => {
       linkFirebaseCredential(tx, f.admin, { personId: f.personId, uid: externalId }),
     );
 
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         linkFirebaseCredential(tx, f.admin, { personId: f.adminId, uid: externalId }),
-      ),
-    ).rejects.toThrow(/person_credentials_external_id_unique|duplicate key/);
+      ), { message: /person_credentials_external_id_unique|duplicate key/ });
   });
 });
 

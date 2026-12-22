@@ -13,6 +13,7 @@
  * reinstall makes a new device id) -> insert -> audit `pos_terminal_link.provision`.
  */
 import { accessRepo, auditLogRepo, posTerminalLinksRepo, posV1Repo, type Tx } from '@shareat/db';
+import { isUniqueViolation } from '@shareat/db/pg-error';
 import { authorize, isPosDeviceId, type Actor } from '@shareat/auth';
 import { gone, refuse } from '../shared/refusal';
 
@@ -99,11 +100,7 @@ export async function provisionPosTerminalLink(
 }
 
 function isActiveDeviceTaken(err: unknown): boolean {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const x = e as { code?: string; constraint_name?: string };
-    if (x.code === '23505' && x.constraint_name === 'pos_terminal_links_active_device_unique') return true;
-  }
-  return false;
+  return isUniqueViolation(err, 'pos_terminal_links_active_device_unique');
 }
 
 /**

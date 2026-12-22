@@ -1,6 +1,7 @@
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
@@ -219,8 +220,7 @@ describe('T-169 workflow — opening freezes the room for every OTHER writer', (
     expect(opened.ok).toBe(true);
 
     const { postUsageRecord } = await import('../../src/stock/usage');
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         postUsageRecord(tx, {
           orgId: f.orgId,
           storeId: f.storeId,
@@ -231,8 +231,7 @@ describe('T-169 workflow — opening freezes the room for every OTHER writer', (
           postedBy: f.staff.personId,
           lines: [{ lineId: '1', itemId: f.itemA, cogsCategory: 'meat', inventoryAccount: '1310', quantity: quantity('2') }],
         }),
-      ),
-    ).rejects.toThrow(/frozen/);
+      ), { message: /frozen/ });
 
     // the stockroom, untouched by this session, is unaffected
     await expect(stockUp(f, f.stockroom, '1')).resolves.toBeUndefined();
@@ -245,11 +244,9 @@ describe('T-169 workflow — opening freezes the room for every OTHER writer', (
     );
     expect(opened.ok).toBe(true);
 
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         openCountSession(tx, f.manager, { storeId: f.storeId, locationIds: [f.kitchen], countedOn: '2026-08-20' }),
-      ),
-    ).rejects.toThrow(/already in active count session/);
+      ), { message: /already in active count session/ });
   });
 
   it('⛔ staff may not open a count session', async () => {

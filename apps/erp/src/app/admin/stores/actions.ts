@@ -50,6 +50,7 @@ import { keyFilePresent, posModeStepFor } from './lib';
 import { niceDate, posModeConsequence } from './pos-mode-text';
 // T-346 Amendment R3.1 — the one date-validity check, never re-derived per call site.
 import { daypartsRepo, refuse, storesRepo } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { isUuid } from '../../menu/lib';
 
 function invalidDateMessage(raw: string): string {
@@ -80,7 +81,7 @@ function str(fd: FormData, key: string): string {
  */
 function errorMessage(err: unknown): string {
   if (isPresentable(err)) return sharedErrorMessage(err);
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = pgMessageOf(err);
   if (/stores_pooling_requires_ceiling_check/.test(raw)) {
     return 'A store that pools cash must name the ceiling that bounds it. Either set the cadence to daily, or give an unremitted ceiling.';
   }

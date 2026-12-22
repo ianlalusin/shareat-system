@@ -26,6 +26,7 @@ import {
   voidProduction,
 } from '@shareat/domain';
 import { productionRepo } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { INVENTORY_PRODUCTION_RULES, INVENTORY_PRODUCTION_VOID_RULES } from '@shareat/domain/field-rules';
 import { authorize, can } from '@shareat/auth';
 import { withOrgPrincipal } from './lib';
@@ -47,7 +48,7 @@ function strs(fd: FormData, key: string): string[] {
  *  same convention as `inventory/usage/actions.ts`'s `errorMessage`. */
 function errorMessage(err: unknown): string {
   if (isPresentable(err)) return sharedErrorMessage(err);
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = pgMessageOf(err);
   if (/live slicer payment/.test(raw)) return raw;
   // ⚠️ A frozen-room or closed-period refusal was listed here purely to strip its prefix. The
   // shared fallback does precisely that, so both fall through to it now — same sentence, one

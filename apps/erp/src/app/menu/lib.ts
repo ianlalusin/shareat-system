@@ -10,6 +10,7 @@
 import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { accessRepo, daypartsRepo, menuRepo, refuse, schema, type Tx } from '@shareat/db';
+import { pgErrorOf, pgMessageOf } from '@shareat/db/pg-error';
 import { allowedFlavoursOf, builtInCategoryKind, loadLiveStoreOffers, type LiveOfferFault, type NotOfferedNow } from '@shareat/domain';
 import type { Actor } from '@shareat/auth';
 import { businessDayRange, parseBusinessDate } from '@shareat/core/datetime';
@@ -92,13 +93,7 @@ const TRIGGER_SENTENCES: ReadonlyArray<readonly [RegExp, string]> = [
 ];
 
 function rawTexts(err: unknown): string[] {
-  const out: string[] = [];
-  let cur: unknown = err;
-  for (let i = 0; i < 4 && cur instanceof Error; i += 1) {
-    out.push(cur.message);
-    cur = (cur as { cause?: unknown }).cause;
-  }
-  return out;
+  return [pgMessageOf(err)];
 }
 
 export function menuErrorMessage(err: unknown): string {
@@ -114,12 +109,7 @@ export function menuErrorMessage(err: unknown): string {
 }
 
 function looksLikeDatabaseError(err: unknown): boolean {
-  for (let cur: unknown = err, i = 0; i < 4 && cur && typeof cur === 'object'; i += 1, cur = (cur as { cause?: unknown }).cause) {
-    const o = cur as { code?: unknown; constraint_name?: unknown; message?: unknown };
-    if (typeof o.code === 'string' || typeof o.constraint_name === 'string') return true;
-    if (typeof o.message === 'string' && /constraint "|relation "|SQLSTATE/.test(o.message)) return true;
-  }
-  return false;
+  return pgErrorOf(err) !== undefined || /constraint "|relation "|SQLSTATE/.test(pgMessageOf(err));
 }
 
 /**

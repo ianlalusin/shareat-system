@@ -5,6 +5,7 @@
  * person; the franchisee and store are choices, never an identity. Refusals (the database's own sentences, or authorize()) come back as words, not crashes.
  */
 import { createElement, type ReactNode } from 'react';
+import { pgErrorOf } from '@shareat/db/pg-error';
 import { viewFranchiseSales, viewFranchiseStock } from '@shareat/domain';
 import { errorMessage } from '@/lib/constraint-messages';
 import { requireActor } from '../../lib/session';
@@ -36,12 +37,8 @@ const OWN_SENTENCES: readonly RegExp[] = [
 
 /** The database's own sentence for a refused look (permission or range), else the screen-safe wording. */
 function words(err: unknown): string {
-  let c: unknown = err;
-  for (let i = 0; i < 4 && c; i++) {
-    const e = c as { code?: unknown; message?: unknown; cause?: unknown };
-    if ((e.code === '42501' || e.code === '22023') && typeof e.message === 'string' && OWN_SENTENCES.some((r) => r.test(e.message as string))) return e.message;
-    c = e.cause;
-  }
+  const pg = pgErrorOf(err);
+  if (pg && (pg.code === '42501' || pg.code === '22023') && OWN_SENTENCES.some((r) => r.test(pg.message))) return pg.message;
   return errorMessage(err);
 }
 

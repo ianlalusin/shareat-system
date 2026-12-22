@@ -48,6 +48,7 @@
 // that ever became a re-declaration, both policies here would silently mask everything and
 // no test outside this file would fail.
 import { AuthenticationError, AuthorizationError } from '@shareat/auth/errors';
+import { driverErrorOf } from '@shareat/db/pg-error';
 import { logger } from '@shareat/core/logger';
 import { CONSTRAINT_MESSAGES } from './constraint-messages';
 import { containsIdentifier, hasStringCode, isPresentable, looksLikeADump } from './error-shape';
@@ -168,5 +169,5 @@ export function isUnfitForAStranger(err: unknown, message: string): boolean {
   // match); neither predicate's behaviour changed by the move.
   if (looksLikeADump(message)) return true;
 
-  return hasStringCode(err);
+  return hasStringCode(driverErrorOf(err) ?? err);
 }

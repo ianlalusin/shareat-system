@@ -27,6 +27,7 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../../lib/session';
 import { peso } from '../../../lib/format';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { errorMessage as sharedErrorMessage } from '@/lib/constraint-messages';
 import { isPresentable } from '../../../lib/error-shape';
 import { verifyAdminApproval } from '@shareat/auth';
@@ -48,7 +49,7 @@ function strs(fd: FormData, key: string): string[] {
  *  prefix trimmed. */
 function errorMessage(err: unknown): string {
   if (isPresentable(err)) return sharedErrorMessage(err);
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = pgMessageOf(err);
 
   if (/is a parking spot/.test(raw)) {
     return 'The Receiving room is a parking spot for new deliveries — it cannot be a usage source.';

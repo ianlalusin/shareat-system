@@ -19,6 +19,7 @@
  * Relinking updates the POS id, name, channel, tax type and "Last day on v1" (T-724), never `store_id`.
  */
 import { auditLogRepo, posV1Repo, salesDaysRepo, type Tx } from '@shareat/db';
+import { isUniqueViolation } from '@shareat/db/pg-error';
 import { POS_V1_TAX_TYPES, type PosV1TaxType } from '@shareat/db/schema';
 import { authorize, type Actor } from '@shareat/auth';
 import type { BusinessDate } from '@shareat/core/datetime';
@@ -179,11 +180,7 @@ export async function linkStoreToPos(tx: Tx, actor: Actor, input: LinkStoreToPos
 }
 
 function isPosStoreIdTaken(err: unknown): boolean {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const x = e as { code?: string; constraint_name?: string };
-    if (x.code === '23505' && x.constraint_name === 'pos_v1_store_links_pos_store_id_unique') return true;
-  }
-  return false;
+  return isUniqueViolation(err, 'pos_v1_store_links_pos_store_id_unique');
 }
 
 const UNLINK_CAPABILITY = 'unlink_store_from_pos' as const;

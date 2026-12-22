@@ -25,6 +25,7 @@
  * MARGIN is not. See the spec's Out of scope.
  */
 import { arRepo, auditLogRepo, commissaryRepo, customersRepo, interEntityRepo, itemsRepo, journalRepo, moneyTransfersRepo, stockLedgerRepo, stockLocationsRepo, tradeRepo, type Tx } from '@shareat/db';
+import { isUniqueViolation } from '@shareat/db/pg-error';
 import { authorize, AuthorizationError, type Actor, type Capability, can } from '@shareat/auth';
 import { parseDecimalInput, parseMoneyInput } from '../shared/money-input';
 import { assertFiguresReconcile } from '../shared/reconcile';
@@ -1300,8 +1301,7 @@ export async function setBirInvoiceNo(
         await interEntityRepo.setBirInvoiceNo(sp, actor.orgId, order.id, next);
       });
     } catch (err) {
-      const e = err as { code?: string; cause?: { code?: string } };
-      if (next && (e.code === '23505' || e.cause?.code === '23505')) {
+      if (next && isUniqueViolation(err)) {
         const holder = await tradeRepo.findByBirInvoiceNo(trx, actor.orgId, next);
         throw refuse(
           `setBirInvoiceNo: invoice no. ${next} is already on another order.`,

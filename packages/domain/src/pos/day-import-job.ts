@@ -27,6 +27,7 @@
  */
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import { posV1Repo, posV2Repo, salesDaysRepo, schedulerRepo, withOrgPrincipal, type SchedulerFailure } from '@shareat/db';
+import { pgMessageOf, isUniqueViolation as pgIsUniqueViolation } from '@shareat/db/pg-error';
 import { toBusinessDate } from '@shareat/core';
 import { addDays as addBusinessDays, parseBusinessDate } from '@shareat/core/datetime';
 import { logger } from '@shareat/core/logger';
@@ -89,11 +90,11 @@ function chain(e: unknown): unknown[] {
 function sentenceOf(e: unknown): string {
   const u = (e as { userMessage?: unknown } | null)?.userMessage;
   if (typeof u === 'string' && u.length > 0) return u;
-  return e instanceof Error ? e.message : String(e);
+  return pgMessageOf(e);
 }
 
 function isUniqueViolation(e: unknown): boolean {
-  return chain(e).some((c) => (c as { code?: unknown } | null)?.code === '23505');
+  return pgIsUniqueViolation(e);
 }
 
 /** The HTTP status a POS refusal names ("... returned 403: ..."). Status only: never the body, never the key. */
@@ -151,7 +152,7 @@ export async function posDayImportSweep(options: {
           wouldImport: w.wouldImport,
         });
       } catch (err) {
-        outcomes.push({ ...base, posted: 0, skipped: 0, failed: 0, failures: [], error: err instanceof Error ? err.message : String(err) });
+        outcomes.push({ ...base, posted: 0, skipped: 0, failed: 0, failures: [], error: pgMessageOf(err) });
       }
     } else {
       outcomes.push(await runJobForOrg(org, 'pos_day_import', period, trigger, work, now));
@@ -314,7 +315,7 @@ async function importForOrg(
           failures.push(line(`${safeHumanDate(f.businessDate)}: the check against POS did not work, so that day was not refreshed.`, 'notice'));
         }
       } catch (e) {
-        logger.warn({ storeId: link.storeId, err: e instanceof Error ? e.message : String(e) }, 'posDayImportSweep: the prior-days recheck failed');
+        logger.warn({ storeId: link.storeId, err: pgMessageOf(e) }, 'posDayImportSweep: the prior-days recheck failed');
         failures.push(line(`${safeHumanDate(newest)}: the check of the days before it against POS did not work: ${sentenceOf(e)}`, 'notice'));
       }
     }

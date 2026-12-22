@@ -79,6 +79,7 @@
     "@aws-sdk/client-s3": "^3.1149.0",
     "@aws-sdk/lib-storage": "^3.1149.0",
     "dotenv": "^16.4.7",
+    "drizzle-orm": "^0.45.4",
     "tsx": "^4.19.2"
   },
   "devDependencies": {
@@ -97,8 +98,6 @@
   },
   "overrides": {
     "esbuild": "^0.28.2",
-    "@firebase/firestore": {
-      "@grpc/grpc-js": "^1.13.6"
-    }
+    "@grpc/grpc-js": "^1.14.7"
   }
 }

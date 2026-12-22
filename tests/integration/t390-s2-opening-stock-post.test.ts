@@ -21,6 +21,7 @@ import { sql as dsql } from 'drizzle-orm';
  * real item. Test 10a here uses 1310 + 1320 (two lines in one draft); `prepped` -> 1330 is pinned in the unit test only.
  */
 import { closeDb, stockLayersRepo } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { AuthorizationError } from '@shareat/auth';
 import {
   EXPECT, asOrg, attestC3P, count, defer, domain, errorOf, needS2, onHand, openingEntryStatuses, openingLayers,
@@ -482,7 +483,7 @@ describe('I7 - a refusal anywhere in C5 leaves nothing behind', () => {
     try {
       const err = await errorOf(post(f));
       expect(err, 'the injected failure did not fire (the stock/post order changed, or the post path is not an UPDATE to posted)').not.toBeNull();
-      expect(`${(err as Error).message} ${sentenceOf(err)}`).toMatch(/injected failure/);
+      expect(`${pgMessageOf(err)} ${sentenceOf(err)}`).toMatch(/injected failure/);
     } finally {
       await sql.unsafe(`drop trigger if exists ${trg} on journal_entries`);
       await sql.unsafe(`drop function if exists ${fn}()`);

@@ -30,6 +30,7 @@ export default defineConfig({
       '@shareat/db/pos-v1/wire': `${repo}packages/db/src/pos-v1/wire.ts`,
       '@shareat/db/schema': `${repo}packages/db/schema/index.ts`,
       '@shareat/db/client': `${repo}packages/db/src/client.ts`,
+      '@shareat/db/pg-error': `${repo}packages/db/src/pg-error.ts`,
       '@shareat/db': `${repo}packages/db/src/index.ts`,
       '@shareat/domain/money-lines': `${repo}packages/domain/src/shared/money-lines.ts`,
       '@shareat/domain/money-input': `${repo}packages/domain/src/shared/money-input.ts`,

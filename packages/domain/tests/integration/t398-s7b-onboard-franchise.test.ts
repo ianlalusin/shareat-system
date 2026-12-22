@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 
 import { closeDb, systemTransaction, withOrgPrincipal } from '@shareat/db';
 import { sql as dsql } from 'drizzle-orm';
@@ -233,7 +234,7 @@ describe('O4 - a fault after the org insert leaves nothing of PG', () => {
     await sql.unsafe(`create trigger ${fn} before insert on stores for each row execute function ${fn}()`);
     try {
       const before = await footprint(file.org.code);
-      await expect(onboard(file, l.adminId)).rejects.toThrow(/injected fault/);
+      await expectPgError(onboard(file, l.adminId), { message: /injected fault/ });
       expect(await orgOf(file.org.code)).toBeUndefined();
       expect(await footprint(file.org.code)).toEqual(before);
       const left = await sql`select 1 from person_identities where lower(value) in (${file.franchisorPerson.email.toLowerCase()}, ${file.owner.email.toLowerCase()})`;
