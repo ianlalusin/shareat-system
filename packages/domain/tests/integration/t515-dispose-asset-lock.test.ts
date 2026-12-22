@@ -25,6 +25,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type { Actor } from '@shareat/auth';
 import { createAsset, depreciateAsset, disposeAsset } from '@shareat/domain';
 import { uniqueStamp } from '../../../../tests/helpers/unique-id';
@@ -157,7 +158,7 @@ async function race<TB>(
   let done = false;
   const b = asPerson(f.orgId, second).then(
     (value) => ({ value }) as { value?: TB; error?: string },
-    (e: Error) => ({ error: e.message }) as { value?: TB; error?: string },
+    (e: Error) => ({ error: pgMessageOf(e) }) as { value?: TB; error?: string },
   );
   void b.then(() => (done = true));
   await sleep(PAUSE_MS);

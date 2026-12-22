@@ -29,6 +29,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { liabilitiesRepo, closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type { Actor } from '@shareat/auth';
 import {
   chargeLiability,
@@ -126,7 +127,7 @@ const positionOf = (f: Fixture, id: string) =>
   asOrg(f.orgId, (tx) => liabilitiesRepo.positionOf(tx, f.orgId, id));
 
 const notRaw = (e: unknown) => {
-  const m = String((e as Error)?.message ?? e);
+  const m = pgMessageOf(e);
   expect(m, 'a plain domain refusal, not a raw database error').not.toMatch(
     /violates|constraint|relation ".*" does not exist|syntax error|duplicate key/i,
   );
@@ -387,7 +388,7 @@ describe('T-366 S1c — a reversal is bound to the liability it names', () => {
     expect(bWaited, 'B must queue behind the retire lock').toBe(true);
     expect(aResult.status, 'the retire itself succeeds').toBe('fulfilled');
     expect(bResult.status, 'B must be refused: the liability was retired while B waited').toBe('rejected');
-    const msg = String(((bResult as { reason: unknown }).reason as Error)?.message ?? '');
+    const msg = pgMessageOf((bResult as { reason: unknown }).reason);
     expect(msg).toMatch(/retired/i);
     notRaw((bResult as { reason: unknown }).reason);
     expect(await reversalsOf(A.payEntryId), 'no reversal entry exists').toBe(0);

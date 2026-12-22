@@ -21,6 +21,7 @@ if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDb
 
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type { Actor } from '@shareat/auth';
 import { adjudicateDay, post13thMonthRun, postSeparation, recordPunch, toShiftDay, void13thMonthRun, voidSeparation } from '@shareat/domain';
 import { agree, chargeEntry } from './_fixtures/t519-agreements';
@@ -247,7 +248,7 @@ describe('T-712 B: two stores adjudicate the same person-day at the same instant
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     const lost = results.find((r) => !r.ok)!;
     expect(lost.ok).toBe(false);
-    if (!lost.ok) expect(lost.error.userMessage ?? lost.error.message).toMatch(/already credited at another store/);
+    if (!lost.ok) expect(lost.error.userMessage ?? pgMessageOf(lost.error)).toMatch(/already credited at another store/);
     const days = await sql<{ status: string }[]>`select status from attendance_days where person_id = ${f.workerId} and shift_day = ${DAY}`;
     expect(days).toHaveLength(1);
   });

@@ -25,6 +25,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type { Actor } from '@shareat/auth';
 import { bookMissedMonth, createAsset, disposeAsset } from '@shareat/domain';
 import { grantEverydayPositionAccess } from './_fixtures/staff-everyday-access';
@@ -119,7 +120,7 @@ async function race<TB>(
   const b = asPerson(f.orgId, second).then(
     (value) => ({ value }) as { value?: TB; error?: string },
     // a refusal carries the person's sentence in userMessage ("What this would reverse has changed..."); message is the raw one
-    (e: Error & { userMessage?: string }) => ({ error: e.userMessage ?? e.message }) as { value?: TB; error?: string },
+    (e: Error & { userMessage?: string }) => ({ error: e.userMessage ?? pgMessageOf(e) }) as { value?: TB; error?: string },
   );
   void b.then(() => (done = true));
   await sleep(PAUSE_MS);
