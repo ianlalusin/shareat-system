@@ -7,7 +7,8 @@
  * the route's author sees it.
  */
 import { createHash } from 'node:crypto';
-import { can, type Actor } from '@shareat/auth';
+import { can, heldCapabilities, type Actor } from '@shareat/auth';
+import { logger } from '@shareat/core/logger';
 import { accessRepo, dinerFeedbackRepo, dinerOrdersRepo, dinerServiceRepo, lobbyRepo, organizationsRepo, posStoreSetupRepo, posV1Repo, posV2Repo, RefusalError, storesRepo, withOrgPrincipal, type Tx } from '@shareat/db';
 import { canonicalJson } from '../menu/project';
 import { loadStoreMenu } from '../menu/load-store-menu';
@@ -140,30 +141,42 @@ export type PosStateAnswer =
   | { status: 'not_modified'; signals?: PosPollSignals }
   | { status: 'ok'; signals?: PosPollSignals; body: { stateVersion: number; openStands: unknown[] | null; kitchenQueue: unknown[] | null; refillQueue: unknown[] | null; refillTables: unknown[] | null; /** T-681 S3: the pending change requests: full rows for a person who holds record_sale (the cashier list), just {sessionId, kind} for one who only asks for refills (a table badge); null for the rest. */ changeRequests: unknown[] | null; /** T-654 S2: today's sold-out marks of the store, for a person who sells or asks for refills; null for the others. */ soldOut: { menuItemId: string; variantId: string | null }[] | null; /** The business day of `soldOut` (null when soldOut is). */ soldOutDate: string | null } };
 
-async function readSignals(
-  tx: Tx,
-  actor: Actor,
-  storeId: string,
-  opts: { canSell: boolean; canRefill: boolean; touchLobby: boolean },
-): Promise<PosPollSignals> {
+/**
+ * The fingerprints, from ONE capability lookup (`heldCapabilities`, three queries) instead of one `can()` per capability. A held capability only decides which fingerprints the
+ * person may see, never what the lists contain: the list reads below still go through their own checks.
+ */
+async function readSignals(tx: Tx, actor: Actor, storeId: string, touchLobby: boolean): Promise<PosPollSignals> {
+  const held = await heldCapabilities(tx, actor, storeId);
+  const canSell = held.has('record_sale');
   const signals: PosPollSignals = {};
-  if (opts.canSell || opts.canRefill) {
+  if (canSell || held.has('request_pos_refill')) {
     const [oSig, sSig] = await Promise.all([
       dinerOrdersRepo.pendingSignal(tx, actor.orgId, storeId),
       dinerServiceRepo.openSignal(tx, actor.orgId, storeId),
     ]);
     signals.p = `${oSig}|${sSig}`;
   }
-  if (opts.touchLobby && opts.canSell) {
+  if (touchLobby && canSell) {
     await lobbyRepo.stampPosSeenIfStale(tx, actor.orgId, storeId, 30);
     const lb = await lobbyRepo.lobbyPollSignals(tx, actor.orgId, storeId);
     signals.l = lb.lobby;
     signals.b = lb.birthday;
   }
-  if (await can(tx, actor, 'manage_diner_feedback', { storeId })) {
-    signals.f = await dinerFeedbackRepo.countOpenAlerts(tx, actor.orgId, storeId);
-  }
+  if (held.has('manage_diner_feedback')) signals.f = await dinerFeedbackRepo.countOpenAlerts(tx, actor.orgId, storeId);
   return signals;
+}
+
+/**
+ * The signals are an optimisation, never a dependency: they run inside a SAVEPOINT, so a failing read rolls back only itself and the state poll still answers.
+ * On failure it logs once (the error's name only, no SQL, no values) and returns undefined: no `x-pos-signals` header, and the screens keep their 60-second safety beat.
+ */
+async function readSignalsIsolated(tx: Tx, actor: Actor, storeId: string, touchLobby: boolean): Promise<PosPollSignals | undefined> {
+  try {
+    return await tx.transaction((sp) => readSignals(sp, actor, storeId, touchLobby));
+  } catch (err) {
+    logger.warn({ err: err instanceof Error ? err.name : 'unknown', storeId }, 'pos state: the signal read failed inside its savepoint; the state poll answers without signals');
+    return undefined;
+  }
 }
 
 /**
@@ -182,14 +195,11 @@ export function readPosState(actor: Actor, input: { storeId: string; since: numb
       throw err;
     }
     const at = { storeId: input.storeId };
-    const [stateVersion, canSell, canRefill] = await Promise.all([
-      posV2Repo.getStateVersion(tx, actor.orgId, input.storeId),
-      can(tx, actor, 'record_sale', at),
-      can(tx, actor, 'request_pos_refill', at),
-    ]);
-    const version = stateVersion ?? 0;
-    const signals = await readSignals(tx, actor, input.storeId, { canSell, canRefill, touchLobby: input.touchLobby === true });
-    if (input.since === version) return { status: 'not_modified', signals };
+    const version = (await posV2Repo.getStateVersion(tx, actor.orgId, input.storeId)) ?? 0;
+    const signals = await readSignalsIsolated(tx, actor, input.storeId, input.touchLobby === true);
+    const withSignals = signals ? { signals } : {};
+    if (input.since === version) return { status: 'not_modified', ...withSignals };
+    const [canSell, canRefill] = await Promise.all([can(tx, actor, 'record_sale', at), can(tx, actor, 'request_pos_refill', at)]);
     // T-671 S5 (v1 SessionCard shows "Add-on" on EVERY open table): a server (request_pos_refill, no record_sale) reads the open tables too, to pick the one to add add-ons to.
     const openStands = canSell || canRefill ? (await listOpenStands(tx, actor, at)).stands : null;
     const kitchenQueue = (await can(tx, actor, 'serve_pos_ticket', at))
@@ -202,6 +212,6 @@ export function readPosState(actor: Actor, input: { storeId: string; since: numb
     const changeRequests: unknown[] | null = canSell ? await listPendingChangeRequests(tx, actor, at) : canRefill ? await listPendingChangeKinds(tx, actor, at) : null;
     // T-654 S2: the store's sold-out marks of today, so every tablet greys the item within one poll (the mark bumps state_version).
     const soldToday = canSell || canRefill ? await soldOutToday(tx, actor.orgId, input.storeId) : null;
-    return { status: 'ok', signals, body: { stateVersion: version, openStands, kitchenQueue, refillQueue, refillTables, changeRequests, soldOut: soldToday?.marks ?? null, soldOutDate: soldToday?.businessDate ?? null } };
+    return { status: 'ok', ...withSignals, body: { stateVersion: version, openStands, kitchenQueue, refillQueue, refillTables, changeRequests, soldOut: soldToday?.marks ?? null, soldOutDate: soldToday?.businessDate ?? null } };
   });
 }

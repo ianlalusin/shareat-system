@@ -511,6 +511,8 @@ export async function lobbyPollSignals(tx: Tx, orgId: string, storeId: string): 
     max_c: string;
     max_k: string;
   }[];
+  // Driven from the entry index (org, store, status, created_at), not the whole request table. A request is open only on a waiting, called or seated entry
+  // (cancel, remove and purge all expire it, so the list and this agree); lobby rows are purged within a day, so 36 h bounds every live one.
   const [bday] = (await tx.execute(sql`
     select count(*)::int as n,
            count(*) filter (where b.status = 'accepted')::int as acc,
@@ -518,7 +520,8 @@ export async function lobbyPollSignals(tx: Tx, orgId: string, storeId: string): 
            coalesce(max(b.scheduled_at)::text, '') as max_s
       from lobby_birthday_requests b
       join lobby_entries e on e.org_id = b.org_id and e.id = b.entry_id
-     where b.org_id = ${orgId} and e.store_id = ${storeId} and b.status in ('requested', 'accepted')`)) as unknown as {
+     where e.org_id = ${orgId} and e.store_id = ${storeId} and e.status in ('waiting', 'called', 'seated')
+       and e.created_at > now() - interval '36 hours' and b.status in ('requested', 'accepted')`)) as unknown as {
     n: number;
     acc: number;
     max_c: string;

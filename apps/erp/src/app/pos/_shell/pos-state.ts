@@ -80,7 +80,7 @@ function parseSignals(res: Response): PosPollSignals | undefined {
     if (typeof o.l === 'string') out.l = o.l;
     if (typeof o.b === 'string') out.b = o.b;
     if (typeof o.f === 'number' && Number.isFinite(o.f)) out.f = o.f;
-    return Object.keys(out).length > 0 ? out : undefined;
+    return out; // a header with no key for a signal CLEARS it (the screen falls back to its own beat); only a missing or unreadable header keeps the old ones
   } catch {
     return undefined;
   }

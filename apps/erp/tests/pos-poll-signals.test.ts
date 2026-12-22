@@ -70,3 +70,20 @@ describe('POS poll consolidation — x-pos-signals header', () => {
     expect(next.signals).toBe(seeded.signals);
   });
 });
+
+describe('a header without a key clears that key', () => {
+  it('drops a signal the new header no longer carries, and an empty header clears them all [kills: a stale value kept after the server stopped sending it]', async () => {
+    const seeded = reducePosState(initialPosState, { type: 'ok', body: BODY, signals: { p: '1:a|0:', l: '11:0:0::', f: 2 } });
+    const dropL = await pollPosState(
+      { fetch: vi.fn(async () => responseWith(304, null, { 'x-pos-signals': JSON.stringify({ p: '1:a|0:', f: 2 }) })), storeId: 's1', visibilityState: () => 'visible' },
+      seeded,
+    );
+    expect(dropL.signals).toEqual({ p: '1:a|0:', f: 2 });
+    expect(dropL.signals && 'l' in dropL.signals).toBe(false);
+    const none = await pollPosState(
+      { fetch: vi.fn(async () => responseWith(304, null, { 'x-pos-signals': '{}' })), storeId: 's1', visibilityState: () => 'visible' },
+      seeded,
+    );
+    expect(none.signals).toEqual({});
+  });
+});

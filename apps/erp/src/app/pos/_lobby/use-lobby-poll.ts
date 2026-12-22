@@ -6,7 +6,7 @@
  * It runs only when `enabled` (a paired tablet, online, record_sale); the Lobby tab reads the result from `PosContext`.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { approvedClaimsForSessionAction, listLobbyAction } from '../lobby/actions';
+import { approvedClaimsForSessionAction, listLobbyAction, stampLobbySeenAction } from '../lobby/actions';
 import { loadApprovedClaims, type ApprovedClaimView } from './claims';
 import { createLobbyPoller, LOBBY_IDLE, LOBBY_POLL_MS, type LobbyPollState } from './logic';
 
@@ -24,6 +24,7 @@ export function useLobbyPoll({ enabled, storeId, signal = null }: { enabled: boo
     () =>
       createLobbyPoller({
         list: () => listLobbyAction({ storeId: storeId ?? '' }),
+        stamp: () => stampLobbySeenAction({ storeId: storeId ?? '' }),
         apply: (o) => setState((s) => ('list' in o ? { list: o.list, loaded: true, error: null } : { ...s, error: o.error })),
       }),
     [storeId],
@@ -36,7 +37,8 @@ export function useLobbyPoll({ enabled, storeId, signal = null }: { enabled: boo
     const onVisible = () => {
       if (document.visibilityState === 'visible') void poller.poll();
     };
-    const t = setInterval(onVisible, intervalMs);
+    // v1 parity: a background POS tab keeps diner check-in open, so the slow beat still stamps `pos_seen_at` while hidden (stamp only, no list).
+    const t = setInterval(() => poller.beat(document.visibilityState === 'visible'), intervalMs);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearInterval(t);
