@@ -14,13 +14,13 @@ import { printSettingsOf } from '../_payment/logic';
 import type { MenuLike } from '../_orders/menu-filter';
 import type { PosContextValue } from '../_shell/pos-context';
 import { reportOutage, reportOutageError } from './outage-jobs';
-import type { OutageDeps } from './outage-print';
+import type { OutageDeps, TableSeating } from './outage-print';
 import { printUnprinted, type OutageEvent } from './outage-replay';
 
 const clock = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 /** Everything the outage print needs from the tablet, or null while the cached snapshot has no menu. A missing till number stays null (the ticket says `K-—`). */
-export function outageDeps(i: { online: boolean; snapshot: PosContextValue['ordersSnapshot']; tableLabels: Record<string, string | null>; /** W-05: this tablet's saved printer (paper width and font); null = none saved yet. */ device: SavedPrinter | null }): OutageDeps | null {
+export function outageDeps(i: { online: boolean; snapshot: PosContextValue['ordersSnapshot']; tableLabels: Record<string, string | null>; seating?: Record<string, TableSeating>; /** W-05: this tablet's saved printer (paper width and font); null = none saved yet. */ device: SavedPrinter | null }): OutageDeps | null {
   if (!i.snapshot?.menu) return null;
   const { layout, copies } = printSettingsOf({ receiptCopies: i.snapshot.payment?.store.receiptCopies ?? 1 }, layoutOfDevice(i.device));
   return {
@@ -32,6 +32,7 @@ export function outageDeps(i: { online: boolean; snapshot: PosContextValue['orde
     copies,
     sentAtLocal: clock(new Date()),
     tableLabels: i.tableLabels,
+    seating: i.seating,
     printLines,
     lastPrintFailure,
     getMeta,
@@ -39,13 +40,13 @@ export function outageDeps(i: { online: boolean; snapshot: PosContextValue['orde
   };
 }
 
-export function useOutagePrint(pos: Pick<PosContextValue, 'paired' | 'online' | 'ordersSnapshot'> | null, tableLabels: () => Record<string, string | null>) {
+export function useOutagePrint(pos: Pick<PosContextValue, 'paired' | 'online' | 'ordersSnapshot'> | null, tableLabels: () => Record<string, string | null>, seating?: () => Record<string, TableSeating>) {
   const snapshot = pos?.ordersSnapshot ?? null;
   const paired = pos?.paired ?? false;
   const online = pos?.online ?? true;
   return useCallback(
     async (event: OutageEvent): Promise<void> => {
-      const deps = paired ? outageDeps({ online, snapshot, tableLabels: tableLabels(), device: await loadSavedPrinter().catch(() => null) }) : null;
+      const deps = paired ? outageDeps({ online, snapshot, tableLabels: tableLabels(), seating: seating?.(), device: await loadSavedPrinter().catch(() => null) }) : null;
       if (!deps) return;
       try {
         reportOutage(await printUnprinted(deps, [event]));
@@ -54,6 +55,6 @@ export function useOutagePrint(pos: Pick<PosContextValue, 'paired' | 'online' | 
         reportOutageError(); // the order is saved; a paper problem must never turn into a failed send, but it must show
       }
     },
-    [paired, online, snapshot, tableLabels],
+    [paired, online, snapshot, tableLabels, seating],
   );
 }

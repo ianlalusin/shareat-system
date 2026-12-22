@@ -429,7 +429,7 @@ export interface PayInput {
   copies: number;
   /** T-671 S3: print at payment (the register's setting, default off like v1). Off: nothing prints now and the receipt screen offers Print receipt. */
   autoPrint: boolean;
-  receipt: { header: ReceiptHeader; tableLabel: string | null; heads: number | null; cashierName: string; issuedAtLocal: string; footerLines: string[]; lines: ReceiptLine[]; scPwdDiscount: Money; /** T-734: the loyalty rewards on the bill (the name each prints under) and the card's masked phone; the amounts come from the pricing function. */ loyalty?: { rewards: { redemptionId: string; name: string }[]; maskedPhone?: string; /** The linked card's points now, the earn rate and what the rewards spend: the till prints the points earned and the balance after from them. */ points?: { balance: number; pesosPerPoint: number; earning: boolean; spends: number } }; /** T-627: the bill's store charges, as the receipt prints them. */ charges?: ReceiptCharge[] };
+  receipt: { header: ReceiptHeader; /** T-775 */ customer?: ReceiptView['customer']; tableLabel: string | null; heads: number | null; cashierName: string; issuedAtLocal: string; footerLines: string[]; lines: ReceiptLine[]; scPwdDiscount: Money; /** T-734: the loyalty rewards on the bill (the name each prints under) and the card's masked phone; the amounts come from the pricing function. */ loyalty?: { rewards: { redemptionId: string; name: string }[]; maskedPhone?: string; /** The linked card's points now, the earn rate and what the rewards spend: the till prints the points earned and the balance after from them. */ points?: { balance: number; pesosPerPoint: number; earning: boolean; spends: number } }; /** T-627: the bill's store charges, as the receipt prints them. */ charges?: ReceiptCharge[] };
 }
 export type PayResult = { ok: true; receiptNo: string; /** 'skipped' = the register prints only on the Print receipt button (T-671 S3). */ print: PrintOutcome | 'skipped'; lines: string[]; notice: string | null; view: ReceiptView } | { ok: false; message: string };
 
@@ -461,6 +461,7 @@ export function receiptViewOf(i: PayInput, receiptNo: string): ReceiptView {
     tableLabel: i.receipt.tableLabel,
     heads: i.receipt.heads,
     cashierName: i.receipt.cashierName,
+    ...(i.receipt.customer ? { customer: i.receipt.customer } : {}),
     lines: i.receipt.lines,
     subtotal: i.priced.subtotal,
     discountTotal: i.priced.discountTotal,

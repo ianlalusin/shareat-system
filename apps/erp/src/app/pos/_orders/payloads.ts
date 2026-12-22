@@ -8,7 +8,24 @@ import type { ProjectedStoreMenu, StoreMenuV2 } from '@shareat/domain';
 import { saveFailureMessage, type NewPosEvent, type PosEvent } from '@/lib/pos-device';
 import type { ApprovalFields } from '../_shell/line-approval';
 import { asStoreMenu } from './menu-filter';
-import { PARTY_SIZE_CEILING, REASON_OTHER, REASON_TYPED_KINDS, type ReasonKindKey, type SnapshotReason } from '@shareat/domain/pos/rules-leaf';
+import { PARTY_SIZE_CEILING, REASON_OTHER, REASON_TYPED_KINDS, type ReasonKindKey, type SeatingCount, type SnapshotReason } from '@shareat/domain/pos/rules-leaf';
+
+/** T-775: what the cashier typed and counted at seating. */
+export interface SeatingFields {
+  counts?: readonly SeatingCount[];
+  note?: string;
+  name?: string;
+  tin?: string;
+  address?: string;
+}
+/** Only the keys with a value: the inbox refuses a key it does not know, and an older server knows none of these. */
+function seatingKeys(s: SeatingFields = {}): Record<string, unknown> {
+  const text = { seatingNote: s.note, customerName: s.name, customerTin: s.tin, customerAddress: s.address };
+  return {
+    ...(s.counts && s.counts.length > 0 ? { seatingCounts: s.counts.map((c) => ({ label: c.label, qty: c.qty })) } : {}),
+    ...Object.fromEntries(Object.entries(text).flatMap(([k, v]) => (v?.trim() ? [[k, v.trim()]] : []))),
+  };
+}
 
 export interface CartLine {
   itemId: string;
@@ -64,7 +81,7 @@ function eventLines(c: Common & { cart: readonly CartLine[]; heads: number; firs
   });
 }
 
-export function seatEvent(i: Common & { standId: string; heads: number; cart: readonly CartLine[] }): NewPosEvent {
+export function seatEvent(i: Common & { standId: string; heads: number; cart: readonly CartLine[]; seating?: SeatingFields }): NewPosEvent {
   checkHeads(i.heads);
   const sessionId = i.newId();
   const at = i.now.toISOString();
@@ -72,7 +89,7 @@ export function seatEvent(i: Common & { standId: string; heads: number; cart: re
     kind: 'stand.opened',
     personId: i.personId,
     occurredAtDevice: at,
-    payload: { sessionId, mode: 'dine_in', standId: i.standId, headsCashier: i.heads, openedAtDevice: at, lines: eventLines({ ...i, heads: i.heads }) },
+    payload: { sessionId, mode: 'dine_in', standId: i.standId, headsCashier: i.heads, openedAtDevice: at, lines: eventLines({ ...i, heads: i.heads }), ...seatingKeys(i.seating) },
   };
 }
 
@@ -86,7 +103,18 @@ export function takeOutEvent(i: Common & { cart: readonly CartLine[]; name?: str
     kind: 'stand.opened',
     personId: i.personId,
     occurredAtDevice: at,
-    payload: { sessionId, mode: 'take_out', headsCashier: 0, openedAtDevice: at, lines: eventLines({ ...i, heads: 0, ...(name ? { firstNote: `For: ${name}` } : {}) }) },
+    payload: { sessionId, mode: 'take_out', headsCashier: 0, openedAtDevice: at, lines: eventLines({ ...i, heads: 0, ...(name ? { firstNote: `For: ${name}` } : {}) }), ...seatingKeys({ name }) },
+  };
+}
+
+/** T-775: the whole of the four texts, so an emptied one is cleared (last write wins). */
+export function sessionDetailsEvent(i: { personId: string; sessionId: string; note: string; name: string; tin: string; address: string; now: Date }): NewPosEvent {
+  const at = i.now.toISOString();
+  return {
+    kind: 'session.details_set',
+    personId: i.personId,
+    occurredAtDevice: at,
+    payload: { sessionId: i.sessionId, seatingNote: i.note.trim(), customerName: i.name.trim(), customerTin: i.tin.trim(), customerAddress: i.address.trim(), atDevice: at },
   };
 }
 

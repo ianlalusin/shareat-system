@@ -49,6 +49,13 @@ export function KitchenBoard({ cards, canServe, onServe, onCancel, onAllOut }: {
               {c.ageLabel}
             </p>
           </header>
+          {c.seating ? (
+            <div data-seating className="space-y-1 border-b border-surface-border px-4 py-2">
+              {c.seating.map((line) => (
+                <p key={line} className="text-base font-semibold break-words">{line}</p>
+              ))}
+            </div>
+          ) : null}
           <ul className="flex-1 space-y-1 px-4 py-3">
             {c.lines.map((l) => (
               <li key={l.lineId} data-line={l.lineId} className="flex items-start gap-3">

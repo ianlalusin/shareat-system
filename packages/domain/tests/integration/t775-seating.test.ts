@@ -203,7 +203,7 @@ describe('the Seating counts list', () => {
   it('takes at most four counts that are on', async () => {
     const f = await ready();
     const make = (label: string) => asOrg(f.orgId, (tx) => createReasonOption(tx, f.admin, { kind: 'seating_count', label }));
-    const ids = [];
+    const ids: string[] = [];
     for (const l of ['Rice', 'Cheese', 'Kimchi', 'Sauce']) ids.push((await make(l)).id);
     await expect(make('Lettuce')).rejects.toThrow();
     await asOrg(f.orgId, (tx) => updateReasonOption(tx, f.admin, { id: ids[0]!, active: false }));
