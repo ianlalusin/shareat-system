@@ -103,7 +103,7 @@ export default async function SlicerPayPage({ searchParams }: { searchParams: Pr
           {formatBusinessDayLong(periodStart)} to {formatBusinessDayLong(periodEnd)}
         </h2>
         {overview.rows.length === 0 ? (
-          <EmptyState size="sm" illustration="truck" title="No posted slicing in these dates names a slicer." />
+          <EmptyState size="sm" illustration="kitchen" title="No posted slicing in these dates names a slicer." />
         ) : (
           <Table card={{ title: 'Slicer', keys: ['Amount due', 'Waiting to be confirmed'] }}>
             <thead>

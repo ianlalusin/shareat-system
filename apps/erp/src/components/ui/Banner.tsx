@@ -22,6 +22,8 @@ export interface BannerProps {
   readonly className?: string;
   /** Show the whole text, never split off a tip. Set on POS, staff, clock, tablet-setup and sign-in surfaces and on print views. */
   readonly full?: boolean;
+  /** Extra explanation hidden inside a SignalTip for JSX banners (whose markup prevents auto-splitting); still kept in sr-only for screen readers. */
+  readonly detail?: ReactNode;
 }
 
 const LONG_TEXT = 90;
@@ -97,9 +99,10 @@ function Icon({ tone }: { readonly tone: BannerTone }) {
   }
 }
 
-export function Banner({ tone, children, fieldId, fieldLabel, className, full }: BannerProps) {
-  const text = full || tone === 'success' ? null : plainText(children);
+export function Banner({ tone, children, fieldId, fieldLabel, className, full, detail }: BannerProps) {
+  const text = full || tone === 'success' || detail !== undefined ? null : plainText(children);
   const parts = text === null ? null : splitBannerText(text);
+  const showDetailTip = detail !== undefined && !full && tone !== 'success';
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
@@ -115,8 +118,19 @@ export function Banner({ tone, children, fieldId, fieldLabel, className, full }:
               {parts[1]}
             </SignalTip>
           </>
+        ) : showDetailTip ? (
+          <>
+            {children}{' '}
+            <span className="sr-only">{detail}</span>
+            <SignalTip quiet kind={TIP_KIND[tone as 'error' | 'warning' | 'info']} label="More about this">
+              {detail}
+            </SignalTip>
+          </>
         ) : (
-          children
+          <>
+            {children}
+            {detail !== undefined ? <> {detail}</> : null}
+          </>
         )}
         {fieldId && fieldLabel ? (
           <>

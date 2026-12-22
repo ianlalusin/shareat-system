@@ -114,7 +114,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
 
       {summary.rows.length === 0 ? (
         <EmptyState
-          illustration="truck"
+          illustration="boxes"
           title="No stock on hand yet"
           body="Stock arrives through a delivery or a commissary receipt. Once it does, every movement is visible here."
           action={
