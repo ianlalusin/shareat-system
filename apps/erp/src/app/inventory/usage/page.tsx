@@ -128,13 +128,18 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         </Link>
       </LinkRowBar>
       {perSale && (
-        <Banner tone="info">
-          This store lowers stock at each sale. Paid à la carte and add-on items take their stock off the moment they are paid, so there is nothing to pull at the end of the day and nothing to wait for.
-          This applies to stores that sell on the new POS, when the Lower stock at each sale setting is On.{' '}
+        <Banner
+          tone="info"
+          detail="Paid à la carte and add-on items take their stock off the moment they are paid, so there is nothing to pull at the end of the day and nothing to wait for. This applies to stores that sell on the new POS, when the Lower stock at each sale setting is On."
+        >
+          This store lowers stock at each sale.
           {findingsOpen ? (
-            <Link href={`/findings?store=${storeId}&only=saleStock`} className={NAV_LINK}>
-              See sales that sold more than the stock
-            </Link>
+            <>
+              {' '}
+              <Link href={`/findings?store=${storeId}&only=saleStock`} className={NAV_LINK}>
+                See sales that sold more than the stock
+              </Link>
+            </>
           ) : null}
         </Banner>
       )}

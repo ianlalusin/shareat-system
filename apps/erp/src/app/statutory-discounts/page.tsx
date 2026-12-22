@@ -156,22 +156,12 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
       {/* ⛔ Bible row 75, on the face of the screen rather than buried in a doc. The disclaimer in
           POSTING-PATTERNS.md is doing real work and must not be quietly dropped; this is the same
           sentence where a reader will actually meet it. */}
-      <Banner tone="warning">
-        <strong>This is a business record, not a BIR return.</strong> The system does not work out
-        VAT. Amounts are recorded as the till calculated them, and nothing on this page is posted
-        to the books. The daily senior and PWD totals on the sales day are the only figures that
-        reach the books.
+      <Banner
+        tone="warning"
+        detail="The system does not work out VAT. Amounts are recorded as the till calculated them, and nothing on this page is posted to the books. The daily senior and PWD totals on the sales day are the only figures that reach the books. The till does not capture the holder's name or ID number and no paper logbook is kept, so a sale that was not written down here cannot be reconstructed. The POS will capture this itself after January."
+      >
+        <strong>This is a business record, not a BIR return.</strong> Enter each record while the customer is still at the counter.
       </Banner>
-
-      {/* ⛔ The honest caveat, and it is the important one on this screen. There is no paper
-          logbook to copy from (bible row 164) — so a missing record cannot be recovered later, and
-          a reader who assumes this register is complete will assume wrong. */}
-      <div className="rounded border border-neutral-300 bg-neutral-50 p-4 text-sm text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">
-        <strong>Enter a record while the customer is still at the counter.</strong> The till does not
-        capture the holder&apos;s name or ID number and no paper logbook is kept, so a sale that
-        was not written down here cannot be reconstructed. The POS will capture this itself after
-        January.
-      </div>
 
       <FlashBanner flash={sp} />
 
@@ -197,29 +187,27 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
       </form>
 
       {/* ── Summary ──────────────────────────────────────────────────────────────────── */}
-      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-1.5 border-y border-surface-border py-2 text-sm">
         {[
           { k: 'Records', v: String(summary.count), sub: `${summary.seniorCount} senior · ${summary.pwdCount} PWD` },
           { k: 'Gross', v: peso(summary.grossAmount) },
           { k: 'Discount granted', v: peso(summary.discountAmount) },
           { k: 'Net', v: peso(summary.netAmount) },
         ].map((c) => (
-          <div key={c.k} className="rounded border border-neutral-200 p-4 dark:border-neutral-800">
-            <dt className="text-xs uppercase tracking-wide text-neutral-500">{c.k}</dt>
-            <dd className="mt-1 text-lg font-semibold tabular-nums">{c.v}</dd>
-            {c.sub && <dd className="text-xs text-neutral-500">{c.sub}</dd>}
+          <div key={c.k} className="flex items-baseline gap-2">
+            <dt className="text-xs uppercase tracking-wide text-muted">{c.k}</dt>
+            <dd className="font-semibold tabular-nums">{c.v}</dd>
+            {c.sub && <dd className="text-xs text-muted">({c.sub})</dd>}
           </div>
         ))}
       </dl>
 
       {/* ── The register ─────────────────────────────────────────────────────────────── */}
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Records</h2>
-        {rows.length === 0 ? (
-          <EmptyState size="sm" illustration="magnifier" title="No records for this range." body="Every senior or PWD discount given in this period should have one row here." />
-        ) : (
-          <div className="relative overflow-x-auto">
-            <table className="w-full min-w-[56rem] border-collapse text-sm">
+      {rows.length === 0 ? (
+        <EmptyState size="sm" illustration="magnifier" title="No records for this range." body="Every senior or PWD discount given in this period should have one row here." />
+      ) : (
+        <div className="relative overflow-x-auto">
+          <table aria-label="Senior citizen and PWD records" className="w-full min-w-[56rem] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
                   <th className="p-2 font-medium">Date</th>
@@ -272,10 +260,9 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+          </table>
+        </div>
+      )}
     </Page>
   );
 }

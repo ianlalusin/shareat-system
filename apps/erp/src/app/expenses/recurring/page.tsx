@@ -86,7 +86,7 @@ export default async function RecurringExpensesPage({
           Expenses
         </Link>
       }
-      description="The fixed bills: rent, internet, utilities, subscriptions, leases. A store that forgets rent pays it late and the month closes wrong."
+      description="Fixed bills (rent, internet, utilities, subscriptions, leases). Bills made from a template must be verified by someone other than who set it up."
       actions={
         stores.length > 0 ? (
           <FormModal trigger="+ Template" triggerLabel="Template (add a bill template)" title="Add a template" size="lg">
@@ -114,22 +114,16 @@ export default async function RecurringExpensesPage({
           logs the invoice as the template's creator, and `verifyInvoice` refuses whoever logged an
           invoice ("verification is a second pair of eyes"). Keeping that control is deliberate — a
           system actor would have made every recurring invoice self-verifiable by anyone. */}
-      <p className="text-sm text-neutral-600 dark:text-neutral-400">
-        A bill made from a template must be verified by someone other than the person who set the
-        template up.
-      </p>
-
       {unsetSupplier.length > 0 && (
-        <Banner tone="warning">
+        <Banner
+          tone="warning"
+          detail={`A bill has to name who it comes from (the landlord, the utility, the internet provider). Until it does, nothing is drafted for: ${unsetSupplier.map((t) => t.name).join(', ')}. Edit each one and choose a supplier.`}
+        >
           <strong className="font-medium">
             {unsetSupplier.length === 1
               ? '1 template cannot draft yet.'
               : `${unsetSupplier.length} templates cannot draft yet.`}
-          </strong>{' '}
-          A bill has to name who it comes from (the landlord, the utility, the internet provider). Until
-          it does, nothing is drafted for:{' '}
-          <strong>{unsetSupplier.map((t) => t.name).join(', ')}</strong>. Edit each one and choose a
-          supplier.
+          </strong>
         </Banner>
       )}
 

@@ -120,13 +120,16 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
       )}
 
       {oldestUnverified && (
-        <Banner tone="warning">
+        <Banner
+          tone="warning"
+          detail="A newer day cannot be created for that store until it is done (admins excepted)."
+        >
           <strong className="font-medium">{formatBusinessDayLong(oldestUnverified.businessDate)}</strong> is still{' '}
           {oldestUnverified.status} and its revenue is not counted yet.{' '}
           <a href={`/sales-days/${oldestUnverified.id}?${carry.toString()}`} className="underline hover:no-underline">
             Verify it
           </a>
-          . A newer day cannot be created for that store until it is done (admins excepted).
+          .
         </Banner>
       )}
 
