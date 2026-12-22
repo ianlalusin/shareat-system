@@ -143,7 +143,6 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/payroll/statutory-payments/[id]/page.tsx', // T-193 S5: the payment's own lines, no row destination
   'app/payroll/thirteenth-month/page.tsx',
   'app/sales-days/[id]/page.tsx',
-  'app/sales-days/receipts/page.tsx', // T-737 S3: a read-only list of POS receipts; there is no receipt detail page to open
   'app/settings/ai-hub/KnowledgeSection.tsx', // T-752: each document row has its own Edit or Replace and Approve or Retire; no record page to open
   'app/settings/customer-app/BannersSection.tsx', // T-727: each banner row has its own Edit and Delete; no record page to open
   'app/settings/customer-app/TableCodesSection.tsx', // T-727: each live code row has its own End code button; no record page to open
@@ -155,6 +154,7 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/pos-fixes/DaysNotSent.tsx', // W-01 S1: a closed day's only action is its Resend button
   'app/pos-fixes/WaitingApprovals.tsx', // T-742: a waiting request's only actions are its Approve and Decline buttons
   'app/pos-fixes/WrongPaymentMethod.tsx', // W-01 S1: a found receipt's only action is its Fix button (the POS dialog)
+  'app/sales-days/receipts/PosReceiptsTable.tsx', // a row opens the receipt in a dialog (a button stretched with ROW_LINK_STRETCH), not a page; same as pos/receipts/ReceiptTable
   'app/pos/receipts/ReceiptTable.tsx', // T-601: a row opens the receipt in a dialog (a button stretched with ROW_LINK_STRETCH), not a page
   'app/pos/receipts/WalletChecks.tsx', // T-623: each row's only action is its Checked button; there is no payment page to open
   'app/settings/reasons/ReasonListSection.tsx', // T-741 S3: each reason row has its own Edit (an in-place EditableRecord); no record page to open

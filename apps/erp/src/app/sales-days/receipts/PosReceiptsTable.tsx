@@ -11,6 +11,8 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { Dialog, NumTd, Table, Td, Th } from '@/components/ui';
+// Imported from the file itself (not the barrel) so the touch-target census can read the class statically.
+import { ROW_LINK_STRETCH } from '@/components/ui/Table';
 import { printLines, type PrintResult } from '@/lib/pos-print/adapter';
 import { useDeviceLayout } from '@/lib/pos-print/device-layout';
 import type { PrintLayout } from '@/lib/pos-print/types';
@@ -25,8 +27,7 @@ import {
 
 export const REPRINT_FAILED = 'The receipt did not print. Click Reprint again.';
 
-// Plain string literals so the touch-target census can inspect them statically.
-const OPEN_BUTTON = "min-h-11 min-w-11 inline-flex items-center rounded-lg px-1 font-mono text-sm font-semibold text-ink underline underline-offset-2 hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink after:absolute after:inset-0 after:content-['']";
+// Plain literals: the touch-target census reads them.
 const SECONDARY = 'min-h-11 min-w-11 inline-flex items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const LINK_ACTION = 'min-h-11 min-w-11 inline-flex items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
@@ -91,7 +92,7 @@ export function PosReceiptsTable({ rows, storeMetaById, loadPaper, recordReprint
             return (
               <tr
                 key={r.receiptId}
-                className={`relative h-11 text-sm ${previewable ? 'cursor-pointer hover:bg-canvas' : ''}`}
+                className={previewable ? 'relative h-11 cursor-pointer text-sm hover:bg-canvas' : 'relative h-11 text-sm'}
                 onClick={
                   previewable
                     ? (e) => {
@@ -108,7 +109,7 @@ export function PosReceiptsTable({ rows, storeMetaById, loadPaper, recordReprint
                     <button
                       type="button"
                       data-erp-size="free"
-                      className={OPEN_BUTTON}
+                      className={`min-h-11 min-w-11 inline-flex items-center rounded-lg px-2 font-mono ${ROW_LINK_STRETCH} text-sm font-semibold text-ink underline underline-offset-2 hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink`}
                       aria-haspopup="dialog"
                       aria-label={`Open receipt ${r.receiptNo}`}
                       onClick={() => setOpenId(r.receiptId)}
@@ -235,10 +236,10 @@ function SalesDayReceiptDialog({
         ) : undefined
       }
     >
-      {shown.state === 'loading' ? <p className="p-3 text-sm text-muted">Loading the receipt…</p> : null}
-      {shown.state === 'error' ? <p role="alert" className="p-3 text-sm text-danger">{shown.error}</p> : null}
+      {shown.state === 'loading' ? <p className="p-4 text-sm text-muted">Loading the receipt…</p> : null}
+      {shown.state === 'error' ? <p role="alert" className="p-4 text-sm text-danger">{shown.error}</p> : null}
       {shown.state === 'ready' ? (
-        <pre aria-label="Receipt" className="relative overflow-x-auto whitespace-pre pb-2 pr-3 font-mono text-xs leading-tight text-ink">
+        <pre aria-label="Receipt" className="relative overflow-x-auto whitespace-pre pb-2 pr-4 font-mono text-xs leading-tight text-ink">
           {shown.lines.join('\n')}
         </pre>
       ) : null}
