@@ -109,13 +109,9 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
         <Banner tone="warning">
           <strong>
             {blocking} unresolved discrepanc{blocking === 1 ? 'y' : 'ies'} — this store cannot open a
-            new sales day
-          </strong>
-          <p className="mt-1">
-            Deciding what happened lifts the block. Choosing <em>Audit only</em> does not — it
-            records that somebody looked and chose to wait, which is a decision to wait, not a
-            resolution.
-          </p>
+            new sales day.
+          </strong>{' '}
+          Deciding what happened lifts the block. Choosing Audit only does not — it records that somebody looked and chose to wait, which is a decision to wait, not a resolution.
         </Banner>
       )}
 

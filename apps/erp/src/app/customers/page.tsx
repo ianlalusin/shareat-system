@@ -22,7 +22,6 @@ import {
   type CustomerSort,
 } from './lib';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
 import { FILTER_CHIP, FILTER_CHIP_ON } from '@/components/action-link';
 import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox } from '@/components/SearchBox';
@@ -87,19 +86,127 @@ export default async function CustomersPage({
     return qs ? `/customers?${qs}` : '/customers';
   };
 
+  const addCustomerModal = (
+    <FormModal
+      trigger="+ Add customer"
+      title="Record a customer"
+      size="lg"
+      description={
+        <>
+          The <strong>counterparty</strong> decides how sales to them are treated. One of our own
+          stores is not counted as sales. Another company is real sales, and the amount they owe
+          is real money owed to us.
+        </>
+      }
+    >
+      <CheckedForm rules={CUSTOMER_ADD_RULES} action={createCustomerAction} className="space-y-4">
+        <FormGrid>
+          <FormSection title="Customer identity">
+            <Field rule={CUSTOMER_ADD_RULES.name} width="name" label="Name">
+              <Input {...nativeAttrs(CUSTOMER_ADD_RULES.name)} placeholder="Resto Bulacan" className="w-full" />
+            </Field>
+            <Field
+              size="M"
+              label="Counterparty"
+              hint="Leave as “External” for an ordinary wholesale buyer. A customer has at most one."
+            >
+              {/* ⭐ ONE picker, not two. Two independent dropdowns would let someone fill both, and
+                the whole design rests on a customer having at most one counterparty. */}
+              <Select name="counterparty" defaultValue="" className="w-full">
+                <option value="">External — an outside buyer</option>
+                {stores.length > 0 && (
+                  <optgroup label="One of our own stores — not counted as sales">
+                    {stores.map((s) => (
+                      <option key={s.id} value={`store:${s.id}`}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {orgs.length > 0 && (
+                  <optgroup label="Another company — counted as sales">
+                    {orgs.map((o) => (
+                      <option key={o.id} value={`org:${o.id}`}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </Select>
+            </Field>
+          </FormSection>
+          <FormSection title="Pricing defaults">
+            <Field
+              size="S"
+              label="Group"
+              hint="Reporting and defaults only — it never decides how a sale is treated."
+            >
+              <Select name="customerGroup" defaultValue="wholesale" className="w-full">
+                {CUSTOMER_GROUPS.map((g) => (
+                  <option key={g} value={g}>
+                    {GROUP_LABEL[g] ?? g}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field size="M" label="Price list" hint={`Optional. An outside customer with no list ${defaultList ? `uses the default list (${defaultList.name})` : 'has its rate typed on each order'}; one of our own branches is charged the branch price.`}>
+              <Select name="priceListId" defaultValue="" className="w-full">
+                <option value="">—</option>
+                {priceLists.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </FormSection>
+          <FormSection title="Payment terms">
+            <Field size="M" label="Payment terms" hint="Shown on the register. It never changes the credit limit.">
+              <Select name="termsMode" defaultValue="cod" className="w-full">
+                <option value="cod">No terms stated</option>
+                <option value="credit">On credit</option>
+              </Select>
+            </Field>
+            <Field width="short" label="Days to pay" hint="Only for On credit. 0 to 365." rule={CUSTOMER_ADD_RULES.creditTermsDays}>
+              <Input {...nativeAttrs(CUSTOMER_ADD_RULES.creditTermsDays)} className="w-full" />
+            </Field>
+          </FormSection>
+          <FormSection title="Contact details">
+            <Field width="code" label="Contact" hint="Optional.">
+              <Input name="contactNo" className="w-full" />
+            </Field>
+            <Field width="long" label="Address" hint="Optional.">
+              <Input name="address" className="w-full" />
+            </Field>
+          </FormSection>
+        </FormGrid>
+        <DialogActions>
+          <SubmitButton variant="primary">
+            Save
+          </SubmitButton>
+        </DialogActions>
+      </CheckedForm>
+    </FormModal>
+  );
+
+  const DESCRIPTION = (
+    <>
+      Who the business sells to <strong>on terms</strong>. A diner who pays at the counter is
+      not listed here.{' '}
+      <Link href="/prices?tab=setups" className="underline underline-offset-2">
+        Price lists
+      </Link>
+      .
+    </>
+  );
+
   return (
-    <Page density="table">
-      <div>
-        <h1 className="text-2xl font-semibold">Customers</h1>
-        <PageDescription>
-          Who the business sells to <strong>on terms</strong>. A diner who pays at the counter is
-          not listed here.{' '}
-          <Link href="/prices?tab=setups" className="underline underline-offset-2">
-            Price lists
-          </Link>
-          .
-        </PageDescription>
-      </div>
+    <Page
+      density="table"
+      title="Customers"
+      description={DESCRIPTION}
+      actions={may['customers/actions.ts:createCustomerAction'] ? addCustomerModal : undefined}
+    >
 
       <FlashBanner flash={sp} />
 
@@ -237,111 +344,6 @@ export default async function CustomersPage({
         <strong>Confirmed owing nothing</strong> records that somebody checked this customer owed
         nothing on that date. Aging reports start from it.
       </p>
-
-      {/* ── Add one ──────────────────────────────────────────────────────────────────── */}
-      <ActionGate allowed={may['customers/actions.ts:createCustomerAction']}>
-        <div className="flex justify-end">
-          <FormModal
-            trigger="+ Add customer"
-            title="Record a customer"
-            size="lg"
-            description={
-              <>
-                The <strong>counterparty</strong> decides how sales to them are treated. One of our own
-                stores is not counted as sales. Another company is real sales, and the amount they owe
-                is real money owed to us.
-              </>
-            }
-          >
-        <CheckedForm rules={CUSTOMER_ADD_RULES} action={createCustomerAction} className="space-y-4">
-          <FormGrid>
-<FormSection title="Customer identity">
-              <Field rule={CUSTOMER_ADD_RULES.name} width="name" label="Name">
-                <Input {...nativeAttrs(CUSTOMER_ADD_RULES.name)}   placeholder="Resto Bulacan" className="w-full" />
-              </Field>
-              <Field
-                size="M"
-                label="Counterparty"
-                hint="Leave as “External” for an ordinary wholesale buyer. A customer has at most one."
-              >
-                {/* ⭐ ONE picker, not two. Two independent dropdowns would let someone fill both, and
-                  the whole design rests on a customer having at most one counterparty. */}
-                <Select name="counterparty" defaultValue="" className="w-full">
-                  <option value="">External — an outside buyer</option>
-                  {stores.length > 0 && (
-                    <optgroup label="One of our own stores — not counted as sales">
-                      {stores.map((s) => (
-                        <option key={s.id} value={`store:${s.id}`}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {orgs.length > 0 && (
-                    <optgroup label="Another company — counted as sales">
-                      {orgs.map((o) => (
-                        <option key={o.id} value={`org:${o.id}`}>
-                          {o.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </Select>
-              </Field>
-            </FormSection>
-          <FormSection title="Pricing defaults">
-              <Field size="S"
-                label="Group"
-                hint="Reporting and defaults only — it never decides how a sale is treated."
-              >
-                <Select name="customerGroup" defaultValue="wholesale" className="w-full">
-                  {CUSTOMER_GROUPS.map((g) => (
-                    <option key={g} value={g}>
-                      {GROUP_LABEL[g] ?? g}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field size="M" label="Price list" hint={`Optional. An outside customer with no list ${defaultList ? `uses the default list (${defaultList.name})` : 'has its rate typed on each order'}; one of our own branches is charged the branch price.`}>
-                <Select name="priceListId" defaultValue="" className="w-full">
-                  <option value="">—</option>
-                  {priceLists.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </FormSection>
-          <FormSection title="Payment terms">
-              <Field size="M" label="Payment terms" hint="Shown on the register. It never changes the credit limit.">
-                <Select name="termsMode" defaultValue="cod" className="w-full">
-                  <option value="cod">No terms stated</option>
-                  <option value="credit">On credit</option>
-                </Select>
-              </Field>
-              <Field width="short" label="Days to pay" hint="Only for On credit. 0 to 365." rule={CUSTOMER_ADD_RULES.creditTermsDays}>
-                <Input {...nativeAttrs(CUSTOMER_ADD_RULES.creditTermsDays)} className="w-full" />
-              </Field>
-            </FormSection>
-          <FormSection title="Contact details">
-              <Field width="code" label="Contact" hint="Optional.">
-                <Input name="contactNo" className="w-full" />
-              </Field>
-              <Field width="long" label="Address" hint="Optional.">
-                <Input name="address" className="w-full" />
-              </Field>
-            </FormSection>
-</FormGrid>
-          <DialogActions>
-            <SubmitButton variant="primary">
-              Save
-            </SubmitButton>
-          </DialogActions>
-        </CheckedForm>
-        </FormModal>
-        </div>
-      </ActionGate>
     </Page>
   );
 }

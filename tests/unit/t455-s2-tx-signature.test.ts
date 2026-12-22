@@ -52,12 +52,12 @@ const LOBBY_SRC = resolve(here, '..', '..', 'packages', 'domain', 'src', 'lobby'
 const PINNED: Record<string, string[]> = {
   'checkin.ts': ['cancelMyEntry', 'checkIn', 'getMyEntry', 'lobbyPartiesAhead'],
   // T-644 S1: listLobby and setLobbyPaused are the ERP POS's list (stamps pos_seen_at) and pause switch.
-  'staff.ts': ['callEntry', 'listLobby', 'listLobbyEntries', 'parkWalkIn', 'removeEntry', 'seatEntry', 'setLobbyPaused'],
+  'staff.ts': ['callEntry', 'listLobby', 'listLobbyEntries', 'parkWalkIn', 'removeEntry', 'seatEntry', 'setLobbyPaused', 'stampLobbySeen'],
   // T-741 S1: the ERP lobby settings panel's read and save (each takes tx: Tx first).
   'settings.ts': ['getLobbySettings', 'setLobbySettings'],
   'purge.ts': ['expireStaleLobbyEntries', 'purgeLobbyPersonalData', 'runLobbyNightly', 'sweepStalePendingClaims'],
   // T-455 S5: the shared core of the cashier moves and the ERP cashier's moves (each takes tx: Tx first).
-  'core.ts': ['callCore', 'listAndStampCore', 'listCore', 'parkCore', 'removeCore', 'seatCore', 'setPausedCore'],
+  'core.ts': ['callCore', 'listAndStampCore', 'listCore', 'parkCore', 'removeCore', 'seatCore', 'setPausedCore', 'stampSeenCore'],
   // T-455 S6a: the birthday-song request - the diner's three moves, the shared cores, the ERP cashier's door (each takes tx: Tx first).
   'birthday.ts': [
     'acceptBirthday',

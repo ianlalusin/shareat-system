@@ -121,7 +121,12 @@ export function createPollGuard() {
 }
 
 /** The poller the shell mounts. `list` is the server action; `apply` receives the outcome. A failed call keeps the last list (the screens show the sentence). */
-export function createLobbyPoller(deps: { list: () => Promise<LobbyResult<LobbyListView>>; apply: (outcome: { list: LobbyListView } | { error: string }) => void }) {
+export function createLobbyPoller(deps: {
+  list: () => Promise<LobbyResult<LobbyListView>>;
+  apply: (outcome: { list: LobbyListView } | { error: string }) => void;
+  /** Stamp-only heartbeat (no list): what a hidden tab still sends so diner check-in stays open. */
+  stamp?: () => Promise<unknown>;
+}) {
   const guard = createPollGuard();
   const poll = async (): Promise<void> => {
     const seq = guard.begin();
@@ -135,5 +140,10 @@ export function createLobbyPoller(deps: { list: () => Promise<LobbyResult<LobbyL
       if (guard.end()) void poll();
     }
   };
-  return { poll };
+  /** The slow beat: a visible tab lists (which stamps); a hidden one only stamps, and never lists. A failed stamp is ignored: the next beat retries. */
+  const beat = (visible: boolean): void => {
+    if (visible) void poll();
+    else if (deps.stamp) void deps.stamp().catch(() => undefined);
+  };
+  return { poll, beat };
 }

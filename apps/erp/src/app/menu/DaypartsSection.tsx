@@ -66,12 +66,28 @@ export function DaypartsSection({ storeId, dayparts, canManage, from }: { storeI
   const retired = dayparts.filter((d) => d.status === 'retired');
   return (
     <section id="dayparts" className={CARD}>
-      <h2 className="flex items-center text-sm font-medium">
-        Menu hours
-        <SignalTip kind="help" label="Menu hours">
-          Hours a price can follow. A price tied to hours is only on sale in them, and the cashier sees when it opens next.
-        </SignalTip>
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center text-sm font-medium">
+          Menu hours
+          <SignalTip kind="help" label="Menu hours">
+            Hours a price can follow. A price tied to hours is only on sale in them, and the cashier sees when it opens next.
+          </SignalTip>
+        </h2>
+        {canManage && (
+          <FormModal trigger="Add hours" triggerIcon={null} triggerVariant="secondary" title="Add menu hours" size="md">
+            <form action={createDaypartAction} className="space-y-4">
+              <input type="hidden" name="storeId" value={storeId} />
+              {back}
+              <DaypartFields />
+              <DialogActions>
+                <SubmitButton variant="primary">
+                  Save
+                </SubmitButton>
+              </DialogActions>
+            </form>
+          </FormModal>
+        )}
+      </div>
       {active.length === 0 ? (
         <EmptyNote>No hours yet. Every price here applies all day.</EmptyNote>
       ) : (
@@ -120,20 +136,7 @@ export function DaypartsSection({ storeId, dayparts, canManage, from }: { storeI
           </ul>
         </details>
       )}
-      {canManage ? (
-        <FormModal trigger="Add hours" triggerIcon={null} triggerVariant="secondary" title="Add menu hours" size="md">
-          <form action={createDaypartAction} className="space-y-4">
-            <input type="hidden" name="storeId" value={storeId} />
-            {back}
-            <DaypartFields />
-            <DialogActions>
-              <SubmitButton variant="primary">
-                Save
-              </SubmitButton>
-            </DialogActions>
-          </form>
-        </FormModal>
-      ) : (
+      {!canManage && (
         <p className="text-xs text-neutral-500">Only an admin or this store&apos;s manager can change these hours.</p>
       )}
     </section>

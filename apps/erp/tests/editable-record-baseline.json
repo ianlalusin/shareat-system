@@ -15,7 +15,6 @@
  "fixed-assets/[id]/page.tsx": 1,
  "inventory/counts/[id]/page.tsx": 2,
  "inventory/deliveries/[id]/page.tsx": 1,
- "inventory/low-stock/page.tsx": 1,
  "items/[id]/page.tsx": 1,
  "items/page.tsx": 2,
  "liabilities/[id]/page.tsx": 2,

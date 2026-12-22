@@ -38,7 +38,7 @@ export default async function CustomerAppPage({ searchParams }: { searchParams: 
   if (!storeId) {
     return (
       <Page density="table" title="Customer app" description={description}>
-        <EmptyState illustration="magnifier" title="No stores yet" body="Create a store under Stores first. The customer app is set up per store." />
+        <EmptyState illustration="store" title="No stores yet" body="Create a store under Stores first. The customer app is set up per store." />
       </Page>
     );
   }

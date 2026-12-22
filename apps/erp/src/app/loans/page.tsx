@@ -140,9 +140,9 @@ export default async function LoansPage({
       <FlashBanner flash={sp} />
 
       {loans.length > 0 && (
-        <div className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-          <span className="text-neutral-600 dark:text-neutral-400">Still owed, across active loans</span>{' '}
-          <span className="font-mono font-medium tabular-nums">{peso(owed)}</span>
+        <div className="flex flex-wrap items-baseline gap-x-2 border-y border-surface-border py-2 text-sm">
+          <span className="text-xs text-muted">Still owed, across active loans</span>
+          <span className="font-mono font-semibold tabular-nums">{peso(owed)}</span>
         </div>
       )}
 

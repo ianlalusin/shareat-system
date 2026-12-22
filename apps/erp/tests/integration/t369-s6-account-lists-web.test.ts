@@ -60,7 +60,7 @@ vi.mock('../../src/lib/session', () => ({
   })),
 }));
 vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()),
-  Page: ({ children }: { children: unknown }) => children,
+  Page: ({ children, actions }: { children: unknown; actions?: unknown }) => [actions ?? null, children], // the header's `actions` (the Add/Record modal forms) are rendered too
 }));
 
 import { transaction, APP_ROLE, type Tx } from '@shareat/db';
