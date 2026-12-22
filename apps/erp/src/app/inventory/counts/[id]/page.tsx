@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { compareQuantity, quantity, ZERO_QUANTITY } from '@shareat/domain';
+import { compareQuantity, formatCountTimeLeft, isCountExpired, quantity, ZERO_QUANTITY } from '@shareat/domain';
 import { getCountSessionDetail, type SheetLine } from '../lib';
 import { advanceCountAction, cancelCountAction, commitCountAction, recordCountAction } from '../actions';
 import { requirePageAccess } from '../../../../lib/page-access';
@@ -133,11 +133,14 @@ export default async function CountSessionPage({
     ],
     detail.storeId,
   );
+  const expired = isCountExpired(detail);
+  const timeLeft = formatCountTimeLeft(detail.expiresAt);
   const editable =
+    !expired &&
     (detail.status === 'open' || detail.status === 'counting' || detail.status === 'reviewing') &&
     may['inventory/counts/actions.ts:recordCountAction'];
-  const canAdvance = detail.status === 'counting' && may['inventory/counts/actions.ts:advanceCountAction'];
-  const canCommit = (detail.status === 'counting' || detail.status === 'reviewing') && may['inventory/counts/actions.ts:commitCountAction'];
+  const canAdvance = !expired && detail.status === 'counting' && may['inventory/counts/actions.ts:advanceCountAction'];
+  const canCommit = !expired && (detail.status === 'counting' || detail.status === 'reviewing') && may['inventory/counts/actions.ts:commitCountAction'];
   const canCancel = detail.status !== 'closed' && detail.status !== 'cancelled' && may['inventory/counts/actions.ts:cancelCountAction'];
   const rows = [...detail.sheet, ...detail.extras];
 
@@ -158,6 +161,14 @@ export default async function CountSessionPage({
           <p className="mt-1 text-xs text-warning-ink">
             Frozen. No other stock changes can be made in {detail.locations.map((l) => l.name).join(', ')} until
             this count is committed or cancelled.
+            {detail.expiresAt && timeLeft ? (
+              <> · <strong>{timeLeft}</strong> (auto-cancels and unfreezes {when(detail.expiresAt)}).</>
+            ) : null}
+          </p>
+        )}
+        {expired && (
+          <p className="mt-1 text-xs text-danger">
+            Expired{detail.expiresAt ? ` (${when(detail.expiresAt)})` : ''}. This count was automatically cancelled and the room is unfrozen. Open a new count to continue.
           </p>
         )}
       </div>

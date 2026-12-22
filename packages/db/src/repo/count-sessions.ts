@@ -33,6 +33,7 @@ export interface CountSessionRow {
   readonly journalEntryId: string | null;
   readonly openedBy: string;
   readonly openedAt: Date;
+  readonly expiresAt: Date | null;
   readonly closedBy: string | null;
   readonly closedAt: Date | null;
   readonly locations: readonly { id: string; name: string }[];
@@ -45,6 +46,7 @@ export interface CountSessionListRow {
   readonly note: string | null;
   readonly openedBy: string;
   readonly openedAt: Date;
+  readonly expiresAt: Date | null;
   readonly locations: readonly { id: string; name: string }[];
   readonly lineCount: number;
 }
@@ -90,6 +92,7 @@ export interface ActiveLocationRow {
 export interface FreezingSessionRow {
   readonly id: string;
   readonly status: string | null;
+  readonly expiresAt: Date | null;
   readonly locationIds: readonly string[];
 }
 
@@ -107,6 +110,7 @@ export async function insertCountSession(
     readonly countedOn: string;
     readonly note: string | null;
     readonly openedBy: string;
+    readonly expiresAt?: Date | null;
     readonly locationIds: readonly string[];
   },
 ): Promise<{ id: string }> {
@@ -118,6 +122,7 @@ export async function insertCountSession(
       countedOn: input.countedOn,
       note: input.note,
       openedBy: input.openedBy,
+      expiresAt: input.expiresAt ?? null,
     })
     .returning({ id: countSessions.id });
   const session = row!;
@@ -142,6 +147,7 @@ export async function getCountSession(tx: Tx, orgId: string, id: string): Promis
       journalEntryId: countSessions.journalEntryId,
       openedBy: countSessions.openedBy,
       openedAt: countSessions.openedAt,
+      expiresAt: countSessions.expiresAt,
       closedBy: countSessions.closedBy,
       closedAt: countSessions.closedAt,
     })
@@ -195,6 +201,7 @@ export async function listCountSessionsPage(tx: Tx, storeId: string, f: CountSes
       note: countSessions.note,
       openedBy: countSessions.openedBy,
       openedAt: countSessions.openedAt,
+      expiresAt: countSessions.expiresAt,
     })
     .from(countSessions)
     .where(where)
@@ -413,7 +420,7 @@ export async function freezingSessionsFor(tx: Tx, locationIds: readonly string[]
   const sessionIds = hits.map((h) => h.sessionId);
 
   const [sessionRows, locRows] = await Promise.all([
-    tx.select({ id: countSessions.id, status: countSessions.status }).from(countSessions).where(inArray(countSessions.id, sessionIds)),
+    tx.select({ id: countSessions.id, status: countSessions.status, expiresAt: countSessions.expiresAt }).from(countSessions).where(inArray(countSessions.id, sessionIds)),
     tx
       .select({ sessionId: countSessionLocations.sessionId, locationId: countSessionLocations.locationId })
       .from(countSessionLocations)
@@ -427,7 +434,7 @@ export async function freezingSessionsFor(tx: Tx, locationIds: readonly string[]
     locsBySession.set(r.sessionId, list);
   }
 
-  return sessionRows.map((s) => ({ id: s.id, status: s.status, locationIds: locsBySession.get(s.id) ?? [] }));
+  return sessionRows.map((s) => ({ id: s.id, status: s.status, expiresAt: s.expiresAt, locationIds: locsBySession.get(s.id) ?? [] }));
 }
 
 // -----------------------------------------------------------------------------------------

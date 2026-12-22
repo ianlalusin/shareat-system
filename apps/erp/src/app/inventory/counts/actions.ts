@@ -74,12 +74,20 @@ export async function openCountSessionAction(fd: FormData): Promise<void> {
   const locationIds = list(fd, 'locationIds');
   const countedOn = str(fd, 'countedOn');
   const note = str(fd, 'note');
+  const hoursRaw = str(fd, 'durationHours');
+  const minutesRaw = str(fd, 'durationMinutes');
+  const durationHours = hoursRaw === '' ? 24 : Number(hoursRaw);
+  const durationMinutesPart = minutesRaw === '' ? 0 : Number(minutesRaw);
+  const durationMinutes =
+    Number.isFinite(durationHours) && Number.isFinite(durationMinutesPart)
+      ? Math.round(durationHours * 60 + durationMinutesPart)
+      : NaN;
 
   let sessionId: string | null = null;
   let errorText: string | null = null;
   try {
     const result = await withOrgPrincipal(actor.orgId, (tx) =>
-      openCountSession(tx, actor, { storeId, locationIds, countedOn, note: note || null }),
+      openCountSession(tx, actor, { storeId, locationIds, countedOn, note: note || null, durationMinutes }),
     );
     if (result.ok) sessionId = result.sessionId;
     else errorText = result.reason;

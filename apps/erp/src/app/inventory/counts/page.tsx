@@ -14,6 +14,7 @@ import { CheckedForm } from '@/components/forms';
 import { INVENTORY_COUNT_OPEN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
+import { formatCountTimeLeft, isCountExpired } from '@shareat/domain';
 import { NAV_LINK } from '@/components/action-link';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
@@ -106,6 +107,12 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
               <Field label="Counted on" className="text-xs text-neutral-600 dark:text-neutral-400" rule={INVENTORY_COUNT_OPEN_RULES.countedOn}>
                 <Input {...nativeAttrs(INVENTORY_COUNT_OPEN_RULES.countedOn)} type="date" defaultValue={today()} className="mt-1 block w-full" />
               </Field>
+              <Field label="Freeze hours" hint="Default 24h (max 48h). Auto-cancels & unfreezes when time runs out." className="text-xs text-neutral-600 dark:text-neutral-400">
+                <Input name="durationHours" type="number" min={0} max={48} step={1} defaultValue={24} className="mt-1 block w-full tabular-nums" />
+              </Field>
+              <Field label="Extra minutes" hint="Optional (0–59)." className="text-xs text-neutral-600 dark:text-neutral-400">
+                <Input name="durationMinutes" type="number" min={0} max={59} step={1} defaultValue={0} className="mt-1 block w-full tabular-nums" />
+              </Field>
               <Field label="Note (optional)" span="wide" className="text-xs text-neutral-600 dark:text-neutral-400">
                 <Input name="note" className="mt-1 block w-full" />
               </Field>
@@ -172,7 +179,21 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
                 </div>
               ),
             },
-            { key: 'status', header: 'Status', phoneRight: true, cell: (x) => <Badge tone={statusTone(x.status)} label={STATUS_LABEL[x.status] ?? x.status} /> },
+            {
+              key: 'status',
+              header: 'Status',
+              phoneRight: true,
+              cell: (x) => {
+                const expired = isCountExpired(x);
+                const left = x.status === 'open' || x.status === 'counting' || x.status === 'reviewing' ? formatCountTimeLeft(x.expiresAt) : null;
+                return (
+                  <div className="flex flex-col items-start gap-1">
+                    <Badge tone={expired ? 'closed' : statusTone(x.status)} label={expired ? 'Expired — auto-cancelled' : (STATUS_LABEL[x.status] ?? x.status)} />
+                    {left && !expired ? <span className="text-xs text-muted tabular-nums">{left}</span> : null}
+                  </div>
+                );
+              },
+            },
             { key: 'on', header: 'Counted on', cell: (x) => <span className="tabular-nums">{formatBusinessDayLong(x.countedOn)}</span> },
             { key: 'lines', header: 'Lines', numeric: true, cell: (x) => x.lineCount },
             { key: 'opened', header: 'Opened', cell: (x) => <span className="text-xs text-muted">{x.openedByName} · {when(x.openedAt)}</span> },

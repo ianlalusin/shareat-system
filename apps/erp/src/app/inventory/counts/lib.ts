@@ -25,6 +25,7 @@ export interface RegisterSessionRow {
   readonly note: string | null;
   readonly openedByName: string;
   readonly openedAt: Date;
+  readonly expiresAt: Date | null;
   readonly locations: readonly { id: string; name: string }[];
   readonly lineCount: number;
 }
@@ -62,6 +63,7 @@ export async function countsRegister(orgId: string, storeId: string, filter: { p
       note: s.note,
       openedByName: names.get(s.openedBy) ?? 'Someone',
       openedAt: s.openedAt,
+      expiresAt: s.expiresAt,
       locations: s.locations,
       lineCount: s.lineCount,
     });
@@ -108,6 +110,7 @@ export interface CountSessionDetail {
   readonly journalEntryId: string | null;
   readonly openedByName: string;
   readonly openedAt: Date;
+  readonly expiresAt: Date | null;
   readonly closedByName: string | null;
   readonly closedAt: Date | null;
   readonly locations: readonly { id: string; name: string }[];
@@ -206,6 +209,7 @@ export async function getCountSessionDetail(orgId: string, id: string): Promise<
       journalEntryId: session.journalEntryId,
       openedByName: names.get(session.openedBy) ?? 'Someone',
       openedAt: session.openedAt,
+      expiresAt: session.expiresAt,
       closedByName: session.closedBy ? (names.get(session.closedBy) ?? 'Someone') : null,
       closedAt: session.closedAt,
       locations: session.locations,

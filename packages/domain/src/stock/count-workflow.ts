@@ -38,6 +38,56 @@ import { INVENTORY_COUNT_LINE_RULES, INVENTORY_COUNT_OPEN_RULES } from '../field
 import { parseRequiredQuantity } from './quantity-field';
 
 // -------------------------------------------------------------------------------------------
+// Freeze timer — Ian, 22 Dec 2026: every new count has an auto-cancel & unfreeze deadline (24h default, max 48h).
+// -------------------------------------------------------------------------------------------
+
+export const DEFAULT_COUNT_DURATION_MINUTES = 24 * 60;
+export const MAX_COUNT_DURATION_MINUTES = 48 * 60;
+export const COUNT_DURATION_PRESET_MINUTES = [2 * 60, 4 * 60, 8 * 60, 12 * 60, 24 * 60] as const;
+
+export function resolveCountExpiry(
+  openedAt: Date,
+  durationMinutes?: number | null,
+): { readonly ok: true; readonly expiresAt: Date } | { readonly ok: false; readonly reason: string } {
+  const mins = durationMinutes === undefined || durationMinutes === null ? DEFAULT_COUNT_DURATION_MINUTES : durationMinutes;
+  if (!Number.isFinite(mins) || !Number.isInteger(mins) || mins < 1) {
+    return { ok: false, reason: 'Freeze time limit must be at least 1 minute.' };
+  }
+  if (mins > MAX_COUNT_DURATION_MINUTES) {
+    return { ok: false, reason: `Freeze time limit cannot exceed ${MAX_COUNT_DURATION_MINUTES / 60} hours.` };
+  }
+  return { ok: true, expiresAt: new Date(openedAt.getTime() + mins * 60_000) };
+}
+
+export function isCountExpired(
+  row: { readonly status: unknown; readonly expiresAt?: Date | string | null },
+  now: Date = new Date(),
+): boolean {
+  if (typeof row.status !== 'string' || !new Set<string>(FREEZING_STATUSES).has(row.status)) return false;
+  if (!row.expiresAt) return false;
+  const end = row.expiresAt instanceof Date ? row.expiresAt : new Date(row.expiresAt);
+  if (Number.isNaN(end.getTime())) return false;
+  return end.getTime() <= now.getTime();
+}
+
+export function formatCountTimeLeft(
+  expiresAt: Date | string | null | undefined,
+  now: Date = new Date(),
+): string | null {
+  if (!expiresAt) return null;
+  const end = expiresAt instanceof Date ? expiresAt : new Date(expiresAt);
+  if (Number.isNaN(end.getTime())) return null;
+  const diffMs = end.getTime() - now.getTime();
+  if (diffMs <= 0) return 'Expired — room unfrozen';
+  const totalMinutes = Math.ceil(diffMs / 60_000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours === 0) return `${minutes}m left`;
+  if (minutes === 0) return `${hours}h left`;
+  return `${hours}h ${minutes}m left`;
+}
+
+// -------------------------------------------------------------------------------------------
 // Open — freezes every named room the moment the rooms row is written (the trigger, not this file)
 // -------------------------------------------------------------------------------------------
 
@@ -47,6 +97,8 @@ export interface OpenCountSessionInput {
   /** YYYY-MM-DD. */
   readonly countedOn: string;
   readonly note?: string | null;
+  /** Auto-cancel & unfreeze duration in minutes (default 24h, max 48h). */
+  readonly durationMinutes?: number | null;
 }
 
 export type OpenCountSessionOutcome =
@@ -77,6 +129,9 @@ export async function openCountSession(
     };
   }
 
+  const expiry = resolveCountExpiry(new Date(), input.durationMinutes);
+  if (!expiry.ok) return expiry;
+
   // ⚠️ NOT wrapped in try/catch — see this file's header. A room already frozen throws the
   // trigger's own exception, and the caller (actions.ts) translates it for the screen.
   const { id } = await countSessionsRepo.insertCountSession(tx, {
@@ -85,6 +140,7 @@ export async function openCountSession(
     countedOn: input.countedOn,
     note: input.note ?? null,
     openedBy: actor.personId,
+    expiresAt: expiry.expiresAt,
     locationIds,
   });
 
@@ -126,6 +182,12 @@ export async function recordCount(
     return {
       ok: false,
       reason: `count session ${input.sessionId} is ${session.status} — counting is closed`,
+    };
+  }
+  if (isCountExpired(session)) {
+    return {
+      ok: false,
+      reason: 'This count expired and was automatically cancelled so the room is unfrozen. Open a new count to continue.',
     };
   }
   if (!session.locations.some((l) => l.id === input.locationId)) {
@@ -170,6 +232,12 @@ export async function advanceCountSession(
       reason: `count session ${input.sessionId} is ${session.status}, not counting — count at least one line first`,
     };
   }
+  if (isCountExpired(session)) {
+    return {
+      ok: false,
+      reason: 'This count expired and was automatically cancelled so the room is unfrozen. Open a new count to continue.',
+    };
+  }
 
   await countSessionsRepo.setCountSessionStatus(tx, input.sessionId, input.to);
   return { ok: true };
@@ -200,6 +268,12 @@ export async function commitCount(
 
   if (session.status !== 'counting' && session.status !== 'reviewing') {
     return { ok: false, reason: `count session ${input.sessionId} is ${session.status} — nothing to commit` };
+  }
+  if (isCountExpired(session)) {
+    return {
+      ok: false,
+      reason: 'This count expired and was automatically cancelled so the room is unfrozen. Open a new count to continue.',
+    };
   }
 
   const locationIds = session.locations.map((l) => l.id);
@@ -314,6 +388,7 @@ export async function cancelCountSession(
 
 export interface FreezingSessionLike {
   readonly status: unknown;
+  readonly expiresAt?: Date | string | null;
   readonly locationIds: unknown;
 }
 
@@ -323,10 +398,11 @@ export interface FreezingSessionLike {
  * level, the same fail-safe direction `stock_movements_check_not_frozen_trg` takes in SQL: a
  * malformed row must never freeze a room with no way to clear it.
  */
-export function isFrozenBySessions(rows: readonly FreezingSessionLike[], locationId: string): boolean {
+export function isFrozenBySessions(rows: readonly FreezingSessionLike[], locationId: string, now: Date = new Date()): boolean {
   const freezing = new Set<string>(FREEZING_STATUSES);
   for (const row of rows) {
     if (typeof row.status !== 'string' || !freezing.has(row.status)) continue;
+    if (isCountExpired(row, now)) continue;
     if (!Array.isArray(row.locationIds)) continue;
     if (row.locationIds.includes(locationId)) return true;
   }
