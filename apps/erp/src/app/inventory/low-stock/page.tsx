@@ -6,6 +6,7 @@ import {
   buildCategoryPills,
   filterByCategories,
   lowStockHref,
+  orderSetupItems,
   parseLowStockView,
   parseSelectedCats,
   resolveItemCategory,
@@ -38,9 +39,9 @@ interface SearchParams {
 
 // Plain static string literals so the touch-target census resolves every pill as a 44px PASS.
 const PILL_ACTIVE =
-  'inline-flex min-h-11 items-center gap-1.5 rounded-full border border-ink bg-ink px-3 text-xs font-semibold text-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
+  'inline-flex min-h-11 items-center gap-2 rounded-full border border-ink bg-ink px-4 text-xs font-semibold text-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const PILL_IDLE =
-  'inline-flex min-h-11 items-center gap-1.5 rounded-full border border-surface-border bg-surface px-3 text-xs font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
+  'inline-flex min-h-11 items-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-xs font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const SETUP_LINK =
   'inline-flex min-h-11 shrink-0 items-center text-sm font-semibold underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
@@ -168,9 +169,7 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
   });
 
   // Items with no threshold yet; moving items surface first so managers fix blind spots first.
-  const setupItems = enrichedItems
-    .filter((i) => i.threshold === null)
-    .sort((a, b) => Number(b.movingWithoutThreshold) - Number(a.movingWithoutThreshold) || a.name.localeCompare(b.name));
+  const setupItems = orderSetupItems(enrichedItems);
   const allItems = enrichedItems;
 
   const view = parseLowStockView(sp.view);
@@ -203,6 +202,11 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
     },
     { key: 'all', label: `All items (${allItems.length})`, href: lowStockHref({ storeId, view: 'all', cats: selectedCats, q }) },
   ];
+
+  // A search submit must keep the category filter and the view, not rely on the phone-only select.
+  const toolbarHidden: Record<string, string> = { store: storeId };
+  if (selectedCats.length > 0) toolbarHidden.cat = selectedCats.join(',');
+  if (view !== 'low') toolbarHidden.view = view;
 
   const clearHref = clearSearchHref('/inventory/low-stock', {
     store: storeId,
@@ -256,7 +260,7 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
     );
 
   return (
-    <Page density="table" className="space-y-3">
+    <Page density="table" className="space-y-4">
       <PageHeader
         wrapActions
         title="Low stock"
@@ -270,10 +274,10 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
 
       <FlashBanner flash={sp} />
 
-      <Toolbar hidden={{ store: storeId }} q={q} noun="items" show={view} chips={viewChips} param="view" />
+      <Toolbar hidden={toolbarHidden} q={q} noun="items" show={view} chips={viewChips} param="view" />
 
       {categoryPills.length > 0 && (
-        <nav aria-label="Filter by category" className="flex flex-wrap items-center gap-1.5 text-xs">
+        <nav aria-label="Filter by category" className="flex flex-wrap items-center gap-2 text-xs">
           <Link
             href={lowStockHref({ storeId, view, cats: [], q })}
             aria-current={selectedCats.length === 0 ? 'true' : undefined}
@@ -297,12 +301,12 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
       )}
 
       {view === 'low' && missing.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning bg-warning-soft px-3 py-1 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning bg-warning-soft px-4 py-1 text-sm">
           <span className="text-warning-ink">
             <strong>{missing.length}</strong> moving item{missing.length === 1 ? '' : 's'} ha{missing.length === 1 ? 's' : 've'} no threshold yet.
           </span>
           <Link href={lowStockHref({ storeId, view: 'setup', cats: selectedCats, q })} className={SETUP_LINK}>
-            Review in Setup needed
+            Set up
           </Link>
         </div>
       )}

@@ -6,6 +6,7 @@ import {
   categoryKeyOf,
   filterByCategories,
   lowStockHref,
+  orderSetupItems,
   parseLowStockView,
   parseSelectedCats,
   resolveItemCategory,
@@ -70,6 +71,21 @@ describe('low-stock view & category filter helpers', () => {
     expect(step4).toEqual([]);
   });
 
+  it('parseLowStockView survives a duplicated view param', () => {
+    expect(parseLowStockView(['setup', 'setup'])).toBe('setup');
+  });
+
+  it('orderSetupItems drops thresholded items and puts moving items first, then by name', () => {
+    const items = [
+      { name: 'Beta', threshold: null, movingWithoutThreshold: false },
+      { name: 'Zed', threshold: null, movingWithoutThreshold: true },
+      { name: 'Has', threshold: '5', movingWithoutThreshold: true },
+      { name: 'Alpha', threshold: null, movingWithoutThreshold: false },
+      { name: 'Mid', threshold: null, movingWithoutThreshold: true },
+    ];
+    expect(orderSetupItems(items).map((i) => i.name)).toEqual(['Mid', 'Zed', 'Alpha', 'Beta']);
+  });
+
   it('filterByCategories returns all rows when empty, and OR-matches when multiple categories are selected', () => {
     const rows = [
       { id: '1', categoryKey: 'noodles' },
@@ -120,7 +136,13 @@ describe('low-stock page source contracts', () => {
     const page = readFileSync(join(ROOT, 'apps/erp/src/app/inventory/low-stock/page.tsx'), 'utf8');
     expect(page).toContain('aria-label="Filter by category"');
     expect(page).toContain('Setup needed');
-    expect(page).toContain('<Toolbar hidden={{ store: storeId }} q={q}');
+    expect(page).toContain('<Toolbar hidden={toolbarHidden} q={q}');
+    expect(page).toContain("toolbarHidden.cat = selectedCats.join(',')");
+    expect(page).toContain('toolbarHidden.view = view');
+    expect(page).toContain('orderSetupItems(enrichedItems)');
+    expect(page).toContain('filterByCategories(lowRows, selectedCats)');
+    expect(page).toContain('filterByCategories(setupItems, selectedCats)');
+    expect(page).toContain('filterByCategories(allItems, selectedCats)');
     expect(page).toContain('EditableRecord');
     expect(page).toContain('action={setThresholdAction}');
     expect(page).toContain('LOW_STOCK_THRESHOLD');

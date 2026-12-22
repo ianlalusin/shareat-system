@@ -11,9 +11,20 @@
  */
 export type LowStockView = 'low' | 'setup' | 'all';
 
-export function parseLowStockView(raw: string | undefined): LowStockView {
+/** Accepts an array too: the search form posts `view` from a hidden input and the phone select, so it can arrive twice. */
+export function parseLowStockView(input: string | readonly string[] | undefined): LowStockView {
+  const raw = typeof input === 'string' || input === undefined ? input : input[0];
   if (raw === 'setup' || raw === 'all') return raw;
   return 'low';
+}
+
+/** Setup view order: items that already move stock first, then by name. */
+export function orderSetupItems<T extends { readonly threshold: string | null; readonly movingWithoutThreshold: boolean; readonly name: string }>(
+  items: readonly T[],
+): T[] {
+  return items
+    .filter((i) => i.threshold === null)
+    .sort((a, b) => Number(b.movingWithoutThreshold) - Number(a.movingWithoutThreshold) || a.name.localeCompare(b.name));
 }
 
 export function categoryKeyOf(label: string): string {
