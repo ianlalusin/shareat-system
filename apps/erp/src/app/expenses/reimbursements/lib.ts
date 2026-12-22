@@ -43,6 +43,7 @@ export async function listOwedAtStore(orgId: string, storeId: string) {
 export interface PayFromAccount {
   id: string;
   name: string;
+  balance: string;
 }
 
 /**
@@ -50,10 +51,13 @@ export interface PayFromAccount {
  * The domain refuses the other two cases too — this is the list, not the control.
  */
 export async function listPayFromAccounts(orgId: string, storeId: string): Promise<PayFromAccount[]> {
-  const accounts = await withOrgPrincipal(orgId, (tx) =>
-    moneyAccountsRepo.listMoneyAccounts(tx, orgId, { storeId }),
-  );
-  return accounts.filter((a) => a.custodian !== 'staff').map((a) => ({ id: a.id, name: a.name }));
+  return withOrgPrincipal(orgId, async (tx) => {
+    const accounts = await moneyAccountsRepo.listMoneyAccounts(tx, orgId, { storeId });
+    const eligible = accounts.filter((a) => a.custodian !== 'staff');
+    return Promise.all(
+      eligible.map(async (a) => ({ id: a.id, name: a.name, balance: await moneyAccountsRepo.balanceOf(tx, orgId, a) })),
+    );
+  });
 }
 
 /** The person's display name, for the confirmation banner. Empty when no such person exists. */

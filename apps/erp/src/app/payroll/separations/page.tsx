@@ -164,7 +164,7 @@ export default async function SeparationsPage({
                   <Select name="moneyAccountId" className="mt-1 w-full">
                     {accounts.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.name}
+                        {a.name} — {peso(a.balance)}
                       </option>
                     ))}
                   </Select>

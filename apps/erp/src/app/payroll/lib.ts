@@ -117,7 +117,10 @@ export async function cashAccountsFor(actor: Actor, storeId: string) {
     const accounts = await moneyAccountsRepo.listMoneyAccounts(tx, orgId, { storeId });
     // T-486 (DEF-776): a staff float (GL 1120) belongs to one person's cash request; payroll cannot be paid from it.
     // The domain refuses it by name too - the screen is never the only guard.
-    return accounts.filter((a) => a.glAccountCode !== '1120');
+    const eligible = accounts.filter((a) => a.glAccountCode !== '1120');
+    return Promise.all(
+      eligible.map(async (a) => ({ ...a, balance: await moneyAccountsRepo.balanceOf(tx, orgId, a) })),
+    );
   });
 }
 

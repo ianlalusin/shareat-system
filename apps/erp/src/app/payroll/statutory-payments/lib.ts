@@ -76,6 +76,7 @@ export interface PayFromAccount {
   storeId: string;
   storeName: string;
   glAccountCode: string;
+  balance: string;
 }
 
 /** The money accounts a payment may be drawn from: never a staff cash float (GL 1120). The domain refuses it by name too. */
@@ -87,9 +88,17 @@ export async function payFromAccountsFor(actor: Actor): Promise<PayFromAccount[]
       storesRepo.listForOrg(tx, actor.orgId),
     ]);
     const storeName = new Map(stores.map((s) => [s.id, s.name]));
-    return accounts
-      .filter((a) => a.glAccountCode !== '1120')
-      .map((a) => ({ id: a.id, name: a.name, storeId: a.storeId, storeName: storeName.get(a.storeId) ?? '', glAccountCode: a.glAccountCode }));
+    const eligible = accounts.filter((a) => a.glAccountCode !== '1120');
+    return Promise.all(
+      eligible.map(async (a) => ({
+        id: a.id,
+        name: a.name,
+        storeId: a.storeId,
+        storeName: storeName.get(a.storeId) ?? '',
+        glAccountCode: a.glAccountCode,
+        balance: await moneyAccountsRepo.balanceOf(tx, actor.orgId, a),
+      })),
+    );
   });
 }
 
