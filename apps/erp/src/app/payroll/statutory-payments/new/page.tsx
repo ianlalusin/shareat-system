@@ -141,7 +141,7 @@ export default async function NewStatutoryPaymentPage({ searchParams }: { search
                   </option>
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.storeName ? `${a.storeName} — ${a.name}` : a.name} — {peso(a.balance)}
+                      {a.storeName ? `${a.name} (${a.storeName})` : a.name}{a.balance !== null ? ` — ${peso(a.balance)}` : ''}
                     </option>
                   ))}
                 </Select>

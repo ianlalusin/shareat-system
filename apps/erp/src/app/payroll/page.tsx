@@ -453,7 +453,7 @@ export default async function PayrollPage({
                     <Select name="moneyAccountId" className="w-full">
                       {accounts.map((a) => (
                         <option key={a.id} value={a.id}>
-                          {a.name} — {peso(a.balance)}
+                          {a.name}{a.balance !== null ? ` — ${peso(a.balance)}` : ''}
                         </option>
                       ))}
                     </Select>

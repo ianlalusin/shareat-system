@@ -5,20 +5,24 @@ import { describe, expect, it } from 'vitest';
 const root = path.resolve(__dirname, '..', '..');
 const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8');
 
-describe('outflow payment-source pickers show live account balances', () => {
-  it('loads balanceOf in reimbursements, statutory payments, payroll cashAccountsFor, recurring bills, and remittance variances', () => {
+// Behaviour (right balance, right store, none for a staff float) is proven by
+// apps/erp/tests/integration/pay-from-balances-pickers.test.ts. This file checks only what that
+// cannot: that the loaders stay batched (no per-account balanceOf) and every dropdown still renders it.
+describe('outflow payment-source pickers: batched balances, rendered everywhere', () => {
+  it('no touched loader calls balanceOf per account', () => {
     for (const rel of [
       'apps/erp/src/app/expenses/reimbursements/lib.ts',
       'apps/erp/src/app/payroll/statutory-payments/lib.ts',
       'apps/erp/src/app/payroll/lib.ts',
       'apps/erp/src/app/expenses/recurring/lib.ts',
-      'apps/erp/src/app/remittance/lib.ts',
     ]) {
-      expect(read(rel), rel).toContain('moneyAccountsRepo.balanceOf(tx,');
+      expect(read(rel), rel).not.toContain('balanceOf(');
     }
+    // remittance: cashierAccounts predates this branch; the variance picker must not look accounts up one by one.
+    expect(read('apps/erp/src/app/remittance/lib.ts')).not.toContain('getById(');
   });
 
-  it('displays peso(a.balance) in all 7 outflow payment-source dropdowns', () => {
+  it('displays peso(a.balance) in all 7 dropdowns', () => {
     for (const rel of [
       'apps/erp/src/app/expenses/reimbursements/page.tsx',
       'apps/erp/src/app/payroll/statutory-payments/new/page.tsx',

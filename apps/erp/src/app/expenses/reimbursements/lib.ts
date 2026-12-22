@@ -9,6 +9,7 @@ import { authorize, type Actor, can } from '@shareat/auth';
 import { expensesRepo, moneyAccountsRepo, schema } from '@shareat/db';
 import { and, eq } from 'drizzle-orm';
 import { withOrgPrincipal, listStores } from '../lib';
+import { withBalances } from '../../../lib/pay-from-balance';
 
 export { withOrgPrincipal };
 export { peso } from '../../../lib/format';
@@ -43,7 +44,8 @@ export async function listOwedAtStore(orgId: string, storeId: string) {
 export interface PayFromAccount {
   id: string;
   name: string;
-  balance: string;
+  /** null = no balance shown (a staff float's total is pooled, never spendable). */
+  balance: string | null;
 }
 
 /**
@@ -54,9 +56,8 @@ export async function listPayFromAccounts(orgId: string, storeId: string): Promi
   return withOrgPrincipal(orgId, async (tx) => {
     const accounts = await moneyAccountsRepo.listMoneyAccounts(tx, orgId, { storeId });
     const eligible = accounts.filter((a) => a.custodian !== 'staff');
-    return Promise.all(
-      eligible.map(async (a) => ({ id: a.id, name: a.name, balance: await moneyAccountsRepo.balanceOf(tx, orgId, a) })),
-    );
+    const withBal = await withBalances(tx, orgId, eligible);
+    return withBal.map((a) => ({ id: a.id, name: a.name, balance: a.balance }));
   });
 }
 

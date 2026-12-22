@@ -4,6 +4,7 @@
  * ⛔ Reads only, under `withOrgPrincipal`, and none of them calls a domain function (DEF-189).
  */
 import { apRepo, moneyAccountsRepo, recurringExpensesRepo } from '@shareat/db';
+import { withBalances } from '../../../lib/pay-from-balance';
 import { listActiveCategoriesGrouped, withOrgPrincipal } from '../lib';
 import { nextDueDate, type RecurrenceInterval } from '@shareat/domain';
 
@@ -20,9 +21,7 @@ export async function listTemplates(orgId: string, storeId?: string) {
 export async function accountsFor(orgId: string, storeId: string) {
   return withOrgPrincipal(orgId, async (tx) => {
     const accounts = await moneyAccountsRepo.listMoneyAccounts(tx, orgId, { storeId });
-    return Promise.all(
-      accounts.map(async (a) => ({ ...a, balance: await moneyAccountsRepo.balanceOf(tx, orgId, a) })),
-    );
+    return withBalances(tx, orgId, accounts);
   });
 }
 

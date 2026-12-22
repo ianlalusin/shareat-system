@@ -10,6 +10,7 @@ import { add, compare, money, ZERO, type Money } from '@shareat/core/money';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { authorize, can, type Actor } from '@shareat/auth';
 import { withOrgPrincipal } from '../../expenses/lib';
+import { withBalances } from '../../../lib/pay-from-balance';
 
 export { withOrgPrincipal };
 export type StatutoryAgency = statutoryPaymentsRepo.StatutoryAgency;
@@ -76,7 +77,7 @@ export interface PayFromAccount {
   storeId: string;
   storeName: string;
   glAccountCode: string;
-  balance: string;
+  balance: string | null;
 }
 
 /** The money accounts a payment may be drawn from: never a staff cash float (GL 1120). The domain refuses it by name too. */
@@ -89,16 +90,15 @@ export async function payFromAccountsFor(actor: Actor): Promise<PayFromAccount[]
     ]);
     const storeName = new Map(stores.map((s) => [s.id, s.name]));
     const eligible = accounts.filter((a) => a.glAccountCode !== '1120');
-    return Promise.all(
-      eligible.map(async (a) => ({
-        id: a.id,
-        name: a.name,
-        storeId: a.storeId,
-        storeName: storeName.get(a.storeId) ?? '',
-        glAccountCode: a.glAccountCode,
-        balance: await moneyAccountsRepo.balanceOf(tx, actor.orgId, a),
-      })),
-    );
+    const withBal = await withBalances(tx, actor.orgId, eligible);
+    return withBal.map((a) => ({
+      id: a.id,
+      name: a.name,
+      storeId: a.storeId,
+      storeName: storeName.get(a.storeId) ?? '',
+      glAccountCode: a.glAccountCode,
+      balance: a.balance,
+    }));
   });
 }
 
