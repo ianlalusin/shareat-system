@@ -243,12 +243,17 @@ describe('T-774 audit 3: one person files one punch', () => {
   });
 
   it('the screen leaves the tappable stage at once, while the token is still awaited', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     let calls = 0;
     await enter({ online: true, getIdToken: () => (calls++ < 2 ? Promise.resolve('tok') : new Promise<string>(() => undefined)) });
     await tap('Clock in');
     await tap('Use PIN');
     expect(button('Use PIN')).toBeUndefined();
     expect(text()).toContain('Checking');
+    // run the wait out here, so its punch cannot land in a later test
+    await act(async () => void (await vi.advanceTimersByTimeAsync(4100)));
+    await settle();
+    expect(queued()).toHaveLength(1);
   });
 
   it('a tablet that cannot seal yet records nothing and still lets the manager try', async () => {
