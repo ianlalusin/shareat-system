@@ -4,6 +4,8 @@ import { AuthorizationError } from '@shareat/auth';
 const h = vi.hoisted(() => ({ next: (async () => null) as () => Promise<unknown>, exported: 0 }));
 vi.mock('@shareat/core/logger', () => ({ logger: { warn: () => undefined, error: () => undefined }, errorFields: () => ({ errName: 'Error', errMessage: '' }) }));
 vi.mock('../src/app/expenses/lib', () => ({ withOrgPrincipal: () => h.next(), listStores: async () => [] }));
+// Staff page switches: every page is on for everyone in this test (the switches have their own tests).
+vi.mock('../src/lib/staff-page-visibility', () => ({ hiddenRoutesForViewer: async () => new Set<string>(), canSeeStaffRoute: async () => true, canActOnStaffRoute: async () => true, limitedAudienceForAdmin: async () => null }));
 vi.mock('../src/lib/session', () => ({ requireActor: async () => ({ orgId: 'o', personId: 'p' }) }));
 vi.mock('@shareat/domain', async (orig) => ({
   ...(await orig<typeof import('@shareat/domain')>()),

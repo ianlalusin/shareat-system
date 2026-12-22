@@ -53,9 +53,10 @@ async function extract(): Promise<void> {
   const raw = readFileSync(V1_ENV, 'utf8').match(/FIREBASE_SERVICE_ACCOUNT_KEY=(.*)/)?.[1]?.trim().replace(/^['"]|['"]$/g, '');
   if (!raw) fail(`FIREBASE_SERVICE_ACCOUNT_KEY not found in ${V1_ENV}.`);
   const sa = parseServiceAccountKey(raw);
-  const { default: admin } = await import('firebase-admin');
-  admin.initializeApp({ credential: admin.credential.cert(sa as never) });
-  const { storeCount, rateConflicts } = await runExtract(makeReadOnlyV1Client(admin.firestore()), { outDir: resolve(out), ratesDir, env: process.env });
+  const { cert, initializeApp } = await import('firebase-admin/app');
+  const { getFirestore } = await import('firebase-admin/firestore');
+  const app = initializeApp({ credential: cert(sa as never) });
+  const { storeCount, rateConflicts } = await runExtract(makeReadOnlyV1Client(getFirestore(app)), { outDir: resolve(out), ratesDir, env: process.env });
   console.log(`Extracted ${storeCount} v1 stores to ${resolve(out)}.`);
   for (const n of rateConflicts) console.log(`PAY CONFLICT: ${n}'s v1 records (one person, several stores) carry different pay; HR decides which row is right.`);
   console.log(`Fill org_code and store_code in stores.csv. The pay rates are in ${ratesDir} and never leave this machine.`);

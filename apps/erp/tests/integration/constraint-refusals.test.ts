@@ -25,6 +25,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -86,14 +87,12 @@ describe('T-261 — §B7.1(a) immediate CHECK violation, through the real app-la
 
     // money_accounts_name_not_blank_check — unmapped in both CONSTRAINT_MESSAGES and
     // LOCALLY_MAPPED_CONSTRAINT_NAMES, and trivial to reach with a raw insert.
-    await expect(
-      withOrgPrincipal(f.orgId, (tx) =>
+    await expectPgError(withOrgPrincipal(f.orgId, (tx) =>
         tx.execute(dsql`
           insert into money_accounts (org_id, store_id, name, instrument, gl_account_code, custodian)
           values (${f.orgId}, ${f.storeId}, '', 'cash', '1100', 'cashier')
         `),
-      ),
-    ).rejects.toThrow(/money_accounts_name_not_blank_check/);
+      ), { message: /money_accounts_name_not_blank_check/ });
 
     const rows = await sql`
       select reason_code, domain, store_id, actor_person_id from prerequisite_refusals
@@ -165,16 +164,14 @@ describe('T-261 — §B7.1(c) / §B4.1 a refusal on a null-tx path is recorded',
     // here records the refusal TWICE and the count below goes to 2, which is how this was caught.
     // ⭐ That double-count is worth keeping in mind rather than merely avoiding: it is the proof
     // that `recordingRefusalsFor` really is the recorder on this path, which is the whole claim.
-    await expect(
-      recordingRefusalsFor(f.orgId, () =>
+    await expectPgError(recordingRefusalsFor(f.orgId, () =>
         dbWithOrgPrincipal(f.orgId, (tx) =>
           tx.execute(dsql`
             insert into money_accounts (org_id, store_id, name, instrument, gl_account_code, custodian)
             values (${f.orgId}, ${f.storeId}, '', 'cash', '1100', 'cashier')
           `),
         ),
-      ),
-    ).rejects.toThrow(/money_accounts_name_not_blank_check/);
+      ), { message: /money_accounts_name_not_blank_check/ });
 
     const rows = await sql`
       select reason_code, domain, store_id, actor_person_id from prerequisite_refusals

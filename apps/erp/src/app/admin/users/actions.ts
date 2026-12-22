@@ -47,6 +47,7 @@ import { redirectWithFlash } from '@/lib/flash';
 import { loadDestructiveTarget, retypeRefusalError } from '@/lib/destructive';
 import { retypeMatches } from '@/lib/retype';
 import { destructiveTargetsRepo, goneSentence, refuse } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 
 function str(fd: FormData, key: string): string {
   const v = fd.get(key);
@@ -59,7 +60,7 @@ function str(fd: FormData, key: string): string {
  *  a function name or a raw Postgres message at the presentation edge. */
 function errorMessage(err: unknown): string {
   if (isPresentable(err)) return sharedErrorMessage(err);
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = pgMessageOf(err);
   // T-237 — the unique index is GLOBAL, not per-organisation, so this also fires when the uid is
   // live in another org. ⛔ The sentence stays vague on purpose: naming the person, or even the
   // organisation, would disclose another franchise's staff to an administrator who cannot see them.

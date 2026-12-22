@@ -8,6 +8,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { attendanceConfigRepo, auditLogRepo, findingsRepo, manilaToday, type AttendanceConfigRow, type Tx } from '@shareat/db';
+import { pgErrorOf } from '@shareat/db/pg-error';
 import { parseShiftDay, type RawShiftDay, type ShiftDay } from './shift-day';
 import { maxPayoutGapDays } from '../payroll/periods';
 import { refuse } from '../shared/refusal';
@@ -221,8 +222,7 @@ export async function createFirstConfig(
   try {
     row = await attendanceConfigRepo.insertConfig(tx, { ...changes, orgId: actor.orgId, storeId: input.storeId, effectiveFrom, createdBy: actor.personId });
   } catch (err) {
-    const pg = (err as { cause?: { constraint_name?: string }; constraint_name?: string } | null) ?? {};
-    if ((pg.constraint_name ?? pg.cause?.constraint_name) === 'store_attendance_config_semi_monthly_two_days_check') {
+    if (pgErrorOf(err)?.constraint_name === 'store_attendance_config_semi_monthly_two_days_check') {
       throw refuse('createFirstConfig: a semi_monthly fixed_days store needs exactly two distinct payout days.', SEMI_MONTHLY_TWO_DAYS);
     }
     throw err;

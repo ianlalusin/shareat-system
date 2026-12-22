@@ -14,6 +14,7 @@
  * revenue. Neither → external, real revenue. ⛔ `customer_group` never decides any of it.
  */
 import { auditLogRepo, customersRepo, itemsRepo, type Tx } from '@shareat/db';
+import { isUniqueViolation } from '@shareat/db/pg-error';
 import type { CustomerGroup, CustomerTreatment, PricingMode } from '@shareat/db/schema';
 import { authorize, type Actor } from '@shareat/auth';
 import { gone, refuse } from '../shared/refusal';
@@ -492,11 +493,7 @@ export async function setPrice(
 
 /** A unique violation (23505) on `price_lists_one_default_per_org_key`, however deep the driver wrapped it. */
 function isDefaultListRace(err: unknown): boolean {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const x = e as { code?: string; constraint_name?: string };
-    if (x.code === '23505' && x.constraint_name === 'price_lists_one_default_per_org_key') return true;
-  }
-  return false;
+  return isUniqueViolation(err, 'price_lists_one_default_per_org_key');
 }
 
 /**

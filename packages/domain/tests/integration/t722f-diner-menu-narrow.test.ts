@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 
 /**
  * T-722f (follow-ups of the T-722 audit, migration 0333) on real PostgreSQL.
@@ -56,8 +57,8 @@ describe('T-722f the diner role: columns', () => {
       ['menu_package_refills', 'created_by'], ['kitchen_stations', 'created_by'], ['kitchen_routes', 'created_by'], ['kitchen_routes', 'station_status'],
     ];
     for (const [tbl, col] of attempts) {
-      await expect(withDinerPrincipal(f.orgId, (tx) => tx.execute(`select ${col} from ${tbl} limit 1` as never)), `${tbl}.${col}`).rejects.toMatchObject({ code: '42501' });
-      await expect(withDinerPrincipal(f.orgId, (tx) => tx.execute(`select * from ${tbl} limit 1` as never)), `select * from ${tbl}`).rejects.toMatchObject({ code: '42501' });
+      await expectPgError(withDinerPrincipal(f.orgId, (tx) => tx.execute(`select ${col} from ${tbl} limit 1` as never)), { code: '42501' }, `${tbl}.${col}`);
+      await expectPgError(withDinerPrincipal(f.orgId, (tx) => tx.execute(`select * from ${tbl} limit 1` as never)), { code: '42501' }, `select * from ${tbl}`);
     }
   });
 

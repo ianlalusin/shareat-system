@@ -5,6 +5,7 @@ import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 import { money } from '@shareat/core/money';
 import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgErrorOf, pgMessageOf } from '@shareat/db/pg-error';
 import type { Actor } from '@shareat/auth';
 import {
   createProductionDraft,
@@ -621,8 +622,8 @@ describe('T-176 test 17 — an unresolvable product id is a HARD reject', () => 
       refused = err;
     }
     expect(refused, 'the cross-org output must be refused by the database').toBeDefined();
-    expect((refused as { code?: string }).code).toBe('23503');
-    expect(String((refused as Error).message)).toMatch(/DEF-491|same_org_fk/);
+    expect(pgErrorOf(refused)?.code).toBe('23503');
+    expect(pgMessageOf(refused)).toMatch(/DEF-491|same_org_fk/);
 
     // Leg 2: plant the foreign item under replica, then post.
     const draft = await asOrg(orgA, (tx) => createProductionDraft(tx, staffActor, draftInput(sliceA)));

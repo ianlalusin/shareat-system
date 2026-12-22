@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -611,6 +612,6 @@ describe('T-245 — prerequisite refusals are durably recorded', () => {
       return Date.now() - started;
     });
 
-    await expect(attempt).rejects.toMatchObject({ code: '55P03' }); // canceling statement due to lock timeout
+    await expectPgError(attempt, { code: '55P03' }); // canceling statement due to lock timeout
   }, 8_000);
 });

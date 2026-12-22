@@ -1,6 +1,7 @@
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 import { money } from '@shareat/core/money';
@@ -247,9 +248,7 @@ describe('T-168/DEF-135 — 3. every reserved category is refused at draft', () 
 describe('T-168/DEF-135 — 4. where a usage may be drawn from', () => {
   it('⛔ a storage room is refused (the DB trigger), with a readable reason', async () => {
     await stockUp();
-    await expect(
-      asOrg(orgA, (tx) => saveUsageDraft(tx, staffActor, draftInput({ locationId: stockroom }))),
-    ).rejects.toThrow(/storage room/);
+    await expectPgError(asOrg(orgA, (tx) => saveUsageDraft(tx, staffActor, draftInput({ locationId: stockroom }))), { message: /storage room/ });
   });
 
   it('✅ an operating room is accepted', async () => {
@@ -286,9 +285,7 @@ describe('T-168/DEF-135 — 11 (refusal half): a frozen room refuses the post', 
 
     await freezeKitchen();
 
-    await expect(
-      asOrg(orgA, (tx) => postUsage(tx, managerActor, { recordId: draft.recordId })),
-    ).rejects.toThrow(/frozen/);
+    await expectPgError(asOrg(orgA, (tx) => postUsage(tx, managerActor, { recordId: draft.recordId })), { message: /frozen/ });
     expect(await onHand()).toBe('18.000');
 
     const [row] = await sql<{ status: string }[]>`select status from stock_usage_records where id = ${draft.recordId}`;

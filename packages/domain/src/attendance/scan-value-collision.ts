@@ -4,6 +4,7 @@
  * convenience, and `callers.mjs` said so: with only one call site it would have been `test-only`
  * and failed the gate; with two it survived on a technicality. This module is the real boundary.
  */
+import { pgErrorOf } from '@shareat/db/pg-error';
 import { ATTENDANCE_CREDENTIALS_SCAN_VALUE_LIVE_UNIQUE } from '@shareat/db/schema';
 
 const UNIQUE_VIOLATION = '23505';
@@ -36,14 +37,13 @@ const SCAN_VALUE_UNIQUE_CONSTRAINTS = new Set<string>([
 ]);
 
 export function isScanValueCollision(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
+  // drizzle wraps the driver's error: the code and constraint name are read off the database's own error (`cause`), not the wrapper.
+  const pg = pgErrorOf(error);
+  if (!pg) return false;
   // ⚠️ Not a bare `code === '23505'` match — if this table ever gains another unique constraint,
   // that would hand its violation this credential-specific message too. The constraint name is
   // what narrows it to the one index this catch is written for.
-  const { code, constraint_name: constraintName } = error as {
-    code?: unknown;
-    constraint_name?: unknown;
-  };
+  const { code, constraint_name: constraintName } = pg;
   return (
     code === UNIQUE_VIOLATION &&
     typeof constraintName === 'string' &&

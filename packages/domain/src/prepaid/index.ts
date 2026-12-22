@@ -26,6 +26,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { journalRepo, prepaidRepo, withSystemOrgPrincipal, type PrepaidCategory, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { compare, isZero, money, subtract, ZERO, type Money } from '@shareat/core/money';
 import { parseMoneyInput } from '../shared/money-input';
 import { parseWholeNumberInput } from '../shared/whole-number-input';
@@ -627,7 +628,7 @@ export async function runAmortisationAsSystem(
       failed.push({
         itemId: item.id,
         itemName: item.name,
-        error: err instanceof Error ? err.message : String(err),
+        error: pgMessageOf(err),
       });
     }
   }

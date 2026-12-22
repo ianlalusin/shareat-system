@@ -12,6 +12,7 @@
  */
 import { fromCentavos, toCentavos, type Money } from '@shareat/core/money';
 import { auditLogRepo, posV1Repo, type Tx } from '@shareat/db';
+import { uniqueConstraintOf } from '@shareat/db/pg-error';
 import { PAYMENT_OPTION_STATUSES, TENDER_KINDS, type PaymentOptionStatus, type TenderKind } from '@shareat/db/schema';
 import { authorize, type Actor } from '@shareat/auth';
 import { gone, refuse } from '../shared/refusal';
@@ -33,11 +34,7 @@ export interface UpdatePaymentOptionInput {
 }
 
 function constraintOf(err: unknown): string | undefined {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const x = e as { code?: string; constraint_name?: string };
-    if (x.code === '23505' && x.constraint_name) return x.constraint_name;
-  }
-  return undefined;
+  return uniqueConstraintOf(err);
 }
 
 /** A race past the pre-checks lands on the unique indexes: say it in words. */

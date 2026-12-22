@@ -28,6 +28,7 @@ import {
 import { logger } from '@shareat/core/logger';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { currentSession } from '../../../lib/session';
+import { canActOnStaffRoute } from '../../../lib/staff-page-visibility';
 import { sameOrigin } from '@/lib/same-origin';
 
 export const runtime = 'nodejs';
@@ -101,6 +102,8 @@ export async function POST(request: Request): Promise<Response> {
     // (uploadFile authorizes again below - this is the early exit, not the gate.)
     const allowed = await withOrgPrincipal(actor.orgId, (tx) => canUploadFile(tx, actor, purpose, storeId));
     if (!allowed) return refusal(403, 'You are not allowed to upload this here.');
+    // Settings > Staff pages: a leave certificate belongs to the Leave page, so it follows that page's switch for this role.
+    if (purpose === 'leave_document' && !(await canActOnStaffRoute(actor, '/attendance/leave'))) return refusal(403, 'You are not allowed to upload this here.');
 
     const bytes = await readCapped(request, cap);
     if (bytes === null) return refusal(413, 'That file is too big.');

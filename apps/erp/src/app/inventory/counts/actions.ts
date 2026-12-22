@@ -32,6 +32,7 @@ import {
 } from '@shareat/domain';
 import { countLineId, withOrgPrincipal } from './lib';
 import { requireActor } from '../../../lib/session';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { errorMessage as sharedErrorMessage } from '@/lib/constraint-messages';
 import { isPresentable } from '../../../lib/error-shape';
 
@@ -52,7 +53,7 @@ function list(fd: FormData, key: string): string[] {
  */
 function errorMessage(err: unknown): string {
   if (isPresentable(err)) return sharedErrorMessage(err);
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = pgMessageOf(err);
   if (/already in active count session/.test(raw)) {
     return 'One of those rooms is already frozen by another active count — finish or cancel that one first.';
   }

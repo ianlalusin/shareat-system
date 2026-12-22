@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 
 /**
@@ -58,20 +59,20 @@ describe('T-608 migration 0267 - an account may take one optional party type', (
 
   it('7200 with any OTHER party type is refused, naming the one type it takes [kills: the trigger drops the type comparison]', async () => {
     const orgId = await fixture();
-    await expect(post(orgId, '7200', { partyType: 'supplier', partyId: uid('sup') })).rejects.toThrow(/accepts only a loan party/);
-    await expect(post(orgId, '7200', { partyType: 'store', partyId: uid('st') })).rejects.toThrow(/accepts only a loan party/);
+    await expectPgError(post(orgId, '7200', { partyType: 'supplier', partyId: uid('sup') }), { message: /accepts only a loan party/ });
+    await expectPgError(post(orgId, '7200', { partyType: 'store', partyId: uid('st') }), { message: /accepts only a loan party/ });
   });
 
   it('another expense account still refuses ANY party, a loan one included [kills: the trigger loosens every account]', async () => {
     const orgId = await fixture();
-    await expect(post(orgId, '6900', { partyType: 'loan', partyId: uid('loan') })).rejects.toThrow(/does not accept a party/);
-    await expect(post(orgId, '6900', { partyType: 'supplier', partyId: uid('sup') })).rejects.toThrow(/does not accept a party/);
+    await expectPgError(post(orgId, '6900', { partyType: 'loan', partyId: uid('loan') }), { message: /does not accept a party/ });
+    await expectPgError(post(orgId, '6900', { partyType: 'supplier', partyId: uid('sup') }), { message: /does not accept a party/ });
   });
 
   it('a requires_party account is unchanged: no party refused, a party accepted [kills: requires_party branch lost]', async () => {
     const orgId = await fixture();
     const loan = uid('loan');
-    await expect(post(orgId, '2400')).rejects.toThrow(/requires a party/);
+    await expectPgError(post(orgId, '2400'), { message: /requires a party/ });
     expect((await post(orgId, '2400', { partyType: 'loan', partyId: loan })).created).toBe(true);
   });
 

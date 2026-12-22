@@ -17,6 +17,7 @@
  */
 import { createHash } from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
+import { pgErrorOf } from '../pg-error';
 import { moneyFromLegacyFloat, toCentavos as moneyToCentavos, type Decimal } from '@shareat/core/money';
 import type { Tx } from '../client';
 import { POS_V1_SALES_FIELDS } from '../pos-v1/wire';
@@ -50,17 +51,8 @@ export class PosBridgeDbError extends Error {
 }
 
 function pgFields(e: unknown): { code: string; constraint: string | null; table: string | null } | null {
-  for (let cur: unknown = e, i = 0; cur != null && i < 8; cur = (cur as { cause?: unknown }).cause, i++) {
-    const o = cur as { code?: unknown; constraint_name?: unknown; table_name?: unknown };
-    if (typeof o.code === 'string' && /^[0-9A-Z]{5}$/.test(o.code)) {
-      return {
-        code: o.code,
-        constraint: typeof o.constraint_name === 'string' ? o.constraint_name : null,
-        table: typeof o.table_name === 'string' ? o.table_name : null,
-      };
-    }
-  }
-  return null;
+  const o = pgErrorOf(e);
+  return o ? { code: o.code, constraint: o.constraint_name ?? null, table: o.table_name ?? null } : null;
 }
 
 function isUnique(e: unknown): boolean {

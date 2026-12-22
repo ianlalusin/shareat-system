@@ -9,6 +9,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { pgMessageOf } from '../../src/pg-error';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
@@ -383,9 +384,9 @@ describe('M1 — pre-flight: a scratch DB at 0170 with one cross-org sales_chann
       migrationError = err as Error;
     }
     expect(migrationError, "today's red: 0171 does not exist, so migrate() ran everything through 0170 with no error to catch").toBeDefined();
-    expect(migrationError?.message).toMatch(/DEF-490/);
-    expect(migrationError?.message).toMatch(/sales_channels[^0-9]*1\b/);
-    expect(migrationError?.message).toMatch(/money_transfers[^0-9]*1\b/);
+    expect(pgMessageOf(migrationError)).toMatch(/DEF-490/);
+    expect(pgMessageOf(migrationError)).toMatch(/sales_channels[^0-9]*1\b/);
+    expect(pgMessageOf(migrationError)).toMatch(/money_transfers[^0-9]*1\b/);
 
     const constraints = await s<{ conname: string }[]>`
       select conname from pg_constraint where conname like '%same_org_fk' or conname = 'money_accounts_org_id_id_unique'`;

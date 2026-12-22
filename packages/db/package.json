@@ -8,12 +8,13 @@
     ".": "./src/index.ts",
     "./schema": "./schema/index.ts",
     "./pos-v1/wire": "./src/pos-v1/wire.ts",
-    "./client": "./src/client.ts"
+    "./client": "./src/client.ts",
+    "./pg-error": "./src/pg-error.ts"
   },
   "scripts": {
     "db:generate": "tsx generate-retired.ts",
     "db:migrate": "tsx migrate.ts",
     "db:studio": "drizzle-kit studio"
   },
-  "dependencies": { "drizzle-orm": "^0.38.3", "postgres": "^3.4.5" }
+  "dependencies": { "drizzle-orm": "^0.45.4", "postgres": "^3.4.5" }
 }

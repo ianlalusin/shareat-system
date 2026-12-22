@@ -14,6 +14,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
+import { pgMessageOf } from '../../src/pg-error';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
@@ -324,9 +325,9 @@ describe('M1 -- pre-flight: a scratch DB at 0193 with one cross-org persons row 
       migrationError = e as Error;
     }
     expect(migrationError, "today's red: no S1 migration exists, so migrate() ran nothing and raised nothing").toBeDefined();
-    expect(migrationError?.message).toMatch(/DEF-491/);
-    expect(migrationError?.message).toMatch(/suppliers[._ -]+created_by/);
-    expect(migrationError?.message).toMatch(/sales_channels[._ -]+store_id/);
+    expect(pgMessageOf(migrationError)).toMatch(/DEF-491/);
+    expect(pgMessageOf(migrationError)).toMatch(/suppliers[._ -]+created_by/);
+    expect(pgMessageOf(migrationError)).toMatch(/sales_channels[._ -]+store_id/);
 
     expect(await sameOrgFkCount(s), 'no composite FK may be left behind (the whole migration rolled back)').toBe(fksBefore);
     expect(await personsStoresUniques(s), 'no UNIQUE (org_id, id) may be left on persons/stores').toEqual(uniquesBefore);

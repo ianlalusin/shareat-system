@@ -20,6 +20,7 @@ import { requireActor } from '../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
 import { CASH_POLICY_EDIT } from './typed-forms';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { errorMessage as sharedErrorMessage } from '@/lib/constraint-messages';
 import { add, compare, isZero, money, ZERO } from '@shareat/core/money';
 import { parseMoneyInput } from '@shareat/domain/money-input';
@@ -51,7 +52,7 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
 
 /** Strips the throwing function's name — right for a log, useless on screen. */
 function errorMessage(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = pgMessageOf(err);
   for (const [constraint, message] of Object.entries(CONSTRAINT_MESSAGES)) {
     if (raw.includes(constraint)) return message;
   }

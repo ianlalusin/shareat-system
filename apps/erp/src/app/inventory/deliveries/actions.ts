@@ -26,6 +26,7 @@ import type { ShortageReason } from '@shareat/db/schema';
 import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../../lib/session';
 import { peso } from '../../../lib/format';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { errorMessage as sharedErrorMessage } from '@/lib/constraint-messages';
 import { isPresentable } from '../../../lib/error-shape';
 
@@ -65,7 +66,7 @@ const SHORTAGE_REASON_VALUES: readonly string[] = [
  */
 function errorMessage(err: unknown): string {
   if (isPresentable(err)) return sharedErrorMessage(err);
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = pgMessageOf(err);
 
   if (/must name its supplier/.test(raw)) {
     return 'A supplier delivery must name its supplier.';

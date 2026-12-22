@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { can, type Actor } from '@shareat/auth';
 import { fromCentavos, money, toCentavos, type Money } from '@shareat/core/money';
 import { advisoryLocksRepo, auditLogRepo, channelSettlementsRepo, loansRepo, manilaToday, moneyTransfersRepo, settlementLoanStatementsRepo, storesRepo, type Tx } from '@shareat/db';
+import { isUniqueViolation } from '@shareat/db/pg-error';
 import { LOAN_DOCK_STATEMENT_RULES } from '../field-rules/channel-settlements';
 import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
@@ -31,11 +32,7 @@ const refused = (sentence: string) => intakeRefusal('LOAN_OVERRIDE_REFUSED', sen
 
 /** A unique violation (23505) on the one-live-statement-per-loan/store/day index, however deep the driver wrapped it. */
 function isLiveKeyRace(err: unknown): boolean {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const x = e as { code?: string; constraint_name?: string };
-    if (x.code === '23505' && x.constraint_name === 'settlement_loan_statements_live_key') return true;
-  }
-  return false;
+  return isUniqueViolation(err, 'settlement_loan_statements_live_key');
 }
 
 export interface LoanDockOffer {

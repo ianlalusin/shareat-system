@@ -429,9 +429,9 @@ describe('Batch online pricing (S4b)', () => {
     await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Clear Drinks') ?? null);
     expect(host.querySelectorAll('input[type="checkbox"]:checked').length).toBe(0);
   });
-  it('a person who may not price cannot tick [kills: checkboxes shown to read-only people]', async () => {
+  it('a person who may not price sees no checkboxes or Select all [kills: checkboxes shown to read-only people]', async () => {
     const host = await mount(h(ItemsTab, { data: { ...data, canPrice: false } as OnePageData, rows }));
-    expect(host.querySelectorAll('input[type="checkbox"]:disabled').length).toBe(3);
+    expect(host.querySelectorAll('input[type="checkbox"]').length).toBe(0);
     expect(host.querySelector('button[class*="underline"]')).toBeNull();
   });
 });
@@ -505,10 +505,11 @@ describe('Flavours tab', () => {
     const host2 = await mount(h(FlavoursTab, { data: { ...fdata, flavourGroupId: null, canManage: false } as unknown as OnePageData, rows: [], hasAny: false }));
     expect(text(host2)).toContain('Only a menu manager can start it.');
   });
-  it('a person who cannot manage cannot add or rename [kills: controls shown to read-only people]', async () => {
-    const host = await mount(h(FlavoursTab, { data: { ...fdata, canManage: false } as OnePageData, rows: flavours, hasAny: true }));
-    expect(host.querySelector<HTMLInputElement>('input[aria-label="New flavour"]')?.disabled).toBe(true);
-    expect(byLabel(host, 'Rename Garlic')).toHaveProperty('disabled', true);
+  it('a person who cannot manage sees no add, rename or row menu [kills: controls shown to read-only people]', async () => {
+    const host = await mount(h(FlavoursTab, { data: { ...fdata, canManage: false } as unknown as OnePageData, rows: flavours, hasAny: true }));
+    expect(host.querySelector('input[aria-label="New flavour"]')).toBeNull();
+    expect(byLabel(host, 'Rename Garlic')).toBeNull();
+    expect(host.querySelector('[data-row-more]')).toBeNull();
   });
 });
 
@@ -537,11 +538,10 @@ describe('T-730 S2 - the category in the row and in the batch bar', () => {
     expect(text(host.querySelector(`#row-${V1} [role="alert"]`))).toBe('"Packages" is for packages and refills only.');
     expect(catSelect(host.querySelector(`#row-${V1}`)!, 'Coke')!.value).toBe('cat-drinks');
   });
-  it('a person who may not manage the menu sees it disabled with the reason [kills: lock ignored]', async () => {
+  it('a person who may not manage the menu sees no Edit link or category editor [kills: lock ignored]', async () => {
     const host = await mount(h(ItemsTab, { data: { ...data, canManage: false } as OnePageData, rows, moveTo: MOVE_TO }));
-    const sel = catSelect(host.querySelector(`#row-${V1}`)!, 'Coke')!;
-    expect(sel.disabled).toBe(true);
-    expect(sel.title).toBe('Only a menu manager can change this.');
+    expect(host.querySelector('a[data-edit-for]')).toBeNull();
+    expect(catSelect(host.querySelector(`#row-${V1}`)!, 'Coke')).toBeNull();
   });
   it('the batch bar moves the ticked items: "Move 2 items to Extras", ONE call with each item once [kills: one call per item / a sized dish sent twice]', async () => {
     const two = [item({ variantId: V1, name: 'Coke' }), item({ variantId: V2, name: 'Coke (L)', itemId: `item-${V1}` }), item({ variantId: V3, name: 'Fries', categoryId: 'cat-sides', categoryName: 'Sides' })];
