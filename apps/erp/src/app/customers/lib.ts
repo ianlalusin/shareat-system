@@ -74,6 +74,11 @@ export async function arStoresFor(actor: Actor): Promise<StoreOption[]> {
   return withOrgPrincipal(actor.orgId, (tx) => heldStoresFor(tx, actor, ['record_ar_collection'], { includeRetired: true }));
 }
 
+/** The stores where `actor` may add a customer; none means they are not offered the add-only page. */
+export async function customerAddStoresFor(actor: Actor): Promise<StoreOption[]> {
+  return withOrgPrincipal(actor.orgId, (tx) => heldStoresFor(tx, actor, ['create_customer']));
+}
+
 /** T-737 S2: one page of the register (50 rows), searched, filtered by status and sorted in the database; `counts` are the status chips. */
 export async function listRegister(
   actor: Actor,

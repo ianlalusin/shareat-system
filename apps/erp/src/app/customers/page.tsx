@@ -17,6 +17,7 @@ import {
   listRegister,
   arStoresFor,
   canLinkCounterparty,
+  customerAddStoresFor,
   otherOrgs,
   peso,
   today,
@@ -58,7 +59,7 @@ export default async function CustomersPage({
   const stores = await arStoresFor(actor);
   // Ian, 22 Dec 2026: a cashier who may add a customer but collects no payments has no AR store. They get the add form and no register (the register is the credit side's data).
   const addOnly = stores.length === 0;
-  if (addOnly && !(await actionsAllowed(actor, ['customers/actions.ts:createCustomerAction']))['customers/actions.ts:createCustomerAction']) return <StoreNotAvailable />;
+  if (addOnly && (await customerAddStoresFor(actor)).length === 0) return <StoreNotAvailable />;
 
   // T-645 / T-715 / T-737: the URL holds the search, page, status chip and sort; the database filters, sorts and pages (50 a page).
   const { q, page } = readListParams(sp);

@@ -34,6 +34,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, liabilitiesRepo, remittanceRepo, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import { createRemittance, chargeLiability, createLiability, payLiability, resolveRemittanceVariance, reverseRemittance } from '@shareat/domain';
 import { postEntry } from '../../src/ledger/post-entry';
@@ -250,7 +251,7 @@ describe('T1 — createRemittance: two handovers cannot both pass one cap', () =
     expect(fulfilledCount, 'exactly one fulfilled').toBe(1);
     expect(rejectedCount, 'exactly one rejected').toBe(1);
     const rejected = outcomes.find((o) => o.status === 'rejected')!;
-    expect(String((settledError(rejected) as Error).message)).toMatch(/settleable days owe only/);
+    expect(pgMessageOf(settledError(rejected))).toMatch(/settleable days owe only/);
 
     expect(await remittedTotalFor(f.storeId, date)).toBe('6000.00');
     expect(await remittancesCount(f.storeId)).toBe(1);
@@ -407,7 +408,7 @@ describe('T2 — distributeServiceCharge: two payouts cannot both pass one float
     const outcomes = [aResult, bResult];
     expect(outcomes.filter((o) => o.status === 'fulfilled').length, 'exactly one fulfilled').toBe(1);
     const rejected = outcomes.find((o) => o.status === 'rejected')!;
-    expect(String((settledError(rejected) as Error).message)).toMatch(/only ₱|service charge float only holds/);
+    expect(pgMessageOf(settledError(rejected))).toMatch(/only ₱|service charge float only holds/);
 
     const balance = await serviceChargeBalance(f.orgId, f.storeId);
     expect([300, 400]).toContain(balance);
@@ -493,7 +494,7 @@ describe('T3 — payLiability: two payments cannot both pass one outstanding cap
     const outcomes = [aResult, bResult];
     expect(outcomes.filter((o) => o.status === 'fulfilled').length, 'exactly one fulfilled').toBe(1);
     const rejected = outcomes.find((o) => o.status === 'rejected')!;
-    expect(String((settledError(rejected) as Error).message)).toMatch(/more than the ₱.* still owed/);
+    expect(pgMessageOf(settledError(rejected))).toMatch(/more than the ₱.* still owed/);
 
     const outstanding = Number((await positionOf(f)).outstanding);
     expect([300, 400]).toContain(outstanding);
