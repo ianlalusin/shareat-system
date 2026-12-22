@@ -245,20 +245,24 @@ export function MoreActions({ storeId, itemId, name, variantId, slots, otherStor
   const item = 'inline-flex min-h-11 w-full items-center rounded-[8px] px-2 text-left hover:bg-canvas disabled:cursor-not-allowed disabled:text-muted';
   return (
     <>
-        {otherStores.map((o) => (
-          <button key={o.id} type="button" className={item} disabled={!canPrice || pending} title={canPrice ? undefined : 'You can see prices but not change them.'} onClick={() => call(() => copy(o), copyPriceToStoreAction)}>
+        {canPrice && otherStores.map((o) => (
+          <button key={o.id} type="button" className={item} disabled={pending} onClick={() => call(() => copy(o), copyPriceToStoreAction)}>
             {`Copy price to ${o.name}`}
           </button>
         ))}
-        <button type="button" className={item} disabled={!canManage || pending} title={canManage ? undefined : 'Only a menu manager can rearrange the menu.'} onClick={() => call(() => move('up'), movePackageAction)}>
-          Move up
-        </button>
-        <button type="button" className={item} disabled={!canManage || pending} title={canManage ? undefined : 'Only a menu manager can rearrange the menu.'} onClick={() => call(() => move('down'), movePackageAction)}>
-          Move down
-        </button>
-        <Link href={`/menu/items/${itemId}`} className={NAV_LINK}>
-          Retire (on the item page)
-        </Link>
+        {canManage && (
+          <>
+            <button type="button" className={item} disabled={pending} onClick={() => call(() => move('up'), movePackageAction)}>
+              Move up
+            </button>
+            <button type="button" className={item} disabled={pending} onClick={() => call(() => move('down'), movePackageAction)}>
+              Move down
+            </button>
+            <Link href={`/menu/items/${itemId}`} className={NAV_LINK}>
+              Retire (on the item page)
+            </Link>
+          </>
+        )}
         {said && !error && (
           <p role="status" className="px-2 text-xs text-success">
             {said}

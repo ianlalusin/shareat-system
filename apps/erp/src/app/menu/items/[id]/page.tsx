@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { heldCapabilities } from '@shareat/auth';
+import { navHrefAllowed } from '@/lib/route-capability';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash, type FlashFields } from '@/lib/flash';
@@ -103,9 +104,11 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
           <Link href="/menu" className={NAV_LINK}>
             Back to the menu
           </Link>
-          <Link href="/prices" className={NAV_LINK}>
-            Prices
-          </Link>
+          {navHrefAllowed('/prices', held) && (
+            <Link href="/prices" className={NAV_LINK}>
+              Prices
+            </Link>
+          )}
         </div>
       } />
 
@@ -232,11 +235,13 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
             </tbody>
           </Table>
         )}
-        <p className="text-sm">
-          <Link href="/prices" className={NAV_LINK}>
-            Set or change prices
-          </Link>
-        </p>
+        {navHrefAllowed('/prices', held) && (
+          <p className="text-sm">
+            <Link href="/prices" className={NAV_LINK}>
+              Set or change prices
+            </Link>
+          </p>
+        )}
       </section>
         </div>
         <div className="min-w-0 mb-4 lg:float-right lg:clear-right lg:w-[calc((100%-1rem)*2/3-1px)]">
