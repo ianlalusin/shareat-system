@@ -70,7 +70,15 @@ export function ReceiptTable({ label, rows, showDate, paired, storeId, tenders, 
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.receiptId} className="relative hover:bg-canvas">
+            <tr
+              key={r.receiptId}
+              className="relative h-11 cursor-pointer text-sm hover:bg-canvas"
+              onClick={(e) => {
+                // Fallback for browsers/WebViews where tr.relative does not trap ::after; skip interactive controls to avoid double-firing.
+                if ((e.target as HTMLElement | null)?.closest('button, a, input, select, textarea')) return;
+                setOpenId(r.receiptId);
+              }}
+            >
               <Td>
                 <button type="button" data-erp-size="free" className={OPEN_BUTTON} aria-haspopup="dialog" aria-label={`Open receipt ${r.receiptNo}`} onClick={() => setOpenId(r.receiptId)}>
                   {r.receiptNo}
