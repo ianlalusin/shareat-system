@@ -70,7 +70,7 @@ export type { SwitchFieldProps } from './SwitchField';
 export type { SwitchProps } from './Switch';
 export { Segmented } from './Segmented';
 export type { SegmentedProps } from './Segmented';
-export { MenuRow, RowHead, cell } from './MenuRow';
+export { MenuRow, RowHead, Gap, cell } from './MenuRow';
 export { RowActions, RowNameLink, SheetEditButton, openRowEdit } from './RowActions';
 export type { RowControl, SheetItem } from './RowActions';
 export { Toolbar } from './Toolbar';
