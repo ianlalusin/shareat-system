@@ -7,6 +7,7 @@ import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SourceOption } from '@shareat/domain/money-lines';
+import { SALARY_ADVANCE_RECORD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { PayFromField } from '../src/app/salary-advances/PayFromField';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -41,7 +42,7 @@ const OWN_EMPTY: SourceOption = {
   name: 'GCash',
   storeId: 'store-lipa',
   custodian: 'office',
-  instrument: 'wallet',
+  instrument: 'ewallet',
   glAccountCode: '1140',
   balance: '0.00',
   overdraftLimit: '0.00',
@@ -84,6 +85,7 @@ describe('Salary advance PayFromField', () => {
           storeNames: { 'store-ho': 'Head Office' },
           defaultAccountId: OWN_OFFICE.id,
           initialAmount: '500.00',
+          selectAttrs: nativeAttrs(SALARY_ADVANCE_RECORD_RULES.moneyAccountId),
         }),
       );
     });
@@ -125,6 +127,7 @@ describe('Salary advance PayFromField', () => {
         createElement(PayFromField, {
           ownSources: [OWN_TILL, OWN_OFFICE],
           defaultAccountId: OWN_OFFICE.id,
+          selectAttrs: nativeAttrs(SALARY_ADVANCE_RECORD_RULES.moneyAccountId),
         }),
       );
     });

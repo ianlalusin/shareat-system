@@ -22,7 +22,7 @@ import { authorize, can, isAdministrative, type Actor } from '@shareat/auth';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { ZERO, add, compare, formatMoney, money, subtract, type Money } from '@shareat/core/money';
 import { accessRepo, auditLogRepo, deductionAgreementsRepo, journalRepo, moneyAccountsRepo, salaryAdvancesRepo, statutoryRepo, storesRepo, type Tx } from '@shareat/db';
-import { withInterStoreLegs } from '../ledger/inter-store';
+import { authorizeOtherStores, lockInterStorePairs, lockPairsOfEntries, withInterStoreLegs } from '../ledger/inter-store';
 import { postEntryOnce, requireRequestId } from '../ledger/replay';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { checkDraw, assertActiveAccount } from '../money-accounts/overdraft';
@@ -189,21 +189,19 @@ export async function recordSalaryAdvance(tx: Tx, actor: Actor, input: RecordSal
   // The money account: active, not a staff float. Same store: cashier till for any holder, office/bank needs manager rights.
   // Another store: needs BOTH manager rights here AND transfer_funds at the account's store (posts balanced 1250/2150 legs via withInterStoreLegs).
   const account = await moneyAccountsRepo.getById(tx, actor.orgId, input.moneyAccountId);
-  if (!account) throw refuse(`${fn}: unknown money account`, 'That money account could not be found.');
+  // An unknown id and another store's account you may not draw on get ONE sentence, judged before anything else is said about the account (no existence oracle).
+  const crossStore = !!account && account.storeId !== storeId;
+  if (!account || (crossStore && !(managerRights && (await can(tx, actor, 'transfer_funds', { storeId: account.storeId }))))) {
+    throw refuse(`${fn}: unknown money account, or another store's without transfer_funds`, 'That money account could not be found.');
+  }
   assertActiveAccount(account, fn);
   assertPayrollMoneyAccount(account, fn); // not the staff float (1120): that belongs to one person through a cash request
   const isTill = account.custodian === 'cashier' && account.glAccountCode === '1110';
-  if (account.storeId !== storeId) {
-    const canMoveOther = managerRights && (await can(tx, actor, 'transfer_funds', { storeId: account.storeId }));
-    if (!canMoveOther) {
-      throw refuse(
-        `${fn}: account of another store without transfer_funds`,
-        'You do not have permission to pay an advance from another branch’s account.',
-      );
-    }
-  } else if (!isTill && !managerRights) {
+  if (!crossStore && !isTill && !managerRights) {
     throw refuse(`${fn}: only the cashier till without manager rights`, 'Only a manager can pay an advance from the office or a bank account. Pay it from the cashier till.');
   }
+  // DEF-943: a cross-store advance posts 1250/2150, so the store-pair lock comes FIRST - before the person lock and the account draw lock (the order every other inter-store writer keeps).
+  if (crossStore) await lockInterStorePairs(tx, [[storeId, account.storeId]]);
 
   // The person row lock: two advances for one person run one after the other, so the second reads a balance that includes the first.
   await statutoryRepo.lockPersons(tx, actor.orgId, [input.personId]);
@@ -307,6 +305,10 @@ export async function voidSalaryAdvance(tx: Tx, actor: Actor, input: { advanceId
   const allowed = peek ? await can(tx, actor, 'approve_expense', { storeId: peek.storeId }) : false;
   if (!peek || !allowed) throw refuse(`${fn}: not found or not allowed`, 'That advance could not be found.');
   await authorize(tx, actor, 'approve_expense', { storeId: peek.storeId }); // passes (the peek above already refused otherwise); the named gate every write passes
+  // DEF-573 A1: undoing a posting that moved another store's money moves it again - transfer_funds at every OTHER store its lines touch (a same-store advance asks nothing more).
+  await authorizeOtherStores(tx, actor, { lines: await journalRepo.findLinesForEntryWithAccountCodes(tx, peek.journalEntryId), documentStoreId: peek.storeId });
+  // DEF-943/1032: the void reverses the 1250/2150 the record posted, so it takes the same pair lock first, before the advance row and person locks.
+  await lockPairsOfEntries(tx, [peek.journalEntryId]);
   const adv = await salaryAdvancesRepo.lockById(tx, actor.orgId, input.advanceId);
   if (!adv) throw refuse(`${fn}: not found`, 'That advance could not be found.');
   // H1: a manager must not void the advance recorded FOR themself (it would wipe their own debt); admin may (the same line as recording for yourself, R2).

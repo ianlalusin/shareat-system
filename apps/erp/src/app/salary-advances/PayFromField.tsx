@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { compare, money } from '@shareat/core/money';
-import { SALARY_ADVANCE_RECORD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SALARY_ADVANCE_RECORD_RULES, type NativeAttrs } from '@shareat/domain/field-rules';
 import {
   availableOf,
   groupSourcesByCoverage,
@@ -32,6 +32,8 @@ export interface PayFromFieldProps {
   storeNames?: Record<string, string>;
   defaultAccountId?: string;
   initialAmount?: string;
+  /** `nativeAttrs(SALARY_ADVANCE_RECORD_RULES.moneyAccountId)`, spread by the page inside its CheckedForm (the live-check guard wants the spread beside the form). */
+  selectAttrs: NativeAttrs;
 }
 
 const NO_SOURCES: SourceOption[] = [];
@@ -43,6 +45,7 @@ export function PayFromField({
   storeNames = NO_NAMES,
   defaultAccountId = '',
   initialAmount = '',
+  selectAttrs,
 }: PayFromFieldProps) {
   const [selectedId, setSelectedId] = useState(defaultAccountId);
   const [rawAmount, setRawAmount] = useState(initialAmount);
@@ -70,7 +73,7 @@ export function PayFromField({
   }, [ownSources, otherStoreSources, selectedId]);
 
   const verdict = useMemo(() => {
-    if (!hasAmount || !selectedSource || selectedSource.kind === 'float') return null;
+    if (!hasAmount || !selectedSource) return null;
     const v = judgeDraw(
       {
         name: selectedSource.name,
@@ -87,7 +90,7 @@ export function PayFromField({
   return (
     <Field label="Pay from" width="name" rule={SALARY_ADVANCE_RECORD_RULES.moneyAccountId}>
       <Select
-        {...nativeAttrs(SALARY_ADVANCE_RECORD_RULES.moneyAccountId)}
+        {...selectAttrs}
         value={selectedId}
         onChange={(e) => setSelectedId(e.target.value)}
         className="w-full"

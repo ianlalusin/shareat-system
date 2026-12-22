@@ -135,6 +135,7 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
               otherStoreSources={payFrom.otherStoreSources}
               storeNames={payFrom.storeNames}
               defaultAccountId={defaultAccountId}
+              selectAttrs={nativeAttrs(SALARY_ADVANCE_RECORD_RULES.moneyAccountId)}
             />
             {store.isManager && <OverrideReasonField maxPerAdvance={policy?.maxPerAdvance ? String(policy.maxPerAdvance) : null} allowedWeekdays={policy?.allowedWeekdays ?? null} hadError={Boolean(sp.error)} />}
           </FormGrid>
