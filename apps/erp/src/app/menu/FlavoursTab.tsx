@@ -5,7 +5,7 @@
  */
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
+import { Badge, cell, Gap, MenuRow, StatusBadge, RowActions, RowHead, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { AddFlavour, FlavourDeltaCell, FlavourMore, FlavourSwitch, RenameFlavour, StartFlavourList } from './FlavourControls';
 import { deltaWords, flavourUsedWords } from './items-helpers';
 import type { FlavourRow } from './items-data';
@@ -104,6 +104,9 @@ export function FlavoursTab({ data, rows, hasAny }: { data: OnePageData; rows: F
                 }
               >
                 <span className={`hidden text-xs md:inline ${cell(2)}`}>{flavourUsedWords(f.refills, f.packages)}</span>
+                {!data.canPrice && <span className={`hidden text-xs md:inline ${cell(3)}`}>{deltaWords(f.priceDelta)}</span>}
+                {!data.canPrice && <Gap n={5} />}
+                {!data.canManage && <Gap n={6} />}
               </RowActions>
             </MenuRow>
           ))}

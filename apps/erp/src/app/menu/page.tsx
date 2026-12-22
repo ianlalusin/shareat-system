@@ -94,6 +94,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const catName = new Map(extra.categories.map((c) => [c.id, c.name]));
   const catRows = itemsForShow(extra.overview, catShow).filter((i) => matchesQuery(q, i.name, catName.get(i.categoryId), ...i.variantLabels));
   const canAddItem = extra.held.has('add_menu_item');
+  const showLinks = navHrefAllowed('/prices', extra.held) || data.canManage || navHrefAllowed('/menu/requests', extra.held);
   const addType = sp.add === 'package' || sp.add === 'refill' ? sp.add : null;
   const here = (t: MenuTab, extra = ''): string => `/menu?store=${data.storeId}&tab=${t}${extra}`;
   const tabItems = TABS.map((t) => ({ key: t, label: TAB_LABEL[t], count: data.counts[t], attention: data.setupCounts[t] }));
@@ -144,6 +145,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
         title="Menu"
         description="What each store sells, at what price, and where it is cooked."
         actions={
+          data.canManage || canAddItem ? (
           <>
             {data.canManage && (
               <FormModal trigger="+ Category" title="Add category" size="sm">
@@ -196,8 +198,10 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
               </FormModal>
             )}
           </>
+          ) : undefined
         }
       />
+      {showLinks && (
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {navHrefAllowed('/prices', extra.held) && (
           <Link href="/prices" className={NAV_LINK}>
@@ -215,6 +219,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
           </Link>
         )}
       </div>
+      )}
       <FlashBanner flash={sp} />
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}
 

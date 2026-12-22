@@ -6,7 +6,7 @@
  */
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
+import { Badge, cell, Gap, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { AddToMenuButton, AUTO_CLEAR_NOTE, BatchBar, BatchProvider, CategoryPick, OnlinePriceCell, RowCheck, SelectCategory, SoldOutSwitch } from './ItemControls';
 import { KitchenPick, PriceCell, RowSwitch } from './PackageControls';
 import { stockWords } from './items-helpers';
@@ -219,6 +219,9 @@ export function ItemsTab({ data, rows: allRows, moveTo = [] }: { data: OnePageDa
                     </span>
                     <span className={`truncate text-xs max-md:hidden ${cell(6)}`}>{data.stations.find((x) => x.id === r.stationId)?.name ?? 'No station'}</span>
                     <span className={`truncate text-xs max-md:hidden ${cell(7)}`}>{r.categoryName}</span>
+                    {!data.canSell && <Gap n={8} />}
+                    {!data.canPrice && <Gap n={10} />}
+                    {!data.canManage && <Gap n={11} />}
                   </RowActions>
                 </MenuRow>
                 );

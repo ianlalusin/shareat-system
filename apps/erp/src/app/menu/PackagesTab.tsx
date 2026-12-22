@@ -3,7 +3,7 @@
  * whole package in one window and holds the price per head. ⋯ holds Online price, Kitchen station, and the rarer actions (copy price, move, retire). Price, Online price,
  * Kitchen and Hours are read-only text in the row. The status says Ready, Off, or "Needs setup" with a hover list that links to each fix.
  */
-import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
+import { Badge, cell, Gap, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { EditPackageWindow } from './EditPackageWindow';
 import { KitchenPick, MoreActions, RowSwitch } from './PackageControls';
 import { OnlinePriceCell } from './ItemControls';
@@ -141,6 +141,8 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
                 <span className={`text-xs max-md:hidden ${cell(4)}`}>{p.hoursText}</span>
                 <span className={`truncate text-xs max-md:hidden ${cell(5)}`}>{data.stations.find((x) => x.id === p.stationId)?.name ?? 'No station'}</span>
                 <span className={`text-xs tabular-nums max-md:hidden ${cell(6)}`}>{countsWords(p)}</span>
+                {!data.canPrice && <Gap n={8} />}
+                {!(data.canManage || data.canPrice || data.canKitchen) && <Gap n={9} />}
               </RowActions>
             </MenuRow>
           );

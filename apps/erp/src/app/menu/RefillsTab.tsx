@@ -5,7 +5,7 @@
  */
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
+import { Badge, cell, Gap, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { KitchenPick, RowSwitch } from './PackageControls';
 import { EditRefillWindow, KindPick } from './RefillControls';
 import { problemCount } from './setup-helpers';
@@ -94,6 +94,9 @@ function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow
                   : undefined
               }
             >
+              {!data.canKitchen && <span className={`truncate text-xs max-md:hidden ${cell(2)}`}>{data.stations.find((x) => x.id === r.stationId)?.name ?? 'No station'}</span>}
+              {!data.canPrice && <Gap n={7} />}
+              {!data.canManage && <Gap n={8} />}
               <span className={`text-xs max-md:hidden ${cell(3)}`}>{r.isSide ? 'Yes' : 'No (meat)'}</span>
               <span className={`hidden text-xs tabular-nums md:inline ${cell(4)}`}>{flavoursWords(r)}</span>
               <span className={`hidden text-xs tabular-nums md:inline ${cell(5)}`}>{packagesWords(r.packageCount)}</span>
