@@ -9,6 +9,9 @@ import { defineFieldRules } from './check';
 /** Open a count session: which rooms is a row of ticks (not a text rule); the count date is the rule. */
 export const INVENTORY_COUNT_OPEN_RULES = defineFieldRules('inventory.openCountSession', {
   countedOn: { label: 'The count date', kind: 'date' },
+  // Blank in both = the business rule's default. The ceiling is a business rule (stock.count_time_limit_max_hours), checked in openCountSession.
+  durationHours: { label: 'Freeze hours', optional: true, kind: 'number', integer: true, min: 0, requires: 'Enter the hours as a number, 0 or more.' },
+  durationMinutes: { label: 'Extra minutes', optional: true, kind: 'number', integer: true, min: 0, max: 59, requires: 'Enter the extra minutes as a number from 0 to 59.' },
 });
 
 /**

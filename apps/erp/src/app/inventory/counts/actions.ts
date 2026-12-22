@@ -23,8 +23,10 @@ import { keepTyping } from '@/lib/keep-typing';
 import { COUNT_LINE } from './typed-forms';
 import { revalidatePath } from 'next/cache';
 import { AuthorizationError } from '@shareat/auth';
+import { INVENTORY_COUNT_OPEN_RULES } from '@shareat/domain/field-rules';
 import {
   advanceCountSession,
+  assertFieldRules,
   cancelCountSession,
   commitCount,
   openCountSession,
@@ -74,18 +76,13 @@ export async function openCountSessionAction(fd: FormData): Promise<void> {
   const locationIds = list(fd, 'locationIds');
   const countedOn = str(fd, 'countedOn');
   const note = str(fd, 'note');
-  const hoursRaw = str(fd, 'durationHours');
-  const minutesRaw = str(fd, 'durationMinutes');
-  // Both boxes blank = the business rule's default. A box that is not a number is refused in words, never turned into NaN.
-  const hours = hoursRaw === '' ? 0 : Number(hoursRaw);
-  const extraMinutes = minutesRaw === '' ? 0 : Number(minutesRaw);
-  if (!Number.isFinite(hours)) return await redirectWithFlash('/inventory/counts', nav(fd), { error: 'Enter the hours as a number.' });
-  if (!Number.isFinite(extraMinutes)) return await redirectWithFlash('/inventory/counts', nav(fd), { error: 'Enter the minutes as a number.' });
-  const durationMinutes = hoursRaw === '' && minutesRaw === '' ? null : Math.round(hours * 60 + extraMinutes);
 
   let sessionId: string | null = null;
   let errorText: string | null = null;
   try {
+    // Both time boxes blank = the business rule's default. A box that is not a number is refused in words, never turned into NaN.
+    const v = assertFieldRules(INVENTORY_COUNT_OPEN_RULES, fd);
+    const durationMinutes = v.durationHours === null && v.durationMinutes === null ? null : Number(v.durationHours ?? 0) * 60 + Number(v.durationMinutes ?? 0);
     const result = await withOrgPrincipal(actor.orgId, (tx) =>
       openCountSession(tx, actor, { storeId, locationIds, countedOn, note: note || null, durationMinutes }),
     );

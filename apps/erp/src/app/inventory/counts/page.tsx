@@ -107,11 +107,11 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
               <Field label="Counted on" className="text-xs text-neutral-600 dark:text-neutral-400" rule={INVENTORY_COUNT_OPEN_RULES.countedOn}>
                 <Input {...nativeAttrs(INVENTORY_COUNT_OPEN_RULES.countedOn)} type="date" defaultValue={today()} className="mt-1 block w-full" />
               </Field>
-              <Field label="Freeze hours" hint={`Up to ${limits.maxHours}h. The count is cancelled automatically when its time runs out.`} className="text-xs text-neutral-600 dark:text-neutral-400">
-                <Input name="durationHours" type="number" min={0} max={limits.maxHours} step={1} defaultValue={limits.defaultHours} className="block w-full tabular-nums" />
+              <Field label="Freeze hours" rule={INVENTORY_COUNT_OPEN_RULES.durationHours} hint={`Up to ${limits.maxHours}h. The count is cancelled automatically when its time runs out.`} className="text-xs text-neutral-600 dark:text-neutral-400">
+                <Input {...nativeAttrs(INVENTORY_COUNT_OPEN_RULES.durationHours)} type="number" min={0} max={limits.maxHours} step={1} defaultValue={limits.defaultHours} className="block w-full tabular-nums" />
               </Field>
-              <Field label="Extra minutes" hint="Optional (0–59)." className="text-xs text-neutral-600 dark:text-neutral-400">
-                <Input name="durationMinutes" type="number" min={0} max={59} step={1} defaultValue={0} className="block w-full tabular-nums" />
+              <Field label="Extra minutes" rule={INVENTORY_COUNT_OPEN_RULES.durationMinutes} hint="Optional (0–59)." className="text-xs text-neutral-600 dark:text-neutral-400">
+                <Input {...nativeAttrs(INVENTORY_COUNT_OPEN_RULES.durationMinutes)} type="number" min={0} max={59} step={1} defaultValue={0} className="block w-full tabular-nums" />
               </Field>
               <Field label="Note (optional)" span="wide" className="text-xs text-neutral-600 dark:text-neutral-400">
                 <Input name="note" className="mt-1 block w-full" />
