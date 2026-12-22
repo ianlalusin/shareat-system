@@ -18,7 +18,12 @@ export async function listTemplates(orgId: string, storeId?: string) {
 }
 
 export async function accountsFor(orgId: string, storeId: string) {
-  return withOrgPrincipal(orgId, (tx) => moneyAccountsRepo.listMoneyAccounts(tx, orgId, { storeId }));
+  return withOrgPrincipal(orgId, async (tx) => {
+    const accounts = await moneyAccountsRepo.listMoneyAccounts(tx, orgId, { storeId });
+    return Promise.all(
+      accounts.map(async (a) => ({ ...a, balance: await moneyAccountsRepo.balanceOf(tx, orgId, a) })),
+    );
+  });
 }
 
 /** Active suppliers only — a template may not name one the business has stopped buying from. */

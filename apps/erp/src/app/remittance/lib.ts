@@ -61,10 +61,17 @@ export async function openVariances(orgId: string, storeId?: string) {
     // `storeId` comes from `listVariances`' own join now (T-366 S3 audit finding 5, round 2) — one
     // query, not a getById per row.
     return Promise.all(
-      rows.map(async (v) => ({
-        ...v,
-        fromAccounts: await remittanceRepo.fromAccountsFor(tx, v.remittanceId),
-      })),
+      rows.map(async (v) => {
+        const raw = await remittanceRepo.fromAccountsFor(tx, v.remittanceId);
+        const fromAccounts = await Promise.all(
+          raw.map(async (a) => {
+            const full = await moneyAccountsRepo.getById(tx, orgId, a.id);
+            const balance = full ? await moneyAccountsRepo.balanceOf(tx, orgId, full) : null;
+            return { ...a, balance };
+          }),
+        );
+        return { ...v, fromAccounts };
+      }),
     );
   });
 }

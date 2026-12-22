@@ -399,7 +399,7 @@ function TemplateForm({
             <option value="">Not stated</option>
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.name} ({a.custodian})
+                {a.name} ({a.custodian}) — {peso(a.balance)}
               </option>
             ))}
           </select>
@@ -509,7 +509,7 @@ function TemplateForm({
             <option value="">Not stated</option>
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.name} ({a.custodian})
+                {a.name} ({a.custodian}) — {peso(a.balance)}
               </option>
             ))}
           </select>

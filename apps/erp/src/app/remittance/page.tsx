@@ -287,7 +287,7 @@ export default async function RemittancePage({
                         <option value="">Choose an account…</option>
                         {v.fromAccounts.map((a) => (
                           <option key={a.id} value={a.id}>
-                            {a.name}
+                            {a.balance !== null ? `${a.name} — ${peso(a.balance)}` : a.name}
                           </option>
                         ))}
                       </Select>
@@ -317,7 +317,7 @@ export default async function RemittancePage({
                         <option value="">Choose an account…</option>
                         {v.fromAccounts.map((a) => (
                           <option key={a.id} value={a.id}>
-                            {a.name}
+                            {a.balance !== null ? `${a.name} — ${peso(a.balance)}` : a.name}
                           </option>
                         ))}
                       </Select>
