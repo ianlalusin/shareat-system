@@ -16,7 +16,7 @@ if (!isTestDatabaseUrl(url)) {
 }
 
 import { RefusalError } from '@shareat/db';
-import { maskIdNumber, receiptPaperOf, recordReceiptReprint } from '../../src/pos';
+import { maskIdNumber, receiptPaperForReview, receiptPaperOf, recordReceiptReprint } from '../../src/pos';
 import { D1, asOrg, closeAll, manila, sell, sql, uuid, world } from './_fixtures/t531-day-close';
 
 afterAll(closeAll);
@@ -55,6 +55,39 @@ describe('receiptPaperOf', () => {
     expect(paper).toBe('refused');
     const rec = await asOrg(w.orgId, (tx) => recordReceiptReprint(tx, w.kitchen, { storeId: w.storeId, receiptId: s.receiptId, copies: 1 })).then(() => 'written', () => 'refused');
     expect(rec).toBe('refused');
+  });
+
+  it('office read path: a verify_sales_day-only person reads the paper through receiptPaperForReview, is refused receiptPaperOf and the reprint record [kills: review path drops verify_sales_day; reprint widened]', async () => {
+    const w = await world();
+    const s = await sell(w, { at: manila(D1, '12:00'), items: [{ item: w.menu.pork, qty: 1 }], heads: 1, pay: [{ tenderId: w.cash, amount: '250.00' }] });
+    await sql`insert into person_grants (person_id, grant_name, granted_by, grant_source, store_id) values (${w.kitchenId}, 'verify_sales_day', ${w.adminId}, 'grant', ${w.storeId})`;
+    const paper = await asOrg(w.orgId, (tx) => receiptPaperForReview(tx, w.kitchen, { storeId: w.storeId, receiptId: s.receiptId }));
+    expect(paper.total).toBe('250.00');
+    const till = await asOrg(w.orgId, (tx) => receiptPaperOf(tx, w.kitchen, { storeId: w.storeId, receiptId: s.receiptId })).then(() => 'read', () => 'refused');
+    expect(till).toBe('refused');
+    const rec = await asOrg(w.orgId, (tx) => recordReceiptReprint(tx, w.kitchen, { storeId: w.storeId, receiptId: s.receiptId, copies: 1 })).then(() => 'written', () => 'refused');
+    expect(rec).toBe('refused');
+    const [reprints] = await sql<{ n: string }[]>`select count(*)::text as n from audit_log where org_id = ${w.orgId} and action = 'pos.receipt_reprinted'`;
+    expect(reprints!.n).toBe('0');
+  });
+
+  it('office read path: a submit_sales_day-only person reads it too; a person with none of the three is refused [kills: review path open to anyone]', async () => {
+    const w = await world();
+    const s = await sell(w, { at: manila(D1, '12:00'), items: [{ item: w.menu.pork, qty: 1 }], heads: 1, pay: [{ tenderId: w.cash, amount: '250.00' }] });
+    const none = await asOrg(w.orgId, (tx) => receiptPaperForReview(tx, w.kitchen, { storeId: w.storeId, receiptId: s.receiptId })).then(() => 'read', () => 'refused');
+    expect(none).toBe('refused');
+    await sql`insert into person_grants (person_id, grant_name, granted_by, grant_source, store_id) values (${w.kitchenId}, 'submit_sales_day', ${w.adminId}, 'grant', ${w.storeId})`;
+    const sub = await asOrg(w.orgId, (tx) => receiptPaperForReview(tx, w.kitchen, { storeId: w.storeId, receiptId: s.receiptId })).then(() => 'read', () => 'refused');
+    expect(sub).toBe('read');
+  });
+
+  it('office read path: the store scope still holds - a verifier of ANOTHER store is refused, and a record_sale person still reads [kills: no store scope on the review path]', async () => {
+    const w = await world();
+    const s = await sell(w, { at: manila(D1, '12:00'), items: [{ item: w.menu.pork, qty: 1 }], heads: 1, pay: [{ tenderId: w.cash, amount: '250.00' }] });
+    const other = await asOrg(w.orgId, (tx) => receiptPaperForReview(tx, w.managerOther, { storeId: w.storeId, receiptId: s.receiptId })).then(() => 'read', () => 'refused');
+    expect(other).toBe('refused');
+    const till = await asOrg(w.orgId, (tx) => receiptPaperForReview(tx, w.counter, { storeId: w.storeId, receiptId: s.receiptId })).then(() => 'read', () => 'refused');
+    expect(till).toBe('read');
   });
 
   it('a person of ANOTHER store is refused [kills: no store scope]', async () => {
