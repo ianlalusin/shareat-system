@@ -27,11 +27,13 @@ import {
 } from './lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { ActionGate } from '@/components/ActionGate';
+import { canAct } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { CASH_POLICY_EDIT } from './typed-forms';
 import { splitDays } from './split-days';
-import { CheckedForm, EditableRecord, FieldCheck } from '@/components/forms';
+import { CheckedForm, EditableRecord, FieldCheck, RecordSummary } from '@/components/forms';
 import { CASH_POLICY_RULES, REMITTANCE_RECORD_RULES, REMITTANCE_REVERSE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { AttentionDisclosure, Badge, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions, type DataColumn, EmptyNote } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -43,6 +45,14 @@ interface SearchParams {
   error?: string;
   ok?: string;
   store?: string;
+}
+
+/** The two cash-policy facts, shown to every viewer; editing them needs set_cash_policy. */
+function cashPolicySummary(policy: { remittanceCadence: string; unremittedCeiling: string | null }) {
+  return [
+    { label: 'Remittance cadence', value: CADENCE_LABEL[policy.remittanceCadence as keyof typeof CADENCE_LABEL] ?? policy.remittanceCadence },
+    { label: 'Un-remitted ceiling', value: policy.unremittedCeiling ? peso(policy.unremittedCeiling) : null },
+  ];
 }
 
 export default async function RemittancePage({
@@ -101,10 +111,12 @@ export default async function RemittancePage({
   // guarantee ever broke (a future caller passing an unscoped list, a join regression), a variance
   // from a DIFFERENT store could silently get this store's answer. The invariant below catches
   // that rather than trusting it silently.
-  const canResolveVariances = await withOrgPrincipal(actor.orgId, async (tx) => {
+  const { canResolveVariances, canSetCashPolicy, canReverse } = await withOrgPrincipal(actor.orgId, async (tx) => {
     const held = await heldCapabilities(tx, actor);
-    if (!held.has('accept_remittance')) return false;
-    return can(tx, actor, 'accept_remittance', { storeId });
+    const resolve = held.has('accept_remittance') ? await can(tx, actor, 'accept_remittance', { storeId }) : false;
+    const cashPolicy = await canAct(tx, actor, 'remittance/actions.ts:setCashPolicyAction', storeId);
+    const reverse = await canAct(tx, actor, 'remittance/actions.ts:reverseRemittanceAction', storeId);
+    return { canResolveVariances: resolve, canSetCashPolicy: cashPolicy, canReverse: reverse };
   });
   // T-366 S3 audit round 3 finding 3 — cheap invariant backing the comment above: if any variance
   // shown disagrees with the page's own store, `listVariances`' scoping did not hold, and this
@@ -479,7 +491,7 @@ export default async function RemittancePage({
                       {r.status === 'reversed' ? `Reversed — ${r.reverseReason}` : 'Posted'}
                     </td>
                     <td className="px-4 py-2 text-right">
-                      {r.status === 'posted' && (
+                      {r.status === 'posted' && canReverse && (
                         <CheckedForm rules={REMITTANCE_REVERSE_RULES} action={reverseRemittanceAction} className="flex justify-end gap-1">
                           <input type="hidden" name="remittanceId" value={r.id} />
                           <input type="hidden" name="storeId" value={storeId} />
@@ -521,11 +533,11 @@ export default async function RemittancePage({
               whatever this says.
             </p>
           </div>
+          {/* The summary is read-only information any viewer of the page may see; only the edit control needs set_cash_policy. */}
+          {!canSetCashPolicy && <RecordSummary rows={cashPolicySummary(policy)} />}
+          <ActionGate allowed={canSetCashPolicy}>
           <EditableRecord action={setCashPolicyAction} label="cash policy"
-            summary={[
-              { label: 'Remittance cadence', value: CADENCE_LABEL[policy.remittanceCadence as keyof typeof CADENCE_LABEL] ?? policy.remittanceCadence },
-              { label: 'Un-remitted ceiling', value: policy.unremittedCeiling ? peso(policy.unremittedCeiling) : null },
-            ]}
+            summary={cashPolicySummary(policy)}
             hidden={{ storeId }} typed={typedFor(sp, CASH_POLICY_EDIT, storeId, actor.personId)} rules={CASH_POLICY_RULES}>
 <FormGrid>
             {/* ⚠️ Both fields carry a hint so the control row lines up. With only one hinted, the
@@ -557,6 +569,7 @@ export default async function RemittancePage({
             </Field>
 </FormGrid>
           </EditableRecord>
+          </ActionGate>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
             Going over the ceiling never blocks a sale or a handover. It shows a warning at the top
             of this page.

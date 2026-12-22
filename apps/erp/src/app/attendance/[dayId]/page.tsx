@@ -21,6 +21,8 @@ import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { Banner, Button, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, Select, statusLabel, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { ATTENDANCE_EARLY_OUT_RULES, ATTENDANCE_OVERTIME_RULES, ATTENDANCE_START_ANCHOR_RULES, ATTENDANCE_DAY_VOID_RULES, SLICER_NO_OVERTIME_SENTENCE, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -84,6 +86,8 @@ export default async function AttendanceDayPage({
 
   const { day, punches, lockedReason } = detail;
   const locked = lockedReason !== null;
+  // Void day carries an administrator PIN, but the control is shown to those who hold manage_attendance at the DAY's store.
+  const may = await actionsAllowed(actor, ['attendance/[dayId]/actions.ts:voidDayAction'], day.storeId);
 
   return (
     <Page view="detail" sectioned density="table">
@@ -119,7 +123,7 @@ export default async function AttendanceDayPage({
           <StartAnchor day={day} locked={locked} />
           <HalfDay day={day} locked={locked} />
           <WorkedAs day={day} locked={locked} />
-          <VerifyVoid day={day} locked={locked} />
+          <VerifyVoid day={day} locked={locked} canVoid={may['attendance/[dayId]/actions.ts:voidDayAction']} />
         </div>
         <Evidence detail={detail} />
       </div>
@@ -450,7 +454,7 @@ function HalfDay({ day, locked }: { day: Day; locked: boolean }) {
  * status not at all — so a voided day stayed `computed` and payroll **paid it in full**, and
  * `verified` was unreachable, which also meant a flagged day could never be rescued by anything.
  */
-function VerifyVoid({ day, locked }: { day: Day; locked: boolean }) {
+function VerifyVoid({ day, locked, canVoid }: { day: Day; locked: boolean; canVoid: boolean }) {
   return (
     <div className={`${CARD} space-y-4`}>
       <h3 className="text-sm font-medium">Settle this day</h3>
@@ -466,6 +470,7 @@ function VerifyVoid({ day, locked }: { day: Day; locked: boolean }) {
         </SubmitButton>
       </form>
 
+      <ActionGate allowed={canVoid}>
       <CheckedForm rules={ATTENDANCE_DAY_VOID_RULES} action={voidDayAction} className="space-y-1 border-t border-surface-border pt-2">
         <Ident day={day} />
         <p className="text-xs text-neutral-500">
@@ -486,6 +491,7 @@ function VerifyVoid({ day, locked }: { day: Day; locked: boolean }) {
           )}
         </div>
       </CheckedForm>
+      </ActionGate>
     </div>
   );
 }
