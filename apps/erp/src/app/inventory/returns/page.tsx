@@ -15,6 +15,8 @@ import { LinkRowBar } from '../ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_REFUND_RULES, INVENTORY_RETURN_RULES, INVENTORY_RETURN_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 
 export const metadata = { title: 'Supplier returns — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -45,7 +47,8 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const { returnableLines, suppliers, credits, recent, locations, moneyAccountId } = await withOrgPrincipal(actor.orgId, async (tx) => {
+  const [{ returnableLines, suppliers, credits, recent, locations, moneyAccountId }, may] = await Promise.all([
+    withOrgPrincipal(actor.orgId, async (tx) => {
     // Returnable = received − already returned (posted only) — invariant 2's cap, rendered.
     const lines = await tx.execute(dsql`
       select dl.id as delivery_line_id, d.id as delivery_id, d.supplier_id, s.name as supplier_name,
@@ -128,7 +131,9 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
       locations: locs,
       moneyAccountId: money?.id,
     };
-  });
+  }),
+    actionsAllowed(actor, ['inventory/returns/actions.ts:recordReturnAction', 'inventory/returns/actions.ts:refundCreditAction', 'inventory/returns/actions.ts:voidReturnAction'], storeId),
+  ]);
 
   const supplierName = new Map(suppliers.map((s) => [s.id, s.name]));
   const locName = new Map(locations.map((l) => [l.id, l.name]));
@@ -158,18 +163,20 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
             {[...credits.entries()].map(([supplierId, balance]) => (
               <li key={supplierId} className="flex items-center justify-between gap-2 py-1">
                 <span>{supplierName.get(supplierId) ?? supplierId}: ₱{balance}</span>
-                <CheckedForm rules={INVENTORY_REFUND_RULES} action={refundCreditAction} className="flex min-w-0 flex-1 items-center justify-end gap-2">
-                  <input type="hidden" name="storeId" value={storeId} />
-                  <input type="hidden" name="supplierId" value={supplierId} />
-                  <input type="hidden" name="moneyAccountId" value={moneyAccountId ?? ''} />
-                  <input type="hidden" name="requestId" value={requestId} />
-                  <Field label={<span className="sr-only">Refund amount</span>} className="min-w-0 flex-1" rule={INVENTORY_REFUND_RULES.amount}>
-                    <Input {...nativeAttrs(INVENTORY_REFUND_RULES.amount)} placeholder="refund amount" className="min-w-0 w-full" />
-                  </Field>
-                  <SubmitButton variant="secondary" disabled={!moneyAccountId}>
-                    Refund
-                  </SubmitButton>
-                </CheckedForm>
+                <ActionGate allowed={may['inventory/returns/actions.ts:refundCreditAction']}>
+                  <CheckedForm rules={INVENTORY_REFUND_RULES} action={refundCreditAction} className="flex min-w-0 flex-1 items-center justify-end gap-2">
+                    <input type="hidden" name="storeId" value={storeId} />
+                    <input type="hidden" name="supplierId" value={supplierId} />
+                    <input type="hidden" name="moneyAccountId" value={moneyAccountId ?? ''} />
+                    <input type="hidden" name="requestId" value={requestId} />
+                    <Field label={<span className="sr-only">Refund amount</span>} className="min-w-0 flex-1" rule={INVENTORY_REFUND_RULES.amount}>
+                      <Input {...nativeAttrs(INVENTORY_REFUND_RULES.amount)} placeholder="refund amount" className="min-w-0 w-full" />
+                    </Field>
+                    <SubmitButton variant="secondary" disabled={!moneyAccountId}>
+                      Refund
+                    </SubmitButton>
+                  </CheckedForm>
+                </ActionGate>
               </li>
             ))}
           </ul>
@@ -204,6 +211,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
             phoneBare: true,
             cell: (l) =>
               l.location_id ? (
+                <ActionGate allowed={may['inventory/returns/actions.ts:recordReturnAction']}>
                 <FormModal trigger="Return" triggerVariant="secondary" triggerIcon={null} triggerLabel={`Return ${l.item_name}`} title={`Return ${l.item_name} to ${l.supplier_name}`} size="sm">
                   <CheckedForm rules={INVENTORY_RETURN_RULES} action={recordReturnAction} className="space-y-4">
                     <input type="hidden" name="storeId" value={storeId} />
@@ -228,6 +236,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                     </DialogActions>
                   </CheckedForm>
                 </FormModal>
+                </ActionGate>
               ) : (
                 <Button type="button" variant="secondary" icon={null} disabled>
                   Return
@@ -258,7 +267,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                   <RowActions
                     more={{
                       name: `return of ${formatBusinessDayLong(r.returnedOn)}`,
-                      items: [
+                      items: may['inventory/returns/actions.ts:voidReturnAction'] ? [
                         {
                           key: 'void',
                           node: (
@@ -276,7 +285,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                             </CheckedForm>
                           ),
                         },
-                      ],
+                      ] : [],
                     }}
                   />
                 </div>

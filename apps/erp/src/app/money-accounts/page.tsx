@@ -85,7 +85,6 @@ export default async function MoneyAccountsPage({
   });
 
   const addAccountAction = (
-    <ActionGate allowed={may['money-accounts/actions.ts:createMoneyAccountAction']}>
       <FormModal
         trigger="+ Money account"
         triggerLabel="Money account (add one)"
@@ -146,7 +145,6 @@ export default async function MoneyAccountsPage({
           </DialogActions>
         </CheckedForm>
       </FormModal>
-    </ActionGate>
   );
 
   const DESCRIPTION = (
@@ -166,7 +164,7 @@ export default async function MoneyAccountsPage({
       density="table"
       title="Money accounts"
       description={DESCRIPTION}
-      actions={addAccountAction}
+      actions={may['money-accounts/actions.ts:createMoneyAccountAction'] ? addAccountAction : undefined}
     >
 
       <FlashBanner flash={sp} />

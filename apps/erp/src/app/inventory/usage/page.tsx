@@ -3,7 +3,9 @@ import { WASTAGE_REASONS, WASTAGE_REASON_LABEL, wastageReasonLabel } from '@shar
 import { addDays, formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { storePageScope } from '../../../lib/store-scope';
 import { saveUsageDraftAction } from './actions';
-import { canOpenFindings, saleStockNotice, usageQueueData, usageScreenData } from './lib';
+import { canOpenFindings, saleStockNotice, usageQueueData, usageScreenData, withOrgPrincipal } from './lib';
+import { can } from '@shareat/auth';
+import { ActionGate } from '@/components/ActionGate';
 import { NewUsageForm } from './NewUsageForm';
 import { ACTION_LINK, NAV_LINK } from '@/components/action-link';
 import { Page, PageHeader } from '@/components/shell/Page';
@@ -63,12 +65,21 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
   // T-737 S4: the register opens on this month (posted and void by the day used; drafts always show), 50 a page.
   const tab = pickTab(sp.tab, ['all', 'draft', 'posted', 'void'] as const, 'all');
   const lp = readListParams(sp, [], monthRange(toBusinessDate()));
-  const { locations, departments, items, records } = await usageScreenData(actor.orgId, storeId, {
-    page: lp.page,
-    ...(tab === 'all' ? {} : { status: tab }),
-    ...(lp.from ? { from: lp.from } : {}),
-    ...(lp.to ? { to: lp.to } : {}),
-  });
+  const [{ locations, departments, items, records }, { canRecordUsage, canRecordWastage }] = await Promise.all([
+    usageScreenData(actor.orgId, storeId, {
+      page: lp.page,
+      ...(tab === 'all' ? {} : { status: tab }),
+      ...(lp.from ? { from: lp.from } : {}),
+      ...(lp.to ? { to: lp.to } : {}),
+    }),
+    withOrgPrincipal(actor.orgId, async (tx) => {
+      const [usage, wastage] = await Promise.all([
+        can(tx, actor, 'record_stock_movement', { storeId }),
+        can(tx, actor, 'record_wastage', { storeId }),
+      ]);
+      return { canRecordUsage: usage, canRecordWastage: wastage };
+    }),
+  ]);
   // The band table is for one business date: the one asked for, else yesterday (the day a manager is expected to have posted).
   const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : addDays(toBusinessDate(), -1);
   const queue = await usageQueueData(actor.orgId, actor, storeId, date);
@@ -91,7 +102,8 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
           </>}
         actions={
           /* T-448: the new-record form opens from a button. */
-          locations.length > 0 ? (
+          locations.length > 0 && (canRecordUsage || canRecordWastage) ? (
+
             <FormModal trigger="+ New record" title="New record" size="lg">
               <NewUsageForm
                 action={saveUsageDraftAction}
@@ -103,9 +115,11 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
                 items={items}
                 reasons={WASTAGE_REASONS.map((value) => ({ value, label: WASTAGE_REASON_LABEL[value] }))}
                 today={toBusinessDate()}
+                canRecordUsage={canRecordUsage}
+                canRecordWastage={canRecordWastage}
               />
             </FormModal>
-          ) : null
+          ) : undefined
         }
       />
       <LinkRowBar>

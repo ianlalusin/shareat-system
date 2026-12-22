@@ -7,7 +7,10 @@ import { requirePageAccess } from '../../../../lib/page-access';
 import { recordInScope } from '../../../../lib/store-scope';
 import { peso } from '../../../../lib/format';
 import { receiveDeliveryAction } from '../actions';
-import { deliveryDetail } from '../lib';
+import { deliveryDetail, withOrgPrincipal } from '../lib';
+import { can } from '@shareat/auth';
+import { ActionGate } from '@/components/ActionGate';
+import { canAct } from '@/lib/action-access';
 import { Page } from '@/components/shell/Page';
 import {
   Button,
@@ -74,9 +77,18 @@ export default async function DeliveryPage({
   if (!detail || !(await recordInScope(actor, `/inventory/deliveries/${id}`, detail.doc.storeId))) notFound();
   const { doc, locations } = detail;
 
-  const canViewProof = await canViewPhoto(actor, doc.proofFileId);
+  const [canViewProof, may] = await Promise.all([
+    canViewPhoto(actor, doc.proofFileId),
+    withOrgPrincipal(actor.orgId, async (tx) => {
+      const [canReceiveDelivery, canOverReceipt] = await Promise.all([
+        canAct(tx, actor, 'inventory/deliveries/actions.ts:receiveDeliveryAction', doc.storeId),
+        can(tx, actor, 'allow_over_receipt', { storeId: doc.storeId }),
+      ]);
+      return { canReceiveDelivery, canOverReceipt };
+    }),
+  ]);
   const proofKind = canViewProof && doc.proofFileId ? ((await photoKinds(actor, [doc.proofFileId])).get(doc.proofFileId) ?? 'image') : 'image';
-  const canReceive = doc.status === 'draft';
+  const canReceive = doc.status === 'draft' && may.canReceiveDelivery;
   const hero = DELIVERY_HERO[doc.status];
   if (!hero) throw new Error(`DeliveryPage: no hero for status ${doc.status}`);
   // `void` is an exit and maps to the first step (the delivery has no step-level timestamps beyond receivedAt).
@@ -222,17 +234,19 @@ export default async function DeliveryPage({
                 Receiving adds the stock to the room and puts its cost on the books. A line left short needs a
                 reason above; a line answered 0 counts as not received.
               </p>
-              <div className="mt-2 text-xs text-neutral-700 dark:text-neutral-300">
-                <SwitchField
-                  name="overReceiptOk"
-                  label="Allow receiving over what was ordered"
-                  text={
-                    <>
-                      Allow receiving over what was ordered <span className="text-neutral-500">(needs a manager or admin)</span>
-                    </>
-                  }
-                />
-              </div>
+              <ActionGate allowed={may.canOverReceipt}>
+                <div className="mt-2 text-xs text-neutral-700 dark:text-neutral-300">
+                  <SwitchField
+                    name="overReceiptOk"
+                    label="Allow receiving over what was ordered"
+                    text={
+                      <>
+                        Allow receiving over what was ordered <span className="text-neutral-500">(needs a manager or admin)</span>
+                      </>
+                    }
+                  />
+                </div>
+              </ActionGate>
             </div>
           </div>
         )}

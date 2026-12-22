@@ -15,6 +15,8 @@ import { INVENTORY_COUNT_OPEN_RULES, nativeAttrs } from '@shareat/domain/field-r
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
 import { NAV_LINK } from '@/components/action-link';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 
 export const metadata = { title: 'Physical counts — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -59,7 +61,10 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
 
   // T-737 S4: finished counts open on this month, 50 a page from the database; counts in progress always show.
   const lp = readListParams(sp, [], monthRange(today()));
-  const { locations, inProgress, finished } = await countsRegister(actor.orgId, storeId, { page: lp.page, from: lp.from ?? '', to: lp.to ?? '' });
+  const [{ locations, inProgress, finished }, may] = await Promise.all([
+    countsRegister(actor.orgId, storeId, { page: lp.page, from: lp.from ?? '', to: lp.to ?? '' }),
+    actionsAllowed(actor, ['inventory/counts/actions.ts:openCountSessionAction'], storeId),
+  ]);
   const tab = pickTab(sp.tab, ['all', 'progress', 'closed'] as const, 'all');
   const shown = tab === 'progress' ? inProgress : tab === 'closed' ? finished.rows : [...inProgress, ...finished.rows];
   const everything = inProgress.length + finished.total;
@@ -74,7 +79,8 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
           <strong>stock count differences</strong>.
         </>}
         actions={
-          locations.length === 0 ? null : (
+          locations.length > 0 && may['inventory/counts/actions.ts:openCountSessionAction'] ? (
+
           <FormModal trigger="+ Open count" title="Open a count" size="md">
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
             Ticked rooms are frozen as soon as you open the count. Nothing can be used, wasted, transferred or
@@ -111,7 +117,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
             </DialogActions>
           </CheckedForm>
           </FormModal>
-          )
+          ) : undefined
         }
       />
       <LinkRowBar>

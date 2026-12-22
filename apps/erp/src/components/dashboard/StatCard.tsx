@@ -10,7 +10,7 @@ export function StatCard({ label, value, note, href, className = '', currency = 
     <>
       <span className="text-xs font-bold uppercase tracking-[0.14em] text-muted">{label}</span>
       <span className="break-words font-display text-2xl font-bold leading-tight tabular-nums">
-        {currency && <span className="mr-0.5 text-[0.5em] text-muted">₱</span>}
+        {currency && <span className="erp-peso">₱</span>}
         {value}
       </span>
       {note ? <span className="text-sm text-muted">{note}</span> : null}
@@ -21,7 +21,7 @@ export function StatCard({ label, value, note, href, className = '', currency = 
     // The caller's borders sit on a wrapper so the Link's own className stays static for the T-262 control sweep.
     <div className={`border-surface-border ${className}`}>
       {href ? (
-        <Link href={href} className="dash-rise flex h-full min-h-11 min-w-0 flex-col gap-1 px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-inset hover:bg-canvas">
+        <Link href={href} className="dash-rise flex h-full min-h-11 min-w-0 flex-col gap-1 px-4 py-2 motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-inset hover:bg-canvas">
           {body}
         </Link>
       ) : (

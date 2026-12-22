@@ -233,7 +233,7 @@ return (
       <FlashBanner flash={sp} />
 
       {(canPayBill || canRecord) && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {canPayBill && (
             <a href={`/ap/suppliers/${invoice.supplierId}?store=${invoice.storeId}&bill=${invoice.id}`} className={ACTION_LINK}>
               Pay this bill
