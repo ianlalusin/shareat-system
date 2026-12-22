@@ -51,7 +51,7 @@ export function actionForms(source: string): { line: number; body: string }[] {
       else if (c === '>' && depth === 0) break;
     }
     const open = source.slice(m.index, k + 1);
-    if (!/\baction=\{/.test(open) || /\bonSubmit=/.test(open)) continue;
+    if (!/\baction=\{/.test(open) || /\bonSubmit=/.test(open) || /\smethod="get"/i.test(open)) continue;
     const tag = /^<(\w+)/.exec(open)![1]!;
     const end = source.indexOf(`</${tag}>`, k);
     if (end < 0) continue;
@@ -101,6 +101,23 @@ describe('T-663 R9: scanner controls', () => {
       '<form method="get" action="/r"><Button type="submit">Run</Button></form>',
     ].join('\n');
     expect(actionForms(src).map((f) => f.line)).toEqual([1]);
+    expect(SUBMIT_BUTTON.test(actionForms(src)[0]!.body)).toBe(true);
+  });
+  it('actionForms skips a multi-line GET form with an expression action, and still catches the server-action form beside it', () => {
+    const src = [
+      '<form',
+      '  method="get"',
+      '  action={action}',
+      '>',
+      '  <Button type="submit" icon={null}>Show</Button>',
+      '</form>',
+      '<form',
+      '  action={save}',
+      '>',
+      '  <Button type="submit">Save</Button>',
+      '</form>',
+    ].join('\n');
+    expect(actionForms(src).map((f) => f.line)).toEqual([7]);
     expect(SUBMIT_BUTTON.test(actionForms(src)[0]!.body)).toBe(true);
   });
   it('bindsBusy accepts a busy-bound disabled and refuses a bare disabled', () => {
