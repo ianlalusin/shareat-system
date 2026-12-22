@@ -114,6 +114,49 @@ export const ACTION_CAPABILITY = {
   'wastage/actions.ts:disputeOrderWastageAction': 'resolve_order_wastage',
   'wastage/actions.ts:resolveOrderWastageAction': 'resolve_order_wastage',
   'wastage/actions.ts:reverseAutoChargeAction': 'reverse_auto_charge',
+
+  // PR 4 — People, Attendance, Settings & Sales Days
+  'attendance/lane/actions.ts:retryEventAction': 'manage_attendance',
+  'attendance/lane/actions.ts:discardEventAction': 'provision_clock_terminal',
+  'attendance/terminals/actions.ts:provisionTerminalAction': 'provision_clock_terminal',
+  'attendance/terminals/actions.ts:mintTerminalTokenAction': 'provision_clock_terminal',
+  'attendance/terminals/actions.ts:revokeTerminalAction': 'provision_clock_terminal',
+  'attendance/[dayId]/actions.ts:voidDayAction': 'manage_attendance',
+
+  'payroll/actions.ts:setPayRateAction': 'set_pay_rate',
+  'payroll/actions.ts:voidPayRunAction': 'run_payroll',
+  'payroll/separations/actions.ts:postSeparationAction': 'run_payroll',
+  'payroll/separations/actions.ts:voidSeparationAction': 'run_payroll',
+  'payroll/statutory-payments/actions.ts:voidStatutoryPaymentAction': 'remit_statutory',
+  'payroll/thirteenth-month/actions.ts:void13thMonthRunAction': 'run_payroll',
+
+  'remittance/actions.ts:setCashPolicyAction': 'set_cash_policy',
+  'remittance/actions.ts:reverseRemittanceAction': 'accept_remittance',
+
+  'sales-days/actions.ts:importSalesDayAction': 'submit_sales_day',
+  'sales-days/actions.ts:createSalesDayAction': 'submit_sales_day',
+  'sales-days/actions.ts:voidSalesDayAction': 'void_sales_day',
+
+  'settings/attendance/actions.ts:updateAttendanceConfigAction': 'manage_store_settings',
+  'settings/attendance/actions.ts:addLeaveTypeAction': 'manage_users',
+  'settings/attendance/actions.ts:setLeaveTypeActiveAction': 'manage_users',
+
+  'staff/actions.ts:upsertStorePositionAction': 'manage_store_settings',
+  'staff/actions.ts:issueAdminPinAction': 'manage_users',
+  'staff/actions.ts:issuePinAction': 'enrol_staff',
+  'staff/actions.ts:renamePersonAction': 'enrol_staff',
+  'staff/actions.ts:setGovernmentIdsAction': 'enrol_staff',
+  'staff/actions.ts:setPositionsAction': 'enrol_staff',
+  'staff/actions.ts:setStaffPhotoAction': 'enrol_staff',
+  'staff/actions.ts:removeStaffPhotoAction': 'enrol_staff',
+  'staff/actions.ts:setStaffSignatureAction': 'enrol_staff',
+  'staff/actions.ts:removeStaffSignatureAction': 'enrol_staff',
+  'staff/actions.ts:endEmploymentAction': 'enrol_staff',
+
+  'money-transfers/actions.ts:voidMoneyTransferAction': 'transfer_funds',
+  'opening-balances/actions.ts:removeOpeningFigureAction': 'run_cutover',
+  'opening-balances/actions.ts:postOpeningBalancesAction': 'run_cutover',
+  'copy-from-store/actions.ts:copyFromStoreAction': ['manage_store_settings', 'set_menu_price'],
 } as const satisfies Readonly<Record<string, ActionRequirement>>;
 
 export type ActionKey = keyof typeof ACTION_CAPABILITY;

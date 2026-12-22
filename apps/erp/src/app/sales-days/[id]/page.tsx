@@ -9,6 +9,7 @@ import { requirePageAccess } from '@/lib/page-access';
 import { canReadAtStore } from '@/lib/can-read-at-store';
 import { postPosCorrectionAction, recheckPosDayAction, reimportSalesDayAction, editSalesDayAction, submitSalesDayAction, verifySalesDayAction, voidSalesDayAction } from '../actions';
 import { withOrgPrincipal } from '../../expenses/lib';
+import { canAct } from '@/lib/action-access';
 import { canOverrideClosedMonth } from '../../expenses/reimbursements/lib';
 import { closedMonthOf, closedMonths } from '../../../lib/period-override';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -82,7 +83,7 @@ export default async function SalesDayDetailPage({
       canDo(tx, actor, capability, { storeId: day.storeId });
     return {
       edit: await probe(day.status === 'submitted' ? 'verify_sales_day' : 'submit_sales_day'),
-      void: await probe('void_sales_day'),
+      void: await canAct(tx, actor, 'sales-days/actions.ts:voidSalesDayAction', day.storeId),
       verify: await probe('verify_sales_day'),
       // T-385 S3: the submitter may verify their own day only with verify_own_sales_day (super-admin). A probe of the
       // same capability the domain checks; the domain still refuses a forged post.

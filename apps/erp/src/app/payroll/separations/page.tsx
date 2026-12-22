@@ -1,5 +1,6 @@
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { viewingStoreFor } from '@/lib/viewing-store-page';
+import { actionsAllowed } from '@/lib/action-access';
 import { requirePageAccess, StoreNotAvailable } from '../../../lib/page-access';
 import { SEPARATION_CAUSES } from '@shareat/db/schema';
 import { postSeparationAction, voidSeparationAction } from './actions';
@@ -56,6 +57,7 @@ export default async function SeparationsPage({
   const vs = await viewingStoreFor(actor, sp.store, stores);
   if ('refusal' in vs) return vs.refusal;
   const storeId = vs.storeId;
+  const may = await actionsAllowed(actor, ['payroll/separations/actions.ts:postSeparationAction', 'payroll/separations/actions.ts:voidSeparationAction'], storeId ?? undefined);
   if (!storeId) {
     return (
       <Page density="table" className="space-y-4">
@@ -133,7 +135,7 @@ export default async function SeparationsPage({
 
           {pvResult?.error && <Banner tone="error">{pvResult.error}</Banner>}
 
-          {pvResult?.preview && (
+          {pvResult?.preview && may['payroll/separations/actions.ts:postSeparationAction'] && (
             <CheckedForm rules={PAYROLL_SEPARATION_RULES} action={postSeparationAction} className="space-y-4">
               <input type="hidden" name="storeId" value={storeId} />
               <input type="hidden" name="employmentId" value={selected.employmentId} />
@@ -222,7 +224,7 @@ export default async function SeparationsPage({
                   <NumTd>{peso(s.advanceRecovered)}</NumTd>
                   <NumTd className="font-semibold">{peso(s.netPay)}</NumTd>
                 </tr>
-                {s.status === 'posted' && (
+                {s.status === 'posted' && may['payroll/separations/actions.ts:voidSeparationAction'] && (
                   <tr>
                     <Td colSpan={7} className="bg-canvas">
                       <CheckedForm rules={PAYROLL_VOID_RULES} action={voidSeparationAction} className="flex flex-wrap items-end gap-2">

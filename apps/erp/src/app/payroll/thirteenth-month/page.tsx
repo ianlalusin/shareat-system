@@ -1,5 +1,6 @@
 import { toBusinessDate } from '@shareat/core/datetime';
 import { viewingStoreFor } from '@/lib/viewing-store-page';
+import { actionsAllowed } from '@/lib/action-access';
 import { requirePageAccess, StoreNotAvailable } from '../../../lib/page-access';
 import { compare, money, ZERO } from '@shareat/core/money';
 import { post13thMonthRunAction, void13thMonthRunAction } from './actions';
@@ -47,6 +48,7 @@ export default async function ThirteenthMonthPage({
   const vs = await viewingStoreFor(actor, sp.store, stores);
   if ('refusal' in vs) return vs.refusal;
   const storeId = vs.storeId;
+  const may = await actionsAllowed(actor, ['payroll/thirteenth-month/actions.ts:void13thMonthRunAction'], storeId ?? undefined);
   const parsedYear = parseYearParam(sp.year, Number(toBusinessDate().slice(0, 4)));
   if ('error' in parsedYear) {
     return (
@@ -206,7 +208,7 @@ export default async function ThirteenthMonthPage({
                             ))}
                           </ul>
                         )}
-                        {run.status === 'posted' && (
+                        {run.status === 'posted' && may['payroll/thirteenth-month/actions.ts:void13thMonthRunAction'] && (
                           <CheckedForm rules={PAYROLL_VOID_RULES} action={void13thMonthRunAction} className="flex flex-wrap items-end gap-2">
                             <input type="hidden" name="storeId" value={storeId} />
                             <input type="hidden" name="year" value={run.year} />

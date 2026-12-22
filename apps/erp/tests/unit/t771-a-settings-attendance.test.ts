@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * T-771 Slice A - `/settings/attendance` for a store with NO policy shows a "Set up" form (not a dead end), and for a store WITH one still shows the edit form.
@@ -55,6 +55,10 @@ async function render(sp: Record<string, unknown> = {}): Promise<string> {
   return renderToStaticMarkup(element as never);
 }
 
+beforeAll(async () => {
+  await import('../../src/app/settings/attendance/page');
+}, 60_000);
+
 beforeEach(() => {
   H.live = undefined;
   H.canManage = true;
@@ -103,5 +107,14 @@ describe('T-771 A - /settings/attendance with no policy', () => {
     expect(html).toContain('A manager who runs store settings can set it up.');
     expect(html).not.toMatch(/>s*Set ups*</);
     expect(html).not.toContain('name="requiredHoursPerShift"');
+  });
+
+  it('with a live policy but without manage_store_settings the edit control is absent and the summary stays', async () => {
+    H.live = ROW;
+    H.canManage = false;
+    const html = await render();
+    expect(html).not.toContain('name="requiredHoursPerShift"');
+    expect(html).not.toContain('Edit attendance policy');
+    expect(html).toContain('Live since');
   });
 });

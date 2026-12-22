@@ -9,6 +9,8 @@ import { discardEventAction, retryEventAction } from './actions';
 import { ago, loadHealth, loadQuarantine, rawJson, when } from './lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { Field, FlashBanner, Input, EmptyNote, Table, Th, Td } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
@@ -63,10 +65,13 @@ export default async function LanePage({
     );
   }
 
-  const [health, quarantine] = await Promise.all([
+  const [health, quarantine, may] = await Promise.all([
     loadHealth(actor, storeId),
     loadQuarantine(actor, storeId),
+    actionsAllowed(actor, ['attendance/lane/actions.ts:discardEventAction', 'attendance/lane/actions.ts:retryEventAction'], storeId),
   ]);
+  const canDiscard = may['attendance/lane/actions.ts:discardEventAction'];
+  const canRetry = may['attendance/lane/actions.ts:retryEventAction'];
   const now = health.observedAt;
 
   return (
@@ -103,7 +108,7 @@ export default async function LanePage({
           </EmptyNote>
         ) : (
           quarantine.open.map((row) => (
-            <StuckEvent key={row.id} row={row} storeId={storeId} now={now} />
+            <StuckEvent key={row.id} row={row} storeId={storeId} now={now} canDiscard={canDiscard} canRetry={canRetry} />
           ))
         )}
       </section>
@@ -124,7 +129,7 @@ export default async function LanePage({
             These came from a device we could not place, so they belong to no store. They show for the whole organization.
           </p>
           {quarantine.unattributed.map((row) => (
-            <StuckEvent key={row.id} row={row} storeId={storeId} now={now} />
+            <StuckEvent key={row.id} row={row} storeId={storeId} now={now} canDiscard={canDiscard} canRetry={canRetry} />
           ))}
         </section>
       )}
@@ -339,10 +344,14 @@ function StuckEvent({
   row,
   storeId,
   now,
+  canDiscard,
+  canRetry,
 }: {
   row: QuarantineView;
   storeId: string;
   now: Date;
+  canDiscard: boolean;
+  canRetry: boolean;
 }) {
   const occurredAt = (row.rawEvent as { occurredAt?: number } | null)?.occurredAt ?? null;
 
@@ -377,7 +386,7 @@ function StuckEvent({
       <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start">
         {/* ⭐ Retry is usually the whole fix — an event stuck on an unenrolled staffer goes
             through the moment they are enrolled, and nothing else has to happen. */}
-        {row.retryable ? (
+        {row.retryable && canRetry ? (
           <form action={retryEventAction}>
             <input type="hidden" name="quarantineId" value={row.id} />
             <input type="hidden" name="storeId" value={storeId} />
@@ -385,30 +394,32 @@ function StuckEvent({
               Retry
             </SubmitButton>
           </form>
-        ) : (
+        ) : !row.retryable ? (
           // ⛔ The absence of the button is the message: retrying an unreadable body will fail the
           // same way forever, and a button that cannot work teaches a manager to distrust the page.
           <p className="text-xs text-neutral-500 sm:max-w-[12rem]">
             Retry cannot help here — the body will not change.
           </p>
-        )}
+        ) : null}
 
         {/* ⛔ Discard needs a reason. The row survives forever; nothing is ever deleted. */}
-        <CheckedForm rules={ATTENDANCE_DISCARD_RULES} action={discardEventAction} className="flex-1 space-y-2 sm:flex sm:gap-2 sm:space-y-0">
-          <input type="hidden" name="quarantineId" value={row.id} />
-          <input type="hidden" name="storeId" value={storeId} />
-          <Field label="Reason to discard" rule={ATTENDANCE_DISCARD_RULES.reason} className="sm:flex-1">
-            <Input
-              type="text"
-              {...nativeAttrs(ATTENDANCE_DISCARD_RULES.reason)}
-              placeholder="Why this is not a real shift"
-              className="w-full"
-            />
-          </Field>
-          <SubmitButton variant="danger" icon={null} className="w-full sm:w-auto">
-            Discard
-          </SubmitButton>
-        </CheckedForm>
+        <ActionGate allowed={canDiscard}>
+          <CheckedForm rules={ATTENDANCE_DISCARD_RULES} action={discardEventAction} className="flex-1 space-y-2 sm:flex sm:gap-2 sm:space-y-0">
+            <input type="hidden" name="quarantineId" value={row.id} />
+            <input type="hidden" name="storeId" value={storeId} />
+            <Field label="Reason to discard" rule={ATTENDANCE_DISCARD_RULES.reason} className="sm:flex-1">
+              <Input
+                type="text"
+                {...nativeAttrs(ATTENDANCE_DISCARD_RULES.reason)}
+                placeholder="Why this is not a real shift"
+                className="w-full"
+              />
+            </Field>
+            <SubmitButton variant="danger" icon={null} className="w-full sm:w-auto">
+              Discard
+            </SubmitButton>
+          </CheckedForm>
+        </ActionGate>
       </div>
     </article>
   );

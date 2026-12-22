@@ -8,7 +8,9 @@ import { leaveSettingsFor, liveConfigFor, withOrgPrincipal } from './lib';
 import { PolicyFields } from './PolicyFields';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { CheckedForm, EditableRecord } from '@/components/forms';
+import { ActionGate } from '@/components/ActionGate';
+import { canAct } from '@/lib/action-access';
+import { CheckedForm, EditableRecord, RecordSummary } from '@/components/forms';
 import { SETTINGS_ATTENDANCE_POLICY_RULES, SETTINGS_LEAVE_CAP_RULES, SETTINGS_LEAVE_KIND_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Th } from '@/components/ui';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
@@ -116,6 +118,8 @@ export default async function AttendanceSettingsPage({
   // T-771 A: a store with no policy gets the defaults the seed WOULD insert (one place for them), starting today (Manila).
   // Only a manager who runs this store's settings sees the form (and the defaults are read only for them); `createFirstConfig` holds the gate either way.
   const canSetUp = cfg ? false : await withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'manage_store_settings', { storeId }));
+  // Editing a live policy is its own key (manage_store_settings at this store); a viewer without it still sees the summary.
+  const canEditPolicy = cfg ? await withOrgPrincipal(actor.orgId, (tx) => canAct(tx, actor, 'settings/attendance/actions.ts:updateAttendanceConfigAction', storeId)) : false;
   const defaults = cfg || !canSetUp ? null : await withOrgPrincipal(actor.orgId, (tx) => previewDefaultConfig(tx, { orgId: actor.orgId, storeId }));
   const setUpValues = defaults ? withTyped(defaults, typedFor(sp, ATTENDANCE_POLICY, storeId, actor.personId)) : null;
   // T-663 S-15: no manage_attendance here = no leave panel (normal). Any other failure is logged once and SAID on the page, not shown as an empty panel.
@@ -125,6 +129,9 @@ export default async function AttendanceSettingsPage({
     leaveFailure = serverFailureSentence(err);
     return null;
   });
+  const canManageLeaveKinds = leave
+    ? await withOrgPrincipal(actor.orgId, (tx) => canAct(tx, actor, 'settings/attendance/actions.ts:addLeaveTypeAction'))
+    : false;
 
   return (
     <Page density="table" title="Attendance & payroll settings" description={DESCRIPTION}>
@@ -154,6 +161,8 @@ export default async function AttendanceSettingsPage({
         ) : (
           <EmptyState size="sm" illustration="truck" title="This store has no attendance policy yet. Reload the page." />
         )
+      ) : !canEditPolicy ? (
+        <RecordSummary rows={policySummary(cfg)} />
       ) : (
         <EditableRecord action={updateAttendanceConfigAction} label="attendance policy" summary={policySummary(cfg)} hidden={{ storeId }} typed={typedFor(sp, ATTENDANCE_POLICY, storeId, actor.personId)} rules={SETTINGS_ATTENDANCE_POLICY_RULES}>
           <PolicyFields
@@ -220,7 +229,7 @@ export default async function AttendanceSettingsPage({
               <Field label="Applies to" hint="The whole business needs an administrator.">
                 <Select name="scope" defaultValue="store" className="mt-1 w-full">
                   <option value="store">This store</option>
-                  <option value="org">The whole business</option>
+                  {canManageLeaveKinds && <option value="org">The whole business</option>}
                 </Select>
               </Field>
               <Field label="Only for position">
@@ -266,7 +275,7 @@ export default async function AttendanceSettingsPage({
                     {[k.drawsSil ? 'uses Service Incentive Leave when paid' : '', k.statutory ? 'required by law' : '', !k.active ? 'retired' : ''].filter(Boolean).join(' · ')}
                   </Td>
                   <Td>
-                    {k.orgId !== null && (
+                    <ActionGate allowed={k.orgId !== null && canManageLeaveKinds}>
                       <form action={setLeaveTypeActiveAction}>
                         <input type="hidden" name="storeId" value={storeId} />
                         <input type="hidden" name="id" value={k.id} />
@@ -275,12 +284,13 @@ export default async function AttendanceSettingsPage({
                           {k.active ? 'Retire' : 'Restore'}
                         </SubmitButton>
                       </form>
-                    )}
+                    </ActionGate>
                   </Td>
                 </tr>
               ))}
             </tbody>
           </Table>
+          <ActionGate allowed={canManageLeaveKinds}>
           <div className="flex justify-end">
           <FormModal trigger="+ Add" triggerLabel="Add kind of leave" title="Add a kind of leave" description="Administrators only." size="md">
           <CheckedForm rules={SETTINGS_LEAVE_KIND_RULES} action={addLeaveTypeAction} className="space-y-4">
@@ -308,6 +318,7 @@ export default async function AttendanceSettingsPage({
           </CheckedForm>
           </FormModal>
           </div>
+          </ActionGate>
         </section>
       )}
     </Page>
