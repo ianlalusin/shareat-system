@@ -98,7 +98,7 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
         <NoMatches q={q} clearHref={clearHref} />
       ) : low.length === 0 ? (
         <EmptyState
-          illustration="magnifier"
+          illustration="boxes"
           title="Nothing is low"
           body="That is only meaningful for items that have a threshold. Set one below and this list will start working."
         />

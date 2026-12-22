@@ -99,7 +99,7 @@ export default async function SalesChannelsSettingsPage({
   if (!storeId) {
     return (
       <Page density="table" className="space-y-4" title="Sales channels (walk-in, Grab, Foodpanda)" description={DESCRIPTION}>
-        <EmptyState illustration="magnifier" title="No stores yet" body="Create a store under Stores first. Every channel belongs to a store." />
+        <EmptyState illustration="store" title="No stores yet" body="Create a store under Stores first. Every channel belongs to a store." />
       </Page>
     );
   }
