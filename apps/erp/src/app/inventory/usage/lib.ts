@@ -110,8 +110,10 @@ export interface UsageQueueView {
  * T-401 S6: the store's draft queue and the tolerance band per covered item for one day. Both reads are the domain's own, so the
  * screen and the post gate cannot disagree about "inside" and "outside".
  */
-export async function usageQueueData(orgId: string, actor: Actor, storeId: string, date: string): Promise<UsageQueueView> {
+export async function usageQueueData(orgId: string, actor: Actor, storeId: string, date: string): Promise<UsageQueueView | null> {
   return withOrgPrincipal(orgId, async (tx) => {
+    // Cashiers may reach /inventory/usage with record_wastage alone; check before calling the three record_stock_movement-gated reads.
+    if (!(await can(tx, actor, 'record_stock_movement', { storeId }))) return null;
     const [variances, drafts, cooked] = await Promise.all([
       listUsageVariances(tx, actor, { storeId, date }),
       listStoreUsageQueue(tx, actor, storeId),

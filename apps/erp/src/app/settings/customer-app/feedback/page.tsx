@@ -23,7 +23,7 @@ export default async function DinerFeedbackPage({ searchParams }: { searchParams
   if (stores.length === 0) {
     return (
       <Page density="table" title="Diner feedback" description={description}>
-        <EmptyState illustration="magnifier" title="No stores to show" body="You do not manage the customer app at any store." />
+        <EmptyState illustration="store" title="No stores to show" body="You do not manage the customer app at any store." />
       </Page>
     );
   }

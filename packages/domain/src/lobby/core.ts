@@ -155,6 +155,11 @@ export async function listAndStampCore(tx: Tx, orgId: string, storeId: string): 
   return { lobbyEnabled: store?.enabled ?? false, paused: store?.paused ?? false, partyMax: store?.partyMax ?? LOBBY_PARTY_CEILING, entries };
 }
 
+/** The stamp of `listAndStampCore` WITHOUT the list: a background (hidden) tablet keeps diner check-in open at a fraction of the cost. False for a store with no `lobby_stores` row. */
+export async function stampSeenCore(tx: Tx, orgId: string, storeId: string): Promise<boolean> {
+  return lobbyRepo.stampPosSeen(tx, orgId, storeId);
+}
+
 /** Flip the store's pause switch (audit `lobby.pause` / `lobby.resume`). A store with no `lobby_stores` row is LOBBY_NOT_FOUND. The caller has already authorised the store. */
 export async function setPausedCore(tx: Tx, ctx: MoveCtx, storeId: string, paused: boolean): Promise<{ paused: boolean }> {
   const ok = await lobbyRepo.setPaused(tx, ctx.orgId, storeId, paused);
