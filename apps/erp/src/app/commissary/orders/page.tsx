@@ -25,6 +25,8 @@ import { listHref, monthRange, readListParams } from '@/lib/list-params';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 
 export const metadata = { title: 'Branch orders — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -59,12 +61,14 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
 
   // T-737 S4: this month by default, 50 a page, the store-name search in the database (it was the newest 100, filtered in the page).
   const lp = readListParams(sp, [], monthRange(toBusinessDate()));
-  const [found, choices] = await Promise.all([
+  const [found, choices, may] = await Promise.all([
     withOrgPrincipal(actor.orgId, (tx) =>
       lowStockRepo.branchOrdersPage(tx, actor.orgId, storeId, { page: lp.page, q: lp.q, ...(lp.from ? { from: lp.from } : {}), ...(lp.to ? { to: lp.to } : {}) }),
     ),
     newOrderPanelData(actor.orgId, storeId),
+    actionsAllowed(actor, ['commissary/orders/actions.ts:createOrderAction'], storeId),
   ]);
+  const canPlaceOrder = may['commissary/orders/actions.ts:createOrderAction'];
   const store = stores.find((s) => s.id === storeId)!;
   // T-645: both ends of the order and its stage label (the list has no document number).
   const q = lp.q;
@@ -93,18 +97,20 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
 
       {/* The "New order" panel: only for a store that is linked to a commissary. */}
       {choices.length > 0 ? (
-        <section className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-          <h2 className="font-medium">New order from {store.name}</h2>
-          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-            Only one order per commissary can be open at a time, until the goods are signed for. You can only order what the
-            commissary offers, at the price your store will be charged.
-          </p>
-          <div className="mt-4 space-y-4">
-            {choices.map((c) => (
-              <NewOrderForm key={c.id} choice={c} branchStoreId={storeId} />
-            ))}
-          </div>
-        </section>
+        <ActionGate allowed={canPlaceOrder}>
+          <section className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+            <h2 className="font-medium">New order from {store.name}</h2>
+            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+              Only one order per commissary can be open at a time, until the goods are signed for. You can only order what the
+              commissary offers, at the price your store will be charged.
+            </p>
+            <div className="mt-4 space-y-4">
+              {choices.map((c) => (
+                <NewOrderForm key={c.id} choice={c} branchStoreId={storeId} />
+              ))}
+            </div>
+          </section>
+        </ActionGate>
       ) : (
         <p className="text-xs text-neutral-500 dark:text-neutral-400">
           {store.name} is not linked to a commissary, so it cannot place orders here. Links, offerings and

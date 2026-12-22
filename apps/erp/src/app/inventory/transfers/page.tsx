@@ -17,6 +17,8 @@ import { CheckedForm } from '@/components/forms';
 import { INVENTORY_TRANSFER_VOID_RULES } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 
 export const metadata = { title: 'Stock transfers — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -41,7 +43,8 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const { locations, items, open } = await withOrgPrincipal(actor.orgId, async (tx) => {
+  const [{ locations, items, open }, may] = await Promise.all([
+    withOrgPrincipal(actor.orgId, async (tx) => {
     const locs = await tx
       .select({ id: schema.stockLocations.id, name: schema.stockLocations.name, code: schema.stockLocations.code })
       .from(schema.stockLocations)
@@ -87,7 +90,11 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
       items: its,
       open: openTransfers.map((t) => ({ ...t, lines: linesByTransfer.get(t.id) ?? [] })),
     };
-  });
+  }),
+    actionsAllowed(actor, ['inventory/transfers/actions.ts:createTransferAction', 'inventory/transfers/actions.ts:voidTransferAction'], storeId),
+  ]);
+  const canTransfer = may['inventory/transfers/actions.ts:createTransferAction'];
+  const canVoidTransfer = may['inventory/transfers/actions.ts:voidTransferAction'];
 
   const locName = new Map(locations.map((l) => [l.id, l.name]));
   const itemName = new Map(items.map((i) => [i.id, `${i.name} (${i.baseUnit})`]));
@@ -104,7 +111,8 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
           Move stock from one room to another within one store. Only the quantity moves; the cost stays the same.
         </>}
         actions={
-          locations.length < 2 ? null : (
+          locations.length >= 2 && canTransfer ? (
+
             <FormModal trigger="+ New transfer" title="New transfer" size="lg">
               <NewTransferForm
                 storeId={storeId}
@@ -113,7 +121,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                 items={items}
               />
             </FormModal>
-          )
+          ) : undefined
         }
       />
       <LinkRowBar>
@@ -174,7 +182,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                 <RowActions
                   more={{
                     name: routeOf(t),
-                    items: [
+                    items: canVoidTransfer ? [
                       {
                         key: 'void',
                         node: (
@@ -191,13 +199,13 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                           </CheckedForm>
                         ),
                       },
-                    ],
+                    ] : [],
                   }}
                   controls={[
                     {
                       key: 'step',
                       node:
-                        t.status === 'draft' ? (
+                        canTransfer && t.status === 'draft' ? (
                           <form action={dispatchTransferAction}>
                             <input type="hidden" name="transferId" value={t.id} />
                             <input type="hidden" name="storeId" value={storeId} />
@@ -206,7 +214,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                               Dispatch
                             </SubmitButton>
                           </form>
-                        ) : t.status === 'in_transit' ? (
+                        ) : canTransfer && t.status === 'in_transit' ? (
                           <form action={receiveTransferAction}>
                             <input type="hidden" name="transferId" value={t.id} />
                             <input type="hidden" name="storeId" value={storeId} />

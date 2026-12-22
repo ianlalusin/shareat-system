@@ -95,19 +95,18 @@ export const ACTION_CAPABILITY = {
 
   'commissary/discrepancies/actions.ts:resolveDiscrepancyAction': 'resolve_trade_discrepancy',
   'commissary/discrepancies/actions.ts:deferDiscrepancyAction': 'resolve_trade_discrepancy',
-  'commissary/orders/[id]/actions.ts:withdrawOrderAction': 'admin-pin',
 
   'customers/actions.ts:voidCollectionAction': 'admin-pin',
   'customers/actions.ts:voidChargeAction': 'admin-pin',
   'customers/actions.ts:writeOffChargeAction': 'admin-pin',
 
-  'inventory/production/actions.ts:voidProductionAction': 'admin-pin',
-  'inventory/returns/actions.ts:voidReturnAction': 'admin-pin',
-  'inventory/transfers/actions.ts:voidTransferAction': 'admin-pin',
-  'inventory/usage/actions.ts:voidUsageAction': 'admin-pin',
+  'inventory/production/actions.ts:voidProductionAction': 'void_production',
+  'inventory/returns/actions.ts:voidReturnAction': 'void_supplier_return',
+  'inventory/transfers/actions.ts:voidTransferAction': 'void_transfer',
+  'inventory/usage/actions.ts:voidUsageAction': 'void_usage_record',
 
   'trade/orders/actions.ts:postFranchiseCreditAction': 'resolve_trade_discrepancy',
-  'trade/orders/actions.ts:voidOrderAction': 'admin-pin',
+  'trade/orders/actions.ts:voidOrderAction': ['approve_buyer', 'dispatch_branch_order'],
   'trade/returns/actions.ts:voidReturnAction': 'admin-pin',
 
   'wastage/actions.ts:recordOrderWastageAction': 'record_order_wastage',
@@ -157,6 +156,41 @@ export const ACTION_CAPABILITY = {
   'opening-balances/actions.ts:removeOpeningFigureAction': 'run_cutover',
   'opening-balances/actions.ts:postOpeningBalancesAction': 'run_cutover',
   'copy-from-store/actions.ts:copyFromStoreAction': ['manage_store_settings', 'set_menu_price'],
+
+  // PR 5 — Final sweep: Commissary Orders, Customers, Trade Orders & Inventory
+  'commissary/orders/actions.ts:createOrderAction': 'place_branch_order',
+  'commissary/orders/[id]/actions.ts:postMessageAction': 'post_order_message',
+  'commissary/orders/[id]/actions.ts:submitOrderAction': 'place_branch_order',
+  'commissary/orders/[id]/actions.ts:acceptOrderAction': 'fulfil_branch_order',
+  'commissary/orders/[id]/actions.ts:dispatchOrderAction': 'dispatch_branch_order',
+
+  'customers/actions.ts:createCustomerAction': 'manage_chart_of_accounts',
+  'customers/actions.ts:reconcileCustomerAction': 'manage_chart_of_accounts',
+
+  'trade/orders/actions.ts:setBirInvoiceNoAction': 'approve_buyer',
+
+  'inventory/counts/actions.ts:openCountSessionAction': 'open_count_session',
+  'inventory/counts/actions.ts:recordCountAction': 'record_stock_movement',
+  'inventory/counts/actions.ts:advanceCountAction': 'open_count_session',
+  'inventory/counts/actions.ts:commitCountAction': 'commit_count',
+  'inventory/counts/actions.ts:cancelCountAction': 'commit_count',
+
+  'inventory/deliveries/actions.ts:createDeliveryAction': 'receive_delivery',
+  'inventory/deliveries/actions.ts:receiveDeliveryAction': 'receive_delivery',
+
+  'inventory/locations/actions.ts:createLocationAction': 'manage_locations',
+
+  'inventory/low-stock/actions.ts:setThresholdAction': 'set_item_threshold',
+
+  'inventory/production/actions.ts:saveProductionDraftAction': 'record_stock_movement',
+
+  'inventory/returns/actions.ts:recordReturnAction': 'record_supplier_return',
+  'inventory/returns/actions.ts:refundCreditAction': 'apply_supplier_credit',
+
+  'inventory/transfers/actions.ts:createTransferAction': 'transfer_stock',
+
+  'inventory/usage/actions.ts:postUsageAction': 'post_usage',
+
 } as const satisfies Readonly<Record<string, ActionRequirement>>;
 
 export type ActionKey = keyof typeof ACTION_CAPABILITY;

@@ -21,6 +21,8 @@ import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { LOCATION_EDIT } from './typed-forms';
 import { NAV_LINK } from '@/components/action-link';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 
 export const metadata = { title: 'Stock locations — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -54,7 +56,11 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
     );
   }
 
-  const data = await locationsPageData(actor.orgId, storeId);
+  const [data, may] = await Promise.all([
+    locationsPageData(actor.orgId, storeId),
+    actionsAllowed(actor, ['inventory/locations/actions.ts:createLocationAction'], storeId),
+  ]);
+  const canManageLocations = may['inventory/locations/actions.ts:createLocationAction'];
   if (!data) {
     return (
       <Page density="table" className="">
@@ -78,8 +84,9 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
             The rooms where this store keeps stock, such as Stockroom, Kitchen and Receiving.
           </>}
         actions={
-          locations.length === 0 ? null : (
-            /* T-448: the add-room form opens from a button. */
+          /* T-448: the add-room form opens from a button. */
+          locations.length > 0 && canManageLocations ? (
+
             <FormModal trigger="+ Add room" title="Add a room" size="md">
               <CheckedForm rules={INVENTORY_LOCATION_RULES} action={createLocationAction} className="space-y-4">
                 <input type="hidden" name="storeId" value={storeId} />
@@ -124,7 +131,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
                 </DialogActions>
               </CheckedForm>
             </FormModal>
-          )
+          ) : undefined
         }
       />
       <LinkRowBar>
@@ -151,13 +158,15 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
           <p className="text-sm text-warning-ink">
             This store has no rooms yet — nothing can be received, used, or counted until it does.
           </p>
-          <form action={setupRoomsAction} className="mt-4">
-            <input type="hidden" name="storeId" value={storeId} />
-            <input type="hidden" name="tab" value={tab} />
-            <SubmitButton variant="primary">
-              Create rooms
-            </SubmitButton>
-          </form>
+          <ActionGate allowed={canManageLocations}>
+            <form action={setupRoomsAction} className="mt-4">
+              <input type="hidden" name="storeId" value={storeId} />
+              <input type="hidden" name="tab" value={tab} />
+              <SubmitButton variant="primary">
+                Create rooms
+              </SubmitButton>
+            </form>
+          </ActionGate>
         </section>
       ) : (
         <>
@@ -230,6 +239,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
                 header: 'Actions',
                 phoneBare: true,
                 cell: (loc) => (
+                  <ActionGate allowed={canManageLocations}>
                   <div className="flex items-center justify-end gap-1 whitespace-nowrap">
                     <RowActions
                       controls={[
@@ -329,6 +339,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
                       }}
                     />
                   </div>
+                  </ActionGate>
                 ),
               },
             ]}
