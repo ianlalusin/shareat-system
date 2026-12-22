@@ -4,7 +4,7 @@
  * Guarantees:
  *  1. `ActionGate` renders children only when allowed (disappears completely when false — no placeholder).
  *  2. Every PIN-verified destructive action (`PIN_VERIFIED_ACTIONS`) really calls `verifyAdminApproval` in its body (comments stripped).
- *  3. Every PR 1 & PR 2 page wraps each non-PIN action control in its capability guard (stops the `verifyFacts`-checked-elsewhere bug).
+ *  3. Every PR 1, PR 2 & PR 3 page wraps each non-PIN action control in its capability guard (stops the `verifyFacts`-checked-elsewhere bug).
  *  4. `canAct` uses non-logging `can()` and fails closed on unknown keys.
  */
 import { readFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ const ROOT = join(import.meta.dirname, '..', '..', 'apps', 'erp', 'src');
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
 
 const PIN_VERIFIED_ACTIONS = ['ap/actions.ts:voidInvoiceAction', 'ap/actions.ts:voidPaymentAction', 'expenses/actions.ts:voidExpenseAction',
-  'fixed-assets/actions.ts:disposeAssetAction', 'liabilities/actions.ts:reverseAction', 'loans/actions.ts:reverseEntryAction', 'prepaid/actions.ts:reverseMonthAction', 'prepaid/actions.ts:writeOffAction', 'statutory-discounts/actions.ts:voidStatutoryDiscountAction'] as const;
+  'fixed-assets/actions.ts:disposeAssetAction', 'liabilities/actions.ts:reverseAction', 'loans/actions.ts:reverseEntryAction', 'prepaid/actions.ts:reverseMonthAction', 'prepaid/actions.ts:writeOffAction', 'statutory-discounts/actions.ts:voidStatutoryDiscountAction', 'wastage/actions.ts:reverseAutoChargeAction'] as const;
 
 // Map keys that name a branch of one Server Action (the owners SettleForm options), not an exported function.
 const VIRTUAL_KEYS = new Set(['owners/actions.ts:settleCash', 'owners/actions.ts:settleApprove']);
@@ -42,7 +42,7 @@ describe('ActionGate', () => {
 
 describe('ACTION_CAPABILITY invariants', () => {
   it('every PIN-verified destructive action actually verifies admin approval on the server', () => {
-    expect(PIN_VERIFIED_ACTIONS).toHaveLength(9);
+    expect(PIN_VERIFIED_ACTIONS).toHaveLength(10);
     for (const key of PIN_VERIFIED_ACTIONS) {
       const body = fnBody(key).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
       expect(body, `${key} must call verifyAdminApproval`).toContain('verifyAdminApproval(');
@@ -153,4 +153,30 @@ describe('PR 2 pages gate every non-PIN action control', () => {
       for (const s of p.mustContain) expect(src, `${p.page}: ${s}`).toContain(s);
     });
   }
+});
+
+describe('PR 3 pages gate every non-PIN action control', () => {
+  const PINNED: { page: string; mustContain: string[] }[] = [
+    { page: 'app/commissary/catalogue/page.tsx', mustContain: ["canAct(tx, actor, 'commissary/catalogue/actions.ts:upsertOfferingAction', commissaryStoreId)", "canAct(tx, actor, 'commissary/catalogue/actions.ts:upsertMapAction', branchStoreId)", "canAct(tx, actor, 'commissary/catalogue/actions.ts:upsertLinkAction', commissaryStoreId)", "canAct(tx, actor, 'commissary/catalogue/actions.ts:removeMapAction', branchStoreId)", '<ActionGate allowed={allowedFirst.size > 0}>', '<ActionGate allowed={may.manageLinks}>', '<ActionGate allowed={Boolean(branchStoreId && mapSection) && may.manageMap}>', '<ActionGate allowed={may.removeMap}>'] },
+    { page: 'app/commissary/discrepancies/page.tsx', mustContain: ["canAct(tx, actor, 'commissary/discrepancies/actions.ts:resolveDiscrepancyAction', storeId)", "can(tx, actor, 'charge_staff_for_discrepancy', { storeId })", "<ActionGate allowed={row.status !== 'resolved' && canResolve}>", '{canChargeStaff && <option value="charge">', '<ActionGate allowed={canResolve}>', '{canChargeStaff && ('] },
+    { page: 'app/wastage/page.tsx', mustContain: ["canAct(tx, actor, 'wastage/actions.ts:recordOrderWastageAction', storeId)", 'canRecord ? <FormModal'] },
+    { page: 'app/wastage/[id]/page.tsx', mustContain: ["canAct(tx, actor, 'wastage/actions.ts:resolveOrderWastageAction', row.storeId)", "can(tx, actor, 'charge_staff_for_wastage', { storeId: row.storeId })", "<ActionGate allowed={row.status !== 'resolved' && canResolve}>", '{canChargeStaff && <option value="charged">', '{canChargeStaff && (', "canAct(tx, actor, 'wastage/actions.ts:reverseAutoChargeAction', row.storeId)", 'row.autoCharged && canReverseCharge && ('] },
+  ];
+
+  for (const p of PINNED) {
+    it(`${p.page} gates all non-PIN actions`, () => {
+      const src = read(p.page);
+      for (const s of p.mustContain) expect(src, `${p.page}: ${s}`).toContain(s);
+    });
+  }
+});
+
+describe('PR 3 catalogue gate counts', () => {
+  const src = read('app/commissary/catalogue/page.tsx');
+  const count = (needle: string) => src.split(needle).length - 1;
+  it('+ Offer item and the offering row action are each gated by manageOfferings (2 sites); link and remove use their own keys', () => {
+    expect(count('<ActionGate allowed={may.manageOfferings}>')).toBe(2);
+    expect(count('<ActionGate allowed={may.manageLinks}>')).toBe(1);
+    expect(count('<ActionGate allowed={may.removeMap}>')).toBe(1);
+  });
 });

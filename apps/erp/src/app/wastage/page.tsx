@@ -13,6 +13,7 @@ import { WASTAGE_RECORD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { Page, PageHeader } from '@/components/shell/Page';
+import { canAct } from '@/lib/action-access';
 import { Badge, Banner, DialogActions, FlashBanner, FormGrid, Field, FormModal, Input, LinkRow, RowLink, Select, EmptyNote, Table, Th, Td, NumTd } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
@@ -56,7 +57,7 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
   // every posted settlement for the store; the pure matcher decides which pairs share a
   // channel-day. Only TRACKED, unresolved rows are candidates.
   const trackedOpen = open.filter((w) => w.typeMode === 'tracked' && w.status !== 'resolved');
-  const { businessDates, settlements } = await withOrgPrincipal(actor.orgId, async (tx) => {
+  const { businessDates, settlements, canRecord } = await withOrgPrincipal(actor.orgId, async (tx) => {
     const salesDayIds = [...new Set(trackedOpen.map((w) => w.salesDayId))];
     const days = salesDayIds.length
       ? await tx
@@ -68,6 +69,7 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
       businessDates: new Map(days.map((d) => [d.id, d.businessDate])),
       // the match hints are for whoever may record a settlement here; a recorder of wastage alone gets none (and not the error page)
       settlements: (await can(tx, actor, 'record_ar_collection', { storeId })) ? await listPostedSettlementsForStore(tx, actor, { storeId }) : [],
+      canRecord: await canAct(tx, actor, 'wastage/actions.ts:recordOrderWastageAction', storeId),
     };
   });
   // ⚠️ **The map's return type is annotated, and the filter carries NO type predicate.** That is
@@ -95,7 +97,7 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
       <PageHeader title="Order wastage" description={<>
             Orders that were refunded or remade. This records the money lost, not stock. Wasted stock is recorded under Inventory.
           </>} actions={
-        <FormModal trigger="+ Record wastage" title="Record a wastage" size="lg">
+        canRecord ? <FormModal trigger="+ Record wastage" title="Record a wastage" size="lg">
         <CheckedForm rules={WASTAGE_RECORD_RULES} action={recordOrderWastageAction} className="space-y-4 text-sm">
           <input type="hidden" name="storeId" value={storeId} />
           <FormGrid>
@@ -182,7 +184,7 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
             <SubmitButton variant="primary">Save</SubmitButton>
           </DialogActions>
         </CheckedForm>
-        </FormModal>
+        </FormModal> : undefined
       } />
 
       <FlashBanner flash={sp} />
