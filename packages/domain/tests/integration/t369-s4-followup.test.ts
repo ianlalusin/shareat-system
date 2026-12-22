@@ -19,6 +19,7 @@ if (!isTestDatabaseUrl(url)) {
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { closeDb, tradeRepo, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type { Actor } from '@shareat/auth';
 import { parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import {
@@ -81,7 +82,7 @@ async function refusalOf(p: Promise<unknown>, what: string): Promise<string> {
     if (out && out.ok === false) return String(out.reason);
   } catch (err) {
     const e = err as { message?: string; userMessage?: string };
-    return String(e.userMessage ?? e.message ?? err);
+    return String(e.userMessage ?? pgMessageOf(err));
   }
   throw new Error(`NOT REFUSED — ${what} succeeded in a closed month (the defect this leg targets)`);
 }
@@ -286,7 +287,7 @@ describe('FOLLOW-UP A — the loser of a double voidReturn is told in a sentence
     await Promise.race([voided, first]);
     const second = asOrg(f.orgId, (tx) => voidReturn(tx, f.manager, recorded.returnId, 'Second click')).then(
       (r) => r,
-      (err: unknown) => ({ ok: false, reason: String((err as Error).message) }),
+      (err: unknown) => ({ ok: false, reason: pgMessageOf(err) }),
     );
     await new Promise((r) => setTimeout(r, 800));
     release();
@@ -426,7 +427,7 @@ describe('DEF-560 — a supplier-return void is all-or-nothing: line 2 refused l
 
     const outcome = await asOrg(f.orgId, (tx) => voidReturn(tx, f.manager, returnId, 'Typed wrong')).then(
       (r) => r as { ok: boolean; reason?: string },
-      (err: unknown) => ({ ok: false, reason: `THROWN: ${String((err as Error).message)}` }),
+      (err: unknown) => ({ ok: false, reason: `THROWN: ${pgMessageOf(err)}` }),
     );
     expect(outcome.ok, 'the void was expected to be refused at line 2').toBe(false);
     expect(await voidMovements(f.orgId, returnId), 'line 1 was reversed before line 2 was refused and the reversal was left behind').toBe(0);

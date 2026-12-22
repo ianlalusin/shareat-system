@@ -30,6 +30,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import { payReimbursement } from '@shareat/domain';
 import { postEntry } from '../../src/ledger/post-entry';
@@ -422,7 +423,7 @@ describe('T4 (N3) — two payouts for one person are serialised', () => {
     expect(outcomes.filter((o) => o.status === 'fulfilled').length, 'exactly one fulfilled').toBe(1);
     const rejected = outcomes.find((o) => o.status === 'rejected') as Extract<Settled<unknown>, { status: 'rejected' }> | undefined;
     expect(rejected, 'exactly one rejected').toBeDefined();
-    expect(String((rejected!.reason as Error).message)).toMatch(/more than the .* owed/);
+    expect(pgMessageOf(rejected!.reason)).toMatch(/more than the .* owed/);
 
     const left = Number(await owedAt(f.orgId, f.lipaId, f.anaId));
     expect([300, 400]).toContain(left);

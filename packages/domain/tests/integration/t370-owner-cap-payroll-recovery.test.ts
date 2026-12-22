@@ -34,6 +34,7 @@ if (!isTestDatabaseUrl(url)) {
 import { seedStatutoryRates } from './_fixtures/statutory-rates';
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, ownersRepo, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type { Actor } from '@shareat/auth';
 import { agree } from './_fixtures/t519-agreements';
 import { createOwner, recoverFromPay, repayFromOwner, recordDrawing, closeDrawingMonth, postPayRun, voidPayRun, setPayRate } from '@shareat/domain';
@@ -447,7 +448,7 @@ describe('X1 — two concurrent drawings cannot both pass one monthly cap', () =
     const outcomes = [aResult, bResult];
     expect(outcomes.filter((o) => o.status === 'fulfilled').length, 'exactly one fulfilled').toBe(1);
     const rejected = outcomes.find((o) => o.status === 'rejected')!;
-    expect(String((settledError(rejected) as Error).message)).toMatch(/over the ₱5000\.00 monthly limit/);
+    expect(pgMessageOf(settledError(rejected))).toMatch(/over the ₱5000\.00 monthly limit/);
     expect(await drawn(f, f.ownerId)).toBe('4500.00');
   });
 });

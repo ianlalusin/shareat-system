@@ -24,6 +24,7 @@ if (!isTestDatabaseUrl(url)) {
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { closeDb, tradeRepo, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type { Actor } from '@shareat/auth';
 import { parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import {
@@ -85,7 +86,7 @@ async function refusalOf(p: Promise<unknown>, what: string): Promise<string> {
     if (out && out.ok === false) return String(out.reason);
   } catch (err) {
     const e = err as { message?: string; userMessage?: string };
-    return String(e.userMessage ?? e.message ?? err);
+    return String(e.userMessage ?? pgMessageOf(err));
   }
   throw new Error(`NOT REFUSED — ${what} succeeded in a closed month (the defect this leg targets)`);
 }
@@ -316,7 +317,7 @@ describe('AUDIT B — receiveTradeOrder with NO receivedOn defaults to today\'s 
     const outcome = await withClock(MANILA_2AM_APRIL_1, () =>
       asOrg(f.orgId, (tx) => receiveTradeOrder(tx, f.manager, { orderId: order.orderId })).then(
         (r) => ({ ok: true as const, r }),
-        (err: unknown) => ({ ok: false as const, said: String((err as { userMessage?: string; message?: string }).userMessage ?? (err as Error).message) }),
+        (err: unknown) => ({ ok: false as const, said: (err as { userMessage?: string }).userMessage ?? pgMessageOf(err) }),
       ),
     );
     expect(outcome.ok ? 'received' : outcome.said, 'a receipt on the Manila 1 April was refused as a closed-month receipt').toBe('received');
@@ -421,7 +422,7 @@ describe('AUDIT F — voidReturn with NO advance credit: a double submit says "a
     await Promise.race([voided, first]);
     const second = asOrg(f.orgId, (tx) => voidReturn(tx, f.manager, recorded.returnId, 'Second click')).then(
       (r) => ({ settled: true as const, r }),
-      (err: unknown) => ({ settled: true as const, r: { ok: false, reason: String((err as Error).message) } }),
+      (err: unknown) => ({ settled: true as const, r: { ok: false, reason: pgMessageOf(err) } }),
     );
     await new Promise((r) => setTimeout(r, 800));
     release();

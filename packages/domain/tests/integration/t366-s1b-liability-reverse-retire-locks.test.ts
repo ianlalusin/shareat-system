@@ -33,6 +33,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, liabilitiesRepo, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type { Actor } from '@shareat/auth';
 import { chargeLiability, createLiability, payLiability, reverseLiabilityEntry, retireLiability } from '@shareat/domain';
 import { uniqueStamp } from '../../../../tests/helpers/unique-id';
@@ -205,7 +206,7 @@ describe('R1 — payLiability racing reverseLiabilityEntry on the same liability
     expect(bWaited, 'B never waited: no lock').toBe(true);
     expect(aResult.status, 'the reversal itself has no cap to fail — it always succeeds').toBe('fulfilled');
     expect(bResult.status, 'once the reversal has landed, nothing is left to pay').toBe('rejected');
-    expect(String((settledError(bResult) as Error).message)).toMatch(/more than the ₱0\.00 still owed/);
+    expect(pgMessageOf(settledError(bResult))).toMatch(/more than the ₱0\.00 still owed/);
 
     const outstanding = Number((await positionOf(f, liabilityId)).outstanding);
     expect(outstanding).toBeGreaterThanOrEqual(0);
@@ -265,7 +266,7 @@ describe('R2 — chargeLiability racing retireLiability on the same liability', 
     if (bResult.status === 'fulfilled') {
       expect(position.outstanding, 'a retired liability must end owing nothing').toBe('0.00');
     } else {
-      expect(String((settledError(bResult) as Error).message)).toMatch(/retired/i);
+      expect(pgMessageOf(settledError(bResult))).toMatch(/retired/i);
     }
   });
 

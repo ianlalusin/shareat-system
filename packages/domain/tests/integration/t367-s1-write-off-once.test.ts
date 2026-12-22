@@ -34,6 +34,7 @@ if (!isTestDatabaseUrl(url)) {
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { arRepo, closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import { createCustomer, recordCharge, recordCollection, writeOffCharge } from '@shareat/domain';
 import { uniqueStamp } from '../../../../tests/helpers/unique-id';
@@ -275,7 +276,7 @@ describe('W2 — two different write-offs, concurrently (DEF-517)', () => {
     const outcomes = [aResult, bResult];
     expect(outcomes.filter((o) => o.status === 'fulfilled').length, 'exactly one fulfilled').toBe(1);
     const rejected = outcomes.find((o) => o.status === 'rejected');
-    if (rejected) expect(String((settledError(rejected) as Error).message)).toMatch(/is outstanding/);
+    if (rejected) expect(pgMessageOf(settledError(rejected))).toMatch(/is outstanding/);
 
     const balance = Number(await balance1210(f.orgId, f.customerId));
     expect([300, 400]).toContain(balance);
@@ -430,7 +431,7 @@ describe('W4 — refusals', () => {
     // instead of refusing immediately with a plain Error.
     expect(rejected).toBeInstanceOf(Error);
     expect(rejected).not.toBeInstanceOf(AuthorizationError);
-    expect(String((rejected as Error).message)).toMatch(/you recorded this charge/);
+    expect(pgMessageOf(rejected)).toMatch(/you recorded this charge/);
     expect(elapsedMs, `took ${elapsedMs}ms — a self-author check after the lock would wait on A instead`).toBeLessThan(2000);
     expect((await rowsFor(c.chargeId)).count, 'only A\'s write-off, nothing from the refused X').toBe(1);
   });
