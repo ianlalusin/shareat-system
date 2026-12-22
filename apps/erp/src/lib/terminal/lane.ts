@@ -87,7 +87,10 @@ export function watchMirrors(
   storeId: string,
   on: {
     roster: (rows: MirroredRoster[]) => void;
-    dayFeed: (rows: MirroredDayFeed[]) => void;
+    /** `fromCache`: the server has not confirmed these rows, so an offline punch may be missing from them. */
+    dayFeed: (rows: MirroredDayFeed[], fromCache: boolean) => void;
+    /** The day feed listener died: whatever it showed last is no longer confirmed. */
+    dayFeedStale?: () => void;
     config: (config: MirroredConfig | null) => void;
     credentials: (rows: MirroredCredential[]) => void;
     error: (message: string) => void;
@@ -132,14 +135,20 @@ export function watchMirrors(
         collection(db, `mirror/${storeId}/dayFeed`),
         where('shiftDay', '>=', from.toISOString().slice(0, 10)),
       ),
+      // Metadata too: the server confirming unchanged rows flips only `fromCache`.
+      { includeMetadataChanges: true },
       (snap) => {
         on.dayFeed(
           snap.docs
             .map((d) => d.data() as MirroredDayFeed & { deletedAt?: unknown })
             .filter((r) => !(r as { deletedAt?: unknown }).deletedAt),
+          snap.metadata.fromCache,
         );
       },
-      (err) => on.error(`Day feed: ${err.message}`),
+      (err) => {
+        on.dayFeedStale?.();
+        on.error(`Day feed: ${err.message}`);
+      },
     ),
   );
 
