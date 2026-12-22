@@ -540,7 +540,7 @@
     "headerless": 0
   },
   {
-    "file": "apps/erp/src/app/sales-days/receipts/page.tsx",
+    "file": "apps/erp/src/app/sales-days/receipts/PosReceiptsTable.tsx",
     "tables": 0,
     "sharedTables": 1,
     "headerless": 0

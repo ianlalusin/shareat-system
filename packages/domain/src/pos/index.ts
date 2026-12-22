@@ -41,7 +41,7 @@ export type {
   ReservationView,
   DepositBlock,
 } from './reservations';
-export { receiptPaperOf, recordReceiptReprint, maskIdNumber, type ReceiptPaper } from './receipt-paper';
+export { receiptPaperOf, receiptPaperForReview, RECEIPT_REVIEW_CAPABILITIES, recordReceiptReprint, maskIdNumber, type ReceiptPaper } from './receipt-paper';
 export { voidUnpaidSession, completeSale, currentBusinessDate, getSessionBill, listOpenStands, listRefillableTables, listKitchenQueue, listRecentlyServed, listRefillQueue, listTodaysSalesReceipts, findSalesReceiptByNo } from './sale';
 export type { CompleteSaleInput, VoidInput } from './sale';
 // T-734 S4 - the till's loyalty button.
@@ -72,6 +72,7 @@ export type { PosEventIn, PosEventResult, PosPairing } from './inbox';
 export { receiptIdentityOf } from './receipt-identity';
 export type { ReceiptIdentity } from './receipt-identity';
 export { buildPosSnapshot, loadPosSnapshot, readPosState, NO_TILL_NUMBER } from './snapshot';
+export type { PosPollSignals } from './snapshot';
 // `listTerminals` is already the clock terminals' (attendance) in this barrel, so only the list is aliased.
 export { listTerminals as listPosTerminals, createTerminal, linkTerminal, setTerminalPrinter } from './terminals';
 export { getMaxCashierSessions, setMaxCashierSessions, CASHIER_SESSIONS_MAX } from './cashier-sessions';

@@ -16,6 +16,7 @@ import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/dat
 import { typedFor, type TypedView } from '@/lib/keep-typing';
 import { COUNT_LINE } from '../typed-forms';
 import { NAV_LINK } from '@/components/action-link';
+import { actionsAllowed } from '@/lib/action-access';
 
 export const metadata = { title: 'Count sheet — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -122,10 +123,22 @@ export default async function CountSessionPage({
   const detail = await getCountSessionDetail(actor.orgId, id);
   if (!detail || !(await recordInScope(actor, `/inventory/counts/${id}`, detail.storeId))) notFound();
 
-  const editable = detail.status === 'open' || detail.status === 'counting' || detail.status === 'reviewing';
-  const canAdvance = detail.status === 'counting';
-  const canCommit = detail.status === 'counting' || detail.status === 'reviewing';
-  const canCancel = detail.status !== 'closed' && detail.status !== 'cancelled';
+  const may = await actionsAllowed(
+    actor,
+    [
+      'inventory/counts/actions.ts:recordCountAction',
+      'inventory/counts/actions.ts:advanceCountAction',
+      'inventory/counts/actions.ts:commitCountAction',
+      'inventory/counts/actions.ts:cancelCountAction',
+    ],
+    detail.storeId,
+  );
+  const editable =
+    (detail.status === 'open' || detail.status === 'counting' || detail.status === 'reviewing') &&
+    may['inventory/counts/actions.ts:recordCountAction'];
+  const canAdvance = detail.status === 'counting' && may['inventory/counts/actions.ts:advanceCountAction'];
+  const canCommit = (detail.status === 'counting' || detail.status === 'reviewing') && may['inventory/counts/actions.ts:commitCountAction'];
+  const canCancel = detail.status !== 'closed' && detail.status !== 'cancelled' && may['inventory/counts/actions.ts:cancelCountAction'];
   const rows = [...detail.sheet, ...detail.extras];
 
   return (

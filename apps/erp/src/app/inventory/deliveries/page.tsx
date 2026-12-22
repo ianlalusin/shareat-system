@@ -14,6 +14,8 @@ import { Badge, DataTable, EmptyState, FlashBanner, FormModal, Tabs } from '@/co
 import { LinkRowBar, NameLink, OpenLink, pickTab } from '../ui';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 
 export const metadata = { title: 'Deliveries — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -52,7 +54,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
   const lp = readListParams(sp, [], month);
   const range = lookupRange(lp, month);
   const tab = pickTab(sp.tab, ['all', 'draft', 'received', 'void'] as const, 'all');
-  const [formData, found] = await Promise.all([
+  const [formData, found, may] = await Promise.all([
     deliveryFormData(actor.orgId, storeId),
     deliveryRegister(actor.orgId, storeId, {
       page: lp.page,
@@ -61,6 +63,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
       ...(range.to ? { to: range.to } : {}),
       ...(tab === 'all' ? {} : { status: tab }),
     }),
+    actionsAllowed(actor, ['inventory/deliveries/actions.ts:createDeliveryAction'], storeId),
   ]);
   const shown = found.rows;
   const counts = found.statusCounts;
@@ -78,17 +81,20 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
           </>}
         actions={
           /* T-448: the new-delivery form opens from a button. */
-          <FormModal trigger="+ New delivery" title="New delivery" size="lg">
-            <NewDeliveryForm
-              action={createDeliveryAction}
-              storeId={storeId}
-              tab={tab}
-              suppliers={formData.suppliers}
-              items={formData.items}
-              locations={formData.locations}
-              today={toBusinessDate()}
-            />
-          </FormModal>
+          may['inventory/deliveries/actions.ts:createDeliveryAction'] ? (
+
+            <FormModal trigger="+ New delivery" title="New delivery" size="lg">
+              <NewDeliveryForm
+                action={createDeliveryAction}
+                storeId={storeId}
+                tab={tab}
+                suppliers={formData.suppliers}
+                items={formData.items}
+                locations={formData.locations}
+                today={toBusinessDate()}
+              />
+            </FormModal>
+          ) : undefined
         }
       />
       <LinkRowBar>

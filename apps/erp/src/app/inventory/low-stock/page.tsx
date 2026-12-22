@@ -25,6 +25,7 @@ import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { LOW_STOCK_THRESHOLD } from './typed-forms';
 import { NAV_LINK } from '@/components/action-link';
+import { actionsAllowed } from '@/lib/action-access';
 
 export const metadata = { title: 'Low stock — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -64,9 +65,8 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
     );
   }
 
-  const { low, missing, thresholds, items, categories, subcategories, onHandRows } = await withOrgPrincipal(
-    actor.orgId,
-    async (tx) => {
+  const [{ low, missing, thresholds, items, categories, subcategories, onHandRows }, may] = await Promise.all([
+    withOrgPrincipal(actor.orgId, async (tx) => {
       const [lowRows, missingRows, thresholdRows, itemRows, categoryRows, subcategoryRows, stockRows] =
         await Promise.all([
           lowStockRepo.lowStock(tx, actor.orgId, storeId),
@@ -123,8 +123,10 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
         subcategories: subcategoryRows,
         onHandRows: stockRows,
       };
-    },
-  );
+    }),
+    actionsAllowed(actor, ['inventory/low-stock/actions.ts:setThresholdAction'], storeId),
+  ]);
+  const canSetThreshold = may['inventory/low-stock/actions.ts:setThresholdAction'];
 
   const thresholdByItem = new Map(thresholds.map((t) => [t.itemId, t.threshold]));
   const missingIds = new Set(missing.map((m) => m.itemId));
@@ -218,7 +220,9 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
     view === 'setup' ? 'Setup needed' : view === 'all' ? 'All items & thresholds' : 'At or below threshold';
 
   const thresholdEditor = (item: { id: string; name: string; threshold: string | null }) =>
-    item.threshold !== null ? (
+    !canSetThreshold ? (
+      <span className="tabular-nums">{item.threshold ?? '—'}</span>
+    ) : item.threshold !== null ? (
       <div className="flex items-center justify-end gap-2">
         <span className="tabular-nums">{item.threshold}</span>
         <EditableRecord

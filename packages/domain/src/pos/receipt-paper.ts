@@ -5,7 +5,7 @@
  * Needs `record_sale` at the store (the same as the list it opens from). A receipt of another store answers 'gone'.
  */
 import { fromCentavos, money, toCentavos } from '@shareat/core/money';
-import { authorize, type Actor } from '@shareat/auth';
+import { authorize, can, type Actor } from '@shareat/auth';
 import { logger } from '@shareat/core/logger';
 import { loyaltyRepo, posV1Repo, posV2Repo, type Tx } from '@shareat/db';
 import { loyaltyOfReceipt, type LoyaltyReceipt } from '../loyalty/bill';
@@ -48,6 +48,23 @@ export interface ReceiptPaper {
 export async function receiptPaperOf(tx: Tx, actor: Actor, input: { storeId: string; receiptId: string }, deps?: PosDeps): Promise<ReceiptPaper> {
   await requireStoreScope(tx, actor, input.storeId);
   await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
+  return loadReceiptPaper(tx, actor, input, deps);
+}
+
+/** The capabilities that may READ a receipt's paper from the office list /sales-days/receipts (the till's own `record_sale`, or the sales-day submit / verify pair). Reprint stays `record_sale` only. */
+export const RECEIPT_REVIEW_CAPABILITIES = ['record_sale', 'submit_sales_day', 'verify_sales_day'] as const;
+
+/** Read-only paper for the office (/sales-days/receipts): ANY of `RECEIPT_REVIEW_CAPABILITIES` at the store. Same figures as `receiptPaperOf`; writes nothing. */
+export async function receiptPaperForReview(tx: Tx, actor: Actor, input: { storeId: string; receiptId: string }, deps?: PosDeps): Promise<ReceiptPaper> {
+  await requireStoreScope(tx, actor, input.storeId);
+  let allowed = false;
+  for (const cap of RECEIPT_REVIEW_CAPABILITIES) if (!allowed && (await can(tx, actor, cap, { storeId: input.storeId }))) allowed = true;
+  // None held: let authorize() throw its own refusal (and log the denial), exactly as receiptPaperOf does.
+  if (!allowed) await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
+  return loadReceiptPaper(tx, actor, input, deps);
+}
+
+async function loadReceiptPaper(tx: Tx, actor: Actor, input: { storeId: string; receiptId: string }, deps?: PosDeps): Promise<ReceiptPaper> {
   const orgId = actor.orgId;
   const receipt = await posV2Repo.getSalesReceipt(tx, orgId, input.storeId, uuidInput(input.receiptId, 'The receipt'));
   if (!receipt) throw gone('pos: receipt not found', 'receipt');
