@@ -24,7 +24,8 @@ export async function GET(req: Request): Promise<Response> {
     }
     const q = new URL(req.url).searchParams;
     const pairing = await tabletPairing();
-    const chosen = effectiveStore(pairing && pairing.orgId === session.actor.orgId ? pairing : null, q.get('storeId') ?? undefined);
+    const paired = pairing && pairing.orgId === session.actor.orgId ? pairing : null;
+    const chosen = effectiveStore(paired, q.get('storeId') ?? undefined);
     if (chosen.refused) return fail(403, 'This tablet works at one store only.');
     const storeId = chosen.storeId;
     if (!storeId || !UUID.test(storeId)) return fail(400, 'Say which store to read.');
@@ -32,9 +33,15 @@ export async function GET(req: Request): Promise<Response> {
     if (stationId !== null && !UUID.test(stationId)) return fail(400, 'That kitchen station is not valid.');
     const raw = q.get('since') ?? '';
     const since = /^\d{1,15}$/.test(raw) ? Number(raw) : -1;
-    const answer = await readPosState(session.actor, { storeId: storeId.toLowerCase(), since, ...(stationId ? { stationId: stationId.toLowerCase() } : {}) });
+    const answer = await readPosState(session.actor, {
+      storeId: storeId.toLowerCase(),
+      since,
+      touchLobby: paired !== null,
+      ...(stationId ? { stationId: stationId.toLowerCase() } : {}),
+    });
     if (answer.status === 'forbidden') return fail(403, 'You do not have access to this store.');
-    if (answer.status === 'not_modified') return notModified({ 'cache-control': 'no-store' });
-    return json(200, { ok: true, ...answer.body });
+    const sigHeader: Record<string, string> = answer.signals ? { 'x-pos-signals': JSON.stringify(answer.signals) } : {};
+    if (answer.status === 'not_modified') return notModified({ 'cache-control': 'no-store', ...sigHeader });
+    return json(200, { ok: true, ...answer.body }, sigHeader);
   });
 }

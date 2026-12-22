@@ -115,9 +115,9 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
   const tabs = visibleTabs(caps);
   // T-644: the waiting-line poll runs on EVERY tab of the store tablet (online, signed in as a person who holds record_sale, not an offline sign-in): each answer stamps
   // `pos_seen_at`, which is the only thing that lets diners check in. A phone or a kitchen browser never polls, so it can never make the lobby look open.
-  const lobby = useLobbyPoll({ enabled: pairedStoreId !== null && state.online && !actor && caps.has('record_sale'), storeId });
+  const lobby = useLobbyPoll({ enabled: pairedStoreId !== null && state.online && !actor && caps.has('record_sale'), storeId, signal: state.signals?.l ?? null });
   // T-731: the Feedback tab's badge (a manager only; online, not an offline sign-in).
-  const feedbackWaiting = useFeedbackCount({ enabled: state.online && !actor && caps.has('manage_diner_feedback'), storeId });
+  const feedbackWaiting = useFeedbackCount({ enabled: state.online && !actor && caps.has('manage_diner_feedback'), storeId, signalCount: state.signals?.f ?? null });
   const query = !pairedStoreId && stores.length > 1 && storeId ? `?storeId=${storeId}` : '';
 
   // How long the pill says we have been offline; re-read every 30 s so the minutes move.
@@ -215,6 +215,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
     requestDrain: sync.requestDrain,
     setResultsHandler: sync.setResultsHandler,
     lobby,
+    pollSignals: state.signals ?? null,
   };
 
   return (
@@ -402,7 +403,9 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
         </main>
       </div>
       {/* T-644 S3: birthday-song requests, on every tab of the store tablet. The scheduler runs for anyone who holds record_sale there (an offline sign-in too); the poll and the answers need the internet and the signed-in person. */}
-      <BirthdayPrompt storeId={songShown ? storeId : null} online={state.online && !actor} reasons={reasonRowsOf(sync.ordersSnapshot, 'birthday_decline')} />
+      <PosContext.Provider value={pos}>
+        <BirthdayPrompt storeId={songShown ? storeId : null} online={state.online && !actor} reasons={reasonRowsOf(sync.ordersSnapshot, 'birthday_decline')} />
+      </PosContext.Provider>
       <SwitchCashierDialog open={switching} onClose={() => setSwitching(false)} onSwitched={sync.setOfflineActor} />
     </>
   );
