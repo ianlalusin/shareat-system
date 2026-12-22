@@ -186,7 +186,7 @@ export default async function AttendanceSettingsPage({
 
       {leave && (
         <section id={`store-${storeId}`} className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-semibold">Leave limits</h2>
             <FormModal trigger="+ Leave limit" triggerLabel="Leave limit (set one)" title="Set a leave limit" size="md">
               <CheckedForm rules={SETTINGS_LEAVE_CAP_RULES} action={saveLeaveCapAction} className="space-y-4">
@@ -255,7 +255,7 @@ export default async function AttendanceSettingsPage({
               ))}
             </ul>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <h3 className="font-medium">Kinds of leave</h3>
             <ActionGate allowed={canManageLeaveKinds}>
               <FormModal trigger="+ Add" triggerLabel="Add kind of leave" title="Add a kind of leave" description="Administrators only." size="md">
