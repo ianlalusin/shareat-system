@@ -52,7 +52,7 @@ function MenuScreen() {
       <div className="min-w-0">
       <h1 className="sr-only">Menu</h1>
       {menu.packageName ? (
-        <p className="mb-2 inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground" aria-label={`Package: ${menu.packageName}`}>
+        <p className="mb-2 inline-flex max-w-full items-center gap-2 rounded-full bg-muted px-4 py-2 text-xs font-semibold text-foreground" aria-label={`Package: ${menu.packageName}`}>
           <span className="text-muted-foreground">Package</span>
           <span className="truncate">{menu.packageName}</span>
         </p>
