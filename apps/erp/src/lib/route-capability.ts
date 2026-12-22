@@ -88,6 +88,7 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   // T-401 S6: the usage tolerance band is org policy, admin-only like the menu depletion rules (`set_menu_depletion`); the setters check the same word.
   '/settings/usage-tolerance': 'set_menu_depletion',
   '/settings/business-rules': 'manage_business_rules',
+  '/settings/pages': 'manage_business_rules',
   '/settings/reasons': 'manage_business_rules', // T-741 S3: the company reason lists the POS offers (cancel, void, unlock, birthday decline, claim reject)
   '/loyalty': 'manage_loyalty', // T-734: the rewards, the per-store switch and the programme numbers (admin by default)
   '/loyalty/members': 'view_loyalty_members', // T-734: find a member, read the points history (reset a password and delete need manage_loyalty, adjusting points needs adjust_loyalty_points, owner only)

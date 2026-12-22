@@ -17,6 +17,7 @@
  */
 import { logger } from '@shareat/core';
 import { auditLogRepo, menuRepo, posMappingRepo, posV2Repo, soldOutRepo, stockLedgerRepo, stockUsageRepo, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { businessDateOf } from '../pos/shared';
 import { lowersStockAtEachSale } from '../pos/per-sale-gate';
 import { isSoldOut } from '../pos/sold-out';
@@ -154,7 +155,7 @@ async function safely(tx: Tx, context: { orgId: string; storeId: string; what: s
     });
   } catch (err) {
     // swallowed on purpose (the next sale, stock movement or day-start sweep evaluates again), but said
-    logger.error({ err: err instanceof Error ? err.message : String(err), orgId: context.orgId, storeId: context.storeId, itemIds: context.itemIds?.slice(0, 20), what: context.what }, 'auto sold-out hook failed (swallowed; the caller is unaffected)');
+    logger.error({ err: pgMessageOf(err), orgId: context.orgId, storeId: context.storeId, itemIds: context.itemIds?.slice(0, 20), what: context.what }, 'auto sold-out hook failed (swallowed; the caller is unaffected)');
   }
 }
 
@@ -218,7 +219,7 @@ export async function evaluateDayStartForOrg(
         swept.push({ storeId, businessDate });
       });
     } catch (e) {
-      failures.push({ storeId, reason: (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200) });
+      failures.push({ storeId, reason: (pgMessageOf(e)).split('\n')[0]!.slice(0, 200) });
     }
   }
   return { stores: storeIds.length, marked, skipped, swept, failures };

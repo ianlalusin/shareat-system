@@ -26,6 +26,7 @@ export const RULE_GROUPS = [
   { namespace: 'customer', heading: 'Customer app' },
   { namespace: 'loyalty', heading: 'Loyalty' },
   { namespace: 'replay', heading: 'Replay v1' },
+  { namespace: 'pages', heading: 'Staff pages' },
 ] as const;
 
 export interface RulesView {

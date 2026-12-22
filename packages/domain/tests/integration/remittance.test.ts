@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -598,8 +599,7 @@ describe('T-152 — the cash-custody policy', () => {
 
   it('⛔ the DATABASE refuses pooling with no ceiling — the rule has no TypeScript copy', async () => {
     const f = await fixture('policy-noceil');
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         setStoreCashPolicy(tx, f.admin, {
           storeId: f.storeId,
           remittanceCadence: 'weekly',
@@ -608,7 +608,8 @@ describe('T-152 — the cash-custody policy', () => {
       ),
       // ⭐ The constraint's own name, not a message this layer invented. Bible §6.3: a rule
       // re-implemented in the service layer is a second source of truth, and the two drift.
-    ).rejects.toThrow(/stores_pooling_requires_ceiling_check/);
+      { message: /stores_pooling_requires_ceiling_check/ },
+    );
   });
 
   it('⭐ going back to daily may clear the ceiling — daily is its own bound', async () => {
@@ -916,8 +917,7 @@ describe('T-153 — the till float (a target on the cashier drawer, T-316)', () 
     await potFor(f, '20000.00');
     // ⭐ Not tidiness: `balanceOf` scopes a non-1140 account by (gl code, store), so two pots would
     // share one balance and the detector would judge it against two targets.
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         moneyAccountsRepo.insertMoneyAccount(tx, {
           orgId: f.orgId,
           storeId: f.storeId,
@@ -927,14 +927,12 @@ describe('T-153 — the till float (a target on the cashier drawer, T-316)', () 
           glAccountCode: '1110', // T-316 S1 (was '1115'): the shape check now admits only 1110
           floatTarget: money('5000.00'),
         }),
-      ),
-    ).rejects.toThrow(/money_accounts_one_float_per_store/);
+      ), { message: /money_accounts_one_float_per_store/ });
   });
 
   it('⛔ a float target may not sit on a wallet or an office safe', async () => {
     const f = await fixture('float-shape');
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         moneyAccountsRepo.insertMoneyAccount(tx, {
           orgId: f.orgId,
           storeId: f.storeId,
@@ -944,8 +942,7 @@ describe('T-153 — the till float (a target on the cashier drawer, T-316)', () 
           glAccountCode: '1140',
           floatTarget: money('5000.00'),
         }),
-      ),
-    ).rejects.toThrow(/money_accounts_float_target_shape_check/);
+      ), { message: /money_accounts_float_target_shape_check/ });
   });
 });
 

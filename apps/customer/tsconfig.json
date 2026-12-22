@@ -9,6 +9,7 @@
       "@shareat/db": ["../../packages/db/src/index.ts"],
       "@shareat/db/schema": ["../../packages/db/schema/index.ts"],
       "@shareat/db/client": ["../../packages/db/src/client.ts"],
+      "@shareat/db/pg-error": ["../../packages/db/src/pg-error.ts"],
       "@shareat/domain": ["../../packages/domain/src/index.ts"]
     }
   },

@@ -32,7 +32,7 @@ const blankAsAbsent = () =>
 /** A secret that must be present and non-trivial. No default, ever. */
 const requiredSecret = (minLength = 16) =>
   z
-    .string({ required_error: 'is required' })
+    .string({ error: (iss) => (iss.input === undefined ? 'is required' : undefined) })
     .trim()
     .min(minLength, `must be at least ${minLength} characters`);
 
@@ -162,7 +162,7 @@ const serverSchema = z.object({
     if (cfg.NODE_ENV !== 'production') return;
     if (!cfg.FIREBASE_PROJECT_ID) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['FIREBASE_PROJECT_ID'],
         message: 'is required in production',
       });
@@ -172,7 +172,7 @@ const serverSchema = z.object({
     // key into an env var, the exact thing the file form exists to avoid.
     if (!cfg.FIREBASE_SERVICE_ACCOUNT_KEY && !cfg.FIREBASE_SERVICE_ACCOUNT_KEY_FILE) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['FIREBASE_SERVICE_ACCOUNT_KEY'],
         message: 'is required in production (or FIREBASE_SERVICE_ACCOUNT_KEY_FILE)',
       });

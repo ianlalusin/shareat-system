@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -204,10 +205,8 @@ describe('T-189 — the rate, effective-dated and append-only', () => {
     const f = await fixture('ratedupe');
     await asOrg(f.orgId, (tx) =>
       setPayRate(tx, f.admin, { employmentId: f.employmentId, storeId: f.storeId, basis: 'daily', amount: '500.00', effectiveFrom: '2026-01-01' }));
-    await expect(
-      asOrg(f.orgId, (tx) =>
-        setPayRate(tx, f.admin, { employmentId: f.employmentId, storeId: f.storeId, basis: 'daily', amount: '900.00', effectiveFrom: '2026-01-01' })),
-    ).rejects.toThrow(/pay_rates_employment_from_unique/);
+    await expectPgError(asOrg(f.orgId, (tx) =>
+        setPayRate(tx, f.admin, { employmentId: f.employmentId, storeId: f.storeId, basis: 'daily', amount: '900.00', effectiveFrom: '2026-01-01' })), { message: /pay_rates_employment_from_unique/ });
   });
 
   it('⛔ a MANAGER may not set a rate — rostering a team is not repricing it', async () => {

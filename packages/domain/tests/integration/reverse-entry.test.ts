@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 
 /**
@@ -34,6 +35,7 @@ if (!isTestDatabaseUrl(url)) {
 // the seed helper one package over.
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, withOrgPrincipal } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { postEntry, reverseEntry } from '@shareat/domain';
 import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
@@ -121,7 +123,7 @@ async function rejectionMessage(p: Promise<unknown>): Promise<string> {
   try {
     await p;
   } catch (err) {
-    return err instanceof Error ? err.message : String(err);
+    return pgMessageOf(err);
   }
   throw new Error('expected the promise to reject, but it resolved');
 }
@@ -672,8 +674,7 @@ describe('invariant 17 — an ordinary posting to that same non-active account i
     // ... but a brand-new, ordinary postEntry call to the SAME now-archived account, in
     // its own separate transaction, is still rejected exactly as before. This is the
     // proof the exemption is scoped to the one reversal transaction and does not leak.
-    await expect(
-      postEntryAsOrg({
+    await expectPgError(postEntryAsOrg({
         orgId,
         entryDate: '2026-01-16',
         sourceType: 'test',
@@ -683,8 +684,7 @@ describe('invariant 17 — an ordinary posting to that same non-active account i
           { accountCode: '6900', debit: '5.00' },
           { accountCode: '1110', credit: '5.00' },
         ],
-      }),
-    ).rejects.toThrow(/cannot be posted to|status/i);
+      }), { message: /cannot be posted to|status/i });
   });
 });
 

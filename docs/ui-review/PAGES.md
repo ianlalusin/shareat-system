@@ -234,3 +234,4 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /settings/reasons | apps/erp/src/app/settings/reasons/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /ap/suppliers/new | apps/erp/src/app/ap/suppliers/new/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /daily-review/vendors | apps/erp/src/app/daily-review/vendors/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /settings/pages | apps/erp/src/app/settings/pages/page.tsx | - | not reviewed | - | - | new page, not reviewed |

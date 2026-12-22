@@ -10,10 +10,11 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { daypartsRepo, menuRepo, storesRepo, type Tx } from '@shareat/db';
+import { isUniqueViolation, pgErrorOf } from '@shareat/db/pg-error';
 import type { MenuChannel } from '@shareat/db/schema';
 import { gone, refuse } from '../shared/refusal';
 import { daypartsOverlap, validateDaypart, type DaypartInvalidReason } from './daypart';
-import { audit, inTxRetry, pgCode, requireName } from './shared';
+import { audit, inTxRetry, requireName } from './shared';
 
 const CAPABILITY = 'manage_store_settings' as const;
 
@@ -85,23 +86,16 @@ const nameTaken = (name: string) =>
 
 /** The unique index `menu_dayparts_store_active_name_key` is what refuses a duplicate active name, races included. */
 function isNameTaken(err: unknown): boolean {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const x = e as { code?: string; constraint_name?: string };
-    if (x.code === '23505' && x.constraint_name === 'menu_dayparts_store_active_name_key') return true;
-  }
-  return false;
+  return isUniqueViolation(err, 'menu_dayparts_store_active_name_key');
 }
 
 /** Backstop: a 23514 raised by a 0233 guard (a race the first check could not see) as a sentence; anything else is not ours and is left alone. */
 export function daypartGuardRefusal(err: unknown): ReturnType<typeof refuse> | undefined {
-  if (pgCode(err) !== '23514') return undefined;
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const msg = (e as { message?: unknown }).message;
-    if (typeof msg === 'string' && /daypart|all-day|scheduled row cannot be deleted/.test(msg)) {
-      return refuse(msg, 'Another change to these prices or times got there first, and the two clash. Reload and check the current prices and times, then try again.');
-    }
-  }
-  return undefined;
+  const pg = pgErrorOf(err);
+  if (pg?.code !== '23514') return undefined;
+  // The database's own message only: the ORM wrapper's text is the SQL, which names these tables whatever went wrong.
+  if (!/daypart|all-day|scheduled row cannot be deleted/.test(pg.message)) return undefined;
+  return refuse(pg.message, 'Another change to these prices or times got there first, and the two clash. Reload and check the current prices and times, then try again.');
 }
 
 const conflictSentence = (c: 'mixed_all_day_and_daypart' | 'overlapping_dayparts', label: string) =>

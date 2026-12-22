@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 
 /**
@@ -171,8 +172,7 @@ describe('DEF-049 (regression) — postEntry, once fixed, CAN post a party onto 
 
   it('a party on an account that does NOT require one is still rejected — the trigger is untouched', async () => {
     const { orgId } = await baseFixture('post-3');
-    await expect(
-      postEntryAsOrg({
+    await expectPgError(postEntryAsOrg({
         orgId,
         entryDate: '2026-01-15',
         sourceType: 'test',
@@ -182,8 +182,7 @@ describe('DEF-049 (regression) — postEntry, once fixed, CAN post a party onto 
           { accountCode: '6900', debit: '10.00', partyType: 'supplier', partyId: 'nope' },
           { accountCode: '1110', credit: '10.00' },
         ],
-      }),
-    ).rejects.toThrow(/6900/);
+      }), { message: /6900/ });
   });
 
   it('reverseEntry mirrors the party onto the reversal line — always reversible now holds for control accounts too', async () => {

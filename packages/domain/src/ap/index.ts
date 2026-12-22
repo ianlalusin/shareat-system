@@ -29,6 +29,7 @@
  * projection, and a CAPEX asset's live-depreciation guard. `voidInvoice` below does the same.
  */
 import { advisoryLocksRepo, apRepo, auditLogRepo, cashRequestsRepo, itemsRepo, journalRepo, expensesRepo, filesRepo, moneyAccountsRepo, personsRepo, storesRepo, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type {
   SupplierClassification,
   SupplierInvoiceVatType,
@@ -851,7 +852,7 @@ export async function verifyInvoice(
       try {
         await approveExpense(trx, actor, d.id, { periodOverride: options?.periodOverride });
       } catch (err) {
-        const reason = err instanceof Error ? err.message : String(err);
+        const reason = pgMessageOf(err);
         const innerUserMessage = err instanceof Error ? (err as { userMessage?: unknown }).userMessage : undefined;
         // Rewrap: keeps the inner userMessage (rule 5) rather than re-deriving one from `.message`.
         // ⚠️ Presentable, not `instanceof RefusalError` — `AuthorizationError` (e.g. S2's

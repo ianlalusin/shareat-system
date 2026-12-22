@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -201,15 +202,13 @@ describe('D6 — lateChargePerMinute="" under latePolicy="charge_per_minute": bl
   it('rejects naming store_attendance_config_charge_rate_check; nothing written — was red today: a raw 22P02 (empty string into numeric) — this domain-direct call does not go through errorMessage, so the raw Postgres text is what a caller sees', async () => {
     const f = await configFixture('d6');
     const before = await configRowCount(f.storeId);
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         supersedeConfig(tx, f.admin, {
           storeId: f.storeId,
           effectiveFrom: '2026-06-01',
           changes: { latePolicy: 'charge_per_minute', lateChargePerMinute: '' },
         }),
-      ),
-    ).rejects.toThrow(/store_attendance_config_charge_rate_check/);
+      ), { message: /store_attendance_config_charge_rate_check/ });
     await assertConfigUnchanged(f, before);
   });
 });

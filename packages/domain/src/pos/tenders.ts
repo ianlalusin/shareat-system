@@ -10,6 +10,7 @@
  * Every write is audited against entity `tenders`.
  */
 import { auditLogRepo, moneyAccountsRepo, posV1Repo, type Tx } from '@shareat/db';
+import { uniqueConstraintOf } from '@shareat/db/pg-error';
 import { authorize, type Actor } from '@shareat/auth';
 import { gone, refuse } from '../shared/refusal';
 import { normalizePosV1Alias } from './v1-methods';
@@ -78,11 +79,7 @@ async function assertAliasFree(tx: Tx, orgId: string, storeId: string, alias: st
 }
 
 function constraintOf(err: unknown): string | undefined {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const x = e as { code?: string; constraint_name?: string };
-    if (x.code === '23505' && x.constraint_name) return x.constraint_name;
-  }
-  return undefined;
+  return uniqueConstraintOf(err);
 }
 
 /** A race past the pre-checks lands on the unique indexes: say it in words, never in constraint text. */

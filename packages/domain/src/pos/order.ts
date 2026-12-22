@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { add, compare, money, ZERO, type Money } from '@shareat/core/money';
 import { authorize, can, type Actor } from '@shareat/auth';
 import { menuRepo, posV2Repo, type Tx } from '@shareat/db';
+import { isUniqueViolation as pgIsUniqueViolation } from '@shareat/db/pg-error';
 import { standLabel } from './stand-label';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { readRefillSideMax } from '../business-rules/pos-rules';
@@ -358,11 +359,7 @@ export async function openStand(tx: Tx, actor: Actor, input: OpenStandInput): Pr
 }
 
 function isUniqueViolation(err: unknown, constraint: string): boolean {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const x = e as { code?: string; constraint_name?: string };
-    if (x.code === '23505' && x.constraint_name === constraint) return true;
-  }
-  return false;
+  return pgIsUniqueViolation(err, constraint);
 }
 export { isUniqueViolation };
 

@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 import { closeDb, transaction, systemTransaction, APP_ROLE, type Tx } from '@shareat/db';
@@ -342,14 +343,12 @@ describe('T-167 — two-step: dispatch reserves, receive resolves', () => {
 
     // ⛔ The freeze is a DB trigger on stock_movements (T-169, migration 0068) — it RAISEs, so
     // this surfaces as a rejected promise, same as any other DB-level refusal in this codebase.
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         transferNow(tx, {
           storeId: f.storeId, fromLocationId: f.roomA, toLocationId: f.roomB,
           lines: [{ itemId: f.itemA, quantity: quantity('1.000') }], actor: f.staff,
         }),
-      ),
-    ).rejects.toThrow(/frozen/);
+      ), { message: /frozen/ });
     expect(await onHand(f.itemA, f.roomA)).toBe('10.000');
   });
 
@@ -369,9 +368,7 @@ describe('T-167 — two-step: dispatch reserves, receive resolves', () => {
       insert into count_sessions (org_id, store_id, counted_on, opened_by) values (${f.orgId}, ${f.storeId}, '2026-01-05', ${f.staff.personId}) returning id`;
     await sql`insert into count_session_locations (session_id, location_id) values (${session!.id}, ${f.roomB})`;
 
-    await expect(
-      asOrg(f.orgId, (tx) => receiveTransfer(tx, f.staff, draft.transferId)),
-    ).rejects.toThrow(/frozen/);
+    await expectPgError(asOrg(f.orgId, (tx) => receiveTransfer(tx, f.staff, draft.transferId)), { message: /frozen/ });
     expect(await onHand(f.itemA, f.roomB)).toBe('0');
   });
 });

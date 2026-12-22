@@ -15,6 +15,7 @@ if (!url) throw new Error('TEST_DATABASE_URL is not set. See .env.example.');
 if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDbUrl(url)} - the database name must contain "_test".`);
 
 import { DINER_ROLE, RefusalError, withDinerMemberPrincipal, withDinerPrincipal, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { applyRedemptionCode, cancelRedemptionCode, changeMemberPassword, createRedemptionCode, deleteLoyaltyMember, linkCardByDiner, loadMemberCard, openStand, resetMemberPassword, saveLoyaltyReward, setLoyaltyStoreSwitch, signInMember, signUpMember, adjustPoints, normalizePhone, LOYALTY_CONSENT, LOYALTY_SENTENCES as S } from '../../src';
 import { actorOf, asOrg, closeAll, sql, uuid, world } from './_fixtures/t531-day-close';
@@ -60,7 +61,7 @@ async function openTable(l: L): Promise<string> {
 const epochOf = async (memberId: string) => (await sql<{ e: string }[]>`select ((extract(epoch from set_at) * 1000000)::bigint)::text e from loyalty_member_logins where member_id = ${memberId}`)[0]!.e;
 const whoM = async (l: L, memberId: string) => ({ orgId: l.f.orgId, memberId, epoch: await epochOf(memberId) });
 const asMember = <T>(l: L, memberId: string, sessionId: string | undefined, fn: (tx: Tx) => Promise<T>) => withDinerMemberPrincipal(l.f.orgId, { memberId, ...(sessionId ? { sessionId } : {}) }, fn);
-const denied = async (p: Promise<unknown>) => expect(await p.then(() => 'ok', (e: unknown) => String((e as { message?: string }).message ?? e))).toMatch(/permission denied|row-level security|violates row-level/i);
+const denied = async (p: Promise<unknown>) => expect(await p.then(() => 'ok', (e: unknown) => pgMessageOf(e))).toMatch(/permission denied|row-level security|violates row-level/i);
 
 const privs = async (table: string) =>
   (await sql<{ c: string; p: string }[]>`select column_name c, privilege_type p from information_schema.column_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and table_name = ${table} order by 2, 1`).map((r) => `${r.p}:${r.c}`);
@@ -359,8 +360,8 @@ describe('T-734 PR #529 audit conditions: the diner role in every mode (C2)', ()
     expect(keys).toEqual(['o_member_id', 'o_person_id', 'o_display_name', 'o_status', 'o_source', 'o_consented', 'o_has_login', 'o_password_hash', 'o_must_change', 'o_epoch']);
     // member mode, plain diner mode: refused by the function itself (42501)
     for (const run of [(f: (tx: Tx) => Promise<unknown>) => asMember(l, a.memberId, undefined, f), (f: (tx: Tx) => Promise<unknown>) => withDinerPrincipal(l.f.orgId, f)]) {
-      expect(await run((tx) => q(tx, call)).then(() => 'ok', (e: unknown) => String((e as { message?: string }).message))).toMatch(/sign-in context required/);
-      expect(await run((tx) => q(tx, `select loyalty_diner_phone_taken('${normalizePhone(a.phone)}')`)).then(() => 'ok', (e: unknown) => String((e as { message?: string }).message))).toMatch(/sign-in context required/);
+      expect(await run((tx) => q(tx, call)).then(() => 'ok', (e: unknown) => pgMessageOf(e))).toMatch(/sign-in context required/);
+      expect(await run((tx) => q(tx, `select loyalty_diner_phone_taken('${normalizePhone(a.phone)}')`)).then(() => 'ok', (e: unknown) => pgMessageOf(e))).toMatch(/sign-in context required/);
     }
     // the app role (staff) has no EXECUTE at all
     await denied(asOrg(l.f.orgId, (tx) => q(tx, call)));
@@ -512,7 +513,7 @@ describe('T-734 S5c audit LOWs (migration 0342): the claim re-checks the phone i
     return { memberId: m!.id, phone: normalizePhone(phone)! };
   }
   const claim = (l: L, memberId: string, phone: string) =>
-    withDinerMemberPrincipal(l.f.orgId, { mode: 'auth' }, (tx) => q(tx, `select loyalty_diner_claim('${memberId}'::uuid, 'scrypt$x', 'v1', '${phone}') as epoch`)).then(() => 'ok', (e: unknown) => String((e as { message?: string }).message ?? e));
+    withDinerMemberPrincipal(l.f.orgId, { mode: 'auth' }, (tx) => q(tx, `select loyalty_diner_claim('${memberId}'::uuid, 'scrypt$x', 'v1', '${phone}') as epoch`)).then(() => 'ok', (e: unknown) => pgMessageOf(e));
 
   it('a claim naming another phone (or a member id that does not hold the typed phone) is refused by the function itself, and the right phone claims [kills: trusting the caller for the phone]', async () => {
     const l = await loyal();

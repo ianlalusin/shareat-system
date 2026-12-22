@@ -10,6 +10,7 @@ import bcrypt from 'bcryptjs';
 import { authorize, hashPin, verifyPin, type Actor } from '@shareat/auth';
 import { env } from '@shareat/core/env';
 import { auditLogRepo, loyaltyRepo, RefusalError, type Tx } from '@shareat/db';
+import { isUniqueViolation as pgIsUniqueViolation } from '@shareat/db/pg-error';
 import { refuse } from '../shared/refusal';
 import { maskPhone, normalizePhone } from './codes';
 import { LOYALTY_SENTENCES as S } from './refusal';
@@ -120,8 +121,7 @@ export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): P
 
 /** A Postgres unique violation (23505), however deep the driver wrapped it. */
 function isUniqueViolation(err: unknown): boolean {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) if ((e as { code?: string }).code === '23505') return true;
-  return false;
+  return pgIsUniqueViolation(err);
 }
 
 export interface SignedIn {

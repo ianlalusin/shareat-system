@@ -11,7 +11,17 @@ export function scrubConnectionDetails(text: string): string {
     .replace(/\S+@\S+/g, '[redacted]');
 }
 
-export function formatMigrationError(error: unknown): string {
+/** drizzle-orm >= 0.44 wraps every failed query in a DrizzleQueryError whose message is the whole SQL text; the SQLSTATE and the real message are on `cause`. */
+function unwrapDrizzle(error: unknown): unknown {
+  let cur = error;
+  for (let i = 0; i < 4 && cur instanceof Error && cur.constructor.name === 'DrizzleQueryError' && (cur as { cause?: unknown }).cause != null; i++) {
+    cur = (cur as { cause?: unknown }).cause;
+  }
+  return cur;
+}
+
+export function formatMigrationError(raw: unknown): string {
+  const error = unwrapDrizzle(raw);
   if (error instanceof Error) {
     const code = (error as { code?: unknown }).code;
     const codePart = typeof code === 'string' || typeof code === 'number' ? ` code=${String(code)}` : '';

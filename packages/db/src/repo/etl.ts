@@ -25,6 +25,7 @@ import type { Money } from '@shareat/core/money';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { etlQuarantine, etlReconciliation, etlRuns, etlSourceDocuments } from '../../schema';
 import { systemTransaction, type Tx } from '../client';
+import { isUniqueViolation } from '../pg-error';
 
 // -----------------------------------------------------------------------------------------
 // Canonical JSON + content hash (Contract §2).
@@ -110,8 +111,7 @@ export async function startRun(input: StartRunInput): Promise<{ id: string }> {
       return { id: row!.id };
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (message.includes('etl_runs_source_system_mode_running_unique')) {
+    if (isUniqueViolation(err, 'etl_runs_source_system_mode_running_unique')) {
       throw new Error(
         `startRun: a ${input.mode} run for source system "${input.sourceSystem}" is already running — ` +
           'only one run per (source_system, mode) may run at a time (bible §12 landmine — one writer, ' +
