@@ -21,7 +21,7 @@ export const ACTION_CAPABILITY = {
   'ap/actions.ts:verifyInvoiceAction': 'verify_supplier_invoice',
   'ap/actions.ts:voidInvoiceAction': 'void_supplier_invoice',
   'ap/actions.ts:voidPaymentAction': 'record_ap_payment',
-  'ap/actions.ts:createSupplierAction': 'approve_supplier',
+  'ap/actions.ts:createSupplierAction': ['create_supplier', 'approve_supplier'],
   'ap/actions.ts:editSupplierAction': 'approve_supplier',
   'ap/actions.ts:recordPaymentAction': 'record_ap_payment',
   'ap/actions.ts:autoAllocatePaymentAction': 'record_ap_payment',
@@ -164,7 +164,8 @@ export const ACTION_CAPABILITY = {
   'commissary/orders/[id]/actions.ts:acceptOrderAction': 'fulfil_branch_order',
   'commissary/orders/[id]/actions.ts:dispatchOrderAction': 'dispatch_branch_order',
 
-  'customers/actions.ts:createCustomerAction': 'manage_chart_of_accounts',
+  'customers/actions.ts:createCustomerAction': ['create_customer', 'manage_chart_of_accounts'],
+  'daily-review/vendors/actions.ts:reviewAddedVendorAction': 'approve_supplier',
   'customers/actions.ts:reconcileCustomerAction': 'manage_chart_of_accounts',
 
   'trade/orders/actions.ts:setBirInvoiceNoAction': 'approve_buyer',

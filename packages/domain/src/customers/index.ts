@@ -15,7 +15,7 @@
  */
 import { auditLogRepo, customersRepo, itemsRepo, type Tx } from '@shareat/db';
 import type { CustomerGroup, CustomerTreatment, PricingMode } from '@shareat/db/schema';
-import { authorize, type Actor } from '@shareat/auth';
+import { authorize, can, type Actor } from '@shareat/auth';
 import { gone, refuse } from '../shared/refusal';
 import { parseDecimalInput, parseMoneyInput } from '../shared/money-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
@@ -65,13 +65,18 @@ export async function createCustomer(
     // ⚠️ Admin. Who the business extends credit to, and whether a counterparty is one of its own
     // stores, decides whether a movement is revenue at all — that is a governance fact, not a daily
     // operation.
-    await authorize(trx, actor, 'manage_chart_of_accounts', {});
+    // Ian, 22 Dec 2026: a cashier may add a customer (create_customer), active at once. But linking one to our own store or another company decides whether a sale is revenue at all,
+    // so that part stays with manage_chart_of_accounts (checked below once the links are known).
+    const mayManageChart = await can(trx, actor, 'manage_chart_of_accounts', {});
+    if (!mayManageChart) await authorize(trx, actor, 'create_customer', {});
 
     const name = input.name.trim();
     if (!name) throw refuse('createCustomer: a customer needs a name people will recognise.', 'A customer needs a name people will recognise.');
 
     const storeLink = input.counterpartyStoreId ?? null;
     const orgLink = input.counterpartyOrgId ?? null;
+    // ⛔ A holder of create_customer alone adds EXTERNAL buyers only: this call refuses (AuthorizationError) before anything is written.
+    if ((storeLink || orgLink) && !mayManageChart) await authorize(trx, actor, 'manage_chart_of_accounts', {});
     // ⛔ ADR-008 §2. The CHECK refuses this too; refusing it here as well means the message explains
     // WHY rather than naming a constraint.
     if (storeLink && orgLink) {

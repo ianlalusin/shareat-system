@@ -70,7 +70,7 @@ export async function createCustomerAction(formData: FormData): Promise<void> {
     const result = await withOrgPrincipal(actor.orgId, async (tx) => {
       // Judged only once the actor holds the gate: capability copied from createCustomer's first authorize() (S9 pattern iii;
       // the domain function also serves the master-data script, so the rule stays in the action).
-      if (await can(tx, actor, 'manage_chart_of_accounts', {})) assertFieldRules(CUSTOMER_ADD_RULES, formData);
+      if ((await can(tx, actor, 'manage_chart_of_accounts', {})) || (await can(tx, actor, 'create_customer', {}))) assertFieldRules(CUSTOMER_ADD_RULES, formData);
       return createCustomer(tx, actor, {
         name: str(formData, 'name'),
         address: str(formData, 'address') || null,

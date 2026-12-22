@@ -34,7 +34,7 @@ import { OPERATING, OUTLIER_DAYS, OUTLIER_MIN_HISTORY, isOutlier, medianMoney, o
 export type { DailyReviewHit };
 
 /** Every ERP screen a hit's record opens on (`ROUTE_CAPABILITY` keys): the page asks which stores the viewer may open each one at. */
-export const DAILY_RECORD_ROUTES = ['/salary-advances', '/customers', '/attendance', '/sales-days', '/reports/journal-lines', '/expenses', '/cash-requests', '/wastage', '/till', '/remittance', '/pos/receipts', '/channel-settlements', '/channel-settlements/review'] as const;
+export const DAILY_RECORD_ROUTES = ['/salary-advances', '/customers', '/attendance', '/sales-days', '/reports/journal-lines', '/expenses', '/cash-requests', '/wastage', '/till', '/remittance', '/pos/receipts', '/channel-settlements', '/channel-settlements/review', '/ap/suppliers'] as const;
 
 /** The wastage look-back for "the store's own usual". */
 export const BIG_WASTAGE_DAYS = 60;
@@ -50,6 +50,8 @@ export const DAILY_KINDS = [
   'daily_late_edit',
   'daily_missing',
   'daily_advance',
+  'daily_new_customer',
+  'daily_new_supplier',
 ] as const;
 export type DailyKind = (typeof DAILY_KINDS)[number];
 
@@ -841,3 +843,90 @@ export async function findDailyReview(tx: Tx, orgId: string, businessDay: string
   if (!row) return null;
   return { businessDay: row.businessDay, generatedAt: row.generatedAt, hits: row.hits, summary: row.summary, status: row.status };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Rules 11 and 12 - a customer or supplier added (Ian, 22 Dec 2026: a cashier may add either; each is active at once and a manager reviews it)
+// ---------------------------------------------------------------------------------------------
+
+export interface AddedVendorRow {
+  readonly type: 'customer' | 'supplier';
+  readonly id: string;
+  readonly name: string;
+  readonly status: string;
+  readonly createdAt: Date;
+  readonly addedBy: string | null;
+  readonly addedByRole: string | null;
+  readonly storeId: string | null;
+  readonly storeName: string | null;
+  readonly reviewedBy: string | null;
+  readonly reviewedAt: Date | null;
+  readonly reviewNote: string | null;
+}
+
+/** The finding key a vendor's review is stored under (`finding_acknowledgements`), shared by the nightly hit and the review page. */
+export const addedVendorKey = (type: 'customer' | 'supplier', id: string): string => `daily_new_${type}:${id}`;
+
+/**
+ * Every customer and supplier ADDED between two Manila days (inclusive), newest first, with who added it (name, role, the store of their open job) and whether a manager has reviewed it.
+ * Customers and suppliers are organisation-wide master data, so nothing here is store-limited: the caller decides who may read it.
+ */
+export async function listAddedVendors(tx: Tx, orgId: string, input: { fromDay: string; toDay: string }): Promise<AddedVendorRow[]> {
+  const inRange = (col: SQL) => sql`(${col} >= ${startOf(input.fromDay)} and ${col} < ((${input.toDay}::date + 1)::timestamp at time zone 'Asia/Manila'))`;
+  const rows = (await tx.execute(sql`
+    select v.type, v.id, v.name, v.status, v.created_at, p.display_name as added_by, role.role as added_by_role,
+           emp.store_id, emp.store_name, ack.reviewed_by, ack.reviewed_at, ack.note as review_note
+      from (
+        select 'customer' as type, c.id::text as id, c.name, c.status, c.created_at, c.created_by
+          from customers c where c.org_id = ${orgId} and ${inRange(sql`c.created_at`)}
+        union all
+        select 'supplier' as type, s.id::text as id, s.name, s.status, s.created_at, s.created_by
+          from suppliers s where s.org_id = ${orgId} and ${inRange(sql`s.created_at`)}
+      ) v
+      left join persons p on p.id = v.created_by
+      left join lateral (select r.role from person_roles r where r.person_id = v.created_by and r.org_id = ${orgId} and r.revoked_at is null limit 1) role on true
+      left join lateral (
+        select e.store_id::text as store_id, st.name as store_name from employments e join stores st on st.id = e.store_id
+         where e.person_id = v.created_by and e.ended_on is null order by e.started_on limit 1
+      ) emp on true
+      left join lateral (
+        select a.note, a.acknowledged_at as reviewed_at, ap.display_name as reviewed_by from finding_acknowledgements a join persons ap on ap.id = a.acknowledged_by
+         where a.org_id = ${orgId} and a.finding_key = ('daily_new_' || v.type || ':' || v.id) and a.expires_at > now() order by a.acknowledged_at desc limit 1
+      ) ack on true
+     order by v.created_at desc, v.id
+  `)) as unknown as Record<string, unknown>[];
+  const s = (x: unknown): string | null => (x === null || x === undefined ? null : String(x));
+  return rows.map((r) => ({
+    type: r.type as 'customer' | 'supplier',
+    id: String(r.id),
+    name: String(r.name),
+    status: String(r.status),
+    createdAt: new Date(r.created_at as string | Date),
+    addedBy: s(r.added_by),
+    addedByRole: s(r.added_by_role),
+    storeId: s(r.store_id),
+    storeName: s(r.store_name),
+    reviewedBy: s(r.reviewed_by),
+    reviewedAt: r.reviewed_at ? new Date(r.reviewed_at as string | Date) : null,
+    reviewNote: s(r.review_note),
+  }));
+}
+
+async function addedVendorHits(tx: Tx, orgId: string, day: string, type: 'customer' | 'supplier'): Promise<DailyReviewHit[]> {
+  const rows = await listAddedVendors(tx, orgId, { fromDay: day, toDay: day });
+  return rows
+    .filter((r) => r.type === type)
+    .map((r) => ({
+      kind: type === 'customer' ? 'daily_new_customer' : 'daily_new_supplier',
+      key: addedVendorKey(type, r.id),
+      storeId: r.storeId,
+      storeName: r.storeName ?? 'All stores',
+      amount: null,
+      who: r.addedBy,
+      text: `${r.addedBy ?? 'Someone'}${r.addedByRole ? ` (${r.addedByRole})` : ''} added the ${type} “${clip(r.name, 80)}”. It is active and can be used already; look it over.`,
+      recordRoute: type === 'customer' ? '/customers' : '/ap/suppliers',
+      recordHref: type === 'customer' ? `/customers/${r.id}` : `/ap/suppliers/${r.id}`,
+    }));
+}
+
+export const newCustomerHits = (tx: Tx, orgId: string, day: string): Promise<DailyReviewHit[]> => addedVendorHits(tx, orgId, day, 'customer');
+export const newSupplierHits = (tx: Tx, orgId: string, day: string): Promise<DailyReviewHit[]> => addedVendorHits(tx, orgId, day, 'supplier');

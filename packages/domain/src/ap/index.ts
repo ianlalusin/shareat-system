@@ -190,7 +190,8 @@ export async function createSupplier(
   input: CreateSupplierInput,
 ): Promise<{ id: string }> {
   const run = async (trx: Tx) => {
-    await authorize(trx, actor, 'approve_supplier', {});
+    // Ian, 22 Dec 2026: a cashier may ADD a supplier (create_supplier), active at once; managers review each one daily. Changing an existing supplier (bank, TIN, terms) stays pprove_supplier in editSupplier.
+    if (!(await can(trx, actor, 'approve_supplier', {}))) await authorize(trx, actor, 'create_supplier', {});
     const name = input.name.trim();
     if (!name) throw refuse('createSupplier: a supplier needs a name people will recognise.', nameRequirement());
     const creditTermsDays = judgeCreditTerms(input.creditTermsDays, 'createSupplier');

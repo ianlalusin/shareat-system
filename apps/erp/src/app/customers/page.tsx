@@ -16,6 +16,7 @@ import {
   listLists,
   listRegister,
   arStoresFor,
+  canLinkCounterparty,
   otherOrgs,
   peso,
   today,
@@ -56,18 +57,21 @@ export default async function CustomersPage({
   const { actor, refusal } = await requirePageAccess('/customers');
   if (refusal) return refusal;
   const stores = await arStoresFor(actor);
-  if (stores.length === 0) return <StoreNotAvailable />;
+  // Ian, 22 Dec 2026: a cashier who may add a customer but collects no payments has no AR store. They get the add form and no register (the register is the credit side's data).
+  const addOnly = stores.length === 0;
+  if (addOnly && !(await actionsAllowed(actor, ['customers/actions.ts:createCustomerAction']))['customers/actions.ts:createCustomerAction']) return <StoreNotAvailable />;
 
   // T-645 / T-715 / T-737: the URL holds the search, page, status chip and sort; the database filters, sorts and pages (50 a page).
   const { q, page } = readListParams(sp);
   // T-715: an unknown word falls back to the default rather than erroring.
   const status = sp.status === 'retired' || sp.status === 'all' ? sp.status : 'active';
   const sort: CustomerSort = (CUSTOMER_SORTS as readonly string[]).includes(sp.sort ?? '') ? (sp.sort as CustomerSort) : 'name';
-  const [customers, orgs, priceLists, may] = await Promise.all([
-    listRegister(actor, { q, status, sort, page }),
+  const [customers, orgs, priceLists, may, mayLink] = await Promise.all([
+    addOnly ? Promise.resolve({ rows: [], total: 0, page: 1, pageSize: 50, counts: { active: 0, retired: 0, all: 0 } } as Awaited<ReturnType<typeof listRegister>>) : listRegister(actor, { q, status, sort, page }),
     otherOrgs(actor.orgId),
     listLists(actor.orgId),
     actionsAllowed(actor, ['customers/actions.ts:createCustomerAction', 'customers/actions.ts:reconcileCustomerAction']),
+    canLinkCounterparty(actor),
   ]);
   const storeById = new Map(stores.map((s) => [s.id, s]));
   const orgById = new Map(orgs.map((o) => [o.id, o]));
@@ -222,7 +226,7 @@ export default async function CustomersPage({
           </table>
         </div>
       ) : (
-        <EmptyNote>{status === 'retired' ? 'No retired customers.' : 'No customers recorded.'}</EmptyNote>
+        <EmptyNote>{addOnly ? 'You can add a customer here. The list of customers is kept for the people who collect payments.' : status === 'retired' ? 'No retired customers.' : 'No customers recorded.'}</EmptyNote>
       )}
 
       <ListPager
@@ -262,13 +266,13 @@ export default async function CustomersPage({
               <Field
                 size="M"
                 label="Counterparty"
-                hint="Leave as “External” for an ordinary wholesale buyer. A customer has at most one."
+                hint={mayLink ? 'Leave as “External” for an ordinary wholesale buyer. A customer has at most one.' : 'External buyers are active right away. Only an administrator can link one of our own stores or another company.'}
               >
                 {/* ⭐ ONE picker, not two. Two independent dropdowns would let someone fill both, and
                   the whole design rests on a customer having at most one counterparty. */}
                 <Select name="counterparty" defaultValue="" className="w-full">
                   <option value="">External — an outside buyer</option>
-                  {stores.length > 0 && (
+                  {mayLink && stores.length > 0 && (
                     <optgroup label="One of our own stores — not counted as sales">
                       {stores.map((s) => (
                         <option key={s.id} value={`store:${s.id}`}>
@@ -277,7 +281,7 @@ export default async function CustomersPage({
                       ))}
                     </optgroup>
                   )}
-                  {orgs.length > 0 && (
+                  {mayLink && orgs.length > 0 && (
                     <optgroup label="Another company — counted as sales">
                       {orgs.map((o) => (
                         <option key={o.id} value={`org:${o.id}`}>

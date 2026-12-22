@@ -34,6 +34,8 @@ const KIND_LABEL: Record<string, string> = {
   daily_late_edit: 'Old record changed today',
   daily_missing: 'Missing',
   daily_advance: 'Salary advance to look at',
+  daily_new_customer: 'New customer added',
+  daily_new_supplier: 'New supplier added',
 };
 
 export default async function DailyReviewPage({ searchParams }: { searchParams: Promise<SearchParams> }) {

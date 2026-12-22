@@ -15,7 +15,7 @@ const h = vi.hoisted(() => ({
   /** repo namespace -> function -> canned answer (value or function of the args) */
   fakes: {} as Record<string, Record<string, unknown>>,
   domain: {} as Record<string, unknown>,
-  NAMESPACES: ['attendanceDaysRepo', 'cashRequestsRepo', 'commissaryKpisRepo', 'leaveRepo', 'lowStockRepo', 'posChangeRequestRepo', 'posV2Repo', 'remittanceRepo', 'salesDaysRepo', 'tillShiftsRepo'],
+  NAMESPACES: ['attendanceDaysRepo', 'cashRequestsRepo', 'commissaryKpisRepo', 'dailyReviewRepo', 'leaveRepo', 'lowStockRepo', 'posChangeRequestRepo', 'posV2Repo', 'remittanceRepo', 'salesDaysRepo', 'tillShiftsRepo'],
 }));
 
 vi.mock('@shareat/db', async (importOriginal) => {
@@ -62,6 +62,7 @@ function fakeRepos() {
     attendanceDaysRepo: { onShiftNow: [], reviewQueueCount: 0, listForPerson: [], countOpenToday: 0 },
     cashRequestsRepo: { openFloats: [], countAwaitingDecision: 0, openOfCreator: [] },
     commissaryKpisRepo: { inFlightOrders: [], openDisputes: ZERO_DISPUTES },
+    dailyReviewRepo: { listAddedVendors: [] },
     leaveRepo: { countPendingAtStores: 0, openEmploymentsOfPerson: [{ id: 'e' }], listRequestsOfPerson: [] },
     lowStockRepo: { lowStockForStores: [] },
     posChangeRequestRepo: { countPendingOfStores: 0 },

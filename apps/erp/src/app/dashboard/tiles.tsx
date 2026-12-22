@@ -22,7 +22,7 @@ import {
   countOpenDrift, getApAgingReport, getArAgingReport, getBalanceSheet, getIncomeStatement, getSalesRollup, silBalance, usageCheckScorecard,
 } from '@shareat/domain';
 import {
-  attendanceDaysRepo, cashRequestsRepo, commissaryKpisRepo, leaveRepo, lowStockRepo, posChangeRequestRepo, posV2Repo, remittanceRepo, salesDaysRepo, tillShiftsRepo,
+  attendanceDaysRepo, cashRequestsRepo, commissaryKpisRepo, dailyReviewRepo, leaveRepo, lowStockRepo, posChangeRequestRepo, posV2Repo, remittanceRepo, salesDaysRepo, tillShiftsRepo,
   type Tx,
 } from '@shareat/db';
 import { CAPABILITY_SCOPE, CONDITIONAL_CAPABILITIES, can, storesWhereAllowed, type Actor, type Capability } from '@shareat/auth';
@@ -1106,6 +1106,36 @@ const mgrRemit = tile<{ days: number }>({
   },
 });
 
+const ADDED_VENDORS_HREF = '/daily-review/vendors';
+const mgrAddedVendors = tile<{ total: number; unreviewed: number }>({
+  id: 'mgr-added-vendors', title: 'New customers & suppliers', needs: ['approve_supplier'], scope: 'org', href: ADDED_VENDORS_HREF, band: 'mgr',
+  async load(ctx) {
+    if (!(await ctx.can('approve_supplier'))) return null;
+    const rows = await dailyReviewRepo.listAddedVendors(ctx.tx, ctx.actor.orgId, { fromDay: addDays(ctx.today, -6), toDay: ctx.today });
+    if (rows.length === 0) return null;
+    return { total: rows.length, unreviewed: rows.filter((r) => r.reviewedAt === null).length };
+  },
+  summary: (d) => [
+    {
+      label: 'New customers & suppliers', value: String(d.unreviewed), href: ADDED_VENDORS_HREF,
+      note: d.unreviewed === 0 ? `${d.total} added in 7 days · all reviewed` : `${d.unreviewed} waiting for review (${d.total} added in 7 days)`,
+    },
+  ],
+  Render({ data: d }) {
+    if (d.unreviewed === 0) return <NothingWaiting id="mgr-added-vendors" kicker="New customers & suppliers" line={`${d.total} added in 7 days · all reviewed`} />;
+    return (
+      <TileCard
+        id="mgr-added-vendors"
+        kicker="New customers & suppliers"
+        value={String(d.unreviewed)}
+        line={`${d.unreviewed === 1 ? 'record' : 'records'} waiting for review (${d.total} added in 7 days)`}
+        href={ADDED_VENDORS_HREF}
+        action="Review added vendors"
+      />
+    );
+  },
+});
+
 // ---------------------------------------------------------------------------------------------------------------------
 // 5. Floor tiles (S3): kitchen, server, dishwasher
 
@@ -1196,7 +1226,7 @@ export const TILES: readonly AnyTile[] = [
   // Own items, then each role's tiles (new, appended after).
   meClock, meWeek, meLeave, meRequests,
   cashSales, cashDay, cashTill, cashTables, cashMine, cashReceive,
-  mgrWaiting, mgrShift, mgrRemit,
+  mgrWaiting, mgrShift, mgrRemit, mgrAddedVendors,
   floorKitchen, floorRefills, floorTables, floorLog,
 ];
 
