@@ -159,7 +159,7 @@ export default async function ThirteenthMonthPage({
                 <Select name="moneyAccountId" className="w-full">
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.name}
+                      {a.name}{a.balance !== null ? ` — ${peso(a.balance)}` : ''}
                     </option>
                   ))}
                 </Select>

@@ -20,6 +20,7 @@ if (!isTestDatabaseUrl(url)) {
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { arRepo, closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type { Actor } from '@shareat/auth';
 import { createCustomer, recordCharge, recordCollection, voidCollection } from '@shareat/domain';
 import { postEntry } from '../../src/ledger/post-entry';
@@ -193,7 +194,7 @@ describe('T-595 audit LOW - two voids of one collection', () => {
     const results = await Promise.allSettled([voidIt(f, col.collectionId), voidIt(f, col.collectionId)]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     const lost = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
-    expect(String(lost.reason.message)).toMatch(/not posted/);
+    expect(pgMessageOf(lost.reason)).toMatch(/not posted/);
     expect(await status(col.collectionId)).toBe('voided');
     expect(Number(await reversalsOf(f)) - Number(before)).toBe(1);
   });

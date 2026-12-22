@@ -1,5 +1,7 @@
 # Go / no-go checklist: Lipa on the new POS
 
+> **23 Dec 2026:** the dates below are from the December plan. Lipa switches on **Mon 1 Feb 2027**; the dated list for all three apps is [`lipa-switch-day-2027-02-01.md`](./lipa-switch-day-2027-02-01.md) and it wins on dates.
+
 **Purpose:** the checklist for the go/no-go meeting. Ian decides go or no-go. **Owner:** Ian (decides); BOSS fills the evidence. Written for T-533 (R4), 15 Nov 2026.
 
 **Target meeting date: Fri 4 Dec 2026.** The target go-live is Mon 7 Dec, but the real date depends on the soak and the printing check. If either slips, the meeting and the live date move. Ian decides. If go-live slips past 31 Dec, the December bridge no longer applies (it ends 31 Dec) and design section 8a option (c) (go live Mon 11 Jan) applies.

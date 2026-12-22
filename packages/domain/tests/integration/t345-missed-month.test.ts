@@ -43,6 +43,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, fixedAssetsRepo, prepaidRepo, transaction, withOrgPrincipal, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { assignRole, elevateManager, type Actor } from '@shareat/auth';
 import {
   buildSchedule,
@@ -831,8 +832,8 @@ describe('A19 — two connections book the same asset and month at once', () => 
     const rejected = results.filter((r) => r.status === 'rejected') as PromiseRejectedResult[];
     expect(fulfilled.length).toBe(1);
     expect(rejected.length).toBe(1);
-    expect(String(rejected[0]!.reason)).toMatch(/already booked for 2026-04/);
-    expect(String(rejected[0]!.reason)).not.toMatch(/23505/);
+    expect(pgMessageOf(rejected[0]!.reason)).toMatch(/already booked for 2026-04/);
+    expect(pgMessageOf(rejected[0]!.reason)).not.toMatch(/23505/);
     expect(await entryCountForKey(f.orgId, `asset:${assetId}:depreciation:2026-04`)).toBe(1);
     expect(await linkCount(f.orgId)).toBe(1);
   });

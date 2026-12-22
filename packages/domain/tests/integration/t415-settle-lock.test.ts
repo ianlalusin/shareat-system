@@ -16,6 +16,7 @@ if (!isTestDatabaseUrl(url)) {
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { cashRequestsRepo, closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type { Actor } from '@shareat/auth';
 import {
   approveExpense,
@@ -339,9 +340,9 @@ async function runConcurrencyLeg<TA, TB>(
   return { aResult, bResult, bWaited };
 }
 const messageOfSettled = (s: Settled<unknown>): string =>
-  s.status === 'fulfilled' ? '<<NO REFUSAL - THE CALL SUCCEEDED>>' : ((s.reason as { userMessage?: string }).userMessage ?? `NO userMessage: ${String((s.reason as Error)?.message)}`);
+  s.status === 'fulfilled' ? '<<NO REFUSAL - THE CALL SUCCEEDED>>' : ((s.reason as { userMessage?: string }).userMessage ?? `NO userMessage: ${pgMessageOf(s.reason)}`);
 const deadlocked = (...rs: Settled<unknown>[]) =>
-  rs.some((r) => r.status === 'rejected' && /deadlock/i.test(String((r.reason as Error)?.message)));
+  rs.some((r) => r.status === 'rejected' && /deadlock/i.test(pgMessageOf(r.reason)));
 
 /**
  * T-415 cases 10-12 - `settleCashRequest` locks the request row BEFORE it reads the live float and the status.

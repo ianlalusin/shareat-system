@@ -22,6 +22,7 @@ if (!isTestDatabaseUrl(url)) {
 }
 
 import { advisoryLocksRepo, closeDb } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import * as D from '@shareat/domain';
 import { inMemoryDriver, setStorageDriver } from '@shareat/domain';
 import { postEntry } from '../../src/ledger/post-entry';
@@ -118,7 +119,7 @@ describe('S7a fix 3 - two voids of one settlement', () => {
     await holder;
     expect(res.filter((r) => r.status === 'fulfilled'), 'exactly one void wins').toHaveLength(1);
     const lost = res.find((r) => r.status === 'rejected') as PromiseRejectedResult;
-    expect(String((lost.reason as { userMessage?: string }).userMessage ?? (lost.reason as Error).message)).toMatch(/already voided/i);
+    expect(String((lost.reason as { userMessage?: string }).userMessage ?? pgMessageOf(lost.reason))).toMatch(/already voided/i);
     const winnerIdx = res.findIndex((r) => r.status === 'fulfilled');
     const [row] = await sql<{ void_reason: string; voided_by: string }[]>`select void_reason, voided_by::text from channel_settlements where id = ${r1.settlementId}`;
     expect([row!.void_reason, row!.voided_by]).toEqual(winnerIdx === 0 ? ['void by the first', w.admin.personId] : ['void by the second', w.managerA2.personId]);
