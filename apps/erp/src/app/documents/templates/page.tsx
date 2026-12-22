@@ -56,7 +56,7 @@ export default async function DocumentTemplatesPage({ searchParams }: { searchPa
       <FlashBanner flash={sp} />
 
       {active.length === 0 ? (
-        <EmptyState illustration="magnifier" title="No templates yet" body="Press New template to write the first one. Nothing is pre-filled: the wording is yours." />
+        <EmptyState illustration="document" title="No templates yet" body="Press New template to write the first one. Nothing is pre-filled: the wording is yours." />
       ) : (
         <section className="space-y-4">
           <h2 className="text-lg font-semibold">Templates</h2>

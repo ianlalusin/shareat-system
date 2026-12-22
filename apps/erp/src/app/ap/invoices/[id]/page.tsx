@@ -232,12 +232,58 @@ return (
 
       <FlashBanner flash={sp} />
 
-      {canPayBill && (
-        <p>
-          <a href={`/ap/suppliers/${invoice.supplierId}?store=${invoice.storeId}&bill=${invoice.id}`} className={ACTION_LINK}>
-            Pay this bill
-          </a>
-        </p>
+      {(canPayBill || canRecord) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {canPayBill && (
+            <a href={`/ap/suppliers/${invoice.supplierId}?store=${invoice.storeId}&bill=${invoice.id}`} className={ACTION_LINK}>
+              Pay this bill
+            </a>
+          )}
+          {canRecord && (
+            <FormModal
+              trigger="+ Record expense"
+              title="Record an expense against this invoice"
+              size="lg"
+              description="Posts straight away. Verifying the invoice was the approval."
+            >
+              <CheckedForm rules={INVOICE_EXPENSE_RULES} action={recordInvoiceExpenseAction} className="space-y-4">
+                <input type="hidden" name="returnTo" value={`/ap/invoices/${invoice.id}`} />
+                <input type="hidden" name="supplierInvoiceId" value={invoice.id} />
+                <input type="hidden" name="storeId" value={invoice.storeId} />
+                {/* T-502 section 12: pick WHICH PART of the bill; it pre-fills the particulars and the first payment. */}
+                <InvoicePartsPicker
+                  views={{ [invoice.id]: partsView }}
+                  categories={categories}
+                  fixedInvoiceId={invoice.id}
+                  particularsRule={INVOICE_EXPENSE_RULES.particulars}
+                  payments={{
+                    moneyLines: {
+                      sources: moneyLines.sources,
+                      otherStoreSources: moneyLines.otherStoreSources,
+                      storeNames: moneyLines.storeNames,
+                      staff: moneyLines.staff,
+                    },
+                    invoices: {
+                      [invoice.id]: { supplierId: invoice.supplierId, supplierName: supplier?.name ?? '', creditTermsDays: supplier?.creditTermsDays ?? null },
+                    },
+                    creditFirst: true,
+                  }}
+                />
+                {closedMonth && (
+                  <>
+                    <input type="hidden" name="invoiceDate" value={invoice.invoiceDate} />
+                    <ClosedMonthOverride closedMonths={[closedMonth]} dateFieldName="invoiceDate" initialDate={invoice.invoiceDate} />
+                  </>
+                )}
+                <DialogActions>
+                  <SubmitButton variant="primary" pendingLabel="Saving…">
+                    Record expense
+                  </SubmitButton>
+                </DialogActions>
+              </CheckedForm>
+            </FormModal>
+          )}
+        </div>
       )}
 
       <section className="grid gap-4 md:grid-cols-2">
@@ -585,53 +631,6 @@ return (
           }}
           returnTo={`/ap/invoices/${invoice.id}`}
         />
-      )}
-
-      {canRecord && (
-        <div className="flex justify-end">
-          <FormModal
-            trigger="+ Record expense"
-            title="Record an expense against this invoice"
-            size="lg"
-            description="Posts straight away. Verifying the invoice was the approval."
-          >
-          <CheckedForm rules={INVOICE_EXPENSE_RULES} action={recordInvoiceExpenseAction} className="space-y-4">
-            <input type="hidden" name="returnTo" value={`/ap/invoices/${invoice.id}`} />
-            <input type="hidden" name="supplierInvoiceId" value={invoice.id} />
-            <input type="hidden" name="storeId" value={invoice.storeId} />
-            {/* T-502 section 12: pick WHICH PART of the bill; it pre-fills the particulars and the first payment. */}
-            <InvoicePartsPicker
-              views={{ [invoice.id]: partsView }}
-              categories={categories}
-              fixedInvoiceId={invoice.id}
-              particularsRule={INVOICE_EXPENSE_RULES.particulars}
-              payments={{
-                moneyLines: {
-                  sources: moneyLines.sources,
-                  otherStoreSources: moneyLines.otherStoreSources,
-                  storeNames: moneyLines.storeNames,
-                  staff: moneyLines.staff,
-                },
-                invoices: {
-                  [invoice.id]: { supplierId: invoice.supplierId, supplierName: supplier?.name ?? '', creditTermsDays: supplier?.creditTermsDays ?? null },
-                },
-                creditFirst: true,
-              }}
-            />
-            {closedMonth && (
-              <>
-                <input type="hidden" name="invoiceDate" value={invoice.invoiceDate} />
-                <ClosedMonthOverride closedMonths={[closedMonth]} dateFieldName="invoiceDate" initialDate={invoice.invoiceDate} />
-              </>
-            )}
-            <DialogActions>
-              <SubmitButton variant="primary" pendingLabel="Saving…">
-                Record expense
-              </SubmitButton>
-            </DialogActions>
-          </CheckedForm>
-          </FormModal>
-        </div>
       )}
 
       {invoice.status !== 'voided' && may.voidInvoice && (

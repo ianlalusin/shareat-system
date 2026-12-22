@@ -3,7 +3,8 @@
  * No rule lives here: the domain (`packages/domain/src/salary-advance`) judges every write and owns every refusal sentence.
  */
 import { can, type Actor } from '@shareat/auth';
-import { moneyAccountsRepo } from '@shareat/db';
+import { moneyAccountsRepo, storesRepo } from '@shareat/db';
+import { accountAsSource, type MoneyAccountOption, type SourceOption } from '@shareat/domain/money-lines';
 import { staffStoresFor, withOrgPrincipal } from '../staff/lib';
 
 export { peso } from '../../lib/format';
@@ -42,15 +43,78 @@ export interface PayFromAccount {
   id: string;
   name: string;
   isTill: boolean;
+  balance: string;
 }
 
-/** The accounts the cash can come from: the cashier till for anyone who may record; the others only with manager rights. Never the staff float or a retired account. */
-export async function payFromAccounts(actor: Actor, storeId: string, isManager: boolean): Promise<PayFromAccount[]> {
+export interface PayFromOptions {
+  ownSources: SourceOption[];
+  otherStoreSources: SourceOption[];
+  storeNames: Record<string, string>;
+  repayAccounts: PayFromAccount[];
+}
+
+function asAdvanceSource(
+  a: Awaited<ReturnType<typeof moneyAccountsRepo.listMoneyAccounts>>[number],
+  balances: ReadonlyMap<string, string>,
+): SourceOption {
+  const opt: MoneyAccountOption = {
+    id: a.id,
+    name: a.name,
+    storeId: a.storeId,
+    custodian: a.custodian,
+    instrument: a.instrument,
+    glAccountCode: a.glAccountCode,
+    balance: balances.get(a.id) ?? '0.00',
+    overdraftLimit: a.overdraftLimit,
+    floatTarget: a.floatTarget,
+  };
+  return accountAsSource(opt);
+}
+
+const isEligible = (a: Awaited<ReturnType<typeof moneyAccountsRepo.listMoneyAccounts>>[number]) =>
+  a.isActive && a.glAccountCode !== '1120' && a.custodian !== 'staff';
+
+const isTillAccount = (a: Awaited<ReturnType<typeof moneyAccountsRepo.listMoneyAccounts>>[number]) =>
+  a.custodian === 'cashier' && a.glAccountCode === '1110';
+
+/**
+ * Accounts a salary advance can be paid from, with live ledger balances (same pattern as `loadMoneyLines` for expenses):
+ * - Anyone holding `record_salary_advance`: this store's cashier till (with balance).
+ * - Manager rights (`approve_expense` here): ALL active non-1120 accounts at this store, PLUS active non-1120 accounts at every
+ *   other store where the viewer also holds `transfer_funds` (so Head Office / bank accounts show up under "Another branch").
+ */
+export async function payFromAccounts(actor: Actor, storeId: string, isManager: boolean): Promise<PayFromOptions> {
   return withOrgPrincipal(actor.orgId, async (tx) => {
-    const all = await moneyAccountsRepo.listMoneyAccounts(tx, actor.orgId, { storeId });
-    return all
-      .filter((a) => a.isActive && a.glAccountCode !== '1120')
-      .map((a) => ({ id: a.id, name: a.name, isTill: a.custodian === 'cashier' && a.glAccountCode === '1110' }))
-      .filter((a) => isManager || a.isTill);
+    const [ownRaw, ownBalances] = await Promise.all([
+      moneyAccountsRepo.listMoneyAccounts(tx, actor.orgId, { storeId }),
+      moneyAccountsRepo.balancesFor(tx, actor.orgId, storeId),
+    ]);
+    const ownEligible = ownRaw.filter(isEligible).filter((a) => isManager || isTillAccount(a));
+    const ownSources = ownEligible.map((a) => asAdvanceSource(a, ownBalances));
+    const repayAccounts: PayFromAccount[] = ownEligible.map((a) => ({
+      id: a.id,
+      name: a.name,
+      isTill: isTillAccount(a),
+      balance: ownBalances.get(a.id) ?? '0.00',
+    }));
+
+    const otherStoreSources: SourceOption[] = [];
+    const storeNames: Record<string, string> = {};
+    if (isManager) {
+      const stores = await storesRepo.listForOrg(tx, actor.orgId);
+      for (const st of stores) {
+        if (st.id === storeId) continue;
+        if (!(await can(tx, actor, 'transfer_funds', { storeId: st.id }))) continue;
+        const [theirs, theirBalances] = await Promise.all([
+          moneyAccountsRepo.listMoneyAccounts(tx, actor.orgId, { storeId: st.id }),
+          moneyAccountsRepo.balancesFor(tx, actor.orgId, st.id),
+        ]);
+        const eligible = theirs.filter(isEligible);
+        if (eligible.length > 0) storeNames[st.id] = st.name;
+        otherStoreSources.push(...eligible.map((a) => asAdvanceSource(a, theirBalances)));
+      }
+    }
+
+    return { ownSources, otherStoreSources, storeNames, repayAccounts };
   });
 }

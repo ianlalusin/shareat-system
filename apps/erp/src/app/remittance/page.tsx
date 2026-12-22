@@ -150,6 +150,85 @@ export default async function RemittancePage({
     { key: 'state', header: 'State', phoneRight: true, filter: 'values', filterValue: (d) => STATE_LABEL[d.state] ?? d.state, cell: (d) => <Badge tone={STATE_TONE[d.state]} label={STATE_LABEL[d.state] ?? d.state} /> },
   ];
 
+  const handoverAction = handoverFormRenders ? (
+    <FormModal
+      trigger="Record handover"
+      title="Record a handover"
+      size="lg"
+      description="It settles the oldest days first. If it is short, the shortfall is recorded as an open item on the last day it reached, charged to nobody until someone says who. If you are handing over more than the days that can be settled, such as cash from a day still waiting to be verified, declare the excess beside that amount; nothing is accepted until you do. The balance shown below is what an account holds, not what it owes."
+    >
+      <CheckedForm rules={REMITTANCE_RECORD_RULES} action={createRemittanceAction} className="space-y-4">
+        <input type="hidden" name="storeId" value={storeId} />
+
+        <div className="space-y-4">
+          {cashier.map((a, i) => (
+            <FormGrid key={a.id}>
+              <input type="hidden" name="lineAccountId" value={a.id} />
+              <Field label={a.name} hint={`Holds ${peso(a.balance)}`}>
+                <input
+                  name={`lineAmount_${i}`}
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
+                />
+              </Field>
+              <Field
+                label="Declared overage"
+                hint="Only the amount over what this account moved — not a copy of the figure above"
+              >
+                <input
+                  name={`lineOverage_${i}`}
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
+                />
+              </Field>
+              {/* ⚠️ Defaults to the office account of the SAME KIND. Cash handed into a bank
+                  account is a deposit, not a remittance, and letting the first office account
+                  alphabetically win made "BDO — office" the default for the till. */}
+              <Field label="Lands in">
+                <Select
+                  name={`lineTo_${i}`}
+                  defaultValue={
+                    office.find((o) => o.instrument === a.instrument)?.id ?? office[0]?.id
+                  }
+                  className="w-full"
+                >
+                  {office.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </FormGrid>
+          ))}
+        </div>
+
+        <FormGrid>
+          <Field label="Date" rule={REMITTANCE_RECORD_RULES.remittedOn}>
+            <Input
+              {...nativeAttrs(REMITTANCE_RECORD_RULES.remittedOn)}
+              type="date"
+              defaultValue={today()}
+              className="w-full"
+            />
+          </Field>
+          <Field label="Reference" rule={REMITTANCE_RECORD_RULES.reference}>
+            <Input {...nativeAttrs(REMITTANCE_RECORD_RULES.reference)} className="w-full" />
+          </Field>
+        </FormGrid>
+        <Field label="Notes">
+          <Input name="notes" className="w-full" />
+        </Field>
+
+        <DialogActions>
+          <SubmitButton pendingLabel="Saving…">Record handover</SubmitButton>
+        </DialogActions>
+      </CheckedForm>
+    </FormModal>
+  ) : undefined;
+
   return (
     <Page
       density="table"
@@ -162,6 +241,7 @@ export default async function RemittancePage({
           several days.
         </>
       }
+      actions={handoverAction}
     >
       <FlashBanner flash={sp} />
 
@@ -373,95 +453,13 @@ export default async function RemittancePage({
             {handoverFormRenders && (
               <>
                 {' '}
-                The cash itself can still be handed over today: declare it as an overage on the
-                handover below.
+                The cash itself can still be handed over today: declare it as an overage using
+                Record handover above.
               </>
             )}
           </p>
         )}
       </section>
-
-      {/* ── Record a handover ────────────────────────────────────────────────────────── */}
-      {handoverFormRenders && (
-        <div className="flex justify-end">
-          <FormModal
-            trigger="Record handover"
-            title="Record a handover"
-            size="lg"
-            description="It settles the oldest days first. If it is short, the shortfall is recorded as an open item on the last day it reached, charged to nobody until someone says who. If you are handing over more than the days that can be settled, such as cash from a day still waiting to be verified, declare the excess beside that amount; nothing is accepted until you do. The balance shown below is what an account holds, not what it owes."
-          >
-          <CheckedForm rules={REMITTANCE_RECORD_RULES} action={createRemittanceAction} className="space-y-4">
-            <input type="hidden" name="storeId" value={storeId} />
-
-            <div className="space-y-4">
-              {cashier.map((a, i) => (
-                <FormGrid key={a.id}>
-                  <input type="hidden" name="lineAccountId" value={a.id} />
-                  <Field label={a.name} hint={`Holds ${peso(a.balance)}`}>
-                    <input
-                      name={`lineAmount_${i}`}
-                      inputMode="decimal"
-                      placeholder="0.00"
-                      className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
-                    />
-                  </Field>
-                  <Field
-                    label="Declared overage"
-                    hint="Only the amount over what this account moved — not a copy of the figure above"
-                  >
-                    <input
-                      name={`lineOverage_${i}`}
-                      inputMode="decimal"
-                      placeholder="0.00"
-                      className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
-                    />
-                  </Field>
-                  {/* ⚠️ Defaults to the office account of the SAME KIND. Cash handed into a bank
-                      account is a deposit, not a remittance, and letting the first office account
-                      alphabetically win made "BDO — office" the default for the till. */}
-                  <Field label="Lands in">
-                    <Select
-                      name={`lineTo_${i}`}
-                      defaultValue={
-                        office.find((o) => o.instrument === a.instrument)?.id ?? office[0]?.id
-                      }
-                      className="w-full"
-                    >
-                      {office.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.name}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                </FormGrid>
-              ))}
-            </div>
-
-            <FormGrid>
-              <Field label="Date" rule={REMITTANCE_RECORD_RULES.remittedOn}>
-                <Input
-                  {...nativeAttrs(REMITTANCE_RECORD_RULES.remittedOn)}
-                  type="date"
-                  defaultValue={today()}
-                  className="w-full"
-                />
-              </Field>
-              <Field label="Reference" rule={REMITTANCE_RECORD_RULES.reference}>
-                <Input {...nativeAttrs(REMITTANCE_RECORD_RULES.reference)} className="w-full" />
-              </Field>
-            </FormGrid>
-            <Field label="Notes">
-              <Input name="notes" className="w-full" />
-            </Field>
-
-            <DialogActions>
-              <SubmitButton pendingLabel="Saving…">Record handover</SubmitButton>
-            </DialogActions>
-          </CheckedForm>
-          </FormModal>
-        </div>
-      )}
 
       {/* ── History ──────────────────────────────────────────────────────────────────── */}
       {recent.length > 0 && (

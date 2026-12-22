@@ -23,8 +23,26 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const R = (p: Record<string, unknown>) => renderToStaticMarkup(createElement(EmptyState as never, p as never));
 const svgOf = (html: string) => /<svg[\s\S]*?<\/svg>/.exec(html)?.[0] ?? '';
 
+const ALL_ILLUSTRATIONS = [
+  'truck',
+  'flame',
+  'magnifier',
+  'camera',
+  'calendar',
+  'document',
+  'receipt',
+  'shield',
+  'inbox',
+  'clipboard',
+  'boxes',
+  'kitchen',
+  'wallet',
+  'store',
+  'register',
+] as const;
+
 describe('EmptyState', () => {
-  it.each(['truck', 'flame', 'magnifier'])('%s: inline svg (aria-hidden), the title, the body', (illustration) => {
+  it.each(ALL_ILLUSTRATIONS)('%s: inline svg (aria-hidden), the title, the body', (illustration) => {
     const html = R({ illustration, title: 'No deliveries yet', body: 'Commissary drops show up here.' });
     const svg = svgOf(html);
     expect(svg.length).toBeGreaterThan(0);
@@ -33,12 +51,12 @@ describe('EmptyState', () => {
     expect(html).toContain('No deliveries yet');
     expect(html).toContain('Commissary drops show up here.');
   });
-  it('the three illustrations are three different drawings', () => {
-    const inner = ['truck', 'flame', 'magnifier'].map((i) => svgOf(R({ illustration: i, title: 't' })).replace(/data-illustration="[a-z]+"/, ''));
-    expect(new Set(inner).size).toBe(3);
+  it('all 15 illustrations are distinct drawings', () => {
+    const inner = ALL_ILLUSTRATIONS.map((i) => svgOf(R({ illustration: i, title: 't' })).replace(/data-illustration="[a-z]+"/, ''));
+    expect(new Set(inner).size).toBe(ALL_ILLUSTRATIONS.length);
   });
   it('NEGATIVE: tokens only. No raw hex and no stock hue anywhere in the markup', () => {
-    for (const i of ['truck', 'flame', 'magnifier']) {
+    for (const i of ALL_ILLUSTRATIONS) {
       const html = R({ illustration: i, title: 't', body: 'b' });
       expect(html, i).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
       expect(html, i).not.toMatch(/\b(?:red|green|blue|amber|slate|gray|zinc|neutral|stone)-\d{2,3}\b/);

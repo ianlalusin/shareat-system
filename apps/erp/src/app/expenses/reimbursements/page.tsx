@@ -70,7 +70,7 @@ export default async function ReimbursementsPage({
       ) : (
         <>
           {owed.length === 0 ? (
-            <EmptyState size="sm" illustration="truck" title="Nobody is owed a reimbursement at this store." />
+            <EmptyState size="sm" illustration="receipt" title="Nobody is owed a reimbursement at this store." />
           ) : (
             <Table label="Reimbursements owed">
               <thead>
