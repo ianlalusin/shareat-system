@@ -10,6 +10,8 @@ import { CheckedForm, FieldCheck } from '@/components/forms';
 import { SALES_DAY_CREATE_RULES, SALES_DAY_IMPORT_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { FlashBanner, Input } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
@@ -34,7 +36,12 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
   const orgId = actor.orgId;
 
   // T-375 S3 (R13): the store's link is its switch. Linked: Import from POS, no figure is typed. Unlinked: the typed form.
-  const link = storeId ? await getStoreLink(orgId, storeId) : null;
+  const [link, may] = await Promise.all([
+    storeId ? getStoreLink(orgId, storeId) : Promise.resolve(null),
+    storeId
+      ? actionsAllowed(actor, ['sales-days/actions.ts:importSalesDayAction', 'sales-days/actions.ts:createSalesDayAction'], storeId)
+      : Promise.resolve({ 'sales-days/actions.ts:importSalesDayAction': false, 'sales-days/actions.ts:createSalesDayAction': false }),
+  ]);
 
   const channels = storeId && !link ? await listChannels(orgId, storeId) : [];
   const activeChannels = channels.filter((c) => c.isActive);
@@ -83,7 +90,12 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
         </p>
       ) : (
         <>
+          {/* A viewer who may only verify (not submit) would otherwise see a blank body; say why. */}
+          {!(link ? may['sales-days/actions.ts:importSalesDayAction'] : may['sales-days/actions.ts:createSalesDayAction']) && (
+            <p className="text-sm text-neutral-600 dark:text-neutral-400">You can&apos;t start a sales day at {stores.find((s) => s.id === storeId)?.name ?? 'this store'}.</p>
+          )}
           {link ? (
+            <ActionGate allowed={may['sales-days/actions.ts:importSalesDayAction']}>
             <CheckedForm rules={SALES_DAY_IMPORT_RULES} action={importSalesDayAction} className="space-y-4 text-sm">
               <input type="hidden" name="storeId" value={storeId} />
               <section className="grid gap-4 sm:grid-cols-2">
@@ -110,8 +122,9 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
               </p>
               <SubmitButton variant="primary" title="Import from POS" aria-label="Import from POS">Import</SubmitButton>
             </CheckedForm>
+            </ActionGate>
           ) : (
-            <>
+            <ActionGate allowed={may['sales-days/actions.ts:createSalesDayAction']}>
               <p className="text-sm text-neutral-600 dark:text-neutral-400">Typed — this store isn&apos;t linked to POS yet.</p>
               <CheckedForm rules={SALES_DAY_CREATE_RULES} action={createSalesDayAction} className="space-y-4 text-sm">
                 {/* ⭐ No orgId and no "acting as" — both come from the session now (T-138). */}
@@ -131,7 +144,7 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
                   draft={{ personId: actor.personId, storeId: storeId ?? '' }}
                 />
               </CheckedForm>
-            </>
+            </ActionGate>
           )}
         </>
       )}

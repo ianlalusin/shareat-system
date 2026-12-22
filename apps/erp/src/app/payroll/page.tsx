@@ -21,6 +21,8 @@ import {
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { Badge, Banner, Button, ConfirmDestructive, Field, FlashBanner, DialogActions, DisclosureCard, FormGrid, FormModal, HelpTip, Input, NumTd, Select, Table, Td, Th, EmptyState, SignalTip } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
@@ -95,11 +97,12 @@ export default async function PayrollPage({
   const periodStart = (picked[0] || sp.start || fallback.start) as string;
   const periodEnd = (picked[1] || sp.end || fallback.end) as string;
 
-  const [{ preview: pv, error: previewError }, roster, runs, accounts] = await Promise.all([
+  const [{ preview: pv, error: previewError }, roster, runs, accounts, may] = await Promise.all([
     preview(actor.orgId, actor, { storeId, periodStart, periodEnd, advanceAmounts }),
     rosterFor(actor, storeId),
     runsFor(actor, storeId),
     cashAccountsFor(actor, storeId),
+    actionsAllowed(actor, ['payroll/actions.ts:setPayRateAction', 'payroll/actions.ts:voidPayRunAction'], storeId),
   ]);
 
   const latest = runs[0];
@@ -509,7 +512,7 @@ export default async function PayrollPage({
                 </ul>
               )}
 
-              {run.status === 'posted' && (
+              {run.status === 'posted' && may['payroll/actions.ts:voidPayRunAction'] && (
                 <CheckedForm rules={PAYROLL_VOID_RULES} action={voidPayRunAction} className="flex flex-wrap items-end gap-2">
                   <input type="hidden" name="storeId" value={storeId} />
                   <input type="hidden" name="runId" value={run.id} />
@@ -567,6 +570,7 @@ export default async function PayrollPage({
                 </Td>
                 <Td className="text-right">
                     {/* T-448: the per-row inline form is now a modal opened by "Set rate". */}
+                    <ActionGate allowed={may['payroll/actions.ts:setPayRateAction']}>
                     <FormModal
                       trigger="Set rate"
                       triggerVariant="secondary"
@@ -599,6 +603,7 @@ export default async function PayrollPage({
                         </DialogActions>
                       </CheckedForm>
                     </FormModal>
+                    </ActionGate>
                   </Td>
                 </tr>
               ))}

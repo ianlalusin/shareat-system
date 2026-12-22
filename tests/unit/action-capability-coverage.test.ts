@@ -4,7 +4,7 @@
  * Guarantees:
  *  1. `ActionGate` renders children only when allowed (disappears completely when false — no placeholder).
  *  2. Every PIN-verified destructive action (`PIN_VERIFIED_ACTIONS`) really calls `verifyAdminApproval` in its body (comments stripped).
- *  3. Every PR 1, PR 2 & PR 3 page wraps each non-PIN action control in its capability guard (stops the `verifyFacts`-checked-elsewhere bug).
+ *  3. Every PR 1, PR 2, PR 3 & PR 4 page wraps each non-PIN action control in its capability guard (stops the `verifyFacts`-checked-elsewhere bug).
  *  4. `canAct` uses non-logging `can()` and fails closed on unknown keys.
  */
 import { readFileSync } from 'node:fs';
@@ -19,7 +19,8 @@ const ROOT = join(import.meta.dirname, '..', '..', 'apps', 'erp', 'src');
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
 
 const PIN_VERIFIED_ACTIONS = ['ap/actions.ts:voidInvoiceAction', 'ap/actions.ts:voidPaymentAction', 'expenses/actions.ts:voidExpenseAction',
-  'fixed-assets/actions.ts:disposeAssetAction', 'liabilities/actions.ts:reverseAction', 'loans/actions.ts:reverseEntryAction', 'prepaid/actions.ts:reverseMonthAction', 'prepaid/actions.ts:writeOffAction', 'statutory-discounts/actions.ts:voidStatutoryDiscountAction', 'wastage/actions.ts:reverseAutoChargeAction'] as const;
+  'fixed-assets/actions.ts:disposeAssetAction', 'liabilities/actions.ts:reverseAction', 'loans/actions.ts:reverseEntryAction', 'prepaid/actions.ts:reverseMonthAction', 'prepaid/actions.ts:writeOffAction', 'statutory-discounts/actions.ts:voidStatutoryDiscountAction', 'wastage/actions.ts:reverseAutoChargeAction',
+  'attendance/[dayId]/actions.ts:voidDayAction', 'payroll/actions.ts:voidPayRunAction', 'payroll/separations/actions.ts:postSeparationAction', 'payroll/separations/actions.ts:voidSeparationAction', 'payroll/statutory-payments/actions.ts:voidStatutoryPaymentAction', 'payroll/thirteenth-month/actions.ts:void13thMonthRunAction', 'remittance/actions.ts:reverseRemittanceAction', 'staff/actions.ts:endEmploymentAction', 'money-transfers/actions.ts:voidMoneyTransferAction', 'opening-balances/actions.ts:removeOpeningFigureAction', 'opening-balances/actions.ts:postOpeningBalancesAction', 'copy-from-store/actions.ts:copyFromStoreAction'] as const;
 
 // Map keys that name a branch of one Server Action (the owners SettleForm options), not an exported function.
 const VIRTUAL_KEYS = new Set(['owners/actions.ts:settleCash', 'owners/actions.ts:settleApprove']);
@@ -42,7 +43,7 @@ describe('ActionGate', () => {
 
 describe('ACTION_CAPABILITY invariants', () => {
   it('every PIN-verified destructive action actually verifies admin approval on the server', () => {
-    expect(PIN_VERIFIED_ACTIONS).toHaveLength(10);
+    expect(PIN_VERIFIED_ACTIONS).toHaveLength(22);
     for (const key of PIN_VERIFIED_ACTIONS) {
       const body = fnBody(key).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
       expect(body, `${key} must call verifyAdminApproval`).toContain('verifyAdminApproval(');
@@ -65,6 +66,25 @@ describe('ACTION_CAPABILITY invariants', () => {
     expect(ACTION_CAPABILITY['owners/actions.ts:settleCash']).toBe('transfer_funds');
     expect(ACTION_CAPABILITY['owners/actions.ts:settleApprove']).toBe('approve_expense');
     for (const dead of ['channel-settlements/actions.ts:setPayoutDestinationAction', 'channel-settlements/actions.ts:voidSettlementAction', 'loans/actions.ts:updateLoanRepaymentAmountAction']) expect(ACTION_CAPABILITY, dead).not.toHaveProperty(dead);
+  });
+
+  it('pins the pre-PIN capability each PIN control is shown for (PR 4)', () => {
+    const want: Record<string, unknown> = {
+      'attendance/[dayId]/actions.ts:voidDayAction': 'manage_attendance',
+      'payroll/actions.ts:voidPayRunAction': 'run_payroll',
+      'payroll/separations/actions.ts:postSeparationAction': 'run_payroll',
+      'payroll/separations/actions.ts:voidSeparationAction': 'run_payroll',
+      'payroll/statutory-payments/actions.ts:voidStatutoryPaymentAction': 'remit_statutory',
+      'payroll/thirteenth-month/actions.ts:void13thMonthRunAction': 'run_payroll',
+      'remittance/actions.ts:reverseRemittanceAction': 'accept_remittance',
+      'staff/actions.ts:endEmploymentAction': 'enrol_staff',
+      'money-transfers/actions.ts:voidMoneyTransferAction': 'transfer_funds',
+      'opening-balances/actions.ts:removeOpeningFigureAction': 'run_cutover',
+      'opening-balances/actions.ts:postOpeningBalancesAction': 'run_cutover',
+      'settings/attendance/actions.ts:updateAttendanceConfigAction': 'manage_store_settings',
+    };
+    for (const [k, v] of Object.entries(want)) expect(ACTION_CAPABILITY[k as keyof typeof ACTION_CAPABILITY], k).toBe(v);
+    expect(ACTION_CAPABILITY['copy-from-store/actions.ts:copyFromStoreAction']).toEqual(['manage_store_settings', 'set_menu_price']);
   });
 
   it('every map key names an existing exported function in its actions file', () => {
@@ -179,4 +199,32 @@ describe('PR 3 catalogue gate counts', () => {
     expect(count('<ActionGate allowed={may.manageLinks}>')).toBe(1);
     expect(count('<ActionGate allowed={may.removeMap}>')).toBe(1);
   });
+});
+
+describe('PR 4 pages gate every non-PIN action control', () => {
+  const PINNED: { page: string; mustContain: string[] }[] = [
+    { page: 'app/attendance/lane/page.tsx', mustContain: ["'attendance/lane/actions.ts:discardEventAction', 'attendance/lane/actions.ts:retryEventAction'", '<ActionGate allowed={canDiscard}>', '{row.retryable && canRetry ? ('] },
+    { page: 'app/attendance/terminals/page.tsx', mustContain: ["'attendance/terminals/actions.ts:provisionTerminalAction'", "'attendance/terminals/actions.ts:mintTerminalTokenAction'", "'attendance/terminals/actions.ts:revokeTerminalAction'", "<ActionGate allowed={may['attendance/terminals/actions.ts:provisionTerminalAction']}>", "<ActionGate allowed={may['attendance/terminals/actions.ts:mintTerminalTokenAction']}>", "<ActionGate allowed={may['attendance/terminals/actions.ts:revokeTerminalAction']}>"] },
+    { page: 'app/payroll/page.tsx', mustContain: ["'payroll/actions.ts:setPayRateAction', 'payroll/actions.ts:voidPayRunAction'", "run.status === 'posted' && may['payroll/actions.ts:voidPayRunAction']", "<ActionGate allowed={may['payroll/actions.ts:setPayRateAction']}>"] },
+    { page: 'app/remittance/page.tsx', mustContain: ["canAct(tx, actor, 'remittance/actions.ts:setCashPolicyAction', storeId)", '<ActionGate allowed={canSetCashPolicy}>', '{!canSetCashPolicy && <RecordSummary rows={cashPolicySummary(policy)} />}', "canAct(tx, actor, 'remittance/actions.ts:reverseRemittanceAction', storeId)", "r.status === 'posted' && canReverse"] },
+    { page: 'app/settings/attendance/page.tsx', mustContain: ["canAct(tx, actor, 'settings/attendance/actions.ts:addLeaveTypeAction')", "canAct(tx, actor, 'settings/attendance/actions.ts:updateAttendanceConfigAction', storeId)", '!canEditPolicy ? (', '{canManageLeaveKinds && <option value="org">The whole business</option>}', '<ActionGate allowed={k.orgId !== null && canManageLeaveKinds}>', '<ActionGate allowed={canManageLeaveKinds}>'] },
+    { page: 'app/staff/page.tsx', mustContain: ["canAct(tx, actor, 'staff/actions.ts:upsertStorePositionAction', storeId)", '<ActionGate allowed={canManagePositions}>'] },
+    { page: 'app/staff/[employmentId]/page.tsx', mustContain: ["'staff/actions.ts:issuePinAction'", "'staff/actions.ts:issueAdminPinAction'", "const canPhoto = may['staff/actions.ts:setStaffPhotoAction'] && !detail.isSelf;", "const canSignature = may['staff/actions.ts:setStaffSignatureAction'] && !detail.isSelf;", "const canPin = may['staff/actions.ts:issuePinAction'] && (!roleOnly || ownManagerPin || mayAdminPin);", 'const editPositions = !isEnded && canPositions &&', 'const issuePinModal = isEnded || !canPin ? null :', '{isEnded || !canPhoto ? (', '{!isEnded && canSignature ? (', '<ActionGate allowed={!isEnded && canRemoveSignature && media.hasSignature}>', "may['staff/actions.ts:setGovernmentIdsAction']", "<ActionGate allowed={may['staff/actions.ts:endEmploymentAction']}>"] },
+    { page: 'app/money-transfers/page.tsx', mustContain: ["canAct(tx, actor, 'money-transfers/actions.ts:voidMoneyTransferAction', sid)", "mayVoidAt.has(t.storeId)"] },
+    { page: 'app/attendance/[dayId]/page.tsx', mustContain: ["'attendance/[dayId]/actions.ts:voidDayAction'", '<ActionGate allowed={canVoid}>'] },
+    { page: 'app/payroll/separations/page.tsx', mustContain: ["may['payroll/separations/actions.ts:postSeparationAction']", "may['payroll/separations/actions.ts:voidSeparationAction']"] },
+    { page: 'app/payroll/thirteenth-month/page.tsx', mustContain: ["may['payroll/thirteenth-month/actions.ts:void13thMonthRunAction']"] },
+    { page: 'app/payroll/statutory-payments/[id]/page.tsx', mustContain: ["may['payroll/statutory-payments/actions.ts:voidStatutoryPaymentAction']"] },
+    { page: 'app/opening-balances/balance-sheet/page.tsx', mustContain: ["<ActionGate allowed={may['opening-balances/actions.ts:removeOpeningFigureAction']}>", "<ActionGate allowed={may['opening-balances/actions.ts:postOpeningBalancesAction']}>"] },
+    { page: 'app/staff/page.tsx', mustContain: ["canAct(tx, actor, 'staff/actions.ts:issueAdminPinAction')"] },
+    { page: 'app/sales-days/[id]/page.tsx', mustContain: ["canAct(tx, actor, 'sales-days/actions.ts:voidSalesDayAction', day.storeId)"] },
+    { page: 'app/sales-days/new/page.tsx', mustContain: ["'sales-days/actions.ts:importSalesDayAction'", "'sales-days/actions.ts:createSalesDayAction'", "<ActionGate allowed={may['sales-days/actions.ts:importSalesDayAction']}>", "<ActionGate allowed={may['sales-days/actions.ts:createSalesDayAction']}>"] },
+  ];
+
+  for (const p of PINNED) {
+    it(`${p.page} gates all non-PIN actions`, () => {
+      const src = read(p.page);
+      for (const s of p.mustContain) expect(src, `${p.page}: ${s}`).toContain(s);
+    });
+  }
 });

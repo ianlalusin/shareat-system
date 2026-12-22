@@ -5,6 +5,7 @@ import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { add, formatMoney, money } from '@shareat/core/money';
 import { requirePageAccess } from '../../../../lib/page-access';
 import { voidStatutoryPaymentAction } from '../actions';
+import { actionsAllowed } from '@/lib/action-access';
 import { agencyLabel, moneyAccountNameFor, monthWords, paymentFor, storeNamesFor } from '../lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
@@ -51,6 +52,8 @@ export default async function StatutoryPaymentPage({
   const { actor, refusal } = await requirePageAccess(`/payroll/statutory-payments/${id}`);
   if (refusal) return refusal;
 
+  // The payment spans stores, so the void control is the organisation-level remit_statutory word.
+  const may = await actionsAllowed(actor, ['payroll/statutory-payments/actions.ts:voidStatutoryPaymentAction']);
   const payment = await paymentFor(actor, id);
   if (!payment) notFound();
 
@@ -122,7 +125,7 @@ export default async function StatutoryPaymentPage({
         <p className="text-xs text-neutral-500 dark:text-neutral-400">{payment.lines.length} {payment.lines.length === 1 ? 'store' : 'stores'}. Together {formatMoney(total)} before any penalty.</p>
       </section>
 
-      {!voided && (
+      {!voided && may['payroll/statutory-payments/actions.ts:voidStatutoryPaymentAction'] && (
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="text-sm font-medium">Void this payment</h2>
           <p className="text-sm text-neutral-600 dark:text-neutral-400">

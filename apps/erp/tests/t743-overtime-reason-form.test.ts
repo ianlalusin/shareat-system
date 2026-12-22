@@ -15,6 +15,7 @@ const DAY = {
 };
 const H = { overtimeReason: null as string | null, approved: null as number | null, pending: 95 };
 
+vi.mock('@/lib/action-access', () => ({ actionsAllowed: async (_a: unknown, keys: readonly string[]) => Object.fromEntries(keys.map((k) => [k, true])), canAct: async () => true }));
 vi.mock('next/navigation', () => ({ redirect: vi.fn(), notFound: () => { throw new Error('notFound'); } }));
 vi.mock('../src/lib/page-access', () => ({ requirePageAccess: vi.fn(async () => ({ actor: { orgId: 'org-1', personId: 'v-1' }, refusal: null })) }));
 vi.mock('../src/app/attendance/[dayId]/actions', () => ({
