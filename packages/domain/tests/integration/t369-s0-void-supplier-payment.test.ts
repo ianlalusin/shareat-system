@@ -31,6 +31,7 @@ if (!isTestDatabaseUrl(url)) {
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { apRepo, closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import {
   createSupplier,
@@ -525,7 +526,7 @@ describe('T7 (S0·N3) — void vs draw on one supplier credit', () => {
     expect([aResult, bResult].filter((o) => o.status === 'fulfilled').length, 'exactly one succeeds').toBe(1);
     expect(aResult.status).toBe('fulfilled');
     expect(bResult.status).toBe('rejected');
-    expect(String(((bResult as { reason: Error }).reason).message)).toMatch(/holds only ₱0\.00 of return credit/);
+    expect(pgMessageOf((bResult as { reason: Error }).reason)).toMatch(/holds only ₱0\.00 of return credit/);
     expect(Number(await position(f))).toBeGreaterThanOrEqual(0);
   });
 
@@ -543,7 +544,7 @@ describe('T7 (S0·N3) — void vs draw on one supplier credit', () => {
     expect(bWaited, 'B never waited: no per-supplier advisory lock').toBe(true);
     expect(aResult.status).toBe('fulfilled');
     expect(bResult.status, 'the void must be refused once the credit is spent').toBe('rejected');
-    expect(String(((bResult as { reason: Error }).reason).message)).toMatch(/overpayment has already been used|₱500\.00 of this payment/);
+    expect(pgMessageOf((bResult as { reason: Error }).reason)).toMatch(/overpayment has already been used|₱500\.00 of this payment/);
     expect(await position(f)).toBe('0.00');
     expect((await paymentRow(p.paymentId)).status).toBe('posted');
   });
@@ -587,7 +588,7 @@ describe('T7b (S0·N3, the existing race) — two concurrent draws on one ₱500
     expect(bWaited, 'B never waited: the draw takes no lock').toBe(true);
     expect([aResult, bResult].filter((o) => o.status === 'fulfilled').length, 'exactly one draw posts').toBe(1);
     const rejected = [aResult, bResult].find((o) => o.status === 'rejected') as { reason: Error } | undefined;
-    expect(String(rejected?.reason?.message)).toMatch(/holds only ₱0\.00 of return credit/);
+    expect(pgMessageOf(rejected?.reason)).toMatch(/holds only ₱0\.00 of return credit/);
     expect(await position(f)).toBe('0.00');
   });
 });
@@ -840,7 +841,7 @@ describe('AUDIT (S4 queue) — a concurrent double-void of one supplier RETURN',
 
     expect(succeeded(aResult)).toBe(true);
     expect(bWaited, 'B never waited: voidReturn takes no supplier-credit lock').toBe(true);
-    const said = bResult.status === 'fulfilled' ? String((bResult.value as { reason?: string }).reason ?? '') : String(((bResult as { reason: Error }).reason).message);
+    const said = bResult.status === 'fulfilled' ? String((bResult.value as { reason?: string }).reason ?? '') : pgMessageOf((bResult as { reason: Error }).reason);
     expect(succeeded(bResult), 'the second void must be refused').toBe(false);
     expect(said).toMatch(/already been voided/i);
     expect(said, 'the second void was judged on a stale status').not.toMatch(/spent|partly or fully/);

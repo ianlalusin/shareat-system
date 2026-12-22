@@ -6,6 +6,7 @@ import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 import { closeDb, interEntityRepo, tradeRepo, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { money, toCentavos } from '@shareat/core/money';
 import { confirmTradeOrder, createCustomer, createItem, createTradeOrder, dispatchTradeOrder, receiveTradeOrder, voidTradeOrder } from '@shareat/domain';
 import { receiveDelivery } from '../../src/deliveries/receive';
@@ -581,8 +582,8 @@ describe('E17 void (Ian) against receive (Padre Garcia), two connections', () =>
         try {
           return { ok: true as const, value: await fn() };
         } catch (err) {
-          const e = err as { userMessage?: string; message?: string };
-          return { ok: false as const, said: e.userMessage ?? e.message ?? String(err) };
+          const e = err as { userMessage?: string };
+          return { ok: false as const, said: e.userMessage ?? pgMessageOf(err) };
         }
       };
       const [v, rcv] = await Promise.all([

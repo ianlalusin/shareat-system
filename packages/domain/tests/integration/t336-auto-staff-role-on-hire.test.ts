@@ -18,6 +18,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { closeDb, systemTransaction, withOrgPrincipal, accessRepo } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { authorize, AuthorizationError, type Actor } from '@shareat/auth';
 import { bootstrapOrganization } from '../../src/organizations';
 import { createEmployment } from '../../src/people';
@@ -231,7 +232,7 @@ describe('(d) a second hire of the same person does not duplicate the role', () 
 
     const raw23505 = results
       .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
-      .map((r) => String((r.reason as { message?: string })?.message ?? r.reason))
+      .map((r) => pgMessageOf(r.reason))
       .filter((msg) => /23505|duplicate key/i.test(msg));
     expect(raw23505, `createEmployment's check-then-insert auto-role guard is not race-safe: ${JSON.stringify(raw23505)}`).toEqual([]);
 
