@@ -3,7 +3,10 @@ import { notFound } from 'next/navigation';
 import { requirePageAccess } from '../../../../lib/page-access';
 import { recordInScope } from '../../../../lib/store-scope';
 import { confirmSlicingAction, postProductionAction, unconfirmSlicingAction, updateSliceDraftAction, voidProductionAction } from '../actions';
-import { productionRecordDetail } from '../lib';
+import { productionRecordDetail, withOrgPrincipal } from '../lib';
+import { can } from '@shareat/auth';
+import { canAct } from '@/lib/action-access';
+import { ActionGate } from '@/components/ActionGate';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
@@ -38,6 +41,15 @@ export default async function ProductionRecordPage({
   if (!detail || !(await recordInScope(actor, `/inventory/production/${id}`, detail.record.storeId))) notFound();
 
   const { record, locationName, lines, slicerName, confirmedByName, slicers, labourNote } = detail;
+  const may = await withOrgPrincipal(actor.orgId, async (tx) => {
+    const canRecord = await can(tx, actor, 'record_stock_movement', { storeId: record.storeId });
+    const canPost =
+      record.kind === 'slice' && record.performedByPersonId === actor.personId
+        ? canRecord
+        : await can(tx, actor, 'post_production', { storeId: record.storeId, orgId: record.orgId });
+    const canVoid = await canAct(tx, actor, 'inventory/production/actions.ts:voidProductionAction', record.storeId);
+    return { canRecord, canPost, canVoid };
+  });
   const isSlice = record.kind === 'slice';
   const inputs = lines.filter((l) => l.direction === 'out');
   const outputs = lines.filter((l) => l.direction === 'in');
@@ -83,7 +95,7 @@ export default async function ProductionRecordPage({
       {isSlice && (
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="text-sm font-medium">Slicer pay</h2>
-          {record.status === 'draft' ? (
+          {record.status === 'draft' && may.canRecord ? (
             <form action={updateSliceDraftAction} className="space-y-4">
               <input type="hidden" name="recordId" value={record.id} />
               <Field label={<span className="text-neutral-600 dark:text-neutral-400">Who sliced</span>} className="text-sm">
@@ -128,7 +140,7 @@ export default async function ProductionRecordPage({
           )}
           {record.status === 'posted' && record.performedByPersonId && !record.paidByPayRunId && (
             <div className="flex flex-wrap gap-4">
-              {!record.confirmedAt && record.performedByPersonId !== actor.personId && (
+              {!record.confirmedAt && record.performedByPersonId !== actor.personId && may.canRecord && (
                 <form action={confirmSlicingAction}>
                   <input type="hidden" name="recordId" value={record.id} />
                   <SubmitButton title="Confirm this slicing" aria-label="Confirm this slicing" variant="primary">
@@ -139,7 +151,7 @@ export default async function ProductionRecordPage({
               {!record.confirmedAt && record.performedByPersonId === actor.personId && (
                 <p className="text-sm text-neutral-600 dark:text-neutral-400">You sliced this, so another staff member has to confirm it.</p>
               )}
-              {record.confirmedAt && (
+              {record.confirmedAt && may.canRecord && (
                 <form action={unconfirmSlicingAction}>
                   <input type="hidden" name="recordId" value={record.id} />
                   <SubmitButton icon={null} title="Take back confirmation" aria-label="Take back confirmation" variant="secondary">
@@ -153,15 +165,15 @@ export default async function ProductionRecordPage({
       )}
 
       <section className="flex flex-wrap gap-4">
-        {record.status === 'draft' && (
+        <ActionGate allowed={record.status === 'draft' && may.canPost}>
           <form action={postProductionAction}>
             <input type="hidden" name="recordId" value={record.id} />
             <SubmitButton variant="primary">
               Post
             </SubmitButton>
           </form>
-        )}
-        {record.status === 'posted' && (
+        </ActionGate>
+        {record.status === 'posted' && may.canVoid && (
           <CheckedForm rules={INVENTORY_PRODUCTION_VOID_RULES} action={voidProductionAction} className="flex flex-wrap items-end gap-2 gap-y-2">
             <input type="hidden" name="recordId" value={record.id} />
             <ConfirmDestructive
