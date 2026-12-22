@@ -19,7 +19,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import {
-  countOpenDrift, getApAgingReport, getArAgingReport, getBalanceSheet, getIncomeStatement, getSalesRollup, silBalance, usageCheckScorecard,
+  countOpenDrift, getApAgingReport, getArAgingReport, getBalanceSheet, getIncomeStatement, getSalesRollup, silBalance, staffRouteVisible, usageCheckScorecard,
 } from '@shareat/domain';
 import {
   attendanceDaysRepo, cashRequestsRepo, commissaryKpisRepo, leaveRepo, lowStockRepo, posChangeRequestRepo, posV2Repo, remittanceRepo, salesDaysRepo, tillShiftsRepo,
@@ -67,6 +67,8 @@ export interface TileCtx {
   fin: { storeId: string | null; stores: StoreRef[]; fromDate: string; toDate: string; preset: string | null } | null;
   /** Every store the person holds (`scopedStores`). */
   stores: readonly StoreRef[];
+  /** Routes turned off for this viewer (`Settings > Staff pages`). Empty for admins or when nothing is off. */
+  hiddenRoutes: ReadonlySet<string>;
   /** The domain's own `can()`, memoised for this request. Org-scoped words pass no store. */
   can(capability: Capability, storeId?: string): Promise<boolean>;
   /** The stores (narrowed to the picked store when there is one) where the person holds ANY of `needs`. Empty: nothing to read. Each WORD is decided once per request. */
@@ -119,8 +121,8 @@ export type AnyTile = Tile<never>;
 const tile = <D,>(t: Tile<D>): AnyTile => t as unknown as AnyTile;
 
 /** Pure: the tiles this held set may see. Presentation only; every `load` re-checks. */
-export function visibleTiles(held: ReadonlySet<string>, tiles: readonly AnyTile[] = TILES): AnyTile[] {
-  return tiles.filter((t) => t.needs.length === 0 || t.needs.some((c) => held.has(c)));
+export function visibleTiles(held: ReadonlySet<string>, tiles: readonly AnyTile[] = TILES, hiddenRoutes?: ReadonlySet<string>): AnyTile[] {
+  return tiles.filter((t) => (t.needs.length === 0 || t.needs.some((c) => held.has(c))) && (!t.href || staffRouteVisible(t.href, hiddenRoutes)));
 }
 
 export type TileOutcome = { tile: AnyTile; data: unknown; failed: false } | { tile: AnyTile; data: null; failed: true };
@@ -163,7 +165,7 @@ export async function loadTiles(base: Omit<TileCtx, 'tx'> & { tx: Tx }, tiles: r
 
 /** The ctx a request builds once: memoised `can`, store narrowing, shared reads. */
 export function makeCtx(input: {
-  tx: Tx; actor: Actor; today: string; fin: TileCtx['fin']; stores: readonly StoreRef[]; can?: (tx: Tx, actor: Actor, cap: Capability, ctx: { storeId?: string }) => Promise<boolean>;
+  tx: Tx; actor: Actor; today: string; fin: TileCtx['fin']; stores: readonly StoreRef[]; hiddenRoutes?: ReadonlySet<string>; can?: (tx: Tx, actor: Actor, cap: Capability, ctx: { storeId?: string }) => Promise<boolean>;
 }): TileCtx {
   const decide = input.can ?? can;
   const canMemo = new Map<string, Promise<boolean>>();
@@ -198,6 +200,7 @@ export function makeCtx(input: {
     today: input.today,
     fin: input.fin,
     stores: input.stores,
+    hiddenRoutes: input.hiddenRoutes ?? new Set(),
     can(capability, storeId) {
       const key = `${capability}:${storeId ?? ''}`;
       let p = canMemo.get(key);
@@ -787,6 +790,7 @@ const meWeek = tile<{ days: Array<{ day: string; hours: string; flags: string }>
 const meLeave = tile<{ remaining: number; entitlement: number; pending: number }>({
   id: 'me-leave', title: 'My leave', needs: [], scope: 'self', href: '/attendance/leave', band: 'me',
   async load(ctx) {
+    if (!staffRouteVisible('/attendance/leave', ctx.hiddenRoutes)) return null;
     if (!(await hasEmployment(ctx))) return null;
     const { orgId, personId } = ctx.actor;
     const [bal, mine] = await Promise.all([
@@ -1025,6 +1029,7 @@ const mgrWaiting = tile<{ rows: WaitingRow[] }>({
     const rows: WaitingRow[] = [];
     // Each row appears only for a person who holds ITS words at a store, and counts only those stores (the loader is the gate, rule 1).
     for (const row of WAITING_ROWS) {
+      if (!staffRouteVisible(row.href, ctx.hiddenRoutes)) continue;
       const at = await ctx.storesForAll(row.gate);
       if (at.length === 0) continue;
       const ids = at.map((x) => x.id);

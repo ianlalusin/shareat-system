@@ -23,3 +23,8 @@ export function MenuRow({ id, grid, muted, children }: { id?: string; grid: stri
 export function RowHead({ children }: { children: ReactNode }) {
   return <div className="flex items-start justify-between gap-2 md:contents">{children}</div>;
 }
+
+/** A closed gate keeps its column: an empty laptop cell (never rendered on a phone), so later cells stay under their own headers. */
+export function Gap({ n }: { n: number }) {
+  return <span aria-hidden="true" data-gap={n} className={`max-md:hidden ${cell(n)}`} />;
+}

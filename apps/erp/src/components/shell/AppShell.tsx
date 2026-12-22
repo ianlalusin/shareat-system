@@ -19,6 +19,8 @@ import { Suspense } from 'react';
 //    constraint-refusal counter lives; a direct import silently bypasses it.
 import { withOrgPrincipal } from '../../app/expenses/lib';
 import { heldFor } from '../../lib/page-access';
+import { hiddenRoutesForViewer } from '../../lib/staff-page-visibility';
+import { staffRouteVisible } from '@shareat/domain';
 import { accessRepo, commissaryCatalogueRepo, personsRepo } from '@shareat/db';
 import { currentSession } from '../../lib/session';
 import { showBackToPos } from '../../lib/back-to-pos-server';
@@ -68,8 +70,9 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
    */
   // ⛔ Principalled — see `page-access.tsx`'s note. T-231.
   // DEF-803: the commissary usage rides the same transaction - one more cheap query, not one per link.
-  const [held, { usage, signedInAs, backToPos, headerStores, orgWide }] = await Promise.all([
+  const [held, hiddenRoutes, { usage, signedInAs, backToPos, headerStores, orgWide }] = await Promise.all([
     heldFor(session.actor.orgId, session.actor.personId), // T-602 S3: shared with the page's own gate for this request
+    hiddenRoutesForViewer(session.actor),
     withOrgPrincipal(session.actor.orgId, async (tx) => ({
       usage: await commissaryCatalogueRepo.commissaryUsage(tx, session.actor.orgId),
       // §6b: the stores for the header picker (presentation only; every page and the domain check scope again).
@@ -87,7 +90,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
   // T-652: the Ask ERP tab floats over the page, so while it renders the workspace keeps bottom room and the last control on every page can scroll clear of it.
   const askErp = (held as ReadonlySet<string>).has('use_ask_erp');
   const allowedHrefs = GROUPS.flatMap((g) => g.links.map((l) => l.href)).filter(
-    (href) => navHrefAllowed(href, held as ReadonlySet<string>) && commissaryNavAllowed(href, usage),
+    (href) => navHrefAllowed(href, held as ReadonlySet<string>) && commissaryNavAllowed(href, usage) && staffRouteVisible(href, hiddenRoutes),
   );
 
   return (

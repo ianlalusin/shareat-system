@@ -238,3 +238,15 @@ export async function pendingCountsBySession(tx: Tx, orgId: string, storeId: str
   );
   return new Map(rows.map((r) => [String(r.session_id), Number(r.n)]));
 }
+
+/** Lightweight change fingerprint for pending phone orders at open tables (piggybacked on `/api/pos/state`). */
+export async function pendingSignal(tx: Tx, orgId: string, storeId: string): Promise<string> {
+  const [row] = rowsOf(
+    await tx.execute(sql`
+      select count(*)::int as n, coalesce(max(r.created_at)::text, '') as max_c
+        from diner_order_requests r
+        join table_sessions s on s.store_id = r.store_id and s.id = r.session_id
+       where r.org_id = ${orgId} and r.store_id = ${storeId} and r.status = 'pending' and r.expires_at > now() and s.status = 'open'`),
+  );
+  return `${Number(row?.n ?? 0)}:${String(row?.max_c ?? '')}`;
+}

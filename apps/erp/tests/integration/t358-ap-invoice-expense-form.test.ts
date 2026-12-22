@@ -66,7 +66,7 @@ vi.mock('@/components/money/MoneyLines', async () => {
   return await import('../../src/components/money/MoneyLines');
 });
 vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()),
-  Page: ({ children }: { children: unknown }) => children,
+  Page: ({ children, actions }: { children: unknown; actions?: unknown }) => [actions ?? null, children], // the header's `actions` (the Add/Record modal forms) are rendered too
 }));
 
 import { transaction, apRepo, APP_ROLE, type Tx } from '@shareat/db';
@@ -286,7 +286,7 @@ describe('R2 — Credit is disabled ("no terms set") for the cash-on-delivery su
   it('COD invoice: Credit option is disabled and says "no terms set" — red today: MoneyLines is not mounted at all yet, so lineMethod_0 is absent from the render', async () => {
     const f = await fixture('r2-cod');
     const html = await renderInvoicePage(f, f.invoiceCodId);
-    const idx = html.indexOf('lineMethod_0');
+    const idx = html.indexOf('lineMethod_0', html.indexOf('data-batch-record'));
     expect(idx, `expected to find the method select in: ${html}`).toBeGreaterThanOrEqual(0);
     const window = html.slice(Math.max(0, idx - 100), idx + 600);
     expect(window).toMatch(/<option value="credit" disabled[^>]*>[\s\S]*no terms set/);
@@ -295,7 +295,7 @@ describe('R2 — Credit is disabled ("no terms set") for the cash-on-delivery su
   it('WITH-terms invoice: Credit option is enabled (not disabled) — red today: MoneyLines is not mounted at all yet, so lineMethod_0 is absent from the render', async () => {
     const f = await fixture('r2-terms');
     const html = await renderInvoicePage(f, f.invoiceTermsId);
-    const idx = html.indexOf('lineMethod_0');
+    const idx = html.indexOf('lineMethod_0', html.indexOf('data-batch-record'));
     expect(idx, `expected to find the method select in: ${html}`).toBeGreaterThanOrEqual(0);
     const window = html.slice(Math.max(0, idx - 100), idx + 600);
     expect(window).not.toMatch(/<option value="credit" disabled/);
@@ -329,12 +329,12 @@ describe('C1 (Ian, bible row 247) — Credit defaults for a supplier WITH terms 
     const capacity = await asOrg(f.orgId, (tx) => apRepo.capacityOf(tx, f.orgId, f.invoiceTermsId));
     const remaining = capacity?.remaining ?? '1000.00';
 
-    const methodIdx = html.indexOf('lineMethod_0');
+    const methodIdx = html.indexOf('lineMethod_0', html.indexOf('data-batch-record'));
     expect(methodIdx, `expected to find the method select in: ${html}`).toBeGreaterThanOrEqual(0);
     const methodWindow = html.slice(Math.max(0, methodIdx - 100), methodIdx + 600);
     expect(methodWindow, `today's red — window: ${methodWindow}`).toMatch(/<option value="credit"[^>]*selected/);
 
-    const amountIdx = html.indexOf('lineAmount_0');
+    const amountIdx = html.indexOf('lineAmount_0', html.indexOf('data-batch-record'));
     expect(amountIdx, `expected to find the amount input in: ${html}`).toBeGreaterThanOrEqual(0);
     const amountWindow = html.slice(Math.max(0, amountIdx - 50), amountIdx + 300);
     expect(amountWindow, `today's red — window: ${amountWindow}`).toContain(`value="${remaining}"`);
@@ -344,12 +344,12 @@ describe('C1 (Ian, bible row 247) — Credit defaults for a supplier WITH terms 
     const f = await fixture('c1-cod');
     const html = await renderInvoicePage(f, f.invoiceCodId);
 
-    const methodIdx = html.indexOf('lineMethod_0');
+    const methodIdx = html.indexOf('lineMethod_0', html.indexOf('data-batch-record'));
     expect(methodIdx, `expected to find the method select in: ${html}`).toBeGreaterThanOrEqual(0);
     const methodWindow = html.slice(Math.max(0, methodIdx - 100), methodIdx + 600);
     expect(methodWindow).toMatch(/<option value="cash"[^>]*selected/);
 
-    const amountIdx = html.indexOf('lineAmount_0');
+    const amountIdx = html.indexOf('lineAmount_0', html.indexOf('data-batch-record'));
     expect(amountIdx, `expected to find the amount input in: ${html}`).toBeGreaterThanOrEqual(0);
     const amountWindow = html.slice(Math.max(0, amountIdx - 50), amountIdx + 300);
     expect(amountWindow).toMatch(/value=""/);

@@ -29,6 +29,7 @@ interface WireMenu {
   categories: { id: string; name: string }[];
   items: WireItem[];
   refills: WireItem[];
+  packageName?: string | null;
 }
 
 /** One card per item, in the server's order: category tabs by ERP order, then the Refills section. Pure; exported for the tests. */
@@ -164,10 +165,11 @@ export function createHttpCustomerData(base: string): CustomerData {
     joinByQr: (qrToken) => post('/api/diner/join-qr', { token: qrToken }),
     getMenu: () => call<MenuItem[]>('GET', '/api/diner/menu', null, (j) => (j.menu ? menuItemsFromWire(j.menu as WireMenu) : null)),
     getMenuWithHash: () =>
-      call<{ items: MenuItem[]; hash: string | null }>('GET', '/api/diner/menu', null, (j) => {
+      call<{ items: MenuItem[]; hash: string | null; packageName?: string | null }>('GET', '/api/diner/menu', null, (j) => {
         if (!j.menu) return null;
         const menu = j.menu as WireMenu & { hash?: unknown };
-        return { items: menuItemsFromWire(menu), hash: typeof menu.hash === 'string' ? menu.hash : null };
+        const packageName = typeof menu.packageName === 'string' && menu.packageName.trim() !== '' ? menu.packageName.trim() : null;
+        return { items: menuItemsFromWire(menu), hash: typeof menu.hash === 'string' ? menu.hash : null, packageName };
       }),
     getMenuHash: () => call<string>('GET', '/api/diner/menu/hash', null, (j) => (typeof j.hash === 'string' ? j.hash : null)),
     getBanners: () => get<PromoBanner[]>(`${base}/api/diner/banners`, 'banners'),

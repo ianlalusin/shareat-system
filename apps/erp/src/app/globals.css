@@ -342,6 +342,16 @@
   @keyframes toast-progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
   .stamp-slam { transform: rotate(-12deg); animation: stamp-slam 0.6s cubic-bezier(.5, 0, .5, 1.4) both; }
   .empty-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: si-flick 1.2s ease-in-out infinite alternate; }
+  .empty-truck { transform-box: fill-box; transform-origin: center; animation: empty-bob 2.4s ease-in-out infinite alternate; }
+  .empty-scan { transform-box: fill-box; transform-origin: center; animation: empty-scan 3s ease-in-out infinite alternate; }
+  .empty-float { transform-box: fill-box; transform-origin: center; animation: empty-float 2.8s ease-in-out infinite alternate; }
+  .empty-pulse { transform-box: fill-box; transform-origin: center; animation: empty-pulse 2.2s ease-in-out infinite alternate; }
+  .empty-coin { transform-box: fill-box; transform-origin: center; animation: empty-coin 2.4s ease-in-out infinite alternate; }
+  @keyframes empty-bob { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+  @keyframes empty-scan { from { transform: translate(-2px, 0) rotate(-3deg); } to { transform: translate(2px, -1px) rotate(3deg); } }
+  @keyframes empty-float { from { transform: translateY(1px); } to { transform: translateY(-3px); } }
+  @keyframes empty-pulse { from { opacity: 0.72; transform: scale(0.95); } to { opacity: 1; transform: scale(1.04); } }
+  @keyframes empty-coin { from { transform: translateY(2px); } to { transform: translateY(-4px); } }
 
   @keyframes toast-in { from { opacity: 0; transform: translateY(30px) scale(.9); } to { opacity: 1; transform: none; } }
   @keyframes stamp-slam { 0% { opacity: 0; transform: rotate(-12deg) scale(2.4); } 60% { opacity: 1; transform: rotate(-12deg) scale(.92); } 100% { transform: rotate(-12deg) scale(1); } }

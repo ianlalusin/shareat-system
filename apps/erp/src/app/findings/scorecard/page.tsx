@@ -51,20 +51,19 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
           cannot be one: findings carry no clock, so anything older than this date is shown as
           starting then. A number that silently understates how long a problem has been ignored is
           worse than no number. */}
-      <Banner tone="warning">
-        {card.recordBeganOn ? (
-          <>
-            Ages are measured from <strong>{formatBusinessDayLong(card.recordBeganOn)}</strong>, when this record began.
-            Findings older than that are shown as starting then; their true age cannot be recovered.
-          </>
-        ) : (
-          <>
-            <strong>Nothing has been recorded yet.</strong> The daily check has not run, so there is
-            nothing to score. This page is empty because the clock has not started, not because
-            everything is fine.
-          </>
-        )}
-      </Banner>
+      {card.recordBeganOn ? (
+        <Banner tone="warning">
+          Ages are measured from <strong>{formatBusinessDayLong(card.recordBeganOn)}</strong>, when this record began.
+          Findings older than that are shown as starting then; their true age cannot be recovered.
+        </Banner>
+      ) : (
+        <Banner
+          tone="warning"
+          detail="The daily check has not run, so there is nothing to score."
+        >
+          <strong>Nothing has been recorded yet.</strong> This page is empty because the clock has not started, not because everything is fine.
+        </Banner>
+      )}
 
       <p className="text-sm text-neutral-600 dark:text-neutral-400">
         {card.lastViewedBy ? (

@@ -5,7 +5,7 @@
  */
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
+import { Badge, cell, Gap, MenuRow, StatusBadge, RowActions, RowHead, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { AddFlavour, FlavourDeltaCell, FlavourMore, FlavourSwitch, RenameFlavour, StartFlavourList } from './FlavourControls';
 import { deltaWords, flavourUsedWords } from './items-helpers';
 import type { FlavourRow } from './items-data';
@@ -20,34 +20,39 @@ function Status({ row, storeId }: { row: FlavourRow; storeId: string }) {
 }
 
 function controls(data: OnePageData, f: FlavourRow): RowControl[] {
-  const priceLock = data.canPrice ? null : 'You can see prices here but not change them.';
-  return [
-    {
-      key: 'delta',
-      node: (
-        <div className={cell(3)}>
-          <FlavourDeltaCell storeId={data.storeId} id={f.id} name={f.name} delta={f.priceDelta} on={f.on} lockedBecause={priceLock} />
-        </div>
-      ),
-    },
-    {
-      key: 'on',
-      phoneClass: 'ml-auto',
-      node: (
-        <div className={`ml-auto md:ml-0 ${cell(5)}`}>
-          <FlavourSwitch storeId={data.storeId} id={f.id} name={f.name} on={f.on} lockedBecause={priceLock} />
-        </div>
-      ),
-    },
-    {
+  const out: RowControl[] = [];
+  if (data.canPrice) {
+    out.push(
+      {
+        key: 'delta',
+        node: (
+          <div className={cell(3)}>
+            <FlavourDeltaCell storeId={data.storeId} id={f.id} name={f.name} delta={f.priceDelta} on={f.on} lockedBecause={null} />
+          </div>
+        ),
+      },
+      {
+        key: 'on',
+        phoneClass: 'ml-auto',
+        node: (
+          <div className={`ml-auto md:ml-0 ${cell(5)}`}>
+            <FlavourSwitch storeId={data.storeId} id={f.id} name={f.name} on={f.on} lockedBecause={null} />
+          </div>
+        ),
+      },
+    );
+  }
+  if (data.canManage) {
+    out.push({
       key: 'rename',
       node: (
         <div className={cell(6)}>
-          <RenameFlavour id={f.id} name={f.name} lockedBecause={data.canManage ? null : 'Only a menu manager can rename flavours.'} />
+          <RenameFlavour id={f.id} name={f.name} lockedBecause={null} />
         </div>
       ),
-    },
-  ];
+    });
+  }
+  return out;
 }
 
 export function FlavoursTab({ data, rows, hasAny }: { data: OnePageData; rows: FlavourRow[]; hasAny: boolean }) {
@@ -63,7 +68,7 @@ export function FlavoursTab({ data, rows, hasAny }: { data: OnePageData; rows: F
   const groupId = data.flavourGroupId;
   return (
     <div className="space-y-2">
-      <AddFlavour disabledBecause={data.canManage ? null : 'Only a menu manager can add flavours.'} />
+      {data.canManage && <AddFlavour disabledBecause={null} />}
       <div>
         <div role="row" className={`hidden border-b border-surface-border pb-1 text-xs font-semibold text-muted ${GRID}`}>
           <span>Flavour</span>
@@ -89,12 +94,19 @@ export function FlavoursTab({ data, rows, hasAny }: { data: OnePageData; rows: F
               <RowActions
                 controls={controls(data, f)}
                 moreOrder={7}
-                more={{
-                  name: f.name,
-                  items: [{ key: 'more', node: <FlavourMore groupId={groupId} id={f.id} name={f.name} canManage={data.canManage} /> }] satisfies SheetItem[],
-                }}
+                more={
+                  data.canManage
+                    ? {
+                        name: f.name,
+                        items: [{ key: 'more', node: <FlavourMore groupId={groupId} id={f.id} name={f.name} canManage={data.canManage} /> }] satisfies SheetItem[],
+                      }
+                    : undefined
+                }
               >
                 <span className={`hidden text-xs md:inline ${cell(2)}`}>{flavourUsedWords(f.refills, f.packages)}</span>
+                {!data.canPrice && <span className={`hidden text-xs md:inline ${cell(3)}`}>{deltaWords(f.priceDelta)}</span>}
+                {!data.canPrice && <Gap n={5} />}
+                {!data.canManage && <Gap n={6} />}
               </RowActions>
             </MenuRow>
           ))}
