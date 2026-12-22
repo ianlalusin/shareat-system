@@ -40,6 +40,7 @@ import { CashierSignInButton } from './CashierSignInButton';
 import { NOT_CLOCK_SENTENCE, requestDeviceToken } from './clock-exchange';
 import { FaceClock } from './FaceClock';
 import { useTabletPosOn } from './TabletJobsContext';
+import { useClockUpdate } from './use-clock-update';
 import { usePhotoBucket } from './PhotoBucketContext';
 
 /**
@@ -104,6 +105,8 @@ export default function ClockTerminalPage() {
   const scanBox = useRef<HTMLInputElement>(null);
   /** T-659 S2: face punches waiting on this device (their photo is not yet in the bucket). */
   const [faceQueued, setFaceQueued] = useState(0);
+
+  useClockUpdate({ pendingPunches: pending?.pending ?? null, online, busy: Boolean(scan || askWorkedAs || confirmed) });
 
   // ── Identity ────────────────────────────────────────────────────────────────────────
   useEffect(() => {
