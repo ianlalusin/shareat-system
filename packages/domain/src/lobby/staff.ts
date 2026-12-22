@@ -9,7 +9,7 @@
 import type { Tx } from '@shareat/db';
 import { authorize, type Actor } from '@shareat/auth';
 import type { LobbyEntryStatus } from './checkin';
-import { callCore, listAndStampCore, listCore, parkCore, removeCore, seatCore, setPausedCore, type CoreLobbyList, type MoveCtx } from './core';
+import { callCore, listAndStampCore, listCore, parkCore, removeCore, seatCore, setPausedCore, stampSeenCore, type CoreLobbyList, type MoveCtx } from './core';
 import { lobbyRefusal } from './refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { POS_LOBBY_SEAT_RULES, POS_LOBBY_WALKIN_RULES } from '../field-rules/pos';
@@ -103,6 +103,12 @@ export async function removeEntry(tx: Tx, actor: Actor, entryId: string, opts?: 
 export async function listLobby(tx: Tx, actor: Actor, input: { storeId: string }): Promise<CoreLobbyList> {
   await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   return listAndStampCore(tx, actor.orgId, input.storeId);
+}
+
+/** The hidden-tab heartbeat: stamps `pos_seen_at` only (no list), for the paired tablet's cashier. Same `record_sale` check as the list. */
+export async function stampLobbySeen(tx: Tx, actor: Actor, input: { storeId: string }): Promise<{ stamped: boolean }> {
+  await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
+  return { stamped: await stampSeenCore(tx, actor.orgId, input.storeId) };
 }
 
 /** The cashier pauses or resumes the store's diner check-in (audit `lobby.pause` / `lobby.resume`). A store with no lobby row is LOBBY_NOT_FOUND. */

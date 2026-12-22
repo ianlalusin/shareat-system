@@ -314,6 +314,22 @@ describe('T-722 freshness: the hash', () => {
   });
 });
 
+describe('the ordered package name (the customer menu shows it)', () => {
+  it('a package table carries the package name, an a la carte table null, and renaming the package moves the hash [kills: a name missing from the menu, a hash blind to the package name]', async () => {
+    const f3 = await fixture();
+    await appOn(f3);
+    const plain = await table(f3);
+    const pkg = await table(f3, { package: true });
+    expect((await menuOf(f3, plain)).packageName).toBeNull();
+    const before = await menuOf(f3, pkg);
+    expect(before.packageName).toBe('Unli Grill');
+    await sql`update menu_items set name = 'Unli Grill Deluxe' where id = ${f3.menu.unli.itemId}`;
+    const after = await menuOf(f3, pkg);
+    expect(after.packageName).toBe('Unli Grill Deluxe');
+    expect(after.hash, 'the package name is inside the hash').not.toBe(before.hash);
+  });
+});
+
 describe('T-722 the diner role and the database', () => {
   it('✗ the role cannot read who marked a sold-out row, the photo file, stored files, order lines, or persons [kills: a wide grant]', async () => {
     const attempts: Array<() => Promise<unknown>> = [

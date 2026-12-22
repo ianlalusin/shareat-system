@@ -15,10 +15,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { Banner } from '@/components/ui';
 import { GrillerConfirm } from '../_payment/GrillerConfirm';
+import { usePos } from '../_shell/pos-context';
 import { billAskedClock, CHECK_TABLE_LABEL } from './bill-asked';
 import { acknowledgePhoneCallAction, closePhoneBillRequestAction, confirmPhoneGrillerAction, confirmPhoneRequestAction, declinePhoneGrillerAction, declinePhoneRequestAction, listPhoneRequestsAction, listPhoneServiceAction, type PhoneRequestRow, type PhoneServiceRow } from '../refills/actions';
 
 const POLL_MS = 10_000;
+const SAFETY_POLL_MS = 60_000;
 const REASON_MIN = 3;
 // Plain literals: the touch-target census reads them.
 const GO = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-4 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
@@ -28,6 +30,7 @@ const FIELD = 'min-h-12 w-full rounded-xl border border-surface-border bg-surfac
 const lineText = (l: PhoneRequestRow['lines'][number]): string => `${l.qty} x ${[l.name, [l.variantLabel, ...l.optionNames].filter((x): x is string => !!x).join(', ')].filter(Boolean).join(' - ')}`;
 
 export function PhoneRequests({ storeId, online, version }: { storeId: string; online: boolean; version: number | null }) {
+  const phoneSignal = usePos()?.pollSignals?.p ?? null;
   const [rows, setRows] = useState<PhoneRequestRow[]>([]);
   const [service, setService] = useState<PhoneServiceRow[]>([]);
   const [grillerAmount, setGrillerAmount] = useState<string | null>(null);
@@ -80,18 +83,18 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
 
   useEffect(() => {
     void load();
-  }, [load, version]);
+  }, [load, version, phoneSignal]);
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') void load();
     };
-    const t = setInterval(onVisible, POLL_MS);
+    const t = setInterval(onVisible, phoneSignal !== null ? SAFETY_POLL_MS : POLL_MS);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearInterval(t);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [load]);
+  }, [load, phoneSignal]);
 
   const run = async (id: string, act: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
     setBusy(true);

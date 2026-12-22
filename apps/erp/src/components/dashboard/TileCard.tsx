@@ -29,7 +29,7 @@ export function TileCard({
       {line ? <p className="m-0 text-sm text-muted">{line}</p> : null}
       {children}
       {href && action ? (
-        <Link href={href} className="mt-auto inline-flex min-h-11 w-fit items-center rounded border border-surface-border px-4 text-sm font-medium hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink">
+        <Link href={href} className="mt-auto inline-flex min-h-11 w-fit items-center rounded-full border border-surface-border px-4 text-sm font-medium motion-safe:transition-colors hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink">
           {action}
         </Link>
       ) : null}

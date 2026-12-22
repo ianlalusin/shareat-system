@@ -375,7 +375,7 @@ const salesTile = tile<SalesData>({
   Render({ data: d }) {
     const diffNum = Number(d.diff);
     return (
-      <section className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
+      <section className="erp-hero-aurora erp-keep-border grid min-w-0 items-start gap-6 border border-surface-border bg-surface p-6 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
           <HeroNumber
             kicker={`Sales · ${d.rangeText} · ${d.storeLabel.toLowerCase()}`}

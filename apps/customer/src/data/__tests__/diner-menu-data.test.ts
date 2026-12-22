@@ -57,18 +57,20 @@ describe('T-722 the live menu on the phone', () => {
     expect(await createHttpCustomerData('').getMenuHash('s')).toEqual({ ok: true, value: 'abc' });
     expect(f.mock.calls[0]![0]).toBe('/api/diner/menu/hash');
   });
-  it('getMenuWithHash fetches /api/diner/menu once and returns items + atomic hash (null when absent)', async () => {
+  it('getMenuWithHash fetches /api/diner/menu once and returns items, atomic hash, and trimmed packageName (null when absent)', async () => {
     const f = vi
       .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, menu: { ...WIRE, hash: 'h123' } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, menu: { ...WIRE, hash: 'h123', packageName: '  Unli Samgyup  ' } }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, menu: WIRE }), { status: 200 }));
     vi.stubGlobal('fetch', f);
     const client = createHttpCustomerData('');
     const first = await client.getMenuWithHash!('s');
     expect(first.ok && first.value.items.length).toBe(3);
     expect(first.ok && first.value.hash).toBe('h123');
+    expect(first.ok && first.value.packageName).toBe('Unli Samgyup');
     const second = await client.getMenuWithHash!('s');
     expect(second.ok && second.value.hash).toBeNull();
+    expect(second.ok && second.value.packageName).toBeNull();
     expect(f).toHaveBeenCalledTimes(2);
     expect(f.mock.calls[0]![0]).toBe('/api/diner/menu');
     expect(f.mock.calls[0]![1]).toMatchObject({ method: 'GET', credentials: 'include', cache: 'no-store' });
