@@ -107,6 +107,9 @@ export const CANONICAL_POSITION_DEFAULTS: Readonly<
     'request_pos_refill',
     'serve_pos_ticket',
     'confirm_pos_heads',
+    // Ian, 22 Dec 2026: a cashier may add a customer or supplier (active at once; managers review daily). Switchable in Roles & Access.
+    'create_customer',
+    'create_supplier',
   ],
   'Kitchen Staff': ['record_stock_movement', 'record_wastage', 'serve_pos_ticket'],
   Server: ['record_stock_movement', 'record_wastage', 'request_pos_refill', 'confirm_pos_heads'],

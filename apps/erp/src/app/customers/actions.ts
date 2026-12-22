@@ -70,7 +70,7 @@ export async function createCustomerAction(formData: FormData): Promise<void> {
     const result = await withOrgPrincipal(actor.orgId, async (tx) => {
       // Judged only once the actor holds the gate: capability copied from createCustomer's first authorize() (S9 pattern iii;
       // the domain function also serves the master-data script, so the rule stays in the action).
-      if (await can(tx, actor, 'manage_chart_of_accounts', {})) assertFieldRules(CUSTOMER_ADD_RULES, formData);
+      if ((await can(tx, actor, 'manage_chart_of_accounts', {})) || (await can(tx, actor, 'create_customer', {}))) assertFieldRules(CUSTOMER_ADD_RULES, formData);
       return createCustomer(tx, actor, {
         name: str(formData, 'name'),
         address: str(formData, 'address') || null,
@@ -78,7 +78,7 @@ export async function createCustomerAction(formData: FormData): Promise<void> {
         counterpartyStoreId: kind === 'store' ? id! : null,
         counterpartyOrgId: kind === 'org' ? id! : null,
         priceListId: str(formData, 'priceListId') || null,
-        customerGroup: (str(formData, 'customerGroup') || 'wholesale') as CustomerGroup,
+        customerGroup: (str(formData, 'customerGroup') || undefined) as CustomerGroup | undefined, // absent = the domain's default; the cashier's form does not render it
         notes: str(formData, 'notes') || null,
         creditTermsDays: creditTermsFrom(formData),
       });

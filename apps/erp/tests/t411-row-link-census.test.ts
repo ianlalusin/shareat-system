@@ -58,6 +58,7 @@ const ROW_LINK: readonly string[] = [
   'app/payroll/statutory-payments/month/page.tsx', // T-193 S6: payment rows link to the payment page
   'app/reports/dual-run/page.tsx', // each store-week row opens the week
   'app/reports/expense-items/page.tsx', // T-502 S5: item rows open the bill lines behind them, drill rows open the bill
+  'app/daily-review/vendors/page.tsx', // Added customers & suppliers review: each row opens its customer or supplier page (LinkRow/RowLink)
 ];
 
 /** Tables with no row destination: reports, editing grids, read-only detail lines. Untouched by T-411. */
