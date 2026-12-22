@@ -119,7 +119,7 @@ describe('deploy.yml Secrets list (DEF-346)', () => {
     expect(extractRead(crlf)).toEqual(extractRead(workflow));
   });
 
-  it('T-760 B: DEPLOY_KNOWN_HOSTS is claimed and read, and the scan is only the fallback when it is absent', () => {
+  it('T-760 B: DEPLOY_KNOWN_HOSTS is claimed and read', () => {
     expect(extractClaimed(workflow)).toContain('DEPLOY_KNOWN_HOSTS');
     expect(extractRead(workflow)).toContain('DEPLOY_KNOWN_HOSTS');
     expect(workflow).toMatch(/environment: production/);
