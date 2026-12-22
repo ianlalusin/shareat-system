@@ -52,18 +52,16 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
           starting then. A number that silently understates how long a problem has been ignored is
           worse than no number. */}
       {card.recordBeganOn ? (
-        <Banner
-          tone="warning"
-          detail="Findings older than that are shown as starting then; their true age cannot be recovered."
-        >
+        <Banner tone="warning">
           Ages are measured from <strong>{formatBusinessDayLong(card.recordBeganOn)}</strong>, when this record began.
+          Findings older than that are shown as starting then; their true age cannot be recovered.
         </Banner>
       ) : (
         <Banner
           tone="warning"
-          detail="The daily check has not run, so there is nothing to score. This page is empty because the clock has not started, not because everything is fine."
+          detail="The daily check has not run, so there is nothing to score."
         >
-          <strong>Nothing has been recorded yet.</strong>
+          <strong>Nothing has been recorded yet.</strong> This page is empty because the clock has not started, not because everything is fine.
         </Banner>
       )}
 

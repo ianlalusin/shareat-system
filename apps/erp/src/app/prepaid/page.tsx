@@ -167,7 +167,7 @@ export default async function PrepaidPage({
             </span>
             <Link
               href={onlyReview ? '/prepaid' : '/prepaid?review=1'}
-              className="inline-flex min-h-6 items-center font-semibold underline"
+              className="inline-flex min-h-11 items-center font-semibold underline"
             >
               {onlyReview ? 'Show all items' : 'Show only these'}
             </Link>

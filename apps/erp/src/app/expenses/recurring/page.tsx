@@ -117,13 +117,14 @@ export default async function RecurringExpensesPage({
       {unsetSupplier.length > 0 && (
         <Banner
           tone="warning"
-          detail={`A bill has to name who it comes from (the landlord, the utility, the internet provider). Until it does, nothing is drafted for: ${unsetSupplier.map((t) => t.name).join(', ')}. Edit each one and choose a supplier.`}
+          detail="A bill has to name who it comes from (the landlord, the utility, the internet provider)."
         >
           <strong className="font-medium">
             {unsetSupplier.length === 1
               ? '1 template cannot draft yet.'
               : `${unsetSupplier.length} templates cannot draft yet.`}
-          </strong>
+          </strong>{' '}
+          Nothing is drafted for: {unsetSupplier.map((t) => t.name).join(', ')}. Edit each one and choose a supplier.
         </Banner>
       )}
 

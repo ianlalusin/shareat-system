@@ -158,9 +158,11 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
           sentence where a reader will actually meet it. */}
       <Banner
         tone="warning"
-        detail="The system does not work out VAT. Amounts are recorded as the till calculated them, and nothing on this page is posted to the books. The daily senior and PWD totals on the sales day are the only figures that reach the books. The till does not capture the holder's name or ID number and no paper logbook is kept, so a sale that was not written down here cannot be reconstructed. The POS will capture this itself after January."
+        detail="The daily senior and PWD totals on the sales day are the only figures that reach the books. The POS will capture this itself after January."
       >
         <strong>This is a business record, not a BIR return.</strong> Enter each record while the customer is still at the counter.
+        The system does not work out VAT. Amounts are recorded as the till calculated them, and nothing on this page is posted to the books.
+        The till does not capture the holder&apos;s name or ID number and no paper logbook is kept, so a sale that was not written down here cannot be reconstructed.
       </Banner>
 
       <FlashBanner flash={sp} />

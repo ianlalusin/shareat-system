@@ -106,14 +106,12 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
         cost of sales, and every day opened on top of that makes it worse and harder to unpick.
       */}
       {blocking > 0 && (
-        <Banner
-          tone="warning"
-          detail="Deciding what happened lifts the block. Choosing Audit only does not — it records that somebody looked and chose to wait, which is a decision to wait, not a resolution."
-        >
+        <Banner tone="warning">
           <strong>
             {blocking} unresolved discrepanc{blocking === 1 ? 'y' : 'ies'} — this store cannot open a
             new sales day.
-          </strong>
+          </strong>{' '}
+          Deciding what happened lifts the block. Choosing Audit only does not — it records that somebody looked and chose to wait, which is a decision to wait, not a resolution.
         </Banner>
       )}
 
