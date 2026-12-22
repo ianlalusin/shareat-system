@@ -34,6 +34,7 @@ import { assertActiveAccount } from '../money-accounts/overdraft';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { postStaffShortageCharge } from '../shared/staff-shortage-charge';
 import { REMITTANCE_CADENCES, advisoryLocksRepo, moneyAccountsRepo, personsRepo, remittanceRepo, storesRepo, type RemittanceCadence, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { add, compare, formatMoney, isZero, money, negate, subtract, ZERO, type Money } from '@shareat/core/money';
 import { parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { createMoneyTransfer, voidMoneyTransfer } from '../money-transfers';
@@ -235,7 +236,7 @@ async function runCreate(
   } catch (err) {
     // Re-prefixed: the ambiguous-configuration refusal originates in the repo read, but it is a
     // createRemittance refusal from every caller's point of view.
-    throw new Error(`createRemittance: ${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(`createRemittance: ${pgMessageOf(err)}`);
   }
 
   // Parse and validate the declared overage per line. Absent/empty ⇒ zero for comparison, stored

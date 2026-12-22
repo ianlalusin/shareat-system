@@ -93,6 +93,7 @@ if (!isTestDatabaseUrl(url)) {
 }
 
 import { transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgErrorOf } from '@shareat/db/pg-error';
 import type { Actor } from '@shareat/auth';
 import { createItem, createPriceList, postEntry } from '@shareat/domain';
 import { seedChartOfAccounts } from '../../../../packages/db/seed/chart-of-accounts';
@@ -186,7 +187,7 @@ const nanJournalLine = async (tx: Tx, orgId: string) => {
 
 /** The raw driver's own structured field — never CONSTRAINT_MESSAGES, never a parse of prose. */
 function constraintNameOf(err: unknown): string | null {
-  const name = (err as { constraint_name?: unknown } | null)?.constraint_name;
+  const name = pgErrorOf(err)?.constraint_name;
   return typeof name === 'string' && name.length > 0 ? name : null;
 }
 

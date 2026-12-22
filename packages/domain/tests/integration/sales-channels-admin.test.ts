@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -198,8 +199,7 @@ describe('T-230 — sales-channel administration (DEF-207)', () => {
 
     // (b) ⭐ R6 — straight through the REPO, bypassing the pre-read, so the refusal is the INDEX's
     //     and not a nicety of the domain layer. This is what "by the database" has to mean.
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         salesDaysRepo.insertChannel(tx, {
           orgId: f.orgId,
           storeId: f.storeId,
@@ -208,8 +208,7 @@ describe('T-230 — sales-channel administration (DEF-207)', () => {
           receivableAccountCode: null,
           wastageTypeMode: 'tracked',
         }),
-      ),
-    ).rejects.toThrow(/sales_channels_org_id_store_id_name_unique/);
+      ), { message: /sales_channels_org_id_store_id_name_unique/ });
   });
 
   it('5 a receivable account must exist, be postable, be active AND require a party', async () => {

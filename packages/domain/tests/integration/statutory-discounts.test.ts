@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -164,11 +165,9 @@ describe('T-137 statutory discount records', () => {
     // ⚠️ Asserting the CONSTRAINT NAME, not merely "it threw". A bare rejects.toThrow() is
     // satisfied by any error at all — including the TypeError you get before the function
     // exists — which is how a test comes into the world already green and proving nothing.
-    await expect(
-      asOrg(orgId, (tx) =>
+    await expectPgError(asOrg(orgId, (tx) =>
         recordStatutoryDiscount(tx, a, { ...goodInput(storeId), kind: 'pwd', holderName: 'Same Person' }),
-      ),
-    ).rejects.toThrow(/statutory_discount_records_live_invoice_key/);
+      ), { message: /statutory_discount_records_live_invoice_key/ });
   });
 
   it('invariant 3 — a voided record frees its invoice, so a mistyped row can be re-entered', async () => {
@@ -205,11 +204,9 @@ describe('T-137 statutory discount records', () => {
       { idNumber: '' },
       { invoiceNumber: '  ' },
     ]) {
-      await expect(
-        asOrg(orgId, (tx) =>
+      await expectPgError(asOrg(orgId, (tx) =>
           recordStatutoryDiscount(tx, actor(orgId, cashier), { ...goodInput(storeId), ...bad }),
-        ),
-      ).rejects.toThrow(/statutory_discount_records_identity_present_check/);
+        ), { message: /statutory_discount_records_identity_present_check/ });
     }
   });
 
@@ -224,9 +221,7 @@ describe('T-137 statutory discount records', () => {
       [{ discountAmount: '-5.00' }, /amounts_positive_check/],
       [{ discountAmount: '1200.00' }, /discount_within_gross_check/], // exceeds the 1120.00 gross
     ] as const) {
-      await expect(
-        asOrg(orgId, (tx) => recordStatutoryDiscount(tx, a, { ...goodInput(storeId), ...bad })),
-      ).rejects.toThrow(constraint);
+      await expectPgError(asOrg(orgId, (tx) => recordStatutoryDiscount(tx, a, { ...goodInput(storeId), ...bad })), { message: constraint });
     }
   });
 

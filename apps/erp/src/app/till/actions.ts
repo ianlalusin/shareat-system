@@ -19,6 +19,7 @@ import { TILL_OPEN_SHIFT_RULES } from '@shareat/domain/field-rules';
 import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { errorMessage as sharedErrorMessage } from '@/lib/constraint-messages';
 
 function str(fd: FormData, key: string): string {
@@ -46,7 +47,7 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
 };
 
 function errorMessage(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = pgMessageOf(err);
   for (const [constraint, message] of Object.entries(CONSTRAINT_MESSAGES)) {
     if (raw.includes(constraint)) return message;
   }

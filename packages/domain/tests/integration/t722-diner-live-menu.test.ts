@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 
 /**
  * T-722 (diner app C2) - the live menu on a diner's phone, on real PostgreSQL. docs/tasks/722-diner-live-menu.md "Tests".
@@ -325,7 +326,7 @@ describe('T-722 the diner role and the database', () => {
       () => withDinerPrincipal(f.orgId, (tx) => tx.execute(`select * from persons limit 1` as never)),
       () => withDinerPrincipal(f.orgId, (tx) => tx.execute(`select * from pos_day_closes limit 1` as never)),
     ];
-    for (const run of attempts) await expect(run()).rejects.toMatchObject({ code: '42501' });
+    for (const run of attempts) await expectPgError(run(), { code: '42501' });
   });
 
   it('✗ the role cannot see another organisation\'s menu or another org\'s photo rows [kills: RLS on the diner tables]', async () => {

@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 import { closeDb, interEntityRepo, tradeRepo, transaction, APP_ROLE, type Tx } from '@shareat/db';
@@ -522,7 +523,7 @@ describe('E10/E11 voiding a dispatched Padre Garcia order', () => {
     expect((await snap(w)).buyer).toEqual(buyerBooks); // Padre Garcia's books never moved
 
     // and Padre Garcia can no longer receive it (the S5b definer, in words)
-    await expect(pgReceivesAll(w, ship.id)).rejects.toThrow(/cancelled by the sender/);
+    await expectPgError(pgReceivesAll(w, ship.id), { message: /cancelled by the sender/ });
   });
 });
 

@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
@@ -327,8 +328,7 @@ describe('T-160 §7 test 7 — a single_room store refuses a second normal room'
     await asOrg(f.orgId, (tx) => seedStoreLocations(tx, f.admin, { storeId: f.branchId }));
     const [type] = await sql<{ id: string }[]>`select id from location_types where org_id = ${f.orgId} and code = 'KITCHEN'`;
 
-    await expect(
-      asOrg(f.orgId, (tx) =>
+    await expectPgError(asOrg(f.orgId, (tx) =>
         createLocation(tx, f.admin, {
           storeId: f.branchId,
           code: 'SECOND',
@@ -336,8 +336,7 @@ describe('T-160 §7 test 7 — a single_room store refuses a second normal room'
           typeId: type!.id,
           role: 'operating',
         }),
-      ),
-    ).rejects.toThrow(/single_room and already has an active non-Receiving room/);
+      ), { message: /single_room and already has an active non-Receiving room/ });
 
     expect(await activeRooms(f.branchId)).toHaveLength(2);
   });

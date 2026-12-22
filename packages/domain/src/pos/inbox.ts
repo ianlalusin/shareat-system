@@ -9,6 +9,7 @@
 import { authorize, AuthenticationError, AuthorizationError, recordPosApprovalMiss, POS_DEVICE_CLOCK_SKEW_MS, POS_OFFLINE_SIGNIN_WINDOW_MS, POS_SIGNIN_CLOCK_SLACK_MS, type Actor } from '@shareat/auth';
 import { logger } from '@shareat/core/logger';
 import { accessRepo, auditLogRepo, posV2Repo, RefusalError, withOrgPrincipal, type Tx } from '@shareat/db';
+import { pgErrorOf } from '@shareat/db/pg-error';
 import { POS_REDACTED } from '../field-rules/pos';
 import { canonicalJson } from '../menu/project';
 import { gone, refuse } from '../shared/refusal';
@@ -334,11 +335,8 @@ export function refusalCode(err: unknown): string | null {
 
 /** The 5-character SQLSTATE an error (or its cause) carries, or null. Node's own codes (ECONNRESET, EPIPE) never start with a digit. */
 function sqlstateOf(err: unknown): string | null {
-  for (let e: unknown = err, i = 0; e && i < 5; i++, e = (e as { cause?: unknown }).cause) {
-    const code = (e as { code?: unknown }).code;
-    if (typeof code === 'string' && /^[0-9][0-9A-Z]{4}$/.test(code)) return code;
-  }
-  return null;
+  const code = pgErrorOf(err)?.code;
+  return code !== undefined && /^[0-9]/.test(code) ? code : null;
 }
 
 /** An error that is the EVENT's fault (code + one sentence), or null for a temporary failure or a bug. Rulings 1 and 2. */

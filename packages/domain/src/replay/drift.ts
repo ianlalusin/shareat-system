@@ -23,6 +23,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { auditLogRepo, posV1Repo, v1DriftRepo, v1ReplayRepo, withOrgPrincipal, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import { addDays, parseBusinessDate } from '@shareat/core/datetime';
 import { refuse } from '../shared/refusal';
@@ -79,7 +80,7 @@ export interface DriftReport {
 function sentenceOf(e: unknown): string {
   const u = (e as { userMessage?: unknown } | null)?.userMessage;
   if (typeof u === 'string' && u.length > 0) return u;
-  return e instanceof Error ? e.message : String(e);
+  return pgMessageOf(e);
 }
 
 /** Wraps the reader so every document Firestore returns is counted at the source, before a kind filters it. Only the methods the real reader has are wrapped. */

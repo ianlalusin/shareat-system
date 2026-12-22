@@ -15,6 +15,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { auditLogRepo, storeChannelSettlementRepo, storesRepo, type Tx, type StoreChannelSettlementConfigRow } from '@shareat/db';
+import { isUniqueViolation } from '@shareat/db/pg-error';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { SETTINGS_STORE_SETTLEMENT_RULES } from '../field-rules/settings';
 import { internalFault, refuse } from '../shared/refusal';
@@ -27,11 +28,7 @@ function cleanList(raw: readonly string[] | undefined): string[] {
 
 /** ⚠️ Only to recognise the unique index refusing a key (a race the pre-read cannot see); the cause chain is walked. */
 function isStoreKeyTaken(err: unknown): boolean {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const x = e as { code?: string; constraint_name?: string };
-    if (x.code === '23505' && x.constraint_name === 'store_channel_settlement_configs_org_key_unique') return true;
-  }
-  return false;
+  return isUniqueViolation(err, 'store_channel_settlement_configs_org_key_unique');
 }
 
 export async function getStoreChannelSettlementConfig(

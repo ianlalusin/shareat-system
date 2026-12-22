@@ -19,6 +19,7 @@ import {
   storesRepo,
   type Tx,
 } from '@shareat/db';
+import { isUniqueViolation } from '@shareat/db/pg-error';
 import { authorize, type Actor } from '@shareat/auth';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { parseMoneyInput } from '../shared/money-input';
@@ -298,8 +299,7 @@ export async function recordStatutoryPayment(
     });
   } catch (e) {
     // The id or the receipt is already taken by a row this organization cannot see or just lost a race for: ask for a fresh form.
-    const code = (e as { code?: string; cause?: { code?: string } }).code ?? (e as { cause?: { code?: string } }).cause?.code;
-    if (code === '23505') {
+    if (isUniqueViolation(e)) {
       throw refuse(`recordStatutoryPayment: payment ${paymentId} or its receipt already exists (unique violation).`, 'This form is out of date. Reload the page and try again.');
     }
     throw e;

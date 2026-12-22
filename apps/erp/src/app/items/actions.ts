@@ -38,6 +38,7 @@ import { ITEMS_REJECT_RULES, ITEMS_REQUEST_RULES } from '@shareat/domain/field-r
 import { AuthorizationError, can } from '@shareat/auth';
 import { logger } from '@shareat/core/logger';
 import { itemsRepo, type BaseUnit, type ItemKind } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { parseKindFilter } from './family';
 import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
@@ -72,7 +73,7 @@ function tri(fd: FormData, key: string): boolean | null {
 
 function errorMessage(err: unknown): string {
   if (isPresentable(err)) return sharedErrorMessage(err);
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = pgMessageOf(err);
   // The duplicate-name violation is the one people will actually hit, and Postgres's own wording
   // is unreadable. Say what happened and why it is refused.
   if (/items_org_name_key/.test(raw)) {

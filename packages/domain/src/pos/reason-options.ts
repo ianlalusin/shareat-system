@@ -13,6 +13,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { auditLogRepo, reasonOptionsRepo, type Tx } from '@shareat/db';
+import { uniqueConstraintOf } from '@shareat/db/pg-error';
 import { SETTINGS_REASON_RULES } from '../field-rules/settings';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { gone, refuse } from '../shared/refusal';
@@ -49,11 +50,7 @@ function cleanFields(label: unknown, sortOrder: unknown): { label: string; sortO
 }
 
 function constraintOf(err: unknown): string | undefined {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const x = e as { code?: string; constraint_name?: string };
-    if (x.code === '23505' && x.constraint_name) return x.constraint_name;
-  }
-  return undefined;
+  return uniqueConstraintOf(err);
 }
 
 /** A race past the pre-check lands on the unique index: say it in words. */

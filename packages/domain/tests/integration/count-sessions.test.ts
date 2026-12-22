@@ -1,5 +1,6 @@
 import { config } from 'dotenv';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { money } from '@shareat/core/money';
 import { closeDb, withOrgPrincipal } from '@shareat/db';
@@ -107,15 +108,13 @@ describe('T-169 — ⭐ the freeze, enforced once for every writer', () => {
   it('a frozen location refuses a USAGE post', async () => {
     await stockUp();
     await openSession(kitchen);
-    await expect(
-      withOrgPrincipal(orgA, (tx) =>
+    await expectPgError(withOrgPrincipal(orgA, (tx) =>
         postUsageRecord(tx, {
           orgId: orgA, storeId: storeA, locationId: kitchen, recordId: crypto.randomUUID(),
           kind: 'usage', usedOn: '2026-08-20', postedBy: personA,
           lines: [{ lineId: '1', itemId: itemA, cogsCategory: 'meat', inventoryAccount: '1310', quantity: quantity('2') }],
         }),
-      ),
-    ).rejects.toThrow(/frozen/);
+      ), { message: /frozen/ });
     expect(await onHand()).toBe('10.000');
   });
 
@@ -126,15 +125,13 @@ describe('T-169 — ⭐ the freeze, enforced once for every writer', () => {
     const [d] = await sql<{ id: string }[]>`
       insert into deliveries (org_id, store_id, kind, delivered_on, proof_file_id, created_by)
       values (${orgA},${storeA},'purchase','2026-08-20',${fileA},${personA}) returning id`;
-    await expect(
-      withOrgPrincipal(orgA, (tx) =>
+    await expectPgError(withOrgPrincipal(orgA, (tx) =>
         receiveDelivery(tx, {
           orgId: orgA, storeId: storeA, deliveryId: d!.id, deliveredOn: '2026-08-20',
           locations: locations(), receivedBy: personA,
           lines: [{ lineId: '1', itemId: itemA, itemKind: 'raw_material', receivedQuantity: quantity('5'), conversionFactor: '1', unitCost: '100.0000', locationId: kitchen }],
         }),
-      ),
-    ).rejects.toThrow(/frozen/);
+      ), { message: /frozen/ });
   });
 
   it('an UNfrozen location in the same store is unaffected', async () => {
@@ -230,14 +227,12 @@ describe('T-169 — ⭐ the variance that v1 never posted', () => {
     await stockUp('10', '100.0000');
     await openSession(kitchen);
     const other = await openSession(stockroom);
-    await expect(
-      withOrgPrincipal(orgA, (tx) =>
+    await expectPgError(withOrgPrincipal(orgA, (tx) =>
         commitCountSession(tx, {
           orgId: orgA, storeId: storeA, sessionId: other, countedOn: '2026-08-20', committedBy: personA,
           lines: [{ itemId: itemA, locationId: kitchen, countedQuantity: quantity('8'), inventoryAccount: '1310' }],
         }),
-      ),
-    ).rejects.toThrow(/frozen/);
+      ), { message: /frozen/ });
     expect(await onHand()).toBe('10.000');
   });
 
@@ -323,14 +318,12 @@ describe('T-169 — ⭐ the variance that v1 never posted', () => {
     const stale = await openSession(kitchen);
     await sql`update count_sessions set status='closed', closed_at=now(), closed_by=${personA} where id=${stale}`;
     await openSession(kitchen); // a NEW, active freeze on the same room
-    await expect(
-      withOrgPrincipal(orgA, (tx) =>
+    await expectPgError(withOrgPrincipal(orgA, (tx) =>
         commitCountSession(tx, {
           orgId: orgA, storeId: storeA, sessionId: stale, countedOn: '2026-08-20', committedBy: personA,
           lines: [{ itemId: itemA, locationId: kitchen, countedQuantity: quantity('8'), inventoryAccount: '1310' }],
         }),
-      ),
-    ).rejects.toThrow(/frozen/);
+      ), { message: /frozen/ });
     expect(await onHand()).toBe('10.000');
   });
 

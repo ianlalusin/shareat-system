@@ -2,6 +2,7 @@ import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
@@ -178,9 +179,7 @@ describe('T-156 invariant 3 — shiftDay is computed on write, on the 05:00 cale
 describe('T-156 invariants 4 & 5 — the clock bounds', () => {
   it('a punch more than 5 minutes in the future is REFUSED', async () => {
     const f = await fixture('future');
-    await expect(punch(f, { occurredAt: new Date(Date.now() + 30 * 60_000) })).rejects.toThrow(
-      /future|not_future|check/i,
-    );
+    await expectPgError(punch(f, { occurredAt: new Date(Date.now() + 30 * 60_000) }), { message: /future|not_future|check/i, });
   });
 
   it('a punch 4 minutes in the future is accepted — ordinary clock skew', async () => {
@@ -219,14 +218,12 @@ describe('T-156 invariants 6 & 7 — a correction is a new row', () => {
     const f = await fixture('correct-twice');
     const { punch: original } = await punch(f);
     await punch(f, { supersedesPunchId: original.id, voidReason: 'first' });
-    await expect(punch(f, { supersedesPunchId: original.id, voidReason: 'second' })).rejects.toThrow(
-      /unique|duplicate/i,
-    );
+    await expectPgError(punch(f, { supersedesPunchId: original.id, voidReason: 'second' }), { message: /unique|duplicate/i, });
   });
 
   it('a voidReason with no supersedesPunchId is refused, and vice versa', async () => {
     const f = await fixture('pair');
-    await expect(punch(f, { voidReason: 'orphan' })).rejects.toThrow(/pair|check/i);
+    await expectPgError(punch(f, { voidReason: 'orphan' }), { message: /pair|check/i });
     const { punch: original } = await punch(f);
     await expect(punch(f, { supersedesPunchId: original.id })).rejects.toThrow(/pair|check|reason/i);
   });
@@ -234,13 +231,11 @@ describe('T-156 invariants 6 & 7 — a correction is a new row', () => {
   it('a correction cannot cross employments', async () => {
     const f = await fixture('cross-emp');
     const { punch: atA } = await punch(f);
-    await expect(
-      punch(f, {
+    await expectPgError(punch(f, {
         employmentId: f.employmentB.id,
         supersedesPunchId: atA.id,
         voidReason: 'moved',
-      }),
-    ).rejects.toThrow(/same employment/i);
+      }), { message: /same employment/i });
   });
 });
 
@@ -276,9 +271,7 @@ describe('T-156 invariant 8 — ⭐ no column here is derived from a business ru
 describe('T-156 invariants 9 & 10 — the punch belongs to the right job', () => {
   it('a punch whose store disagrees with its employment is refused', async () => {
     const f = await fixture('cross-store');
-    await expect(punch(f, { employmentId: f.employmentB.id, storeIdOverride: f.storeId })).rejects.toThrow(
-      /does not match employment/i,
-    );
+    await expectPgError(punch(f, { employmentId: f.employmentB.id, storeIdOverride: f.storeId }), { message: /does not match employment/i, });
   });
 
   it('deleting an employment that has punches is refused by the FK', async () => {

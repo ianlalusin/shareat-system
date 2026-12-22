@@ -22,6 +22,7 @@
  * function returns a report instead of throwing, and the reason `postUsageRecord` does not call it.
  */
 import { commissaryRepo, lowStockRepo, withOrgPrincipal, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type { Money } from '@shareat/core/money';
 import { lineCost } from '../stock/layers';
 import { quantity, toThousandths, type Quantity } from '../stock/quantity';
@@ -222,7 +223,7 @@ export async function replenishAfterUsage(
     // add by hand and the low-stock list still shows.
     return {
       ...empty,
-      failed: error instanceof Error ? error.message : String(error),
+      failed: pgMessageOf(error),
       notes: ['the usage post is unaffected — it committed before this ran'],
     };
   }

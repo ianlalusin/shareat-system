@@ -11,6 +11,7 @@
       "@shareat/db/pos-v1/wire": ["../../packages/db/src/pos-v1/wire.ts"],
       "@shareat/db/schema": ["../../packages/db/schema/index.ts"],
       "@shareat/db/client": ["../../packages/db/src/client.ts"],
+      "@shareat/db/pg-error": ["../../packages/db/src/pg-error.ts"],
       "@shareat/domain/money-lines": ["../../packages/domain/src/shared/money-lines.ts"],
       "@shareat/domain/money-input": ["../../packages/domain/src/shared/money-input.ts"],
       "@shareat/domain/item-code": ["../../packages/domain/src/item-code.ts"],

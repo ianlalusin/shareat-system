@@ -14,6 +14,7 @@
  * A rename is retire + add (the 0287 guard freezes the name), as T-627 had it.
  */
 import { auditLogRepo, posStoreSetupRepo, posV2Repo, type Tx } from '@shareat/db';
+import { uniqueConstraintOf } from '@shareat/db/pg-error';
 import { authorize, type Actor } from '@shareat/auth';
 import { money } from '@shareat/core/money';
 import { gone, refuse, type RefusalError } from '../shared/refusal';
@@ -34,11 +35,7 @@ async function bump(tx: Tx, orgId: string, storeId: string): Promise<void> {
 }
 
 function constraintOf(err: unknown): string | undefined {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const x = e as { code?: string; constraint_name?: string };
-    if (x.code === '23505' && x.constraint_name) return x.constraint_name;
-  }
-  return undefined;
+  return uniqueConstraintOf(err);
 }
 
 export async function createChargeOption(tx: Tx, actor: Actor, input: { name: unknown; amount: unknown; perUnit?: unknown }): Promise<{ id: string }> {

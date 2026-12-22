@@ -1,5 +1,6 @@
 import { config } from 'dotenv';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 import postgres from 'postgres';
 import { money } from '@shareat/core/money';
 import { closeDb, tradeDiscrepanciesRepo, withOrgPrincipal } from '@shareat/db';
@@ -301,11 +302,9 @@ describe('T-174 — the rules the database keeps, not the service', () => {
 
     // ⛔ v1's rule verbatim, and the whole reason defer is safe to offer: a dispute cannot be
     // pushed down the road indefinitely.
-    await expect(
-      withOrgPrincipal(orgA, (tx) =>
+    await expectPgError(withOrgPrincipal(orgA, (tx) =>
         deferDiscrepancy(tx, { orgId: orgA, discrepancyId: id, commissaryStoreId: commissary, toDate: '2026-09-30' }),
-      ),
-    ).rejects.toThrow(/already deferred/);
+      ), { message: /already deferred/ });
   });
 
   it('⛔ resolution is TERMINAL — a resolved row is not editable, even by raw SQL', async () => {

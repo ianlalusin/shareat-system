@@ -7,6 +7,7 @@
  */
 import type { Actor } from '@shareat/auth';
 import { auditLogRepo, itemsRepo, menuRepo, productionRepo, withOrgPrincipal, type Tx } from '@shareat/db';
+import { pgErrorOf } from '@shareat/db/pg-error';
 import { compareDecimal, decimal, type Decimal } from '@shareat/core/money';
 import { parseDecimalInput } from '../shared/money-input';
 import { gone, refuse } from '../shared/refusal';
@@ -19,11 +20,7 @@ export async function inTx<T>(tx: Tx | undefined, orgId: string, run: (trx: Tx) 
 
 /** The SQLSTATE of a database error, looking through the ORM's wrapper (`cause`). */
 export function pgCode(err: unknown): string | undefined {
-  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
-    const code = (e as { code?: unknown }).code;
-    if (typeof code === 'string') return code;
-  }
-  return undefined;
+  return pgErrorOf(err)?.code;
 }
 
 /**

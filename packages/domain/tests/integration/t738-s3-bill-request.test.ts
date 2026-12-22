@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectPgError } from '../../../../tests/helpers/expect-pg-error';
 
 /**
  * T-738 S3 (customer v2, rule 14) - the diner's "Request bill" reaches the cashier. On real PostgreSQL. docs/tasks/738-customer-v2-look.md.
@@ -252,11 +253,11 @@ describe('T-738 S3 - another table cannot see or touch it; the diner role is hel
     // a call is not a bill request: the policy admits no row
     expect(await run(`update diner_service_requests set status = 'cancelled', handled_at = now() where id = '${call.request.id}' returning id`)).toHaveLength(0);
     // a status the diner may not set
-    await expect(run(`update diner_service_requests set status = 'paid', handled_at = now() where id = '${request.id}' returning id`)).rejects.toMatchObject({ code: '42501' });
+    await expectPgError(run(`update diner_service_requests set status = 'paid', handled_at = now() where id = '${request.id}' returning id`), { code: '42501' });
     // columns it has no grant on
-    await expect(run(`update diner_service_requests set kind = 'call_staff' where id = '${request.id}'`)).rejects.toMatchObject({ code: '42501' });
-    await expect(run(`update diner_service_requests set closed_reason = 'x' where id = '${request.id}'`)).rejects.toMatchObject({ code: '42501' });
-    await expect(run(`delete from diner_service_requests where id = '${request.id}'`)).rejects.toMatchObject({ code: '42501' });
+    await expectPgError(run(`update diner_service_requests set kind = 'call_staff' where id = '${request.id}'`), { code: '42501' });
+    await expectPgError(run(`update diner_service_requests set closed_reason = 'x' where id = '${request.id}'`), { code: '42501' });
+    await expectPgError(run(`delete from diner_service_requests where id = '${request.id}'`), { code: '42501' });
     expect(await row(request.id)).toMatchObject({ status: 'open' });
     expect((await row(call.request.id)).status).toBe('open');
   });
