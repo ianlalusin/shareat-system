@@ -1,6 +1,6 @@
 # T-774 — The clock tablet opens with no internet
 
-> **Status:** SPEC READY 23 Dec 2026 (BOSS). No migration. Sonnet builder; Sonnet audit (attendance is pay evidence).
+> **Status:** BUILT 23 Dec 2026 (branch feat/t774-clock-offline). Spec by BOSS, 23 Dec. No migration. Sonnet builder; Sonnet audit (attendance is pay evidence).
 > Source: launch gap check at `ea9fb9fa0`, item P7. Ian, 23 Dec: "proceed to next sensible jobs towards launch of 3 apps".
 
 ## The problem
