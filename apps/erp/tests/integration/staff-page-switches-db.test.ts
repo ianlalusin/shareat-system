@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { AuthorizationError } from '@shareat/auth';
+import { toBusinessDate } from '@shareat/core/datetime';
 import { listStaffPageSwitches, readStaffPageStates, ruleValue, setStaffPageVisible } from '@shareat/domain';
 import { auditCount, ruleRows, ruleWorld } from '../../../../packages/domain/tests/integration/_fixtures/t512-rules';
 import { asOrg, sql } from './t435-fixture';
@@ -22,7 +23,7 @@ type Who = { personId: string; orgId: string };
 
 const set = (orgId: string, who: Who, managers: boolean, staff: boolean) => asOrg(orgId, (tx) => setStaffPageVisible(tx, who, { route: LEAVE, managers, staff }));
 const states = (orgId: string) => asOrg(orgId, (tx) => readStaffPageStates(tx, orgId));
-const flag = async (orgId: string, key: typeof MANAGERS_KEY | typeof STAFF_KEY) => (await asOrg(orgId, (tx) => ruleValue(tx, orgId, key, new Date().toISOString().slice(0, 10)))).flag();
+const flag = async (orgId: string, key: typeof MANAGERS_KEY | typeof STAFF_KEY) => (await asOrg(orgId, (tx) => ruleValue(tx, orgId, key, toBusinessDate()))).flag();
 const audits = (orgId: string) =>
   sql<{ key: string; before: string; after: string }[]>`
     select after->>'key' as key, before->>'value' as before, after->>'value' as after
