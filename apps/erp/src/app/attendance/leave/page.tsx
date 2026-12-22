@@ -12,6 +12,7 @@ import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { heldStoresIncludingClosed } from '@/lib/held-stores';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { requirePageAccess } from '../../../lib/page-access';
+import { hiddenStaffRoutesFor } from '../../../lib/staff-page-visibility';
 import {
   groupByRequest,
   holdsManageAttendance,
@@ -37,7 +38,7 @@ import {
 import { Page } from '@/components/shell/Page';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { CertificateView } from './CertificateView';
-import { Badge, Button, Field, FlashBanner, FormGrid, Input, Select, Textarea, FormSection, FormModal, DialogActions, LinkRow, RowAction, RowLink, Table, Td, Th, EmptyState } from '@/components/ui';
+import { Badge, Banner, Button, Field, FlashBanner, FormGrid, Input, Select, Textarea, FormSection, FormModal, DialogActions, LinkRow, RowAction, RowLink, Table, Td, Th, EmptyState } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { LEAVE_DECISION, LEAVE_VOID } from './typed-forms';
@@ -73,6 +74,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
   // T-617: the route is open by decision (every signed-in person sees their OWN leave); the manager half below is drawn only for `manage_attendance`.
   const { actor, refusal } = await requirePageAccess('/attendance/leave');
   if (refusal) return refusal;
+  const leaveHiddenForStaff = (await hiddenStaffRoutesFor(actor.orgId)).has('/attendance/leave');
 
   const mine = await loadMine(actor);
   const isManager = await holdsManageAttendance(actor);
@@ -138,6 +140,15 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
       description="Ask for a day off, and see where your request stands. Managers decide requests and record absences here. The monthly and yearly limits and the 5 paid Service Incentive Leave days are checked when a manager approves."
     >
       <FlashBanner flash={sp} suppress={isManager && groups.some((g) => (g.status === 'pending' && typedFor(sp, LEAVE_DECISION, g.requestId, actor.personId) !== null) || (g.status === 'approved' && typedFor(sp, LEAVE_VOID, g.requestId, actor.personId) !== null))} />
+
+      {leaveHiddenForStaff && (
+        <Banner tone="info">
+          Leave is currently turned off for non-admin staff. Only admins can see this page.{' '}
+          <a href="/settings/pages" className="inline-flex min-h-11 items-center text-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink">
+            Staff pages
+          </a>
+        </Banner>
+      )}
 
       {wanted && (
         <section className="space-y-2 rounded border border-surface-border p-4">

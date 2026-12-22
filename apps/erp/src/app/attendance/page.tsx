@@ -1,6 +1,7 @@
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import Link from 'next/link';
 import { storePageScope } from '../../lib/store-scope';
+import { canSeeStaffRoute } from '../../lib/staff-page-visibility';
 import {
   REVIEW_REASON_TEXT,
   asHours,
@@ -75,11 +76,12 @@ export default async function AttendanceReviewPage({
   const from = sp.from || fallback.from;
   const to = sp.to || fallback.to;
 
-  const [queued, roster, leave, faceReview] = await Promise.all([
+  const [queued, roster, leave, faceReview, canOpenLeave] = await Promise.all([
     loadQueue(actor.orgId, actor, { storeId, from, to }),
     loadRoster(actor.orgId, actor, { storeId, from, to }),
     loadLeaveGrid(actor.orgId, actor, { storeId, from, to }),
     loadFaceReview(actor.orgId, actor, { storeId }),
+    canSeeStaffRoute(actor, '/attendance/leave'),
   ]);
 
   return (
@@ -172,12 +174,17 @@ export default async function AttendanceReviewPage({
         </h2>
         {leave.length === 0 ? (
           <EmptyNote>
-            No leave in this range. Ask for or decide leave on{' '}
-            <a href="/attendance/leave" className={NAV_LINK}>
-              the leave page
-            </a>
-            .
-          
+            {canOpenLeave ? (
+              <>
+                No leave in this range. Ask for or decide leave on{' '}
+                <a href="/attendance/leave" className={NAV_LINK}>
+                  the leave page
+                </a>
+                .
+              </>
+            ) : (
+              'No leave in this range.'
+            )}
           </EmptyNote>
         ) : (
           <Table label="Leave in the period" card={{ title: 'Person', subtitle: 'Day', keys: ['Pay'] }}>

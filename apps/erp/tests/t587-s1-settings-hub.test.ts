@@ -55,6 +55,7 @@ const ROWS: Row[] = [
   { section: 'Company', label: 'Stores', href: '/admin/stores', also: 'Table names, Discounts, Charges' }, // T-732: the old "Tables, discounts and charges" row merged into this one
   { section: 'People and access', label: 'Users and roles', href: '/admin/users' },
   { section: 'People and access', label: 'Position access defaults', href: '/admin/access-defaults' },
+  { section: 'People and access', label: 'Staff pages', href: '/settings/pages', also: 'Page switches, Hide pages' },
   { section: 'Devices and connections', label: 'Tablets', href: '/settings/tablets' },
   { section: 'Devices and connections', label: 'Clock terminals', href: '/attendance/terminals' },
   { section: 'Devices and connections', label: 'Old POS (v1) link', href: '/settings/pos-link', also: 'POS link, v1 link' },
@@ -139,6 +140,7 @@ describe('T-587 S1 hub - a store manager sees only what the route map lets a man
     '/admin/stores',
     '/admin/users',
     '/admin/access-defaults',
+    '/settings/pages',
     '/settings/business-rules',
     '/settings/customer-app', // T-727: manage_customer_app, admin by role; a manager only by position grant
     '/settings/usage-tolerance',

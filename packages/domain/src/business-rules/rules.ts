@@ -20,6 +20,7 @@ import { refuse } from '../shared/refusal';
 import { internalFault } from '../shared/refusal-leaf';
 import { buildRuleBook, type RuleBook, type RuleValue } from './book';
 import { RULE_ADMIN_CAPABILITY, RULE_REGISTRY, isBusinessRuleKey, type BusinessRuleKey, type RuleDefinition, type RuleUnit } from './registry';
+import { STAFF_PAGE_RULE_KEYS, STAFF_PAGE_SWITCHES, staffPageSwitchForRoute, type StaffPageSwitch } from './staff-pages';
 
 const ALL_KEYS = Object.keys(RULE_REGISTRY) as BusinessRuleKey[];
 
@@ -118,7 +119,7 @@ export interface BusinessRuleItem {
   readonly label: string;
   readonly help: string;
   readonly unit: RuleUnit;
-  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer' | 'loyalty' | 'replay';
+  readonly namespace: RuleDefinition['namespace'];
   readonly min: string;
   readonly max: string;
   /** The value in force today (Manila), as text. A rule with no row shows its starting value. */
@@ -153,4 +154,75 @@ export async function listBusinessRules(tx: Tx, actor: Actor): Promise<BusinessR
       history: [...mine].reverse(),
     };
   });
+}
+
+// -------------------------------------------------------------------------------------------------------------------
+// Staff page visibility switches (backed by `business_rule_values` flag rules)
+// -------------------------------------------------------------------------------------------------------------------
+export interface StaffPageSwitchState extends StaffPageSwitch {
+  readonly visibleToStaff: boolean;
+  readonly lastChangedAt: Date | null;
+  readonly lastChangedByName: string | null;
+}
+
+/** One query for all registered staff-page switches; returns the routes currently hidden from non-admin staff. */
+export async function readHiddenStaffRoutes(tx: Tx, orgId: string, onDate: string = toBusinessDate()): Promise<ReadonlySet<string>> {
+  const book = await loadRuleBook(tx, orgId, STAFF_PAGE_RULE_KEYS);
+  const hidden = new Set<string>();
+  for (const sw of STAFF_PAGE_SWITCHES) {
+    if (!book.valueOn(sw.ruleKey, onDate).flag()) hidden.add(sw.route);
+  }
+  return hidden;
+}
+
+/** True when `route` belongs to a switch that is currently OFF for non-admin staff. Zero DB queries for unswitched routes. */
+export async function isRouteHiddenForNonAdmins(tx: Tx, orgId: string, route: string, onDate: string = toBusinessDate()): Promise<boolean> {
+  const sw = staffPageSwitchForRoute(route);
+  if (!sw) return false;
+  return !(await ruleValue(tx, orgId, sw.ruleKey, onDate)).flag();
+}
+
+/** Every registered staff-page switch with its current state and last change metadata. Admin only (`manage_business_rules`). */
+export async function listStaffPageSwitches(tx: Tx, actor: Actor): Promise<StaffPageSwitchState[]> {
+  await authorize(tx, actor, RULE_ADMIN_CAPABILITY, {});
+  const items = await listBusinessRules(tx, actor);
+  const byKey = new Map(items.map((item) => [item.key, item]));
+  const today = toBusinessDate();
+  return STAFF_PAGE_SWITCHES.map((sw) => {
+    const item = byKey.get(sw.ruleKey);
+    const visibleToStaff = item ? item.current.split('.')[0] !== '0' : RULE_REGISTRY[sw.ruleKey].default !== '0';
+    const latest = item?.history.find((h) => h.effectiveFrom.localeCompare(today) <= 0 && h.setByName !== null) ?? null;
+    return {
+      ...sw,
+      visibleToStaff,
+      lastChangedAt: latest?.createdAt ?? null,
+      lastChangedByName: latest?.setByName ?? null,
+    };
+  });
+}
+
+/** Turns a registered staff page ON or OFF for non-admin staff starting today. Admin only (`manage_business_rules`). */
+export async function setStaffPageVisible(
+  tx: Tx,
+  actor: Actor,
+  input: { route: string; visibleToStaff: boolean; reason?: string },
+): Promise<{ outcome: 'changed' | 'unchanged'; visibleToStaff: boolean }> {
+  await authorize(tx, actor, RULE_ADMIN_CAPABILITY, {});
+  const sw = STAFF_PAGE_SWITCHES.find((s) => s.route === input.route);
+  if (!sw) throw refuse(`staff page switch: unknown route ${JSON.stringify(input.route)}`, 'That page does not have a visibility switch.');
+  const today = toBusinessDate();
+  const current = (await ruleValue(tx, actor.orgId, sw.ruleKey, today)).flag();
+  if (current === input.visibleToStaff) {
+    return { outcome: 'unchanged', visibleToStaff: input.visibleToStaff };
+  }
+  const defaultReason = input.visibleToStaff
+    ? `Turned on ${sw.label} page for non-admin staff`
+    : `Turned off ${sw.label} page for non-admin staff (admins only)`;
+  await setBusinessRule(tx, actor, {
+    key: sw.ruleKey,
+    value: input.visibleToStaff ? '1' : '0',
+    effectiveFrom: today,
+    reason: input.reason?.trim() || defaultReason,
+  });
+  return { outcome: 'changed', visibleToStaff: input.visibleToStaff };
 }

@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { reportScope, runReport, scopedStores } from './reports/lib';
 import { heldFor, holdsAny } from '@/lib/page-access';
+import { hiddenRoutesForViewer } from '@/lib/staff-page-visibility';
 import { requireSession } from '@/lib/session';
 import { WelcomeFallback } from '@/components/dashboard/WelcomeFallback';
 import { BoardBand, CompactBand, One } from '@/components/dashboard/LookBands';
@@ -37,9 +38,12 @@ interface SearchParams {
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
   const { actor } = await requireSession('/');
-  const held = await heldFor(actor.orgId, actor.personId);
+  const [held, hiddenRoutes] = await Promise.all([
+    heldFor(actor.orgId, actor.personId),
+    hiddenRoutesForViewer(actor),
+  ]);
   const look = parseDashLook((await cookies()).get(DASH_LOOK_COOKIE)?.value);
-  const visible = visibleTiles(held);
+  const visible = visibleTiles(held, TILES, hiddenRoutes);
 
   // T-589 B3a: `/` has no route key (everyone lands here), so `reportScope`'s data gate would THROW for a person without the word: only call it for a holder.
   let scope: Exclude<Awaited<ReturnType<typeof reportScope>>, { refusal: unknown }> | null = null;
@@ -59,12 +63,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       actor,
       today,
       stores,
+      hiddenRoutes,
       fin: scope ? { storeId: scope.storeId ?? null, stores: storesInScope, fromDate: range.from, toDate: range.to, preset: range.preset } : null,
     });
     return { outcomes: await loadTiles(ctx, visible) };
   });
 
-  if (outcomes.length === 0) return <WelcomeFallback />;
+  if (outcomes.length === 0) return <WelcomeFallback hiddenRoutes={hiddenRoutes} />;
 
   const storeLabel = scope
     ? scope.storeId
