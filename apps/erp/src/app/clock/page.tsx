@@ -16,11 +16,12 @@
  * ⚠️ There is no dead-letter here, and there is nowhere for a punch to go and die: it is in
  * Firestore or it was never written. Landmine #14 is closed at the source, not at the screen.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { actionFailureSentence } from '@/lib/action-failure';
 import { signInWithCustomToken, signOut, onAuthStateChanged, type User } from 'firebase/auth';
 import { disableNetwork, enableNetwork } from 'firebase/firestore';
 import { requestPersistentStorage, terminalFirebase } from '../../lib/terminal/firebase';
+import { clearTerminalIdentity, savedTerminalIdentity, saveTerminalIdentity } from '../../lib/terminal/identity';
 import {
   resolveScan,
   watchMirrors,
@@ -79,6 +80,10 @@ export default function ClockTerminalPage() {
   const [exchangePosOn, setExchangePosOn] = useState<boolean | null>(null);
   const posOn = exchangePosOn ?? layoutPosOn;
   const exchangeStarted = useRef(false);
+  /** T-774: why a signed-in tablet cannot say which terminal it is; and the user a late answer must still belong to. */
+  const [identityProblem, setIdentityProblem] = useState<string | null>(null);
+  const signedIn = useRef<User | null>(null);
+  const identityUnconfirmed = useRef(false);
   const [durable, setDurable] = useState<boolean | null>(null);
 
   const [roster, setRoster] = useState<MirroredRoster[]>([]);
@@ -108,6 +113,43 @@ export default function ClockTerminalPage() {
 
   useClockUpdate({ pendingPunches: pending?.pending ?? null, online, busy: Boolean(scan || askWorkedAs || confirmed) });
 
+  /**
+   * T-774 S2: the ID token lives one hour. Older than that and with no network, `getIdTokenResult` rejects with `auth/network-request-failed`; the terminal then uses the
+   * ids it saved for this same user (display and labelling only, see `identity.ts`). Any other failure is said on screen. Never an unhandled rejection.
+   */
+  const readIdentity = useCallback(async (u: User) => {
+    try {
+      const token = await u.getIdTokenResult();
+      if (signedIn.current !== u) return;
+      // ⭐ The device principal, proved by a claim this server minted (T-159). The same `deviceId` travels from the token to the rules to the document to the Postgres row.
+      const ids = { deviceId: String(token.claims.deviceId ?? ''), storeId: String(token.claims.storeId ?? '') };
+      if (ids.deviceId && ids.storeId) saveTerminalIdentity({ uid: u.uid, ...ids });
+      identityUnconfirmed.current = false;
+      setIdentityProblem(null);
+      setClaims(ids);
+    } catch (err) {
+      if (signedIn.current !== u) return;
+      identityUnconfirmed.current = true;
+      const saved = (err as { code?: unknown } | null)?.code === 'auth/network-request-failed' ? savedTerminalIdentity(u.uid) : null;
+      setClaims(saved);
+      setIdentityProblem(
+        saved
+          ? null
+          : navigator.onLine
+            ? 'This tablet could not check its sign-in. Try again, or ask a manager.'
+            : 'This tablet is offline and cannot check its sign-in. It will carry on when it is back online.',
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    const again = () => {
+      if (identityUnconfirmed.current && signedIn.current) void readIdentity(signedIn.current);
+    };
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, [readIdentity]);
+
   // ── Identity ────────────────────────────────────────────────────────────────────────
   useEffect(() => {
     const { auth } = terminalFirebase();
@@ -131,16 +173,20 @@ export default function ClockTerminalPage() {
       if (out.kind === 'no_clock') {
         setExchangePosOn(out.posEnabled);
         setLink('no_clock');
+        clearTerminalIdentity();
         void signOut(auth).catch(() => undefined);
         return;
       }
       setLink('none');
       if (out.kind === 'error') setPairError('Could not reach the server to sign this tablet in. Check the connection and reload.');
     }
-    return onAuthStateChanged(auth, async (u) => {
+    return onAuthStateChanged(auth, (u) => {
+      signedIn.current = u;
       setUser(u);
       if (!u) {
+        clearTerminalIdentity();
         setClaims(null);
+        setIdentityProblem(null);
         if (!exchangeStarted.current) {
           exchangeStarted.current = true;
           void exchange();
@@ -149,15 +195,9 @@ export default function ClockTerminalPage() {
       }
       exchangeStarted.current = false;
       setLink('none');
-      const token = await u.getIdTokenResult();
-      // ⭐ The device principal, proved by a claim this server minted (T-159). The same `deviceId`
-      // travels from the token to the rules to the document to the Postgres row.
-      setClaims({
-        deviceId: String(token.claims.deviceId ?? ''),
-        storeId: String(token.claims.storeId ?? ''),
-      });
+      void readIdentity(u);
     });
-  }, []);
+  }, [readIdentity]);
 
   useEffect(() => {
     void requestPersistentStorage().then(setDurable);
@@ -397,7 +437,7 @@ export default function ClockTerminalPage() {
 
   // ── Render ──────────────────────────────────────────────────────────────────────────
   if (!user || !claims?.deviceId) {
-    if (link === 'checking') {
+    if (link === 'checking' || (user && !claims && !identityProblem)) {
       return (
         <main className="mx-auto max-w-md space-y-5 p-6">
           <p role="status" className="text-sm text-muted">Checking this tablet.</p>
@@ -410,6 +450,17 @@ export default function ClockTerminalPage() {
           <h1 className="text-2xl font-semibold">Clock in / out</h1>
           <p role="status" data-not-clock className="text-sm font-semibold text-warning-ink">{NOT_CLOCK_SENTENCE}</p>
           {posOn ? <CashierSignInButton /> : null}
+        </main>
+      );
+    }
+    if (user && identityProblem) {
+      return (
+        <main className="mx-auto max-w-md space-y-4 p-4">
+          <h1 className="text-2xl font-semibold">Clock in / out</h1>
+          <p role="status" className="text-sm font-semibold text-warning-ink">{identityProblem}</p>
+          <Button type="button" variant="secondary" onClick={() => void readIdentity(user)} className="min-h-11 w-full justify-center">
+            Try again
+          </Button>
         </main>
       );
     }
