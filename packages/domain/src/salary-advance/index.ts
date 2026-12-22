@@ -186,14 +186,22 @@ export async function recordSalaryAdvance(tx: Tx, actor: Actor, input: RecordSal
     throw refuse(`${fn}: not staff of this store`, 'That person does not work at this store, so a salary advance cannot be recorded for them here.');
   }
 
-  // The money account: the same store, active, not a staff float; the cashier till for any holder, anything else needs manager rights.
+  // The money account: active, not a staff float. Same store: cashier till for any holder, office/bank needs manager rights.
+  // Another store: needs BOTH manager rights here AND transfer_funds at the account's store (posts balanced 1250/2150 legs via withInterStoreLegs).
   const account = await moneyAccountsRepo.getById(tx, actor.orgId, input.moneyAccountId);
   if (!account) throw refuse(`${fn}: unknown money account`, 'That money account could not be found.');
-  if (account.storeId !== storeId) throw refuse(`${fn}: account of another store`, 'That money account belongs to another store. Pick one of this store’s accounts.');
   assertActiveAccount(account, fn);
   assertPayrollMoneyAccount(account, fn); // not the staff float (1120): that belongs to one person through a cash request
   const isTill = account.custodian === 'cashier' && account.glAccountCode === '1110';
-  if (!isTill && !managerRights) {
+  if (account.storeId !== storeId) {
+    const canMoveOther = managerRights && (await can(tx, actor, 'transfer_funds', { storeId: account.storeId }));
+    if (!canMoveOther) {
+      throw refuse(
+        `${fn}: account of another store without transfer_funds`,
+        'You do not have permission to pay an advance from another branch’s account.',
+      );
+    }
+  } else if (!isTill && !managerRights) {
     throw refuse(`${fn}: only the cashier till without manager rights`, 'Only a manager can pay an advance from the office or a bank account. Pay it from the cashier till.');
   }
 
@@ -232,18 +240,23 @@ export async function recordSalaryAdvance(tx: Tx, actor: Actor, input: RecordSal
   // The cash leaves: a cashier drawer warns when it would go short, an office or bank account refuses (bible row 154).
   const warning = await checkDraw(tx, actor.orgId, account, amount, fn);
 
+  const memo = `Salary advance — ${reason}`;
   const posted = await postEntryOnce(tx, {
     orgId: actor.orgId,
     entryDate: today,
     sourceType: 'salary_advance',
     sourceId: requestId,
     idempotencyKey: `salary-advance:${requestId}:disburse`,
-    memo: `Salary advance — ${reason}`,
+    memo,
     postedBy: actor.personId,
-    lines: [
-      { accountCode: SALARY_ADVANCE_ACCOUNT_CODE, storeId, debit: amount, partyType: 'employee' as const, partyId: input.personId },
-      { accountCode: account.glAccountCode, storeId, credit: amount, ...payrollMoneyParty(account) },
-    ],
+    lines: await withInterStoreLegs(tx, actor.orgId, {
+      owingStoreId: storeId,
+      memo,
+      lines: [
+        { accountCode: SALARY_ADVANCE_ACCOUNT_CODE, storeId, debit: amount, partyType: 'employee' as const, partyId: input.personId },
+        { accountCode: account.glAccountCode, storeId: account.storeId, credit: amount, ...payrollMoneyParty(account) },
+      ],
+    }),
   });
 
   const { id: advanceId } = await salaryAdvancesRepo.insertAdvance(tx, {

@@ -219,10 +219,32 @@ describe('T-678 R2 - who may, for whom, from which account', () => {
     expect(await owed1230(f)).toBe('400.00');
   });
 
-  it('an account of another store is refused', async () => {
+  it('another store account is refused without permission, and succeeds with balanced 1250/2150 legs for an admin/holder of transfer_funds', async () => {
     const f = await fixture('xstore');
-    const [other] = await sql<{ id: string }[]>`insert into money_accounts (org_id, store_id, name, instrument, custodian, gl_account_code) values (${f.orgId}, ${f.store2Id}, 'Other till', 'cash', 'cashier', '1110') returning id`;
-    expect(await userMessage(advance(f, f.admin, { account: other!.id }))).toBe('That money account belongs to another store. Pick one of this store’s accounts.');
+    const [other] = await sql<{ id: string }[]>`insert into money_accounts (org_id, store_id, name, instrument, custodian, gl_account_code) values (${f.orgId}, ${f.store2Id}, 'Other bank', 'bank', 'office', '1140') returning id`;
+    await sql`insert into journal_entries (org_id, entry_date, source_type, memo, posted_by) values (${f.orgId}, '2026-12-01', 'opening_balance', 'Seed other bank', ${f.adminId})`;
+    const [seed] = await sql<{ id: string }[]>`select id from journal_entries where org_id = ${f.orgId} and memo = 'Seed other bank' limit 1`;
+    await sql`insert into journal_lines (journal_entry_id, account_id, store_id, debit, credit, party_type, party_id) values
+      (${seed!.id}, (select id from accounts where org_id = ${f.orgId} and code = '1140'), ${f.store2Id}, 5000, 0, 'money_account', ${other!.id}),
+      (${seed!.id}, (select id from accounts where org_id = ${f.orgId} and code = '3100'), ${f.store2Id}, 0, 5000, null, null)`;
+
+    // Cashier (no manager rights / no transfer_funds) is refused.
+    expect(await userMessage(advance(f, f.cashier, { account: other!.id }))).toBe('You do not have permission to pay an advance from another branch’s account.');
+    // Admin holds approve_expense + transfer_funds at store2 -> allowed, with balanced 1250/2150 inter-store legs.
+    const res = await advance(f, f.admin, { account: other!.id, amount: '400.00' });
+    expect(await owed1230(f)).toBe('400.00');
+    const interStore = await sql<{ code: string; store_id: string; debit: string; credit: string }[]>`
+      select a.code, l.store_id, l.debit::text, l.credit::text
+      from journal_lines l join accounts a on a.id = l.account_id
+      where l.journal_entry_id = ${res.entryId} and a.code in ('1250', '2150')
+      order by a.code`;
+    expect(interStore).toHaveLength(2);
+    expect(interStore[0]!.code).toBe('1250');
+    expect(interStore[0]!.store_id).toBe(f.store2Id);
+    expect(Number(interStore[0]!.debit)).toBe(400);
+    expect(interStore[1]!.code).toBe('2150');
+    expect(interStore[1]!.store_id).toBe(f.storeId);
+    expect(Number(interStore[1]!.credit)).toBe(400);
   });
 });
 

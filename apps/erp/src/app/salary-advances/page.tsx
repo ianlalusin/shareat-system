@@ -14,6 +14,7 @@ import { NAV_LINK } from '@/components/action-link';
 import { SALARY_ADVANCE_POLICY_RULES, SALARY_ADVANCE_RECORD_RULES, SALARY_ADVANCE_REPAY_RULES, SALARY_ADVANCE_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { advanceStoresFor, payFromAccounts, peso, withOrgPrincipal } from './lib';
 import { OverrideReasonField } from './OverrideReasonField';
+import { PayFromField } from './PayFromField';
 import { recordAdvanceAction, repayAdvanceAction, savePolicyAction, voidAdvanceAction } from './actions';
 
 export const metadata = { title: 'Salary advances - Shareat System' };
@@ -48,7 +49,10 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
     list: store.isManager ? await listStoreSalaryAdvances(tx, actor, store.id, 50) : [],
     history: sp.person && (store.isManager || sp.person === actor.personId) ? await listSalaryAdvanceHistory(tx, actor, { personId: sp.person, storeId: store.id }) : null,
   }));
-  const accounts = store.canRecord ? await payFromAccounts(actor, store.id, store.isManager) : [];
+  const payFrom = store.canRecord
+    ? await payFromAccounts(actor, store.id, store.isManager)
+    : { ownSources: [], otherStoreSources: [], storeNames: {}, repayAccounts: [] };
+  const accounts = payFrom.repayAccounts;
   const till = accounts.find((a) => a.isTill);
   const requestId = randomUUID();
   const defaultAccountId = till?.id ?? accounts[0]?.id ?? '';
@@ -126,15 +130,12 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
             <Field label="What it is for" width="name" rule={SALARY_ADVANCE_RECORD_RULES.reason} hint="At least 8 letters. Written in the agreement the person is agreeing to: this is taken from their pay.">
               <Input {...nativeAttrs(SALARY_ADVANCE_RECORD_RULES.reason)} placeholder="Medicine for a child, rent..." className="w-full" />
             </Field>
-            <Field label="Pay from" width="name" rule={SALARY_ADVANCE_RECORD_RULES.moneyAccountId}>
-              <Select {...nativeAttrs(SALARY_ADVANCE_RECORD_RULES.moneyAccountId)} defaultValue={defaultAccountId} className="w-full">
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            <PayFromField
+              ownSources={payFrom.ownSources}
+              otherStoreSources={payFrom.otherStoreSources}
+              storeNames={payFrom.storeNames}
+              defaultAccountId={defaultAccountId}
+            />
             {store.isManager && <OverrideReasonField maxPerAdvance={policy?.maxPerAdvance ? String(policy.maxPerAdvance) : null} allowedWeekdays={policy?.allowedWeekdays ?? null} hadError={Boolean(sp.error)} />}
           </FormGrid>
           <p className="text-xs text-muted">
@@ -174,7 +175,7 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
                   <Select {...nativeAttrs(SALARY_ADVANCE_REPAY_RULES.moneyAccountId)} defaultValue={defaultAccountId} className="w-full">
                     {accounts.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.name}
+                        {a.name} — {peso(a.balance)}
                       </option>
                     ))}
                   </Select>
