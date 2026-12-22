@@ -34,7 +34,7 @@ No agent signs in for anyone or types a password, PIN or key.
 | Opening-figures encoder | C3 money and party figures | `TBD (t394-q2)` |
 | Store counters | Stock count per store (C3) | `TBD (t394-q2)`, one per store |
 | Checker | `verify` runs, go/no-go tick sheet, evidence folder | `TBD (t394-q2)` |
-| Mirror reset owner (DEF-643) | §3 step M1 | `TBD`: **unowned today**; name before freezing |
+| Mirror check (DEF-643) | §3.2 step M1 | Ian |
 | Who to call | Ian · DigitalOcean support (database cluster) · `TBD` second phone | `TBD` |
 
 ### 0.3 The two environments
@@ -179,7 +179,7 @@ export PG_BIN_DIR=/usr/lib/postgresql/18/bin NODE_ENV=production   # NODE_ENV is
 | `TBD` | **P5** Rehearse (always rolls back) | Ian | same line plus `--rehearse --as-of 2027-01-01 --dump-dir /srv/shareat-shared/cutover-dump` | `TBD (S4)` | `Audit log dumped: ... sha256 ...` and the Result | `Rehearsal passed. ... nothing was kept.` Fails: §5 |
 | `TBD` | **P6** Apply | Ian | same line with `--apply --as-of 2027-01-01 --by <id1>,<id2> --dump-dir /srv/shareat-shared/cutover-dump` instead of `--rehearse` | `TBD (S4)` (> 15 min means add a maintenance window, spec risk 2) | `Purge committed. All post-conditions passed inside the transaction.` and the dump's sha256 (also recorded in the `cutover.purge` event) | **Point of no return for the data (R12) is C5, not this step**, but from here v2 is empty until C3-C5. Fails: §5, then §6 rollback |
 | `TBD` | **P7** Copy the audit-log dump and the three reports off the box | Ian | see §1.3 | | files in the evidence folder; `.dump.sha256` matches | the dump is not left only on the box |
-| `TBD` | **M1** Reset the Firestore mirror (DEF-643) | **owner TBD** | **No tool exists today**: after the purge the mirror still holds pilot documents and the clock terminals would show stale state. Decision needed before this runbook is frozen: either a mirror re-publish step after POST, or a purge leg in `packages/domain/sync` | | | not signed until an owner and a command exist |
+| `TBD` | **M1** Firestore mirror check (DEF-643) | Ian | Nothing to reset (see §3.6). Re-send what is live, once, then let the re-armed relay publish it: `SYSTEM_DATABASE_URL="$SYSTEM_DB_URL" npx tsx scripts/firebase-move/reseed-mirror.ts` (a dry run: counts only), then the same line with `--confirm` (a second run adds nothing) | < 1 min | the counts it prints | rows queued for roster, badges and settings; after P9 the relay log says `failed 0` |
 | `TBD` | **P8** Start the app | Ian | `sudo systemctl start shareat-erp`; `curl -s -o /dev/null -w '%{http_code}' https://erp2.shareat.net/sign-in` | | `200` | sign-in 200 |
 | `TBD` | **C3** Enter opening balances | encoder, counters | wizard `/cutover` | `TBD (S4)` | wizard step state | every store's figures entered |
 | `TBD` | **C3P** Party balances agree with v1's aged lists | Checker | wizard | `TBD (S4)` | | per-party agreement |
@@ -194,15 +194,19 @@ Derived from `docs/ops/*.timer`, not typed from memory. Regenerate the list the 
 ```sh
 ls /etc/systemd/system/shareat-*.timer          # compare against docs/ops/*.timer in the release
 ```
-**Disarm (P1):**
+**Disarm (P1).** The list is taken from the box, not typed here, so a timer added later is never missed, and only the timers that were on are turned back on:
 ```sh
-for t in attendance-sweep budget-reissue finding-observation firestore-relay month-end month-end-retry order-wastage-backstop orphan-file-sweep recurring-expense-draft; do
-  sudo systemctl disable --now shareat-$t.timer
-  echo "$t: $(systemctl is-enabled shareat-$t.timer 2>&1) / $(systemctl is-active shareat-$t.timer 2>&1)"
-done
+sudo systemctl start shareat-firestore-relay.service   # one last run: waiting clock punches land before the purge, not after it
+systemctl list-unit-files 'shareat-*.timer' --state=enabled --no-legend | awk '{print $1}' \
+  | grep -vE '^shareat-(db-backup|restore-drill|fiscal-period-seed)\.timer$' > ~/cutover-timers.txt
+cat ~/cutover-timers.txt                                # keep a screenshot: P9 needs this list
+while read -r t; do
+  sudo systemctl disable --now "$t"
+  echo "$t: $(systemctl is-enabled "$t" 2>&1) / $(systemctl is-active "$t" 2>&1)"
+done < ~/cutover-timers.txt
 ```
-Success: every line reads `disabled / inactive`. (`db-backup` and `restore-drill` stay as they were; the T-396 morning POS-import timer is **not in `docs/ops/` yet**: add it to this list when its unit lands, and check with `ls docs/ops/*.timer` on 31 Dec.) **Keep `shareat-fiscal-period-seed.timer` armed**: it runs 1 Jan 04:00 and keeps periods ahead; do not stop a job whose absence causes DEF-585.
-**Re-arm (P9)**, same list, `sudo systemctl enable --now shareat-$t.timer`; never `list-timers` as the check (DEF-332); read `is-enabled` and `is-active`. `--now` is not optional.
+Success: every line reads `disabled / inactive`. Three stay as they were: `db-backup`, `restore-drill` and `fiscal-period-seed` (it runs 1 Jan 04:00 and keeps periods ahead; stopping it causes DEF-585).
+**Re-arm (P9):** `while read -r t; do sudo systemctl enable --now "$t"; echo "$t: $(systemctl is-enabled "$t") / $(systemctl is-active "$t")"; done < ~/cutover-timers.txt`. Never use `list-timers` as the check (DEF-332). `--now` is not optional.
 
 ### 3.4 2 January
 
@@ -227,6 +231,17 @@ settled before 31 Dec. Steps B0-B4 prove that nothing is still open under Banay-
 | **B3** Store check | 1 Jan, before P4 | Ian | `P454-precheck.sql` again | no active Banay-Banay store; no rows point at it | deactivate it on `/admin/stores`. Never delete |
 | **B4** Rehearsal report | 13 Nov and 18 Dec rehearsals | Checker | the rehearsal report | lists no Banay-Banay row | fix before the go decision (§4) |
 
+### 3.6 Why the Firestore mirror needs no reset (DEF-643)
+
+The clock tablets read four things from the mirror. After the purge each one is still right:
+
+| What the tablet reads | Its source after the purge |
+|---|---|
+| Staff list, badges, store clock settings | `employments`, `attendance_credentials`, `store_attendance_config`: all KEPT by the purge, so the copies still match |
+| Punches of the day (`dayFeed`) | Purged, but the tablet only asks for today and yesterday (`apps/erp/src/lib/terminal/lane.ts`), so pilot punches drop off by 2 January |
+
+The version counter `mirror_version_seq` is on the purge's never-reset list (`packages/db/src/cutover/purge.ts`), so new rows are never mistaken for old ones. M1 only re-queues the live rows, because the purge empties the queue and a row still waiting in it would otherwise be lost.
+
 ## 4. Go / no-go checklist (E6, and again before P6)
 
 All must be **yes**; any **no** means stay on v1 until 1 April 2027 (ADR-005), unless Ian rules a re-run window (§6).
@@ -241,7 +256,7 @@ All must be **yes**; any **no** means stay on v1 until 1 April 2027 (ADR-005), u
 - [ ] Timers list built from `docs/ops/*.timer` this week; each disarm and re-arm tried on the 18 Dec rehearsal box or noted.
 - [ ] No admin tool sessions open (P3); app stopped (P2).
 - [ ] `--as-of 2027-01-01` and one `--by` per organisation ready; production database name confirmed against `SYSTEM_DB_URL`.
-- [ ] Mirror reset owner (DEF-643) named, with a tested command.
+- [ ] Step M1's command tried on the rehearsal copy (it only queues rows; it sends nothing).
 - [ ] People named, reachable, with the who-to-call line filled.
 
 ## 5. When a step fails
@@ -314,6 +329,6 @@ Time the restore once (`mark rollback`) on 13 Nov; its duration is this runbook'
 3. **The rehearsal tool refuses production** (guards pin the production host); spec §5.2 lists "`cutover-purge` dry run, `--rehearse`, `--apply` on production" only for the plain CLI, which is what §3.2 uses. There is **no scripted `verify` for production**: the wizard's own checks stand in (the tool can only be pointed at a `shareat_rehearsal_*` database).
 4. `cutover:rehearse purge --by` takes **one** id (`flagValue`, `cutover-rehearsal.ts:211`); an organisation count above one on a rehearsal needs `CUTOVER_PURGE_BY`, which the child inherits.
 5. Spec §5.2 asks for the "journal-writing timers" list built from `SCHEDULER_JOBS` and the systemd units; **no T-396 morning-import timer exists in `docs/ops/` yet**, so it cannot be listed. §3.3 says to add it when it lands.
-6. **DEF-643 (Firestore mirror reset): no command and no owner exist.** Step M1 is a placeholder and blocks signing.
+6. DEF-643 (Firestore mirror reset) was answered on 23 Dec 2026: no reset is needed (§3.6).
 7. **Pinning the cutover-eve dump** (`postgres/pinned/`) has no script; it is a manual copy in the DO panel (§3.1 E3).
 8. Spec R2 says the app on the copy runs "from Ian's machine in development mode"; there is no script that starts it. §2.2 gives `npm run dev` on 9008 with the §1.2 env file.
