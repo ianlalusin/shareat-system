@@ -10,9 +10,8 @@ import { listAccountBalances, listSettlementPairs, listStores, listTransfersPage
 import { withOrgPrincipal } from '../expenses/lib';
 import { canAct } from '@/lib/action-access';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Badge, Banner, ConfirmDestructive, FlashBanner, FormModal, NumTd, Table, Td, Th, EmptyNote } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, FlashBanner, FormModal, NumTd, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { TRANSFER_VOID_RULES } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -121,20 +120,72 @@ export default async function MoneyTransfersPage({
   // DEF-778: the same for the ordinary transfer form - a fresh id per render, so only a re-send of THIS render is a replay.
   const requestId = crypto.randomUUID();
 
+  const transferActions = usable.length > 0 ? (
+    <>
+      <FormModal
+        trigger="+ Record transfer"
+        title="Record a transfer"
+        size="md"
+        description={
+          <>
+            A retired account cannot be either end, and{' '}
+            <strong>between stores money moves office to office only</strong> — a store remits to
+            its own office first, and only office money can fund another store. An office safe
+            cannot send more than it holds; a cashier drawer can, and says so, because the till
+            holds the day&apos;s takings before they are verified.
+          </>
+        }
+      >
+        <RecordTransferForm options={accountOptions} requestId={requestId} today={today} />
+      </FormModal>
+      {settleOptions.length > 0 && (
+        <FormModal
+          trigger="Settle"
+          triggerIcon={null}
+          triggerLabel="Settle between stores"
+          triggerVariant="secondary"
+          title="Settle between stores"
+          size="md"
+          description={
+            <>
+              When one store has paid for another, the two stores carry a balance. Paying it back here moves the cash
+              <strong> and</strong> clears the balance in one entry — an ordinary transfer back would grow both balances
+              instead. Money moves office to office, and no more than what is owed.
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <SettleBetweenStoresForm
+              pairs={settleOptions}
+              mustChoose={allStores}
+              settlementId={settlementId}
+              today={today}
+            />
+          </div>
+        </FormModal>
+      )}
+    </>
+  ) : undefined;
+
+  const DESCRIPTION = (
+    <>
+      Moving money between the places it already sits — drawer to safe, safe to drawer, cash
+      to wallet, wallet to bank. Money never appears or disappears here; it only changes
+      hands.{' '}
+      <Link href="/money-accounts" className="underline underline-offset-2">
+        Manage the accounts themselves
+      </Link>
+      .
+    </>
+  );
+
   return (
-    <Page density="table">
-      <div>
-        <h1 className="text-2xl font-semibold">Money transfers</h1>
-        <PageDescription>
-          Moving money between the places it already sits — drawer to safe, safe to drawer, cash
-          to wallet, wallet to bank. Money never appears or disappears here; it only changes
-          hands.{' '}
-          <Link href="/money-accounts" className="underline underline-offset-2">
-            Manage the accounts themselves
-          </Link>
-          .
-        </PageDescription>
-      </div>
+    <Page
+      density="table"
+      title="Money transfers"
+      description={DESCRIPTION}
+      actions={transferActions}
+    >
 
       <FlashBanner flash={sp} />
 
@@ -273,56 +324,6 @@ export default async function MoneyTransfersPage({
 
           {/* Every figure above is summed from the journal on this request; there is no balance column. */}
         </section>
-      )}
-
-      {/* ── Record one ───────────────────────────────────────────────────────────────── */}
-      {usable.length > 0 && (
-        <div className="flex flex-wrap justify-end gap-2">
-        <FormModal
-          trigger="+ Record transfer"
-          title="Record a transfer"
-          size="md"
-          description={
-            <>
-              A retired account cannot be either end, and{' '}
-              <strong>between stores money moves office to office only</strong> — a store remits to
-              its own office first, and only office money can fund another store. An office safe
-              cannot send more than it holds; a cashier drawer can, and says so, because the till
-              holds the day&apos;s takings before they are verified.
-            </>
-          }
-        >
-          <RecordTransferForm options={accountOptions} requestId={requestId} today={today} />
-        </FormModal>
-        {settleOptions.length > 0 ? (
-        <FormModal
-          trigger="Settle"
-          triggerIcon={null}
-          triggerLabel="Settle between stores"
-          triggerVariant="secondary"
-          title="Settle between stores"
-          size="md"
-          description={
-            <>
-              When one store has paid for another, the two stores carry a balance. Paying it back here moves the cash
-              <strong> and</strong> clears the balance in one entry — an ordinary transfer back would grow both balances
-              instead. Money moves office to office, and no more than what is owed.
-            </>
-          }
-        >
-          <div className="space-y-4">
-            <SettleBetweenStoresForm
-              pairs={settleOptions}
-              mustChoose={allStores}
-              settlementId={settlementId}
-              today={today}
-            />
-          </div>
-        </FormModal>
-        ) : (
-          <EmptyNote>No store owes another.</EmptyNote>
-        )}
-        </div>
       )}
 
       {/* ── History ──────────────────────────────────────────────────────────────────── */}
