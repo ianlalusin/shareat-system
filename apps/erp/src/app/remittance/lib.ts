@@ -9,6 +9,7 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { moneyAccountsRepo, remittanceRepo, storesRepo, type EndDayReport } from '@shareat/db';
 import { listCashCustodyFindings, remittanceStateOf } from '@shareat/domain';
 import { withOrgPrincipal } from '../expenses/lib';
+import { isStaffFloat } from '../../lib/pay-from-balance';
 
 export { peso } from '../../lib/format';
 export { listStores, withOrgPrincipal } from '../expenses/lib';
@@ -56,15 +57,28 @@ export async function recentRemittances(orgId: string, storeId?: string) {
 export async function openVariances(orgId: string, storeId?: string) {
   return withOrgPrincipal(orgId, async (tx) => {
     const rows = await remittanceRepo.listVariances(tx, orgId, 'open', storeId);
+    const cache = new Map<string, Promise<Map<string, string>>>();
+    const storeBalances = (sid: string) => {
+      let p = cache.get(sid);
+      if (!p) cache.set(sid, (p = moneyAccountsRepo.balancesFor(tx, orgId, sid)));
+      return p;
+    };
     // T-366 S2 / R5: a charge is credited to the cashier account the handover came from. With one
     // account nothing needs choosing; with several the screen asks, so each row carries its own.
     // `storeId` comes from `listVariances`' own join now (T-366 S3 audit finding 5, round 2) — one
     // query, not a getById per row.
     return Promise.all(
-      rows.map(async (v) => ({
-        ...v,
-        fromAccounts: await remittanceRepo.fromAccountsFor(tx, v.remittanceId),
-      })),
+      rows.map(async (v) => {
+        const raw = await remittanceRepo.fromAccountsFor(tx, v.remittanceId);
+        // One balancesFor per store (cached), not a getById + balanceOf per account.
+        const fromAccounts = await Promise.all(
+          raw.map(async (a) => {
+            const m = await storeBalances(v.storeId);
+            return { ...a, balance: isStaffFloat(a) ? null : (m.get(a.id) ?? '0.00') };
+          }),
+        );
+        return { ...v, fromAccounts };
+      }),
     );
   });
 }

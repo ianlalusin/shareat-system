@@ -380,7 +380,13 @@ describe('(d) non-converted <select> sites are byte-for-byte unchanged', () => {
             .map((l) => l.trim())
             .join('\n');
         if (before === null || after === null) throw new Error(`select name="${name}" not found in ${f.rel} (before or after)`);
-        expect(norm(after)).toBe(norm(before));
+        // PR #661 (pay from balances): the recurring page's account options also show the balance, on purpose. Only that one
+        // select is expected to differ, and only by that suffix.
+        const expected =
+          f.rel === 'apps/erp/src/app/expenses/recurring/page.tsx' && name === 'defaultMoneyAccountId'
+            ? norm(before).replace('{a.name} ({a.custodian})', () => "{a.name} ({a.custodian}){a.balance !== null ? ` — ${peso(a.balance)}` : ''}")
+            : norm(before);
+        expect(norm(after)).toBe(expected);
       });
     }
   }
