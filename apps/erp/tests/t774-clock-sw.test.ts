@@ -20,7 +20,7 @@ const res = (url: string, o: Partial<Res> = {}): Res => {
 };
 type Store = Map<string, Map<string, Res>>;
 
-function boot(version: string, net: (pathname: string) => Res, store: Store = new Map(), o: { src?: string; onLine?: boolean } = {}) {
+function boot(version: string, net: (pathname: string) => Res | Promise<Res>, store: Store = new Map(), o: { src?: string; onLine?: boolean } = {}) {
   const handlers: Record<string, (e: unknown) => void> = {};
   const fetched: string[] = [];
   const skips = { n: 0 };
@@ -75,17 +75,30 @@ function boot(version: string, net: (pathname: string) => Res, store: Store = ne
       }
     },
   });
-  const request = async (url: string, q: { method?: string; mode?: string } = {}) => {
+  /** The answer and the work the worker keeps itself alive for, apart, so a test can see that the page does not wait for the second. */
+  const start = (url: string, q: { method?: string; mode?: string } = {}) => {
     let given: Promise<unknown> | undefined;
-    handlers.fetch!({ request: { url: url.startsWith('http') ? url : ORIGIN + url, method: q.method ?? 'GET', mode: q.mode ?? 'no-cors' }, respondWith: (p: Promise<unknown>) => void (given = p) });
-    return given ? ((await given) as Res & { body?: string }) : ('passthrough' as const);
+    const held: Promise<unknown>[] = [];
+    handlers.fetch!({
+      request: { url: url.startsWith('http') ? url : ORIGIN + url, method: q.method ?? 'GET', mode: q.mode ?? 'no-cors' },
+      respondWith: (p: Promise<unknown>) => void (given = p),
+      waitUntil: (p: Promise<unknown>) => void held.push(p),
+    });
+    return { answer: given as Promise<Res & { body?: string }> | undefined, held: () => Promise.all(held), count: held.length };
+  };
+  const request = async (url: string, q: { method?: string; mode?: string } = {}) => {
+    const s = start(url, q);
+    if (!s.answer) return 'passthrough' as const;
+    const answer = await s.answer;
+    await s.held();
+    return answer;
   };
   const fire = (name: string, data?: unknown) => {
     let p: Promise<unknown> = Promise.resolve();
     handlers[name]!({ data, waitUntil: (x: Promise<unknown>) => void (p = x) });
     return p;
   };
-  return { request, install: () => fire('install'), activate: () => fire('activate'), message: (d: unknown) => fire('message', d), store, fetched, skips, flight };
+  return { request, start, install: () => fire('install'), activate: () => fire('activate'), message: (d: unknown) => fire('message', d), store, fetched, skips, flight };
 }
 
 const HTML = '<script src="/_next/static/chunks/clock-aaa.js"></script><link href="/_next/static/css/app-1.css">';
@@ -161,6 +174,48 @@ describe('T-774 S1 clock-sw.js routes', () => {
     expect(down.body).toMatch(/offline/);
     const other = (await boot('t1', offline).request('/clock', nav)) as unknown as { body: string };
     expect(other.body).not.toMatch(/offline|internet|connection/i);
+  });
+});
+
+describe('T-774 audit 4: the saved page and the files it names go together', () => {
+  const NEW_HTML = '<script src="/_next/static/chunks/clock-bbb.js"></script><link href="/_next/static/css/app-2.css">';
+  const deploy = (p: string): Res => res(p, p === '/clock' ? { text: async () => NEW_HTML } : {});
+  const old = async () => {
+    const store: Store = new Map();
+    await boot('t1', online, store).install();
+    return { store, shell: cacheOf(store)!.get(CLOCK_SW_SHELL_KEY)! };
+  };
+
+  it.each([
+    ['cannot be fetched', (p: string) => (p.endsWith('.css') ? offline() : deploy(p))],
+    ['is not there', (p: string) => (p.endsWith('.css') ? res(p, { status: 404 }) : deploy(p))],
+  ])('a new page whose file %s is shown, but the old saved page stays', async (_n, net) => {
+    const { store, shell } = await old();
+    const got = await boot('t1', net, store).request('/clock', nav);
+    expect(got).not.toBe(shell);
+    expect(cacheOf(store)!.get(CLOCK_SW_SHELL_KEY)).toBe(shell);
+    expect(await boot('t1', offline, store).request('/clock', nav)).toBe(shell);
+  });
+
+  it('when every file is saved the new page replaces the old one', async () => {
+    const { store, shell } = await old();
+    await boot('t1', deploy, store).request('/clock', nav);
+    expect(cacheOf(store)!.get(CLOCK_SW_SHELL_KEY)).not.toBe(shell);
+    expect([...cacheOf(store)!.keys()]).toEqual(expect.arrayContaining(['/_next/static/chunks/clock-bbb.js', '/_next/static/css/app-2.css']));
+  });
+
+  it('the page is not held behind its files, and the saving is kept alive by the event', async () => {
+    const { store, shell } = await old();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const w = boot('t1', (p) => (p.endsWith('.css') ? gate.then(() => res(p)) : deploy(p)), store);
+    const s = w.start('/clock', nav);
+    expect(s.count).toBe(1);
+    expect((await s.answer!).status).toBe(200);
+    expect(cacheOf(store)!.get(CLOCK_SW_SHELL_KEY)).toBe(shell);
+    release();
+    await s.held();
+    expect(cacheOf(store)!.get(CLOCK_SW_SHELL_KEY)).not.toBe(shell);
   });
 });
 

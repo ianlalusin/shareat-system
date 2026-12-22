@@ -49,10 +49,12 @@ function chunkUrlsIn(html) {
 
 const isPlainClock = (res) => res.status === 200 && !res.redirected && res.type === 'basic' && new URL(res.url).pathname === '/clock';
 
+/** The page is saved only after every file its HTML names is saved, so a saved page can always be drawn. One missing file leaves the old one in place. */
 async function storeShell(cache, res) {
   if (res.status >= 500) return;
-  if (isPlainClock(res)) await cache.put(SHELL_KEY, res);
-  else await cache.delete(SHELL_KEY);
+  if (!isPlainClock(res)) return void (await cache.delete(SHELL_KEY));
+  await Promise.all(chunkUrlsIn(await res.clone().text()).map((u) => save(cache, u)));
+  await cache.put(SHELL_KEY, res);
 }
 
 async function cacheFirst(request) {
@@ -84,17 +86,17 @@ const NOT_SAVED = () =>
     { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
   );
 
+/** `response` is for the page and is never held behind the saving; `saved` is what the event must stay alive for. */
 async function navigation(request) {
   const cache = await caches.open(CACHE);
   let res;
   try {
     res = await withTimeout(fetch(request));
   } catch {
-    return (await cache.match(SHELL_KEY)) || NOT_SAVED();
+    return { response: (await cache.match(SHELL_KEY)) || NOT_SAVED() };
   }
-  await storeShell(cache, res.clone()).catch(() => undefined);
-  if (res.status >= 500) return (await cache.match(SHELL_KEY)) || res;
-  return res;
+  if (res.status >= 500) return { response: (await cache.match(SHELL_KEY)) || res };
+  return { response: res, saved: storeShell(cache, res.clone()).catch(() => undefined) };
 }
 
 /** The shell and every file its HTML names. All or nothing: a failed install is thrown away and the old worker keeps its cache. */
@@ -102,8 +104,7 @@ async function installShell() {
   const cache = await caches.open(CACHE);
   const res = await fetch('/clock');
   if (!isPlainClock(res)) throw new Error('no clock page');
-  await Promise.all(chunkUrlsIn(await res.clone().text()).map((u) => save(cache, u)));
-  await cache.put(SHELL_KEY, res);
+  await storeShell(cache, res);
 }
 
 let savingModels = null;
@@ -148,7 +149,11 @@ self.addEventListener('fetch', (event) => {
   const r = event.request;
   const s = strategyFor(r.url, self.location.origin, r.method, r.mode);
   if (s === 'cache-first') event.respondWith(cacheFirst(r));
-  else if (s === 'shell') event.respondWith(navigation(r));
+  else if (s === 'shell') {
+    const work = navigation(r);
+    event.respondWith(work.then((w) => w.response));
+    event.waitUntil(work.then((w) => w.saved));
+  }
 });
 
 self.addEventListener('message', (event) => {
