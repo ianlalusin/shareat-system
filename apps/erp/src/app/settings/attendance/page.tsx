@@ -186,7 +186,52 @@ export default async function AttendanceSettingsPage({
 
       {leave && (
         <section id={`store-${storeId}`} className="space-y-4">
-          <h2 className="text-lg font-semibold">Leave limits</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">Leave limits</h2>
+            <FormModal trigger="+ Leave limit" triggerLabel="Leave limit (set one)" title="Set a leave limit" size="md">
+              <CheckedForm rules={SETTINGS_LEAVE_CAP_RULES} action={saveLeaveCapAction} className="space-y-4">
+                <input type="hidden" name="storeId" value={storeId} />
+                <FormGrid>
+                  <Field label="Kind of leave">
+                    <Select name="leaveType" className="mt-1 w-full">
+                      {leave.kinds
+                        .filter((k) => k.active)
+                        .map((k) => (
+                          <option key={k.code} value={k.code}>
+                            {k.label}
+                          </option>
+                        ))}
+                    </Select>
+                  </Field>
+                  <Field label="Applies to" hint="The whole business needs an administrator.">
+                    <Select name="scope" defaultValue="store" className="mt-1 w-full">
+                      <option value="store">This store</option>
+                      {canManageLeaveKinds && <option value="org">The whole business</option>}
+                    </Select>
+                  </Field>
+                  <Field label="Only for position">
+                    <Select name="positionId" defaultValue="" className="mt-1 w-full">
+                      <option value="">Any position</option>
+                      {leave.positions.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label="Days per month" hint="Empty = no limit." rule={SETTINGS_LEAVE_CAP_RULES.monthlyCap}>
+                    <Input {...nativeAttrs(SETTINGS_LEAVE_CAP_RULES.monthlyCap)} className="mt-1 w-full" />
+                  </Field>
+                  <Field label="Days per year" hint="Empty = no limit." rule={SETTINGS_LEAVE_CAP_RULES.yearlyCap}>
+                    <Input {...nativeAttrs(SETTINGS_LEAVE_CAP_RULES.yearlyCap)} className="mt-1 w-full" />
+                  </Field>
+                </FormGrid>
+                <DialogActions>
+                  <SubmitButton variant="primary" title="Save leave limit" aria-label="Save leave limit">Save</SubmitButton>
+                </DialogActions>
+              </CheckedForm>
+            </FormModal>
+          </div>
           <p className="text-sm text-neutral-600 dark:text-neutral-400">
             How many days of each kind a person may take in a month and in a year. Empty means no limit. The most specific row wins.
             Maternity and paternity ignore these limits. A kind required by law cannot go below its legal days.
@@ -210,53 +255,36 @@ export default async function AttendanceSettingsPage({
               ))}
             </ul>
           )}
-          <div className="flex justify-end">
-          <FormModal trigger="+ Leave limit" triggerLabel="Leave limit (set one)" title="Set a leave limit" size="md">
-          <CheckedForm rules={SETTINGS_LEAVE_CAP_RULES} action={saveLeaveCapAction} className="space-y-4">
-            <input type="hidden" name="storeId" value={storeId} />
-            <FormGrid>
-              <Field label="Kind of leave">
-                <Select name="leaveType" className="mt-1 w-full">
-                  {leave.kinds
-                    .filter((k) => k.active)
-                    .map((k) => (
-                      <option key={k.code} value={k.code}>
-                        {k.label}
-                      </option>
-                    ))}
-                </Select>
-              </Field>
-              <Field label="Applies to" hint="The whole business needs an administrator.">
-                <Select name="scope" defaultValue="store" className="mt-1 w-full">
-                  <option value="store">This store</option>
-                  {canManageLeaveKinds && <option value="org">The whole business</option>}
-                </Select>
-              </Field>
-              <Field label="Only for position">
-                <Select name="positionId" defaultValue="" className="mt-1 w-full">
-                  <option value="">Any position</option>
-                  {leave.positions.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Days per month" hint="Empty = no limit." rule={SETTINGS_LEAVE_CAP_RULES.monthlyCap}>
-                <Input {...nativeAttrs(SETTINGS_LEAVE_CAP_RULES.monthlyCap)} className="mt-1 w-full" />
-              </Field>
-              <Field label="Days per year" hint="Empty = no limit." rule={SETTINGS_LEAVE_CAP_RULES.yearlyCap}>
-                <Input {...nativeAttrs(SETTINGS_LEAVE_CAP_RULES.yearlyCap)} className="mt-1 w-full" />
-              </Field>
-            </FormGrid>
-            <DialogActions>
-              <SubmitButton variant="primary" title="Save leave limit" aria-label="Save leave limit">Save</SubmitButton>
-            </DialogActions>
-          </CheckedForm>
-          </FormModal>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-medium">Kinds of leave</h3>
+            <ActionGate allowed={canManageLeaveKinds}>
+              <FormModal trigger="+ Add" triggerLabel="Add kind of leave" title="Add a kind of leave" description="Administrators only." size="md">
+                <CheckedForm rules={SETTINGS_LEAVE_KIND_RULES} action={addLeaveTypeAction} className="space-y-4">
+                  <input type="hidden" name="storeId" value={storeId} />
+                  <FormGrid>
+                    <Field label="Name" rule={SETTINGS_LEAVE_KIND_RULES.label}>
+                      <Input {...nativeAttrs(SETTINGS_LEAVE_KIND_RULES.label)} className="mt-1 w-full" />
+                    </Field>
+                    <Field label="Short code" hint="Letters, digits, underscores. Cannot be changed." rule={SETTINGS_LEAVE_KIND_RULES.code}>
+                      <Input {...nativeAttrs(SETTINGS_LEAVE_KIND_RULES.code)} className="mt-1 w-full" />
+                    </Field>
+                    <Field label="Pay">
+                      <Select name="paid" defaultValue="unpaid" className="mt-1 w-full">
+                        <option value="unpaid">Unpaid</option>
+                        <option value="paid">Paid</option>
+                      </Select>
+                    </Field>
+                  </FormGrid>
+                  <SwitchField name="needsProof" label="Needs a certificate" />
+                  <DialogActions>
+                    <SubmitButton variant="primary">
+                      Add kind
+                    </SubmitButton>
+                  </DialogActions>
+                </CheckedForm>
+              </FormModal>
+            </ActionGate>
           </div>
-
-          <h3 className="font-medium">Kinds of leave</h3>
           <Table label="Kinds of leave">
             <thead>
               <tr>
@@ -290,35 +318,6 @@ export default async function AttendanceSettingsPage({
               ))}
             </tbody>
           </Table>
-          <ActionGate allowed={canManageLeaveKinds}>
-          <div className="flex justify-end">
-          <FormModal trigger="+ Add" triggerLabel="Add kind of leave" title="Add a kind of leave" description="Administrators only." size="md">
-          <CheckedForm rules={SETTINGS_LEAVE_KIND_RULES} action={addLeaveTypeAction} className="space-y-4">
-            <input type="hidden" name="storeId" value={storeId} />
-            <FormGrid>
-              <Field label="Name" rule={SETTINGS_LEAVE_KIND_RULES.label}>
-                <Input {...nativeAttrs(SETTINGS_LEAVE_KIND_RULES.label)} className="mt-1 w-full" />
-              </Field>
-              <Field label="Short code" hint="Letters, digits, underscores. Cannot be changed." rule={SETTINGS_LEAVE_KIND_RULES.code}>
-                <Input {...nativeAttrs(SETTINGS_LEAVE_KIND_RULES.code)} className="mt-1 w-full" />
-              </Field>
-              <Field label="Pay">
-                <Select name="paid" defaultValue="unpaid" className="mt-1 w-full">
-                  <option value="unpaid">Unpaid</option>
-                  <option value="paid">Paid</option>
-                </Select>
-              </Field>
-            </FormGrid>
-            <SwitchField name="needsProof" label="Needs a certificate" />
-            <DialogActions>
-              <SubmitButton variant="primary">
-                Add kind
-              </SubmitButton>
-            </DialogActions>
-          </CheckedForm>
-          </FormModal>
-          </div>
-          </ActionGate>
         </section>
       )}
     </Page>

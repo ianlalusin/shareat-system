@@ -30,14 +30,12 @@ const HAND_ROLLED: readonly string[] = [
   'attendance/terminals/page.tsx',
   'budgets/page.tsx',
   'cash-requests/[id]/page.tsx',
-  'channel-settlements/page.tsx',
   'clock/page.tsx',
   'commissary/catalogue/page.tsx',
   'commissary/discrepancies/page.tsx',
   'commissary/orders/[id]/page.tsx',
   'commissary/orders/page.tsx',
   'customers/[customerId]/page.tsx',
-  'customers/page.tsx',
   'documents/[id]/page.tsx',
   'documents/new/page.tsx',
   'documents/page.tsx',
@@ -72,8 +70,6 @@ const HAND_ROLLED: readonly string[] = [
   'loans/[id]/page.tsx',
   'menu/arrange/page.tsx',
   'menu/refill-rules/page.tsx',
-  'money-accounts/page.tsx',
-  'money-transfers/page.tsx',
   'not-found.tsx',
   'opening-balances/balance-sheet/page.tsx',
   'opening-balances/page.tsx',
@@ -144,7 +140,7 @@ function filesWithOwnH1(dir: string, out: string[] = []): string[] {
 
 describe('the shared page header (ratchet)', () => {
   it('hard ceiling: the list only shrinks (lower this number as batches land)', () => {
-    expect(HAND_ROLLED.length).toBeLessThanOrEqual(112);
+    expect(HAND_ROLLED.length).toBeLessThanOrEqual(108);
   });
   it('no page outside the list hand-writes an <h1>, and none on the list has stopped without being removed', () => {
     expect(filesWithOwnH1(appRoot)).toEqual([...HAND_ROLLED].sort());
