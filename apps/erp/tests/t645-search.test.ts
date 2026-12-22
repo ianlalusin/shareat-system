@@ -163,8 +163,12 @@ describe('pages keep their params while searching', () => {
   // T-674 b2: the two Inventory search pages use the kit Toolbar (a GET form whose hidden fields carry the store) instead of a FilterRow + SearchBox.
   it.each(['inventory/page.tsx', 'inventory/low-stock/page.tsx'])('%s (kit Toolbar): reads q through readQ, keeps the store as a hidden field, counts and empties on the FILTERED list', (file) => {
     const s = src(file);
-    expect(s).toContain('<Toolbar hidden={{ store: storeId }} q={q}');
-    expect(s.replace('hidden={{ store: storeId }}', 'hidden={{}}')).not.toContain('<Toolbar hidden={{ store: storeId }}');
+    // low-stock also carries view/cat in hidden (built in toolbarHidden), so a search keeps them; the store must still be in it.
+    const hiddenStore = file === 'inventory/low-stock/page.tsx'
+      ? /const toolbarHidden: Record<string, string> = \{ store: storeId \};[\s\S]*<Toolbar hidden=\{toolbarHidden\} q=\{q\}/
+      : /<Toolbar hidden=\{\{ store: storeId \}\} q=\{q\}/;
+    expect(s).toMatch(hiddenStore);
+    expect(s.replace('store: storeId', 'store: 0')).not.toMatch(hiddenStore);
     expect(s).toMatch(/const q = readQ\(sp\.q\)/);
     expect(s).toContain('<NoMatches');
     const roots = shownRoots(s);
