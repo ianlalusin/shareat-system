@@ -16,6 +16,7 @@ import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
+import { peso } from '@/lib/format';
 import { Button, Field, FlashBanner, FormGrid, FormSection, Input, Select, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Record a government payment — Shareat System' };
@@ -140,7 +141,7 @@ export default async function NewStatutoryPaymentPage({ searchParams }: { search
                   </option>
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.storeName ? `${a.storeName} — ${a.name}` : a.name}
+                      {a.storeName ? `${a.name} (${a.storeName})` : a.name}{a.balance !== null ? ` — ${peso(a.balance)}` : ''}
                     </option>
                   ))}
                 </Select>
