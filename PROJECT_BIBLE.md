@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1935` 13. Decision log
-- `1936–1955` 14. Amendment protocol
-- `1956–1960` 15. Engineering standards — the industry practices this project follows
-  - `1961–1966` 15.1 Build order: walking skeleton first
-  - `1967–1978` 15.2 Golden-master testing — the most important practice here
-  - `1979–1987` 15.3 Strangler Fig, not big-bang cutover
-  - `1988–1992` 15.4 No dual-write
-  - `1993–2001` 15.5 Expand/contract migrations
-  - `2002–2010` 15.6 Observability from day zero, not later
-  - `2011–2015` 15.7 CI gates
-  - `2016–2020` 15.8 Backups and a tested restore
-  - `2021–2025` 15.9 Twelve-Factor config
-  - `2026–2033` 15.10 Append-only ledgers — but not event sourcing
-  - `2034–2038` 15.11 Defence in depth
-  - `2039–2067` 15.12 Skills are lenses, not assurance
-  - `2068–2074` 15.13 Reconciliation is a permanent feature
-- `2075–2079` 16. The accounting spine
-  - `2080–2111` 16.0 What we are actually fixing — the diagnosis
-  - `2112–2155` 16.1 The ten invariants — non-negotiable
-  - `2156–2170` 16.2 The oracle: how "correct" is tested
-  - `2171–2192` 16.3 The model — header + lines, not legs
-  - `2193–2212` 16.4 Deliberately simpler than ERPNext
-  - `2213–2282` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2283–2307` 16.6 What v1 already gets right — preserve the intent
-  - `2308–2329` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2330–2344` 16.8 What v1's accounting already gets right
-  - `2345–2388` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2389–2439` 16.10 Posting patterns — one canonical pattern per business event
-  - `2440–2472` 16.11 Inventory's accounting integration
+- `1350–1936` 13. Decision log
+- `1937–1956` 14. Amendment protocol
+- `1957–1961` 15. Engineering standards — the industry practices this project follows
+  - `1962–1967` 15.1 Build order: walking skeleton first
+  - `1968–1979` 15.2 Golden-master testing — the most important practice here
+  - `1980–1988` 15.3 Strangler Fig, not big-bang cutover
+  - `1989–1993` 15.4 No dual-write
+  - `1994–2002` 15.5 Expand/contract migrations
+  - `2003–2011` 15.6 Observability from day zero, not later
+  - `2012–2016` 15.7 CI gates
+  - `2017–2021` 15.8 Backups and a tested restore
+  - `2022–2026` 15.9 Twelve-Factor config
+  - `2027–2034` 15.10 Append-only ledgers — but not event sourcing
+  - `2035–2039` 15.11 Defence in depth
+  - `2040–2068` 15.12 Skills are lenses, not assurance
+  - `2069–2075` 15.13 Reconciliation is a permanent feature
+- `2076–2080` 16. The accounting spine
+  - `2081–2112` 16.0 What we are actually fixing — the diagnosis
+  - `2113–2156` 16.1 The ten invariants — non-negotiable
+  - `2157–2171` 16.2 The oracle: how "correct" is tested
+  - `2172–2193` 16.3 The model — header + lines, not legs
+  - `2194–2213` 16.4 Deliberately simpler than ERPNext
+  - `2214–2283` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2284–2308` 16.6 What v1 already gets right — preserve the intent
+  - `2309–2330` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2331–2345` 16.8 What v1's accounting already gets right
+  - `2346–2389` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2390–2440` 16.10 Posting patterns — one canonical pattern per business event
+  - `2441–2473` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1932,6 +1932,7 @@ just a patch.**
 | 599 | 2026-12-21 | **THE STORE IS NEVER CHOSEN INSIDE A FORM: ON A TABLET IT IS THE STORE THE TABLET IS LINKED TO; IN THE ERP IT IS THE STORE IN THE TOP BAR (T-771).** The top-bar store picker lists only stores the person may access. A tablet shows no store picker: it belongs to its linked store, and moving it to another store means linking it again. Every form in the app is mapped and loses its own store selector. | Ian, 21 Dec 2026: "all forms must not have a store selector, store is decided on tablets linked store and on navbars active store map every form on the app" | Yes |
 | 600 | 2026-12-21 | **THE TOP-BAR STORE IS ALWAYS THE WORKING STORE; A FORM THAT NEEDS A SECOND STORE ASKS ONLY FOR THAT OTHER STORE; NO SEPARATE "BADGE AND PASSCODE" CLOCK MODE; A STORE'S FIRST ATTENDANCE POLICY IS TYPED BY HAND ON THE SETTINGS SCREEN (T-771).** (a) A store's clock mode stays scanner or camera; camera mode already has the Employee ID and passcode keypad. (b) Copy from, branch and commissary, and a recipe's stores ask only for the other store. (c) Settings, Attendance & payroll shows a Set up form for a store with no policy, filled with the usual defaults, starting today or later (built, PR #624). Completes row 599 (built across PRs #626, #628, #629, #632, #634). | Ian, 21 Dec 2026, answers recorded in docs/tasks/771-store-context-everywhere.md: (c) "i dont need a backfill script i need a way to type it by hand on ui" | Yes |
 | 601 | 2026-12-22 | **SETTINGS, STAFF PAGES: EACH PAGE HAS A MANAGERS SWITCH AND A STAFF SWITCH, HIERARCHICAL; A PAGE TURNED OFF IS HIDDEN EVERYWHERE, THE ATTENDANCE REVIEW INCLUDED (PR #658).** Staff on means Managers on, and Managers off means Staff off; admins always see the page. Leave is the first page with switches, both on by default. Off hides, for that role, the page, its export, its Home tiles, its links and leave on the attendance review, and its actions are refused; payroll still counts approved leave. | Ian, 22 Dec 2026, two rulings recorded in PR #658: hierarchical switches; hidden on the attendance review too | Yes |
+| 602 | 2026-12-22 | **CASHIERS ADD CUSTOMERS AND SUPPLIERS; MANAGERS REVIEW THEM AFTERWARDS (PR #659).** Two rights, add customers and add suppliers, on by default for cashiers and off for other staff, changeable per person. A cashier gets only the Add supplier form, not the supplier list or pages. Managers may add customers; price list, credit terms and customer group need chart-of-accounts rights; TIN, bank and supplier terms need supplier approval. New records are active at once and listed on Daily review, Added customers and suppliers, for people who may approve suppliers. | Ian, 22 Dec 2026, rulings recorded in PR #659 | Yes |
 
 ## 14. Amendment protocol
 
