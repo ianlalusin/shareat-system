@@ -9,6 +9,7 @@ import { authorize, type Actor, can } from '@shareat/auth';
 import { expensesRepo, moneyAccountsRepo, schema } from '@shareat/db';
 import { and, eq } from 'drizzle-orm';
 import { withOrgPrincipal, listStores } from '../lib';
+import { withBalances } from '../../../lib/pay-from-balance';
 
 export { withOrgPrincipal };
 export { peso } from '../../../lib/format';
@@ -43,6 +44,8 @@ export async function listOwedAtStore(orgId: string, storeId: string) {
 export interface PayFromAccount {
   id: string;
   name: string;
+  /** null = no balance shown (a staff float's total is pooled, never spendable). */
+  balance: string | null;
 }
 
 /**
@@ -50,10 +53,12 @@ export interface PayFromAccount {
  * The domain refuses the other two cases too — this is the list, not the control.
  */
 export async function listPayFromAccounts(orgId: string, storeId: string): Promise<PayFromAccount[]> {
-  const accounts = await withOrgPrincipal(orgId, (tx) =>
-    moneyAccountsRepo.listMoneyAccounts(tx, orgId, { storeId }),
-  );
-  return accounts.filter((a) => a.custodian !== 'staff').map((a) => ({ id: a.id, name: a.name }));
+  return withOrgPrincipal(orgId, async (tx) => {
+    const accounts = await moneyAccountsRepo.listMoneyAccounts(tx, orgId, { storeId });
+    const eligible = accounts.filter((a) => a.custodian !== 'staff');
+    const withBal = await withBalances(tx, orgId, eligible);
+    return withBal.map((a) => ({ id: a.id, name: a.name, balance: a.balance }));
+  });
 }
 
 /** The person's display name, for the confirmation banner. Empty when no such person exists. */
