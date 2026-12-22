@@ -16,6 +16,7 @@ import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { LOW_STOCK_THRESHOLD } from './typed-forms';
 import { NAV_LINK } from '@/components/action-link';
+import { actionsAllowed } from '@/lib/action-access';
 
 export const metadata = { title: 'Low stock — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -41,25 +42,29 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
     );
   }
 
-  const { low, missing, thresholds, items } = await withOrgPrincipal(actor.orgId, async (tx) => {
-    const [lowRows, missingRows, thresholdRows, itemRows] = await Promise.all([
-      lowStockRepo.lowStock(tx, actor.orgId, storeId),
-      lowStockRepo.itemsWithoutThreshold(tx, actor.orgId, storeId),
-      tx
-        .select({
-          itemId: schema.storeItemThresholds.itemId,
-          threshold: schema.storeItemThresholds.lowStockThreshold,
-        })
-        .from(schema.storeItemThresholds)
-        .where(eq(schema.storeItemThresholds.storeId, storeId)),
-      tx
-        .select({ id: schema.items.id, name: schema.items.name, code: schema.items.code, baseUnit: schema.items.baseUnit })
-        .from(schema.items)
-        .where(eq(schema.items.orgId, actor.orgId))
-        .orderBy(asc(schema.items.name)),
-    ]);
-    return { low: lowRows, missing: missingRows, thresholds: thresholdRows, items: itemRows };
-  });
+  const [{ low, missing, thresholds, items }, may] = await Promise.all([
+    withOrgPrincipal(actor.orgId, async (tx) => {
+      const [lowRows, missingRows, thresholdRows, itemRows] = await Promise.all([
+        lowStockRepo.lowStock(tx, actor.orgId, storeId),
+        lowStockRepo.itemsWithoutThreshold(tx, actor.orgId, storeId),
+        tx
+          .select({
+            itemId: schema.storeItemThresholds.itemId,
+            threshold: schema.storeItemThresholds.lowStockThreshold,
+          })
+          .from(schema.storeItemThresholds)
+          .where(eq(schema.storeItemThresholds.storeId, storeId)),
+        tx
+          .select({ id: schema.items.id, name: schema.items.name, code: schema.items.code, baseUnit: schema.items.baseUnit })
+          .from(schema.items)
+          .where(eq(schema.items.orgId, actor.orgId))
+          .orderBy(asc(schema.items.name)),
+      ]);
+      return { low: lowRows, missing: missingRows, thresholds: thresholdRows, items: itemRows };
+    }),
+    actionsAllowed(actor, ['inventory/low-stock/actions.ts:setThresholdAction'], storeId),
+  ]);
+  const canSetThreshold = may['inventory/low-stock/actions.ts:setThresholdAction'];
 
   const thresholdByItem = new Map(thresholds.map((t) => [t.itemId, t.threshold]));
   // T-645: one box searches both lists on this page, by item name (the thresholds list also by code).
@@ -170,7 +175,9 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
               key: 'threshold',
               header: 'Threshold',
               cell: (item) =>
-                thresholdByItem.has(item.id) ? (
+                !canSetThreshold ? (
+                  <span className="tabular-nums">{thresholdByItem.get(item.id) ?? '—'}</span>
+                ) : thresholdByItem.has(item.id) ? (
                   <div className="flex items-center gap-2">
                     <span className="tabular-nums">{thresholdByItem.get(item.id)}</span>
                     <EditableRecord

@@ -557,7 +557,7 @@ export default async function SalesDayDetailPage({
       )}
       {/* busiest-first: exempt (Ian 10 Dec: action at the bottom so the day is read before posting) */}
       <section className="grid gap-4 md:grid-cols-2">
-        {day.status === 'open' && (
+        {day.status === 'open' && can.edit && (
           <form action={submitSalesDayAction} className="space-y-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
             {hiddenIds}
             <DraftMark personId={actor.personId} storeId={day.storeId} businessDate={day.businessDate} />

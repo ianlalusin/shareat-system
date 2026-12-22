@@ -4,7 +4,10 @@ import { SHORTAGE_REASONS } from '@shareat/db/schema';
 import { add, compare, money, ZERO } from '@shareat/core/money';
 import { requirePageAccess } from '../../../../lib/page-access';
 import { dispatchOrderAction, postFranchiseCreditAction, receiveOrderAction, setBirInvoiceNoAction, voidOrderAction } from '../actions';
-import { canSeeCreditLimit, creditPreview, orderDetail, peso, storeMoneyAccounts, today } from '../lib';
+import { canSeeCreditLimit, creditPreview, orderDetail, peso, storeMoneyAccounts, today, withOrgPrincipal } from '../lib';
+import { can } from '@shareat/auth';
+import { ActionGate } from '@/components/ActionGate';
+import { canAct } from '@/lib/action-access';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { PendingFormMirror } from '@/components/feedback/PendingControls';
 import { NAV_LINK } from '@/components/action-link';
@@ -66,13 +69,27 @@ export default async function TradeOrderPage({
   const customer = limitVisible ? detail.customer : { ...detail.customer, creditLimit: null };
 
   const isInternal = treatment === 'internal';
-  const canDispatch = order.status === 'draft' || order.status === 'confirmed';
+  const may = await withOrgPrincipal(actor.orgId, async (tx) => {
+    const [dispatchAllowed, receiveAllowed, setBirAllowed, voidAllowed] = await Promise.all([
+      can(tx, actor, order.requestedByStoreId ? 'dispatch_branch_order' : 'approve_buyer', { storeId: order.storeId }),
+      order.requestedByStoreId
+        ? Promise.all([
+            can(tx, actor, 'confirm_receipt', { storeId: order.requestedByStoreId }),
+            can(tx, actor, 'confirm_receipt', { storeId: order.storeId }),
+          ]).then(([a, b]) => a || b)
+        : can(tx, actor, 'approve_buyer', { storeId: order.storeId }),
+      canAct(tx, actor, 'trade/orders/actions.ts:setBirInvoiceNoAction', order.storeId),
+      canAct(tx, actor, 'trade/orders/actions.ts:voidOrderAction', order.storeId),
+    ]);
+    return { canDispatch: dispatchAllowed, canReceive: receiveAllowed, canSetBir: setBirAllowed, canVoid: voidAllowed };
+  });
+  const canDispatch = (order.status === 'draft' || order.status === 'confirmed') && may.canDispatch;
   // T-398 S5c: another company confirms receipt in its own books, so the seller is not offered the button.
-  const canReceive = order.status === 'dispatched' && treatment !== 'inter_entity';
+  const canReceive = order.status === 'dispatched' && treatment !== 'inter_entity' && may.canReceive;
   // Void after receipt on an INTERNAL transfer needs a two-store reverse-transfer that is not
   // built (T-165) — the domain refuses it, so the button is not offered. A received SALE may
   // still be voided: AR unwinds the charge and the stock comes back.
-  const canVoid = order.status !== 'void' && !(order.status === 'received' && isInternal);
+  const canVoid = order.status !== 'void' && !(order.status === 'received' && isInternal) && may.canVoid;
   // T-371 C4 — stored figures re-minted and summed/compared in scaled bigint, never as floats.
   const goods = add(...lines.map((l) => money(l.lineTotal)));
   const hero = TRADE_HERO[order.status];
@@ -331,13 +348,15 @@ export default async function TradeOrderPage({
               Print delivery receipt
             </Link>
           </div>
-          <EditableRecord action={setBirInvoiceNoAction} label="BIR invoice no." hidden={{ orderId: order.id }} typed={typedFor(sp, BIR_INVOICE_NO, order.id, actor.personId)}>
-            <FormGrid>
-              <Field label="BIR invoice no. (booklet)">
-                <Input name="birInvoiceNo" defaultValue={order.birInvoiceNo ?? ''} placeholder="from the pre-printed booklet" className="w-full" />
-              </Field>
-            </FormGrid>
-          </EditableRecord>
+          <ActionGate allowed={may.canSetBir}>
+            <EditableRecord action={setBirInvoiceNoAction} label="BIR invoice no." hidden={{ orderId: order.id }} typed={typedFor(sp, BIR_INVOICE_NO, order.id, actor.personId)}>
+              <FormGrid>
+                <Field label="BIR invoice no. (booklet)">
+                  <Input name="birInvoiceNo" defaultValue={order.birInvoiceNo ?? ''} placeholder="from the pre-printed booklet" className="w-full" />
+                </Field>
+              </FormGrid>
+            </EditableRecord>
+          </ActionGate>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
             The official invoice is the booklet you already use; this only notes its number so it prints on the receipt. Leave it blank and save to clear it.
           </p>
