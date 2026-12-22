@@ -174,7 +174,7 @@ export default async function ThirteenthMonthPage({
       <section className="space-y-4">
         <h2 className="text-sm font-medium">Runs</h2>
         {runs.length === 0 ? (
-          <EmptyState size="sm" illustration="truck" title="No 13th-month run yet at this store." />
+          <EmptyState size="sm" illustration="wallet" title="No 13th-month run yet at this store." />
         ) : (
           <Table label="13th-month runs">
             <thead>

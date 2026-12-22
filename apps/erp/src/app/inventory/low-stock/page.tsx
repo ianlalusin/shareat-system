@@ -338,7 +338,7 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
         ) : low.length === 0 ? (
           <EmptyState
             size="sm"
-            illustration="magnifier"
+            illustration="boxes"
             title="Nothing is low"
             body="Every item with a threshold is above it. Switch to Setup needed to add thresholds to more items."
           />
@@ -404,7 +404,7 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
         ) : setupItems.length === 0 ? (
           <EmptyState
             size="sm"
-            illustration="magnifier"
+            illustration="boxes"
             title="Every item has a threshold"
             body="All active stock items at this store are being watched."
           />

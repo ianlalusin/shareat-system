@@ -67,7 +67,7 @@ export default async function WastageMonitorSettingsPage({
   if (!storeId) {
     return (
       <Page density="table" className="space-y-4" title="Wastage Monitor" description={DESCRIPTION}>
-        <EmptyState illustration="magnifier" title="No stores yet" body="Create a store under Stores first. A Monitor belongs to a store." />
+        <EmptyState illustration="store" title="No stores yet" body="Create a store under Stores first. A Monitor belongs to a store." />
       </Page>
     );
   }

@@ -267,7 +267,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         </FilterRow>
         {records.total === 0 ? (
           <EmptyState
-            illustration="truck"
+            illustration="kitchen"
             title="Nothing recorded in this range"
             body="A draft records what was consumed or spoiled. Posting is the step that moves stock."
           />
