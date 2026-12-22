@@ -48,5 +48,21 @@ describe('FilterRow — the shared filter-row wrapper', () => {
   it('leaves no trailing space in the class attribute when no className is passed', () => {
     const html = renderToStaticMarkup(createElement(FilterRow, { children: null }));
     expect(html).toMatch(/class="flex flex-wrap items-end gap-4 gap-y-2"/);
+    expect(html).not.toContain('action=');
+    expect(html).not.toContain('aria-label=');
+  });
+
+  it('passes optional action, ariaLabel, and trailing content on the same row', () => {
+    const html = renderToStaticMarkup(
+      createElement(FilterRow, {
+        action: '/daily-review',
+        ariaLabel: 'Filter feedback',
+        trailing: createElement('a', { href: '/export' }, 'Download CSV'),
+        children: null,
+      }),
+    );
+    expect(html).toContain('action="/daily-review"');
+    expect(html).toContain('aria-label="Filter feedback"');
+    expect(html.indexOf('>Show</button>')).toBeLessThan(html.indexOf('Download CSV'));
   });
 });

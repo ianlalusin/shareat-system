@@ -6,7 +6,7 @@ import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, DataTable, Field, FlashBanner, FormGrid, Input, type DataColumn } from '@/components/ui';
+import { DataTable, FlashBanner, Input, type DataColumn } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { withActorPrincipal } from '../expenses/lib';
 import { IssueForm } from './IssueForm';
@@ -93,16 +93,12 @@ export default async function VouchersPage({ searchParams }: { searchParams: Pro
 
       <section className="space-y-4" data-voucher-month>
         <h2 className="text-lg font-medium">Used in a month</h2>
-        <form method="get" className="space-y-4">
-          <FormGrid>
-            <Field label="Month" width="short">
-              <Input name="month" type="month" defaultValue={month} />
-            </Field>
-          </FormGrid>
-          <Button type="submit" variant="secondary" icon={null}>
-            Show month
-          </Button>
-        </form>
+        <FilterRow submitLabel="Show month">
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-xs font-medium text-muted">Month</span>
+            <Input name="month" type="month" defaultValue={month} />
+          </label>
+        </FilterRow>
         <DataTable label={`Vouchers used in ${month}`} columns={summaryColumns} rows={summary} rowKey={(r) => `${r.reason}:${r.storeId}`} emptyWords="No voucher was used in this month." noun="rows" pagePrefix="vm" />
       </section>
     </Page>

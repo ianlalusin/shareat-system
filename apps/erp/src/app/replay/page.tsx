@@ -8,7 +8,8 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Button, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, SectionTabs, type DataColumn } from '@/components/ui';
+import { FilterRow } from '@/components/FilterRow';
+import { Badge, ConfirmDestructive, DataTable, Field, FlashBanner, Input, SectionTabs, type DataColumn } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { REPLAY_DRIFT_DISMISS_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withActorPrincipal } from '../expenses/lib';
@@ -203,19 +204,16 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
         </form>
       </section>
 
-      <form method="get" action="/replay" className="space-y-4">
-        <FormGrid>
-          <Field label="From">
-            <Input type="date" name="from" defaultValue={from} className="w-full" />
-          </Field>
-          <Field label="To">
-            <Input type="date" name="to" defaultValue={to} className="w-full" />
-          </Field>
-        </FormGrid>
-        <Button type="submit" variant="secondary" icon={null}>
-          Show
-        </Button>
-      </form>
+      <FilterRow action="/replay">
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-xs font-medium text-muted">From</span>
+          <Input type="date" name="from" defaultValue={from} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-xs font-medium text-muted">To</span>
+          <Input type="date" name="to" defaultValue={to} />
+        </label>
+      </FilterRow>
 
       <div className="flex flex-wrap items-start gap-4">
         <form action={replayAction}>

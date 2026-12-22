@@ -8,7 +8,8 @@ import { CsvExportLink } from '@/components/reports/CsvExportLink';
 import { StoreComparisonTable, type StoreComparisonColumn } from '@/components/reports/StoreComparisonTable';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, Checkbox, Input } from '@/components/ui';
+import { FilterRow } from '@/components/FilterRow';
+import { Checkbox, Input } from '@/components/ui';
 
 export const metadata = { title: 'Store Comparison — Shareat System' };
 
@@ -92,9 +93,17 @@ export default async function StoreComparisonPage({
         </PageDescription>
       </div>
 
-      <form method="GET" action="/reports/store-comparison" className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900">
+      <FilterRow action="/reports/store-comparison" submitLabel="Apply">
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-xs font-medium text-muted">From</span>
+          <Input type="date" name="from" defaultValue={fromDate} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-xs font-medium text-muted">To</span>
+          <Input type="date" name="to" defaultValue={toDate} />
+        </label>
         <fieldset className="flex flex-col gap-1">
-          <legend className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Stores</legend>
+          <legend className="text-xs font-medium text-muted">Stores</legend>
           <div className="flex flex-wrap gap-4">
             {scope.stores.map((s) => (
               /* Same `name` on every box — a plain HTML form submits repeated
@@ -110,18 +119,7 @@ export default async function StoreComparisonPage({
             ))}
           </div>
         </fieldset>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">From</span>
-          <Input type="date" name="from" defaultValue={fromDate} />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">To</span>
-          <Input type="date" name="to" defaultValue={toDate} />
-        </label>
-        <Button type="submit" variant="primary">
-          Apply
-        </Button>
-      </form>
+      </FilterRow>
 
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-neutral-600 dark:text-neutral-400">

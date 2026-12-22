@@ -7,9 +7,10 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { PosReconciliationCard } from '@/components/reports/PosReconciliationCard';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { FilterRow } from '@/components/FilterRow';
 import { withFlash } from '@/lib/flash';
 import { PickOneStore } from '@/lib/page-access';
-import { Banner, Button, Input, EmptyState } from '@/components/ui';
+import { Banner, Input, EmptyState } from '@/components/ui';
 
 export const metadata = { title: 'POS Reconciliation — Shareat System' };
 
@@ -73,19 +74,12 @@ export default async function PosReconciliationPage({
         </Banner>
       )}
 
-      <form
-        method="GET"
-        action="/reports/pos-reconciliation"
-        className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
-      >
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Date</span>
+      <FilterRow action="/reports/pos-reconciliation" submitLabel="Apply">
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-xs font-medium text-muted">Date</span>
           <Input type="date" name="date" defaultValue={businessDate} />
         </label>
-        <Button type="submit" variant="primary">
-          Apply
-        </Button>
-      </form>
+      </FilterRow>
 
       {storeId && result ? (
         <>

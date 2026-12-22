@@ -1,5 +1,5 @@
-import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
+import { FilterRow } from '@/components/FilterRow';
+import { HelpTip, Input, Select } from '@/components/ui';
 
 export interface FilterOption {
   id: string;
@@ -26,32 +26,31 @@ export function BalanceSheetFilters({
   includeYearClose: boolean;
 }) {
   return (
-    <form method="GET" action={basePath} className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm">
-      <FormGrid>
-        <Field label="Organization" size="M">
-          <Select name="org" defaultValue={currentOrgId} className="w-full">
-            {orgs.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="As of" size="S">
-          <Input type="date" name="asOf" defaultValue={asOfDate} className="w-full" />
-        </Field>
-        <Field label="Year-close entry" size="S" hint="Included by default, because a balance sheet shows balances as of one date.">
-          <Select name="yearClose" defaultValue={includeYearClose ? 'include' : 'exclude'} className="w-full">
-            <option value="include">Included</option>
-            <option value="exclude">Excluded</option>
-          </Select>
-        </Field>
-      </FormGrid>
-      <DialogActions>
-        <SubmitButton variant="primary">
-          Apply
-        </SubmitButton>
-      </DialogActions>
-    </form>
+    <FilterRow action={basePath} submitLabel="Apply">
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="text-xs font-medium text-muted">Organization</span>
+        <Select name="org" defaultValue={currentOrgId}>
+          {orgs.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="text-xs font-medium text-muted">As of</span>
+        <Input type="date" name="asOf" defaultValue={asOfDate} />
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="flex items-center text-xs font-medium text-muted">
+          Year-close entry
+          <HelpTip label="Year-close entry">Included by default, because a balance sheet shows balances as of one date.</HelpTip>
+        </span>
+        <Select name="yearClose" defaultValue={includeYearClose ? 'include' : 'exclude'}>
+          <option value="include">Included</option>
+          <option value="exclude">Excluded</option>
+        </Select>
+      </label>
+    </FilterRow>
   );
 }

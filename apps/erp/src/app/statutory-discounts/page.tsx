@@ -10,9 +10,10 @@ import { recordStatutoryDiscountAction, voidStatutoryDiscountAction } from './ac
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { STATUTORY_DISCOUNT_RECORD_RULES, STATUTORY_DISCOUNT_VOID_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page, PageHeader } from '@/components/shell/Page';
+import { FilterRow } from '@/components/FilterRow';
 import { actionsAllowed, canAct } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
-import { Banner, Button, ConfirmDestructive, FlashBanner, FormGrid, FormModal, Input, Select, FormSection, type FieldProps, DialogActions, Field, SwitchField, EmptyState } from '@/components/ui';
+import { Banner, ConfirmDestructive, FlashBanner, FormGrid, FormModal, Input, Select, FormSection, type FieldProps, DialogActions, Field, SwitchField, EmptyState } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
 export const metadata = { title: 'SC/PWD register — Shareat System' };
@@ -176,25 +177,17 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
       <FlashBanner flash={sp} />
 
       {/* ── Filters ──────────────────────────────────────────────────────────────────── */}
-      <form method="GET" className="rounded border border-neutral-200 p-4 dark:border-neutral-800">
-        <FormGrid>
-        <Field label="From" size="S">
-          <Input type="date" name="from" defaultValue={from} className="w-full" />
-        </Field>
-        <Field label="To" size="S">
-          <Input type="date" name="to" defaultValue={to} className="w-full" />
-        </Field>
-        <div className="erp-form-field erp-fs-S min-w-0">
-          <span className="erp-field-label block text-sm font-medium leading-5 text-ink">Voided records</span>
-          <div className="erp-field-control mt-1">
-            <SwitchField name="showVoided" value="1" defaultOn={includeVoided} label="Show voided" />
-          </div>
-        </div>
-        </FormGrid>
-        <DialogActions>
-          <Button type="submit" variant="primary">Apply</Button>
-        </DialogActions>
-      </form>
+      <FilterRow submitLabel="Apply">
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-xs font-medium text-muted">From</span>
+          <Input type="date" name="from" defaultValue={from} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-xs font-medium text-muted">To</span>
+          <Input type="date" name="to" defaultValue={to} />
+        </label>
+        <SwitchField name="showVoided" value="1" defaultOn={includeVoided} label="Show voided" />
+      </FilterRow>
 
       {/* ── Summary ──────────────────────────────────────────────────────────────────── */}
       <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">

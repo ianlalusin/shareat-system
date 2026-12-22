@@ -11,8 +11,8 @@
  * Component page with the new searchParams. No client JavaScript, no "use client",
  * nothing to hydrate — this is presentation, matching this file's Scope note.
  */
-import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
+import { FilterRow } from '@/components/FilterRow';
+import { HelpTip, Input, Select } from '@/components/ui';
 
 export interface FilterOption {
   id: string;
@@ -37,45 +37,41 @@ export function ReportFilters({
   yearCloseHelp: string;
 }) {
   return (
-    <form
-      method="GET"
-      action={basePath}
-      className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
-    >
-      <FormGrid layout="fields" className="[&.erp-form-fields]:items-end">
-        <Field label="Organization" width="name">
-          <Select name="org" defaultValue={currentOrgId} className="w-full">
-            {orgs.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="From" width="date">
-          <Input type="date" name="from" defaultValue={fromDate} className="w-full" />
-        </Field>
-        <Field label="To" width="date">
-          <Input type="date" name="to" defaultValue={toDate} className="w-full" />
-        </Field>
-        {/*
-          A <select> with explicit include/exclude values, not a checkbox — an unchecked
-          checkbox submits NO field at all, which is indistinguishable from "the form
-          wasn't submitted" and would make the current state impossible to represent
-          faithfully in the URL. An explicit value has no such ambiguity.
-        */}
-        <Field label="Year-close entry" width="code" hint={yearCloseHelp}>
-          <Select name="yearClose" defaultValue={includeYearClose ? 'include' : 'exclude'} className="w-full">
-            <option value="include">Included</option>
-            <option value="exclude">Excluded</option>
-          </Select>
-        </Field>
-      </FormGrid>
-      <DialogActions>
-        <SubmitButton variant="primary">
-          Apply
-        </SubmitButton>
-      </DialogActions>
-    </form>
+    <FilterRow action={basePath} submitLabel="Apply">
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="text-xs font-medium text-muted">Organization</span>
+        <Select name="org" defaultValue={currentOrgId}>
+          {orgs.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="text-xs font-medium text-muted">From</span>
+        <Input type="date" name="from" defaultValue={fromDate} />
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="text-xs font-medium text-muted">To</span>
+        <Input type="date" name="to" defaultValue={toDate} />
+      </label>
+      {/*
+        A <select> with explicit include/exclude values, not a checkbox — an unchecked
+        checkbox submits NO field at all, which is indistinguishable from "the form
+        wasn't submitted" and would make the current state impossible to represent
+        faithfully in the URL. An explicit value has no such ambiguity.
+      */}
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="flex items-center text-xs font-medium text-muted">
+          Year-close entry
+          <HelpTip label="Year-close entry">{yearCloseHelp}</HelpTip>
+        </span>
+        <Select name="yearClose" defaultValue={includeYearClose ? 'include' : 'exclude'}>
+          <option value="include">Included</option>
+          <option value="exclude">Excluded</option>
+        </Select>
+      </label>
+    </FilterRow>
   );
 }
