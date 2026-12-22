@@ -41,6 +41,8 @@ export interface PosReceiptListRow {
 
 export interface PosReceiptStoreMeta {
   context: RefundSlipContext;
+  /** May read the paper: record_sale OR submit_sales_day OR verify_sales_day at the store. False: the row is plain text, not clickable. */
+  canPreview: boolean;
   canReprint: boolean;
   canFix: boolean;
 }
@@ -66,7 +68,7 @@ export function PosReceiptsTable({ rows, storeMetaById, loadPaper, recordReprint
   const layout = layoutOverride ?? deviceLayout;
   const [openId, setOpenId] = useState<string | null>(null);
   const open = rows.find((r) => r.receiptId === openId) ?? null;
-  const openMeta = open ? storeMetaById[open.storeId] : undefined;
+  const openMeta = open ? storeMetaById[open.storeId] : undefined; // only previewable rows can set openId
 
   return (
     <>
@@ -84,34 +86,45 @@ export function PosReceiptsTable({ rows, storeMetaById, loadPaper, recordReprint
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
-            <tr
-              key={r.receiptId}
-              className="relative h-11 cursor-pointer text-sm hover:bg-canvas"
-              onClick={(e) => {
-                // Keep keyboard buttons, links, and PhoneTableCards expand toggles from double-firing.
-                const target = e.target as HTMLElement | null;
-                if (target?.closest('button, a, input, select, textarea, [data-card-toggle-cell]')) return;
-                setOpenId(r.receiptId);
-              }}
-            >
-              <Td className="font-mono">
-                <button
-                  type="button"
-                  data-erp-size="free"
-                  className={OPEN_BUTTON}
-                  aria-haspopup="dialog"
-                  aria-label={`Open receipt ${r.receiptNo}`}
-                  onClick={() => setOpenId(r.receiptId)}
-                >
-                  {r.receiptNo}
-                </button>
-              </Td>
-              <Td>{r.issuedLabel}</Td>
-              <NumTd>{r.totalLabel}</NumTd>
-              <Td className="text-xs text-muted">{r.offline ? 'Rang offline' : ''}</Td>
-            </tr>
-          ))}
+          {rows.map((r) => {
+            const previewable = storeMetaById[r.storeId]?.canPreview === true;
+            return (
+              <tr
+                key={r.receiptId}
+                className={`relative h-11 text-sm ${previewable ? 'cursor-pointer hover:bg-canvas' : ''}`}
+                onClick={
+                  previewable
+                    ? (e) => {
+                        // Keep keyboard buttons, links, and PhoneTableCards expand toggles from double-firing.
+                        const target = e.target as HTMLElement | null;
+                        if (target?.closest('button, a, input, select, textarea, [data-card-toggle-cell]')) return;
+                        setOpenId(r.receiptId);
+                      }
+                    : undefined
+                }
+              >
+                <Td className="font-mono">
+                  {previewable ? (
+                    <button
+                      type="button"
+                      data-erp-size="free"
+                      className={OPEN_BUTTON}
+                      aria-haspopup="dialog"
+                      aria-label={`Open receipt ${r.receiptNo}`}
+                      onClick={() => setOpenId(r.receiptId)}
+                    >
+                      {r.receiptNo}
+                    </button>
+                  ) : (
+                    r.receiptNo
+                  )}
+                </Td>
+                <Td>{r.issuedLabel}</Td>
+                <NumTd>{r.totalLabel}</NumTd>
+                <Td className="text-xs text-muted">{r.offline ? 'Rang offline' : ''}</Td>
+              </tr>
+            );
+          })}
         </tbody>
       </Table>
       {open && openMeta ? (

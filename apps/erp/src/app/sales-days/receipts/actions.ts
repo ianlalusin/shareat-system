@@ -2,10 +2,10 @@
 
 /**
  * ERP back-office /sales-days/receipts preview and audited reprint actions.
- * Authorizes via the domain (`receiptPaperOf` / `recordReceiptReprint`, both `record_sale` at the receipt's store) inside RLS (`withOrgPrincipal`).
+ * Authorizes via the domain inside RLS: the preview (`receiptPaperForReview`) needs record_sale OR submit_sales_day OR verify_sales_day at the receipt's store; Reprint (`recordReceiptReprint`) stays `record_sale` (`withOrgPrincipal`).
  * Senior/PWD ID numbers are always masked (`splitPaper(paper, false)`) — full IDs never leave the server for an ERP office browser.
  */
-import { receiptPaperOf, recordReceiptReprint, type ReceiptPaper } from '@shareat/domain';
+import { receiptPaperForReview, recordReceiptReprint, type ReceiptPaper } from '@shareat/domain';
 import { actionErrorMessage } from '@/lib/constraint-messages';
 import { requireActor } from '@/lib/session';
 import { withOrgPrincipal } from '../../expenses/lib';
@@ -26,7 +26,7 @@ export async function salesDayReceiptPaperAction(input: { storeId: string; recei
   const receiptId = cleanUuid(input?.receiptId);
   if (!storeId || !receiptId) return { ok: false, error: 'Say which store and receipt to open.' };
   try {
-    const paper = await withOrgPrincipal(actor.orgId, (tx) => receiptPaperOf(tx, actor, { storeId, receiptId }));
+    const paper = await withOrgPrincipal(actor.orgId, (tx) => receiptPaperForReview(tx, actor, { storeId, receiptId }));
     return { ok: true, paper: splitPaper(paper, false).paper };
   } catch (err) {
     return { ok: false, error: actionErrorMessage(err, 'salesDayReceiptPaperAction') };

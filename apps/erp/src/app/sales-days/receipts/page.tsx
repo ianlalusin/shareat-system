@@ -1,6 +1,6 @@
 import { can } from '@shareat/auth';
 import { organizationsRepo, posV2Repo, storesRepo } from '@shareat/db';
-import { receiptIdentityOf } from '@shareat/domain';
+import { RECEIPT_REVIEW_CAPABILITIES, receiptIdentityOf } from '@shareat/domain';
 import { addDays, formatBusinessDateTime, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { formatMoney, money, add } from '@shareat/core/money';
 import { storeListScope } from '@/lib/store-scope';
@@ -63,6 +63,9 @@ export default async function PosReceiptsListPage({ searchParams }: { searchPara
             const store = await storesRepo.getById(tx, actor.orgId, sid);
             const posStore = await posV2Repo.getPosStore(tx, actor.orgId, sid);
             const canReprint = await can(tx, actor, 'record_sale', { storeId: sid });
+            // Reading the paper: any of record_sale / submit_sales_day / verify_sales_day (the page itself opens for the last two).
+            let canPreview = false;
+            for (const cap of RECEIPT_REVIEW_CAPABILITIES) if (!canPreview && (await can(tx, actor, cap, { storeId: sid }))) canPreview = true;
             const canFix = await can(tx, actor, 'approve_pos_correction', { storeId: sid });
             storeMetaById[sid] = {
               context: {
@@ -71,6 +74,7 @@ export default async function PosReceiptsListPage({ searchParams }: { searchPara
                 identity: org && store ? receiptIdentityOf(org, store) : undefined,
                 mode: posStore?.mode,
               },
+              canPreview,
               canReprint,
               canFix,
             };

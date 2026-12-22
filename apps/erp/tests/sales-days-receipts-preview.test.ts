@@ -81,6 +81,7 @@ afterEach(async () => {
 async function render(meta: Partial<PosReceiptStoreMeta> = {}) {
   const full: PosReceiptStoreMeta = {
     context: CONTEXT,
+    canPreview: true,
     canReprint: true,
     canFix: true,
     ...meta,
@@ -157,6 +158,18 @@ describe('/sales-days/receipts preview and reprint', () => {
     expect(button('Reprint')).toBeUndefined();
     const fixLink = Array.from(document.querySelectorAll('a')).find((a) => a.textContent?.trim() === 'Fix payment');
     expect(fixLink).toBeUndefined();
+  });
+
+  it('a store where the viewer cannot read receipts (canPreview false) shows the plain receipt number: no button, no row click, no dialog', async () => {
+    await render({ canPreview: false });
+    expect(button(`Open receipt ${ROW.receiptNo}`)).toBeUndefined();
+    const row = document.querySelector('tbody tr') as HTMLElement;
+    expect(row.className).not.toContain('cursor-pointer');
+    expect(row.textContent).toContain(ROW.receiptNo);
+    await act(async () => (document.querySelectorAll('tbody tr td')[1] as HTMLElement).click());
+    await settle();
+    expect(loadPaper).not.toHaveBeenCalled();
+    expect(document.querySelector('pre[aria-label="Receipt"]')).toBeNull();
   });
 
   it('shows server error message and keeps Reprint disabled when loading the receipt fails', async () => {
