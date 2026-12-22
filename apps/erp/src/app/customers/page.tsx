@@ -29,6 +29,8 @@ import { NoMatches, SearchBox } from '@/components/SearchBox';
 import { listHref, readListParams } from '@/lib/list-params';
 import { ListPager } from '@/components/ListPager';
 import { withFlash } from '@/lib/flash';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { Badge, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, type FieldProps, FormModal, DialogActions, Field, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Customers — Shareat System' };
@@ -61,10 +63,11 @@ export default async function CustomersPage({
   // T-715: an unknown word falls back to the default rather than erroring.
   const status = sp.status === 'retired' || sp.status === 'all' ? sp.status : 'active';
   const sort: CustomerSort = (CUSTOMER_SORTS as readonly string[]).includes(sp.sort ?? '') ? (sp.sort as CustomerSort) : 'name';
-  const [customers, orgs, priceLists] = await Promise.all([
+  const [customers, orgs, priceLists, may] = await Promise.all([
     listRegister(actor, { q, status, sort, page }),
     otherOrgs(actor.orgId),
     listLists(actor.orgId),
+    actionsAllowed(actor, ['customers/actions.ts:createCustomerAction', 'customers/actions.ts:reconcileCustomerAction']),
   ]);
   const storeById = new Map(stores.map((s) => [s.id, s]));
   const orgById = new Map(orgs.map((o) => [o.id, o]));
@@ -193,22 +196,24 @@ export default async function CustomersPage({
                     {c.reconciledAsOf ? (
                       formatBusinessDayLong(c.reconciledAsOf)
                     ) : (
-                      <RowAction>
-                        <CheckedForm rules={CUSTOMER_RECONCILE_RULES} action={reconcileCustomerAction} className="flex items-center gap-1">
-                          <input type="hidden" name="customerId" value={c.id} />
-                          <Field label={<span className="sr-only">Date confirmed owing nothing</span>} rule={CUSTOMER_RECONCILE_RULES.asOf}>
-                            <Input type="date" {...nativeAttrs(CUSTOMER_RECONCILE_RULES.asOf)} defaultValue={today()} />
-                          </Field>
-                          <PendingFieldset>
-                            <button
-                              type="submit"
-                              className="rounded border border-neutral-300 px-2 py-0.5 text-xs dark:border-neutral-700"
-                            >
-                              Confirm
-                            </button>
-                          </PendingFieldset>
-                        </CheckedForm>
-                      </RowAction>
+                      <ActionGate allowed={may['customers/actions.ts:reconcileCustomerAction']}>
+                        <RowAction>
+                          <CheckedForm rules={CUSTOMER_RECONCILE_RULES} action={reconcileCustomerAction} className="flex items-center gap-1">
+                            <input type="hidden" name="customerId" value={c.id} />
+                            <Field label={<span className="sr-only">Date confirmed owing nothing</span>} rule={CUSTOMER_RECONCILE_RULES.asOf}>
+                              <Input type="date" {...nativeAttrs(CUSTOMER_RECONCILE_RULES.asOf)} defaultValue={today()} />
+                            </Field>
+                            <PendingFieldset>
+                              <button
+                                type="submit"
+                                className="rounded border border-neutral-300 px-2 py-0.5 text-xs dark:border-neutral-700"
+                              >
+                                Confirm
+                              </button>
+                            </PendingFieldset>
+                          </CheckedForm>
+                        </RowAction>
+                      </ActionGate>
                     )}
                   </td>
                 </LinkRow>
@@ -234,19 +239,20 @@ export default async function CustomersPage({
       </p>
 
       {/* ── Add one ──────────────────────────────────────────────────────────────────── */}
-      <div className="flex justify-end">
-        <FormModal
-          trigger="+ Add customer"
-          title="Record a customer"
-          size="lg"
-          description={
-            <>
-              The <strong>counterparty</strong> decides how sales to them are treated. One of our own
-              stores is not counted as sales. Another company is real sales, and the amount they owe
-              is real money owed to us.
-            </>
-          }
-        >
+      <ActionGate allowed={may['customers/actions.ts:createCustomerAction']}>
+        <div className="flex justify-end">
+          <FormModal
+            trigger="+ Add customer"
+            title="Record a customer"
+            size="lg"
+            description={
+              <>
+                The <strong>counterparty</strong> decides how sales to them are treated. One of our own
+                stores is not counted as sales. Another company is real sales, and the amount they owe
+                is real money owed to us.
+              </>
+            }
+          >
         <CheckedForm rules={CUSTOMER_ADD_RULES} action={createCustomerAction} className="space-y-4">
           <FormGrid>
 <FormSection title="Customer identity">
@@ -334,7 +340,8 @@ export default async function CustomersPage({
           </DialogActions>
         </CheckedForm>
         </FormModal>
-      </div>
+        </div>
+      </ActionGate>
     </Page>
   );
 }

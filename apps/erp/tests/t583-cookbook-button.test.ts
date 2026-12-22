@@ -35,6 +35,9 @@ vi.mock('../src/lib/store-scope', () => ({
   recordInScope: async () => true,
   listStoreIds: async () => undefined,
 }));
+vi.mock('@/lib/action-access', () => ({
+  actionsAllowed: async (_actor: unknown, keys: readonly string[]) => Object.fromEntries(keys.map((k) => [k, true])),
+}));
 vi.mock('../src/lib/session', () => ({ requireSession: async () => ({ actor: { orgId: 'org-1', personId: 'p-1' } }) }));
 vi.mock('../src/app/expenses/lib', () => ({
   withOrgPrincipal: async (_o: string, fn: (tx: unknown) => unknown) => fn({}),

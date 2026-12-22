@@ -3,7 +3,9 @@ import { WASTAGE_REASONS, WASTAGE_REASON_LABEL, wastageReasonLabel } from '@shar
 import { addDays, formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { storePageScope } from '../../../lib/store-scope';
 import { saveUsageDraftAction } from './actions';
-import { canOpenFindings, saleStockNotice, usageQueueData, usageScreenData } from './lib';
+import { canOpenFindings, saleStockNotice, usageQueueData, usageScreenData, withOrgPrincipal } from './lib';
+import { can } from '@shareat/auth';
+import { ActionGate } from '@/components/ActionGate';
 import { NewUsageForm } from './NewUsageForm';
 import { ACTION_LINK, NAV_LINK } from '@/components/action-link';
 import { Page, PageHeader } from '@/components/shell/Page';
@@ -63,15 +65,24 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
   // T-737 S4: the register opens on this month (posted and void by the day used; drafts always show), 50 a page.
   const tab = pickTab(sp.tab, ['all', 'draft', 'posted', 'void'] as const, 'all');
   const lp = readListParams(sp, [], monthRange(toBusinessDate()));
-  const { locations, departments, items, records } = await usageScreenData(actor.orgId, storeId, {
-    page: lp.page,
-    ...(tab === 'all' ? {} : { status: tab }),
-    ...(lp.from ? { from: lp.from } : {}),
-    ...(lp.to ? { to: lp.to } : {}),
-  });
+  const [{ locations, departments, items, records }, { canRecordUsage, canRecordWastage }] = await Promise.all([
+    usageScreenData(actor.orgId, storeId, {
+      page: lp.page,
+      ...(tab === 'all' ? {} : { status: tab }),
+      ...(lp.from ? { from: lp.from } : {}),
+      ...(lp.to ? { to: lp.to } : {}),
+    }),
+    withOrgPrincipal(actor.orgId, async (tx) => {
+      const [usage, wastage] = await Promise.all([
+        can(tx, actor, 'record_stock_movement', { storeId }),
+        can(tx, actor, 'record_wastage', { storeId }),
+      ]);
+      return { canRecordUsage: usage, canRecordWastage: wastage };
+    }),
+  ]);
   // The band table is for one business date: the one asked for, else yesterday (the day a manager is expected to have posted).
   const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : addDays(toBusinessDate(), -1);
-  const queue = await usageQueueData(actor.orgId, actor, storeId, date);
+  const queue = canRecordUsage ? await usageQueueData(actor.orgId, actor, storeId, date) : null;
   // T-673 S1: a store that counts each sale live takes stock off at the sale; say so, so nobody waits for a daily figure.
   const perSale = await saleStockNotice(actor, storeId);
   const findingsOpen = perSale && (await canOpenFindings(actor, storeId));
@@ -91,21 +102,24 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
           </>}
         actions={
           /* T-448: the new-record form opens from a button. */
-          locations.length > 0 ? (
+          locations.length > 0 && (canRecordUsage || canRecordWastage) ? (
+
             <FormModal trigger="+ New record" title="New record" size="lg">
               <NewUsageForm
                 action={saveUsageDraftAction}
                 storeId={storeId}
                 tab={tab}
-                checkDate={sp.date && /^d{4}-d{2}-d{2}$/.test(sp.date) ? sp.date : ''}
+                checkDate={sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : ''}
                 locations={locations}
                 departments={departments}
                 items={items}
                 reasons={WASTAGE_REASONS.map((value) => ({ value, label: WASTAGE_REASON_LABEL[value] }))}
                 today={toBusinessDate()}
+                canRecordUsage={canRecordUsage}
+                canRecordWastage={canRecordWastage}
               />
             </FormModal>
-          ) : null
+          ) : undefined
         }
       />
       <LinkRowBar>
@@ -114,13 +128,18 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         </Link>
       </LinkRowBar>
       {perSale && (
-        <Banner tone="info">
-          This store lowers stock at each sale. Paid à la carte and add-on items take their stock off the moment they are paid, so there is nothing to pull at the end of the day and nothing to wait for.
-          This applies to stores that sell on the new POS, when the Lower stock at each sale setting is On.{' '}
+        <Banner
+          tone="info"
+          detail="Paid à la carte and add-on items take their stock off the moment they are paid, so there is nothing to pull at the end of the day and nothing to wait for. This applies to stores that sell on the new POS, when the Lower stock at each sale setting is On."
+        >
+          This store lowers stock at each sale.
           {findingsOpen ? (
-            <Link href={`/findings?store=${storeId}&only=saleStock`} className={NAV_LINK}>
-              See sales that sold more than the stock
-            </Link>
+            <>
+              {' '}
+              <Link href={`/findings?store=${storeId}&only=saleStock`} className={NAV_LINK}>
+                See sales that sold more than the stock
+              </Link>
+            </>
           ) : null}
         </Banner>
       )}
@@ -138,17 +157,19 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         </Banner>
       ) : null}
 
-      <FilterRow>
-        <input type="hidden" name="store" value={storeId} />
-        <input type="hidden" name="tab" value={tab} />
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Check date</span>
-          <Input type="date" name="date" defaultValue={date} />
-        </label>
-      </FilterRow>
+      {queue && (
+        <>
+          <FilterRow>
+            <input type="hidden" name="store" value={storeId} />
+            <input type="hidden" name="tab" value={tab} />
+            <label className="text-sm">
+              <span className="block text-neutral-600 dark:text-neutral-400">Check date</span>
+              <Input type="date" name="date" defaultValue={date} />
+            </label>
+          </FilterRow>
 
-      {/* T-401 S6: the check. Per item the POS plan covers on that day: what the plan expects, what staff recorded, inside or outside the band. */}
-      <section className="space-y-2">
+          {/* T-401 S6: the check. Per item the POS plan covers on that day: what the plan expects, what staff recorded, inside or outside the band. */}
+          <section className="space-y-2">
         <h2 className="text-lg font-medium">Usage check for {formatBusinessDayLong(date)}</h2>
         <DataTable
           label="Usage check"
@@ -225,6 +246,8 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
           ]}
         />
       </section>
+        </>
+      )}
 
       <section className="space-y-2">
         <h2 className="text-lg font-medium">Records</h2>
@@ -249,7 +272,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         </FilterRow>
         {records.total === 0 ? (
           <EmptyState
-            illustration="truck"
+            illustration="kitchen"
             title="Nothing recorded in this range"
             body="A draft records what was consumed or spoiled. Posting is the step that moves stock."
           />

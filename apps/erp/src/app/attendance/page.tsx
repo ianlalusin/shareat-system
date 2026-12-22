@@ -126,7 +126,7 @@ export default async function AttendanceReviewPage({
         </h2>
 
         {queued.length === 0 ? (
-          <EmptyState size="sm" illustration="magnifier" title="Nothing is waiting on a decision in this period." />
+          <EmptyState size="sm" illustration="calendar" title="Nothing is waiting on a decision in this period." />
         ) : (
           <ul className="space-y-2">
             {queued.map((d) => (
@@ -144,7 +144,7 @@ export default async function AttendanceReviewPage({
           <span className="text-sm font-normal text-neutral-500">({roster.length})</span>
         </h2>
         {roster.length === 0 ? (
-          <EmptyState size="sm" illustration="magnifier" title="No attendance days in this range." />
+          <EmptyState size="sm" illustration="calendar" title="No attendance days in this range." />
         ) : (
           <Table dense label="Attendance days" card={{ title: 'Person', subtitle: 'Day', keys: ['Status', 'Paid'] }}>
             <thead>

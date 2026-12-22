@@ -21,7 +21,10 @@ import {
   updateLineAction,
   withdrawOrderAction,
 } from './actions';
-import { actorStoreIds, orderView, peso, today, type OrderView } from '../lib';
+import { actorStoreIds, orderView, peso, today, withOrgPrincipal, type OrderView } from '../lib';
+import { can } from '@shareat/auth';
+import { ActionGate } from '@/components/ActionGate';
+import { canAct } from '@/lib/action-access';
 import { orderDetail } from '../../../trade/orders/lib';
 import { WRONG_LIST_MESSAGE, wrongListHref } from './wrong-list';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -115,9 +118,32 @@ export default async function BranchOrderPage({
   const branchSide = scope.includes(order.requestedByStoreId);
   const commissarySide = scope.includes(order.storeId);
 
+  const may = await withOrgPrincipal(actor.orgId, async (tx) => {
+    const [canPlace, canFulfil, canDispatch, canPlaceAtOrderStore, canReceive, branchMsg, commMsg] = await Promise.all([
+      order.requestedByStoreId ? canAct(tx, actor, 'commissary/orders/[id]/actions.ts:submitOrderAction', order.requestedByStoreId) : Promise.resolve(false),
+      canAct(tx, actor, 'commissary/orders/[id]/actions.ts:acceptOrderAction', order.storeId),
+      canAct(tx, actor, 'commissary/orders/[id]/actions.ts:dispatchOrderAction', order.storeId),
+      // withdrawOrderAction's own pre-check probes place/fulfil/dispatch at the ORDER's (commissary) store, so that is what shows the control.
+      canAct(tx, actor, 'commissary/orders/[id]/actions.ts:submitOrderAction', order.storeId),
+      order.requestedByStoreId
+        ? Promise.all([
+            can(tx, actor, 'confirm_receipt', { storeId: order.requestedByStoreId }),
+            can(tx, actor, 'confirm_receipt', { storeId: order.storeId }),
+          ]).then(([a, b]) => a || b)
+        : can(tx, actor, 'approve_buyer', { storeId: order.storeId }),
+      branchSide && order.requestedByStoreId ? canAct(tx, actor, 'commissary/orders/[id]/actions.ts:postMessageAction', order.requestedByStoreId) : Promise.resolve(false),
+      commissarySide ? canAct(tx, actor, 'commissary/orders/[id]/actions.ts:postMessageAction', order.storeId) : Promise.resolve(false),
+    ]);
+    return { canPlace, canFulfil, canDispatch, canPlaceAtOrderStore, canReceive, canPostMessage: branchMsg || commMsg };
+  });
+  const canBranchAct = branchSide && may.canPlace;
+  const canCommissaryPack = commissarySide && may.canFulfil;
+  const canCommissaryDispatch = commissarySide && may.canDispatch;
+  const canWithdraw = (branchSide || commissarySide) && (may.canPlaceAtOrderStore || may.canFulfil || may.canDispatch);
+
   const draft = stage === 'draft';
   const packing = stage === 'accepted' || stage === 'ready';
-  const receiving = stage === 'dispatched' && branchSide;
+  const receiving = stage === 'dispatched' && branchSide && may.canReceive;
   const goods = lines.filter((l) => l.approval === 'not_required' || l.approval === 'approved');
 
   // The big state. The side is the page's own: a person who holds both stores reads the commissary line.
@@ -162,13 +188,13 @@ export default async function BranchOrderPage({
       <FlashBanner flash={sp} />
 
       <StatusHero kind={hero.kind} word={hero.word} step={heroStep} steps={branchOrderSteps} line={heroLine} tone={hero.tone}>
-        {draft && branchSide && (
+        {draft && canBranchAct && (
           <form action={submitOrderAction}>
             <input type="hidden" name="orderId" value={order.id} />
             <SubmitButton variant="primary">Submit to {commissary.name}</SubmitButton>
           </form>
         )}
-        {stage === 'submitted' && commissarySide && (
+        {stage === 'submitted' && canCommissaryPack && (
           <form action={acceptOrderAction}>
             <input type="hidden" name="orderId" value={order.id} />
             <SubmitButton variant="primary">
@@ -176,7 +202,7 @@ export default async function BranchOrderPage({
             </SubmitButton>
           </form>
         )}
-        {stage === 'accepted' && commissarySide && (
+        {stage === 'accepted' && canCommissaryPack && (
           <form action={markReadyAction}>
             <input type="hidden" name="orderId" value={order.id} />
             <SubmitButton variant="primary">
@@ -184,7 +210,7 @@ export default async function BranchOrderPage({
             </SubmitButton>
           </form>
         )}
-        {stage === 'ready' && commissarySide && (
+        {stage === 'ready' && canCommissaryDispatch && (
           <form action={dispatchOrderAction}>
             <input type="hidden" name="orderId" value={order.id} />
             <SubmitButton variant="primary">
@@ -215,7 +241,7 @@ export default async function BranchOrderPage({
             <PendingFormMirror forId="receive-order-form" />
             <input type="hidden" name="orderId" value={order.id} />
             {lines.map((l) => (
-              <LineCard key={l.id} line={l} view={view} branchSide={branchSide} commissarySide={commissarySide} receiving typedUpdate={typedFor(sp, COMMISSARY_LINE_UPDATE, l.id, actor.personId)} typedFulfil={typedFor(sp, COMMISSARY_LINE_FULFIL, l.id, actor.personId)} />
+              <LineCard key={l.id} line={l} view={view} branchSide={canBranchAct} commissarySide={canCommissaryPack} receiving typedUpdate={typedFor(sp, COMMISSARY_LINE_UPDATE, l.id, actor.personId)} typedFulfil={typedFor(sp, COMMISSARY_LINE_FULFIL, l.id, actor.personId)} />
             ))}
             <div className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
               <div className="grow">
@@ -232,7 +258,7 @@ export default async function BranchOrderPage({
           </CheckedForm>
         ) : (
           lines.map((l) => (
-            <LineCard key={l.id} line={l} view={view} branchSide={branchSide} commissarySide={commissarySide} receiving={false} typedUpdate={typedFor(sp, COMMISSARY_LINE_UPDATE, l.id, actor.personId)} typedFulfil={typedFor(sp, COMMISSARY_LINE_FULFIL, l.id, actor.personId)} />
+            <LineCard key={l.id} line={l} view={view} branchSide={canBranchAct} commissarySide={canCommissaryPack} receiving={false} typedUpdate={typedFor(sp, COMMISSARY_LINE_UPDATE, l.id, actor.personId)} typedFulfil={typedFor(sp, COMMISSARY_LINE_FULFIL, l.id, actor.personId)} />
           ))
         )}
 
@@ -250,7 +276,7 @@ export default async function BranchOrderPage({
       </section>
 
       {/* ---- The ordering store's controls ------------------------------------------------------------ */}
-      {draft && branchSide && (
+      {draft && canBranchAct && (
         <section className={PANEL}>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 className="font-medium">Add a line</h2>
@@ -292,7 +318,7 @@ export default async function BranchOrderPage({
       )}
 
       {/* ---- The commissary's controls -------------------------------------------------------- */}
-      {stage === 'submitted' && commissarySide && (
+      {stage === 'submitted' && canCommissaryPack && (
         <section className={PANEL}>
           <h2 className="font-medium">Accept this order?</h2>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -304,7 +330,7 @@ export default async function BranchOrderPage({
         </section>
       )}
 
-      {stage === 'accepted' && commissarySide && (
+      {stage === 'accepted' && canCommissaryPack && (
         <section className={PANEL}>
           <h2 className="font-medium">Propose a substitution or an addition</h2>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -369,7 +395,7 @@ export default async function BranchOrderPage({
         </section>
       )}
 
-      {packing && commissarySide && (
+      {packing && canCommissaryPack && (
         <section className={PANEL}>
           <div className="flex flex-wrap items-end gap-4">
             <span className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -383,7 +409,7 @@ export default async function BranchOrderPage({
       )}
 
       {/* ---- Withdraw / void ------------------------------------------------------------------ */}
-      {((draft || stage === 'submitted' || packing) && (branchSide || commissarySide)) && (
+      <ActionGate allowed={(draft || stage === 'submitted' || packing) && canWithdraw}>
         <CheckedForm rules={COMMISSARY_WITHDRAW_RULES} action={withdrawOrderAction} className="flex flex-wrap items-end gap-4">
           <input type="hidden" name="orderId" value={order.id} />
           <Field label={branchSide ? 'Withdraw this order — say why' : 'Cancel this order — say why'} className={`${LABEL} min-w-[14rem] flex-1`} rule={COMMISSARY_WITHDRAW_RULES.reason}>
@@ -394,8 +420,8 @@ export default async function BranchOrderPage({
           </SubmitButton>
           <span className="text-xs text-neutral-500 dark:text-neutral-400">Nothing has moved; nothing posts.</span>
         </CheckedForm>
-      )}
-      {stage === 'dispatched' && commissarySide && !receiving && (
+      </ActionGate>
+      {stage === 'dispatched' && canCommissaryDispatch && !receiving && (
         <CheckedForm rules={COMMISSARY_WITHDRAW_RULES} action={withdrawOrderAction} className="flex flex-wrap items-end gap-4">
           <input type="hidden" name="orderId" value={order.id} />
           <ConfirmDestructive
@@ -463,13 +489,15 @@ export default async function BranchOrderPage({
             </li>
           ))}
         </ul>
-        <form action={postMessageAction} className="mt-4 flex gap-2">
-          <input type="hidden" name="orderId" value={order.id} />
-          <Input name="body" placeholder="Say something about this order…" className="flex-1" />
-          <SubmitButton variant="secondary">
-            Post
-          </SubmitButton>
-        </form>
+        <ActionGate allowed={may.canPostMessage}>
+          <form action={postMessageAction} className="mt-4 flex gap-2">
+            <input type="hidden" name="orderId" value={order.id} />
+            <Input name="body" placeholder="Say something about this order…" className="flex-1" />
+            <SubmitButton variant="secondary">
+              Post
+            </SubmitButton>
+          </form>
+        </ActionGate>
       </section>
 
       {goods.length === 0 && lines.length > 0 && (
