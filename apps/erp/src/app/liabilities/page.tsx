@@ -9,6 +9,8 @@ import { storeListScope } from '@/lib/store-scope';
 import { createLiabilityAction } from './actions';
 import { CATEGORY_LABEL, listRegister, listStores, peso, today } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
 import { Banner, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, RowLink, Select, DialogActions, EmptyNote, Table, Th, Td, NumTd } from '@/components/ui';
@@ -33,7 +35,11 @@ export default async function LiabilitiesPage({
   if ('refusal' in scope) return scope.refusal;
   const { actor, storeIds, storeId } = scope;
 
-  const [stores, rows] = await Promise.all([listStores(actor.orgId), listRegister(actor.orgId, storeIds)]);
+  const [stores, rows, may] = await Promise.all([
+    listStores(actor.orgId),
+    listRegister(actor.orgId, storeIds),
+    actionsAllowed(actor, ['liabilities/actions.ts:createLiabilityAction'], storeId),
+  ]);
   const storeById = new Map(stores.map((s) => [s.id, s]));
 
   // ⭐ Overdue first. v1 has no due date at all, so it can show what is owed and never what is late
@@ -57,6 +63,7 @@ export default async function LiabilitiesPage({
               Everything unpaid
             </Link>
         {/* T-448: the add form is a modal opened from the header. */}
+        <ActionGate allowed={!storeId || may['liabilities/actions.ts:createLiabilityAction']}>
         <FormModal
           trigger="+ Record obligation"
           title="Record an obligation"
@@ -110,6 +117,7 @@ export default async function LiabilitiesPage({
             </DialogActions>
           </CheckedForm>
         </FormModal>
+        </ActionGate>
           </>
         }
       />

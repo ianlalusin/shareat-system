@@ -16,6 +16,8 @@ import {
 } from './lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { MONEY_ACCOUNT_RENAME } from './typed-forms';
@@ -47,7 +49,15 @@ export default async function MoneyAccountsPage({
   const scope = await storeListScope('/money-accounts', sp.store);
   if ('refusal' in scope) return scope.refusal;
   const { actor, storeIds, storeId } = scope;
-  const [stores, accounts] = await Promise.all([listStores(actor.orgId), listAll(actor.orgId, storeIds)]);
+  const [stores, accounts, may] = await Promise.all([
+    listStores(actor.orgId),
+    listAll(actor.orgId, storeIds),
+    actionsAllowed(actor, [
+      'money-accounts/actions.ts:createMoneyAccountAction',
+      'money-accounts/actions.ts:renameMoneyAccountAction',
+      'money-accounts/actions.ts:retireMoneyAccountAction',
+    ]),
+  ]);
   const storeById = new Map(stores.map((s) => [s.id, s]));
 
   const active = accounts.filter((a) => a.isActive);
@@ -177,7 +187,7 @@ export default async function MoneyAccountsPage({
                             <NumTd>{a.custodian === 'cashier' ? peso(a.overdraftLimit) : '—'}</NumTd>
                             <Td className="text-right whitespace-nowrap">
                               <div data-card-ignore className="flex items-center justify-end gap-1">
-                              {a.isActive && a.isFoundation && (
+                              <ActionGate allowed={a.isActive && a.isFoundation && may['money-accounts/actions.ts:renameMoneyAccountAction']}>
                                 <EditableRecord
                                   action={renameMoneyAccountAction}
                                   label={a.name}
@@ -201,8 +211,8 @@ export default async function MoneyAccountsPage({
                                     )}
                                   </FormGrid>
                                 </EditableRecord>
-                              )}
-                              {a.isActive && !a.isFoundation && (
+                              </ActionGate>
+                              <ActionGate allowed={a.isActive && !a.isFoundation && may['money-accounts/actions.ts:retireMoneyAccountAction']}>
                                 <form action={retireMoneyAccountAction}>
                                   <input type="hidden" name="moneyAccountId" value={a.id} />
                                   <ConfirmDestructive
@@ -214,7 +224,7 @@ export default async function MoneyAccountsPage({
                                     expectedName={a.name}
                                   />
                                 </form>
-                              )}
+                              </ActionGate>
                               </div>
                             </Td>
                           </tr>
@@ -231,6 +241,7 @@ export default async function MoneyAccountsPage({
 
       {/* ── Add one ──────────────────────────────────────────────────────────────────── */}
       {/* T-448: the add form opens from a button, not sitting open on the page. */}
+      <ActionGate allowed={may['money-accounts/actions.ts:createMoneyAccountAction']}>
       <Card className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold">Add a money account</h2>
@@ -289,6 +300,7 @@ export default async function MoneyAccountsPage({
           <strong>Admin only.</strong> A money account is an account in the books, not a setting.
         </p>
       </Card>
+      </ActionGate>
     </Page>
   );
 }

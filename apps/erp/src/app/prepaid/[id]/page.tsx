@@ -16,6 +16,8 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { DetailLayout } from '@/components/shell/DetailLayout';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { Banner, ConfirmDestructive, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import {
@@ -63,6 +65,11 @@ export default async function PrepaidItemPage({
 
   const item = await getDetail(actor.orgId, id);
   if (!item || !(await recordInScope(actor, '/prepaid', item.storeId))) notFound();
+  const may = await actionsAllowed(
+    actor,
+    ['prepaid/actions.ts:confirmTermAction', 'prepaid/actions.ts:amortiseAction', 'prepaid/actions.ts:reverseMonthAction', 'prepaid/actions.ts:writeOffAction'],
+    item.storeId,
+  );
 
   const active = item.status === 'active';
 
@@ -117,6 +124,7 @@ export default async function PrepaidItemPage({
               </>
             )}
           </div>
+          <ActionGate allowed={may['prepaid/actions.ts:confirmTermAction']}>
           <FormModal trigger="Confirm term" title="Confirm the term" size="md">
           <CheckedForm rules={PREPAID_TERM_RULES} action={confirmTermAction} className="space-y-4">
             <input type="hidden" name="prepaidItemId" value={item.id} />
@@ -144,6 +152,7 @@ export default async function PrepaidItemPage({
             </DialogActions>
           </CheckedForm>
           </FormModal>
+          </ActionGate>
         </section>
         </Banner>
       )}
@@ -152,7 +161,7 @@ export default async function PrepaidItemPage({
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-medium">Schedule</h2>
-          {active && (
+          <ActionGate allowed={active && may['prepaid/actions.ts:amortiseAction']}>
             <CheckedForm rules={PREPAID_RELEASE_RULES} action={amortiseAction} className="flex flex-wrap items-end gap-2 gap-y-2">
               <input type="hidden" name="prepaidItemId" value={item.id} />
               <Field label="Release through" rule={PREPAID_RELEASE_RULES.asOfPeriod}>
@@ -167,7 +176,7 @@ export default async function PrepaidItemPage({
                 Release
               </SubmitButton>
             </CheckedForm>
-          )}
+          </ActionGate>
         </div>
 
         {/* ⭐ Running it again is SAFE and is how you catch up — months already out no-op. v1's
@@ -214,7 +223,7 @@ export default async function PrepaidItemPage({
                       period. It is nearly free here because the balance is derived: reversing the
                       entry IS the fix, with no column to repair.
                     */}
-                    {p.posted && item.status !== 'written_off' && (
+                    {p.posted && item.status !== 'written_off' && may['prepaid/actions.ts:reverseMonthAction'] && (
                       <CheckedForm rules={PREPAID_MONTH_REVERSE_RULES} action={reverseMonthAction} className="flex justify-end gap-1">
                         <input type="hidden" name="prepaidItemId" value={item.id} />
                         <input type="hidden" name="period" value={p.period} />
@@ -235,7 +244,7 @@ export default async function PrepaidItemPage({
       </section>
 
       {/* ── Early termination ────────────────────────────────────────────────────────── */}
-      {active && compare(item.remaining, ZERO) > 0 && (
+      {active && compare(item.remaining, ZERO) > 0 && may['prepaid/actions.ts:writeOffAction'] && (
         <div className="flex justify-end">
           <FormModal
             trigger="Write off"

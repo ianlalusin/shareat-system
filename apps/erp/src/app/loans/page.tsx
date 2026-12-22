@@ -6,6 +6,7 @@ import { storeListScope } from '@/lib/store-scope';
 import { createLoanAction } from './actions';
 import { METHOD_LABEL, listRegister, listStores, peso, today } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
+import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { Badge, FlashBanner, Input, LinkRow, NumTd, RowLink, Select, FormModal, FormGrid, FormSection, Table, Td, Th, type FieldProps, DialogActions, Field, EmptyNote } from '@/components/ui';
 
@@ -29,7 +30,11 @@ export default async function LoansPage({
   if ('refusal' in scope) return scope.refusal;
   const { actor, storeIds, storeId } = scope;
 
-  const [stores, loans] = await Promise.all([listStores(actor.orgId), listRegister(actor.orgId, storeIds)]);
+  const [stores, loans, may] = await Promise.all([
+    listStores(actor.orgId),
+    listRegister(actor.orgId, storeIds),
+    actionsAllowed(actor, ['loans/actions.ts:createLoanAction']),
+  ]);
   const storeById = new Map(stores.map((s) => [s.id, s]));
 
   const owed = loans
@@ -40,7 +45,7 @@ export default async function LoansPage({
     <Page density="table">
       <PageHeader title="Loans" description={<>
             What the business has borrowed, what it has repaid, and what is left.
-          </>} actions={
+          </>} actions={may['loans/actions.ts:createLoanAction'] ? (
         <FormModal trigger="+ Record loan" title="Record a loan" size="lg"
           description="This records the agreement. No money moves until the loan is drawn.">
             <CheckedForm rules={LOAN_ADD_RULES} action={createLoanAction} className="space-y-4">
@@ -130,7 +135,7 @@ export default async function LoansPage({
               </DialogActions>
             </CheckedForm>
         </FormModal>
-      } />
+        ) : undefined} />
 
       <FlashBanner flash={sp} />
 

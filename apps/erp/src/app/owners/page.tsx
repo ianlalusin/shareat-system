@@ -13,6 +13,7 @@ import {
   peso,
 } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
+import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { Banner, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, DialogActions, EmptyNote } from '@/components/ui';
 
@@ -36,10 +37,11 @@ export default async function OwnersPage({
   if ('refusal' in scope) return scope.refusal;
   const { actor, storeIds, storeId } = scope;
 
-  const [stores, persons, owners] = await Promise.all([
+  const [stores, persons, owners, may] = await Promise.all([
     listStores(actor.orgId),
     listActivePersons(actor.orgId),
     listRegister(actor.orgId, storeIds),
+    actionsAllowed(actor, ['owners/actions.ts:createOwnerAction'], storeId),
   ]);
   const storeById = new Map(stores.map((s) => [s.id, s]));
   const personById = new Map(persons.map((p) => [p.id, p]));
@@ -53,7 +55,7 @@ export default async function OwnersPage({
     <Page density="table">
       <PageHeader title="Owners" description={<>
             What each owner has put in, taken out, and still owes.
-          </>} actions={
+          </>} actions={!storeId || may['owners/actions.ts:createOwnerAction'] ? (
         <>
           {/* T-448: the add form is a modal opened from the header. */}
         <FormModal
@@ -132,7 +134,7 @@ export default async function OwnersPage({
           </CheckedForm>
         </FormModal>
         </>
-      } />
+      ) : undefined} />
 
       <FlashBanner flash={sp} />
 

@@ -36,6 +36,56 @@ export const ACTION_CAPABILITY = {
   'cash-requests/actions.ts:decideAction': 'approve_expense',
   'cash-requests/actions.ts:releaseAction': 'approve_expense',
   'cash-requests/actions.ts:settleAction': 'approve_expense',
+
+  // PR 2 — Finance & Period Close
+  'findings/actions.ts:acknowledgeFindingAction': 'close_period',
+  'findings/actions.ts:closePeriodAction': 'close_period',
+  'findings/actions.ts:createMissingClosedPeriodAction': 'create_missing_period',
+  'findings/actions.ts:bookMissedMonthAction': 'book_missed_month',
+
+  'fixed-assets/actions.ts:createAssetAction': 'manage_fixed_assets',
+  'fixed-assets/actions.ts:saveAssetAction': 'manage_fixed_assets',
+  'fixed-assets/actions.ts:runDepreciationAction': 'run_depreciation',
+  'fixed-assets/actions.ts:disposeAssetAction': 'manage_fixed_assets',
+
+  'liabilities/actions.ts:createLiabilityAction': 'approve_expense',
+  'liabilities/actions.ts:chargeAction': 'approve_expense',
+  'liabilities/actions.ts:payAction': 'approve_expense',
+  'liabilities/actions.ts:retireAction': 'approve_expense',
+  'liabilities/actions.ts:reverseAction': 'approve_expense',
+
+  'loans/actions.ts:createLoanAction': 'manage_chart_of_accounts',
+  'loans/actions.ts:disburseLoanAction': 'record_ap_payment',
+  'loans/actions.ts:recordPaymentAction': 'record_ap_payment',
+  'loans/actions.ts:reverseEntryAction': 'record_ap_payment',
+
+  'money-accounts/actions.ts:createMoneyAccountAction': 'manage_chart_of_accounts',
+  'money-accounts/actions.ts:renameMoneyAccountAction': 'manage_chart_of_accounts',
+  'money-accounts/actions.ts:retireMoneyAccountAction': 'manage_chart_of_accounts',
+
+  'owners/actions.ts:createOwnerAction': 'manage_chart_of_accounts',
+  'owners/actions.ts:contributionAction': 'transfer_funds',
+  'owners/actions.ts:drawingAction': 'transfer_funds',
+  'owners/actions.ts:settleAction': ['transfer_funds', 'approve_expense'],
+  'owners/actions.ts:settleCash': 'transfer_funds',
+  'owners/actions.ts:settleApprove': 'approve_expense',
+  'owners/actions.ts:closeMonthAction': 'approve_expense',
+
+  'prepaid/actions.ts:createPrepaidItemAction': 'manage_prepaid_items',
+  'prepaid/actions.ts:confirmTermAction': 'manage_prepaid_items',
+  'prepaid/actions.ts:amortiseAction': 'run_amortisation',
+  'prepaid/actions.ts:reverseMonthAction': 'run_amortisation',
+  'prepaid/actions.ts:writeOffAction': 'manage_prepaid_items',
+
+  'service-charge/actions.ts:distributeAction': 'approve_expense',
+
+  'statutory-discounts/actions.ts:recordStatutoryDiscountAction': 'record_statutory_discount',
+  'statutory-discounts/actions.ts:voidStatutoryDiscountAction': 'void_statutory_discount',
+
+  'till/actions.ts:openShiftAction': 'record_till_count',
+  'till/actions.ts:recordCountAction': 'record_till_count',
+  'till/actions.ts:closeShiftAction': 'record_till_count',
+  'till/actions.ts:chargeShortageAction': 'resolve_till_variance',
 } as const satisfies Readonly<Record<string, ActionRequirement>>;
 
 export type ActionKey = keyof typeof ACTION_CAPABILITY;

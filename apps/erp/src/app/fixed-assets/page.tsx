@@ -12,6 +12,8 @@ import {
   readPolicyForDisplay,
 } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, LinkRow, RowLink, Select, Input, EmptyState } from '@/components/ui';
 
@@ -50,8 +52,11 @@ export default async function FixedAssetsPage({
       : undefined;
   const needsReviewOnly = sp.review === '1';
 
-  const rows = await listRegister(actor.orgId, { storeId, status, needsReviewOnly });
-  const policy = await readPolicyForDisplay(actor.orgId);
+  const [rows, policy, may] = await Promise.all([
+    listRegister(actor.orgId, { storeId, status, needsReviewOnly }),
+    readPolicyForDisplay(actor.orgId),
+    actionsAllowed(actor, ['fixed-assets/actions.ts:createAssetAction', 'fixed-assets/actions.ts:runDepreciationAction']),
+  ]);
   const storeById = new Map(stores.map((s) => [s.id, s]));
 
   const carry = new URLSearchParams();
@@ -70,14 +75,14 @@ export default async function FixedAssetsPage({
     <Page density="table">
       <PageHeader title="Fixed assets" description={<>
             Everything the business owns that lasts: what it cost and what it is worth now.
-          </>} actions={
-        <a
-          href={`/fixed-assets/new?${carry.toString()}`}
-          className="inline-flex min-h-11 shrink-0 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas"
-        >
-          Add asset
-        </a>
-      } />
+          </>} actions={may['fixed-assets/actions.ts:createAssetAction'] ? (
+          <a
+            href={`/fixed-assets/new?${carry.toString()}`}
+            className="inline-flex min-h-11 shrink-0 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas"
+          >
+            Add asset
+          </a>
+        ) : undefined} />
 
       <FlashBanner flash={sp} />
       {/* ⚠️ A run that failed must not LOOK like a run that worked. The first version of this
@@ -120,28 +125,30 @@ export default async function FixedAssetsPage({
           second press posts nothing and a missed month is caught up by pressing it again. That is
           the whole DEF-044 answer, and the button says so because a user who believes it is safe
           is a user who runs it. */}
-      <form
-        action={runDepreciationAction}
-        className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
-      >
-        <input type="hidden" name="filterStore" value={storeId ?? ''} />
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-            Run depreciation through
-          </span>
-          <Input type="month" name="through" defaultValue={currentPeriod()} />
-        </label>
-        <ConfirmDestructive
-          tier="confirm"
-          quiet
-          label="Run depreciation"
-          consequence="Posts depreciation for every asset up to the month you chose. Months already posted are skipped."
-        />
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          Safe to run more than once — periods already posted are skipped, and a month that was
-          missed is caught up by running it again.
-        </p>
-      </form>
+      <ActionGate allowed={may['fixed-assets/actions.ts:runDepreciationAction']}>
+        <form
+          action={runDepreciationAction}
+          className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+        >
+          <input type="hidden" name="filterStore" value={storeId ?? ''} />
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+              Run depreciation through
+            </span>
+            <Input type="month" name="through" defaultValue={currentPeriod()} />
+          </label>
+          <ConfirmDestructive
+            tier="confirm"
+            quiet
+            label="Run depreciation"
+            consequence="Posts depreciation for every asset up to the month you chose. Months already posted are skipped."
+          />
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            Safe to run more than once — periods already posted are skipped, and a month that was
+            missed is caught up by running it again.
+          </p>
+        </form>
+      </ActionGate>
 
       <form
         method="GET"
