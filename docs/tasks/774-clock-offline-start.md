@@ -38,3 +38,17 @@ The clock can record punches offline (Firestore queues them), but only if the pa
 
 ## Out of scope
 POS worker changes, the clock's look, new offline rules for PINs.
+
+## Audit 23 Dec
+**Ruling (BOSS), finding 1:** the tablet never guesses in or out when it has no fresh answer. It asks "Clock in" or "Clock out", and the punch and the result screen use that choice. The server still decides what the punch means. No choice in 30 seconds records nothing and says so.
+
+| Finding | Done |
+|---|---|
+| 1. A clock-out with no server answer was sent as IN | Camera: asked whenever `begin` gave no answer. Badge: asked when offline or the day feed is from the cache (the listener now reports `fromCache`). Online and fresh: unchanged. The badge cooldown is unchanged |
+| 2. A slicer offline was paid as regular | After "Clock in" the typed Employee ID is matched to the roster `staffCode` (`SE-007` is 7). A slicer is asked; an unknown ID is asked if the store has any slicer |
+| 3. One person could file two punches | `finish` leaves the tappable stage first; one `clientPunchId` per passcode entry, sent once |
+| 4. The saved page could name unsaved files | The shell is replaced only after every file it names is saved, inside `waitUntil`; the page is not delayed |
+| NITs | 4 s limit on the sign-in check; a failed retry keeps the clock screen; FaceClock holds the update gate; the offline path only on a network failure or the wait |
+| 5. Weak tests | Queued item asserted with a real roster; "no clock" clear tested alone; wiring of hook, worker and scope tested |
+
+**Left as is:** `pos/_shell/offline-sw.ts` still uses `serviceWorker.ready`. `getRegistration('/pos')` does not wait for the first activation, so the first precache message and the update watch would be lost. Camera mode has no per-person cooldown on the tablet (there was none before).
