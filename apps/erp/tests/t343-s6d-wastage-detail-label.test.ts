@@ -93,13 +93,17 @@ const BASE_ROW = {
   createdBy: 'actor-1',
 };
 
-async function renderDetail(row: Record<string, unknown>) {
+async function renderDetail(row: Record<string, unknown>, caps: { canResolve?: boolean; canChargeStaff?: boolean; canReverseCharge?: boolean } = {}) {
   withOrgPrincipalMock.mockResolvedValueOnce({
     row,
     allocations: [],
     businessDate: '2026-01-01',
     people: [],
     settlements: [],
+    canResolve: true,
+    canChargeStaff: true,
+    canReverseCharge: true,
+    ...caps,
   });
   const { default: WastageDetailPage } = await import('../src/app/wastage/[id]/page');
   return renderToStaticMarkup(
@@ -161,4 +165,28 @@ describe('W2n (⛔) — a non-resolved row is unchanged: its own sentence render
     },
     30000,
   );
+});
+
+describe('Action gates p3 — the Decide section follows the viewer capabilities', () => {
+  const OPEN = { ...BASE_ROW, status: 'open', disposition: null };
+  const optionsOf = (html: string) => {
+    const block = /<select name="disposition"[^>]*>([\s\S]*?)<\/select>/.exec(html)?.[1];
+    return block ? [...block.matchAll(/<option[^>]*value="([^"]*)"/g)].map((m) => m[1]!) : null;
+  };
+
+  it('canResolve false: no Decide select at all', async () => {
+    const html = await renderDetail(OPEN, { canResolve: false });
+    expect(html).not.toContain('<select name="disposition"');
+  }, 30000);
+
+  it('canChargeStaff false: the wastage options are [absorbed] only', async () => {
+    const html = await renderDetail(OPEN, { canChargeStaff: false });
+    expect(optionsOf(html)).toEqual(['absorbed']);
+  }, 30000);
+
+  it('canReverseCharge false: the reverse-the-automatic-charge section is gone', async () => {
+    const row = { ...BASE_ROW, status: 'resolved', disposition: 'absorbed', autoCharged: true, resolvedAt: new Date() };
+    expect(stripTags(await renderDetail(row, { canReverseCharge: true }))).toContain('Reverse the automatic charge');
+    expect(stripTags(await renderDetail(row, { canReverseCharge: false }))).not.toContain('Reverse the automatic charge');
+  }, 30000);
 });

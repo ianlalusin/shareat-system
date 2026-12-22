@@ -7,6 +7,10 @@ import { buildCategoryFacts } from '@shareat/domain/business-rules';
 import { listStores, listActingPersons, listCategoriesGrouped } from '../lib';
 import { requirePageAccess } from '../../../lib/page-access';
 import { canReadAtStore } from '@/lib/can-read-at-store';
+import { can } from '@shareat/auth';
+import { editCapabilityFor } from '@shareat/domain';
+import { canAct } from '@/lib/action-access';
+import { ActionGate } from '@/components/ActionGate';
 import { approveExpenseAction, voidExpenseAction, updateDraftAction, deleteDraftAction } from '../actions';
 import { withOrgPrincipal } from '../lib';
 import { canOverrideClosedMonth } from '../reimbursements/lib';
@@ -110,6 +114,16 @@ export default async function ExpenseDetailPage({
 
   const isDraft = expense.status === 'draft';
   const isPosted = expense.status === 'posted';
+  const may = isDraft
+    ? await withOrgPrincipal(orgId, async (tx) => ({
+        approve: await canAct(tx, actor, 'expenses/actions.ts:approveExpenseAction', expense.storeId),
+        editOrDelete: await can(tx, actor, editCapabilityFor(expense, actor), { storeId: expense.storeId }),
+      }))
+    : { approve: false, editOrDelete: false };
+  // The domain's loadDestructiveTarget requires void_expense at the expense's store BEFORE the admin PIN.
+  const mayVoid = isPosted
+    ? await withOrgPrincipal(orgId, (tx) => canAct(tx, actor, 'expenses/actions.ts:voidExpenseAction', expense.storeId))
+    : false;
 
   // T-369 S5b: the closed-month control is offered only to a holder of `override_period_lock`, and only for a draft
   // whose own date is in a closed month. T-475 F7: whether the viewer holds it is asked of everyone (can(), no denial row),
@@ -211,6 +225,7 @@ export default async function ExpenseDetailPage({
         </div>
         {isDraft && (
           <>
+            <ActionGate allowed={may.editOrDelete}>
             <div className="space-y-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
               <h2 className="font-medium">Correct this draft</h2>
               <p className="text-neutral-600 dark:text-neutral-400">Change which part of the bill this is for, or the particulars.</p>
@@ -242,7 +257,9 @@ export default async function ExpenseDetailPage({
                 <RuleCheck id="expense.edit.categoryMapped" facts={categoryFacts} />
               </EditableRecord>
             </div>
+            </ActionGate>
 
+            <ActionGate allowed={may.approve}>
             <CheckedForm
               rules={EXPENSE_APPROVE_RULES}
               action={approveExpenseAction}
@@ -276,6 +293,7 @@ export default async function ExpenseDetailPage({
                 Approve &amp; post
               </SubmitButton>
             </CheckedForm>
+            </ActionGate>
           </>
         )}
       </CardGrid>
@@ -311,7 +329,7 @@ export default async function ExpenseDetailPage({
           A posted expense is VOIDED, which reverses and leaves both entries standing.
           Each is offered only in the state where it is legal, so neither button can produce
           a guaranteed error, and the wording of each says which kind of ending it is. */}
-      {isDraft && (
+      {isDraft && may.editOrDelete && (
         <form
           action={deleteDraftAction}
           className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800"
@@ -327,7 +345,7 @@ export default async function ExpenseDetailPage({
         </form>
       )}
 
-      {isPosted && (
+      {isPosted && mayVoid && (
         <CheckedForm
           rules={EXPENSE_VOID_RULES}
           action={voidExpenseAction}

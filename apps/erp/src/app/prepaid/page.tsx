@@ -17,6 +17,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { PREPAID_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Page, PageHeader } from '@/components/shell/Page';
+import { actionsAllowed } from '@/lib/action-access';
 import { Badge, Banner, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, statusTone, DialogActions, EmptyNote } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
@@ -41,10 +42,11 @@ export default async function PrepaidPage({
   if ('refusal' in scope) return scope.refusal;
   const { actor, storeIds, storeId } = scope;
 
-  const [stores, all, needingReview] = await Promise.all([
+  const [stores, all, needingReview, may] = await Promise.all([
     listStores(actor.orgId),
     listRegister(actor.orgId, storeIds),
     reviewCount(actor.orgId, storeIds),
+    actionsAllowed(actor, ['prepaid/actions.ts:createPrepaidItemAction']),
   ]);
   const storeById = new Map(stores.map((s) => [s.id, s]));
 
@@ -61,7 +63,7 @@ export default async function PrepaidPage({
       <PageHeader title="Prepaid expenses" description={<>
             Things already paid for but not yet used up: a year of insurance, a mayor&apos;s permit,
             rent paid in advance. Each one is spread over the months it covers.
-          </>} actions={
+          </>} actions={may['prepaid/actions.ts:createPrepaidItemAction'] ? (
         <>
           {/* T-448: the add form is a modal opened from the header. */}
         <FormModal
@@ -132,7 +134,7 @@ export default async function PrepaidPage({
           </CheckedForm>
         </FormModal>
         </>
-      } />
+      ) : undefined} />
 
       <FlashBanner flash={sp} />
 

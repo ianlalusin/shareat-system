@@ -1,0 +1,119 @@
+/**
+ * Single declarative map of ERP Server Actions -> capability required to SHOW the action button/form.
+ *
+ * Mirrors `route-capability.ts`:
+ * - Presentation ONLY: `authorize()` inside every domain service remains the real security gate.
+ * - A destructive action's entry is the capability the domain's `loadDestructiveTarget` requires at the record's store BEFORE
+ *   it asks for the administrator PIN (the PIN is a second factor on top, pinned by `PIN_VERIFIED_ACTIONS` in
+ *   `tests/unit/action-capability-coverage.test.ts`). `'admin-pin'` stays in the type for a control with NO capability
+ *   precondition; none today.
+ * - `null` means explicitly open to any viewer who passed the route gate.
+ * - Keyed by `<relative-actions-file>:<ActionName>` so same-named actions across folders never collide.
+ */
+import type { Capability } from '@shareat/auth';
+
+export type ActionRequirement = Capability | readonly Capability[] | { readonly allOf: readonly Capability[] } | 'admin-pin' | null;
+
+export const ACTION_CAPABILITY = {
+  // PR 1 — AP, Suppliers, Expenses & Cash Requests
+  'ap/actions.ts:recordInvoiceAction': 'record_supplier_invoice',
+  'ap/actions.ts:setInvoiceLinesAction': 'record_supplier_invoice',
+  'ap/actions.ts:verifyInvoiceAction': 'verify_supplier_invoice',
+  'ap/actions.ts:voidInvoiceAction': 'void_supplier_invoice',
+  'ap/actions.ts:voidPaymentAction': 'record_ap_payment',
+  'ap/actions.ts:createSupplierAction': 'approve_supplier',
+  'ap/actions.ts:editSupplierAction': 'approve_supplier',
+  'ap/actions.ts:recordPaymentAction': 'record_ap_payment',
+  'ap/actions.ts:autoAllocatePaymentAction': 'record_ap_payment',
+  'ap/actions.ts:recordInvoiceExpenseAction': { allOf: ['create_expense', 'approve_expense'] },
+
+  'expenses/actions.ts:approveExpenseAction': 'approve_expense',
+  // Draft edit/delete is NOT mapped: the capability depends on the edit window, so the page asks the domain's `editCapabilityFor`.
+  'expenses/actions.ts:voidExpenseAction': 'void_expense',
+
+  'cash-requests/actions.ts:createRequestAction': 'create_expense',
+  'cash-requests/actions.ts:cancelAction': 'create_expense',
+  'cash-requests/actions.ts:decideAction': 'approve_expense',
+  'cash-requests/actions.ts:releaseAction': 'approve_expense',
+  'cash-requests/actions.ts:settleAction': 'approve_expense',
+
+  // PR 2 — Finance & Period Close
+  'findings/actions.ts:acknowledgeFindingAction': 'close_period',
+  'findings/actions.ts:closePeriodAction': 'close_period',
+  'findings/actions.ts:createMissingClosedPeriodAction': 'create_missing_period',
+  'findings/actions.ts:bookMissedMonthAction': 'book_missed_month',
+
+  'fixed-assets/actions.ts:createAssetAction': 'manage_fixed_assets',
+  'fixed-assets/actions.ts:saveAssetAction': 'manage_fixed_assets',
+  'fixed-assets/actions.ts:runDepreciationAction': 'run_depreciation',
+  'fixed-assets/actions.ts:disposeAssetAction': 'manage_fixed_assets',
+
+  'liabilities/actions.ts:createLiabilityAction': 'approve_expense',
+  'liabilities/actions.ts:chargeAction': 'approve_expense',
+  'liabilities/actions.ts:payAction': 'approve_expense',
+  'liabilities/actions.ts:retireAction': 'approve_expense',
+  'liabilities/actions.ts:reverseAction': 'approve_expense',
+
+  'loans/actions.ts:createLoanAction': 'manage_chart_of_accounts',
+  'loans/actions.ts:disburseLoanAction': 'record_ap_payment',
+  'loans/actions.ts:recordPaymentAction': 'record_ap_payment',
+  'loans/actions.ts:reverseEntryAction': 'record_ap_payment',
+
+  'money-accounts/actions.ts:createMoneyAccountAction': 'manage_chart_of_accounts',
+  'money-accounts/actions.ts:renameMoneyAccountAction': 'manage_chart_of_accounts',
+  'money-accounts/actions.ts:retireMoneyAccountAction': 'manage_chart_of_accounts',
+
+  'owners/actions.ts:createOwnerAction': 'manage_chart_of_accounts',
+  'owners/actions.ts:contributionAction': 'transfer_funds',
+  'owners/actions.ts:drawingAction': 'transfer_funds',
+  'owners/actions.ts:settleAction': ['transfer_funds', 'approve_expense'],
+  'owners/actions.ts:settleCash': 'transfer_funds',
+  'owners/actions.ts:settleApprove': 'approve_expense',
+  'owners/actions.ts:closeMonthAction': 'approve_expense',
+
+  'prepaid/actions.ts:createPrepaidItemAction': 'manage_prepaid_items',
+  'prepaid/actions.ts:confirmTermAction': 'manage_prepaid_items',
+  'prepaid/actions.ts:amortiseAction': 'run_amortisation',
+  'prepaid/actions.ts:reverseMonthAction': 'run_amortisation',
+  'prepaid/actions.ts:writeOffAction': 'manage_prepaid_items',
+
+  'service-charge/actions.ts:distributeAction': 'approve_expense',
+
+  'statutory-discounts/actions.ts:recordStatutoryDiscountAction': 'record_statutory_discount',
+  'statutory-discounts/actions.ts:voidStatutoryDiscountAction': 'void_statutory_discount',
+
+  'till/actions.ts:openShiftAction': 'record_till_count',
+  'till/actions.ts:recordCountAction': 'record_till_count',
+  'till/actions.ts:closeShiftAction': 'record_till_count',
+  'till/actions.ts:chargeShortageAction': 'resolve_till_variance',
+
+  // PR 3 — Operations, Commissary, Inventory & Trade
+  'commissary/catalogue/actions.ts:upsertLinkAction': 'manage_commissary_offerings',
+  'commissary/catalogue/actions.ts:upsertOfferingAction': 'manage_commissary_offerings',
+  'commissary/catalogue/actions.ts:upsertMapAction': 'manage_commissary_map',
+  'commissary/catalogue/actions.ts:removeMapAction': 'manage_commissary_map',
+
+  'commissary/discrepancies/actions.ts:resolveDiscrepancyAction': 'resolve_trade_discrepancy',
+  'commissary/discrepancies/actions.ts:deferDiscrepancyAction': 'resolve_trade_discrepancy',
+  'commissary/orders/[id]/actions.ts:withdrawOrderAction': 'admin-pin',
+
+  'customers/actions.ts:voidCollectionAction': 'admin-pin',
+  'customers/actions.ts:voidChargeAction': 'admin-pin',
+  'customers/actions.ts:writeOffChargeAction': 'admin-pin',
+
+  'inventory/production/actions.ts:voidProductionAction': 'admin-pin',
+  'inventory/returns/actions.ts:voidReturnAction': 'admin-pin',
+  'inventory/transfers/actions.ts:voidTransferAction': 'admin-pin',
+  'inventory/usage/actions.ts:voidUsageAction': 'admin-pin',
+
+  'trade/orders/actions.ts:postFranchiseCreditAction': 'resolve_trade_discrepancy',
+  'trade/orders/actions.ts:voidOrderAction': 'admin-pin',
+  'trade/returns/actions.ts:voidReturnAction': 'admin-pin',
+
+  'wastage/actions.ts:recordOrderWastageAction': 'record_order_wastage',
+  'wastage/actions.ts:disputeOrderWastageAction': 'resolve_order_wastage',
+  'wastage/actions.ts:resolveOrderWastageAction': 'resolve_order_wastage',
+  'wastage/actions.ts:reverseAutoChargeAction': 'reverse_auto_charge',
+} as const satisfies Readonly<Record<string, ActionRequirement>>;
+
+export type ActionKey = keyof typeof ACTION_CAPABILITY;

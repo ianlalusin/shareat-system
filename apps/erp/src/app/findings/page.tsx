@@ -22,7 +22,8 @@ import {
 } from './lib';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { classifyHoles, missedMonths, type ClassifiedHolePiece, type MissedMonthRow } from '@shareat/domain';
-import { heldCapabilities } from '@shareat/auth';
+import { ActionGate } from '@/components/ActionGate';
+import { canAct } from '@/lib/action-access';
 // T-345 Amendment R3.4 — the Manila month, not UTC.
 import { currentPeriod } from '../fixed-assets/lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -66,14 +67,32 @@ export default async function FindingsPage({
   const missingPeriodsThrough = monthsAheadThrough(new Date(), 11);
   const { pieces } = await withOrgPrincipal(actor.orgId, (tx) => classifyHoles(tx, actor.orgId, missingPeriodsThrough));
   const missingClosedPieces = pieces.filter((p) => p.class === 'B' || p.class === 'C');
-  const held = await withOrgPrincipal(actor.orgId, (tx) => heldCapabilities(tx, actor));
-  const canCreateMissingPeriod = held.has('create_missing_period');
+  const { canClosePeriod, canCreateMissingPeriod, canBookMissedMonth, ackAllowedByStore } = await withOrgPrincipal(
+    actor.orgId,
+    async (tx) => {
+      const findingStoreIds = [...new Set(feed.findings.map((f) => f.storeId ?? ''))];
+      const [close, createMissing, bookMissed, ackEntries] = await Promise.all([
+        canAct(tx, actor, 'findings/actions.ts:closePeriodAction'),
+        canAct(tx, actor, 'findings/actions.ts:createMissingClosedPeriodAction'),
+        canAct(tx, actor, 'findings/actions.ts:bookMissedMonthAction'),
+        Promise.all(
+          findingStoreIds.map(async (sid) => [sid, await canAct(tx, actor, 'findings/actions.ts:acknowledgeFindingAction', sid || undefined)] as const),
+        ),
+      ]);
+      return {
+        canClosePeriod: close,
+        canCreateMissingPeriod: createMissing,
+        canBookMissedMonth: bookMissed,
+        ackAllowedByStore: new Map(ackEntries),
+      };
+    },
+  );
+  const canAcknowledgeFinding = (sid: string | null) => ackAllowedByStore.get(sid ?? '') === true;
 
   // T-345 §3.5 — the last COMPLETED month, same as the periodic-posting detectors themselves, and
   // independent of the 12-month period selector above (a hole can be older than a year).
   // ⚠️ Amendment R3.2 — asset/item NAMES and AMOUNTS are read only for a `book_missed_month`
   // holder; a non-holder never triggers this query at all, and sees only the plain refusal line.
-  const canBookMissedMonth = held.has('book_missed_month');
   const missedMonthRows = canBookMissedMonth
     ? await withOrgPrincipal(actor.orgId, (tx) => missedMonths(tx, actor.orgId, lastCompletedPeriod()))
     : [];
@@ -159,7 +178,7 @@ export default async function FindingsPage({
       {/* ⛔ `readiness.ready` here is a HINT, never the authority — `closePeriod` re-checks the
           capability, the unposted-draft gate, `closeReadiness` and the earlier-period-open rule
           itself, so a stale page or a second click cannot close a period that is not closeable. */}
-      {readiness?.ready && (
+      <ActionGate allowed={Boolean(readiness?.ready) && canClosePeriod}>
         <form action={closePeriodAction} className="flex items-center gap-2 rounded-lg border border-success bg-success-soft p-4">
           <input type="hidden" name="period" value={period} />
           <div className="flex-1 text-sm text-success">
@@ -168,7 +187,7 @@ export default async function FindingsPage({
           </div>
           <SubmitButton variant="primary">Close {monthLabel(period)}</SubmitButton>
         </form>
-      )}
+      </ActionGate>
 
       {missingClosedPieces.length > 0 && (
         <MissingPeriodsSection
@@ -206,6 +225,7 @@ export default async function FindingsPage({
           rows={hard}
           period={period}
           tone="hard"
+          canAcknowledge={canAcknowledgeFinding}
         />
       )}
 
@@ -216,6 +236,7 @@ export default async function FindingsPage({
           rows={soft}
           period={period}
           tone="soft"
+          canAcknowledge={canAcknowledgeFinding}
         />
       )}
     </Page>
@@ -253,12 +274,14 @@ function FindingGroup({
   rows,
   period,
   tone,
+  canAcknowledge,
 }: {
   title: string;
   blurb: string;
   rows: Awaited<ReturnType<typeof findingsFor>>['feed']['findings'];
   period: string;
   tone: 'hard' | 'soft';
+  canAcknowledge: (storeId: string | null) => boolean;
 }) {
   return (
     <section className="space-y-4">
@@ -295,18 +318,20 @@ function FindingGroup({
               </Td>
               <Td>
                 {f.status === 'open' ? (
-                  <form action={acknowledgeFindingAction} className="flex flex-wrap items-end gap-2">
-                    <input type="hidden" name="findingKey" value={f.key} />
-                    <input type="hidden" name="period" value={period} />
-                    <Input
-                      name="note"
-                      placeholder="Why is this acceptable for now?"
-                      className="w-full min-w-0 flex-1 basis-48"
-                    />
-                    <SubmitButton icon={null} title="Accept for now" aria-label="Accept for now" variant="secondary">
-                      Accept
-                    </SubmitButton>
-                  </form>
+                  <ActionGate allowed={canAcknowledge(f.storeId)}>
+                    <form action={acknowledgeFindingAction} className="flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="findingKey" value={f.key} />
+                      <input type="hidden" name="period" value={period} />
+                      <Input
+                        name="note"
+                        placeholder="Why is this acceptable for now?"
+                        className="w-full min-w-0 flex-1 basis-48"
+                      />
+                      <SubmitButton icon={null} title="Accept for now" aria-label="Accept for now" variant="secondary">
+                        Accept
+                      </SubmitButton>
+                    </form>
+                  </ActionGate>
                 ) : (
                   <div className="flex items-center text-xs text-muted">
                     <span>Accepted for now.</span>

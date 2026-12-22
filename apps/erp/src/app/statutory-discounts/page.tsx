@@ -10,6 +10,7 @@ import { recordStatutoryDiscountAction, voidStatutoryDiscountAction } from './ac
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { STATUTORY_DISCOUNT_RECORD_RULES, STATUTORY_DISCOUNT_VOID_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page, PageHeader } from '@/components/shell/Page';
+import { actionsAllowed, canAct } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { Banner, Button, ConfirmDestructive, FlashBanner, FormGrid, FormModal, Input, Select, FormSection, type FieldProps, DialogActions, Field, SwitchField, EmptyState } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -64,10 +65,21 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
   const includeVoided = sp.showVoided === '1';
 
   const query = { storeId, from, to, includeVoided };
-  const { rows, summary } = await withOrgPrincipal(actor.orgId, async (tx) => ({
-    rows: await listStatutoryDiscounts(tx, actor, query),
-    summary: await summariseStatutoryDiscounts(tx, actor, query),
-  }));
+  const [{ rows, summary }, may] = await Promise.all([
+    withOrgPrincipal(actor.orgId, async (tx) => ({
+      rows: await listStatutoryDiscounts(tx, actor, query),
+      summary: await summariseStatutoryDiscounts(tx, actor, query),
+    })),
+    actionsAllowed(actor, ['statutory-discounts/actions.ts:recordStatutoryDiscountAction'], storeId),
+  ]);
+
+  // Void is shown per row, at that row's store (the domain checks void_statutory_discount there before the PIN).
+  const mayVoidAt = new Set<string>();
+  await withOrgPrincipal(actor.orgId, async (tx) => {
+    for (const sid of new Set(rows.map((r) => r.storeId))) {
+      if (await canAct(tx, actor, 'statutory-discounts/actions.ts:voidStatutoryDiscountAction', sid)) mayVoidAt.add(sid);
+    }
+  });
 
   const storeName = (id: string) => stores.find((s) => s.id === id)?.name ?? id;
   const carry = { storeId: storeId ?? '', from, to };
@@ -83,7 +95,7 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
             invoice number, for every discounted sale.
           </>
         }
-        actions={
+        actions={!storeId || may['statutory-discounts/actions.ts:recordStatutoryDiscountAction'] ? (
         <FormModal trigger="+ Add record" title="Add a record" size="lg">
         <CheckedForm rules={STATUTORY_DISCOUNT_RECORD_RULES} action={recordStatutoryDiscountAction} className="space-y-4">
           <input type="hidden" name="from" value={carry.from} />
@@ -138,7 +150,7 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
           </DialogActions>
         </CheckedForm>
         </FormModal>
-        }
+        ) : undefined}
       />
 
       {/* ⛔ Bible row 75, on the face of the screen rather than buried in a doc. The disclaimer in
@@ -240,7 +252,7 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
                     <td className="p-2 text-right">
                       {r.voidedAt ? (
                         <span title={r.voidReason ?? ''} className="text-xs">voided</span>
-                      ) : (
+                      ) : !mayVoidAt.has(r.storeId) ? null : (
                         <CheckedForm rules={STATUTORY_DISCOUNT_VOID_RULES} action={voidStatutoryDiscountAction} className="flex items-center justify-end gap-1">
                           <input type="hidden" name="id" value={r.id} />
                           <input type="hidden" name="storeId" value={carry.storeId} />

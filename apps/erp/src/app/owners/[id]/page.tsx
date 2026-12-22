@@ -22,6 +22,8 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { DetailLayout } from '@/components/shell/DetailLayout';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { monthName } from '@/lib/format';
 import { ConfirmDestructive, Field, FlashBanner, FormGrid, FormModal, Input, Select, DialogActions, Table, Th, Td, NumTd } from '@/components/ui';
@@ -62,10 +64,22 @@ export default async function OwnerPage({
   // transaction on the same day carries its own id (the entry is keyed on it, never on the figures).
   const requestId = crypto.randomUUID();
 
-  const [accounts, stores, persons] = await Promise.all([
+  const [accounts, stores, persons, may] = await Promise.all([
     moneyAccounts(actor.orgId, owner.storeId),
     listStores(actor.orgId),
     listActivePersons(actor.orgId),
+    actionsAllowed(
+      actor,
+      [
+        'owners/actions.ts:settleAction',
+        'owners/actions.ts:settleCash',
+        'owners/actions.ts:settleApprove',
+        'owners/actions.ts:drawingAction',
+        'owners/actions.ts:contributionAction',
+        'owners/actions.ts:closeMonthAction',
+      ],
+      owner.storeId,
+    ),
   ]);
   const store = stores.find((s) => s.id === owner.storeId);
   const who = persons.find((p) => p.id === owner.personId);
@@ -118,7 +132,7 @@ export default async function OwnerPage({
         }
       >
       {/* ── Settle what is owed ──────────────────────────────────────────────────────── */}
-      {owes && (
+      <ActionGate allowed={owes && may['owners/actions.ts:settleAction']}>
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div>
             <h2 className="font-medium">Settle {peso(owner.position.receivable)}</h2>
@@ -135,13 +149,17 @@ export default async function OwnerPage({
               defaultAmount={owner.position.receivable}
               today={today()}
               accounts={accounts.map((a) => ({ id: a.id, label: `${a.name} — ${peso(a.balance)}` }))}
+              canCash={may['owners/actions.ts:settleCash']}
+              canApprove={may['owners/actions.ts:settleApprove']}
             />
           </FormModal>
         </section>
-      )}
+      </ActionGate>
 
       {/* busiest-first: Drawing out (monthly) before Capital in (rare) (T-683). */}
+      {(may['owners/actions.ts:drawingAction'] || may['owners/actions.ts:contributionAction']) && (
       <div className="grid gap-4 sm:grid-cols-2">
+        <ActionGate allowed={may['owners/actions.ts:drawingAction']}>
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div>
             <h2 className="font-medium">Drawing out</h2>
@@ -186,7 +204,9 @@ export default async function OwnerPage({
             </CheckedForm>
           </FormModal>
         </section>
+        </ActionGate>
 
+        <ActionGate allowed={may['owners/actions.ts:contributionAction']}>
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div>
             <h2 className="font-medium">Capital in</h2>
@@ -224,7 +244,9 @@ export default async function OwnerPage({
             </CheckedForm>
           </FormModal>
         </section>
+        </ActionGate>
       </div>
+      )}
 
       {/* ── The monthly close ────────────────────────────────────────────────────────── */}
       <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
@@ -238,6 +260,7 @@ export default async function OwnerPage({
         </div>
 
         {owner.closableMonth ? (
+          <ActionGate allowed={may['owners/actions.ts:closeMonthAction']}>
           <FormModal trigger="Close month" title="Close the month" size="md">
             <CheckedForm rules={OWNERS_CLOSE_MONTH_RULES} action={closeMonthAction} className="space-y-4">
               <input type="hidden" name="ownerId" value={owner.id} />
@@ -279,6 +302,7 @@ export default async function OwnerPage({
               </DialogActions>
             </CheckedForm>
           </FormModal>
+          </ActionGate>
         ) : (
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
             Last month is already closed for this owner.

@@ -11,6 +11,8 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { DetailLayout } from '@/components/shell/DetailLayout';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { ActionGate } from '@/components/ActionGate';
+import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { ConfirmDestructive, FlashBanner, FormModal, Input, Select, statusLabel, DialogActions } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
@@ -44,9 +46,12 @@ export default async function LoanPage({
   // transaction on the same day carries its own id (the entry is keyed on it, never on the figures).
   const requestId = crypto.randomUUID();
 
-  const accounts = await moneyAccounts(actor.orgId, loan.storeId);
-  // T-511 S2b: the loaders above hand over NO repayment amount; only someone who may edit it is given it (and the form).
-  const repayment = await repaymentAmountFor(actor, loan);
+  const [accounts, repayment, may] = await Promise.all([
+    moneyAccounts(actor.orgId, loan.storeId),
+    // T-511 S2b: the loaders above hand over NO repayment amount; only someone who may edit it is given it (and the form).
+    repaymentAmountFor(actor, loan),
+    actionsAllowed(actor, ['loans/actions.ts:recordPaymentAction', 'loans/actions.ts:disburseLoanAction', 'loans/actions.ts:reverseEntryAction'], loan.storeId),
+  ]);
   // T-371 R4/C4: re-minted database values, ordered in exact centavos — no float tolerance needed.
   const undrawn = subtract(money(loan.principalAmount), money(loan.position.disbursed));
   const owes = compare(money(loan.position.outstanding), ZERO) > 0;
@@ -93,7 +98,7 @@ export default async function LoanPage({
       >
       {/* busiest-first: Record a payment, then Payments; Draw the money and Expected repayment are one-off setup (T-683). */}
       {/* ── Pay it ───────────────────────────────────────────────────────────────────── */}
-      {owes && accounts.length > 0 && (
+      <ActionGate allowed={owes && accounts.length > 0 && may['loans/actions.ts:recordPaymentAction']}>
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div>
             <h2 className="font-medium">Record a payment</h2>
@@ -160,7 +165,7 @@ export default async function LoanPage({
             </CheckedForm>
           </FormModal>
         </section>
-      )}
+      </ActionGate>
 
       {/* ── History ──────────────────────────────────────────────────────────────────── */}
       {loan.payments.length > 0 && (
@@ -192,7 +197,8 @@ export default async function LoanPage({
                     </td>
                     <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(p.total)}</td>
                     <td className="px-4 py-2 text-right">
-                      <CheckedForm rules={LOAN_REVERSE_RULES} action={reverseEntryAction} className="flex justify-end gap-1">
+                      <ActionGate allowed={may['loans/actions.ts:reverseEntryAction']}>
+<CheckedForm rules={LOAN_REVERSE_RULES} action={reverseEntryAction} className="flex justify-end gap-1">
                         <input type="hidden" name="loanId" value={loan.id} />
                         <input type="hidden" name="entryId" value={p.entryId} />
                         <ConfirmDestructive
@@ -204,6 +210,7 @@ export default async function LoanPage({
                           consequence="Reverses this entry; the debt goes back to what it was. An administrator must approve with their own PIN."
                         />
                       </CheckedForm>
+</ActionGate>
                     </td>
                   </tr>
                 ))}
@@ -220,7 +227,7 @@ export default async function LoanPage({
       )}
 
       {/* ── Draw it ──────────────────────────────────────────────────────────────────── */}
-      {compare(undrawn, ZERO) > 0 && accounts.length > 0 && (
+      <ActionGate allowed={compare(undrawn, ZERO) > 0 && accounts.length > 0 && may['loans/actions.ts:disburseLoanAction']}>
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div>
             <h2 className="font-medium">Draw the money</h2>
@@ -262,7 +269,7 @@ export default async function LoanPage({
             </CheckedForm>
           </FormModal>
         </section>
-      )}
+      </ActionGate>
 
       {/* ── Expected daily repayment (admin only) ─────────────────────────────────────── */}
       {repayment.canEdit && (

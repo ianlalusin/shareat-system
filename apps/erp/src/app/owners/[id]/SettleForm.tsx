@@ -25,6 +25,8 @@ export function SettleForm({
   defaultAmount,
   today,
   accounts,
+  canCash = true,
+  canApprove = true,
 }: {
   ownerId: string;
   /** Minted per page render (T-488): the entry is keyed on it, so a double click replays ONE posting. */
@@ -32,6 +34,8 @@ export function SettleForm({
   defaultAmount: string;
   today: string;
   accounts: readonly SettleAccount[];
+  canCash?: boolean;
+  canApprove?: boolean;
 }) {
   const [how, setHow] = useState('');
   return (
@@ -44,9 +48,9 @@ export function SettleForm({
             <option value="" disabled>
               Choose…
             </option>
-            <option value="cash">Cash back — the money returns to an account</option>
-            <option value="pay">Recover from pay — becomes a salary advance</option>
-            <option value="writeoff">Write off — it becomes a drawing</option>
+            {canCash && <option value="cash">Cash back — the money returns to an account</option>}
+            {canApprove && <option value="pay">Recover from pay — becomes a salary advance</option>}
+            {canApprove && <option value="writeoff">Write off — it becomes a drawing</option>}
           </Select>
         </Field>
         {how === 'writeoff' && (

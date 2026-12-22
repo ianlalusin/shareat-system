@@ -150,9 +150,9 @@ describe('T-771 S4: a create form takes the top-bar store (cookie = A)', () => {
 });
 
 describe('T-771 S4: a one-store viewer gets their store, and a store held in the header but not openable here is refused', () => {
-  it('loans, the A-only manager with NO store cookie: Add is enabled, hidden storeId = A, no "Pick one store" sentence', async () => {
+  it('cash-requests (a manager holds create_expense), the A-only manager with NO store cookie: Add is enabled, hidden storeId = A, no "Pick one store" sentence', async () => {
     const w = await world();
-    const raw = await render(loans, w.mgrA);
+    const raw = await render(cashRequests, w.mgrA);
     expect(plain(raw)).not.toContain(SENTENCE);
     expect(disabledSubmits(raw)).toEqual([]);
     expect(hiddenStoreIds(raw)).toEqual([w.A]);
@@ -166,10 +166,10 @@ describe('T-771 S4: a one-store viewer gets their store, and a store held in the
     expect(hiddenStoreIds(raw)).toEqual([]);
     expect(raw).not.toContain('<form');
   });
-  it('loans, the same manager with cookie = A: the form works at A', async () => {
+  it('loans, an administrator holding A and B with cookie = A: the form works at A', async () => {
     const w = await world();
     jar.store = w.A;
-    const raw = await render(loans, w.mgrAB);
+    const raw = await render(loans, w.admin);
     expect(hiddenStoreIds(raw)).toEqual([w.A]);
     expect(disabledSubmits(raw)).toEqual([]);
   });

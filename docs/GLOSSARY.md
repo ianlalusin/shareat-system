@@ -267,3 +267,7 @@ DEF-002.
 | **linked tablet** (T-766) | A tablet added under Settings, Tablets with Add tablet: a QR code, 4 digits a manager types, then Approve. Its POS switch allows cashier sign-in; its Clock switch makes it a clock-in tablet too |
 | **wrong-passcode stop** (T-761) | Five wrong passcodes for one Employee ID at a store stop that ID on the clock and the till until a manager presses Clear on the person's staff page, or a day passes |
 | **All stores** (T-764) | The top-bar store picker choice that shows every store you may see, on pages that can show several stores |
+| **top-bar store** (T-771) | The store picked in the ERP's top bar. It is the working store of every page, report, list and form; no form has its own store box. On a tablet the working store is the store the tablet is linked to |
+| **Knowledge document** (T-752) | A company document (such as a manual) the owner adds in Settings, AI hub, Knowledge for Ask ERP to answer from. Draft until approved; Retired ones are no longer read. Its audience is Everyone, Managers or Owner only |
+| **attendance policy** (T-771) | A store's attendance and pay-period settings on Settings, Attendance & payroll. A store with none is set up by hand with the Set up button |
+| **More menu / Decide window** (T-767) | A row's extra buttons beyond the first three sit in its More menu. An approval opens in a Decide window that shows any refusal inside it |

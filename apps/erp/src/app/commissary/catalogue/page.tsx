@@ -1,3 +1,6 @@
+import { storesWhereAllowed } from '@shareat/auth';
+import { ActionGate } from '@/components/ActionGate';
+import { canAct } from '@/lib/action-access';
 import { storePageScope } from '@/lib/store-scope';
 import { removeMapAction, upsertLinkAction, upsertMapAction, upsertOfferingAction } from './actions';
 import {
@@ -5,6 +8,7 @@ import {
   catalogueData,
   listCategoriesGrouped,
   listStores,
+  withOrgPrincipal,
   mapData,
   peso,
 } from './lib';
@@ -56,11 +60,15 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
     );
   }
   if (!isCommissary) {
+    const allowedFirst = await withOrgPrincipal(actor.orgId, (tx) =>
+      storesWhereAllowed(tx, actor, 'manage_commissary_offerings', allStores.map((s) => s.id)),
+    );
     return (
       <Page density="table" className="">
         <h1 className="text-2xl font-semibold">Commissary catalogue</h1>
         <p className="mt-4 text-sm text-neutral-600">No store is set up as a commissary yet. Link a store to a commissary to get started.</p>
         {/* T-589 B8 G3: the way out sits in the empty state itself. No commissary exists to be pre-chosen, so the person names both stores. */}
+        <ActionGate allowed={allowedFirst.size > 0}>
         <div className="mt-4">
           <FormModal trigger="+ Link store" title="Link a store to a commissary" size="md">
             <CheckedForm rules={COMMISSARY_FIRST_LINK_RULES} action={upsertLinkAction} className="flex flex-wrap items-end gap-4">
@@ -95,6 +103,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
             </CheckedForm>
           </FormModal>
         </div>
+        </ActionGate>
       </Page>
     );
   }
@@ -106,7 +115,19 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
 
   const branchStoreId =
     sp.branch && links.some((l) => l.branchStoreId === sp.branch) ? sp.branch : undefined;
-  const mapSection = branchStoreId ? await mapData(actor.orgId, commissaryStoreId, branchStoreId) : undefined;
+  const [mapSection, may] = await Promise.all([
+    branchStoreId ? mapData(actor.orgId, commissaryStoreId, branchStoreId) : Promise.resolve(undefined),
+    withOrgPrincipal(actor.orgId, async (tx) => ({
+      manageLinks: await canAct(tx, actor, 'commissary/catalogue/actions.ts:upsertLinkAction', commissaryStoreId),
+      removeMap: branchStoreId
+        ? await canAct(tx, actor, 'commissary/catalogue/actions.ts:removeMapAction', branchStoreId)
+        : false,
+      manageOfferings: await canAct(tx, actor, 'commissary/catalogue/actions.ts:upsertOfferingAction', commissaryStoreId),
+      manageMap: branchStoreId
+        ? await canAct(tx, actor, 'commissary/catalogue/actions.ts:upsertMapAction', branchStoreId)
+        : false,
+    })),
+  ]);
 
   return (
     <Page density="table" className="space-y-8">
@@ -129,6 +150,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
       <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-medium">Stores linked to this commissary</h2>
+          <ActionGate allowed={may.manageLinks}>
           <FormModal trigger="+ Link store" title="Link a store to this commissary" size="md">
 <CheckedForm
           rules={COMMISSARY_LINK_RULES}
@@ -162,6 +184,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
           </DialogActions>
         </CheckedForm>
           </FormModal>
+          </ActionGate>
         </div>
         <p className="text-xs text-neutral-500 dark:text-neutral-400">
           A store may only order from a commissary it is linked to. Linking also sets the store up as an internal customer for its orders.
@@ -204,6 +227,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
       <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-medium">What this commissary offers</h2>
+          <ActionGate allowed={may.manageOfferings}>
           <FormModal trigger="+ Offer item" title="Offer an item from this commissary" size="md">
 <CheckedForm
           rules={COMMISSARY_OFFERING_RULES}
@@ -233,6 +257,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
           </DialogActions>
         </CheckedForm>
           </FormModal>
+          </ActionGate>
         </div>
         <p className="text-xs text-neutral-500 dark:text-neutral-400">
           Only an active, purchasable item can be offered. The manual cost is the last-resort
@@ -275,6 +300,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
                     </td>
                     <td className="px-4 py-2">{statusLabel(o.status)}</td>
                     <td className="px-4 py-2 text-right">
+                      <ActionGate allowed={may.manageOfferings}>
                       <RowAction>
                       <form action={upsertOfferingAction}>
                         <input type="hidden" name="commissaryStoreId" value={commissaryStoreId} />
@@ -286,6 +312,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
                         </SubmitButton>
                       </form>
                       </RowAction>
+                      </ActionGate>
                     </td>
                   </LinkRow>
                 ))}
@@ -301,7 +328,8 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
       <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-medium">Item map</h2>
-          {branchStoreId && mapSection ? (
+          <ActionGate allowed={Boolean(branchStoreId && mapSection) && may.manageMap}>
+          {branchStoreId && mapSection && (
           <FormModal trigger="+ Map item" title="Map a commissary item to a store item" size="md">
 <CheckedForm
               rules={COMMISSARY_MAP_RULES}
@@ -364,7 +392,8 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
               </DialogActions>
             </CheckedForm>
           </FormModal>
-          ) : null}
+          )}
+          </ActionGate>
         </div>
         <p className="text-xs text-neutral-500 dark:text-neutral-400">
           Which of the store&rsquo;s own items a commissary line becomes. The two must use the same unit; nothing is converted for you.
@@ -423,6 +452,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
                             : '—'}
                         </td>
                         <td className="px-4 py-2 text-right">
+                          <ActionGate allowed={may.removeMap}>
                           <form action={removeMapAction}>
                             <input type="hidden" name="id" value={m.id} />
                             <input type="hidden" name="commissaryStoreId" value={commissaryStoreId} />
@@ -434,6 +464,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
                               expectedName={m.branchItemName}
                             />
                           </form>
+                          </ActionGate>
                         </td>
                       </tr>
                     ))}

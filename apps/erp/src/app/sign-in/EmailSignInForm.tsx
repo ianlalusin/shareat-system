@@ -28,7 +28,7 @@
  * ⭐ **`inMemoryPersistence`, deliberately.** Firebase would otherwise keep its own refresh token in
  * IndexedDB, leaving a second, longer-lived credential in the browser that this system never reads
  * and cannot revoke. After this component has its ID token the Firebase session has no further job:
- * v2's authority is the `shareat_session` cookie, minted from Postgres. One durable credential per
+ * v2's authority is the session cookie (`__Host-shareat_session` in production, `shareat_session` in dev/test), minted from Postgres. One durable credential per
  * browser, and it is ours.
  */
 import { useState } from 'react';

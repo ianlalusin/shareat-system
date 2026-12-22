@@ -2,6 +2,7 @@ import { getApprovalStatus, requestPostSaleApproval, type DepositApprovalInput, 
 import { currentSession } from '@/lib/session';
 import { fail, guarded, json, POS_UNPAIRED, readCappedText, tabletPairing } from '@/lib/pos-api';
 import { withOrgPrincipal } from '@/app/expenses/lib';
+import { isAllowedFetchSite } from '@/lib/same-origin';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,7 @@ const isKind = (v: unknown): v is PostSaleApprovalKind => typeof v === 'string' 
  */
 export async function POST(req: Request): Promise<Response> {
   return guarded('approval-requests', async () => {
+    if (!isAllowedFetchSite(req.headers)) return fail(403, 'Cross-site request refused.');
     const session = await currentSession();
     if (!session) return fail(401, 'Sign in to ask a manager.');
     const pairing = await tabletPairing();

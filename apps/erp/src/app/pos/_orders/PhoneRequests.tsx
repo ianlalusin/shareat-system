@@ -11,7 +11,7 @@
  * T-738 S3: a table's bill request shows here as "Check table" (the server goes to look for leftovers and self-served display items, then tells the cashier, who adds any extra charge with the charge sheet).
  * "Close" ends the request by hand and needs a reason (the sale or a void closes it by itself). Nothing here adds a charge.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { Banner } from '@/components/ui';
 import { GrillerConfirm } from '../_payment/GrillerConfirm';
@@ -37,12 +37,27 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
   const [stale, setStale] = useState(false);
+  const mountedRef = useRef(true);
+  const inFlightRef = useRef(false);
+  const pendingRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     if (!storeId || !online) return;
+    if (inFlightRef.current) {
+      pendingRef.current = true;
+      return;
+    }
+    inFlightRef.current = true;
     try {
       const [r, sv] = await Promise.all([listPhoneRequestsAction({ storeId }), listPhoneServiceAction({ storeId })]);
-      if (isNavigating(r) || isNavigating(sv)) return;
+      if (!mountedRef.current || isNavigating(r) || isNavigating(sv)) return;
       if (r.ok) setRows(r.rows);
       if (sv.ok) {
         setService(sv.rows);
@@ -50,9 +65,16 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
       }
       setStale(!r.ok || !sv.ok);
     } catch (err) {
+      if (!mountedRef.current) return;
       // keep what is shown and mark stale so staff know the list could not refresh
       setStale(true);
       void actionFailureSentence(err, online); // logs the cause
+    } finally {
+      inFlightRef.current = false;
+      if (pendingRef.current && mountedRef.current) {
+        pendingRef.current = false;
+        void load();
+      }
     }
   }, [storeId, online]);
 

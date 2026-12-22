@@ -132,7 +132,7 @@ That is the period system working; pick a date inside the window.
 
 ### Then drive it
 
-Set the cookie `shareat_session` on `localhost` and load real pages. Verified tonight:
+Set the session cookie on `localhost` and load real pages. Name: dev/test = `shareat_session`; a **production build** (`next start`) = `__Host-shareat_session`, which must be set with `secure: true`, `path: '/'` and no domain (Chrome allows Secure cookies on `http://localhost`). Verified tonight:
 
 ```
 /                    -> 200  landed=/                     SIGNED IN  "Dashboard — Shareat System"
@@ -186,7 +186,7 @@ sets cookies at the browser-context level and is not subject to the restriction:
 const { chromium } = require('C:/Users/ianla/AppData/Local/npm-cache/_npx/705bc6b22212b352/node_modules/playwright');
 const EXE = 'C:/Users/ianla/AppData/Local/ms-playwright/chromium-1234/chrome-win64/chrome.exe';
 await context.addCookies([{
-  name: 'shareat_session', value: '<forged token>',
+  name: 'shareat_session', value: '<forged token>', // production build: '__Host-shareat_session' + secure: true, and use url: 'http://localhost:PORT/' instead of domain
   domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax',
 }]);
 ```
