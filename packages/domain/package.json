@@ -34,7 +34,8 @@
     "@shareat/core": "*",
     "@shareat/db": "*",
     "bcryptjs": "^3.0.3",
-    "firebase-admin": "^13.0.2",
+    "drizzle-orm": "^0.45.4",
+    "firebase-admin": "^14.7.0",
     "jpeg-js": "0.4.4",
     "read-excel-file": "9.3.14",
     "yauzl": "3.4.0"

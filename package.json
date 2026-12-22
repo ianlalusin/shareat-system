@@ -97,8 +97,6 @@
   },
   "overrides": {
     "esbuild": "^0.28.2",
-    "@firebase/firestore": {
-      "@grpc/grpc-js": "^1.13.6"
-    }
+    "@grpc/grpc-js": "^1.14.7"
   }
 }
