@@ -137,7 +137,7 @@ export default async function TillPage({
       <section className="space-y-4">
         <h2 className="text-sm font-medium">Recent shifts</h2>
         {recent.length === 0 ? (
-          <EmptyState size="sm" illustration="truck" title="No shift has been closed at this store yet." />
+          <EmptyState size="sm" illustration="register" title="No shift has been closed at this store yet." />
         ) : (
           recent.map((v) => (
             <ClosedShift

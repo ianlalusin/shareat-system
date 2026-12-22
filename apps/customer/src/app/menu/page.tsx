@@ -51,6 +51,12 @@ function MenuScreen() {
     <div className="md:grid md:grid-cols-[minmax(0,1fr)_300px] md:gap-4">
       <div className="min-w-0">
       <h1 className="sr-only">Menu</h1>
+      {menu.packageName ? (
+        <p className="mb-2 inline-flex max-w-full items-center gap-2 rounded-full bg-muted px-4 py-2 text-xs font-semibold text-foreground" aria-label={`Package: ${menu.packageName}`}>
+          <span className="text-muted-foreground">Package</span>
+          <span className="truncate">{menu.packageName}</span>
+        </p>
+      ) : null}
       <PromoBannerCard />
       {menu.error && menu.value === null ? (
         <Strip tone="bad" className="mt-4">

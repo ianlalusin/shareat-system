@@ -67,7 +67,7 @@ export default async function NewDocumentPage({ searchParams }: { searchParams: 
       {draftError && <Banner tone="error">{draftError}</Banner>}
 
       {options.templates.length === 0 ? (
-        <EmptyState illustration="magnifier" title="No templates yet" body="An administrator writes the templates first, under Documents, Templates." />
+        <EmptyState illustration="document" title="No templates yet" body="An administrator writes the templates first, under Documents, Templates." />
       ) : (
         <FilterRow submitLabel="Fill it in">
           <label className="flex flex-col gap-1 text-sm">

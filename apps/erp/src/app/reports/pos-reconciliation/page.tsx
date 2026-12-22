@@ -106,7 +106,7 @@ export default async function PosReconciliationPage({
           )}
         </>
       ) : (
-        <EmptyState size="sm" illustration="truck" title="No store available to report on." />
+        <EmptyState size="sm" illustration="store" title="No store available to report on." />
       )}
     </Page>
   );

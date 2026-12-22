@@ -10,7 +10,7 @@
 import { authorize, type Actor } from '@shareat/auth';
 import { refuse, type Tx } from '@shareat/db';
 import { POS_CLAIM_DINER_RULES } from '@shareat/domain/field-rules';
-import { readPartySizeMax, acceptBirthday, activeReasonLabel, approveClaim, approvedClaimsForSession, assertFieldRules, callEntry, claimStatus, declineBirthday, joinUrlForSeat, listBirthdayRequests, listClaimRequests, listLobby, markBirthdayPlayed, openClaim, parkWalkIn, rejectClaim, removeEntry, seatEntry, setLobbyPaused } from '@shareat/domain';
+import { readPartySizeMax, acceptBirthday, activeReasonLabel, approveClaim, approvedClaimsForSession, assertFieldRules, callEntry, claimStatus, declineBirthday, joinUrlForSeat, listBirthdayRequests, listClaimRequests, listLobby, markBirthdayPlayed, openClaim, parkWalkIn, rejectClaim, removeEntry, seatEntry, setLobbyPaused, stampLobbySeen } from '@shareat/domain';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { requireActor } from '@/lib/session';
 import { tabletPairing } from '@/lib/pos-api';
@@ -55,6 +55,11 @@ async function atStore<T extends object>(action: string, input: unknown, run: (t
 }
 
 const entryIdOf = (input: unknown): string | null => (isRecord(input) && typeof input.entryId === 'string' && UUID.test(input.entryId) ? input.entryId.toLowerCase() : null);
+
+/** The hidden-tab heartbeat: stamps `pos_seen_at` only (no list), so a background POS tab keeps diner check-in open. */
+export async function stampLobbySeenAction(input: { storeId: string }): Promise<LobbyResult<{ stamped: boolean }>> {
+  return atStore('stampLobbySeenAction', input, (tx, actor, storeId) => stampLobbySeen(tx, actor, { storeId }), true);
+}
 
 /** The live line with each party's lines, JSON-safe. Stamps `pos_seen_at`. */
 export async function listLobbyAction(input: { storeId: string }): Promise<LobbyResult<LobbyListView>> {

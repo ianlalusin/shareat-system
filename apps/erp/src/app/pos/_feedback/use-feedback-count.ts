@@ -9,10 +9,10 @@ import { feedbackAlertCountAction } from '../feedback/actions';
 
 export const FEEDBACK_COUNT_POLL_MS = 30_000;
 
-export function useFeedbackCount({ enabled, storeId }: { enabled: boolean; storeId: string | null }): number | null {
+export function useFeedbackCount({ enabled, storeId, signalCount = null }: { enabled: boolean; storeId: string | null; signalCount?: number | null }): number | null {
   const [count, setCount] = useState<number | null>(null);
   useEffect(() => {
-    if (!enabled || !storeId) return;
+    if (!enabled || !storeId || signalCount !== null) return;
     let live = true;
     const poll = async () => {
       if (document.visibilityState === 'hidden') return;
@@ -29,6 +29,6 @@ export function useFeedbackCount({ enabled, storeId }: { enabled: boolean; store
       live = false;
       clearInterval(t);
     };
-  }, [enabled, storeId]);
-  return count;
+  }, [enabled, storeId, signalCount]);
+  return signalCount !== null ? signalCount : count;
 }

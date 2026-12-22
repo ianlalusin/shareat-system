@@ -13,11 +13,11 @@ export const MENU_POLL_MS = 30_000;
  * implement `getMenu`/`getMenuHash`, so a change made between reads is caught by the next beat. `inFlight` stops overlapping polls.
  * A poll is skipped while the page is hidden and made at once when it shows again. No push channel: this is the whole mechanism.
  */
-export function useMenu(pollMs: number = MENU_POLL_MS): LiveState<MenuItem[]> & { reload: () => void } {
+export function useMenu(pollMs: number = MENU_POLL_MS): LiveState<MenuItem[]> & { packageName: string | null; reload: () => void } {
   const data = useCustomerData();
   const { session } = useSession();
   const sessionId = session?.sessionId ?? null;
-  const [state, setState] = useState<LiveState<MenuItem[]>>({ value: null, error: null, loading: true });
+  const [state, setState] = useState<LiveState<MenuItem[]> & { packageName: string | null }>({ value: null, error: null, loading: true, packageName: null });
   const known = useRef<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   /** T-738: the Retry button on the error strip. Shows the skeleton again while it asks. */
@@ -36,8 +36,8 @@ export function useMenu(pollMs: number = MENU_POLL_MS): LiveState<MenuItem[]> & 
         if (!alive) return;
         if (m.ok) {
           known.current = m.value.hash;
-          setState({ value: m.value.items, error: null, loading: false });
-        } else setState((s) => ({ value: s.value, error: m.reason, loading: false })); // keep the last good menu on screen while saying why
+          setState({ value: m.value.items, error: null, loading: false, packageName: m.value.packageName ?? null });
+        } else setState((s) => ({ value: s.value, error: m.reason, loading: false, packageName: s.packageName })); // keep the last good menu on screen while saying why
         return;
       }
       const h = await data.getMenuHash(sessionId);
@@ -45,8 +45,8 @@ export function useMenu(pollMs: number = MENU_POLL_MS): LiveState<MenuItem[]> & 
       if (!alive) return;
       if (m.ok) {
         known.current = h.ok ? h.value : null;
-        setState({ value: m.value, error: null, loading: false });
-      } else setState((s) => ({ value: s.value, error: m.reason, loading: false })); // keep the last good menu on screen while saying why
+        setState({ value: m.value, error: null, loading: false, packageName: null });
+      } else setState((s) => ({ value: s.value, error: m.reason, loading: false, packageName: s.packageName })); // keep the last good menu on screen while saying why
     };
     const load = async () => {
       if (inFlight) return;

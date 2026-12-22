@@ -218,12 +218,6 @@ describe('T-678 R2 - who may, for whom, from which account', () => {
     await advance(f, f.manager, { account: f.officeId, amount: '400.00' });
     expect(await owed1230(f)).toBe('400.00');
   });
-
-  it('an account of another store is refused', async () => {
-    const f = await fixture('xstore');
-    const [other] = await sql<{ id: string }[]>`insert into money_accounts (org_id, store_id, name, instrument, custodian, gl_account_code) values (${f.orgId}, ${f.store2Id}, 'Other till', 'cash', 'cashier', '1110') returning id`;
-    expect(await userMessage(advance(f, f.admin, { account: other!.id }))).toBe('That money account belongs to another store. Pick one of this store’s accounts.');
-  });
 });
 
 describe('T-678 R3 - the store policy: limits, a manager may override with a reason, audited', () => {
@@ -580,5 +574,94 @@ describe('T-678 fix M5 - a manager reads only the stores they manage; L8 - anyon
     expect(String(own.owed)).toBe('400.00');
     await expectAuthRefusal(asOrgT519(f.orgId, (tx) => listSalaryAdvanceHistory(tx, f.plain, { personId: f.workerId, storeId: f.storeId })));
     await expectAuthRefusal(asOrgT519(f.orgId, (tx) => listSalaryAdvanceHistory(tx, f.cashier, { personId: f.plainId, storeId: f.storeId })));
+  });
+});
+
+// ======================================================================================================================================
+// Cross-store "Pay from": an advance for a store-1 colleague paid out of a STORE-2 account (approve_expense here AND transfer_funds there).
+// Each test goes red without its guard: the transfer_funds check, either store's legs, the 1250/2150 pair, judgeDraw, and the void's other-store right.
+// ======================================================================================================================================
+const NOT_FOUND = 'That money account could not be found.';
+async function crossStore(hint: string) {
+  const f = await fixture(hint);
+  const [office2] = await sql<{ id: string }[]>`select id from money_accounts where store_id = ${f.store2Id} and instrument = 'cash' and custodian = 'office' and is_foundation`;
+  await fundAccount(sql, { orgId: f.orgId, storeId: f.store2Id, code: '1130', amount: '5000.00' });
+  return { ...f, office2Id: office2!.id };
+}
+type X = Awaited<ReturnType<typeof crossStore>>;
+const grantStore2 = (f: X, personId: string) => sql`insert into person_store_scope (person_id, store_id) values (${personId}, ${f.store2Id})`;
+const legsOf = (entryId: string) =>
+  sql<{ code: string; store_id: string; debit: string; credit: string; party_type: string | null; party_id: string | null }[]>`
+    select a.code, l.store_id, l.debit::text, l.credit::text, l.party_type, l.party_id
+    from journal_lines l join accounts a on a.id = l.account_id where l.entry_id = ${entryId} order by a.code`;
+const storeCode = async (id: string) => (await sql<{ code: string }[]>`select code from stores where id = ${id}`)[0]!.code;
+
+describe('T-678 cross-store Pay from - who may', () => {
+  it('a manager of store 1 only is REFUSED a store-2 account, in the same words as an unknown account id; granted store 2 (transfer_funds there) the same call posts', async () => {
+    const f = await crossStore('xs-who');
+    const refused = await userMessage(advance(f, f.manager, { account: f.office2Id, amount: '400.00' }));
+    expect(refused).toBe(NOT_FOUND);
+    expect(await userMessage(advance(f, f.manager, { account: randomUUID(), amount: '400.00' }))).toBe(refused);
+    expect(await owed1230(f)).toBe('0');
+    await grantStore2(f, f.managerId);
+    await advance(f, f.manager, { account: f.office2Id, amount: '400.00' });
+    expect(await owed1230(f)).toBe('400.00');
+  });
+
+  it('a cashier (record_salary_advance only) is refused a store-2 account, and a retired account of another store gets the same sentence (retired is not revealed)', async () => {
+    const f = await crossStore('xs-cashier');
+    expect(await userMessage(advance(f, f.cashier, { account: f.office2Id }))).toBe(NOT_FOUND);
+    await sql`update money_accounts set is_active = false where id = ${f.office2Id}`;
+    expect(await userMessage(advance(f, f.cashier, { account: f.office2Id }))).toBe(NOT_FOUND);
+  });
+});
+
+describe('T-678 cross-store Pay from - what posts', () => {
+  it('each store nets to zero on its own; 1230 stays at the colleague\'s store; DR 1250 at the account\'s store / CR 2150 at the colleague\'s, each naming the other store', async () => {
+    const f = await crossStore('xs-post');
+    const r = await advance(f, f.admin, { account: f.office2Id, amount: '400.00' });
+    const legs = await legsOf(r.entryId);
+    const [c1, c2] = [await storeCode(f.storeId), await storeCode(f.store2Id)];
+    expect(legs).toEqual([
+      { code: '1130', store_id: f.store2Id, debit: '0.00', credit: '400.00', party_type: null, party_id: null },
+      { code: '1230', store_id: f.storeId, debit: '400.00', credit: '0.00', party_type: 'employee', party_id: f.workerId },
+      { code: '1250', store_id: f.store2Id, debit: '400.00', credit: '0.00', party_type: 'store', party_id: c1 },
+      { code: '2150', store_id: f.storeId, debit: '0.00', credit: '400.00', party_type: 'store', party_id: c2 },
+    ]);
+    const unbalanced = await sql`select store_id from journal_lines where entry_id = ${r.entryId} group by store_id having sum(debit - credit) <> 0`;
+    expect(unbalanced).toEqual([]);
+  });
+
+  it('a draw beyond what the store-2 account holds is blocked on the server (judgeDraw), and nothing posts', async () => {
+    const f = await crossStore('xs-draw');
+    expect(await userMessage(advance(f, f.admin, { account: f.office2Id, amount: '6000.00' }))).toMatch(/holds 5000\.00 and this takes 6000\.00/);
+    expect(await owed1230(f)).toBe('0');
+  });
+});
+
+describe('T-678 cross-store Pay from - void, repayment and payroll still work', () => {
+  it('void reverses every leg at BOTH stores; a manager without store 2 is refused and nothing moves; one holding store 2 may', async () => {
+    const f = await crossStore('xs-void');
+    const r = await advance(f, f.admin, { account: f.office2Id, amount: '400.00' });
+    await expectAuthRefusal(asOrgT519(f.orgId, (tx) => voidSalaryAdvance(tx, f.manager, { advanceId: r.advanceId, reason: 'Entered by mistake' })));
+    expect((await sql<{ status: string }[]>`select status from salary_advances where id = ${r.advanceId}`)[0]!.status).toBe('paid');
+    await grantStore2(f, f.managerId);
+    const v = await asOrgT519(f.orgId, (tx) => voidSalaryAdvance(tx, f.manager, { advanceId: r.advanceId, reason: 'Entered by mistake' }));
+    const net = await sql<{ code: string; store_id: string; net: string }[]>`
+      select a.code, l.store_id, sum(l.debit - l.credit)::text as net from journal_lines l join accounts a on a.id = l.account_id
+      where l.entry_id in (${r.entryId}, ${v.reversalEntryId}) group by a.code, l.store_id`;
+    expect(net).toHaveLength(4); // 1130 and 1250 at store 2, 1230 and 2150 at store 1: every leg has a mirror
+    expect(net.every((n) => Number(n.net) === 0)).toBe(true);
+    expect(await owed1230(f)).toBe('0.00');
+  });
+
+  it('cash repayment and payroll recovery of a cross-store advance both lower what is owed', async () => {
+    const f = await crossStore('xs-repay');
+    await advance(f, f.admin, { account: f.office2Id, amount: '800.00' });
+    await asOrgT519(f.orgId, (tx) => recordSalaryAdvanceRepayment(tx, f.manager, { storeId: f.storeId, personId: f.workerId, amount: '100.00', moneyAccountId: f.tillId, requestId: randomUUID() }));
+    expect(await owed1230(f)).toBe('700.00');
+    await post(f, { [f.workerId]: '300.00' });
+    expect(await owed1230(f)).toBe('400.00');
+    expect(String(await advanceBalanceOf2(f))).toBe('400.00');
   });
 });

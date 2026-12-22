@@ -104,7 +104,7 @@ describe('the wiring: the shell polls on every tab, the Lobby tab only reads', (
   it('PosShell mounts the poll for a paired, online, signed-in tablet with record_sale, and hands it down in the context [kills: a poll that lives only on the Lobby tab, on a phone, or on an offline sign-in]', () => {
     const shell = read('_shell/PosShell.tsx');
     expect(shell).toContain("import { useLobbyPoll } from '../_lobby/use-lobby-poll';");
-    expect(shell).toMatch(/useLobbyPoll\(\{ enabled: pairedStoreId !== null && state\.online && !actor && caps\.has\('record_sale'\), storeId \}\)/);
+    expect(shell).toMatch(/useLobbyPoll\(\{ enabled: pairedStoreId !== null && state\.online && !actor && caps\.has\('record_sale'\), storeId, signal: /);
     expect(shell).toMatch(/^\s+lobby,$/m);
     expect(read('_lobby/Lobby.tsx')).not.toMatch(/listLobbyAction|useLobbyPoll|setInterval/);
   });
