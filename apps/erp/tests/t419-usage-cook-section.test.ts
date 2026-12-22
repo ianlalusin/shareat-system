@@ -21,6 +21,8 @@ vi.mock('../src/lib/store-scope', () => ({
   recordInScope: async () => true,
   listStoreIds: async () => undefined,
 }));
+// p5: the usage page now asks can() per control (a tx-less harness), so the capability is granted here.
+vi.mock('@shareat/auth', async (importOriginal) => ({ ...(await importOriginal<typeof import('@shareat/auth')>()), can: async () => true }));
 vi.mock('../src/lib/session', () => ({
   requireSession: vi.fn(async () => ({ actor: ACTOR })),
 }));
