@@ -3,7 +3,10 @@ import { notFound } from 'next/navigation';
 import { requirePageAccess } from '../../../../lib/page-access';
 import { recordInScope } from '../../../../lib/store-scope';
 import { deleteUsageDraftAction, postUsageAction, voidUsageAction } from '../actions';
-import { usageRecordDetail } from '../lib';
+import { usageRecordDetail, withOrgPrincipal } from '../lib';
+import { can } from '@shareat/auth';
+import { ActionGate } from '@/components/ActionGate';
+import { canAct } from '@/lib/action-access';
 import { wastageReasonLabel } from '@shareat/domain';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
@@ -49,9 +52,17 @@ export default async function UsageRecordPage({
   if (!detail || !(await recordInScope(actor, `/inventory/usage/${id}`, detail.record.storeId))) notFound();
   const { record, locationName, lines } = detail;
 
-  const canPost = record.status === 'draft';
-  const canDeleteDraft = record.status === 'draft';
-  const canVoid = record.status === 'posted';
+  const may = await withOrgPrincipal(actor.orgId, async (tx) => {
+    const [postAllowed, deleteAllowed, voidAllowed] = await Promise.all([
+      canAct(tx, actor, 'inventory/usage/actions.ts:postUsageAction', record.storeId),
+      can(tx, actor, record.kind === 'wastage' ? 'record_wastage' : 'record_stock_movement', { storeId: record.storeId }),
+      canAct(tx, actor, 'inventory/usage/actions.ts:voidUsageAction', record.storeId),
+    ]);
+    return { canPost: postAllowed, canDeleteDraft: deleteAllowed, canVoid: voidAllowed };
+  });
+  const canPost = record.status === 'draft' && may.canPost;
+  const canDeleteDraft = record.status === 'draft' && may.canDeleteDraft;
+  const canVoid = record.status === 'posted' && may.canVoid;
 
   return (
     <Page view="detail" sectioned density="table">
@@ -98,7 +109,7 @@ export default async function UsageRecordPage({
         </tbody>
       </Table>
 
-      {canPost && (
+      <ActionGate allowed={canPost}>
         <form
           action={postUsageAction}
           className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
@@ -115,9 +126,9 @@ export default async function UsageRecordPage({
             Post
           </SubmitButton>
         </form>
-      )}
+      </ActionGate>
 
-      {canDeleteDraft && (
+      <ActionGate allowed={canDeleteDraft}>
         <form action={deleteUsageDraftAction} className="flex items-center gap-2">
           <input type="hidden" name="recordId" value={record.id} />
           <input type="hidden" name="storeId" value={record.storeId} />
@@ -126,7 +137,7 @@ export default async function UsageRecordPage({
           </SubmitButton>
           <span className="text-xs text-neutral-500">Deletes this draft. Nothing was posted.</span>
         </form>
-      )}
+      </ActionGate>
 
       {(record.status === 'posted' || record.status === 'void') && (
         <dl className="grid gap-x-4 gap-y-1 text-xs text-neutral-600 sm:grid-cols-2 dark:text-neutral-400">
