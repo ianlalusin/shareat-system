@@ -135,7 +135,7 @@ export function PayFromField({
       {verdict ? (
         <p
           role={verdict.blocked ? 'alert' : 'status'}
-          className={verdict.blocked ? 'mt-1 text-xs font-semibold text-danger' : 'mt-1 text-xs text-warning-ink'}
+          className={verdict.blocked ? 'mt-2 text-xs font-semibold text-danger' : 'mt-2 text-xs text-warning-ink'}
         >
           {verdict.message}
         </p>
