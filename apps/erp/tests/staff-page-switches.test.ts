@@ -270,13 +270,15 @@ describe('staff page switches - Leave server actions refuse before the domain is
       put('manager', ADMINS_ONLY);
       await leaveActions[action](form());
       expect(state.leave[call]).not.toHaveBeenCalled();
-      expect(state.flashes).toEqual([{ to: LEAVE, flash: { error: SENTENCE } }]);
+      // approve/reject/void also hand back what was typed (T-767), so the window reopens with it.
+      expect(state.flashes).toHaveLength(1);
+      expect(state.flashes[0]).toMatchObject({ to: LEAVE, flash: { error: SENTENCE } });
     });
     it(`${action}: staff with only managers ON is refused too, a manager is let through to the domain`, async () => {
       put('staff', MANAGERS_ONLY);
       await leaveActions[action](form());
       expect(state.leave[call]).not.toHaveBeenCalled();
-      expect(state.flashes[0]?.flash).toEqual({ error: SENTENCE });
+      expect(state.flashes[0]?.flash).toMatchObject({ error: SENTENCE });
       state.flashes.length = 0;
       put('manager', MANAGERS_ONLY);
       await leaveActions[action](form());

@@ -17,6 +17,8 @@ vi.mock('@shareat/auth', async (orig) => ({
   heldCapabilities: vi.fn(async () => new Set(['upload_settlement_files'])),
 }));
 vi.mock('@/lib/flash', () => ({ redirectWithFlash: (...a: unknown[]) => redirectWithFlash(...a) }));
+// Staff page switches: every page is on for everyone in this test (the switches have their own tests).
+vi.mock('../src/lib/staff-page-visibility', () => ({ hiddenRoutesForViewer: async () => new Set<string>(), canSeeStaffRoute: async () => true, canActOnStaffRoute: async () => true, limitedAudienceForAdmin: async () => null }));
 vi.mock('../src/lib/session', () => ({
   requireActor: vi.fn(async () => ({ orgId: 'org-1', personId: 'p1' })),
   requireSession: vi.fn(async () => ({ actor: { orgId: 'org-1', personId: 'p1' } })),

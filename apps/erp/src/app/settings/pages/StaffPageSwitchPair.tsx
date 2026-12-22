@@ -14,7 +14,7 @@ export function StaffPageSwitchPair({ label, managersOn, staffOn }: { label: str
     if (input) input.checked = on;
   };
   return (
-    <div ref={box} className="flex flex-wrap gap-x-6">
+    <div ref={box} className="flex flex-wrap gap-x-4">
       <SwitchField name="managers" label={`Show ${label} to managers`} text="Managers" defaultOn={managersOn} onChange={(on) => !on && set('staff', false)} />
       <SwitchField name="staff" label={`Show ${label} to staff`} text="Staff" defaultOn={staffOn} onChange={(on) => on && set('managers', true)} />
     </div>

@@ -86,7 +86,7 @@ export async function recordLeaveAction(formData: FormData): Promise<void> {
 
 export async function approveLeaveAction(formData: FormData): Promise<void> {
   const { actor } = await requireSession();
-  if (!(await canActOnStaffRoute(actor, BACK))) return await redirectWithFlash(BACK, {}, { error: PAGE_OFF_MSG });
+  if (!(await canActOnStaffRoute(actor, BACK))) return await redirectWithFlash(BACK, {}, { error: PAGE_OFF_MSG, typed: keepTyping(formData, LEAVE_DECISION, str(formData, 'requestId'), { actorId: actor.personId }) });
   try {
     await withOrgPrincipal(actor.orgId, (tx) => approveLeave(tx, actor, { requestId: str(formData, 'requestId'), paid: payChoice(formData) }));
   } catch (err) {
@@ -97,7 +97,7 @@ export async function approveLeaveAction(formData: FormData): Promise<void> {
 
 export async function rejectLeaveAction(formData: FormData): Promise<void> {
   const { actor } = await requireSession();
-  if (!(await canActOnStaffRoute(actor, BACK))) return await redirectWithFlash(BACK, {}, { error: PAGE_OFF_MSG });
+  if (!(await canActOnStaffRoute(actor, BACK))) return await redirectWithFlash(BACK, {}, { error: PAGE_OFF_MSG, typed: keepTyping(formData, LEAVE_DECISION, str(formData, 'requestId'), { actorId: actor.personId }) });
   try {
     await withOrgPrincipal(actor.orgId, (tx) => rejectLeave(tx, actor, { requestId: str(formData, 'requestId'), reason: str(formData, 'reason') }));
   } catch (err) {
@@ -119,7 +119,7 @@ export async function cancelLeaveAction(formData: FormData): Promise<void> {
 
 export async function voidLeaveAction(formData: FormData): Promise<void> {
   const { actor } = await requireSession();
-  if (!(await canActOnStaffRoute(actor, BACK))) return await redirectWithFlash(BACK, {}, { error: PAGE_OFF_MSG });
+  if (!(await canActOnStaffRoute(actor, BACK))) return await redirectWithFlash(BACK, {}, { error: PAGE_OFF_MSG, typed: keepTyping(formData, LEAVE_VOID, str(formData, 'requestId'), { actorId: actor.personId }) });
   try {
     await withOrgPrincipal(actor.orgId, (tx) => voidLeave(tx, actor, { requestId: str(formData, 'requestId'), reason: str(formData, 'reason') }));
   } catch (err) {

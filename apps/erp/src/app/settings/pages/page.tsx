@@ -44,7 +44,7 @@ export default async function StaffPagesSettingsPage({ searchParams }: { searchP
     >
       <FlashBanner flash={sp} />
 
-      <div className="space-y-3">
+      <div className="space-y-4">
         {switches.map((sw) => (
           <section key={sw.key} className="space-y-2 rounded-lg border border-surface-border p-4">
             <h2 className="flex flex-wrap items-center gap-2 font-medium">
