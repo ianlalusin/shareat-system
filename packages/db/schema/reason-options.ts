@@ -13,7 +13,7 @@ import { boolean, check, foreignKey, index, integer, pgTable, text, timestamp, u
 import { organizations } from './organizations';
 import { persons } from './persons';
 
-export const REASON_KINDS = ['line_cancel', 'table_void', 'kitchen_cancel', 'heads_unlock', 'birthday_decline', 'claim_reject'] as const;
+export const REASON_KINDS = ['line_cancel', 'table_void', 'kitchen_cancel', 'heads_unlock', 'birthday_decline', 'claim_reject', 'seating_count'] as const;
 export type ReasonKind = (typeof REASON_KINDS)[number];
 
 export const reasonOptions = pgTable(
@@ -34,7 +34,7 @@ export const reasonOptions = pgTable(
   (t) => [
     unique('reason_options_org_id_id_unique').on(t.orgId, t.id),
     index('reason_options_org_kind_order_idx').on(t.orgId, t.kind, t.sortOrder),
-    check('reason_options_kind_check', sql`${t.kind} in ('line_cancel', 'table_void', 'kitchen_cancel', 'heads_unlock', 'birthday_decline', 'claim_reject')`),
+    check('reason_options_kind_check', sql`${t.kind} in ('line_cancel', 'table_void', 'kitchen_cancel', 'heads_unlock', 'birthday_decline', 'claim_reject', 'seating_count')`),
     check('reason_options_label_check', sql`btrim(${t.label}) <> '' and char_length(${t.label}) <= 80`),
     check('reason_options_sort_order_check', sql`${t.sortOrder} between 0 and 999`),
     foreignKey({ columns: [t.orgId, t.createdBy], foreignColumns: [persons.orgId, persons.id], name: 'reason_options_created_by_same_org_fk' }).onDelete('restrict'),

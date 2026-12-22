@@ -369,6 +369,7 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
     await posV2Repo.insertReceipt(tx, {
       id: receiptId, orgId: actor.orgId, storeId, terminalId: terminal.id, terminalSeq, tableSessionId: sessionId, cashierId: actor.personId, issuedAtDevice: issuedAt,
       subtotal: priced.subtotal, discountTotal: priced.discountTotal, total: priced.total, deviceTotal, offline, chargeTotal: priced.chargeTotal, depositApplied, loyaltyDiscount: priced.loyaltyDiscount,
+      customerName: session.customerName, customerTin: session.customerTin, customerAddress: session.customerAddress,
     });
   } catch (err) {
     if (isUniqueViolation(err, 'pos_sales_receipts_terminal_seq_unique')) throw refuse('pos: receipt number reused (race)', 'That receipt number is already used on this till.');
@@ -521,16 +522,20 @@ async function stateVersionOf(tx: Tx, actor: Actor, storeId: string): Promise<nu
 
 export async function listOpenStands(tx: Tx, actor: Actor, input: { storeId: string }) {
   await requireStoreScope(tx, actor, input.storeId);
+  const seesCustomer = await can(tx, actor, 'record_sale', { storeId: input.storeId }); // T-775: a customer's name, TIN and address are the cashier's, not the kitchen's
   const rows = await posV2Repo.listOpenSessionsWithStand(tx, actor.orgId, input.storeId);
   // T-738 S3: a table whose diner asked for the bill is "Settling" (the tag on the list, the banner on the payment screen); null when none is open.
   const billAsked = await dinerServiceRepo.openBillRequestsBySession(tx, actor.orgId, input.storeId);
   return {
     stateVersion: await stateVersionOf(tx, actor, input.storeId),
-    stands: rows.map((r) => ({ sessionId: r.session.id, standId: r.session.standId, standNumber: r.standNumber, standName: r.standName, mode: r.session.mode, headsCashier: r.session.headsCashier, headsServer: r.session.headsServer, openedAtDevice: r.session.openedAtDevice, billRequestedAt: billAsked.get(r.session.id)?.toISOString() ?? null })),
+    stands: rows.map((r) => ({ sessionId: r.session.id, standId: r.session.standId, standNumber: r.standNumber, standName: r.standName, mode: r.session.mode, headsCashier: r.session.headsCashier, headsServer: r.session.headsServer, openedAtDevice: r.session.openedAtDevice, billRequestedAt: billAsked.get(r.session.id)?.toISOString() ?? null, seatingNote: r.session.seatingNote, seatingCounts: r.session.seatingCounts, customerName: seesCustomer ? r.session.customerName : null, customerTin: seesCustomer ? r.session.customerTin : null, customerAddress: seesCustomer ? r.session.customerAddress : null })),
   };
 }
 
-const ticket = (r: Awaited<ReturnType<typeof posV2Repo.listQueuedLines>>[number]) => ({
+type QueuedRow = Awaited<ReturnType<typeof posV2Repo.listQueuedLines>>[number];
+const ticket = (r: Omit<QueuedRow, 'seatingNote' | 'seatingCounts' | 'firstOrder'> & Partial<Pick<QueuedRow, 'seatingNote' | 'seatingCounts' | 'firstOrder'>>) => ({
+  /** T-775: the counts and the note, on the table's first ticket only; null on the others. */
+  seating: r.firstOrder && (r.seatingNote || r.seatingCounts) ? { counts: r.seatingCounts ?? [], note: r.seatingNote ?? null } : null,
   lineId: r.line.id, sessionId: r.line.sessionId, standNumber: r.standNumber, standName: r.standName, sessionMode: r.sessionMode, kind: r.line.kind, name: r.line.name,
   /** T-668: what is still to serve (a part-served line shows the rest); `orderedQty` is what the table asked for. */
   qty: r.line.qty - r.line.servedQty - r.line.cancelledQty, orderedQty: r.line.qty, servedQty: r.line.servedQty,

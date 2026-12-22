@@ -1555,7 +1555,7 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     mode: 'always',
     kind: 'history_guard',
     reason:
-      'A table session moves only open -> paid | voided (23514); paid and voided are final; how it was opened (id, org, store, stand, mode, opened_*) never changes (0238, T-523 R4). Decides only from OLD/NEW.',
+      'A table session moves only open -> paid | voided (23514); paid and voided are final; how it was opened (id, org, store, stand, mode, opened_*, seating_counts) never changes, and a closed session keeps its note and customer (0238, T-523 R4; 0358, T-775). Decides only from OLD/NEW.',
   },
   voucher_batches_item_check: {
     table: 'voucher_batches',

@@ -12,10 +12,11 @@ import { accessRepo, auditLogRepo, posV2Repo, RefusalError, withOrgPrincipal, ty
 import { pgErrorOf } from '@shareat/db/pg-error';
 import { POS_REDACTED } from '../field-rules/pos';
 import { canonicalJson } from '../menu/project';
+import { SEATING_COUNTS_MAX } from './rules-leaf';
 import { gone, refuse } from '../shared/refusal';
 import { addCharge, removeCharge } from './charges';
 import { addLineDiscount, applyPresetToAllLines, removeLineDiscount } from './discounts';
-import { addLines, cancelLine, isUniqueViolation, openStand, requestRefill, setHeadsCashier } from './order';
+import { addLines, cancelLine, isUniqueViolation, openStand, requestRefill, setHeadsCashier, setSessionDetails } from './order';
 import { createReservation, seatReservation, setReservationStatus, takeDeposit } from './reservations';
 import { completeSale, voidUnpaidSession } from './sale';
 import type { PosDeps } from './shared';
@@ -123,12 +124,20 @@ const HANDLERS: ReadonlyMap<string, Handler> = new Map<string, Handler>([
   [
     'stand.opened',
     {
-      spec: { req: { sessionId: uuid, mode: oneOf('dine_in', 'take_out'), headsCashier: int, openedAtDevice: time }, opt: { standId: uuid, lines: list(obj(lineSpec), MAX_ITEMS) } },
+      spec: { req: { sessionId: uuid, mode: oneOf('dine_in', 'take_out'), headsCashier: int, openedAtDevice: time }, // T-775: all optional, so a table queued by an older tablet (none of these keys) is still accepted
+        opt: { standId: uuid, lines: list(obj(lineSpec), MAX_ITEMS), seatingNote: str, seatingCounts: list(obj({ req: { label: str, qty: int } }), SEATING_COUNTS_MAX), customerName: str, customerTin: str, customerAddress: str } },
       run: (tx, a, b, p) => openStand(tx, a, { ...p, ...b } as unknown as Parameters<typeof openStand>[2]),
     },
   ],
   ['lines.added', { spec: { req: { sessionId: uuid, lines: list(obj(lineSpec), MAX_ITEMS) } }, run: (tx, a, b, p) => addLines(tx, a, { ...p, ...b } as unknown as Parameters<typeof addLines>[2]) }],
   ['heads.set', { spec: { req: { sessionId: uuid, headsCashier: int } }, run: (tx, a, b, p, _d, at) => setHeadsCashier(tx, a, { ...p, ...b, atDevice: at } as unknown as Parameters<typeof setHeadsCashier>[2]) }],
+  [
+    'session.details_set',
+    {
+      spec: { req: { sessionId: uuid, seatingNote: str, customerName: str, customerTin: str, customerAddress: str, atDevice: time } },
+      run: (tx, a, b, p) => setSessionDetails(tx, a, { ...p, ...b } as unknown as Parameters<typeof setSessionDetails>[2]),
+    },
+  ],
   [
     'refill.requested',
     { spec: { req: { sessionId: uuid, lines: list(obj(refillLineSpec), MAX_ITEMS) } }, run: (tx, a, b, p) => requestRefill(tx, a, { ...p, ...b } as unknown as Parameters<typeof requestRefill>[2]) },

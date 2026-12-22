@@ -28,7 +28,7 @@ export const CLOSE_TOO_MANY_DAYS_CODE = 'POS_CLOSE_TOO_MANY_DAYS';
  * T-741 S3 - the six company reason lists the POS offers (table `reason_options`, screen /settings/reasons). The list a reason belongs to, the title the screen shows, and which lists also
  * take a typed "Other" (the four cancel / void / unlock lists). birthday_decline and claim_reject never take free text: a claim reject sentence is read by the diner. The database CHECK holds the same six keys.
  */
-export const REASON_KINDS = ['line_cancel', 'table_void', 'kitchen_cancel', 'heads_unlock', 'birthday_decline', 'claim_reject'] as const;
+export const REASON_KINDS = ['line_cancel', 'table_void', 'kitchen_cancel', 'heads_unlock', 'birthday_decline', 'claim_reject', 'seating_count'] as const;
 export type ReasonKindKey = (typeof REASON_KINDS)[number];
 export const REASON_LIST_TITLES: Record<ReasonKindKey, string> = {
   line_cancel: 'Cancel a line',
@@ -37,7 +37,21 @@ export const REASON_LIST_TITLES: Record<ReasonKindKey, string> = {
   heads_unlock: 'Unlock a bill',
   birthday_decline: 'Decline a birthday song',
   claim_reject: 'Reject a discount claim',
+  seating_count: 'Seating counts',
 };
+/** T-775: what is counted at seating (Rice, Cheese...) is the seating_count list: at most this many on. */
+export const SEATING_COUNTS_MAX = 4;
+export const SEATING_COUNT_QTY_MAX = 999;
+export const SEATING_NOTE_MAX = 200;
+export const CUSTOMER_NAME_MAX = 60;
+export const CUSTOMER_TIN_MAX = 20;
+export const CUSTOMER_ADDRESS_MAX = 200;
+export interface SeatingCount {
+  label: string;
+  qty: number;
+}
+/** v1's words for the kitchen: "Rice: 4, Cheese: 4". Empty when there are no counts. */
+export const seatingCountsText = (counts: readonly SeatingCount[] | null | undefined): string => (counts ?? []).map((c) => `${c.label}: ${c.qty}`).join(', ');
 /** The lists that also offer a typed "Other". "Other" is a constant here, never a stored row. */
 export const REASON_TYPED_KINDS: readonly ReasonKindKey[] = ['line_cancel', 'table_void', 'kitchen_cancel', 'heads_unlock'];
 export const REASON_OTHER = 'Other';

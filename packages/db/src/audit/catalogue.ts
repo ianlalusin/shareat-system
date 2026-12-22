@@ -307,6 +307,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('statutory_employer.change', 'money', 'high', 'org', 'statutory_employers', 'T-193', ADMIN),
   // T-524: the POS v2 floor and till (entity = the table session, except discounts: the line discount; the sale: the sales receipt). Payloads carry ids, counts and amounts - NEVER a senior's name or card number (row 353).
   def('pos.stand_opened', 'order', 'normal', 'store', 'table_sessions', 'T-524'),
+  def('pos.session_details_set', 'order', 'normal', 'store', 'table_sessions', 'T-775'),
   def('pos.lines_added', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   def('pos.line_cancelled', 'order', 'normal', 'store', 'table_session_lines', 'T-524'),
   def('pos.heads_changed', 'order', 'normal', 'store', 'table_sessions', 'T-524'),
