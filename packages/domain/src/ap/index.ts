@@ -192,7 +192,7 @@ export async function createSupplier(
   const run = async (trx: Tx) => {
     // Ian, 22 Dec 2026: a cashier may ADD a supplier (create_supplier), active at once; managers review each one daily. Changing an existing supplier (bank, TIN, terms) stays approve_supplier in editSupplier.
     const mayApprove = await can(trx, actor, 'approve_supplier', {});
-    if (!mayApprove) await authorize(trx, actor, 'create_supplier', {});
+    await authorize(trx, actor, mayApprove ? 'approve_supplier' : 'create_supplier', {});
     // TIN, bank details and days to pay decide where money goes: refused (never silently dropped) without approve_supplier.
     if (!mayApprove && (orNull(input.tin) || orNull(input.bankName) || orNull(input.bankAccountName) || orNull(input.bankAccountNumber) || input.creditTermsDays != null)) {
       throw refuse(

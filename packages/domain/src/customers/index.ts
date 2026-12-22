@@ -68,7 +68,7 @@ export async function createCustomer(
     // Ian, 22 Dec 2026: a cashier may add a customer (create_customer), active at once. But linking one to our own store or another company decides whether a sale is revenue at all,
     // so that part stays with manage_chart_of_accounts (checked below once the links are known).
     const mayManageChart = await can(trx, actor, 'manage_chart_of_accounts', {});
-    if (!mayManageChart) await authorize(trx, actor, 'create_customer', {});
+    await authorize(trx, actor, mayManageChart ? 'manage_chart_of_accounts' : 'create_customer', {});
 
     const name = input.name.trim();
     if (!name) throw refuse('createCustomer: a customer needs a name people will recognise.', 'A customer needs a name people will recognise.');
