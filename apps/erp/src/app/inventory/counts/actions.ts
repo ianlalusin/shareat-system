@@ -23,10 +23,8 @@ import { keepTyping } from '@/lib/keep-typing';
 import { COUNT_LINE } from './typed-forms';
 import { revalidatePath } from 'next/cache';
 import { AuthorizationError } from '@shareat/auth';
-import { INVENTORY_COUNT_OPEN_RULES } from '@shareat/domain/field-rules';
 import {
   advanceCountSession,
-  assertFieldRules,
   cancelCountSession,
   commitCount,
   openCountSession,
@@ -77,15 +75,14 @@ export async function openCountSessionAction(fd: FormData): Promise<void> {
   const locationIds = list(fd, 'locationIds');
   const countedOn = str(fd, 'countedOn');
   const note = str(fd, 'note');
+  // Both boxes blank = the business rule's default.
+  const timeBoxes = { durationHours: str(fd, 'durationHours'), durationMinutes: str(fd, 'durationMinutes') };
 
   let sessionId: string | null = null;
   let errorText: string | null = null;
   try {
-    // Both time boxes blank = the business rule's default. A box that is not a number is refused in words, never turned into NaN.
-    const v = assertFieldRules(INVENTORY_COUNT_OPEN_RULES, fd);
-    const durationMinutes = v.durationHours === null && v.durationMinutes === null ? null : Number(v.durationHours ?? 0) * 60 + Number(v.durationMinutes ?? 0);
     const result = await withOrgPrincipal(actor.orgId, (tx) =>
-      openCountSession(tx, actor, { storeId, locationIds, countedOn, note: note || null, durationMinutes }),
+      openCountSession(tx, actor, { storeId, locationIds, countedOn, note: note || null, timeBoxes }),
     );
     if (result.ok) sessionId = result.sessionId;
     else errorText = result.reason;

@@ -94,6 +94,8 @@ export interface OpenCountSessionInput {
   readonly note?: string | null;
   /** Time limit in whole minutes. Absent = the `stock.count_time_limit_default_hours` rule; more than `stock.count_time_limit_max_hours` is refused. */
   readonly durationMinutes?: number | null;
+  /** The open form's two time boxes as typed. Judged after the gate; when either is filled they set the limit. */
+  readonly timeBoxes?: { readonly durationHours: string; readonly durationMinutes: string };
 }
 
 export type OpenCountSessionOutcome =
@@ -107,7 +109,13 @@ export async function openCountSession(
 ): Promise<OpenCountSessionOutcome> {
   await authorize(tx, actor, 'open_count_session', { storeId: input.storeId });
   // T-440 S9: the field check runs AFTER the gate, so a caller without the right is refused, never told what is wrong.
-  assertFieldRules(INVENTORY_COUNT_OPEN_RULES, { countedOn: input.countedOn });
+  const typed = assertFieldRules(INVENTORY_COUNT_OPEN_RULES, {
+    countedOn: input.countedOn,
+    durationHours: input.timeBoxes?.durationHours ?? '',
+    durationMinutes: input.timeBoxes?.durationMinutes ?? '',
+  });
+  const boxesBlank = typed.durationHours === null && typed.durationMinutes === null;
+  const askedMinutes = boxesBlank ? input.durationMinutes : Number(typed.durationHours ?? 0) * 60 + Number(typed.durationMinutes ?? 0);
 
   const locationIds = [...new Set(input.locationIds)];
   if (locationIds.length === 0) {
@@ -125,7 +133,7 @@ export async function openCountSession(
   }
 
   const limits = await countTimeLimits(tx, actor.orgId);
-  const minutes = input.durationMinutes ?? limits.defaultHours * 60;
+  const minutes = askedMinutes ?? limits.defaultHours * 60;
   if (!Number.isInteger(minutes) || minutes < 1) return { ok: false, reason: 'A count needs a time limit of at least 1 minute.' };
   if (minutes > limits.maxHours * 60) {
     return { ok: false, reason: `A count can stay open for at most ${limits.maxHours} hours. Ask for less time, or ask an administrator to raise the limit.` };
