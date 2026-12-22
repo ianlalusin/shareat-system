@@ -92,13 +92,13 @@ describe('env — the non-negotiable secrets never relax', () => {
   it('REFUSES to start without SESSION_SECRET, in development', async () => {
     E().NODE_ENV = 'development';
     delete E().SESSION_SECRET;
-    await expect(loadEnv()).rejects.toThrow(/SESSION_SECRET/);
+    await expect(loadEnv()).rejects.toThrow(/SESSION_SECRET: is required/);
   });
 
   it('REFUSES a SESSION_SECRET that is too short to be meaningful', async () => {
     E().NODE_ENV = 'development';
     E().SESSION_SECRET = 'short';
-    await expect(loadEnv()).rejects.toThrow(/SESSION_SECRET/);
+    await expect(loadEnv()).rejects.toThrow(/SESSION_SECRET: must be at least 32 characters/);
   });
 });
 

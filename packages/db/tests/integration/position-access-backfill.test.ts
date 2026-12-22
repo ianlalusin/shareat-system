@@ -269,7 +269,12 @@ async function applyThrough152(sql: ReturnType<typeof postgres>): Promise<void> 
   }
 }
 async function apply152(sql: ReturnType<typeof postgres>): Promise<void> {
-  await migrate(drizzle(sql), { migrationsFolder: REAL_MIGRATIONS_FOLDER });
+  try {
+    await migrate(drizzle(sql), { migrationsFolder: REAL_MIGRATIONS_FOLDER });
+  } catch (e) {
+    // drizzle-orm >= 0.44 wraps the Postgres error in a DrizzleQueryError whose message is the SQL text; the migration's own RAISE text is on `cause`.
+    throw (e as { cause?: unknown }).cause ?? e;
+  }
 }
 
 async function activeGrantNames(sql: ReturnType<typeof postgres>, personId: string): Promise<string[]> {
