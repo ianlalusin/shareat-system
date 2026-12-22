@@ -7,7 +7,7 @@
  * (`terminal/firebase.ts`). This app is auth-only: no `initializeFirestore`, no persistent cache.
  *
  * ⭐ `inMemoryPersistence`, deliberately. After a form here has its ID token, the Firebase client
- * session has no further job — v2's authority is the `shareat_session` cookie minted from
+ * session has no further job — v2's authority is the session cookie (`__Host-shareat_session` in production, `shareat_session` in dev/test) minted from
  * Postgres. One durable credential per browser, and it is ours.
  */
 'use client';

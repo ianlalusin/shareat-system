@@ -50,6 +50,7 @@ function MenuScreen() {
   return (
     <div className="md:grid md:grid-cols-[minmax(0,1fr)_300px] md:gap-4">
       <div className="min-w-0">
+      <h1 className="sr-only">Menu</h1>
       <PromoBannerCard />
       {menu.error && menu.value === null ? (
         <Strip tone="bad" className="mt-4">

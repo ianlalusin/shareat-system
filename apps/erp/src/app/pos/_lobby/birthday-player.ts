@@ -6,8 +6,8 @@
  * `deps`, so a test needs no DOM.
  */
 
-/** Played in this order, then looped until stopped. The files live in apps/erp/public/sounds. */
-export const BIRTHDAY_PLAYLIST = ['/sounds/birthday-shareat.mp3', '/sounds/happy-birthday.mp3'] as const;
+/** Played in this order, then looped until stopped. Files live in apps/erp/public/sounds (`-v2` busts the 30-day `/sounds/:path*` cache header). */
+export const BIRTHDAY_PLAYLIST = ['/sounds/birthday-shareat-v2.mp3', '/sounds/happy-birthday-v2.mp3'] as const;
 /** A song counts as heard once this much of it has played. */
 const HEARD_FRACTION = 0.75;
 /** Consecutive load errors before the player stops itself: both files tried once. */
