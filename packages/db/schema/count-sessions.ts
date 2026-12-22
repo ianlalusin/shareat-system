@@ -75,6 +75,8 @@ export const countSessions = pgTable(
       .notNull()
       .references(() => persons.id, { onDelete: 'restrict' }),
     openedAt: timestamp('opened_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Auto-cancel & unfreeze deadline (default opened_at + 24h on new sessions). NULL = no timer (legacy rows). */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
     closedBy: uuid('closed_by').references(() => persons.id, { onDelete: 'restrict' }),
     closedAt: timestamp('closed_at', { withTimezone: true }),
   },
@@ -82,6 +84,10 @@ export const countSessions = pgTable(
     check(
       'count_sessions_closed_shape_check',
       sql`${t.status} not in ('closed','cancelled') or (${t.closedAt} is not null and ${t.closedBy} is not null)`,
+    ),
+    check(
+      'count_sessions_expires_after_open_check',
+      sql`${t.expiresAt} is null or ${t.expiresAt} > ${t.openedAt}`,
     ),
     index('count_sessions_store_status_idx').on(t.storeId, t.status),
     index('count_sessions_org_idx').on(t.orgId),
