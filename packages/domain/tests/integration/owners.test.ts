@@ -24,6 +24,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { ownersRepo, closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import {
   closeDrawingMonth,
@@ -865,7 +866,7 @@ describe('DEF-871 - one receivable, settled once', () => {
     expect(bWaited, 'B never waited: no lock').toBe(true);
     expect([a, b].filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     const rejected = [a, b].find((r) => r.status === 'rejected') as { status: 'rejected'; reason: Error };
-    expect(String(rejected.reason.message)).toMatch(/more than the ₱/);
+    expect(pgMessageOf(rejected.reason)).toMatch(/more than the ₱/);
     expect(await receivable(f, id)).toBe('0.00');
     expect(await entryCount(f, 'owner_repayment', id)).toBe(1);
   });
@@ -879,7 +880,7 @@ describe('DEF-871 - one receivable, settled once', () => {
     const { a, b, bWaited } = await twoAtOnce(f.orgId, op, op);
     expect(bWaited, 'B never waited: no lock').toBe(true);
     expect([a, b].filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-    expect(String(([a, b].find((r) => r.status === 'rejected') as { reason: Error }).reason.message)).toMatch(/more than the ₱/);
+    expect(pgMessageOf(([a, b].find((r) => r.status === 'rejected') as { reason: Error }).reason)).toMatch(/more than the ₱/);
     expect(await receivable(f, id)).toBe('0.00');
     expect(await entryCount(f, 'owner_writeoff', id)).toBe(1);
   });
@@ -892,7 +893,7 @@ describe('DEF-871 - one receivable, settled once', () => {
     const { a, b, bWaited } = await twoAtOnce(f.orgId, op, op);
     expect(bWaited, 'B never waited: no lock').toBe(true);
     expect([a, b].filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-    expect(String(([a, b].find((r) => r.status === 'rejected') as { reason: Error }).reason.message)).toMatch(/more than the ₱/);
+    expect(pgMessageOf(([a, b].find((r) => r.status === 'rejected') as { reason: Error }).reason)).toMatch(/more than the ₱/);
     expect(await receivable(f, id)).toBe('0.00');
     expect(await entryCount(f, 'owner_pay_recovery', id)).toBe(1);
   });
@@ -1062,7 +1063,7 @@ describe('DEF-544 - recordDrawing and the owner row lock', () => {
     const { b, bWaited } = await twoAtOnce(f.orgId, setLimit, draw(f, id, '500.00'));
     expect(bWaited, 'B never waited on the owner lock').toBe(true);
     expect(b.status).toBe('rejected');
-    expect(String((b as { reason: Error }).reason.message)).toMatch(/over the ₱100\.00 monthly limit/);
+    expect(pgMessageOf((b as { reason: Error }).reason)).toMatch(/over the ₱100\.00 monthly limit/);
     expect(await entryCount(f, 'drawing', id)).toBe(0);
   });
 
@@ -1075,6 +1076,6 @@ describe('DEF-544 - recordDrawing and the owner row lock', () => {
     const { b, bWaited } = await twoAtOnce(f.orgId, holdLock, draw(f, id, '500.00', '2026-01-15'));
     expect(bWaited, 'a closed-month drawing queued on the lock').toBe(false);
     expect(b.status).toBe('rejected');
-    expect(String((b as { reason: Error }).reason.message)).toMatch(/2026-01 is closed for this owner/);
+    expect(pgMessageOf((b as { reason: Error }).reason)).toMatch(/2026-01 is closed for this owner/);
   });
 });

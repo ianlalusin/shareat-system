@@ -32,6 +32,7 @@ if (!isTestDatabaseUrl(url)) {
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { advisoryLocksRepo, closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import type { Actor } from '@shareat/auth';
 import {
   approveExpense,
@@ -500,7 +501,7 @@ describe('DEF-1032 - the voids of the inter-store writers take the pair lock fir
     expect(advisory, 'the approval held a pair lock while waiting for the invoice').toEqual([]);
     taker.release();
     const settled = await Promise.allSettled([taker.done, voiding.done, approving.done]);
-    expect(settled.map((x) => (x.status === 'rejected' ? String((x.reason as Error).message) : 'ok'))).not.toContain('deadlock detected');
+    expect(settled.map((x) => (x.status === 'rejected' ? pgMessageOf(x.reason) : 'ok'))).not.toContain('deadlock detected');
     // The void ran first and took the invoice; the approval then finds its draft voided with the invoice (a refusal), or approved before: either way no deadlock and one decided order.
     expect(settled[1]!.status, 'voidInvoice').toBe('fulfilled');
   });
@@ -518,7 +519,7 @@ describe('DEF-1032 - the voids of the inter-store writers take the pair lock fir
     await waitFor(voiding.pid, ['transactionid', 'tuple', 'advisory'], 'voidInvoice');
     taker.release();
     const settled = await Promise.allSettled([taker.done, approving.done, voiding.done]);
-    expect(settled.map((x) => (x.status === 'rejected' ? String((x.reason as Error).message) : 'ok')), 'no deadlock, no refusal').toEqual(['ok', 'ok', 'ok']);
+    expect(settled.map((x) => (x.status === 'rejected' ? pgMessageOf(x.reason) : 'ok')), 'no deadlock, no refusal').toEqual(['ok', 'ok', 'ok']);
     const rows = await sql<{ status: string }[]>`select status from expenses where supplier_invoice_id = ${invoiceId}`;
     expect(rows.map((r) => r.status), 'the approval landed first, then the void reversed both').toEqual(['voided', 'voided']);
   });
