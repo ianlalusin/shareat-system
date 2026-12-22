@@ -423,9 +423,9 @@ describe('T-221 — every person-keyed access table uses the via_person form', (
 
   it('⭐ each one proves the PERSON’s org in BOTH qual and with_check — enumerated, so it cannot come back', async () => {
     const tables = personKeyedAccessTables();
-    const policies = await sql<{ tablename: string; policyname: string; qual: string; wc: string }[]>`
-      select tablename, policyname, coalesce(qual::text, '') as qual, coalesce(with_check::text, '') as wc
-      from pg_policies where schemaname = 'public' and tablename = any(${sql.array(tables)})
+    const policies = await sql<{ tablename: string; policyname: string; cmd: string; roles: string; qual: string; wc: string }[]>`
+      select tablename, policyname, cmd, roles::text as roles, coalesce(qual::text, '') as qual, coalesce(with_check::text, '') as wc
+      from pg_policies where schemaname = 'public' and tablename = any(${sql.array(tables)}) and permissive = 'PERMISSIVE'
     `;
     expect(policies.length, 'no policies found for the access tables — wrong database?').toBeGreaterThan(0);
 
@@ -435,15 +435,17 @@ describe('T-221 — every person-keyed access table uses the via_person form', (
     const provesPersonOrg = (expr: string): boolean =>
       /FROM persons/i.test(expr) && /person_id/.test(expr) && /p\.org_id = app_current_org\(\)/.test(expr);
 
+    // Only PERMISSIVE policies grant rows (they are OR-ed); a RESTRICTIVE one, such as 0336's diner scope, can only narrow them.
     const offenders: string[] = [];
     for (const t of tables) {
-      const p = policies.find((x) => x.tablename === t);
-      if (!p) {
-        offenders.push(`${t} — person-keyed access table with NO policy at all`);
-        continue;
+      const own = policies.filter((x) => x.tablename === t);
+      if (!own.some((x) => x.cmd === 'ALL' && x.roles === '{public}')) {
+        offenders.push(`${t} — person-keyed access table with NO permissive FOR ALL policy for every role`);
       }
-      if (!provesPersonOrg(p.qual)) offenders.push(`${t}.${p.policyname} — USING does not prove the person's org`);
-      if (!provesPersonOrg(p.wc)) offenders.push(`${t}.${p.policyname} — WITH CHECK does not prove the person's org`);
+      for (const p of own) {
+        if (p.cmd !== 'INSERT' && !provesPersonOrg(p.qual)) offenders.push(`${t}.${p.policyname} — USING does not prove the person's org`);
+        if (p.cmd !== 'SELECT' && p.cmd !== 'DELETE' && !provesPersonOrg(p.wc)) offenders.push(`${t}.${p.policyname} — WITH CHECK does not prove the person's org`);
+      }
     }
 
     expect(
