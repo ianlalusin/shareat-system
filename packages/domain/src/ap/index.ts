@@ -190,8 +190,16 @@ export async function createSupplier(
   input: CreateSupplierInput,
 ): Promise<{ id: string }> {
   const run = async (trx: Tx) => {
-    // Ian, 22 Dec 2026: a cashier may ADD a supplier (create_supplier), active at once; managers review each one daily. Changing an existing supplier (bank, TIN, terms) stays pprove_supplier in editSupplier.
-    if (!(await can(trx, actor, 'approve_supplier', {}))) await authorize(trx, actor, 'create_supplier', {});
+    // Ian, 22 Dec 2026: a cashier may ADD a supplier (create_supplier), active at once; managers review each one daily. Changing an existing supplier (bank, TIN, terms) stays approve_supplier in editSupplier.
+    const mayApprove = await can(trx, actor, 'approve_supplier', {});
+    if (!mayApprove) await authorize(trx, actor, 'create_supplier', {});
+    // TIN, bank details and days to pay decide where money goes: refused (never silently dropped) without approve_supplier.
+    if (!mayApprove && (orNull(input.tin) || orNull(input.bankName) || orNull(input.bankAccountName) || orNull(input.bankAccountNumber) || input.creditTermsDays != null)) {
+      throw refuse(
+        'createSupplier: tin, bank details and creditTermsDays need approve_supplier.',
+        'Only a manager can set a TIN, bank details or payment terms on a supplier. Leave them blank and a manager can add them later.',
+      );
+    }
     const name = input.name.trim();
     if (!name) throw refuse('createSupplier: a supplier needs a name people will recognise.', nameRequirement());
     const creditTermsDays = judgeCreditTerms(input.creditTermsDays, 'createSupplier');

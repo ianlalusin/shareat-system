@@ -1076,6 +1076,18 @@ export async function insertAcknowledgement(
   await tx.insert(findingAcknowledgements).values(input);
 }
 
+/**
+ * Like `insertAcknowledgement`, but a second call for a key that is already acknowledged and live writes nothing (a double click). A transaction-scoped advisory lock on the
+ * key makes the check and the insert one step even for two requests at once. Returns whether a row was written.
+ */
+export async function insertAcknowledgementOnce(tx: Tx, input: Parameters<typeof insertAcknowledgement>[1]): Promise<boolean> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ack:${input.orgId}:${input.findingKey}`}, 0))`);
+  const live = (await tx.execute(sql`select 1 from finding_acknowledgements where org_id = ${input.orgId} and finding_key = ${input.findingKey} and expires_at > now() limit 1`)) as unknown as unknown[];
+  if (live.length > 0) return false;
+  await insertAcknowledgement(tx, input);
+  return true;
+}
+
 /** Every acknowledgement ever made for a key — the accountability history. */
 export async function acknowledgementHistory(
   tx: Tx,

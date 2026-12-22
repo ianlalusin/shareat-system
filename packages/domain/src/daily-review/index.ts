@@ -16,7 +16,7 @@ import { ACKNOWLEDGEMENT_DAYS, expenseAlertThresholds } from '../findings';
 import { loadRuleBook } from '../business-rules/rules';
 import { refuse } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
-import { DAILY_REVIEW_ACK_RULES } from '../field-rules/daily-review';
+import { ADDED_VENDOR_REVIEW_RULES, DAILY_REVIEW_ACK_RULES } from '../field-rules/daily-review';
 
 export type DailyReviewHit = dailyReviewRepo.DailyReviewHit;
 
@@ -184,11 +184,13 @@ export async function acknowledgeAddedVendor(
   input: { type: 'customer' | 'supplier'; id: string; note?: string | null },
 ): Promise<void> {
   await authorize(tx, actor, 'approve_supplier', {});
+  assertFieldRules(ADDED_VENDOR_REVIEW_RULES, { note: input.note ?? null }); // authorize first, then the note rule (T-440 S9 order)
   if (input.type !== 'customer' && input.type !== 'supplier') throw refuse('acknowledgeAddedVendor: unknown type.', 'That is neither a customer nor a supplier.');
   const found =
     input.type === 'supplier' ? await apRepo.getSupplierById(tx, actor.orgId, input.id) : await customersRepo.getById(tx, actor.orgId, input.id);
   if (!found) throw refuse(`acknowledgeAddedVendor: ${input.type} ${input.id} does not exist.`, 'That record could not be found.');
-  await findingsRepo.insertAcknowledgement(tx, {
+  // Idempotent: a double click, or two managers at once, leaves ONE acknowledgement (the first). The sibling acknowledgeDailyHit has no audit_log row, so none here.
+  await findingsRepo.insertAcknowledgementOnce(tx, {
     orgId: actor.orgId,
     storeId: null,
     findingKey: dailyReviewRepo.addedVendorKey(input.type, input.id),

@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { FilterRow } from '@/components/FilterRow';
+import { CheckedForm } from '@/components/forms';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, EmptyState, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, Table, Td, Th } from '@/components/ui';
+import { ADDED_VENDOR_REVIEW_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { Badge, Button, DialogActions, EmptyState, Field, FlashBanner, FormGrid, Input, LinkRow, RowAction, RowLink, Select, Table, Td, Th } from '@/components/ui';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { reviewAddedVendorAction } from './actions';
 import { addedVendorsFor, pickRange } from './lib';
@@ -43,24 +44,28 @@ export default async function AddedVendorsPage({ searchParams }: { searchParams:
       />
       <FlashBanner flash={sp} />
 
-      <FilterRow submitLabel="Show">
-        <label className="flex min-w-0 flex-col gap-2">
-          <span className="text-sm text-neutral-600 dark:text-neutral-400">From</span>
-          <Input type="date" name="from" defaultValue={range.from} aria-label="From date" />
-        </label>
-        <label className="flex min-w-0 flex-col gap-2">
-          <span className="text-sm text-neutral-600 dark:text-neutral-400">To</span>
-          <Input type="date" name="to" defaultValue={range.to} aria-label="To date" />
-        </label>
-        <label className="flex min-w-0 flex-col gap-2">
-          <span className="text-sm text-neutral-600 dark:text-neutral-400">Show</span>
-          <Select name="status" defaultValue={status} aria-label="Review status">
-            <option value="unreviewed">Not reviewed yet</option>
-            <option value="reviewed">Reviewed</option>
-            <option value="all">All</option>
-          </Select>
-        </label>
-      </FilterRow>
+      <form method="GET" action="/daily-review/vendors" className="rounded-lg border border-surface-border bg-surface p-4 text-sm">
+        <FormGrid>
+          <Field label="From" width="date">
+            <Input type="date" name="from" defaultValue={range.from} className="w-full" />
+          </Field>
+          <Field label="To" width="date">
+            <Input type="date" name="to" defaultValue={range.to} className="w-full" />
+          </Field>
+          <Field label="Show" size="S">
+            <Select name="status" defaultValue={status} className="w-full">
+              <option value="unreviewed">Not reviewed yet</option>
+              <option value="reviewed">Reviewed</option>
+              <option value="all">All</option>
+            </Select>
+          </Field>
+        </FormGrid>
+        <DialogActions>
+          <Button type="submit" variant="primary">
+            Show
+          </Button>
+        </DialogActions>
+      </form>
 
       <p className="text-sm text-muted">
         {all.length} added · {unreviewed} not reviewed · {suppliers} {suppliers === 1 ? 'supplier' : 'suppliers'} · {all.length - suppliers} {all.length - suppliers === 1 ? 'customer' : 'customers'}
@@ -89,7 +94,7 @@ export default async function AddedVendorsPage({ searchParams }: { searchParams:
               <LinkRow key={`${r.type}:${r.id}`}>
                 <Td className="whitespace-nowrap tabular-nums">{formatBusinessDateTime(r.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}</Td>
                 <Td>
-                  <Badge tone={r.type === 'supplier' ? 'info' : 'neutral'} label={r.type === 'supplier' ? 'Supplier' : 'Customer'} />
+                  <Badge tone={r.type === 'supplier' ? 'info' : 'progress'} label={r.type === 'supplier' ? 'Supplier' : 'Customer'} />
                 </Td>
                 <Td className="min-w-0 break-words">
                   <RowLink href={r.type === 'supplier' ? `/ap/suppliers/${r.id}` : `/customers/${r.id}`}>{r.name}</RowLink>
@@ -108,15 +113,17 @@ export default async function AddedVendorsPage({ searchParams }: { searchParams:
                   ) : (
                     <RowAction>
                       <ActionGate allowed={may['daily-review/vendors/actions.ts:reviewAddedVendorAction']}>
-                        <form action={reviewAddedVendorAction} className="flex flex-wrap items-end gap-2" /* form-grid-ok: a one-line note + button inside a table row, not a page form */>
+                        <CheckedForm rules={ADDED_VENDOR_REVIEW_RULES} action={reviewAddedVendorAction} className="flex flex-wrap items-end gap-2" /* form-grid-ok: a one-line note + button inside a table row, not a page form */>
                           <input type="hidden" name="type" value={r.type} />
                           <input type="hidden" name="id" value={r.id} />
                           <input type="hidden" name="from" value={range.from} />
                           <input type="hidden" name="to" value={range.to} />
                           <input type="hidden" name="status" value={status} />
-                          <Input name="note" aria-label="Note (optional)" placeholder="Note (optional)" maxLength={500} />
-                          <SubmitButton variant="secondary">Reviewed</SubmitButton>
-                        </form>
+                          <Field label="Note" rule={ADDED_VENDOR_REVIEW_RULES.note}>
+                            <Input {...nativeAttrs(ADDED_VENDOR_REVIEW_RULES.note)} placeholder="Optional" />
+                          </Field>
+                          <SubmitButton variant="secondary">Mark seen</SubmitButton>
+                        </CheckedForm>
                       </ActionGate>
                     </RowAction>
                   )}

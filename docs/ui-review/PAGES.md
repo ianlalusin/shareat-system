@@ -232,3 +232,5 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /pos/feedback | apps/erp/src/app/pos/feedback/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /settings/customer-app/feedback | apps/erp/src/app/settings/customer-app/feedback/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /settings/reasons | apps/erp/src/app/settings/reasons/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /ap/suppliers/new | apps/erp/src/app/ap/suppliers/new/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /daily-review/vendors | apps/erp/src/app/daily-review/vendors/page.tsx | - | not reviewed | - | - | new page, not reviewed |

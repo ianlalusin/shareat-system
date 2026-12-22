@@ -151,7 +151,11 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   // T-577 (DEF-834, Ian 13 Nov, bible row 461): these three screens read the whole org's money and were open to any signed-in person. Each lists the
   // capabilities its own actions already check (any ONE opens it), so nobody who works the screen is locked out and nobody else reads it. Children inherit.
   // /ap: log, verify or pay a supplier invoice, or approve a supplier (the screen's writes). /cash-requests: the ask (`create_expense`) and the decision (`approve_expense`).
-  '/ap': ['record_supplier_invoice', 'verify_supplier_invoice', 'record_ap_payment', 'approve_supplier', 'create_supplier'],
+  '/ap': ['record_supplier_invoice', 'verify_supplier_invoice', 'record_ap_payment', 'approve_supplier'],
+  // Ian, 22 Dec 2026: a cashier gets the Add supplier form ONLY. The longer key re-scopes this one page; /ap, /ap/suppliers and /ap/suppliers/[id] stay with the keys above.
+  // The supplier list and supplier pages are the managers' (bank and TIN are on them). A cashier holds record_supplier_invoice, which opens /ap for logging bills, so this longer key keeps them off /ap/suppliers and /ap/suppliers/[id] (children inherit).
+  '/ap/suppliers': ['approve_supplier', 'record_ap_payment', 'verify_supplier_invoice'],
+  '/ap/suppliers/new': ['create_supplier', 'approve_supplier'],
   // /budgets only sets and removes caps (`manage_expense_budgets`). A spender still sees what is left on /expenses/new, which stays open.
   '/budgets': 'manage_expense_budgets',
   '/cash-requests': ['create_expense', 'approve_expense'],

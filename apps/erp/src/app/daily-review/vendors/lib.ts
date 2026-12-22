@@ -3,7 +3,7 @@
  * The gate (`approve_supplier`) is inside `readAddedVendors`, not here.
  */
 import { isReviewDay, readAddedVendors, type AddedVendorRow } from '@shareat/domain';
-import { addDays, toBusinessDate } from '@shareat/core/datetime';
+import { addDays, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import type { Actor } from '@shareat/auth';
 import { withOrgPrincipal } from '../../expenses/lib';
 
@@ -16,7 +16,7 @@ export type VendorStatusFilter = 'unreviewed' | 'reviewed' | 'all';
 export function pickRange(from: string | undefined, to: string | undefined): { from: string; to: string } {
   const today = toBusinessDate();
   const t = to && isReviewDay(to) ? to : today;
-  const f = from && isReviewDay(from) ? from : addDays(t, -6);
+  const f = from && isReviewDay(from) ? from : addDays(parseBusinessDate(t), -6);
   return f <= t ? { from: f, to: t } : { from: t, to: t };
 }
 

@@ -293,6 +293,9 @@ export default async function CustomersPage({
                 </Select>
               </Field>
             </FormSection>
+          {/* Ian, 22 Dec 2026: group, price list and days to pay are administrator-only; the domain refuses them from anyone else, so the form does not offer them. */}
+          {mayLink && (
+            <>
           <FormSection title="Pricing defaults">
               <Field size="S"
                 label="Group"
@@ -328,6 +331,8 @@ export default async function CustomersPage({
                 <Input {...nativeAttrs(CUSTOMER_ADD_RULES.creditTermsDays)} className="w-full" />
               </Field>
             </FormSection>
+            </>
+          )}
           <FormSection title="Contact details">
               <Field width="code" label="Contact" hint="Optional.">
                 <Input name="contactNo" className="w-full" />

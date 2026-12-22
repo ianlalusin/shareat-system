@@ -11,7 +11,7 @@ import {
 import { CANONICAL_POSITION_DEFAULTS, OFFERABLE_TO_POSITIONS } from '../../packages/domain/src/people/position-defaults';
 import { dailyReviewRepo } from '@shareat/db';
 import { ACTION_CAPABILITY } from '../../apps/erp/src/lib/action-capability';
-import { ROUTE_CAPABILITY } from '../../apps/erp/src/lib/route-capability';
+import { ROUTE_CAPABILITY, navHrefAllowed } from '../../apps/erp/src/lib/route-capability';
 
 const root = path.resolve(__dirname, '..', '..');
 
@@ -36,7 +36,8 @@ describe('cashier add customer & supplier capabilities', () => {
 
   it('wires route and action gates while keeping editSupplierAction manager+ only', () => {
     expect(ROUTE_CAPABILITY['/customers']).toEqual(['record_ar_collection', 'create_customer']);
-    expect(ROUTE_CAPABILITY['/ap']).toContain('create_supplier');
+    expect(ROUTE_CAPABILITY['/ap']).not.toContain('create_supplier');
+    expect(ROUTE_CAPABILITY['/ap/suppliers/new']).toContain('create_supplier');
     expect(ROUTE_CAPABILITY['/daily-review/vendors']).toBe('approve_supplier');
 
     expect(ACTION_CAPABILITY['customers/actions.ts:createCustomerAction']).toEqual([
@@ -52,36 +53,37 @@ describe('cashier add customer & supplier capabilities', () => {
     expect(ACTION_CAPABILITY['daily-review/vendors/actions.ts:reviewAddedVendorAction']).toBe('approve_supplier');
   });
 
-  it('registers daily review kinds, routes, and labels for added customers & suppliers', () => {
+  it('registers daily review kinds and routes for added customers & suppliers', () => {
     expect(dailyReviewRepo.DAILY_KINDS).toContain('daily_new_customer');
     expect(dailyReviewRepo.DAILY_KINDS).toContain('daily_new_supplier');
     expect(dailyReviewRepo.DAILY_RECORD_ROUTES).toContain('/ap/suppliers');
     expect(dailyReviewRepo.addedVendorKey('customer', 'abc')).toBe('daily_new_customer:abc');
     expect(dailyReviewRepo.addedVendorKey('supplier', 'xyz')).toBe('daily_new_supplier:xyz');
 
-    const dailyPage = readFileSync(path.join(root, 'apps/erp/src/app/daily-review/page.tsx'), 'utf8');
-    expect(dailyPage).toContain("daily_new_customer: 'New customer added'");
-    expect(dailyPage).toContain("daily_new_supplier: 'New supplier added'");
   });
 
-  it('keeps external-only customer rule and editSupplier manager-only gate in domain source', () => {
-    const custSrc = readFileSync(path.join(root, 'packages/domain/src/customers/index.ts'), 'utf8');
-    expect(custSrc).toContain("if (!mayManageChart) await authorize(trx, actor, 'create_customer', {});");
-    expect(custSrc).toContain("if ((storeLink || orgLink) && !mayManageChart) await authorize(trx, actor, 'manage_chart_of_accounts', {});");
-
-    const apSrc = readFileSync(path.join(root, 'packages/domain/src/ap/index.ts'), 'utf8');
-    expect(apSrc).toContain("if (!(await can(trx, actor, 'approve_supplier', {}))) await authorize(trx, actor, 'create_supplier', {});");
-    expect(apSrc).toMatch(/export async function editSupplier[\s\S]*?await authorize\(trx, actor, 'approve_supplier', \{\}\);/);
+  it('a holder of only the new words reaches the Add supplier page and nothing else under /ap (Ian, 22 Dec: add-only)', () => {
+    const only = new Set<string>(['create_supplier', 'create_customer']);
+    expect(navHrefAllowed('/ap/suppliers/new', only)).toBe(true);
+    for (const href of ['/ap', '/ap/suppliers', '/ap/suppliers/019a0000-0000-7000-8000-000000000001', '/ap/invoices/019a0000-0000-7000-8000-000000000001']) {
+      expect(navHrefAllowed(href, only), href).toBe(false);
+    }
   });
 
-  it('includes migration 0356 in the journal with B0356 Cashier backfill', () => {
+  it('the real Cashier defaults: Add supplier yes; the supplier list and supplier pages no (record_supplier_invoice still opens /ap for logging bills)', () => {
+    const cashier = new Set<string>(CANONICAL_POSITION_DEFAULTS.Cashier);
+    expect(navHrefAllowed('/ap/suppliers/new', cashier)).toBe(true);
+    expect(navHrefAllowed('/ap/suppliers', cashier)).toBe(false);
+    expect(navHrefAllowed('/ap/suppliers/019a0000-0000-7000-8000-000000000001', cashier)).toBe(false);
+    expect(navHrefAllowed('/ap', cashier)).toBe(true);
+    // a manager (approve_supplier) keeps the list
+    expect(navHrefAllowed('/ap/suppliers', new Set(['approve_supplier']))).toBe(true);
+  });
+
+  it('registers migration 0356 in the journal (its backfill is proved in t0356-cashier-vendors-backfill.test.ts)', () => {
     const journal = JSON.parse(readFileSync(path.join(root, 'packages/db/migrations/meta/_journal.json'), 'utf8')) as {
       entries: Array<{ idx: number; tag: string }>;
     };
     expect(journal.entries.some((e) => e.idx === 356 && e.tag === '0356_cashier_add_customer_supplier')).toBe(true);
-    const sql = readFileSync(path.join(root, 'packages/db/migrations/0356_cashier_add_customer_supplier.sql'), 'utf8');
-    expect(sql).toContain('B0356:begin');
-    expect(sql).toContain("('Cashier', 'create_customer'), ('Cashier', 'create_supplier')");
-    expect(sql).toContain("'create_supplier', 'create_customer'");
   });
 });

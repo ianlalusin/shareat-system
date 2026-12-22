@@ -78,7 +78,7 @@ export async function createCustomerAction(formData: FormData): Promise<void> {
         counterpartyStoreId: kind === 'store' ? id! : null,
         counterpartyOrgId: kind === 'org' ? id! : null,
         priceListId: str(formData, 'priceListId') || null,
-        customerGroup: (str(formData, 'customerGroup') || 'wholesale') as CustomerGroup,
+        customerGroup: (str(formData, 'customerGroup') || undefined) as CustomerGroup | undefined, // absent = the domain's default; the cashier's form does not render it
         notes: str(formData, 'notes') || null,
         creditTermsDays: creditTermsFrom(formData),
       });

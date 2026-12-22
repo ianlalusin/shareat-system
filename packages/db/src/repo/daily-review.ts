@@ -867,20 +867,23 @@ export interface AddedVendorRow {
 export const addedVendorKey = (type: 'customer' | 'supplier', id: string): string => `daily_new_${type}:${id}`;
 
 /**
- * Every customer and supplier ADDED between two Manila days (inclusive), newest first, with who added it (name, role, the store of their open job) and whether a manager has reviewed it.
+ * Every customer and supplier ADDED by staff (not by someone who already held the adding right; see byStaff) between two Manila days (inclusive), newest first, with who added it (name, role, the store of their open job) and whether a manager has reviewed it.
  * Customers and suppliers are organisation-wide master data, so nothing here is store-limited: the caller decides who may read it.
  */
 export async function listAddedVendors(tx: Tx, orgId: string, input: { fromDay: string; toDay: string }): Promise<AddedVendorRow[]> {
+  // Ian, 22 Dec 2026: only rows added by someone who did NOT already hold the adding right (admin/super_admin for a customer, manager and up for a supplier). (created_by is NOT NULL: a master-data / ETL load runs as an administrator, so its rows are left out too.)
+  const byStaff = (col: SQL, heldBy: string[]) =>
+    sql`not exists (select 1 from person_roles pr where pr.person_id = ${col} and pr.org_id = ${orgId} and pr.revoked_at is null and pr.role in (${sql.join(heldBy.map((r) => sql`${r}`), sql`, `)}))`;
   const inRange = (col: SQL) => sql`(${col} >= ${startOf(input.fromDay)} and ${col} < ((${input.toDay}::date + 1)::timestamp at time zone 'Asia/Manila'))`;
   const rows = (await tx.execute(sql`
     select v.type, v.id, v.name, v.status, v.created_at, p.display_name as added_by, role.role as added_by_role,
            emp.store_id, emp.store_name, ack.reviewed_by, ack.reviewed_at, ack.note as review_note
       from (
         select 'customer' as type, c.id::text as id, c.name, c.status, c.created_at, c.created_by
-          from customers c where c.org_id = ${orgId} and ${inRange(sql`c.created_at`)}
+          from customers c where c.org_id = ${orgId} and ${inRange(sql`c.created_at`)} and ${byStaff(sql`c.created_by`, ['admin', 'super_admin'])}
         union all
         select 'supplier' as type, s.id::text as id, s.name, s.status, s.created_at, s.created_by
-          from suppliers s where s.org_id = ${orgId} and ${inRange(sql`s.created_at`)}
+          from suppliers s where s.org_id = ${orgId} and ${inRange(sql`s.created_at`)} and ${byStaff(sql`s.created_by`, ['manager', 'admin', 'super_admin'])}
       ) v
       left join persons p on p.id = v.created_by
       left join lateral (select r.role from person_roles r where r.person_id = v.created_by and r.org_id = ${orgId} and r.revoked_at is null limit 1) role on true

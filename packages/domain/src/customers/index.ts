@@ -77,6 +77,13 @@ export async function createCustomer(
     const orgLink = input.counterpartyOrgId ?? null;
     // ⛔ A holder of create_customer alone adds EXTERNAL buyers only: this call refuses (AuthorizationError) before anything is written.
     if ((storeLink || orgLink) && !mayManageChart) await authorize(trx, actor, 'manage_chart_of_accounts', {});
+    // Ian, 22 Dec 2026: price list, group and days to pay are the credit side's data. Refused (never silently dropped) when someone without manage_chart_of_accounts supplies them.
+    if (!mayManageChart && (input.priceListId || input.creditTermsDays != null || input.customerGroup != null)) {
+      throw refuse(
+        'createCustomer: priceListId, creditTermsDays and customerGroup need manage_chart_of_accounts.',
+        'Only an administrator can set a price list, a group or payment terms on a new customer. Leave them blank and an administrator can add them later.',
+      );
+    }
     // ⛔ ADR-008 §2. The CHECK refuses this too; refusing it here as well means the message explains
     // WHY rather than naming a constraint.
     if (storeLink && orgLink) {

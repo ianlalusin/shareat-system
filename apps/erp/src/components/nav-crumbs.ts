@@ -49,6 +49,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/ap/invoices/[id]',
   '/ap/suppliers',
   '/ap/suppliers/[id]',
+  '/ap/suppliers/new',
   '/ap/vat',
   '/attendance',
   '/attendance/[dayId]',

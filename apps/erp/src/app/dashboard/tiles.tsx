@@ -1111,7 +1111,7 @@ const mgrAddedVendors = tile<{ total: number; unreviewed: number }>({
   id: 'mgr-added-vendors', title: 'New customers & suppliers', needs: ['approve_supplier'], scope: 'org', href: ADDED_VENDORS_HREF, band: 'mgr',
   async load(ctx) {
     if (!(await ctx.can('approve_supplier'))) return null;
-    const rows = await dailyReviewRepo.listAddedVendors(ctx.tx, ctx.actor.orgId, { fromDay: addDays(ctx.today, -6), toDay: ctx.today });
+    const rows = await dailyReviewRepo.listAddedVendors(ctx.tx, ctx.actor.orgId, { fromDay: addDays(parseBusinessDate(ctx.today), -6), toDay: ctx.today });
     if (rows.length === 0) return null;
     return { total: rows.length, unreviewed: rows.filter((r) => r.reviewedAt === null).length };
   },
@@ -1130,7 +1130,7 @@ const mgrAddedVendors = tile<{ total: number; unreviewed: number }>({
         value={String(d.unreviewed)}
         line={`${d.unreviewed === 1 ? 'record' : 'records'} waiting for review (${d.total} added in 7 days)`}
         href={ADDED_VENDORS_HREF}
-        action="Review added vendors"
+        action="Review"
       />
     );
   },

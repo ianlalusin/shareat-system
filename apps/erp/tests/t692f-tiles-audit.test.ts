@@ -181,6 +181,21 @@ describe('M4 - hidden tiles leave no data and no markup', () => {
   });
 });
 
+describe('22 Dec 2026 - the added customers and suppliers tile is for approve_supplier only', () => {
+  const tile = () => TILES.find((t) => t.id === 'mgr-added-vendors') as unknown as { load(c: TileCtx): Promise<unknown> };
+  it('a cashier holding both create words (and not approve_supplier) is not shown the tile; a holder of approve_supplier is', () => {
+    const cashier = new Set<string>(['create_customer', 'create_supplier', 'record_sale', 'record_supplier_invoice']);
+    expect(visibleTiles(cashier, TILES).map((t) => t.id)).not.toContain('mgr-added-vendors');
+    expect(visibleTiles(new Set<string>(['approve_supplier']), TILES).map((t) => t.id)).toContain('mgr-added-vendors');
+  });
+  it('its loader asks approve_supplier itself and reads nothing when refused', async () => {
+    fakeRepos();
+    const ctx = ctxWith([A], (cap) => cap !== 'approve_supplier');
+    expect(await tile().load(ctx as never)).toBeNull();
+    expect(h.calls.filter((c) => c.name.startsWith('dailyReviewRepo'))).toEqual([]);
+  });
+});
+
 describe('M4 - the owner sees every tile, in list order', () => {
   it('visibleTiles for a holder of every word is TILES, id for id', () => {
     const ids = visibleTiles(ALL_WORDS).map((t) => t.id);
@@ -188,7 +203,7 @@ describe('M4 - the owner sees every tile, in list order', () => {
       'sales', 'position', 'channels', 'rightnow', 'stores', 'wait-findings', 'wait-lowstock', 'wait-disputes', 'wait-floats', 'wait-v1-drift', 'govpay', 'usage',
       'me-clock', 'me-week', 'me-leave', 'me-requests',
       'cash-sales', 'cash-day', 'cash-till', 'cash-tables', 'cash-mine', 'cash-receive',
-      'mgr-waiting', 'mgr-shift', 'mgr-remit',
+      'mgr-waiting', 'mgr-shift', 'mgr-remit', 'mgr-added-vendors',
       'floor-kitchen', 'floor-refills', 'floor-tables', 'floor-log',
     ]);
     expect(ids).toEqual(TILES.map((t) => t.id));
