@@ -58,7 +58,7 @@ const DETAIL_FIELDS: { key: keyof DetailValues; label: string; max: number }[] =
 ];
 function DetailInputs({ values, onChange }: { values: DetailValues; onChange: (v: DetailValues) => void }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {DETAIL_FIELDS.map((f) => (
         <label key={f.key} className="block space-y-2 text-sm font-semibold text-muted">
           <span className="block">{f.label}</span>
@@ -223,7 +223,7 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
               <span className="text-xs text-muted">The server confirms the count at the stand; the higher number is billed.</span>
             </div>
             {counts.map((c) => (
-              <div key={c.label} className="flex flex-wrap items-center gap-3" role="group" aria-label={c.label}>
+              <div key={c.label} className="flex flex-wrap items-center gap-2" role="group" aria-label={c.label}>
                 <span className="min-w-20 text-sm font-semibold text-muted">{c.label}</span>
                 <button type="button" data-erp-size="free" className={STEP} aria-label={`Fewer ${c.label}`} disabled={c.qty <= 0} onClick={() => setTouched((t) => ({ ...t, [c.label]: c.qty - 1 }))}>
                   −

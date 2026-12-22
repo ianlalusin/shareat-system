@@ -50,7 +50,7 @@ export function KitchenBoard({ cards, canServe, onServe, onCancel, onAllOut }: {
             </p>
           </header>
           {c.seating ? (
-            <div data-seating className="space-y-1 border-b border-surface-border px-4 py-2">
+            <div data-seating className="space-y-2 border-b border-surface-border px-4 py-2">
               {c.seating.map((line) => (
                 <p key={line} className="text-base font-semibold break-words">{line}</p>
               ))}

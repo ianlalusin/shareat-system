@@ -18,7 +18,7 @@ import { refillLineName } from './refill-text';
 import { packageAllows, packageFlavours, type FlavourRef } from './refill-flavours';
 import { refuse, gone, RefusalError } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
-import { POS_HEADS_CORRECTION_RULES, POS_LINE_NOTE_RULES, POS_REASON_RULES } from '../field-rules/pos';
+import { POS_HEADS_CORRECTION_RULES, POS_LINE_NOTE_RULES, POS_REASON_RULES, POS_SEATING_RULES } from '../field-rules/pos';
 import { loadStoreMenuWithVersions } from '../menu/load-store-menu';
 import type { ProjectedItem, ProjectedStoreMenu, ProjectedVariant } from '../menu/project';
 import {
@@ -39,7 +39,7 @@ import { postSaleApprover } from './tender-correction';
 import { isSoldOut, soldOutSentence, soldOutToday } from './sold-out';
 import { freeVouchersForLines } from '../vouchers/free';
 import { readPartySizeMax } from '../business-rules/pos-rules';
-import { cleanSeatingCounts, cleanSeatingText, type SeatingInput } from './seating';
+import { cleanSeatingCounts, seatingRaw, seatingText, type SeatingInput } from './seating';
 
 type SessionRow = posV2Repo.TableSessionRow;
 
@@ -330,7 +330,7 @@ export async function openStand(tx: Tx, actor: Actor, input: OpenStandInput): Pr
   if (input.mode === 'take_out' && input.standId) throw refuse('pos: take-out with a stand', 'A take-out order has no stand.');
   if (input.mode === 'dine_in' && !input.standId) throw refuse('pos: dine-in without a stand', 'Choose the stand for this table.');
   const standId = input.mode === 'dine_in' ? uuidInput(input.standId, 'The stand') : null;
-  const seating = { ...cleanSeatingText(input), seatingCounts: cleanSeatingCounts(input.seatingCounts) };
+  const seating = { ...seatingText(assertFieldRules(POS_SEATING_RULES, seatingRaw(input))), seatingCounts: cleanSeatingCounts(input.seatingCounts) };
 
   const prior = await posV2Repo.getTableSession(tx, actor.orgId, input.storeId, sessionId);
   if (prior) {
@@ -593,7 +593,7 @@ export async function setSessionDetails(
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, false);
   const sessionId = uuidInput(input.sessionId, 'The table id');
   const at = deviceTime(input.atDevice, 'The time of the change');
-  const next = cleanSeatingText(input);
+  const next = seatingText(assertFieldRules(POS_SEATING_RULES, seatingRaw(input)));
   const session = await lockOpenSession(tx, actor.orgId, input.storeId, sessionId);
   const changed = (Object.keys(next) as (keyof typeof next)[]).filter((k) => next[k] !== session[k]);
   if (changed.length === 0) return { wrote: false };

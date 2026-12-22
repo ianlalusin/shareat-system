@@ -2,8 +2,6 @@
  * T-775 - the seating details a table carries: the kitchen's counts and note, and a business customer's name, TIN and address. docs/tasks/775-pos-seating-details.md.
  * Every one is optional here: an event queued by an older tablet has none, and requiring a take-out name is the screen's rule, never this one's (a sale would be lost).
  */
-import { POS_SEATING_RULES } from '../field-rules/pos';
-import { assertFieldRules } from '../shared/field-rules-assert';
 import { refuse } from '../shared/refusal';
 import { SEATING_COUNT_QTY_MAX, SEATING_COUNTS_MAX, type SeatingCount } from './rules-leaf';
 
@@ -21,15 +19,14 @@ export interface SeatingInput {
   customerAddress?: string;
 }
 
-export function cleanSeatingText(input: SeatingInput): SeatingText {
-  const v = assertFieldRules(POS_SEATING_RULES, {
-    seatingNote: input.seatingNote ?? '',
-    customerName: input.customerName ?? '',
-    customerTin: input.customerTin ?? '',
-    customerAddress: input.customerAddress ?? '',
-  });
-  return { seatingNote: v.seatingNote ?? null, customerName: v.customerName ?? null, customerTin: v.customerTin ?? null, customerAddress: v.customerAddress ?? null };
-}
+/** What the caller hands `assertFieldRules` (after it has authorized), and what comes back as columns. */
+export const seatingRaw = (input: SeatingInput) => ({
+  seatingNote: input.seatingNote ?? '',
+  customerName: input.customerName ?? '',
+  customerTin: input.customerTin ?? '',
+  customerAddress: input.customerAddress ?? '',
+});
+export const seatingText = (v: Record<string, string | null>): SeatingText => ({ seatingNote: v.seatingNote ?? null, customerName: v.customerName ?? null, customerTin: v.customerTin ?? null, customerAddress: v.customerAddress ?? null });
 
 export function cleanSeatingCounts(counts: readonly SeatingCount[] | undefined): SeatingCount[] | null {
   if (!counts || counts.length === 0) return null;
