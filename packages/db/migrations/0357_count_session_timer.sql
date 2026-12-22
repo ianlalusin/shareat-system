@@ -1,10 +1,12 @@
--- 0357 - Physical count freeze timer (Ian, 22 Dec 2026: auto-cancel & unfreeze when expired, default 24h).
--- Hand-authored per ADR-012 s5. Journal idx 357 (leaves 0356 free for cashier-add-vendors branch).
--- `when` = 0355's (1816745507084) + 2 x 86400000 = 1816918307084.
+-- 0357 - Physical count freeze timer (Ian, 22 Dec 2026: an expired count is auto-cancelled by a sweep and its rooms unfreeze).
+-- Hand-authored per ADR-012 s5. Journal idx 357 (0356 belongs to the cashier-vendors branch, which merges first).
+-- `when` = 0356's (1816831907084) + 86400000 = 1816918307084 (= 0355's + 2 x 86400000).
 --
 -- WHAT IT ADDS
 --   count_sessions.expires_at (nullable timestamptz) + CHECK (expires_at IS NULL OR expires_at > opened_at).
---   Existing historical rows stay NULL (no retroactive expiry). New sessions default to opened_at + 24 hours.
+--   Existing rows stay NULL (no backfill, no retroactive expiry): a count already open when this lands never expires and behaves as before.
+--   New sessions get `now() + the business rule's limit` from the app (stock.count_time_limit_default_hours / _max_hours), computed with the DB clock.
+--   The periodic sweep (scheduler/count-expiry-sweep.ts) then CANCELS an expired count; the triggers below only release its rooms the instant it expires.
 --   Both freeze triggers (count_session_locations_one_active, stock_movements_check_not_frozen) ignore sessions
 --   whose expires_at <= now(), so rooms automatically unfreeze at the exact expiry instant without waiting for a cron job.
 --   Preserves DEF-142's own-count commit exemption in stock_movements_check_not_frozen (copied from 0123).

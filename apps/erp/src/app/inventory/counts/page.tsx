@@ -14,7 +14,7 @@ import { CheckedForm } from '@/components/forms';
 import { INVENTORY_COUNT_OPEN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
-import { formatCountTimeLeft, isCountExpired } from '@shareat/domain';
+import { formatCountTimeLeft, wasCancelledByTimeLimit } from '@shareat/domain';
 import { NAV_LINK } from '@/components/action-link';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
@@ -62,7 +62,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
 
   // T-737 S4: finished counts open on this month, 50 a page from the database; counts in progress always show.
   const lp = readListParams(sp, [], monthRange(today()));
-  const [{ locations, inProgress, finished }, may] = await Promise.all([
+  const [{ limits, locations, inProgress, finished }, may] = await Promise.all([
     countsRegister(actor.orgId, storeId, { page: lp.page, from: lp.from ?? '', to: lp.to ?? '' }),
     actionsAllowed(actor, ['inventory/counts/actions.ts:openCountSessionAction'], storeId),
   ]);
@@ -107,11 +107,11 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
               <Field label="Counted on" className="text-xs text-neutral-600 dark:text-neutral-400" rule={INVENTORY_COUNT_OPEN_RULES.countedOn}>
                 <Input {...nativeAttrs(INVENTORY_COUNT_OPEN_RULES.countedOn)} type="date" defaultValue={today()} className="mt-1 block w-full" />
               </Field>
-              <Field label="Freeze hours" hint="Default 24h (max 48h). Auto-cancels & unfreezes when time runs out." className="text-xs text-neutral-600 dark:text-neutral-400">
-                <Input name="durationHours" type="number" min={0} max={48} step={1} defaultValue={24} className="mt-1 block w-full tabular-nums" />
+              <Field label="Freeze hours" hint={`Up to ${limits.maxHours}h. The count is cancelled automatically when its time runs out.`} className="text-xs text-neutral-600 dark:text-neutral-400">
+                <Input name="durationHours" type="number" min={0} max={limits.maxHours} step={1} defaultValue={limits.defaultHours} className="block w-full tabular-nums" />
               </Field>
               <Field label="Extra minutes" hint="Optional (0–59)." className="text-xs text-neutral-600 dark:text-neutral-400">
-                <Input name="durationMinutes" type="number" min={0} max={59} step={1} defaultValue={0} className="mt-1 block w-full tabular-nums" />
+                <Input name="durationMinutes" type="number" min={0} max={59} step={1} defaultValue={0} className="block w-full tabular-nums" />
               </Field>
               <Field label="Note (optional)" span="wide" className="text-xs text-neutral-600 dark:text-neutral-400">
                 <Input name="note" className="mt-1 block w-full" />
@@ -184,12 +184,13 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
               header: 'Status',
               phoneRight: true,
               cell: (x) => {
-                const expired = isCountExpired(x);
-                const left = x.status === 'open' || x.status === 'counting' || x.status === 'reviewing' ? formatCountTimeLeft(x.expiresAt) : null;
+                // Past its limit and not yet swept reads the same as swept: the count is dead either way.
+                const timedOut = x.expired || wasCancelledByTimeLimit(x);
+                const left = !timedOut && (x.status === 'open' || x.status === 'counting' || x.status === 'reviewing') ? formatCountTimeLeft(x.expiresAt) : null;
                 return (
-                  <div className="flex flex-col items-start gap-1">
-                    <Badge tone={expired ? 'closed' : statusTone(x.status)} label={expired ? 'Expired — auto-cancelled' : (STATUS_LABEL[x.status] ?? x.status)} />
-                    {left && !expired ? <span className="text-xs text-muted tabular-nums">{left}</span> : null}
+                  <div className="flex flex-col items-start">
+                    <Badge tone={timedOut ? 'closed' : statusTone(x.status)} label={timedOut ? 'Cancelled (time limit)' : (STATUS_LABEL[x.status] ?? x.status)} />
+                    {left ? <span className="text-xs text-muted tabular-nums">{left}</span> : null}
                   </div>
                 );
               },

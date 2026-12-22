@@ -76,12 +76,12 @@ export async function openCountSessionAction(fd: FormData): Promise<void> {
   const note = str(fd, 'note');
   const hoursRaw = str(fd, 'durationHours');
   const minutesRaw = str(fd, 'durationMinutes');
-  const durationHours = hoursRaw === '' ? 24 : Number(hoursRaw);
-  const durationMinutesPart = minutesRaw === '' ? 0 : Number(minutesRaw);
-  const durationMinutes =
-    Number.isFinite(durationHours) && Number.isFinite(durationMinutesPart)
-      ? Math.round(durationHours * 60 + durationMinutesPart)
-      : NaN;
+  // Both boxes blank = the business rule's default. A box that is not a number is refused in words, never turned into NaN.
+  const hours = hoursRaw === '' ? 0 : Number(hoursRaw);
+  const extraMinutes = minutesRaw === '' ? 0 : Number(minutesRaw);
+  if (!Number.isFinite(hours)) return await redirectWithFlash('/inventory/counts', nav(fd), { error: 'Enter the hours as a number.' });
+  if (!Number.isFinite(extraMinutes)) return await redirectWithFlash('/inventory/counts', nav(fd), { error: 'Enter the minutes as a number.' });
+  const durationMinutes = hoursRaw === '' && minutesRaw === '' ? null : Math.round(hours * 60 + extraMinutes);
 
   let sessionId: string | null = null;
   let errorText: string | null = null;

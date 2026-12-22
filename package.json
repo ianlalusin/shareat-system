@@ -60,6 +60,7 @@
     "pos-receipt-bridge": "tsx scripts/pos-receipt-bridge.ts",
     "lobby-nightly": "tsx scripts/lobby-nightly.ts",
     "tablet-nightly": "tsx scripts/tablet-nightly.ts",
+    "count-expiry-sweep": "tsx scripts/count-expiry-sweep.ts",
     "inter-entity-reconcile": "tsx scripts/inter-entity-reconcile.ts",
     "daily-review": "tsx scripts/daily-review.ts",
     "v1-drift-check": "tsx scripts/v1-drift-check.ts",

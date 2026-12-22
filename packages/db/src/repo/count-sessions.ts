@@ -34,6 +34,8 @@ export interface CountSessionRow {
   readonly openedBy: string;
   readonly openedAt: Date;
   readonly expiresAt: Date | null;
+  /** Decided by the database clock: still freezing a room (open/counting/reviewing) but past its time limit. */
+  readonly expired: boolean;
   readonly closedBy: string | null;
   readonly closedAt: Date | null;
   readonly locations: readonly { id: string; name: string }[];
@@ -47,6 +49,8 @@ export interface CountSessionListRow {
   readonly openedBy: string;
   readonly openedAt: Date;
   readonly expiresAt: Date | null;
+  readonly expired: boolean;
+  readonly closedAt: Date | null;
   readonly locations: readonly { id: string; name: string }[];
   readonly lineCount: number;
 }
@@ -92,7 +96,8 @@ export interface ActiveLocationRow {
 export interface FreezingSessionRow {
   readonly id: string;
   readonly status: string | null;
-  readonly expiresAt: Date | null;
+  /** Past its time limit by the database clock (see `EXPIRED_SQL`). */
+  readonly expired: boolean;
   readonly locationIds: readonly string[];
 }
 
@@ -110,7 +115,8 @@ export async function insertCountSession(
     readonly countedOn: string;
     readonly note: string | null;
     readonly openedBy: string;
-    readonly expiresAt?: Date | null;
+    /** Length of the time limit in whole minutes; the deadline is computed by the DATABASE clock (`now()`, the same instant as `opened_at`). */
+    readonly timeLimitMinutes: number;
     readonly locationIds: readonly string[];
   },
 ): Promise<{ id: string }> {
@@ -122,7 +128,7 @@ export async function insertCountSession(
       countedOn: input.countedOn,
       note: input.note,
       openedBy: input.openedBy,
-      expiresAt: input.expiresAt ?? null,
+      expiresAt: sql`now() + make_interval(mins => ${input.timeLimitMinutes}::int)`,
     })
     .returning({ id: countSessions.id });
   const session = row!;
@@ -148,6 +154,7 @@ export async function getCountSession(tx: Tx, orgId: string, id: string): Promis
       openedBy: countSessions.openedBy,
       openedAt: countSessions.openedAt,
       expiresAt: countSessions.expiresAt,
+      expired: EXPIRED_SQL,
       closedBy: countSessions.closedBy,
       closedAt: countSessions.closedAt,
     })
@@ -166,6 +173,9 @@ export async function getCountSession(tx: Tx, orgId: string, id: string): Promis
 }
 
 const IN_PROGRESS: readonly CountSessionStatus[] = ['open', 'counting', 'reviewing'];
+
+/** Past its time limit by the DATABASE clock while still freezing a room. The same test the freeze triggers make (migration 0357). */
+const EXPIRED_SQL = sql<boolean>`(${countSessions.status} in ('open','counting','reviewing') and ${countSessions.expiresAt} is not null and ${countSessions.expiresAt} <= now())`;
 
 export interface CountSessionsPageFilter {
   /** 'progress' = open, counting or reviewing (no date range: a count in progress is never hidden); 'finished' = every other status. */
@@ -202,6 +212,8 @@ export async function listCountSessionsPage(tx: Tx, storeId: string, f: CountSes
       openedBy: countSessions.openedBy,
       openedAt: countSessions.openedAt,
       expiresAt: countSessions.expiresAt,
+      expired: EXPIRED_SQL,
+      closedAt: countSessions.closedAt,
     })
     .from(countSessions)
     .where(where)
@@ -355,6 +367,32 @@ export async function markCountCancelled(
     .where(eq(countSessions.id, id));
 }
 
+/** How many sessions of the org are past their time limit and still freezing a room (optionally just one). Database clock. */
+export async function countExpiredSessions(tx: Tx, orgId: string, sessionId?: string): Promise<number> {
+  const [r] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(countSessions)
+    .where(and(eq(countSessions.orgId, orgId), EXPIRED_SQL, sessionId ? eq(countSessions.id, sessionId) : undefined));
+  return r?.n ?? 0;
+}
+
+/**
+ * The ONE statement that cancels an expired count (the sweep and the inline refusal both run it): a guarded UPDATE, so two runs at
+ * once, or a run after a manual cancel or a commit, cancel nothing twice. A returned row means "this call cancelled it".
+ * `closed_at` is the database clock. Its lines are left alone (history of a cancelled count).
+ */
+export async function cancelExpiredSessions(
+  tx: Tx,
+  orgId: string,
+  input: { readonly closedBy: string; readonly sessionId?: string },
+): Promise<{ id: string; storeId: string; expiresAt: Date | null }[]> {
+  return tx
+    .update(countSessions)
+    .set({ status: 'cancelled', closedBy: input.closedBy, closedAt: sql`now()` })
+    .where(and(eq(countSessions.orgId, orgId), EXPIRED_SQL, input.sessionId ? eq(countSessions.id, input.sessionId) : undefined))
+    .returning({ id: countSessions.id, storeId: countSessions.storeId, expiresAt: countSessions.expiresAt });
+}
+
 /**
  * Every item with a non-zero balance in any of these rooms — the count sheet's row list, and the
  * set invariant 4 checks a commit against. ⚠️ One row per (item, location) pair, same shape as
@@ -420,7 +458,7 @@ export async function freezingSessionsFor(tx: Tx, locationIds: readonly string[]
   const sessionIds = hits.map((h) => h.sessionId);
 
   const [sessionRows, locRows] = await Promise.all([
-    tx.select({ id: countSessions.id, status: countSessions.status, expiresAt: countSessions.expiresAt }).from(countSessions).where(inArray(countSessions.id, sessionIds)),
+    tx.select({ id: countSessions.id, status: countSessions.status, expired: EXPIRED_SQL }).from(countSessions).where(inArray(countSessions.id, sessionIds)),
     tx
       .select({ sessionId: countSessionLocations.sessionId, locationId: countSessionLocations.locationId })
       .from(countSessionLocations)
@@ -434,7 +472,7 @@ export async function freezingSessionsFor(tx: Tx, locationIds: readonly string[]
     locsBySession.set(r.sessionId, list);
   }
 
-  return sessionRows.map((s) => ({ id: s.id, status: s.status, expiresAt: s.expiresAt, locationIds: locsBySession.get(s.id) ?? [] }));
+  return sessionRows.map((s) => ({ id: s.id, status: s.status, expired: s.expired, locationIds: locsBySession.get(s.id) ?? [] }));
 }
 
 // -----------------------------------------------------------------------------------------

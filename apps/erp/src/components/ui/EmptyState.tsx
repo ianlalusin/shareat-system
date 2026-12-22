@@ -32,7 +32,7 @@ export interface EmptyStateProps {
   readonly size?: 'md' | 'sm';
 }
 
-function Illustration({ name }: { readonly name: EmptyStateIllustration }) {
+function Illustration({ name, size }: { readonly name: EmptyStateIllustration; readonly size: 'md' | 'sm' }) {
   return (
     <svg
       aria-hidden="true"
@@ -43,7 +43,7 @@ function Illustration({ name }: { readonly name: EmptyStateIllustration }) {
       strokeWidth={2.5}
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="h-[90px] w-[120px] text-ink"
+      className={size === 'sm' ? 'h-[45px] w-[60px] text-ink' : 'h-[90px] w-[120px] text-ink'}
     >
       {name === 'truck' ? (
         <>
@@ -188,7 +188,7 @@ export function EmptyState({ illustration, title, body, action, size = 'md' }: E
   const sm = size === 'sm';
   return (
     <div className={sm ? 'flex flex-col items-center gap-1 p-4 text-center' : 'flex flex-col items-center gap-2 rounded-[20px] border border-dashed border-surface-border p-8 text-center'}>
-      <Illustration name={illustration} />
+      <Illustration name={illustration} size={sm ? 'sm' : 'md'} />
       <b className={sm ? 'text-sm font-bold text-ink' : 'text-lg font-bold text-ink'}>{title}</b>
       {body ? <p className={sm ? 'text-xs text-muted text-balance' : 'text-sm text-muted'}>{body}</p> : null}
       {action ?? null}

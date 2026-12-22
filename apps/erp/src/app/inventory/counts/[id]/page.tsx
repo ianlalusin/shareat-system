@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { compareQuantity, formatCountTimeLeft, isCountExpired, quantity, ZERO_QUANTITY } from '@shareat/domain';
+import { COUNT_TIME_WARNING_MS, compareQuantity, formatCountTimeLeft, quantity, wasCancelledByTimeLimit, ZERO_QUANTITY } from '@shareat/domain';
 import { getCountSessionDetail, type SheetLine } from '../lib';
 import { advanceCountAction, cancelCountAction, commitCountAction, recordCountAction } from '../actions';
 import { requirePageAccess } from '../../../../lib/page-access';
 import { recordInScope } from '../../../../lib/store-scope';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { DialogActions, FlashBanner, FormGrid, FormModal, Field, Input, Select, EmptyNote } from '@/components/ui';
+import { Banner, DialogActions, FlashBanner, FormGrid, FormModal, Field, Input, Select, EmptyNote } from '@/components/ui';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { INVENTORY_COUNT_LINE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { PageDescription } from '@/components/shell/PageDescription';
@@ -133,8 +133,12 @@ export default async function CountSessionPage({
     ],
     detail.storeId,
   );
-  const expired = isCountExpired(detail);
+  // `detail.expired` is the database's answer (past its limit, not yet swept); a swept one reads the same.
+  const timedOut = detail.expired || wasCancelledByTimeLimit(detail);
+  const expired = detail.expired;
   const timeLeft = formatCountTimeLeft(detail.expiresAt);
+  const msLeft = detail.expiresAt ? new Date(detail.expiresAt).getTime() - Date.now() : null;
+  const lowOnTime = !timedOut && msLeft !== null && msLeft < COUNT_TIME_WARNING_MS;
   const editable =
     !expired &&
     (detail.status === 'open' || detail.status === 'counting' || detail.status === 'reviewing') &&
@@ -154,21 +158,24 @@ export default async function CountSessionPage({
           {detail.storeName} — {detail.locations.map((l) => l.name).join(', ')}
         </h1>
         <PageDescription className="mt-1">
-          Counted on {formatBusinessDayLong(detail.countedOn)} · <strong>{STATUS_LABEL[detail.status] ?? detail.status}</strong>
+          Counted on {formatBusinessDayLong(detail.countedOn)} · <strong>{timedOut ? 'Cancelled (time limit)' : (STATUS_LABEL[detail.status] ?? detail.status)}</strong>
           {detail.note && <> · {detail.note}</>}
         </PageDescription>
         {editable && (
           <p className="mt-1 text-xs text-warning-ink">
             Frozen. No other stock changes can be made in {detail.locations.map((l) => l.name).join(', ')} until
             this count is committed or cancelled.
-            {detail.expiresAt && timeLeft ? (
-              <> · <strong>{timeLeft}</strong> (auto-cancels and unfreezes {when(detail.expiresAt)}).</>
-            ) : null}
+            {detail.expiresAt && timeLeft && !lowOnTime ? <> · <strong>{timeLeft}</strong>, cancelled automatically at {when(detail.expiresAt)}.</> : null}
           </p>
         )}
-        {expired && (
-          <p className="mt-1 text-xs text-danger">
-            Expired{detail.expiresAt ? ` (${when(detail.expiresAt)})` : ''}. This count was automatically cancelled and the room is unfrozen. Open a new count to continue.
+        {editable && lowOnTime && detail.expiresAt && (
+          <Banner tone="warning" className="mt-2">
+            {timeLeft}. This count is cancelled automatically at {when(detail.expiresAt)} unless it is committed.
+          </Banner>
+        )}
+        {timedOut && (
+          <p className="mt-2 text-xs text-danger">
+            This count ran past its time limit{detail.expiresAt ? ` (${when(detail.expiresAt)})` : ''} and was cancelled. The room is free. Start a new count.
           </p>
         )}
       </div>
