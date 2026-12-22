@@ -197,3 +197,34 @@ describe('T-774 S2 the terminal knows itself offline', () => {
     expect(text()).toContain('while the tablet is online');
   });
 });
+
+describe('T-774 audit nits: a slow or failing sign-in check', () => {
+  afterEach(() => vi.useRealTimers());
+  const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+  it('no answer in 4 seconds uses the saved ids, and the late answer still wins', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    save('u1');
+    let answer!: (v: { claims: Record<string, unknown> }) => void;
+    await open(userOf('u1', () => new Promise((r) => (answer = r))));
+    expect(text()).toContain('Checking this tablet');
+    await wait(4100);
+    expect(onClockScreen()).toBe(true);
+    expect(H.watched).toEqual(['store-saved']);
+    await act(async () => answer({ claims: { deviceId: 'dev-real', storeId: 'store-real' } }));
+    await settle();
+    expect(H.watched).toEqual(['store-saved', 'store-real']);
+  });
+
+  it('a retry that fails for another reason keeps the working clock screen and says so', async () => {
+    save('u1');
+    let n = 0;
+    await open(userOf('u1', () => failing(n++ === 0 ? 'auth/network-request-failed' : 'auth/internal-error')()));
+    online = true;
+    await act(async () => void window.dispatchEvent(new Event('online')));
+    await settle();
+    expect(n).toBe(2);
+    expect(onClockScreen()).toBe(true);
+    expect(text()).toContain('This tablet could not check its sign-in');
+  });
+});

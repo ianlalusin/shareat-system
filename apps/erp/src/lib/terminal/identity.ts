@@ -36,3 +36,17 @@ export function clearTerminalIdentity(): void {
     // storage is blocked: nothing was saved either
   }
 }
+
+/** How long the tablet waits for the SDK to refresh a token: with wifi up and no internet it can hang for a minute. */
+export const TOKEN_WAIT_MS = 4000;
+
+/** The one failure that means "no network". Anything else (a disabled tablet, a revoked token) is a real refusal. */
+export const isNetworkFailure = (err: unknown): boolean => (err as { code?: unknown } | null)?.code === 'auth/network-request-failed';
+
+/** Past the wait, rejects the way a network failure does. */
+export function withinTokenWait<T>(asked: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Object.assign(new Error('no answer to the sign-in check'), { code: 'auth/network-request-failed' })), TOKEN_WAIT_MS);
+    asked.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}

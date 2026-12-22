@@ -21,7 +21,7 @@ import { actionFailureSentence } from '@/lib/action-failure';
 import { signInWithCustomToken, signOut, onAuthStateChanged, type User } from 'firebase/auth';
 import { disableNetwork, enableNetwork } from 'firebase/firestore';
 import { requestPersistentStorage, terminalFirebase } from '../../lib/terminal/firebase';
-import { clearTerminalIdentity, savedTerminalIdentity, saveTerminalIdentity } from '../../lib/terminal/identity';
+import { clearTerminalIdentity, isNetworkFailure, savedTerminalIdentity, saveTerminalIdentity, withinTokenWait } from '../../lib/terminal/identity';
 import {
   resolveScan,
   watchMirrors,
@@ -90,6 +90,8 @@ export default function ClockTerminalPage() {
   /** T-774: why a signed-in tablet cannot say which terminal it is; and the user a late answer must still belong to. */
   const [identityProblem, setIdentityProblem] = useState<string | null>(null);
   const signedIn = useRef<User | null>(null);
+  /** Whose ids the screen is showing. */
+  const shownFor = useRef<string | null>(null);
   const identityUnconfirmed = useRef(false);
   const [durable, setDurable] = useState<boolean | null>(null);
 
@@ -120,30 +122,43 @@ export default function ClockTerminalPage() {
   const scanBox = useRef<HTMLInputElement>(null);
   /** T-659 S2: face punches waiting on this device (their photo is not yet in the bucket). */
   const [faceQueued, setFaceQueued] = useState(0);
+  const [faceBusy, setFaceBusy] = useState(false);
 
-  useClockUpdate({ pendingPunches: pending?.pending ?? null, online, busy: Boolean(scan || askIntent || askWorkedAs || confirmed) });
+  useClockUpdate({ pendingPunches: pending?.pending ?? null, online, busy: Boolean(faceBusy || scan || askIntent || askWorkedAs || confirmed) });
 
   /**
-   * T-774 S2: the ID token lives one hour. Older than that and with no network, `getIdTokenResult` rejects with `auth/network-request-failed`; the terminal then uses the
+   * T-774 S2: the ID token lives one hour. Older than that and with no network, `getIdTokenResult` rejects with `auth/network-request-failed` (or hangs); the terminal then uses the
    * ids it saved for this same user (display and labelling only, see `identity.ts`). Any other failure is said on screen. Never an unhandled rejection.
    */
   const readIdentity = useCallback(async (u: User) => {
-    try {
-      const token = await u.getIdTokenResult();
+    const asked = u.getIdTokenResult();
+    const accept = (token: Awaited<typeof asked>) => {
       if (signedIn.current !== u) return;
       // ⭐ The device principal, proved by a claim this server minted (T-159). The same `deviceId` travels from the token to the rules to the document to the Postgres row.
       const ids = { deviceId: String(token.claims.deviceId ?? ''), storeId: String(token.claims.storeId ?? '') };
       if (ids.deviceId && ids.storeId) saveTerminalIdentity({ uid: u.uid, ...ids });
       identityUnconfirmed.current = false;
+      shownFor.current = u.uid;
       setIdentityProblem(null);
       setClaims(ids);
+    };
+    try {
+      accept(await withinTokenWait(asked));
     } catch (err) {
       if (signedIn.current !== u) return;
       identityUnconfirmed.current = true;
-      const saved = (err as { code?: unknown } | null)?.code === 'auth/network-request-failed' ? savedTerminalIdentity(u.uid) : null;
-      setClaims(saved);
+      const network = isNetworkFailure(err);
+      const saved = network ? savedTerminalIdentity(u.uid) : null;
+      // A clock screen already working for this user is not taken away by a failed retry.
+      const keep = !saved && shownFor.current === u.uid;
+      if (!keep) {
+        shownFor.current = saved ? u.uid : null;
+        setClaims(saved);
+      }
+      // A slow answer that arrives after all still wins.
+      asked.then(accept, () => undefined);
       setIdentityProblem(
-        saved
+        saved || (keep && network)
           ? null
           : navigator.onLine
             ? 'This tablet could not check its sign-in. Try again, or ask a manager.'
@@ -197,6 +212,7 @@ export default function ClockTerminalPage() {
       signedIn.current = u;
       setUser(u);
       if (!u) {
+        shownFor.current = null;
         clearTerminalIdentity();
         setClaims(null);
         setIdentityProblem(null);
@@ -549,6 +565,7 @@ export default function ClockTerminalPage() {
         {durable === false && ' · ⚠️ This browser would not promise to keep offline data.'}
       </p>
 
+      {identityProblem && <Banner full tone="warning">{identityProblem}</Banner>}
       {mirrorError && <Banner full tone="warning">{mirrorError}</Banner>}
 
       {/*
@@ -569,6 +586,7 @@ export default function ClockTerminalPage() {
             onShiftCodes={onShiftCodes}
             getIdToken={getIdToken}
             onQueueSize={setFaceQueued}
+            onBusy={setFaceBusy}
             photoBucket={photoBucket}
           />
         </div>

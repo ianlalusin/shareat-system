@@ -272,3 +272,32 @@ describe('T-774 audit 3: one person files one punch', () => {
     expect(text()).not.toContain('Checking');
   });
 });
+
+describe('T-774 audit nits', () => {
+  it('a disabled tablet is not told the punch is saved', async () => {
+    await enter({ online: true, getIdToken: coded('auth/user-disabled') });
+    expect(button('Clock in')).toBeUndefined();
+    expect(text()).toContain('could not check its sign-in');
+    expect(queued()).toHaveLength(0);
+  });
+
+  it('a tablet disabled between the PIN and the send saves nothing', async () => {
+    let calls = 0;
+    await enter({ online: true, getIdToken: () => (calls++ < 2 ? Promise.resolve('tok') : coded('auth/user-disabled')()) });
+    await tap('Clock in');
+    await tap('Use PIN');
+    expect(queued()).toHaveLength(0);
+    expect(text()).toContain('could not check its sign-in');
+    expect(text()).not.toContain('Saved on this tablet');
+  });
+
+  it('tells the update gate while someone is part way through, and when they are done', async () => {
+    const seen: boolean[] = [];
+    const onBusy = (b: boolean) => void seen.push(b);
+    await enter({ onBusy });
+    expect(seen.at(-1)).toBe(true);
+    await tap('Clock in');
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Cancel"], button[title="Cancel"]')!.click());
+    expect(seen.at(-1)).toBe(false);
+  });
+});

@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ref as storageRef, uploadBytes } from 'firebase/storage';
 import { terminalFirebase, terminalStorage } from '../../lib/terminal/firebase';
+import { isNetworkFailure, withinTokenWait } from '../../lib/terminal/identity';
 import { PHOTO_CAPTURE_OFF_LINE } from '../../lib/terminal/face/photo-bucket';
 import { mintClientPunchId, mustChooseWorkedAs, writeFacePunch, type FacePunchEvent, type MirroredRoster, type PunchIntent, type WorkedAs } from '../../lib/terminal/lane';
 import { CHALLENGE_SENTENCE, ChallengeTracker, type ChallengeKind } from '../../lib/terminal/face/challenge';
@@ -48,18 +49,17 @@ export const FACE_LINES = {
   idPin: (intent: PunchIntent) => `Clocked ${intent} with your ID and PIN. Your manager will check this.`,
 } as const;
 
-/** As long as the "who is this" call waits. Past it, or on a refusal to refresh, the tablet takes its offline path. */
-const TOKEN_WAIT_MS = 4000;
-
-/** T-774 S3: an expired ID token cannot be refreshed with no internet, even while the browser still says online. Null = carry on offline; never a throw, never a stuck screen. */
-function tokenOrNull(getIdToken: () => Promise<string>): Promise<string | null> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(null), TOKEN_WAIT_MS);
-    getIdToken()
-      .then(resolve, () => resolve(null))
-      .finally(() => clearTimeout(timer));
-  });
+/** T-774 S3: an expired ID token cannot be refreshed with no internet, even while the browser still says online. Null = carry on offline; any other failure is thrown, so a disabled tablet never says "Saved". */
+async function tokenOrNull(getIdToken: () => Promise<string>): Promise<string | null> {
+  try {
+    return await withinTokenWait(getIdToken());
+  } catch (err) {
+    if (isNetworkFailure(err)) return null;
+    throw err;
+  }
 }
+
+const SIGN_IN_FAILED = 'This tablet could not check its sign-in. Ask a manager.';
 
 // ── The camera step ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 export interface Captured {
@@ -197,9 +197,11 @@ export interface FaceClockProps {
   onQueueSize?: (n: number) => void;
   /** The private bucket for selfies, named by the SERVER (never NEXT_PUBLIC_*). `null`: face capture is off on this page, and the punch goes by PIN only. */
   photoBucket: string | null;
+  /** True while someone is part way through, so a held app update does not reload under them. */
+  onBusy?: (busy: boolean) => void;
 }
 
-export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, getIdToken, onQueueSize, photoBucket }: FaceClockProps) {
+export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, getIdToken, onQueueSize, photoBucket, onBusy }: FaceClockProps) {
   const [stage, setStage] = useState<Stage>({ s: 'keypad', error: null });
   // T-761 (C3): after a wrong try the pads are disabled for the server's short wait (the server refuses a try inside it anyway).
   const [waitUntil, setWaitUntil] = useState<number | null>(null);
@@ -211,6 +213,11 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
   const flushing = useRef(false);
   /** One passcode entry is one attempt: one punch id, sent at most once. */
   const attempt = useRef<{ clientPunchId: string; sent: boolean } | null>(null);
+
+  useEffect(() => {
+    onBusy?.(stage.s !== 'keypad');
+  }, [stage.s, onBusy]);
+  useEffect(() => () => onBusy?.(false), [onBusy]);
 
   // Load the models once per page session, at mount, so the first person does not wait for them.
   useEffect(() => {
@@ -259,7 +266,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     if (!online) return;
     let live = true;
     void (async () => {
-      const token = await tokenOrNull(getIdToken);
+      const token = await tokenOrNull(getIdToken).catch(() => null);
       const key = token ? await fetchSealKey(token) : null;
       if (live && key) cacheSealKey(key);
     })();
@@ -365,8 +372,9 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       setStage({ s: 'checking' });
       try {
         await record(a.clientPunchId, input);
-      } catch {
-        setStage({ s: 'keypad', error: 'That could not be saved. Try again.' });
+      } catch (err) {
+        const signIn = String((err as { code?: unknown } | null)?.code ?? '').startsWith('auth/');
+        setStage({ s: 'keypad', error: signIn ? SIGN_IN_FAILED : 'That could not be saved. Try again.' });
       }
     },
     [record],
@@ -378,7 +386,12 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     let answer: BeginAnswer | null = null;
     let name: string | null = null;
     let employmentId: string | null = null;
-    const token = online ? await tokenOrNull(getIdToken) : null;
+    let token: string | null = null;
+    try {
+      token = online ? await tokenOrNull(getIdToken) : null;
+    } catch {
+      return setStage({ s: 'keypad', error: SIGN_IN_FAILED });
+    }
     if (token) {
       const outcome = await beginFaceClockRemote(token, employeeId, passcode);
       if (outcome.kind === 'refused') {
