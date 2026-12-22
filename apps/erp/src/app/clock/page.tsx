@@ -142,6 +142,9 @@ export default function ClockTerminalPage() {
     }
   }, []);
 
+  /** One function per signed-in user: FaceClock's effects depend on it, and this screen re-renders every second. */
+  const getIdToken = useCallback(() => (signedIn.current ? signedIn.current.getIdToken() : Promise.reject(new Error('not signed in'))), []);
+
   useEffect(() => {
     const again = () => {
       if (identityUnconfirmed.current && signedIn.current) void readIdentity(signedIn.current);
@@ -529,7 +532,7 @@ export default function ClockTerminalPage() {
             online={online}
             roster={roster}
             onShiftCodes={onShiftCodes}
-            getIdToken={() => user.getIdToken()}
+            getIdToken={getIdToken}
             onQueueSize={setFaceQueued}
             photoBucket={photoBucket}
           />

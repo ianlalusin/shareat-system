@@ -47,6 +47,19 @@ export const FACE_LINES = {
   idPin: 'Clocked in with your ID and PIN. Your manager will check this.',
 } as const;
 
+/** As long as the "who is this" call waits. Past it, or on a refusal to refresh, the tablet takes its offline path. */
+const TOKEN_WAIT_MS = 4000;
+
+/** T-774 S3: an expired ID token cannot be refreshed with no internet, even while the browser still says online. Null = carry on offline; never a throw, never a stuck screen. */
+function tokenOrNull(getIdToken: () => Promise<string>): Promise<string | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), TOKEN_WAIT_MS);
+    getIdToken()
+      .then(resolve, () => resolve(null))
+      .finally(() => clearTimeout(timer));
+  });
+}
+
 // ── The camera step ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 export interface Captured {
   embedding: number[] | null;
@@ -241,7 +254,8 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     if (!online) return;
     let live = true;
     void (async () => {
-      const key = await fetchSealKey(await getIdToken());
+      const token = await tokenOrNull(getIdToken);
+      const key = token ? await fetchSealKey(token) : null;
       if (live && key) cacheSealKey(key);
     })();
     return () => {
@@ -290,7 +304,8 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       const plain = { clientPunchId, occurredAt, assertedIntent: input.intent, ...(input.workedAs ? { workedAs: input.workedAs } : {}) };
       const override = Boolean(input.overridePasscode);
 
-      if (online) {
+      const token = online ? await tokenOrNull(getIdToken) : null;
+      if (token) {
         let hasPhoto = false;
         let photoNetworkFailed = false;
         if (c?.photo) {
@@ -303,7 +318,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
           }
         }
         if (!photoNetworkFailed) {
-          const outcome = await postFacePunch(await getIdToken(), { ...plain, ...(hasPhoto ? { hasPhoto: true } : {}), ...secrets });
+          const outcome = await postFacePunch(token, { ...plain, ...(hasPhoto ? { hasPhoto: true } : {}), ...secrets });
           if (outcome.kind === 'recorded') {
             // No camera step was done (the person used the ID and PIN alone): say so, not "your manager will check this photo".
             const line = override ? 'override' : !c && (outcome.verdict === 'flagged' || outcome.verdict === 'no_face') ? 'idpin' : outcome.verdict === 'flagged' || outcome.verdict === 'no_face' ? 'flagged' : 'matched';
@@ -334,8 +349,9 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     let answer: BeginAnswer | null = null;
     let name: string | null = null;
     let employmentId: string | null = null;
-    if (online) {
-      const outcome = await beginFaceClockRemote(await getIdToken(), employeeId, passcode);
+    const token = online ? await tokenOrNull(getIdToken) : null;
+    if (token) {
+      const outcome = await beginFaceClockRemote(token, employeeId, passcode);
       if (outcome.kind === 'refused') {
         startWait(outcome.waitSeconds);
         return setStage({ s: 'keypad', error: outcome.message });
