@@ -40,18 +40,21 @@ function priceText(p: PackageRow): string {
   return set.length === 0 ? '—' : set.join(' · ');
 }
 
-/** The row's two controls (On, Edit); the price is typed inside Edit. Everything else is in the ⋯ list. */
+/** The row's controls, filtered to what this viewer may act on. */
 function controls(data: OnePageData, p: PackageRow, flipLock: string | null, defaultOpen: boolean): RowControl[] {
-  return [
-    {
+  const out: RowControl[] = [];
+  if (data.canPrice) {
+    out.push({
       key: 'on',
       node: (
         <div className={cell(8)}>
           <RowSwitch storeId={data.storeId} name={p.name} variantId={p.variantId} on={p.on} slots={p.slots} lockedBecause={flipLock} noKitchen={p.stationId === null} />
         </div>
       ),
-    },
-    {
+    });
+  }
+  if (data.canManage || data.canPrice || data.canKitchen) {
+    out.push({
       key: 'edit',
       node: (
         <div className={cell(9)}>
@@ -69,8 +72,9 @@ function controls(data: OnePageData, p: PackageRow, flipLock: string | null, def
           />
         </div>
       ),
-    },
-  ];
+    });
+  }
+  return out;
 }
 
 export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows: PackageRow[]; openEdit: string | null }) {
@@ -92,14 +96,28 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
         {rows.map((p) => {
           const see = willSeeLines(p.willSee);
           const flipLock = p.mayFlip ? null : data.canPrice ? 'This store prices by menu hours, so only a super admin can switch a package on or off.' : 'You can see this but not change it.';
+          const more: SheetItem[] = [];
+          if (data.canPrice) {
+            more.push({ key: 'online', label: 'Online price', value: `${p.online.text}${p.online.amount ? ` · ${peso(p.online.amount)}` : ''}`, node: <OnlinePriceCell storeId={data.storeId} name={p.name} variantIds={p.variantIds} view={p.online} storePrice={p.slots[0]?.amount ?? null} lockedBecause={priceLock(data, p)} /> });
+          }
+          if (data.canKitchen) {
+            more.push({ key: 'kitchen', label: 'Kitchen station', value: data.stations.find((x) => x.id === p.stationId)?.name ?? 'Pick a station', node: <KitchenPick storeId={data.storeId} itemId={p.itemId} stationId={p.stationId} stations={data.stations} lockedBecause={null} /> });
+          }
+          if (data.canPrice || data.canManage) {
+            more.push({ key: 'more', node: <div className="flex flex-col"><MoreActions storeId={data.storeId} itemId={p.itemId} name={p.name} variantId={p.variantId} slots={p.slots} otherStores={data.otherStores} canPrice={data.canPrice} canManage={data.canManage} /></div> });
+          }
           return (
             <MenuRow key={p.itemId} id={`row-${p.itemId}`} grid={GRID} muted={!p.on}>
               <RowHead>
                 <div className={`min-w-0 ${cell(1)}`}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <RowNameLink id={p.itemId} href={`/menu/items/${p.itemId}`}>
-                      {p.name}
-                    </RowNameLink>
+                    {data.canManage || data.canPrice ? (
+                      <RowNameLink id={p.itemId} href={`/menu/items/${p.itemId}`}>
+                        {p.name}
+                      </RowNameLink>
+                    ) : (
+                      <span className="inline-flex min-h-11 items-center font-semibold md:min-h-6">{p.name}</span>
+                    )}
                     {p.isBundle && <Badge tone="info" label="Bundle" />}
                   </div>
                   <p className="truncate text-xs text-muted">{see.other ? `${see.headline} + ${see.other.replace('Other refills: ', '')}` : see.headline}</p>
@@ -113,14 +131,7 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
               <RowActions
                 controls={controls(data, p, flipLock, openEdit === p.itemId)}
                 moreOrder={10}
-                more={{
-                  name: p.name,
-                  items: [
-                    { key: 'online', label: 'Online price', value: `${p.online.text}${p.online.amount ? ` · ${peso(p.online.amount)}` : ''}`, node: <OnlinePriceCell storeId={data.storeId} name={p.name} variantIds={p.variantIds} view={p.online} storePrice={p.slots[0]?.amount ?? null} lockedBecause={priceLock(data, p)} /> },
-                    { key: 'kitchen', label: 'Kitchen station', value: data.stations.find((x) => x.id === p.stationId)?.name ?? 'Pick a station', node: <KitchenPick storeId={data.storeId} itemId={p.itemId} stationId={p.stationId} stations={data.stations} lockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} /> },
-                    { key: 'more', node: <div className="flex flex-col"><MoreActions storeId={data.storeId} itemId={p.itemId} name={p.name} variantId={p.variantId} slots={p.slots} otherStores={data.otherStores} canPrice={data.canPrice} canManage={data.canManage} /></div> },
-                  ] satisfies SheetItem[],
-                }}
+                more={more.length > 0 ? { name: p.name, items: more } : undefined}
               >
                 <span className={`text-xs tabular-nums max-md:hidden ${cell(2)}`}>{priceText(p)}</span>
                 <span className={`min-w-0 text-xs max-md:hidden ${cell(3)}`}>

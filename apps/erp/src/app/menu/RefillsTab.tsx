@@ -22,35 +22,41 @@ function Status({ row }: { row: RefillRow }) {
   return <Badge tone="success" label="Ready" />;
 }
 
-/** The row's three controls, in order: On, Edit, Kitchen. "Other refill" (kind) is reached through ⋯. */
+/** The row's controls, filtered to what this viewer may act on. "Other refill" (kind) is reached through ⋯ for menu managers. */
 function controls(data: OnePageData, r: RefillRow, defaultOpen: boolean): RowControl[] {
-  return [
-    {
+  const out: RowControl[] = [];
+  if (data.canPrice) {
+    out.push({
       key: 'on',
       node: (
         <div className={cell(7)}>
-          <RowSwitch storeId={data.storeId} name={r.name} variantId={r.variantId} on={r.on} slots={[]} free noKitchen={r.stationId === null} lockedBecause={data.canPrice ? null : 'You can see this but not change it.'} />
+          <RowSwitch storeId={data.storeId} name={r.name} variantId={r.variantId} on={r.on} slots={[]} free noKitchen={r.stationId === null} lockedBecause={null} />
         </div>
       ),
-    },
-    {
+    });
+  }
+  if (data.canManage) {
+    out.push({
       key: 'edit',
       node: (
         <div className={cell(8)}>
           <EditRefillWindow storeName={data.storeName} refill={r} flavourChoices={data.flavourChoices} canManage={data.canManage} defaultOpen={defaultOpen} />
         </div>
       ),
-    },
-    {
+    });
+  }
+  if (data.canKitchen) {
+    out.push({
       key: 'kitchen',
       phoneClass: 'flex-1',
       node: (
         <div className={`min-w-0 flex-1 basis-20 md:flex-none ${cell(2)}`}>
-          <KitchenPick storeId={data.storeId} itemId={r.itemId} stationId={r.stationId} stations={data.stations} lockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} />
+          <KitchenPick storeId={data.storeId} itemId={r.itemId} stationId={r.stationId} stations={data.stations} lockedBecause={null} />
         </div>
       ),
-    },
-  ];
+    });
+  }
+  return out;
 }
 
 function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow[]; data: OnePageData; openEdit: string | null }) {
@@ -63,9 +69,13 @@ function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow
           <MenuRow key={r.itemId} id={`row-${r.itemId}`} grid={GRID} muted={!r.on}>
             <RowHead>
               <div className={`min-w-0 ${cell(1)}`}>
-                <RowNameLink id={r.itemId} href={`/menu/items/${r.itemId}`}>
-                  {r.name}
-                </RowNameLink>
+                {data.canManage || data.canPrice ? (
+                  <RowNameLink id={r.itemId} href={`/menu/items/${r.itemId}`}>
+                    {r.name}
+                  </RowNameLink>
+                ) : (
+                  <span className="inline-flex min-h-11 items-center font-semibold md:min-h-6">{r.name}</span>
+                )}
                 <p className="truncate text-xs text-muted md:hidden">{`${flavoursWords(r)} · ${packagesWords(r.packageCount)}`}</p>
               </div>
               <span className={`shrink-0 ${cell(6)}`}>
@@ -75,10 +85,14 @@ function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow
             <RowActions
               controls={controls(data, r, openEdit === r.itemId)}
               moreOrder={9}
-              more={{
-                name: r.name,
-                items: [{ key: 'kind', label: 'Other refill', value: r.isSide ? 'Yes' : 'No (meat)', node: <KindPick itemId={r.itemId} name={r.name} isSide={r.isSide} lockedBecause={data.canManage ? null : 'Only a menu manager can change this.'} /> }] satisfies SheetItem[],
-              }}
+              more={
+                data.canManage
+                  ? {
+                      name: r.name,
+                      items: [{ key: 'kind', label: 'Other refill', value: r.isSide ? 'Yes' : 'No (meat)', node: <KindPick itemId={r.itemId} name={r.name} isSide={r.isSide} lockedBecause={null} /> }] satisfies SheetItem[],
+                    }
+                  : undefined
+              }
             >
               <span className={`text-xs max-md:hidden ${cell(3)}`}>{r.isSide ? 'Yes' : 'No (meat)'}</span>
               <span className={`hidden text-xs tabular-nums md:inline ${cell(4)}`}>{flavoursWords(r)}</span>

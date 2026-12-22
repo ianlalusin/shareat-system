@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { requirePageAccess } from '@/lib/page-access';
+import { navHrefAllowed } from '@/lib/route-capability';
 import { withFlash } from '@/lib/flash';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
@@ -198,17 +199,21 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
         }
       />
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        <Link href="/prices" className={NAV_LINK}>
-          Prices
-        </Link>
+        {navHrefAllowed('/prices', extra.held) && (
+          <Link href="/prices" className={NAV_LINK}>
+            Prices
+          </Link>
+        )}
         {data.canManage && (
           <Link href="/menu/arrange" className={NAV_LINK}>
             Arrange order
           </Link>
         )}
-        <Link href="/menu/requests" className={NAV_LINK}>
-          Request an item
-        </Link>
+        {navHrefAllowed('/menu/requests', extra.held) && (
+          <Link href="/menu/requests" className={NAV_LINK}>
+            Request an item
+          </Link>
+        )}
       </div>
       <FlashBanner flash={sp} />
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}

@@ -49,19 +49,22 @@ function storePriceText(r: ItemRow): string {
 
 const EDIT_LINK = 'inline-flex min-h-11 items-center rounded-[12px] border border-field-border px-4 text-sm font-semibold hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink max-md:px-4';
 
-/** The row's three controls, in order: On, Edit, Sold out. Everything else is in the ⋯ list (`moreItems`). */
+/** The row's controls, filtered to what this viewer may act on: On (`canPrice`), Edit (`canManage`), Sold out (`canSell`). Everything else is in the ⋯ list (`moreItems`). */
 function controls(data: OnePageData, r: ItemRow): RowControl[] {
   const onLock = r.mayFlip ? null : data.canPrice ? 'This store prices by menu hours, so only a super admin can switch it on or off.' : 'You can see this but not change it.';
-  return [
-    {
+  const out: RowControl[] = [];
+  if (data.canPrice) {
+    out.push({
       key: 'on',
       node: (
         <div className={cell(10)}>
           <RowSwitch storeId={data.storeId} name={r.name} variantId={r.variantId} on={r.on} slots={r.slots} lockedBecause={onLock} noKitchen={r.stationId === null} />
         </div>
       ),
-    },
-    {
+    });
+  }
+  if (data.canManage) {
+    out.push({
       key: 'edit',
       node: (
         <div className={cell(11)}>
@@ -70,41 +73,54 @@ function controls(data: OnePageData, r: ItemRow): RowControl[] {
           </Link>
         </div>
       ),
-    },
-    {
+    });
+  }
+  if (data.canSell) {
+    out.push({
       key: 'soldout',
       node: (
         <div className={`flex items-center gap-1 ${cell(8)}`}>
           <span className="text-xs text-muted md:hidden">Sold out</span>
-          <SoldOutSwitch storeId={data.storeId} itemId={r.itemId} variantId={r.soldOutVariantId} name={r.name} soldOut={r.soldOut} auto={r.soldOutWhy?.auto === true} lockedBecause={data.canSell ? null : 'Only people who take orders at this store can mark an item sold out.'} />
+          <SoldOutSwitch storeId={data.storeId} itemId={r.itemId} variantId={r.soldOutVariantId} name={r.name} soldOut={r.soldOut} auto={r.soldOutWhy?.auto === true} lockedBecause={null} />
         </div>
       ),
-    },
-  ];
+    });
+  }
+  return out;
 }
 
-/** What the ⋯ list holds: the four editors that used to be columns. Each keeps its own "locked because" words. */
+/** What the ⋯ list holds: each editor is shown only to a viewer who holds its capability. */
 function moreItems(data: OnePageData, r: ItemRow, moveTo: CategoryChoice[]): SheetItem[] {
   const lock = priceLock(data, r);
-  return [
-    {
-      key: 'price',
-      label: 'Store price',
-      value: storePriceText(r),
-      node: (
-        <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
-          {r.slots.map((s, i) => (
-            <PriceCell key={s.daypartId ?? 'all'} storeId={data.storeId} variantId={r.variantId} slots={r.slots} slotIndex={i} lockedBecause={lock} each />
-          ))}
-        </div>
-      ),
-    },
-    { key: 'online', label: 'Online price', value: `${r.online.text}${r.online.amount ? ` · ${peso(r.online.amount)}` : ''}`, node: <OnlinePriceCell storeId={data.storeId} name={r.name} variantIds={[r.variantId]} view={r.online} storePrice={r.storePrice} lockedBecause={lock} /> },
-    { key: 'kitchen', label: 'Kitchen station', value: data.stations.find((x) => x.id === r.stationId)?.name ?? 'Pick a station', node: <KitchenPick storeId={data.storeId} itemId={r.itemId} stationId={r.stationId} stations={data.stations} lockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} /> },
-    { key: 'category', label: 'Category', value: r.categoryName, node: <CategoryPick itemId={r.itemId} name={r.name} categoryId={r.categoryId} categoryName={r.categoryName} options={moveTo} lockedBecause={MANAGE_LOCK(data)} /> },
-    // T-673 rule 7: the staff override of a system sold-out has a consequence, said in a visible line (a tablet has no hover).
-    ...(r.soldOut && r.soldOutWhy?.auto === true ? [{ key: 'soldout-note', label: 'Sold out today', node: <p data-auto-clear-note className="text-xs text-muted">{AUTO_CLEAR_NOTE}</p> }] : []),
-  ];
+  const items: SheetItem[] = [];
+  if (data.canPrice) {
+    items.push(
+      {
+        key: 'price',
+        label: 'Store price',
+        value: storePriceText(r),
+        node: (
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
+            {r.slots.map((s, i) => (
+              <PriceCell key={s.daypartId ?? 'all'} storeId={data.storeId} variantId={r.variantId} slots={r.slots} slotIndex={i} lockedBecause={lock} each />
+            ))}
+          </div>
+        ),
+      },
+      { key: 'online', label: 'Online price', value: `${r.online.text}${r.online.amount ? ` · ${peso(r.online.amount)}` : ''}`, node: <OnlinePriceCell storeId={data.storeId} name={r.name} variantIds={[r.variantId]} view={r.online} storePrice={r.storePrice} lockedBecause={lock} /> },
+    );
+  }
+  if (data.canKitchen) {
+    items.push({ key: 'kitchen', label: 'Kitchen station', value: data.stations.find((x) => x.id === r.stationId)?.name ?? 'Pick a station', node: <KitchenPick storeId={data.storeId} itemId={r.itemId} stationId={r.stationId} stations={data.stations} lockedBecause={null} /> });
+  }
+  if (data.canManage) {
+    items.push({ key: 'category', label: 'Category', value: r.categoryName, node: <CategoryPick itemId={r.itemId} name={r.name} categoryId={r.categoryId} categoryName={r.categoryName} options={moveTo} lockedBecause={null} /> });
+  }
+  // T-673 rule 7: the staff override of a system sold-out has a consequence, said in a visible line (a tablet has no hover).
+  if (r.soldOut && r.soldOutWhy?.auto === true) {
+    items.push({ key: 'soldout-note', label: 'Sold out today', node: <p data-auto-clear-note className="text-xs text-muted">{AUTO_CLEAR_NOTE}</p> });
+  }
+  return items;
 }
 
 /** T-696 R4: stock items ticked "Sold à la carte" here that are not on the menu yet: name, code, status, and (for people who may price here) one button. */
@@ -165,18 +181,24 @@ export function ItemsTab({ data, rows: allRows, moveTo = [] }: { data: OnePageDa
               {data.canPrice && <SelectCategory ids={g.rows.filter((r) => priceLock(data, r) === null).map((r) => r.variantId)} category={g.category.name} />}
             </h2>
             <ul className="divide-y divide-surface-border">
-              {g.rows.map((r) => (
+              {g.rows.map((r) => {
+                const more = moreItems(data, r, moveTo);
+                return (
                 <MenuRow key={r.key} id={`row-${r.variantId}`} grid={GRID} muted={!r.on}>
                   <RowHead>
                     <div className="flex min-w-0 items-start gap-1 md:contents">
                       <div className={`shrink-0 ${cell(1)}`}>
-                        <RowCheck id={r.variantId} name={r.name} disabledBecause={priceLock(data, r)} />
+                        {data.canPrice && <RowCheck id={r.variantId} name={r.name} disabledBecause={priceLock(data, r)} />}
                       </div>
                       <div className={`min-w-0 ${cell(2)}`}>
                         <div className="flex flex-wrap items-center gap-2">
-                          <RowNameLink id={r.itemId} href={`/menu/items/${r.itemId}`}>
-                            {r.name}
-                          </RowNameLink>
+                          {data.canManage || data.canPrice ? (
+                            <RowNameLink id={r.itemId} href={`/menu/items/${r.itemId}`}>
+                              {r.name}
+                            </RowNameLink>
+                          ) : (
+                            <span className="inline-flex min-h-11 items-center font-semibold md:min-h-6">{r.name}</span>
+                          )}
                           {r.soldOut && <SoldOutBadge why={r.soldOutWhy} />}
                         </div>
                         <p className="truncate text-xs text-muted md:hidden">{`Store ${storePriceText(r)} · Online ${r.online.text}${r.online.amount ? ` ${peso(r.online.amount)}` : ''} · Stock ${stockWords(r.onHand, r.onHandUnit)}`}</p>
@@ -186,7 +208,7 @@ export function ItemsTab({ data, rows: allRows, moveTo = [] }: { data: OnePageDa
                       <Status row={r} />
                     </span>
                   </RowHead>
-                  <RowActions controls={controls(data, r)} moreOrder={12} more={{ name: r.name, items: moreItems(data, r, moveTo) }}>
+                  <RowActions controls={controls(data, r)} moreOrder={12} more={more.length > 0 ? { name: r.name, items: more } : undefined}>
                     <span className={`text-xs tabular-nums max-md:hidden ${cell(3)}`}>{storePriceText(r)}</span>
                     <span className={`min-w-0 text-xs max-md:hidden ${cell(4)}`}>
                       <span className="block truncate">{r.online.text}</span>
@@ -199,7 +221,8 @@ export function ItemsTab({ data, rows: allRows, moveTo = [] }: { data: OnePageDa
                     <span className={`truncate text-xs max-md:hidden ${cell(7)}`}>{r.categoryName}</span>
                   </RowActions>
                 </MenuRow>
-              ))}
+                );
+              })}
             </ul>
           </section>
         ))}
@@ -213,7 +236,9 @@ export function ItemsTab({ data, rows: allRows, moveTo = [] }: { data: OnePageDa
             </Link>
           )}
         </SignalTip>
-        <BatchBar storeId={data.storeId} stations={data.stations} kitchenLockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} rows={rows.map((r) => ({ id: r.variantId, itemId: r.itemId, name: r.name, storeAmount: r.storePrice, needsSuperAdmin: data.canPrice && !r.mayFlip }))} lockedBecause={priceBlock} moveTo={moveTo} moveLockedBecause={MANAGE_LOCK(data)} />
+        {data.canPrice && (
+          <BatchBar storeId={data.storeId} stations={data.stations} kitchenLockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} rows={rows.map((r) => ({ id: r.variantId, itemId: r.itemId, name: r.name, storeAmount: r.storePrice, needsSuperAdmin: data.canPrice && !r.mayFlip }))} lockedBecause={priceBlock} moveTo={moveTo} moveLockedBecause={MANAGE_LOCK(data)} />
+        )}
       </div>
     </BatchProvider>
   );
