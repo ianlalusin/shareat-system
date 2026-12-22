@@ -14,6 +14,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const ACTOR = { orgId: 'org-1', personId: 'p-1' };
 const H: { held: Set<string> } = { held: new Set() };
 
+// Staff page switches: every page is on for everyone in this test (the switches have their own tests).
+vi.mock('../src/lib/staff-page-visibility', () => ({ hiddenRoutesForViewer: async () => new Set<string>(), canSeeStaffRoute: async () => true, canActOnStaffRoute: async () => true, limitedAudienceForAdmin: async () => null }));
 vi.mock('../src/lib/session', () => ({
   requireActor: vi.fn(async () => ACTOR),
   requireSession: vi.fn(async () => ({ actor: ACTOR, sessionId: 's1', credentialKind: 'pin' as const, storeId: null, expiresAt: new Date('2099-01-01') })),

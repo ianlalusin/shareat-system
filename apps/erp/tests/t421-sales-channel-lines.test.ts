@@ -26,6 +26,8 @@ const STORE_A = { id: 'store-a', name: 'Alpha Branch', code: 'ALP' };
 const TX: Record<string, unknown> = { __tx: true, transaction: async (fn: (tx: unknown) => unknown) => fn(TX) };
 const reportScopeMock = vi.fn();
 // T-589 B3a: the page probes the financial word before `reportScope`; this suite is about the dashboard a holder sees.
+// Staff page switches: every page is on for everyone in this test (the switches have their own tests).
+vi.mock('../src/lib/staff-page-visibility', () => ({ hiddenRoutesForViewer: async () => new Set<string>(), canSeeStaffRoute: async () => true, canActOnStaffRoute: async () => true, limitedAudienceForAdmin: async () => null }));
 vi.mock('../src/lib/session', () => ({ requireSession: vi.fn(async () => ({ actor: { orgId: 'org-1', personId: 'p-1' } })) }));
 // T-692: the page asks the held set, then the domain's `can()` inside each tile.
 const HELD = new Set(['view_financial_reports', 'view_trial_balance']);

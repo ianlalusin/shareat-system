@@ -24,9 +24,11 @@ import { keepTyping } from '@/lib/keep-typing';
 import { LEAVE_DECISION, LEAVE_VOID } from './typed-forms';
 import { errorMessage } from '@/lib/constraint-messages';
 import { requireSession } from '../../../lib/session';
+import { canActOnStaffRoute } from '../../../lib/staff-page-visibility';
 import { expandRange, withOrgPrincipal } from './lib';
 
 const BACK = '/attendance/leave';
+const PAGE_OFF_MSG = 'Leave is currently turned off for your role.';
 
 function str(fd: FormData, key: string): string {
   const v = fd.get(key);
@@ -62,6 +64,7 @@ function leaveInput(fd: FormData) {
 
 export async function requestLeaveAction(formData: FormData): Promise<void> {
   const { actor } = await requireSession();
+  if (!(await canActOnStaffRoute(actor, BACK))) return await redirectWithFlash(BACK, {}, { error: PAGE_OFF_MSG });
   try {
     await withOrgPrincipal(actor.orgId, (tx) => requestLeave(tx, actor, leaveInput(formData)));
   } catch (err) {
@@ -72,6 +75,7 @@ export async function requestLeaveAction(formData: FormData): Promise<void> {
 
 export async function recordLeaveAction(formData: FormData): Promise<void> {
   const { actor } = await requireSession();
+  if (!(await canActOnStaffRoute(actor, BACK))) return await redirectWithFlash(BACK, {}, { error: PAGE_OFF_MSG });
   try {
     await withOrgPrincipal(actor.orgId, (tx) => recordLeave(tx, actor, { ...leaveInput(formData), paid: payChoice(formData) }));
   } catch (err) {
@@ -82,6 +86,7 @@ export async function recordLeaveAction(formData: FormData): Promise<void> {
 
 export async function approveLeaveAction(formData: FormData): Promise<void> {
   const { actor } = await requireSession();
+  if (!(await canActOnStaffRoute(actor, BACK))) return await redirectWithFlash(BACK, {}, { error: PAGE_OFF_MSG, typed: keepTyping(formData, LEAVE_DECISION, str(formData, 'requestId'), { actorId: actor.personId }) });
   try {
     await withOrgPrincipal(actor.orgId, (tx) => approveLeave(tx, actor, { requestId: str(formData, 'requestId'), paid: payChoice(formData) }));
   } catch (err) {
@@ -92,6 +97,7 @@ export async function approveLeaveAction(formData: FormData): Promise<void> {
 
 export async function rejectLeaveAction(formData: FormData): Promise<void> {
   const { actor } = await requireSession();
+  if (!(await canActOnStaffRoute(actor, BACK))) return await redirectWithFlash(BACK, {}, { error: PAGE_OFF_MSG, typed: keepTyping(formData, LEAVE_DECISION, str(formData, 'requestId'), { actorId: actor.personId }) });
   try {
     await withOrgPrincipal(actor.orgId, (tx) => rejectLeave(tx, actor, { requestId: str(formData, 'requestId'), reason: str(formData, 'reason') }));
   } catch (err) {
@@ -102,6 +108,7 @@ export async function rejectLeaveAction(formData: FormData): Promise<void> {
 
 export async function cancelLeaveAction(formData: FormData): Promise<void> {
   const { actor } = await requireSession();
+  if (!(await canActOnStaffRoute(actor, BACK))) return await redirectWithFlash(BACK, {}, { error: PAGE_OFF_MSG });
   try {
     await withOrgPrincipal(actor.orgId, (tx) => cancelLeave(tx, actor, { requestId: str(formData, 'requestId') }));
   } catch (err) {
@@ -112,6 +119,7 @@ export async function cancelLeaveAction(formData: FormData): Promise<void> {
 
 export async function voidLeaveAction(formData: FormData): Promise<void> {
   const { actor } = await requireSession();
+  if (!(await canActOnStaffRoute(actor, BACK))) return await redirectWithFlash(BACK, {}, { error: PAGE_OFF_MSG, typed: keepTyping(formData, LEAVE_VOID, str(formData, 'requestId'), { actorId: actor.personId }) });
   try {
     await withOrgPrincipal(actor.orgId, (tx) => voidLeave(tx, actor, { requestId: str(formData, 'requestId'), reason: str(formData, 'reason') }));
   } catch (err) {
@@ -128,6 +136,7 @@ export async function voidLeaveAction(formData: FormData): Promise<void> {
  */
 export async function attachLeaveDocumentAction(formData: FormData): Promise<void> {
   const { actor } = await requireSession();
+  if (!(await canActOnStaffRoute(actor, BACK))) return await redirectWithFlash(BACK, {}, { error: PAGE_OFF_MSG });
   const requestId = str(formData, 'requestId');
   const fileId = str(formData, 'certificateFileId');
   const photo = formData.get('certificate');
