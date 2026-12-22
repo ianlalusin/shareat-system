@@ -196,8 +196,9 @@ function scan(source: string, file: string): Scan {
     const type = attrString(o, 'type');
     if (type !== undefined && SKIP_TYPES.has(type)) continue;
     const anc = jsxAncestors(o);
-    const form = anc.find((a) => FORM_TAGS.has(tagName(a)));
-    if (form && isGetMethod(form)) continue; // a GET filter form is not a write form
+    const form = anc.find((a) => FORM_TAGS.has(tagName(a)) || tagName(a) === 'FilterRow');
+    // a GET filter form is not a write form; <FilterRow> always renders <form method="get"> itself (no method prop)
+    if (form && (tagName(form) === 'FilterRow' || isGetMethod(form))) continue;
     const spread = nativeAttrsSpread(o);
     const ruledBy = r1Attrs(o);
     const nameLit = attrString(o, 'name');
@@ -421,12 +422,7 @@ const EXEMPT: Record<string, { count: number; reason: string }> = {
   'components/ui/ConfirmDestructive.tsx': { count: 1, reason: 'shared control: the controlled administrator-PIN input of ConfirmDestructive (A12)' },
   'ap/invoices/[id]/page.tsx': { count: 3, reason: `invoice line inputs line\${i}_quantity / _conversionFactor: ${REPEATED}` },
   'ap/suppliers/[id]/AutoAllocatePaymentForm.tsx': { count: 1, reason: `per-invoice allocation amount: controlled input with no literal name (${REPEATED})` },
-  'ap/page.tsx': { count: 2, reason: 'T-737: the From / To dates of a GET filter row; FilterRow owns the form, so the scan sees no lexical GET form. Nothing is posted and the server clamps the range' },
-  'expenses/page.tsx': { count: 2, reason: 'T-737: the From / To dates of a GET filter row (FilterRow owns the form); nothing is posted' },
-  'reports/journal-lines/page.tsx': { count: 3, reason: 'T-737 S3: the From / To dates and the source box of a GET filter row (FilterRow owns the form); nothing is posted' },
   'sales-days/page.tsx': { count: 1, reason: 'T-737 S3: a date box of the GET filter row (FilterRow owns the form); nothing is posted' },
-  'sales-days/receipts/page.tsx': { count: 3, reason: 'T-737 S3: the From / To dates and the receipt-number lookup of a GET filter row (FilterRow owns the form); nothing is posted' },
-  'pos-fixes/WrongPaymentMethod.tsx': { count: 1, reason: 'W-01 S1: the receipt-number lookup of a GET filter row (FilterRow owns the form); nothing is posted and the server clamps it to 40 characters' },
   'components/ListRangeFields.tsx': { count: 3, reason: 'T-737 S4: the From / To dates and the optional lookup box of a GET filter row, rendered inside the caller\'s FilterRow; nothing is posted' },
   'ap/suppliers/[id]/page.tsx': { count: 1, reason: 'local field helper: name / required arrive as props, one component for many callers' },
   'attendance/terminals/ProvisionForm.tsx': { count: 1, reason: 'controlled client-state input with no literal name (the label state, not a posted field)' },
@@ -642,6 +638,11 @@ describe('G5 controls: G1 bites and does not over-fire (census scope, A12)', () 
     expect(g1Of('<form method="GET"><input name="q" maxLength={4} /></form>')).toHaveLength(0);
     expect(g1Of('<form action={a}><input name="x" placeholder="p" /></form>')).toHaveLength(0);
     expect(g1Of('<form action={a}><input name="x" inputMode="text" /></form>')).toHaveLength(0);
+  });
+  it('a control inside <FilterRow> (which renders a GET form itself) is not a finding; inside <form method="post"> it still is', () => {
+    expect(g1Of('<FilterRow><input type="date" name="from" required /></FilterRow>')).toHaveLength(0);
+    expect(g1Of('<FilterRow><label>x<input name="q" maxLength={4} /></label></FilterRow>')).toHaveLength(0);
+    expect(g1Of('<form method="post"><input type="date" name="from" required /></form>')).toHaveLength(1);
   });
   it('a ruled control with no lexical form (a shared component renders it into a form) is still a finding, labelled', () => {
     const f = g1Of('<div><input name="x" required /></div>');
