@@ -75,7 +75,7 @@ export default async function PosReconciliationPage({
       )}
 
       <FilterRow action="/reports/pos-reconciliation" submitLabel="Apply">
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm">
           <span className="text-xs font-medium text-muted">Date</span>
           <Input type="date" name="date" defaultValue={businessDate} />
         </label>

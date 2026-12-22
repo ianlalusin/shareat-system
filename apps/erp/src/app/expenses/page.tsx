@@ -91,7 +91,7 @@ export default async function ExpensesListPage({ searchParams }: { searchParams:
           </Select>
         </label>
 
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-2">
           <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Category</span>
           <Select name="category" defaultValue={categoryId ?? ''}>
             <option value="">All categories</option>
@@ -103,12 +103,12 @@ export default async function ExpensesListPage({ searchParams }: { searchParams:
           </Select>
         </label>
 
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-2">
           <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">From</span>
           <Input type="date" name="from" defaultValue={from ?? ''} aria-label="From date" />
         </label>
 
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-2">
           <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">To</span>
           <Input type="date" name="to" defaultValue={to ?? ''} aria-label="To date" />
         </label>

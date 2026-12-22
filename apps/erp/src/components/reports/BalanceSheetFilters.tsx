@@ -27,7 +27,7 @@ export function BalanceSheetFilters({
 }) {
   return (
     <FilterRow action={basePath} submitLabel="Apply">
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-2 text-sm">
         <span className="text-xs font-medium text-muted">Organization</span>
         <Select name="org" defaultValue={currentOrgId}>
           {orgs.map((o) => (
@@ -37,11 +37,11 @@ export function BalanceSheetFilters({
           ))}
         </Select>
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-2 text-sm">
         <span className="text-xs font-medium text-muted">As of</span>
         <Input type="date" name="asOf" defaultValue={asOfDate} />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-2 text-sm">
         <span className="flex items-center text-xs font-medium text-muted">
           Year-close entry
           <HelpTip label="Year-close entry">Included by default, because a balance sheet shows balances as of one date.</HelpTip>

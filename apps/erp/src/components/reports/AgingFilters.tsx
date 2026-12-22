@@ -25,7 +25,7 @@ export function AgingFilters({
 }) {
   return (
     <FilterRow action={basePath} submitLabel="Apply">
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-2 text-sm">
         <span className="text-xs font-medium text-muted">Organization</span>
         <Select
           name="org"
@@ -39,7 +39,7 @@ export function AgingFilters({
         </Select>
       </label>
 
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-2 text-sm">
         <span className="text-xs font-medium text-muted">As of</span>
         <Input
           type="date"

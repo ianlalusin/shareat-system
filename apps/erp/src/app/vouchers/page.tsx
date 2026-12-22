@@ -94,7 +94,7 @@ export default async function VouchersPage({ searchParams }: { searchParams: Pro
       <section className="space-y-4" data-voucher-month>
         <h2 className="text-lg font-medium">Used in a month</h2>
         <FilterRow submitLabel="Show month">
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex flex-col gap-2 text-sm">
             <span className="text-xs font-medium text-muted">Month</span>
             <Input name="month" type="month" defaultValue={month} />
           </label>

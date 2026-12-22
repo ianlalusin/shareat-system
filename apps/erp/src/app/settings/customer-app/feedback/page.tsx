@@ -41,15 +41,15 @@ export default async function DinerFeedbackPage({ searchParams }: { searchParams
           </a>
         }
       >
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm">
           <span className="text-xs font-medium text-muted">From</span>
           <Input name="from" type="date" defaultValue={f.from} />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm">
           <span className="text-xs font-medium text-muted">To</span>
           <Input name="to" type="date" defaultValue={f.to} />
         </label>
-        <fieldset className="flex flex-wrap items-center gap-x-3">
+        <fieldset className="flex flex-wrap items-center gap-x-4">
           <legend className="text-xs font-medium text-muted">Stars</legend>
           {[5, 4, 3, 2, 1].map((n) => (
             <Checkbox key={n} name="stars" value={String(n)} defaultChecked={f.stars.includes(n)} label={`${n} ${n === 1 ? 'star' : 'stars'}`} />

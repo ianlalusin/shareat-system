@@ -38,7 +38,7 @@ export function ReportFilters({
 }) {
   return (
     <FilterRow action={basePath} submitLabel="Apply">
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-2 text-sm">
         <span className="text-xs font-medium text-muted">Organization</span>
         <Select name="org" defaultValue={currentOrgId}>
           {orgs.map((o) => (
@@ -48,11 +48,11 @@ export function ReportFilters({
           ))}
         </Select>
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-2 text-sm">
         <span className="text-xs font-medium text-muted">From</span>
         <Input type="date" name="from" defaultValue={fromDate} />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-2 text-sm">
         <span className="text-xs font-medium text-muted">To</span>
         <Input type="date" name="to" defaultValue={toDate} />
       </label>
@@ -62,7 +62,7 @@ export function ReportFilters({
         wasn't submitted" and would make the current state impossible to represent
         faithfully in the URL. An explicit value has no such ambiguity.
       */}
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-2 text-sm">
         <span className="flex items-center text-xs font-medium text-muted">
           Year-close entry
           <HelpTip label="Year-close entry">{yearCloseHelp}</HelpTip>

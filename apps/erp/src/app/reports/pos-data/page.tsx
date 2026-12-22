@@ -55,11 +55,11 @@ export default async function PosDataPage({ searchParams }: { searchParams: Prom
       </div>
 
       <FilterRow action="/reports/pos-data" submitLabel="Apply">
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm">
           <span className="text-xs font-medium text-muted">From</span>
           <Input type="date" name="from" defaultValue={from} />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm">
           <span className="text-xs font-medium text-muted">To</span>
           <Input type="date" name="to" defaultValue={to} />
         </label>

@@ -94,11 +94,11 @@ export default async function StoreComparisonPage({
       </div>
 
       <FilterRow action="/reports/store-comparison" submitLabel="Apply">
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm">
           <span className="text-xs font-medium text-muted">From</span>
           <Input type="date" name="from" defaultValue={fromDate} />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm">
           <span className="text-xs font-medium text-muted">To</span>
           <Input type="date" name="to" defaultValue={toDate} />
         </label>
