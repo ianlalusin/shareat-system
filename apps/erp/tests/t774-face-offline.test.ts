@@ -15,17 +15,22 @@ interface Queued {
 }
 const H = vi.hoisted(() => ({
   queued: [] as unknown[],
+  cipher: 'sealed' as string | null,
+  putFails: false,
   fetch: vi.fn(),
 }));
 vi.mock('firebase/storage', () => ({ ref: () => ({}), uploadBytes: vi.fn() }));
 vi.mock('../src/lib/terminal/firebase', () => ({ terminalFirebase: () => ({ db: {} }), terminalStorage: () => ({}) }));
 vi.mock('../src/lib/terminal/face/engine', () => ({ loadFaceEngine: async () => ({ read: async () => null, describe: async () => null, dispose: () => undefined }) }));
-vi.mock('../src/lib/terminal/face/seal', () => ({ cacheSealKey: vi.fn(), cachedSealKey: () => 'key', sealFaceSecrets: async () => 'sealed' }));
+vi.mock('../src/lib/terminal/face/seal', () => ({ cacheSealKey: vi.fn(), cachedSealKey: () => 'key', sealFaceSecrets: async () => H.cipher }));
 vi.mock('../src/lib/terminal/face/queue', async (actual) => ({
   ...(await actual<typeof import('../src/lib/terminal/face/queue')>()),
   flushQueue: async () => ({ filed: [], filedWithoutPhoto: [], left: 0 }),
   indexedDbQueueStore: {
-    put: async (i: unknown) => void H.queued.push(i),
+    put: async (i: unknown) => {
+      if (H.putFails) throw new Error('storage full');
+      H.queued.push(i);
+    },
     list: async () => H.queued,
     remove: async () => undefined,
   },
@@ -44,6 +49,8 @@ let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
   H.queued.length = 0;
+  H.cipher = 'sealed';
+  H.putFails = false;
   H.fetch.mockReset();
   H.fetch.mockRejectedValue(new TypeError('Failed to fetch'));
   vi.stubGlobal('fetch', H.fetch);
@@ -215,5 +222,53 @@ describe('T-774 audit 2: the slicer question with no answer', () => {
     expect(button('Slicer')).toBeUndefined();
     expect(text()).toContain('nothing was recorded');
     expect(queued()).toHaveLength(0);
+  });
+});
+
+describe('T-774 audit 3: one person files one punch', () => {
+  const taps = async (label: string) => {
+    const b = button(label)!;
+    await act(async () => {
+      b.click();
+      b.click();
+    });
+    await settle();
+  };
+
+  it('two taps before the screen changes queue one punch', async () => {
+    await enter();
+    await tap('Clock in');
+    await taps('Use PIN');
+    expect(queued()).toHaveLength(1);
+  });
+
+  it('the screen leaves the tappable stage at once, while the token is still awaited', async () => {
+    let calls = 0;
+    await enter({ online: true, getIdToken: () => (calls++ < 2 ? Promise.resolve('tok') : new Promise<string>(() => undefined)) });
+    await tap('Clock in');
+    await tap('Use PIN');
+    expect(button('Use PIN')).toBeUndefined();
+    expect(text()).toContain('Checking');
+  });
+
+  it('a tablet that cannot seal yet records nothing and still lets the manager try', async () => {
+    H.cipher = null;
+    await enter();
+    await tap('Clock in');
+    await tap('Use PIN');
+    expect(text()).toContain('cannot save a clock-in');
+    H.cipher = 'sealed';
+    await tap('Manager');
+    for (const d of ['3', 'OK', '2', '2', '2', '2', '2', '2']) await tap(d);
+    expect(queued()).toHaveLength(1);
+  });
+
+  it('a punch that cannot be saved says so and does not stick on Checking', async () => {
+    H.putFails = true;
+    await enter();
+    await tap('Clock in');
+    await tap('Use PIN');
+    expect(text()).toContain('could not be saved');
+    expect(text()).not.toContain('Checking');
   });
 });

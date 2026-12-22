@@ -209,6 +209,8 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
   const [engineState, setEngineState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const engine = useRef<Promise<FaceEngine> | null>(null);
   const flushing = useRef(false);
+  /** One passcode entry is one attempt: one punch id, sent at most once. */
+  const attempt = useRef<{ clientPunchId: string; sent: boolean } | null>(null);
 
   // Load the models once per page session, at mount, so the first person does not wait for them.
   useEffect(() => {
@@ -287,8 +289,8 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
    * parked, nothing secret is stored here). If the server cannot be reached, or the pad is paused, SEAL the secrets and queue only the ciphertext. A wrong passcode is told to the person
    * and records nothing. Never waits on a network that is not there: offline goes straight to the sealed queue.
    */
-  const finish = useCallback(
-    async (input: {
+  const record = useCallback(
+    async (clientPunchId: string, input: {
       employeeId: string;
       passcode: string;
       intent: PunchIntent;
@@ -299,7 +301,6 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       overridePasscode?: string;
       overrideEmployeeId?: string;
     }) => {
-      const clientPunchId = mintClientPunchId();
       // No private bucket: face capture is off, so the selfie and the face vector are dropped here and the punch goes by passcode only.
       const c = photoBucket || !input.captured ? input.captured : { ...input.captured, photo: null, embedding: null, quality: 0 };
       const occurredAt = c?.completedAt ?? Date.now();
@@ -345,6 +346,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       // Sealed queue. No key, no sealing: the punch is NOT parked in the clear.
       // The punch's own id, in/out intent and time go INSIDE the seal too (the server checks each against the event it arrived on).
       const faceCipher = await sealFaceSecrets({ clientPunchId, deviceId, occurredAt }, { ...secrets, sealedClientPunchId: clientPunchId, sealedIntent: input.intent, sealedOccurredAt: occurredAt }, cachedSealKey());
+      if (!faceCipher && attempt.current) attempt.current.sent = false;
       if (!faceCipher) return setStage({ s: 'nocamera', employeeId: '', passcode: '', intent: input.intent, name: input.name, why: 'sealed', ...(input.workedAs ? { workedAs: input.workedAs } : {}) });
       const event: FacePunchEvent = { clientPunchId, occurredAt, deviceId, storeId, assertedIntent: input.intent, faceCipher, ...(c?.photo ? { hasPhoto: true } : {}), ...(input.workedAs ? { workedAs: input.workedAs } : {}) };
       await indexedDbQueueStore.put({ clientPunchId, createdAt: occurredAt, photo: c?.photo ?? null, event });
@@ -354,7 +356,24 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     [deviceId, storeId, online, getIdToken, flush, photoBucket],
   );
 
+  /** Leaves the tappable stage before anything is awaited, so a second tap can neither be made nor file a second punch. */
+  const finish = useCallback(
+    async (input: Parameters<typeof record>[1]) => {
+      const a = (attempt.current ??= { clientPunchId: mintClientPunchId(), sent: false });
+      if (a.sent) return;
+      a.sent = true;
+      setStage({ s: 'checking' });
+      try {
+        await record(a.clientPunchId, input);
+      } catch {
+        setStage({ s: 'keypad', error: 'That could not be saved. Try again.' });
+      }
+    },
+    [record],
+  );
+
   async function submitPasscode(employeeId: string, passcode: string) {
+    attempt.current = { clientPunchId: mintClientPunchId(), sent: false };
     setStage({ s: 'checking' });
     let answer: BeginAnswer | null = null;
     let name: string | null = null;
