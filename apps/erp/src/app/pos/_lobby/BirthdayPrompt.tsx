@@ -18,6 +18,9 @@ import { createBirthdayScheduler, type Scheduler, type SchedulerState } from './
 import { BirthdaySongButton } from './BirthdaySongButton';
 import { LOBBY_POLL_MS } from './logic';
 import { useSheetOpen } from './sheet-open';
+import { usePos } from '../_shell/pos-context';
+
+const SAFETY_POLL_MS = 60_000;
 
 // Plain literals: the touch-target census reads them.
 const PRIMARY = 'min-h-16 inline-flex w-full items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
@@ -41,6 +44,7 @@ function tabletStorage() {
 /** `storeId` is the paired store when this tablet may take requests (null: nothing runs); `online` gates the poll and the answers. */
 export function BirthdayPrompt({ storeId, online, reasons }: { storeId: string | null; online: boolean; /** The company's decline reasons (id and words) from the snapshot; empty in a snapshot cached before they existed. */ reasons: readonly { id: string; label: string }[] }) {
   const sheetOpen = useSheetOpen();
+  const birthdaySignal = usePos()?.pollSignals?.b ?? null;
   const [rows, setRows] = useState<BirthdayView[]>([]);
   const [answered, setAnswered] = useState<string[]>([]);
   const [mode, setMode] = useState<PromptMode>('auto');
@@ -87,19 +91,24 @@ export function BirthdayPrompt({ storeId, online, reasons }: { storeId: string |
     [],
   );
   const live = storeId !== null && online;
+  const intervalMs = birthdaySignal !== null ? SAFETY_POLL_MS : LOBBY_POLL_MS;
   useEffect(() => {
     if (!live) return;
     void poller.poll();
     const onVisible = () => {
       if (document.visibilityState === 'visible') void poller.poll();
     };
-    const t = setInterval(onVisible, LOBBY_POLL_MS);
+    const t = setInterval(onVisible, intervalMs);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearInterval(t);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [live, poller]);
+  }, [live, poller, intervalMs]);
+  useEffect(() => {
+    if (!live || birthdaySignal === null) return;
+    if (document.visibilityState === 'visible') void poller.poll();
+  }, [live, poller, birthdaySignal]);
 
   useEffect(() => {
     if (!notice) return;
