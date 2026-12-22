@@ -129,7 +129,7 @@ export default async function FixedAssetsPage({
       <ActionGate allowed={may['fixed-assets/actions.ts:runDepreciationAction']}>
         <form
           action={runDepreciationAction}
-          className="flex flex-wrap items-end gap-3 border-y border-surface-border py-2 text-sm"
+          className="flex flex-wrap items-end gap-4 border-y border-surface-border py-2 text-sm"
         >
           <input type="hidden" name="filterStore" value={storeId ?? ''} />
           <label className="flex flex-col gap-1">

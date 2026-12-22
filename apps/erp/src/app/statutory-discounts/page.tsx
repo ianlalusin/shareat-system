@@ -189,7 +189,7 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
       </form>
 
       {/* ── Summary ──────────────────────────────────────────────────────────────────── */}
-      <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-1.5 border-y border-surface-border py-2 text-sm">
+      <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-2 border-y border-surface-border py-2 text-sm">
         {[
           { k: 'Records', v: String(summary.count), sub: `${summary.seniorCount} senior · ${summary.pwdCount} PWD` },
           { k: 'Gross', v: peso(summary.grossAmount) },

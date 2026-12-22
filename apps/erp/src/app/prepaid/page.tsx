@@ -158,7 +158,7 @@ export default async function PrepaidPage({
           tone="warning"
           detail="The amount and date came off the invoice; the coverage length was a guess. A wrong term is wrong in every month it posts."
         >
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span>
               <strong className="font-medium">
                 {needingReview} item{needingReview === 1 ? '' : 's'} need

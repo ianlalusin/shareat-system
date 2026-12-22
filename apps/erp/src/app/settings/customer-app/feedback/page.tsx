@@ -54,12 +54,12 @@ export default async function DinerFeedbackPage({ searchParams }: { searchParams
         </div>
       </form>
 
-      <section data-feedback-summary className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-y border-surface-border py-2 text-sm">
+      <section data-feedback-summary className="flex flex-wrap items-baseline gap-x-4 gap-y-2 border-y border-surface-border py-2 text-sm">
         <h2 className="font-semibold">
           {report.total} {report.total === 1 ? 'feedback' : 'feedbacks'}
           {report.average === null ? '' : `, average ${report.average.toFixed(2)} stars`}
         </h2>
-        <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        <dl className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
           {report.byStar.map((b) => (
             <div key={b.rating} className="flex gap-2">
               <dt className="text-muted">{b.rating} {b.rating === 1 ? 'star' : 'stars'}</dt>

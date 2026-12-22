@@ -133,7 +133,7 @@ export default async function CashRequestsPage({
 
       <FlashBanner flash={sp} fieldLabels={{ store: 'Store', 'requested-for': 'Who holds the money' }} />
 
-      <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-1.5 border-y border-surface-border py-2 text-sm">
+      <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-2 border-y border-surface-border py-2 text-sm">
         <div className="flex items-baseline gap-2">
           <dt className="text-xs text-muted">
             Cash held by staff ({open.length} {open.length === 1 ? 'request' : 'requests'})

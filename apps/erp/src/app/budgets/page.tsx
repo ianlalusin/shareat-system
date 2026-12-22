@@ -128,7 +128,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
         </Banner>
       ) : (
         <>
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-surface-border pb-3">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-surface-border pb-4">
             <FilterRow>
               <input type="hidden" name="store" value={storeId} />
               <label className="flex flex-col gap-1">
@@ -142,7 +142,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
                 </Select>
               </label>
             </FilterRow>
-            <div className="flex flex-wrap items-baseline gap-x-3 text-sm tabular-nums">
+            <div className="flex flex-wrap items-baseline gap-x-4 text-sm tabular-nums">
               <span className="text-xs text-muted">Capped</span>
               <span className="font-semibold">{peso(totalCapped.toFixed(2))}</span>
               <span className="text-muted">·</span>
