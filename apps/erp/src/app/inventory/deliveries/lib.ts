@@ -35,6 +35,8 @@ export interface DeliveryFormData {
   readonly items: DeliveryItemOption[];
   readonly suppliers: DeliverySupplierOption[];
   readonly locations: DeliveryLocationOption[];
+  /** T-784: supplier id -> its usual item ids, best first, at most 3. */
+  readonly usual: Readonly<Record<string, readonly string[]>>;
 }
 
 async function activeLocations(tx: Tx, storeId: string): Promise<DeliveryLocationOption[]> {
@@ -52,12 +54,15 @@ export async function deliveryFormData(orgId: string, storeId: string): Promise<
     ]);
     // T-696: the buy tick is per store - this store's answer (its override, else the company default), the same one the AP invoice check reads.
     const here = await itemsRepo.sellabilityAtMany(tx, orgId, itemRows.map((i) => i.id), storeId);
+    // ⭐ Only what may actually be bought — T-149's `isPurchasable` flag (per store since T-696), same gate the AP
+    // invoice screen and trade orders already respect for their own item pickers.
+    const items = itemRows
+      .filter((i) => here.get(i.id)?.isPurchasable ?? i.isPurchasable)
+      .map((i) => ({ id: i.id, code: i.code, name: i.name, baseUnit: i.baseUnit }));
+    const usual = await deliveriesRepo.usualItemsBySupplier(tx, orgId, storeId, items.map((i) => i.id));
     return {
-      // ⭐ Only what may actually be bought — T-149's `isPurchasable` flag (per store since T-696), same gate the AP
-      // invoice screen and trade orders already respect for their own item pickers.
-      items: itemRows
-        .filter((i) => here.get(i.id)?.isPurchasable ?? i.isPurchasable)
-        .map((i) => ({ id: i.id, code: i.code, name: i.name, baseUnit: i.baseUnit })),
+      items,
+      usual: Object.fromEntries(usual),
       suppliers: supplierRows.map((s) => ({ id: s.id, name: s.name })),
       locations,
     };

@@ -14,8 +14,8 @@ import { CheckedForm } from '@/components/forms';
  * the File. The action resolves either path and claims it onto the new delivery atomically.
  */
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
-import { useState } from 'react';
-import { Button, DialogActions, FormGrid, FormSection, Field, Input, Select } from '@/components/ui';
+import { useId, useState } from 'react';
+import { Button, Combobox, DialogActions, FormGrid, FormSection, Field, Input, Select } from '@/components/ui';
 
 interface ItemOption {
   id: string;
@@ -39,7 +39,20 @@ interface LineDraft {
   conversionFactor: string;
   unitCost: string;
   locationId: string;
+  unitTyped: boolean;
 }
+
+const emptyLine = (key: number): LineDraft => ({
+  key,
+  itemId: '',
+  orderedQuantity: '',
+  purchaseUnit: '',
+  conversionFactor: '1',
+  unitCost: '',
+  locationId: '',
+  unitTyped: false,
+});
+const isBlank = (l: LineDraft) => !l.itemId && !l.orderedQuantity && !l.unitCost;
 
 export function NewDeliveryForm({
   action: createDeliveryAction,
@@ -47,6 +60,7 @@ export function NewDeliveryForm({
   tab = 'all',
   suppliers,
   items,
+  usual = {},
   locations,
   today,
 }: {
@@ -55,40 +69,22 @@ export function NewDeliveryForm({
   tab?: string;
   suppliers: readonly SupplierOption[];
   items: readonly ItemOption[];
+  /** Supplier id -> its usual item ids, best first. */
+  usual?: Readonly<Record<string, readonly string[]>>;
   locations: readonly LocationOption[];
   today: string;
 }) {
   const [kind, setKind] = useState<'supplier' | 'purchase'>('supplier');
-  const firstItem = items[0];
-  const [lines, setLines] = useState<LineDraft[]>([
-    {
-      key: 1,
-      itemId: firstItem?.id ?? '',
-      orderedQuantity: '',
-      purchaseUnit: firstItem?.baseUnit ?? '',
-      conversionFactor: '1',
-      unitCost: '',
-      locationId: '',
-    },
-  ]);
+  const [supplierId, setSupplierId] = useState('');
+  const [lines, setLines] = useState<LineDraft[]>([emptyLine(1)]);
   const [nextKey, setNextKey] = useState(2);
+  const idBase = useId();
 
   function update(key: number, patch: Partial<LineDraft>) {
     setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   }
   function addLine() {
-    setLines((prev) => [
-      ...prev,
-      {
-        key: nextKey,
-        itemId: firstItem?.id ?? '',
-        orderedQuantity: '',
-        purchaseUnit: firstItem?.baseUnit ?? '',
-        conversionFactor: '1',
-        unitCost: '',
-        locationId: '',
-      },
-    ]);
+    setLines((prev) => [...prev, emptyLine(nextKey)]);
     setNextKey((k) => k + 1);
   }
   function removeLine(key: number) {
@@ -99,6 +95,18 @@ export function NewDeliveryForm({
   const FLABEL = 'text-xs text-neutral-600 dark:text-neutral-400';
   const label = 'flex min-w-0 flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400';
 
+  const option = (i: ItemOption) => ({ id: i.id, label: `${i.name} (${i.baseUnit})`, terms: [i.name, i.code] });
+  const usualItems = (usual[supplierId] ?? []).flatMap((id) => items.find((i) => i.id === id) ?? []);
+  const supplierName = suppliers.find((s) => s.id === supplierId)?.name;
+  const itemGroups =
+    usualItems.length > 0
+      ? [
+          { label: `Usual from ${supplierName}`, options: usualItems.map(option) },
+          { label: 'All items', options: items.filter((i) => !usualItems.includes(i)).map(option) },
+        ]
+      : [{ options: items.map(option) }];
+  const anyFilled = lines.some((l) => !isBlank(l));
+
   if (items.length === 0) {
     return (
       <p className="mt-2 text-sm text-warning-ink">
@@ -108,7 +116,7 @@ export function NewDeliveryForm({
   }
 
   return (
-    <CheckedForm rules={INVENTORY_DELIVERY_RULES} action={createDeliveryAction} className="mt-4 space-y-4">
+    <CheckedForm rules={INVENTORY_DELIVERY_RULES} action={createDeliveryAction} onReset={() => setSupplierId('')} className="mt-4 space-y-4">
       <input type="hidden" name="storeId" value={storeId} />
       <input type="hidden" name="tab" value={tab} />
 
@@ -128,7 +136,7 @@ export function NewDeliveryForm({
           </Field>
           {kind === 'supplier' ? (
             <Field rule={INVENTORY_DELIVERY_RULES.supplierId} width="long" label="Supplier" className={FLABEL}>
-              <Select {...nativeAttrs(INVENTORY_DELIVERY_RULES.supplierId)}   defaultValue="" className={FULL}>
+              <Select {...nativeAttrs(INVENTORY_DELIVERY_RULES.supplierId)} defaultValue="" onChange={(e) => setSupplierId(e.target.value)} className={FULL}>
                 <option value="" disabled>
                   Choose…
                 </option>
@@ -141,7 +149,7 @@ export function NewDeliveryForm({
             </Field>
           ) : (
             <Field rule={INVENTORY_DELIVERY_RULES.supplierId} width="long" label="Supplier (optional)" className={FLABEL}>
-              <Select {...nativeAttrs(INVENTORY_DELIVERY_RULES.supplierId)}  defaultValue="" className={FULL}>
+              <Select {...nativeAttrs(INVENTORY_DELIVERY_RULES.supplierId)} defaultValue="" onChange={(e) => setSupplierId(e.target.value)} className={FULL}>
                 <option value="">— none, cash purchase —</option>
                 {suppliers.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -183,40 +191,34 @@ export function NewDeliveryForm({
             + Add line
           </Button>
         </div>
-        {lines.map((l) => (
+        {lines.map((l, index) => {
+          const required = anyFilled ? !isBlank(l) : index === 0;
+          return (
           <div
             key={l.key}
             className="erp-delivery-line grid grid-cols-2 gap-2 rounded-md border border-neutral-200 p-2 dark:border-neutral-800"
           >
-            <label className={`${label} col-span-2`}>
-              Item
-              <Select
+            <div className={`${label} col-span-2`}>
+              <label htmlFor={`${idBase}item${l.key}`}>Item</label>
+              <Combobox
+                id={`${idBase}item${l.key}`}
                 name="itemId"
-                required
+                required={required}
+                placeholder="Type to find"
+                groups={itemGroups}
                 value={l.itemId}
-                onChange={(e) => {
-                  const item = items.find((i) => i.id === e.target.value);
-                  // Only fills the purchase-unit default when it still matches the OLD item's base
-                  // unit or is empty — never clobbers a value someone already typed.
-                  const shouldDefaultUnit = !l.purchaseUnit || items.some((i) => i.baseUnit === l.purchaseUnit);
-                  update(l.key, {
-                    itemId: e.target.value,
-                    purchaseUnit: shouldDefaultUnit ? (item?.baseUnit ?? l.purchaseUnit) : l.purchaseUnit,
-                  });
+                onChange={(itemId) => {
+                  const item = items.find((i) => i.id === itemId);
+                  const fill = item && (!l.unitTyped || !l.purchaseUnit);
+                  update(l.key, { itemId, ...(fill ? { purchaseUnit: item.baseUnit, unitTyped: false } : {}) });
                 }}
-              >
-                {items.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.name} ({i.baseUnit})
-                  </option>
-                ))}
-              </Select>
-            </label>
+              />
+            </div>
             <label className={label}>
               Quantity
               <Input
                 name="orderedQuantity"
-                required
+                required={required}
                 inputMode="decimal"
                 placeholder="0.000"
                 value={l.orderedQuantity}
@@ -228,16 +230,16 @@ export function NewDeliveryForm({
               Purchase unit
               <Input
                 name="purchaseUnit"
-                required
+                required={required}
                 value={l.purchaseUnit}
-                onChange={(e) => update(l.key, { purchaseUnit: e.target.value })}
+                onChange={(e) => update(l.key, { purchaseUnit: e.target.value, unitTyped: e.target.value !== '' })}
               />
             </label>
             <label className={label}>
               Conversion (÷ base)
               <Input
                 name="conversionFactor"
-                required
+                required={required}
                 inputMode="decimal"
                 value={l.conversionFactor}
                 onChange={(e) => update(l.key, { conversionFactor: e.target.value })}
@@ -248,7 +250,7 @@ export function NewDeliveryForm({
               Unit cost ₱
               <Input
                 name="unitCost"
-                required
+                required={required}
                 inputMode="decimal"
                 placeholder="0.0000"
                 value={l.unitCost}
@@ -282,7 +284,8 @@ export function NewDeliveryForm({
               Remove
             </Button>
           </div>
-        ))}
+          );
+        })}
       </FormSection>
 
       <DialogActions>

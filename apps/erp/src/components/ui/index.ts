@@ -93,3 +93,5 @@ export type { BulkBarProps } from './BulkBar';
 // The page header is the shell's (it already sticks its buttons on top); the kit re-exports it so a page imports every piece from here.
 export { PageHeader } from '../shell/Page';
 export type { PageHeaderProps } from '../shell/Page';
+export { Combobox } from './Combobox';
+export type { ComboboxProps, ComboboxGroup, ComboboxOption } from './Combobox';

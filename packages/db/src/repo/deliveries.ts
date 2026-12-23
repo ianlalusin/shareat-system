@@ -24,6 +24,7 @@ import {
   type ShortageReason,
 } from '../../schema/deliveries';
 import { items } from '../../schema/items';
+import { catalogueQuery } from './items';
 import {
   stockLocations,
   type LocationPurpose,
@@ -505,4 +506,59 @@ export async function recentDeliveriesForRisk(
     }
   }
   return [...byDelivery.values()];
+}
+
+const USUAL_DAYS = 180;
+const USUAL_LIMIT = 3;
+
+/**
+ * T-784: per supplier, up to 3 of `itemIds` (the items the form offers): most of its non-void deliveries at this store in the last
+ * 180 days, then at the org's other stores, then its list on file. The latest delivery breaks a tie.
+ */
+export async function usualItemsBySupplier(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+  itemIds: readonly string[],
+): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (itemIds.length === 0) return out;
+  const ids = sql.join(itemIds.map((id) => sql`${id}`), sql`, `);
+  const rows = (await tx.execute(sql`
+    with history as (
+      select d.supplier_id, l.item_id,
+             count(distinct d.id) filter (where d.store_id = ${storeId}) as here_n,
+             max(d.delivered_on) filter (where d.store_id = ${storeId}) as here_last,
+             count(distinct d.id) filter (where d.store_id <> ${storeId}) as else_n,
+             max(d.delivered_on) filter (where d.store_id <> ${storeId}) as else_last
+      from deliveries d
+      join delivery_lines l on l.delivery_id = d.id
+      where d.org_id = ${orgId} and d.supplier_id is not null and d.status <> 'void'
+        and d.delivered_on >= ${MANILA_TODAY} - ${USUAL_DAYS}::int
+      group by d.supplier_id, l.item_id
+    ),
+    candidates as (
+      select supplier_id, item_id,
+             case when here_n > 0 then 1 else 2 end as tier,
+             case when here_n > 0 then here_n else else_n end as times,
+             case when here_n > 0 then here_last else else_last end as latest
+      from history
+      union all
+      select f.supplier_id, f.item_id, 3, f.times_billed, null
+      from (${catalogueQuery(sql`i.org_id = ${orgId}`)}) f
+      where not exists (select 1 from history h where h.supplier_id = f.supplier_id and h.item_id = f.item_id)
+    ),
+    ranked as (
+      select c.supplier_id, c.item_id,
+             row_number() over (partition by c.supplier_id order by c.tier, c.times desc, c.latest desc nulls last, i.name, i.id) as pos
+      from candidates c
+      join items i on i.id = c.item_id
+      where c.item_id in (${ids})
+    )
+    select supplier_id::text as supplier_id, item_id::text as item_id
+    from ranked where pos <= ${USUAL_LIMIT}
+    order by supplier_id, pos
+  `)) as unknown as { supplier_id: string; item_id: string }[];
+  for (const r of rows) out.set(r.supplier_id, [...(out.get(r.supplier_id) ?? []), r.item_id]);
+  return out;
 }

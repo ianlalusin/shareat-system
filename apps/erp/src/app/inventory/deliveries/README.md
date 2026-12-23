@@ -17,6 +17,8 @@ Parent blueprint: [up one directory](../README.md).
 
 ## Invariants
 
+- A delivery line starts with no item. The form and `createDeliveryAction` refuse a line with a quantity or cost and no item; a completely empty extra line is ignored.
+- "Usual from <supplier>" is at most 3 offered items: most of that supplier's non-void deliveries here in 180 days, then at other stores, then its list on file (`deliveriesRepo.usualItemsBySupplier`, one query for all suppliers).
 - Acting identity comes from `requireActor` / `requireSession`; callers do not obtain an Actor from submitted form fields.
 - Call sites using `withOrgPrincipal` or `runReport` retain their resolved organization principal; preserve that transaction context when changing those queries.
 - Server-action exports are request adapters; domain/auth functions retain their own business and capability checks.
@@ -27,7 +29,7 @@ Parent blueprint: [up one directory](../README.md).
 
 - Submitted forms invoke `createDeliveryAction`; these adapters perform the authorized workflow and return feedback/navigation.
 - Invokes `claimUpload`, `createDeliveryDocument`, `receiveDeliveryDocument`, `createDeliveryAction`; persistence or external operations belong to those called services.
-- Repository calls: `stockLocationsRepo.listActiveLocations`, `itemsRepo.listItems`, `apRepo.listSuppliers`, `deliveriesRepo.listDeliveries`, `deliveriesRepo.getDeliveryDocument`. These execute through the surrounding transaction context.
+- Repository calls: `stockLocationsRepo.listActiveLocations`, `itemsRepo.listItems`, `deliveriesRepo.usualItemsBySupplier`, `apRepo.listSuppliers`, `deliveriesRepo.listDeliveries`, `deliveriesRepo.getDeliveryDocument`. These execute through the surrounding transaction context.
 - `revalidatePath` refreshes affected route caches after an action.
 - Action/navigation helpers redirect responses and, where used, carry safe flash feedback or retained form values.
 
