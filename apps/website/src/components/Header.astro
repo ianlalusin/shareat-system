@@ -1,0 +1,286 @@
+---
+import { samePath } from "../lib/ui";
+import SeasonLayer from "./SeasonLayer.astro";
+import PromoExpiry from "./PromoExpiry.astro";
+import { isSeason } from "../config/season";
+import { CHRISTMAS_EARLY_BIRD, earlyBirdOn } from "../data/promos";
+
+// Primary links are what a hungry local asks for first. Everything else sits under "More"
+// on desktop and below a divider in the mobile menu, so the bar never crowds.
+// Reserve is the one primary button; the cart icon is always one tap away.
+const path = Astro.url.pathname;
+const nav = [
+  { label: "Menu & prices", href: "/menu" },
+  { label: "Branches", href: "/branches" },
+  { label: "Promos", href: "/promos" },
+  { label: "Order online", href: "/shop" },
+];
+const more = [
+  { label: "Grill at home", href: "/grill-at-home" },
+  { label: "Services", href: "/services" },
+  { label: "Events", href: "/events" },
+  { label: "Our story", href: "/about" },
+];
+const moreActive = more.some((item) => samePath(path, item.href));
+// Christmas early-bird link: build-time check here, PromoExpiry hides it in the browser after the deadline.
+const xmas = isSeason("ber-christmas") && earlyBirdOn();
+const xmasActive = samePath(path, "/christmas");
+const treeIcon = "M12 2 8.5 8h2L6 15h12l-4.5-7h2ZM12 15v5";
+---
+
+<header class="sticky top-0 z-40 border-b border-line bg-paper/95 backdrop-blur-md" data-header>
+  <div class="wrap flex items-center gap-3 py-3">
+    <a href="/" class="relative flex items-center gap-2.5" aria-label="SharEat home">
+      <img
+        src="/logo-icon-96.webp"
+        alt=""
+        width="40"
+        height="40"
+        class="h-10 w-10 rounded-xl object-contain"
+        decoding="async"
+      />
+      <span class="font-display text-[1.65rem] font-bold leading-none tracking-tight">
+        Shar<span class="text-brand">E</span>at
+      </span>
+      <SeasonLayer at="header-brand" />
+    </a>
+
+    <nav class="ml-auto hidden items-center gap-1 lg:flex" aria-label="Main menu">
+      {
+        nav.map((item) => (
+          <a
+            href={item.href}
+            class={`rounded-full px-3.5 py-2 text-sm font-semibold transition-colors ${
+              samePath(path, item.href)
+                ? "bg-brand-wash text-brand-deep"
+                : "text-ink-soft hover:bg-sand hover:text-ink"
+            }`}
+            aria-current={samePath(path, item.href) ? "page" : undefined}
+            data-track={item.href === "/menu" ? "menu_click" : "nav_click"}
+            data-track-source="header_desktop"
+            data-track-target={item.label}
+          >
+            {item.label}
+          </a>
+        ))
+      }
+
+      {
+        xmas && (
+          <a
+            href="/christmas"
+            data-promo-until={CHRISTMAS_EARLY_BIRD.endsAt}
+            class={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-semibold transition-colors xl:px-3.5 ${
+              xmasActive ? "bg-brand-wash text-brand-deep" : "text-brand hover:bg-brand-wash"
+            }`}
+            aria-current={xmasActive ? "page" : undefined}
+            data-track="nav_click"
+            data-track-source="header_desktop"
+            data-track-target="Christmas"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={treeIcon} /></svg>
+            Christmas
+          </a>
+        )
+      }
+
+      <div class="relative" data-more>
+        <button
+          type="button"
+          class={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors ${
+            moreActive ? "bg-brand-wash text-brand-deep" : "text-ink-soft hover:bg-sand hover:text-ink"
+          }`}
+          aria-haspopup="true"
+          aria-expanded="false"
+          data-more-toggle
+        >
+          More
+          <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" data-more-chevron class="transition-transform">
+            <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <div
+          class="absolute right-0 top-full z-50 mt-2 hidden min-w-[12rem] rounded-2xl border border-line bg-white p-2 shadow-xl shadow-ink/5"
+          data-more-panel
+          role="menu"
+        >
+          {
+            more.map((item) => (
+              <a
+                href={item.href}
+                role="menuitem"
+                class={`block rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
+                  samePath(path, item.href) ? "bg-brand-wash text-brand-deep" : "text-ink hover:bg-sand"
+                }`}
+                aria-current={samePath(path, item.href) ? "page" : undefined}
+                data-track="nav_click"
+                data-track-source="header_more"
+                data-track-target={item.label}
+              >
+                {item.label}
+              </a>
+            ))
+          }
+        </div>
+      </div>
+    </nav>
+
+    <div class="ml-auto flex items-center gap-2 lg:ml-2">
+      <SeasonLayer at="header-actions" />
+      <a
+        href="/reserve"
+        class="btn btn-brand btn-sm hidden sm:inline-flex"
+        data-track="reservation_click"
+        data-track-source="header_button"
+      >
+        Reserve a table
+      </a>
+      <a
+        href="/shop"
+        id="shop-cart-button"
+        class="relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-white text-ink transition-colors hover:border-[#cdbfa8]"
+        aria-label="View cart"
+        data-track="cart_click"
+        data-track-source="header"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+          <path d="M3 6h18" />
+          <path d="M16 10a4 4 0 0 1-8 0" />
+        </svg>
+        <span
+          id="shop-cart-count"
+          class="absolute -right-1 -top-1 hidden h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold text-white"
+        >0</span>
+      </a>
+
+      <details class="relative lg:hidden" data-mobile-menu>
+        <summary
+          class="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full border border-line bg-white text-ink [&::-webkit-details-marker]:hidden"
+          aria-label="Open menu"
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </summary>
+        <nav
+          class="absolute right-0 top-full z-50 mt-2 w-64 rounded-2xl border border-line bg-white p-2 shadow-xl shadow-ink/5"
+          aria-label="Mobile menu"
+        >
+          {
+            nav.map((item) => (
+              <a
+                href={item.href}
+                class={`block rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
+                  samePath(path, item.href) ? "bg-brand-wash text-brand-deep" : "text-ink hover:bg-sand"
+                }`}
+                data-track={item.href === "/menu" ? "menu_click" : "nav_click"}
+                data-track-source="header_mobile"
+                data-track-target={item.label}
+              >
+                {item.label}
+              </a>
+            ))
+          }
+          {
+            xmas && (
+              <a
+                href="/christmas"
+                data-promo-until={CHRISTMAS_EARLY_BIRD.endsAt}
+                class={`flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
+                  xmasActive ? "bg-brand-wash text-brand-deep" : "text-brand hover:bg-brand-wash"
+                }`}
+                data-track="nav_click"
+                data-track-source="header_mobile"
+                data-track-target="Christmas"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={treeIcon} /></svg>
+                Christmas
+              </a>
+            )
+          }
+          <p class="mt-1 border-t border-line px-3.5 pb-1 pt-3 text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-ink-soft">
+            More
+          </p>
+          {
+            more.map((item) => (
+              <a
+                href={item.href}
+                class={`block rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
+                  samePath(path, item.href) ? "bg-brand-wash text-brand-deep" : "text-ink hover:bg-sand"
+                }`}
+                data-track="nav_click"
+                data-track-source="header_mobile"
+                data-track-target={item.label}
+              >
+                {item.label}
+              </a>
+            ))
+          }
+          <a
+            href="/reserve"
+            class="btn btn-brand btn-sm mt-2 w-full"
+            data-track="reservation_click"
+            data-track-source="header_mobile_button"
+          >
+            Reserve a table
+          </a>
+        </nav>
+      </details>
+    </div>
+  </div>
+</header>
+<PromoExpiry />
+
+<script>
+  import { cartCount } from "../scripts/shop-cart";
+
+  const wireHeader = () => {
+    // Cart badge
+    const cartBadge = document.getElementById("shop-cart-count");
+    if (cartBadge) {
+      const n = cartCount();
+      cartBadge.textContent = String(n);
+      cartBadge.classList.toggle("hidden", n === 0);
+      cartBadge.classList.toggle("inline-flex", n > 0);
+    }
+
+    // "More" dropdown
+    const more = document.querySelector<HTMLElement>("[data-more]");
+    const toggle = more?.querySelector<HTMLButtonElement>("[data-more-toggle]");
+    const panel = more?.querySelector<HTMLElement>("[data-more-panel]");
+    const chevron = more?.querySelector<SVGElement>("[data-more-chevron]");
+    if (more && toggle && panel && !more.dataset.wired) {
+      more.dataset.wired = "1";
+      const close = () => {
+        panel.classList.add("hidden");
+        toggle.setAttribute("aria-expanded", "false");
+        chevron?.classList.remove("rotate-180");
+      };
+      toggle.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const opening = panel.classList.contains("hidden");
+        panel.classList.toggle("hidden", !opening);
+        toggle.setAttribute("aria-expanded", String(opening));
+        chevron?.classList.toggle("rotate-180", opening);
+      });
+      document.addEventListener("click", (e) => {
+        if (!more.contains(e.target as Node)) close();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") close();
+      });
+    }
+
+    // Mobile menu closes when tapping outside it
+    const mobile = document.querySelector<HTMLDetailsElement>("[data-mobile-menu]");
+    if (mobile && !mobile.dataset.wired) {
+      mobile.dataset.wired = "1";
+      document.addEventListener("click", (e) => {
+        if (mobile.open && !mobile.contains(e.target as Node)) mobile.open = false;
+      });
+    }
+  };
+  wireHeader();
+  document.addEventListener("astro:page-load", wireHeader);
+</script>

@@ -1,0 +1,41 @@
+---
+// "Order on GrabFood" delivery CTA. Links to the branch's own GrabFood store
+// when known, otherwise to the combined SmartLink (store dropdown). v2 look: a quiet
+// outline button (brand red is kept for the main order action), with GrabFood's green on
+// the icon so it still reads as delivery. Carries the site's data-track analytics attributes.
+import { grabFoodUrlFor } from "../lib/order-links";
+
+interface Props {
+  /** Analytics source, e.g. "branch_page" or "locations_card". */
+  source: string;
+  /** Branch slug — selects the per-store link and feeds analytics attribution. */
+  branch?: string;
+  /** Button label. */
+  label?: string;
+  /** Extra classes to merge onto the button. */
+  class?: string;
+}
+
+const { source, branch, label = "Order on GrabFood", class: className = "" } = Astro.props;
+const href = grabFoodUrlFor(branch);
+---
+
+<a
+  href={href}
+  target="_blank"
+  rel="noopener"
+  class={`btn btn-outline ${className}`.trim()}
+  data-track="grab_order_click"
+  data-track-source={source}
+  data-track-branch={branch}
+>
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="text-grab-green">
+    <path
+      d="M4 5V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1m1 0H3l.55 7.1A1.5 1.5 0 0 0 5.05 14.5h5.9a1.5 1.5 0 0 0 1.5-1.4L13 5Zm-7 2.5v2m4-2v2"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"></path>
+  </svg>
+  {label}
+</a>

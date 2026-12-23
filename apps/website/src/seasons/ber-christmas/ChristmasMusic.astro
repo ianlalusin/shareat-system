@@ -1,0 +1,142 @@
+---
+// Site-wide ambient Christmas soundtrack. Mount once in BaseLayout.
+//
+// Browsers block autoplay-with-sound, so this never forces sound on load:
+// the <audio> is muted/paused until a person interacts. The toggle button
+// itself lives in Header.astro (in the cart/menu action cluster) and talks
+// to this component purely via a shared #christmas-audio id + data attribute
+// — the same decoupled, query-by-id pattern Header.astro already uses for
+// the cart badge, so the two components don't need to import each other.
+//
+// Track choice is randomized once per browser session (sessionStorage) so a
+// visit hears one track consistently across page navigations, and separate
+// visits/tabs vary between the two — "alternating" without swapping mid-browse.
+const TRACKS = ["/audio/christmas-jingle-bells.mp3", "/audio/christmas-nostalgic-strings.mp3"];
+---
+
+<audio id="christmas-audio" preload="none" loop></audio>
+
+<script define:vars={{ TRACKS }}>
+  const STORAGE_TRACK_KEY = "xmas-track-pick";
+  const STORAGE_MUTE_KEY = "xmas-music-muted";
+  const FADE_MS = 1200;
+
+  function pickTrack() {
+    let idx = sessionStorage.getItem(STORAGE_TRACK_KEY);
+    if (idx === null) {
+      idx = Math.random() < 0.5 ? "0" : "1";
+      sessionStorage.setItem(STORAGE_TRACK_KEY, idx);
+    }
+    return TRACKS[Number(idx)] ?? TRACKS[0];
+  }
+
+  function isMutedPref() {
+    return localStorage.getItem(STORAGE_MUTE_KEY) !== "false"; // default: muted
+  }
+
+  function fadeIn(audio) {
+    audio.volume = 0;
+    const target = 0.55;
+    const steps = 24;
+    const stepMs = FADE_MS / steps;
+    let i = 0;
+    const iv = setInterval(() => {
+      i++;
+      audio.volume = Math.min(target, (target * i) / steps);
+      if (i >= steps) clearInterval(iv);
+    }, stepMs);
+  }
+
+  function setToggleVisual(muted) {
+    document.querySelectorAll("[data-christmas-music-toggle]").forEach((btn) => {
+      btn.classList.toggle("is-muted", muted);
+      btn.setAttribute("aria-pressed", String(!muted));
+      btn.setAttribute("aria-label", muted ? "Play Christmas music" : "Mute Christmas music");
+    });
+  }
+
+  // Shared play-state, independent of button wiring below. This part only
+  // needs the <audio> element, which is always present by the time this
+  // script tag itself runs (it's emitted right above it).
+  let unlocked = false;
+  function initAudioElement() {
+    const audio = document.getElementById("christmas-audio");
+    if (!audio || audio.dataset.xmasWired === "1") return null;
+    audio.dataset.xmasWired = "1";
+    if (!audio.src) audio.src = pickTrack();
+    audio.muted = true;
+    setToggleVisual(isMutedPref());
+
+    // If a returning visitor previously chose "on", unlock on the first
+    // interaction of ANY kind, not just the toggle — a common, unobtrusive
+    // pattern for the required user-gesture browsers demand before sound.
+    if (!isMutedPref()) {
+      const firstGesture = () => {
+        startAudio(audio);
+        document.removeEventListener("pointerdown", firstGesture);
+        document.removeEventListener("keydown", firstGesture);
+      };
+      document.addEventListener("pointerdown", firstGesture, { once: true });
+      document.addEventListener("keydown", firstGesture, { once: true });
+    }
+    return audio;
+  }
+
+  function startAudio(audio) {
+    if (unlocked) return;
+    unlocked = true;
+    audio.muted = false;
+    audio.play().then(() => fadeIn(audio)).catch(() => {});
+  }
+
+  // Single deterministic toggle: always flips off the CURRENT stored
+  // preference, once. No special-casing "first ever enable" as a separate
+  // branch with its own read/write of state — that asymmetry is what let a
+  // rapid double-fire (double-click, or a flaky double-dispatched event)
+  // land in an inconsistent muted-but-pref-says-on state.
+  let toggling = false;
+  function toggleAudio() {
+    if (toggling) return; // guards a double click/tap landing in the same tick
+    toggling = true;
+    setTimeout(() => { toggling = false; }, 250);
+
+    const audio = document.getElementById("christmas-audio");
+    if (!audio) return;
+    const willMute = !isMutedPref();
+    localStorage.setItem(STORAGE_MUTE_KEY, String(willMute));
+    setToggleVisual(willMute);
+    if (willMute) {
+      audio.muted = true;
+      audio.pause();
+    } else {
+      unlocked = true;
+      audio.muted = false;
+      audio.play().then(() => fadeIn(audio)).catch(() => {});
+    }
+  }
+
+  // The toggle button lives in Header.astro, a sibling component that may
+  // not exist in the DOM yet at the moment THIS script runs (this component
+  // is mounted before <Header/> in BaseLayout, and this script tag is plain,
+  // synchronous, non-module — it executes at parse time, not after the full
+  // document is ready). Wiring is idempotent per-button and re-attempted at
+  // several safe points so it works regardless of mount order or timing.
+  function wireButtons() {
+    document.querySelectorAll("[data-christmas-music-toggle]").forEach((btn) => {
+      if (btn.dataset.xmasBtnWired === "1") return;
+      btn.dataset.xmasBtnWired = "1";
+      btn.addEventListener("click", toggleAudio);
+    });
+  }
+
+  function init() {
+    initAudioElement();
+    wireButtons();
+  }
+
+  init();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  }
+  document.addEventListener("astro:page-load", init);
+</script>

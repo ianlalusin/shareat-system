@@ -1,0 +1,178 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PageHeader from "../../components/PageHeader.astro";
+
+const shopEnabled = import.meta.env.PUBLIC_SHOP_ENABLED === "true";
+const inputCls =
+  "w-full min-w-0 rounded-xl border border-line bg-white px-4 py-3 text-base text-ink placeholder:text-ink-soft focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25";
+const optionCls =
+  "flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-line bg-white px-4 py-3 transition-colors hover:border-[#cdbfa8] has-[:checked]:border-ink has-[:checked]:bg-sand";
+const radioCls = "h-4 w-4 shrink-0 accent-brand";
+const labelCls = "mb-1.5 block text-sm font-semibold text-ink";
+const optionalCls = "font-normal text-ink-soft";
+---
+
+<BaseLayout title="Checkout - SharEat" description="Complete your SharEat online order." noIndex={true}>
+  <PageHeader eyebrow="Online ordering" title="Checkout">
+    <a slot="actions" href="/shop" class="link inline-flex min-h-11 items-center">← Back to menu</a>
+  </PageHeader>
+
+  <section class="py-8 md:py-12">
+    <div class="wrap">
+      {shopEnabled ? (
+        <>
+          <div id="checkout-empty" class="card mx-auto hidden max-w-xl p-8 text-center">
+            <p class="text-ink-soft">Your cart is empty.</p>
+            <a href="/shop" class="btn btn-brand mt-4 min-h-11">Browse the menu</a>
+          </div>
+
+          <div id="checkout-main" class="mx-auto grid max-w-2xl gap-6 lg:max-w-none lg:grid-cols-[1.5fr_1fr] lg:items-start lg:gap-8">
+            <!-- Form -->
+            <div class="min-w-0 space-y-5">
+              <!-- Fulfillment -->
+              <div class="card p-5">
+                <fieldset class="space-y-3">
+                  <legend class="mb-3 p-0 text-base font-bold text-ink">How would you like to get it?</legend>
+                  <label class={optionCls}>
+                    <input type="radio" name="fulfillment" value="pickup" checked class={radioCls} />
+                    <span>Pickup at the branch</span>
+                  </label>
+                  <label id="fulfillment-delivery-label" class={`hidden ${optionCls}`}>
+                    <input type="radio" name="fulfillment" value="delivery" class={radioCls} />
+                    <span>Delivery</span>
+                  </label>
+                  <p id="checkout-service-note" class="hidden text-xs text-ink-soft"></p>
+                  <p id="checkout-prep-eta" class="hidden text-xs text-ink-soft"></p>
+                </fieldset>
+              </div>
+
+              <!-- Delivery address -->
+              <div id="checkout-address" class="card hidden space-y-4 p-5">
+                <div>
+                  <label for="checkout-address-line" class={labelCls}>Delivery address</label>
+                  <input id="checkout-address-line" type="text" maxlength="300" class={inputCls} placeholder="House/Unit, Street, Barangay, City" />
+                </div>
+                <div>
+                  <label for="checkout-address-notes" class={labelCls}>Landmark / notes <span class={optionalCls}>(optional)</span></label>
+                  <input id="checkout-address-notes" type="text" maxlength="200" class={inputCls} />
+                </div>
+                <div>
+                  <button id="checkout-locate" type="button" class="btn btn-outline min-h-11">
+                    Use my current location
+                  </button>
+                  <p id="checkout-geo" class="mt-2 hidden text-sm"></p>
+                  <p class="mt-1.5 text-xs text-ink-soft">Pinning your exact spot helps our rider find you faster.</p>
+                </div>
+              </div>
+
+              <!-- Your details: name + verified contact -->
+              <div class="card space-y-5 p-5">
+                <!-- Name -->
+                <div>
+                  <label for="checkout-name" class={labelCls}>Your name</label>
+                  <input id="checkout-name" type="text" maxlength="80" autocomplete="name" class={inputCls} />
+                </div>
+
+                <!-- Contact: SMS OTP by default (also doubles as the rider contact
+                     number); "verify by email instead" switches to email OTP, in
+                     which case a separate mobile number is still required below. -->
+                <div class="space-y-3">
+                  <div class="flex items-center justify-between gap-3">
+                    <div id="checkout-contact-label" class="text-sm font-semibold text-ink">Verify your mobile number</div>
+                    <button id="checkout-channel-toggle" type="button" class="link min-h-11 whitespace-nowrap text-sm">Verify by email instead</button>
+                  </div>
+                  <div class="flex gap-2">
+                    <input id="checkout-contact" type="tel" inputmode="tel" autocomplete="tel" class={inputCls} placeholder="09xx xxx xxxx" />
+                    <button id="checkout-send-code" type="button" class="btn btn-outline min-h-12 shrink-0 whitespace-nowrap">Send code</button>
+                  </div>
+                  <div id="checkout-otp-block" class="flex hidden flex-col gap-2">
+                    <div class="flex gap-2">
+                      <input id="checkout-otp" type="text" inputmode="numeric" maxlength="6" class={inputCls} placeholder="6-digit code" />
+                      <button id="checkout-verify" type="button" class="btn btn-brand min-h-12 shrink-0 whitespace-nowrap">Verify</button>
+                    </div>
+                    <button id="checkout-resend" type="button" disabled class="link min-h-11 self-start text-sm disabled:pointer-events-none disabled:no-underline disabled:opacity-50">Resend code</button>
+                  </div>
+                  <p id="checkout-verified" class="hidden rounded-xl bg-open-wash px-3 py-2 text-sm font-semibold text-open"></p>
+                  <p id="checkout-returning" class="hidden text-sm text-ink-soft">
+                    Welcome back<span id="checkout-returning-name"></span>! <button id="checkout-not-you" type="button" class="link">Not you?</button>
+                  </p>
+                  <div id="checkout-phone-block" class="hidden">
+                    <label for="checkout-phone" class={`${labelCls} mt-2`}>Mobile number <span class={optionalCls}>(required)</span></label>
+                    <input id="checkout-phone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" class={inputCls} placeholder="09xx xxx xxxx" />
+                    <p class="mt-1.5 text-xs text-ink-soft">So we (or the rider) can reach you about your order.</p>
+                  </div>
+                  <label class="flex min-h-11 items-center gap-3 text-sm text-ink-soft">
+                    <input id="checkout-save-info" type="checkbox" checked class="h-4 w-4 shrink-0 rounded accent-brand" />
+                    Save my info for faster checkout next time
+                  </label>
+                </div>
+              </div>
+
+              <!-- Payment -->
+              <div class="card p-5">
+                <fieldset class="space-y-3">
+                  <legend class="mb-3 p-0 text-base font-bold text-ink">Payment</legend>
+                  <label class={optionCls}>
+                    <input type="radio" name="payment" value="cod" checked class={radioCls} />
+                    <span class="font-medium text-ink">
+                      Pay on pickup / delivery
+                      <span class="block text-xs font-normal text-ink-soft">Cash, paid when you get your order.</span>
+                    </span>
+                  </label>
+                  <label class={optionCls}>
+                    <input type="radio" name="payment" value="wallet" class={radioCls} />
+                    <span class="font-medium text-ink">
+                      GCash / Maya, pay now
+                      <span class="block text-xs font-normal text-ink-soft">A QR code shows on the next page. Just scan it.</span>
+                    </span>
+                  </label>
+                </fieldset>
+              </div>
+
+              <!-- Order-level note -->
+              <div class="card p-5">
+                <label for="checkout-notes" class={labelCls}>Special instructions <span class={optionalCls}>(optional)</span></label>
+                <textarea id="checkout-notes" rows="2" maxlength="300" class={inputCls} placeholder="e.g. leave at the guardhouse, call on arrival, extra utensils…"></textarea>
+              </div>
+            </div>
+
+            <!-- Summary -->
+            <aside class="min-w-0">
+              <div class="card p-5 lg:sticky lg:top-24">
+                <h2 class="mb-3 text-xl">Order summary</h2>
+                <div id="checkout-summary" class="mb-3"></div>
+                <div class="space-y-1.5 text-sm">
+                  <div class="flex justify-between"><span class="text-ink-soft">Subtotal</span><span id="checkout-subtotal" class="price">₱0.00</span></div>
+                  <div id="checkout-fee-row" class="flex hidden justify-between"><span class="text-ink-soft">Delivery fee</span><span id="checkout-fee" class="price">₱0.00</span></div>
+                  <div class="flex items-baseline justify-between border-t border-line pt-2.5 text-base font-bold"><span>Total</span><span id="checkout-total" class="price text-xl">₱0.00</span></div>
+                </div>
+                <div
+                  id="checkout-status"
+                  data-kind="info"
+                  role="status"
+                  class="mt-4 hidden rounded-xl px-3 py-2.5 text-sm font-semibold data-[kind=error]:bg-brand-wash data-[kind=error]:text-brand-deep data-[kind=info]:bg-sand data-[kind=info]:text-ink-soft data-[kind=success]:bg-open-wash data-[kind=success]:text-open"
+                >
+                </div>
+                <button id="checkout-place" type="button" disabled class="btn btn-brand mt-4 min-h-12 w-full text-base disabled:cursor-not-allowed disabled:opacity-50">
+                  Place order
+                </button>
+                <p class="mt-2 text-center text-xs text-ink-soft">Verify your contact to place the order.</p>
+              </div>
+            </aside>
+          </div>
+        </>
+      ) : (
+        <div class="card mx-auto max-w-xl p-8 text-center">
+          <p class="text-ink-soft">Online ordering isn't available yet.</p>
+          <a href="/menu" class="btn btn-brand mt-4 min-h-11">See the menu</a>
+        </div>
+      )}
+    </div>
+  </section>
+
+  {shopEnabled && (
+    <script>
+      import "../../scripts/shop-checkout.ts";
+    </script>
+  )}
+</BaseLayout>
