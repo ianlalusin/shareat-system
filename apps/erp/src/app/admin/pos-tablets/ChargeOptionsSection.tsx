@@ -2,10 +2,12 @@ import { POS_CHARGE_AMOUNT_RULES, POS_CHARGE_RULES, nativeAttrs } from '@shareat
 import { peso } from '@/lib/format';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, EditableRecord } from '@/components/forms';
-import { Badge, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, NumTd, SwitchField, Table, Td, Th, EmptyNote, SignalTip } from '@/components/ui';
+import { Badge, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, NumTd, Select, SwitchField, Table, Td, Th, EmptyNote, SignalTip } from '@/components/ui';
 import { createChargeOptionAction, setChargeOptionStatusAction, updateChargeOptionAction } from './actions';
 import { chargeText, type ChargeOptionView } from './lib';
 import type { typedFor } from '@/lib/keep-typing';
+
+const VALUE_HELP = 'Value: pesos, or a percent up to 100 of the bill after discounts. A percent is taken once per bill.';
 
 /**
  * T-634 (docs/tasks/634-central-charges.md): "Charges (all stores)", the org's ONE list of charges (Leftover, Extra griller). Ian, 24 Nov: "charges i guess shall be
@@ -45,10 +47,17 @@ export function ChargeOptionsSection({
                 <Field label="Name (up to 40 letters)" width="name" rule={POS_CHARGE_RULES.name}>
                   <Input {...nativeAttrs(POS_CHARGE_RULES.name)} autoComplete="off" placeholder="Leftover" />
                 </Field>
-                <Field label="Amount in pesos" width="short" rule={POS_CHARGE_RULES.amount}>
+                <Field label="Kind" width="short">
+                  <Select name="valueType" defaultValue="amount">
+                    <option value="amount">Peso</option>
+                    <option value="percent">Percent</option>
+                  </Select>
+                </Field>
+                <Field label="Value" width="short" rule={POS_CHARGE_RULES.amount}>
                   <Input {...nativeAttrs(POS_CHARGE_RULES.amount)} autoComplete="off" />
                 </Field>
               </FormGrid>
+              <p className="text-xs text-muted">{VALUE_HELP}</p>
               <SwitchField name="perUnit" label="The cashier enters how many" text="The cashier enters how many (for example per 100 g or per tray)" />
               <SignalTip kind="help" label="Charge per unit">Leave it off for a charge taken once per bill. The charge starts switched off at every store.</SignalTip>
               <DialogActions>
@@ -92,7 +101,7 @@ export function ChargeOptionsSection({
                         quiet
                         action={updateChargeOptionAction}
                         label={o.name}
-                        hidden={{ chargeOptionId: o.id, storeId }}
+                        hidden={{ chargeOptionId: o.id, storeId, valueType: o.valueType }}
                         typed={typedOf[o.id] ?? null}
                         rules={POS_CHARGE_AMOUNT_RULES}
                         extra={
@@ -114,10 +123,11 @@ export function ChargeOptionsSection({
                         }
                       >
                         <FormGrid layout="fields">
-                          <Field label="Amount in pesos" width="short" rule={POS_CHARGE_AMOUNT_RULES.amount}>
-                            <Input {...nativeAttrs(POS_CHARGE_AMOUNT_RULES.amount)} defaultValue={o.amount} autoComplete="off" />
+                          <Field label="Value" width="short" rule={POS_CHARGE_AMOUNT_RULES.amount}>
+                            <Input {...nativeAttrs(POS_CHARGE_AMOUNT_RULES.amount)} defaultValue={o.percent !== null ? String(Number(o.percent)) : o.amount} autoComplete="off" />
                           </Field>
                         </FormGrid>
+                        <p className="text-xs text-muted">{`Kind: ${o.valueType === 'percent' ? 'Percent' : 'Peso'}. ${VALUE_HELP}`}</p>
                         <SwitchField name="perUnit" defaultOn={o.perUnit} label="The cashier enters how many" />
                         <SwitchField name="isGriller" defaultOn={o.isGriller} label="This is the griller charge" />
                         <SignalTip kind="help" label="Griller charge">Staff confirm a griller is free and set up before it is added to a bill. The diner app&apos;s Add griller button uses this price. Only one charge can be the griller charge.</SignalTip>

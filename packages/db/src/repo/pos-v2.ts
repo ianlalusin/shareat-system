@@ -61,7 +61,7 @@ import { persons } from '../../schema/persons';
 import { posTabletPairings } from '../../schema/pos-tablet-pairings';
 import { tenders } from '../../schema/pos-v1';
 import { statutoryDiscountRecords } from '../../schema/statutory-discounts';
-import type { Money } from '@shareat/core/money';
+import type { Decimal, Money } from '@shareat/core/money';
 import type { Tx } from '../client';
 import { LIST_PAGE_SIZE, clampPage, type Paged } from './list-search';
 
@@ -1036,6 +1036,8 @@ export async function getChargePreset(tx: Tx, orgId: string, storeId: string, pr
 }
 
 export interface NewSessionCharge {
+  valueType: 'amount' | 'percent';
+  percent: Decimal<'5,2'> | null;
   id: string;
   orgId: string;
   storeId: string;
@@ -1048,7 +1050,7 @@ export interface NewSessionCharge {
   addedAtDevice: Date;
 }
 export async function insertSessionCharge(tx: Tx, r: NewSessionCharge): Promise<void> {
-  await tx.insert(tableSessionCharges).values({ id: r.id, orgId: r.orgId, storeId: r.storeId, sessionId: r.sessionId, presetId: r.presetId, name: r.name, unitAmount: r.unitAmount, qty: r.qty, addedBy: r.addedBy, addedAtDevice: r.addedAtDevice });
+  await tx.insert(tableSessionCharges).values({ id: r.id, orgId: r.orgId, storeId: r.storeId, sessionId: r.sessionId, presetId: r.presetId, name: r.name, unitAmount: r.unitAmount, qty: r.qty, valueType: r.valueType, percent: r.percent, addedBy: r.addedBy, addedAtDevice: r.addedAtDevice });
 }
 
 export async function getSessionCharge(tx: Tx, orgId: string, storeId: string, chargeId: string): Promise<TableSessionChargeRow | undefined> {
@@ -1077,6 +1079,7 @@ export async function removeSessionCharges(tx: Tx, orgId: string, storeId: strin
 }
 
 export interface NewReceiptCharge {
+  percent: Decimal<'5,2'> | null;
   orgId: string;
   receiptId: string;
   chargeNo: number;
