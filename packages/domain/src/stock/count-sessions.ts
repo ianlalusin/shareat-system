@@ -32,6 +32,8 @@ export interface CountLineInput {
   readonly countedQuantity: Quantity;
   /** The inventory account this item's stock sits in. */
   readonly inventoryAccount: string;
+  /** Names the item in a refusal. */
+  readonly itemName?: string;
 }
 
 export interface CommitCountInput {
@@ -95,20 +97,21 @@ async function commitCountSessionUnbatched(
 
   // ⭐ Pre-flight EVERY long line before writing anything — T-166's lesson. A commit that refuses
   // halfway has already moved stock for the lines it got through.
+  const noCost = new Set<string>();
   for (const line of input.lines) {
     const expected = quantity(await stockLedgerRepo.onHand(tx, line.itemId, line.locationId));
     if (compareQuantity(line.countedQuantity, expected) > 0) {
       const cost = await resolveLongCost(tx, input.storeId, line.itemId);
-      if (!cost) {
-        return {
-          ok: false,
-          reason:
-            `item ${line.itemId} counted long with no cost basis: it has no stock layer and no ` +
-            `landed price history. Record a delivery first — a free layer would make every later ` +
-            `margin on it fictional.`,
-        };
-      }
+      if (!cost) noCost.add(line.itemName ?? line.itemId);
     }
+  }
+  if (noCost.size > 0) {
+    return {
+      ok: false,
+      reason:
+        `Counted long with no cost basis: ${[...noCost].sort((a, b) => a.localeCompare(b)).join(', ')}. ` +
+        'There is no stock layer or landed price history for these. Record a delivery first: a free layer would make every later margin fictional.',
+    };
   }
 
   const lines: VarianceLine[] = [];

@@ -175,7 +175,7 @@ const COMMANDS: Record<string, string> = {
   'Verify &amp; post': 'moves a status',
   'Void': 'voids a document',
   'Cancel count': 'moves a status',
-  'Commit': 'commits a count',
+  'Unlock': 'unlocks a locked opening count',
   'Close': 'moves a status',
   'Close shift': 'moves a status',
   'Confirm term': 'confirms a status change',

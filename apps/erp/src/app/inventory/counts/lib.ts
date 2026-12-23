@@ -5,7 +5,8 @@
  * refusal — lives in `packages/domain/src/stock/count-workflow.ts` and is enforced there. This
  * file just shapes what a `page.tsx` needs to render.
  */
-import { countSessionsRepo, itemsRepo } from '@shareat/db';
+import { countSessionsRepo, cutoverRepo, expensesRepo, itemsRepo } from '@shareat/db';
+import { toSheetItems, type SheetItem } from '@/components/stock-count/sheet-model';
 import { countTimeLimits, isFrozenBySessions, type CountTimeLimits } from '@shareat/domain';
 import { listStores, withOrgPrincipal } from '../../expenses/lib';
 
@@ -127,19 +128,25 @@ export interface CountSessionDetail {
   readonly sheet: readonly SheetLine[];
   /** Items counted that the ledger did NOT expect in this room — a real find, not a mistake. */
   readonly extras: readonly SheetLine[];
-  /** For the "this is here but wasn't expected" picker — every active item, minus what's on the
-   *  sheet already. */
-  readonly addableItems: readonly { id: string; code: string; name: string; baseUnit: string }[];
+  /** The one item list of each room: the screen types down it and the paper sheet prints it. */
+  readonly rooms: readonly CountRoom[];
 }
 
-/**
- * T-389 S4: the count line's own id for a (session, item, room), or '' when there is none. A refused save keeps the
- * typing under this id so only that line reopens. One row is read, never the whole sheet. A database error is not
- * swallowed: it surfaces like any other failure of the action.
- */
-export async function countLineId(orgId: string, sessionId: string, itemId: string, locationId: string): Promise<string> {
-  return withOrgPrincipal(orgId, async (tx) => (await countSessionsRepo.lineIdFor(tx, sessionId, itemId, locationId)) ?? '');
+export interface CountRoomItem extends SheetItem {
+  /** On the books in this room now; `null` when the books show none. */
+  readonly books: string | null;
+  readonly counted: string | null;
+  readonly countedBy: string | null;
+  readonly countedByName: string | null;
 }
+
+export interface CountRoom {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly items: readonly CountRoomItem[];
+}
+
 
 /** ⚠️ `orgId` is the ACTOR's org, not derived from the row — a session id from another org
  *  resolves to "not found" under this org's RLS principal rather than ever being read. */
@@ -149,21 +156,42 @@ export async function getCountSessionDetail(orgId: string, id: string): Promise<
     if (!session || session.orgId !== orgId) return undefined;
 
     const locationIds = session.locations.map((l) => l.id);
-    // ⚠️ `includeInactive: true` — no status filter, matching the pre-move query exactly. This
-    // screen offers "add an item not on the sheet" from EVERY item in the org, active or not;
-    // narrowing that is a behaviour change for a different task, not this layering fix.
-    const [expected, lines, resolvedStoreName, itemRows] = await Promise.all([
+    // `includeInactive`: an inactive item the books still show (or someone already counted) stays on the list.
+    const [expected, lines, resolvedStoreName, itemRows, categories, storeRooms] = await Promise.all([
       countSessionsRepo.expectedItemsAt(tx, locationIds),
       countSessionsRepo.listCountLines(tx, id),
       countSessionsRepo.storeName(tx, session.storeId),
       itemsRepo.listItems(tx, session.orgId, { includeInactive: true, stockedOnly: true }),
+      expensesRepo.listCategories(tx, session.orgId),
+      cutoverRepo.activeRoomsOf(tx, session.orgId, session.storeId),
     ]);
-    const allItems = itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, baseUnit: i.baseUnit }));
 
     const names = await countSessionsRepo.personNamesById(
       tx,
-      [session.openedBy, session.closedBy].filter((x): x is string => Boolean(x)),
+      [session.openedBy, session.closedBy, ...lines.map((l) => l.countedBy)].filter((x): x is string => Boolean(x)),
     );
+    const categoryById = new Map(categories.map((c) => [c.id, c.category]));
+    const roomCode = new Map(storeRooms.map((r) => [r.id, r.code]));
+    const rooms: CountRoom[] = session.locations.map((room) => {
+      const booked = new Map(expected.filter((e) => e.locationId === room.id).map((e) => [e.itemId, e.quantity]));
+      const counted = new Map(lines.filter((l) => l.locationId === room.id).map((l) => [l.itemId, l]));
+      const present = new Set([...booked.keys(), ...counted.keys()]);
+      return {
+        id: room.id,
+        code: roomCode.get(room.id) ?? '',
+        name: room.name,
+        items: toSheetItems(itemRows, categoryById, present).map((i) => {
+          const line = counted.get(i.id);
+          return {
+            ...i,
+            books: booked.get(i.id) ?? null,
+            counted: line?.countedQuantity ?? null,
+            countedBy: line?.countedBy ?? null,
+            countedByName: line ? (names.get(line.countedBy) ?? 'Someone') : null,
+          };
+        }),
+      };
+    });
     const locName = new Map(session.locations.map((l) => [l.id, l.name]));
 
     const lineByKey = new Map(lines.map((l) => [`${l.itemId}:${l.locationId}`, l]));
@@ -204,7 +232,6 @@ export async function getCountSessionDetail(orgId: string, id: string): Promise<
         movementId: l.movementId,
       }));
 
-    const onSheetItemIds = new Set([...sheet.map((s) => s.itemId), ...extras.map((s) => s.itemId)]);
 
     return {
       id: session.id,
@@ -225,7 +252,7 @@ export async function getCountSessionDetail(orgId: string, id: string): Promise<
       locations: session.locations,
       sheet,
       extras,
-      addableItems: allItems.filter((i) => !onSheetItemIds.has(i.id)),
+      rooms,
     };
   });
 }

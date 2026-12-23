@@ -10,7 +10,7 @@ Parent blueprint: [up one directory](../README.md).
 
 - Page route `/opening-balances`; dynamic route segments are supplied through App Router params.
 - [lib.ts](./lib.ts) — `CONVERSION_DATE`, `loadProgress`, `loadGaps`, `countedValueFor`, `PHASE_TITLE`, `kindLabel`, `loadOpeningDrafts`, `PostableAccount`, `loadPostableAccounts`, `RoomOption`, `loadRooms`, `RoomCountRow`, `loadRoomCountSheet`, `MergedLine`, `loadMergedLines`, `SheetItem`, `loadSheetItems`, `PartyOption`, `loadPartyOptions`, `loadPendingShells`, `loadTieOut`, `peso`, `listStores`, `withOrgPrincipal`, `StoreOption`.
-- [actions.ts](./actions.ts) — `attestStepAction`, `recordCountAction`, `addOpeningFigureAction`, `removeOpeningFigureAction`, `postOpeningBalancesAction`, `valueOpeningStockAction`, `valueOpeningAssetAction`.
+- [actions.ts](./actions.ts) — `attestStepAction`, `saveOpeningBoxAction`, `previewOpeningLockAction`, `lockOpeningCountAction`, `unlockOpeningCountAction`, `addOpeningFigureAction`, `removeOpeningFigureAction`, `postOpeningBalancesAction`, `valueOpeningStockAction`, `valueOpeningAssetAction`.
 - [page.tsx](./page.tsx) — `CutoverPage`.
 - [stock-count](./stock-count/README.md) — Opening stock count at `/opening-balances/stock-count`. Conversion checklist, counted opening stock and opening balance-sheet figures.
 - [balance-sheet](./balance-sheet/README.md) — Opening balance sheet at `/opening-balances/balance-sheet`. Conversion checklist, counted opening stock and opening balance-sheet figures.

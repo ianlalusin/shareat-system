@@ -2,7 +2,7 @@
 
 ## Overview
 
-Opening stock count at `/opening-balances/stock-count`: one table per room (item, unit, quantity, cost, value), a "Not counted yet" filter (`show=uncounted`) and item search (`q`) in the address, a sticky progress line, and a read-only view once the opening entry is posted.
+Opening stock count at `/opening-balances/stock-count`: one room at a time, every item with a quantity box and a cost box that save by themselves. Search and "Blank only" filter in the browser. "Save all" writes 0 for items blank in every room and locks the store's count (a `performed` B3 row in `cutover_steps`); Unlock works until the books are opened. The posting refuses a counted store that is not locked.
 
 Parent blueprint: [up one directory](../README.md).
 
@@ -10,7 +10,7 @@ Parent blueprint: [up one directory](../README.md).
 
 - Page route `/opening-balances/stock-count`; dynamic route segments are supplied through App Router params.
 - [page.tsx](./page.tsx) — `CountPage`.
-- [typed-forms.ts](./typed-forms.ts) — `CUTOVER_COUNT`.
+- [OpeningCountList.tsx](./OpeningCountList.tsx) — binds the shared list (`components/stock-count`) to this store and room.
 - [sheet](./sheet/README.md) — Opening stock count sheet at `/opening-balances/stock-count/sheet`. Conversion checklist, counted opening stock and opening balance-sheet figures.
 
 ## Invariants
@@ -20,8 +20,8 @@ Parent blueprint: [up one directory](../README.md).
 
 ## Side Effects
 
-- Submitted forms invoke `recordCountAction`; these adapters perform the authorized workflow and return feedback/navigation.
-- Loads screen/report data through `listStores`, `loadMergedLines`, `loadOpeningPosted`, `loadRoomCountSheet`, `loadRooms`.
+- Boxes invoke `saveOpeningBoxAction`; Save all invokes `previewOpeningLockAction` and `lockOpeningCountAction`; the Unlock form invokes `unlockOpeningCountAction`.
+- Loads screen/report data through `listStores`, `loadOtherRooms`, `loadCountLock`, `loadOpeningPosted`, `loadRoomCountSheet`, `loadRooms`.
 
 ## Verification
 

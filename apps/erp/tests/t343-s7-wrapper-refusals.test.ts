@@ -110,7 +110,7 @@ const saveUsageDraft = vi.fn();
 const postUsage = vi.fn();
 const voidUsage = vi.fn();
 const openCountSession = vi.fn();
-const commitCount = vi.fn();
+const saveAllCount = vi.fn();
 const recordCount = vi.fn();
 const createItem = vi.fn();
 const saveItem = vi.fn();
@@ -137,7 +137,7 @@ vi.mock('@shareat/domain', () => ({
   // reaching the mocked `recordCount` (a different failure from the one this file tests).
   quantity: (v: unknown) => v,
   openCountSession: (...args: unknown[]) => openCountSession(...args),
-  commitCount: (...args: unknown[]) => commitCount(...args),
+  saveAllCount: (...args: unknown[]) => saveAllCount(...args),
   recordCount: (...args: unknown[]) => recordCount(...args),
   createItem: (...args: unknown[]) => createItem(...args),
   saveItem: (...args: unknown[]) => saveItem(...args),
@@ -324,12 +324,9 @@ const rows: Row[] = [
     file: 'inventory/counts',
     capability: 'commit_count',
     run: async (S) => {
-      commitCount.mockRejectedValueOnce(await authErr('commit_count', S));
-      const { commitCountAction } = await import('../src/app/inventory/counts/actions');
-      const fd = new FormData();
-      fd.set('sessionId', 'sess-1');
-      const to = await expectRedirectTo(() => commitCountAction(fd));
-      return errorOf(to)!;
+      saveAllCount.mockRejectedValueOnce(await authErr('commit_count', S));
+      const { saveAllCountAction } = await import('../src/app/inventory/counts/actions');
+      return (await saveAllCountAction('sess-1', [])).reason!;
     },
   },
   {
@@ -337,14 +334,8 @@ const rows: Row[] = [
     capability: 'record_stock_movement',
     run: async (S) => {
       recordCount.mockRejectedValueOnce(await authErr('record_stock_movement', S));
-      const { recordCountAction } = await import('../src/app/inventory/counts/actions');
-      const fd = new FormData();
-      fd.set('sessionId', 'sess-1');
-      fd.set('itemId', 'item-1');
-      fd.set('locationId', 'loc-1');
-      fd.set('countedQuantity', '5');
-      const to = await expectRedirectTo(() => recordCountAction(fd));
-      return errorOf(to)!;
+      const { saveCountBoxAction } = await import('../src/app/inventory/counts/actions');
+      return (await saveCountBoxAction({ sessionId: 'sess-1', itemId: 'item-1', locationId: 'loc-1', quantity: '5' })).reason!;
     },
   },
   {

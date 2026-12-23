@@ -9,7 +9,9 @@ Parent blueprint: [up one directory](../README.md).
 ## Interface
 
 - Page route `/inventory/counts/[id]`; dynamic route segments are supplied through App Router params.
-- [page.tsx](./page.tsx) — `CountSessionPage`.
+- [page.tsx](./page.tsx) — `CountSessionPage`: in progress, every item of the room in one list (tabs for several rooms); finished, the result table.
+- [EverydayCountList.tsx](./EverydayCountList.tsx) — binds the shared list (`components/stock-count`) to this count. Save all needs `commit_count`.
+- [sheet](./sheet/page.tsx) — the printable blind count sheet, one pack per room; same right and store check as the count.
 
 ## Invariants
 
@@ -18,7 +20,7 @@ Parent blueprint: [up one directory](../README.md).
 
 ## Side Effects
 
-- Submitted forms invoke `recordCountAction`, `advanceCountAction`, `commitCountAction`, `cancelCountAction`; these adapters perform the authorized workflow and return feedback/navigation.
+- Boxes invoke `saveCountBoxAction`; Save all invokes `previewCountSaveAction` and `saveAllCountAction`; the Cancel form invokes `cancelCountAction`; these adapters perform the authorized workflow and return feedback/navigation.
 - Loads screen/report data through `getCountSessionDetail`.
 
 ## Verification

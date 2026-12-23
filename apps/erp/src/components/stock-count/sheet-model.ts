@@ -1,11 +1,12 @@
 /**
- * Pure model and A4 two-column paginator for the printed opening stock count sheet (T-390 / WO-18).
+ * The one item list of a count, on screen and on paper, and the A4 two-column paginator of the printed sheet (T-390 / WO-18, T-783).
  *
  * Strictly blind: carries no quantity field anywhere, so the sheet can never print an expected count.
  */
 import { itemKindLabel, type BaseUnit, type ItemKind, type ItemStatus, type PurchaseUnit } from '@shareat/db/schema';
 
 export interface RawSheetItem {
+  readonly id: string;
   readonly code: string;
   readonly name: string;
   readonly kind: ItemKind;
@@ -17,6 +18,7 @@ export interface RawSheetItem {
 }
 
 export interface SheetItem {
+  readonly id: string;
   readonly code: string;
   readonly name: string;
   readonly baseUnit: string;
@@ -45,14 +47,16 @@ function formatFactor(raw: string): string {
 
 const byText = (a: string, b: string) => a.localeCompare(b, 'en', { sensitivity: 'base' });
 
-/** Active stocked items only (same set as the count screen), ordered by category then name. */
+/** Active stocked items, plus any in `also` (still on the books or already counted), ordered by category then name. */
 export function toSheetItems(
   items: readonly RawSheetItem[],
   categoryById: ReadonlyMap<string, string>,
+  also?: ReadonlySet<string>,
 ): SheetItem[] {
   return items
-    .filter((i) => i.status === 'active' && i.kind !== 'service')
+    .filter((i) => i.kind !== 'service' && (i.status === 'active' || also?.has(i.id)))
     .map((i) => ({
+      id: i.id,
       code: i.code,
       name: i.name,
       baseUnit: i.baseUnit,
