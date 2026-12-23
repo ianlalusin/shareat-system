@@ -453,7 +453,7 @@ export async function lockOpeningCount(
     storeId: null,
     entityId: actor.orgId,
     before: null,
-    after: { storeId: input.storeId, zeros: blanks.map((b) => b.name), zeroCount: blanks.length },
+    after: { store: input.storeId, zeros: blanks.map((b) => b.name), zeroCount: blanks.length },
     source: 'web',
   });
   return { ok: true, zeros: blanks.length };
@@ -472,7 +472,7 @@ export async function unlockOpeningCount(tx: Tx, actor: Actor, input: { storeId:
     action: 'cutover.count_unlocked',
     storeId: null,
     entityId: actor.orgId,
-    before: { storeId: input.storeId },
+    before: { store: input.storeId },
     after: null,
     source: 'web',
   });

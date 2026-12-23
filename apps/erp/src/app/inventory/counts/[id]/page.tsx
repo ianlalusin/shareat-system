@@ -78,6 +78,7 @@ export default async function CountSessionPage({
     actor,
     [
       'inventory/counts/actions.ts:saveCountBoxAction',
+      'inventory/counts/actions.ts:previewCountSaveAction',
       'inventory/counts/actions.ts:saveAllCountAction',
       'inventory/counts/actions.ts:cancelCountAction',
     ],
@@ -148,7 +149,7 @@ export default async function CountSessionPage({
             roomName={room.name}
             readAt={readAt}
             editable={editable}
-            maySaveAll={may['inventory/counts/actions.ts:saveAllCountAction']}
+            maySaveAll={may['inventory/counts/actions.ts:previewCountSaveAction'] && may['inventory/counts/actions.ts:saveAllCountAction']}
             rows={room.items.map((i) => ({
               itemId: i.id,
               name: i.name,

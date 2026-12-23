@@ -7,7 +7,7 @@
  * independently testable (docs/tasks/169 "do not change the engine").
  *
  * **This file is everything the engine deliberately leaves out**: open a session (freeze the
- * rooms), record one counted line at a time, advance the session's status, commit (which calls
+ * rooms), record one counted line at a time, commit (which calls
  * straight into the engine), and cancel. It is the only caller `commitCountSession` has today.
  *
  * ## ⭐ Why a room-frozen refusal is THROWN, not returned
@@ -330,34 +330,6 @@ export async function saveAllCount(
   const result = await commitCount(tx, actor, { sessionId: session.id });
   if (!result.ok) throw refuse(`saveAllCount: ${result.reason}`, result.reason);
   return result;
-}
-
-// -------------------------------------------------------------------------------------------
-// Advance — counting → reviewing. Same gate as opening: this is a supervisory checkpoint.
-// -------------------------------------------------------------------------------------------
-
-export type AdvanceCountSessionOutcome = { readonly ok: true } | { readonly ok: false; readonly reason: string };
-
-export async function advanceCountSession(
-  tx: Tx,
-  actor: Actor,
-  input: { readonly sessionId: string; readonly to: 'reviewing' },
-): Promise<AdvanceCountSessionOutcome> {
-  const session = await countSessionsRepo.getCountSession(tx, actor.orgId, input.sessionId);
-  if (!session) return { ok: false, reason: `count session ${input.sessionId} does not exist` };
-
-  await authorize(tx, actor, 'open_count_session', { storeId: session.storeId });
-  if (session.expired) return refuseExpired(tx, actor.orgId, session.id);
-
-  if (session.status !== 'counting') {
-    return {
-      ok: false,
-      reason: `count session ${input.sessionId} is ${session.status}, not counting — count at least one line first`,
-    };
-  }
-
-  await countSessionsRepo.setCountSessionStatus(tx, input.sessionId, input.to);
-  return { ok: true };
 }
 
 // -------------------------------------------------------------------------------------------

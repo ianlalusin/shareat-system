@@ -89,6 +89,10 @@ function actionShapedExports(): Map<string, string> {
  * off the same day** by T-226, and the stale-exemption rule below is what forced their rows out.
  */
 const EXEMPT: Record<string, string> = {
+  commitCount:
+    'INTERNAL — T-783: `saveAllCount` (packages/domain/src/stock/count-workflow.ts) calls it in the same transaction as the zeros; the count screen calls `saveAllCountAction`. The separate Commit button is gone.',
+  recordOpeningCount:
+    'INTERNAL — T-783: `saveOpeningBox` (packages/domain/src/cutover/index.ts) calls it for a row with a quantity; the opening count screen calls `saveOpeningBoxAction`.',
   ensureBuiltInCategory:
     'INTERNAL — Ian 15 Dec (PR #510): `createMenuItem` (packages/domain/src/menu/catalog.ts) calls it to file a package or refill under its built-in category in the same transaction; the + Item screen and the v1 replay call `createMenuItem`. Not in the domain barrel.',
   resolveWastagesBySettlement:

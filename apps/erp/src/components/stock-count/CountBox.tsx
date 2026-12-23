@@ -37,21 +37,23 @@ export function CountBox({
   readonly invalid: boolean;
 }) {
   return (
-    <input
-      type="text"
-      inputMode="decimal"
-      enterKeyHint="next"
-      autoComplete="off"
-      data-count-box={column}
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      placeholder={column === 'cost' ? 'Cost' : 'Qty'}
-      value={value}
-      readOnly={readOnly}
-      onChange={(e) => row.type(index, e.target.value)}
-      onBlur={() => row.leave()}
-      onKeyDown={toNext}
-      className="min-h-11 w-20 shrink-0 rounded-[10px] border border-field-border bg-field px-2 text-right text-sm tabular-nums read-only:opacity-70 aria-[invalid]:border-danger"
-    />
+    <span className="w-20 shrink-0">
+      <input
+        type="text"
+        inputMode="decimal"
+        enterKeyHint="next"
+        autoComplete="off"
+        data-count-box={column}
+        aria-label={label}
+        aria-invalid={invalid || undefined}
+        placeholder={column === 'cost' ? 'Cost' : 'Qty'}
+        value={value}
+        readOnly={readOnly}
+        onChange={(e) => row.type(index, e.target.value)}
+        onBlur={() => row.leave()}
+        onKeyDown={toNext}
+        className="min-h-11 w-full rounded-[10px] border border-field-border bg-field px-2 text-right text-sm tabular-nums read-only:opacity-70 aria-[invalid]:border-danger"
+      />
+    </span>
   );
 }

@@ -129,7 +129,7 @@ export default async function CountPage({
       {/* AN ITEM SILENTLY ABSENT IS NOT AN ITEM COUNTED AS ZERO: a box stays blank until a number is typed, and Save all names the blanks it saves as 0. */}
       {mode === 'edit' && (
         <p className="text-sm text-muted">
-          Type each number; it saves as you go. A blank box is not counted yet. If the shelf is empty, type <span className="font-mono">0</span>.
+          Numbers save as you type. Type <span className="font-mono">0</span> for an empty shelf.
         </p>
       )}
 

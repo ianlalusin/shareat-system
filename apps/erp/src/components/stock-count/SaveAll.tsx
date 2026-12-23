@@ -107,7 +107,7 @@ export function SaveAll({ scope, preview, commit, onDone, children }: SaveAllPro
                 <p>
                   {asked.blanks.length} blank, saved as <strong>0</strong>:
                 </p>
-                <ul aria-label="Saved as 0" className="list-disc pl-6">
+                <ul aria-label="Saved as 0" className="list-disc pl-4">
                   {asked.blanks.map((b) => (
                     <li key={b.key}>{b.label}</li>
                   ))}

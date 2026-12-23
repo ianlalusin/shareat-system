@@ -29,11 +29,11 @@
       "hygiene": 12
     },
     "inventory": {
-      "violations": 52,
+      "violations": 48,
       "hygiene": 13
     },
     "money": {
-      "violations": 70,
+      "violations": 66,
       "hygiene": 10
     },
     "trade": {

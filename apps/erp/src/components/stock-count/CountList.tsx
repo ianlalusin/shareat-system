@@ -7,6 +7,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { decimal, multiplyToMoney } from '@shareat/core/money';
 import { peso } from '@/lib/format';
 import { Input, EmptyNote } from '@/components/ui';
+import { SwitchField } from '@/components/ui/SwitchField';
 import { CountBox } from './CountBox';
 import { DraftRow, draftRow, hasUnsaved, plain, type SaveResult } from './draft-row';
 
@@ -69,7 +70,7 @@ function Row({ row, data, roomName, withCost, mode, shown }: { row: DraftRow; da
   }
   const invalid = state.status === 'error';
   return (
-    <li data-count-row={data.itemId} hidden={!shown} className="border-b border-surface-border py-1">
+    <li data-count-row={data.itemId} hidden={!shown} className="border-b border-surface-border py-2">
       {/* Two boxes leave no room for a name on a phone: there it takes its own line. */}
       <div className={`flex items-center justify-end gap-2 ${withCost ? 'flex-wrap sm:flex-nowrap' : ''}`}>
         <div className={`min-w-0 flex-1 ${withCost ? 'basis-full sm:basis-0' : ''}`}>
@@ -152,14 +153,11 @@ export function CountList({ scope, roomId, roomName, rows, readAt, withCost, mod
       <div className="sticky top-14 z-20 -mx-4 border-b border-surface-border bg-canvas px-4 py-2 md:top-0">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Input type="search" aria-label="Search items" placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} className="min-w-40 flex-1" />
-          <label className="inline-flex min-h-11 items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={blankOnly !== null}
-              onChange={(e) => setBlankOnly(e.target.checked ? new Set(rows.filter((_, i) => isBlank(drafts[i]!)).map((r) => r.itemId)) : null)}
-            />
-            Blank only
-          </label>
+          <SwitchField
+            name="blankOnly"
+            label="Blank only"
+            onChange={(on) => setBlankOnly(on ? new Set(rows.filter((_, i) => isBlank(drafts[i]!)).map((r) => r.itemId)) : null)}
+          />
           <p className="text-sm font-semibold tabular-nums">
             Counted {counted} of {rows.length}
           </p>

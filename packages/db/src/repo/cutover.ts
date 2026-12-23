@@ -213,10 +213,10 @@ export async function deleteOpeningCount(tx: Tx, orgId: string, storeId: string,
 
 /** One cost per item per store: clearing it clears the cost and its source on every room row of the item. */
 export async function clearOpeningCost(tx: Tx, orgId: string, storeId: string, itemId: string): Promise<void> {
-  await tx
-    .update(openingCounts)
-    .set({ unitCost: null, costSource: null, costEvidence: null })
-    .where(and(eq(openingCounts.orgId, orgId), eq(openingCounts.storeId, storeId), eq(openingCounts.itemId, itemId)));
+  await tx.execute(sql`
+    update opening_counts set unit_cost = null, cost_source = null, cost_evidence = null
+    where org_id = ${orgId} and store_id = ${storeId} and item_id = ${itemId}
+  `);
 }
 
 export async function openingCountCost(tx: Tx, orgId: string, storeId: string, locationId: string, itemId: string): Promise<string | null> {

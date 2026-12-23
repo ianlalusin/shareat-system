@@ -18,7 +18,8 @@
  * IntField's `step` is left unasserted either way.
  */
 import { readControlSource } from './helpers/control-source';
-import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const repoRoot = resolve(__dirname, '..', '..', '..');
@@ -26,7 +27,7 @@ const repoRoot = resolve(__dirname, '..', '..', '..');
 // 2026-10-09, T-384 sweep fallout (A6): opening-balances/stock-count renders each row's box twice - an open ADD form and an EditableRecord
 // EDIT form - so its `name="quantity"` appears in exactly two <input>s. Every other site still appears exactly once.
 // For the two-site file the two tags are joined, so every negative assertion (no type=number/step/min) applies to both.
-const TWO_SITE_FILES = new Set(['apps/erp/src/app/opening-balances/stock-count/page.tsx']);
+const TWO_SITE_FILES = new Set<string>();
 
 function inputTagFor(filePath: string, nameLiteral: string): string {
   const src = readControlSource(resolve(repoRoot, filePath), 'utf8');
@@ -88,14 +89,6 @@ describe('R-legs — source-text: each converted box has no type="number"/step/m
     expect(tag).toMatch(/inputMode=["']decimal["']/);
   });
 
-  it('opening-balances/stock-count/page.tsx — quantity (decimal, still required)', () => {
-    const tag = inputTagFor('apps/erp/src/app/opening-balances/stock-count/page.tsx', '"quantity"');
-    expect(tag).not.toMatch(/type=["']number["']/);
-    expect(tag).not.toMatch(/\bstep=/);
-    expect(tag).not.toMatch(/\bmin=/);
-    expect(tag).toMatch(/inputMode=["']decimal["']/);
-  });
-
   it('prepaid/page.tsx — totalCost (decimal)', () => {
     const tag = inputTagFor('apps/erp/src/app/prepaid/page.tsx', '"totalCost"');
     expect(tag).not.toMatch(/type=["']number["']/);
@@ -146,5 +139,13 @@ describe('R-legs — green, unedited: the one REQUIRED spinner this task census 
     const needle = 'name="year" type="number"';
     expect(src, `expected "${needle}" to appear exactly once`).toMatch(needle);
     expect(src.split(needle).length - 1).toBe(1);
+  });
+});
+
+describe('T-783: the count boxes of both count screens', () => {
+  it('one component: a text box with the decimal keyboard, never type="number"', () => {
+    const src = readFileSync(join(__dirname, '..', 'src', 'components', 'stock-count', 'CountBox.tsx'), 'utf8');
+    expect(src).toContain('inputMode="decimal"');
+    expect(src).not.toMatch(/type="number"|\bstep=|\bmin=\{|\bmax=/);
   });
 });

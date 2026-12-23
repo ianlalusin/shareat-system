@@ -188,7 +188,4 @@ export function hasUnsaved(scope: string): boolean {
   return [...(scopes.get(scope)?.values() ?? [])].some((r) => r.dirty);
 }
 
-export function dropDrafts(scope?: string): void {
-  if (scope === undefined) scopes.clear();
-  else scopes.delete(scope);
-}
+

@@ -74,7 +74,6 @@ const HAND_ROLLED: readonly string[] = [
   'opening-balances/balance-sheet/page.tsx',
   'opening-balances/page.tsx',
   'opening-balances/stock-count/page.tsx',
-  'opening-balances/stock-count/sheet/CountSheet.tsx',
   'owners/[id]/page.tsx',
   'page.tsx',
   'partners/setup/page.tsx',

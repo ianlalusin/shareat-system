@@ -85,7 +85,7 @@ describe('T-783 opening count - Save all locks', () => {
     expect(await lockRows(f)).toBe(1);
     const log = await audit(f, 'cutover.count_locked');
     expect(log).toHaveLength(1);
-    expect(log[0]!.after).toMatchObject({ storeId: f.storeA, zeroCount: 3 });
+    expect(log[0]!.after).toMatchObject({ store: f.storeA, zeroCount: 3 });
   });
 
   it('✗ the confirmed list changed: refused with the new list, no zeros, no lock', async () => {

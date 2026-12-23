@@ -8,16 +8,18 @@ import { createRoot, type Root } from 'react-dom/client';
 import { CountList, type CountListProps, type CountListRow } from '../src/components/stock-count/CountList';
 import { SaveAll, type BlanksAnswer } from '../src/components/stock-count/SaveAll';
 import { NumericEntryBehaviour } from '../src/components/forms/NumericEntry';
-import { dropDrafts, type SaveResult } from '../src/components/stock-count/draft-row';
+import type { SaveResult } from '../src/components/stock-count/draft-row';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+let counts = 0;
+let scope = '';
 let root: Root;
 let host: HTMLElement;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  dropDrafts();
+  scope = `count:${++counts}`;
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -33,7 +35,7 @@ const render = (node: ReactNode) => act(async () => root.render(h('div', null, h
 type Send = CountListProps['send'];
 const row = (itemId: string, name: string, values: string[] = ['']): CountListRow => ({ itemId, name, unit: 'kg', values });
 const list = (rows: CountListRow[], send: Send, over: Partial<CountListProps> = {}) =>
-  h(CountList, { scope: 'count:1', roomId: 'r1', roomName: 'Kitchen', rows, readAt: 1, withCost: false, mode: 'edit', send, ...over });
+  h(CountList, { scope, roomId: 'r1', roomName: 'Kitchen', rows, readAt: 1, withCost: false, mode: 'edit', send, ...over });
 
 const box = (name: string) => host.querySelector<HTMLInputElement>(`input[aria-label="Quantity (kg) of ${name}"]`)!;
 const typeIn = (el: HTMLInputElement, value: string) =>
@@ -218,7 +220,7 @@ describe('T-783 a box saves by itself', () => {
 describe('T-783 Save all', () => {
   const withButton = (send: Send, preview: () => Promise<BlanksAnswer>, commit: (keys: string[]) => Promise<BlanksAnswer>) =>
     list([row('a', 'Pork'), row('b', 'Beef')], send, {
-      actions: h(SaveAll, { scope: 'count:1', preview, commit, children: 'This locks the count.' }),
+      actions: h(SaveAll, { scope, preview, commit, children: 'This locks the count.' }),
     });
 
   it('waits for a pending save, then lists the blanks and sends the confirmed list', async () => {

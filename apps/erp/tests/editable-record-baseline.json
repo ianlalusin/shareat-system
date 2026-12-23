@@ -13,7 +13,6 @@
  "customers/page.tsx": 1,
  "expenses/reimbursements/page.tsx": 1,
  "fixed-assets/[id]/page.tsx": 1,
- "inventory/counts/[id]/page.tsx": 2,
  "inventory/deliveries/[id]/page.tsx": 1,
  "items/[id]/page.tsx": 1,
  "items/page.tsx": 2,
