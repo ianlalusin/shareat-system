@@ -176,7 +176,7 @@ export function Combobox({ name, groups, value, onChange, id, required = false, 
         onInvalid={() => setFlagged(true)}
       />
       {wrong ? (
-        <p id={errorId} role="alert" className="mt-1 text-xs text-danger">
+        <p id={errorId} role="alert" className="mt-2 text-xs text-danger">
           {refusal}
         </p>
       ) : null}
@@ -193,7 +193,7 @@ export function Combobox({ name, groups, value, onChange, id, required = false, 
           {shown.map((group, g) => (
             <div key={group.label ?? g} role="group" aria-labelledby={group.label ? `${listId}-g${g}` : undefined}>
               {group.label ? (
-                <div id={`${listId}-g${g}`} role="presentation" className="px-4 pt-2 pb-1 text-xs font-semibold text-muted">
+                <div id={`${listId}-g${g}`} role="presentation" className="px-4 py-2 text-xs font-semibold text-muted">
                   {group.label}
                 </div>
               ) : null}
