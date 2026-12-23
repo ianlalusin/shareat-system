@@ -5,6 +5,8 @@ import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
 import { withFlash } from '@/lib/flash';
 import { CountSheet } from './CountSheet';
+import { PrintButton } from '@/components/PrintButton';
+import { SectionTabs } from '@/components/ui';
 
 export const metadata = { title: 'Opening stock count sheet — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -22,7 +24,7 @@ function countDateText(): string {
 }
 
 /**
- * T-390 S5 / WO-18: the printable count sheet, one compact two-column A4 pack per room (or one room).
+ * T-390 S5 / WO-18: the printable count sheet, one compact two-column A4 pack for one room at a time.
  *
  * ⛔ A BLIND COUNT. The sheet lists every active stocked item (the same set as the count screen),
  * ordered by category then name, and leaves the quantity box empty. It reads no quantity from the
@@ -43,12 +45,13 @@ export default async function CountSheetPage({ searchParams }: { searchParams: P
     );
   }
 
-  const [allRooms, items] = await Promise.all([
+  const [rooms, items] = await Promise.all([
     loadRooms(actor.orgId, store.id),
     loadSheetItems(actor.orgId),
   ]);
-  const chosen = allRooms.find((r) => r.id === sp.room);
-  const rooms = chosen ? [chosen] : allRooms;
+  // Same choice as the count screen: the asked-for room of this store, else the default, else the first.
+  const room = rooms.find((r) => r.id === sp.room) ?? rooms.find((r) => r.isDefault) ?? rooms[0];
+  const sheetHref = (roomId: string) => `/opening-balances/stock-count/sheet?store=${store.id}&room=${roomId}`;
   const date = countDateText();
 
   return (
@@ -57,15 +60,19 @@ export default async function CountSheetPage({ searchParams }: { searchParams: P
         <Link data-screen-return href={`/opening-balances/stock-count?store=${store.id}`} className={`${ACTION_LINK} text-neutral-500 dark:text-neutral-400`}>
           Back to the count
         </Link>
-        <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
-          Print this page (Ctrl+P) on A4 portrait. {items.length} active stocked items, two columns per page. Navigation is hidden on paper.
-        </p>
+        {room && rooms.length > 1 && (
+          <SectionTabs label="Rooms" current={sheetHref(room.id)} items={rooms.map((r) => ({ href: sheetHref(r.id), label: r.name }))} />
+        )}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">{items.length} items. Prints on A4 portrait.</p>
+          {room && <PrintButton />}
+        </div>
       </div>
 
-      {rooms.length === 0 ? (
+      {!room ? (
         <p className="text-sm">This store has no stock rooms.</p>
       ) : (
-        <CountSheet storeName={store.name} date={date} rooms={rooms} items={items} />
+        <CountSheet storeName={store.name} date={date} room={room} items={items} />
       )}
     </Page>
   );

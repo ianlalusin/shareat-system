@@ -4,7 +4,7 @@ import { MAX_LABELS, withOrgPrincipal } from '../lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Banner, EmptyNote } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
-import { PrintButton } from './PrintButton';
+import { PrintButton } from '@/components/PrintButton';
 import { qrSvg } from './qr';
 
 export const metadata = { title: 'Item labels — Shareat System' };
