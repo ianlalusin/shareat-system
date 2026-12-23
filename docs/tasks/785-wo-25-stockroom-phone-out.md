@@ -1,0 +1,24 @@
+# WO-25 | T-785 S4 | The stockroom phone: Out | GO | follows In; may land after 1 February
+Ian, 23 Dec 2026: "the lightweight inventoy app will also be used to out some items", and yes to: Out asks why.
+Goal: take items out of a room in a few taps, and record the right thing each time.
+Branch `feat/t785-s4-stockroom-out`, after WO-24 is merged. No migration. If you need one, stop and say so.
+
+1. Pick the room, press **Out**, pick the reason first, then items and quantities, then **Confirm**. One reason per confirm.
+
+| Reason | What it does (all exist today) |
+|---|---|
+| **Move** | asks which room; `transferNow` |
+| **Used** | a usage draft for that room and day; a manager posts it, as today |
+| **Waste** | a wastage draft with a reason; a manager posts it, as today |
+| **Return** | asks the supplier and the delivery; `recordReturn` |
+
+2. A reason is shown only to a person who holds its right at that store. The server checks again.
+3. **Move, not Used, for what sales already take.** A sale of an à la carte item lowers stock by itself, from the store's default room; packages and refills lower nothing (row 514, T-648). When Used is picked for an item that a menu rule takes at this store, the line says: "Sales already lower this. Enter only what packages and refills used." It warns; it does not refuse, because one meat may serve both.
+4. More than the room holds is refused with the amount in the room. That number may be shown here: it is not a blind count.
+5. Items come from the chosen room, with search. Receiving is never a source here (WO-23).
+6. After Confirm: "Done" for Move and Return; "Sent to the manager" for Used and Waste.
+7. A retry after a lost reply records once.
+
+Not: changing who posts usage or waste, prices, production.
+
+Tests first: each reason writes exactly what the big screen writes for the same input; a missing right hides the reason and is refused by the server; the warning shows for a menu item and not for a package-only item; too much is refused; a retry records once; another store refused.
