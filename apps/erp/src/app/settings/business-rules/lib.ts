@@ -28,6 +28,7 @@ export const RULE_GROUPS = [
   { namespace: 'replay', heading: 'Replay v1' },
   { namespace: 'pages', heading: 'Staff pages' },
   { namespace: 'checklists', heading: 'Checklists' },
+  { namespace: 'online', heading: 'Online ordering' },
 ] as const;
 
 export interface RulesView {

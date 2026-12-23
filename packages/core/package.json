@@ -18,6 +18,7 @@
     "./face-constants": "./src/face-constants.ts",
     "./pin-rules": "./src/pin-rules.ts",
     "./lobby-limits": "./src/lobby-limits.ts",
+    "./site-limits": "./src/site-limits.ts",
     "./production-hosts": "./src/production-hosts.ts",
     "./csp-report": "./src/csp-report.ts"
   },

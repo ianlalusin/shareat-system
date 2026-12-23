@@ -26,6 +26,10 @@ How a franchise company (Padre Garcia, PG) is set up in v2. The data file holds 
 
 Rehearsal recipe (the same steps on a fresh copy with the MOCK file): onboard the mock file; T-391 dry run on `packages/etl/tests/fixtures/t391-v1-snapshot.json` for the PG store; one commissary dispatch; PG receives it (the mirrored items appear in the receipt form with no hand setup); Ian opens the franchise sales and stock pages; PG's manager opens the access log; two-performer purge; an opening per company; 3900 = 0 in each. Keep a screenshot of each, plus `select org_id, count(*) from journal_lines group by 1`.
 
+## The website's calls to the customer app (T-778)
+
+`SITE_ALLOWED_ORIGINS` in the customer app's env file (`/srv/shareat-shared/customer.env`) is the comma list of exact website origins allowed to call `/api/site/*`. Empty or missing means the website is blocked. The routes also need `LOBBY_ORG_ID`.
+
 ## CI and deploy can run on Ian's PC (added 2026-10-11)
 
 Setting the repository variable `CI_RUNNER=shareat-local` moves every CI and deploy job onto a self-hosted runner on Ian's PC, which saves GitHub-hosted minutes; deleting the variable moves them back. Setup, caveats (the PC must be on; port 5435) and rollback: [`self-hosted-runner.md`](./self-hosted-runner.md).

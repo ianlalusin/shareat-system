@@ -2213,6 +2213,13 @@
       "when": 1817263907084,
       "tag": "0361_checklists",
       "breakpoints": true
+    },
+    {
+      "idx": 362,
+      "version": "7",
+      "when": 1817350307084,
+      "tag": "0362_site_store_settings",
+      "breakpoints": true
     }
   ]
 }

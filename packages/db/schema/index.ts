@@ -211,3 +211,5 @@ export * from './site-orders';
 
 // T-779 WO-15 - shift checklists: templates, items, daily reports, and report items (migration 0361).
 export * from './checklists';
+// T-778 WO-3 - per-store online ordering settings (migration 0362).
+export * from './site-store-settings';

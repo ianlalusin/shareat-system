@@ -29,6 +29,8 @@ const SITE_TABLE_SELECT = [
   'menu_daypart_versions',
   'menu_offers',
   'menu_option_offers',
+  // 0362 (T-778 WO-3) adds the live-store view.
+  'site_live_stores',
   'site_unpaid_order_counts',
 ];
 
@@ -71,6 +73,12 @@ const SITE_COLUMN_SELECT: Readonly<Record<string, readonly string[]>> = {
     'token_hash',
     'total',
     'updated_at',
+  ],
+  // 0362 (T-778 WO-3): every column except updated_by.
+  site_store_settings: [
+    'closes_at', 'contact_phone', 'delivery_fee', 'delivery_on', 'delivery_radius_km', 'lat', 'lng',
+    'min_order', 'open_mode', 'opens_at', 'org_id', 'pickup_on', 'prep_minutes', 'service_note',
+    'store_id', 'updated_at', 'wallet_name', 'wallet_number',
   ],
   stores: ['code', 'id', 'name', 'org_id', 'timezone'],
 };

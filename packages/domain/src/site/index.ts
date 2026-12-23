@@ -1,0 +1,41 @@
+/**
+ * T-778 WO-3 — public website read-only domain module: live stores, online shop menu,
+ * store-channel package price feed, and server-authoritative order quote.
+ */
+export { haversineKm, isStoreOpenNow, isWithinRadiusKm, manilaMinutesOf, parseTimeMinutes, type StoreOpenInput } from './hours';
+export { filterLiveSiteStores, isStoreLiveOnDate, listSiteStores, toPublicSiteStore, type PublicSiteStore } from './stores';
+export {
+  buildShopMenuFromProjection,
+  loadSiteMenuSource,
+  loadSiteShopMenu,
+  shopConfigFromStore,
+  siteShopMenuAt,
+  type SiteMenuSource,
+  type SiteShopCategory,
+  type SiteShopConfig,
+  type SiteShopItem,
+  type SiteShopMenu,
+  type SiteShopOption,
+  type SiteShopOptionGroup,
+  type SiteShopVariant,
+} from './shop-menu';
+export {
+  buildPackagesFeedFromProjection,
+  sitePackagesFeedOf,
+  type SitePackageEntry,
+  type SitePackageHours,
+  type SitePackagesFeed,
+  type SitePackageVariant,
+} from './packages-feed';
+export {
+  priceQuoteFromShopMenu,
+  quoteSiteOrder,
+  siteStoreCoords,
+  type SiteFulfilment,
+  type SitePricedLine,
+  type SitePricedOption,
+  type SiteQuoteInput,
+  type SiteQuoteLineInput,
+  type SiteQuoteResult,
+  type StoreCoordinates,
+} from './quote';
