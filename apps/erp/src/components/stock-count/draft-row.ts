@@ -31,7 +31,7 @@ export interface RowState {
 }
 
 export const SAVE_PAUSE_MS = 1000;
-export const NOT_SAVED = 'Not saved. Check the connection.';
+export const notSaved = () => (navigator.onLine === false ? 'Not saved. Check the internet.' : 'Not saved. Try again.');
 
 const key = (v: readonly string[]) => JSON.stringify(v.map(plain));
 
@@ -139,7 +139,7 @@ export class DraftRow {
         result = await this.send(sent.map(plain), changed);
       } catch {
         this.unsure = true;
-        result = { ok: false, reason: NOT_SAVED };
+        result = { ok: false, reason: notSaved() };
       }
       if (result.ok) {
         sent0 = sent;
@@ -156,7 +156,7 @@ export class DraftRow {
         this.update({ values, saved });
       } else if (key(this.state.values) === key(sent)) {
         this.failed = key(sent);
-        this.update({ status: 'error', error: result.reason ?? NOT_SAVED });
+        this.update({ status: 'error', error: result.reason ?? notSaved() });
         return;
       }
     }

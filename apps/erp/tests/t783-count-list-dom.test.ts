@@ -8,7 +8,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { CountList, type CountListProps, type CountListRow } from '../src/components/stock-count/CountList';
 import { SaveAll, type BlanksAnswer } from '../src/components/stock-count/SaveAll';
 import { NumericEntryBehaviour } from '../src/components/forms/NumericEntry';
-import type { SaveResult } from '../src/components/stock-count/draft-row';
+import { notSaved, type SaveResult } from '../src/components/stock-count/draft-row';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -103,7 +103,7 @@ describe('T-783 a box saves by itself', () => {
     await typeIn(box('Pork'), '7');
     await leave(box('Pork'));
     expect(box('Pork').value).toBe('7');
-    expect(text()).toContain('Not saved. Check the connection.');
+    expect(text()).toContain('Not saved. Try again.');
     await leave(box('Pork'));
     await wait(5000);
     expect(send, 'no retry loop').toHaveBeenCalledTimes(1);
@@ -111,6 +111,14 @@ describe('T-783 a box saves by itself', () => {
     await leave(box('Pork'));
     expect(send).toHaveBeenCalledTimes(2);
     expect(text()).not.toContain('Not saved');
+  });
+
+  it('blames the internet only when the device is offline', () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    expect(notSaved()).toBe('Not saved. Check the internet.');
+    onLine.mockReturnValue(true);
+    expect(notSaved()).toBe('Not saved. Try again.');
+    onLine.mockRestore();
   });
 
   it('the thousands comma the app adds on focus is not a change, and is not sent', async () => {

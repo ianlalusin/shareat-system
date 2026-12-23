@@ -91,7 +91,6 @@ export async function saveOpeningBoxAction(input: SaveOpeningBoxInput): Promise<
         return { unitCost: saved.unitCost, total: await countedStockValue(tx, actor.orgId, storeId) };
       }),
     );
-    // A deleted line hands back no cost: the typed one stays in its box for the quantity to come.
     // A deleted line holds no cost either: the typed one stays in its box for the quantity to come.
     return { ok: true, at: Date.now(), ...(text(input.quantity) === '' ? { emptied: [1] } : { set: { 1: unitCost ?? '' } }), total };
   } catch (err) {
