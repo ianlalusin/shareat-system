@@ -16,7 +16,7 @@ export interface CountSheetProps {
 function ColumnTable({ rows, roomName }: { rows: readonly SheetRow[]; roomName: string }) {
   if (rows.length === 0) return <div className="count-sheet-col-empty" />;
   return (
-    <div className="overflow-x-auto print:overflow-visible">
+    <div className="relative overflow-x-auto print:overflow-visible">
       <table className="count-sheet-table" aria-label={`Stock count items, ${roomName}`}>
         <thead>
           <tr>
