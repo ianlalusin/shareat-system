@@ -9,14 +9,14 @@ export interface CountSheetRoom {
 export interface CountSheetProps {
   readonly storeName: string;
   readonly date: string;
-  readonly rooms: readonly CountSheetRoom[];
+  readonly room: CountSheetRoom;
   readonly items: readonly SheetItem[];
 }
 
 function ColumnTable({ rows, roomName }: { rows: readonly SheetRow[]; roomName: string }) {
   if (rows.length === 0) return <div className="count-sheet-col-empty" />;
   return (
-    <div className="relative overflow-x-auto print:overflow-visible">
+    <div className="count-sheet-col">
       <table className="count-sheet-table" aria-label={`Stock count items, ${roomName}`}>
         <thead>
           <tr>
@@ -71,60 +71,55 @@ function ColumnTable({ rows, roomName }: { rows: readonly SheetRow[]; roomName: 
  * repeating table headings in both columns, writable compact rows, and a "Counted by" footer.
  * Never prints any quantity.
  */
-export function CountSheet({ storeName, date, rooms, items }: CountSheetProps) {
-  const pagesPerRoom = paginateSheetRows(items);
-
+export function CountSheet({ storeName, date, room, items }: CountSheetProps) {
   return (
     <div className="count-sheet-root">
-      <style>{SHEET_CSS}</style>
+      {/* Raw, so the `>` in the selectors is never escaped. */}
+      <style dangerouslySetInnerHTML={{ __html: SHEET_CSS }} />
 
-      {rooms.map((room, roomIdx) =>
-        pagesPerRoom.map((page) => (
-          <section key={`${room.id}-p${page.pageNumber}`} className="count-sheet-page">
-            <header className="count-sheet-header">
-              <div>
-                <h1 className="count-sheet-title">
-                  {storeName} — {room.name} ({room.code})
-                </h1>
-                <p className="count-sheet-sub">
-                  Stock count · {date}
-                  {rooms.length > 1 ? ` · Room ${roomIdx + 1} of ${rooms.length}` : ''}
-                </p>
-              </div>
-              <div className="count-sheet-page-num">
-                Page {page.pageNumber} of {page.totalPages}
-              </div>
-            </header>
-
-            <div className="count-sheet-columns">
-              <ColumnTable rows={page.left} roomName={room.name} />
-              <ColumnTable rows={page.right} roomName={room.name} />
+      {paginateSheetRows(items).map((page) => (
+        <section key={page.pageNumber} className="count-sheet-page">
+          <header className="count-sheet-header">
+            <div>
+              <h1 className="count-sheet-title">
+                {storeName} — {room.name} ({room.code})
+              </h1>
+              <p className="count-sheet-sub">Stock count · {date}</p>
             </div>
+            <div className="count-sheet-page-num">
+              Page {page.pageNumber} of {page.totalPages}
+            </div>
+          </header>
 
-            <footer className="count-sheet-footer">
-              <div className="count-sheet-sig">Counted by</div>
-              <div className="count-sheet-sig">Checked by</div>
-              <div className="count-sheet-sig">Time</div>
-            </footer>
-          </section>
-        )),
-      )}
+          <div className="count-sheet-columns">
+            <ColumnTable rows={page.left} roomName={room.name} />
+            <ColumnTable rows={page.right} roomName={room.name} />
+          </div>
+
+          <footer className="count-sheet-footer">
+            <div className="count-sheet-sig">Counted by</div>
+            <div className="count-sheet-sig">Checked by</div>
+            <div className="count-sheet-sig">Time</div>
+          </footer>
+        </section>
+      ))}
     </div>
   );
 }
 
 // Compact A4 portrait geometry: 10 mm page margin leaves 190 x 277 mm.
-// Two columns of 32 rows at ~6.8 mm each (~218 mm) + header (~13 mm) + column thead (~6 mm) + footer (~11 mm) = ~248 mm.
+// Two columns of at most 32 rows at 6.8 mm (~218 mm) + header (~13 mm) + column thead (~6 mm) + footer (~11 mm) = ~248 mm.
+// A printed page is held to 275 mm: at the full 277 the footer's last pixels made an extra blank paper.
 const SHEET_CSS = `
-.count-sheet-root { display: flex; flex-direction: column; gap: 16px; color: #000; }
+.count-sheet-root { display: grid; gap: 16px; color: #000; }
 .count-sheet-page {
   background: #fff;
   color: #000;
   border: 1px solid #d4d4d4;
   padding: 10mm;
   box-sizing: border-box;
-  width: 210mm;
-  max-width: 100%;
+  width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 3mm;
@@ -148,7 +143,7 @@ const SHEET_CSS = `
   column-gap: 4.5mm;
   align-items: start;
 }
-.count-sheet-col-empty { min-height: 1px; }
+.count-sheet-col, .count-sheet-col-empty { min-width: 0; min-height: 1px; }
 .count-sheet-table {
   width: 100%;
   border-collapse: collapse;
@@ -170,8 +165,10 @@ const SHEET_CSS = `
   padding: 0.8mm 1.2mm;
   vertical-align: middle;
 }
-.count-sheet-row { height: 6.8mm; break-inside: avoid; }
-.count-sheet-cat { height: 5.4mm; background: #efefef; break-inside: avoid; }
+/* This specific on purpose: globals.css sets 44px on .erp-page tbody > tr, which pushes a sheet onto a second paper. */
+.count-sheet-table tbody > tr.count-sheet-row { height: 6.8mm; break-inside: avoid; }
+.count-sheet-table tbody > tr.count-sheet-cat { height: 5.4mm; background: #efefef; break-inside: avoid; }
+.count-sheet-table .count-sheet-row td { padding-block: 0.4mm; }
 .count-sheet-cat td {
   font-size: 7.5pt;
   font-weight: 700;
@@ -195,15 +192,21 @@ const SHEET_CSS = `
   font-size: 8pt;
 }
 .count-sheet-sig { border-top: 0.3mm solid #444; padding-top: 1mm; }
+@media screen and (min-width: 1280px) {
+  .count-sheet-root { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 639.98px) {
+  .count-sheet-page { padding: 3mm; }
+  .count-sheet-columns { grid-template-columns: minmax(0, 1fr); }
+}
 @media print {
   @page { size: A4 portrait; margin: 10mm; }
   body:has(.count-sheet-root) *:not(:has(.count-sheet-root)):not(.count-sheet-root):not(.count-sheet-root *) { display: none !important; }
   html, body { background: #fff !important; color: #000 !important; margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
-  .count-sheet-root { gap: 0; }
+  .count-sheet-root { display: block; }
   .count-sheet-page {
     width: auto;
-    max-width: none;
-    min-height: 277mm;
+    min-height: 275mm;
     border: 0;
     padding: 0;
     margin: 0;
