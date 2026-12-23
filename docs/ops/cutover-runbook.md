@@ -18,7 +18,7 @@
 | 3 | **`--as-of YYYY-MM-DD` is mandatory with `--apply` and `--rehearse`** (R8, DEF-641). Use the **Manila** business date: `2027-01-01` for the real purge. A dry run may omit it (it then defaults to today's Manila date) | The date decides which tables the purge may touch; the old UTC default was yesterday before 08:00 Manila |
 | 4 | **The audit-log dump folder must be locked down, and the purge locks `audit_log`.** `--dump-dir` (or `CUTOVER_DUMP_DIR`) is **required** with `--apply` and `--rehearse` and has no default. The dump holds every audit event (names, actions, ids). Exact ACL commands are in §1.3. While the purge compares `audit_log` to the dump it holds `LOCK TABLE audit_log IN SHARE ROW EXCLUSIVE MODE`: **any writer (the app, `firestore-relay`, any timer) waits or errors**. So the purge runs inside the cutover window with writers off (§3) | A row written after the dump would be erased unrecorded; the purge refuses if the count changed (`dump again, then run the purge`) |
 | 5 | **Never run the purge against anything but the database named in the step.** Rehearsal: only `shareat_rehearsal_YYYYMMDD` on the temporary cluster. Production: the production database, typed back with `--confirm-database` | The purge cannot be undone except by restore |
-| 6 | **Apply the purge once, and never after the opening is posted.** | Nothing refuses a second `--apply`: it erases the opening and everything replayed since |
+| 6 | **Apply the purge once, and never after the opening is posted.** | The purge now refuses `--rehearse` and `--apply` once any company has a posted opening entry, step C5, or a landed v1 replay record (`packages/db/src/cutover/purge.ts`). There is no flag to override it; the way back is a restore |
 
 ✅ **T-402 S3 status.** Merged in release 2026-10-15: `--dump-dir`, the audit-log dump and the `audit_log` lock are in
 `scripts/cutover-purge.ts` and `packages/db/src/cutover/purge.ts`, and `cutover:rehearse purge` passes `--dump-dir`
@@ -159,8 +159,8 @@ Times are Manila (`Asia/Manila`). Durations `TBD (S4)`. Evidence goes in one dat
 **Running it on a later day (5 or 10 January) is allowed.** Type `--as-of 2027-01-01` exactly; no check compares it with today. The date only holds back the ETL and dual-run tables (not before 31 Jan) and names the report file. But:
 
 - ⛔ **The purge wipes every purge-class row whatever its date**, including rows that timers or people wrote between 1 January and the purge. Only the date-scoped tables (fiscal periods, lobby, POS bridge) keep 2027 rows. **Purge first, replay after. Never the other way round.**
-- ⛔ **Run `--apply` once. Never after the opening is posted: nothing refuses a second run**, and it erases the opening and everything replayed (tried on a scratch copy, 23 Dec: 7 opening entries became 0).
-- ⛔ **Wipe any practice replay first** (`npm run replay -- ... --wipe`, every kind that was run). The purge keeps `v1_replay_links` and the loyalty tables; a kept link whose document was purged counts as already landed and is never replayed again.
+- ⛔ **Run `--apply` once.** Once any company has a posted opening entry (reversed ones count), step C5 or a landed v1 replay record, `--rehearse` and `--apply` refuse, name what they found and change nothing; the dry run lists the same. Before that, a purge can be repeated, so a failed first try is safe to run again.
+- ⛔ **Wipe any practice replay first** (`npm run replay -- ... --wipe`, every kind that was run). The purge keeps `v1_replay_links` and the loyalty tables; a kept link whose document was purged counts as already landed and is never replayed again. The purge refuses while any landed link is left.
 - January 2027 must still have an open fiscal period. Do not close January before C5.
 
 **Two companies (Padre Garcia).** The purge covers the whole database, so Ian's company and Padre Garcia (PG) are purged in the same run, with one performer each: `npm run cutover:purge -- --confirm-database <prod-db> --yes-really-not-local --apply --as-of 2027-01-01 --by <Ian's org performer> --by <Ian's PG person> --dump-dir /srv/shareat-shared/cutover-dump` (or `CUTOVER_PURGE_BY=<id1>,<id2>`; the script maps each person to the company they belong to). The apply refuses if either company's `--by` is missing, and nothing is changed. PG stays on v1 for now, so **PG's opening is not part of the Lipa clean start**. When PG does open, it is per company: PG's count, its cash, and what PG owes the commissary, which must equal Ian's opening receivable from PG (both come from the commissary's v1 balance for PG). 3900 = 0 is checked per company, not once. No real inter-entity trade on production before 1 Jan, and none until PG opens: a trade between Ian's company and PG is tried only on a rehearsal copy.
@@ -205,7 +205,7 @@ export PG_BIN_DIR=/usr/lib/postgresql/18/bin NODE_ENV=production   # NODE_ENV is
 | days later is fine | **C3** Enter Lipa's opening balances and count | encoder, counters | wizard `/opening-balances` and `/opening-balances/stock-count`, then **Value the count** | `TBD (S4)` | wizard step state | every figure in §3.2.1 entered |
 | | **C3P** Party balances agree with v1's aged lists | Checker | wizard | `TBD (S4)` | | per-party agreement. Attest it again after any party figure changes |
 | | **C4** 3900 nets to zero and every register ties | Checker | wizard | `TBD (S4)` | | ties |
-| before the replay | **C5** Trial balance ties, then **POST** | **Ian** | wizard | `TBD (S4)` | posted opening entries (figures + one inventory entry per store) | From here never run the purge again |
+| before the replay | **C5** Trial balance ties, then **POST** | **Ian** | wizard | `TBD (S4)` | posted opening entries (figures + one inventory entry per store) | From here the purge refuses to run |
 
 #### 3.2.1 What Lipa's opening still needs (all as at the close of 31 December)
 
@@ -312,6 +312,7 @@ All must be **yes**; any **no** means do not apply yet. A delay costs nothing bu
 | purge | `REFUSED. --apply and --rehearse need an explicit --as-of` | missing date | add `--as-of 2027-01-01` |
 | purge | `REFUSED. --apply and --rehearse need --dump-dir ...` | T-402 S3 rule | give a locked folder (§1.3) |
 | purge | `REFUSED. --apply needs --by <personId>, once per organization` / `No --by person for organization(s)` | an organisation has no performer | add the missing id; nothing was changed |
+| purge | `REFUSED. Nothing was changed. The books are already open: ...` | a posted opening entry, step C5 or a landed replay record exists | landed replay records only: wipe the practice replay (`npm run replay -- ... --wipe`), then run P4-P6. Anything else: do not force it; the only way back is a restore (§6) |
 | purge | `--by <id> is not a person in this database` | typo | fix the id |
 | purge | `You typed "X" but this connection is to "Y"` / `not localhost` | ceremony | retype the real name; add `--yes-really-not-local` |
 | purge | `The audit log could not be dumped` / `dump is incomplete` / `holds N row(s) but the dump holds M` | pg_dump missing or too old, or a writer wrote after the dump | check `PG_BIN_DIR`, version; stop writers (P1-P3); run P5 again (it re-dumps); nothing was changed |
@@ -383,7 +384,7 @@ Restore time on the 23 Dec local rehearsal was about 9 s on a made-up database; 
 
 **Open, found at the 23 Dec 2026 local rehearsal (not fixed by this runbook):**
 
-9. **The purge has no guard against a second run.** `--apply` on a database whose opening is posted succeeds and erases it (`packages/db/src/cutover/purge.ts`, `applyPurge`: no check of `opening_balance` entries or of an earlier C2).
+9. **RESOLVED (23 Dec).** The purge refuses once any company has a posted opening entry, step C5 or a landed v1 replay record. It still allows a second run while none of those exists.
 10. **Expense budgets are lost at the purge.** The classification says the reissue job re-creates them; the job only copies existing rows (`runBudgetReissue`, `listAutoReissuing`).
 11. **One opening per company** (`assertPurgedAndNotOpened`), dated 1 January (`conversion-date.ts`): stores that switch after Lipa have no wizard opening.
-12. `npm run dev:seed` fails on a fresh database (its PIN `000000` is refused), and `dev:seed:inventory` fails on a store made by `bootstrap-org`.
+12. `dev:seed:inventory` fails on a store made by `bootstrap-org`.
