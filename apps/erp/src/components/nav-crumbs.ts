@@ -111,6 +111,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/inventory/cookbook/new',
   '/inventory/counts',
   '/inventory/counts/[id]',
+  '/inventory/counts/[id]/sheet',
   '/inventory/deliveries',
   '/inventory/deliveries/[id]',
   '/inventory/deliveries/inbound',

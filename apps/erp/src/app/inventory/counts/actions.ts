@@ -19,18 +19,19 @@ import { redirectWithFlash } from '@/lib/flash';
 import { inventoryNav } from '../nav';
 
 const nav = (fd: FormData) => inventoryNav(fd, ['all', 'progress', 'closed']);
-import { keepTyping } from '@/lib/keep-typing';
-import { COUNT_LINE } from './typed-forms';
 import { revalidatePath } from 'next/cache';
-import { AuthorizationError } from '@shareat/auth';
 import {
-  advanceCountSession,
   cancelCountSession,
-  commitCount,
+  clearCountLine,
+  countBlanks,
   openCountSession,
   recordCount,
+  saveAllCount,
+  type CountBlank,
 } from '@shareat/domain';
-import { countLineId, withOrgPrincipal } from './lib';
+import type { BlanksAnswer } from '@/components/stock-count/SaveAll';
+import type { SaveResult } from '@/components/stock-count/draft-row';
+import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../../lib/session';
 import { pgMessageOf } from '@shareat/db/pg-error';
 import { errorMessage as sharedErrorMessage } from '@/lib/constraint-messages';
@@ -97,80 +98,64 @@ export async function openCountSessionAction(fd: FormData): Promise<void> {
   return await redirectWithFlash(`/inventory/counts/${sessionId}`, {}, { ok: 'Count opened. The room is frozen for every other stock writer.' });
 }
 
-export async function recordCountAction(fd: FormData): Promise<void> {
-  const actor = await requireActor('/inventory/counts');
-  const sessionId = str(fd, 'sessionId');
-  const itemId = str(fd, 'itemId');
-  const locationId = str(fd, 'locationId');
-  const countedQuantity = str(fd, 'countedQuantity');
+export interface SaveCountBoxInput {
+  readonly sessionId: string;
+  readonly itemId: string;
+  readonly locationId: string;
+  readonly quantity: string;
+}
 
-  let errorText: string | null = null;
-  let denied = false;
+const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const listed = (blanks: readonly CountBlank[]) => blanks.map((b) => ({ key: b.key, label: `${b.name} (${b.room})` }));
+
+/** One box, saved as the person leaves it: blank deletes the draft line. No revalidation: the page keeps its place. */
+export async function saveCountBoxAction(input: SaveCountBoxInput): Promise<SaveResult> {
+  const actor = await requireActor('/inventory/counts');
+  const line = { sessionId: text(input.sessionId), itemId: text(input.itemId), locationId: text(input.locationId) };
+  const countedQuantity = text(input.quantity);
+  try {
+    // T-371 S3: the raw figure goes to the domain, which parses it after `authorize()` (R5) into a presentable refusal.
+    const result = await withOrgPrincipal(actor.orgId, (tx) =>
+      countedQuantity === '' ? clearCountLine(tx, actor, line) : recordCount(tx, actor, { ...line, countedQuantity }),
+    );
+    return result.ok ? { ok: true, at: Date.now() } : { ok: false, reason: result.reason };
+  } catch (err) {
+    return { ok: false, reason: errorMessage(err) };
+  }
+}
+
+export async function previewCountSaveAction(sessionId: string): Promise<BlanksAnswer> {
+  const actor = await requireActor('/inventory/counts');
+  try {
+    const result = await withOrgPrincipal(actor.orgId, (tx) => countBlanks(tx, actor, { sessionId: text(sessionId) }));
+    return result.ok ? { ok: true, counted: result.counted, blanks: listed(result.blanks) } : { ok: false, reason: result.reason };
+  } catch (err) {
+    return { ok: false, reason: errorMessage(err) };
+  }
+}
+
+export async function saveAllCountAction(rawSessionId: string, confirmed: string[]): Promise<BlanksAnswer> {
+  const actor = await requireActor('/inventory/counts');
+  const sessionId = text(rawSessionId);
+  let message: string;
   try {
     const result = await withOrgPrincipal(actor.orgId, (tx) =>
-      // T-371 S3: the raw figure goes to the domain, which parses it after `authorize()` (R5) into a presentable refusal.
-      recordCount(tx, actor, { sessionId, itemId, locationId, countedQuantity }),
+      saveAllCount(tx, actor, { sessionId, confirmed: Array.isArray(confirmed) ? confirmed.map(text) : [] }),
     );
-    if (!result.ok) errorText = result.reason;
-  } catch (err) {
-    errorText = errorMessage(err);
-    denied = err instanceof AuthorizationError;
-  }
-
-  if (errorText) {
-    // A permission refusal keeps nothing and looks nothing up: no count line id goes into the cookie.
-    if (denied) return await redirectWithFlash(`/inventory/counts/${sessionId}`, {}, { error: errorText });
-    const lineId = await countLineId(actor.orgId, sessionId, itemId, locationId);
-    return await redirectWithFlash(`/inventory/counts/${sessionId}`, {}, { error: errorText, typed: keepTyping(fd, COUNT_LINE, lineId, { actorId: actor.personId }) });
-  }
-  revalidatePath(`/inventory/counts/${sessionId}`);
-  return await redirectWithFlash(`/inventory/counts/${sessionId}`, {}, { ok: 'Line saved.' });
-}
-
-export async function advanceCountAction(fd: FormData): Promise<void> {
-  const actor = await requireActor('/inventory/counts');
-  const sessionId = str(fd, 'sessionId');
-
-  let errorText: string | null = null;
-  try {
-    const result = await withOrgPrincipal(actor.orgId, (tx) => advanceCountSession(tx, actor, { sessionId, to: 'reviewing' }));
-    if (!result.ok) errorText = result.reason;
-  } catch (err) {
-    errorText = errorMessage(err);
-  }
-
-  if (errorText) {
-    return await redirectWithFlash(`/inventory/counts/${sessionId}`, {}, { error: errorText });
-  }
-  revalidatePath(`/inventory/counts/${sessionId}`);
-  return await redirectWithFlash(`/inventory/counts/${sessionId}`, {}, { ok: 'Moved to reviewing.' });
-}
-
-export async function commitCountAction(fd: FormData): Promise<void> {
-  const actor = await requireActor('/inventory/counts');
-  const sessionId = str(fd, 'sessionId');
-
-  let errorText: string | null = null;
-  let message = '';
-  try {
-    const result = await withOrgPrincipal(actor.orgId, (tx) => commitCount(tx, actor, { sessionId }));
     if (!result.ok) {
-      errorText = result.reason;
-    } else {
-      const posted = result.lines.filter((l) => l.movementId);
-      message =
-        posted.length === 0
-          ? 'Committed. Every counted line matched the ledger exactly — nothing posted.'
-          : `Committed. ${posted.length} line(s) posted a stock count difference` +
-            (result.shortEntryId ? ` (entry ${result.shortEntryId}${result.longEntryId ? `, and ${result.longEntryId}` : ''})` : result.longEntryId ? ` (entry ${result.longEntryId})` : '') +
-            '.';
+      return 'blanks' in result
+        ? { ok: false, reason: result.reason, counted: result.counted, blanks: listed(result.blanks) }
+        : { ok: false, reason: result.reason };
     }
+    const posted = result.lines.filter((l) => l.movementId);
+    message =
+      posted.length === 0
+        ? 'Committed. Every counted line matched the ledger exactly — nothing posted.'
+        : `Committed. ${posted.length} line(s) posted a stock count difference` +
+          (result.shortEntryId ? ` (entry ${result.shortEntryId}${result.longEntryId ? `, and ${result.longEntryId}` : ''})` : result.longEntryId ? ` (entry ${result.longEntryId})` : '') +
+          '.';
   } catch (err) {
-    errorText = errorMessage(err);
-  }
-
-  if (errorText) {
-    return await redirectWithFlash(`/inventory/counts/${sessionId}`, {}, { error: errorText });
+    return { ok: false, reason: errorMessage(err) };
   }
   revalidatePath(`/inventory/counts/${sessionId}`);
   revalidatePath('/inventory/counts');

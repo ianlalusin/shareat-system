@@ -5,9 +5,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
  * sentence. `docs/tasks/390-opening-stock-and-subledger-tieout.md` s5.4, s8 row 22 (kills M26: party dropped in the action), DEF-630.
  *
  * CONTRACT PINNED HERE (the spec is silent; the builder matches):
- *  - recordCountAction reads `locationId` (the room); blank = the store's default room (the domain's rule, unchanged). After a
- *    refusal the redirect carries the nav key `room` so the user stays in the room he was counting (needs `room: UUID` in
- *    `lib/flash.ts` NAV_SHAPES, a file the spec's builder list does not name: see the report).
+ *  - saveOpeningBoxAction takes `locationId` (the room) and answers in place: nothing redirects.
  *  - addOpeningFigureAction reads `partyType` and `partyId` (R12) and hands both to addOpeningFigure.
  *  - NEW `valueOpeningStockAction(formData{storeId})` and `valueOpeningAssetAction(formData{assetId, bookValue, remainingLifeMonths,
  *    salvageValue})`, both redirecting to /opening-balances/balance-sheet; `remainingLifeMonths` arrives as TEXT and the action makes it a number
@@ -71,58 +69,44 @@ const rows = (s: Setup, item = s.item) =>
 const qtyIn = async (s: Setup, room: string, item = s.item) =>
   Number((await rows(s, item)).find((r) => r.location_id === room)?.quantity ?? NaN);
 
-describe('recordCountAction passes the ROOM through (DEF-630 starts here: the action ignores it today)', () => {
-  it('a count with locationId lands in THAT room, not in the default room', async () => {
-    const s = await setup('rc-room');
-    const o = await run('recordCountAction', { storeId: s.f.storeA, locationId: s.frz, itemId: s.item, quantity: '4' }, s.f.admin);
-    expect(o.flash.error, 'a good count').toBeUndefined();
-    const got = await rows(s);
-    expect(got.map((r) => r.location_id), 'one row, in the Freezer').toEqual([s.frz]);
-  });
+describe('saveOpeningBoxAction passes the ROOM through (DEF-630)', () => {
+  const save = async (s: Setup, over: { locationId: string; quantity: string; unitCost?: string }) => {
+    h.actor = s.f.admin;
+    const { saveOpeningBoxAction } = await actionsModule();
+    return saveOpeningBoxAction({ storeId: s.f.storeA, itemId: s.item, unitCost: over.unitCost ?? '', costChanged: over.unitCost !== undefined, locationId: over.locationId, quantity: over.quantity });
+  };
 
-  it('the same item counted in two rooms is two rows; EDITING Kitchen leaves Freezer alone (no double count)', async () => {
+  it('the same item counted in two rooms is two rows; editing Kitchen leaves Freezer alone (no double count)', async () => {
     const s = await setup('rc-two');
-    await run('recordCountAction', { storeId: s.f.storeA, locationId: s.kit, itemId: s.item, quantity: '7' }, s.f.admin);
-    await run('recordCountAction', { storeId: s.f.storeA, locationId: s.frz, itemId: s.item, quantity: '6' }, s.f.admin);
-    expect(await qtyIn(s, s.kit)).toBe(7);
+    await save(s, { locationId: s.kit, quantity: '7' });
+    await save(s, { locationId: s.frz, quantity: '6' });
+    await save(s, { locationId: s.kit, quantity: '9' });
+    expect(await qtyIn(s, s.kit)).toBe(9);
     expect(await qtyIn(s, s.frz)).toBe(6);
-    await run('recordCountAction', { storeId: s.f.storeA, locationId: s.kit, itemId: s.item, quantity: '9' }, s.f.admin);
-    expect(await qtyIn(s, s.kit), 'Kitchen was edited').toBe(9);
-    expect(await qtyIn(s, s.frz), 'Freezer is untouched by a Kitchen edit').toBe(6);
-    expect((await rows(s)).reduce((n, r) => n + Number(r.quantity), 0), 'no room total was written back into a room').toBe(15);
   });
 
-  it('no locationId = the default room (the old behaviour is kept for a form that has no room)', async () => {
-    const s = await setup('rc-default');
-    await run('recordCountAction', { storeId: s.f.storeA, itemId: s.item, quantity: '3' }, s.f.admin);
-    expect(await qtyIn(s, s.kit)).toBe(3);
-  });
-
-  it('a typed cost is sourced "typed" and, per R3, sets the cost on every room row of the item', async () => {
+  it('a typed cost is sourced "typed" and sets the cost on every room row of the item', async () => {
     const s = await setup('rc-cost');
-    await run('recordCountAction', { storeId: s.f.storeA, locationId: s.kit, itemId: s.item, quantity: '2' }, s.f.admin);
-    await run('recordCountAction', { storeId: s.f.storeA, locationId: s.frz, itemId: s.item, quantity: '1', unitCost: '12.5' }, s.f.admin);
-    expect(await rows(s), 'one row per room').toHaveLength(2);
+    await save(s, { locationId: s.kit, quantity: '2' });
+    await save(s, { locationId: s.frz, quantity: '1', unitCost: '12.5' });
+    expect(await rows(s)).toHaveLength(2);
     for (const r of await rows(s)) {
-      expect(Number(r.unit_cost), 'the cost reaches both rooms').toBe(12.5);
+      expect(Number(r.unit_cost)).toBe(12.5);
       expect(r.cost_source).toBe('typed');
     }
   });
 
-  it('a refusal in a room reaches the flash as the domain sentence, and the redirect stays in that room', async () => {
+  it('a refusal answers with the rule sentence and writes nothing', async () => {
     const s = await setup('rc-refuse');
-    const o = await run('recordCountAction', { storeId: s.f.storeA, locationId: s.frz, itemId: s.item, quantity: '-1' }, s.f.admin);
-    expectRuleSentence(o.flash.error, CUTOVER_COUNT_RULES.quantity, '-1'); // T-440: the rule's sentence
-    expect(o.path).toBe('/opening-balances/stock-count');
-    expect(o.nav.get('store')).toBe(s.f.storeA);
-    expect(o.nav.get('room'), 'the room rides the redirect so the page reopens the same room').toBe(s.frz);
+    const answer = await save(s, { locationId: s.frz, quantity: '-1' });
+    expectRuleSentence(answer.reason!, CUTOVER_COUNT_RULES.quantity, '-1');
     expect(await rows(s)).toHaveLength(0);
   });
 
-  it("a room of ANOTHER store is refused in words (the room must reach the domain; the default room would have accepted it)", async () => {
+  it('a room of ANOTHER store is refused in words', async () => {
     const s = await setup('rc-foreign');
-    const o = await run('recordCountAction', { storeId: s.f.storeA, locationId: s.f.roomB, itemId: s.item, quantity: '5' }, s.f.admin);
-    expect(o.flash.error).toMatch(/does not belong to this store/i);
+    const answer = await save(s, { locationId: s.f.roomB, quantity: '5' });
+    expect(answer.reason).toMatch(/does not belong to this store/i);
     expect(await rows(s)).toHaveLength(0);
   });
 });

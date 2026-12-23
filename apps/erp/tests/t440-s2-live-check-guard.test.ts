@@ -447,6 +447,7 @@ const EXEMPT: Record<string, { count: number; reason: string }> = {
   // none of them can spread `nativeAttrs`: there is no field rule to spread. Counts are exact; a conversion that
   // wires a rule later must REMOVE the entry (the stale check fails loudly if it does not).
   // T-674 S0: the kit's click-to-edit cell is generic; the caller's onSave owns the rule and hands the refusal back in words (shown under the box).
+  'components/stock-count/CountBox.tsx': { count: 1, reason: 'the draft box of both count screens saves itself: the domain checks the field rules on every save and the row shows its refusal in words' },
   'components/ui/InlineCell.tsx': { count: 1, reason: 'a generic kit cell: the number box carries inputMode for the phone keypad, and the caller onSave owns validation and returns the refusal in words' },
   'channel-settlements/review/DayDetail.tsx': { count: 1, reason: 'the per-day amount box has no field rule (the settlement preview and record parse it); T-570 marks it inputMode for the entry behaviour' },
   'inventory/deliveries/inbound/[shipmentId]/page.tsx': { count: 1, reason: `receivedQuantity per line: ${REPEATED}` },

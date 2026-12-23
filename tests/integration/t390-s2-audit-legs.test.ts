@@ -12,6 +12,7 @@ import {
   asOrg, attestC3P, count, domain, errorOf, openingLayers, openingMovements, post, postedOpeningLine,
   primePool, readyToPost, s2fixture, sentenceOf, settle3900, sql, uid, value, type S2Fixture,
 } from './t390-s2-common';
+import { lockCounts } from './t390-s2-common';
 import { CONVERSION } from './t390-s3-common';
 
 const OPENED = /The books were opened on/;
@@ -150,6 +151,7 @@ describe('leg 5 - unmapped kind by name; sub-centavo fixture compared in centavo
     expect(v!.byAccount).toEqual([{ code: '1310', amount: '1.00' }]);
     await settle3900(f);
     await attestC3P(f);
+    await lockCounts(f.orgId, f.adminId);
     await post(f);
     const valuation = await asOrg(f.orgId, (tx) => stockLayersRepo.valuation(tx, f.storeA));
     const layerValue = valuation.reduce((a, r) => a + centavos(r.value), 0n);

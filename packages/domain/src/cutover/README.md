@@ -5,7 +5,7 @@ The guided, verified conversion from v1 to v2 on the conversion date (docs/tasks
 ## Interface
 - `conversion-date.ts`: `CONVERSION_DATE` (leaf module, imports nothing; re-exported via `tie-out.ts`)
 - `steps.ts` (pure declaration): `CUTOVER_STEPS`, `CUTOVER_GATES`, `stepDef`, `gatesBefore`, `StepKind`, `Phase`, `StepDef`
-- `index.ts`: `cutoverProgress`, `attestStep`, `recordOpeningCount`, `openingGaps`, `StepState`, `CutoverProgress`, `OpeningGaps`; re-exports steps, opening, tie-out, opening-assets, opening-stock
+- `index.ts`: `cutoverProgress`, `attestStep`, `recordOpeningCount`, `saveOpeningBox`, `openingBlanks`, `lockOpeningCount`, `unlockOpeningCount`, `openingGaps`, `StepState`, `CutoverProgress`, `OpeningGaps`; re-exports steps, opening, tie-out, opening-assets, opening-stock
 - `opening.ts`: `addOpeningFigure`, `removeOpeningFigure`, `postOpeningBalances`, `OPENING_EQUITY_CODE`, `OPENING_SOURCE_TYPE`, `OpeningFigureInput`, `PostOpeningResult`
 - `opening-stock.ts`: `planOpeningStock` (pure), `valueOpeningStock`, `writeOpeningStock`, `countedStockValue`, `assertOpeningWritable`, `assertPurgedAndNotOpened`, `itemKindsOf`, `openingStockKey`, `OpeningStockCount`, `OpeningItemInfo`, `OpeningStockStorePlan`, `ValueOpeningStockResult`
 - `opening-assets.ts`: `valueOpeningAsset`, `ValueOpeningAssetInput`

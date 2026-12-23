@@ -80,6 +80,8 @@ const CLIENT_EXEMPT: Record<string, { why: string; file: string; proof: RegExp }
     file: 'app/pos/_kitchen/KitchenDialogs.tsx',
     proof: /disabled=\{!ready \|\| busy\}/,
   },
+  'app/inventory/counts/[id]/EverydayCountList.tsx': { why: 'boxes save on typing (no button); Save all holds the busy flag', file: 'components/stock-count/SaveAll.tsx', proof: /disabled=\{busy\}/ },
+  'app/opening-balances/stock-count/OpeningCountList.tsx': { why: 'boxes save on typing (no button); Save all holds the busy flag', file: 'components/stock-count/SaveAll.tsx', proof: /disabled=\{busy\}/ },
   'app/pos/_orders/Orders.tsx': { why: 'the unlock and correct dialogs hold the busy flag', file: 'app/pos/_orders/OrderDialogs.tsx', proof: /const \[busy, setBusy\] = useState\(false\)/ },
   'app/pos/_refills/Refills.tsx': { why: 'the count sheet receives `busy`', file: 'app/pos/_refills/Refills.tsx', proof: /<CountSheet [^>]*busy=\{busy\}/ },
   'app/items/at-store/TickTable.tsx': { why: 'each toggle is a Switch given `busy`', file: 'app/items/at-store/TickTable.tsx', proof: /<Switch [^>]*busy=\{service \|\| busy\}/ },

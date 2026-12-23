@@ -27,10 +27,11 @@ import { parseFourDecimalCost } from '../commissary/catalogue';
 import { parseQuantityInput } from '../shared/quantity-input';
 import { compareQuantity, ZERO_QUANTITY } from '../stock/quantity';
 import { isZero, money } from '@shareat/core/money';
-import { refuse } from '../shared/refusal';
+import { humanDate, refuse } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { CUTOVER_COUNT_RULES } from '../field-rules/cutover';
 import { capAuditText } from '../shared/audit-text';
+import { toBusinessDate } from '@shareat/core/datetime';
 import { openingTieOut, tieOutDetail } from './tie-out';
 
 export * from './steps';
@@ -271,6 +272,7 @@ export async function recordOpeningCount(
         `The books were opened on ${opened.entryDate}. A correction is now a reversal or an ordinary stock document.`,
       );
     }
+    await assertCountUnlocked(trx, actor.orgId, input.storeId);
     const quantity = parseQuantityInput(input.quantity, 'recordOpeningCount: the quantity', 'The count');
     if (compareQuantity(quantity, ZERO_QUANTITY) < 0) throw refuse('recordOpeningCount: a count cannot be negative.', 'A count cannot be negative.');
     const unitCost =
@@ -319,6 +321,161 @@ export async function recordOpeningCount(
     });
   };
   return run(tx);
+}
+
+async function assertCountUnlocked(tx: Tx, orgId: string, storeId: string): Promise<void> {
+  const lock = await cutoverRepo.openingCountLock(tx, orgId, storeId);
+  if (lock) {
+    throw refuse(
+      'opening count: the count is locked.',
+      `${lock.byName} locked this count on ${humanDate(toBusinessDate(lock.at))}. Unlock it to change a number.`,
+    );
+  }
+}
+
+async function assertNotOpened(tx: Tx, orgId: string): Promise<void> {
+  const opened = await cutoverRepo.openingPosted(tx, orgId);
+  if (opened.posted) {
+    throw refuse(
+      'opening count: a posted opening_balance entry exists.',
+      `The books were opened on ${opened.entryDate}. A correction is now a reversal or an ordinary stock document.`,
+    );
+  }
+}
+
+/**
+ * T-783: one row of the screen as the person leaves it. A blank quantity deletes the draft line. The cost is only touched when
+ * the person changed its box (`costChanged`): a blank then clears the cost and its source.
+ */
+export async function saveOpeningBox(
+  tx: Tx,
+  actor: Actor,
+  input: { storeId: string; locationId: string; itemId: string; quantity: string; unitCost: string; costChanged: boolean },
+): Promise<{ unitCost: string | null }> {
+  await authorize(tx, actor, 'run_cutover', { storeId: input.storeId });
+  const unitCost = input.costChanged ? input.unitCost.trim() : '';
+  if (input.quantity.trim() === '') {
+    if (unitCost !== '') {
+      throw refuse('saveOpeningBox: a cost with no quantity.', 'Type the quantity too. A cost with no quantity is not saved.');
+    }
+    await cutoverRepo.lockOpeningShared(tx, actor.orgId);
+    await cutoverRepo.lockOpeningItem(tx, input.storeId, input.itemId);
+    await assertNotOpened(tx, actor.orgId);
+    await assertCountUnlocked(tx, actor.orgId, input.storeId);
+    const room = await cutoverRepo.roomOf(tx, actor.orgId, input.locationId);
+    if (!room || room.storeId !== input.storeId) {
+      throw refuse('saveOpeningBox: the room is not a room of this store.', 'That room does not belong to this store.');
+    }
+    await cutoverRepo.deleteOpeningCount(tx, actor.orgId, input.storeId, input.locationId, input.itemId);
+    if (input.costChanged) await cutoverRepo.clearOpeningCost(tx, actor.orgId, input.storeId, input.itemId);
+    return { unitCost: null };
+  }
+  await recordOpeningCount(tx, actor, {
+    storeId: input.storeId,
+    locationId: input.locationId,
+    itemId: input.itemId,
+    quantity: input.quantity,
+    unitCost: unitCost || null,
+    costSource: unitCost ? 'typed' : null,
+  });
+  if (input.costChanged && unitCost === '') await cutoverRepo.clearOpeningCost(tx, actor.orgId, input.storeId, input.itemId);
+  return { unitCost: await cutoverRepo.openingCountCost(tx, actor.orgId, input.storeId, input.locationId, input.itemId) };
+}
+
+export interface OpeningBlank {
+  /** The item id. */
+  readonly key: string;
+  readonly name: string;
+}
+
+async function openingBlankList(tx: Tx, orgId: string, storeId: string): Promise<{ counted: number; blanks: OpeningBlank[] }> {
+  const missing = await cutoverRepo.itemsWithoutCount(tx, orgId, storeId);
+  return { counted: await cutoverRepo.countedItemCount(tx, orgId, storeId), blanks: missing.map((m) => ({ key: m.itemId, name: m.name })) };
+}
+
+/** What the Save all dialog shows: the items blank in EVERY room of the store. */
+export async function openingBlanks(tx: Tx, actor: Actor, input: { storeId: string }): Promise<{ counted: number; blanks: OpeningBlank[] }> {
+  await authorize(tx, actor, 'run_cutover', { storeId: input.storeId });
+  return openingBlankList(tx, actor.orgId, input.storeId);
+}
+
+export type LockOpeningOutcome =
+  | { readonly ok: true; readonly zeros: number }
+  | { readonly ok: false; readonly reason: string; readonly counted: number; readonly blanks: readonly OpeningBlank[] };
+
+/**
+ * T-783 Save all: items blank in every room become 0 in the default room, then the store's count is locked (a `performed` B3 row,
+ * which never makes B3 pass by itself: B3 stays a query). The EXCLUSIVE opening lock keeps every writer out until this commits.
+ */
+export async function lockOpeningCount(
+  tx: Tx,
+  actor: Actor,
+  input: { storeId: string; confirmed: readonly string[] },
+): Promise<LockOpeningOutcome> {
+  await authorize(tx, actor, 'run_cutover', { storeId: input.storeId });
+  await cutoverRepo.lockOpeningExclusive(tx, actor.orgId);
+  await assertNotOpened(tx, actor.orgId);
+  await assertCountUnlocked(tx, actor.orgId, input.storeId);
+  const { counted, blanks } = await openingBlankList(tx, actor.orgId, input.storeId);
+  const confirmed = new Set(input.confirmed);
+  if (confirmed.size !== blanks.length || blanks.some((b) => !confirmed.has(b.key))) {
+    return { ok: false, reason: 'The list of blank items changed. Check it again.', counted, blanks };
+  }
+  if (blanks.length > 0) {
+    const room = await cutoverRepo.defaultRoomId(tx, actor.orgId, input.storeId);
+    if (!room) throw refuse('lockOpeningCount: the store has no default room.', 'This store has no default room, so the blank items cannot be saved as 0.');
+    for (const b of blanks) {
+      await cutoverRepo.upsertOpeningCount(tx, {
+        orgId: actor.orgId,
+        storeId: input.storeId,
+        locationId: room,
+        itemId: b.key,
+        quantity: parseQuantityInput('0', 'lockOpeningCount: the zero', 'The count'),
+        unitCost: null,
+        costSource: null,
+        costEvidence: null,
+        note: null,
+        countedBy: actor.personId,
+      });
+    }
+  }
+  await cutoverRepo.recordStep(tx, {
+    orgId: actor.orgId,
+    storeId: input.storeId,
+    stepCode: 'B3',
+    completion: 'performed',
+    note: null,
+    completedBy: actor.personId,
+  });
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'cutover.count_locked',
+    storeId: null,
+    entityId: actor.orgId,
+    before: null,
+    after: { store: input.storeId, zeros: blanks.map((b) => b.name), zeroCount: blanks.length },
+    source: 'web',
+  });
+  return { ok: true, zeros: blanks.length };
+}
+
+/** Same right as locking, and only until the books are opened. */
+export async function unlockOpeningCount(tx: Tx, actor: Actor, input: { storeId: string }): Promise<void> {
+  await authorize(tx, actor, 'run_cutover', { storeId: input.storeId });
+  await cutoverRepo.lockOpeningExclusive(tx, actor.orgId);
+  await assertNotOpened(tx, actor.orgId);
+  if (!(await cutoverRepo.deleteOpeningCountLock(tx, actor.orgId, input.storeId))) {
+    throw refuse('unlockOpeningCount: the count is not locked.', 'This count is not locked.');
+  }
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'cutover.count_unlocked',
+    storeId: null,
+    entityId: actor.orgId,
+    before: { store: input.storeId },
+    after: null,
+    source: 'web',
+  });
 }
 
 export interface OpeningGaps {

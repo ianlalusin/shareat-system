@@ -6,11 +6,16 @@ export interface CountSheetRoom {
   readonly name: string;
 }
 
+export interface CountSheetPack {
+  readonly room: CountSheetRoom;
+  readonly items: readonly SheetItem[];
+}
+
 export interface CountSheetProps {
   readonly storeName: string;
   readonly date: string;
-  readonly room: CountSheetRoom;
-  readonly items: readonly SheetItem[];
+  /** One pack of pages per room. */
+  readonly packs: readonly CountSheetPack[];
 }
 
 function ColumnTable({ rows, roomName }: { rows: readonly SheetRow[]; roomName: string }) {
@@ -71,14 +76,14 @@ function ColumnTable({ rows, roomName }: { rows: readonly SheetRow[]; roomName: 
  * repeating table headings in both columns, writable compact rows, and a "Counted by" footer.
  * Never prints any quantity.
  */
-export function CountSheet({ storeName, date, room, items }: CountSheetProps) {
+export function CountSheet({ storeName, date, packs }: CountSheetProps) {
   return (
     <div className="count-sheet-root">
       {/* Raw, so the `>` in the selectors is never escaped. */}
       <style dangerouslySetInnerHTML={{ __html: SHEET_CSS }} />
 
-      {paginateSheetRows(items).map((page) => (
-        <section key={page.pageNumber} className="count-sheet-page">
+      {packs.flatMap(({ room, items }) => paginateSheetRows(items).map((page) => (
+        <section key={`${room.id}:${page.pageNumber}`} className="count-sheet-page">
           <header className="count-sheet-header">
             <div>
               <h1 className="count-sheet-title">
@@ -102,7 +107,7 @@ export function CountSheet({ storeName, date, room, items }: CountSheetProps) {
             <div className="count-sheet-sig">Time</div>
           </footer>
         </section>
-      ))}
+      )))}
     </div>
   );
 }

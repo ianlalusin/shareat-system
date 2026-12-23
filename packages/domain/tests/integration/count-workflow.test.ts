@@ -7,7 +7,6 @@ import { sql as dsql } from 'drizzle-orm';
 import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import {
-  advanceCountSession,
   cancelCountSession,
   commitCount,
   openCountSession,
@@ -424,7 +423,7 @@ describe('T-169 workflow — commit, a real single-room count', () => {
     await expect(asOrg(f.orgId, (tx) => commitCount(tx, f.staff, { sessionId }))).rejects.toThrow(/may not 'commit_count'/);
   });
 
-  it('advance moves counting → reviewing, and commit works from reviewing too', async () => {
+  it('commit works from reviewing too (rows left there before T-783)', async () => {
     const f = await fixture();
     await stockUp(f, f.kitchen, '100', '100.0000');
     const opened = await asOrg(f.orgId, (tx) =>
@@ -434,8 +433,7 @@ describe('T-169 workflow — commit, a real single-room count', () => {
     const sessionId = opened.sessionId;
     await asOrg(f.orgId, (tx) => recordCount(tx, f.staff, { sessionId, itemId: f.itemA, locationId: f.kitchen, countedQuantity: quantity('100') }));
 
-    const advanced = await asOrg(f.orgId, (tx) => advanceCountSession(tx, f.manager, { sessionId, to: 'reviewing' }));
-    expect(advanced.ok).toBe(true);
+    await sql`update count_sessions set status = 'reviewing' where id = ${sessionId}`;
 
     const committed = await asOrg(f.orgId, (tx) => commitCount(tx, f.manager, { sessionId }));
     expect(committed.ok).toBe(true);

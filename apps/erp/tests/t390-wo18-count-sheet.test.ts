@@ -10,8 +10,8 @@ import {
   paginateSheetRows,
   toSheetItems,
   type RawSheetItem,
-} from '../src/app/opening-balances/stock-count/sheet/sheet-model';
-import { CountSheet } from '../src/app/opening-balances/stock-count/sheet/CountSheet';
+} from '../src/components/stock-count/sheet-model';
+import { CountSheet } from '../src/components/stock-count/CountSheet';
 import CountSheetPage from '../src/app/opening-balances/stock-count/sheet/page';
 
 vi.mock('@/lib/store-scope', () => ({
@@ -27,11 +27,13 @@ vi.mock('../src/app/opening-balances/lib', () => ({
     { id: 'r-kit', code: 'KIT', name: 'Kitchen', isDefault: true },
     { id: 'r-frz', code: 'FRZ', name: 'Freezer', isDefault: false },
   ],
-  loadSheetItems: async () => [{ code: 'A-001', name: 'Pork', baseUnit: 'kg', category: 'Meat', purchaseHint: null }],
+  countedItemIds: async () => new Set<string>(),
+  loadSheetItems: async () => [{ id: 'i1', code: 'A-001', name: 'Pork', baseUnit: 'kg', category: 'Meat', purchaseHint: null }],
 }));
 
 function mkRaw(over: Partial<RawSheetItem> & { code: string; name: string }): RawSheetItem {
   return {
+    id: over.code,
     code: over.code,
     name: over.name,
     kind: over.kind ?? 'raw_material',
@@ -75,6 +77,7 @@ describe('WO-18 / T-390 — printed stock count sheet model', () => {
 
   it('paginates into two-column A4 pages, prevents orphan category headings, and keeps all blank rows', () => {
     const items = Array.from({ length: 70 }, (_, idx) => ({
+      id: `${idx}`,
       code: `ITM-${String(idx + 1).padStart(3, '0')}`,
       name: `Item ${String(idx + 1).padStart(3, '0')}`,
       baseUnit: 'kg',
@@ -126,8 +129,7 @@ describe('WO-18 / T-390 — printed stock count sheet markup', () => {
       createElement(CountSheet, {
         storeName: 'Lipa',
         date: '31 December 2026',
-        room: { id: 'room-1', code: 'KIT', name: 'Kitchen' },
-        items,
+        packs: [{ room: { id: 'room-1', code: 'KIT', name: 'Kitchen' }, items }],
       }),
     );
 
@@ -175,8 +177,7 @@ const sheetHtml = renderToStaticMarkup(
   createElement(CountSheet, {
     storeName: 'Lipa',
     date: '31 December 2026',
-    room: { id: 'room-1', code: 'KIT', name: 'Kitchen' },
-    items: [{ code: 'A-001', name: 'Pork', baseUnit: 'kg', category: 'Meat', purchaseHint: null }],
+    packs: [{ room: { id: 'room-1', code: 'KIT', name: 'Kitchen' }, items: [{ id: 'i1', code: 'A-001', name: 'Pork', baseUnit: 'kg', category: 'Meat', purchaseHint: null }] }],
   }),
 );
 // The sheet always renders one <style> and every match of these groups is non-null.
