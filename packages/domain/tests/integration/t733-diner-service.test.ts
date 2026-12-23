@@ -118,6 +118,18 @@ describe('T-733 rule 2 - the running bill is the till\'s figure', () => {
     expect(phone.lines.map((l) => l.net)).toEqual(till.pricing.lines.map((l) => String(l.net)));
   });
 
+  it('✅ T-776: a percent charge shows on the phone with its percent and the till\'s peso amount', async () => {
+    const x = await openTable({ package: true });
+    const s = await join(x.sessionId, x.code, 'a');
+    const chargeId = uuid();
+    await sql`insert into table_session_charges (id, org_id, store_id, session_id, name, unit_amount, value_type, percent, qty, added_by, added_at_device)
+              values (${chargeId}, ${f.orgId}, ${f.storeId}, ${x.sessionId}, 'Service charge', 0, 'percent', 10, 1, ${f.counterId}, now())`;
+    const till = await staff((tx) => getSessionBill(tx, f.counter, { storeId: f.storeId, sessionId: x.sessionId }));
+    const phone = await withDinerPrincipal(f.orgId, (tx) => loadDinerBill(tx, acc(s)));
+    expect(phone.charges).toEqual([{ name: 'Service charge 10%', qty: 1, amount: '89.80' }]);
+    expect(phone.amountDue).toBe(String(till.pricing.amountDue));
+  });
+
   it('✗ a phone cannot reach another table\'s bill, an unbound phone sees nothing, a revoked phone sees nothing [kills: views losing the participant / org filter]', async () => {
     const a = await openTable({ package: true });
     const b = await openTable({ package: true });

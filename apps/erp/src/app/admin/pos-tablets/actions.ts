@@ -204,6 +204,11 @@ export async function retirePresetAction(fd: FormData): Promise<void> {
 // `createChargeOption` / `updateChargeOption` / `setChargeOptionStatus` authorize `manage_menu` (org) first; `setStoreCharge` authorizes `manage_store_settings` at
 // the store first. Each owns every rule, refusal sentence and audit row; these read the form, call them and show the sentence. All are safe to repeat.
 
+/** T-776: the one Value box is pesos or a percent, as the Peso / Percent choice says. */
+function chargeValue(fd: FormData, value: string | null | undefined) {
+  return str(fd, 'valueType') === 'percent' ? { valueType: 'percent', percent: value } : { valueType: 'amount', amount: value };
+}
+
 /** T-634: add a charge to the org's list (one name, amount and per unit for every store). It starts switched off everywhere. */
 export async function createChargeOptionAction(fd: FormData): Promise<void> {
   const actor = await requireActor(storePage(str(fd, 'storeId')));
@@ -212,7 +217,7 @@ export async function createChargeOptionAction(fd: FormData): Promise<void> {
   try {
     await withOrgPrincipal(actor.orgId, (tx) => authorize(tx, actor, 'manage_menu', {}));
     const checked = assertFieldRules(POS_CHARGE_RULES, fd);
-    await withOrgPrincipal(actor.orgId, (tx) => createChargeOption(tx, actor, { name: checked.name, amount: checked.amount, perUnit: str(fd, 'perUnit') === 'on' }));
+    await withOrgPrincipal(actor.orgId, (tx) => createChargeOption(tx, actor, { name: checked.name, ...chargeValue(fd, checked.amount), perUnit: str(fd, 'perUnit') === 'on' }));
     ok = `Added the charge ${checked.name} for all stores. Switch it on at each store that uses it.`;
   } catch (err) {
     return await redirectWithFlash(storePage(storeId), {}, { error: errorMessage(err) });
@@ -230,7 +235,7 @@ export async function updateChargeOptionAction(fd: FormData): Promise<void> {
     await withOrgPrincipal(actor.orgId, (tx) => authorize(tx, actor, 'manage_menu', {}));
     const checked = assertFieldRules(POS_CHARGE_AMOUNT_RULES, fd);
     const r = await withOrgPrincipal(actor.orgId, (tx) =>
-      updateChargeOption(tx, actor, { chargeOptionId: str(fd, 'chargeOptionId'), amount: checked.amount, perUnit: str(fd, 'perUnit') === 'on', isGriller: str(fd, 'isGriller') === 'on' }),
+      updateChargeOption(tx, actor, { chargeOptionId: str(fd, 'chargeOptionId'), ...chargeValue(fd, checked.amount), perUnit: str(fd, 'perUnit') === 'on', isGriller: str(fd, 'isGriller') === 'on' }),
     );
     ok =
       r.outcome === 'unchanged'
