@@ -18,10 +18,15 @@ import { inventoryNav } from '../nav';
 
 const nav = (fd: FormData) => inventoryNav(fd, ['all', 'draft', 'received', 'void']);
 import { revalidatePath } from 'next/cache';
-import { can } from '@shareat/auth';
-import { assertFieldRules, claimUpload, createDeliveryDocument, receiveDeliveryDocument } from '@shareat/domain';
+import { can, verifyAdminApproval, type Actor } from '@shareat/auth';
+import { addBillToDelivery, assertFieldRules, claimUpload, receiveDeliveryDocument, recordGoodsPurchase, voidDelivery, type ExpensePaymentMethod, type GoodsBillInput } from '@shareat/domain';
+import { validateMoneyLines } from '@shareat/domain/money-lines';
+import { apRepo, billedGoodsRepo } from '@shareat/db';
+import { loadMoneyLines } from '@/lib/money-lines/load';
+import { readMoneyLines } from '@/lib/money-lines/read';
 import { resolveUploadedFile } from '@/lib/uploaded-file';
-import { INVENTORY_DELIVERY_RULES } from '@shareat/domain/field-rules';
+import { INVENTORY_DELIVERY_RULES, INVENTORY_DELIVERY_VOID_RULES } from '@shareat/domain/field-rules';
+import { loadDestructiveTarget, recordApproval } from '@/lib/destructive';
 import type { ShortageReason } from '@shareat/db/schema';
 import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../../lib/session';
@@ -113,6 +118,55 @@ function errorMessage(err: unknown): string {
   return sharedErrorMessage(err);
 }
 
+/**
+ * The payment and bill fields of a goods form (`BillFields`). Read only for someone who may receive at the store (T-364:
+ * nothing is judged or looked up before the right is known); the domain refuses anyone else.
+ */
+async function readBill(actor: Actor, fd: FormData, storeId: string, supplierId: string | null): Promise<GoodsBillInput | null> {
+  const mode = str(fd, 'payment');
+  if (mode === 'none') return null;
+  if (mode !== 'now' && mode !== 'later') throw new Error('Choose how this is paid.');
+  let payments: GoodsBillInput['payments'] = 'pay_later';
+  if (mode === 'now') {
+    const lines = readMoneyLines(fd);
+    const loaded = await loadMoneyLines(actor.orgId, storeId, actor);
+    const supplier = supplierId ? await withOrgPrincipal(actor.orgId, (tx) => apRepo.getSupplierById(tx, actor.orgId, supplierId)) : undefined;
+    const issues = validateMoneyLines({
+      direction: 'out',
+      lines,
+      sources: [...loaded.sources, ...loaded.otherStoreSources],
+      supplierId,
+      supplierName: supplier?.name ?? null,
+      supplierCreditTermsDays: supplier?.creditTermsDays ?? null,
+    });
+    if (issues.length > 0) throw new Error(issues[0]!.message);
+    payments = lines.map((l) => ({
+      method: l.method as ExpensePaymentMethod,
+      amount: l.amount,
+      staffId: l.staffId || undefined,
+      cashRequestId: l.cashRequestId || undefined,
+      moneyAccountId: l.moneyAccountId || undefined,
+    }));
+  }
+  const official = str(fd, 'isOfficialReceipt');
+  return {
+    invoiceNo: str(fd, 'invoiceNo') || null,
+    invoiceDate: str(fd, 'invoiceDate'),
+    dueDate: str(fd, 'dueDate') || null,
+    ...(official === 'yes' ? { isOfficialReceipt: true } : official === 'no' ? { isOfficialReceipt: false } : {}),
+    vatType: (str(fd, 'vatType') || null) as GoodsBillInput['vatType'],
+    vatAmount: str(fd, 'vatAmount') || null,
+    deliveryFee: str(fd, 'deliveryFee') || null,
+    otherFees: str(fd, 'otherFees') || null,
+    feesCategoryId: str(fd, 'feesCategoryId') || null,
+    uncategorisedCategoryId: str(fd, 'uncategorisedCategoryId') || null,
+    payments,
+  };
+}
+
+const WAITS = "The bill waits for a manager's check.";
+
+/** T-785: one save. The goods go into Receiving with their bill and payment, or nothing is saved. */
 export async function createDeliveryAction(fd: FormData): Promise<void> {
   const actor = await requireActor('/inventory/deliveries');
   const storeId = str(fd, 'storeId');
@@ -120,13 +174,13 @@ export async function createDeliveryAction(fd: FormData): Promise<void> {
   const supplierId = str(fd, 'supplierId') || null;
   const referenceNo = str(fd, 'referenceNo') || null;
   const deliveredOn = str(fd, 'deliveredOn');
+  const fromExpense = str(fd, 'from') === 'expense';
 
   const itemIds = strs(fd, 'itemId');
   const orderedQuantities = strs(fd, 'orderedQuantity');
   const purchaseUnits = strs(fd, 'purchaseUnit');
   const conversionFactors = strs(fd, 'conversionFactor');
   const unitCosts = strs(fd, 'unitCost');
-  const locationIds = strs(fd, 'locationId');
   // T-784: a completely empty row is ignored; a quantity or cost with no item is refused below, never dropped.
   // T-343 S5.3b R3 — numbered BEFORE the filter drops empty rows, so `lineNo` is the operator's own
   // VISIBLE form row position, not the array index of whatever survives filtering.
@@ -137,51 +191,108 @@ export async function createDeliveryAction(fd: FormData): Promise<void> {
     conversionFactor: conversionFactors[i] || '1',
     // T-328 — never `?? '0'`: a request with a shorter `unitCost` array than `itemId` must be refused, not saved as a free line.
     unitCost: unitCosts[i] ?? '',
-    locationId: locationIds[i] || null,
+    locationId: null,
     lineNo: i + 1,
   })).filter((l) => l.itemId || l.orderedQuantity || l.unitCost);
   const unnamed = lines.find((l) => !l.itemId);
 
   let deliveryId = '';
+  let billed = false;
   let warning = '';
   try {
-    const result = await withOrgPrincipal(actor.orgId, async (tx) => {
-      // T-440 S9 (iii): the field check runs only for a caller `createDeliveryDocument`'s first authorize() would let in
-      // ('receive_delivery' at this store); anyone else is refused by that gate, and logged once, before any field sentence.
+    // T-440 S9 (iii): the field check runs only for a caller the domain's first authorize() would let in
+    // ('receive_delivery' at this store); anyone else is refused by that gate, and logged once, before any field sentence.
+    let allowed = false;
+    await withOrgPrincipal(actor.orgId, async (tx) => {
       if (await can(tx, actor, 'receive_delivery', { storeId })) {
+        allowed = true;
         assertFieldRules(INVENTORY_DELIVERY_RULES, fd);
         if (unnamed) throw new Error(`Line ${unnamed.lineNo}: choose an item from the list.`);
       }
+    });
+    const bill = allowed ? await readBill(actor, fd, storeId, supplierId) : null;
+    const result = await withOrgPrincipal(actor.orgId, async (tx) => {
       const proofFileId = await resolveUploadedFile(tx, actor, fd, 'proofPhoto', { purpose: 'receipt_photo', storeId });
       if (!proofFileId) {
         throw new Error('A photo of the paper is required — a link or a typed reference is not evidence.');
       }
-      const saved = await createDeliveryDocument(tx, actor, {
+      const saved = await recordGoodsPurchase(tx, actor, {
+        requestId: str(fd, 'requestId'),
         storeId,
         kind,
-        supplierId: kind === 'supplier' ? supplierId : null,
+        supplierId,
         referenceNo,
         deliveredOn,
         proofFileId,
         lines,
+        bill,
       });
-      await claimUpload(tx, actor, { fileId: proofFileId, purpose: 'receipt_photo', storeId, linkTo: saved.deliveryId });
+      if (!saved.replay) await claimUpload(tx, actor, { fileId: proofFileId, purpose: 'receipt_photo', storeId, linkTo: saved.deliveryId });
       return saved;
     });
     deliveryId = result.deliveryId;
-    warning = result.warnings.map((w) => w.message).join(' ');
+    billed = !!result.invoiceId;
+    warning = [...result.warnings.map((w) => w.message), result.duplicateBillWarning ?? ''].filter(Boolean).join(' ');
   } catch (err) {
+    if (fromExpense) return await redirectWithFlash('/expenses/new', { store: storeId, tab: 'goods' }, { error: errorMessage(err) });
     return await redirectWithFlash('/inventory/deliveries', nav(fd), { error: errorMessage(err) });
   }
 
   revalidatePath('/inventory/deliveries');
-  return await redirectWithFlash(
-    `/inventory/deliveries/${deliveryId}`,
-    {},
-    warning
-      ? { ok: 'Delivery drafted. Nothing has moved or posted yet — receiving is that step.', warning }
-      : { ok: 'Delivery drafted. Nothing has moved or posted yet — receiving is that step.' },
-  );
+  revalidatePath('/expenses');
+  return await redirectWithFlash(`/inventory/deliveries/${deliveryId}`, {}, {
+    stamp: 'RECEIVED',
+    ok: `Saved. The goods are in Receiving. ${billed ? WAITS : 'Add the bill here when it arrives.'}`,
+    ...(warning ? { warning } : {}),
+  });
+}
+
+/** "Add bill" on a delivery recorded with no bill yet. */
+export async function addBillAction(fd: FormData): Promise<void> {
+  const actor = await requireActor('/inventory/deliveries');
+  const deliveryId = str(fd, 'deliveryId');
+  const page = `/inventory/deliveries/${deliveryId}`;
+  let warning = '';
+  try {
+    const prices = Object.fromEntries(strs(fd, 'priceItemId').map((itemId, i) => [itemId, strs(fd, 'price')[i] ?? '']));
+    const supplierId = str(fd, 'supplierId') || null;
+    const found = await withOrgPrincipal(actor.orgId, async (tx) => {
+      const delivery = await billedGoodsRepo.getBillDelivery(tx, actor.orgId, deliveryId);
+      return delivery && (await can(tx, actor, 'receive_delivery', { storeId: delivery.store_id })) ? delivery : null;
+    });
+    const bill = found ? await readBill(actor, fd, found.store_id, found.supplier_id ?? supplierId) : null;
+    const result = await withOrgPrincipal(actor.orgId, (tx) =>
+      // A delivery this person may not receive has no bill read; the domain's own check refuses it.
+      addBillToDelivery(tx, actor, { deliveryId, prices, supplierId, bill: bill ?? { invoiceNo: null, invoiceDate: '', payments: 'pay_later' } }),
+    );
+    warning = result.duplicateWarning ?? '';
+  } catch (err) {
+    return await redirectWithFlash(page, {}, { error: errorMessage(err) });
+  }
+  revalidatePath(page);
+  revalidatePath('/expenses');
+  return await redirectWithFlash(page, {}, { ok: `Bill added. ${WAITS}`, ...(warning ? { warning } : {}) });
+}
+
+export async function voidDeliveryAction(fd: FormData): Promise<void> {
+  const actor = await requireActor('/inventory/deliveries');
+  const deliveryId = str(fd, 'deliveryId');
+  const page = `/inventory/deliveries/${deliveryId}`;
+  try {
+    // T-412 Tier P: an administrator's PIN, verified on the server against the RECORD's store.
+    const target = await loadDestructiveTarget(actor, 'delivery', deliveryId, ['void_supplier_invoice']);
+    assertFieldRules(INVENTORY_DELIVERY_VOID_RULES, fd);
+    const approval = await verifyAdminApproval(null, { actor, storeId: target.storeId, pin: str(fd, 'adminPin'), capability: 'void_supplier_invoice' });
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      await voidDelivery(tx, actor, { deliveryId, reason: str(fd, 'reason') });
+      await recordApproval(tx, actor, approval, { capability: 'void_supplier_invoice', entityType: 'delivery', entityId: deliveryId, storeId: target.storeId });
+    });
+  } catch (err) {
+    return await redirectWithFlash(page, {}, { error: errorMessage(err) });
+  }
+  revalidatePath(page);
+  revalidatePath('/inventory/deliveries');
+  return await redirectWithFlash(page, {}, { stamp: 'VOID', ok: 'Delivery voided. Its stock and entry are undone.' });
 }
 
 export async function receiveDeliveryAction(fd: FormData): Promise<void> {

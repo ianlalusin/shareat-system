@@ -177,6 +177,8 @@ export const ACTION_CAPABILITY = {
   'inventory/counts/actions.ts:cancelCountAction': 'commit_count',
 
   'inventory/deliveries/actions.ts:createDeliveryAction': 'receive_delivery',
+  'inventory/deliveries/actions.ts:addBillAction': 'record_supplier_invoice',
+  'inventory/deliveries/actions.ts:voidDeliveryAction': 'void_supplier_invoice',
   'inventory/deliveries/actions.ts:receiveDeliveryAction': 'receive_delivery',
 
   'inventory/locations/actions.ts:createLocationAction': 'manage_locations',

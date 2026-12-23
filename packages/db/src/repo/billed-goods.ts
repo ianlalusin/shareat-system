@@ -2,6 +2,7 @@
  * T-785 — a delivery that names its bill. The SQL only; the rules are in `packages/domain/src/deliveries/billed-goods.ts`.
  */
 import { sql } from 'drizzle-orm';
+import type { Decimal } from '@shareat/core/money';
 import type { Tx } from '../client';
 
 const rowsOf = async <T>(tx: Tx, query: ReturnType<typeof sql>): Promise<T[]> => (await tx.execute(query)) as unknown as T[];
@@ -145,11 +146,11 @@ export async function deliveryLayersForUpdate(tx: Tx, orgId: string, deliveryId:
     order by received_at, id for update`);
 }
 
-export async function setLayerCost(tx: Tx, layerId: string, unitCost: string): Promise<void> {
+export async function setLayerCost(tx: Tx, layerId: string, unitCost: Decimal<'14,4'>): Promise<void> {
   await tx.execute(sql`update stock_layers set unit_cost = ${unitCost}::numeric, updated_at = now() where id = ${layerId}`);
 }
 
-export async function addLayerCost(tx: Tx, layerId: string, delta: string): Promise<void> {
+export async function addLayerCost(tx: Tx, layerId: string, delta: Decimal<'14,4'>): Promise<void> {
   await tx.execute(sql`update stock_layers set unit_cost = unit_cost + ${delta}::numeric, updated_at = now() where id = ${layerId}`);
 }
 

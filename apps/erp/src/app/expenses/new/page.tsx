@@ -4,6 +4,13 @@ import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { listOpenInvoicesForPicker, peso } from '../../ap/lib';
 import { storePageScope } from '../../../lib/store-scope';
 import { createExpenseAction } from '../actions';
+import Link from 'next/link';
+import { toBusinessDate } from '@shareat/core/datetime';
+import { NewDeliveryForm } from '../../inventory/deliveries/NewDeliveryForm';
+import { createDeliveryAction } from '../../inventory/deliveries/actions';
+import { billFormData, deliveryFormData } from '../../inventory/deliveries/lib';
+import { actionsAllowed } from '@/lib/action-access';
+import { FILTER_CHIP } from '@/components/action-link';
 import { budgetsRepo } from '@shareat/db';
 import { withOrgPrincipal } from '../lib';
 import { BudgetHint } from './BudgetHint';
@@ -24,6 +31,8 @@ export const dynamic = 'force-dynamic';
 interface SearchParams {
   store?: string;
   error?: string;
+  /** `goods` or `other`; neither opens the two choices. */
+  tab?: string;
 }
 
 
@@ -35,6 +44,34 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
   if ('refusal' in scope) return scope.refusal;
   const { actor, stores: storeRows, storeId } = scope;
   const orgId = actor.orgId;
+
+  // T-785: two doors. A refused Other-expense save comes back with no `tab`, so an error opens that form.
+  const door = sp.tab === 'goods' ? 'goods' : sp.tab === 'other' || sp.error ? 'other' : null;
+  const doors = (
+    <nav aria-label="Kind of expense" className="flex gap-2">
+      {(['goods', 'other'] as const).map((d) => (
+        <Link key={d} href={`/expenses/new?store=${storeId}&tab=${d}`} aria-current={door === d ? 'page' : undefined} className={FILTER_CHIP}>
+          {d === 'goods' ? 'Goods' : 'Other expense'}
+        </Link>
+      ))}
+    </nav>
+  );
+  if (door !== 'other') {
+    return (
+      <Page density="table">
+        <div>
+          <h1 className="text-2xl font-semibold">New expense</h1>
+          <PageDescription>
+            <strong>Goods</strong> are stocked items: they go into Receiving with their bill and payment.{' '}
+            <strong>Other expense</strong> is everything else.
+          </PageDescription>
+        </div>
+        <FlashBanner flash={sp} fieldLabels={{ store: 'Store' }} />
+        {doors}
+        {door === 'goods' && storeId ? <GoodsDoor actor={actor} storeId={storeId} /> : null}
+      </Page>
+    );
+  }
 
   const categories = await listActiveCategoriesGrouped(orgId);
   // T-414 (ruling 2): the invoice list follows the store, as the action already requires (it refuses another store's invoice).
@@ -75,6 +112,7 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
       </div>
 
       <FlashBanner flash={sp} fieldLabels={{ store: 'Store' }} />
+      {doors}
 
       {!storeId ? (
         <Banner tone="warning">
@@ -152,6 +190,28 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
         </>
       )}
     </Page>
+  );
+}
+
+async function GoodsDoor({ actor, storeId }: { actor: Parameters<typeof billFormData>[0]; storeId: string }) {
+  const may = await actionsAllowed(actor, ['inventory/deliveries/actions.ts:createDeliveryAction'], storeId);
+  if (!may['inventory/deliveries/actions.ts:createDeliveryAction']) {
+    return <Banner tone="warning">Your role can&apos;t receive deliveries at this store. Ask an admin if you need to.</Banner>;
+  }
+  const [formData, billChoices] = await Promise.all([deliveryFormData(actor.orgId, storeId), billFormData(actor, storeId)]);
+  return (
+    <NewDeliveryForm
+      action={createDeliveryAction}
+      from="expense"
+      storeId={storeId}
+      suppliers={formData.suppliers}
+      items={formData.items}
+      usual={formData.usual}
+      hasReceivingRoom={formData.hasReceivingRoom}
+      billChoices={billChoices}
+      requestId={crypto.randomUUID()}
+      today={toBusinessDate()}
+    />
   );
 }
 

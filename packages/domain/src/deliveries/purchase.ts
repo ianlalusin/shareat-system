@@ -23,6 +23,7 @@ import { gone, internalFault, refuse } from '../shared/refusal';
 export interface GoodsBillInput {
   readonly invoiceNo: string | null;
   readonly invoiceDate: string;
+  readonly dueDate?: string | null;
   readonly isOfficialReceipt?: boolean;
   readonly vatType?: SupplierInvoiceVatType | 'supplier_default' | null;
   readonly vatAmount?: string | null;
@@ -109,6 +110,7 @@ async function recordBillFor(
     supplierId: target.supplierId,
     invoiceNo: bill.invoiceNo,
     invoiceDate: bill.invoiceDate,
+    dueDate: bill.dueDate,
     totalAmount: String(total),
     deliveryFee: bill.deliveryFee,
     otherFees: bill.otherFees,

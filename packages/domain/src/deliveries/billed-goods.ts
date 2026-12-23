@@ -7,7 +7,7 @@
  * the new unit cost. POSTING-PATTERNS "Expense of a linked bill".
  */
 import { billedGoodsRepo, apRepo, expensesRepo, type Tx } from '@shareat/db';
-import { add, compare, fromCentavos, money, subtract, toCentavos, ZERO, type Money } from '@shareat/core/money';
+import { add, compare, decimal, fromCentavos, money, subtract, toCentavos, ZERO, type Decimal, type Money } from '@shareat/core/money';
 import { authorize, type Actor } from '@shareat/auth';
 import { buildInvoiceParts } from '../expenses/parts';
 import { lineCost } from '../stock/layers';
@@ -30,7 +30,7 @@ export interface BilledGoodsPlan {
   readonly fees: Money;
   /** The price difference's own lines, empty when the bill agrees with the delivery. */
   readonly variance: readonly PriceDifferenceLine[];
-  readonly layerDeltas: readonly { layerId: string; delta: string }[];
+  readonly layerDeltas: readonly { layerId: string; delta: Decimal<'14,4'> }[];
 }
 
 const max0 = (m: Money): Money => (compare(m, ZERO) < 0 ? ZERO : m);
@@ -44,7 +44,7 @@ interface ItemGoods {
   /** What the delivery put in stock for those units. */
   cost: Money;
   /** The receipt layer's own unit cost. */
-  unitCost: string;
+  unitCost: Decimal<'14,4'>;
 }
 
 async function goodsByItem(tx: Tx, orgId: string, deliveryId: string): Promise<Map<string, ItemGoods>> {
@@ -74,11 +74,11 @@ async function goodsByItem(tx: Tx, orgId: string, deliveryId: string): Promise<M
 }
 
 /** Signed money over thousandths of a unit, half-up to 4dp: the change in cost per base unit. */
-function perUnit4(amount: Money, thousandths: bigint): string {
+function perUnit4(amount: Money, thousandths: bigint): Decimal<'14,4'> {
   const cents = toCentavos(amount);
   const abs = cents < 0n ? -cents : cents;
   const scaled = (abs * 100_000n * 2n + thousandths) / (thousandths * 2n);
-  return `${cents < 0n ? '-' : ''}${scaled / 10_000n}.${(scaled % 10_000n).toString().padStart(4, '0')}`;
+  return decimal(`${cents < 0n ? '-' : ''}${scaled / 10_000n}.${(scaled % 10_000n).toString().padStart(4, '0')}`, '14,4');
 }
 
 function signedLine(accountCode: string, debitPositive: Money): PriceDifferenceLine {
@@ -92,7 +92,7 @@ async function planVariance(
   deliveryId: string,
   invoiceId: string,
   billedGoods: Money,
-): Promise<{ lines: PriceDifferenceLine[]; layerDeltas: { layerId: string; delta: string }[] }> {
+): Promise<{ lines: PriceDifferenceLine[]; layerDeltas: { layerId: string; delta: Decimal<'14,4'> }[] }> {
   const provisional = money(await billedGoodsRepo.grniFromReceipt(tx, orgId, deliveryId));
   const total = subtract(billedGoods, provisional);
   if (toCentavos(total) === 0n) return { lines: [], layerDeltas: [] };
@@ -103,7 +103,7 @@ async function planVariance(
 
   const items = [...goods.entries()];
   const byAccount = new Map<string, Money>();
-  const layerDeltas: { layerId: string; delta: string }[] = [];
+  const layerDeltas: { layerId: string; delta: Decimal<'14,4'> }[] = [];
   let consumed = ZERO;
   let apportioned = ZERO;
   for (const [index, [itemId, g]] of items.entries()) {

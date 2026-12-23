@@ -37,6 +37,7 @@ export const DESTRUCTIVE_TARGETS = {
   production_record: { table: 'production_records', store: sql`t.store_id` },
   supplier_return: { table: 'supplier_returns', store: sql`t.store_id` },
   stock_transfer: { table: 'stock_transfers', store: sql`t.store_id` },
+  delivery: { table: 'deliveries', store: sql`t.store_id` },
   stock_usage_record: { table: 'stock_usage_records', store: sql`t.store_id` },
   liability: { table: 'liabilities', store: sql`t.store_id`, name: sql`t.name` },
   loan: { table: 'loans', store: sql`t.store_id` },

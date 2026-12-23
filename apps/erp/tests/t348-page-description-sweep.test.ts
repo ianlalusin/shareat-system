@@ -157,7 +157,7 @@ describe('T-348 S2 / T-652 — a page on <PageHeader actions> carries its prose 
 });
 
 describe('T-348 S2 — the population lands exactly, nothing dropped or doubled (SW4)', () => {
-  it('SW4: exactly 80 <PageDescription> call sites exist under app/', () => {
+  it('SW4: exactly 81 <PageDescription> call sites exist under app/', () => {
     let count = 0;
     for (const file of walk(appRoot)) {
       const content = readFileSync(file, 'utf8');
@@ -207,7 +207,7 @@ describe('T-348 S2 — the population lands exactly, nothing dropped or doubled 
     // 87 -> 86, Ian 16 Dec: /expenses/recurring moved onto <Page title description> (shared header); measured by walking app/.
     // T-734 S2: the three loyalty pages use <Page title description> (no <PageDescription>), so the count is unchanged.
     // 84 -> 80: channel-settlements, customers, money-accounts and money-transfers moved onto <Page title description actions> (shared sticky header).
-    expect(count).toBe(80); // 86 -> 84, T-701 S3: /customers/price-lists and /customers/price-lists/[id] became redirects to the Price setups tab, so their two <PageDescription> call sites left app/. 86 -> 86 -> 87, T-729 S3: /vouchers carries its <PageDescription>
+    expect(count).toBe(81); // T-785: 80 -> 81 (the two-choice screen of /expenses/new); 86 -> 84, T-701 S3: /customers/price-lists and /customers/price-lists/[id] became redirects to the Price setups tab, so their two <PageDescription> call sites left app/. 86 -> 86 -> 87, T-729 S3: /vouchers carries its <PageDescription>
   });
 });
 
