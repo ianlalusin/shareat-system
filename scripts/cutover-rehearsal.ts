@@ -153,6 +153,11 @@ async function main(argv: string[]): Promise<void> {
   }
 
   if (sub === 'start') {
+    const prior = readJournal(dir, database);
+    // A new journal would drop the predump, the step timings and the purge commit time, which nothing can rebuild after the purge.
+    if (prior && (prior.predump || prior.purgeCommittedAt)) {
+      return refuse(`the journal for ${database} already records a predump or a purge, and start would erase it. For a new rehearsal use a fresh copy and an empty REHEARSAL_DIR.`);
+    }
     const sql = await connect(url);
     try {
       const live = await checkLiveness(sql);
