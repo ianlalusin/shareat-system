@@ -63,9 +63,9 @@ export type MenuPosV1LinkRow = typeof menuPosV1Links.$inferSelect;
  */
 const NOW_MS = sql`date_trunc('milliseconds', now() + interval '999 microseconds')`;
 
-/** The database's clock, for refusing a back-dated or already-in-effect row with a sentence instead of a trigger message. */
+/** The database's clock. Rounded UP (`NOW_MS`): a cut-down Date misses a row stamped earlier in the same millisecond. */
 export async function dbNow(tx: Tx): Promise<Date> {
-  const rows = (await tx.execute(sql`select now() as t`)) as unknown as { t: string | Date }[];
+  const rows = (await tx.execute(sql`select ${NOW_MS} as t`)) as unknown as { t: string | Date }[];
   return new Date(rows[0]!.t);
 }
 
@@ -81,12 +81,6 @@ export async function wasSideWithin(tx: Tx, orgId: string, itemId: string, secon
       and coalesce(before->>'refillIsSide', before->>'refill_is_side') = 'true'
     limit 1`)) as unknown as unknown[];
   return rows.length > 0;
-}
-
-/** The same instant a "from now" history row is stored at (`NOW_MS`): `now()` rounded up to the millisecond. */
-export async function nowCeilMs(tx: Tx): Promise<Date> {
-  const rows = (await tx.execute(sql`select ${NOW_MS} as t`)) as unknown as { t: string | Date }[];
-  return new Date(rows[0]!.t);
 }
 
 /** Takes the per-id menu advisory lock (the one the database guards take), so a pre-check and the insert it guards cannot race. */
@@ -1042,9 +1036,9 @@ export async function packageRefillVariantsNeedingNoStock(tx: Tx, orgId: string)
   return rows.filter((r) => inForce.get(r.variantId)?.mode !== 'no_stock');
 }
 
-/** The database's wall clock right now (not the transaction's start), to the millisecond: the instant a usage plan is built "as of". */
+/** The database's wall clock right now (not the transaction's start), rounded up to the millisecond: the instant a usage plan is built "as of". */
 export async function clockNow(tx: Tx): Promise<Date> {
-  const rows = (await tx.execute(sql`select date_trunc('milliseconds', clock_timestamp()) as t`)) as unknown as { t: string | Date }[];
+  const rows = (await tx.execute(sql`select date_trunc('milliseconds', clock_timestamp() + interval '999 microseconds') as t`)) as unknown as { t: string | Date }[];
   return new Date(rows[0]!.t);
 }
 

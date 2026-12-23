@@ -46,7 +46,7 @@ async function setup() {
 
 /**
  * Wait (at most ~2 ms) until the database clock is past the START OF THE STORE'S NEWEST OFFER (every offer, not one variant's: a later offer written just before a read has the same race).
- * It guards every read at a ms-truncated instant (a daypart edit's valid_to, dbNow()) that follows a write. A daypart edit stamps valid_to = date_trunc('milliseconds', now()); edited in the same
+ * It guards every read at a ms-truncated instant (a daypart edit's valid_to) that follows a write. A daypart edit stamps valid_to = date_trunc('milliseconds', now()); edited in the same
  * millisecond as an offer insert, valid_to lands BEFORE the offer's effective_from (item then "not on the store menu", not "outside hours"). Offers cannot be back-dated.
  */
 const afterOffers = (f: Fx) =>
@@ -197,7 +197,7 @@ describe('T-565 - an order is judged by the window in force when it was taken', 
     await sql`insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, created_by) values (${f.orgId}, ${f.storeId}, ${it.itemId}, ${f.grill}, ${f.personId})`;
     for (const [i, a] of [[0, '100.00'], [1, '200.00'], [2, '300.00']] as const) await insDaypartOffer(f, it.variantId, ids[i]!, a);
 
-    await afterOffers(f); // dbNow() is ms-truncated: an offer inserted in the same millisecond would not yet be live at it
+    await afterOffers(f); // an offer inserted in the same millisecond as an ms-cut valid_to would start after it
     const { asOf, current, live } = await asOrg(f.orgId, async (tx) => {
       const now = await menuRepo.dbNow(tx);
       return {
