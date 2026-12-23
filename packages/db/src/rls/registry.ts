@@ -1619,6 +1619,22 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     reason:
       'T-778 WO-1 (migration 0360): append-only status history of an org’s online shop orders. Org-scoped for staff (`shareat_app`, SELECT/INSERT only); `shareat_site` has INSERT only; `shareat_diner` and anonymous principals have no grant.',
   },
+  checklist_templates: {
+    scope: 'org_column',
+    reason: 'T-779 WO-15 (migration 0361): an org’s per-store shift checklist templates. Org-scoped with ENABLE + FORCE RLS.',
+  },
+  checklist_template_items: {
+    scope: 'org_column',
+    reason: 'T-779 WO-15 (migration 0361): items of an org’s shift checklist templates. Carries org_id + store_id with composite same-store FK to checklist_templates.',
+  },
+  checklist_reports: {
+    scope: 'org_column',
+    reason: 'T-779 WO-15 (migration 0361): daily shift checklist reports per store and template. Org-scoped with ENABLE + FORCE RLS.',
+  },
+  checklist_report_items: {
+    scope: 'org_column',
+    reason: 'T-779 WO-15 (migration 0361): per-item answers and photo links of a checklist report. Carries org_id + store_id with composite same-store FK to checklist_reports.',
+  },
 };
 
 export function rlsScopeOf(table: string): RlsEntry | undefined {

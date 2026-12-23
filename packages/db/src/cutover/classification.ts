@@ -1963,6 +1963,26 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     reason:
       'T-778 WO-1 (migration 0360): append-only status history of site_orders. Purged with its parent site_orders at cutover (TRUNCATE fires no row trigger).',
   },
+  checklist_templates: {
+    class: 'keep',
+    reason:
+      'T-779 WO-15 (migration 0361): per-store shift checklist templates are store configuration (like menu items and recurring templates), not pilot activity. Kept across cutover.',
+  },
+  checklist_template_items: {
+    class: 'keep',
+    reason:
+      'T-779 WO-15 (migration 0361): items of each shift checklist template are store configuration alongside checklist_templates. Kept across cutover.',
+  },
+  checklist_reports: {
+    class: 'purge',
+    reason:
+      'T-779 WO-15 (migration 0361): daily submitted shift checklists from the pilot are operational activity, purged at cutover (TRUNCATE fires no row trigger).',
+  },
+  checklist_report_items: {
+    class: 'purge',
+    reason:
+      'T-779 WO-15 (migration 0361): per-item answers and photo links of pilot checklist reports, purged with their parent checklist_reports at cutover.',
+  },
 };
 
 /** Tables the purge must never touch even if classified — belt and braces around views. */
@@ -1993,6 +2013,9 @@ export function tablesInClass(cls: CutoverClass): string[] {
  * when the graph is unavailable, and it is deliberately explicit rather than clever.
  */
 export const PURGE_ORDER_HINT: readonly string[] = [
+  // T-779 WO-15: checklist report items cite their report and stored_files; purge before reports.
+  'checklist_report_items',
+  'checklist_reports',
   'sessions',
   'finding_views',
   'finding_occurrences',

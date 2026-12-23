@@ -106,7 +106,8 @@ const REGISTRY_BEFORE_S4 = 100;
 // T-766 S1 0354 (tablet number default): +1 (pos_tablet_pairings_set_tablet_no_trg derivation): 111 -> 112; registry size 266 -> 267.
 // T-752 0355 (ai_knowledge_guard, a history guard; was 0354 on the branch before it was renumbered over main's 0354): +1: 112 -> 113 (merged over main at 112); registry size 267 -> 268. Branch value before merge: 111 -> 112, 266 -> 267.
 // T-778 WO-1 0360 (site_order_events_append_only, a history guard): +1: 113 -> 114; registry size 268 -> 269.
-const REGISTRY_ADDED_AFTER_S4 = 114;
+// T-779 WO-15 0361 (checklist_reports_guard, checklist_report_items_guard, two history guards): +2: 114 -> 116; registry size 269 -> 271.
+const REGISTRY_ADDED_AFTER_S4 = 116;
 
 function pinMismatch(keys: readonly string[], pin: { count: number; sha256: string }): string | null {
   if (keys.length !== pin.count) return `count ${keys.length} != pinned ${pin.count}`;

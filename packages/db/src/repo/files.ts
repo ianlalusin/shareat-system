@@ -249,6 +249,8 @@ export const FILE_REFERENCES: readonly FileReference[] = [
   // T-734 (migration 0335): the picture of a loyalty reward. NO purpose yet, so no file can be linked (fail closed): nothing uploads a reward image today and the column is always null.
   // The slice that builds the upload adds its purpose (a stored_files purpose CHECK migration) and lists it here.
   ref('loyalty_rewards', 'image_file_id', []),
+  // T-779 WO-15 (migration 0361): a photo attached to a shift checklist report item. Only its own purpose.
+  ref('checklist_report_items', 'file_id', ['checklist_photo']),
 ];
 
 export interface ReferenceRow {

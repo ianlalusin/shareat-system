@@ -730,6 +730,13 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('loyalty.points_adjusted', 'customer', 'high', 'store', 'loyalty_points', 'T-402', LOYALTY),
   def('loyalty.points_expired', 'customer', 'normal', 'store', 'loyalty_points', 'T-402', { reserved: true, actor: 'system' }),
   def('loyalty.session_linked', 'customer', 'low', 'store', 'loyalty_points', 'T-402', LOYALTY),
+
+  // ---- T-779 (WO-15): shift checklists ----
+  def('checklist.template_saved', 'settings', 'normal', 'store', 'checklist_templates', 'T-779'),
+  def('checklist.submitted', 'staff', 'normal', 'store', 'checklist_reports', 'T-779'),
+  def('checklist.sent_back', 'staff', 'normal', 'store', 'checklist_reports', 'T-779'),
+  def('checklist.resubmitted', 'staff', 'normal', 'store', 'checklist_reports', 'T-779'),
+  def('checklist.accepted', 'staff', 'normal', 'store', 'checklist_reports', 'T-779'),
 ]);
 
 const BY_ACTION: ReadonlyMap<string, CatalogueEntry> = new Map(AUDIT_CATALOGUE.map((e) => [e.action, e]));

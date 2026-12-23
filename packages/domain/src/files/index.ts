@@ -75,6 +75,8 @@ const PURPOSE_CAPABILITY: Record<FilePurpose, Parameters<typeof authorize>[2]> =
   menu_item_photo: 'manage_menu',
   // T-727. Governs UPLOAD and a staff READ of a banner image (store scope). The diner app never reads it through here: it gets a signed link from `loadDinerBanners`.
   diner_banner: 'manage_customer_app',
+  // T-779 (WO-15). Governs UPLOAD (`submit_checklist`); reading allows `submit_checklist` OR `review_checklist` at the file's store (see `assertCanRead` and `canReadFiles`).
+  checklist_photo: 'submit_checklist',
 };
 
 const EXTENSIONS: Record<string, string> = {
@@ -223,7 +225,13 @@ export class FileNotFoundError extends RefusalError {
  * the second place is a check that drifts.
  */
 async function assertCanRead(trx: Tx, actor: Actor, file: { purpose: FilePurpose; storeId: string | null }): Promise<void> {
-  await authorize(trx, actor, PURPOSE_CAPABILITY[file.purpose], { ...(file.storeId ? { storeId: file.storeId } : {}) });
+  const scope = file.storeId ? { storeId: file.storeId } : {};
+  if (file.purpose === 'checklist_photo') {
+    if (await can(trx, actor, 'review_checklist', scope)) return;
+    await authorize(trx, actor, 'submit_checklist', scope);
+    return;
+  }
+  await authorize(trx, actor, PURPOSE_CAPABILITY[file.purpose], scope);
 }
 
 /**
@@ -253,6 +261,17 @@ export async function canReadFiles(tx: Tx, actor: Actor, fileIds: readonly strin
       if (file.purpose === 'staff_signature') continue;
       // ⛔ T-659: a punch photo is biometric. Never offered on the strength of the upload capability; S3 adds its own audited view.
       if (file.purpose === 'punch_photo') continue;
+      if (file.purpose === 'checklist_photo') {
+        const scope = file.storeId ? { storeId: file.storeId } : {};
+        const key = `checklist_photo|${file.storeId ?? ''}`;
+        let ok = verdicts.get(key);
+        if (ok === undefined) {
+          ok = (await can(tx, actor, 'submit_checklist', scope)) || (await can(tx, actor, 'review_checklist', scope));
+          verdicts.set(key, ok);
+        }
+        if (ok) allowed.add(file.id);
+        continue;
+      }
       const key = `${PURPOSE_CAPABILITY[file.purpose]}|${file.storeId ?? ''}`;
       let ok = verdicts.get(key);
       if (ok === undefined) {

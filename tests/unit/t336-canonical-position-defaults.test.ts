@@ -55,11 +55,12 @@ const ORACLE: Readonly<Record<(typeof CANONICAL_POSITIONS)[number], readonly Cap
     'confirm_pos_heads',
     'create_customer', // 22 Dec 2026 (Ian): a cashier may add a customer or supplier, switchable in Roles and Access
     'create_supplier',
+    'submit_checklist', // T-779 WO-15: every store position may submit shift checklists
   ],
-  'Kitchen Staff': ['record_stock_movement', 'record_wastage', 'serve_pos_ticket'], // T-524: + serve only
-  Server: ['record_stock_movement', 'record_wastage', 'request_pos_refill', 'confirm_pos_heads'], // T-524: + refill and heads, NOT serve
-  Dishwasher: ['record_stock_movement', 'record_wastage'],
-  Slicer: ['record_stock_movement', 'record_wastage', 'request_pos_map'],
+  'Kitchen Staff': ['record_stock_movement', 'record_wastage', 'serve_pos_ticket', 'submit_checklist'], // T-524: + serve only; T-779: + submit_checklist
+  Server: ['record_stock_movement', 'record_wastage', 'request_pos_refill', 'confirm_pos_heads', 'submit_checklist'], // T-524: + refill and heads, NOT serve; T-779: + submit_checklist
+  Dishwasher: ['record_stock_movement', 'record_wastage', 'submit_checklist'],
+  Slicer: ['record_stock_movement', 'record_wastage', 'request_pos_map', 'submit_checklist'],
   'Inventory Staff': [
     'receive_delivery',
     'confirm_receipt',
@@ -72,6 +73,7 @@ const ORACLE: Readonly<Record<(typeof CANONICAL_POSITIONS)[number], readonly Cap
     'transfer_stock',
     'record_wastage',
     'request_pos_map',
+    'submit_checklist',
   ],
 };
 
@@ -84,19 +86,19 @@ describe('U1 — CANONICAL_POSITION_DEFAULTS is exactly the ruling (45 rows tota
     expect(sortedEntries(CANONICAL_POSITION_DEFAULTS)).toEqual(sortedEntries(ORACLE));
   });
 
-  it('the total is 47 (45 + the two vendor words, 22 Dec 2026; Amendment: Server and Dishwasher each gained F1, 36 -> 38; T-524: +3 Cashier, +1 Kitchen Staff, +2 Server -> 44; T-678: +1 Cashier -> 45)', () => {
+  it('the total is 53 (47 + 6 submit_checklist in T-779 WO-15; 45 + the two vendor words, 22 Dec 2026; Amendment: Server and Dishwasher each gained F1, 36 -> 38; T-524: +3 Cashier, +1 Kitchen Staff, +2 Server -> 44; T-678: +1 Cashier -> 45)', () => {
     const total = Object.values(ORACLE).reduce((sum, caps) => sum + caps.length, 0);
-    expect(total).toBe(47); // 22 Dec 2026: +create_customer, +create_supplier on Cashier
+    expect(total).toBe(53); // T-779 WO-15: +submit_checklist on all 6 canonical positions (47 -> 53). Before: 22 Dec 2026: +create_customer, +create_supplier on Cashier
   });
 
-  it('Dishwasher is exactly {record_stock_movement, record_wastage} — the Amendment, not the original proposal; Server adds only refill and heads (T-524), never serve', () => {
-    expect([...CANONICAL_POSITION_DEFAULTS.Dishwasher].sort()).toEqual(['record_stock_movement', 'record_wastage'].sort());
-    expect([...CANONICAL_POSITION_DEFAULTS.Server].sort()).toEqual(['confirm_pos_heads', 'record_stock_movement', 'record_wastage', 'request_pos_refill']);
-    expect([...CANONICAL_POSITION_DEFAULTS['Kitchen Staff']].sort()).toEqual(['record_stock_movement', 'record_wastage', 'serve_pos_ticket']);
+  it('Dishwasher is exactly {record_stock_movement, record_wastage, submit_checklist} — the Amendment + T-779; Server adds only refill and heads (T-524), never serve', () => {
+    expect([...CANONICAL_POSITION_DEFAULTS.Dishwasher].sort()).toEqual(['record_stock_movement', 'record_wastage', 'submit_checklist'].sort());
+    expect([...CANONICAL_POSITION_DEFAULTS.Server].sort()).toEqual(['confirm_pos_heads', 'record_stock_movement', 'record_wastage', 'request_pos_refill', 'submit_checklist']);
+    expect([...CANONICAL_POSITION_DEFAULTS['Kitchen Staff']].sort()).toEqual(['record_stock_movement', 'record_wastage', 'serve_pos_ticket', 'submit_checklist']);
   });
 
   it('every value is a subset of EVERYDAY_CAPABILITIES (the 21 T-318 moved off the matrix) plus the three T-524 POS floor acts', () => {
-    const allowed: readonly Capability[] = [...EVERYDAY_CAPABILITIES, 'request_pos_refill', 'serve_pos_ticket', 'confirm_pos_heads', 'record_salary_advance', 'create_customer', 'create_supplier'];
+    const allowed: readonly Capability[] = [...EVERYDAY_CAPABILITIES, 'request_pos_refill', 'serve_pos_ticket', 'confirm_pos_heads', 'record_salary_advance', 'create_customer', 'create_supplier', 'submit_checklist'];
     for (const [name, caps] of Object.entries(CANONICAL_POSITION_DEFAULTS)) {
       for (const c of caps) {
         expect(allowed, `${name}: "${c}" is not one of the 21 everyday capabilities nor a T-524 floor act`).toContain(c);
