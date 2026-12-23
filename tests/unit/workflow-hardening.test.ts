@@ -4,7 +4,7 @@
  * Text-level checks (no YAML parser in the repo). For every file in `.github/workflows`:
  *  - every `uses:` names a full 40-hex commit id (a local `./.github/workflows/...` call is the only exception);
  *  - there is a top-level `permissions:` block;
- * and `deploy.yml` names `environment: production` and trusts `DEPLOY_KNOWN_HOSTS` alone when it is set.
+ * and `deploy.yml` names `environment: production` and trusts `DEPLOY_KNOWN_HOSTS` alone, failing when it is empty.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -69,26 +69,23 @@ describe('workflow hardening (T-760 B)', () => {
     expect(job).toMatch(/^ {4}environment: production$/m);
   });
 
-  it('a set DEPLOY_KNOWN_HOSTS is used alone: strict checking, and the scan sits only in the else branch', () => {
+  it('DEPLOY_KNOWN_HOSTS is used alone, with strict checking', () => {
     const step = keyStep(readLf('deploy.yml'));
-    const ifAt = step.indexOf('if [ -n "$DEPLOY_KNOWN_HOSTS" ]');
-    const elseAt = step.indexOf('\n          else\n');
-    const fiAt = step.indexOf('\n          fi');
-    expect(ifAt).toBeGreaterThan(-1);
-    expect(elseAt).toBeGreaterThan(ifAt);
-    expect(fiAt).toBeGreaterThan(elseAt);
-    const setBranch = step.slice(ifAt, elseAt);
-    const absentBranch = step.slice(elseAt, fiAt);
-    expect(setBranch).toContain('> ~/.ssh/known_hosts');
-    expect(setBranch).toContain('"$DEPLOY_KNOWN_HOSTS"');
+    expect(step).toContain('"$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts');
+    expect(step).toContain('StrictHostKeyChecking yes');
     // the secret reaches the script only through the step's env, never pasted into the script text
     expect(step).toContain('DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}');
     expect(step.split('secrets.DEPLOY_KNOWN_HOSTS').length - 1).toBe(1);
-    expect(setBranch).toContain('StrictHostKeyChecking yes');
-    expect(setBranch).not.toContain('ssh-keyscan');
-    expect(absentBranch).toContain('ssh-keyscan');
-    expect(absentBranch).toContain('::warning::');
-    // no scan anywhere outside the else branch
-    expect(step.replace(absentBranch, '')).not.toContain('ssh-keyscan -H');
+  });
+
+  it('an empty DEPLOY_KNOWN_HOSTS fails the step with an ::error:: before anything is written', () => {
+    const step = keyStep(readLf('deploy.yml'));
+    const guard = /if \[ -z "\$DEPLOY_KNOWN_HOSTS" \]; then\n\s+echo "::error::[^\n]+\n\s+exit 1\n\s+fi\n/.exec(step);
+    expect(guard).not.toBeNull();
+    expect(guard!.index).toBeLessThan(step.indexOf('mkdir -p ~/.ssh'));
+  });
+
+  it('no workflow scans a host key', () => {
+    for (const f of files) expect(readLf(f), f).not.toContain('ssh-keyscan');
   });
 });
