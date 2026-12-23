@@ -17,7 +17,7 @@ import { fromThousandths, quantity, toThousandths } from '../stock/quantity';
 import { perBaseUnit, toBaseUnits } from './receive';
 import { gone, internalFault, refuse } from '../shared/refusal';
 
-export interface VarianceLine {
+export interface PriceDifferenceLine {
   readonly accountCode: string;
   readonly debit: Money;
   readonly credit: Money;
@@ -29,7 +29,7 @@ export interface BilledGoodsPlan {
   /** Dr the expense's category. */
   readonly fees: Money;
   /** The price difference's own lines, empty when the bill agrees with the delivery. */
-  readonly variance: readonly VarianceLine[];
+  readonly variance: readonly PriceDifferenceLine[];
   readonly layerDeltas: readonly { layerId: string; delta: string }[];
 }
 
@@ -81,7 +81,7 @@ function perUnit4(amount: Money, thousandths: bigint): string {
   return `${cents < 0n ? '-' : ''}${scaled / 10_000n}.${(scaled % 10_000n).toString().padStart(4, '0')}`;
 }
 
-function signedLine(accountCode: string, debitPositive: Money): VarianceLine {
+function signedLine(accountCode: string, debitPositive: Money): PriceDifferenceLine {
   const c = toCentavos(debitPositive);
   return c >= 0n ? { accountCode, debit: debitPositive, credit: ZERO } : { accountCode, debit: ZERO, credit: fromCentavos(-c) };
 }
@@ -92,7 +92,7 @@ async function planVariance(
   deliveryId: string,
   invoiceId: string,
   billedGoods: Money,
-): Promise<{ lines: VarianceLine[]; layerDeltas: { layerId: string; delta: string }[] }> {
+): Promise<{ lines: PriceDifferenceLine[]; layerDeltas: { layerId: string; delta: string }[] }> {
   const provisional = money(await billedGoodsRepo.grniFromReceipt(tx, orgId, deliveryId));
   const total = subtract(billedGoods, provisional);
   if (toCentavos(total) === 0n) return { lines: [], layerDeltas: [] };
@@ -129,7 +129,7 @@ async function planVariance(
     consumed = add(consumed, used);
   }
 
-  const lines: VarianceLine[] = [...byAccount.entries()].map(([account, amount]) => signedLine(account, amount));
+  const lines: PriceDifferenceLine[] = [...byAccount.entries()].map(([account, amount]) => signedLine(account, amount));
   if (toCentavos(consumed) !== 0n) lines.push(signedLine(PRICE_VARIANCE_ACCOUNT, consumed));
   lines.push(signedLine(GRNI_ACCOUNT, subtract(ZERO, total)));
   return { lines, layerDeltas };

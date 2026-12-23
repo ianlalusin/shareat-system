@@ -11,7 +11,7 @@ import { recordInvoiceExpensesBatch } from '../expenses/batch';
 import type { CreateExpensePaymentInput } from '../expenses/create';
 import { buildInvoiceParts } from '../expenses/parts';
 import { requireRequestId } from '../ledger/replay';
-import { lineTotalFromParts } from '../items';
+import { lineTotalFromParts, type InvoiceLineDraft } from '../items';
 import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { fromThousandths, quantity, toThousandths } from '../stock/quantity';
 import { linkBillToDelivery } from './billed-goods';
@@ -93,7 +93,7 @@ async function recordBillFor(
   const priced = lines.map((l) => {
     const lineTotal = lineTotalFromParts(l.quantity, l.unitPrice);
     if (!lineTotal) throw refuse(`recordBillFor: item ${l.itemId} price does not parse`, 'Every goods line needs a price.');
-    return { ...l, lineTotal };
+    return { ...l, purchaseUnit: l.purchaseUnit as InvoiceLineDraft['purchaseUnit'], lineTotal };
   });
   const feeOf = (raw: string | null | undefined): Money => {
     try {
