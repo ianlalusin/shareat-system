@@ -1,0 +1,42 @@
+---
+// The signature Pinoy Christmas touch — a five-point star parol, hand-drawn.
+// Gold only, on purpose: an earlier draft used a red lantern emoji as a stand-in
+// and it read as a Chinese paper lantern, not a Filipino star. Never tint this red.
+interface Props {
+  size?: number;
+  class?: string;
+}
+const { size = 26, class: className = "" } = Astro.props;
+const gradId = `parolStarGrad-${Math.random().toString(36).slice(2, 9)}`;
+---
+
+<svg
+  viewBox="0 0 100 116"
+  width={size}
+  height={size * 1.16}
+  class={className}
+  aria-hidden="true"
+>
+  <line x1="50" y1="0" x2="50" y2="10" stroke="var(--color-shareat-gold-deep)" stroke-width="1.5" />
+  <polygon
+    points="50,10 60,36.25 88.04,37.64 66.17,55.25 73.51,82.36 50,67 26.49,82.36 33.83,55.25 11.96,37.64 40,36.25"
+    fill={`url(#${gradId})`}
+    stroke="var(--color-shareat-gold-deep)"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+  <g stroke="var(--color-shareat-gold-deep)" stroke-width="0.8" opacity="0.45">
+    <line x1="50" y1="50" x2="50" y2="10" />
+    <line x1="50" y1="50" x2="88.04" y2="37.64" />
+    <line x1="50" y1="50" x2="73.51" y2="82.36" />
+    <line x1="50" y1="50" x2="26.49" y2="82.36" />
+    <line x1="50" y1="50" x2="11.96" y2="37.64" />
+  </g>
+  <defs>
+    <radialGradient id={gradId} cx="50%" cy="42%" r="62%">
+      <stop offset="0%" stop-color="#FFF6DC" />
+      <stop offset="55%" stop-color="var(--color-shareat-gold-light)" />
+      <stop offset="100%" stop-color="var(--color-shareat-gold-deep)" />
+    </radialGradient>
+  </defs>
+</svg>

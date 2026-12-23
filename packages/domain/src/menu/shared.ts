@@ -136,7 +136,7 @@ export async function requireNotBackdated(tx: Tx, at: Date | undefined, rawLabel
 export async function requireScheduled(tx: Tx, effectiveFrom: Date, rawLabel: string, what: string): Promise<void> {
   // "In effect" is judged at the instant a "from now" row is stored (now() rounded up to the ms), so a row this very
   // transaction wrote for "now" counts as in effect. The delete guard (now()) is looser; this is never looser than it.
-  if (effectiveFrom.getTime() <= (await menuRepo.nowCeilMs(tx)).getTime()) {
+  if (effectiveFrom.getTime() <= (await menuRepo.dbNow(tx)).getTime()) {
     throw refuse(
       `${rawLabel}: the row took effect at ${effectiveFrom.toISOString()}; only a scheduled change can be cancelled.`,
       `That ${what} is already in effect, so it can't be cancelled. Withdraw it instead, or set a new one.`,

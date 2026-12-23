@@ -1,0 +1,593 @@
+{
+  "lipa": {
+    "packages": [
+      {
+        "id": "0MtjQfDZlv4pkcyzApME",
+        "packageName": "Valentine Promo 2",
+        "pricePerHead": 2999,
+        "isBundle": false,
+        "bundlePrice": null,
+        "bundleMaxCap": null,
+        "bundleExtraHeadPrice": null,
+        "isEnabled": false,
+        "sortOrder": 10001,
+        "menuScheduleId": null
+      },
+      {
+        "id": "0y4l7z5Bm8cmIQkTj3nw",
+        "packageName": "DT-Pork and Chicken",
+        "pricePerHead": 298,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": false,
+        "sortOrder": 3000,
+        "menuScheduleId": "H9ucwipLPDrnGvcBGWYi"
+      },
+      {
+        "id": "1jzhoWxWgvDSxX3pKrPf",
+        "packageName": "Barkada Bundle",
+        "pricePerHead": 0,
+        "isBundle": true,
+        "bundlePrice": 1998,
+        "bundleMaxCap": 5,
+        "bundleExtraHeadPrice": 398,
+        "isEnabled": true,
+        "sortOrder": 8,
+        "menuScheduleId": null
+      },
+      {
+        "id": "676U8xKweF9oToYtSbCz",
+        "packageName": "LT-Chicken and Beef",
+        "pricePerHead": 338,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": false,
+        "sortOrder": 5000,
+        "menuScheduleId": "veIKJdoyePrxDjOULIQ6"
+      },
+      {
+        "id": "7EzGieGQEpR6XyHb3JJl",
+        "packageName": "LT-Pork and Chicken",
+        "pricePerHead": 298,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": false,
+        "sortOrder": 2000,
+        "menuScheduleId": "veIKJdoyePrxDjOULIQ6"
+      },
+      {
+        "id": "98O7oBTQXJAO6pLXlx61",
+        "packageName": "LT-Pork and Beef",
+        "pricePerHead": 338,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": false,
+        "sortOrder": 3000,
+        "menuScheduleId": "veIKJdoyePrxDjOULIQ6"
+      },
+      {
+        "id": "ASglfxJnRhbKorZTWsHZ",
+        "packageName": "PREMIUM FEAST",
+        "pricePerHead": 450,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 5,
+        "menuScheduleId": null
+      },
+      {
+        "id": "IByX9YrxHdClWkOgRVhv",
+        "packageName": "DT-Chicken and Beef",
+        "pricePerHead": 358,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": false,
+        "sortOrder": 3500,
+        "menuScheduleId": "H9ucwipLPDrnGvcBGWYi"
+      },
+      {
+        "id": "IeUTXD5jD3wKc27viPNa",
+        "packageName": "Squad Bundle",
+        "pricePerHead": 0,
+        "isBundle": true,
+        "bundlePrice": 3998,
+        "bundleMaxCap": 10,
+        "bundleExtraHeadPrice": 398,
+        "isEnabled": true,
+        "sortOrder": 900,
+        "menuScheduleId": null
+      },
+      {
+        "id": "JkUPn8TH7LvKWz9J8sCM",
+        "packageName": "Enoki Party",
+        "pricePerHead": 398,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 4,
+        "menuScheduleId": null
+      },
+      {
+        "id": "QZWZzKQ8vHEnv4JaOaPz",
+        "packageName": "DT_Pork and Beef",
+        "pricePerHead": 358,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": false,
+        "sortOrder": 4000,
+        "menuScheduleId": "H9ucwipLPDrnGvcBGWYi"
+      },
+      {
+        "id": "V2SUxjz83sCl55hQHPhW",
+        "packageName": "LT-Triple Feast",
+        "pricePerHead": 358,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": false,
+        "sortOrder": 6000,
+        "menuScheduleId": "veIKJdoyePrxDjOULIQ6"
+      },
+      {
+        "id": "e5ovOqVgyhquse3CpiCF",
+        "packageName": "Triple Feast",
+        "pricePerHead": 388,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 2,
+        "menuScheduleId": null
+      },
+      {
+        "id": "oEnANeeR9BAOMG14DWex",
+        "packageName": "Pork and Chicken",
+        "pricePerHead": 298,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 1,
+        "menuScheduleId": null
+      },
+      {
+        "id": "oTtiU8zAIr3jQLAVqVCn",
+        "packageName": "Valentine Promo",
+        "pricePerHead": 499.5,
+        "isBundle": false,
+        "bundlePrice": null,
+        "bundleMaxCap": null,
+        "bundleExtraHeadPrice": null,
+        "isEnabled": false,
+        "sortOrder": 10000,
+        "menuScheduleId": null
+      },
+      {
+        "id": "qDy4ErO3rCisgTeoeVGs",
+        "packageName": "DT-Triple Feast",
+        "pricePerHead": 378,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": false,
+        "sortOrder": 4500,
+        "menuScheduleId": "H9ucwipLPDrnGvcBGWYi"
+      },
+      {
+        "id": "rHplgsk1RWvp6kKOwwMn",
+        "packageName": "LT-Seafood Cruise",
+        "pricePerHead": 398,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": false,
+        "sortOrder": 8000,
+        "menuScheduleId": "veIKJdoyePrxDjOULIQ6"
+      },
+      {
+        "id": "wH709FYIPbzXjB30pFnT",
+        "packageName": "Seafood Cruise",
+        "pricePerHead": 398,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 3,
+        "menuScheduleId": null
+      }
+    ],
+    "schedules": [
+      {
+        "id": "H9ucwipLPDrnGvcBGWYi",
+        "name": "Dinner",
+        "startTime": "17:00",
+        "isActive": true,
+        "isArchived": false
+      },
+      {
+        "id": "veIKJdoyePrxDjOULIQ6",
+        "name": "Lunch",
+        "startTime": "08:00",
+        "isActive": true,
+        "isArchived": false
+      }
+    ],
+    "contactNumber": "+639954560926"
+  },
+  "malvar": {
+    "packages": [
+      {
+        "id": "0MtjQfDZlv4pkcyzApME",
+        "packageName": "Valentine Promo 2",
+        "pricePerHead": 2999,
+        "isBundle": false,
+        "bundlePrice": null,
+        "bundleMaxCap": null,
+        "bundleExtraHeadPrice": null,
+        "isEnabled": false,
+        "sortOrder": 100000,
+        "menuScheduleId": null
+      },
+      {
+        "id": "1jzhoWxWgvDSxX3pKrPf",
+        "packageName": "Barkada Bundle",
+        "pricePerHead": 0,
+        "isBundle": true,
+        "bundlePrice": 1998,
+        "bundleMaxCap": 5,
+        "bundleExtraHeadPrice": 398,
+        "isEnabled": true,
+        "sortOrder": 500,
+        "menuScheduleId": null
+      },
+      {
+        "id": "ASglfxJnRhbKorZTWsHZ",
+        "packageName": "PREMIUM FEAST",
+        "pricePerHead": 450,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 20,
+        "menuScheduleId": null
+      },
+      {
+        "id": "IeUTXD5jD3wKc27viPNa",
+        "packageName": "Squad Bundle",
+        "pricePerHead": 0,
+        "isBundle": true,
+        "bundlePrice": 3998,
+        "bundleMaxCap": 10,
+        "bundleExtraHeadPrice": 398,
+        "isEnabled": true,
+        "sortOrder": 1000,
+        "menuScheduleId": null
+      },
+      {
+        "id": "JkUPn8TH7LvKWz9J8sCM",
+        "packageName": "Enoki Party",
+        "pricePerHead": 398,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 15,
+        "menuScheduleId": null
+      },
+      {
+        "id": "SeaOCnxuSEo8VTm182qK",
+        "packageName": "VIP 2",
+        "pricePerHead": 428.43,
+        "isBundle": true,
+        "bundlePrice": 2999,
+        "bundleMaxCap": 5,
+        "bundleExtraHeadPrice": 450,
+        "isEnabled": true,
+        "sortOrder": 40,
+        "menuScheduleId": null
+      },
+      {
+        "id": "Ufypl7iipv0csyiDIGSV",
+        "packageName": "VIP",
+        "pricePerHead": 399.8,
+        "isBundle": true,
+        "bundlePrice": 1999,
+        "bundleMaxCap": 5,
+        "bundleExtraHeadPrice": 450,
+        "isEnabled": true,
+        "sortOrder": 30,
+        "menuScheduleId": null
+      },
+      {
+        "id": "e5ovOqVgyhquse3CpiCF",
+        "packageName": "Triple Feast",
+        "pricePerHead": 388,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 2,
+        "menuScheduleId": null
+      },
+      {
+        "id": "oEnANeeR9BAOMG14DWex",
+        "packageName": "Pork and Chicken",
+        "pricePerHead": 298,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 1,
+        "menuScheduleId": null
+      },
+      {
+        "id": "oTtiU8zAIr3jQLAVqVCn",
+        "packageName": "Valentine Promo",
+        "pricePerHead": 499.5,
+        "isBundle": false,
+        "bundlePrice": null,
+        "bundleMaxCap": null,
+        "bundleExtraHeadPrice": null,
+        "isEnabled": false,
+        "sortOrder": 10000,
+        "menuScheduleId": null
+      },
+      {
+        "id": "rHplgsk1RWvp6kKOwwMn",
+        "packageName": "VIP Premium Feast",
+        "pricePerHead": 499,
+        "isBundle": true,
+        "bundlePrice": 3699,
+        "bundleMaxCap": 5,
+        "bundleExtraHeadPrice": 499,
+        "isEnabled": true,
+        "sortOrder": 50,
+        "menuScheduleId": null
+      },
+      {
+        "id": "u50mLlrE0RtHOGEbFPP8",
+        "packageName": "VIP ENOKI PARTY",
+        "pricePerHead": 0,
+        "isBundle": true,
+        "bundlePrice": 2999,
+        "bundleMaxCap": 5,
+        "bundleExtraHeadPrice": 450,
+        "isEnabled": false,
+        "sortOrder": 1000,
+        "menuScheduleId": null
+      },
+      {
+        "id": "wH709FYIPbzXjB30pFnT",
+        "packageName": "Seafood Cruise",
+        "pricePerHead": 398,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 10,
+        "menuScheduleId": null
+      }
+    ],
+    "schedules": [
+      {
+        "id": "I3CrlLiibrOnAa1x5FgV",
+        "name": "Lunch",
+        "startTime": "01:00",
+        "isActive": true,
+        "isArchived": false
+      },
+      {
+        "id": "eD7xpnnvC1jV8TkfrvWJ",
+        "name": "Dinner",
+        "startTime": "17:00",
+        "isActive": true,
+        "isArchived": false
+      }
+    ],
+    "contactNumber": null
+  },
+  "davao": {
+    "packages": [
+      {
+        "id": "0y4l7z5Bm8cmIQkTj3nw",
+        "packageName": "DT-Pork and Chicken",
+        "pricePerHead": 368,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 1000,
+        "menuScheduleId": "LrmOdSp6oEd9vJxvk2Fj"
+      },
+      {
+        "id": "676U8xKweF9oToYtSbCz",
+        "packageName": "LT-Chicken and Beef",
+        "pricePerHead": 368,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 1000,
+        "menuScheduleId": "A6VLL7IyOPkeGTLBpxgG"
+      },
+      {
+        "id": "7EzGieGQEpR6XyHb3JJl",
+        "packageName": "LT-Pork and Chicken",
+        "pricePerHead": 368,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 1000,
+        "menuScheduleId": "A6VLL7IyOPkeGTLBpxgG"
+      },
+      {
+        "id": "98O7oBTQXJAO6pLXlx61",
+        "packageName": "LT-Pork and Beef",
+        "pricePerHead": 368,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 1000,
+        "menuScheduleId": "A6VLL7IyOPkeGTLBpxgG"
+      },
+      {
+        "id": "IByX9YrxHdClWkOgRVhv",
+        "packageName": "DT-Chicken and Beef",
+        "pricePerHead": 368,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 1000,
+        "menuScheduleId": "LrmOdSp6oEd9vJxvk2Fj"
+      },
+      {
+        "id": "QZWZzKQ8vHEnv4JaOaPz",
+        "packageName": "DT_Pork and Beef",
+        "pricePerHead": 368,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 1000,
+        "menuScheduleId": "LrmOdSp6oEd9vJxvk2Fj"
+      },
+      {
+        "id": "V2SUxjz83sCl55hQHPhW",
+        "packageName": "LT-Triple Feast",
+        "pricePerHead": 468,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 1000,
+        "menuScheduleId": "A6VLL7IyOPkeGTLBpxgG"
+      },
+      {
+        "id": "k4GupLVwEEug22f0HtVp",
+        "packageName": "Pork Premium",
+        "pricePerHead": 258,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 1000,
+        "menuScheduleId": "A6VLL7IyOPkeGTLBpxgG"
+      },
+      {
+        "id": "qDy4ErO3rCisgTeoeVGs",
+        "packageName": "DT-Triple Feast",
+        "pricePerHead": 468,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 1000,
+        "menuScheduleId": "LrmOdSp6oEd9vJxvk2Fj"
+      },
+      {
+        "id": "rHplgsk1RWvp6kKOwwMn",
+        "packageName": "LT-Seafood Cruise",
+        "pricePerHead": 488,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 1000,
+        "menuScheduleId": "A6VLL7IyOPkeGTLBpxgG"
+      },
+      {
+        "id": "rSwW4MZKuNK3JwiXh1o3",
+        "packageName": "Beef",
+        "pricePerHead": 0,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": false,
+        "sortOrder": 1000,
+        "menuScheduleId": null
+      },
+      {
+        "id": "wH709FYIPbzXjB30pFnT",
+        "packageName": "DT-Seafood Cruise",
+        "pricePerHead": 488,
+        "isBundle": false,
+        "bundlePrice": 0,
+        "bundleMaxCap": 1,
+        "bundleExtraHeadPrice": 0,
+        "isEnabled": true,
+        "sortOrder": 1000,
+        "menuScheduleId": "LrmOdSp6oEd9vJxvk2Fj"
+      },
+      {
+        "id": "y4V50NGpkWhutQFHAY44",
+        "packageName": "Pork Regular",
+        "pricePerHead": 0,
+        "isBundle": false,
+        "bundlePrice": null,
+        "bundleMaxCap": null,
+        "bundleExtraHeadPrice": null,
+        "isEnabled": false,
+        "sortOrder": 1000,
+        "menuScheduleId": null
+      }
+    ],
+    "schedules": [
+      {
+        "id": "A6VLL7IyOPkeGTLBpxgG",
+        "name": "Lunch",
+        "startTime": "11:00",
+        "isActive": true,
+        "isArchived": false
+      },
+      {
+        "id": "LrmOdSp6oEd9vJxvk2Fj",
+        "name": "Dinner",
+        "startTime": "17:00",
+        "isActive": true,
+        "isArchived": false
+      }
+    ],
+    "contactNumber": "0"
+  }
+}

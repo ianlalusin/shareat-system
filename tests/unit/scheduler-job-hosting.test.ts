@@ -89,6 +89,10 @@ function knownScripts(): string[] {
  *   own header) — listed only in the `.timer` allowance.
  */
 const NAMED_NON_JOB_SERVICE = ['erp', 'customer'];
+/** DEF-632: systemd template units invoked via OnFailure=, not scheduled jobs themselves. */
+const NAMED_TEMPLATE_SERVICE: Record<string, string> = {
+  'job-failed@': 'DEF-632: OnFailure= alert template invoked when a scheduled job fails, not a scheduled job itself',
+};
 const NAMED_SECONDARY_TIMER_ONLY = ['month-end-retry'];
 
 /**
@@ -199,7 +203,7 @@ describe('T-273 — every scheduler job is hosted by a docs/ops/ unit pair, or a
   });
 
   it('⛔ no .service file in docs/ops is unexplained — either a known job script or a named exception', () => {
-    const known = new Set([...knownScripts(), ...NAMED_NON_JOB_SERVICE, ...Object.keys(NAMED_PLATFORM_JOB)]);
+    const known = new Set([...knownScripts(), ...NAMED_NON_JOB_SERVICE, ...Object.keys(NAMED_TEMPLATE_SERVICE), ...Object.keys(NAMED_PLATFORM_JOB)]);
     const unexplained = unitBasenames('service').filter((name) => !known.has(name));
     expect(unexplained).toEqual([]);
   });

@@ -1,0 +1,20 @@
+---
+// The ONLY place the site touches seasonal decor (WP-S3). Header, Footer, BaseLayout and
+// Hero render <SeasonLayer at="…" /> and never import a season component directly.
+// The active season's Layer.astro is imported dynamically, so with SEASON="none" nothing
+// from src/seasons/ reaches the bundle.
+import { SEASON, type SeasonSlot } from "../config/season";
+
+interface Props {
+  at: SeasonSlot;
+  class?: string;
+}
+const { at, class: className } = Astro.props;
+
+let Layer: ((props: Record<string, unknown>) => unknown) | null = null;
+if (SEASON === "ber-christmas") {
+  Layer = (await import("../seasons/ber-christmas/Layer.astro")).default;
+}
+---
+
+{Layer && <Layer at={at} class={className} />}

@@ -8,6 +8,7 @@
 Description=Shareat - 06:30 Manila nightly copy of POS receipts into Postgres, read-only (T-472)
 After=network-online.target
 Wants=network-online.target
+OnFailure=shareat-job-failed@%n.service
 # No After=postgresql.service - the database is DO Managed Postgres, off-box (ADR-002 section 1).
 
 [Service]

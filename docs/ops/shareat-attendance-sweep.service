@@ -7,6 +7,7 @@
 Description=Shareat — close shifts nobody clocked out of
 After=network-online.target
 Wants=network-online.target
+OnFailure=shareat-job-failed@%n.service
 # T-205: no After=postgresql.service — the database is DO Managed Postgres, off-box
 # (ADR-002 §1 Option B), not a local unit on this host.
 
@@ -21,6 +22,6 @@ Group=shareat
 # already-installed tree shipped by CI — bible §2.10.
 Environment=NODE_ENV=production
 
-# ⭐ The exit code is load-bearing: non-zero when anything failed, so the host's mailer speaks up.
+# ⭐ The exit code is load-bearing: non-zero when anything failed, so OnFailure= triggers shareat-job-failed@%n.service.
 StandardOutput=append:/var/log/shareat/attendance-sweep.log
 StandardError=append:/var/log/shareat/attendance-sweep.log

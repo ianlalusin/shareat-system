@@ -109,6 +109,7 @@
     "node_modules",
     "**/node_modules",
     "**/.next",
-    "apps/customer"
+    "apps/customer",
+    "apps/website"
   ]
 }
