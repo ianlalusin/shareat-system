@@ -17,7 +17,8 @@ describe.each(['pos-shell', 'customer'])('%s: Android backup is off', (app) => {
   it('the rules exclude every domain from device-to-device transfer', () => {
     const xml = read('res/xml/data_extraction_rules.xml');
     const transfer = xml.slice(xml.indexOf('<device-transfer>'), xml.indexOf('</device-transfer>'));
-    for (const domain of ['root', 'file', 'database', 'sharedpref', 'external', 'device_root', 'device_file', 'device_database', 'device_sharedpref']) {
+    // No device_* domains: Android lint in our build rejects them, and neither app uses device-protected storage.
+    for (const domain of ['root', 'file', 'database', 'sharedpref', 'external']) {
       expect(transfer).toContain(`<exclude domain="${domain}" path="." />`);
     }
     expect(transfer).not.toContain('<include');

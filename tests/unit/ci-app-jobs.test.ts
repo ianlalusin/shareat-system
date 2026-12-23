@@ -83,9 +83,9 @@ describe('T-417 ERP CI is untouched (case 13)', () => {
     return out.join('\n');
   };
 
-  // Pin re-baselined deliberately: DEF-1072 (own-push-only deploy condition, #604) merged with T-760 B (permissions, pinned actions, environment, pinned host key; AUDIT approved); before that T-663 S-12, PR #541 (AUDIT approved) - the health step now prints the last status and body on failure.
-  it('deploy.yml minus the customer lobby blocks is byte-identical to the pinned text (9c1704b + T-663 S-12). Mutant: any ERP step edit', () => {
-    expect(sha(stripBlocks(readLf(wf('deploy.yml'))))).toBe('8cdbc2076ddbd192536db13e0562a1f3451563a7d95f6c5bee58490419ec2170');
+  // Pin re-baselined deliberately: DEF-1072 (own-push-only deploy condition, #604) merged with T-760 B (permissions, pinned actions, environment, pinned host key; AUDIT approved), then the launch fix (PR 666): the ssh-keyscan fallback is gone and an empty DEPLOY_KNOWN_HOSTS fails the deploy; before that T-663 S-12, PR #541 (AUDIT approved) - the health step now prints the last status and body on failure.
+  it('deploy.yml minus the customer lobby blocks is byte-identical to the pinned text (9c1704b + T-663 S-12 + required DEPLOY_KNOWN_HOSTS). Mutant: any ERP step edit', () => {
+    expect(sha(stripBlocks(readLf(wf('deploy.yml'))))).toBe('f16b3f8e39432c76bd3bfba8d173652eb10efcf89f18417f4d723e5fc27278cd');
   });
 
   it('a customer lobby failure can never block the ERP deploy. Mutant: fatal customer build or restart, or the success marker dropped', () => {
