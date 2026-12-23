@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import postcss from 'postcss';
+import { describe, expect, it, vi } from 'vitest';
 import {
   SHEET_BLANK_ROWS,
   SHEET_ROWS_PER_COLUMN,
@@ -11,6 +12,23 @@ import {
   type RawSheetItem,
 } from '../src/app/opening-balances/stock-count/sheet/sheet-model';
 import { CountSheet } from '../src/app/opening-balances/stock-count/sheet/CountSheet';
+import CountSheetPage from '../src/app/opening-balances/stock-count/sheet/page';
+
+vi.mock('@/lib/store-scope', () => ({
+  storePageScope: async () => ({ actor: { orgId: 'org' }, storeId: 's1' }),
+}));
+vi.mock('@/lib/flash', () => ({ withFlash: async (sp: Promise<object>) => sp }));
+vi.mock('../src/app/opening-balances/lib', () => ({
+  CONVERSION_DATE: '2027-01-01',
+  listStores: async () => [{ id: 's1', name: 'Lipa' }],
+  // The default room is deliberately not first, so a first-room fallback is caught.
+  loadRooms: async () => [
+    { id: 'r-bar', code: 'BAR', name: 'Bar', isDefault: false },
+    { id: 'r-kit', code: 'KIT', name: 'Kitchen', isDefault: true },
+    { id: 'r-frz', code: 'FRZ', name: 'Freezer', isDefault: false },
+  ],
+  loadSheetItems: async () => [{ code: 'A-001', name: 'Pork', baseUnit: 'kg', category: 'Meat', purchaseHint: null }],
+}));
 
 function mkRaw(over: Partial<RawSheetItem> & { code: string; name: string }): RawSheetItem {
   return {
@@ -108,7 +126,7 @@ describe('WO-18 / T-390 — printed stock count sheet markup', () => {
       createElement(CountSheet, {
         storeName: 'Lipa',
         date: '31 December 2026',
-        rooms: [{ id: 'room-1', code: 'KIT', name: 'Kitchen' }],
+        room: { id: 'room-1', code: 'KIT', name: 'Kitchen' },
         items,
       }),
     );
@@ -150,5 +168,75 @@ describe('WO-18 / T-390 — printed stock count sheet markup', () => {
     expect(body).not.toContain('countsForStore');
     expect(body).not.toContain('stock_movements');
     expect(body).not.toContain('opening_counts');
+  });
+});
+
+const sheetHtml = renderToStaticMarkup(
+  createElement(CountSheet, {
+    storeName: 'Lipa',
+    date: '31 December 2026',
+    room: { id: 'room-1', code: 'KIT', name: 'Kitchen' },
+    items: [{ code: 'A-001', name: 'Pork', baseUnit: 'kg', category: 'Meat', purchaseHint: null }],
+  }),
+);
+// The sheet always renders one <style> and every match of these groups is non-null.
+const sheetCss = /<style>([\s\S]*?)<\/style>/.exec(sheetHtml)![1]!;
+
+/** [classes, elements]: enough for these selectors (no ids). */
+function weight(selector: string): [number, number] {
+  return [
+    selector.match(/\.[\w-]+|\[[^\]]*\]/g)?.length ?? 0,
+    selector.split(/[\s>+~]+/).filter((part) => /^[a-z]/.test(part)).length,
+  ];
+}
+const beats = (a: [number, number], b: [number, number]) => a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
+
+describe('T-390 — one paper per page, no scroll bars', () => {
+  it('the column wrapper has no overflow class (globals.css turns .overflow-x-auto table boxes into scrollers)', () => {
+    const wrappers = [...sheetHtml.matchAll(/<div class="([^"]*)"><table/g)].map((m) => m[1]!);
+    expect(wrappers.length).toBeGreaterThan(0);
+    for (const cls of wrappers) expect(cls).toBe('count-sheet-col');
+  });
+
+  it("the sheet's row heights outrank every global tbody row height", () => {
+    const globalRules: string[] = [];
+    postcss.parse(readFileSync(path.resolve(__dirname, '../src/app/globals.css'), 'utf8')).walkRules((rule) => {
+      if (!rule.nodes.some((n) => n.type === 'decl' && n.prop === 'height')) return;
+      globalRules.push(...rule.selectors.filter((sel) => /tbody\s*>\s*tr(:[\w-]+)?$/.test(sel)));
+    });
+    expect(globalRules).toContain('.erp-page tbody > tr');
+
+    const ours: string[] = [];
+    postcss.parse(sheetCss).walkRules((rule) => {
+      if (/tr\.count-sheet-(row|cat)$/.test(rule.selector) && rule.nodes.some((n) => n.type === 'decl' && n.prop === 'height'))
+        ours.push(rule.selector);
+    });
+    expect(ours).toHaveLength(2);
+    for (const mine of ours)
+      for (const theirs of globalRules) expect(beats(weight(mine), weight(theirs)), `${mine} vs ${theirs}`).toBe(true);
+  });
+
+  it('a printed page is shorter than the 277mm paper, so the footer cannot spill onto a blank paper', () => {
+    const min = Number(/min-height:\s*(\d+)mm/.exec(sheetCss)![1]);
+    expect(min).toBeLessThan(277);
+  });
+});
+
+describe('T-390 — the sheet page renders one room', () => {
+  async function open(room?: string) {
+    const el = await CountSheetPage({ searchParams: Promise.resolve({ store: 's1', ...(room ? { room } : {}) }) });
+    return renderToStaticMarkup(el as never);
+  }
+  const titles = (html: string) => [...html.matchAll(/<h1 class="count-sheet-title">([\s\S]*?)<\/h1>/g)].map((m) => m[1]!.replaceAll('<!-- -->', ''));
+
+  it('only the chosen room', async () => {
+    const html = await open('r-frz');
+    expect(titles(html)).toEqual(['Lipa — Freezer (FRZ)']);
+    expect(html).toContain('/opening-balances/stock-count/sheet?store=s1&amp;room=r-bar');
+  });
+
+  it('no room, or a room of another store, gives the default room', async () => {
+    expect(titles(await open())).toEqual(['Lipa — Kitchen (KIT)']);
+    expect(titles(await open('elsewhere'))).toEqual(['Lipa — Kitchen (KIT)']);
   });
 });
