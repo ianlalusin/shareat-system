@@ -754,8 +754,8 @@ was corrected before anything was armed.** The scripts treat zero organisations 
 deliberate design — `scripts/budget-reissue.ts:65`, `scripts/finding-observation.ts:64`,
 `scripts/orphan-file-sweep.ts:74` and five more, all carrying the same comment: *"an empty run means
 no orgs were found, which is a configuration problem wearing the costume of a quiet night."* Each
-returns **exit 1**, and the `.service` files state the exit code is load-bearing *"so the host's
-mailer speaks up"*.
+returns **exit 1**, and the `.service` files originally stated the exit code is load-bearing *"so the host's
+mailer speaks up"* (since replaced by `OnFailure=shareat-job-failed@%n.service`, DEF-632).
 
 > ⛔ **THE EXPECTATION BELOW WAS WRONG IN FOUR WAYS AND ONLY ONE OF THEM WAS THE ORGANISATION
 > COUNT — T-300, 2026-09-13. Superseded, not deleted, because the corrected version is only legible
@@ -1006,6 +1006,18 @@ detection path may read that table — it is an observation log, not finding sta
 detector consults it, T-135's rule is broken and v1's suppression defect is back. An integration
 test asserts this by deleting every row and re-reading the feed. The gap is real; closing it this
 way costs more than it buys.
+
+## Job failure alerts (DEF-632)
+
+Every scheduled job `.service` (except the 2-minute `shareat-firestore-relay.service`, which would send hundreds of alerts a day if broken) sets `OnFailure=shareat-job-failed@%n.service`. When a job exits non-zero, systemd runs `docs/ops/shareat-job-failed@.service` as `shareat`, reads only `JOB_ALERT_URL=` from `/srv/shareat-shared/.env.local` (never loading the rest of the file into `curl`'s environment), and POSTs one short line — the failed unit's name and UTC timestamp — to `$JOB_ALERT_URL/fail` with a 10 s limit. It never sends log text, addresses or secrets. When `JOB_ALERT_URL` is unset or empty, it logs `no alert address set` and exits 0.
+
+- **Setup (Ian):** reinstall the units with `provision.sh` (installs `shareat-job-failed@.service` by glob and enables nothing) and add `JOB_ALERT_URL=<url>` to `/srv/shareat-shared/.env.local` (edit with `nano`, never echo the URL).
+- **Try it once:** run the template manually with a throwaway instance name and check the journal and alert receiver:
+
+```sh
+sudo systemctl start shareat-job-failed@test-alert.service
+journalctl -u shareat-job-failed@test-alert.service -n 10
+```
 
 ## CSP reports (T-772)
 

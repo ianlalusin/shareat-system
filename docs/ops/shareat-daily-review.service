@@ -4,12 +4,13 @@
 # closed by hand, a big wastage, a big expense) and stores the hits in daily_reviews for the /daily-review page. A re-run REPLACES that day's row. It reads the books and writes only that digest:
 # it posts, changes, approves and voids nothing. No AI call and no email in this slice.
 #
-# Runs as each organisation's own system principal. Exit code is load-bearing: non-zero when any organisation failed, so the host's mailer speaks up.
+# Runs as each organisation's own system principal. Exit code is load-bearing: non-zero when any organisation failed, so OnFailure= triggers shareat-job-failed@%n.service.
 
 [Unit]
 Description=Shareat - 06:45 Manila daily review of yesterday's records (T-717 S1)
 After=network-online.target
 Wants=network-online.target
+OnFailure=shareat-job-failed@%n.service
 # No After=postgresql.service - the database is DO Managed Postgres, off-box (ADR-002 section 1).
 
 [Service]
