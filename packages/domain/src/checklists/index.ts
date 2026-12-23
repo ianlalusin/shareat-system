@@ -21,7 +21,7 @@
  *   same person returns the first result idempotently.
  */
 import { authorize, can, type Actor } from '@shareat/auth';
-import { businessDayRange, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
+import { parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import {
   auditLogRepo,
   checklistsRepo,
@@ -50,10 +50,6 @@ export interface ChecklistClock {
 }
 
 const VALID_SHIFTS: ReadonlySet<string> = new Set(['opening', 'mid', 'closing']);
-
-function dayStartMs(yyyyMmDd: string): number {
-  return businessDayRange(parseBusinessDate(yyyyMmDd)).start.getTime();
-}
 
 function sameStringSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   if (a.size !== b.size) return false;
@@ -364,19 +360,14 @@ export async function listDueChecklists(
     throw refuse(`listDueChecklists: invalid businessDate ${JSON.stringify(input.businessDate)}`, 'Choose a valid checklist date (YYYY-MM-DD).');
   }
 
-  const targetDayMs = dayStartMs(businessDate);
   const allTemplates = await checklistsRepo.listTemplatesForStore(tx, actor.orgId, input.storeId);
   const heldPositions = isReviewer ? null : await heldPositionIdsAtStore(tx, actor.personId, input.storeId);
 
   // Staff see their own position's and "anyone" lists; reviewers see all.
   const holds = (t: ChecklistTemplateRow) => heldPositions === null || t.positionId === null || heldPositions.has(t.positionId);
   const templates = allTemplates.filter((t) => {
-    const createdMs = dayStartMs(toBusinessDate(t.createdAt));
-    if (targetDayMs < createdMs) return false;
-    if (t.retiredAt !== null) {
-      const retiredMs = dayStartMs(toBusinessDate(t.retiredAt));
-      if (targetDayMs >= retiredMs) return false;
-    }
+    if (businessDate < toBusinessDate(t.createdAt)) return false;
+    if (t.retiredAt !== null && businessDate >= toBusinessDate(t.retiredAt)) return false;
     return holds(t);
   });
 
