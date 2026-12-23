@@ -206,7 +206,7 @@ describe('T5 — seeding grants nothing', () => {
     // blank Server hire is never granted record_sale) still holds; only the raw counts changed.
     const [defaultsRow] = await sql<{ n: number }[]>`
       select count(*)::int n from position_capability_defaults where org_id = ${boot.orgId}`;
-    expect(defaultsRow!.n).toBe(47); // T-678: +1 (Cashier record_salary_advance, CANONICAL_POSITION_DEFAULTS); PR #659: +2 (Cashier create_customer, create_supplier)
+    expect(defaultsRow!.n).toBe(53); // T-779 WO-15: +6 (submit_checklist on all 6 canonical positions); T-678: +1 (Cashier record_salary_advance, CANONICAL_POSITION_DEFAULTS); PR #659: +2 (Cashier create_customer, create_supplier)
 
     const positionGrants = await sql<{ grant_name: string }[]>`
       select grant_name from person_grants where person_id = ${worker!.id} and grant_source = 'position' order by grant_name`;

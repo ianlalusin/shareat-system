@@ -110,11 +110,13 @@ export const CANONICAL_POSITION_DEFAULTS: Readonly<
     // Ian, 22 Dec 2026: a cashier may add a customer or supplier (active at once; managers review daily). Switchable in Roles & Access.
     'create_customer',
     'create_supplier',
+    // T-779 (WO-15, migration 0361 B0361): all store positions submit shift checklists by default.
+    'submit_checklist',
   ],
-  'Kitchen Staff': ['record_stock_movement', 'record_wastage', 'serve_pos_ticket'],
-  Server: ['record_stock_movement', 'record_wastage', 'request_pos_refill', 'confirm_pos_heads'],
-  Dishwasher: ['record_stock_movement', 'record_wastage'],
-  Slicer: ['record_stock_movement', 'record_wastage', 'request_pos_map'],
+  'Kitchen Staff': ['record_stock_movement', 'record_wastage', 'serve_pos_ticket', 'submit_checklist'],
+  Server: ['record_stock_movement', 'record_wastage', 'request_pos_refill', 'confirm_pos_heads', 'submit_checklist'],
+  Dishwasher: ['record_stock_movement', 'record_wastage', 'submit_checklist'],
+  Slicer: ['record_stock_movement', 'record_wastage', 'request_pos_map', 'submit_checklist'],
   'Inventory Staff': [
     'receive_delivery',
     'confirm_receipt',
@@ -127,6 +129,7 @@ export const CANONICAL_POSITION_DEFAULTS: Readonly<
     'transfer_stock',
     'record_wastage',
     'request_pos_map',
+    'submit_checklist',
   ],
 };
 
