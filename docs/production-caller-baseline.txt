@@ -93,6 +93,7 @@ positionsBySupplier
 previewDrawingClose
 proxy
 purgeComplete
+quoteSiteOrder
 realSourceTypesForSpecName
 recentRuns
 reconcileSupplier
@@ -150,4 +151,3 @@ upsertCategoryLife
 validateFingerprintTemplates
 voidShift
 withPrincipal
-withSitePrincipal
