@@ -698,36 +698,6 @@ export async function countsForRoom(
   );
 }
 
-export interface SheetItemRow {
-  code: string;
-  name: string;
-  baseUnit: string;
-  purchaseUnit: string | null;
-  purchaseFactor: string | null;
-}
-
-/** ACTIVE items with a stock movement in this room in the last 90 days. Reads no quantity: the count sheet is blind. */
-export async function itemsMovedInRoom(tx: Tx, orgId: string, storeId: string, roomId: string): Promise<SheetItemRow[]> {
-  const rows = (await tx.execute(sql`
-    select i.code, i.name, i.base_unit, i.purchase_unit, i.purchase_factor::text as purchase_factor
-    from items i
-    where i.org_id = ${orgId} and i.status = 'active'
-      and exists (
-        select 1 from stock_movements m
-        where m.org_id = ${orgId} and m.store_id = ${storeId} and m.location_id = ${roomId}
-          and m.item_id = i.id and m.moved_at >= now() - interval '90 days'
-      )
-    order by i.name, i.id
-  `)) as unknown as Row[];
-  return rows.map((r) => ({
-    code: String(r.code),
-    name: String(r.name),
-    baseUnit: String(r.base_unit),
-    purchaseUnit: r.purchase_unit ?? null,
-    purchaseFactor: r.purchase_factor ?? null,
-  }));
-}
-
 /** Suppliers and customers by name, for the opening-figure party picker. */
 export async function partyOptions(tx: Tx, orgId: string): Promise<{ type: 'supplier' | 'customer'; id: string; name: string }[]> {
   const sup = (await tx.execute(sql`select id, name from suppliers where org_id = ${orgId} order by name, id`)) as unknown as Row[];
