@@ -11,7 +11,7 @@
  * ⭐ The actor comes from `requireActor()`, never the form (T-138, bible §7.1).
  */
 import { storeIdFromForm } from '@/lib/store-id';
-import { createMoneyAccount, renameMoneyAccount, retireMoneyAccount } from '@shareat/domain';
+import { copyV1Accounts, createMoneyAccount, liveV1ErpDocLister, renameMoneyAccount, retireMoneyAccount } from '@shareat/domain';
 import type { Custodian, MoneyInstrument } from '@shareat/db';
 import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
@@ -84,4 +84,21 @@ export async function renameMoneyAccountAction(formData: FormData): Promise<void
   }
 
   return await redirectWithFlash('/money-accounts', {}, { ok: 'renamed' });
+}
+
+export async function copyV1AccountsAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+
+  try {
+    const storeId = storeIdFromForm(str(formData, 'storeId'));
+    const choices = formData
+      .getAll('key')
+      .filter((k): k is string => typeof k === 'string' && str(formData, `take:${k}`) !== '')
+      .map((key) => ({ key, to: str(formData, `to:${key}`) }));
+    await withOrgPrincipal(actor.orgId, (tx) => copyV1Accounts(tx, actor, { storeId, choices }, liveV1ErpDocLister()));
+  } catch (err) {
+    return await redirectWithFlash('/money-accounts', { copy: 'v1' }, { error: errorMessage(err) });
+  }
+
+  return await redirectWithFlash('/money-accounts', {}, { ok: 'saved' });
 }

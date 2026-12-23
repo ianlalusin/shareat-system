@@ -4,7 +4,9 @@
  * `withOrgPrincipal` and the store list are imported from the expenses screens rather than
  * duplicated — one RLS-principal wrapper, one place to get it wrong.
  */
-import { moneyAccountsRepo } from '@shareat/db';
+import { moneyAccountsRepo, posV1Repo } from '@shareat/db';
+import type { Actor } from '@shareat/auth';
+import { RefusalError, liveV1ErpDocLister, proposeV1Accounts, type V1AccountsProposal } from '@shareat/domain';
 import { withOrgPrincipal } from '../expenses/lib';
 
 export { listStores, withOrgPrincipal } from '../expenses/lib';
@@ -30,6 +32,20 @@ export interface MoneyAccountRow {
 export async function listAll(orgId: string, storeIds?: readonly string[]): Promise<MoneyAccountRow[]> {
   const rows = await withOrgPrincipal(orgId, (tx) => moneyAccountsRepo.listMoneyAccounts(tx, orgId, { activeOnly: false }));
   return rows.filter((a) => !storeIds || storeIds.includes(a.storeId));
+}
+
+export async function isV1Linked(orgId: string, storeId: string): Promise<boolean> {
+  const links = await withOrgPrincipal(orgId, (tx) => posV1Repo.listLiveLinks(tx, orgId));
+  return links.some((l) => l.storeId === storeId && l.v1ErpStoreId !== null);
+}
+
+export async function loadV1Accounts(actor: Actor, storeId: string): Promise<V1AccountsProposal | { error: string }> {
+  try {
+    return await withOrgPrincipal(actor.orgId, (tx) => proposeV1Accounts(tx, actor, { storeId }, liveV1ErpDocLister()));
+  } catch (e) {
+    if (e instanceof RefusalError) return { error: e.userMessage };
+    throw e;
+  }
 }
 
 export const CUSTODIAN_LABEL: Record<string, string> = {

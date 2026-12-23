@@ -11,9 +11,12 @@ import {
 import {
   CUSTODIAN_LABEL,
   INSTRUMENT_LABEL,
+  isV1Linked,
   listAll,
   listStores,
+  loadV1Accounts,
 } from './lib';
+import { CopyV1 } from './CopyV1';
 import { Page } from '@/components/shell/Page';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
@@ -35,6 +38,7 @@ interface SearchParams {
   store?: string;
   kind?: string;
   q?: string;
+  copy?: string;
 }
 
 export default async function MoneyAccountsPage({
@@ -55,9 +59,12 @@ export default async function MoneyAccountsPage({
       'money-accounts/actions.ts:createMoneyAccountAction',
       'money-accounts/actions.ts:renameMoneyAccountAction',
       'money-accounts/actions.ts:retireMoneyAccountAction',
+      'money-accounts/actions.ts:copyV1AccountsAction',
     ]),
   ]);
   const storeById = new Map(stores.map((s) => [s.id, s]));
+  const copyStoreId = may['money-accounts/actions.ts:copyV1AccountsAction'] && storeId && (await isV1Linked(actor.orgId, storeId)) ? storeId : undefined;
+  const proposal = copyStoreId && sp.copy === 'v1' ? await loadV1Accounts(actor, copyStoreId) : undefined;
 
   const active = accounts.filter((a) => a.isActive);
   const retired = accounts.filter((a) => !a.isActive);
@@ -168,6 +175,13 @@ export default async function MoneyAccountsPage({
     >
 
       <FlashBanner flash={sp} />
+
+      {copyStoreId && !proposal && (
+        <Link href="/money-accounts?copy=v1" title="Copy from v1" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas">
+          Copy v1
+        </Link>
+      )}
+      {proposal && copyStoreId && <CopyV1 storeId={copyStoreId} proposal={proposal} />}
 
       {active.length === 0 && (
         <Banner tone="warning">
