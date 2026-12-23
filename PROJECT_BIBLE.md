@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1936` 13. Decision log
-- `1937–1956` 14. Amendment protocol
-- `1957–1961` 15. Engineering standards — the industry practices this project follows
-  - `1962–1967` 15.1 Build order: walking skeleton first
-  - `1968–1979` 15.2 Golden-master testing — the most important practice here
-  - `1980–1988` 15.3 Strangler Fig, not big-bang cutover
-  - `1989–1993` 15.4 No dual-write
-  - `1994–2002` 15.5 Expand/contract migrations
-  - `2003–2011` 15.6 Observability from day zero, not later
-  - `2012–2016` 15.7 CI gates
-  - `2017–2021` 15.8 Backups and a tested restore
-  - `2022–2026` 15.9 Twelve-Factor config
-  - `2027–2034` 15.10 Append-only ledgers — but not event sourcing
-  - `2035–2039` 15.11 Defence in depth
-  - `2040–2068` 15.12 Skills are lenses, not assurance
-  - `2069–2075` 15.13 Reconciliation is a permanent feature
-- `2076–2080` 16. The accounting spine
-  - `2081–2112` 16.0 What we are actually fixing — the diagnosis
-  - `2113–2156` 16.1 The ten invariants — non-negotiable
-  - `2157–2171` 16.2 The oracle: how "correct" is tested
-  - `2172–2193` 16.3 The model — header + lines, not legs
-  - `2194–2213` 16.4 Deliberately simpler than ERPNext
-  - `2214–2283` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2284–2308` 16.6 What v1 already gets right — preserve the intent
-  - `2309–2330` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2331–2345` 16.8 What v1's accounting already gets right
-  - `2346–2389` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2390–2440` 16.10 Posting patterns — one canonical pattern per business event
-  - `2441–2473` 16.11 Inventory's accounting integration
+- `1350–1944` 13. Decision log
+- `1945–1964` 14. Amendment protocol
+- `1965–1969` 15. Engineering standards — the industry practices this project follows
+  - `1970–1975` 15.1 Build order: walking skeleton first
+  - `1976–1987` 15.2 Golden-master testing — the most important practice here
+  - `1988–1996` 15.3 Strangler Fig, not big-bang cutover
+  - `1997–2001` 15.4 No dual-write
+  - `2002–2010` 15.5 Expand/contract migrations
+  - `2011–2019` 15.6 Observability from day zero, not later
+  - `2020–2024` 15.7 CI gates
+  - `2025–2029` 15.8 Backups and a tested restore
+  - `2030–2034` 15.9 Twelve-Factor config
+  - `2035–2042` 15.10 Append-only ledgers — but not event sourcing
+  - `2043–2047` 15.11 Defence in depth
+  - `2048–2076` 15.12 Skills are lenses, not assurance
+  - `2077–2083` 15.13 Reconciliation is a permanent feature
+- `2084–2088` 16. The accounting spine
+  - `2089–2120` 16.0 What we are actually fixing — the diagnosis
+  - `2121–2164` 16.1 The ten invariants — non-negotiable
+  - `2165–2179` 16.2 The oracle: how "correct" is tested
+  - `2180–2201` 16.3 The model — header + lines, not legs
+  - `2202–2221` 16.4 Deliberately simpler than ERPNext
+  - `2222–2291` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2292–2316` 16.6 What v1 already gets right — preserve the intent
+  - `2317–2338` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2339–2353` 16.8 What v1's accounting already gets right
+  - `2354–2397` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2398–2448` 16.10 Posting patterns — one canonical pattern per business event
+  - `2449–2481` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1930,6 +1930,14 @@ just a patch.**
 | 597 | 2026-12-21 | **A ROW SHOWS AT MOST THREE CONTROLS AND THE REST GO IN ITS MORE MENU; APPROVALS OPEN IN A DECIDE WINDOW THAT SHOWS ANY REFUSAL INSIDE IT; SIGNAL ICONS EXPLAIN THEMSELVES WITH A TIP THAT STAYS ON SCREEN (T-767).** A disabled icon button says why on hover or keyboard focus. The 44 x 32 More button at 768 px and wider is accepted, not a defect. | T-767 plan and rulings, 20 Dec 2026; PR #621 | Yes |
 | 598 | 2026-12-21 | **PLANNED, NOT BUILT: A CASHIER CANNOT SIGN IN TO THE POS UNLESS CLOCKED IN (T-770).** Open questions for the spec: which store's clock-in counts, whether a manager can override, what a tablet does while offline. | Ian, 21 Dec 2026: "put on plan not to build now, cashier cant log in when hes not clocked in" | Yes |
 | 599 | 2026-12-21 | **THE STORE IS NEVER CHOSEN INSIDE A FORM: ON A TABLET IT IS THE STORE THE TABLET IS LINKED TO; IN THE ERP IT IS THE STORE IN THE TOP BAR (T-771).** The top-bar store picker lists only stores the person may access. A tablet shows no store picker: it belongs to its linked store, and moving it to another store means linking it again. Every form in the app is mapped and loses its own store selector. | Ian, 21 Dec 2026: "all forms must not have a store selector, store is decided on tablets linked store and on navbars active store map every form on the app" | Yes |
+| 600 | 2026-12-21 | **CLOCK MODES STAY TWO: SCANNER AND CAMERA. NO "BADGE + PIN" MODE.** The camera mode already has the ID + PIN keypad. A form that needs a second store asks only for that other store; the working store is always the top bar. A store setting is typed on a screen, never filled by a script. | Ian, 21 Dec 2026: "i dont need a backfill script i need a way to type it by hand on ui" | Yes |
+| 601 | 2026-12-22 | **STAFF PAGE SWITCHES ARE TWO PER PAGE, IN ORDER: MANAGERS, THEN STAFF.** Showing a page to staff also shows it to managers. A page switched off for a person is hidden everywhere it appears, the attendance grid included. | Ian, 22 Dec 2026: "hide it there too"; "show to staff automatically show to manager too" (typing corrected) | Yes |
+| 602 | 2026-12-22 | **A STOCK COUNT LEFT OPEN PAST ITS TIME LIMIT IS CANCELLED BY THE SYSTEM, AND THE CANCEL IS AUDITED.** Nothing typed in it is posted. The limits are business rules on a screen. | Ian, 22 Dec 2026, chose "Auto-cancel" | Yes |
+| 603 | 2026-12-22 | **A CASHIER MAY ADD A SUPPLIER BUT SEES NO SUPPLIER LIST; A MANAGER MAY ADD A CUSTOMER.** Price list, credit terms, TIN and bank details stay with managers and admins. | Ian, 22 Dec 2026, chose "Add only" and "Yes, managers add" | Yes |
+| 604 | 2026-12-23 | **LIPA ALONE MOVES TO v2 ON 1 FEBRUARY 2027.** The Malvar and Davao back offices stay on v1 until their own switch day. Row 523 stands; decision 8 of the 14 Dec plan (all back offices together) is withdrawn. | Ian, 23 Dec 2026: "Lipa first" | Yes |
+| 605 | 2026-12-23 | **LIPA HAS ONLINE ORDERS ON DAY ONE, PAID BY MANUAL PAYMENT OR CASH ON DELIVERY. NO PAYMONGO FOR NOW.** Chat and photo prints were not asked for, so they come after launch. Task T-778. | Ian, 23 Dec 2026: "Online order yes paymongo no manual payment cod for now" | Yes |
+| 606 | 2026-12-23 | **THE CUSTOMER APP IS WEB ONLY.** Diners use iPhones too, and v1 never had an Android app. The Android diner build is dropped for launch. | Ian, 23 Dec 2026, answering "drop the Android version": yes, web | Yes |
+| 607 | 2026-12-23 | **IAN VERIFIES THE JANUARY SALES DAYS IN v2. THE v1 READ-ONLY KEY MAY BE USED AGAIN, TO COUNT RECORDS ONLY (T-777). THE 1 JANUARY CLEAN START STANDS.** Who does each clean-start step is still to be named. | Ian, 23 Dec 2026: "I will. You may" | Yes |
 | 600 | 2026-12-21 | **THE TOP-BAR STORE IS ALWAYS THE WORKING STORE; A FORM THAT NEEDS A SECOND STORE ASKS ONLY FOR THAT OTHER STORE; NO SEPARATE "BADGE AND PASSCODE" CLOCK MODE; A STORE'S FIRST ATTENDANCE POLICY IS TYPED BY HAND ON THE SETTINGS SCREEN (T-771).** (a) A store's clock mode stays scanner or camera; camera mode already has the Employee ID and passcode keypad. (b) Copy from, branch and commissary, and a recipe's stores ask only for the other store. (c) Settings, Attendance & payroll shows a Set up form for a store with no policy, filled with the usual defaults, starting today or later (built, PR #624). Completes row 599 (built across PRs #626, #628, #629, #632, #634). | Ian, 21 Dec 2026, answers recorded in docs/tasks/771-store-context-everywhere.md: (c) "i dont need a backfill script i need a way to type it by hand on ui" | Yes |
 | 601 | 2026-12-22 | **SETTINGS, STAFF PAGES: EACH PAGE HAS A MANAGERS SWITCH AND A STAFF SWITCH, HIERARCHICAL; A PAGE TURNED OFF IS HIDDEN EVERYWHERE, THE ATTENDANCE REVIEW INCLUDED (PR #658).** Staff on means Managers on, and Managers off means Staff off; admins always see the page. Leave is the first page with switches, both on by default. Off hides, for that role, the page, its export, its Home tiles, its links and leave on the attendance review, and its actions are refused; payroll still counts approved leave. | Ian, 22 Dec 2026, two rulings recorded in PR #658: hierarchical switches; hidden on the attendance review too | Yes |
 | 602 | 2026-12-22 | **CASHIERS ADD CUSTOMERS AND SUPPLIERS; MANAGERS REVIEW THEM AFTERWARDS (PR #659).** Two rights, add customers and add suppliers, on by default for cashiers and off for other staff, changeable per person. A cashier gets only the Add supplier form, not the supplier list or pages. Managers may add customers; price list, credit terms and customer group need chart-of-accounts rights; TIN, bank and supplier terms need supplier approval. New records are active at once and listed on Daily review, Added customers and suppliers, for people who may approve suppliers. | Ian, 22 Dec 2026, rulings recorded in PR #659 | Yes |
