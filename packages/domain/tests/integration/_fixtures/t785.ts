@@ -57,14 +57,14 @@ export async function t785Fixture(sql: postgres.Sql, hint: string) {
     const res = await asOrg(f.orgId, (tx) =>
       postUsageRecord(tx, {
         orgId: f.orgId, storeId: f.storeId, locationId, recordId: crypto.randomUUID(), kind: 'usage', usedOn: TODAY, postedBy: f.adminId,
-        lines: [{ itemId, quantity: quantity(qty), inventoryAccount: INVENTORY_ACCOUNT_BY_ITEM_KIND.raw_material!, cogsCategory: cogsCategoryForItemKind('raw_material') }],
+        lines: [{ lineId: crypto.randomUUID(), itemId, quantity: quantity(qty), inventoryAccount: INVENTORY_ACCOUNT_BY_ITEM_KIND.raw_material!, cogsCategory: cogsCategoryForItemKind('raw_material') }],
       }),
     );
     if (!res.ok) throw new Error(res.reason);
     return res;
   };
 
-  return { ...f, receivingId, kitchenId, porkId, sidesId, item, room, balances, costTotal, tieOut, trialBalance, use };
+  return { ...f, date: TODAY, receivingId, kitchenId, porkId, sidesId, item, room, balances, costTotal, tieOut, trialBalance, use };
 }
 
 export type T785 = Awaited<ReturnType<typeof t785Fixture>>;

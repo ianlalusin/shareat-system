@@ -29,6 +29,8 @@ import {
 import { postEntry } from '../ledger/post-entry';
 import { lockPairsStable, pairsForAccounts, withInterStoreLegs, type StorePair } from '../ledger/inter-store';
 import { routeExpense } from './routing';
+import { applyLayerDeltas, planBilledGoods, type BilledGoodsPlan } from '../deliveries/billed-goods';
+import { GRNI_ACCOUNT } from '../stock/receipt-posting';
 import { capitalizeApprovedExpense } from '../fixed-assets/capitalize';
 import { BELOW_THRESHOLD_CAPEX_ACCOUNT, readPolicyOrRefuse } from '../fixed-assets/policy';
 import { logger } from '@shareat/core/logger';
@@ -529,6 +531,30 @@ export async function approveExpense(
   return runApproveExpense(tx, actor, expenseId, options);
 }
 
+/** The one classification debit becomes 2120 (goods) and the category (fees), with the price difference after it. */
+function billedLines<L extends { accountCode: string; storeId: string; debit: Money; credit: Money; partyType: string | null; partyId: string | null; lineMemo: string | null }>(
+  lines: L[],
+  billed: BilledGoodsPlan | null,
+  storeId: string,
+) {
+  if (!billed) return lines;
+  const out: L[] = [];
+  for (const line of lines) {
+    if (compare(line.debit, ZERO) <= 0) {
+      out.push(line);
+      continue;
+    }
+    if (compare(billed.goods, ZERO) > 0) {
+      out.push({ ...line, accountCode: GRNI_ACCOUNT, partyType: null, partyId: null, debit: billed.goods, lineMemo: 'Goods on this bill' });
+    }
+    if (compare(billed.fees, ZERO) > 0) out.push({ ...line, debit: billed.fees });
+  }
+  for (const v of billed.variance) {
+    out.push({ accountCode: v.accountCode, storeId, partyType: null, partyId: null, debit: v.debit, credit: v.credit, lineMemo: 'Price difference on the bill' } as L);
+  }
+  return out;
+}
+
 /**
  * DEF-943 - the store-pair locks every posting of these drafts needs, taken together and in key order BEFORE the first invoice, cash-request or
  * account-draw lock: a draft paid from another store's account posts 1250/2150 between the two stores. Plain reads name the pairs (the drafts' own
@@ -593,20 +619,34 @@ async function runApproveExpense(
   const routed = routeFacts({ ...facts, detail });
   if (!routed.ok) throw internalFault(`approveExpense: expense ${expenseId} routed differently between the verdict and the posting`);
 
+  // T-785 (DEF-1089): a bill with a delivery debits 2120 for its goods, so the goods are cost once, when they are used.
+  const billed = await planBilledGoods(tx, actor.orgId, expense);
+  const capitalises = detail.category!.group === 'CAPEX' && !(billed && compare(billed.goods, ZERO) > 0);
+  if (billed && detail.category!.group === 'CAPEX' && !capitalises && compare(billed.fees, ZERO) > 0) {
+    throw refuse(
+      `approveExpense: expense ${expenseId} mixes billed goods and fees under a CAPEX category`,
+      'Goods on a bill and a capital purchase cannot be one expense. Record the fees under another category.',
+    );
+  }
+
   // T-369 S8 (DEF-551): every routed line sits at the expense's store EXCEPT a money-account credit, which sits at
   // the account's store; a cross-store draw then gains the 1250/2150 pair for what that store paid (not the total).
   const lines = await withInterStoreLegs(tx, actor.orgId, {
     owingStoreId: expense.storeId,
     memo: expense.particulars,
-    lines: routed.lines.map((l) => ({
-      accountCode: l.accountCode,
-      storeId: l.storeId ?? expense.storeId,
-      partyType: l.partyType ?? null,
-      partyId: l.partyId ?? null,
-      debit: l.side === 'debit' ? l.amount : ZERO,
-      credit: l.side === 'credit' ? l.amount : ZERO,
-      lineMemo: l.lineMemo ?? null,
-    })),
+    lines: billedLines(
+      routed.lines.map((l) => ({
+        accountCode: l.accountCode,
+        storeId: l.storeId ?? expense.storeId,
+        partyType: l.partyType ?? null,
+        partyId: l.partyId ?? null,
+        debit: l.side === 'debit' ? l.amount : ZERO,
+        credit: l.side === 'credit' ? l.amount : ZERO,
+        lineMemo: l.lineMemo ?? null,
+      })),
+      billed,
+      expense.storeId,
+    ),
   });
 
   // The override is passed on ONLY when the month is closed: for an open month it is ignored, so an ordinary approval leaves
@@ -633,6 +673,7 @@ async function runApproveExpense(
   });
 
   if (result.created) {
+    if (billed) await applyLayerDeltas(tx, billed);
     await expensesRepo.markExpensePosted(tx, actor.orgId, expenseId, {
       journalEntryId: result.entryId,
       approvedBy: actor.personId,
@@ -649,8 +690,7 @@ async function runApproveExpense(
   // reasoning: *"posting it now would capitalize the asset on default terms instead of yours"*,
   // and those terms are permanent. An expense posted without its asset is worse than an expense
   // not posted at all, because only one of those two states is obvious to anybody.
-  const capitalised =
-    category.group === 'CAPEX' ? await capitalizeApprovedExpense(tx, actor, expenseId, detail.belowThreshold) : null;
+  const capitalised = capitalises ? await capitalizeApprovedExpense(tx, actor, expenseId, detail.belowThreshold) : null;
 
   // T-402 S3 (C4): the approval step's event, same transaction, after the posting and its own writes.
   if (result.created) {
