@@ -201,3 +201,21 @@ All-date counts on 14 Dec (docs/plans/replay-v1-counts-2026-12-14.json): settlem
 | Prepaid items | 0 | nothing |
 
 Run again for 1 to 31 January before the replay. January is one month, so expect about half of these numbers.
+
+## 10. The rest of January: staff, cash and what v2 leaves out (BOSS, 23 Dec 2026)
+Lipa, 1 Nov to 23 Dec, read-only counts. Ian, 23 Dec: "you may decide to improve v1 design if needed drop some features that are covered by other".
+| v1 record | count | v2 | ruling |
+|---|---|---|---|
+| Sales days, remittances | 52 days | built (726) | Ian verifies the days, then the remittance lands. Since 1 June, 33 of 205 days ended with NEGATIVE cash remittance: such a day carries no remittance and must read "nothing to hand over" (grey), not refused |
+| "Pay Cashier" on a negative day | 15 office or wallet to cashier transfers since 1 June | covered | **DROPPED as a record.** v1 itself only writes a transfer (`PayCashierDialog.tsx`). v2 already skips a negative day when it adds up what is owed and shows the drawer below its float (`repo/remittance.ts` `floatPosition`, `repo/findings.ts`). They land as plain transfers in S2 |
+| v1 day coverage (`coveredCash`) | 1 since 1 June | covered by the cash request | **DROPPED** |
+| Expenses, supplier invoices | 1,425 and 304 | built (732) | run and match |
+| Cash requests | 13 | home exists, no replay kind | **S6**, before the expenses that name one (732) |
+| Salary advances | 281 (33 people hold a balance) | home exists, no replay kind | **S7**. Each person's balance on 31 January must equal v1's |
+| Attendance, overtime | 737 and 158 | home exists | **S8** from the clock's Excel file, not v1's sessions (Ian, 18 Dec). Needed only to check January pay |
+| Infractions | 7 (89 in all) | no home | A small staff record page, own task, after launch work. Not replayed: the paper stays in v1 |
+| Payroll | 0 records in these months | n/a | Nothing to replay |
+
+**Small screen fix (own slice, S9).** Remittance page: a day with negative cash shows "Drawer paid out ₱X more than it took in", never "still owed", and leaves the "Not yet remitted" list. When the drawer is below its float, one line says by how much, with a **Top up** button that opens the normal transfer form filled in: office to drawer, the amount, today. No new record, no new posting, no link between the transfer and a day.
+
+Build order: S7, S6, S2, S1, S9, S8.
