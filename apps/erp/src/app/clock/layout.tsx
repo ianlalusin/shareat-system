@@ -3,6 +3,7 @@ import { env } from '@shareat/core/env';
 import { resolvePosTablet } from '@shareat/auth';
 import { resolvePhotoBucket } from '../../lib/terminal/face/photo-bucket';
 import { readPosTabletToken } from '../../lib/session';
+import { ClockWorker } from './ClockWorker';
 import { PhotoBucketProvider } from './PhotoBucketContext';
 import { TabletJobsProvider } from './TabletJobsContext';
 
@@ -26,6 +27,7 @@ export default async function ClockLayout({ children }: { children: ReactNode })
   }
   return (
     <PhotoBucketProvider photoBucket={photoBucket}>
+      <ClockWorker />
       <TabletJobsProvider posOn={posOn}>{children}</TabletJobsProvider>
     </PhotoBucketProvider>
   );

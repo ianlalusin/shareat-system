@@ -16,11 +16,12 @@
  * ⚠️ There is no dead-letter here, and there is nowhere for a punch to go and die: it is in
  * Firestore or it was never written. Landmine #14 is closed at the source, not at the screen.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { actionFailureSentence } from '@/lib/action-failure';
 import { signInWithCustomToken, signOut, onAuthStateChanged, type User } from 'firebase/auth';
 import { disableNetwork, enableNetwork } from 'firebase/firestore';
 import { requestPersistentStorage, terminalFirebase } from '../../lib/terminal/firebase';
+import { clearTerminalIdentity, isNetworkFailure, savedTerminalIdentity, saveTerminalIdentity, withinTokenWait } from '../../lib/terminal/identity';
 import {
   resolveScan,
   watchMirrors,
@@ -40,6 +41,7 @@ import { CashierSignInButton } from './CashierSignInButton';
 import { NOT_CLOCK_SENTENCE, requestDeviceToken } from './clock-exchange';
 import { FaceClock } from './FaceClock';
 import { useTabletPosOn } from './TabletJobsContext';
+import { useClockUpdate } from './use-clock-update';
 import { usePhotoBucket } from './PhotoBucketContext';
 
 /**
@@ -62,6 +64,13 @@ function clockTime(minute: number | null): string {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+interface Scanned {
+  credential: MirroredCredential;
+  value: string;
+  method: 'qr' | 'fingerprint';
+  name: string;
+}
+
 interface Claims {
   deviceId: string;
   storeId: string;
@@ -78,6 +87,12 @@ export default function ClockTerminalPage() {
   const [exchangePosOn, setExchangePosOn] = useState<boolean | null>(null);
   const posOn = exchangePosOn ?? layoutPosOn;
   const exchangeStarted = useRef(false);
+  /** T-774: why a signed-in tablet cannot say which terminal it is; and the user a late answer must still belong to. */
+  const [identityProblem, setIdentityProblem] = useState<string | null>(null);
+  const signedIn = useRef<User | null>(null);
+  /** Whose ids the screen is showing. */
+  const shownFor = useRef<string | null>(null);
+  const identityUnconfirmed = useRef(false);
   const [durable, setDurable] = useState<boolean | null>(null);
 
   const [roster, setRoster] = useState<MirroredRoster[]>([]);
@@ -86,6 +101,9 @@ export default function ClockTerminalPage() {
   const [mirrorError, setMirrorError] = useState<string | null>(null);
 
   const [dayFeed, setDayFeed] = useState<MirroredDayFeed[]>([]);
+  const [dayFeedCached, setDayFeedCached] = useState(true);
+  /** T-774: with no fresh day feed the tablet does not guess in or out: the person says which. */
+  const [askIntent, setAskIntent] = useState<Scanned | null>(null);
   const [scan, setScan] = useState('');
   const [message, setMessage] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
   /** ⭐ The confirmation that takes over the scan panel — name large, so a glance is enough. */
@@ -97,13 +115,68 @@ export default function ClockTerminalPage() {
    * waits here is that scan; the punch is written when one of the two big buttons is pressed. Decided on the device from the mirrored roster (`isSlicer`), the
    * choice rides on the punch event, and the server decides what it means (bible §5.1: a device never computes a business outcome).
    */
-  const [askWorkedAs, setAskWorkedAs] = useState<{ credential: MirroredCredential; value: string; method: 'qr' | 'fingerprint'; name: string } | null>(null);
+  const [askWorkedAs, setAskWorkedAs] = useState<Scanned | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [pending, setPending] = useState<{ pending: number; fromCache: boolean } | null>(null);
   const [online, setOnline] = useState(true);
   const scanBox = useRef<HTMLInputElement>(null);
   /** T-659 S2: face punches waiting on this device (their photo is not yet in the bucket). */
   const [faceQueued, setFaceQueued] = useState(0);
+  const [faceBusy, setFaceBusy] = useState(false);
+
+  useClockUpdate({ pendingPunches: pending?.pending ?? null, online, busy: Boolean(faceBusy || scan || askIntent || askWorkedAs || confirmed) });
+
+  /**
+   * T-774 S2: the ID token lives one hour. Older than that and with no network, `getIdTokenResult` rejects with `auth/network-request-failed` (or hangs); the terminal then uses the
+   * ids it saved for this same user (display and labelling only, see `identity.ts`). Any other failure is said on screen. Never an unhandled rejection.
+   */
+  const readIdentity = useCallback(async (u: User) => {
+    const asked = u.getIdTokenResult();
+    const accept = (token: Awaited<typeof asked>) => {
+      if (signedIn.current !== u) return;
+      // ⭐ The device principal, proved by a claim this server minted (T-159). The same `deviceId` travels from the token to the rules to the document to the Postgres row.
+      const ids = { deviceId: String(token.claims.deviceId ?? ''), storeId: String(token.claims.storeId ?? '') };
+      if (ids.deviceId && ids.storeId) saveTerminalIdentity({ uid: u.uid, ...ids });
+      identityUnconfirmed.current = false;
+      shownFor.current = u.uid;
+      setIdentityProblem(null);
+      setClaims(ids);
+    };
+    try {
+      accept(await withinTokenWait(asked));
+    } catch (err) {
+      if (signedIn.current !== u) return;
+      identityUnconfirmed.current = true;
+      const network = isNetworkFailure(err);
+      const saved = network ? savedTerminalIdentity(u.uid) : null;
+      // A clock screen already working for this user is not taken away by a failed retry.
+      const keep = !saved && shownFor.current === u.uid;
+      if (!keep) {
+        shownFor.current = saved ? u.uid : null;
+        setClaims(saved);
+      }
+      // A slow answer that arrives after all still wins.
+      asked.then(accept, () => undefined);
+      setIdentityProblem(
+        saved || (keep && network)
+          ? null
+          : navigator.onLine
+            ? 'This tablet could not check its sign-in. Try again, or ask a manager.'
+            : 'This tablet is offline and cannot check its sign-in. It will carry on when it is back online.',
+      );
+    }
+  }, []);
+
+  /** One function per signed-in user: FaceClock's effects depend on it, and this screen re-renders every second. */
+  const getIdToken = useCallback(() => (signedIn.current ? signedIn.current.getIdToken() : Promise.reject(new Error('not signed in'))), []);
+
+  useEffect(() => {
+    const again = () => {
+      if (identityUnconfirmed.current && signedIn.current) void readIdentity(signedIn.current);
+    };
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, [readIdentity]);
 
   // ── Identity ────────────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -128,16 +201,21 @@ export default function ClockTerminalPage() {
       if (out.kind === 'no_clock') {
         setExchangePosOn(out.posEnabled);
         setLink('no_clock');
+        clearTerminalIdentity();
         void signOut(auth).catch(() => undefined);
         return;
       }
       setLink('none');
       if (out.kind === 'error') setPairError('Could not reach the server to sign this tablet in. Check the connection and reload.');
     }
-    return onAuthStateChanged(auth, async (u) => {
+    return onAuthStateChanged(auth, (u) => {
+      signedIn.current = u;
       setUser(u);
       if (!u) {
+        shownFor.current = null;
+        clearTerminalIdentity();
         setClaims(null);
+        setIdentityProblem(null);
         if (!exchangeStarted.current) {
           exchangeStarted.current = true;
           void exchange();
@@ -146,15 +224,9 @@ export default function ClockTerminalPage() {
       }
       exchangeStarted.current = false;
       setLink('none');
-      const token = await u.getIdTokenResult();
-      // ⭐ The device principal, proved by a claim this server minted (T-159). The same `deviceId`
-      // travels from the token to the rules to the document to the Postgres row.
-      setClaims({
-        deviceId: String(token.claims.deviceId ?? ''),
-        storeId: String(token.claims.storeId ?? ''),
-      });
+      void readIdentity(u);
     });
-  }, []);
+  }, [readIdentity]);
 
   useEffect(() => {
     void requestPersistentStorage().then(setDurable);
@@ -177,7 +249,11 @@ export default function ClockTerminalPage() {
     const { db } = terminalFirebase();
     return watchMirrors(db, claims.storeId, {
       roster: setRoster,
-      dayFeed: setDayFeed,
+      dayFeed: (rows, fromCache) => {
+        setDayFeed(rows);
+        setDayFeedCached(fromCache);
+      },
+      dayFeedStale: () => setDayFeedCached(true),
       config: setConfig,
       credentials: setCredentials,
       error: setMirrorError,
@@ -202,14 +278,15 @@ export default function ClockTerminalPage() {
 
   /** T-635 S2: a question nobody answers must not leave the terminal stuck, and must not record a guess: it times out and says nothing was recorded. */
   useEffect(() => {
-    if (!askWorkedAs) return;
+    if (!askIntent && !askWorkedAs) return;
     const t = setTimeout(() => {
+      setAskIntent(null);
       setAskWorkedAs(null);
       setMessage({ tone: 'bad', text: 'No choice was made, so nothing was recorded. Scan your badge again.' });
       scanBox.current?.focus();
     }, 30_000);
     return () => clearTimeout(t);
-  }, [askWorkedAs]);
+  }, [askIntent, askWorkedAs]);
 
   useEffect(() => {
     if (!confirmed) return;
@@ -307,6 +384,15 @@ export default function ClockTerminalPage() {
       return;
     }
 
+    const scanned: Scanned = { credential, value, method, name: rosterOf(credential.employmentId)?.displayName ?? 'Your badge' };
+    // T-774: an offline punch does not update the day feed, so offline or on a cached feed the person says which.
+    if (!online || dayFeedCached) {
+      setAskIntent(scanned);
+      setMessage(null);
+      setScan('');
+      return;
+    }
+
     /**
      * ⭐ **THE INTENT IS DERIVED, NOT CHOSEN.** The old screen made you press "Clock in" or
      * "Clock out" BEFORE identifying yourself — an extra tap on the critical path and a whole
@@ -319,15 +405,26 @@ export default function ClockTerminalPage() {
     const mine = onShift.find((d) => d.staffCode && d.staffCode === rosterOf(credential.employmentId)?.staffCode);
     const intent: PunchIntent = mine ? 'out' : 'in';
 
-    // T-635 S2: only a slicer clocking IN is asked. Everyone else, and every clock-out, goes straight through exactly as before.
-    const who = rosterOf(credential.employmentId);
+    await proceed(scanned, intent);
+  }
+
+  // T-635 S2: only a slicer clocking IN is asked. Everyone else, and every clock-out, goes straight through exactly as before.
+  async function proceed(scanned: Scanned, intent: PunchIntent) {
+    const who = rosterOf(scanned.credential.employmentId);
     if (who && mustChooseWorkedAs(intent, who)) {
-      setAskWorkedAs({ credential, value, method, name: who.displayName });
+      setAskWorkedAs(scanned);
       setMessage(null);
       setScan('');
       return;
     }
-    await recordNow(credential, value, method, intent);
+    await recordNow(scanned.credential, scanned.value, scanned.method, intent);
+  }
+
+  async function chooseIntent(intent: PunchIntent) {
+    const a = askIntent;
+    if (!a) return;
+    setAskIntent(null);
+    await proceed(a, intent);
   }
 
   async function recordNow(
@@ -394,7 +491,7 @@ export default function ClockTerminalPage() {
 
   // ── Render ──────────────────────────────────────────────────────────────────────────
   if (!user || !claims?.deviceId) {
-    if (link === 'checking') {
+    if (link === 'checking' || (user && !claims && !identityProblem)) {
       return (
         <main className="mx-auto max-w-md space-y-5 p-6">
           <p role="status" className="text-sm text-muted">Checking this tablet.</p>
@@ -407,6 +504,17 @@ export default function ClockTerminalPage() {
           <h1 className="text-2xl font-semibold">Clock in / out</h1>
           <p role="status" data-not-clock className="text-sm font-semibold text-warning-ink">{NOT_CLOCK_SENTENCE}</p>
           {posOn ? <CashierSignInButton /> : null}
+        </main>
+      );
+    }
+    if (user && identityProblem) {
+      return (
+        <main className="mx-auto max-w-md space-y-4 p-4">
+          <h1 className="text-2xl font-semibold">Clock in / out</h1>
+          <p role="status" className="text-sm font-semibold text-warning-ink">{identityProblem}</p>
+          <Button type="button" variant="secondary" onClick={() => void readIdentity(user)} className="min-h-11 w-full justify-center">
+            Try again
+          </Button>
         </main>
       );
     }
@@ -457,6 +565,7 @@ export default function ClockTerminalPage() {
         {durable === false && ' · ⚠️ This browser would not promise to keep offline data.'}
       </p>
 
+      {identityProblem && <Banner full tone="warning">{identityProblem}</Banner>}
       {mirrorError && <Banner full tone="warning">{mirrorError}</Banner>}
 
       {/*
@@ -475,8 +584,9 @@ export default function ClockTerminalPage() {
             online={online}
             roster={roster}
             onShiftCodes={onShiftCodes}
-            getIdToken={() => user.getIdToken()}
+            getIdToken={getIdToken}
             onQueueSize={setFaceQueued}
+            onBusy={setFaceBusy}
             photoBucket={photoBucket}
           />
         </div>
@@ -489,6 +599,18 @@ export default function ClockTerminalPage() {
             <p className="mt-1 text-sm uppercase tracking-widest text-neutral-500">
               clocked {confirmed.intent} · <span className="tabular-nums">{confirmed.at}</span>
             </p>
+          </div>
+        ) : askIntent ? (
+          <div className="w-full space-y-3 text-center">
+            <p className="text-2xl font-semibold leading-tight">{askIntent.name}</p>
+            <div className="grid grid-cols-2 gap-3">
+              <Button type="button" variant="primary" onClick={() => void chooseIntent('in')} className="min-h-[3.5rem] justify-center text-base">
+                Clock in
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => void chooseIntent('out')} className="min-h-[3.5rem] justify-center text-base">
+                Clock out
+              </Button>
+            </div>
           </div>
         ) : askWorkedAs ? (
           /* T-635 S2: two big buttons (at least 56px tall), the name large so the person sees it is theirs. Nothing is written until one is pressed. */

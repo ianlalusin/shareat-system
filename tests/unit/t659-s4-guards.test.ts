@@ -107,7 +107,7 @@ describe('H2: what the tablet writes to Firestore and IndexedDB holds no clear s
     expect(clock).toMatch(/indexedDbQueueStore\.put\(\{ clientPunchId, createdAt: occurredAt, photo: c\?\.photo \?\? null, event \}\)/);
     // ... and the secrets object goes ONLY to sealFaceSecrets and the online POST.
     const uses = [...clock.matchAll(/\.\.\.secrets|secrets\b/g)].length;
-    expect(clock).toMatch(/postFacePunch\(await getIdToken\(\), \{ \.\.\.plain, \.\.\.\(hasPhoto \? \{ hasPhoto: true \} : \{\}\), \.\.\.secrets \}\)/);
+    expect(clock).toMatch(/postFacePunch\(token, \{ \.\.\.plain, \.\.\.\(hasPhoto \? \{ hasPhoto: true \} : \{\}\), \.\.\.secrets \}\)/);
     // (T-761: the seal also repeats the punch's own id, in/out and time INSIDE the blob, so the server can refuse a re-filed or flipped one)
     expect(clock).toMatch(/sealFaceSecrets\(\{ clientPunchId, deviceId, occurredAt \}, \{ \.\.\.secrets, sealedClientPunchId: clientPunchId, sealedIntent: input\.intent, sealedOccurredAt: occurredAt \}, cachedSealKey\(\)\)/);
     expect(uses).toBeGreaterThan(0);
