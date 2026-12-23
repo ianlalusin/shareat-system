@@ -1,0 +1,77 @@
+---
+import { samePath } from "../lib/ui";
+
+// Four thumb-reach actions. Order and Reserve are the two things v1 always surfaced here;
+// Menu and Branches are what a local looks for first.
+const path = Astro.url.pathname;
+const items = [
+  { label: "Branches", href: "/branches", icon: "pin", track: "locations_click" },
+  { label: "Menu", href: "/menu", icon: "menu", track: "menu_click" },
+  { label: "Order", href: "/shop", icon: "bag", track: "order_click" },
+  { label: "Reserve", href: "/reserve", icon: "calendar", track: "reservation_click" },
+];
+const stroke = {
+  width: "20",
+  height: "20",
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  "stroke-width": "1.8",
+  "stroke-linecap": "round" as const,
+  "stroke-linejoin": "round" as const,
+  "aria-hidden": "true" as const,
+};
+---
+
+<nav
+  class="no-print fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+  aria-label="Quick links"
+>
+  <ul class="grid grid-cols-4">
+    {
+      items.map((item) => {
+        const active = samePath(path, item.href);
+        return (
+          <li>
+            <a
+              href={item.href}
+              class={`flex flex-col items-center gap-1 py-2.5 text-[0.6875rem] font-semibold ${
+                active ? "text-brand" : "text-ink-soft"
+              }`}
+              aria-current={active ? "page" : undefined}
+              data-track={item.track}
+              data-track-source="mobile_action_bar"
+            >
+              {item.icon === "pin" && (
+                <svg {...stroke}>
+                  <path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11Z" />
+                  <circle cx="12" cy="10" r="2.5" />
+                </svg>
+              )}
+              {item.icon === "menu" && (
+                <svg {...stroke}>
+                  <path d="M6 3v18M10 3v7a2 2 0 0 1-4 0V3" />
+                  <path d="M16 3c2 2 2 5 2 7 0 1.5-1 2-2 2s-2-.5-2-2c0-2 0-5 2-7Zm0 9v9" />
+                </svg>
+              )}
+              {item.icon === "bag" && (
+                <svg {...stroke}>
+                  <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                  <path d="M3 6h18" />
+                  <path d="M16 10a4 4 0 0 1-8 0" />
+                </svg>
+              )}
+              {item.icon === "calendar" && (
+                <svg {...stroke}>
+                  <rect x="3" y="4" width="18" height="18" rx="2" />
+                  <path d="M16 2v4M8 2v4M3 10h18" />
+                </svg>
+              )}
+              {item.label}
+            </a>
+          </li>
+        );
+      })
+    }
+  </ul>
+</nav>

@@ -1,0 +1,69 @@
+---
+// How to reserve a Christmas set. With the reservation form switched on
+// (PUBLIC_SET_RESERVATIONS_ENABLED=true) it links to the form on the menu page; otherwise it
+// shows the call numbers and the Lipa / Malvar Facebook Messenger links.
+// "dark" keeps the red button for legacy banner use; "light" uses a cream button on a red hero.
+import { BRANCHES } from "../data/branches";
+import { CHRISTMAS_EARLY_BIRD as EB } from "../data/promos";
+
+interface Props {
+  source: string;
+  block?: boolean;
+  tone?: "dark" | "light";
+}
+const { source, block = false, tone = "dark" } = Astro.props;
+
+const formOn = import.meta.env.PUBLIC_SET_RESERVATIONS_ENABLED === "true";
+const messengerBranches = BRANCHES.filter((b) => (b.slug === "lipa" || b.slug === "malvar") && b.messenger);
+
+const btn =
+  "inline-flex min-h-12 items-center justify-center rounded-full border-2 px-6 py-2.5 text-[0.9375rem] font-bold transition-colors " +
+  (tone === "light"
+    ? "border-[#fffcf6] bg-[#fffcf6] text-[#8e0a0d] hover:bg-[#f7efe1]"
+    : "border-[#fffcf6] bg-[#d40909] text-[#fffcf6] hover:bg-[#a80707]") +
+  (block ? " w-full" : "");
+// Call / Message buttons sit in a 2x2 grid: icon + short label, nowrap, 14px, so each fits half-width at 360px.
+const gridBtn =
+  "inline-flex min-h-12 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-2 px-2.5 py-2.5 text-sm font-bold transition-colors " +
+  (tone === "light"
+    ? "border-[#fffcf6] bg-[#fffcf6] text-[#8e0a0d] hover:bg-[#f7efe1]"
+    : "border-[#fffcf6] bg-[#d40909] text-[#fffcf6] hover:bg-[#a80707]");
+---
+
+<div class:list={[formOn ? (block ? "flex flex-col gap-3" : "flex flex-wrap gap-3") : "grid grid-cols-2 gap-2.5"]}>
+  {
+    formOn ? (
+      <a href={EB.formHref} class={btn} data-track="reservation_click" data-track-source={source}>
+        Reserve your set →
+      </a>
+    ) : (
+      <>
+        {EB.phones.map((phone) => (
+          <a href={phone.href} class={gridBtn} aria-label={`Call ${phone.label}`} data-track="phone_click" data-track-source={source}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 3h3l2 5-2.5 1.5a12 12 0 0 0 6 6L16 13l5 2v3a2 2 0 0 1-2.2 2A18 18 0 0 1 4 5.2 2 2 0 0 1 6 3Z" />
+            </svg>
+            {phone.label}
+          </a>
+        ))}
+        {messengerBranches.map((branch) => (
+          <a
+            href={branch.messenger}
+            target="_blank"
+            rel="noopener"
+            class={gridBtn}
+            aria-label={`Message SharEat ${branch.shortName}`}
+            data-track="messenger_click"
+            data-track-source={source}
+            data-track-branch={branch.shortName}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+            </svg>
+            {branch.shortName}
+          </a>
+        ))}
+      </>
+    )
+  }
+</div>

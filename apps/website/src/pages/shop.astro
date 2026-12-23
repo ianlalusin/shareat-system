@@ -1,0 +1,148 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import BranchContactFallback from "../components/BranchContactFallback.astro";
+
+// Storefront launch switch. When false, the page shows a "coming soon" teaser
+// and the live script is NOT loaded. Set PUBLIC_SHOP_ENABLED=true (and rebuild)
+// once the storefront backend + a flagged store are live.
+const shopEnabled = import.meta.env.PUBLIC_SHOP_ENABLED === "true";
+---
+
+<BaseLayout
+  title="Order SharEat Online — Samgyupsal Pickup & Delivery"
+  description="Order SharEat samgyupsal online for pickup or delivery from our open branches in Lipa, Malvar and Davao. Pick your branch, then your set."
+  noIndex={!shopEnabled}
+>
+  <section class="py-5 md:py-7">
+    <div class="wrap">
+      {shopEnabled ? (
+        <>
+          <!-- Compact header: title on the left; store picker, My orders and the
+               category chips on the right (laptop and up). On phones/tablets the
+               title and buttons stack and the category bar below is sticky. -->
+          <div class="mb-4 grid gap-x-8 gap-y-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+            <div class="min-w-0">
+              <p class="eyebrow">Online ordering</p>
+              <h1 class="mt-1 text-[2rem] leading-[1.05] sm:text-[2.4rem]">Order online</h1>
+              <p class="mt-1.5 text-sm text-ink-soft sm:text-base">Pick your favorites for pickup or delivery.</p>
+            </div>
+
+            <div class="min-w-0 md:flex md:flex-col md:items-end md:gap-3">
+              <div class="flex flex-wrap items-center gap-2 md:justify-end">
+                <button
+                  id="shop-store-chip"
+                  type="button"
+                  class="hidden btn btn-dark btn-sm min-h-11"
+                  aria-label="Change branch"
+                ></button>
+                <a href="/shop/orders" class="btn btn-dark btn-sm min-h-11">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/></svg>
+                  My orders
+                </a>
+              </div>
+
+              <!-- Category chips, wrapped (laptop and up only) -->
+              <nav
+                id="shop-category-nav-wide"
+                class="max-lg:hidden flex flex-wrap items-center gap-2 empty:hidden lg:justify-end [&>button]:mr-0"
+                aria-label="Menu categories"
+              ></nav>
+            </div>
+          </div>
+          <div
+            id="shop-status"
+            data-kind="info"
+            role="status"
+            class="hidden mb-6 rounded-xl px-4 py-3 text-center text-sm font-semibold data-[kind=error]:bg-brand-wash data-[kind=error]:text-brand-deep data-[kind=info]:bg-sand data-[kind=info]:text-ink-soft"
+          >
+          </div>
+
+          <!-- Storefront gate: one container, one state machine. Renders either the
+               "not taking orders" message (no branch open anywhere) or the branch
+               picker (location-based selection) — never both, and never a stale
+               cached branch left showing after it closes. Owned entirely by
+               mountStorePicker() in shop-store.ts. -->
+          <div id="shop-gate" class="hidden mb-4"></div>
+          <BranchContactFallback id="shop-fallback" heading="Ordering is down for a moment. Call or message a branch to order." />
+
+          <!-- Sticky category nav (sits just under the 65px sitewide header). On laptops and up the
+               wrapped chips live in the page header instead; this bar only appears (fixed under the
+               site header) once those chips have scrolled out of view, so the list is always reachable. -->
+          <nav
+            id="shop-category-nav"
+            class="empty:hidden lg:[&:not([data-stuck])]:hidden lg:data-[stuck]:fixed lg:data-[stuck]:inset-x-0 lg:data-[stuck]:top-[65px] lg:data-[stuck]:mx-0 lg:data-[stuck]:mb-0 lg:data-[stuck]:px-[max(2rem,calc((100vw-1140px)/2+2rem))] sticky top-[65px] z-20 -mx-5 mb-4 overflow-x-auto whitespace-nowrap border-b border-line bg-paper/95 px-5 py-2.5 backdrop-blur md:-mx-8 md:px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            aria-label="Menu categories"
+          ></nav>
+
+          <div id="shop-catalog"></div>
+
+          <!-- Cart trigger lives in the sitewide Header now (#shop-cart-button /
+               #shop-cart-count) — shop-catalog.ts wires those same ids to open
+               the drawer below when already on this page. -->
+          <div id="shop-cart-drawer" class="hidden fixed inset-0 z-[60]">
+            <div id="shop-cart-backdrop" class="absolute inset-0 bg-ink/40"></div>
+            <aside class="absolute right-0 top-0 flex h-full w-full max-w-md flex-col border-l border-line bg-paper">
+              <div class="flex items-center justify-between border-b border-line p-4">
+                <h2 class="text-xl">Your cart</h2>
+                <button
+                  id="shop-cart-close"
+                  type="button"
+                  class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-white text-ink hover:border-[#cdbfa8]"
+                  aria-label="Close"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+              <div id="shop-cart-items" class="flex-1 overflow-y-auto p-4"></div>
+              <div class="space-y-3 border-t border-line bg-white p-4">
+                <div class="flex items-baseline justify-between text-lg font-bold">
+                  <span>Subtotal</span><span id="shop-cart-subtotal" class="price">₱0.00</span>
+                </div>
+                <a id="shop-cart-checkout" href="/shop/checkout" class="btn btn-brand min-h-12 w-full text-base">Checkout</a>
+                <p class="text-center text-xs text-ink-soft">Delivery fee (if any) is added at checkout.</p>
+              </div>
+            </aside>
+          </div>
+
+          <!-- Item customization sheet (bottom-sheet on mobile, modal on desktop) -->
+          <div id="shop-item-modal" class="hidden fixed inset-0 z-[60] flex items-end justify-center sm:items-center">
+            <div id="shop-item-modal-backdrop" class="absolute inset-0 bg-ink/50"></div>
+            <div class="relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-white sm:max-w-lg sm:rounded-2xl">
+              <button
+                id="shop-item-modal-close"
+                type="button"
+                class="absolute right-3 top-3 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-white text-ink hover:border-[#cdbfa8]"
+                aria-label="Close"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+              <div id="shop-item-modal-body" class="flex-1 overflow-y-auto"></div>
+              <div id="shop-item-modal-footer" class="shrink-0 border-t border-line bg-white p-4"></div>
+            </div>
+          </div>
+        </>
+      ) : (
+        <div class="mx-auto max-w-xl">
+          <h1 class="sr-only">Order online</h1>
+          <div class="card px-6 py-12 text-center">
+            <span class="pill pill-brand mb-4">Abangan!</span>
+            <h2 class="text-4xl md:text-5xl">Coming soon</h2>
+            <p class="lede mt-4">
+              Online ordering is on the way. For now, see the menu or visit a branch.
+            </p>
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <a href="/menu" class="btn btn-brand min-h-11">See the menu</a>
+              <a href="/branches" class="btn btn-outline min-h-11">Find a branch</a>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  </section>
+
+  {shopEnabled && (
+    <script>
+      import "../scripts/shop-catalog.ts";
+    </script>
+  )}
+</BaseLayout>

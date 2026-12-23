@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en-PH">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--red:#D40909;--red-deep:#A00606;--black:#1A1A1A;--cream:#FBF4E4;--cream-deep:#F3E9CF;--gold:#F4B942;--ink:#2B2620;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1200px;height:1200px;background:var(--cream);font-family:"Plus Jakarta Sans",system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+  .card{position:relative;width:1200px;height:1200px;overflow:hidden;background:var(--cream)}
+  .photo{position:absolute;inset:0 0 auto 0;height:600px;background-size:cover;background-position:center 60%}
+  .photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(26,26,26,.25) 0%,rgba(26,26,26,0) 35%,rgba(251,244,228,0) 62%,var(--cream) 100%)}
+  .top{position:absolute;top:44px;left:48px;right:48px;display:flex;align-items:center;justify-content:space-between}
+  .brand{display:flex;align-items:center;gap:16px}
+  .brand .mark{width:76px;height:76px;border-radius:22px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 30px -12px rgba(0,0,0,.5)}
+  .brand .mark img{width:60px;height:60px}
+  .brand .word{font-family:"Baloo 2";font-weight:800;font-size:40px;color:#fff;letter-spacing:-.02em;text-shadow:0 2px 12px rgba(0,0,0,.45)}
+  .brand .word b{color:var(--red);text-shadow:0 2px 12px rgba(0,0,0,.35)}
+  .pill{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:999px;font-weight:700;font-size:24px;line-height:1}
+  .pill.cream{background:var(--cream);color:var(--black)}
+  .pill.red{background:var(--red);color:#fff}
+  .body{position:absolute;left:0;right:0;bottom:0;padding:0 72px 60px}
+  .eyebrow{display:inline-flex;align-items:center;gap:12px;color:var(--red);font-weight:700;font-size:26px;letter-spacing:.06em;text-transform:uppercase}
+  .eyebrow::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--red)}
+  h1{font-family:"Baloo 2";font-weight:800;font-size:136px;line-height:.92;letter-spacing:-.025em;color:var(--black);margin-top:10px}
+  .price-row{display:flex;align-items:flex-end;gap:28px;margin-top:22px}
+  .price{font-family:"Baloo 2";font-weight:800;font-size:170px;line-height:.85;color:var(--red);letter-spacing:-.03em}
+  .price small{font-size:90px;vertical-align:top;margin-right:4px}
+  .pax{padding-bottom:16px}
+  .pax .n{font-family:"Baloo 2";font-weight:800;font-size:56px;line-height:1;color:var(--black)}
+  .pax .l{font-weight:600;font-size:26px;color:rgba(43,38,32,.6);margin-top:6px}
+  .facts{display:flex;gap:14px;margin-top:30px;flex-wrap:wrap}
+  .fact{display:inline-flex;align-items:center;gap:12px;background:#fff;border:2px solid rgba(26,26,26,.08);border-radius:999px;padding:16px 24px;font-weight:700;font-size:27px;color:var(--black);white-space:nowrap}
+  .fact .dot{width:14px;height:14px;border-radius:50%;background:var(--gold)}
+  .foot{margin-top:28px;display:flex;flex-direction:column;gap:8px;font-weight:600;font-size:23px;color:rgba(43,38,32,.6)}
+  .foot .tag{font-family:"Baloo 2";font-weight:700;font-size:26px;color:var(--red)}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="photo" id="photo"></div>
+  <div class="top">
+    <div class="brand"><span class="mark"><img src="logo.png" alt=""></span><span class="word">Shar<b>E</b>at</span></div>
+    <span class="pill cream" id="where">Lipa &amp; Malvar · Dine-in</span>
+  </div>
+  <div class="body">
+    <span class="eyebrow" id="eyebrow">Unli samgyupsal for the group</span>
+    <h1 id="title">Barkada Bundle</h1>
+    <div class="price-row">
+      <div class="price"><small>₱</small><span id="price">1,998</span></div>
+      <div class="pax"><div class="n" id="pax">up to 5 pax</div><div class="l" id="paxl">same price for 3, 4 or 5 diners</div></div>
+    </div>
+    <div class="facts" id="facts"></div>
+    <div class="foot"><span id="foot">Extra guest ₱398 per head · Cannot be combined with other promos</span><span class="tag">#SharE-lebrations!</span></div>
+  </div>
+</div>
+</body>
+</html>

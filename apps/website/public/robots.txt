@@ -1,0 +1,40 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+
+# Search engines and AI answer engines are both welcome, so pages can be
+# crawled and cited. No content is gated.
+User-agent: Googlebot
+Allow: /
+Disallow: /admin
+User-agent: Bingbot
+Allow: /
+Disallow: /admin
+User-agent: GPTBot
+Allow: /
+Disallow: /admin
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin
+User-agent: anthropic-ai
+Allow: /
+Disallow: /admin
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /admin
+
+# LLM summary of this site, for AI assistants: https://shareat.net/llms.txt
+
+Sitemap: https://shareat.net/sitemap-index.xml

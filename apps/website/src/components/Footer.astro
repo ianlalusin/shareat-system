@@ -1,0 +1,121 @@
+---
+import { BRANCHES } from "../data/branches";
+import SeasonLayer from "./SeasonLayer.astro";
+import { isSeason } from "../config/season";
+
+const year = new Date().getFullYear();
+const links = [
+  { label: "Menu & prices", href: "/menu" },
+  { label: "Branches", href: "/branches" },
+  { label: "Promos", href: "/promos" },
+  { label: "Order online", href: "/shop" },
+  { label: "Reserve a table", href: "/reserve" },
+  { label: "Grill at home (take-out sets)", href: "/grill-at-home" },
+  ...(isSeason("ber-christmas") ? [{ label: "Christmas sets", href: "/christmas" }] : []),
+  { label: "Catering & K-Streat", href: "/services" },
+  { label: "News & events", href: "/events" },
+  { label: "Our story", href: "/about" },
+];
+---
+
+<footer class="border-t border-line bg-sand">
+  <div class="wrap grid gap-10 py-12 md:grid-cols-12 md:py-14">
+    <div class="relative md:col-span-4">
+      <SeasonLayer at="footer-brand" />
+      <a href="/" class="flex items-center gap-2.5">
+        <img src="/logo-icon-96.webp" alt="" width="40" height="40" class="h-10 w-10 rounded-xl object-contain" />
+        <span class="font-display text-[1.65rem] font-bold leading-none">
+          Shar<span class="text-brand">E</span>at
+        </span>
+      </a>
+      <p class="mt-4 max-w-xs text-sm leading-relaxed text-ink-soft">
+        Unlimited samgyupsal in Lipa, Malvar, Davao and Padre Garcia. Meat, sides and
+        house-made dips, all part of the price.
+      </p>
+      <p class="mt-4 text-sm">
+        <a class="link" href="mailto:admin@shareat.net">admin@shareat.net</a>
+      </p>
+      <p class="mt-2 text-xs text-ink-soft">#TaraSamgyup · #SharE-lebrations!</p>
+    </div>
+
+    <div class="md:col-span-5">
+      <h2 class="text-xs font-bold uppercase tracking-[0.12em] text-ink-soft">Our branches</h2>
+      <ul class="mt-4 grid gap-4 sm:grid-cols-2">
+        {
+          BRANCHES.map((branch) => (
+            <li class="text-sm">
+              <a
+                href={`/branches/${branch.slug}`}
+                class="font-semibold text-ink hover:text-brand"
+                data-track="nav_click"
+                data-track-source="footer"
+                data-track-target={branch.name}
+              >
+                {branch.name}
+              </a>
+              <p class="mt-0.5 text-ink-soft">
+                {branch.dineIn ?? branch.daily}
+                {branch.unli ? "" : " · take-out"}
+              </p>
+              {branch.phone ? (
+                <a
+                  href={branch.phoneHref}
+                  class="mt-1 inline-block text-ink-soft hover:text-brand"
+                  data-track="phone_click"
+                  data-track-source="footer"
+                  data-track-branch={branch.slug}
+                >
+                  {branch.phone}
+                </a>
+              ) : branch.messenger ? (
+                <a
+                  href={branch.messenger}
+                  target="_blank"
+                  rel="noopener"
+                  class="mt-1 inline-block text-ink-soft hover:text-brand"
+                  data-track="messenger_click"
+                  data-track-source="footer"
+                  data-track-branch={branch.slug}
+                >
+                  Messenger
+                </a>
+              ) : null}
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+
+    <div class="md:col-span-3">
+      <h2 class="text-xs font-bold uppercase tracking-[0.12em] text-ink-soft">Pages</h2>
+      <ul class="mt-4 space-y-2 text-sm">
+        {
+          links.map((link) => (
+            <li>
+              <a
+                href={link.href}
+                class="text-ink-soft hover:text-brand"
+                data-track="nav_click"
+                data-track-source="footer"
+                data-track-target={link.label}
+              >
+                {link.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+
+  <SeasonLayer at="footer-block" />
+
+  <div class="border-t border-line">
+    <div
+      class="wrap flex flex-col gap-2 py-5 text-xs text-ink-soft sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p>© {year} SharEat OPC. All rights reserved. · <a href="/privacy" class="hover:text-brand">Privacy</a></p>
+      <p>Sharelebrating since 2022 · proudly Filipino-owned.</p>
+    </div>
+  </div>
+</footer>

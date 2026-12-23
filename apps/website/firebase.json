@@ -1,0 +1,113 @@
+{
+  "hosting": {
+    "public": "dist",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "cleanUrls": true,
+    "trailingSlash": false,
+    "redirects": [
+      { "source": "/branches/banay-banay", "destination": "/branches", "type": 301 },
+      { "source": "/locations", "destination": "/branches", "type": 301 },
+      { "source": "/locations/:slug", "destination": "/branches/:slug", "type": 301 },
+      { "source": "/menu/:slug", "destination": "/menu#:slug", "type": 301 }
+    ],
+    "rewrites": [
+      {
+        "source": "/api/reservation-locations",
+        "function": { "functionId": "getReservationLocations", "region": "asia-southeast1" }
+      },
+      {
+        "source": "/api/reserve",
+        "function": { "functionId": "createReservation", "region": "asia-southeast1" }
+      },
+      {
+        "source": "/api/chat-locations",
+        "function": { "functionId": "getChatLocations", "region": "asia-southeast1" }
+      },
+      {
+        "source": "/api/chat-send",
+        "function": { "functionId": "chatSend", "region": "asia-southeast1" }
+      },
+      {
+        "source": "/api/chat-poll",
+        "function": { "functionId": "chatPoll", "region": "asia-southeast1" }
+      },
+      {
+        "source": "/api/chat-resolve-order",
+        "function": { "functionId": "chatResolveForOrder", "region": "asia-southeast1" }
+      },
+      {
+        "source": "/api/chat-contact",
+        "function": { "functionId": "chatContact", "region": "asia-southeast1" }
+      },
+      {
+        "source": "/api/reserve-set",
+        "function": { "functionId": "reserveSet", "region": "asia-southeast1" }
+      },
+      {
+        "source": "/api/storefront-catalog",
+        "function": { "functionId": "getStorefrontCatalog", "region": "asia-southeast1" }
+      },
+      {
+        "source": "/api/storefront-stores",
+        "function": { "functionId": "getStorefrontStores", "region": "asia-southeast1" }
+      },
+      {
+        "source": "/api/storefront-otp-send",
+        "function": { "functionId": "sendOtp", "region": "asia-southeast1" }
+      },
+      {
+        "source": "/api/storefront-otp-verify",
+        "function": { "functionId": "verifyOtp", "region": "asia-southeast1" }
+      },
+      {
+        "source": "/api/storefront-order",
+        "function": { "functionId": "placeOrder", "region": "asia-southeast1" }
+      },
+      {
+        "source": "/api/storefront-order-status",
+        "function": { "functionId": "storefrontOrderStatus", "region": "asia-southeast1" }
+      },
+      {
+        "source": "/api/storefront-customer-orders",
+        "function": { "functionId": "getCustomerOrders", "region": "asia-southeast1" }
+      },
+      {
+        "source": "/api/storefront-paymongo-webhook",
+        "function": { "functionId": "paymongoWebhook", "region": "asia-southeast1" }
+      }
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          { "key": "X-Content-Type-Options", "value": "nosniff" },
+          { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+          { "key": "Permissions-Policy", "value": "geolocation=(self), camera=(), microphone=(), payment=()" },
+          { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
+        ]
+      },
+      {
+        "source": "**/*.@(js|css|woff2|woff|ttf|otf|svg|jpg|jpeg|png|webp|avif|gif)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      },
+      {
+        "source": "**/*.@(html)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      }
+    ]
+  }
+}

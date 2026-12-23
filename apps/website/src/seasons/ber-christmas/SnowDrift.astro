@@ -1,0 +1,48 @@
+---
+// Site-wide ambient snow drift. PH doesn't get snow, but it reads as a familiar
+// festive shorthand — kept deliberately sparse so it never looks like it's
+// obscuring content on a food-ordering site. Mount once, high in BaseLayout.
+// pointer-events: none — never intercepts clicks/taps regardless of z-index.
+const flakeCount = 14;
+const flakes = Array.from({ length: flakeCount }, () => ({
+  left: (Math.random() * 100).toFixed(1),
+  size: (3 + Math.random() * 3).toFixed(1),
+  duration: (9 + Math.random() * 6).toFixed(1),
+  delay: (Math.random() * 10).toFixed(1),
+}));
+---
+
+<div class="snow-drift pointer-events-none fixed inset-0 z-30 overflow-hidden" aria-hidden="true">
+  {
+    flakes.map((f) => (
+      <span
+        class="snow-flake"
+        style={`left:${f.left}%; width:${f.size}px; height:${f.size}px; animation-duration:${f.duration}s; animation-delay:${f.delay}s;`}
+      />
+    ))
+  }
+</div>
+
+<style>
+  .snow-flake {
+    position: absolute;
+    top: -5%;
+    display: block;
+    border-radius: 50%;
+    background: var(--color-shareat-cream);
+    opacity: 0.75;
+    animation-name: snow-fall;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+    will-change: transform, opacity;
+  }
+  @keyframes snow-fall {
+    0% { transform: translate(0, 0); opacity: 0; }
+    8% { opacity: 0.75; }
+    92% { opacity: 0.5; }
+    100% { transform: translate(16px, 108vh); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .snow-drift { display: none; }
+  }
+</style>

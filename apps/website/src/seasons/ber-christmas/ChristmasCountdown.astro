@@ -1,0 +1,89 @@
+---
+// Footer countdown band: "Countdown to Christmas Sharelebration." Renders once per page
+// inside Footer.astro so it appears on every page. Server-renders the initial values,
+// then ticks client-side every second. v2 look: a white card on the sand footer, red for
+// the number that matters, pine green as the one seasonal accent.
+import { getCountdownParts } from "./countdown";
+const initial = getCountdownParts();
+const pad = (n: number) => String(n).padStart(2, "0");
+const units = [
+  { key: "days", label: "Days", value: String(initial.days), tone: "days" },
+  { key: "hours", label: "Hours", value: pad(initial.hours), tone: "" },
+  { key: "mins", label: "Min", value: pad(initial.minutes), tone: "" },
+  { key: "secs", label: "Sec", value: pad(initial.seconds), tone: "" },
+];
+---
+
+<div
+  class="christmas-countdown flex flex-col items-center gap-5 rounded-[1.25rem] bg-shareat-pine p-5 text-center text-white sm:flex-row sm:justify-between sm:p-6 sm:text-left"
+  role="group"
+  aria-label="Countdown to Christmas Sharelebration"
+>
+  <div>
+    <p class="text-xs font-bold uppercase tracking-[0.12em] text-white/80">
+      Countdown to Christmas Sharelebration
+    </p>
+    <p class="mt-1 font-display text-xl font-bold text-white" data-cc-sub aria-live="polite">
+      {initial.isPast ? "Maligayang Pasko!" : `${initial.days} days until Noche Buena`}
+    </p>
+  </div>
+  <div class="grid grid-cols-4 gap-2 sm:gap-3">
+    {
+      units.map((u) => (
+        <div
+          class={`flex w-[4.25rem] flex-col items-center rounded-xl py-2.5 sm:w-[4.75rem] ${
+            u.tone === "days" ? "bg-white" : "bg-white/15"
+          }`}
+        >
+          <span
+            class={`price text-2xl leading-none ${u.tone === "days" ? "text-shareat-pine" : "text-white"}`}
+            data-cc={u.key}
+          >
+            {u.value}
+          </span>
+          <span
+            class={`mt-1 text-[0.6875rem] font-bold uppercase tracking-[0.1em] ${
+              u.tone === "days" ? "text-shareat-pine" : "text-white"
+            }`}
+          >
+            {u.label}
+          </span>
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<script>
+  import { getCountdownParts } from "./countdown";
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  function tick() {
+    document.querySelectorAll<HTMLElement>(".christmas-countdown").forEach((root) => {
+      const parts = getCountdownParts();
+      const set = (key: string, text: string) => {
+        const el = root.querySelector<HTMLElement>(`[data-cc="${key}"]`);
+        if (el) el.textContent = text;
+      };
+      const sub = root.querySelector<HTMLElement>("[data-cc-sub]");
+      if (parts.isPast) {
+        if (sub) sub.textContent = "Maligayang Pasko!";
+        set("days", "0");
+        set("hours", "00");
+        set("mins", "00");
+        set("secs", "00");
+        return;
+      }
+      if (sub) sub.textContent = `${parts.days} days until Noche Buena`;
+      set("days", String(parts.days));
+      set("hours", pad(parts.hours));
+      set("mins", pad(parts.minutes));
+      set("secs", pad(parts.seconds));
+    });
+  }
+
+  tick();
+  setInterval(tick, 1000);
+  document.addEventListener("astro:page-load", tick);
+</script>
