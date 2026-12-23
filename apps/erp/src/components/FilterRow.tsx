@@ -18,6 +18,12 @@ export interface FilterRowProps {
   readonly children: ReactNode;
   /** Default "Show" (24 of 26 rows). `staff/hire` is the one caller passing "Search". */
   readonly submitLabel?: string;
+  /** Optional form target path (e.g. "/daily-review") when submitting to a route explicitly. */
+  readonly action?: string;
+  /** Optional accessible label for the filter form landmark. */
+  readonly ariaLabel?: string;
+  /** Optional action/link rendered immediately after the submit button on the same row. */
+  readonly trailing?: ReactNode;
   /**
    * Escape hatch for the rows that carried a leading top margin (or similar outer spacing) before
    * migration — FilterRow does not guess a page's vertical rhythm; the page states it, exactly as
@@ -26,10 +32,12 @@ export interface FilterRowProps {
   readonly className?: string;
 }
 
-export function FilterRow({ children, submitLabel = 'Show', className }: FilterRowProps) {
+export function FilterRow({ children, submitLabel = 'Show', action, ariaLabel, trailing, className }: FilterRowProps) {
   return (
     <form
       method="get"
+      action={action}
+      aria-label={ariaLabel}
       className={`flex flex-wrap items-end gap-4 gap-y-2${className ? ` ${className}` : ''}`}
     >
       {children}
@@ -38,6 +46,7 @@ export function FilterRow({ children, submitLabel = 'Show', className }: FilterR
       <Button type="submit" icon={null}>
         {submitLabel}
       </Button>
+      {trailing}
     </form>
   );
 }

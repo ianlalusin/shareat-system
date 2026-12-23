@@ -270,4 +270,6 @@ DEF-002.
 | **top-bar store** (T-771) | The store picked in the ERP's top bar. It is the working store of every page, report, list and form; no form has its own store box. On a tablet the working store is the store the tablet is linked to |
 | **Knowledge document** (T-752) | A company document (such as a manual) the owner adds in Settings, AI hub, Knowledge for Ask ERP to answer from. Draft until approved; Retired ones are no longer read. Its audience is Everyone, Managers or Owner only |
 | **attendance policy** (T-771) | A store's attendance and pay-period settings on Settings, Attendance & payroll. A store with none is set up by hand with the Set up button |
+| **Staff pages switch** (PR #658) | On Settings, Staff pages, the two switches per page, Managers and Staff, that choose who sees it. Staff on means Managers on; admins always see the page. Today only Leave has one |
+| **Covers / Has funds, short / Empty** (PR #654, #661) | The three groups of a Pay from list, by the account's live balance against the amount typed. Taking more than the balance gives a warning, or a block on accounts that may not go below zero |
 | **More menu / Decide window** (T-767) | A row's extra buttons beyond the first three sit in its More menu. An approval opens in a Decide window that shows any refusal inside it |

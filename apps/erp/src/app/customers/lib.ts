@@ -17,7 +17,7 @@ import {
 } from '@shareat/db';
 import type { CustomerTreatment } from '@shareat/db/schema';
 import { add, compare, money } from '@shareat/core/money';
-import { authorize, AuthorizationError, type Actor } from '@shareat/auth';
+import { authorize, can, AuthorizationError, type Actor } from '@shareat/auth';
 import { costBasisReader, priceOfRow, spendableStoreCredit } from '@shareat/domain';
 import type { Tx } from '@shareat/db';
 import { withOrgPrincipal } from '../expenses/lib';
@@ -63,10 +63,20 @@ async function heldArStores(tx: Tx, actor: Actor): Promise<StoreOption[]> {
   return held;
 }
 
+/** Ian, 22 Dec 2026: may this person link a new customer to one of our own stores or another company? That decides whether a sale is revenue, so only manage_chart_of_accounts. A cashier adds external buyers only. */
+export async function canLinkCounterparty(actor: Actor): Promise<boolean> {
+  return withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'manage_chart_of_accounts', {}));
+}
+
 /** The stores the viewer may see, for the page's pickers and counterparty names. */
 export async function arStoresFor(actor: Actor): Promise<StoreOption[]> {
   // Never throws: the pages turn an empty list into the plain refusal sentence.
   return withOrgPrincipal(actor.orgId, (tx) => heldStoresFor(tx, actor, ['record_ar_collection'], { includeRetired: true }));
+}
+
+/** The stores where `actor` may add a customer; none means they are not offered the add-only page. */
+export async function customerAddStoresFor(actor: Actor): Promise<StoreOption[]> {
+  return withOrgPrincipal(actor.orgId, (tx) => heldStoresFor(tx, actor, ['create_customer']));
 }
 
 /** T-737 S2: one page of the register (50 rows), searched, filtered by status and sorted in the database; `counts` are the status chips. */

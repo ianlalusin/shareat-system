@@ -8,7 +8,7 @@
  *
  * Acknowledging a hit reuses the findings watchdog's acknowledgement (`finding_acknowledgements`, 30 days, re-accepted not forgotten). It never touches the record.
  */
-import { dailyReviewRepo, findingsRepo, type Tx } from '@shareat/db';
+import { apRepo, customersRepo, dailyReviewRepo, findingsRepo, type Tx } from '@shareat/db';
 import { authorize, type Actor } from '@shareat/auth';
 import { addDays, toBusinessDate } from '@shareat/core/datetime';
 import { fromCentavos } from '@shareat/core/money';
@@ -16,7 +16,7 @@ import { ACKNOWLEDGEMENT_DAYS, expenseAlertThresholds } from '../findings';
 import { loadRuleBook } from '../business-rules/rules';
 import { refuse } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
-import { DAILY_REVIEW_ACK_RULES } from '../field-rules/daily-review';
+import { ADDED_VENDOR_REVIEW_RULES, DAILY_REVIEW_ACK_RULES } from '../field-rules/daily-review';
 
 export type DailyReviewHit = dailyReviewRepo.DailyReviewHit;
 
@@ -62,6 +62,8 @@ export async function reviewDay(tx: Tx, orgId: string, day: string): Promise<Dai
     ...(await dailyReviewRepo.lateEditHits(tx, orgId, day)),
     ...(await dailyReviewRepo.missingHits(tx, orgId, day)),
     ...(await dailyReviewRepo.advanceHits(tx, orgId, day, rule('daily_review.advance_usual_multiplier').times(), rule('daily_review.advance_overdue_days').days())),
+    ...(await dailyReviewRepo.newCustomerHits(tx, orgId, day)),
+    ...(await dailyReviewRepo.newSupplierHits(tx, orgId, day)),
   ];
   return dailyReviewRepo.rankHits(hits);
 }
@@ -157,4 +159,44 @@ export async function acknowledgeDailyHit(
     expiresAt,
   });
   return { expiresAt };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Added customers and suppliers: the manager's daily summary and review (Ian, 22 Dec 2026)
+// ---------------------------------------------------------------------------------------------
+
+export type AddedVendorRow = dailyReviewRepo.AddedVendorRow;
+
+/** Who may read the added-vendor list and mark one reviewed: whoever holds `approve_supplier` (managers and admins by role; customers and suppliers are both organisation-wide master data). Refuses everyone else. */
+export async function readAddedVendors(tx: Tx, actor: Actor, input: { fromDay: string; toDay: string }): Promise<AddedVendorRow[]> {
+  await authorize(tx, actor, 'approve_supplier', {});
+  if (!isReviewDay(input.fromDay) || !isReviewDay(input.toDay) || input.fromDay > input.toDay) throw refuse(`readAddedVendors: ${input.fromDay}..${input.toDay} is not a date range.`, 'That is not a date range.');
+  return dailyReviewRepo.listAddedVendors(tx, actor.orgId, input);
+}
+
+/**
+ * "I have looked at this new customer / supplier." Stored as a finding acknowledgement (`daily_new_customer:<id>` / `daily_new_supplier:<id>`), so the nightly digest and the review page agree.
+ * It never changes the customer or supplier. A note is optional. The record must exist in the actor's own organisation.
+ */
+export async function acknowledgeAddedVendor(
+  tx: Tx,
+  actor: Actor,
+  input: { type: 'customer' | 'supplier'; id: string; note?: string | null },
+): Promise<void> {
+  await authorize(tx, actor, 'approve_supplier', {});
+  assertFieldRules(ADDED_VENDOR_REVIEW_RULES, { note: input.note ?? null }); // authorize first, then the note rule (T-440 S9 order)
+  if (input.type !== 'customer' && input.type !== 'supplier') throw refuse('acknowledgeAddedVendor: unknown type.', 'That is neither a customer nor a supplier.');
+  const found =
+    input.type === 'supplier' ? await apRepo.getSupplierById(tx, actor.orgId, input.id) : await customersRepo.getById(tx, actor.orgId, input.id);
+  if (!found) throw refuse(`acknowledgeAddedVendor: ${input.type} ${input.id} does not exist.`, 'That record could not be found.');
+  // Idempotent: a double click, or two managers at once, leaves ONE acknowledgement (the first). The sibling acknowledgeDailyHit has no audit_log row, so none here.
+  await findingsRepo.insertAcknowledgementOnce(tx, {
+    orgId: actor.orgId,
+    storeId: null,
+    findingKey: dailyReviewRepo.addedVendorKey(input.type, input.id),
+    kind: input.type === 'customer' ? 'daily_new_customer' : 'daily_new_supplier',
+    note: input.note?.trim().slice(0, 500) || null,
+    acknowledgedBy: actor.personId,
+    expiresAt: new Date(Date.now() + 3650 * 86_400_000), // a review of a new record is kept, not re-asked
+  });
 }

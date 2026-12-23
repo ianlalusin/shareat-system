@@ -36,6 +36,51 @@ import { quantity, type Quantity } from './quantity';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { INVENTORY_COUNT_LINE_RULES, INVENTORY_COUNT_OPEN_RULES } from '../field-rules/inventory';
 import { parseRequiredQuantity } from './quantity-field';
+import { cancelExpiredCounts, COUNT_EXPIRED_REASON, countTimeLimits } from './count-expiry';
+
+// -------------------------------------------------------------------------------------------
+// Freeze timer (Ian, 22 Dec 2026) - the limits are business rules and the deadline is set by the DATABASE clock: see ./count-expiry.ts.
+// The two helpers below are for what a SCREEN shows only; every decision (refuse, cancel, unfreeze) is made in SQL.
+// -------------------------------------------------------------------------------------------
+
+/** A count that was cancelled because its time ran out (closed at or after its deadline), as against one a person cancelled early. Display only. */
+export function wasCancelledByTimeLimit(row: {
+  readonly status: unknown;
+  readonly expiresAt?: Date | string | null;
+  readonly closedAt?: Date | string | null;
+}): boolean {
+  if (row.status !== 'cancelled' || !row.expiresAt || !row.closedAt) return false;
+  return new Date(row.closedAt).getTime() >= new Date(row.expiresAt).getTime();
+}
+
+/** The count page warns when less than this is left. */
+export const COUNT_TIME_WARNING_MS = 60 * 60_000;
+
+export function formatCountTimeLeft(
+  expiresAt: Date | string | null | undefined,
+  now: Date = new Date(),
+): string | null {
+  if (!expiresAt) return null;
+  const end = expiresAt instanceof Date ? expiresAt : new Date(expiresAt);
+  if (Number.isNaN(end.getTime())) return null;
+  const diffMs = end.getTime() - now.getTime();
+  if (diffMs <= 0) return 'Time limit reached';
+  const totalMinutes = Math.ceil(diffMs / 60_000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours === 0) return `${minutes}m left`;
+  if (minutes === 0) return `${hours}h left`;
+  return `${hours}h ${minutes}m left`;
+}
+
+/**
+ * A write to a count that is past its limit but not yet swept: cancel it NOW (same guarded statement as the sweep) and refuse. It RETURNS, never throws:
+ * a throw would roll the cancel back with the transaction and leave the room frozen.
+ */
+async function refuseExpired(tx: Tx, orgId: string, sessionId: string): Promise<{ readonly ok: false; readonly reason: string }> {
+  await cancelExpiredCounts(tx, orgId, { source: 'web', sessionId });
+  return { ok: false, reason: COUNT_EXPIRED_REASON };
+}
 
 // -------------------------------------------------------------------------------------------
 // Open — freezes every named room the moment the rooms row is written (the trigger, not this file)
@@ -47,6 +92,10 @@ export interface OpenCountSessionInput {
   /** YYYY-MM-DD. */
   readonly countedOn: string;
   readonly note?: string | null;
+  /** Time limit in whole minutes. Absent = the `stock.count_time_limit_default_hours` rule; more than `stock.count_time_limit_max_hours` is refused. */
+  readonly durationMinutes?: number | null;
+  /** The open form's two time boxes as typed. Judged after the gate; when either is filled they set the limit. */
+  readonly timeBoxes?: { readonly durationHours: string; readonly durationMinutes: string };
 }
 
 export type OpenCountSessionOutcome =
@@ -60,7 +109,13 @@ export async function openCountSession(
 ): Promise<OpenCountSessionOutcome> {
   await authorize(tx, actor, 'open_count_session', { storeId: input.storeId });
   // T-440 S9: the field check runs AFTER the gate, so a caller without the right is refused, never told what is wrong.
-  assertFieldRules(INVENTORY_COUNT_OPEN_RULES, { countedOn: input.countedOn });
+  const typed = assertFieldRules(INVENTORY_COUNT_OPEN_RULES, {
+    countedOn: input.countedOn,
+    durationHours: input.timeBoxes?.durationHours ?? '',
+    durationMinutes: input.timeBoxes?.durationMinutes ?? '',
+  });
+  const boxesBlank = typed.durationHours === null && typed.durationMinutes === null;
+  const askedMinutes = boxesBlank ? input.durationMinutes : Number(typed.durationHours ?? 0) * 60 + Number(typed.durationMinutes ?? 0);
 
   const locationIds = [...new Set(input.locationIds)];
   if (locationIds.length === 0) {
@@ -77,6 +132,13 @@ export async function openCountSession(
     };
   }
 
+  const limits = await countTimeLimits(tx, actor.orgId);
+  const minutes = askedMinutes ?? limits.defaultHours * 60;
+  if (!Number.isInteger(minutes) || minutes < 1) return { ok: false, reason: 'A count needs a time limit of at least 1 minute.' };
+  if (minutes > limits.maxHours * 60) {
+    return { ok: false, reason: `A count can stay open for at most ${limits.maxHours} hours. Ask for less time, or ask an administrator to raise the limit.` };
+  }
+
   // ⚠️ NOT wrapped in try/catch — see this file's header. A room already frozen throws the
   // trigger's own exception, and the caller (actions.ts) translates it for the screen.
   const { id } = await countSessionsRepo.insertCountSession(tx, {
@@ -85,6 +147,7 @@ export async function openCountSession(
     countedOn: input.countedOn,
     note: input.note ?? null,
     openedBy: actor.personId,
+    timeLimitMinutes: minutes,
     locationIds,
   });
 
@@ -119,6 +182,7 @@ export async function recordCount(
   if (!session) return { ok: false, reason: `count session ${input.sessionId} does not exist` };
 
   await authorize(tx, actor, 'record_stock_movement', { storeId: session.storeId });
+  if (session.expired) return refuseExpired(tx, actor.orgId, session.id);
   assertFieldRules(INVENTORY_COUNT_LINE_RULES, { itemId: input.itemId, locationId: input.locationId, countedQuantity: input.countedQuantity });
   const countedQuantity = parseRequiredQuantity(input.countedQuantity, 'recordCount: the counted quantity', 'Counted quantity');
 
@@ -163,6 +227,7 @@ export async function advanceCountSession(
   if (!session) return { ok: false, reason: `count session ${input.sessionId} does not exist` };
 
   await authorize(tx, actor, 'open_count_session', { storeId: session.storeId });
+  if (session.expired) return refuseExpired(tx, actor.orgId, session.id);
 
   if (session.status !== 'counting') {
     return {
@@ -197,6 +262,7 @@ export async function commitCount(
   if (!session) return { ok: false, reason: `count session ${input.sessionId} does not exist` };
 
   await authorize(tx, actor, 'commit_count', { storeId: session.storeId });
+  if (session.expired) return refuseExpired(tx, actor.orgId, session.id);
 
   if (session.status !== 'counting' && session.status !== 'reviewing') {
     return { ok: false, reason: `count session ${input.sessionId} is ${session.status} — nothing to commit` };
@@ -314,6 +380,8 @@ export async function cancelCountSession(
 
 export interface FreezingSessionLike {
   readonly status: unknown;
+  /** Past its time limit by the DATABASE clock (the repo evaluates it). */
+  readonly expired?: boolean;
   readonly locationIds: unknown;
 }
 
@@ -327,6 +395,7 @@ export function isFrozenBySessions(rows: readonly FreezingSessionLike[], locatio
   const freezing = new Set<string>(FREEZING_STATUSES);
   for (const row of rows) {
     if (typeof row.status !== 'string' || !freezing.has(row.status)) continue;
+    if (row.expired === true) continue;
     if (!Array.isArray(row.locationIds)) continue;
     if (row.locationIds.includes(locationId)) return true;
   }
