@@ -14,6 +14,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { planPurge, applyPurge } from '../../packages/db/src/cutover/purge';
 import { uniqueStamp } from '../helpers/unique-id';
+import { emptyTestDatabase } from './t390-real-purge';
 
 /**
  * DEF-640 - the purge records C2 once per organization, each by a person OF THAT ORG (0194's same-org FK refuses anything else).
@@ -85,6 +86,7 @@ describe('DEF-640 - one same-org C2 performer per organization', () => {
   let b: { orgId: string; personId: string };
 
   beforeAll(async () => {
+    await emptyTestDatabase(sql);
     a = await mkOrg();
     b = await mkOrg();
     await seedJournal(a.orgId, a.personId);

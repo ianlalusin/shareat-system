@@ -722,6 +722,7 @@ describe('R8 - scripts/cutover-purge.ts takes --by <personId> (test 9a, script h
 
   let f: S2Fixture;
   beforeAll(async () => {
+    await emptyTestDatabase(sql);
     f = await s2fixture('script', 'none');
   }, 60_000);
 

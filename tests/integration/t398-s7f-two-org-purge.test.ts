@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { APP_ROLE, closeDb, cutoverRepo, systemTransaction, transaction, type Tx } from '@shareat/db';
 import { sql as dsql } from 'drizzle-orm';
@@ -28,7 +28,7 @@ import { addOpeningFigure, postOpeningBalances } from '../../packages/domain/src
 import { createFirstAdmin, createOrganization } from '../../packages/domain/src/organizations';
 import { parseOnboardingFile } from '../../packages/domain/src/organizations/onboarding-file';
 import { applyPurge, planPurge } from '../../packages/db/src/cutover/purge';
-import { PURGE_AS_OF } from './t390-real-purge';
+import { PURGE_AS_OF, emptyTestDatabase } from './t390-real-purge';
 import { uniqueStamp36 } from '../helpers/unique-id';
 
 const url = process.env.TEST_DATABASE_URL!;
@@ -124,6 +124,8 @@ async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
 }
 
 describe('O9 - purge with Ian\'s company and an onboarded PG', () => {
+  beforeAll(() => emptyTestDatabase(sql));
+
   it('apply refuses when EITHER company has no --by (naming that company), and truncates nothing - Mutant: a missing performer accepted for one org', async () => {
     const w = await twoCompanies();
     await seedJournal(w.l.orgId, w.l.adminId);

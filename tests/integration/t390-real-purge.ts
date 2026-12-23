@@ -39,6 +39,11 @@ export async function performersForAllOrgs(
   return map;
 }
 
+/** The purge refuses while ANY organisation holds a posted opening, and other files leave theirs in the shared test database. */
+export async function emptyTestDatabase(sql: postgres.Sql): Promise<void> {
+  await sql`truncate organizations cascade`;
+}
+
 export async function realPurge(
   sql: postgres.Sql,
   performedBy: string | Record<string, string>,

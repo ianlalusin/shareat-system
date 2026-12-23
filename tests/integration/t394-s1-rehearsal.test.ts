@@ -40,7 +40,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { checkFiscalCoverage, checkLiveness, checkPostPurge, snapshotStart } from '../../scripts/lib/rehearsal/checks';
 import { CUTOVER_CLASSIFICATION } from '../../packages/db/src/cutover/classification';
-import { PURGE_AS_OF, performersForAllOrgs, realPurge } from './t390-real-purge';
+import { PURGE_AS_OF, emptyTestDatabase, performersForAllOrgs, realPurge } from './t390-real-purge';
 import { uniqueStamp } from '../helpers/unique-id';
 
 // The lane database is NEVER written: every test here (including the real purge, which truncates the whole database, and the C2
@@ -197,6 +197,7 @@ describe('T-394 S1 I5 - after the real purge on the copy', () => {
   let preCutoverNonC2 = 0;
 
   beforeAll(async () => {
+    await emptyTestDatabase(sql);
     ({ orgId, personId } = await mkOrg('purge'));
     const acct = async (code: string, type: string, normal: string): Promise<string> =>
       (

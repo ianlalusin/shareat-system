@@ -24,7 +24,7 @@ import type { Actor } from '@shareat/auth';
 import { addOpeningFigure } from '@shareat/domain';
 import { CUTOVER_FIGURE_RULES } from '@shareat/domain/field-rules';
 import { expectRuleSentence } from '../../../../tests/helpers/rule-sentence';
-import { realPurge } from '../../../../tests/integration/t390-real-purge';
+import { emptyTestDatabase, realPurge } from '../../../../tests/integration/t390-real-purge';
 import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
@@ -46,6 +46,7 @@ let storeId = '';
 let admin: Actor;
 
 beforeAll(async () => {
+  await emptyTestDatabase(sql);
   const code = uid('t453-dir');
   const [org] = await sql<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
   orgId = org!.id;
