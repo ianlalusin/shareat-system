@@ -28,6 +28,8 @@ buying/selling fields share a row. Long descriptions and reasons may span the av
 Reuse SplitWorkspace / DetailLayout when a form and useful details fit side by side. Keep pages
 white and simple; widths reflect content rather than stretching short values across the page.
 The shared control CSS defines desktop density and touch sizing; pages must not duplicate it.
+A long list picked by name (an item) uses Combobox, not a long Select: type any part of the name or code, usual choices in a
+first group. A line starts empty; a line with figures and no choice is refused by the form and by the server.
 Use DisclosureCard for an optional creation form: a compact header with Add at the far right,
 expanded through native details/summary. Keep the actual form mounted and validation intact.
 

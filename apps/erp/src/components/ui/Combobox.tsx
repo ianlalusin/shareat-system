@@ -185,7 +185,7 @@ export function Combobox({ name, groups, value, onChange, id, required = false, 
         popover="manual"
         hidden={!expanded}
         data-combobox-pop
-        className="fixed bottom-auto right-auto z-50 m-0 overflow-y-auto overscroll-contain rounded-[12px] border border-surface-border bg-surface p-0 text-sm text-ink shadow-md"
+        className="erp-keep-border fixed bottom-auto right-auto z-50 m-0 overflow-y-auto overscroll-contain rounded-[12px] border border-surface-border bg-surface p-0 text-sm text-ink shadow-md"
         // Keeps focus in the text box while the list is tapped or its scrollbar dragged.
         onMouseDown={(e) => e.preventDefault()}
       >

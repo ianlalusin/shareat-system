@@ -99,6 +99,11 @@ describe('T-784 - the item box of a new delivery', () => {
     expect(field(host, 'purchaseUnit').value).toBe('');
   });
 
+  it('the list opts out of the workspace rule that strips a bordered box of its fill', async () => {
+    const host = await mount();
+    expect(host.querySelector('[data-combobox-pop]')!.classList.contains('erp-keep-border')).toBe(true);
+  });
+
   it('no supplier, or one with no history, shows no group', async () => {
     const host = await mount();
     await focus(boxes(host)[0]!);
