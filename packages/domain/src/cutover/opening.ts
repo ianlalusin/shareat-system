@@ -251,6 +251,10 @@ export interface PostOpeningResult {
   entryIds: string[];
 }
 
+function unlockedRefusalText(stores: readonly string[]): string {
+  return `The stock count is not saved yet at ${stores.join(', ')}. Open the count and press Save all.`;
+}
+
 /**
  * ⭐ **C5 — the act that opens the books.**
  *
@@ -319,11 +323,7 @@ export async function postOpeningBalances(
     // T-783: a draft never reaches the books. The exclusive lock above keeps a number from slipping in between this check and the post.
     const unlocked = await cutoverRepo.storesCountedButUnlocked(trx, actor.orgId);
     if (unlocked.length > 0) {
-      const stores = unlocked.join(', ');
-      throw refuse(
-        'postOpeningBalances: a counted store has no locked count.',
-        `The stock count is not saved yet at ${stores}. Open the count and press Save all.`,
-      );
+      throw refuse('postOpeningBalances: a counted store has no locked count.', unlockedRefusalText(unlocked));
     }
 
     // T-390 R7 + I7: the stock is written HERE, in this transaction, so movements, layers and the post stand or fall together.
