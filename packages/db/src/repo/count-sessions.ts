@@ -140,6 +140,15 @@ export async function insertCountSession(
   return session;
 }
 
+/** Row lock on the session: every writer of one count takes it BEFORE reading, so a save, a lock and a commit run one after another. */
+export async function lockCountSession(tx: Tx, orgId: string, id: string): Promise<void> {
+  await tx.select({ id: countSessions.id }).from(countSessions).where(and(eq(countSessions.id, id), eq(countSessions.orgId, orgId))).for('update');
+}
+
+export async function deleteCountLine(tx: Tx, sessionId: string, itemId: string, locationId: string): Promise<void> {
+  await tx.delete(countLines).where(and(eq(countLines.sessionId, sessionId), eq(countLines.itemId, itemId), eq(countLines.locationId, locationId)));
+}
+
 export async function getCountSession(tx: Tx, orgId: string, id: string): Promise<CountSessionRow | undefined> {
   const [session] = await tx
     .select({

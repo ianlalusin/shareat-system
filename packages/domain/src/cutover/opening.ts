@@ -316,6 +316,13 @@ export async function postOpeningBalances(
       throw refuse(`postOpeningBalances: the opening does not tie out. ${text}`, text);
     }
 
+    // T-783: a draft never reaches the books. The exclusive lock above keeps a number from slipping in between this check and the post.
+    const unlocked = await cutoverRepo.storesCountedButUnlocked(trx, actor.orgId);
+    if (unlocked.length > 0) {
+      const text = `The stock count is not saved yet at ${unlocked.join(', ')}. Open the count and press Save all.`;
+      throw refuse(`postOpeningBalances: ${text}`, text);
+    }
+
     // T-390 R7 + I7: the stock is written HERE, in this transaction, so movements, layers and the post stand or fall together.
     await writeOpeningStock(trx, actor.orgId, actor.personId);
 

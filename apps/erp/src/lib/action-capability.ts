@@ -171,9 +171,9 @@ export const ACTION_CAPABILITY = {
   'trade/orders/actions.ts:setBirInvoiceNoAction': 'approve_buyer',
 
   'inventory/counts/actions.ts:openCountSessionAction': 'open_count_session',
-  'inventory/counts/actions.ts:recordCountAction': 'record_stock_movement',
-  'inventory/counts/actions.ts:advanceCountAction': 'open_count_session',
-  'inventory/counts/actions.ts:commitCountAction': 'commit_count',
+  'inventory/counts/actions.ts:saveCountBoxAction': 'record_stock_movement',
+  'inventory/counts/actions.ts:previewCountSaveAction': 'commit_count',
+  'inventory/counts/actions.ts:saveAllCountAction': 'commit_count',
   'inventory/counts/actions.ts:cancelCountAction': 'commit_count',
 
   'inventory/deliveries/actions.ts:createDeliveryAction': 'receive_delivery',

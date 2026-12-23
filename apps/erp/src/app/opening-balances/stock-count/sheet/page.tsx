@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { storePageScope } from '@/lib/store-scope';
-import { CONVERSION_DATE, listStores, loadRooms, loadSheetItems } from '../../lib';
+import { CONVERSION_DATE, countedItemIds, listStores, loadRooms, loadSheetItems } from '../../lib';
 import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
 import { withFlash } from '@/lib/flash';
-import { CountSheet } from './CountSheet';
+import { CountSheet } from '@/components/stock-count/CountSheet';
 import { PrintButton } from '@/components/PrintButton';
 import { SectionTabs } from '@/components/ui';
 
@@ -45,12 +45,11 @@ export default async function CountSheetPage({ searchParams }: { searchParams: P
     );
   }
 
-  const [rooms, items] = await Promise.all([
-    loadRooms(actor.orgId, store.id),
-    loadSheetItems(actor.orgId),
-  ]);
+  const rooms = await loadRooms(actor.orgId, store.id);
   // Same choice as the count screen: the asked-for room of this store, else the default, else the first.
   const room = rooms.find((r) => r.id === sp.room) ?? rooms.find((r) => r.isDefault) ?? rooms[0];
+  // The same list the count screen shows for this room, in the same order.
+  const items = await loadSheetItems(actor.orgId, room ? await countedItemIds(actor.orgId, store.id, room.id) : undefined);
   const sheetHref = (roomId: string) => `/opening-balances/stock-count/sheet?store=${store.id}&room=${roomId}`;
   const date = countDateText();
 
@@ -72,7 +71,7 @@ export default async function CountSheetPage({ searchParams }: { searchParams: P
       {!room ? (
         <p className="text-sm">This store has no stock rooms.</p>
       ) : (
-        <CountSheet storeName={store.name} date={date} room={room} items={items} />
+        <CountSheet storeName={store.name} date={date} packs={[{ room, items }]} />
       )}
     </Page>
   );

@@ -12,17 +12,22 @@ import { type Tx } from '@shareat/db';
 import {
   addOpeningFigure,
   attestStep,
+  countedStockValue,
+  lockOpeningCount,
+  openingBlanks,
   postOpeningBalances,
-  recordOpeningCount,
   removeOpeningFigure,
+  saveOpeningBox,
+  unlockOpeningCount,
   valueOpeningAsset,
   valueOpeningStock,
 } from '@shareat/domain';
 import { requireActor } from '../../lib/session';
 import { errorMessage } from '@/lib/constraint-messages';
 import { redirectWithFlash } from '@/lib/flash';
-import { keepTyping } from '@/lib/keep-typing';
-import { CUTOVER_COUNT } from './stock-count/typed-forms';
+import { revalidatePath } from 'next/cache';
+import type { BlanksAnswer } from '@/components/stock-count/SaveAll';
+import type { SaveResult } from '@/components/stock-count/draft-row';
 import { recordingRefusalsFor, withOrgPrincipal } from '../expenses/lib';
 import { verifyAdminApproval } from '@shareat/auth';
 import { authorizeOrgLevel, recordApproval } from '@/lib/destructive';
@@ -55,36 +60,85 @@ export async function attestStepAction(formData: FormData): Promise<void> {
   return await redirectWithFlash(home, {});
 }
 
-export async function recordCountAction(formData: FormData): Promise<void> {
+export interface SaveOpeningBoxInput {
+  readonly storeId: string;
+  readonly locationId: string;
+  readonly itemId: string;
+  readonly quantity: string;
+  readonly unitCost: string;
+  /** The person changed the cost box: only then is the cost written or cleared. */
+  readonly costChanged: boolean;
+}
+
+const COUNT_PAGE = '/opening-balances/stock-count';
+const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+/** One row of the opening count, saved as the person leaves it. No revalidation: the page keeps its place. */
+export async function saveOpeningBoxAction(input: SaveOpeningBoxInput): Promise<SaveResult & { total?: string }> {
   const actor = await requireActor();
-  const storeId = str(formData, 'storeId');
-  const quantity = str(formData, 'quantity');
-  const unitCost = str(formData, 'unitCost');
-  const itemId = str(formData, 'itemId');
-  // T-390 R1 / DEF-630: the count belongs to a ROOM. Blank = the store's default room (the domain's rule).
-  const locationId = str(formData, 'locationId');
-  // T-591 B: the 'Not counted yet' filter rides along (a closed word), so saving an item leaves the person on the short list.
-  const show = str(formData, 'show') === 'uncounted' ? { show: 'uncounted' } : {};
-  const nav = { store: storeId, ...(locationId ? { room: locationId } : {}), ...show };
+  const storeId = text(input.storeId);
   try {
-    await recordingRefusalsFor(actor.orgId, () =>
-      withOrgPrincipal(actor.orgId, (tx: Tx) =>
-        recordOpeningCount(tx, actor, {
+    const { unitCost, total } = await recordingRefusalsFor(actor.orgId, () =>
+      withOrgPrincipal(actor.orgId, async (tx: Tx) => {
+        const saved = await saveOpeningBox(tx, actor, {
           storeId,
-          locationId: locationId || null,
-          itemId,
-          // ⭐ An empty box is NOT a zero. The form only submits a row someone actually typed in, so
-          // an item nobody counted stays uncounted and keeps showing as missing.
-          quantity,
-          unitCost: unitCost || null,
-          costSource: unitCost ? 'typed' : null,
-        }),
+          locationId: text(input.locationId),
+          itemId: text(input.itemId),
+          quantity: text(input.quantity),
+          unitCost: text(input.unitCost),
+          costChanged: input.costChanged === true,
+        });
+        return { unitCost: saved.unitCost, total: await countedStockValue(tx, actor.orgId, storeId) };
+      }),
+    );
+    return { ok: true, at: Date.now(), set: { 1: unitCost ?? '' }, total };
+  } catch (err) {
+    return { ok: false, reason: errorMessage(err) };
+  }
+}
+
+export async function previewOpeningLockAction(storeId: string): Promise<BlanksAnswer> {
+  const actor = await requireActor();
+  try {
+    const { counted, blanks } = await recordingRefusalsFor(actor.orgId, () =>
+      withOrgPrincipal(actor.orgId, (tx: Tx) => openingBlanks(tx, actor, { storeId: text(storeId) })),
+    );
+    return { ok: true, counted, blanks: blanks.map((b) => ({ key: b.key, label: b.name })) };
+  } catch (err) {
+    return { ok: false, reason: errorMessage(err) };
+  }
+}
+
+export async function lockOpeningCountAction(storeId: string, confirmed: string[]): Promise<BlanksAnswer> {
+  const actor = await requireActor();
+  try {
+    const result = await recordingRefusalsFor(actor.orgId, () =>
+      withOrgPrincipal(actor.orgId, (tx: Tx) =>
+        lockOpeningCount(tx, actor, { storeId: text(storeId), confirmed: Array.isArray(confirmed) ? confirmed.map(text) : [] }),
       ),
     );
+    if (!result.ok) {
+      return { ok: false, reason: result.reason, counted: result.counted, blanks: result.blanks.map((b) => ({ key: b.key, label: b.name })) };
+    }
   } catch (err) {
-    return await redirectWithFlash('/opening-balances/stock-count', nav, { error: errorMessage(err), typed: keepTyping(formData, CUTOVER_COUNT, `${itemId}:${locationId}`, { actorId: actor.personId }) });
+    return { ok: false, reason: errorMessage(err) };
   }
-  return await redirectWithFlash('/opening-balances/stock-count', nav);
+  revalidatePath(COUNT_PAGE);
+  return { ok: true };
+}
+
+export async function unlockOpeningCountAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  const storeId = str(formData, 'storeId');
+  try {
+    await recordingRefusalsFor(actor.orgId, () =>
+      withOrgPrincipal(actor.orgId, (tx: Tx) => unlockOpeningCount(tx, actor, { storeId })),
+    );
+  } catch (err) {
+    return await redirectWithFlash(COUNT_PAGE, { store: storeId }, { error: errorMessage(err) });
+  }
+  revalidatePath(COUNT_PAGE);
+  return await redirectWithFlash(COUNT_PAGE, { store: storeId });
 }
 
 export async function addOpeningFigureAction(formData: FormData): Promise<void> {

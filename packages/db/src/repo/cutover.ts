@@ -163,6 +163,71 @@ export async function recordStep(
 }
 
 // -------------------------------------------------------------------------------------
+// The count lock (T-783): a `performed` B3 row for one store
+// -------------------------------------------------------------------------------------
+
+export async function openingCountLock(tx: Tx, orgId: string, storeId: string): Promise<{ byName: string; at: Date } | null> {
+  const [row] = (await tx.execute(sql`
+    select p.display_name as name, cs.completed_at::text as at
+    from cutover_steps cs join persons p on p.id = cs.completed_by
+    where cs.org_id = ${orgId} and cs.store_id = ${storeId} and cs.step_code = 'B3' and cs.completion = 'performed'
+  `)) as unknown as { name: string; at: string }[];
+  return row ? { byName: row.name, at: new Date(row.at) } : null;
+}
+
+export async function deleteOpeningCountLock(tx: Tx, orgId: string, storeId: string): Promise<boolean> {
+  const rows = (await tx.execute(sql`
+    delete from cutover_steps where org_id = ${orgId} and store_id = ${storeId} and step_code = 'B3' and completion = 'performed' returning id
+  `)) as unknown as unknown[];
+  return rows.length > 0;
+}
+
+/** Stores that have counted lines and no lock, by name. */
+export async function storesCountedButUnlocked(tx: Tx, orgId: string): Promise<string[]> {
+  const rows = (await tx.execute(sql`
+    select s.name from stores s
+    where s.org_id = ${orgId}
+      and exists (select 1 from opening_counts oc where oc.store_id = s.id and oc.org_id = ${orgId})
+      and not exists (
+        select 1 from cutover_steps cs
+        where cs.org_id = ${orgId} and cs.store_id = s.id and cs.step_code = 'B3' and cs.completion = 'performed'
+      )
+    order by s.name
+  `)) as unknown as { name: string }[];
+  return rows.map((r) => r.name);
+}
+
+/** How many items of the store have a counted line in some room. */
+export async function countedItemCount(tx: Tx, orgId: string, storeId: string): Promise<number> {
+  const [row] = (await tx.execute(sql`
+    select count(distinct item_id)::int as n from opening_counts where org_id = ${orgId} and store_id = ${storeId}
+  `)) as unknown as { n: number }[];
+  return Number(row?.n ?? 0);
+}
+
+export async function deleteOpeningCount(tx: Tx, orgId: string, storeId: string, locationId: string, itemId: string): Promise<void> {
+  await tx
+    .delete(openingCounts)
+    .where(and(eq(openingCounts.orgId, orgId), eq(openingCounts.storeId, storeId), eq(openingCounts.locationId, locationId), eq(openingCounts.itemId, itemId)));
+}
+
+/** One cost per item per store: clearing it clears the cost and its source on every room row of the item. */
+export async function clearOpeningCost(tx: Tx, orgId: string, storeId: string, itemId: string): Promise<void> {
+  await tx
+    .update(openingCounts)
+    .set({ unitCost: null, costSource: null, costEvidence: null })
+    .where(and(eq(openingCounts.orgId, orgId), eq(openingCounts.storeId, storeId), eq(openingCounts.itemId, itemId)));
+}
+
+export async function openingCountCost(tx: Tx, orgId: string, storeId: string, locationId: string, itemId: string): Promise<string | null> {
+  const [row] = (await tx.execute(sql`
+    select unit_cost::text as unit_cost from opening_counts
+    where org_id = ${orgId} and store_id = ${storeId} and location_id = ${locationId} and item_id = ${itemId}
+  `)) as unknown as { unit_cost: string | null }[];
+  return row?.unit_cost ?? null;
+}
+
+// -------------------------------------------------------------------------------------
 // The opening count
 // -------------------------------------------------------------------------------------
 
@@ -688,13 +753,17 @@ export async function countsForRoom(
   orgId: string,
   storeId: string,
   roomId: string,
-): Promise<Map<string, { quantity: string; unitCost: string | null; costSource: string | null }>> {
+): Promise<Map<string, { quantity: string; unitCost: string | null; costSource: string | null; countedBy: string; countedByName: string }>> {
   const rows = (await tx.execute(sql`
-    select item_id, quantity::text as quantity, unit_cost::text as unit_cost, cost_source
-    from opening_counts where org_id = ${orgId} and store_id = ${storeId} and location_id = ${roomId}
+    select oc.item_id, oc.quantity::text as quantity, oc.unit_cost::text as unit_cost, oc.cost_source, oc.counted_by, p.display_name as counted_by_name
+    from opening_counts oc join persons p on p.id = oc.counted_by
+    where oc.org_id = ${orgId} and oc.store_id = ${storeId} and oc.location_id = ${roomId}
   `)) as unknown as Row[];
   return new Map(
-    rows.map((r) => [String(r.item_id), { quantity: String(r.quantity), unitCost: r.unit_cost ?? null, costSource: r.cost_source ?? null }]),
+    rows.map((r) => [
+      String(r.item_id),
+      { quantity: String(r.quantity), unitCost: r.unit_cost ?? null, costSource: r.cost_source ?? null, countedBy: String(r.counted_by), countedByName: String(r.counted_by_name) },
+    ]),
   );
 }
 
