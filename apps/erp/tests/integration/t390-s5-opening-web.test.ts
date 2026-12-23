@@ -16,8 +16,8 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
  *    asset); the party picker lists the org's suppliers by name; the Tie-out panel prints every tie line's sentence, every notChecked
  *    row (account, amount, reason), the steps C3P / C4 / C5 with their titles and, when set, the blockedBy / detail text; C3P has an
  *    attest form until it is attested.
- *  - /opening-balances/stock-count/sheet?store=<id>[&room=<id>]: one section per active room, or only `room`. A room lists items with a movement in
- *    that room in the last 90 days. NO expected quantity anywhere.
+ *  - /opening-balances/stock-count/sheet?store=<id>[&room=<id>]: one room, `room` or else the default. A room lists EVERY active stocked item, moved or
+ *    not (WO-18: Lipa sells on v1, so a 90-day movement list would be empty), never an inactive or service item. NO expected quantity anywhere.
  */
 const h = vi.hoisted(() => ({ actor: null as null | { personId: string; orgId: string } }));
 const spies = vi.hoisted(() => {
@@ -249,14 +249,22 @@ async function sheetFixture(hint: string) {
     soda: await mk('Sodacan'), // moved in the Kitchen 10 days ago
     dormant: await mk('Dormantitem'), // last moved in the Kitchen 200 days ago
     never: await mk('Neveritem'), // never moved
+    inactive: await mk('Inactiveitem'), // moved in the Freezer 10 days ago, but switched off
   };
+  await sql`update items set status = 'inactive' where id = ${rows.inactive.id}`;
+  // A service (rent, power) is never stocked: base unit pcs, never sold, and refused on every stock table, so it has no movement.
+  const [service] = await sql<{ id: string }[]>`
+    insert into items (org_id, code, name, kind, base_unit, is_purchasable, sellable_retail, sellable_wholesale, created_by)
+    values (${f.orgId}, ${testItemCode()}, ${`Serviceitem${uid('x').replace(/\W/g, '')}`}, 'service', 'pcs', true, false, false, ${f.adminId}) returning id`;
+  const withService = { ...rows, service: service! };
   const move = (item: string, room: string, daysAgo: number) =>
     sql`insert into stock_movements (org_id, store_id, location_id, item_id, moved_at, quantity, kind, source_type, source_id, created_by)
         values (${f.orgId}, ${f.storeA}, ${room}, ${item}, now() - ${daysAgo + ' days'}::interval, 4321.5, 'transfer_in', 'test_fixture', gen_random_uuid(), ${f.adminId})`;
   await move(rows.pork.id, frz!.id, 10);
   await move(rows.soda.id, f.roomA, 10);
   await move(rows.dormant.id, f.roomA, 200);
-  return { f, kit: f.roomA, frz: frz!.id, items: rows };
+  await move(rows.inactive.id, frz!.id, 10);
+  return { f, kit: f.roomA, frz: frz!.id, items: withService };
 }
 async function renderSheet(s: Awaited<ReturnType<typeof sheetFixture>>, params: Record<string, string>) {
   h.actor = s.f.admin;
@@ -267,25 +275,29 @@ async function renderSheet(s: Awaited<ReturnType<typeof sheetFixture>>, params: 
 const nameOf = async (id: string) => (await sql<{ name: string }[]>`select name from items where id = ${id}`)[0]!.name;
 
 describe('T-390 S5 /opening-balances/stock-count/sheet - the printable count sheet', () => {
-  it('a single room lists the items that moved there in the last 90 days, and not the dormant, the unmoved, or another room\'s', async () => {
+  it('a single room lists every active stocked item, moved there or not, and never an inactive or service item', async () => {
     const s = await sheetFixture('sheet-room');
+    const listed = [s.items.pork, s.items.soda, s.items.dormant, s.items.never];
+    const notListed = [s.items.inactive, s.items.service];
+    for (const room of [s.frz, s.kit]) {
+      const { text } = await renderSheet(s, { room });
+      for (const it of listed) expect(text, 'on every room\'s sheet').toContain(await nameOf(it.id));
+      for (const it of notListed) expect(text, 'never on a sheet').not.toContain(await nameOf(it.id));
+    }
     const frz = (await renderSheet(s, { room: s.frz })).text;
-    expect(frz).toContain(await nameOf(s.items.pork.id));
-    for (const other of [s.items.soda, s.items.dormant, s.items.never]) expect(frz, 'not on the Freezer sheet').not.toContain(await nameOf(other.id));
-    const kit = (await renderSheet(s, { room: s.kit })).text;
-    expect(kit).toContain(await nameOf(s.items.soda.id));
-    for (const other of [s.items.pork, s.items.dormant, s.items.never]) expect(kit, 'not on the Kitchen sheet').not.toContain(await nameOf(other.id));
+    expect(frz).toContain('Freezer');
+    expect(frz, 'only the chosen room has a section; the other is only a tab').not.toContain('(KIT)');
   });
 
-  it('with no room it prints one section per active room, each with its own footer', async () => {
+  it('with no room it prints the default room only, with one footer', async () => {
     const s = await sheetFixture('sheet-all');
     const { text } = await renderSheet(s, {});
-    expect(text).toContain('KIT');
-    expect(text).toContain('Freezer');
+    expect(text).toContain('(KIT)');
+    expect(text, 'the other room is only a tab').not.toContain('(FRZ)');
     expect(text).toContain(await nameOf(s.items.pork.id));
     expect(text).toContain(await nameOf(s.items.soda.id));
-    expect((text.match(/Counted by/g) ?? []).length, 'one footer per room').toBe(2);
-    expect((text.match(/Checked by/g) ?? []).length).toBe(2);
+    expect((text.match(/Counted by/g) ?? []).length).toBe(1);
+    expect((text.match(/Checked by/g) ?? []).length).toBe(1);
   });
 
   it('has the blank rows, the footer fields, the 31 December date and a print stylesheet that hides navigation', async () => {

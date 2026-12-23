@@ -386,7 +386,13 @@ export type Capability =
   /** T-734. Add or take off loyalty points by hand, with a reason. Super admin (the owner) only; the owner can grant it to a person. */
   | 'adjust_loyalty_points'
   /** T-502 S2 (R2): approve or reject an item REQUEST. Admin yes, manager no, cashier no. ROLE ONLY and out of the adminless-manager fallback (R3). `approve_item` (create, merge, rename, unit, variant) stays super-admin. */
-  | 'approve_item_request';
+  | 'approve_item_request'
+  /** T-779 (WO-15). Submit and resubmit a store's shift checklist and upload/view its photos. Default ON for all store positions (0361 B0361). */
+  | 'submit_checklist'
+  /** T-779 (WO-15). Review a store's shift checklists, view their photos, send back, or accept (never one's own). */
+  | 'review_checklist'
+  /** T-779 (WO-15). Create, edit, and retire a store's shift checklist templates and items. */
+  | 'manage_checklists';
 
 export const CAPABILITIES: readonly Capability[] = [
   'record_sale',
@@ -536,6 +542,9 @@ export const CAPABILITIES: readonly Capability[] = [
   'manage_loyalty',
   'view_loyalty_members',
   'adjust_loyalty_points',
+  'submit_checklist',
+  'review_checklist',
+  'manage_checklists',
 ];
 
 // -----------------------------------------------------------------------------------------
@@ -773,6 +782,10 @@ export const CAPABILITY_SCOPE: Readonly<Record<Capability, CapabilityScope>> = {
   adjust_loyalty_points: 'org', // T-734
   // T-502 S2: the item list is org-wide.
   approve_item_request: 'org',
+  // T-779 (WO-15): shift checklists belong to a store.
+  submit_checklist: 'store',
+  review_checklist: 'store',
+  manage_checklists: 'store',
 };
 
 // -----------------------------------------------------------------------------------------
@@ -921,6 +934,9 @@ export const CAPABILITY_AREA: Readonly<Record<Capability, CapabilityArea>> = {
   view_staff_signature: 'staff',
   pair_pos_tablet: 'staff', // T-464
   provision_clock_terminal: 'staff',
+  submit_checklist: 'staff', // T-779
+  review_checklist: 'staff', // T-779
+  manage_checklists: 'staff', // T-779
 
   run_cutover: 'books',
   view_financial_reports: 'books',
@@ -1310,6 +1326,10 @@ export const CAPABILITY_MATRIX: Readonly<Record<Capability, Readonly<Record<Role
   adjust_loyalty_points: { super_admin: true, admin: false, manager: false, staff: false },
   // T-502 S2 (R2, R3; Ian 31 Oct, 2A): any admin decides an item request. ROLE ONLY - the matrix is the only way to hold it, so it is never in the adminless-manager fallback.
   approve_item_request: { super_admin: true, admin: true, manager: false, staff: false },
+  // T-779 (WO-15): shift checklists. Staff get submit_checklist by position default (0361 B0361).
+  submit_checklist: { super_admin: true, admin: true, manager: true, staff: false },
+  review_checklist: { super_admin: true, admin: true, manager: true, staff: false },
+  manage_checklists: { super_admin: true, admin: true, manager: true, staff: false },
 };
 
 /** `close_period` is the one capability with an extra, data-dependent condition beyond the
@@ -1558,6 +1578,9 @@ export const CAPABILITY_LABEL: Readonly<Record<Capability, string>> = {
   manage_loyalty: 'run the loyalty programme: rewards, earn rate and store switches',
   view_loyalty_members: 'see loyalty members and their points history',
   adjust_loyalty_points: 'add or take off a member\'s loyalty points by hand',
+  submit_checklist: 'submit a shift checklist',
+  review_checklist: 'review and accept shift checklists',
+  manage_checklists: 'manage shift checklist templates',
 };
 
 function humanise(value: string): string {

@@ -39,7 +39,7 @@ import {
 } from './lib/numeric-write-census';
 
 /** Raw-SQL writers, by function name. A new one fails closed. */
-const RAW_SQL_WRITERS: ReadonlySet<string> = new Set(['insertInvoiceLines', 'mergeItemInto', 'recomputePurgeAfter', 'refreshOrderTotal', 'upsertItemPricing', 'insertReward', 'updateReward', 'insertRedemption', 'insertReplayRedemption', 'updateReplayRedemption', 'markApplied', 'markSpent', 'markCancelled', 'markReleased', 'cancelLiveOfMember']);
+const RAW_SQL_WRITERS: ReadonlySet<string> = new Set(['insertInvoiceLines', 'mergeItemInto', 'recomputePurgeAfter', 'refreshOrderTotal', 'upsertItemPricing', 'insertReward', 'updateReward', 'insertRedemption', 'insertReplayRedemption', 'updateReplayRedemption', 'markApplied', 'markSpent', 'markCancelled', 'markReleased', 'cancelLiveOfMember', 'clearOpeningCost']);
 
 /**
  * A dev-only seed that is OUT of G1's production scope, by `file::function`. The exemption holds only while the file still refuses to run against
@@ -191,6 +191,9 @@ const EXEMPT: Record<string, (typeof EXEMPT_REASONS)[number]> = {
   'packages/domain/src/fixed-assets/dispose.ts::runDispose::input.disposedOn < latestDepreciation': 'not-a-column-value',
   'packages/domain/src/fixed-assets/in-service.ts::resolveMode::openingDate > asset.acquiredOn!': 'not-a-column-value',
   // T-531: ISO 'YYYY-MM-DD' business-date ordering in the POS day close (which business day a sale or a Z belongs to; the last day the v1 bridge writes) and one whole-day count: string-vs-string / a day count, never a money value
+  // T-779: ISO business-date ordering (the day a checklist template starts and stops being due): string-vs-string, never a numeric(p,s) column value
+  'packages/domain/src/checklists/index.ts::listDueChecklists::businessDate < toBusinessDate(t.createdAt)': 'not-a-column-value',
+  'packages/domain/src/checklists/index.ts::listDueChecklists::businessDate >= toBusinessDate(t.retiredAt)': 'not-a-column-value',
   'packages/domain/src/pos/shared.ts::businessDateOf::afterZ > byClock': 'not-a-column-value',
   'packages/domain/src/pos/day-close.ts::closeDay::afterLast > today': 'not-a-column-value',
   'packages/domain/src/pos/day-close.ts::closeDay::daysBetween(startHourDate(w.open[0]!.issuedAtDevice, w.hour), today) + 1 > 2': 'not-a-column-value',

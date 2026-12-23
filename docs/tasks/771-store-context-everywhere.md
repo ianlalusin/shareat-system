@@ -1,6 +1,6 @@
 # T-771 — The store comes from the top bar or the tablet, everywhere
 
-> **Status (21 Dec 2026):** SPECIFIED (BOSS, Opus, in plan mode). Slice A first, in its own PR: Ian needs it for Lipa. Then Slice B (confirm DEF-1082), then S1-S6.
+> **Status (23 Dec 2026):** DONE. Slice A #624, S1 #626, S2 #628, S3 #629, S4 #632, S5 #634. DEF-1080 to DEF-1083 closed.
 > Ian's ruling is bible row 599. Ian's answers from 21 Dec, bible row 600 at wrap-up:
 > - (a) No "Badge + PIN" clock mode. Keep scanner and camera; camera mode already has the ID + PIN keypad.
 > - (b) A form that needs a SECOND store (copy from, branch and commissary, a recipe's stores) asks only for that other store. The top-bar store is always the working store.

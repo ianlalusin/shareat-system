@@ -1,0 +1,48 @@
+---
+interface Item {
+  label: string;
+  value: string;
+  href?: string;
+}
+
+interface Props {
+  title?: string;
+  items: Item[];
+}
+
+const { title = "At a glance", items } = Astro.props;
+// An odd number of items leaves a lonely cell, so the last one becomes a full-width
+// footnote row. On phones only the first two items show, to keep the header short.
+const oddTail = items.length % 2 === 1;
+---
+
+<div class="card px-5 py-4">
+  <p class="text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-ink-soft">{title}</p>
+  <dl class="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 max-sm:[&>div:nth-child(n+3)]:hidden">
+    {
+      items.map((item, i) => {
+        const tail = oddTail && i === items.length - 1;
+        return (
+          <div
+            class={
+              tail
+                ? "col-span-2 flex flex-wrap items-baseline justify-between gap-x-4 border-t border-line pt-2.5"
+                : "min-w-0"
+            }
+          >
+            <dt class="text-xs text-ink-soft">{item.label}</dt>
+            <dd class="text-sm font-semibold text-ink">
+              {item.href ? (
+                <a href={item.href} class="hover:text-brand">
+                  {item.value}
+                </a>
+              ) : (
+                item.value
+              )}
+            </dd>
+          </div>
+        );
+      })
+    }
+  </dl>
+</div>

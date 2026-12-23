@@ -482,6 +482,18 @@ export type { BranchPriceRow } from './repo/branch-prices';
 export { variantCostsFor } from './repo/menu-cost';
 export type { VariantCost } from './repo/menu-cost';
 
+// T-779 / WO-15 - shift checklists (migration 0361).
+export * as checklistsRepo from './repo/checklists';
+export { CHECKLIST_SHIFTS, CHECKLIST_REPORT_STATUSES } from '../schema/checklists';
+export type {
+  ChecklistShift,
+  ChecklistReportStatus,
+  ChecklistTemplateRow,
+  ChecklistTemplateItemRow,
+  ChecklistReportRow,
+  ChecklistReportItemRow,
+} from '../schema/checklists';
+
 // T-778 WO-3 — public website read-only queries (runs under shareat_site).
 export * as siteRepo from './repo/site';
 export type { SiteLiveStoreRow } from './repo/site';

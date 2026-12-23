@@ -29,7 +29,6 @@ if (!isTestDatabaseUrl(url)) {
 import { closeDb } from '@shareat/db';
 import { AuthorizationError } from '@shareat/auth';
 import {
-  advanceCountSession,
   commitCount,
   COUNT_EXPIRED_REASON,
   countTimeLimits,
@@ -250,14 +249,6 @@ describe('count time limit - a person touching an expired count', () => {
     expect((await sql<{ c: string }[]>`select counted_quantity::text as c from count_lines where session_id = ${id}`)[0]!.c, 'the edit did not land').toBe('4.000');
   });
 
-  it('6b: advancing to review refuses with the sentence and cancels the count', async () => {
-    const w = await world('adv');
-    const { id } = await expiredCounting(w);
-    const r = await asOrg(w.orgId, (tx) => advanceCountSession(tx, w.manager, { sessionId: id, to: 'reviewing' }));
-    expect(r).toEqual({ ok: false, reason: COUNT_EXPIRED_REASON });
-    await cancelledAndAudited(w, id);
-  });
-
   it('6c: committing refuses with the sentence, cancels the count and posts nothing', async () => {
     const w = await world('com');
     const { id } = await expiredCounting(w);
@@ -273,7 +264,7 @@ describe('count time limit - a person touching an expired count', () => {
     const room = await w.newRoom();
     const id = await openOk(w, room);
     expect(await asOrg(w.orgId, (tx) => recordCount(tx, w.manager, { sessionId: id, itemId: w.itemId, locationId: room, countedQuantity: '4' }))).toMatchObject({ ok: true });
-    expect(await asOrg(w.orgId, (tx) => advanceCountSession(tx, w.manager, { sessionId: id, to: 'reviewing' }))).toMatchObject({ ok: true });
+    await sql`update count_sessions set status = 'reviewing' where id = ${id}`;
     expect((await row(id)).status).toBe('reviewing');
     expect(await auditRows(sql, w.orgId, AUTO_CANCELLED)).toHaveLength(0);
   });

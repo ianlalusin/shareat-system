@@ -137,9 +137,10 @@ describe('T1 — registry floor', () => {
     // T-681 (0312): one history guard (pos_change_requests_status_guard), 76 -> 77.
     // T-752 (0355): one history guard (ai_knowledge_guard), 79 -> 80.
     // T-778 WO-1 (0360): site_order_events append-only guard (site_order_events_append_only), 80 -> 81.
+    // T-779 WO-15 (0361): checklists history guards (checklist_reports_guard, checklist_report_items_guard), 81 -> 83.
     // T-734 (0335): the loyalty ledger's append-only guard (loyalty_ledger_append_only_trg), 78 -> 79.
     // T-628 (0276): three history guards (pos_reservations_guard, pos_reservation_deposits_frozen, pos_reservation_deposits_guard), 73 -> 76.
-    expect(always.length, 'expected exactly 81 ALWAYS triggers (T-778 WO-1 0360 adds site_order_events_append_only; T-752 0355 adds ai_knowledge_guard); (T-732 0334 adds supplier_invoices_replay_verified_immutable; T-734 0335 adds loyalty_ledger_append_only_trg; R1 + 0175 + 0179 + 0183 + 0189 + 0196 + 0206 + 0215 + 0217 + 0220 + 0221 + 0222 + 0238 + 0239 + 0240 + 0242 + 0243 + 0244 + 0253 + 0259 + 0265 + 0275 + 0276 + 0312; 0269 adds one origin validator, no ALWAYS)').toBe(81);
+    expect(always.length, 'expected exactly 83 ALWAYS triggers (T-779 WO-15 0361 adds checklist_reports_guard + checklist_report_items_guard; T-778 WO-1 0360 adds site_order_events_append_only; T-752 0355 adds ai_knowledge_guard); (T-732 0334 adds supplier_invoices_replay_verified_immutable; T-734 0335 adds loyalty_ledger_append_only_trg; R1 + 0175 + 0179 + 0183 + 0189 + 0196 + 0206 + 0215 + 0217 + 0220 + 0221 + 0222 + 0238 + 0239 + 0240 + 0242 + 0243 + 0244 + 0253 + 0259 + 0265 + 0275 + 0276 + 0312; 0269 adds one origin validator, no ALWAYS)').toBe(83);
 
     const alwaysNames = new Set(always.map(([name]) => name));
     for (const { trigger } of ALWAYS_TRIGGERS) {

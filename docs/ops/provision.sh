@@ -98,7 +98,8 @@ UNIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shipped, so T-216's recurring-expense-draft pair had been sitting in this directory unarmed, and
 # README's promise that re-running this installs a shipped unit was false for it. The same drift
 # DEF-194 recorded one task earlier. A list has to be edited by whoever adds a unit; a glob cannot be
-# forgotten. ⚠️ shareat-erp.service matches too — the web unit is installed by the same line.
+# forgotten. ⚠️ shareat-erp.service and shareat-job-failed@.service (DEF-632 OnFailure= template)
+# match too — both are installed by the same line, and nothing is enabled here.
 for f in "$UNIT_DIR"/shareat-*.service "$UNIT_DIR"/shareat-*.timer; do
   # An unmatched glob stays literal in sh, so without this a directory with no timers would try to
   # install a path containing '*' — a failure that reads as a missing file rather than as "none".

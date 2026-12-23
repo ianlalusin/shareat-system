@@ -9,10 +9,9 @@ Parent blueprint: [up one directory](../README.md).
 ## Interface
 
 - Page route `/inventory/counts`; dynamic route segments are supplied through App Router params.
-- [lib.ts](./lib.ts) — `RegisterLocation`, `RegisterSessionRow`, `CountsRegister`, `countsRegister`, `SheetLine`, `CountSessionDetail`, `countLineId`, `getCountSessionDetail`, `listStores`, `withOrgPrincipal`, `StoreOption`.
-- [actions.ts](./actions.ts) — `openCountSessionAction`, `recordCountAction`, `advanceCountAction`, `commitCountAction`, `cancelCountAction`.
+- [lib.ts](./lib.ts) — `countsRegister`, `getCountSessionDetail` (its `rooms` are the one item list of each room, on screen and on paper), `listStores`, `withOrgPrincipal`.
+- [actions.ts](./actions.ts) — `openCountSessionAction`, `saveCountBoxAction` (one box; blank deletes the draft line), `previewCountSaveAction`, `saveAllCountAction` (blanks the books show become 0, then commit, one transaction), `cancelCountAction`.
 - [page.tsx](./page.tsx) — `CountsPage`.
-- [typed-forms.ts](./typed-forms.ts) — `COUNT_LINE`.
 - [[id]](./[id]/README.md) — Count sheet at `/inventory/counts/[id]`. FIFO stock views, receiving, room transfers, usage, counts and production workflows.
 
 ## Invariants
@@ -25,8 +24,8 @@ Parent blueprint: [up one directory](../README.md).
 ## Side Effects
 
 - Submitted forms invoke `openCountSessionAction`; these adapters perform the authorized workflow and return feedback/navigation.
-- Invokes `advanceCountSession`, `cancelCountSession`, `commitCount`, `openCountSession`, `recordCount`, `openCountSessionAction`; persistence or external operations belong to those called services.
-- Repository calls: `countSessionsRepo.listActiveLocationsLike`, `countSessionsRepo.listCountSessions`, `countSessionsRepo.freezingSessionsFor`, `countSessionsRepo.personNamesById`, `countSessionsRepo.lineIdFor`, `countSessionsRepo.getCountSession`, `countSessionsRepo.expectedItemsAt`, `countSessionsRepo.listCountLines`, `countSessionsRepo.storeName`, `itemsRepo.listItems`. These execute through the surrounding transaction context.
+- Invokes `recordCount`, `clearCountLine`, `countBlanks`, `saveAllCount`, `cancelCountSession`, `openCountSession`. Box saves and Save all answer in place; they do not reload the page.
+- Repository calls: `countSessionsRepo.listActiveLocationsLike`, `countSessionsRepo.listCountSessions`, `countSessionsRepo.freezingSessionsFor`, `countSessionsRepo.personNamesById`, `countSessionsRepo.getCountSession`, `countSessionsRepo.expectedItemsAt`, `countSessionsRepo.listCountLines`, `countSessionsRepo.storeName`, `itemsRepo.listItems`. These execute through the surrounding transaction context.
 - `revalidatePath` refreshes affected route caches after an action.
 - Action/navigation helpers redirect responses and, where used, carry safe flash feedback or retained form values.
 

@@ -1,0 +1,27 @@
+# WO-11 / DEF-632 - alert when a scheduled job fails. INSTALL INSTRUCTIONS: docs/ops/README.md
+#
+# Invoked by systemd via OnFailure=shareat-job-failed@%n.service on scheduled job units.
+# Never enabled directly (no [Install] section) and never carries OnFailure= of its own.
+# Reads ONLY the JOB_ALERT_URL= line from /srv/shareat-shared/.env.local (never EnvironmentFile=,
+# so no other secret enters curl's environment), strips quotes, and POSTs one short line (the
+# failed unit's name and UTC time) to $JOB_ALERT_URL/fail with a 10 s limit.
+# Empty or unset JOB_ALERT_URL: logs "no alert address set" and exits 0. Never sends log text,
+# addresses or secrets.
+
+[Unit]
+Description=Shareat - failure alert for %i (DEF-632)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=shareat
+Group=shareat
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+MemoryMax=64M
+TimeoutStartSec=30s
+
+ExecStart=/bin/sh -c 'set -eu; f=/srv/shareat-shared/.env.local; url=""; if [ -r "$$f" ]; then url=$$(grep -m1 "^JOB_ALERT_URL=" "$$f" | cut -d= -f2- | tr -d "[:space:]" || true); fi; sq=$$(printf "\\047"); dq=$$(printf "\\042"); url=$${url#"$$dq"}; url=$${url%%"$$dq"}; url=$${url#"$$sq"}; url=$${url%%"$$sq"}; url=$${url%%/}; if [ -z "$$url" ]; then echo "no alert address set"; exit 0; fi; ts=$$(date -u +%%Y-%%m-%%dT%%H:%%M:%%SZ); curl -fs --max-time 10 -o /dev/null -X POST --data-raw "$$1 failed at $$ts" "$$url/fail" 2>/dev/null || echo "job alert delivery failed for $$1"' shareat-job-failed %i

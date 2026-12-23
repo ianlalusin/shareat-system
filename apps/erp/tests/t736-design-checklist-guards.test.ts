@@ -88,7 +88,7 @@ describe('T-736 design checklist guards', () => {
       'erp/app/settings/tablets/TabletQr.tsx': { n: 2, why: 'T-766 S1: the tablet link QR module colours: a scanner needs fixed black on white, whatever the theme' },
       'erp/app/attendance/terminals/TokenReveal.tsx': { n: 2, why: 'QR code module colours: a scanner needs fixed black on white, whatever the theme' },
       'erp/app/items/labels/page.tsx': { n: 7, why: 'printed shelf labels: print colours are fixed, not theme tokens' },
-      'erp/app/opening-balances/stock-count/sheet/page.tsx': { n: 2, why: 'printed count sheet: print colours are fixed' },
+      'erp/components/stock-count/CountSheet.tsx': { n: 16, why: 'printed count sheet: print colours are fixed (moved from sheet/page.tsx in WO-18)' },
       'erp/app/pos/_orders/TableCodeDialog.tsx': { n: 1, why: 'QR code colours for the table code: a scanner needs fixed black on white' },
       'erp/app/trade/orders/[id]/print/page.tsx': { n: 2, why: 'printed trade order: print colours are fixed' },
       'erp/components/documents/DocumentDoc.tsx': { n: 10, why: 'the document stylesheet is what gets printed and PDFed, so its colours are fixed' },
@@ -140,8 +140,8 @@ describe('T-736 design checklist guards', () => {
 
   it('A6: every raw <table> sits in an overflow wrapper (or uses the shared Table)', () => {
     const ALLOW: Allow = {
+      'erp/components/stock-count/CountSheet.tsx': { n: 1, why: 'printed count sheet: fixed layout at 100% width; a scroll box put scroll bars on screen and in print' },
       'erp/app/expenses/[id]/page.tsx': { n: 1, why: 'three narrow columns (Payment method, Paid from, Amount) with no min-width; data-card-columns turns them into phone cards' },
-      'erp/app/opening-balances/stock-count/sheet/page.tsx': { n: 2, why: 'a printed count sheet laid out for paper, not a screen table' },
       'erp/app/trade/orders/[id]/print/page.tsx': { n: 1, why: 'a printed trade order laid out for paper, not a screen table' },
       'erp/components/documents/DocumentDoc.tsx': { n: 1, why: 'the printed document body: tables are the author content inside the document sheet, which scrolls itself' },
     };

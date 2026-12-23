@@ -142,6 +142,7 @@ const ONE_STORE = [
   'app/expenses/recurring/page.tsx',
   'app/expenses/reimbursements/page.tsx',
   'app/inventory/counts/[id]/page.tsx',
+  'app/inventory/counts/[id]/sheet/page.tsx',
   'app/inventory/counts/page.tsx',
   'app/inventory/deliveries/[id]/page.tsx',
   'app/inventory/deliveries/page.tsx',

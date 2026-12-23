@@ -5,6 +5,7 @@ import { storeListScope } from '@/lib/store-scope';
 import type { PickerOption } from '../../components/two-way-picker';
 import { voidMoneyTransferAction } from './actions';
 import { RecordTransferForm } from './RecordTransferForm';
+import { hasTransferPrefillQuery, resolveTransferPrefill } from './prefill';
 import { SettleBetweenStoresForm, type SettlePairOption } from './SettleBetweenStoresForm';
 import { listAccountBalances, listSettlementPairs, listStores, listTransfersPage, listTransferableAccounts, peso } from './lib';
 import { withOrgPrincipal } from '../expenses/lib';
@@ -32,6 +33,11 @@ interface SearchParams {
   q?: string;
   /** T-737: the page of the transfers list (50 a page). */
   page?: string;
+  /** T-777 S9: optional top-up prefill checked server-side against `usable` and store scope. */
+  from?: string;
+  to?: string;
+  amount?: string;
+  date?: string;
 }
 
 export default async function MoneyTransfersPage({
@@ -119,6 +125,8 @@ export default async function MoneyTransfersPage({
   const settlementId = crypto.randomUUID();
   // DEF-778: the same for the ordinary transfer form - a fresh id per render, so only a re-send of THIS render is a replay.
   const requestId = crypto.randomUUID();
+  const wantsTransferForm = hasTransferPrefillQuery(sp);
+  const transferPrefill = wantsTransferForm ? resolveTransferPrefill(sp, { usable, storeIds, today }) : null;
 
   const transferActions = usable.length > 0 ? (
     <>
@@ -126,6 +134,7 @@ export default async function MoneyTransfersPage({
         trigger="+ Record transfer"
         title="Record a transfer"
         size="md"
+        defaultOpen={wantsTransferForm}
         description={
           <>
             A retired account cannot be either end, and{' '}
@@ -136,7 +145,7 @@ export default async function MoneyTransfersPage({
           </>
         }
       >
-        <RecordTransferForm options={accountOptions} requestId={requestId} today={today} />
+        <RecordTransferForm options={accountOptions} requestId={requestId} today={today} initial={transferPrefill} />
       </FormModal>
       {settleOptions.length > 0 && (
         <FormModal

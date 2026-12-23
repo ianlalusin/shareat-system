@@ -20,7 +20,8 @@
  * render needed (unlike S5.5s's two 'use client' forms).
  */
 import { readControlSource } from './helpers/control-source';
-import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const repoRoot = resolve(__dirname, '..', '..', '..');
@@ -36,7 +37,7 @@ const repoRoot = resolve(__dirname, '..', '..', '..');
 // 2026-10-09, T-384 sweep fallout (A6): opening-balances/stock-count renders each row's box twice - an open ADD form (no saved count) and an
 // EditableRecord EDIT form (saved count) - so `name="quantity"` / `name="unitCost"` appear in exactly two <input>s there.
 // Every other site still appears exactly once. For the two-site file, every site must satisfy the same assertions.
-const TWO_SITE_FILES = new Set(['apps/erp/src/app/opening-balances/stock-count/page.tsx']);
+const TWO_SITE_FILES = new Set<string>();
 
 function inputTagFor(filePath: string, nameLiteral: string): string {
   const src = readControlSource(resolve(repoRoot, filePath), 'utf8');
@@ -90,9 +91,6 @@ describe('R-legs — source-text: each converted box has no type="number"/step/m
   it('attendance/[dayId]/page.tsx — effectiveOutMinute (numeric)', () => {
     assertConverted('apps/erp/src/app/attendance/[dayId]/page.tsx', '"effectiveOutMinute"', 'numeric');
   });
-  it('opening-balances/stock-count/page.tsx — unitCost (decimal)', () => {
-    assertConverted('apps/erp/src/app/opening-balances/stock-count/page.tsx', '"unitCost"', 'decimal');
-  });
   it('till/page.tsx — count:${a.id} (decimal)', () => {
     assertConverted('apps/erp/src/app/till/page.tsx', '{`count:${a.id}`}', 'decimal');
   });
@@ -102,14 +100,6 @@ describe('R-legs — source-text: each converted box has no type="number"/step/m
 });
 
 describe('⚠️ RULED EDIT (T-343 S5.5w) — the three legs below no longer pin "stays type=number": S5.5w converts cutover quantity and AP quantity/unitPrice too, so they flip to R-legs here', () => {
-  it('R-leg (S5.5w) — opening-balances/stock-count/page.tsx quantity: no type="number"/step/min, inputMode="decimal" (still required)', () => {
-    const tag = inputTagFor('apps/erp/src/app/opening-balances/stock-count/page.tsx', '"quantity"');
-    expect(tag, 'must not carry type="number"').not.toMatch(/type=["']number["']/);
-    expect(tag, 'must not carry a step= attribute').not.toMatch(/\bstep=/);
-    expect(tag, 'must not carry a min= attribute').not.toMatch(/\bmin=/);
-    expect(tag, 'must carry inputMode="decimal"').toMatch(/inputMode=["']decimal["']/);
-    expect(tag, '`required` is unrelated to the number->text change and stays').toMatch(/\brequired\b/);
-  });
   it('R-leg (S5.5w) — ap/invoices/[id]/page.tsx line${i}_quantity: no type="number"/step/min, inputMode="decimal"', () => {
     const tag = inputTagFor('apps/erp/src/app/ap/invoices/[id]/page.tsx', '{`line${i}_quantity`}');
     expect(tag, 'must not carry type="number"').not.toMatch(/type=["']number["']/);
@@ -123,5 +113,13 @@ describe('⚠️ RULED EDIT (T-343 S5.5w) — the three legs below no longer pin
     expect(tag, 'must not carry a step= attribute').not.toMatch(/\bstep=/);
     expect(tag, 'must not carry a min= attribute').not.toMatch(/\bmin=/);
     expect(tag, 'must carry inputMode="decimal"').toMatch(/inputMode=["']decimal["']/);
+  });
+});
+
+describe('T-783: the count boxes of both count screens', () => {
+  it('one component: a text box with the decimal keyboard, never type="number"', () => {
+    const src = readFileSync(join(__dirname, '..', 'src', 'components', 'stock-count', 'CountBox.tsx'), 'utf8');
+    expect(src).toContain('inputMode="decimal"');
+    expect(src).not.toMatch(/type="number"|\bstep=|\bmin=\{|\bmax=/);
   });
 });

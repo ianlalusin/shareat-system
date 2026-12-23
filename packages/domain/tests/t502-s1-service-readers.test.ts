@@ -93,6 +93,7 @@ export const READERS: Readonly<Record<string, 'STOCK' | 'LABEL' | 'ACCOUNT'>> = 
   'apps/erp/src/app/inventory/returns/page.tsx': 'STOCK',
   'apps/erp/src/app/inventory/low-stock/page.tsx': 'STOCK', // low-stock: reads kind only to (a) exclude service items from stock lists and (b) label the category pill fallback (kind label); never treats a service item as stock
   'apps/erp/src/app/inventory/low-stock/filters.ts': 'LABEL', // low-stock: reads kind only to (a) exclude service items from stock lists and (b) label the category pill fallback (kind label); never treats a service item as stock
+  'apps/erp/src/components/stock-count/sheet-model.ts': 'STOCK', // WO-18: the printed count sheet drops kind 'service' (no stock to count); kind otherwise only names the category fallback
   'apps/erp/src/app/items/actions.ts': 'LABEL',
   'apps/erp/src/app/items/at-store/rows.ts': 'LABEL', // T-696: the tick table marks a service row (no buy tick); presentation only
   'apps/erp/src/app/items/family.ts': 'LABEL',

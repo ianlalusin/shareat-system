@@ -7,7 +7,7 @@
  * independently testable (docs/tasks/169 "do not change the engine").
  *
  * **This file is everything the engine deliberately leaves out**: open a session (freeze the
- * rooms), record one counted line at a time, advance the session's status, commit (which calls
+ * rooms), record one counted line at a time, commit (which calls
  * straight into the engine), and cancel. It is the only caller `commitCountSession` has today.
  *
  * ## ⭐ Why a room-frozen refusal is THROWN, not returned
@@ -28,7 +28,7 @@
  * with no caller yet, same shape as `allocate_stock` (T-160).
  */
 import { authorize, type Actor } from '@shareat/auth';
-import { countSessionsRepo, type Tx } from '@shareat/db';
+import { auditLogRepo, countSessionsRepo, type Tx } from '@shareat/db';
 import { FREEZING_STATUSES } from '@shareat/db/schema';
 import { commitCountSession, type CountLineInput, type VarianceLine } from './count-sessions';
 import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from './receipt-posting';
@@ -36,6 +36,7 @@ import { quantity, type Quantity } from './quantity';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { INVENTORY_COUNT_LINE_RULES, INVENTORY_COUNT_OPEN_RULES } from '../field-rules/inventory';
 import { parseRequiredQuantity } from './quantity-field';
+import { refuse } from '../shared/refusal';
 import { cancelExpiredCounts, COUNT_EXPIRED_REASON, countTimeLimits } from './count-expiry';
 
 // -------------------------------------------------------------------------------------------
@@ -178,6 +179,7 @@ export async function recordCount(
   actor: Actor,
   input: RecordCountInput,
 ): Promise<RecordCountOutcome> {
+  await countSessionsRepo.lockCountSession(tx, actor.orgId, input.sessionId);
   const session = await countSessionsRepo.getCountSession(tx, actor.orgId, input.sessionId);
   if (!session) return { ok: false, reason: `count session ${input.sessionId} does not exist` };
 
@@ -186,7 +188,7 @@ export async function recordCount(
   assertFieldRules(INVENTORY_COUNT_LINE_RULES, { itemId: input.itemId, locationId: input.locationId, countedQuantity: input.countedQuantity });
   const countedQuantity = parseRequiredQuantity(input.countedQuantity, 'recordCount: the counted quantity', 'Counted quantity');
 
-  if (session.status !== 'open' && session.status !== 'counting') {
+  if (!isWritable(session.status)) {
     return {
       ok: false,
       reason: `count session ${input.sessionId} is ${session.status} — counting is closed`,
@@ -212,32 +214,122 @@ export async function recordCount(
   return { ok: true, lineId: id };
 }
 
-// -------------------------------------------------------------------------------------------
-// Advance — counting → reviewing. Same gate as opening: this is a supervisory checkpoint.
-// -------------------------------------------------------------------------------------------
-
-export type AdvanceCountSessionOutcome = { readonly ok: true } | { readonly ok: false; readonly reason: string };
-
-export async function advanceCountSession(
+/** A box cleared on the screen: the draft line goes. A typed 0 is a line, not a clear. */
+export async function clearCountLine(
   tx: Tx,
   actor: Actor,
-  input: { readonly sessionId: string; readonly to: 'reviewing' },
-): Promise<AdvanceCountSessionOutcome> {
+  input: { readonly sessionId: string; readonly itemId: string; readonly locationId: string },
+): Promise<{ readonly ok: true } | { readonly ok: false; readonly reason: string }> {
+  await countSessionsRepo.lockCountSession(tx, actor.orgId, input.sessionId);
   const session = await countSessionsRepo.getCountSession(tx, actor.orgId, input.sessionId);
   if (!session) return { ok: false, reason: `count session ${input.sessionId} does not exist` };
 
-  await authorize(tx, actor, 'open_count_session', { storeId: session.storeId });
+  await authorize(tx, actor, 'record_stock_movement', { storeId: session.storeId });
   if (session.expired) return refuseExpired(tx, actor.orgId, session.id);
+  if (!isWritable(session.status)) {
+    return { ok: false, reason: `count session ${input.sessionId} is ${session.status} — counting is closed` };
+  }
+  if (!session.locations.some((l) => l.id === input.locationId)) {
+    return { ok: false, reason: `room ${input.locationId} is not one of this session's rooms` };
+  }
+  await countSessionsRepo.deleteCountLine(tx, input.sessionId, input.itemId, input.locationId);
+  return { ok: true };
+}
 
-  if (session.status !== 'counting') {
-    return {
-      ok: false,
-      reason: `count session ${input.sessionId} is ${session.status}, not counting — count at least one line first`,
-    };
+function isWritable(status: string): boolean {
+  return status === 'open' || status === 'counting' || status === 'reviewing';
+}
+
+// -------------------------------------------------------------------------------------------
+// Save all (T-783): the blanks the books show stock for become 0, then the count is committed, in ONE transaction
+// -------------------------------------------------------------------------------------------
+
+export interface CountBlank {
+  /** `itemId:locationId` */
+  readonly key: string;
+  readonly itemId: string;
+  readonly locationId: string;
+  readonly name: string;
+  readonly room: string;
+}
+
+async function blanksOf(tx: Tx, sessionId: string, locationIds: readonly string[]) {
+  const lines = await countSessionsRepo.listCountLines(tx, sessionId);
+  const expected = await countSessionsRepo.expectedItemsAt(tx, locationIds);
+  const counted = new Set(lines.map((l) => `${l.itemId}:${l.locationId}`));
+  const blanks: CountBlank[] = expected
+    .filter((e) => !counted.has(`${e.itemId}:${e.locationId}`))
+    .map((e) => ({ key: `${e.itemId}:${e.locationId}`, itemId: e.itemId, locationId: e.locationId, name: e.itemName, room: e.locationName }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.room.localeCompare(b.room));
+  return { counted: lines.length, blanks };
+}
+
+export type CountBlanksOutcome =
+  | { readonly ok: true; readonly counted: number; readonly blanks: readonly CountBlank[] }
+  | { readonly ok: false; readonly reason: string };
+
+/** What the Save all dialog shows. Writes nothing but the cancel of an expired count. */
+export async function countBlanks(tx: Tx, actor: Actor, input: { readonly sessionId: string }): Promise<CountBlanksOutcome> {
+  const session = await countSessionsRepo.getCountSession(tx, actor.orgId, input.sessionId);
+  if (!session) return { ok: false, reason: `count session ${input.sessionId} does not exist` };
+  await authorize(tx, actor, 'commit_count', { storeId: session.storeId });
+  if (session.expired) return refuseExpired(tx, actor.orgId, session.id);
+  if (!isWritable(session.status)) return { ok: false, reason: `count session ${input.sessionId} is ${session.status} — nothing to save` };
+  return { ok: true, ...(await blanksOf(tx, session.id, session.locations.map((l) => l.id))) };
+}
+
+export type SaveAllCountOutcome =
+  | CommitCountWorkflowOutcome
+  | { readonly ok: false; readonly reason: string; readonly counted: number; readonly blanks: readonly CountBlank[] };
+
+/**
+ * `confirmed` is the blank list the person saw. It is worked out again here, under the session lock: a different list changes nothing.
+ * A refused commit THROWS so that the zeros roll back with it.
+ */
+export async function saveAllCount(
+  tx: Tx,
+  actor: Actor,
+  input: { readonly sessionId: string; readonly confirmed: readonly string[] },
+): Promise<SaveAllCountOutcome> {
+  await countSessionsRepo.lockCountSession(tx, actor.orgId, input.sessionId);
+  const session = await countSessionsRepo.getCountSession(tx, actor.orgId, input.sessionId);
+  if (!session) return { ok: false, reason: `count session ${input.sessionId} does not exist` };
+  await authorize(tx, actor, 'commit_count', { storeId: session.storeId });
+  if (session.expired) return refuseExpired(tx, actor.orgId, session.id);
+  if (!isWritable(session.status)) return { ok: false, reason: `count session ${input.sessionId} is ${session.status} — nothing to save` };
+
+  const { counted, blanks } = await blanksOf(tx, session.id, session.locations.map((l) => l.id));
+  const confirmed = new Set(input.confirmed);
+  if (confirmed.size !== blanks.length || blanks.some((b) => !confirmed.has(b.key))) {
+    return { ok: false, reason: 'The list of blank items changed. Check it again.', counted, blanks };
+  }
+  if (counted + blanks.length === 0) return { ok: false, reason: 'Nothing was counted. Type a number, or cancel the count.' };
+
+  for (const b of blanks) {
+    await countSessionsRepo.upsertCountLine(tx, {
+      sessionId: session.id,
+      itemId: b.itemId,
+      locationId: b.locationId,
+      countedQuantity: quantity('0'),
+      countedBy: actor.personId,
+    });
+  }
+  if (session.status === 'open') await countSessionsRepo.setCountSessionStatus(tx, session.id, 'counting');
+  if (blanks.length > 0) {
+    await auditLogRepo.append(tx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'stock.count_zeros_saved',
+      storeId: session.storeId,
+      entityId: session.id,
+      before: null,
+      after: { zeros: blanks.map((b) => `${b.name} (${b.room})`), count: blanks.length },
+      source: 'web',
+    });
   }
 
-  await countSessionsRepo.setCountSessionStatus(tx, input.sessionId, input.to);
-  return { ok: true };
+  const result = await commitCount(tx, actor, { sessionId: session.id });
+  if (!result.ok) throw refuse(`saveAllCount: ${result.reason}`, result.reason);
+  return result;
 }
 
 // -------------------------------------------------------------------------------------------
@@ -258,6 +350,7 @@ export async function commitCount(
   actor: Actor,
   input: { readonly sessionId: string },
 ): Promise<CommitCountWorkflowOutcome> {
+  await countSessionsRepo.lockCountSession(tx, actor.orgId, input.sessionId);
   const session = await countSessionsRepo.getCountSession(tx, actor.orgId, input.sessionId);
   if (!session) return { ok: false, reason: `count session ${input.sessionId} does not exist` };
 
@@ -301,6 +394,7 @@ export async function commitCount(
       locationId: line.locationId,
       countedQuantity: quantity(line.countedQuantity),
       inventoryAccount,
+      itemName: line.itemName,
     });
   }
 
@@ -360,6 +454,7 @@ export async function cancelCountSession(
   actor: Actor,
   input: { readonly sessionId: string },
 ): Promise<CancelCountSessionOutcome> {
+  await countSessionsRepo.lockCountSession(tx, actor.orgId, input.sessionId);
   const session = await countSessionsRepo.getCountSession(tx, actor.orgId, input.sessionId);
   if (!session) return { ok: false, reason: `count session ${input.sessionId} does not exist` };
 

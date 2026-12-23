@@ -1,6 +1,7 @@
+import Link from 'next/link';
 import { authorize, heldCapabilities, can } from '@shareat/auth';
 import { logger } from '@shareat/core/logger';
-import { compare, money, ZERO } from '@shareat/core/money';
+import { compare, money, negate, subtract, ZERO } from '@shareat/core/money';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { listStoreIds, storePageScope } from '../../lib/store-scope';
 import { listActingPersons } from '../expenses/lib';
@@ -22,6 +23,7 @@ import {
   peso,
   recentRemittances,
   storeCashPolicy,
+  tillFloorPosition,
   today,
   withOrgPrincipal,
 } from './lib';
@@ -32,7 +34,7 @@ import { canAct } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { CASH_POLICY_EDIT } from './typed-forms';
-import { splitDays } from './split-days';
+import { isNegativeOwedDay, splitDays } from './split-days';
 import { CheckedForm, EditableRecord, FieldCheck, RecordSummary } from '@/components/forms';
 import { CASH_POLICY_RULES, REMITTANCE_RECORD_RULES, REMITTANCE_REVERSE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { AttentionDisclosure, Badge, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions, type DataColumn, EmptyNote } from '@/components/ui';
@@ -77,8 +79,10 @@ export default async function RemittancePage({
     );
   }
 
-  const [days, cashier, office, recent, variances, orgVarianceCount, people, findings, policy] = await Promise.all([
-    endDays(actor.orgId, storeId, today()),
+  const todayDate = today();
+  const [days, floor, cashier, office, recent, variances, orgVarianceCount, people, findings, policy] = await Promise.all([
+    endDays(actor.orgId, storeId, todayDate),
+    tillFloorPosition(actor.orgId, storeId, todayDate),
     cashierAccounts(actor.orgId, storeId),
     officeAccounts(actor.orgId, storeId),
     recentRemittances(actor.orgId, storeId),
@@ -111,12 +115,13 @@ export default async function RemittancePage({
   // guarantee ever broke (a future caller passing an unscoped list, a join regression), a variance
   // from a DIFFERENT store could silently get this store's answer. The invariant below catches
   // that rather than trusting it silently.
-  const { canResolveVariances, canSetCashPolicy, canReverse } = await withOrgPrincipal(actor.orgId, async (tx) => {
+  const { canResolveVariances, canSetCashPolicy, canReverse, canTransferFunds } = await withOrgPrincipal(actor.orgId, async (tx) => {
     const held = await heldCapabilities(tx, actor);
     const resolve = held.has('accept_remittance') ? await can(tx, actor, 'accept_remittance', { storeId }) : false;
+    const transfer = held.has('transfer_funds') ? await can(tx, actor, 'transfer_funds', { storeId }) : false;
     const cashPolicy = await canAct(tx, actor, 'remittance/actions.ts:setCashPolicyAction', storeId);
     const reverse = await canAct(tx, actor, 'remittance/actions.ts:reverseRemittanceAction', storeId);
-    return { canResolveVariances: resolve, canSetCashPolicy: cashPolicy, canReverse: reverse };
+    return { canResolveVariances: resolve, canSetCashPolicy: cashPolicy, canReverse: reverse, canTransferFunds: transfer };
   });
   // T-366 S3 audit round 3 finding 3 — cheap invariant backing the comment above: if any variance
   // shown disagrees with the page's own store, `listVariances`' scoping did not hold, and this
@@ -129,6 +134,23 @@ export default async function RemittancePage({
       'remittance page: openVariances returned a variance from another store — refusing every control',
     );
   }
+
+  const floatShortfall =
+    floor.floatTarget !== null && compare(money(floor.floatPosition), money(floor.floatTarget)) < 0
+      ? subtract(money(floor.floatTarget), money(floor.floatPosition))
+      : null;
+  const officeCash = office.find((a) => a.instrument === 'cash') ?? null;
+  const drawerCash = cashier.find((a) => a.floatTarget !== null) ?? cashier.find((a) => a.instrument === 'cash') ?? null;
+  const topUpHref =
+    floatShortfall && canTransferFunds && officeCash && drawerCash
+      ? `/money-transfers?${new URLSearchParams({
+          store: storeId,
+          from: officeCash.id,
+          to: drawerCash.id,
+          amount: floatShortfall,
+          date: todayDate,
+        }).toString()}`
+      : null;
 
   const { notRemitted, remittedNewestFirst } = splitDays(days);
   const STATE_TONE = { nothing_owed: 'closed', unremitted: 'warning', partially_remitted: 'progress', remitted: 'success' } as const;
@@ -146,8 +168,29 @@ export default async function RemittancePage({
     },
     { key: 'movement', header: 'Cashier movement', numeric: true, sortValue: (d) => Number(d.movement), cell: (d) => <span className="font-mono">{peso(d.movement)}</span> },
     { key: 'settled', header: 'Settled', numeric: true, sortValue: (d) => Number(d.allocated), cell: (d) => <span className="font-mono">{peso(d.allocated)}</span> },
-    { key: 'owed', header: 'Still owed', numeric: true, sortValue: (d) => Number(d.owed), cell: (d) => <span className="font-mono">{peso(d.owed)}</span> },
-    { key: 'state', header: 'State', phoneRight: true, filter: 'values', filterValue: (d) => STATE_LABEL[d.state] ?? d.state, cell: (d) => <Badge tone={STATE_TONE[d.state]} label={STATE_LABEL[d.state] ?? d.state} /> },
+    {
+      key: 'owed',
+      header: 'Still owed',
+      numeric: true,
+      sortValue: (d) => Number(d.owed),
+      cell: (d) =>
+        isNegativeOwedDay(d.owed) ? (
+          <span className="text-muted">Drawer paid out {peso(negate(money(d.owed)))} more than it took in</span>
+        ) : (
+          <span className="font-mono">{peso(d.owed)}</span>
+        ),
+    },
+    {
+      key: 'state',
+      header: 'State',
+      phoneRight: true,
+      filter: 'values',
+      filterValue: (d) => (isNegativeOwedDay(d.owed) ? (STATE_LABEL.nothing_owed ?? 'Nothing owed') : (STATE_LABEL[d.state] ?? d.state)),
+      cell: (d) => {
+        const st = isNegativeOwedDay(d.owed) ? 'nothing_owed' : d.state;
+        return <Badge tone={STATE_TONE[st]} label={STATE_LABEL[st] ?? st} />;
+      },
+    },
   ];
 
   const handoverAction = handoverFormRenders ? (
@@ -210,7 +253,7 @@ export default async function RemittancePage({
             <Input
               {...nativeAttrs(REMITTANCE_RECORD_RULES.remittedOn)}
               type="date"
-              defaultValue={today()}
+              defaultValue={todayDate}
               className="w-full"
             />
           </Field>
@@ -417,6 +460,22 @@ export default async function RemittancePage({
           ))}
         </section>
         </AttentionDisclosure>
+      )}
+
+      {floatShortfall && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning bg-warning-soft p-4 text-sm text-warning-ink">
+          <span>The drawer is {peso(floatShortfall)} below its float.</span>
+          {topUpHref && (
+            <Link
+              href={topUpHref}
+              title="Top up the drawer from the office"
+              aria-label="Top up the drawer from the office"
+              className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-surface-border bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+            >
+              Top up
+            </Link>
+          )}
+        </div>
       )}
 
       {/* ── The end-day reports ──────────────────────────────────────────────────────── */}

@@ -378,18 +378,6 @@
     "headerless": 0
   },
   {
-    "file": "apps/erp/src/app/opening-balances/stock-count/page.tsx",
-    "tables": 0,
-    "sharedTables": 1,
-    "headerless": 0
-  },
-  {
-    "file": "apps/erp/src/app/opening-balances/stock-count/sheet/page.tsx",
-    "tables": 2,
-    "sharedTables": 0,
-    "headerless": 0
-  },
-  {
     "file": "apps/erp/src/app/owners/[id]/page.tsx",
     "tables": 0,
     "sharedTables": 1,
@@ -727,6 +715,12 @@
   },
   {
     "file": "apps/erp/src/components/reports/TrialBalanceTable.tsx",
+    "tables": 1,
+    "sharedTables": 0,
+    "headerless": 0
+  },
+  {
+    "file": "apps/erp/src/components/stock-count/CountSheet.tsx",
     "tables": 1,
     "sharedTables": 0,
     "headerless": 0

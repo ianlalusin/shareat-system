@@ -294,7 +294,7 @@ async function planMerge(trx: Tx, orgId: string, old: OldGroups, listValues: Map
       byKey.set(k, e);
     }
   }
-  const at = await menuRepo.nowCeilMs(trx); // rounded UP to the ms: dbNow truncates, and an offer written in the same millisecond would be missed
+  const at = await menuRepo.dbNow(trx);
   const oldOffers = await menuRepo.optionOffersInForceOfValues(trx, orgId, [...byKey.values()].flatMap((e) => e.ids), at);
   const keyOfId = new Map<string, string>();
   for (const [k, e] of byKey) for (const id of e.ids) keyOfId.set(id, k);

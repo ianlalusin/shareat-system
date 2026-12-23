@@ -1,0 +1,214 @@
+---
+import BranchContactFallback from "./BranchContactFallback.astro";
+// Floating live-chat widget. Visitor picks a branch + name, messages go to that
+// branch's POS cashier inbox (via App-Check Cloud Functions → hub). Replies are
+// polled back. Mounted site-wide from BaseLayout when PUBLIC_CHAT_ENABLED=true.
+//
+// Placement: on phones the fixed MobileBar is 4.25rem tall, so the launcher sits
+// 1rem above it (5.25rem + safe-area). From md up the bar is hidden and the
+// launcher drops to the corner.
+---
+
+<div id="chat-root" class="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 md:bottom-6 md:right-6 z-50 no-print">
+  <!--
+    "Message us" invite. Sits to the LEFT of the bubble so it never covers it,
+    and is shown by chat.ts only when there's something to invite: no existing
+    thread, not previously dismissed, panel closed, and no order-bound chat
+    already on the page.
+  -->
+  <div
+    id="chat-invite"
+    class="hidden absolute bottom-2 right-[4.25rem] flex items-center gap-0.5 rounded-full border border-line bg-white py-1 pl-4 pr-1 shadow-[0_10px_28px_-22px_rgba(36,31,27,0.45)] opacity-0 translate-x-2 transition-all duration-300"
+  >
+    <button id="chat-invite-open" type="button" class="min-h-10 whitespace-nowrap text-sm font-semibold leading-none text-ink">
+      <!-- The lead-in drops below 380px so the pill still clears a 320px phone. -->
+      <span class="hidden min-[380px]:inline">Got a question? </span><span class="text-brand">Message us</span>
+    </button>
+    <button
+      id="chat-invite-close"
+      type="button"
+      aria-label="Dismiss"
+      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-sand hover:text-ink"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <!-- Speech-bubble tail pointing at the toggle. -->
+    <span class="pointer-events-none absolute -right-[0.3rem] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rotate-45 border-r border-t border-line bg-white"></span>
+  </div>
+
+  <!--
+    Toggle button. Porky (still image only, no animation) in a white circle with a
+    thin line ring; the small red badge keeps the brand colour so it still reads
+    as the chat button. Open: a red disc with the close icon covers it, as the red
+    button did before. Porky is the face of the chat for everyone; all AI wording
+    stays in the AI-only rows below.
+  -->
+  <button
+    id="chat-toggle"
+    type="button"
+    aria-label="Chat with us"
+    aria-expanded="false"
+    aria-controls="chat-panel"
+    class="relative flex h-14 w-14 items-center justify-center rounded-full border border-line bg-white shadow-[0_10px_28px_-18px_rgba(36,31,27,0.55)] transition-colors hover:border-brand/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+  >
+    <span id="chat-toggle-open" class="flex h-full w-full items-center justify-center">
+      <img src="/mascot/porky-still.webp" alt="" width="44" height="44" loading="lazy" decoding="async" aria-hidden="true" class="pointer-events-none h-11 w-11 select-none object-contain" />
+      <span class="pointer-events-none absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white ring-2 ring-white" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      </span>
+    </span>
+    <span id="chat-toggle-close" class="hidden absolute inset-0 flex items-center justify-center rounded-full bg-brand text-white transition-colors hover:bg-brand-deep" aria-hidden="true">
+      <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </span>
+  </button>
+
+  <!-- Panel -->
+  <div
+    id="chat-panel"
+    role="dialog"
+    aria-label="Chat with SharEat"
+    class="hidden absolute bottom-[4.25rem] right-0 w-[min(calc(100vw-2rem),22rem)] overflow-hidden rounded-2xl border border-line bg-white shadow-[0_18px_40px_-28px_rgba(36,31,27,0.55)]"
+  >
+    <div class="border-b border-line bg-sand px-4 py-3.5">
+      <p class="font-display text-lg font-bold leading-tight text-ink">Chat with SharEat</p>
+      <p class="mt-0.5 text-xs text-ink-soft">We'll reply right here. Typical reply within a few minutes.</p>
+    </div>
+
+    <!-- Step 1: branch + name -->
+    <div id="chat-intro" class="max-h-[calc(100dvh-16.5rem)] space-y-3 overflow-y-auto p-4">
+      <!--
+        AI-only rows (this notice, #chat-talk, #chat-notice, #chat-typing) start
+        hidden: chat.ts shows them only for a branch whose /api/chat-locations
+        entry says ai:true, so with the AI off the widget is the pre-AI widget.
+      -->
+      <p id="chat-ai-intro" class="hidden rounded-xl bg-sand px-3 py-2.5 text-xs leading-snug text-ink-soft">
+        <span class="flex items-start gap-2">
+          <img src="/mascot/porky-still.webp" alt="" width="28" height="28" loading="lazy" decoding="async" aria-hidden="true" class="mt-px h-7 w-7 shrink-0 rounded-full border border-line bg-white object-contain" />
+          <span>Hi! I'm Porky, SharEat's assistant. A team member can join any time. Messages are answered by an AI and may be read by staff.</span>
+        </span>
+      </p>
+      <div>
+        <label for="chat-branch" class="mb-1 block text-xs font-semibold text-ink">Branch</label>
+        <select id="chat-branch" class="min-h-11 w-full rounded-xl border border-line bg-white px-3 py-2 text-base text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30">
+          <option value="">Loading branches…</option>
+        </select>
+      </div>
+      <div>
+        <label for="chat-name" class="mb-1 block text-xs font-semibold text-ink">Your name</label>
+        <input id="chat-name" type="text" maxlength="60" autocomplete="name" class="min-h-11 w-full rounded-xl border border-line bg-white px-3 py-2 text-base text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30" />
+      </div>
+      <div>
+        <label for="chat-phone" class="mb-1 block text-xs font-semibold text-ink">Phone <span class="font-normal text-ink-soft">(optional)</span></label>
+        <input id="chat-phone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="09xx xxx xxxx" class="min-h-11 w-full rounded-xl border border-line bg-white px-3 py-2 text-base text-ink placeholder:text-ink-soft focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30" />
+      </div>
+      <label class="flex cursor-pointer items-start gap-2.5 rounded-xl bg-sand px-3 py-2.5 text-xs leading-snug text-ink-soft">
+        <input id="chat-consent" type="checkbox" class="mt-0.5 h-5 w-5 shrink-0 rounded border-line accent-brand" />
+        <span>
+          OK to chat with us about my visit. <a href="/privacy" target="_blank" rel="noopener" class="link">Privacy</a>
+        </span>
+      </label>
+      <BranchContactFallback id="chat-fallback" heading="Chat isn't loading. Call or message a branch instead:" />
+      <p id="chat-intro-status" role="alert" class="hidden rounded-lg border border-brand/25 bg-brand-wash px-3 py-2 text-xs font-medium text-brand-deep"></p>
+      <button id="chat-start" type="button" disabled class="btn btn-brand min-h-11 w-full disabled:cursor-not-allowed disabled:opacity-50">Start chat</button>
+    </div>
+
+    <!-- Step 2: conversation -->
+    <div id="chat-thread" class="hidden flex h-[min(26rem,calc(100dvh-16rem))] min-h-[17rem] flex-col">
+      <!-- Shown by chat.ts only with the AI on; hidden once a person from the branch has replied. -->
+      <button id="chat-talk" type="button" class="hidden flex min-h-11 w-full shrink-0 items-center justify-center border-b border-line bg-white text-xs font-semibold text-brand-deep transition-colors hover:bg-brand-wash disabled:opacity-50">
+        Talk to a person
+      </button>
+      <!--
+        Scroller: notice, then the message bubbles (#chat-bubbles, filled by
+        chat.ts), then the rows that only show when needed: the typing bubble
+        (waving dots and a gray progress line, see the style block), the contact box that follows the
+        closed-hours hand-off, its thank-you, and the closed-hours line.
+      -->
+      <div id="chat-messages" class="flex flex-1 flex-col gap-2 overflow-y-auto bg-paper p-3">
+        <p id="chat-notice" class="hidden rounded-xl bg-sand px-3 py-2 text-xs leading-snug text-ink-soft">
+        <span class="flex items-start gap-2">
+          <img src="/mascot/porky-still.webp" alt="" width="28" height="28" loading="lazy" decoding="async" aria-hidden="true" class="mt-px h-7 w-7 shrink-0 rounded-full border border-line bg-white object-contain" />
+          <span>Hi! I'm Porky, SharEat's assistant. A team member can join any time. Messages are answered by an AI and may be read by staff.</span>
+        </span>
+      </p>
+        <div id="chat-bubbles" role="log" aria-live="polite" class="flex flex-col gap-2"></div>
+        <div id="chat-typing" class="hidden flex items-end gap-2" role="status">
+          <!-- chat.ts puts Porky here only for a branch with the assistant on. All words here are written by chat.ts (typingCaption). -->
+          <span id="chat-typing-avatar" class="contents"></span>
+          <span id="chat-typing-sr" class="sr-only"></span>
+          <div class="flex flex-col items-start gap-1">
+            <div class="inline-flex items-center gap-1 rounded-2xl rounded-bl-sm border border-line bg-white px-3 py-3" aria-hidden="true">
+              <span class="chat-dot h-1.5 w-1.5 rounded-full bg-ink-soft/60"></span>
+              <span class="chat-dot h-1.5 w-1.5 rounded-full bg-ink-soft/60"></span>
+              <span class="chat-dot h-1.5 w-1.5 rounded-full bg-ink-soft/60"></span>
+            </div>
+            <span id="chat-typing-caption" class="text-xs text-ink-soft" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div id="chat-contact" class="hidden rounded-2xl border border-line bg-white p-2.5">
+          <label for="chat-contact-input" class="mb-1 block text-xs font-semibold text-ink">Phone number or email</label>
+          <div class="flex items-center gap-2">
+            <input id="chat-contact-input" type="text" maxlength="120" autocomplete="off" class="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2 text-base text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30" />
+            <button id="chat-contact-send" type="button" disabled class="btn btn-brand btn-sm min-h-11 shrink-0 disabled:cursor-not-allowed disabled:opacity-50">Send</button>
+          </div>
+          <p id="chat-contact-error" role="alert" class="mt-1.5 hidden text-xs font-medium text-brand-deep"></p>
+        </div>
+        <p id="chat-contact-thanks" class="hidden rounded-xl bg-sand px-3 py-2 text-xs text-ink-soft">Thanks, we'll get back to you.</p>
+        <p id="chat-closed-note" class="hidden px-1 text-center text-xs text-ink-soft">We're closed right now. A team member will reply when we open.</p>
+      </div>
+      <div id="chat-closed" class="hidden border-t border-line bg-sand px-3 py-2 text-center text-xs text-ink-soft">
+        This chat was closed by our team.
+        <button id="chat-restart" type="button" class="link ml-1 inline-flex min-h-11 items-center">Start a new chat</button>
+      </div>
+      <!-- Send / Talk-to-a-person failures. The intro step's status line is hidden once the thread is open. -->
+      <p id="chat-thread-error" role="alert" class="hidden border-t border-brand/25 bg-brand-wash px-3 py-2 text-xs font-medium text-brand-deep"></p>
+      <div id="chat-composer" class="flex items-end gap-2 border-t border-line bg-white p-2">
+        <textarea id="chat-input" rows="1" maxlength="500" placeholder="Type a message…" class="min-h-11 flex-1 resize-none rounded-xl border border-line bg-white px-3 py-2.5 text-base text-ink placeholder:text-ink-soft focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
+        <button id="chat-send" type="button" aria-label="Send" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-colors hover:bg-brand-deep disabled:opacity-50">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!--
+  Motion for the chat widget only (the owner lifted the site-wide "no animation"
+  rule here): the typing dots wave, and a bubble added after the first load
+  fades and slides up. The class is global because chat.ts builds the bubbles at
+  run time. Reduced motion turns all of it off; the gray progress text still changes.
+-->
+<style is:global>
+  @keyframes chat-dot-wave {
+    0%, 60%, 100% { opacity: 0.45; transform: translateY(0); }
+    30% { opacity: 1; transform: translateY(-3px); }
+  }
+  @keyframes chat-pop {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .chat-dot { animation: chat-dot-wave 1.2s ease-in-out infinite; }
+  .chat-dot:nth-child(2) { animation-delay: 0.15s; }
+  .chat-dot:nth-child(3) { animation-delay: 0.3s; }
+  .chat-pop { animation: chat-pop 200ms ease-out both; }
+  @media (prefers-reduced-motion: reduce) {
+    .chat-dot { animation: none; }
+    .chat-pop { animation: none; }
+  }
+</style>
+
+<script>
+  import "../scripts/chat.ts";
+</script>
+
+<script is:inline>
+  // Gate the chat Start button on the consent checkbox.
+  (function () {
+    const consent = document.getElementById("chat-consent");
+    const startBtn = document.getElementById("chat-start");
+    if (!consent || !startBtn) return;
+    const sync = () => { startBtn.disabled = !consent.checked; };
+    consent.addEventListener("change", sync);
+    sync();
+  })();
+</script>

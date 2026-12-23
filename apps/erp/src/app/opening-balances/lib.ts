@@ -5,10 +5,13 @@
  * completions — the progress you see is the ledger's own answer, asked again.
  */
 import { asc, and, eq } from 'drizzle-orm';
-import { cutoverRepo, itemsRepo, schema } from '@shareat/db';
-import { countedStockValue, cutoverProgress, openingGaps, openingTieOut, addQuantity, quantity, type CutoverProgress, type OpeningGaps, type TieOut } from '@shareat/domain';
+import { cutoverRepo, expensesRepo, itemsRepo, schema } from '@shareat/db';
+import { countedStockValue, cutoverProgress, openingGaps, openingTieOut, type CutoverProgress, type OpeningGaps, type TieOut } from '@shareat/domain';
 import type { OpeningDraft } from '@shareat/db';
 import { withOrgPrincipal, type StoreOption } from '../expenses/lib';
+import { toSheetItems, type SheetItem } from '@/components/stock-count/sheet-model';
+
+export type { SheetItem } from '@/components/stock-count/sheet-model';
 
 export { peso } from '../../lib/format';
 export { withOrgPrincipal } from '../expenses/lib';
@@ -108,14 +111,21 @@ export interface RoomCountRow {
   quantity: string | null;
   unitCost: string | null;
   costSource: string | null;
+  countedBy: string | null;
+  countedByName: string | null;
 }
 
-/** One room's lines: every active item, with THIS ROOM's count (never the store total). DEF-630. */
+/**
+ * One room's lines in the order of the printed sheet: every active stocked item (and any inactive one already counted), with THIS
+ * ROOM's count (never the store total). DEF-630.
+ */
 export async function loadRoomCountSheet(orgId: string, storeId: string, roomId: string): Promise<RoomCountRow[]> {
   return withOrgPrincipal(orgId, async (tx) => {
-    const items = await itemsRepo.listItems(tx, orgId, { stockedOnly: true });
     const byItem = await cutoverRepo.countsForRoom(tx, orgId, storeId, roomId);
-    return items.map((i) => {
+    const items = await itemsRepo.listItems(tx, orgId, { stockedOnly: true, includeInactive: true });
+    const categories = await expensesRepo.listCategories(tx, orgId);
+    const categoryById = new Map(categories.map((c) => [c.id, c.category]));
+    return toSheetItems(items, categoryById, new Set(byItem.keys())).map((i) => {
       const c = byItem.get(i.id);
       return {
         itemId: i.id,
@@ -124,53 +134,43 @@ export async function loadRoomCountSheet(orgId: string, storeId: string, roomId:
         quantity: c?.quantity ?? null,
         unitCost: c?.unitCost ?? null,
         costSource: c?.costSource ?? null,
+        countedBy: c?.countedBy ?? null,
+        countedByName: c?.countedByName ?? null,
       };
     });
   });
 }
 
-export interface MergedLine {
-  itemId: string;
-  name: string;
-  baseUnit: string;
-  total: string;
-  parts: { room: string; quantity: string }[];
+export async function loadCountLock(orgId: string, storeId: string): Promise<{ byName: string; at: Date } | null> {
+  return withOrgPrincipal(orgId, (tx) => cutoverRepo.openingCountLock(tx, orgId, storeId));
 }
 
-/** Items counted in more than one room, summed: shown read-only. Edits are per room (DEF-630). */
-export async function loadMergedLines(orgId: string, storeId: string): Promise<MergedLine[]> {
+/** What the same items hold in the store's OTHER rooms, by item (shown beside the box, never typed into). */
+export async function loadOtherRooms(orgId: string, storeId: string, roomId: string): Promise<Map<string, { room: string; quantity: string }[]>> {
   return withOrgPrincipal(orgId, async (tx) => {
-    const rows = await cutoverRepo.countsForStore(tx, orgId, storeId);
-    const items = await itemsRepo.listItems(tx, orgId, { stockedOnly: true });
-    const unit = new Map(items.map((i) => [i.id, i.baseUnit]));
-    const by = new Map<string, MergedLine>();
-    for (const r of rows) {
-      const cur = by.get(r.itemId) ?? { itemId: r.itemId, name: r.itemName, baseUnit: unit.get(r.itemId) ?? '', total: '0.000', parts: [] };
-      cur.parts.push({ room: r.locationName, quantity: r.quantity });
-      cur.total = addQuantity(quantity(cur.total), quantity(r.quantity)).toString();
-      by.set(r.itemId, cur);
+    const by = new Map<string, { room: string; quantity: string }[]>();
+    for (const r of await cutoverRepo.countsForStore(tx, orgId, storeId)) {
+      if (r.locationId === roomId) continue;
+      by.set(r.itemId, [...(by.get(r.itemId) ?? []), { room: r.locationName, quantity: r.quantity }]);
     }
-    return [...by.values()].filter((l) => l.parts.length > 1);
+    return by;
   });
 }
 
-export interface SheetItem {
-  code: string;
-  name: string;
-  baseUnit: string;
-  purchaseHint: string | null;
+/** Which items this room already has a line for. Ids only: the printed sheet stays blind. */
+export async function countedItemIds(orgId: string, storeId: string, roomId: string): Promise<Set<string>> {
+  return withOrgPrincipal(orgId, async (tx) => new Set((await cutoverRepo.countsForRoom(tx, orgId, storeId, roomId)).keys()));
 }
 
-/** Items with any stock movement in this room in the last 90 days. ⛔ No quantity is read: the sheet is a blind count. */
-export async function loadSheetItems(orgId: string, storeId: string, roomId: string): Promise<SheetItem[]> {
+/** Every active stocked item (the same set as the count screen), ordered by category then name. ⛔ No quantity is read: the sheet is a blind count. */
+export async function loadSheetItems(orgId: string, also?: ReadonlySet<string>): Promise<SheetItem[]> {
   return withOrgPrincipal(orgId, async (tx) => {
-    const rows = await cutoverRepo.itemsMovedInRoom(tx, orgId, storeId, roomId);
-    return rows.map((r) => ({
-      code: r.code,
-      name: r.name,
-      baseUnit: r.baseUnit,
-      purchaseHint: r.purchaseUnit ? `1 ${r.purchaseUnit} = ${Number(r.purchaseFactor)} ${r.baseUnit}` : null,
-    }));
+    const [items, categories] = await Promise.all([
+      itemsRepo.listItems(tx, orgId, { stockedOnly: true, includeInactive: true }),
+      expensesRepo.listCategories(tx, orgId),
+    ]);
+    const categoryById = new Map(categories.map((c) => [c.id, c.category]));
+    return toSheetItems(items, categoryById, also);
   });
 }
 

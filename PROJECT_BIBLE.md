@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1945` 13. Decision log
-- `1946–1965` 14. Amendment protocol
-- `1966–1970` 15. Engineering standards — the industry practices this project follows
-  - `1971–1976` 15.1 Build order: walking skeleton first
-  - `1977–1988` 15.2 Golden-master testing — the most important practice here
-  - `1989–1997` 15.3 Strangler Fig, not big-bang cutover
-  - `1998–2002` 15.4 No dual-write
-  - `2003–2011` 15.5 Expand/contract migrations
-  - `2012–2020` 15.6 Observability from day zero, not later
-  - `2021–2025` 15.7 CI gates
-  - `2026–2030` 15.8 Backups and a tested restore
-  - `2031–2035` 15.9 Twelve-Factor config
-  - `2036–2043` 15.10 Append-only ledgers — but not event sourcing
-  - `2044–2048` 15.11 Defence in depth
-  - `2049–2077` 15.12 Skills are lenses, not assurance
-  - `2078–2084` 15.13 Reconciliation is a permanent feature
-- `2085–2089` 16. The accounting spine
-  - `2090–2121` 16.0 What we are actually fixing — the diagnosis
-  - `2122–2165` 16.1 The ten invariants — non-negotiable
-  - `2166–2180` 16.2 The oracle: how "correct" is tested
-  - `2181–2202` 16.3 The model — header + lines, not legs
-  - `2203–2222` 16.4 Deliberately simpler than ERPNext
-  - `2223–2292` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2293–2317` 16.6 What v1 already gets right — preserve the intent
-  - `2318–2339` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2340–2354` 16.8 What v1's accounting already gets right
-  - `2355–2398` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2399–2449` 16.10 Posting patterns — one canonical pattern per business event
-  - `2450–2482` 16.11 Inventory's accounting integration
+- `1350–1955` 13. Decision log
+- `1956–1975` 14. Amendment protocol
+- `1976–1980` 15. Engineering standards — the industry practices this project follows
+  - `1981–1986` 15.1 Build order: walking skeleton first
+  - `1987–1998` 15.2 Golden-master testing — the most important practice here
+  - `1999–2007` 15.3 Strangler Fig, not big-bang cutover
+  - `2008–2012` 15.4 No dual-write
+  - `2013–2021` 15.5 Expand/contract migrations
+  - `2022–2030` 15.6 Observability from day zero, not later
+  - `2031–2035` 15.7 CI gates
+  - `2036–2040` 15.8 Backups and a tested restore
+  - `2041–2045` 15.9 Twelve-Factor config
+  - `2046–2053` 15.10 Append-only ledgers — but not event sourcing
+  - `2054–2058` 15.11 Defence in depth
+  - `2059–2087` 15.12 Skills are lenses, not assurance
+  - `2088–2094` 15.13 Reconciliation is a permanent feature
+- `2095–2099` 16. The accounting spine
+  - `2100–2131` 16.0 What we are actually fixing — the diagnosis
+  - `2132–2175` 16.1 The ten invariants — non-negotiable
+  - `2176–2190` 16.2 The oracle: how "correct" is tested
+  - `2191–2212` 16.3 The model — header + lines, not legs
+  - `2213–2232` 16.4 Deliberately simpler than ERPNext
+  - `2233–2302` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2303–2327` 16.6 What v1 already gets right — preserve the intent
+  - `2328–2349` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2350–2364` 16.8 What v1's accounting already gets right
+  - `2365–2408` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2409–2459` 16.10 Posting patterns — one canonical pattern per business event
+  - `2460–2492` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1942,6 +1942,16 @@ just a patch.**
 | 609 | 2026-12-23 | **THE ONLINE SHOP SELLS WHAT THE ERP MENU PAGE SAYS IS ONLINE, AT ITS ONLINE PRICE: À LA CARTE ITEMS ONLY.** An item shows in the shop when its store has a live online price; "Not online" hides it. Packages, refills and flavours have no online ordering. Amends row 555, which kept online prices for delivery apps. Task T-778. | Ian, 23 Dec 2026: "check for online toggle on and online price set from erp menu page now. Only ala carte menu needs this packages refills flvors dont need online order functions" | Yes |
 | 610 | 2026-12-23 | **JANUARY PAYROLL FOR LIPA IS DONE THE OLD WAY; v2 PAYS FROM THE FIRST PAY PERIOD OF FEBRUARY 2027.** v2 needs each person's salary advance balance right on 1 February. January attendance is loaded only to check it. For Lipa this replaces row 302 on payroll from 1 January. | Ian, 23 Dec 2026: "yes" to that question | Yes |
 | 611 | 2026-12-23 | **ONLINE DELIVERY AT LIPA COSTS A FLAT 50 PESOS FOR NOW.** It is a value on the settings screen, not in code. No distance limit and no minimum order until Ian sets them; staff may reject an order that is too far. | Ian, 23 Dec 2026: "fix 50 for now" | Yes |
+| 612 | 2026-12-23 | **NO SERVICE CHARGE IS COLLECTED FOR NOW.** The percent store charge (T-776) stays available but unused. If one is ever collected, its account must be settled first (DEF-1085). | Ian, 23 Dec 2026: "no we do not collect sc for now" | Yes |
+| 613 | 2026-12-23 | **LIPA'S 31 DECEMBER CLOSING COUNT IS DONE BY THE CASHIER, THE INVENTORY STAFF AND THE MANAGER.** The money accounts are copied from v1's setup (T-777 S0). Stock is counted in v2 only that night, on the printed sheet. | Ian, 23 Dec 2026: "cashier and inventory staff and managerr"; "if acct details copy the one set up in v1"; "no v2 only" | Yes |
+| 614 | 2026-12-23 | **THE SUPER ADMIN GETS ONE PAGE.** System health, what needs attention, and links to every admin tool. It gives nobody a new power. Task T-781. | Ian, 23 Dec 2026: "yes 1 page for me" | Yes |
+| 615 | 2026-12-23 | **THE CLEAN START MAY RUN A FEW DAYS AFTER 1 JANUARY 2027, STILL DATED 1 JANUARY.** It must run before the January replay, never after: the purge is locked once an opening is posted or a v1 record has landed. | BOSS ruling, 23 Dec 2026, under Ian's yes to the 1 January clean start | Yes |
+| 616 | 2026-12-23 | **ONLINE ORDER SETTINGS ARE KEPT PER STORE** (`site_store_settings`): open or closed, hours, pickup, delivery, fee, radius, minimum, wallet, contact. The company-wide numbers (expiry, retention, order limits) stay business rules under `online`. | BOSS ruling, 23 Dec 2026: business rules hold numbers for the whole company, these are text and differ by store | Yes |
+| 617 | 2026-12-23 | **ANTIGRAVITY BUILDS, BOSS PLANS, CHECKS AND MERGES; IT GETS ONE JOB AT A TIME.** When it runs out of usage, BOSS takes the job over. Money posting, the January replay and the clean start stay with BOSS's own builders. | Ian, 23 Dec 2026: "IF ANTI GRAVITY run out of usage take over its job. for now give it one job at a time so when it stops you can step over" | Yes |
+| 618 | 2026-12-23 | **A STOCK COUNT LISTS EVERY ITEM, SAVES EACH NUMBER AS A DRAFT AS IT IS TYPED, AND IS LOCKED BY ONE "SAVE ALL" (T-783).** No "Add item". A blank is not counted while drafting; at Save all the screen names the blanks the books show stock for, and they are saved as 0. A draft never reaches the books. Count boxes are the exception to "locked until Edit". Both count screens have a Print button: the sheet is written on in the stockroom, then typed in, so paper and screen keep one order. | Ian, 23 Dec 2026: "blank means 0 or not counted then quick edit of qty each saving as draft as count change. then a single save all button to lock all counts"; naming the blanks first is BOSS's safeguard | Yes |
+| 619 | 2026-12-23 | **A NEW DELIVERY FINDS ITEMS BY TYPING, WITH UP TO 3 USUAL ITEMS OF THE CHOSEN SUPPLIER ON TOP (T-784).** Usual means in the most of that supplier's deliveries in the last 180 days. A line starts empty, not on the first item of the alphabet. | Ian, 23 Dec 2026: "use combobox, add suggestions 3 items at top of list these are the usual items the supplier is supplying"; the 180 days is BOSS's choice | Yes |
+| 620 | 2026-12-23 | **GOODS ARE TYPED ONCE BY THE CASHIER, WAIT IN RECEIVING, AND A SECOND PERSON COUNTS THEM INTO A ROOM ON A STOCKROOM PHONE (T-785).** The person counting is never shown the recorded number. The cashier does not put goods in a room; inventory staff do, with a manager as backup, and never the person who recorded them. Taking out asks why: Move, Used, Waste or Return. The phone is a page of the ERP on a phone linked to the store, signed in by PIN. Ready before Lipa opens on 1 February; if time is short, In goes first. Built as WO-22 to WO-25. | Ian, 23 Dec 2026: "the inventory is recorded as floating waiting for room", "the count will be double checked in effect", "im planning to station a dedicated phone for this purpose"; then "yes to both, write the plan and add to queue". The 2 hours before a manager is told, and one recount, are BOSS's choices | Yes |
+| 621 | 2026-12-23 | **GOODS IN THE RECEIVING ROOM CANNOT BE USED (T-785).** They must be counted into a room first. This covers usage, waste, sales, slicing, cooking and stock sent out. Usage and waste are already refused by the database; Receiving as the default room, and production, are closed by WO-23. | Ian, 23 Dec 2026: "receiving room items must not be used in recording usage"; the other ways of using stock are BOSS's reading of the same rule | Yes |
 
 ## 14. Amendment protocol
 

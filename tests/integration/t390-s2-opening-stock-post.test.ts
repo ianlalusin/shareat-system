@@ -25,9 +25,10 @@ import { pgMessageOf } from '@shareat/db/pg-error';
 import { AuthorizationError } from '@shareat/auth';
 import {
   EXPECT, asOrg, attestC3P, count, defer, domain, errorOf, needS2, onHand, openingEntryStatuses, openingLayers,
-  openingMovements, post, postedOpeningLine, primePool, readyToPost, s2fixture, sentenceOf, settle3900, sleep, sql, standardCounts, uid, value,
+  openingMovements, post, postedOpeningLine, primePool, lockCounts, readyToPost, s2fixture, sentenceOf, settle3900, sleep, sql, standardCounts, uid, value,
   type LayerRow, type S2Fixture,
 } from './t390-s2-common';
+import { emptyTestDatabase } from './t390-real-purge';
 import { CONVERSION, peso, sentenceWith, sentences, tieOut, type TieOut } from './t390-s3-common';
 
 const asS3 = (f: S2Fixture) => f as unknown as Parameters<typeof tieOut>[0];
@@ -428,7 +429,10 @@ describe('I7 - a refusal anywhere in C5 leaves nothing behind', () => {
   it('12: a count edited AFTER valuing is refused ("press Value the count again") and nothing is written (kills M13)', async () => {
     const f = await s2fixture('i7-stale');
     await readyToPost(f);
+    // Unlocked, changed and locked again: the draft is now stale.
+    await sql`delete from cutover_steps where org_id = ${f.orgId} and step_code = 'B3'`;
     await count(f, { store: f.storeA, room: f.kitA, item: f.raw, qty: '6', cost: '100.0000' });
+    await lockCounts(f.orgId, f.adminId);
     const err = await errorOf(post(f));
     expect(err, 'C5 posted a stale draft').not.toBeNull();
     expect(sentenceOf(err)).toMatch(/Value the count/i);
@@ -470,6 +474,7 @@ describe('I7 - a refusal anywhere in C5 leaves nothing behind', () => {
     });
     await settle3900(f);
     await attestC3P(f);
+    await lockCounts(f.orgId, f.adminId);
 
     const fn = `t390s2_fail_fn_${Date.now()}`;
     const trg = `t390s2_fail_trg_${Date.now()}`;
@@ -722,6 +727,7 @@ describe('R8 - scripts/cutover-purge.ts takes --by <personId> (test 9a, script h
 
   let f: S2Fixture;
   beforeAll(async () => {
+    await emptyTestDatabase(sql);
     f = await s2fixture('script', 'none');
   }, 60_000);
 

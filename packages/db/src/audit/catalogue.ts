@@ -533,6 +533,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // The org's usage system person (the author of every POS-pull usage draft) was created, once, on first use (audit ruling A9).
   def('stock.usage_system_author_created', 'stock', 'normal', 'org', 'persons', 'T-401', { actor: 'system' }),
   // 22 Dec 2026: a physical count ran past its time limit and the system cancelled it (reason `expired`), freeing its rooms. One row per count; ids and the deadline only.
+  // T-783: blank items the books still show, saved as 0 by "Save all".
+  def('stock.count_zeros_saved', 'stock', 'normal', 'store', 'count_sessions', 'T-783'),
   def('stock.count_auto_cancelled', 'stock', 'normal', 'store', 'count_sessions', 'T-169', { actor: 'system' }),
   def('stock.usage_auto_posted', 'stock', 'normal', 'store', 'stock_usage_records', 'T-401', { actor: 'system', reserved: true }),
   // T-430: a recurring template was created (carries starts_on), resumed, or had its interval/anchor changed (the last two record dropped_due_dates).
@@ -689,6 +691,9 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('licence.sales_viewed', 'data', 'normal', 'org', 'licence_agreements', 'T-693', ADMIN),
   def('cutover.opening_entry', 'data', 'critical', 'org', 'organizations', 'T-402', { ...ADMIN, actor: 'either' }),
   def('cutover.step_completed', 'data', 'high', 'org', 'organizations', 'T-402', { ...ADMIN, actor: 'either' }),
+  // T-783: the opening count of a store was locked (the zeros it wrote are named in the details) or unlocked.
+  def('cutover.count_locked', 'data', 'high', 'org', 'organizations', 'T-783', ADMIN),
+  def('cutover.count_unlocked', 'data', 'high', 'org', 'organizations', 'T-783', ADMIN),
 
   // ---- POS v2 (R3, v1 POS's 44 actions merged and graded; exceptions and control points only) ----
   def('pos.drawer_opened_no_sale', 'money', 'high', 'store', 'cash_drawers', 'T-402', POS),
@@ -730,6 +735,13 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('loyalty.points_adjusted', 'customer', 'high', 'store', 'loyalty_points', 'T-402', LOYALTY),
   def('loyalty.points_expired', 'customer', 'normal', 'store', 'loyalty_points', 'T-402', { reserved: true, actor: 'system' }),
   def('loyalty.session_linked', 'customer', 'low', 'store', 'loyalty_points', 'T-402', LOYALTY),
+
+  // ---- T-779 (WO-15): shift checklists ----
+  def('checklist.template_saved', 'settings', 'normal', 'store', 'checklist_templates', 'T-779'),
+  def('checklist.submitted', 'staff', 'normal', 'store', 'checklist_reports', 'T-779'),
+  def('checklist.sent_back', 'staff', 'normal', 'store', 'checklist_reports', 'T-779'),
+  def('checklist.resubmitted', 'staff', 'normal', 'store', 'checklist_reports', 'T-779'),
+  def('checklist.accepted', 'staff', 'normal', 'store', 'checklist_reports', 'T-779'),
 ]);
 
 const BY_ACTION: ReadonlyMap<string, CatalogueEntry> = new Map(AUDIT_CATALOGUE.map((e) => [e.action, e]));

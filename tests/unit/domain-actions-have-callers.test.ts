@@ -89,6 +89,10 @@ function actionShapedExports(): Map<string, string> {
  * off the same day** by T-226, and the stale-exemption rule below is what forced their rows out.
  */
 const EXEMPT: Record<string, string> = {
+  commitCount:
+    'INTERNAL — T-783: `saveAllCount` (packages/domain/src/stock/count-workflow.ts) calls it in the same transaction as the zeros; the count screen calls `saveAllCountAction`. The separate Commit button is gone.',
+  recordOpeningCount:
+    'INTERNAL — T-783: `saveOpeningBox` (packages/domain/src/cutover/index.ts) calls it for a row with a quantity; the opening count screen calls `saveOpeningBoxAction`.',
   ensureBuiltInCategory:
     'INTERNAL — Ian 15 Dec (PR #510): `createMenuItem` (packages/domain/src/menu/catalog.ts) calls it to file a package or refill under its built-in category in the same transaction; the + Item screen and the v1 replay call `createMenuItem`. Not in the domain barrel.',
   resolveWastagesBySettlement:
@@ -445,6 +449,18 @@ const EXEMPT: Record<string, string> = {
     'UNWIRED — T-734 S1 (spec docs/tasks/734-loyalty-c8.md, slice S4): takes back earned points (pro rata) and returns redeemed points after a refund. The domain half is built and tested (packages/domain/tests/integration/t734-loyalty-s1.test.ts); the other half is the POS /pos module and its offline inbox, which slice S4 adds. Until then no screen calls it, on purpose: nothing may sell with it before the POS refusal rules (offline, store switch) exist.',
   deriveSalesDayFromZ:
     'INTERNAL — T-531: `closeDay` and `closeBacklog` (packages/domain/src/pos/day-close.ts) call it inside the close transaction for each Z, after the capability check and the manager approval; the routes POST /api/pos/day-close and /api/pos/day-close/backlog call those, so it is not a screen action of its own.',
+  saveChecklistTemplate:
+    'UNWIRED — T-779 / WO-15: data and rules half only; WO-16 adds the checklist template manager screen in apps/erp that calls this. Remove this row when WO-16 lands.',
+  listDueChecklists:
+    'UNWIRED — T-779 / WO-15: data and rules half only; WO-16 adds the staff checklist screen in apps/erp that calls this. Remove this row when WO-16 lands.',
+  submitChecklist:
+    'UNWIRED — T-779 / WO-15: data and rules half only; WO-16 adds the staff checklist submit screen in apps/erp that calls this. Remove this row when WO-16 lands.',
+  sendBackChecklist:
+    'UNWIRED — T-779 / WO-15: data and rules half only; WO-16 adds the manager checklist review screen in apps/erp that calls this. Remove this row when WO-16 lands.',
+  resubmitChecklist:
+    'UNWIRED — T-779 / WO-15: data and rules half only; WO-16 adds the staff checklist resubmit screen in apps/erp that calls this. Remove this row when WO-16 lands.',
+  acceptChecklist:
+    'UNWIRED — T-779 / WO-15: data and rules half only; WO-16 adds the manager checklist review screen in apps/erp that calls this. Remove this row when WO-16 lands.',
 };
 
 describe('T-227 — every action-shaped domain export is reachable from a screen', () => {

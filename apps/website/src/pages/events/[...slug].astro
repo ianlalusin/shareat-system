@@ -1,0 +1,189 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getCollection, type CollectionEntry } from "astro:content";
+import { join } from "node:path";
+import sharp from "sharp";
+import { absoluteUrl, breadcrumbJsonLd } from "../../lib/seo";
+
+export async function getStaticPaths() {
+  const events = await getCollection("events", (e) => !e.data.hidden);
+  return events.map((event) => ({
+    params: { slug: event.id.replace(/\.md$/, "") },
+    props: { event },
+  }));
+}
+
+interface Props {
+  event: CollectionEntry<"events">;
+}
+
+const { event } = Astro.props;
+const { Content } = await event.render();
+
+// Real intrinsic size of each event image (read from public/ at build time) so
+// width/height match the file's aspect ratio.
+const imageSize = async (src?: string) => {
+  if (!src) return undefined;
+  const { width, height } = await sharp(join(process.cwd(), "public", src)).metadata();
+  return { width, height };
+};
+const size = await imageSize(event.data.image);
+const slug = event.id.replace(/\.md$/, "");
+const pageUrl = absoluteUrl(`/events/${slug}`);
+
+const BRANCH_LABEL: Record<string, string> = {
+  all: "All branches",
+  lipa: "Lipa",
+  malvar: "Malvar",
+  davao: "Davao",
+  "padre-garcia": "Padre Garcia",
+  "padre-garcia": "Padre Garcia",
+};
+
+const structuredData = [
+  breadcrumbJsonLd([
+    { name: "Home", url: absoluteUrl("/") },
+    { name: "Events", url: absoluteUrl("/events") },
+    { name: event.data.title, url: pageUrl },
+  ]),
+  {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: event.data.title,
+    datePublished: event.data.date.toISOString(),
+    dateModified: event.data.date.toISOString(),
+    description: event.data.metaDescription ?? event.data.excerpt,
+    url: pageUrl,
+    mainEntityOfPage: pageUrl,
+    author: { "@type": "Organization", "@id": "https://shareat.net/#organization", name: "SharEat OPC" },
+    image: event.data.image ? absoluteUrl(event.data.image) : absoluteUrl("/og-default.jpg"),
+    publisher: {
+      "@type": "Organization",
+      "@id": "https://shareat.net/#organization",
+      name: "SharEat OPC",
+      logo: {
+        "@type": "ImageObject",
+        url: absoluteUrl("/logo-icon-512.png"),
+      },
+    },
+  },
+];
+---
+
+<BaseLayout
+  title={`${event.data.seoTitle ?? event.data.title} | SharEat`}
+  description={event.data.metaDescription ?? event.data.excerpt}
+  canonical={pageUrl}
+  ogImage={event.data.image ?? "/og-default.jpg"}
+  ogImageAlt={event.data.title}
+  ogImageSize={event.data.image ? null : undefined}
+  ogType="article"
+  structuredData={structuredData}
+>
+  <article>
+    <div class="wrap max-w-3xl py-10 md:py-14">
+      <a
+        href="/events"
+        class="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-brand"
+      >
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M13 8H3M7 4L3 8l4 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        All news
+      </a>
+
+      <div class="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span class="pill pill-brand">{BRANCH_LABEL[event.data.branch] ?? event.data.branch}</span>
+        <time datetime={event.data.date.toISOString()} class="text-sm font-semibold text-ink-soft">
+          {event.data.date.toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" })}
+        </time>
+      </div>
+
+      <h1 class="mt-4 text-[2.1rem] leading-[1.06] sm:text-[2.75rem]">{event.data.title}</h1>
+      <p class="lede mt-4">{event.data.excerpt}</p>
+
+      {
+        event.data.image && (
+          <img
+            src={event.data.image}
+            alt={event.data.title}
+            width={size?.width}
+            height={size?.height}
+            loading="eager"
+            fetchpriority="high"
+            decoding="async"
+            class="mt-8 w-full rounded-2xl border border-line"
+          />
+        )
+      }
+
+      <div class="event-body mt-8">
+        <Content />
+      </div>
+
+      <div class="card mt-12 flex flex-col items-start justify-between gap-4 p-5 sm:flex-row sm:items-center md:p-6">
+        <div>
+          <h2 class="text-xl">Hungry now?</h2>
+          <p class="mt-1 text-sm text-ink-soft">
+            Check the prices, pick a branch, and drop by. Walk-ins are welcome.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <a href="/branches" class="btn btn-brand btn-sm">Find a branch</a>
+          <a href="/menu" class="btn btn-outline btn-sm">Menu & prices</a>
+        </div>
+      </div>
+    </div>
+  </article>
+</BaseLayout>
+
+<style>
+  /* Markdown body from the events collection: plain elements, v2 type. */
+  .event-body :global(p) {
+    margin-top: 1rem;
+    font-size: 1.0625rem;
+    line-height: 1.75;
+    color: var(--color-ink);
+  }
+  .event-body :global(h2) {
+    margin-top: 2.25rem;
+    font-size: 1.5rem;
+  }
+  .event-body :global(h3) {
+    margin-top: 1.75rem;
+    font-size: 1.25rem;
+  }
+  .event-body :global(ul),
+  .event-body :global(ol) {
+    margin-top: 1rem;
+    padding-left: 1.25rem;
+    font-size: 1.0625rem;
+    line-height: 1.7;
+  }
+  .event-body :global(ul) {
+    list-style: disc;
+  }
+  .event-body :global(ol) {
+    list-style: decimal;
+  }
+  .event-body :global(li) {
+    margin-top: 0.4rem;
+    padding-left: 0.25rem;
+  }
+  .event-body :global(li::marker) {
+    color: var(--color-brand);
+  }
+  .event-body :global(strong) {
+    font-weight: 700;
+  }
+  .event-body :global(a) {
+    font-weight: 600;
+    color: var(--color-brand);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  .event-body :global(a:hover) {
+    color: var(--color-brand-deep);
+  }
+</style>

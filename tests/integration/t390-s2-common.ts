@@ -3,7 +3,7 @@ import { sql as dsql } from 'drizzle-orm';
 import type { Actor } from '@shareat/auth';
 import { seedChartOfAccounts } from '../../packages/db/seed/chart-of-accounts';
 import { asOrg, attestC3P as attestC3Ps3, domain, errorOf, need, settle3900 as settle3900s3, sql, uid } from './t390-s3-common';
-import { realPurge } from './t390-real-purge';
+import { emptyTestDatabase, realPurge } from './t390-real-purge';
 
 /**
  * T-390 S2 - shared fixture for the opening-stock tests. `docs/tasks/390-opening-stock-and-subledger-tieout.md` s8 fixtures.
@@ -128,6 +128,7 @@ const pool: S2Fixture[] = [];
  * hands them out. Call it from a file-level `beforeAll`. Each pooled org is untouched until a test pops it, so the purge loses nothing.
  */
 export async function primePool(n: number): Promise<void> {
+  await emptyTestDatabase(sql);
   const made: S2Fixture[] = [];
   for (let i = 0; i < n; i++) made.push(await s2fixture(`pool${i}`, 'none'));
   await realPurge(sql, made[0]!.adminId);
@@ -204,7 +205,16 @@ export async function readyToPost(f: S2Fixture): Promise<{ entryA: string; entry
   const b = await value(f, f.storeB);
   await settle3900(f);
   await attestC3P(f);
+  await lockCounts(f.orgId, f.adminId);
   return { entryA: a!.entryId, entryB: b!.entryId };
+}
+
+/** T-783: the posting refuses a counted store that nobody locked (pressed Save all on). */
+export async function lockCounts(orgId: string, byPersonId: string): Promise<void> {
+  await sql`
+    insert into cutover_steps (org_id, store_id, step_code, completion, completed_by)
+    select distinct ${orgId}::uuid, store_id, 'B3', 'performed', ${byPersonId}::uuid from opening_counts where org_id = ${orgId}
+    on conflict (org_id, step_code, coalesce(store_id, '00000000-0000-0000-0000-000000000000'::uuid)) do nothing`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------

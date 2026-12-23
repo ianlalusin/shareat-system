@@ -124,10 +124,7 @@ export async function refillTimingsOfStore(tx: Tx, orgId: string, storeId: strin
   return r ? { cooldownSeconds: Number(r.refill_cooldown_seconds), kitchenMinutes: Number(r.refill_kitchen_minutes), firstServingMinutes: Number(r.refill_first_serving_minutes) } : undefined;
 }
 
-export async function dbNow(tx: Tx): Promise<Date> {
-  const [r] = rowsOf(await tx.execute(sql`select now() as n`));
-  return new Date(r!.n as string | Date);
-}
+export { dbNow } from './menu';
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 // STAFF (shareat_app)

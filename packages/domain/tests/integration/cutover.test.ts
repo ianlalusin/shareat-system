@@ -38,7 +38,7 @@ import {
 import { postEntry } from '../../src/ledger/post-entry';
 import { testItemCode } from './_fixtures/item-code';
 import * as domain from '@shareat/domain';
-import { realPurge } from '../../../../tests/integration/t390-real-purge';
+import { emptyTestDatabase, realPurge } from '../../../../tests/integration/t390-real-purge';
 import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
@@ -99,6 +99,7 @@ type Fixture = Awaited<ReturnType<typeof build>>;
 const pool: Fixture[] = [];
 async function primePool(n: number): Promise<void> {
   const made: Fixture[] = [];
+  await emptyTestDatabase(sql);
   for (let i = 0; i < n; i++) made.push(await build(`pool${i}`));
   await realPurge(sql, made[0]!.adminId);
   pool.push(...made);

@@ -5,7 +5,7 @@ import { requirePageAccess } from '@/lib/page-access';
 import { Page } from '@/components/shell/Page';
 import { NAV_LINK } from '@/components/action-link';
 import { withActorPrincipal } from '../../../expenses/lib';
-import { PrintButton } from '../../PrintButton';
+import { PrintButton } from '@/components/PrintButton';
 
 export const dynamic = 'force-dynamic';
 

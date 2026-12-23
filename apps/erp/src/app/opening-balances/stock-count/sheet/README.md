@@ -10,6 +10,8 @@ Parent blueprint: [up one directory](../README.md).
 
 - Page route `/opening-balances/stock-count/sheet`; dynamic route segments are supplied through App Router params.
 - [page.tsx](./page.tsx) — `CountSheetPage`.
+- The sheet component and its item model live in `components/stock-count`, shared with the everyday count.
+- One room per load: `?room=`, else the store's default room. Each sheet page is one A4 paper.
 
 ## Invariants
 

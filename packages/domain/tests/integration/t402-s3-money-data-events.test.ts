@@ -38,7 +38,7 @@ import { catalogueEntry, retentionFor } from '../../../db/src/audit/catalogue';
 import { asOrgOn, s6Fixture } from './_fixtures/pos-s6';
 import { mkTypedDay } from './_fixtures/sales-day-flow';
 import { auditRows, draftExpense, moneyFixture, pendingInvoice, uid, type AuditRow, type MoneyFx } from './_fixtures/t402-s3-money';
-import { realPurge } from '../../../../tests/integration/t390-real-purge';
+import { emptyTestDatabase, realPurge } from '../../../../tests/integration/t390-real-purge';
 
 const sql = postgres(url, { max: 5 });
 class Rollback extends Error {}
@@ -79,7 +79,8 @@ const ATTEST = { supplier: true, invoice: true, items: true, price: true };
 let openingFx: MoneyFx; // created before the one real purge (C2)
 
 beforeAll(async () => {
-  openingFx = await moneyFixture(sql, 'opening');
+  await emptyTestDatabase(sql);
+  openingFx = await moneyFixture(sql, 'opening', { openingBalance: false });
   await sql`insert into fiscal_periods (org_id, starts_on, ends_on, status) values
     (${openingFx.orgId}, '2026-12-01', '2026-12-31', 'open'), (${openingFx.orgId}, '2027-01-01', '2027-01-31', 'open')`;
   await realPurge(sql, openingFx.adminId);

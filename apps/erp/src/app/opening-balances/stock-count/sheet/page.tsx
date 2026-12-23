@@ -1,9 +1,12 @@
 import Link from 'next/link';
 import { storePageScope } from '@/lib/store-scope';
-import { CONVERSION_DATE, listStores, loadRooms, loadSheetItems } from '../../lib';
+import { CONVERSION_DATE, countedItemIds, listStores, loadRooms, loadSheetItems } from '../../lib';
 import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
 import { withFlash } from '@/lib/flash';
+import { CountSheet } from '@/components/stock-count/CountSheet';
+import { PrintButton } from '@/components/PrintButton';
+import { SectionTabs } from '@/components/ui';
 
 export const metadata = { title: 'Opening stock count sheet — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -20,13 +23,12 @@ function countDateText(): string {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
-const BLANK_ROWS = 10;
-
 /**
- * T-390 S5: the printable count sheet, one section per room (or one room).
+ * T-390 S5 / WO-18: the printable count sheet, one compact two-column A4 pack for one room at a time.
  *
- * ⛔ A BLIND COUNT. The sheet lists what has moved in the room lately and leaves the quantity box empty. It reads no quantity
- * from the ledger, so it cannot tell the counter what he is "supposed" to find.
+ * ⛔ A BLIND COUNT. The sheet lists every active stocked item (the same set as the count screen),
+ * ordered by category then name, and leaves the quantity box empty. It reads no quantity from the
+ * ledger, so it cannot tell the counter what he is "supposed" to find.
  */
 export default async function CountSheetPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await withFlash(searchParams);
@@ -43,91 +45,34 @@ export default async function CountSheetPage({ searchParams }: { searchParams: P
     );
   }
 
-  const allRooms = await loadRooms(actor.orgId, store.id);
-  const chosen = allRooms.find((r) => r.id === sp.room);
-  const rooms = chosen ? [chosen] : allRooms;
-  const sections = await Promise.all(rooms.map(async (r) => ({ room: r, items: await loadSheetItems(actor.orgId, store.id, r.id) })));
+  const rooms = await loadRooms(actor.orgId, store.id);
+  // Same choice as the count screen: the asked-for room of this store, else the default, else the first.
+  const room = rooms.find((r) => r.id === sp.room) ?? rooms.find((r) => r.isDefault) ?? rooms[0];
+  // The same list the count screen shows for this room, in the same order.
+  const items = await loadSheetItems(actor.orgId, room ? await countedItemIds(actor.orgId, store.id, room.id) : undefined);
+  const sheetHref = (roomId: string) => `/opening-balances/stock-count/sheet?store=${store.id}&room=${roomId}`;
   const date = countDateText();
 
   return (
     <Page density="table">
-      <style>{`
-        @media print {
-          nav, header, aside, footer, .no-print { display: none !important; }
-          .sheet-section { break-after: page; }
-          .sheet-section:last-child { break-after: auto; }
-          body { background: #fff !important; color: #000 !important; }
-        }
-      `}</style>
-
       <div className="no-print">
         <Link data-screen-return href={`/opening-balances/stock-count?store=${store.id}`} className={`${ACTION_LINK} text-neutral-500 dark:text-neutral-400`}>
           Back to the count
         </Link>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-          Print this page (Ctrl+P). Navigation is hidden on paper.
-        </p>
+        {room && rooms.length > 1 && (
+          <SectionTabs label="Rooms" current={sheetHref(room.id)} items={rooms.map((r) => ({ href: sheetHref(r.id), label: r.name }))} />
+        )}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">{items.length} items. Prints on A4 portrait.</p>
+          {room && <PrintButton />}
+        </div>
       </div>
 
-      {sections.length === 0 && <p className="text-sm">This store has no stock rooms.</p>}
-
-      {sections.map(({ room, items }, n) => (
-        <section key={room.id} className="sheet-section space-y-4">
-          <header>
-            <h1 className="text-xl font-semibold">
-              {store.name} — {room.name} ({room.code})
-            </h1>
-            <p className="text-sm">
-              Count date: {date} · Room {n + 1} of {sections.length}
-            </p>
-          </header>
-
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-neutral-400 text-left">
-                <th className="py-1 pr-2">Code</th>
-                <th className="py-1 pr-2">Item</th>
-                <th className="py-1 pr-2">Unit</th>
-                <th className="py-1 pr-2">Bought as</th>
-                <th className="w-28 py-1 pr-2">Qty</th>
-                <th className="w-40 py-1">Remarks</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((i) => (
-                <tr key={i.code} className="border-b border-neutral-300">
-                  <td className="py-2 pr-2 font-mono text-xs">{i.code}</td>
-                  <td className="py-2 pr-2">{i.name}</td>
-                  <td className="py-2 pr-2">{i.baseUnit}</td>
-                  <td className="py-2 pr-2 text-xs">{i.purchaseHint ?? ''}</td>
-                  <td className="py-2 pr-2" />
-                  <td className="py-2" />
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {items.length === 0 && <p className="text-xs">Nothing has moved in this room in the last 90 days. Use the blank rows.</p>}
-
-          <h2 className="pt-2 text-sm font-medium">Found here, not listed</h2>
-          <table data-card-columns="Item|Unit|Count" className="w-full border-collapse text-sm">
-            <tbody>
-              {Array.from({ length: BLANK_ROWS }, (_, k) => (
-                <tr key={k} className="border-b border-neutral-300">
-                  <td className="h-8 w-1/2 pr-2" />
-                  <td className="h-8 w-28 pr-2" />
-                  <td className="h-8" />
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <footer className="grid grid-cols-3 gap-4 pt-4 text-sm">
-            <div className="border-t border-neutral-500 pt-1">Counted by</div>
-            <div className="border-t border-neutral-500 pt-1">Checked by</div>
-            <div className="border-t border-neutral-500 pt-1">Time</div>
-          </footer>
-        </section>
-      ))}
+      {!room ? (
+        <p className="text-sm">This store has no stock rooms.</p>
+      ) : (
+        <CountSheet storeName={store.name} date={date} packs={[{ room, items }]} />
+      )}
     </Page>
   );
 }

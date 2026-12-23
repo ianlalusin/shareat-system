@@ -1,0 +1,353 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PriceTable from "../../components/PriceTable.astro";
+import OpenBadge from "../../components/OpenBadge.astro";
+import OrderOnGrab from "../../components/OrderOnGrab.astro";
+import { BRANCHES, type Branch } from "../../data/branches";
+import { menuFor } from "../../data/menu";
+import {
+  absoluteUrl,
+  breadcrumbJsonLd,
+  faqJsonLd,
+  restaurantJsonLd,
+} from "../../lib/seo";
+
+export function getStaticPaths() {
+  return BRANCHES.map((branch) => ({
+    params: { slug: branch.slug },
+    props: { branch },
+  }));
+}
+
+interface Props {
+  branch: Branch;
+}
+
+const { branch } = Astro.props;
+
+const pageUrl = absoluteUrl(`/branches/${branch.slug}`);
+const menu = menuFor(branch.slug);
+const hours = branch.dineIn ?? branch.daily;
+const hoursLabel = branch.dineIn ? "Dine-in" : "Daily";
+const others = BRANCHES.filter((b) => b.slug !== branch.slug);
+
+const branchFaqs: Record<string, Array<{ question: string; answer: string }>> = {
+  lipa: [
+    {
+      question: "Where can I get unli samgyupsal in Lipa, Batangas?",
+      answer:
+        "SharEat Lipa is at Calle Arzobispado, Purok 6, San Carlos, Lipa City, the flagship branch. It's open daily from 9:00 AM to 12:00 MN.",
+    },
+    {
+      question: "Does SharEat Lipa deliver?",
+      answer:
+        "Yes, through Grab and Foodpanda from 7:30 AM to 11:00 PM. You can also pick up a take-out set at the branch.",
+    },
+    {
+      question: "How much is the unli in Lipa?",
+      answer:
+        "From ₱298 per head for the Starter Grill Duo, up to ₱450 for the Unlimited Premium Feast. Every set is served all day at the same price.",
+    },
+  ],
+  malvar: [
+    {
+      question: "Where can I get samgyupsal in Malvar, Batangas?",
+      answer:
+        "SharEat Malvar is in Santiago, Malvar. Open daily from 12:00 NN to 10:00 PM.",
+    },
+    {
+      question: "Does SharEat Malvar have a karaoke room?",
+      answer:
+        "Yes, one VIP karaoke room with three packages: ₱1,999, ₱2,999 or ₱3,699, each covering the first 5 guests. Extra guests are ₱450 a head, or ₱499 on the ₱3,699 package. The full list is on Promos.",
+    },
+    {
+      question: "Can we hold a group party in Malvar?",
+      answer:
+        "That's exactly what this branch is for: more space and a VIP room. Call ahead if you're six or more, so your table is ready.",
+    },
+  ],
+  davao: [
+    {
+      question: "Where can I get samgyupsal in Davao?",
+      answer:
+        "SharEat Davao is in Matina-Aplaya, Davao City. Open daily from 11:00 AM to 11:00 PM, with delivery on Grab and Foodpanda.",
+    },
+    {
+      question: "How much is the unli in Davao?",
+      answer:
+        "Pork Premium is ₱258 per head at lunch. The other sets start at ₱368, with the same price at lunch and dinner.",
+    },
+    {
+      question: "How do I contact the Davao branch?",
+      answer:
+        "Facebook Messenger is the fastest way to reach SharEat Davao. The link is at the top of this page.",
+    },
+  ],
+  "padre-garcia": [
+    {
+      question: "Is SharEat Padre Garcia open yet?",
+      answer:
+        "It is the newest branch, in Poblacion, Padre Garcia, Batangas. Opening hours are to be announced here and on the branch's Facebook page.",
+    },
+    {
+      question: "How much is the unli at Padre Garcia?",
+      answer:
+        "Not announced yet. It runs the same full unli format as Lipa and Malvar; the price list goes up here as soon as it is final.",
+    },
+    {
+      question: "Can I book a table at Padre Garcia?",
+      answer:
+        "Not yet. Until then, Lipa and Malvar take reservations, or message us and we will tell you the moment Padre Garcia starts taking bookings.",
+    },
+  ],
+};
+
+const faqs = branchFaqs[branch.slug] ?? [];
+const structuredData = [
+  breadcrumbJsonLd([
+    { name: "Home", url: absoluteUrl("/") },
+    { name: "Branches", url: absoluteUrl("/branches") },
+    { name: branch.name, url: pageUrl },
+  ]),
+  restaurantJsonLd(branch),
+  ...(faqs.length > 0 ? [faqJsonLd(faqs)] : []),
+];
+---
+
+<BaseLayout
+  title={
+    menu
+      ? `${branch.name}: Hours, Prices and Directions | SharEat`
+      : `${branch.name}: Opening Soon | SharEat`
+  }
+  description={branch.metaDescription}
+  canonical={pageUrl}
+  structuredData={structuredData}
+  ogImage={`/og/branch-${branch.slug}.jpg`}
+>
+  <section class="border-b border-line">
+    <div class="wrap py-8 md:py-12">
+      <a href="/branches" class="text-sm font-semibold text-brand hover:text-brand-deep">
+        ← All branches
+      </a>
+
+      <div class="mt-5 flex flex-wrap items-center gap-2">
+        <span class="pill pill-brand">{branch.format}</span>
+        <OpenBadge hours={hours} />
+      </div>
+
+      <h1 class="mt-3 text-[2.3rem] leading-[1.04] sm:text-[2.9rem]">{branch.name}</h1>
+      <p class="lede mt-3 max-w-2xl">{branch.tagline}</p>
+    </div>
+  </section>
+
+  <section class="py-10 md:py-14">
+    <div class="wrap grid gap-10 lg:grid-cols-12">
+      <!-- Left: practical details -->
+      <div class="lg:col-span-7">
+        <p class="text-base leading-relaxed text-ink-soft">{branch.blurb}</p>
+
+        <dl class="mt-7 grid gap-3 sm:grid-cols-2">
+          <div class="card p-4">
+            <dt class="text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-ink-soft">Address</dt>
+            <dd class="mt-1.5 text-sm leading-relaxed text-ink">{branch.address}</dd>
+          </div>
+
+          {
+            hours && (
+              <div class="card p-4">
+                <dt class="text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                  {hoursLabel}
+                </dt>
+                <dd class="mt-1.5 text-sm font-semibold text-ink">{hours}</dd>
+              </div>
+            )
+          }
+
+          {
+            branch.delivery && (
+              <div class="card p-4">
+                <dt class="text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                  Delivery
+                </dt>
+                <dd class="mt-1.5 text-sm text-ink">{branch.delivery}</dd>
+              </div>
+            )
+          }
+
+          <div class="card p-4">
+            <dt class="text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-ink-soft">
+              {branch.phone ? "Phone" : "Contact"}
+            </dt>
+            <dd class="mt-1.5 text-sm text-ink">
+              {
+                branch.phone ? (
+                  <a
+                    href={branch.phoneHref}
+                    class="inline-flex items-center py-1 font-semibold text-brand hover:text-brand-deep"
+                  >
+                    {branch.phone}
+                  </a>
+                ) : branch.messenger ? (
+                  <a href={branch.messenger} target="_blank" rel="noopener" class="font-semibold text-brand hover:text-brand-deep">
+                    Messenger
+                  </a>
+                ) : (
+                  <span class="text-ink-soft">To be announced</span>
+                )
+              }
+            </dd>
+          </div>
+        </dl>
+
+        {
+          branch.note && (
+            <p class="mt-4 rounded-xl border border-gold-wash bg-gold-wash px-4 py-3.5 text-sm leading-relaxed text-ink">
+              <strong class="font-semibold">Heads-up:</strong> {branch.note}
+            </p>
+          )
+        }
+
+        <div class="mt-6 flex flex-wrap gap-2.5">
+          <a href={branch.mapUrl} target="_blank" rel="noopener" class="btn btn-brand">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11Z" />
+              <circle cx="12" cy="10" r="2.5" />
+            </svg>
+            Directions on Google Maps
+          </a>
+          {
+            branch.messenger && (
+              <a href={branch.messenger} target="_blank" rel="noopener" class="btn btn-outline">
+                Message on Messenger
+              </a>
+            )
+          }
+          {
+            branch.phoneHref && (
+              <a href={branch.phoneHref} class="btn btn-outline">
+                Call
+              </a>
+            )
+          }
+        </div>
+
+        <div class="mt-3 flex flex-wrap gap-2.5">
+          <a href="/shop" class="btn btn-outline" data-track="order_click" data-track-source="branch_page" data-track-branch={branch.slug}>
+            Order online
+          </a>
+          {
+            branch.unli && menu && (
+              <a href="/reserve" class="btn btn-outline" data-track="reservation_click" data-track-source="branch_page" data-track-branch={branch.slug}>
+                Reserve a table
+              </a>
+            )
+          }
+          {branch.delivery && <OrderOnGrab source="branch_page_primary" branch={branch.slug} />}
+        </div>
+
+        <div class="mt-6 flex flex-wrap gap-2">
+          {branch.features.map((feature) => <span class="pill pill-sand">{feature}</span>)}
+        </div>
+
+        {
+          faqs.length > 0 && (
+            <div class="mt-10">
+              <h2 class="text-xl">Questions about this branch</h2>
+              <div class="mt-4 space-y-2.5">
+                {faqs.map((item) => (
+                  <details class="group rounded-xl border border-line bg-white px-4 py-3.5">
+                    <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                      {item.question}
+                      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="shrink-0 text-ink-soft transition-transform group-open:rotate-180">
+                        <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </summary>
+                    <p class="mt-2.5 text-sm leading-relaxed text-ink-soft">{item.answer}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          )
+        }
+      </div>
+
+      <!-- Right: prices / action card -->
+      <div class="lg:col-span-5">
+        {
+          menu ? (
+            <div class="lg:sticky lg:top-24">
+              <PriceTable branch={branch} menu={menu} />
+              <div class="mt-4 rounded-xl bg-sand px-4 py-3.5">
+                <p class="text-sm font-semibold text-ink">Coming with a group?</p>
+                <p class="mt-1 text-sm leading-relaxed text-ink-soft">
+                  Bundles and the VIP room work out cheaper than per-head if there are five or
+                  more of you.
+                </p>
+                <a href="/promos#bundles" class="mt-2 inline-block text-sm font-semibold text-brand hover:text-brand-deep">
+                  See the bundles →
+                </a>
+              </div>
+            </div>
+          ) : branch.unli ? (
+            <div class="lg:sticky lg:top-24">
+              <div class="card p-5">
+                <h2 class="text-lg">Unli prices to be announced</h2>
+                <p class="mt-2 text-sm leading-relaxed text-ink-soft">
+                  {branch.name} runs the same full unli format as Lipa and Malvar: the whole
+                  menu, all the sides and our own-recipe dips. The price list goes up here as
+                  soon as it is final, with the opening hours.
+                </p>
+                <p class="mt-3 text-sm leading-relaxed text-ink-soft">
+                  Meanwhile, Lipa, Malvar and Davao are open every day.
+                </p>
+                <a href="/branches" class="btn btn-outline btn-sm mt-4">See the open branches</a>
+              </div>
+              <div class="mt-4 rounded-xl bg-gold-wash px-4 py-3.5 text-sm leading-relaxed text-ink">
+                <strong class="font-semibold">Opening soon.</strong> Follow the branch on Facebook
+                for the opening update and the first-week promos.
+              </div>
+            </div>
+          ) : (
+            <div class="lg:sticky lg:top-24">
+              <div class="card p-5">
+                <h2 class="text-lg">À la carte and take-out</h2>
+                <p class="mt-2 text-sm leading-relaxed text-ink-soft">
+                  No unli grill at this branch. It sells straight cuts and take-out packs for
+                  people who want to grill at home.
+                </p>
+                <a href="/menu#takeout" class="btn btn-brand btn-sm mt-4">See the take-out sets</a>
+              </div>
+              <div class="mt-4 rounded-xl border border-line bg-white px-4 py-3.5 text-sm leading-relaxed text-ink-soft">
+                Want unli? <a href="/branches/lipa" class="link">SharEat Lipa</a> is the
+                nearest unli branch.
+              </div>
+            </div>
+          )
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Other branches -->
+  <section class="border-t border-line bg-white py-10">
+    <div class="wrap">
+      <h2 class="text-lg">Other branches</h2>
+      <ul class="mt-4 grid gap-2 sm:grid-cols-3">
+        {
+          others.map((other) => (
+            <li>
+              <a
+                href={`/branches/${other.slug}`}
+                class="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-sm font-semibold text-ink hover:border-ink/20 hover:text-brand"
+              >
+                {other.name}
+                <span class="text-ink-soft">→</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+</BaseLayout>
