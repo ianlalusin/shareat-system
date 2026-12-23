@@ -1,6 +1,6 @@
 # T-777 — Replay R1c: channel settlements, cash transfers, recurring records, AR charges and collections
 
-> **Status:** DRAFT 23 Dec 2026 (read-only research on BIBO, reviewed by BOSS). S2 (cash transfers) can start once the account links are confirmed; S1, S3 and S4 wait for Ian (section 8). Note for the live store: v2 POS days always carry zero credit sales (`pos/day-close.ts:719`), so finding 2 affects the replay only.
+> **Status:** SCOPE CUT 23 Dec 2026 (BOSS) after the live count, section 9. **Build S1 (settlements, with the platform charge and refund action) and S2 (transfers) for Lipa only. S3, S4 and S5 are dropped:** nothing or almost nothing to replay. Ian verifies the January sales days (bible row 607).
 
 Builds on T-725/726/732. All v2 facts read at `origin/main` ea9fb9fa. v1 facts read from `C:\shareat\v1-erp-src\src` (v1 paths below are relative to it; "act/" = `lib/actions/`). v2 "rep/" = `packages/domain/src/replay/`, "dom/" = `packages/domain/src/`. No live data was read; see "Needs a live count".
 
@@ -187,3 +187,35 @@ Each slice also: classification total (unknown field refuses), idempotent re-run
 9. v2 (not v1): `v1_master_links` rows by `entity` (is `money_account` empty?); `v1_erp_channel_links` per store; channels with no destination account; active `recurring_expenses` templates.
 
 All-date counts on 14 Dec (docs/plans/replay-v1-counts-2026-12-14.json): settlements 1,665, AR transactions 1,488, collections 1,040, transfers 969, recurring records 216.
+
+## 9. The live count (23 Dec 2026, read-only, Lipa, 1 Nov to 23 Dec, 52 sales days) and what it decides
+| what | count | ruling (BOSS) |
+|---|---|---|
+| Settlements (`type` none) | 59, all with their mirror collection; 29 with a loan; none voided, none cross-store, no variance | S1 |
+| Platform charges and refunds straight from the bank (`type: 'refund'`) | 73, more than the settlements | S1 builds the action (section 8 question 4 = yes). Grab and Foodpanda will keep doing this after 1 Feb, so it is a live need, not only a replay one |
+| Settlement gain past the limit | 1 | No replay rule (question 5 = no). A person records it in v2 |
+| Transfers | 96, all posted, no fee. Online to online 49, cash to cash 44, cash to online 3. Cashier to office equals the day's remittance on 51 of 52 days | S2, with the section 2 remittance rule |
+| Recurring expense records | 13, all still pending; no expense made from one | S3 dropped, question 3 not needed |
+| Customer credit typed by a person (`sourceType: 'manual'`) | 3 rows, on 3 days (17 more rows are the commissary's own flow) | S4 dropped, question 2 not built. BOSS lists each such January day; how a v2 day with credit gets verified is settled when one appears |
+| Collections that are not a settlement mirror | 5, of which 3 are commissary mirrors | S5 dropped. A person types the one or two that remain |
+| Prepaid items | 0 | nothing |
+
+Run again for 1 to 31 January before the replay. January is one month, so expect about half of these numbers.
+
+## 10. The rest of January: staff, cash and what v2 leaves out (BOSS, 23 Dec 2026)
+Lipa, 1 Nov to 23 Dec, read-only counts. Ian, 23 Dec: "you may decide to improve v1 design if needed drop some features that are covered by other".
+| v1 record | count | v2 | ruling |
+|---|---|---|---|
+| Sales days, remittances | 52 days | built (726) | Ian verifies the days, then the remittance lands. Since 1 June, 33 of 205 days ended with NEGATIVE cash remittance: such a day carries no remittance and must read "nothing to hand over" (grey), not refused |
+| "Pay Cashier" on a negative day | 15 office or wallet to cashier transfers since 1 June | covered | **DROPPED as a record.** v1 itself only writes a transfer (`PayCashierDialog.tsx`). v2 already skips a negative day when it adds up what is owed and shows the drawer below its float (`repo/remittance.ts` `floatPosition`, `repo/findings.ts`). They land as plain transfers in S2 |
+| v1 day coverage (`coveredCash`) | 1 since 1 June | covered by the cash request | **DROPPED** |
+| Expenses, supplier invoices | 1,425 and 304 | built (732) | run and match |
+| Cash requests | 13 | home exists, no replay kind | **S6**, before the expenses that name one (732) |
+| Salary advances | 281 (33 people hold a balance) | home exists, no replay kind | **S7**. Each person's balance on 31 January must equal v1's |
+| Attendance, overtime | 737 and 158 | home exists | **S8** from the clock's Excel file, not v1's sessions (Ian, 18 Dec). Needed only to check January pay |
+| Infractions | 7 (89 in all) | no home | A small staff record page, own task, after launch work. Not replayed: the paper stays in v1 |
+| Payroll | 0 records in these months | n/a | Nothing to replay |
+
+**Small screen fix (own slice, S9).** Remittance page: a day with negative cash shows "Drawer paid out ₱X more than it took in", never "still owed", and leaves the "Not yet remitted" list. When the drawer is below its float, one line says by how much, with a **Top up** button that opens the normal transfer form filled in: office to drawer, the amount, today. No new record, no new posting, no link between the transfer and a day.
+
+Build order: S7, S6, S2, S1, S9, S8.
