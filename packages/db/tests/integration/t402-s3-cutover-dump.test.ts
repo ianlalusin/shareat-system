@@ -44,7 +44,7 @@ const PG_WIN = 'C:/Program Files/PostgreSQL/18/bin';
 const pgBinDir = process.env.PG_BIN_DIR ?? (process.platform === 'win32' && existsSync(PG_WIN) ? PG_WIN : undefined);
 const exe = (n: string) => (pgBinDir ? join(pgBinDir, process.platform === 'win32' ? `${n}.exe` : n) : n);
 
-import { performersForAllOrgs } from '../../../../tests/integration/t390-real-purge';
+import { emptyTestDatabase, performersForAllOrgs } from '../../../../tests/integration/t390-real-purge';
 
 const sql = postgres(url, { max: 3, onnotice: () => {} });
 const dirs: string[] = [];
@@ -77,6 +77,7 @@ const count = async () => (await sql<{ n: number }[]>`select count(*)::int as n 
 let orgId = '';
 let personId = '';
 beforeAll(async () => {
+  await emptyTestDatabase(sql);
   const code = `t402s3dump-${uniqueStamp()}`;
   const [o] = await sql<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
   orgId = o!.id;

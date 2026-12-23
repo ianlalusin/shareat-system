@@ -40,7 +40,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { checkFiscalCoverage, checkLiveness, checkPostPurge, snapshotStart } from '../../scripts/lib/rehearsal/checks';
 import { CUTOVER_CLASSIFICATION } from '../../packages/db/src/cutover/classification';
-import { PURGE_AS_OF, performersForAllOrgs, realPurge } from './t390-real-purge';
+import { PURGE_AS_OF, emptyTestDatabase, performersForAllOrgs, realPurge } from './t390-real-purge';
 import { uniqueStamp } from '../helpers/unique-id';
 
 // The lane database is NEVER written: every test here (including the real purge, which truncates the whole database, and the C2
@@ -57,6 +57,10 @@ let sql: postgres.Sql = undefined as unknown as postgres.Sql;
 let admin: postgres.Sql = undefined as unknown as postgres.Sql;
 
 beforeAll(async () => {
+  // Emptied before cloning: the purge refuses leftover openings, and its audit dump is taken from this shared database.
+  const lane = postgres(urlOf(laneName), { max: 1, onnotice: () => {} });
+  await emptyTestDatabase(lane);
+  await lane.end({ timeout: 5 });
   admin = postgres(urlOf('postgres'), { max: 1, onnotice: () => {} });
   for (let i = 0; ; i++) {
     try {

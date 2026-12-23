@@ -55,7 +55,7 @@ import { captureRedirect, outcomeOf, resetJar } from '../helpers/flash-jar';
 import { asOrgOn } from '../../../../packages/domain/tests/integration/_fixtures/pos-s6';
 import { auditRows, draftExpense, moneyFixture, pendingInvoice, uid, type MoneyFx } from '../../../../packages/domain/tests/integration/_fixtures/t402-s3-money';
 import { testItemCode } from '../../../../packages/domain/tests/integration/_fixtures/item-code';
-import { realPurge } from '../../../../tests/integration/t390-real-purge';
+import { emptyTestDatabase, realPurge } from '../../../../tests/integration/t390-real-purge';
 
 const sql = postgres(url, { max: 5 });
 const ADMIN_PIN_REFUSED = 'That PIN cannot approve this. An administrator must enter their own PIN.';
@@ -64,7 +64,8 @@ const FORGED = { confirmed: 'true', approved: '1', pinOk: 'true', verified: 'yes
 
 let openingFx: MoneyFx; // created before the one real purge (C2), as t402-s3 does
 beforeAll(async () => {
-  openingFx = await moneyFixture(sql, 'opening');
+  await emptyTestDatabase(sql);
+  openingFx = await moneyFixture(sql, 'opening', { openingBalance: false });
   await sql`insert into fiscal_periods (org_id, starts_on, ends_on, status) values
     (${openingFx.orgId}, '2026-12-01', '2026-12-31', 'open'), (${openingFx.orgId}, '2027-01-01', '2027-01-31', 'open')`;
   await realPurge(sql, openingFx.adminId);
