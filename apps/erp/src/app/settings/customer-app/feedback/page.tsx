@@ -1,6 +1,7 @@
 import { storeListScope } from '@/lib/store-scope';
 import { Page } from '@/components/shell/Page';
-import { Banner, Button, Checkbox, EmptyState, Field, FormGrid, Input, NumTd, Table, Td, Th, EmptyNote } from '@/components/ui';
+import { FilterRow } from '@/components/FilterRow';
+import { Banner, Checkbox, EmptyState, Input, NumTd, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { filterOf, heldCustomerAppStores, loadReport, queryOf, type FeedbackQuery } from './lib';
 
 export const metadata = { title: 'Diner feedback — Shareat System' };
@@ -31,28 +32,30 @@ export default async function DinerFeedbackPage({ searchParams }: { searchParams
   const report = await loadReport(actor, f);
   return (
     <Page density="table" title="Diner feedback" description={description}>
-      <form method="get" className="space-y-4 rounded-lg border border-surface-border p-4" aria-label="Filter feedback">
-        <FormGrid>
-          <Field size="S" label="From">
-            <Input name="from" type="date" defaultValue={f.from} />
-          </Field>
-          <Field size="S" label="To">
-            <Input name="to" type="date" defaultValue={f.to} />
-          </Field>
-        </FormGrid>
+      <FilterRow
+        ariaLabel="Filter feedback"
+        submitLabel="Show feedback"
+        trailing={
+          <a href={`/settings/customer-app/feedback/export?${queryOf(f)}`} className="inline-flex min-h-11 items-center text-sm underline">
+            Download CSV
+          </a>
+        }
+      >
+        <label className="flex flex-col gap-2 text-sm">
+          <span className="text-xs font-medium text-muted">From</span>
+          <Input name="from" type="date" defaultValue={f.from} />
+        </label>
+        <label className="flex flex-col gap-2 text-sm">
+          <span className="text-xs font-medium text-muted">To</span>
+          <Input name="to" type="date" defaultValue={f.to} />
+        </label>
         <fieldset className="flex flex-wrap items-center gap-x-4">
-          <legend className="text-sm text-muted">Stars</legend>
+          <legend className="text-xs font-medium text-muted">Stars</legend>
           {[5, 4, 3, 2, 1].map((n) => (
             <Checkbox key={n} name="stars" value={String(n)} defaultChecked={f.stars.includes(n)} label={`${n} ${n === 1 ? 'star' : 'stars'}`} />
           ))}
         </fieldset>
-        <div className="flex flex-wrap items-center gap-4">
-          <Button type="submit">Show feedback</Button>
-          <a href={`/settings/customer-app/feedback/export?${queryOf(f)}`} className="inline-flex min-h-11 items-center underline">
-            Download CSV
-          </a>
-        </div>
-      </form>
+      </FilterRow>
 
       <section data-feedback-summary className="flex flex-wrap items-baseline gap-x-4 gap-y-2 border-y border-surface-border py-2 text-sm">
         <h2 className="font-semibold">
