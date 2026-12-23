@@ -359,8 +359,8 @@ describe('T-778 WO-1 shareat_site RESTRICTIVE policies, security_barrier view, a
     await sql`
       insert into site_orders (org_id, store_id, status, contact_name, contact_phone, fulfilment, pay_method, lines, subtotal, delivery_fee, total, token_hash, checkout_jti)
       values
-        (${orgId}, ${storeB}, 'awaiting_payment', 'StoreB Unpaid', '+639170003333', 'pickup', 'wallet', ${sampleLinesJson()}::jsonb, 200.00, 0.00, 200.00, ${tokenHex()}, ${uid('jti')}),
-        (${otherOrgId}, ${otherStore}, 'awaiting_payment', 'OtherOrg Unpaid', '+639170004444', 'pickup', 'wallet', ${sampleLinesJson()}::jsonb, 200.00, 0.00, 200.00, ${tokenHex()}, ${uid('jti')})`;
+        (${orgId}, ${storeB}, 'awaiting_payment', 'StoreB Unpaid', '+639170003333', 'pickup', 'wallet', ${sampleLinesJson()}::text::jsonb, 200.00, 0.00, 200.00, ${tokenHex()}, ${uid('jti')}),
+        (${otherOrgId}, ${otherStore}, 'awaiting_payment', 'OtherOrg Unpaid', '+639170004444', 'pickup', 'wallet', ${sampleLinesJson()}::text::jsonb, 200.00, 0.00, 200.00, ${tokenHex()}, ${uid('jti')})`;
 
     // Unset storeId -> 0 rows.
     const unset = await withSitePrincipal(orgId, {}, async (tx) => {
@@ -402,7 +402,7 @@ describe('T-778 WO-1 shareat_site RESTRICTIVE policies, security_barrier view, a
       values (${orgId}, ${uid('Cat')}, 0, 'active', ${personId}) returning id`;
     const [item] = await sql<{ id: string }[]>`
       insert into menu_items (org_id, category_id, name, item_type, sold_a_la_carte, sold_in_package_session, diner_orderable, sort_order, status, created_by)
-      values (${orgId}, ${cat!.id}, ${uid('Item')}, 'a_la_carte', true, false, true, 0, 'active', ${personId}) returning id`;
+      values (${orgId}, ${cat!.id}, ${uid('Item')}, 'a_la_carte', true, true, true, 0, 'active', ${personId}) returning id`;
     const [variant] = await sql<{ id: string }[]>`
       insert into menu_item_variants (org_id, menu_item_id, label, is_default, sort_order, status, created_by)
       values (${orgId}, ${item!.id}, null, true, 0, 'active', ${personId}) returning id`;
@@ -431,8 +431,8 @@ describe('T-778 WO-1 shareat_site RESTRICTIVE policies, security_barrier view, a
     // 3. menu_daypart_versions (auto-created by trigger when inserting into menu_dayparts)
     await sql`
       insert into menu_dayparts (org_id, store_id, name, days, start_time, end_time, status, created_by)
-      values (${orgId}, ${storeA}, 'Lunch A', '{1,2,3,4,5,6,7}'::smallint[], '10:00', '16:00', 'active', ${personId}),
-             (${orgId}, ${storeB}, 'Lunch B', '{1,2,3,4,5,6,7}'::smallint[], '10:00', '16:00', 'active', ${personId})`;
+      values (${orgId}, ${storeA}, 'Lunch A', '{0,1,2,3,4,5,6}'::smallint[], '10:00', '16:00', 'active', ${personId}),
+             (${orgId}, ${storeB}, 'Lunch B', '{0,1,2,3,4,5,6}'::smallint[], '10:00', '16:00', 'active', ${personId})`;
 
     // 4. menu_offers (both storeA and storeB)
     await sql`
