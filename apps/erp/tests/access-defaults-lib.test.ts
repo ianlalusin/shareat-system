@@ -116,22 +116,22 @@ describe('L1 — gridCapabilityGroups: area order, exactly-91-once, and the 76/1
   // SUPER_ADMIN_ONLY_CAPABILITIES and never offerable (asserted below).
   // ⭐ 107 -> 110 (T-511 S2a, 2026-11-03): `upload_settlement_files`, `edit_platform_store_code`, `edit_loan_repayment_amount`: all three store-scoped, offerable to a position
   // (none is role-only or super-admin-only). RED until the builder adds them.
-  it('the 120 offerable capabilities each appear exactly once across every area of every scope', () => {
+  it('the 131 offerable capabilities each appear exactly once across every area of every scope', () => {
     const rendered = groups.flatMap((g) => g.areas.flatMap((a) => a.capabilities.map((c) => c.capability)));
     // T-512 (T-511 S5c, 6 Nov 2026): 110 -> 111 (manage_business_rules, org, offerable to a position), re-measured.
     // T-524: 111 -> 114 (+request_pos_refill, serve_pos_ticket, confirm_pos_heads, store), re-measured after rebase on main (0238+0239 present), 7 Nov 2026, BOSS approved.
-    expect(rendered.length).toBe(128); // Cashier vendors: +create_customer, +create_supplier (org). Before: T-734: +manage_loyalty, +view_loyalty_members (org). Before: T-731: +manage_diner_feedback (store). Before: T-727: +manage_customer_app (store). Before: T-717: +view_daily_review (store). Before: T-678: +record_salary_advance (store). T-654: +manage_social_channels (org), +reply_social_messages (store), both offerable to a position; T-641: +use_ask_erp (org, books, offerable to a position); T-524: +3 store; T-511 S2a: +3 store; T-193 S3: +remit_statutory (org); T-464: +pair_pos_tablet; T-424: +approve_pos_correction; T-434: +view_staff_signature; T-436: +view_leave_document; T-190: +manage_payroll_rates (org) // T-584: +3 (manage_document_templates org; issue_documents, view_documents store).
-    expect(new Set(rendered).size, 'no capability appears twice').toBe(128);
+    expect(rendered.length).toBe(131); // T-779: +submit_checklist, +review_checklist, +manage_checklists (store). Before: Cashier vendors: +create_customer, +create_supplier (org). Before: T-734: +manage_loyalty, +view_loyalty_members (org). Before: T-731: +manage_diner_feedback (store). Before: T-727: +manage_customer_app (store). Before: T-717: +view_daily_review (store). Before: T-678: +record_salary_advance (store). T-654: +manage_social_channels (org), +reply_social_messages (store), both offerable to a position; T-641: +use_ask_erp (org, books, offerable to a position); T-524: +3 store; T-511 S2a: +3 store; T-193 S3: +remit_statutory (org); T-464: +pair_pos_tablet; T-424: +approve_pos_correction; T-434: +view_staff_signature; T-436: +view_leave_document; T-190: +manage_payroll_rates (org) // T-584: +3 (manage_document_templates org; issue_documents, view_documents store).
+    expect(new Set(rendered).size, 'no capability appears twice').toBe(131);
     expect(rendered).not.toContain('add_menu_item');
   });
 
   // ⭐ store 76 -> 77 (T-350/DEF-477): `set_channel_payout` joins store, same as `set_cash_policy`.
   // ⭐ store 85 -> 88 (T-511 S2a, 2026-11-03): the three new capabilities are all store-scoped; org stays 22.
-  it('store holds 93, org holds 28 (§1\'s totals)', () => {
+  it('store holds 101, org holds 30 (§1\'s totals)', () => {
     const countFor = (scope: (typeof SCOPE_ORDER)[number]) =>
       groups.find((g) => g.scope === scope)!.areas.reduce((n, a) => n + a.capabilities.length, 0);
     // T-524: store 88 -> 91 (+request_pos_refill, serve_pos_ticket, confirm_pos_heads), re-measured after rebase on main (0238+0239 present), 7 Nov 2026, BOSS approved.
-    expect(countFor('store')).toBe(98); // T-731: +manage_diner_feedback. Before: T-727: +manage_customer_app. Before: T-717: +view_daily_review. Before: T-678: +record_salary_advance; T-654: +reply_social_messages; T-524: +3; T-511 S2a: +3; T-464: +pair_pos_tablet; T-402 S1b: +view_activity_log; T-424: +approve_pos_correction; T-434: +view_staff_signature; T-436: +view_leave_document
+    expect(countFor('store')).toBe(101); // T-779: +3 checklist rights. Before: T-731: +manage_diner_feedback. Before: T-727: +manage_customer_app. Before: T-717: +view_daily_review. Before: T-678: +record_salary_advance; T-654: +reply_social_messages; T-524: +3; T-511 S2a: +3; T-464: +pair_pos_tablet; T-402 S1b: +view_activity_log; T-424: +approve_pos_correction; T-434: +view_staff_signature; T-436: +view_leave_document
     // T-512 (6 Nov 2026): org 22 -> 23 (manage_business_rules), re-measured.
     expect(countFor('org')).toBe(30); // Cashier vendors: +create_customer, +create_supplier. Before: T-654: +manage_social_channels; T-641: +use_ask_erp; T-193 S3: +remit_statutory; T-402 S1b: +view_activity_log_restricted; T-190: +manage_payroll_rates
   });

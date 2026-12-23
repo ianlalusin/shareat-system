@@ -27,7 +27,7 @@ export interface RuleDefinition {
   readonly max: string;
   readonly capability: typeof RULE_ADMIN_CAPABILITY;
   /** The key's first dotted segment; the screen groups by it. */
-  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer' | 'loyalty' | 'replay' | 'pages';
+  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer' | 'loyalty' | 'replay' | 'pages' | 'checklists';
 }
 
 export const RULE_REGISTRY = {
@@ -590,6 +590,17 @@ export const RULE_REGISTRY = {
     max: '1',
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'pages',
+  },
+  // T-779 (WO-15): cutoff hour (Manila wall clock) until which yesterday's shift checklist may still be submitted.
+  'checklists.yesterday_cutoff_hour': {
+    label: 'Hour yesterday’s checklist closes (0–23)',
+    help: 'A shift checklist can be submitted for today, or for yesterday before this hour (Manila time). 6 means yesterday’s checklist is still open until 6:00 a.m. today; at 6:00 a.m. or later it is closed.',
+    unit: 'hour',
+    default: '6',
+    min: '0',
+    max: '23',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'checklists',
   },
 } as const satisfies Record<string, RuleDefinition>;
 

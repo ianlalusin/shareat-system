@@ -11,3 +11,8 @@ Also: menu entry and a Home tile, both by right; phone cards, table from tablet 
 Not: no change to the domain or tables. A missing function is a QUESTION.
 Tests first: each role sees only its buttons; refusals are shown in the window in the server's words; typed ticks kept after a refusal; the route is in route-capability and the page ledger.
 Run: your tests, route and nav tests, t687, t691, action-link-sweep, button-labels-short, tsc for apps/erp.
+
+## Added by BOSS, 23 Dec 2026 (questions from the WO-15 build)
+1. One rule decides whether a list is due on a day: created on or before that day, and not retired on or before it. `listDueChecklists` and the submit use the SAME function. So a list retired today can still be submitted for yesterday before the cutoff, and a list created today cannot be submitted for yesterday.
+2. Two submits at the same moment with the same report id: the second one gets the first one's result, like a retry does, not "already submitted".
+Tests first for both, the second on two connections.

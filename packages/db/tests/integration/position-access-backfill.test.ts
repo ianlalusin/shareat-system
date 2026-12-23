@@ -92,7 +92,7 @@ const TARGET_TAG_PREFIX = '0152_';
 /** The 21 — packages/auth/src/capabilities.ts's `staff: true` cells, T-318 moves them. */
 /** The scratch chain runs every later migration too: 0240 (T-524, BOSS 6 Nov 2026) seeds three more POS floor acts for Cashier, Kitchen Staff and Server, so "exactly the 21" is judged on the 21. */
 // 0356 (PR #659, Ian 22 Dec 2026) adds create_customer and create_supplier for Cashier.
-const POS_FLOOR_ACTS = ['request_pos_refill', 'serve_pos_ticket', 'confirm_pos_heads', 'record_salary_advance', 'create_customer', 'create_supplier']; // T-678: 0311 adds record_salary_advance for Cashier (the create_expense etc. it re-ticks were already in the 21)
+const POS_FLOOR_ACTS = ['request_pos_refill', 'serve_pos_ticket', 'confirm_pos_heads', 'record_salary_advance', 'create_customer', 'create_supplier', 'submit_checklist']; // T-779 WO-15: 0361 adds submit_checklist for every canonical position; T-678: 0311 adds record_salary_advance for Cashier (the create_expense etc. it re-ticks were already in the 21)
 const twentyOne = (names: string[]) => names.filter((c) => !POS_FLOOR_ACTS.includes(c));
 const THE_21 = [
   'record_sale',
