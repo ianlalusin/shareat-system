@@ -2,7 +2,7 @@
 
 /** T-674 S0: the live demo of each kit piece. Nothing here saves anywhere; the handlers only change what is on screen. */
 import { useState } from 'react';
-import { BulkBar, DataTable, EditDialog, InlineCell, MenuRow, PageHeader, RowActions, RowHead, SIGNAL_KINDS, SIGNAL_NAMES, SignalCount, SignalIcon, SignalTip, StatusBadge, StorePicker, Switch, Tabs, Toolbar, cell } from '@/components/ui';
+import { BulkBar, Combobox, DataTable, EditDialog, InlineCell, MenuRow, PageHeader, RowActions, RowHead, SIGNAL_KINDS, SIGNAL_NAMES, SignalCount, SignalIcon, SignalTip, StatusBadge, StorePicker, Switch, Tabs, Toolbar, cell } from '@/components/ui';
 
 const STORES = ['Lipa', 'Batangas', 'Tanauan', 'Calamba', 'Santo Tomas'].map((name, i) => ({ id: `s${i + 1}`, name }));
 const ROWS = [
@@ -20,6 +20,7 @@ export function KitDemo() {
   const [price, setPrice] = useState('120.00');
   const [editOpen, setEditOpen] = useState(false);
   const [ticked, setTicked] = useState(2);
+  const [picked, setPicked] = useState('');
   return (
     <>
       <PageHeader wrapActions title="UI kit" description="Every piece of the one-look kit. Development only." actions={<a href="/menu" className="inline-flex min-h-11 items-center text-sm font-semibold underline">Open the menu</a>} />
@@ -52,6 +53,22 @@ export function KitDemo() {
         <h2 className={H2}>Store picker: 3 stores, then 5 stores</h2>
         <StorePicker stores={STORES.slice(0, 3)} currentId="s2" basePath="/dev/kit" />
         <StorePicker stores={STORES} currentId="s2" basePath="/dev/kit" />
+      </section>
+
+      <section className="space-y-2">
+        <h2 className={H2}>Combobox: type to find, with a first group on top</h2>
+        <label htmlFor="kit-combobox" className="text-sm font-medium">Item</label>
+        <Combobox
+          id="kit-combobox"
+          name="kitItem"
+          value={picked}
+          onChange={setPicked}
+          placeholder="Type to find"
+          groups={[
+            { label: 'Usual from Sample Foods', options: ROWS.slice(0, 1).map((r) => ({ id: r.id, label: r.name })) },
+            { label: 'All items', options: ROWS.slice(1).map((r) => ({ id: r.id, label: r.name })) },
+          ]}
+        />
       </section>
 
       <section className="space-y-2">

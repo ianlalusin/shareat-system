@@ -625,7 +625,7 @@
 .erp-delivery-lines { container-type: inline-size; }
 @container (min-width: 54rem) {
   .erp-delivery-line { grid-template-columns: minmax(14rem, 2fr) repeat(4, minmax(5rem, 1fr)) minmax(9rem, 1fr) auto; align-items: end; }
-  .erp-delivery-line > label:first-child { grid-column: auto; }
+  .erp-delivery-line > :first-child { grid-column: auto; }
 }
 
 /* Include legacy native fields, keeping file selectors, switches and hidden inputs untouched.

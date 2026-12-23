@@ -127,30 +127,20 @@ export async function createDeliveryAction(fd: FormData): Promise<void> {
   const conversionFactors = strs(fd, 'conversionFactor');
   const unitCosts = strs(fd, 'unitCost');
   const locationIds = strs(fd, 'locationId');
-  // A row whose item was never picked is an empty row, not an error — skipped. A row WITH an item
-  // and no quantity is a real mistake, and the domain says so.
+  // T-784: a completely empty row is ignored; a quantity or cost with no item is refused below, never dropped.
   // T-343 S5.3b R3 — numbered BEFORE the filter drops empty rows, so `lineNo` is the operator's own
-  // VISIBLE form row position, not the array index of whatever survives filtering. A middle row
-  // left entirely blank must not shift every later row's "Line n" down by one.
-  const lines = itemIds
-    .map((itemId, i) => ({
-      itemId,
-      orderedQuantity: orderedQuantities[i] ?? '',
-      purchaseUnit: purchaseUnits[i] || 'pcs',
-      conversionFactor: conversionFactors[i] || '1',
-      // T-328 — was `?? '0'`. The form itself cannot produce a missing `unitCost` for a row that
-      // has an itemId (every field is `required`, none `disabled`, all rendered together per row —
-      // NewDeliveryForm.tsx checked directly). But this action is reachable by any caller that can
-      // build a FormData, not only that form, and `??` only fires on an ARRAY-INDEX gap (this row's
-      // position has no matching unitCost entry at all) — a request with a shorter `unitCost` array
-      // than `itemId`. `'0'` turned that gap into a silently free line; `''` fails
-      // `createDeliveryDocument`'s `parseFourDecimalCost` check with a readable refusal instead,
-      // the same as a genuinely blank box already would if the field were not `required`.
-      unitCost: unitCosts[i] ?? '',
-      locationId: locationIds[i] || null,
-      lineNo: i + 1,
-    }))
-    .filter((l) => l.itemId && l.orderedQuantity);
+  // VISIBLE form row position, not the array index of whatever survives filtering.
+  const lines = Array.from({ length: Math.max(itemIds.length, orderedQuantities.length, unitCosts.length) }, (_, i) => ({
+    itemId: itemIds[i] ?? '',
+    orderedQuantity: orderedQuantities[i] ?? '',
+    purchaseUnit: purchaseUnits[i] || 'pcs',
+    conversionFactor: conversionFactors[i] || '1',
+    // T-328 — never `?? '0'`: a request with a shorter `unitCost` array than `itemId` must be refused, not saved as a free line.
+    unitCost: unitCosts[i] ?? '',
+    locationId: locationIds[i] || null,
+    lineNo: i + 1,
+  })).filter((l) => l.itemId || l.orderedQuantity || l.unitCost);
+  const unnamed = lines.find((l) => !l.itemId);
 
   let deliveryId = '';
   let warning = '';
@@ -158,7 +148,10 @@ export async function createDeliveryAction(fd: FormData): Promise<void> {
     const result = await withOrgPrincipal(actor.orgId, async (tx) => {
       // T-440 S9 (iii): the field check runs only for a caller `createDeliveryDocument`'s first authorize() would let in
       // ('receive_delivery' at this store); anyone else is refused by that gate, and logged once, before any field sentence.
-      if (await can(tx, actor, 'receive_delivery', { storeId })) assertFieldRules(INVENTORY_DELIVERY_RULES, fd);
+      if (await can(tx, actor, 'receive_delivery', { storeId })) {
+        assertFieldRules(INVENTORY_DELIVERY_RULES, fd);
+        if (unnamed) throw new Error(`Line ${unnamed.lineNo}: choose an item from the list.`);
+      }
       const proofFileId = await resolveUploadedFile(tx, actor, fd, 'proofPhoto', { purpose: 'receipt_photo', storeId });
       if (!proofFileId) {
         throw new Error('A photo of the paper is required — a link or a typed reference is not evidence.');

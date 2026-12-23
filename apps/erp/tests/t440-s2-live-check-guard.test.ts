@@ -433,7 +433,7 @@ const EXEMPT: Record<string, { count: number; reason: string }> = {
   'settings/attendance/PolicyFields.tsx': { count: 2, reason: 'local number-field helpers: name arrives as a prop, one component for many callers' },
   'commissary/orders/page.tsx': { count: 2, reason: 'repeated line family, S8' },
   'commissary/orders/[id]/page.tsx': { count: 1, reason: 'repeated line family, S8' },
-  'inventory/deliveries/NewDeliveryForm.tsx': { count: 5, reason: 'repeated line family, S8' },
+  'inventory/deliveries/NewDeliveryForm.tsx': { count: 4, reason: 'repeated line family, S8 (the item is a Combobox since T-784)' },
   'inventory/deliveries/[id]/page.tsx': { count: 1, reason: 'repeated line family, S8' },
   'trade/orders/NewOrderForm.tsx': { count: 3, reason: 'repeated line family, S8' },
   'trade/orders/[id]/page.tsx': { count: 1, reason: 'repeated line family, S8' },
