@@ -1,0 +1,98 @@
+/** T-753 (audit S-01, DEF-1039) — the Android signing secrets are reachable only from the `release` job, which runs on main
+ * inside the `apk-signing` GitHub environment (deployment branches: main). The `build` job (pull requests and other refs)
+ * names no environment and mentions no secret. Text-level job parser (no YAML parser in the repo). */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+export const MAIN_ONLY = "github.event_name != 'pull_request' && github.ref == 'refs/heads/main'";
+
+/** Jobs sit at 2-space indent directly under `jobs:`; comments are dropped first. */
+export function splitJobs(workflow: string): Record<string, string> {
+  const text = workflow.replace(/\r\n/g, '\n').replace(/^\s*#.*\n/gm, '');
+  const after = text.split(/\njobs:\n/)[1] ?? '';
+  const jobs: Record<string, string> = {};
+  for (const chunk of after.split(/\n(?=  [A-Za-z0-9_-]+:\n)/)) {
+    const id = /^\s{2}([A-Za-z0-9_-]+):/.exec(chunk)?.[1];
+    if (id) jobs[id] = chunk;
+  }
+  return jobs;
+}
+
+export function splitSteps(job: string): { name: string; body: string; ifExpr: string | null }[] {
+  const chunks = job.split(/\n(?=      - )/).slice(1);
+  return chunks.map((body) => {
+    const name = /name:\s*(.+)/.exec(body)?.[1]?.trim() ?? body.split('\n')[0]!.trim();
+    const ifExpr = /\n\s+if:\s*(.+)/.exec(body)?.[1]?.trim() ?? null;
+    return { name, body, ifExpr };
+  });
+}
+
+const jobIf = (job: string) => /\n    if:\s*(.+)/.exec(job)?.[1]?.trim() ?? null;
+
+export function violations(workflow: string): string[] {
+  const jobs = splitJobs(workflow);
+  const out: string[] = [];
+  const { build, release } = jobs;
+  if (!build) out.push('no build job');
+  if (!release) out.push('no release job');
+  for (const [id, body] of Object.entries(jobs)) if (id !== 'release' && /secrets\.ANDROID_/.test(body)) out.push(`secrets.ANDROID_ outside release (job ${id})`);
+  if (build && /secrets\./.test(build)) out.push('build job mentions secrets.');
+  if (build && /environment:/.test(build)) out.push('build job names an environment');
+  if (release) {
+    if (!/\n    environment:\s*apk-signing\s*(\n|$)/.test(release)) out.push('release job lacks environment: apk-signing');
+    if (jobIf(release) !== MAIN_ONLY) out.push('release job lacks the main-only job-level if');
+  }
+  return out;
+}
+
+const text = readFileSync(path.resolve(__dirname, '..', '..', '.github', 'workflows', 'pos-shell-build.yml'), 'utf8');
+
+describe('T-753 pos-shell-build.yml: signing secrets only behind the apk-signing environment (S-01)', () => {
+  it('has no violation', () => {
+    expect(violations(text)).toEqual([]);
+  });
+  it('the build job has the PR/non-main if, no environment, no secrets', () => {
+    const build = splitJobs(text).build!;
+    expect(jobIf(build)).toBe("github.event_name == 'pull_request' || github.ref != 'refs/heads/main'");
+    expect(build).not.toMatch(/environment:|secrets\./);
+    expect(build).toContain('name: build ${{ matrix.target }}-shell');
+  });
+  it('the release job is main-only, in apk-signing, and its secret steps are exactly gate, decode and release assemble', () => {
+    const release = splitJobs(text).release!;
+    expect(jobIf(release)).toBe(MAIN_ONLY);
+    expect(release).toMatch(/\n    environment: apk-signing\n/);
+    expect(release).toContain('name: release ${{ matrix.target }}-shell');
+    const names = splitSteps(release).filter((s) => /secrets\.ANDROID_/.test(s.body)).map((s) => s.name);
+    expect(names).toEqual(['Signing gate', 'Decode keystore', 'Assemble release APK']);
+  });
+  it('the build job still assembles the debug APK on every PR, unconditionally', () => {
+    const dbg = splitSteps(splitJobs(text).build!).find((s) => s.name.startsWith('Assemble debug APK'))!;
+    expect(dbg.ifExpr).toBeNull();
+  });
+  it('the release job falls back to a debug build when the gate says not release', () => {
+    const dbg = splitSteps(splitJobs(text).release!).find((s) => s.name.startsWith('Assemble debug APK'))!;
+    expect(dbg.ifExpr).toBe("steps.gate.outputs.signing != 'release'");
+  });
+  it('has a workflow-level permissions: contents: read', () => {
+    expect(text.replace(/\r\n/g, '\n')).toMatch(/\npermissions:\n  contents: read\n/);
+  });
+  it('the two jobs use different concurrency groups', () => {
+    const g = (j: string) => /group:\s*(.+)/.exec(splitJobs(text)[j]!)?.[1]?.trim();
+    expect(g('build')).toBeTruthy();
+    expect(g('release')).toBeTruthy();
+    expect(g('build')).not.toBe(g('release'));
+  });
+  it('the guard detects each violation (self-check)', () => {
+    const lf = text.replace(/\r\n/g, '\n');
+    const mutate = (from: string, to: string) => {
+      const m = lf.replace(from, to);
+      expect(m).not.toBe(lf);
+      return violations(m);
+    };
+    expect(mutate('    environment: apk-signing\n', '')).toContain('release job lacks environment: apk-signing');
+    expect(mutate(`    if: ${MAIN_ONLY}\n`, '')).toContain('release job lacks the main-only job-level if');
+    expect(mutate('      - name: Install\n        run: npm ci --no-audit --no-fund\n\n      - name: Set up Java 17', '      - name: Install\n        run: npm ci --no-audit --no-fund\n        env:\n          X: ${{ secrets.ANDROID_KEY_ALIAS }}\n\n      - name: Set up Java 17')).toContain('secrets.ANDROID_ outside release (job build)');
+    expect(mutate('    runs-on: ubuntu-latest\n    # job level', '    runs-on: ubuntu-latest\n    environment: apk-signing\n    # job level')).toContain('build job names an environment');
+  });
+});
