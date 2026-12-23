@@ -26,7 +26,7 @@ Parent blueprint: [up one directory](../README.md).
 
 - Submitted forms invoke `attestStepAction`; these adapters perform the authorized workflow and return feedback/navigation.
 - Invokes `addQuantity`, `addOpeningFigure`, `postOpeningBalances`, `recordOpeningCount`, `removeOpeningFigure`, `recordingRefusalsFor`, `recordApproval`; persistence or external operations belong to those called services.
-- Repository calls: `cutoverRepo.openingDrafts`, `cutoverRepo.postableOpeningAccounts`, `cutoverRepo.activeRoomsOf`, `itemsRepo.listItems`, `cutoverRepo.countsForRoom`, `cutoverRepo.countsForStore`, `cutoverRepo.itemsMovedInRoom`, `cutoverRepo.partyOptions`, `cutoverRepo.pendingAssetShells`. These execute through the surrounding transaction context.
+- Repository calls: `cutoverRepo.openingDrafts`, `cutoverRepo.postableOpeningAccounts`, `cutoverRepo.activeRoomsOf`, `itemsRepo.listItems`, `expensesRepo.listCategories`, `cutoverRepo.countsForRoom`, `cutoverRepo.countsForStore`, `cutoverRepo.partyOptions`, `cutoverRepo.pendingAssetShells`. These execute through the surrounding transaction context.
 - Action/navigation helpers redirect responses and, where used, carry safe flash feedback or retained form values.
 
 ## Verification
