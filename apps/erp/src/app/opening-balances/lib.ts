@@ -5,10 +5,13 @@
  * completions — the progress you see is the ledger's own answer, asked again.
  */
 import { asc, and, eq } from 'drizzle-orm';
-import { cutoverRepo, itemsRepo, schema } from '@shareat/db';
+import { cutoverRepo, expensesRepo, itemsRepo, schema } from '@shareat/db';
 import { countedStockValue, cutoverProgress, openingGaps, openingTieOut, addQuantity, quantity, type CutoverProgress, type OpeningGaps, type TieOut } from '@shareat/domain';
 import type { OpeningDraft } from '@shareat/db';
 import { withOrgPrincipal, type StoreOption } from '../expenses/lib';
+import { toSheetItems, type SheetItem } from './stock-count/sheet/sheet-model';
+
+export type { SheetItem } from './stock-count/sheet/sheet-model';
 
 export { peso } from '../../lib/format';
 export { withOrgPrincipal } from '../expenses/lib';
@@ -154,23 +157,15 @@ export async function loadMergedLines(orgId: string, storeId: string): Promise<M
   });
 }
 
-export interface SheetItem {
-  code: string;
-  name: string;
-  baseUnit: string;
-  purchaseHint: string | null;
-}
-
-/** Items with any stock movement in this room in the last 90 days. ⛔ No quantity is read: the sheet is a blind count. */
-export async function loadSheetItems(orgId: string, storeId: string, roomId: string): Promise<SheetItem[]> {
+/** Every active stocked item (the same set as the count screen), ordered by category then name. ⛔ No quantity is read: the sheet is a blind count. */
+export async function loadSheetItems(orgId: string): Promise<SheetItem[]> {
   return withOrgPrincipal(orgId, async (tx) => {
-    const rows = await cutoverRepo.itemsMovedInRoom(tx, orgId, storeId, roomId);
-    return rows.map((r) => ({
-      code: r.code,
-      name: r.name,
-      baseUnit: r.baseUnit,
-      purchaseHint: r.purchaseUnit ? `1 ${r.purchaseUnit} = ${Number(r.purchaseFactor)} ${r.baseUnit}` : null,
-    }));
+    const [items, categories] = await Promise.all([
+      itemsRepo.listItems(tx, orgId, { stockedOnly: true }),
+      expensesRepo.listCategories(tx, orgId),
+    ]);
+    const categoryById = new Map(categories.map((c) => [c.id, c.category]));
+    return toSheetItems(items, categoryById);
   });
 }
 

@@ -384,8 +384,8 @@
     "headerless": 0
   },
   {
-    "file": "apps/erp/src/app/opening-balances/stock-count/sheet/page.tsx",
-    "tables": 2,
+    "file": "apps/erp/src/app/opening-balances/stock-count/sheet/CountSheet.tsx",
+    "tables": 1,
     "sharedTables": 0,
     "headerless": 0
   },
