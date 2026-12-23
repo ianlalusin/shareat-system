@@ -140,6 +140,7 @@ describe('T-736 design checklist guards', () => {
 
   it('A6: every raw <table> sits in an overflow wrapper (or uses the shared Table)', () => {
     const ALLOW: Allow = {
+      'erp/app/opening-balances/stock-count/sheet/CountSheet.tsx': { n: 1, why: 'printed count sheet: fixed layout at 100% width; a scroll box put scroll bars on screen and in print' },
       'erp/app/expenses/[id]/page.tsx': { n: 1, why: 'three narrow columns (Payment method, Paid from, Amount) with no min-width; data-card-columns turns them into phone cards' },
       'erp/app/trade/orders/[id]/print/page.tsx': { n: 1, why: 'a printed trade order laid out for paper, not a screen table' },
       'erp/components/documents/DocumentDoc.tsx': { n: 1, why: 'the printed document body: tables are the author content inside the document sheet, which scrolls itself' },

@@ -16,7 +16,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
  *    asset); the party picker lists the org's suppliers by name; the Tie-out panel prints every tie line's sentence, every notChecked
  *    row (account, amount, reason), the steps C3P / C4 / C5 with their titles and, when set, the blockedBy / detail text; C3P has an
  *    attest form until it is attested.
- *  - /opening-balances/stock-count/sheet?store=<id>[&room=<id>]: one section per active room, or only `room`. A room lists EVERY active stocked item, moved or
+ *  - /opening-balances/stock-count/sheet?store=<id>[&room=<id>]: one room, `room` or else the default. A room lists EVERY active stocked item, moved or
  *    not (WO-18: Lipa sells on v1, so a 90-day movement list would be empty), never an inactive or service item. NO expected quantity anywhere.
  */
 const h = vi.hoisted(() => ({ actor: null as null | { personId: string; orgId: string } }));
@@ -286,18 +286,18 @@ describe('T-390 S5 /opening-balances/stock-count/sheet - the printable count she
     }
     const frz = (await renderSheet(s, { room: s.frz })).text;
     expect(frz).toContain('Freezer');
-    expect(frz, 'only the chosen room has a section').not.toContain('KIT');
+    expect(frz, 'only the chosen room has a section; the other is only a tab').not.toContain('(KIT)');
   });
 
-  it('with no room it prints one section per active room, each with its own footer', async () => {
+  it('with no room it prints the default room only, with one footer', async () => {
     const s = await sheetFixture('sheet-all');
     const { text } = await renderSheet(s, {});
-    expect(text).toContain('KIT');
-    expect(text).toContain('Freezer');
+    expect(text).toContain('(KIT)');
+    expect(text, 'the other room is only a tab').not.toContain('(FRZ)');
     expect(text).toContain(await nameOf(s.items.pork.id));
     expect(text).toContain(await nameOf(s.items.soda.id));
-    expect((text.match(/Counted by/g) ?? []).length, 'one footer per room').toBe(2);
-    expect((text.match(/Checked by/g) ?? []).length).toBe(2);
+    expect((text.match(/Counted by/g) ?? []).length).toBe(1);
+    expect((text.match(/Checked by/g) ?? []).length).toBe(1);
   });
 
   it('has the blank rows, the footer fields, the 31 December date and a print stylesheet that hides navigation', async () => {

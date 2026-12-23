@@ -10,6 +10,7 @@ Parent blueprint: [up one directory](../README.md).
 
 - [ClosedMonthOverride.tsx](./ClosedMonthOverride.tsx) — `ClosedMonthOption`, `ClosedMonthOverride`.
 - [FilterRow.tsx](./FilterRow.tsx) — `FilterRowProps`, `FilterRow`.
+- [PrintButton.tsx](./PrintButton.tsx) — `PrintButton`.
 - [SignaturePad.tsx](./SignaturePad.tsx) — `SignaturePad`.
 - [action-link.ts](./action-link.ts) — `ACTION_LINK`.
 - [nav.tsx](./nav.tsx) — `GROUPS`.
