@@ -836,4 +836,93 @@ describe('T-779 / WO-15 — shift checklists data, rules, photos, and immutabili
         (select id from employments where person_id = ${w.staffSubmitA.personId})`;
     expect(await visible(w.staffSubmitA)).toEqual(both);
   });
+
+  async function overlap(orgId: string, first: (tx: Tx) => Promise<unknown>, second: (tx: Tx) => Promise<unknown>) {
+    let release!: () => void;
+    let ran!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const firstRan = new Promise<void>((r) => (ran = r));
+    const a = asOrg(orgId, async (tx) => {
+      const v = await first(tx);
+      ran();
+      await held;
+      return v;
+    });
+    await Promise.race([firstRan, a]);
+    const b = asOrg(orgId, second);
+    const settled = Promise.allSettled([a, b]);
+    try {
+      await expect
+        .poll(
+          async () =>
+            (await sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`).length,
+          { timeout: 5000 },
+        )
+        .toBeGreaterThan(0);
+    } finally {
+      release();
+    }
+    return settled;
+  }
+
+  async function sentReport(w: Awaited<ReturnType<typeof setupWorld>>) {
+    const tpl = await asOrg(w.orgId, (tx) =>
+      saveChecklistTemplate(tx, w.managerA1, { storeId: w.storeA, shift: 'closing', name: uid('Race'), items: [{ text: 'Lock up' }] }),
+    );
+    const sent = await asOrg(w.orgId, (tx) =>
+      submitChecklist(tx, w.staffSubmitA, {
+        reportId: randomUUID(),
+        storeId: w.storeA,
+        templateId: tpl.id,
+        items: [{ templateItemId: tpl.items[0]!.id, done: true }],
+      }),
+    );
+    return { reportId: sent.report.id, itemId: sent.items[0]!.id };
+  }
+
+  const loserSentence = (r: PromiseSettledResult<unknown>) =>
+    r.status === 'rejected' ? (r.reason as { userMessage?: string }).userMessage : 'did not fail';
+
+  const reportRow = async (reportId: string) =>
+    (await sql`select status, decided_by from checklist_reports where id = ${reportId}`)[0]!;
+
+  it('accept against send back of the same report: exactly one wins', async () => {
+    const w = await setupWorld();
+    for (const acceptFirst of [true, false]) {
+      const { reportId, itemId } = await sentReport(w);
+      const accept = (tx: Tx) => acceptChecklist(tx, w.managerA1, { reportId, storeId: w.storeA });
+      const sendBack = (tx: Tx) =>
+        sendBackChecklist(tx, w.managerA2, { reportId, storeId: w.storeA, note: 'Redo', itemIds: [itemId] });
+      const [a, b] = await overlap(w.orgId, acceptFirst ? accept : sendBack, acceptFirst ? sendBack : accept);
+      expect(a.status).toBe('fulfilled');
+      expect(loserSentence(b)).toBe(
+        acceptFirst
+          ? 'An accepted checklist never changes.'
+          : 'A sent-back checklist must be resubmitted before it can be accepted.',
+      );
+      expect(await reportRow(reportId)).toMatchObject(
+        acceptFirst
+          ? { status: 'accepted', decided_by: w.managerA1.personId }
+          : { status: 'sent_back', decided_by: w.managerA2.personId },
+      );
+    }
+  });
+
+  it('two people resubmitting one sent-back report: exactly one wins and cannot accept it', async () => {
+    const w = await setupWorld();
+    const { reportId, itemId } = await sentReport(w);
+    await asOrg(w.orgId, (tx) =>
+      sendBackChecklist(tx, w.admin, { reportId, storeId: w.storeA, note: 'Redo', itemIds: [itemId] }),
+    );
+    const resubmit = (actor: Actor) => (tx: Tx) =>
+      resubmitChecklist(tx, actor, { reportId, storeId: w.storeA, items: [{ itemId, done: true }] });
+    const [a, b] = await overlap(w.orgId, resubmit(w.managerA1), resubmit(w.managerA2));
+    expect(a.status).toBe('fulfilled');
+    expect(loserSentence(b)).toBe('Only a sent-back checklist can be resubmitted.');
+    const [item] = await sql`select answered_by from checklist_report_items where id = ${itemId}`;
+    expect(item!.answered_by).toBe(w.managerA1.personId);
+    const own = await expectRefused(asOrg(w.orgId, (tx) => acceptChecklist(tx, w.managerA1, { reportId, storeId: w.storeA })));
+    expect(own.userMessage).toMatch(/submitted or filled in yourself/i);
+    expect(await reportRow(reportId)).toMatchObject({ status: 'submitted', decided_by: null });
+  });
 });
