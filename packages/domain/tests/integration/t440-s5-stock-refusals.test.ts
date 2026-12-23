@@ -184,10 +184,17 @@ describe('T-440 S5: a bad value is refused with the rule sentence and nothing is
     );
   });
 
-  it('cutover recordCountAction: a negative count is refused; no count line (mutant: assert removed from recordCountAction)', async () => {
+  it('cutover saveOpeningBoxAction: a negative count is refused; no count line (mutant: assert removed from recordOpeningCount)', async () => {
     await refused(
-      'stock_movements',
-      (f) => run('opening-balances/actions', 'recordCountAction', { storeId: f.storeId, itemId: FAKE_ID, quantity: '-1' }),
+      'opening_counts',
+      async (f) => {
+        const { saveOpeningBoxAction } = await import('../../../../apps/erp/src/app/opening-balances/actions');
+        h.actor = f.admin;
+        // A made-up room, like the other ids here: the field rule must answer before any lookup.
+        const answer = await saveOpeningBoxAction({ storeId: f.storeId, locationId: FAKE_ID, itemId: FAKE_ID, quantity: '-1', unitCost: '', costChanged: false });
+        expect(answer.ok).toBe(false);
+        return { flash: { error: answer.reason } };
+      },
       sentence(CUTOVER_COUNT_RULES.quantity, '-1'),
     );
   });

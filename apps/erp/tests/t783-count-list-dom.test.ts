@@ -8,7 +8,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { CountList, type CountListProps, type CountListRow } from '../src/components/stock-count/CountList';
 import { SaveAll, type BlanksAnswer } from '../src/components/stock-count/SaveAll';
 import { NumericEntryBehaviour } from '../src/components/forms/NumericEntry';
-import { notSaved, type SaveResult } from '../src/components/stock-count/draft-row';
+import { actionFailureSentence, OFFLINE_SENTENCE, SERVER_FAILED_SENTENCE } from '../src/lib/action-failure';
+import type { SaveResult } from '../src/components/stock-count/draft-row';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -103,21 +104,21 @@ describe('T-783 a box saves by itself', () => {
     await typeIn(box('Pork'), '7');
     await leave(box('Pork'));
     expect(box('Pork').value).toBe('7');
-    expect(text()).toContain('Not saved. Try again.');
+    expect(text()).toContain(SERVER_FAILED_SENTENCE);
     await leave(box('Pork'));
     await wait(5000);
     expect(send, 'no retry loop').toHaveBeenCalledTimes(1);
     await typeIn(box('Pork'), '8');
     await leave(box('Pork'));
     expect(send).toHaveBeenCalledTimes(2);
-    expect(text()).not.toContain('Not saved');
+    expect(text()).not.toContain(SERVER_FAILED_SENTENCE);
   });
 
   it('blames the internet only when the device is offline', () => {
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    expect(notSaved()).toBe('Not saved. Check the internet.');
+    expect(actionFailureSentence(new Error('x'))).toBe(OFFLINE_SENTENCE);
     onLine.mockReturnValue(true);
-    expect(notSaved()).toBe('Not saved. Try again.');
+    expect(actionFailureSentence(new Error('x'))).toBe(SERVER_FAILED_SENTENCE);
     onLine.mockRestore();
   });
 

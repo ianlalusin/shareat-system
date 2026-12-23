@@ -5,6 +5,7 @@
  * overwrite a newer number. Rows live outside the components, so a failed save keeps its typing when the room tab changes.
  */
 
+import { actionFailureSentence, SERVER_FAILED_SENTENCE } from '@/lib/action-failure';
 import { formatNumberEntry } from '@/lib/number-entry';
 
 /** A box as a form would submit it: the app's thousands commas (NumericEntry adds them on focus) are not a change. */
@@ -31,7 +32,6 @@ export interface RowState {
 }
 
 export const SAVE_PAUSE_MS = 1000;
-export const notSaved = () => (navigator.onLine === false ? 'Not saved. Check the internet.' : 'Not saved. Try again.');
 
 const key = (v: readonly string[]) => JSON.stringify(v.map(plain));
 
@@ -137,9 +137,9 @@ export class DraftRow {
       let result: SaveResult;
       try {
         result = await this.send(sent.map(plain), changed);
-      } catch {
+      } catch (err) {
         this.unsure = true;
-        result = { ok: false, reason: notSaved() };
+        result = { ok: false, reason: actionFailureSentence(err) };
       }
       if (result.ok) {
         sent0 = sent;
@@ -156,7 +156,7 @@ export class DraftRow {
         this.update({ values, saved });
       } else if (key(this.state.values) === key(sent)) {
         this.failed = key(sent);
-        this.update({ status: 'error', error: result.reason ?? notSaved() });
+        this.update({ status: 'error', error: result.reason ?? SERVER_FAILED_SENTENCE });
         return;
       }
     }

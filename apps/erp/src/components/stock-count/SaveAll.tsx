@@ -6,7 +6,8 @@
  */
 import { useState, type ReactNode } from 'react';
 import { Button, Dialog, DialogActions } from '@/components/ui';
-import { flushDrafts, notSaved } from './draft-row';
+import { actionFailureSentence, SERVER_FAILED_SENTENCE } from '@/lib/action-failure';
+import { flushDrafts } from './draft-row';
 
 export interface Blank {
   readonly key: string;
@@ -44,7 +45,7 @@ export function SaveAll({ scope, preview, commit, onDone, children }: SaveAllPro
       await step();
     } catch (e) {
       // A redirect is the save landing: the router is already on its way.
-      if (!isRedirect(e)) setMessage(notSaved());
+      if (!isRedirect(e)) setMessage(actionFailureSentence(e));
     }
     setBusy(false);
   }
@@ -57,7 +58,7 @@ export function SaveAll({ scope, preview, commit, onDone, children }: SaveAllPro
         return;
       }
       const answer = await preview();
-      if (!answer.ok) setMessage(answer.reason ?? notSaved());
+      if (!answer.ok) setMessage(answer.reason ?? SERVER_FAILED_SENTENCE);
       else setAsked({ counted: answer.counted ?? 0, blanks: answer.blanks ?? [] });
     });
 
@@ -77,7 +78,7 @@ export function SaveAll({ scope, preview, commit, onDone, children }: SaveAllPro
         setAsked({ counted: answer.counted ?? 0, blanks: answer.blanks, reason: answer.reason });
       } else {
         setAsked(null);
-        setMessage(answer.reason ?? notSaved());
+        setMessage(answer.reason ?? SERVER_FAILED_SENTENCE);
       }
     });
 
