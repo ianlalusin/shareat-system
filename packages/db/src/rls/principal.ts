@@ -37,6 +37,15 @@ export const LOBBY_ROLE = 'shareat_lobby';
 /** T-721 (migration 0323): the NOLOGIN role the public diner table-join routes of apps/customer run as - the store name, the table's label and head count, the live join code and its participants, nothing else. */
 export const DINER_ROLE = 'shareat_diner';
 
+/** T-778 WO-1 (migration 0360): the NOLOGIN role the public website `/api/site/*` routes run as - store-scoped menu/sold-out/photo/day-close reads, `online.*` business rules, `site_unpaid_order_counts`, and token/phone-scoped `site_orders` reads + initial order INSERTs, nothing else. */
+export const SITE_ROLE = 'shareat_site';
+
+export interface SitePrincipalContext {
+  readonly storeId?: string;
+  readonly tokenHash?: string;
+  readonly phone?: string;
+}
+
 /**
  * Applies `principal` to the CURRENT TRANSACTION. Call it as the first statement inside every
  * transaction that serves a request.
@@ -170,6 +179,25 @@ export async function withDinerMemberPrincipal<T>(
 }
 
 /**
+ * T-778 WO-1 (migration 0360) - the transaction for the PUBLIC website `/api/site/*` routes. Same transaction-scoped shape as `withDinerMemberPrincipal`,
+ * running as `shareat_site` with `app.site_store`, `app.site_token_hash`, and `app.site_phone` bound for the transaction only (unset fields become `''`, which
+ * the RESTRICTIVE policies treat as unset -> 0 rows). Staff paths never use this.
+ */
+export async function withSitePrincipal<T>(
+  orgId: string,
+  ctx: SitePrincipalContext,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  return openAs('site', orgId, async (tx) => {
+    await tx.execute(dsql`
+      select set_config('app.site_store', ${ctx.storeId ?? ''}, true),
+             set_config('app.site_token_hash', ${ctx.tokenHash ?? ''}, true),
+             set_config('app.site_phone', ${ctx.phone ?? ''}, true)`);
+    return fn(tx);
+  });
+}
+
+/**
  * ⭐ **The same thing for work that no person asked for** — a cron, the month-end runner, a
  * backstop sweep. T-140, DEF-287.
  *
@@ -221,12 +249,12 @@ export async function withActorPrincipal<T>(
 
 /** The one implementation. See `withOrgPrincipal` above for why it is a single round trip. */
 async function openAs<T>(
-  kind: 'staff' | 'system' | 'lobby' | 'diner',
+  kind: 'staff' | 'system' | 'lobby' | 'diner' | 'site',
   orgId: string,
   fn: (tx: Tx) => Promise<T>,
   personId?: string,
 ): Promise<T> {
-  const role = kind === 'lobby' ? LOBBY_ROLE : kind === 'diner' ? DINER_ROLE : APP_ROLE;
+  const role = kind === 'lobby' ? LOBBY_ROLE : kind === 'diner' ? DINER_ROLE : kind === 'site' ? SITE_ROLE : APP_ROLE;
   const t0 = performance.now(); // T-703 R3: time inside the transaction, added to the request's `dbMs`
   try {
     return await transaction(async (tx) => {

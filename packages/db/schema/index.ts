@@ -205,3 +205,6 @@ export * from './person-capability-blocks';
 // T-693 - a licensee company: the agreement, the dated rate and the monthly draft fee (migration 0316).
 export * from './licence';
 export * from './v1-drift';
+
+// T-778 WO-1 - public website online orders and append-only status events (migration 0360).
+export * from './site-orders';
