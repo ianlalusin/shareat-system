@@ -5,7 +5,7 @@ Owner: BOSS (planner draft, 23 Dec 2026). Auditor: AUDIT (Sonnet; money, auth an
 > **BOSS rulings, 23 Dec 2026. These win over the text below.**
 > 1. **The site stays on its present hosting until the last store leaves v1.** No DNS move, no droplet hosting, no switch on Lipa's day: slice 10 is LATER. The copied site keeps the hosting part of `firebase.json` (redirects, headers, `/api/*` rewrites to the v1 functions), so v1 branches work exactly as today, same origin, with App Check.
 > 2. **v2 calls go to `https://order.shareat.net/api/site/*`** (the customer app), with cross-origin access allowed only for the site addresses named in the env `SITE_ALLOWED_ORIGINS`. Ian publishes the site himself, as today; the undo is the hosting's own previous version.
-> 3. **Delivery is on for Lipa**: Ian said cash on delivery. It cannot be switched on until fee, radius and minimum are filled in.
+> 3. **Delivery is on for Lipa**: Ian said cash on delivery. Ian, 23 Dec: a flat fee of 50 pesos for now, typed on the settings screen, never in code. The fee is needed to switch delivery on. **Radius and minimum order are optional: empty means no limit**, and staff may reject an order that is too far.
 > 4. This repo is PUBLIC. Not copied: the old site's `PROJECT-BIBLE.md`, `BRAND_BRIEF.md`, plans, progress files and the raw `assets/` folder (84 MB) unless the build needs a file from it.
 > 5. Migration numbers: slice 1 = **0360**.
 

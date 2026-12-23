@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1943` 13. Decision log
-- `1944–1963` 14. Amendment protocol
-- `1964–1968` 15. Engineering standards — the industry practices this project follows
-  - `1969–1974` 15.1 Build order: walking skeleton first
-  - `1975–1986` 15.2 Golden-master testing — the most important practice here
-  - `1987–1995` 15.3 Strangler Fig, not big-bang cutover
-  - `1996–2000` 15.4 No dual-write
-  - `2001–2009` 15.5 Expand/contract migrations
-  - `2010–2018` 15.6 Observability from day zero, not later
-  - `2019–2023` 15.7 CI gates
-  - `2024–2028` 15.8 Backups and a tested restore
-  - `2029–2033` 15.9 Twelve-Factor config
-  - `2034–2041` 15.10 Append-only ledgers — but not event sourcing
-  - `2042–2046` 15.11 Defence in depth
-  - `2047–2075` 15.12 Skills are lenses, not assurance
-  - `2076–2082` 15.13 Reconciliation is a permanent feature
-- `2083–2087` 16. The accounting spine
-  - `2088–2119` 16.0 What we are actually fixing — the diagnosis
-  - `2120–2163` 16.1 The ten invariants — non-negotiable
-  - `2164–2178` 16.2 The oracle: how "correct" is tested
-  - `2179–2200` 16.3 The model — header + lines, not legs
-  - `2201–2220` 16.4 Deliberately simpler than ERPNext
-  - `2221–2290` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2291–2315` 16.6 What v1 already gets right — preserve the intent
-  - `2316–2337` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2338–2352` 16.8 What v1's accounting already gets right
-  - `2353–2396` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2397–2447` 16.10 Posting patterns — one canonical pattern per business event
-  - `2448–2480` 16.11 Inventory's accounting integration
+- `1350–1945` 13. Decision log
+- `1946–1965` 14. Amendment protocol
+- `1966–1970` 15. Engineering standards — the industry practices this project follows
+  - `1971–1976` 15.1 Build order: walking skeleton first
+  - `1977–1988` 15.2 Golden-master testing — the most important practice here
+  - `1989–1997` 15.3 Strangler Fig, not big-bang cutover
+  - `1998–2002` 15.4 No dual-write
+  - `2003–2011` 15.5 Expand/contract migrations
+  - `2012–2020` 15.6 Observability from day zero, not later
+  - `2021–2025` 15.7 CI gates
+  - `2026–2030` 15.8 Backups and a tested restore
+  - `2031–2035` 15.9 Twelve-Factor config
+  - `2036–2043` 15.10 Append-only ledgers — but not event sourcing
+  - `2044–2048` 15.11 Defence in depth
+  - `2049–2077` 15.12 Skills are lenses, not assurance
+  - `2078–2084` 15.13 Reconciliation is a permanent feature
+- `2085–2089` 16. The accounting spine
+  - `2090–2121` 16.0 What we are actually fixing — the diagnosis
+  - `2122–2165` 16.1 The ten invariants — non-negotiable
+  - `2166–2180` 16.2 The oracle: how "correct" is tested
+  - `2181–2202` 16.3 The model — header + lines, not legs
+  - `2203–2222` 16.4 Deliberately simpler than ERPNext
+  - `2223–2292` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2293–2317` 16.6 What v1 already gets right — preserve the intent
+  - `2318–2339` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2340–2354` 16.8 What v1's accounting already gets right
+  - `2355–2398` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2399–2449` 16.10 Posting patterns — one canonical pattern per business event
+  - `2450–2482` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1940,6 +1940,8 @@ just a patch.**
 | 607 | 2026-12-23 | **IAN VERIFIES THE JANUARY SALES DAYS IN v2. THE v1 READ-ONLY KEY MAY BE USED AGAIN, TO COUNT RECORDS ONLY (T-777). THE 1 JANUARY CLEAN START STANDS.** Who does each clean-start step is still to be named. | Ian, 23 Dec 2026: "I will. You may" | Yes |
 | 608 | 2026-12-23 | **THE WEBSITE IS COPIED, NOT REBUILT.** The existing site goes into `apps/website` with every page and function kept; only its connections change, to the v2 backend. PayMongo stays in the code, switched off (row 605). The original repo stays read-only. Task T-778. | Ian, 23 Dec 2026: "We are not doing new website we are copying the existing one and just wiring it to our backend all functions retain" | Yes |
 | 609 | 2026-12-23 | **THE ONLINE SHOP SELLS WHAT THE ERP MENU PAGE SAYS IS ONLINE, AT ITS ONLINE PRICE: À LA CARTE ITEMS ONLY.** An item shows in the shop when its store has a live online price; "Not online" hides it. Packages, refills and flavours have no online ordering. Amends row 555, which kept online prices for delivery apps. Task T-778. | Ian, 23 Dec 2026: "check for online toggle on and online price set from erp menu page now. Only ala carte menu needs this packages refills flvors dont need online order functions" | Yes |
+| 610 | 2026-12-23 | **JANUARY PAYROLL FOR LIPA IS DONE THE OLD WAY; v2 PAYS FROM THE FIRST PAY PERIOD OF FEBRUARY 2027.** v2 needs each person's salary advance balance right on 1 February. January attendance is loaded only to check it. For Lipa this replaces row 302 on payroll from 1 January. | Ian, 23 Dec 2026: "yes" to that question | Yes |
+| 611 | 2026-12-23 | **ONLINE DELIVERY AT LIPA COSTS A FLAT 50 PESOS FOR NOW.** It is a value on the settings screen, not in code. No distance limit and no minimum order until Ian sets them; staff may reject an order that is too far. | Ian, 23 Dec 2026: "fix 50 for now" | Yes |
 
 ## 14. Amendment protocol
 
