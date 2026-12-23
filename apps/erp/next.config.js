@@ -91,6 +91,7 @@ const nextConfig = {
     ].join('; ');
     return [
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, max-age=0' }] },
+      { source: '/clock-sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, max-age=0' }] },
       { source: '/models/human/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=604800' }] },
       { source: '/sounds/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=604800' }] },
       {
