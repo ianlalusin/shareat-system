@@ -72,8 +72,8 @@ describe('T-539 S3 minutes unit - display and box', () => {
 
 describe('T-539 RULE_GROUPS - POS is a group, after Tax (T-639 adds Expense alerts after it)', () => {
   it('the headings in order are Settlement, Tax, POS [kills: POS rules missing from the screen, or shown first]', () => {
-    expect(RULE_GROUPS.map((g) => g.heading)).toEqual(['Settlement', 'Tax', 'POS', 'Expense alerts', 'Customer messages', 'Camera clock-in', 'Stock', 'Daily review', 'Customer app', 'Loyalty', 'Replay v1', 'Staff pages']); // T-734 added Loyalty; T-717 added Daily review; T-639 added Expense alerts; T-654 added Customer messages; T-659 added Camera clock-in
-    expect(RULE_GROUPS.map((g) => g.namespace)).toEqual(['settlement', 'tax', 'pos', 'expenses', 'social', 'attendance', 'stock', 'daily_review', 'customer', 'loyalty', 'replay', 'pages']);
+    expect(RULE_GROUPS.map((g) => g.heading)).toEqual(['Settlement', 'Tax', 'POS', 'Expense alerts', 'Customer messages', 'Camera clock-in', 'Stock', 'Daily review', 'Customer app', 'Loyalty', 'Replay v1', 'Staff pages', 'Online ordering']); // T-778 WO-3 added Online ordering; T-734 added Loyalty; T-717 added Daily review; T-639 added Expense alerts; T-654 added Customer messages; T-659 added Camera clock-in
+    expect(RULE_GROUPS.map((g) => g.namespace)).toEqual(['settlement', 'tax', 'pos', 'expenses', 'social', 'attendance', 'stock', 'daily_review', 'customer', 'loyalty', 'replay', 'pages', 'online']);
     expect(RULE_GROUPS[2]).toEqual({ namespace: 'pos', heading: 'POS' });
   });
 });

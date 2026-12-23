@@ -481,3 +481,9 @@ export { listBranchPriceRows } from './repo/branch-prices';
 export type { BranchPriceRow } from './repo/branch-prices';
 export { variantCostsFor } from './repo/menu-cost';
 export type { VariantCost } from './repo/menu-cost';
+
+// T-778 WO-3 — public website read-only queries (runs under shareat_site).
+export * as siteRepo from './repo/site';
+export type { SiteLiveStoreRow } from './repo/site';
+export { SITE_OPEN_MODES } from '../schema/site-store-settings';
+export type { SiteOpenMode, SiteStoreSettingsRow } from '../schema/site-store-settings';

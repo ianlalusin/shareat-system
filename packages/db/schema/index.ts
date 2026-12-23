@@ -208,3 +208,5 @@ export * from './v1-drift';
 
 // T-778 WO-1 - public website online orders and append-only status events (migration 0360).
 export * from './site-orders';
+// T-778 WO-3 - per-store online ordering settings (migration 0362).
+export * from './site-store-settings';

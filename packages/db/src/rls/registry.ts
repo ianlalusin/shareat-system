@@ -1619,6 +1619,11 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     reason:
       'T-778 WO-1 (migration 0360): append-only status history of an org’s online shop orders. Org-scoped for staff (`shareat_app`, SELECT/INSERT only); `shareat_site` has INSERT only; `shareat_diner` and anonymous principals have no grant.',
   },
+  site_store_settings: {
+    scope: 'org_column',
+    reason:
+      'T-778 WO-3 (migration 0362): per-store online ordering settings. Org-scoped for staff (`shareat_app`); `shareat_site` has SELECT without `updated_by` gated by a RESTRICTIVE one-store policy (`app.site_store`), and reads public store summaries through the `security_barrier` view `site_live_stores` (never exposing wallet fields).',
+  },
 };
 
 export function rlsScopeOf(table: string): RlsEntry | undefined {

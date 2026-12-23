@@ -27,7 +27,7 @@ export interface RuleDefinition {
   readonly max: string;
   readonly capability: typeof RULE_ADMIN_CAPABILITY;
   /** The key's first dotted segment; the screen groups by it. */
-  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer' | 'loyalty' | 'replay' | 'pages';
+  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer' | 'loyalty' | 'replay' | 'pages' | 'online';
 }
 
 export const RULE_REGISTRY = {
@@ -590,6 +590,57 @@ export const RULE_REGISTRY = {
     max: '1',
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'pages',
+  },
+  // T-778 WO-3 — company-wide online shop limits and retention (per-store switches and fees live in site_store_settings, migration 0362).
+  'online.unpaid_expiry_minutes': {
+    label: 'Minutes before an unpaid online wallet order expires',
+    help: 'An online wallet order whose payment is not confirmed within this many minutes expires automatically so it does not hold a slot indefinitely.',
+    unit: 'minutes',
+    default: '30',
+    min: '5',
+    max: '240',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'online',
+  },
+  'online.retention_days': {
+    label: 'Days to keep customer contact details on finished online orders',
+    help: 'After an online order finishes, the nightly retention job blanks the customer’s name, phone, email, address and map pin once this many days have passed while keeping the order totals.',
+    unit: 'days',
+    default: '90',
+    min: '7',
+    max: '365',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'online',
+  },
+  'online.order_limit_per_address': {
+    label: 'Most online orders one network address may place per window',
+    help: 'Anti-abuse cap on how many online orders a single network address may place in one rate-limit window before further attempts are turned away.',
+    unit: 'count',
+    default: '5',
+    min: '1',
+    max: '100',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'online',
+  },
+  'online.order_limit_per_phone': {
+    label: 'Most open unpaid online orders one phone number may hold',
+    help: 'Caps how many unpaid online orders a single phone number may keep open at the same time so one shopper cannot flood the queue.',
+    unit: 'count',
+    default: '3',
+    min: '1',
+    max: '50',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'online',
+  },
+  'online.unpaid_cap_per_store': {
+    label: 'Most unpaid online wallet orders a store may hold at once',
+    help: 'Stops new wallet orders at a store once this many unpaid wallet orders are already waiting for staff confirmation.',
+    unit: 'count',
+    default: '20',
+    min: '1',
+    max: '500',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'online',
   },
 } as const satisfies Record<string, RuleDefinition>;
 
