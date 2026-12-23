@@ -48,6 +48,7 @@ const IDENTITY_ALLOWLIST: ReadonlyMap<string, string> = new Map([
 const NOT_IDENTITY: ReadonlyMap<string, string> = new Map([
   ['loyalty_member_logins', 'T-734: the diner password hash, keyed to loyalty_members.id, which is keyed to persons.id; not a second identity'],
   ['loyalty_login_attempts', 'T-734: sign-in miss counters keyed by an HMAC hash of a phone or an address; no person, no identity'],
+  ['site_orders', 'T-778 (BOSS decision 23 Dec): a shopper contact on one order, blanked by retention, not an account'],
 ]);
 
 /** R3 exemptions: `persons` is the target itself; `clock_terminals` is a device, not a human. */
@@ -171,7 +172,7 @@ describe('T-410 S1 - one person, one id (schema half)', () => {
   });
 
   it('R2: NOT_IDENTITY holds only the decided entries (a new entry needs a decision, so it is never silent)', () => {
-    expect([...NOT_IDENTITY.keys()]).toEqual(['loyalty_member_logins', 'loyalty_login_attempts']);
+    expect([...NOT_IDENTITY.keys()]).toEqual(['loyalty_member_logins', 'loyalty_login_attempts', 'site_orders']);
   });
 
   // Invariant 1 - every R1 table exists and resolves per R3. Mutant: R3 accepts any FK target.

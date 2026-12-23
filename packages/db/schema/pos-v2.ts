@@ -64,6 +64,8 @@ export const POS_STORE_MODES = ['off', 'test', 'live'] as const;
 export type PosStoreMode = (typeof POS_STORE_MODES)[number];
 export const POS_STAND_STATUSES = ['active', 'retired'] as const;
 export const TABLE_SESSION_MODES = ['dine_in', 'take_out'] as const;
+export const TABLE_SESSION_PRICE_CHANNELS = ['store', 'online'] as const;
+export type TableSessionPriceChannel = (typeof TABLE_SESSION_PRICE_CHANNELS)[number];
 export const TABLE_SESSION_STATUSES = ['open', 'paid', 'voided'] as const;
 export type TableSessionStatus = (typeof TABLE_SESSION_STATUSES)[number];
 export const SESSION_LINE_KINDS = ['package', 'item', 'refill'] as const;
@@ -238,6 +240,8 @@ export const tableSessions = pgTable(
     customerName: text('customer_name'),
     customerTin: text('customer_tin'),
     customerAddress: text('customer_address'),
+    /** T-778 WO-1 (migration 0360): price channel for this session (`store` default; `online` allowed only when mode = `take_out`). Frozen from insert by table_sessions_forward_only. */
+    priceChannel: text('price_channel', { enum: TABLE_SESSION_PRICE_CHANNELS }).notNull().default('store'),
   },
   (t) => [
     // NOTE: the CHECKs table_sessions_seating_note_check, _seating_counts_check and _customer_{name,tin,address}_check are hand-added in migration 0358.
@@ -250,8 +254,10 @@ export const tableSessions = pgTable(
     index('table_sessions_store_open_idx')
       .on(t.storeId, t.openedAt)
       .where(sql`${t.status} = 'open'`),
-    // NOTE: the forward-only trigger table_sessions_forward_only (open -> paid | voided, 23514; opened_* frozen always and heads / void columns frozen once not open, 23001) is hand-added in migration 0238, ENABLE ALWAYS.
+    // NOTE: the forward-only trigger table_sessions_forward_only (open -> paid | voided, 23514; opened_* and price_channel frozen always and heads / void columns frozen once not open, 23001) is hand-added in migration 0238, ENABLE ALWAYS, updated in 0358 and 0360.
     check('table_sessions_mode_check', sql`${t.mode} in ('dine_in','take_out')`),
+    check('table_sessions_price_channel_check', sql`${t.priceChannel} in ('store','online')`),
+    check('table_sessions_online_take_out_check', sql`${t.priceChannel} = 'store' or ${t.mode} = 'take_out'`),
     check('table_sessions_stand_mode_check', sql`(${t.mode} = 'dine_in') = (${t.standId} is not null)`),
     check('table_sessions_heads_cashier_check', sql`${t.headsCashier} between 0 and 200`),
     check('table_sessions_dine_in_heads_check', sql`${t.mode} = 'take_out' or ${t.headsCashier} >= 1`),
