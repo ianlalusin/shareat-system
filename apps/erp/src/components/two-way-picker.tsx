@@ -72,6 +72,8 @@ export function TwoWayPicker({
   /** Money transfers wants a forced explicit choice; a stock transfer wants a sane default.
    *  Set to require BOTH selects to start blank, showing this text as the placeholder option. */
   blankPlaceholder,
+  initialFrom,
+  initialTo,
   selectClassName,
   labelClassName,
 }: {
@@ -81,12 +83,20 @@ export function TwoWayPicker({
   fromLabel?: string;
   toLabel?: string;
   blankPlaceholder?: string;
+  initialFrom?: string;
+  initialTo?: string;
   selectClassName?: string;
   labelClassName?: string;
 }) {
-  const firstTwoDistinct = blankPlaceholder
-    ? ['', '']
-    : [options[0]?.id ?? '', options.find((o) => o.id !== options[0]?.id)?.id ?? ''];
+  const validInitialFrom = initialFrom && options.some((o) => o.id === initialFrom) ? initialFrom : '';
+  const validInitialTo =
+    initialTo && initialTo !== validInitialFrom && options.some((o) => o.id === initialTo) ? initialTo : '';
+  const firstTwoDistinct =
+    validInitialFrom || validInitialTo
+      ? [validInitialFrom, validInitialTo]
+      : blankPlaceholder
+        ? ['', '']
+        : [options[0]?.id ?? '', options.find((o) => o.id !== options[0]?.id)?.id ?? ''];
   const [from, setFrom] = useState(firstTwoDistinct[0]!);
   const [to, setTo] = useState(firstTwoDistinct[1]!);
 
