@@ -17,6 +17,8 @@ export interface SaveResult {
   readonly at?: number;
   /** Stored values of boxes the person did not change (an inherited or cleared cost). */
   readonly set?: Readonly<Record<number, string>>;
+  /** Boxes the server no longer holds anything for (the line was deleted): the typing stays, and counts as unsaved. */
+  readonly emptied?: readonly number[];
 }
 
 export type Sender = (values: readonly string[], changed: readonly boolean[]) => Promise<SaveResult>;
@@ -39,6 +41,8 @@ export class DraftRow {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private running: Promise<void> | null = null;
   private failed: string | null = null;
+  /** A save whose answer never came: the server may hold what was sent, so nothing on screen counts as saved. */
+  private unsure = false;
   private at: number;
 
   constructor(
@@ -59,7 +63,7 @@ export class DraftRow {
   getState = (): RowState => this.state;
 
   get dirty(): boolean {
-    return key(this.state.values) !== key(this.state.saved);
+    return this.unsure || key(this.state.values) !== key(this.state.saved);
   }
 
   private update(patch: Partial<RowState>): void {
@@ -94,6 +98,15 @@ export class DraftRow {
     return !this.dirty;
   }
 
+  /** The count takes no more typing (locked, or the books are open): only what the server holds is shown. */
+  reset(values: readonly string[], readAt: number): void {
+    this.clearTimer();
+    this.failed = null;
+    this.unsure = false;
+    this.at = readAt;
+    this.update({ values, saved: values, status: 'idle', error: null });
+  }
+
   /** A newer page read shows what the server holds (someone else counted); unsaved typing is never replaced. */
   adopt(values: readonly string[], readAt: number): void {
     if (readAt <= this.at || this.dirty || this.running) return;
@@ -116,32 +129,39 @@ export class DraftRow {
   }
 
   private async drain(): Promise<void> {
+    let sent0: readonly string[] = this.state.saved;
     while (this.dirty && key(this.state.values) !== this.failed) {
       const sent = this.state.values;
-      const changed = sent.map((v, i) => plain(v) !== plain(this.state.saved[i]!));
+      const changed = sent.map((v, i) => this.unsure || plain(v) !== plain(this.state.saved[i]!));
       this.update({ status: 'saving', error: null });
       let result: SaveResult;
       try {
         result = await this.send(sent.map(plain), changed);
       } catch {
+        this.unsure = true;
         result = { ok: false, reason: NOT_SAVED };
       }
       if (result.ok) {
+        sent0 = sent;
         this.failed = null;
+        this.unsure = false;
         if (result.at !== undefined) this.at = Math.max(this.at, result.at);
         const values = [...this.state.values];
         const saved = [...sent];
+        for (const n of result.emptied ?? []) saved[n] = '';
         for (const [i, v] of Object.entries(result.set ?? {})) {
           const n = Number(i);
           if (!changed[n] && values[n] === sent[n] && plain(v) !== plain(values[n]!)) values[n] = saved[n] = v;
         }
-        this.update({ values, saved, status: key(values) === key(saved) ? 'saved' : 'saving' });
+        this.update({ values, saved });
       } else if (key(this.state.values) === key(sent)) {
         this.failed = key(sent);
         this.update({ status: 'error', error: result.reason ?? NOT_SAVED });
         return;
       }
     }
+    // Nothing left to send: saved, or typed back to what is stored while a refused save was in the air.
+    this.update({ status: key(this.state.values) === key(sent0) ? 'saved' : 'idle' });
   }
 }
 

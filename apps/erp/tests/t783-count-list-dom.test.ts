@@ -35,7 +35,7 @@ const row = (itemId: string, name: string, values: string[] = ['']): CountListRo
 const list = (rows: CountListRow[], send: Send, over: Partial<CountListProps> = {}) =>
   h(CountList, { scope: 'count:1', roomId: 'r1', roomName: 'Kitchen', rows, readAt: 1, withCost: false, mode: 'edit', send, ...over });
 
-const box = (name: string, what = 'Quantity') => host.querySelector<HTMLInputElement>(`input[aria-label="${what} (kg) of ${name}"]`)!;
+const box = (name: string) => host.querySelector<HTMLInputElement>(`input[aria-label="Quantity (kg) of ${name}"]`)!;
 const typeIn = (el: HTMLInputElement, value: string) =>
   act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value);
@@ -122,6 +122,55 @@ describe('T-783 a box saves by itself', () => {
     await typeIn(box('Pork'), '1,300');
     await leave(box('Pork'));
     expect(send.mock.calls[0]![1]).toEqual(['1300']);
+  });
+
+  it('a lost answer: typing the old number back still sends it', async () => {
+    const send = vi.fn<Send>().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ ok: true, at: 2 });
+    await render(list([row('a', 'Pork', ['3'])], send));
+    await typeIn(box('Pork'), '9');
+    await leave(box('Pork'));
+    await typeIn(box('Pork'), '3');
+    await leave(box('Pork'));
+    expect(send.mock.calls.map((c) => c[1])).toEqual([['9'], ['3']]);
+    expect(send.mock.calls[1]![2], 'the server may hold 9: everything counts as changed').toEqual([true]);
+  });
+
+  it('typed back while a refused save is in the air: no endless Saving', async () => {
+    const s = held();
+    await render(list([row('a', 'Pork', ['3'])], s.send));
+    await typeIn(box('Pork'), '9');
+    await leave(box('Pork'));
+    await typeIn(box('Pork'), '3');
+    await act(async () => s.calls[0]!.answer({ ok: false, reason: 'No.' }));
+    expect(text()).not.toContain('Saving');
+    expect(s.calls).toHaveLength(1);
+  });
+
+  it('a deleted line keeps the typed cost in its box and says a quantity is needed; the retyped quantity takes the cost with it', async () => {
+    const send = vi
+      .fn<Send>()
+      .mockResolvedValueOnce({ ok: true, at: 2, emptied: [1] })
+      .mockResolvedValueOnce({ ok: false, reason: 'Type the quantity too.' })
+      .mockResolvedValue({ ok: true, at: 3 });
+    await render(list([row('a', 'Pork', ['2', '100'])], send, { withCost: true }));
+    await typeIn(box('Pork'), '');
+    await leave(box('Pork'));
+    expect(host.querySelector<HTMLInputElement>('input[aria-label="Cost per kg of Pork"]')!.value).toBe('100');
+    expect(text()).toContain('Type the quantity too.');
+    await typeIn(box('Pork'), '5');
+    await leave(box('Pork'));
+    expect(send.mock.calls[2]![1]).toEqual(['5', '100']);
+    expect(send.mock.calls[2]![2]).toEqual([true, true]);
+  });
+
+  it('once locked, a box shows what the server holds, not typing that was never saved', async () => {
+    const send = vi.fn<Send>().mockResolvedValue({ ok: false, reason: 'Locked.' });
+    await render(list([row('a', 'Pork', ['1.000'])], send));
+    await typeIn(box('Pork'), '7');
+    await leave(box('Pork'));
+    await render(list([row('a', 'Pork', ['1.000'])], send, { mode: 'locked', readAt: 5 }));
+    expect(box('Pork').value).toBe('1.000');
+    expect(text()).not.toContain('Locked.');
   });
 
   it('a failed save survives a room change, and a newer page read does not replace it', async () => {

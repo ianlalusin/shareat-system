@@ -119,10 +119,11 @@ export function CountList({ scope, roomId, roomName, rows, readAt, withCost, mod
     rows.forEach((data, i) => {
       // A list mounted again saves through its own component, not the one that first made the row.
       drafts[i]!.send = (v, c) => send(data.itemId, v, c);
-      drafts[i]!.adopt(data.values, readAt);
+      if (mode === 'edit') drafts[i]!.adopt(data.values, readAt);
+      else drafts[i]!.reset(data.values, readAt);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new page read is the only reason to adopt
-  }, [rows, readAt, send]);
+  }, [rows, readAt, send, mode]);
 
   // "Counted X of Y" follows every save.
   const ids = rows.map((r) => r.itemId).join();

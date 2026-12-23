@@ -69,9 +69,10 @@ export default async function CountSessionPage({
   const sp = await withFlash(searchParams);
   const { actor, refusal } = await requirePageAccess(`/inventory/counts/${id}`);
   if (refusal) return refusal;
+  // Taken before the reads: a save that lands during them must not look older than this page.
+  const readAt = Date.now();
   const detail = await getCountSessionDetail(actor.orgId, id);
   if (!detail || !(await recordInScope(actor, `/inventory/counts/${id}`, detail.storeId))) notFound();
-  const readAt = Date.now();
 
   const may = await actionsAllowed(
     actor,

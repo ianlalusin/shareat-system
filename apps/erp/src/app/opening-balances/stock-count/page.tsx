@@ -55,6 +55,8 @@ export default async function CountPage({
   }
   const roomId = room.id;
 
+  // Taken before the reads: a save that lands during them must not look older than this page.
+  const readAt = Date.now();
   const [allRows, countedValue, others, opened, lock] = await Promise.all([
     loadRoomCountSheet(actor.orgId, storeId, roomId),
     countedValueFor(actor.orgId, storeId),
@@ -62,7 +64,6 @@ export default async function CountPage({
     loadOpeningPosted(actor.orgId),
     loadCountLock(actor.orgId, storeId),
   ]);
-  const readAt = Date.now();
   const store = stores.find((s) => s.id === storeId)!;
   // T-591 B: once the books are open the page shows the counts and takes none. T-783: a locked count is shown in its boxes, read-only.
   const mode = opened.posted ? 'text' : lock ? 'locked' : 'edit';
