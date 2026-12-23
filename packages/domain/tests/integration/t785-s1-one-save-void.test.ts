@@ -159,6 +159,16 @@ describe('Void delivery', () => {
     await expect(voidIt(f, res.deliveryId)).rejects.toMatchObject({ userMessage: expect.stringMatching(/already voided/) });
   });
 
+  it('leaves a pending bill that can only be voided, never recorded as a cost', async () => {
+    const f = await t785Fixture(sql, 'voidpending');
+    const res = await save(f, input(f));
+    await voidIt(f, res.deliveryId);
+    await expect(verify(f, res.invoiceId!)).rejects.toMatchObject({ userMessage: expect.stringMatching(/delivery for this bill was voided/) });
+    await asOrg(f.orgId, (tx) => voidInvoice(tx, f.manager, { invoiceId: res.invoiceId!, reason: 'typed wrong' }));
+    expect(Number(await f.costTotal())).toBe(0);
+    await clean(f);
+  });
+
   it('is refused after some of it was used, and to someone below manager', async () => {
     const f = await t785Fixture(sql, 'voidused');
     const res = await save(f, input(f, { bill: null }));

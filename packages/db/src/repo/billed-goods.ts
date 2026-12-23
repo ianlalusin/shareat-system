@@ -26,6 +26,13 @@ export async function liveDeliveryOfInvoice(tx: Tx, orgId: string, invoiceId: st
   return row;
 }
 
+/** A bill whose goods were taken back off the books: its delivery is void and no other names it. */
+export async function hasVoidedDelivery(tx: Tx, orgId: string, invoiceId: string): Promise<boolean> {
+  const [row] = await rowsOf<{ n: number }>(tx, sql`
+    select count(*)::int as n from deliveries where org_id = ${orgId} and supplier_invoice_id = ${invoiceId} and status = 'void'`);
+  return row!.n > 0;
+}
+
 export async function getBillDelivery(tx: Tx, orgId: string, deliveryId: string, forUpdate = false): Promise<BillDelivery | undefined> {
   const [row] = await rowsOf<BillDelivery>(tx, sql`
     select ${DELIVERY_COLUMNS} from deliveries where org_id = ${orgId} and id = ${deliveryId} ${forUpdate ? sql`for update` : sql``}`);

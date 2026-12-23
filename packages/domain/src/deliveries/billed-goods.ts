@@ -142,6 +142,12 @@ export async function planBilledGoods(
   expense: { id: string; categoryId: string; totalAmount: string; supplierInvoiceId: string },
 ): Promise<BilledGoodsPlan | null> {
   const delivery = await billedGoodsRepo.liveDeliveryOfInvoice(tx, orgId, expense.supplierInvoiceId);
+  if (!delivery && (await billedGoodsRepo.hasVoidedDelivery(tx, orgId, expense.supplierInvoiceId))) {
+    throw refuse(
+      `planBilledGoods: the delivery of invoice ${expense.supplierInvoiceId} was voided`,
+      'The delivery for this bill was voided, so it can not be recorded as a cost. Void the bill.',
+    );
+  }
   if (!delivery || delivery.status !== 'received') return null;
 
   const facts = await expensesRepo.invoicePartsFacts(tx, orgId, expense.supplierInvoiceId, expense.id);
