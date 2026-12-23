@@ -5,6 +5,7 @@
 --
 -- PERSONAL DATA: customer_name / customer_tin / customer_address / seating_note sit on table_sessions and pos_sales_receipts, both classified `purge` (packages/db/src/cutover/classification.ts),
 -- so they are wiped with the rows at cutover; no table and no retention job is added, and the diner role gets no grant on them (0323 grants named columns only).
+-- The tablet's events that carried them also stay in pos_events.payload (also `purge`); a quarantined one shows on the screen of whoever holds approve_pos_correction.
 --
 -- "What is counted" is a company list: reason_options gets one more kind, `seating_count`, seeded Rice and Cheese. At most four can be on (the domain's rule).
 --

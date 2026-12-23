@@ -134,7 +134,7 @@ const HANDLERS: ReadonlyMap<string, Handler> = new Map<string, Handler>([
   [
     'session.details_set',
     {
-      spec: { req: { sessionId: uuid, seatingNote: str, customerName: str, customerTin: str, customerAddress: str, atDevice: time } },
+      spec: { req: { sessionId: uuid, atDevice: time }, opt: { seatingNote: str, customerName: str, customerTin: str, customerAddress: str } }, // absent = leave it, '' = clear it
       run: (tx, a, b, p) => setSessionDetails(tx, a, { ...p, ...b } as unknown as Parameters<typeof setSessionDetails>[2]),
     },
   ],

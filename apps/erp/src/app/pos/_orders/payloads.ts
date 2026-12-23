@@ -8,7 +8,7 @@ import type { ProjectedStoreMenu, StoreMenuV2 } from '@shareat/domain';
 import { saveFailureMessage, type NewPosEvent, type PosEvent } from '@/lib/pos-device';
 import type { ApprovalFields } from '../_shell/line-approval';
 import { asStoreMenu } from './menu-filter';
-import { PARTY_SIZE_CEILING, REASON_OTHER, REASON_TYPED_KINDS, type ReasonKindKey, type SeatingCount, type SnapshotReason } from '@shareat/domain/pos/rules-leaf';
+import { CUSTOMER_ADDRESS_MAX, CUSTOMER_NAME_MAX, CUSTOMER_TIN_MAX, PARTY_SIZE_CEILING, REASON_OTHER, REASON_TYPED_KINDS, SEATING_NOTE_MAX, type ReasonKindKey, type SeatingCount, type SnapshotReason } from '@shareat/domain/pos/rules-leaf';
 
 /** T-775: what the cashier typed and counted at seating. */
 export interface SeatingFields {
@@ -18,12 +18,18 @@ export interface SeatingFields {
   tin?: string;
   address?: string;
 }
+/** Trimmed, cut to `max`, with no half of an emoji left: the inbox parks a broken character, and with it the table's later events. */
+export const cutText = (v: string, max: number): string => v.trim().slice(0, max).replace(/\p{Cs}/gu, '').trim();
+
 /** Only the keys with a value: the inbox refuses a key it does not know, and an older server knows none of these. */
 function seatingKeys(s: SeatingFields = {}): Record<string, unknown> {
-  const text = { seatingNote: s.note, customerName: s.name, customerTin: s.tin, customerAddress: s.address };
+  const text = [['seatingNote', s.note, SEATING_NOTE_MAX], ['customerName', s.name, CUSTOMER_NAME_MAX], ['customerTin', s.tin, CUSTOMER_TIN_MAX], ['customerAddress', s.address, CUSTOMER_ADDRESS_MAX]] as const;
   return {
     ...(s.counts && s.counts.length > 0 ? { seatingCounts: s.counts.map((c) => ({ label: c.label, qty: c.qty })) } : {}),
-    ...Object.fromEntries(Object.entries(text).flatMap(([k, v]) => (v?.trim() ? [[k, v.trim()]] : []))),
+    ...Object.fromEntries(text.flatMap(([k, v, max]) => {
+      const t = cutText(v ?? '', max);
+      return t ? [[k, t]] : [];
+    })),
   };
 }
 
@@ -98,7 +104,7 @@ export function takeOutEvent(i: Common & { cart: readonly CartLine[]; name?: str
   if (i.cart.some((l) => items.find((x) => x.id === l.itemId)?.itemType === 'package')) throw new Error('A package can only be sold to a table, not take-out.');
   const sessionId = i.newId();
   const at = i.now.toISOString();
-  const name = i.name?.trim().slice(0, TAKE_OUT_NAME_MAX);
+  const name = cutText(i.name ?? '', TAKE_OUT_NAME_MAX);
   return {
     kind: 'stand.opened',
     personId: i.personId,
@@ -107,14 +113,15 @@ export function takeOutEvent(i: Common & { cart: readonly CartLine[]; name?: str
   };
 }
 
-/** T-775: the whole of the four texts, so an emptied one is cleared (last write wins). */
-export function sessionDetailsEvent(i: { personId: string; sessionId: string; note: string; name: string; tin: string; address: string; now: Date }): NewPosEvent {
+/** T-775: only the texts the cashier changed. An absent one is left alone on the server; an empty one is cleared. */
+export function sessionDetailsEvent(i: { personId: string; sessionId: string; note?: string; name?: string; tin?: string; address?: string; now: Date }): NewPosEvent {
   const at = i.now.toISOString();
+  const text = [['seatingNote', i.note, SEATING_NOTE_MAX], ['customerName', i.name, CUSTOMER_NAME_MAX], ['customerTin', i.tin, CUSTOMER_TIN_MAX], ['customerAddress', i.address, CUSTOMER_ADDRESS_MAX]] as const;
   return {
     kind: 'session.details_set',
     personId: i.personId,
     occurredAtDevice: at,
-    payload: { sessionId: i.sessionId, seatingNote: i.note.trim(), customerName: i.name.trim(), customerTin: i.tin.trim(), customerAddress: i.address.trim(), atDevice: at },
+    payload: { sessionId: i.sessionId, ...Object.fromEntries(text.flatMap(([k, v, max]) => (v === undefined ? [] : [[k, cutText(v, max)]]))), atDevice: at },
   };
 }
 

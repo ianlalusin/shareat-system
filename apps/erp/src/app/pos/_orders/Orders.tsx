@@ -377,7 +377,7 @@ export function Orders() {
           }}
           onAddItems={(id) => open({ kind: 'add', sessionId: id, label: labelOf(id), heads: view.sessions[id]?.headsCashier ?? 0, packageOpen: tileOf(id)?.packageName != null, takeOut: tileOf(id)?.mode === 'take_out' })}
           onPay={(id) => setPaying(id)}
-          onDetails={(id) => setDetailing(id)}
+          onDetails={pos.held?.has('record_sale') ? (id) => setDetailing(id) : undefined}
           canReprint={lastReceipt !== null}
           onReprint={() => void reprint()}
           unlockHeads={{ onUnlock: (id) => setUnlocking({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : HEADS_UNLOCK_OFFLINE }}
@@ -465,7 +465,7 @@ export function Orders() {
           label={labelOf(detailing)}
           values={{ note: tileOf(detailing)!.seatingNote ?? '', name: tileOf(detailing)!.customerName ?? '', tin: tileOf(detailing)!.customerTin ?? '', address: tileOf(detailing)!.customerAddress ?? '' }}
           onClose={() => setDetailing(null)}
-          onConfirm={(v) => build(() => sessionDetailsEvent({ personId, sessionId: detailing, ...v, now: new Date() }))}
+          onConfirm={async (v) => (Object.keys(v).length === 0 ? null : build(() => sessionDetailsEvent({ personId, sessionId: detailing, ...v, now: new Date() })))}
         />
       ) : null}
       {voiding ? <VoidStandDialog label={voiding.label} reasons={reasonsOf(snapshot, 'table_void')} onClose={() => setVoiding(null)} onConfirm={(reason) => confirmVoid(voiding, reason)} /> : null}

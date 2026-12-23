@@ -8,6 +8,7 @@ import { fromCentavos, money, toCentavos } from '@shareat/core/money';
 import { checkAll, POS_PAYMENT_REFERENCE_RULES, POS_RESERVATION_RULES } from '@shareat/domain/field-rules';
 import { CUSTOMER_NAME_MAX, PARTY_SIZE_CEILING, partySizeMaxSentence } from '@shareat/domain/pos/rules-leaf';
 import type { NewPosEvent } from '@/lib/pos-device';
+import { cutText } from '../_orders/payloads';
 import { receiptHeaderOf, type DepositSlipView } from '@/lib/pos-print';
 
 export type ReservationStatus = 'booked' | 'seated' | 'cancelled' | 'no_show' | 'closed';
@@ -138,7 +139,7 @@ export function reservationSeatedEvent(i: { personId: string; now: Date; reserva
 /** The table opens as usual (heads = the party), with no items yet; `reservation.seated` links it right after, in the same outbox order. */
 export function seatTableEvent(i: { personId: string; now: Date; sessionId: string; standId: string; heads: number; customerName?: string; countLabels?: readonly string[] }): NewPosEvent {
   const at = i.now.toISOString();
-  const name = i.customerName?.trim().slice(0, CUSTOMER_NAME_MAX);
+  const name = cutText(i.customerName ?? '', CUSTOMER_NAME_MAX);
   const counts = (i.countLabels ?? []).map((label) => ({ label, qty: i.heads }));
   return {
     kind: 'stand.opened',

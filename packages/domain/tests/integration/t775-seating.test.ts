@@ -2,6 +2,7 @@
  * T-775 - seating details (counts, note, take-out name, customer name/TIN/address) on the POS. docs/tasks/775-pos-seating-details.md. Real Postgres, the real inbox.
  */
 import { afterAll, describe, expect, it } from 'vitest';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { applyPosEvents } from '../../src/pos/inbox';
 import { createReasonOption, updateReasonOption } from '../../src/pos/reason-options';
 import { listKitchenQueue, listOpenStands, receiptPaperOf } from '../../src/pos';
@@ -109,6 +110,18 @@ describe('editing the details', () => {
     expect(await auditRows(f, 'pos.session_details_set')).toHaveLength(0);
   });
 
+  it('leaves alone a key that is absent, clears one sent empty, and does nothing with no key', async () => {
+    const f = await ready();
+    const sessionId = uuid();
+    await send(f, [open(f, 1, sessionId, DETAILS)]);
+    expect(await statuses(f, [edit(f, 2, sessionId, { seatingNote: 'Baby chair' })])).toEqual(['applied']);
+    expect(await sessionRow(sessionId)).toMatchObject({ seating_note: 'Baby chair', customer_name: 'Acme Trading', customer_tin: '123-456-789-000', customer_address: '12 Mabini St, Lipa City' });
+    expect(await statuses(f, [edit(f, 3, sessionId, { customerTin: '' })])).toEqual(['applied']);
+    expect(await sessionRow(sessionId)).toMatchObject({ seating_note: 'Baby chair', customer_name: 'Acme Trading', customer_tin: null });
+    expect(await statuses(f, [edit(f, 4, sessionId, {})])).toEqual(['applied']);
+    expect(await auditRows(f, 'pos.session_details_set')).toHaveLength(2);
+  });
+
   it('is refused after payment', async () => {
     const f = await ready();
     const { sessionId, receiptId } = await paidTable(f, DETAILS);
@@ -139,30 +152,27 @@ describe('the database holds the line', () => {
     return { f, sessionId };
   };
   const refuses = async (q: PromiseLike<unknown>) => await expect(Promise.resolve(q)).rejects.toThrow();
+  const violates = async (q: PromiseLike<unknown>, constraint: string) => {
+    const error = await Promise.resolve(q).then(() => null, (e: unknown) => e);
+    expect(pgMessageOf(error)).toContain(constraint);
+  };
 
   it('CHECKs refuse an oversize, blank or padded text and a bad count list', async () => {
     const { sessionId } = await session();
     const set = (column: string, value: string) => sql.unsafe(`update table_sessions set ${column} = $1 where id = $2`, [value, sessionId]);
-    await refuses(set('seating_note', 'x'.repeat(201)));
-    await refuses(set('customer_name', 'x'.repeat(61)));
-    await refuses(set('customer_tin', 'x'.repeat(21)));
-    await refuses(set('customer_address', 'x'.repeat(201)));
-    await refuses(set('seating_note', '  '));
-    await refuses(set('customer_name', ' Ana'));
-    const bad = async (counts: string) => {
-      const id = uuid();
-      const s = await session();
-      await refuses(sql.unsafe(`insert into table_sessions (id, org_id, store_id, stand_id, mode, heads_cashier, opened_by, opened_at_device, opened_on_pairing_id, seating_counts)
-        select '${id}', org_id, store_id, null, 'take_out', 0, opened_by, now(), opened_on_pairing_id, '${counts}'::jsonb from table_sessions where id = '${s.sessionId}'`));
-    };
-    await bad('{"label":"Rice","qty":1}');
-    await bad('[{"label":"Rice","qty":1000}]');
-    await bad('[{"label":"Rice","qty":-1}]');
-    await bad('[{"label":"Rice","qty":1.5}]');
-    await bad('[{"label":" ","qty":1}]');
-    await bad('[{"qty":1}]');
-    await bad('[1]');
-    await bad(JSON.stringify(Array.from({ length: 5 }, (_, i) => ({ label: `c${i}`, qty: 1 }))));
+    for (const [column, max] of [['seating_note', 200], ['customer_name', 60], ['customer_tin', 20], ['customer_address', 200]] as const) {
+      await set(column, 'x'.repeat(max));
+      await violates(set(column, 'x'.repeat(max + 1)), `table_sessions_${column}_check`);
+    }
+    await violates(set('seating_note', '  '), 'table_sessions_seating_note_check');
+    await violates(set('customer_name', ' Ana'), 'table_sessions_customer_name_check');
+    const insert = (counts: string) =>
+      sql.unsafe(`insert into table_sessions (id, org_id, store_id, stand_id, mode, heads_cashier, opened_by, opened_at_device, opened_on_pairing_id, seating_counts)
+        select '${uuid()}', org_id, store_id, null, 'take_out', 0, opened_by, now(), opened_on_pairing_id, '${counts}'::jsonb from table_sessions where id = '${sessionId}'`);
+    await insert('[{"label":"Rice","qty":999}]');
+    for (const counts of ['{"label":"Rice","qty":1}', '[{"label":"Rice","qty":1000}]', '[{"label":"Rice","qty":-1}]', '[{"label":"Rice","qty":1.5}]', '[{"label":" ","qty":1}]', '[{"qty":1}]', '[1]', JSON.stringify(Array.from({ length: 5 }, (_, i) => ({ label: `c${i}`, qty: 1 })))]) {
+      await violates(insert(counts), 'table_sessions_seating_counts_check');
+    }
   });
 
   it('the counts never change once written, and a paid table keeps its text', async () => {
@@ -187,6 +197,18 @@ describe('what the kitchen and the till see', () => {
     const { tickets } = await asOrg(f.orgId, (tx) => listKitchenQueue(tx, f.kitchen, { storeId: f.storeId }));
     expect(tickets.find((t) => t.lineId === first)!.seating).toEqual({ counts: COUNTS, note: 'No onions' });
     expect(tickets.find((t) => t.lineId === second)!.seating).toBeNull();
+  });
+
+  it('a first order cancelled whole leaves the counts and note to the next order', async () => {
+    const f = await ready();
+    const sessionId = uuid();
+    const first = uuid();
+    await send(f, [open(f, 1, sessionId, DETAILS), ev(2, 'lines.added', f.counterId, linesAddedPayload(sessionId, [{ lineId: first, item: f.menu.pork, qty: 1 }]))]);
+    await new Promise((r) => setTimeout(r, 15));
+    const second = uuid();
+    expect(await statuses(f, [ev(3, 'lines.added', f.counterId, linesAddedPayload(sessionId, [{ lineId: second, item: f.menu.cola, qty: 1 }])), ev(4, 'line.cancelled', f.counterId, { lineId: first, reason: 'Wrong order' })])).toEqual(['applied', 'applied']);
+    const { tickets } = await asOrg(f.orgId, (tx) => listKitchenQueue(tx, f.kitchen, { storeId: f.storeId }));
+    expect(tickets.find((t) => t.lineId === second)!.seating).toEqual({ counts: COUNTS, note: 'No onions' });
   });
 
   it('the open list carries the customer to the cashier and not to the kitchen', async () => {

@@ -77,11 +77,11 @@ describe('the take-out sheet', () => {
 });
 
 describe('the details dialog', () => {
-  it('starts with the table values and saves all four', async () => {
+  it('starts with the table values and saves only what was changed', async () => {
     const saved: unknown[] = [];
     await act(async () => root.render(createElement(DetailsDialog, { label: 'Table 1', values: { note: 'n', name: 'A', tin: '', address: 'x' }, onClose: () => undefined, onConfirm: async (v: unknown) => (saved.push(v), null) })));
     await type(field('Name'), 'B');
     await click('Save');
-    expect(saved).toEqual([{ note: 'n', name: 'B', tin: '', address: 'x' }]);
+    expect(saved).toEqual([{ name: 'B' }]);
   });
 });

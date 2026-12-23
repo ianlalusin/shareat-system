@@ -66,9 +66,10 @@ describe('the events', () => {
     expect(e.payload).toMatchObject({ customerName: 'Ana' });
     expect((e.payload as { lines: { note?: string }[] }).lines[0]!.note).toBe('For: Ana');
   });
-  it('an edit sends all four texts, so a cleared one is cleared', () => {
-    const e = sessionDetailsEvent({ personId: PERSON, sessionId: id(5), note: '', name: 'B', tin: '', address: 'x', now: NOW });
-    expect(e).toMatchObject({ kind: 'session.details_set', payload: { sessionId: id(5), seatingNote: '', customerName: 'B', customerTin: '', customerAddress: 'x', atDevice: NOW_ISO } });
+  it('an edit sends only what it was given; an empty text still clears', () => {
+    const e = sessionDetailsEvent({ personId: PERSON, sessionId: id(5), note: '', name: ' B ', now: NOW });
+    expect(e).toMatchObject({ kind: 'session.details_set' });
+    expect(e.payload).toEqual({ sessionId: id(5), seatingNote: '', customerName: 'B', atDevice: NOW_ISO });
   });
   it('a reservation seat carries the name and counts equal to the party', () => {
     const e = seatTableEvent({ personId: PERSON, now: NOW, sessionId: 's', standId: 'st', heads: 5, customerName: 'Santos', countLabels: ['Rice'] });
@@ -77,6 +78,33 @@ describe('the events', () => {
 });
 
 const pend = (seq: number, e: { kind: string; payload: Record<string, unknown> }): PosEvent => ({ ...e, seq, personId: PERSON, occurredAtDevice: NOW_ISO }) as unknown as PosEvent;
+
+describe('no text ends in half an emoji', () => {
+  const EMOJI = '\u{1F600}';
+  const over = (max: number) => 'x'.repeat(max - 1) + EMOJI;
+  const cut = (max: number) => 'x'.repeat(max - 1);
+  it('on a seat, across the 60 and 200 limits and the TIN', () => {
+    const e = seatEvent({ ...base(), standId: IDS.stand4, heads: 2, seating: { note: over(200), name: over(60), tin: over(20), address: over(200) } });
+    expect(e.payload).toMatchObject({ seatingNote: cut(200), customerName: cut(60), customerTin: cut(20), customerAddress: cut(200) });
+  });
+  it('on a take-out, in the name and the kitchen note', () => {
+    const e = takeOutEvent({ ...base(), cart: [{ itemId: IDS.cola, variantId: IDS.colaV, qty: 1 }] as never[], name: over(40) });
+    expect(e.payload).toMatchObject({ customerName: cut(40) });
+    expect((e.payload as { lines: { note?: string }[] }).lines[0]!.note).toBe(`For: ${cut(40)}`);
+  });
+  it('on a reservation seat', () => {
+    const e = seatTableEvent({ personId: PERSON, now: NOW, sessionId: 's', standId: 'st', heads: 2, customerName: over(60) });
+    expect(e.payload).toMatchObject({ customerName: cut(60) });
+  });
+  it('on a lobby seat, where the sheet has already cut the name in half', () => {
+    const e = seatEvent({ ...base(), standId: IDS.stand4, heads: 2, seating: { name: over(60).slice(0, 60) } });
+    expect(e.payload).toMatchObject({ customerName: cut(60) });
+  });
+  it('on an edit, and a whole emoji inside the limit is kept', () => {
+    const e = sessionDetailsEvent({ personId: PERSON, sessionId: id(5), note: over(200), name: `Ana ${EMOJI}`, now: NOW });
+    expect(e.payload).toMatchObject({ seatingNote: cut(200), customerName: `Ana ${EMOJI}` });
+  });
+});
 
 describe('the offline projection', () => {
   it('shows a queued seat and a queued edit before sync', () => {
@@ -87,6 +115,12 @@ describe('the offline projection', () => {
     expect(tile()).toMatchObject({ seatingCounts: COUNTS, seatingNote: 'n', customerName: 'Acme', customerTin: '1', customerAddress: 'a' });
     const edit = sessionDetailsEvent({ personId: PERSON, sessionId, note: '', name: 'New', tin: '1', address: 'a', now: NOW });
     expect(projectOrders(empty, [pend(1, seat), pend(2, edit)], null).tiles[0]).toMatchObject({ seatingNote: null, customerName: 'New', seatingCounts: COUNTS });
+  });
+  it('leaves alone what a queued edit does not carry', () => {
+    const seat = seatEvent({ ...base(), standId: IDS.stand4, heads: 2, seating: { name: 'Acme', tin: '1', address: 'a' } });
+    const sessionId = (seat.payload as { sessionId: string }).sessionId;
+    const edit = sessionDetailsEvent({ personId: PERSON, sessionId, note: 'n', now: NOW });
+    expect(projectOrders({ openStands: [], sessions: {} }, [pend(1, seat), pend(2, edit)], null).tiles[0]).toMatchObject({ seatingNote: 'n', customerName: 'Acme', customerTin: '1', customerAddress: 'a' });
   });
 });
 

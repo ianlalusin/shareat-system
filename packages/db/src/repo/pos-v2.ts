@@ -246,7 +246,7 @@ export async function setSessionDetails(
   orgId: string,
   storeId: string,
   sessionId: string,
-  details: { seatingNote: string | null; customerName: string | null; customerTin: string | null; customerAddress: string | null },
+  details: Partial<{ seatingNote: string | null; customerName: string | null; customerTin: string | null; customerAddress: string | null }>,
 ): Promise<void> {
   await tx
     .update(tableSessions)
@@ -862,8 +862,8 @@ export async function listQueuedLines(tx: Tx, orgId: string, storeId: string, o:
     .select({
       line: tableSessionLines, standNumber: posStands.number, standName: posStands.name, sessionMode: tableSessions.mode, askedBy: persons.displayName, refillIsSide: menuItems.refillIsSide,
       seatingNote: tableSessions.seatingNote, seatingCounts: tableSessions.seatingCounts,
-      // T-775: the table's first ticket = the lines of its earliest order (a refill is never an order).
-      firstOrder: sql<boolean>`${tableSessionLines.kind} <> 'refill' and ${tableSessionLines.addedAtDevice} = (select min(x.added_at_device) from table_session_lines x where x.store_id = ${tableSessionLines.storeId} and x.session_id = ${tableSessionLines.sessionId} and x.kind <> 'refill')`,
+      // T-775: the table's first ticket = the lines of its earliest order not cancelled whole (a refill is never an order).
+      firstOrder: sql<boolean>`${tableSessionLines.kind} <> 'refill' and ${tableSessionLines.addedAtDevice} = (select min(x.added_at_device) from table_session_lines x where x.store_id = ${tableSessionLines.storeId} and x.session_id = ${tableSessionLines.sessionId} and x.kind <> 'refill' and x.kitchen_status <> 'cancelled')`,
     })
     .from(tableSessionLines)
     .innerJoin(tableSessions, and(eq(tableSessions.id, tableSessionLines.sessionId), eq(tableSessions.storeId, tableSessionLines.storeId)))

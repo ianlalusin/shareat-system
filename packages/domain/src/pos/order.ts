@@ -587,17 +587,19 @@ export async function setHeadsCashier(tx: Tx, actor: Actor, input: { storeId: st
 export async function setSessionDetails(
   tx: Tx,
   actor: Actor,
-  input: { storeId: string; pairingId: string | null; sessionId: string; seatingNote: string; customerName: string; customerTin: string; customerAddress: string; atDevice: string | Date },
+  input: { storeId: string; pairingId: string | null; sessionId: string; seatingNote?: string; customerName?: string; customerTin?: string; customerAddress?: string; atDevice: string | Date },
 ): Promise<{ wrote: boolean }> {
   await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, false);
   const sessionId = uuidInput(input.sessionId, 'The table id');
   const at = deviceTime(input.atDevice, 'The time of the change');
-  const next = seatingText(assertFieldRules(POS_SEATING_RULES, seatingRaw(input)));
+  const all = seatingText(assertFieldRules(POS_SEATING_RULES, seatingRaw(input)));
+  const sent = (Object.keys(all) as (keyof typeof all)[]).filter((k) => input[k] !== undefined);
+  if (sent.length === 0) return { wrote: false };
   const session = await lockOpenSession(tx, actor.orgId, input.storeId, sessionId);
-  const changed = (Object.keys(next) as (keyof typeof next)[]).filter((k) => next[k] !== session[k]);
+  const changed = sent.filter((k) => all[k] !== session[k]);
   if (changed.length === 0) return { wrote: false };
-  await posV2Repo.setSessionDetails(tx, actor.orgId, input.storeId, sessionId, next);
+  await posV2Repo.setSessionDetails(tx, actor.orgId, input.storeId, sessionId, Object.fromEntries(changed.map((k) => [k, all[k]])));
   // which fields changed, never their words (row 353: no name in the activity log)
   await audit(tx, actor, 'pos.session_details_set', { storeId: input.storeId, entityId: sessionId, pairingId, at, after: { changed } });
   await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);

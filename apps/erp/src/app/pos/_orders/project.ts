@@ -282,7 +282,7 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
       }
       addPending(work.get(sessionId)!, p.lines);
     } else if (e.kind === 'session.details_set' && sessionId && tiles.has(sessionId)) {
-      tiles.set(sessionId, { ...tiles.get(sessionId)!, ...Object.fromEntries(DETAIL_TEXTS.map((k) => [k, str(p[k])?.trim() || null])) });
+      tiles.set(sessionId, { ...tiles.get(sessionId)!, ...Object.fromEntries(DETAIL_TEXTS.flatMap((k) => (str(p[k]) === null ? [] : [[k, str(p[k])!.trim() || null]]))) });
     } else if (e.kind === 'lines.added' && sessionId && work.has(sessionId)) {
       addPending(work.get(sessionId)!, p.lines);
     } else if (e.kind === 'heads.set' && sessionId && work.has(sessionId) && typeof p.headsCashier === 'number') {

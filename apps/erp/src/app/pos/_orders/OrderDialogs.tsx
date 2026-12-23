@@ -70,13 +70,15 @@ function DetailInputs({ values, onChange }: { values: DetailValues; onChange: (v
 }
 
 /** T-775: correct the note and the customer while the table is open. The counts are not here: extra rice is a refill. */
-export function DetailsDialog({ label, values, onClose, onConfirm }: { label: string; values: DetailValues; onClose: () => void; onConfirm: (v: DetailValues) => Promise<string | null> }) {
+export function DetailsDialog({ label, values, onClose, onConfirm }: { label: string; values: DetailValues; onClose: () => void; onConfirm: (changed: Partial<DetailValues>) => Promise<string | null> }) {
+  const [opened] = useState(values);
   const [draft, setDraft] = useState(values);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const confirm = async () => {
     setBusy(true);
-    const message = await onConfirm(draft);
+    const changed = (Object.keys(draft) as (keyof DetailValues)[]).filter((k) => draft[k].trim() !== opened[k].trim());
+    const message = await onConfirm(Object.fromEntries(changed.map((k) => [k, draft[k]])));
     setBusy(false);
     if (message) setError(message);
     else onClose();
