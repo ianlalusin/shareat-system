@@ -1609,6 +1609,16 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'T-534 S1: the money-back lines of an org’s own refund; carries its own org_id.',
   },
+  site_orders: {
+    scope: 'org_column',
+    reason:
+      'T-778 WO-1 (migration 0360): an org’s online shop orders carry personal customer contact and delivery data. Org-scoped for staff (`shareat_app`); narrow NOLOGIN `shareat_site` role is further held by RESTRICTIVE SELECT (matching `app.site_token_hash` or `app.site_phone`, unset = 0 rows) and RESTRICTIVE INSERT (`placed`/`awaiting_payment` only); `shareat_diner` and anonymous principals have no grant.',
+  },
+  site_order_events: {
+    scope: 'org_column',
+    reason:
+      'T-778 WO-1 (migration 0360): append-only status history of an org’s online shop orders. Org-scoped for staff (`shareat_app`, SELECT/INSERT only); `shareat_site` has INSERT only; `shareat_diner` and anonymous principals have no grant.',
+  },
 };
 
 export function rlsScopeOf(table: string): RlsEntry | undefined {

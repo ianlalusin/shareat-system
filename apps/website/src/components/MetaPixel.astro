@@ -1,0 +1,104 @@
+---
+// Meta (Facebook) Pixel — env-driven, production-only by default.
+//
+// SETUP:
+//   1. The Pixel ID lives in Meta Events Manager → Data sources.
+//      SharEat Lipa pixel: 284884395179785.
+//   2. Set it in your .env file at the repo root:
+//          PUBLIC_META_PIXEL_ID=284884395179785
+//      Note: must be prefixed PUBLIC_ for Astro to expose it to the client.
+//   3. Rebuild + redeploy. The pixel only loads in production builds.
+//
+// EVENT TRACKING:
+//   PageView fires automatically on every page.
+//   The reservation form fires a `Schedule` standard event on success
+//     (see src/scripts/reserve.ts).
+//   For other standard events, add data-fbq attributes to any element. Example:
+//       <a href="/menu" data-fbq="ViewContent" data-fbq-content_name="Menu">Menu</a>
+//   The click handler below auto-sends fbq events for any element with data-fbq.
+//
+// PRIVACY:
+//   No pixel on /admin (noAnalytics prop on BaseLayout). Cookies use Meta defaults.
+//
+interface Props {
+  /** If true, do not render the Pixel snippet (e.g., admin pages). */
+  disable?: boolean;
+}
+const { disable = false } = Astro.props;
+
+const PIXEL_ID = import.meta.env.PUBLIC_META_PIXEL_ID;
+const isProd = import.meta.env.PROD;
+const enabled = !disable && Boolean(PIXEL_ID) && isProd;
+---
+
+{enabled && (
+  <>
+    <script is:inline define:vars={{ PIXEL_ID }}>
+      // Meta's stub, minus the immediate library insert. fbq() queues every call in
+      // n.queue until fbevents.js loads, so init + PageView + click events are kept.
+      !(function (f) {
+        if (f.fbq) return;
+        var n = (f.fbq = function () {
+          n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
+        });
+        if (!f._fbq) f._fbq = n;
+        n.push = n;
+        n.loaded = !0;
+        n.version = '2.0';
+        n.queue = [];
+      })(window);
+
+      fbq('init', PIXEL_ID);
+      fbq('track', 'PageView');
+
+      // WP-S2a — load fbevents.js after the page is interactive (load → idle, or the
+      // first interaction). PageView above is already queued, so a visitor who bounces
+      // after a couple of seconds is still counted once the library flushes the queue.
+      // Ad attribution depends on this; do not gate loading on interaction alone.
+      (function () {
+        var loaded = false;
+        function loadPixel() {
+          if (loaded) return;
+          loaded = true;
+          var t = document.createElement('script');
+          t.async = true;
+          t.src = 'https://connect.facebook.net/en_US/fbevents.js';
+          document.head.appendChild(t);
+        }
+        function schedule() {
+          if ('requestIdleCallback' in window) requestIdleCallback(loadPixel, { timeout: 2500 });
+          else setTimeout(loadPixel, 1500);
+        }
+        if (document.readyState === 'complete') schedule();
+        else window.addEventListener('load', schedule, { once: true });
+        ['pointerdown', 'keydown', 'scroll'].forEach(function (ev) {
+          window.addEventListener(ev, loadPixel, { once: true, passive: true });
+        });
+      })();
+
+      // Auto-fire a standard event from markup. Example:
+      //   <a data-fbq="ViewContent" data-fbq-content_name="Menu">Menu</a>
+      document.addEventListener('click', function (e) {
+        const el = e.target.closest('[data-fbq]');
+        if (!el) return;
+        const eventName = el.getAttribute('data-fbq');
+        const params = {};
+        for (const attr of el.attributes) {
+          if (attr.name.startsWith('data-fbq-')) {
+            params[attr.name.slice('data-fbq-'.length)] = attr.value;
+          }
+        }
+        try { window.fbq('track', eventName, params); } catch (_) { /* no-op */ }
+      });
+    </script>
+    <noscript>
+      <img
+        height="1"
+        width="1"
+        style="display:none"
+        src={`https://www.facebook.com/tr?id=${PIXEL_ID}&ev=PageView&noscript=1`}
+        alt=""
+      />
+    </noscript>
+  </>
+)}

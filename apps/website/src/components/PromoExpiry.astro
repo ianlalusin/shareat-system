@@ -1,0 +1,11 @@
+---
+// Hides every [data-promo-until="<ISO date>"] element once that moment has passed, for visitors
+// whose page was built before the promo ended. Without JS the build-time check still applies.
+---
+
+<script is:inline>
+  document.querySelectorAll("[data-promo-until]").forEach(function (el) {
+    var until = Date.parse(el.getAttribute("data-promo-until") || "");
+    if (!isNaN(until) && Date.now() >= until) el.style.display = "none";
+  });
+</script>

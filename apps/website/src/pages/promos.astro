@@ -1,0 +1,690 @@
+---
+import { Image } from "astro:assets";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SectionHead from "../components/SectionHead.astro";
+import { BRANCHES, branchBySlug } from "../data/branches";
+import { menuFor } from "../data/menu";
+import { absoluteUrl, breadcrumbJsonLd, faqJsonLd } from "../lib/seo";
+import { peso } from "../lib/ui";
+import { isSeason } from "../config/season";
+import {
+  BIRTHDAY_CALCULATOR_NOTE,
+  BIRTHDAY_PROMO,
+  BUNDLE_RULES,
+  CHRISTMAS_FAQS,
+  CHRISTMAS_POINTS,
+  CHRISTMAS_PROMO,
+  PROMO_FAQS,
+  PROMOS_HOW_TO_CLAIM,
+  VIP_ROOM,
+} from "../data/promos";
+import heroPhoto from "../assets/photos/promos-table.webp";
+import bundlePhoto from "../assets/photos/grill-spread-overhead.webp";
+import christmasPhoto from "../assets/photos/christmas-grill-hero.webp";
+import vipPhoto from "../assets/photos/grill-tongs-closeup.webp";
+
+const christmas = isSeason("ber-christmas");
+const lipa = branchBySlug("lipa")!;
+const malvar = branchBySlug("malvar")!;
+// Only open branches: Padre Garcia has no price list yet and joins when it opens.
+// A branch with no published hours has not opened yet, so the promo does not run there.
+const unliBranches = BRANCHES.filter((b) => b.unli && b.opens && menuFor(b.slug));
+
+const perHead = (price: number, cap: number) => peso(Math.round(price / cap));
+
+const groupBundles = (menuFor("lipa")?.bundles ?? []).filter((b) => !/^vip/i.test(b.name));
+const barkada = groupBundles.find((b) => b.name === "Barkada Bundle");
+const squad = groupBundles.find((b) => b.name === "Squad Bundle");
+const vipBundles = (menuFor("malvar")?.bundles ?? []).filter((b) => /^vip/i.test(b.name));
+const vipFrom = vipBundles.length ? Math.min(...vipBundles.map((b) => b.price)) : 1999;
+const vipPerHead = vipBundles.length ? perHead(vipFrom, vipBundles[0].cap) : "400";
+
+// The meter quotes real sets: the cheapest and priciest unli on the Lipa menu.
+const lipaMenu = menuFor("lipa");
+const lipaSetPrices = [
+  ...new Set(
+    (lipaMenu?.rows ?? [])
+      .flatMap((row) => [row.lunch, row.dinner])
+      .filter((price): price is number => price !== null),
+  ),
+].sort((a, b) => a - b);
+const lowPrice = lipaSetPrices[0] ?? 298;
+const highPrice = lipaSetPrices[lipaSetPrices.length - 1] ?? 398;
+const setNameFor = (price: number) =>
+  lipaMenu?.rows.find((row) => row.lunch === price || row.dinner === price)?.name ?? "Unli set";
+
+const defaultGuests = 6;
+const defaultPct = Math.min(defaultGuests * 10, 100);
+const defaultNow = Math.round(lowPrice * (1 - defaultPct / 100));
+
+/** Room blurbs: the POS names stay, but a customer needs to know which is which. */
+const roomBlurb: Record<string, string> = {
+  "VIP Room": "Own door, own mic. Unli pork, chicken and beef.",
+  "VIP Room 2": "The same room, with seafood and enoki rolls added.",
+  "VIP Party": "The same room, with the premium meats and seafood.",
+};
+
+const faqs = christmas ? [...PROMO_FAQS, ...CHRISTMAS_FAQS] : PROMO_FAQS;
+
+const structuredData = [
+  breadcrumbJsonLd([
+    { name: "Home", url: absoluteUrl("/") },
+    { name: "Promos", url: absoluteUrl("/promos") },
+  ]),
+  faqJsonLd(faqs),
+];
+---
+
+<BaseLayout
+  title="SharEat Promos: Birthday, Barkada Bundles, VIP Karaoke"
+  description="Birthday, anniversary or barkada: up to 100% off the celebrant's set, Barkada and Squad bundles at Lipa and Malvar, and VIP karaoke. No code needed."
+  structuredData={structuredData}
+  ogImage="/og/promos.jpg"
+>
+  <!-- ============ 1. The three promos, up front ============ -->
+  <section class="border-b border-line">
+    <div class="wrap py-8 md:py-12">
+      <div class="grid gap-8 md:grid-cols-[1.02fr_0.98fr] md:items-center md:gap-10 lg:gap-12">
+        <div class="min-w-0">
+          <p class="eyebrow">Promos</p>
+          <h1 class="mt-2 text-[2rem] leading-[1.04] sm:text-[2.35rem] md:text-[2.1rem] lg:text-[2.85rem]">
+            Birthday, Anniversary,<br />Get Together?
+            <span class="mt-2.5 block text-[0.52em] leading-[1.2] text-ink-soft">
+              Ano mang okasyon, let's grill for sharelebration!
+            </span>
+          </h1>
+          <p class="lede mt-4 max-w-xl">{PROMOS_HOW_TO_CLAIM}</p>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <a
+              href="/reserve"
+              class="btn btn-brand min-h-12"
+              data-track="reservation_click"
+              data-track-source="promos_hero"
+            >
+              Reserve a table
+            </a>
+            <a href="#faq" class="btn btn-outline min-h-12">How to claim it</a>
+          </div>
+        </div>
+
+        <div class="order-first min-w-0 md:order-none">
+          <Image
+            src={heroPhoto}
+            alt="A SharEat table set for a group: the grill, sliced pork belly and beef, lettuce, side dishes and Korean drinks under neon signs"
+            widths={[520, 780, 1040]}
+            sizes="(min-width: 1024px) 520px, 100vw"
+            class="aspect-[3/2] w-full rounded-2xl border border-line object-cover md:aspect-[4/3]"
+            loading="eager"
+            fetchpriority="high"
+            decoding="async"
+          />
+        </div>
+      </div>
+
+      <!-- The three offers, priced, as the above-the-fold table of contents -->
+      <div class="mt-8 -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
+        <a href="#birthday" class="card card-link group flex min-w-[78%] snap-start flex-col p-5 sm:min-w-0">
+          <span class="flex h-10 w-10 items-center justify-center rounded-full bg-brand-wash text-brand">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 21h14M6 21v-6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v6" />
+              <path d="M12 13V9M12 6.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
+              <path d="M6.5 13c1.8 1.2 3.5 1.2 5.5 0 2 1.2 3.7 1.2 5.5 0" />
+            </svg>
+          </span>
+          <span class="mt-3.5 block font-display text-lg font-bold text-ink">Birthday Sharelebrator</span>
+          <span class="mt-1 block text-sm leading-relaxed text-ink-soft">
+            10% off the celebrant's set for every guest at the table.
+          </span>
+          <span class="mt-auto flex flex-col gap-1 pt-4">
+            <span class="price text-xl text-brand">Up to 100% off</span>
+            <span class="text-xs font-semibold text-ink-soft group-hover:text-brand">How it works →</span>
+          </span>
+        </a>
+
+        <a href="#bundles" class="card card-link group flex min-w-[78%] snap-start flex-col p-5 sm:min-w-0">
+          <span class="flex h-10 w-10 items-center justify-center rounded-full bg-sand text-ink">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="8" r="3.2" />
+              <path d="M3 20a6 6 0 0 1 12 0" />
+              <path d="M16 5.2a3 3 0 0 1 0 5.6M17.5 20a5.4 5.4 0 0 0-2-4.2" />
+            </svg>
+          </span>
+          <span class="mt-3.5 block font-display text-lg font-bold text-ink">Barkada &amp; Squad Bundle</span>
+          <span class="mt-1 block text-sm leading-relaxed text-ink-soft">
+            One price for the table: unli grill, FREE Coke and Kimbap.
+          </span>
+          <span class="mt-auto flex flex-col gap-1 pt-4">
+            <span class="price text-xl text-brand">
+              {barkada ? `₱${peso(barkada.price)}` : "From ₱1,998"}
+            </span>
+            <span class="text-xs font-semibold text-ink-soft group-hover:text-brand">See the bundles →</span>
+          </span>
+        </a>
+
+        <a href="#vip" class="card card-link group flex min-w-[78%] snap-start flex-col p-5 sm:min-w-0">
+          <span class="flex h-10 w-10 items-center justify-center rounded-full bg-gold-wash text-gold-ink">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="2.5" width="6" height="11" rx="3" />
+              <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
+              <path d="M12 17.5V21M8.5 21h7" />
+            </svg>
+          </span>
+          <span class="mt-3.5 block font-display text-lg font-bold text-ink">VIP karaoke room</span>
+          <span class="mt-1 block text-sm leading-relaxed text-ink-soft">
+            Private room with unli tawanan, kantahan at kwentuhan.
+          </span>
+          <span class="mt-auto flex flex-col gap-1 pt-4">
+            <span class="price text-xl text-brand">₱{peso(vipFrom)}</span>
+            <span class="text-xs font-semibold text-ink-soft group-hover:text-brand">See the rooms →</span>
+          </span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. Christmas season (Sept to Dec) ============ -->
+  {
+    christmas && (
+      <section id="christmas-party" class="border-b border-line bg-shareat-pine-soft py-8 md:py-10">
+        <div class="wrap grid items-center gap-6 md:grid-cols-[1fr_300px] md:gap-10">
+          <div class="min-w-0">
+            <p class="text-xs font-bold uppercase tracking-[0.12em] text-shareat-pine">
+              {CHRISTMAS_PROMO.kicker}
+            </p>
+            <h2 class="mt-2 text-[1.55rem] leading-tight md:text-[1.9rem]">
+              One price, and the whole table is sorted.
+            </h2>
+            <p class="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">{CHRISTMAS_PROMO.lead}</p>
+            <ul class="mt-3 grid gap-1.5 text-xs leading-relaxed text-ink-soft sm:grid-cols-3">
+              {CHRISTMAS_POINTS.map((point) => (
+                <li class="flex gap-1.5">
+                  <span class="mt-[0.4rem] h-1 w-1 shrink-0 rounded-full bg-shareat-pine" />
+                  {point}
+                </li>
+              ))}
+            </ul>
+            <div class="mt-4 flex flex-wrap gap-2.5">
+              <a
+                href="/reserve"
+                class="btn btn-brand btn-sm"
+                data-track="reservation_click"
+                data-track-source="promos_christmas"
+              >
+                Reserve for the party
+              </a>
+              <a href="#bundles" class="btn btn-outline btn-sm">Squad Bundle for 10</a>
+              <a
+                href="/christmas"
+                class="btn btn-outline btn-sm"
+                data-track="nav_click"
+                data-track-source="promos_christmas_sets"
+              >
+                Christmas take-out sets
+              </a>
+            </div>
+          </div>
+          <Image
+            src={christmasPhoto}
+            alt="Pork belly grilling on a tabletop grill, with Christmas lights and pine in the background"
+            widths={[300, 600]}
+            sizes="(min-width: 768px) 300px, 100vw"
+            class="aspect-[21/9] w-full rounded-xl border border-line object-cover md:aspect-[4/3]"
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
+      </section>
+    )
+  }
+
+  <!-- ============ 3. Birthday: the meter does the explaining ============ -->
+  <section id="birthday" class="py-12 md:py-16">
+    <div class="wrap grid gap-8 lg:grid-cols-[1.03fr_0.97fr] lg:items-start lg:gap-12">
+      <div class="min-w-0">
+        <span class="pill pill-brand">{BIRTHDAY_PROMO.kicker}</span>
+        <h2 class="mt-3 text-[1.9rem] leading-[1.05] md:text-[2.4rem]">
+          Birthday <span class="text-brand">Sharelebrator</span>
+        </h2>
+        <p class="lede mt-3 max-w-xl">{BIRTHDAY_PROMO.lead}</p>
+
+        <!-- The whole mechanic, as something you can drag -->
+        <div class="mt-6 rounded-2xl border border-line bg-white p-5 md:p-6">
+          <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <p class="text-xs font-bold uppercase tracking-[0.1em] text-ink-soft">Their set price</p>
+            <p class="price text-3xl text-brand">
+              <output id="birthday-pct" aria-live="polite">{defaultPct}%</output>
+              <span class="text-sm font-semibold text-ink-soft">off their set</span>
+            </p>
+          </div>
+
+          <div class="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="The celebrant's set price">
+            <button
+              type="button"
+              class="birthday-set rounded-xl border border-line bg-white px-3 py-2 text-left"
+              data-price={lowPrice}
+              aria-pressed="true"
+            >
+              <span class="birthday-set-name block text-[0.6875rem] font-semibold leading-none text-ink-soft">
+                {setNameFor(lowPrice)}
+              </span>
+              <span class="price mt-1.5 block text-lg text-brand">₱{peso(lowPrice)}</span>
+            </button>
+            <button
+              type="button"
+              class="birthday-set rounded-xl border border-line bg-white px-3 py-2 text-left"
+              data-price={highPrice}
+              aria-pressed="false"
+            >
+              <span class="birthday-set-name block text-[0.6875rem] font-semibold leading-none text-ink-soft">
+                {setNameFor(highPrice)}
+              </span>
+              <span class="price mt-1.5 block text-lg text-brand">₱{peso(highPrice)}</span>
+            </button>
+          </div>
+
+          <label
+            for="birthday-guests"
+            class="mt-5 block text-xs font-bold uppercase tracking-[0.1em] text-ink-soft"
+          >
+            Guests at the table
+          </label>
+
+          <input
+            id="birthday-guests"
+            type="range"
+            min="1"
+            max="10"
+            step="1"
+            value={defaultGuests}
+            aria-describedby="birthday-note"
+            style={`--pct: ${defaultPct}`}
+            class="birthday-range mt-3 w-full cursor-pointer"
+          />
+
+          <div class="mt-2 flex justify-between text-[0.6875rem] font-semibold text-ink-soft">
+            <span>1 guest</span>
+            <span id="birthday-count" class="text-ink">{defaultGuests} guests</span>
+            <span>10 guests</span>
+          </div>
+
+          <div class="mt-4 flex items-baseline justify-between gap-3 border-t border-line pt-4">
+            <p class="text-sm text-ink-soft">
+              Their set was <span id="birthday-was" class="line-through">₱{peso(lowPrice)}</span>
+            </p>
+            <p class="price text-2xl text-ink" id="birthday-now" aria-live="polite">
+              {defaultNow === 0 ? "Free" : `₱${peso(defaultNow)}`}
+            </p>
+          </div>
+
+          <p id="birthday-note" class="mt-2 text-xs leading-relaxed text-ink-soft">
+            Not counting the celebrant. Ten guests and their set is free.
+          </p>
+          <p class="mt-2 text-xs leading-relaxed text-ink-soft">{BIRTHDAY_CALCULATOR_NOTE}</p>
+        </div>
+
+      </div>
+
+      <aside class="grid gap-4">
+        <div class="card p-5 md:p-6">
+          <h3 class="text-lg">The rules, in three lines</h3>
+          <ol class="mt-3 space-y-3">
+            {BIRTHDAY_PROMO.steps.map((step, i) => (
+              <li class="flex gap-3">
+                <span class="price flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-wash text-xs text-brand-deep">
+                  {i + 1}
+                </span>
+                <div>
+                  <p class="text-sm font-bold text-ink">{step.title}</p>
+                  <p class="mt-0.5 text-xs leading-relaxed text-ink-soft">{step.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div class="card p-5 md:p-6">
+          <h3 class="text-lg">Where it's valid</h3>
+          <ul class="mt-3 divide-y divide-line border-y border-line text-sm">
+            {unliBranches.map((branch) => (
+              <li class="flex items-center justify-between gap-3 py-2.5">
+                <a
+                  href={`/branches/${branch.slug}`}
+                  class="inline-flex items-center py-1 font-semibold text-ink hover:text-brand"
+                >
+                  {branch.shortName}
+                </a>
+                <span class="text-xs text-ink-soft">{branch.dineIn}</span>
+              </li>
+            ))}
+          </ul>
+          <p class="mt-3 text-xs leading-relaxed text-ink-soft">{BIRTHDAY_PROMO.notValidAt}</p>
+          <a
+            href="/reserve"
+            class="btn btn-brand mt-4 w-full"
+            data-track="reservation_click"
+            data-track-source="promos_birthday"
+          >
+            Reserve a table
+          </a>
+
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ 4. Bundles: photo, live price, one action ============ -->
+  <section id="bundles" class="border-y border-line bg-white py-12 md:py-16">
+    <div class="wrap grid gap-8 lg:grid-cols-[0.92fr_1.08fr] lg:items-center lg:gap-12">
+      <div class="min-w-0">
+        <span class="eyebrow">Lipa and Malvar · dine-in</span>
+        <h2 class="mt-2 text-[1.9rem] leading-[1.05] md:text-[2.4rem]">
+          Barkada and Squad <span class="text-brand">Bundle</span>
+        </h2>
+        <p class="lede mt-3 max-w-xl">
+          One price for the whole table: unli grill, FREE 1.5L Coke and Kimbap.
+        </p>
+
+        <div class="mt-5 grid gap-3">
+          {
+            [barkada, squad].filter(Boolean).map((bundle) => (
+              <div class="rounded-xl border border-line bg-paper p-4">
+                <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <p class="font-semibold text-ink">{bundle!.name}</p>
+                  <p class="price text-2xl text-brand">₱{peso(bundle!.price)}</p>
+                </div>
+                <p class="mt-0.5 text-xs text-ink-soft">
+                  Up to {bundle!.cap} pax · extra guest ₱{peso(bundle!.extra ?? 0)} · about ₱{perHead(bundle!.price, bundle!.cap)} a head
+                </p>
+                <ul class="mt-2.5 flex flex-wrap gap-1.5">
+                  <li class="pill pill-sand">Unli grill</li>
+                  {bundle!.name === "Squad Bundle" ? (
+                    <>
+                      <li class="pill pill-sand">3 × 1.5L Coke</li>
+                      <li class="pill pill-sand">2 Kimbap</li>
+                    </>
+                  ) : (
+                    <>
+                      <li class="pill pill-sand">1 × 1.5L Coke</li>
+                      <li class="pill pill-sand">1 Kimbap</li>
+                    </>
+                  )}
+                </ul>
+              </div>
+            ))
+          }
+        </div>
+
+        <div class="mt-5 flex flex-wrap gap-2.5">
+          <a
+            href="/reserve"
+            class="btn btn-brand"
+            data-track="reservation_click"
+            data-track-source="promos_bundles"
+          >
+            Reserve for the group
+          </a>
+        </div>
+        <p class="mt-3 text-xs text-ink-soft">
+          Directions:{" "}
+          <a href={lipa.mapUrl} target="_blank" rel="noopener" class="font-semibold text-ink underline decoration-line underline-offset-2 hover:text-brand">
+            Lipa
+          </a>
+          {" · "}
+          <a href={malvar.mapUrl} target="_blank" rel="noopener" class="font-semibold text-ink underline decoration-line underline-offset-2 hover:text-brand">
+            Malvar
+          </a>
+        </p>
+
+        <div class="mt-5 rounded-xl border border-line bg-paper px-4 py-3">
+          <ul class="grid gap-1.5 text-xs leading-relaxed text-ink-soft sm:grid-cols-2">
+            {BUNDLE_RULES.map((rule) => (
+              <li class="flex gap-1.5">
+                <span class="mt-[0.4rem] h-1 w-1 shrink-0 rounded-full bg-brand" />
+                {rule}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div class="min-w-0">
+        <Image
+          src={bundlePhoto}
+          alt="Close overhead of a SharEat grill loaded with pork belly and marinated beef, ringed by lettuce, kimchi, sides and dips"
+          widths={[420, 640, 900]}
+          sizes="(min-width: 1024px) 560px, 100vw"
+          class="aspect-[4/3] w-full rounded-2xl border border-line object-cover lg:aspect-[4/5]"
+          loading="lazy"
+          decoding="async"
+        />
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. VIP: the room is the offer ============ -->
+  <section id="vip" class="py-12 md:py-16">
+    <div class="wrap grid gap-8 lg:grid-cols-[1fr_1fr] lg:items-start lg:gap-12">
+      <div class="min-w-0">
+        <span class="pill pill-gold">{VIP_ROOM.kicker}</span>
+        <h2 class="mt-3 text-[1.9rem] leading-[1.05] md:text-[2.4rem]">
+          Your own room,<br />your own mic.
+        </h2>
+        <p class="lede mt-3">{VIP_ROOM.lead}</p>
+
+        <div class="mt-4 rounded-xl bg-sand px-4 py-3 text-sm leading-relaxed text-ink-soft">
+          <strong class="font-semibold text-ink">Why groups take it:</strong> about ₱{vipPerHead} a
+          head, a bundle's price, but with a door and a mic.
+        </div>
+
+        <div class="mt-5 grid gap-2.5">
+          {
+            vipBundles.map((room) => (
+              <div class="flex items-start justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3">
+                <div>
+                  <p class="text-sm font-semibold text-ink">{room.name}</p>
+                  <p class="mt-0.5 text-xs leading-relaxed text-ink-soft">
+                    {roomBlurb[room.name] ?? `Seats ${room.cap}.`} Extra guest ₱{peso(room.extra ?? 0)}/head.
+                  </p>
+                </div>
+                <p class="price shrink-0 text-xl text-brand">₱{peso(room.price)}</p>
+              </div>
+            ))
+          }
+        </div>
+
+        <div class="mt-5 flex flex-wrap gap-2.5">
+          <a
+            href={malvar.phoneHref}
+            class="btn btn-brand"
+            data-track="call_click"
+            data-track-source="promos_vip"
+          >
+            Call Malvar
+          </a>
+          <a href={malvar.messenger} target="_blank" rel="noopener" class="btn btn-outline">
+            Message on Messenger
+          </a>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-soft">
+          {VIP_ROOM.bookingNote}, {malvar.dineIn}.
+        </p>
+      </div>
+
+      <aside class="grid gap-4">
+        <figure class="min-w-0">
+          <Image
+            src={vipPhoto}
+            alt="Pork belly lifted off a SharEat table grill with tongs, friends at the table behind it"
+            widths={[420, 640, 900]}
+            sizes="(min-width: 1024px) 520px, 100vw"
+            class="aspect-[4/3] w-full rounded-2xl border border-line object-cover"
+            loading="lazy"
+            decoding="async"
+          />
+          <figcaption class="mt-2 text-xs text-ink-soft">
+            The same unli grill, inside the room. The videoke is right beside it.
+          </figcaption>
+        </figure>
+        <div class="card p-5 md:p-6">
+          <h3 class="text-lg">Who it's for</h3>
+          <ul class="mt-3 space-y-3 text-sm leading-relaxed text-ink-soft">
+            {VIP_ROOM.whoFor.map((item) => (
+              <li>
+                <strong class="font-semibold text-ink">{item.title}</strong>: {item.body}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div class="rounded-2xl bg-sand px-5 py-4">
+          <p class="text-xs leading-relaxed text-ink-soft">{VIP_ROOM.birthdayNote}</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ 7. If the party is at home ============ -->
+  <section class="border-b border-line bg-white py-8 md:py-10">
+    <div class="wrap flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+      <div>
+        <h2 class="text-lg md:text-xl">If the party is at home</h2>
+        <p class="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
+          Five Grill at Home sets, ₱1,111 (3–4 pax) to ₱5,555 (20–25 pax), ready to grill. Not a
+          promo, a regular menu item.
+        </p>
+      </div>
+      <a href="/grill-at-home" class="btn btn-outline shrink-0">See the take-out sets</a>
+    </div>
+  </section>
+
+  <!-- ============ 8. FAQ ============ -->
+  <section id="faq" class="py-12 md:py-14">
+    <div class="wrap">
+      <SectionHead eyebrow="Frequently asked" title="Questions about promos" />
+      <p class="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-xl bg-brand-wash px-4 py-3 text-sm">
+        <span class="font-bold text-ink">No code, no app, no sign-up.</span>
+        <span class="text-ink-soft">The discount happens at the counter, on the bill.</span>
+      </p>
+      <div class="mt-4 grid gap-2.5 md:grid-cols-2">
+        {
+          faqs.map((item) => (
+            <details class="card group overflow-hidden">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-left text-sm font-bold text-ink [&::-webkit-details-marker]:hidden">
+                {item.question}
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                  class="shrink-0 text-ink-soft transition-transform group-open:rotate-180"
+                >
+                  <path
+                    d="M4 6l4 4 4-4"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </summary>
+              <p class="px-5 pb-4 text-sm leading-relaxed text-ink-soft">{item.answer}</p>
+            </details>
+          ))
+        }
+      </div>
+      <p class="mt-5 text-sm text-ink-soft">
+        A special occasion that doesn't fit a promo?{" "}
+        <a href="/services" class="link">See catering</a> or{" "}
+        <a href="/branches" class="link">contact the nearest branch</a>.
+      </p>
+    </div>
+  </section>
+
+  <script>
+    const input = document.getElementById("birthday-guests");
+    if (input instanceof HTMLInputElement) {
+      const setButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".birthday-set"));
+      let price =
+        Number(setButtons.find((button) => button.getAttribute("aria-pressed") === "true")?.dataset.price) || 298;
+      const pctEl = document.getElementById("birthday-pct");
+      const wasEl = document.getElementById("birthday-was");
+      const nowEl = document.getElementById("birthday-now");
+      const countEl = document.getElementById("birthday-count");
+      const fmt = new Intl.NumberFormat("en-PH", { maximumFractionDigits: 0 });
+
+      const render = () => {
+        const guests = Number(input.value);
+        const pct = Math.min(guests * 10, 100);
+        const now = Math.round(price * (1 - pct / 100));
+        if (pctEl) pctEl.textContent = pct + "%";
+        input.style.setProperty("--pct", String(pct));
+        if (countEl) countEl.textContent = guests + (guests === 1 ? " guest" : " guests");
+        if (wasEl) wasEl.textContent = "₱" + fmt.format(price);
+        if (nowEl) nowEl.textContent = now === 0 ? "Free" : "₱" + fmt.format(now);
+      };
+
+      setButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          setButtons.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+          price = Number(button.dataset.price) || price;
+          render();
+        });
+      });
+
+      input.addEventListener("input", render);
+      render();
+    }
+  </script>
+
+  <style>
+    .birthday-range {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 1.5rem;
+      background: transparent;
+    }
+    .birthday-range::-webkit-slider-runnable-track {
+      height: 0.5rem;
+      border-radius: 999px;
+      background: linear-gradient(
+        to right,
+        var(--color-brand) calc(var(--pct) * 1%),
+        var(--color-sand) calc(var(--pct) * 1%)
+      );
+    }
+    .birthday-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 1.375rem;
+      width: 1.375rem;
+      margin-top: -0.4375rem;
+      border-radius: 999px;
+      background: var(--color-brand);
+      border: 3px solid #fff;
+      box-shadow: 0 1px 4px rgba(36, 31, 27, 0.35);
+    }
+    .birthday-range::-moz-range-track {
+      height: 0.5rem;
+      border-radius: 999px;
+      background: var(--color-sand);
+    }
+    .birthday-range::-moz-range-progress {
+      height: 0.5rem;
+      border-radius: 999px;
+      background: var(--color-brand);
+    }
+    .birthday-range::-moz-range-thumb {
+      height: 1.375rem;
+      width: 1.375rem;
+      border-radius: 999px;
+      background: var(--color-brand);
+      border: 3px solid #fff;
+    }
+    .birthday-set[aria-pressed="true"] {
+      border-color: var(--color-brand);
+      background-color: var(--color-brand-wash);
+    }
+    .birthday-set[aria-pressed="true"] .birthday-set-name {
+      color: var(--color-brand-deep);
+    }
+  </style>
+</BaseLayout>

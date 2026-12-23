@@ -144,3 +144,4 @@ upsertCategoryLife
 validateFingerprintTemplates
 voidShift
 withPrincipal
+withSitePrincipal

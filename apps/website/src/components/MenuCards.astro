@@ -1,0 +1,332 @@
+---
+import PriceTable from "./PriceTable.astro";
+import { BRANCHES } from "../data/branches";
+import type { BranchMenu } from "../data/menu";
+
+interface Props {
+  menus: BranchMenu[];
+}
+
+const { menus } = Astro.props;
+const STRIP = 84; // px width of a collapsed strip; keep in step with the script below
+
+// First paint: only the last branch is open, so the page does not jump when the script runs.
+const last = menus.length - 1;
+const panels = menus.map((menu, i) => {
+  const branch = BRANCHES.find((b) => b.slug === menu.slug)!;
+  const open = i === last;
+  return {
+    menu,
+    branch,
+    open,
+    x: open ? `${last * STRIP}px` : `${i * STRIP}px`,
+    w: open ? `calc(100% - ${last * STRIP}px)` : `${STRIP}px`,
+  };
+});
+---
+
+<p class="mb-3 hidden text-sm text-ink-soft md:block">
+  Hover or click a branch to open its prices. Open branches sit on the right.
+</p>
+
+<div class="menu-cards" data-menu-cards data-strip={STRIP}>
+  {
+    panels.map((p) => (
+      <section
+        id={p.menu.slug}
+        class="mc-panel"
+        data-panel
+        data-open={p.open ? "true" : "false"}
+        style={`--x:${p.x};--w:${p.w}`}
+      >
+        <h3 class="mc-heading">
+          <button type="button" class="mc-label" data-label aria-expanded={p.open ? "true" : "false"}>
+            {p.branch.name}
+          </button>
+        </h3>
+        <button type="button" class="mc-collapse" data-collapse aria-label={`Collapse ${p.branch.name}`}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 17l-5-5 5-5"></path>
+            <path d="M18 17l-5-5 5-5"></path>
+          </svg>
+        </button>
+        <div class="mc-body">
+          <PriceTable branch={p.branch} menu={p.menu} compact bare />
+        </div>
+      </section>
+    ))
+  }
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>("[data-menu-cards]");
+  if (root) {
+    const panels = Array.from(root.querySelectorAll<HTMLElement>("[data-panel]"));
+    const STRIP = Number(root.dataset.strip) || 84;
+    const wide = matchMedia("(min-width: 768px)");
+    const laptop = matchMedia("(min-width: 1024px)");
+    const hoverable = matchMedia("(hover: hover)");
+    // Open order, oldest first. A refresh starts again with only the last branch open.
+    let opened = [panels.length - 1];
+    let timer: number | undefined;
+
+    const max = () => (laptop.matches ? 3 : 2);
+
+    function render() {
+      opened = opened.slice(-max());
+      const o = opened.length;
+      const c = panels.length - o;
+      const free = `(100% - ${c * STRIP}px)`;
+      let ci = 0;
+      let oj = 0;
+      panels.forEach((panel, i) => {
+        const open = opened.includes(i);
+        const slot = open ? oj++ : ci++;
+        const x = open ? `calc(${c * STRIP}px + ${slot} * ${free} / ${o})` : `${slot * STRIP}px`;
+        const w = open ? `calc(${free} / ${o})` : `${STRIP}px`;
+        panel.style.setProperty("--x", x);
+        panel.style.setProperty("--w", w);
+        panel.dataset.open = String(open);
+        panel.dataset.collapsible = String(open && o > 1);
+        panel.dataset.pos = String(open ? c + slot : slot);
+        const label = panel.querySelector<HTMLButtonElement>("[data-label]")!;
+        label.setAttribute("aria-expanded", String(open));
+        // On phones every card is already open, so the heading is plain text.
+        label.disabled = !wide.matches || open;
+      });
+    }
+
+    // Where the pointer was when a card last moved. Cards slide under a resting pointer, and that
+    // must not hover-open them; hover works again once the pointer travels a little.
+    let pos = { x: 0, y: 0 };
+    let anchor: { x: number; y: number } | null = null;
+    let pending = -1;
+
+    function openCard(i: number) {
+      window.clearTimeout(timer);
+      pending = -1;
+      if (!wide.matches || opened.includes(i)) return;
+      // Over the limit: the branch opened first closes.
+      opened = [...opened, i].slice(-max());
+      anchor = { ...pos };
+      render();
+    }
+
+    function hoverIntent(i: number) {
+      if (anchor || !hoverable.matches || !wide.matches || opened.includes(i) || pending === i) return;
+      window.clearTimeout(timer);
+      pending = i;
+      // Short pause so sweeping the mouse across the strips does not open each one.
+      timer = window.setTimeout(() => openCard(i), 220);
+    }
+
+    panels.forEach((panel, i) => {
+      panel.addEventListener("mouseenter", () => hoverIntent(i));
+      panel.addEventListener("mousemove", (e) => {
+        pos = { x: e.clientX, y: e.clientY };
+        if (anchor && Math.hypot(pos.x - anchor.x, pos.y - anchor.y) > 24) anchor = null;
+        hoverIntent(i);
+      });
+      panel.addEventListener("mouseleave", () => {
+        window.clearTimeout(timer);
+        pending = -1;
+      });
+      panel.addEventListener("click", (e) => {
+        pos = { x: e.clientX, y: e.clientY };
+        openCard(i);
+      });
+      panel.querySelector<HTMLButtonElement>("[data-collapse]")!.addEventListener("click", (e) => {
+        e.stopPropagation();
+        opened = opened.filter((x) => x !== i);
+        pos = { x: e.clientX, y: e.clientY };
+        anchor = { ...pos };
+        render();
+      });
+    });
+
+    // A link like /menu#lipa opens that branch.
+    function openFromHash() {
+      const i = panels.findIndex((p) => `#${p.id}` === location.hash);
+      if (i === -1) return;
+      if (!opened.includes(i)) openCard(i);
+    }
+    window.addEventListener("hashchange", openFromHash);
+    wide.addEventListener("change", render);
+    laptop.addEventListener("change", render);
+
+    render();
+    openFromHash();
+  }
+</script>
+
+<style>
+  .menu-cards {
+    display: grid;
+    gap: 1.25rem;
+  }
+  .mc-panel {
+    background: #fff;
+    border: 1px solid var(--color-line);
+    border-radius: 1rem;
+    overflow: hidden;
+    position: relative;
+    scroll-margin-top: 6rem;
+  }
+  .mc-heading {
+    margin: 0;
+    font-size: inherit;
+  }
+  .mc-label {
+    display: block;
+    margin: 0;
+    padding: 1.1rem 1.25rem 0;
+    border: 0;
+    background: none;
+    cursor: default;
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.5rem;
+    color: var(--color-ink);
+    text-align: left;
+  }
+  .mc-collapse {
+    display: none;
+  }
+
+  @media (min-width: 768px) {
+    .menu-cards {
+      position: relative;
+      display: grid;
+      gap: 0;
+      min-height: 34rem;
+      background: #fff;
+      border: 1px solid var(--color-line);
+      border-radius: 1rem;
+      overflow: hidden;
+      box-shadow: 0 1px 2px rgb(36 31 27 / 0.05);
+    }
+    /* Every panel shares one grid cell; --x and --w (set by the script) slide it into place. */
+    .mc-panel {
+      grid-area: 1 / 1;
+      box-sizing: border-box;
+      border: 0;
+      border-radius: 0;
+      width: var(--w);
+      margin-left: var(--x);
+      background: #fdf9f1;
+      box-shadow: inset 0 4px 0 transparent;
+      cursor: pointer;
+      transition:
+        margin-left 0.55s cubic-bezier(0.22, 0.8, 0.2, 1),
+        width 0.55s cubic-bezier(0.22, 0.8, 0.2, 1),
+        background 0.4s,
+        box-shadow 0.4s;
+    }
+    .mc-panel:not([data-pos="0"]) {
+      border-left: 1px solid var(--color-line);
+    }
+    .mc-panel[data-open="true"] {
+      background: #fff;
+      box-shadow: inset 0 4px 0 var(--color-brand);
+      cursor: default;
+    }
+    .mc-label {
+      position: absolute;
+      top: 0;
+      padding: 0;
+      white-space: nowrap;
+      transform-origin: 0 0;
+      cursor: pointer;
+      left: 50%;
+      font-size: 1.875rem;
+      line-height: 2.25rem;
+      color: var(--color-brand);
+      transform: translate(18px, 30px) rotate(90deg);
+      transition:
+        left 0.55s cubic-bezier(0.22, 0.8, 0.2, 1),
+        transform 0.55s cubic-bezier(0.22, 0.8, 0.2, 1),
+        font-size 0.55s cubic-bezier(0.22, 0.8, 0.2, 1),
+        line-height 0.55s cubic-bezier(0.22, 0.8, 0.2, 1),
+        color 0.4s;
+    }
+    .mc-label:focus-visible,
+    .mc-collapse:focus-visible {
+      outline: 3px solid var(--color-brand);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+    .mc-panel[data-open="true"] .mc-label {
+      left: 28px;
+      right: 76px; /* keep a long name clear of the collapse arrow */
+      white-space: normal;
+      font-size: 1.375rem;
+      line-height: 1.75rem;
+      color: var(--color-ink);
+      cursor: default;
+      transform: translate(0, 26px) rotate(0deg);
+    }
+    .mc-collapse {
+      position: absolute;
+      top: 18px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--color-line);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--color-ink);
+      cursor: pointer;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0s;
+    }
+    .mc-collapse:hover {
+      background: var(--color-brand-wash);
+    }
+    .mc-panel[data-collapsible="true"] .mc-collapse {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.3s ease 0.28s, visibility 0s;
+    }
+    .mc-body {
+      box-sizing: border-box;
+      min-width: 250px;
+      padding: 4.75rem 0 0;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.12s ease, visibility 0s linear 0.12s;
+    }
+    .mc-panel[data-open="true"] .mc-body {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition: opacity 0.3s ease 0.28s, visibility 0s;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mc-panel,
+    .mc-label,
+    .mc-collapse,
+    .mc-body {
+      transition: none !important;
+    }
+  }
+</style>
+
+<noscript>
+  <style>
+    /* Without scripting every branch stays open and stacked. */
+    .menu-cards { display: grid; gap: 1.25rem; min-height: 0; border: 0; box-shadow: none; background: none; overflow: visible; }
+    .mc-panel { width: auto !important; margin-left: 0 !important; border: 1px solid var(--color-line); border-radius: 1rem; background: #fff; }
+    .mc-label { position: static; transform: none; color: var(--color-ink); font-size: 1.125rem; padding: 1.1rem 1.25rem 0; }
+    .mc-body { opacity: 1; visibility: visible; padding-top: 0; }
+  </style>
+</noscript>

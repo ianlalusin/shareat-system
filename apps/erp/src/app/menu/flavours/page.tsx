@@ -40,7 +40,7 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
     const preview = canManage ? await previewFlavourMerge(actor, tx) : null;
     // A flavour with no offer in force at any store is invisible at the POS: say so on the screen (offers are set per store, on the store's menu page).
     const offered = new Set(
-      group ? (await menuRepo.optionOffersInForceOfValues(tx, actor.orgId, values.filter((v) => v.status === 'active').map((v) => v.id), await menuRepo.nowCeilMs(tx))).map((o) => o.optionValueId) : [],
+      group ? (await menuRepo.optionOffersInForceOfValues(tx, actor.orgId, values.filter((v) => v.status === 'active').map((v) => v.id), await menuRepo.dbNow(tx))).map((o) => o.optionValueId) : [],
     );
     const stores = canManage ? await storesInScope(tx, actor) : [];
     return { canManage, group, values, preview, offered, stores };

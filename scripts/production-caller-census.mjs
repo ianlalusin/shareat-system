@@ -123,6 +123,8 @@ const flag = (n) => args.includes(n);
 const ROOT = (args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--probe') || process.cwd()).replace(/\\/g, '/');
 // DEF-669: '.claude' holds nested git worktrees (a full second copy of the repo) - never scan it.
 const SKIP_DIR = new Set(['node_modules', '.next', 'dist', 'build', '.turbo', 'coverage', '.git', '.claude']);
+// apps/website is an unchanged copy of the live Astro site (T-778); its callers live in .astro files this census cannot read.
+const SKIP_PATH = new Set(['apps/website']);
 
 function walk(dir, out) {
   let entries;
@@ -132,7 +134,7 @@ function walk(dir, out) {
     let st;
     try { st = statSync(p); } catch { continue; }
     if (st.isDirectory()) {
-      if (SKIP_DIR.has(e)) continue;
+      if (SKIP_DIR.has(e) || SKIP_PATH.has(relative(ROOT, p).split(sep).join('/'))) continue;
       walk(p, out);
     } else if (/\.(ts|tsx|mts|cts)$/.test(e) && !/\.d\.ts$/.test(e)) {
       out.push(p);

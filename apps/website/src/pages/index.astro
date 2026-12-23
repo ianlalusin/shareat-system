@@ -1,0 +1,579 @@
+---
+import { Image } from "astro:assets";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SectionHead from "../components/SectionHead.astro";
+import BranchCard from "../components/BranchCard.astro";
+import PriceTable from "../components/PriceTable.astro";
+import OrderOnGrab from "../components/OrderOnGrab.astro";
+import EventsTeaser from "../components/EventsTeaser.astro";
+import ChristmasGiftBox from "../components/ChristmasGiftBox.astro";
+import { isSeason } from "../config/season";
+import { BRANCHES } from "../data/branches";
+import {
+  MENUS,
+  TAKEOUT_SETS,
+  INCLUDED,
+  UNLI_STEPS,
+  bundleNamed,
+  fromPrice,
+} from "../data/menu";
+import { PROMOS, CHRISTMAS_PROMO, earlyBirdOn } from "../data/promos";
+import { HOME_FAQ } from "../data/faq";
+import { allRestaurantsJsonLd, faqJsonLd } from "../lib/seo";
+import { peso } from "../lib/ui";
+import heroPhoto from "../assets/photos/hero-grill-table.webp";
+import tablePhoto from "../assets/photos/promos-table.webp";
+import takeoutPhoto from "../assets/photos/takeout-set-three.webp";
+
+const structuredData = [...allRestaurantsJsonLd(), faqJsonLd(HOME_FAQ)];
+const barkada = bundleNamed("Barkada Bundle");
+const squad = bundleNamed("Squad Bundle");
+const vipBundles = (MENUS.find((m) => m.slug === "malvar")?.bundles ?? []).filter((b) =>
+  /^vip/i.test(b.name),
+);
+const vipFrom = vipBundles.length ? Math.min(...vipBundles.map((b) => b.price)) : 1999;
+const promoPill: Record<string, string> = {
+  brand: "pill-brand",
+  sand: "pill-sand",
+  gold: "pill-gold",
+};
+const christmas = isSeason("ber-christmas");
+const lipaFrom = fromPrice("lipa");
+const davaoFrom = fromPrice("davao");
+---
+
+<BaseLayout
+  title="SharEat: Unli Samgyupsal, Lipa, Malvar, Davao | From ₱258"
+  description="Unlimited samgyupsal from ₱258 per head. Check the prices, hours and directions for all four branches: Lipa, Malvar, Padre Garcia and Davao. Walk-ins welcome."
+  structuredData={structuredData}
+  ogImage="/og/home.jpg"
+>
+  <!-- ============ Hero: the facts first ============ -->
+  <section class="home-hero relative overflow-hidden border-b border-line">
+    <div class="wrap grid items-center gap-8 py-8 md:gap-10 md:py-16 lg:grid-cols-[1.05fr_0.95fr]">
+      <div class="relative z-10">
+        <h1 class="!text-white">
+          Unli samgyupsal,<br />
+          from <span class="hero-price">₱258</span> per head.
+        </h1>
+        <p class="hero-lede mt-6 max-w-lg">
+          Unli meat, unli sides, unli dips, unli drinks. Bring the barkada, pick a branch, and
+          turn any get-together into a sharelebration.
+        </p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a href="/menu" class="btn hero-btn-main min-h-12">See the menu and prices</a>
+          <a href="/branches" class="btn hero-btn-alt min-h-12">Find a branch</a>
+        </div>
+        <p class="hero-note mt-5 text-sm">
+          Walk-ins are welcome. For six or more, call the branch ahead, or{" "}
+          <a href="/reserve" data-track="reservation_click" data-track-source="home_hero">reserve a table</a>.
+          Not dining in?{" "}
+          <a href="/shop" data-track="order_click" data-track-source="home_hero">Order online</a>.
+        </p>
+      </div>
+      <div class="relative order-first pb-4 lg:order-none lg:pb-0 lg:pl-4">
+        <Image
+          src={heroPhoto}
+          alt="A SharEat table set for grilling: beef, chicken and pork belly beside the grill, with side dishes, drinks and soju"
+          widths={[520, 760, 1040]}
+          sizes="(min-width: 1024px) 520px, 100vw"
+          class="hero-print aspect-[4/3] w-full object-cover"
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
+        />
+        {
+          barkada && (
+            <a
+              href="/promos#bundles"
+              class="hero-sticker absolute -bottom-5 left-2 flex h-28 w-28 flex-col items-center justify-center rounded-full text-center leading-tight sm:left-0 sm:h-32 sm:w-32"
+              aria-label={`Barkada Bundle, ₱${peso(barkada.price)} for ${barkada.cap} pax`}
+            >
+              <span class="text-[0.6875rem] font-bold uppercase tracking-[0.08em]">Barkada Bundle</span>
+              <span class="price mt-0.5 text-xl font-extrabold">₱{peso(barkada.price)}</span>
+              <span class="text-xs font-semibold">for {barkada.cap} pax</span>
+            </a>
+          )
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Quick facts strip ============ -->
+  <section class="border-b border-line bg-white">
+    <div class="wrap grid gap-6 py-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <p class="text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-ink-soft">Unli from</p>
+        <p class="mt-1 text-lg font-bold text-ink">₱{davaoFrom ? peso(davaoFrom) : "258"} per head</p>
+        <p class="mt-0.5 text-xs text-ink-soft">Pork Premium, lunch in Davao</p>
+      </div>
+      <div>
+        <p class="text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-ink-soft">Open daily</p>
+        <p class="mt-1 text-lg font-bold text-ink">9:00 AM – 12:00 MN</p>
+        <p class="mt-0.5 text-xs text-ink-soft">Lipa runs latest, till midnight</p>
+      </div>
+      <div>
+        <p class="text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-ink-soft">Included</p>
+        <p class="mt-1 text-lg font-bold text-ink">Meat, sides, rice, dips</p>
+        <p class="mt-0.5 text-xs text-ink-soft">Sides, dips and drinks on the buffet table</p>
+      </div>
+      <div>
+        <p class="text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-ink-soft">Delivery</p>
+        <p class="mt-1 text-lg font-bold text-ink">Grab and Foodpanda</p>
+        <p class="mt-0.5 text-xs text-ink-soft">Lipa, Malvar and Davao</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 1. Branch picker ============ -->
+  <section class="py-14 md:py-16">
+    <div class="wrap">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <SectionHead
+          eyebrow="Step 1 · Pick a branch"
+          title="Where will you eat?"
+          body="Lipa, Malvar, Padre Garcia and Davao. All four are full unli dine-in, with take-out sets. Padre Garcia's hours are to be announced."
+        />
+        <a href="/branches" class="btn btn-outline btn-sm">All branches</a>
+      </div>
+
+      <div class="mt-8 grid gap-4 md:grid-cols-2">
+        {BRANCHES.map((branch) => <BranchCard branch={branch} />)}
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. Prices ============ -->
+  <section id="prices" class="border-y border-line bg-white py-14 md:py-16">
+    <div class="wrap">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <SectionHead
+          eyebrow="Step 2 · Check the price"
+          title="How much is the unli?"
+          body="Branches keep their own prices. Here is every set, every day, for each unli branch."
+        />
+        <a href="/menu" class="btn btn-outline btn-sm">Full menu</a>
+      </div>
+
+      <div class="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {MENUS.map((menu, i) => {
+          const branch = BRANCHES.find((b) => b.slug === menu.slug)!;
+          const from = fromPrice(menu.slug);
+          // The middle branch is the featured one: full red card, prices still on white.
+          const featured = i === 1;
+          return (
+            <article
+              class:list={[
+                "self-start overflow-hidden rounded-2xl border",
+                featured ? "border-brand bg-brand p-2" : "border-line bg-paper",
+              ]}
+            >
+              <div class="flex min-h-14 items-center px-5 py-3">
+                <span>
+                  <span
+                    class:list={[
+                      "block font-display text-lg font-bold leading-tight",
+                      featured ? "text-white" : "text-ink",
+                    ]}
+                  >
+                    {branch.name}
+                  </span>
+                  <span
+                    class:list={["block text-sm", featured ? "text-white/85" : "text-ink-soft"]}
+                  >
+                    {from ? `Unli from ₱${peso(from)} per head` : "Prices"}
+                  </span>
+                </span>
+              </div>
+              <PriceTable branch={branch} menu={menu} compact />
+            </article>
+          );
+        })}
+      </div>
+
+      <p class="mt-5 text-sm text-ink-soft">
+        SharEat Padre Garcia is opening next, with hours to be announced.{" "}
+        <a href="/branches/padre-garcia" class="link">See the branch</a>.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============ 3. Promos ============ -->
+  <section id="promos" class="py-14 md:py-16">
+    <div class="wrap">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <SectionHead
+          eyebrow="Step 3 · If there's an occasion"
+          title="Promo and discounts"
+          body="Nothing to claim online, no code, no app. Tell the counter, or just say it when you message us."
+        />
+        <a href="/promos" class="btn btn-outline btn-sm">Full mechanics</a>
+      </div>
+
+      <a href="/promos#bundles" class="mt-8 block" aria-label="See the Barkada and Squad bundles">
+        <Image
+          src={tablePhoto}
+          alt="A SharEat table set for the group: grill, fresh meats, side dishes and Korean drinks under neon lights"
+          widths={[640, 960, 1280]}
+          sizes="(min-width: 1140px) 1076px, 100vw"
+          class="aspect-[16/9] w-full rounded-2xl border border-line object-cover object-[50%_72%] sm:aspect-[21/9]"
+          loading="lazy"
+          decoding="async"
+        />
+      </a>
+
+      {
+        christmas && (
+          <a
+            href="/promos#christmas-party"
+            class="card card-link mt-8 flex flex-col gap-3 bg-shareat-pine-soft p-5 sm:flex-row sm:items-center sm:justify-between md:p-6"
+            data-track="nav_click"
+            data-track-source="home_christmas_promo"
+          >
+            <span>
+              <span class="text-xs font-bold uppercase tracking-[0.12em] text-shareat-pine">
+                {CHRISTMAS_PROMO.kicker}
+              </span>
+              <span class="mt-1 block font-display text-xl font-bold text-ink">{CHRISTMAS_PROMO.title}</span>
+              <span class="mt-1 block max-w-2xl text-sm leading-relaxed text-ink-soft">{CHRISTMAS_PROMO.lead}</span>
+            </span>
+            <span class="shrink-0 text-sm font-semibold text-brand">See the Christmas promos →</span>
+          </a>
+        )
+      }
+
+      <div class="mt-4 grid gap-4 md:grid-cols-3">
+        {
+          PROMOS.map((promo) => {
+            // The outer two cards carry the red, so the row reads symmetric around the bundle.
+            const red = promo.id !== "bundles";
+            return (
+              <article
+                class:list={[
+                  "card flex flex-col p-5 md:p-6",
+                  red && "border-brand bg-brand hover:border-brand",
+                ]}
+              >
+                <span
+                  class:list={[
+                    "pill self-start",
+                    red ? "bg-white/20 text-white" : promoPill[promo.tone],
+                  ]}
+                >
+                  {promo.kicker}
+                </span>
+                <h3 class:list={["mt-3.5 text-xl", red && "text-white"]}>{promo.title}</h3>
+                <p class:list={["mt-2 text-sm leading-relaxed", red ? "text-white/90" : "text-ink-soft"]}>
+                  {promo.lead}
+                </p>
+
+                {promo.id === "bundles" && barkada && squad && (
+                  <dl class="mt-4 divide-y divide-line rounded-xl bg-paper px-3.5">
+                    <div class="flex items-baseline justify-between gap-3 py-2.5">
+                      <dt class="text-sm font-semibold">{barkada.name}</dt>
+                      <dd class="price text-lg text-brand">
+                        ₱{peso(barkada.price)}
+                        <span class="text-xs font-semibold text-ink-soft">/ {barkada.cap} pax</span>
+                      </dd>
+                    </div>
+                    <div class="flex items-baseline justify-between gap-3 py-2.5">
+                      <dt class="text-sm font-semibold">{squad.name}</dt>
+                      <dd class="price text-lg text-brand">
+                        ₱{peso(squad.price)}
+                        <span class="text-xs font-semibold text-ink-soft">/ {squad.cap} pax</span>
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+
+                <ul class={red ? "mt-4 space-y-1.5 text-sm text-white/90" : "mt-4 space-y-1.5 text-sm text-ink-soft"}>
+                  {promo.facts.slice(0, 3).map((fact) => (
+                    <li class="flex gap-2">
+                      <span
+                        class:list={[
+                          "mt-[0.45rem] h-1 w-1 shrink-0 rounded-full",
+                          red ? "bg-white/60" : "bg-brand",
+                        ]}
+                      />
+                      {fact}
+                    </li>
+                  ))}
+                </ul>
+
+                {red && (
+                  <div class="mt-auto pt-5">
+                    <p class="price text-2xl leading-none text-white">
+                      {promo.id === "birthday" ? "Up to 100% off" : `From ₱${peso(vipFrom)}`}
+                    </p>
+                    <p class="mt-1.5 text-xs text-white/80">
+                      {promo.id === "birthday" ? "the celebrant's set, with ten guests" : "per room, up to 5 pax"}
+                    </p>
+                  </div>
+                )}
+
+                <a
+                  href={`/promos#${promo.id}`}
+                  class:list={[
+                    "border-t pt-4 text-sm font-semibold",
+                    red
+                      ? "mt-5 border-white/25 text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
+                      : "mt-auto border-line text-brand hover:text-brand-deep",
+                  ]}
+                >
+                  How to use it →
+                </a>
+              </article>
+            );
+          })
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Order online / reserve ============ -->
+  <section id="order" class="border-y border-line bg-white py-14 md:py-16">
+    <div class="wrap">
+      <SectionHead
+        eyebrow="Not just walk-ins"
+        title="Order ahead or save a table"
+        body="Order for pickup or delivery, book a table for a bigger group, or just open the app you already have."
+      />
+      <div class="mt-8 grid gap-4 md:grid-cols-3">
+        <article class="card flex flex-col p-5 md:p-6">
+          <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-wash text-brand">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
+          </span>
+          <h3 class="mt-3.5 text-xl">Order online</h3>
+          <p class="mt-2 text-sm leading-relaxed text-ink-soft">
+            Pick your branch, build your order and pay online. We'll have it ready.
+          </p>
+          <div class="mt-5 flex flex-wrap gap-2.5 pt-1">
+            <a href="/shop" class="btn btn-brand btn-sm" data-track="order_click" data-track-source="home_order_card">Order on shareat.net</a>
+            <OrderOnGrab source="home_order_card" class="btn-sm" label="GrabFood" />
+          </div>
+        </article>
+
+        <article class="card flex flex-col p-5 md:p-6">
+          <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gold-wash text-gold-ink">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
+            </svg>
+          </span>
+          <h3 class="mt-3.5 text-xl">Reserve a table</h3>
+          <p class="mt-2 text-sm leading-relaxed text-ink-soft">
+            Six or more, a birthday, or the Malvar VIP room? Send the date and the headcount and we'll set the table.
+          </p>
+          <div class="mt-5 pt-1">
+            <a href="/reserve" class="btn btn-outline btn-sm" data-track="reservation_click" data-track-source="home_order_card">Reserve</a>
+          </div>
+        </article>
+
+        <article class="card flex flex-col p-5 md:p-6">
+          <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-sand text-ink-soft">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 20h18M5 20V9l7-5 7 5v11M9 20v-5h6v5" />
+            </svg>
+          </span>
+          <h3 class="mt-3.5 text-xl">Grill at home</h3>
+          <p class="mt-2 text-sm leading-relaxed text-ink-soft">
+            Five take-out sets from ₱1,111 to ₱5,555, sized for 3 to 25 pax.
+          </p>
+          <div class="mt-5 pt-1">
+            <a href="/grill-at-home" class="btn btn-outline btn-sm">See the sets</a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ What's included + how it works ============ -->
+  <section class="border-y border-line bg-sand py-14 md:py-16">
+    <div class="wrap grid gap-10 lg:grid-cols-2 lg:gap-14">
+      <div>
+        <p class="eyebrow">For a first-timer</p>
+        <h2 class="mt-2.5 text-[1.75rem] md:text-[2.125rem]">What's included in the price?</h2>
+        <ul class="mt-6 space-y-4">
+          {
+            INCLUDED.map((item) => (
+              <li class="flex gap-3">
+                <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-brand">
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <div>
+                  <h3 class="text-base font-bold">{item.title}</h3>
+                  <p class="mt-0.5 text-sm leading-relaxed text-ink-soft">{item.body}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div class="rounded-2xl border border-line bg-white p-6 md:p-7">
+        <p class="eyebrow">How unli works</p>
+        <h2 class="mt-2.5 text-[1.5rem] md:text-[1.75rem]">Three steps, no complications.</h2>
+        <ol class="mt-6 space-y-5">
+          {
+            UNLI_STEPS.map((step, index) => (
+              <li class="flex gap-3.5">
+                <span class="price flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-wash text-sm text-brand-deep">
+                  {index + 1}
+                </span>
+                <div>
+                  <h3 class="text-base font-bold">{step.title}</h3>
+                  <p class="mt-0.5 text-sm leading-relaxed text-ink-soft">{step.body}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ol>
+        <p class="mt-6 border-t border-line pt-4 text-xs leading-relaxed text-ink-soft">
+          A question about a set or the bill? Call the branch before you go. It's faster than
+          waiting on chat.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Take-out ============ -->
+  <section class="py-14 md:py-16">
+    <div class="wrap grid items-center gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+      <Image
+        src={takeoutPhoto}
+        alt="A packed samgyupsal take-out set with meat, sides and dips"
+        widths={[420, 640, 860]}
+        sizes="(min-width: 1024px) 420px, 100vw"
+        class="aspect-[4/3] w-full rounded-2xl border border-line object-cover"
+        loading="lazy"
+        decoding="async"
+      />
+
+      <div>
+        <p class="eyebrow">If you'd rather stay in</p>
+        <h2 class="mt-2.5 text-[1.75rem] md:text-[2.125rem]">Grill at home, your call.</h2>
+        <p class="lede mt-3 max-w-xl">
+          Five take-out sets, sized for 3 to 25 pax. Meat, sides and dips, packed and ready to
+          grill at home. Available at Lipa, Malvar and Davao.
+        </p>
+
+        <dl class="mt-6 divide-y divide-line border-y border-line">
+          {
+            TAKEOUT_SETS.map((set) => (
+              <div class="flex items-baseline justify-between gap-4 py-2.5">
+                <dt class="text-sm">
+                  <span class="font-semibold text-ink">{set.name}</span>
+                  <span class="text-ink-soft"> · {set.pax}</span>
+                </dt>
+                <dd class="price text-base text-brand">₱{peso(set.price)}</dd>
+              </div>
+            ))
+          }
+        </dl>
+
+        <p class="mt-3 text-xs text-ink-soft">
+          Set Three and up need a day's notice. Set One and Two can be same-day, while stock
+          lasts.
+        </p>
+
+        <div class="mt-6 flex flex-wrap gap-3">
+          <a href="/menu#takeout" class="btn btn-brand">See what's in each set</a>
+          <a href="/shop" class="btn btn-outline" data-track="order_click" data-track-source="home_takeout">Order online</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section class="border-t border-line bg-white py-14 md:py-16">
+    <div class="wrap">
+      <SectionHead
+        eyebrow="Frequently asked"
+        title="Questions before you go"
+        body="Short answers to what we hear most at the counter."
+      />
+      <div class="mt-8 grid gap-3 md:grid-cols-2">
+        {
+          HOME_FAQ.map((item) => (
+            <details class="group rounded-xl border border-line bg-paper px-4 py-3.5">
+              <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                {item.question}
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                  class="shrink-0 text-ink-soft transition-transform group-open:rotate-180"
+                >
+                  <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </summary>
+              <p class="mt-2.5 text-sm leading-relaxed text-ink-soft">{item.answer}</p>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ News & events ============ -->
+  <EventsTeaser />
+
+  <!-- ============ Others ============ -->
+  <section class="pb-14 md:pb-16">
+    <div class="wrap grid gap-4 md:grid-cols-2">
+      <a href="/about" class="card card-link flex items-start gap-4 p-5 md:p-6">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-wash text-brand">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 21s-7-4.5-9.5-9A5 5 0 0 1 12 6a5 5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9Z" />
+          </svg>
+        </span>
+        <span>
+          <h3 class="text-lg">Our story</h3>
+          <p class="mt-1 text-sm leading-relaxed text-ink-soft">
+            Started as a meat supplier in 2022. Now four branches and one idea:
+            sharelebration.
+          </p>
+          <span class="mt-2 inline-block text-sm font-semibold text-brand">Read →</span>
+        </span>
+      </a>
+
+      <a href="/services" class="card card-link flex items-start gap-4 p-5 md:p-6">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold-wash text-gold-ink">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 20h18M5 20V9l7-5 7 5v11M9 20v-5h6v5" />
+          </svg>
+        </span>
+        <span>
+          <h3 class="text-lg">Catering & K-Streat</h3>
+          <p class="mt-1 text-sm leading-relaxed text-ink-soft">
+            We'll bring the grill to your event, or find the foodtrailer at San Francisco
+            Night Market.
+          </p>
+          <span class="mt-2 inline-block text-sm font-semibold text-brand">Learn more →</span>
+        </span>
+      </a>
+    </div>
+  </section>
+
+  <!-- ============ Closing ============ -->
+  <section class="border-t border-line bg-brand-wash">
+    <div class="wrap flex flex-col items-start justify-between gap-5 py-10 md:flex-row md:items-center">
+      <div>
+        <h2 class="text-2xl md:text-[1.85rem]">Tara, sharelebrate.</h2>
+        <p class="mt-1.5 text-sm text-ink-soft">
+          Pick a branch, check the hours, and drop by. {lipaFrom ? `Unli from ₱${peso(lipaFrom)} per head in Lipa and Malvar.` : ""}
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <a href="/branches" class="btn btn-brand">Choose a branch</a>
+        <a href="/menu" class="btn btn-outline">Menu & prices</a>
+      </div>
+    </div>
+  </section>
+  {christmas && earlyBirdOn() && <ChristmasGiftBox />}
+</BaseLayout>

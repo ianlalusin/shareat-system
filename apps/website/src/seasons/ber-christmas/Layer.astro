@@ -1,0 +1,34 @@
+---
+// Ber-months / Christmas season layer. v2 look: the countdown and the music toggle stay;
+// the parol, pine sprigs and snowfall are retired (ChristmasParol/PineSprig/SnowDrift stay on
+// disk so they can be mounted again from this file).
+// One component per slot; SeasonLayer.astro decides
+// whether this file is loaded at all. Keep every part decorative (aria-hidden) except the
+// music toggle and the countdown, which are real UI.
+import type { SeasonSlot } from "../../config/season";
+import MusicToggle from "./MusicToggle.astro";
+import ChristmasMusic from "./ChristmasMusic.astro";
+import ChristmasCountdown from "./ChristmasCountdown.astro";
+
+interface Props {
+  at: SeasonSlot;
+  class?: string;
+}
+const { at, class: className = "" } = Astro.props;
+---
+
+{at === "header-actions" && <MusicToggle />}
+{
+  at === "page" && (
+    <>
+      <ChristmasMusic />
+    </>
+  )
+}
+{
+  at === "footer-block" && (
+    <div class="wrap pb-10">
+      <ChristmasCountdown />
+    </div>
+  )
+}

@@ -1,0 +1,176 @@
+---
+import { Image } from "astro:assets";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SectionHead from "../components/SectionHead.astro";
+import BranchCard from "../components/BranchCard.astro";
+import PageHeader from "../components/PageHeader.astro";
+import GlanceCard from "../components/GlanceCard.astro";
+import { BRANCHES } from "../data/branches";
+import {
+  allRestaurantsJsonLd,
+  absoluteUrl,
+  breadcrumbJsonLd,
+  itemListJsonLd,
+} from "../lib/seo";
+import tongsPhoto from "../assets/photos/grill-tongs-closeup.webp";
+import overheadPhoto from "../assets/photos/grill-overhead-real-setup.webp";
+import spreadPhoto from "../assets/photos/grill-spread-overhead.webp";
+import dipsPhoto from "../assets/photos/grill-dips-closeup.webp";
+
+const structuredData = [
+  breadcrumbJsonLd([
+    { name: "Home", url: absoluteUrl("/") },
+    { name: "Branches", url: absoluteUrl("/branches") },
+  ]),
+  itemListJsonLd(
+    "SharEat branches",
+    BRANCHES.map((branch) => ({
+      name: branch.name,
+      url: absoluteUrl(`/branches/${branch.slug}`),
+      description: branch.tagline,
+    })),
+  ),
+  ...allRestaurantsJsonLd(),
+];
+---
+
+<BaseLayout
+  title="Branches: Lipa, Malvar, Padre Garcia and Davao | SharEat"
+  description="Four SharEat branches: Lipa (9 AM–12 MN), Malvar (12 NN–10 PM), Davao (11 AM–11 PM) and Padre Garcia (opening soon). Hours, address, phone, directions."
+  structuredData={structuredData}
+  ogImage="/og/branches.jpg"
+>
+  <PageHeader
+    eyebrow="Branches"
+    title="Four branches. One kind of grill."
+    lede="Pick the nearest, or the one that fits the occasion. Hours, address, phone and directions for each, plus the unli prices."
+  >
+    <div slot="actions" class="grid grid-cols-4 gap-2 sm:gap-3">
+      <Image
+        src={tongsPhoto}
+        alt="Tongs lifting a strip of pork belly off the grill"
+        widths={[160, 320]}
+        sizes="(min-width: 1024px) 160px, 25vw"
+        class="aspect-square w-full rounded-xl border border-line object-cover"
+        loading="lazy"
+      />
+      <Image
+        src={overheadPhoto}
+        alt="Two people turning pork belly on a grill set into a wooden table"
+        widths={[160, 320]}
+        sizes="(min-width: 1024px) 160px, 25vw"
+        class="aspect-square w-full rounded-xl border border-line object-cover"
+        loading="lazy"
+      />
+      <Image
+        src={spreadPhoto}
+        alt="A tabletop grill loaded with pork and chicken, ringed by side dishes, lettuce and dips"
+        widths={[160, 320]}
+        sizes="(min-width: 1024px) 160px, 25vw"
+        class="aspect-square w-full rounded-xl border border-line object-cover"
+        loading="lazy"
+      />
+      <Image
+        src={dipsPhoto}
+        alt="Close-up of the dips, kimchi, pickled radish and sliced pork belly on the table"
+        widths={[160, 320]}
+        sizes="(min-width: 1024px) 160px, 25vw"
+        class="aspect-square w-full rounded-xl border border-line object-cover"
+        loading="lazy"
+      />
+    </div>
+
+    <GlanceCard
+      items={[
+        { label: "Unli at", value: "Lipa, Malvar, Davao" },
+        { label: "Unli from", value: "₱258 per head" },
+        { label: "Padre Garcia", value: "Prices TBA" },
+        { label: "Walk-ins", value: "Welcome" },
+        { label: "Delivery", value: "Grab, Foodpanda" },
+      ]}
+    />
+  </PageHeader>
+
+  <section class="py-10 md:py-14">
+    <div class="wrap">
+      <div class="grid gap-4 md:grid-cols-2">
+        {BRANCHES.map((branch) => <BranchCard branch={branch} />)}
+      </div>
+    </div>
+  </section>
+
+  <!-- Choosing help -->
+  <section class="border-y border-line bg-white py-12 md:py-14">
+    <div class="wrap grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+      <SectionHead
+        eyebrow="Not sure which one?"
+        title="A quick guide"
+        body="Three questions, and you'll have your answer."
+      />
+
+      <dl class="divide-y divide-line border-y border-line">
+        <div class="py-3.5">
+          <dt class="text-sm font-bold text-ink">Looking for unli?</dt>
+          <dd class="mt-1 text-sm leading-relaxed text-ink-soft">
+            Lipa, Malvar or Davao today. Padre Garcia opens next, with full unli and the
+            same prices as Lipa and Malvar.
+          </dd>
+        </div>
+        <div class="py-3.5">
+          <dt class="text-sm font-bold text-ink">Celebrating something?</dt>
+          <dd class="mt-1 text-sm leading-relaxed text-ink-soft">
+            Malvar has the VIP karaoke room and the most space. The birthday promo works at any
+            branch.
+          </dd>
+        </div>
+        <div class="py-3.5">
+          <dt class="text-sm font-bold text-ink">In a hurry?</dt>
+          <dd class="mt-1 text-sm leading-relaxed text-ink-soft">
+            Any branch can do take-out sets. For delivery, use Grab or Foodpanda in Lipa,
+            Malvar and Davao.
+          </dd>
+        </div>
+        <div class="py-3.5">
+          <dt class="text-sm font-bold text-ink">Not in Batangas?</dt>
+          <dd class="mt-1 text-sm leading-relaxed text-ink-soft">
+            The Davao branch is in Mindanao, in Matina-Aplaya. It has its own prices, so check
+            the menu before you go.
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- Before you go -->
+  <section class="py-12 md:py-14">
+    <div class="wrap">
+      <SectionHead eyebrow="Before you go" title="Three reminders" />
+      <div class="mt-6 grid gap-4 sm:grid-cols-3">
+        <article class="card p-5">
+          <h3 class="text-base font-bold">Walk-in? Yes.</h3>
+          <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">
+            No reservation needed for small groups. Show up and you'll have a table if there's
+            space.
+          </p>
+        </article>
+        <article class="card p-5">
+          <h3 class="text-base font-bold">Six or more? Call ahead.</h3>
+          <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">
+            Faster if you call or message before coming, especially on weekends and birthdays.
+          </p>
+        </article>
+        <article class="card p-5">
+          <h3 class="text-base font-bold">Take-out for home?</h3>
+          <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">
+            Five sets from ₱1,111 to ₱5,555. Available at the three open branches, but big
+            sets need a day's notice.
+          </p>
+        </article>
+      </div>
+      <p class="mt-5 text-sm text-ink-soft">
+        The <a href="/menu#takeout" class="link">menu page</a> has what's in each take-out set, and{" "}
+        <a href="/promos" class="link">Promos</a> has the birthday and bundle mechanics.
+      </p>
+    </div>
+  </section>
+</BaseLayout>

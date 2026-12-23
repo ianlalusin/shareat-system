@@ -1953,6 +1953,16 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     reason:
       'Money-back lines of pilot refunds (T-534 S1, migration 0265): row 436: v1 receives Lipa’s December day totals through T-531’s bridge, so no booked figure lives only here (pre-2027 POS data is test data, row 379). Append-only.',
   },
+  site_orders: {
+    class: 'purge',
+    reason:
+      'T-778 WO-1 (migration 0360): online shop orders of the pilot carry customer personal fields (contact_name, contact_phone, contact_email, address, address_notes, geo_lat, geo_lng, notes) and link to take-out table_sessions. Purged at cutover like table_sessions and pos_reservations; in production, retention blanks personal fields via personal_cleared_at.',
+  },
+  site_order_events: {
+    class: 'purge',
+    reason:
+      'T-778 WO-1 (migration 0360): append-only status history of site_orders. Purged with its parent site_orders at cutover (TRUNCATE fires no row trigger).',
+  },
 };
 
 /** Tables the purge must never touch even if classified — belt and braces around views. */
