@@ -54,9 +54,9 @@ chmod 700 /var/lib/shareat-backup /var/lib/shareat-backup/tmp
 chown -R shareat:shareat /srv/shareat-releases /srv/shareat-shared /var/log/shareat
 chmod 700 /srv/shareat-shared/secrets
 # Customer app / lobby logs (shareat-customer.service and shareat-lobby-nightly.service append here; docs/ops/customer-lobby-runbook.md). Idempotent.
-touch /var/log/shareat/customer.log /var/log/shareat/lobby-nightly.log /var/log/shareat/tablet-nightly.log
-chown shareat:shareat /var/log/shareat/customer.log /var/log/shareat/lobby-nightly.log /var/log/shareat/tablet-nightly.log
-chmod 640 /var/log/shareat/customer.log /var/log/shareat/lobby-nightly.log /var/log/shareat/tablet-nightly.log
+touch /var/log/shareat/customer.log /var/log/shareat/lobby-nightly.log /var/log/shareat/tablet-nightly.log /var/log/shareat/count-expiry-sweep.log
+chown shareat:shareat /var/log/shareat/customer.log /var/log/shareat/lobby-nightly.log /var/log/shareat/tablet-nightly.log /var/log/shareat/count-expiry-sweep.log
+chmod 640 /var/log/shareat/customer.log /var/log/shareat/lobby-nightly.log /var/log/shareat/tablet-nightly.log /var/log/shareat/count-expiry-sweep.log
 
 # The deploy's releases/current-symlink swap creates/replaces /srv/shareat itself, which needs
 # WRITE on the containing directory (/srv), not on shareat-releases or shareat-shared — found the

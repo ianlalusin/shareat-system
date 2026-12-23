@@ -15,7 +15,8 @@ import {
 } from '@/components/reports/SalesRollupTable';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
+import { FilterRow } from '@/components/FilterRow';
+import { Input, Select } from '@/components/ui';
 
 export const metadata = { title: 'Sales Rollup — Shareat System' };
 
@@ -79,28 +80,24 @@ export default async function SalesRollupPage({
         </PageDescription>
       </div>
 
-      <form method="GET" action="/reports/sales-rollup" className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900">
-        <FormGrid>
-          <Field label="From" size="S">
-            <Input type="date" name="from" defaultValue={fromDate} className="w-full" />
-          </Field>
-          <Field label="To" size="S">
-            <Input type="date" name="to" defaultValue={toDate} className="w-full" />
-          </Field>
-          <Field label="Group by" size="S">
-            <Select name="groupBy" defaultValue={groupBy} className="w-full">
-              <option value="day">Day</option>
-              <option value="month">Month</option>
-              <option value="store">Store</option>
-            </Select>
-          </Field>
-        </FormGrid>
-        <DialogActions>
-          <Button type="submit" variant="primary">
-            Apply
-          </Button>
-        </DialogActions>
-      </form>
+      <FilterRow action="/reports/sales-rollup" submitLabel="Apply">
+        <label className="flex flex-col gap-2 text-sm">
+          <span className="text-xs font-medium text-muted">From</span>
+          <Input type="date" name="from" defaultValue={fromDate} />
+        </label>
+        <label className="flex flex-col gap-2 text-sm">
+          <span className="text-xs font-medium text-muted">To</span>
+          <Input type="date" name="to" defaultValue={toDate} />
+        </label>
+        <label className="flex flex-col gap-2 text-sm">
+          <span className="text-xs font-medium text-muted">Group by</span>
+          <Select name="groupBy" defaultValue={groupBy}>
+            <option value="day">Day</option>
+            <option value="month">Month</option>
+            <option value="store">Store</option>
+          </Select>
+        </label>
+      </FilterRow>
 
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-neutral-600 dark:text-neutral-400">

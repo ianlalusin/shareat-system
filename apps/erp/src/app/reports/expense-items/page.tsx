@@ -7,7 +7,8 @@ import { EmptyState } from '@/components/reports/EmptyState';
 import { CsvExportLink } from '@/components/reports/CsvExportLink';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, Field, FormGrid, Input, LinkRow, NumTd, RowLink, Table, Td, Th, EmptyNote } from '@/components/ui';
+import { FilterRow } from '@/components/FilterRow';
+import { Input, LinkRow, NumTd, RowLink, Table, Td, Th, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Spending by Item — Shareat System' };
 
@@ -70,25 +71,16 @@ export default async function ExpenseItemsPage({ searchParams }: { searchParams:
         </PageDescription>
       </div>
 
-      <form
-        method="GET"
-        action="/reports/expense-items"
-        className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
-      >
-        <FormGrid layout="fields" className="[&.erp-form-fields]:items-end">
-          <Field label="From" width="date">
-            <Input type="date" name="from" defaultValue={from} className="w-full" />
-          </Field>
-          <Field label="To" width="date">
-            <Input type="date" name="to" defaultValue={to} className="w-full" />
-          </Field>
-          <div style={{ flex: 'none' }}>
-            <Button type="submit" variant="primary">
-              Apply
-            </Button>
-          </div>
-        </FormGrid>
-      </form>
+      <FilterRow action="/reports/expense-items" submitLabel="Apply">
+        <label className="flex flex-col gap-2 text-sm">
+          <span className="text-xs font-medium text-muted">From</span>
+          <Input type="date" name="from" defaultValue={from} />
+        </label>
+        <label className="flex flex-col gap-2 text-sm">
+          <span className="text-xs font-medium text-muted">To</span>
+          <Input type="date" name="to" defaultValue={to} />
+        </label>
+      </FilterRow>
 
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-neutral-600 dark:text-neutral-400">

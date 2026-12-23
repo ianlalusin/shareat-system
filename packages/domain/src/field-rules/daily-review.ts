@@ -4,3 +4,8 @@ import { defineFieldRules } from './check';
 export const DAILY_REVIEW_ACK_RULES = defineFieldRules('dailyReview.acknowledge', {
   note: { label: 'The note', kind: 'text', max: 500 },
 });
+
+/** 22 Dec 2026: the optional note on "Mark seen" for an added customer or supplier (the manager's review; it never changes the record). */
+export const ADDED_VENDOR_REVIEW_RULES = defineFieldRules('dailyReview.addedVendor', {
+  note: { label: 'The note', optional: true, kind: 'text', max: 500 },
+});

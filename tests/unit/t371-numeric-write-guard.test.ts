@@ -210,6 +210,9 @@ const EXEMPT: Record<string, (typeof EXEMPT_REASONS)[number]> = {
   'packages/domain/src/stores/service.ts::setStoreOpeningDate::input.openingDate > firstTrading': 'not-a-column-value',
   'packages/domain/src/stores/service.ts::setStoreOpeningDate::input.openingDate > asset.acquiredOn!': 'not-a-column-value',
   'packages/db/src/repo/stores.ts::isPreOpening::openingDate > today': 'not-a-column-value',
+  // Added customers and suppliers: ISO business-date ordering of two isReviewDay-checked range ends, never a numeric(p,s) column value
+  'packages/domain/src/daily-review/index.ts::readAddedVendors::input.fromDay > input.toDay': 'not-a-column-value',
+  'apps/erp/src/app/daily-review/vendors/lib.ts::pickRange::f <= t': 'not-a-column-value',
   'packages/domain/src/fiscal-periods/holes.ts::splitIntoMonthPieces::cursor <= endsOn': 'not-a-column-value',
   'packages/domain/src/fiscal-periods/holes.ts::splitIntoMonthPieces::monthLast < endsOn': 'not-a-column-value',
   'packages/domain/src/fiscal-periods/holes.ts::classifyHoles::piece.endsOn < closeFrontierStartsOn': 'not-a-column-value',

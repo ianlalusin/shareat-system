@@ -62,12 +62,16 @@ const optInt = (label: string): Row => ({ ok: '4', bad: [['1.5', `${label} must 
 const QTY_LINE = 'That is not a valid quantity: use a number of 0 or more, with at most three decimal places.';
 const QTY_ORDER = 'The quantity cannot be negative: use a number of 0 or more, with at most three decimal places.';
 const QTY_COUNT = 'A count cannot be negative: use a number of 0 or more, with at most three decimal places.';
+const HOURS = 'Enter the hours as a number, 0 or more.';
+const MINUTES = 'Enter the extra minutes as a number from 0 to 59.';
 const ITEM_SHAPE = 'An item code is 4 letters or numbers, a dash and 3 digits, like CHWN-001.';
 const LIFE = 'The remaining life has to be a whole number of months, from 1 to 600.';
 
 const ROWS: Record<string, Row> = {
   // ---- inventory
   'inventory.openCountSession.countedOn': date('The count date'),
+  'inventory.openCountSession.durationHours': { ok: '4', bad: [['abc', HOURS], ['-1', HOURS], ['1.5', HOURS]] },
+  'inventory.openCountSession.durationMinutes': { ok: '30', bad: [['abc', MINUTES], ['-1', MINUTES], ['60', MINUTES]] },
   'inventory.recordCount.itemId': req('Choose the item that was counted.'),
   'inventory.recordCount.locationId': req('Choose the room it was counted in.'),
   'inventory.recordCount.countedQuantity': { ok: '12.345', bad: [['abc', QTY_LINE], ['-1', QTY_LINE]], blank: QTY_LINE },

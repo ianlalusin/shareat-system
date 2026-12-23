@@ -193,7 +193,9 @@ describe('T-577 - the route map names the three finance screens', () => {
     expect(ROUTE_CAPABILITY['/ap']).toEqual(['record_supplier_invoice', 'verify_supplier_invoice', 'record_ap_payment', 'approve_supplier']);
     expect(ROUTE_CAPABILITY['/budgets']).toBe('manage_expense_budgets');
     expect(ROUTE_CAPABILITY['/cash-requests']).toEqual(['create_expense', 'approve_expense']);
-    for (const child of ['/ap/suppliers', '/ap/suppliers/x', '/ap/invoices/x', '/ap/vat']) expect(capabilitiesForRoute(child), child).toEqual(capabilitiesForRoute('/ap'));
+    for (const child of ['/ap/invoices/x', '/ap/vat']) expect(capabilitiesForRoute(child), child).toEqual(capabilitiesForRoute('/ap'));
+    // Ian, 22 Dec 2026 (PR #659): the supplier list and supplier pages are the managers'; logging a bill (record_supplier_invoice) does not open them.
+    for (const child of ['/ap/suppliers', '/ap/suppliers/x']) expect(capabilitiesForRoute(child), child).toEqual(['approve_supplier', 'record_ap_payment', 'verify_supplier_invoice']);
     expect(capabilitiesForRoute('/cash-requests/x')).toEqual(capabilitiesForRoute('/cash-requests'));
   });
 });
@@ -348,23 +350,32 @@ describe('T-577 r2 - the lists show only the viewer\'s stores (M6, M7)', () => {
     expectPresent(admin, 'A /ap', INV.s1, INV.s2);
   });
 
-  it('/ap supplier balances: the S1 cashier sees 111.00 (S1 only), never 222.00 or the 333.00 total; admin sees 333.00 - list and supplier page', async () => {
+  it('/ap/suppliers and /ap/suppliers/[id]: the S1 cashier is refused on both pages (Ian, 22 Dec 2026)', async () => {
+    const r = await records();
+    for (const [name, load, props] of [['/ap/suppliers', page.apSuppliers, {}], ['/ap/suppliers/[id]', page.apSupplier, { params: { id: r.supplierId } }]] as const) {
+      const html = await render(load, r.cashier, props);
+      expectRefusalCard(html, `cashier ${name}`);
+      expectAbsent(html, `cashier ${name}`, OWED.s1, OWED.s2, OWED.all, INV.s1, INV.s2);
+    }
+  });
+
+  it('/ap supplier balances: the S1 manager sees 111.00 (S1 only), never 222.00 or the 333.00 total; admin sees 333.00 - list and supplier page', async () => {
     const w = await world();
     const r = await records();
     for (const [name, load, props] of [['/ap/suppliers', page.apSuppliers, {}], ['/ap/suppliers/[id]', page.apSupplier, { params: { id: r.supplierId } }]] as const) {
-      const cashier = await render(load, r.cashier, props);
-      expectPresent(cashier, `cashier ${name}`, OWED.s1);
-      expectAbsent(cashier, `cashier ${name}`, OWED.s2, OWED.all);
+      const manager = await render(load, w.M1, props);
+      expectPresent(manager, `M1 ${name}`, OWED.s1);
+      expectAbsent(manager, `M1 ${name}`, OWED.s2, OWED.all);
       expectPresent(await render(load, w.A, props), `A ${name}`, OWED.all);
     }
   });
 
-  it('/ap/suppliers/[id]: the S1 cashier sees the S1 invoice listed, not the S2 one; admin sees both', async () => {
+  it('/ap/suppliers/[id]: the S1 manager sees the S1 invoice listed, not the S2 one; admin sees both', async () => {
     const w = await world();
     const r = await records();
-    const cashier = await render(page.apSupplier, r.cashier, { params: { id: r.supplierId }, ...ALL_TIME });
-    expectPresent(cashier, 'cashier supplier page', INV.s1);
-    expectAbsent(cashier, 'cashier supplier page', INV.s2);
+    const manager = await render(page.apSupplier, w.M1, { params: { id: r.supplierId }, ...ALL_TIME });
+    expectPresent(manager, 'M1 supplier page', INV.s1);
+    expectAbsent(manager, 'M1 supplier page', INV.s2);
     expectPresent(await render(page.apSupplier, w.A, { params: { id: r.supplierId }, ...ALL_TIME }), 'A supplier page', INV.s1, INV.s2);
   });
 

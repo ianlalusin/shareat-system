@@ -154,6 +154,7 @@ const KNOWN_JOB_NAMES = [
   'runInterEntityReconcile', // T-398 S5e: the 06:30 Manila inter-entity reconciliation (scripts/inter-entity-reconcile.ts)
   'runLobbyNightlyJob', // T-455 S9a: the 05:30 Manila customer-lobby purge (scripts/lobby-nightly.ts)
   'runTabletNightlyJob', // T-766 S2: the 05:45 Manila tablet clean-up (scripts/tablet-nightly.ts)
+  'runCountExpirySweepJob', // 22 Dec 2026: the every-5-minutes physical-count expiry sweep (scripts/count-expiry-sweep.ts)
   'runMonthEnd',
   'runOrderWastageBackstopSweep',
   'runOrphanFileSweep',

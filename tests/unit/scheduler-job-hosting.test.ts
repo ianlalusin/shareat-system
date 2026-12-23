@@ -113,6 +113,9 @@ const NAMED_PLATFORM_JOB: Record<string, string> = {
   'tablet-nightly':
     'T-766 S2: the 05:45 Manila tablet clean-up (a dead tablet loses its clock terminal; link requests older than 7 days are deleted, which needs the system role) loops every org itself; scheduler_runs.job is a closed ' +
     'CHECK and widening it needs a migration this slice does not need, so its run record is the exit code, the per-org counts and the journal.',
+  'count-expiry-sweep':
+    'T-169 (physical counts), Ian 22 Dec 2026: the every-5-minutes sweep that cancels each physical count past its time limit (one audit row per count) loops every org itself; scheduler_runs.job is a closed ' +
+    'CHECK and widening it needs a migration this does not need, so its run record is the exit code, the per-org counts and the audit rows.',
 };
 
 /**
@@ -207,8 +210,8 @@ describe('T-273 — every scheduler job is hosted by a docs/ops/ unit pair, or a
     expect(unexplained).toEqual([]);
   });
 
-  it('T-393 S2 / T-455 S9a: the named platform jobs are exactly db-backup, restore-drill, lobby-nightly and tablet-nightly and none is a SCHEDULER_JOBS script', () => {
-    expect(Object.keys(NAMED_PLATFORM_JOB)).toEqual(['db-backup', 'restore-drill', 'lobby-nightly', 'tablet-nightly']);
+  it('T-393 S2 / T-455 S9a: the named platform jobs are exactly db-backup, restore-drill, lobby-nightly, tablet-nightly and count-expiry-sweep and none is a SCHEDULER_JOBS script', () => {
+    expect(Object.keys(NAMED_PLATFORM_JOB)).toEqual(['db-backup', 'restore-drill', 'lobby-nightly', 'tablet-nightly', 'count-expiry-sweep']);
     for (const name of Object.keys(NAMED_PLATFORM_JOB)) {
       expect(knownScripts(), `${name} is a per-org job script; it does not belong in NAMED_PLATFORM_JOB`).not.toContain(name);
     }

@@ -334,9 +334,9 @@ describe('navHrefAllowed — presentation only', () => {
 // =====================================================================================================================
 
 describe('T-435 - the route map names the customer and staff screens', () => {
-  it('/customers (and any customer id under it) needs record_ar_collection', () => {
-    expect(accepts('/customers')).toEqual(['record_ar_collection']);
-    expect(accepts('/customers/019a0000-0000-7000-8000-000000000001')).toEqual(['record_ar_collection']);
+  it('/customers (and any customer id under it) accepts record_ar_collection or create_customer', () => {
+    expect(accepts('/customers')).toEqual(['record_ar_collection', 'create_customer']);
+    expect(accepts('/customers/019a0000-0000-7000-8000-000000000001')).toEqual(['record_ar_collection', 'create_customer']);
   });
 
   it('M13: /customers/price-lists is OPEN (null re-opens the sub-route; longest prefix wins) - Ian Q3', () => {

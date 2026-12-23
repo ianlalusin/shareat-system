@@ -1,4 +1,4 @@
-import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { FilterRow } from '@/components/FilterRow';
 import { Input, Select } from '@/components/ui';
 
 export interface FilterOption {
@@ -24,13 +24,9 @@ export function AgingFilters({
   asOfDate: string;
 }) {
   return (
-    <form
-      method="GET"
-      action={basePath}
-      className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm"
-    >
-      <label className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-neutral-500">Organization</span>
+    <FilterRow action={basePath} submitLabel="Apply">
+      <label className="flex flex-col gap-2 text-sm">
+        <span className="text-xs font-medium text-muted">Organization</span>
         <Select
           name="org"
           defaultValue={currentOrgId}
@@ -43,18 +39,14 @@ export function AgingFilters({
         </Select>
       </label>
 
-      <label className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-neutral-500">As of</span>
+      <label className="flex flex-col gap-2 text-sm">
+        <span className="text-xs font-medium text-muted">As of</span>
         <Input
           type="date"
           name="asOf"
           defaultValue={asOfDate}
         />
       </label>
-
-      <SubmitButton variant="primary">
-        Apply
-      </SubmitButton>
-    </form>
+    </FilterRow>
   );
 }

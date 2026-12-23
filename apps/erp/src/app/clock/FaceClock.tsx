@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ref as storageRef, uploadBytes } from 'firebase/storage';
 import { terminalFirebase, terminalStorage } from '../../lib/terminal/firebase';
+import { isNetworkFailure, withinTokenWait } from '../../lib/terminal/identity';
 import { PHOTO_CAPTURE_OFF_LINE } from '../../lib/terminal/face/photo-bucket';
 import { mintClientPunchId, mustChooseWorkedAs, writeFacePunch, type FacePunchEvent, type MirroredRoster, type PunchIntent, type WorkedAs } from '../../lib/terminal/lane';
 import { CHALLENGE_SENTENCE, ChallengeTracker, type ChallengeKind } from '../../lib/terminal/face/challenge';
@@ -31,7 +32,7 @@ import { FaceEnrol } from './FaceEnrol';
 import { UploadError, classifyUploadError, flushQueue, indexedDbQueueStore } from '../../lib/terminal/face/queue';
 import { Banner, Button } from '@/components/ui';
 import { IdPinPad, Keypad } from './Keypad';
-import { PIN_MISS_WAIT_SECONDS } from '@shareat/core/pin-rules';
+import { PIN_MISS_WAIT_SECONDS, staffNumberKey } from '@shareat/core/pin-rules';
 import { waitFromNow } from '../../lib/pin-wait';
 
 export { IdPinPad, Keypad };
@@ -40,12 +41,25 @@ const clockText = (ms: number): string => new Date(ms).toLocaleTimeString('en-PH
 
 /** The lines a person reads. Plain words, no scores. */
 export const FACE_LINES = {
-  matched: (name: string, at: string) => `Clocked in, ${name}. ${at}`,
-  flagged: 'Clocked in. Your manager will check this photo.',
-  override: (name: string, at: string) => `Clocked in, ${name}. ${at}. Your manager approved this.`,
+  plain: (intent: PunchIntent, at: string) => `Clocked ${intent}. ${at}`,
+  matched: (intent: PunchIntent, name: string, at: string) => `Clocked ${intent}, ${name}. ${at}`,
+  flagged: (intent: PunchIntent) => `Clocked ${intent}. Your manager will check this photo.`,
+  override: (intent: PunchIntent, name: string, at: string) => `Clocked ${intent}, ${name}. ${at}. Your manager approved this.`,
   askManager: 'Ask your manager',
-  idPin: 'Clocked in with your ID and PIN. Your manager will check this.',
+  idPin: (intent: PunchIntent) => `Clocked ${intent} with your ID and PIN. Your manager will check this.`,
 } as const;
+
+/** T-774 S3: an expired ID token cannot be refreshed with no internet, even while the browser still says online. Null = carry on offline; any other failure is thrown, so a disabled tablet never says "Saved". */
+async function tokenOrNull(getIdToken: () => Promise<string>): Promise<string | null> {
+  try {
+    return await withinTokenWait(getIdToken());
+  } catch (err) {
+    if (isNetworkFailure(err)) return null;
+    throw err;
+  }
+}
+
+const SIGN_IN_FAILED = 'This tablet could not check its sign-in. Ask a manager.';
 
 // ── The camera step ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 export interface Captured {
@@ -161,13 +175,15 @@ export function CameraStep({
 type Stage =
   | { s: 'keypad'; error: string | null }
   | { s: 'checking' }
-  | { s: 'asking'; name: string; employeeId: string; passcode: string; answer: BeginAnswer | null }
+  /** No answer from the server, so the tablet does not guess: the person says in or out. */
+  | { s: 'which'; employeeId: string; passcode: string }
+  | { s: 'asking'; name: string | null; employeeId: string; passcode: string; answer: BeginAnswer | null }
   | { s: 'camera'; employeeId: string; passcode: string; answer: BeginAnswer | null; intent: PunchIntent; workedAs?: WorkedAs; name: string | null }
   | { s: 'timeout'; employeeId: string; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs }
   | { s: 'nocamera'; employeeId: string; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs; why: 'camera' | 'not_enrolled' | 'engine' | 'sealed' }
   | { s: 'manager'; employeeId: string; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs; error: string | null }
   | { s: 'enrol' }
-  | { s: 'done'; name: string | null; at: string; line: 'matched' | 'flagged' | 'override' | 'queued' | 'idpin' };
+  | { s: 'done'; intent: PunchIntent; name: string | null; at: string; line: 'matched' | 'flagged' | 'override' | 'queued' | 'idpin' };
 
 export interface FaceClockProps {
   deviceId: string;
@@ -181,9 +197,11 @@ export interface FaceClockProps {
   onQueueSize?: (n: number) => void;
   /** The private bucket for selfies, named by the SERVER (never NEXT_PUBLIC_*). `null`: face capture is off on this page, and the punch goes by PIN only. */
   photoBucket: string | null;
+  /** True while someone is part way through, so a held app update does not reload under them. */
+  onBusy?: (busy: boolean) => void;
 }
 
-export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, getIdToken, onQueueSize, photoBucket }: FaceClockProps) {
+export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, getIdToken, onQueueSize, photoBucket, onBusy }: FaceClockProps) {
   const [stage, setStage] = useState<Stage>({ s: 'keypad', error: null });
   // T-761 (C3): after a wrong try the pads are disabled for the server's short wait (the server refuses a try inside it anyway).
   const [waitUntil, setWaitUntil] = useState<number | null>(null);
@@ -193,6 +211,13 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
   const [engineState, setEngineState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const engine = useRef<Promise<FaceEngine> | null>(null);
   const flushing = useRef(false);
+  /** One passcode entry is one attempt: one punch id, sent at most once. */
+  const attempt = useRef<{ clientPunchId: string; sent: boolean } | null>(null);
+
+  useEffect(() => {
+    onBusy?.(stage.s !== 'keypad');
+  }, [stage.s, onBusy]);
+  useEffect(() => () => onBusy?.(false), [onBusy]);
 
   // Load the models once per page session, at mount, so the first person does not wait for them.
   useEffect(() => {
@@ -241,13 +266,21 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     if (!online) return;
     let live = true;
     void (async () => {
-      const key = await fetchSealKey(await getIdToken());
+      const token = await tokenOrNull(getIdToken).catch(() => null);
+      const key = token ? await fetchSealKey(token) : null;
       if (live && key) cacheSealKey(key);
     })();
     return () => {
       live = false;
     };
   }, [online, getIdToken]);
+
+  // A question nobody answers records nothing and says so.
+  useEffect(() => {
+    if (stage.s !== 'which' && stage.s !== 'asking') return;
+    const t = setTimeout(() => setStage({ s: 'keypad', error: 'No choice was made, so nothing was recorded. Type your Employee ID again.' }), 30_000);
+    return () => clearTimeout(t);
+  }, [stage]);
 
   // The result screen clears itself, so the next person starts at the keypad.
   useEffect(() => {
@@ -263,8 +296,8 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
    * parked, nothing secret is stored here). If the server cannot be reached, or the pad is paused, SEAL the secrets and queue only the ciphertext. A wrong passcode is told to the person
    * and records nothing. Never waits on a network that is not there: offline goes straight to the sealed queue.
    */
-  const finish = useCallback(
-    async (input: {
+  const record = useCallback(
+    async (clientPunchId: string, input: {
       employeeId: string;
       passcode: string;
       intent: PunchIntent;
@@ -275,7 +308,6 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       overridePasscode?: string;
       overrideEmployeeId?: string;
     }) => {
-      const clientPunchId = mintClientPunchId();
       // No private bucket: face capture is off, so the selfie and the face vector are dropped here and the punch goes by passcode only.
       const c = photoBucket || !input.captured ? input.captured : { ...input.captured, photo: null, embedding: null, quality: 0 };
       const occurredAt = c?.completedAt ?? Date.now();
@@ -290,7 +322,8 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       const plain = { clientPunchId, occurredAt, assertedIntent: input.intent, ...(input.workedAs ? { workedAs: input.workedAs } : {}) };
       const override = Boolean(input.overridePasscode);
 
-      if (online) {
+      const token = online ? await tokenOrNull(getIdToken) : null;
+      if (token) {
         let hasPhoto = false;
         let photoNetworkFailed = false;
         if (c?.photo) {
@@ -303,11 +336,11 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
           }
         }
         if (!photoNetworkFailed) {
-          const outcome = await postFacePunch(await getIdToken(), { ...plain, ...(hasPhoto ? { hasPhoto: true } : {}), ...secrets });
+          const outcome = await postFacePunch(token, { ...plain, ...(hasPhoto ? { hasPhoto: true } : {}), ...secrets });
           if (outcome.kind === 'recorded') {
             // No camera step was done (the person used the ID and PIN alone): say so, not "your manager will check this photo".
             const line = override ? 'override' : !c && (outcome.verdict === 'flagged' || outcome.verdict === 'no_face') ? 'idpin' : outcome.verdict === 'flagged' || outcome.verdict === 'no_face' ? 'flagged' : 'matched';
-            return setStage({ s: 'done', name: input.name, at: clockText(occurredAt), line });
+            return setStage({ s: 'done', intent: input.intent, name: input.name, at: clockText(occurredAt), line });
           }
           if (outcome.kind === 'wrong_passcode' || outcome.kind === 'rejected') {
             startWait(outcome.waitSeconds ?? (outcome.kind === 'wrong_passcode' ? PIN_MISS_WAIT_SECONDS : undefined));
@@ -320,22 +353,47 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       // Sealed queue. No key, no sealing: the punch is NOT parked in the clear.
       // The punch's own id, in/out intent and time go INSIDE the seal too (the server checks each against the event it arrived on).
       const faceCipher = await sealFaceSecrets({ clientPunchId, deviceId, occurredAt }, { ...secrets, sealedClientPunchId: clientPunchId, sealedIntent: input.intent, sealedOccurredAt: occurredAt }, cachedSealKey());
+      if (!faceCipher && attempt.current) attempt.current.sent = false;
       if (!faceCipher) return setStage({ s: 'nocamera', employeeId: '', passcode: '', intent: input.intent, name: input.name, why: 'sealed', ...(input.workedAs ? { workedAs: input.workedAs } : {}) });
       const event: FacePunchEvent = { clientPunchId, occurredAt, deviceId, storeId, assertedIntent: input.intent, faceCipher, ...(c?.photo ? { hasPhoto: true } : {}), ...(input.workedAs ? { workedAs: input.workedAs } : {}) };
       await indexedDbQueueStore.put({ clientPunchId, createdAt: occurredAt, photo: c?.photo ?? null, event });
-      setStage({ s: 'done', name: input.name, at: clockText(occurredAt), line: 'queued' });
+      setStage({ s: 'done', intent: input.intent, name: input.name, at: clockText(occurredAt), line: 'queued' });
       void flush();
     },
     [deviceId, storeId, online, getIdToken, flush, photoBucket],
   );
 
+  /** Leaves the tappable stage before anything is awaited, so a second tap can neither be made nor file a second punch. */
+  const finish = useCallback(
+    async (input: Parameters<typeof record>[1]) => {
+      const a = (attempt.current ??= { clientPunchId: mintClientPunchId(), sent: false });
+      if (a.sent) return;
+      a.sent = true;
+      setStage({ s: 'checking' });
+      try {
+        await record(a.clientPunchId, input);
+      } catch (err) {
+        const signIn = String((err as { code?: unknown } | null)?.code ?? '').startsWith('auth/');
+        setStage({ s: 'keypad', error: signIn ? SIGN_IN_FAILED : 'That could not be saved. Try again.' });
+      }
+    },
+    [record],
+  );
+
   async function submitPasscode(employeeId: string, passcode: string) {
+    attempt.current = { clientPunchId: mintClientPunchId(), sent: false };
     setStage({ s: 'checking' });
     let answer: BeginAnswer | null = null;
     let name: string | null = null;
     let employmentId: string | null = null;
-    if (online) {
-      const outcome = await beginFaceClockRemote(await getIdToken(), employeeId, passcode);
+    let token: string | null = null;
+    try {
+      token = online ? await tokenOrNull(getIdToken) : null;
+    } catch {
+      return setStage({ s: 'keypad', error: SIGN_IN_FAILED });
+    }
+    if (token) {
+      const outcome = await beginFaceClockRemote(token, employeeId, passcode);
       if (outcome.kind === 'refused') {
         startWait(outcome.waitSeconds);
         return setStage({ s: 'keypad', error: outcome.message });
@@ -346,11 +404,20 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
         employmentId = outcome.answer.employmentId;
       }
     }
+    if (!answer) return setStage({ s: 'which', employeeId, passcode });
     const who = rosterByEmployment(employmentId);
     const intent: PunchIntent = who?.staffCode && onShiftCodes.has(who.staffCode) ? 'out' : 'in';
-    if (answer && !answer.enrolled) return setStage({ s: 'nocamera', employeeId, passcode, intent, name, why: 'not_enrolled' });
+    if (!answer.enrolled) return setStage({ s: 'nocamera', employeeId, passcode, intent, name, why: 'not_enrolled' });
     if (who && mustChooseWorkedAs(intent, who)) return setStage({ s: 'asking', name: name ?? who.displayName, employeeId, passcode, answer });
     openCamera(employeeId, passcode, answer, intent, name);
+  }
+
+  /** No answer from the server: the typed Employee ID is looked up in the mirrored roster (`SE-007` is 7) so a slicer is still asked. An ID it does not know is asked if the store has any slicer. */
+  function chooseIntent(employeeId: string, passcode: string, intent: PunchIntent) {
+    const who = roster.find((r) => /^SE-[0-9]+$/.test(r.staffCode ?? '') && staffNumberKey(r.staffCode!.slice(3)) === staffNumberKey(employeeId));
+    const ask = who ? mustChooseWorkedAs(intent, who) : intent === 'in' && roster.some((r) => r.isSlicer === true);
+    if (ask) return setStage({ s: 'asking', name: who?.displayName ?? null, employeeId, passcode, answer: null });
+    openCamera(employeeId, passcode, null, intent, null);
   }
 
   function openCamera(employeeId: string, passcode: string, answer: BeginAnswer | null, intent: PunchIntent, name: string | null, workedAs?: WorkedAs) {
@@ -375,11 +442,27 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
   if (stage.s === 'checking') {
     return <p className="py-8 text-center text-xl font-semibold">Checking…</p>;
   }
+  if (stage.s === 'which') {
+    const w = stage;
+    return (
+      <div className="w-full space-y-4 text-center">
+        <p className="text-2xl font-semibold leading-tight">Clock in or out?</p>
+        <div className="grid grid-cols-2 gap-4">
+          <Button type="button" variant="primary" className="min-h-14 justify-center text-base" onClick={() => chooseIntent(w.employeeId, w.passcode, 'in')}>
+            Clock in
+          </Button>
+          <Button type="button" variant="secondary" className="min-h-14 justify-center text-base" onClick={() => chooseIntent(w.employeeId, w.passcode, 'out')}>
+            Clock out
+          </Button>
+        </div>
+      </div>
+    );
+  }
   if (stage.s === 'asking') {
     const a = stage;
     return (
       <div className="w-full space-y-4 text-center">
-        <p className="text-2xl font-semibold leading-tight">{a.name}</p>
+        {a.name && <p className="text-2xl font-semibold leading-tight">{a.name}</p>}
         <p className="text-sm uppercase tracking-widest text-neutral-500">Working today as</p>
         <div className="grid grid-cols-2 gap-4">
           <Button type="button" variant="primary" className="min-h-14 justify-center text-base" onClick={() => openCamera(a.employeeId, a.passcode, a.answer, 'in', a.name, 'slicer')}>
@@ -470,16 +553,14 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     const d = stage;
     const line =
       d.line === 'override'
-        ? FACE_LINES.override(d.name ?? 'thank you', d.at)
+        ? FACE_LINES.override(d.intent, d.name ?? 'thank you', d.at)
         : d.line === 'flagged'
-          ? FACE_LINES.flagged
+          ? FACE_LINES.flagged(d.intent)
           : d.line === 'idpin'
-            ? FACE_LINES.idPin
-          : d.line === 'queued'
-            ? `Clocked in. ${d.at}`
-            : d.name
-              ? FACE_LINES.matched(d.name, d.at)
-              : `Clocked in. ${d.at}`;
+            ? FACE_LINES.idPin(d.intent)
+            : d.line === 'matched' && d.name
+              ? FACE_LINES.matched(d.intent, d.name, d.at)
+              : FACE_LINES.plain(d.intent, d.at);
     return (
       <div className="space-y-2 text-center" aria-live="polite">
         <p className="text-3xl font-semibold leading-tight">{line}</p>
@@ -501,18 +582,18 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       {process.env.NODE_ENV !== 'production' && (
         <div className="flex flex-wrap justify-center gap-2 border-t border-neutral-200 pt-2 dark:border-neutral-800">
           {/* DEVELOPMENT ONLY (like the page's Simulate offline): a fake camera has no face, so these let a browser check reach each result line. */}
-          <Button type="button" variant="secondary" className="text-xs" onClick={() => setStage({ s: 'done', name: 'Ana', at: clockText(Date.now()), line: 'matched' })}>
+          <Button type="button" variant="secondary" className="text-xs" onClick={() => setStage({ s: 'done', intent: 'in', name: 'Ana', at: clockText(Date.now()), line: 'matched' })}>
             Dev: matched line
           </Button>
           <Button
             type="button"
             variant="secondary"
             className="text-xs"
-            onClick={() => setStage({ s: 'done', name: 'Ana', at: clockText(Date.now()), line: 'flagged' })}
+            onClick={() => setStage({ s: 'done', intent: 'in', name: 'Ana', at: clockText(Date.now()), line: 'flagged' })}
           >
             Dev: flagged line
           </Button>
-          <Button type="button" variant="secondary" className="text-xs" onClick={() => setStage({ s: 'done', name: 'Ana', at: clockText(Date.now()), line: 'override' })}>
+          <Button type="button" variant="secondary" className="text-xs" onClick={() => setStage({ s: 'done', intent: 'in', name: 'Ana', at: clockText(Date.now()), line: 'override' })}>
             Dev: override line
           </Button>
           <Button type="button" variant="secondary" className="text-xs" onClick={() => setStage({ s: 'nocamera', employeeId: '1', passcode: '000000', intent: 'in', name: 'Ana', why: 'camera' })}>
