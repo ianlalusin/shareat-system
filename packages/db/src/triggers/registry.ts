@@ -1839,4 +1839,18 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     kind: 'history_guard',
     reason: 'Status history events of an online shop order are append-only: UPDATE and DELETE are always refused (0360, T-778 WO-1). Decides only from TG_OP.',
   },
+  // T-779 WO-15 (0361) - an accepted checklist report never changes (status, who, when, note) and no report is ever deleted: history guard, ENABLE ALWAYS.
+  checklist_reports_guard: {
+    table: 'checklist_reports',
+    mode: 'always',
+    kind: 'history_guard',
+    reason: 'A checklist report is never deleted, its identity/date/submitter never change, and once accepted nothing on the report ever changes (0361, T-779 WO-15). Decides only from OLD/NEW.',
+  },
+  // T-779 WO-15 (0361) - copied checklist item wording/photo requirement never change, no item is deleted, and items on an accepted report never change: history guard, ENABLE ALWAYS.
+  checklist_report_items_guard: {
+    table: 'checklist_report_items',
+    mode: 'always',
+    kind: 'history_guard',
+    reason: 'Checklist report items are never deleted, their copied wording and photo flag never change, and no insert or edit is allowed once the parent report is accepted (reads the parent report status, as table_session_lines_guard does) (0361, T-779 WO-15).',
+  },
 } as const;

@@ -60,6 +60,8 @@ export const FILE_PURPOSES = [
   'menu_item_photo',
   // T-727 (migration 0324): the image of a diner app promo banner. Read by staff through the shared rule; the diner app gets it only as a short-lived signed link from a server function.
   'diner_banner',
+  // T-779 / WO-15 (migration 0361): a photo attached to a completed shift checklist item. Uploaded with submit_checklist; read with submit_checklist OR review_checklist at that store.
+  'checklist_photo',
 ] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
 
