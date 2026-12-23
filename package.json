@@ -6,7 +6,8 @@
     "packages/*",
     "apps/erp",
     "apps/pos-shell",
-    "apps/customer"
+    "apps/customer",
+    "apps/website"
   ],
   "engines": {
     "node": ">=20"

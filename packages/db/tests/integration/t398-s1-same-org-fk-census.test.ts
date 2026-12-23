@@ -99,7 +99,8 @@ const NO_FK_PIN = { count: 57, sha256: 'cb9d18c2bd8ae98a477a811e56e853b07b730c1c
 // T-723 (0330): +diner_order_requests.lines (snapshot). 20 -> 21.
 // T-742: +pos_approval_requests.summary (snapshot). 21 -> 22.
 // T-775 (0358): +table_sessions.seating_counts (snapshot). 22 -> 23.
-const JSONB_PIN = { count: 23, sha256: '4268bfabf30fd69dc6b8bab37418e0524a5576441b2f7d98f00dc26c4f6539cf' } as const;
+// T-778 WO-1 (0360): +site_orders.lines (snapshot). 23 -> 24.
+const JSONB_PIN = { count: 24, sha256: 'df87e69c32ce943e316e8342cafbec36eeeb8d3dfe96937d66fe461b56f87d9b' } as const;
 
 const openKeys = (l: readonly OpenFkEntry[]) => l.map((e) => e.fk);
 const noFkKeys = (l: readonly { column: string; kind: string }[]) => l.map((e) => `${e.column}|${e.kind}`);

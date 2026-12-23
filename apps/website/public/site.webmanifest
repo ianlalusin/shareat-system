@@ -1,0 +1,12 @@
+{
+  "name": "SharEat",
+  "short_name": "SharEat",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#D40909",
+  "background_color": "#FFFCF6",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

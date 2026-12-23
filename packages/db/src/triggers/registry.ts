@@ -1832,4 +1832,11 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     kind: 'history_guard',
     reason: 'An approved or retired private document (a manual Ask ERP reads) never changes its title, audience or text, who approved it, or goes back a status; a correction is a new row (0355, T-752). Decides only from OLD/NEW.',
   },
+  // T-778 WO-1 (0360) - site_order_events is append-only: history guard, ENABLE ALWAYS. Raises 23001 on UPDATE or DELETE.
+  site_order_events_append_only: {
+    table: 'site_order_events',
+    mode: 'always',
+    kind: 'history_guard',
+    reason: 'Status history events of an online shop order are append-only: UPDATE and DELETE are always refused (0360, T-778 WO-1). Decides only from TG_OP.',
+  },
 } as const;

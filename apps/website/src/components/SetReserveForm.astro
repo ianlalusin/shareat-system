@@ -1,0 +1,161 @@
+---
+// Christmas early-bird: reserve take-out sets (delivery or pickup 20–24 Dec 2026).
+// Rendered only when PUBLIC_SET_RESERVATIONS_ENABLED is "true" (see menu.astro).
+// Behaviour: src/scripts/set-reserve.ts. Rules: docs/superpowers/specs/2026-11-19-set-reservations-design.md
+import { TAKEOUT_SETS } from "../data/menu";
+import { SET_BRANCHES, SERVICE_DATES, HOUR_MIN, HOUR_MAX, hourLabel } from "../lib/set-reserve";
+
+const sets = TAKEOUT_SETS.map((s, i) => ({ set: i + 1, name: s.name, pax: s.pax, price: s.price }));
+const dayName = (iso: string) =>
+  new Date(iso + "T12:00:00+08:00").toLocaleDateString("en-PH", { weekday: "long", month: "long", day: "numeric", timeZone: "Asia/Manila" });
+const hours = Array.from({ length: HOUR_MAX - HOUR_MIN + 1 }, (_, i) => HOUR_MIN + i);
+
+const field =
+  "min-h-11 w-full rounded-xl border border-line bg-white px-4 py-2.5 text-base text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
+const label = "mb-1.5 block text-sm font-semibold text-ink";
+---
+
+<section id="reserve-set" class="scroll-mt-20 border-t border-line bg-sand py-12 md:py-14">
+  <div class="wrap">
+    <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(28rem,38rem)] lg:gap-12">
+      <div class="min-w-0">
+        <p class="eyebrow">Christmas early-bird</p>
+        <h2 class="mt-3 text-3xl leading-tight md:text-4xl">Reserve your Christmas set</h2>
+        <p class="lede mt-4 max-w-xl">
+          Book by <strong class="font-semibold text-ink">15 December</strong> for delivery or pickup on
+          <strong class="font-semibold text-ink">20–24 December</strong>. Pay at least 50% by GCash, Maya or
+          bank transfer to confirm.
+        </p>
+        <ul class="mt-5 space-y-2 text-sm leading-relaxed text-ink-soft">
+          <li><strong class="font-semibold text-ink">Free extra meat:</strong> Sets 1–2 get +250g pork. Sets 3–5 get +250g pork and +250g beef. Pickup gets it too.</li>
+          <li><strong class="font-semibold text-ink">Free delivery</strong> on orders of ₱3,333 or more. Far addresses: the fee depends on distance.</li>
+          <li>Delivery under ₱3,333: ₱100–₱200 depending on distance, confirmed by the branch.</li>
+          <li>Our team will call you to arrange payment and confirm your reservation.</li>
+        </ul>
+      </div>
+
+      <div class="min-w-0">
+        <div id="sr-status" data-kind="info" role="status" aria-live="polite" class="mb-4 hidden rounded-xl border px-4 py-3 text-sm font-medium data-[kind=error]:border-brand/25 data-[kind=error]:bg-brand-wash data-[kind=error]:text-brand-deep data-[kind=success]:border-open/25 data-[kind=success]:bg-open-wash data-[kind=success]:text-open data-[kind=info]:border-line data-[kind=info]:bg-white data-[kind=info]:text-ink-soft"></div>
+
+        <div id="sr-success" class="card hidden p-6 text-center md:p-8">
+          <span class="pill pill-open">Reservation received</span>
+          <h3 class="mt-4 text-2xl">Thank you!</h3>
+          <p class="mt-2 text-ink-soft">Your reference is <strong id="sr-ref" class="font-semibold text-ink"></strong>. Our team will call you to arrange payment. Your reservation is confirmed once you pay at least 50%.</p>
+        </div>
+
+        <form id="sr-form" class="card grid grid-cols-1 gap-x-4 gap-y-4 p-5 sm:grid-cols-2 md:p-7" data-sets={JSON.stringify(sets)} data-branches={JSON.stringify(SET_BRANCHES)}>
+          <div class="sm:col-span-2">
+            <label for="sr-branch" class={label}>Branch</label>
+            <select id="sr-branch" required class={field}>
+              <option value="">Select a branch</option>
+              {Object.entries(SET_BRANCHES).map(([slug, b]) => <option value={slug}>{b.label}</option>)}
+            </select>
+          </div>
+
+          <fieldset class="sm:col-span-2">
+            <legend class={label}>Sets</legend>
+            <div id="sr-sets" class="space-y-2"><p class="text-sm text-ink-soft">Choose a branch to see its sets.</p></div>
+          </fieldset>
+
+          <fieldset class="sm:col-span-2">
+            <legend class={label}>How do you want it?</legend>
+            <div class="flex flex-wrap gap-3">
+              <label class="flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold"><input type="radio" name="sr-fulfillment" value="pickup" checked class="accent-brand" /> Pickup</label>
+              <label class="flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold"><input type="radio" name="sr-fulfillment" value="delivery" class="accent-brand" /> Delivery</label>
+            </div>
+          </fieldset>
+
+          <div id="sr-delivery-fields" class="hidden space-y-3 sm:col-span-2">
+            <fieldset>
+              <legend class={label}>Delivery area</legend>
+              <div class="flex flex-wrap gap-3">
+                <label class="flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold"><input type="radio" name="sr-intown" value="yes" checked class="accent-brand" /> <span id="sr-intown-yes">Within the city</span></label>
+                <label class="flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold"><input type="radio" name="sr-intown" value="no" class="accent-brand" /> <span id="sr-intown-no">Outside the city</span></label>
+              </div>
+            </fieldset>
+            <div>
+              <label for="sr-address" class={label}>Delivery address</label>
+              <textarea id="sr-address" rows="2" maxlength="300" placeholder="House no., street, barangay, town" class={`${field} resize-y placeholder:text-ink-soft`}></textarea>
+            </div>
+          </div>
+
+          <div>
+            <label for="sr-date" class={label}>Date</label>
+            <select id="sr-date" required class={field}>
+              <option value="">Select a date</option>
+              {SERVICE_DATES.map((d) => <option value={d}>{dayName(d)}</option>)}
+            </select>
+          </div>
+          <div>
+            <label for="sr-hour" class={label}>Time</label>
+            <select id="sr-hour" required class={field}>
+              <option value="">Select a time</option>
+              {hours.map((h) => <option value={String(h)}>{hourLabel(h)}</option>)}
+            </select>
+          </div>
+
+          <div>
+            <label for="sr-name" class={label}>Your name</label>
+            <input id="sr-name" type="text" required maxlength="80" autocomplete="name" class={field} />
+          </div>
+          <div>
+            <label for="sr-phone" class={label}>Mobile number</label>
+            <input id="sr-phone" type="tel" inputmode="tel" required maxlength="20" autocomplete="tel" placeholder="09xx xxx xxxx" class={`${field} placeholder:text-ink-soft`} />
+            <p class="mt-1.5 text-xs leading-relaxed text-ink-soft">We always need your mobile number so our staff can confirm your order and the delivery rider can reach you.</p>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="sr-notes" class={label}>Notes <span class="font-normal text-ink-soft">(optional)</span></label>
+            <textarea id="sr-notes" rows="2" maxlength="300" placeholder="Landmarks, gate color, anything we should know" class={`${field} resize-y placeholder:text-ink-soft`}></textarea>
+          </div>
+
+          <div class="space-y-3 rounded-xl bg-sand p-4 sm:col-span-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p id="sr-verify-label" class="text-sm font-semibold text-ink">Verify your mobile number</p>
+              <button id="sr-channel-toggle" type="button" class="link min-h-11 text-sm">Not Globe or DITO? Verify by email</button>
+            </div>
+            <p id="sr-network-note" class="rounded-lg bg-white px-3 py-2 text-sm leading-relaxed text-ink-soft">
+              <strong class="font-semibold text-ink">Globe or DITO:</strong> verify by text message or by email.
+              <strong class="font-semibold text-ink">Any other network (Smart, TNT, Sun):</strong> verify by email only.
+            </p>
+            <div id="sr-email-wrap" class="hidden">
+              <label for="sr-email" class={label}>Email</label>
+              <input id="sr-email" type="email" autocomplete="email" class={field} />
+            </div>
+            <div id="sr-send-row" class="flex gap-2">
+              <button id="sr-send-code" type="button" class="btn btn-outline min-h-12 w-full disabled:cursor-not-allowed disabled:opacity-70">Send code</button>
+            </div>
+            <div id="sr-verify-status" data-kind="info" role="status" aria-live="polite" class="hidden rounded-xl border px-4 py-3 text-sm font-medium data-[kind=error]:border-brand/25 data-[kind=error]:bg-brand-wash data-[kind=error]:text-brand-deep data-[kind=success]:border-open/25 data-[kind=success]:bg-open-wash data-[kind=success]:text-open data-[kind=info]:border-line data-[kind=info]:bg-white data-[kind=info]:text-ink-soft"></div>
+            <div id="sr-cooldown" class="hidden" aria-hidden="true">
+              <div class="h-2 w-full overflow-hidden rounded-full bg-line">
+                <div id="sr-cooldown-bar" class="h-full w-full rounded-full bg-brand"></div>
+              </div>
+            </div>
+            <p id="sr-cooldown-label" class="hidden text-xs text-ink-soft"></p>
+            <div id="sr-otp-block" class="hidden flex-col gap-2 sm:flex-row">
+              <input id="sr-otp" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code" class={field} />
+              <button id="sr-verify-code" type="button" class="btn btn-brand min-h-12 shrink-0">Verify</button>
+            </div>
+            <p id="sr-verified" class="hidden text-sm font-semibold text-open"></p>
+          </div>
+
+          <div id="sr-summary" class="space-y-1.5 rounded-xl border border-line bg-white p-4 text-sm sm:col-span-2" aria-live="polite"></div>
+
+          <label class="flex cursor-pointer items-start gap-3 rounded-xl bg-sand px-4 py-3 text-sm text-ink-soft sm:col-span-2">
+            <input id="sr-consent" type="checkbox" required class="mt-0.5 h-5 w-5 shrink-0 rounded border-line accent-brand" />
+            <span>OK to use my name and contact to handle this reservation. <a href="/privacy" target="_blank" rel="noopener" class="link">Privacy</a></span>
+          </label>
+
+          <div class="sm:col-span-2">
+            <button id="sr-submit" type="submit" disabled class="btn btn-brand min-h-12 w-full text-base disabled:cursor-not-allowed disabled:opacity-50">Reserve my set</button>
+            <p class="mt-3 text-center text-xs text-ink-soft">This sends a reservation. It is confirmed once our team calls you and you pay at least 50%.</p>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import "../scripts/set-reserve.ts";
+</script>

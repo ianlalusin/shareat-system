@@ -1,0 +1,174 @@
+---
+import "../styles/global.css";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import MobileBar from "../components/MobileBar.astro";
+import ChatWidget from "../components/ChatWidget.astro";
+import GoogleAnalytics from "../components/GoogleAnalytics.astro";
+import MetaPixel from "../components/MetaPixel.astro";
+import SeasonLayer from "../components/SeasonLayer.astro";
+import { absoluteUrl, organizationJsonLd, websiteJsonLd } from "../lib/seo";
+
+// Live-chat launch switch: set PUBLIC_CHAT_ENABLED=true (and rebuild) to show it.
+const chatEnabled = import.meta.env.PUBLIC_CHAT_ENABLED === "true";
+
+interface Props {
+  title?: string;
+  description?: string;
+  canonical?: string;
+  structuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
+  /** Set for pages that should not be indexed (404, checkout, admin). */
+  noindex?: boolean;
+  /** Older spelling of `noindex`, still passed by the shop and admin pages. */
+  noIndex?: boolean;
+  /** Skip GA and the Meta Pixel (admin, order status). */
+  noAnalytics?: boolean;
+  /** Skip the floating chat widget (order status carries its own order-bound thread). */
+  noChat?: boolean;
+  /** Path (under public/) to this page's social share image. */
+  ogImage?: string;
+  ogImageAlt?: string;
+  /** [width, height] of the og image; null omits the tags (size unknown). */
+  ogImageSize?: [number, number] | null;
+  ogType?: "website" | "article";
+}
+
+const {
+  title = "SharEat: Unli Samgyupsal in Lipa, Malvar and Davao",
+  description = "Unlimited samgyupsal from ₱258 per head. Branches in Lipa, Malvar, Padre Garcia and Davao, with prices, hours and directions for each one.",
+  canonical,
+  structuredData,
+  noindex = false,
+  noIndex = false,
+  noAnalytics = false,
+  noChat = false,
+  ogImage = "/og-default.jpg",
+  ogImageSize = [1200, 630],
+  ogImageAlt = "SharEat unli samgyupsal: meat, sides and dips on a grill",
+  ogType = "website",
+} = Astro.props;
+
+const hidden = noindex || noIndex;
+const canonicalUrl = canonical ?? absoluteUrl(Astro.url.pathname);
+// WP-M1: search-engine ownership verification, env-driven so the tokens never live in git.
+// Set PUBLIC_GSC_VERIFICATION (Google Search Console → Settings → Ownership → HTML tag, the
+// content= value) and/or PUBLIC_BING_VERIFICATION (Bing Webmaster → meta tag) in .env, rebuild.
+const gscToken = import.meta.env.PUBLIC_GSC_VERIFICATION;
+const bingToken = import.meta.env.PUBLIC_BING_VERIFICATION;
+const blocks = [
+  organizationJsonLd(),
+  websiteJsonLd(),
+  ...(Array.isArray(structuredData) ? structuredData : structuredData ? [structuredData] : []),
+];
+---
+
+<!doctype html>
+<html lang="en-PH">
+  <head>
+    <script is:inline>document.documentElement.classList.add("js")</script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#D40909" />
+
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <meta
+      name="robots"
+      content={hidden ? "noindex, nofollow" : "index, follow, max-image-preview:large"}
+    />
+    <link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />
+    {gscToken && <meta name="google-site-verification" content={gscToken} />}
+    {bingToken && <meta name="msvalidate.01" content={bingToken} />}
+
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content="SharEat" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={absoluteUrl(ogImage)} />
+    <meta property="og:locale" content="en_PH" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={absoluteUrl(ogImage)} />
+    {ogImageSize && <meta property="og:image:width" content={String(ogImageSize[0])} />}
+    {ogImageSize && <meta property="og:image:height" content={String(ogImageSize[1])} />}
+    <meta property="og:image:alt" content={ogImageAlt} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
+
+    {/* Fonts are self-hosted (public/fonts + @font-face in global.css) so the
+        first paint does not wait on fonts.googleapis.com. */}
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/baloo-2-700-latin-5.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans-400-latin-7.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans-400-latin-ext-6.woff2" crossorigin />
+
+    {
+      blocks.map((block) => (
+        <script type="application/ld+json" set:html={JSON.stringify(block)} />
+      ))
+    }
+
+    <GoogleAnalytics disable={noAnalytics} />
+    <MetaPixel disable={noAnalytics} />
+  </head>
+  <body class="min-h-screen flex flex-col pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-0">
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+    >
+      Skip to content
+    </a>
+
+    <SeasonLayer at="page" />
+
+    <Header />
+
+    <main id="main" class="flex-1">
+      <slot />
+    </main>
+
+    <Footer />
+
+    {chatEnabled && !noChat && <ChatWidget />}
+
+    <MobileBar />
+
+    <script>
+      // "Open now" badge, evaluated in Manila time on the visitor's device.
+      // The hours themselves are always printed on the page, so nothing is lost
+      // when JavaScript is off; the badge simply stays hidden.
+      const minutesInManila = (): number => {
+        const parts = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Manila",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        }).formatToParts(new Date());
+        const hour = Number(parts.find((p) => p.type === "hour")?.value ?? "0");
+        const minute = Number(parts.find((p) => p.type === "minute")?.value ?? "0");
+        return hour * 60 + minute;
+      };
+
+      const paintOpenBadges = () => {
+        const now = minutesInManila();
+        document.querySelectorAll<HTMLElement>("[data-open-badge]").forEach((badge) => {
+          const opens = Number(badge.dataset.open);
+          const closes = Number(badge.dataset.close);
+          if (!Number.isFinite(opens) || !Number.isFinite(closes)) return;
+          const isOpen = closes > opens ? now >= opens && now < closes : now >= opens || now < closes;
+          badge.textContent = isOpen ? "Open now" : "Closed now";
+          badge.className = `pill ${isOpen ? "pill-open" : "pill-closed"}`;
+          badge.hidden = false;
+        });
+      };
+
+      paintOpenBadges();
+    </script>
+  </body>
+</html>
