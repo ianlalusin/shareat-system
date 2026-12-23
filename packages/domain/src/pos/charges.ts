@@ -73,8 +73,10 @@ export async function writeCharge(tx: Tx, actor: Actor, input: AddChargeInput, p
     throw recordedDifferently();
   }
   const session = await lockOpenSession(tx, actor.orgId, input.storeId, sessionId);
-  if ((await loadLiveCharges(tx, actor.orgId, input.storeId, session.id)).length >= CHARGE_MAX_PER_TABLE) throw refuse('pos: too many charges on a table', CHARGE_MAX_PER_TABLE_SENTENCE);
+  const live = await loadLiveCharges(tx, actor.orgId, input.storeId, session.id);
+  if (live.length >= CHARGE_MAX_PER_TABLE) throw refuse('pos: too many charges on a table', CHARGE_MAX_PER_TABLE_SENTENCE);
   const c = await resolveCharge(tx, actor, input);
+  if (c.percent !== null && live.some((r) => r.presetId === c.presetId)) throw refuse('pos: percent charge already on the bill', `${c.name} is already on this bill. A percent is taken once per bill.`);
   await posV2Repo.insertSessionCharge(tx, {
     id: chargeId, orgId: actor.orgId, storeId: input.storeId, sessionId: session.id, presetId: c.presetId, name: c.name, unitAmount: money(c.unitAmount), qty: c.qty, valueType: c.percent === null ? 'amount' : 'percent', percent: c.percent === null ? null : decimal(c.percent, '5,2'), addedBy: actor.personId, addedAtDevice: at,
   });

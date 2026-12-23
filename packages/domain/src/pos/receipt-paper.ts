@@ -143,7 +143,7 @@ async function loadReceiptPaper(tx: Tx, actor: Actor, input: { storeId: string; 
     loyalty: await loyaltyOfReceipt(tx, orgId, receipt.id).then((l) => (l ? { ...l, rewardAmounts } : null)),
     total: receipt.total,
     charges: charges.map((c) => ({ name: chargeLabel(c.name, c.percent), qty: c.qty, amount: c.amount })),
-    amountDue: chargeTotal > 0n ? String(fromCentavos(toCentavos(money(receipt.total)) + chargeTotal)) : null,
+    amountDue: charges.length > 0 ? String(fromCentavos(toCentavos(money(receipt.total)) + chargeTotal)) : null,
     deposit: deposit > 0n ? String(fromCentavos(deposit)) : null,
     tenders: pays.map((p) => ({ name: tenderName.get(p.tenderId) ?? 'Tender', amount: p.amount, reference: p.referenceNo, toCheck: p.toCheck })),
     change: String(fromCentavos(change)),

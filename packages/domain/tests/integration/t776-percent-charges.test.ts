@@ -60,7 +60,7 @@ async function percentSale(w: World, afterLines?: (sessionId: string) => Promise
 }
 
 describe('T-776 setup', () => {
-  it('a percent charge mirrors to the store row and the snapshot; a change to pesos and back follows', async () => {
+  it('a percent charge mirrors to the store row and the snapshot; a changed percent follows', async () => {
     const f = await fixture();
     const { optionId, presetId } = await on(f, 'Service charge', { percent: '10' });
     const row = async () => (await sql<{ value_type: string; amount: string; percent: string | null }[]>`select value_type, amount::text, percent::text from pos_charge_presets where id = ${presetId}`)[0]!;
@@ -69,11 +69,6 @@ describe('T-776 setup', () => {
     expect(await snap()).toEqual([{ id: presetId, name: 'Service charge', amount: '0.00', perUnit: false, percent: '10.00' }]);
     expect(await change(f, f.admin, optionId, { percent: '12.5' })).toMatchObject({ outcome: 'updated' });
     expect((await row()).percent).toBe('12.50');
-    await change(f, f.admin, optionId, { valueType: 'amount', amount: '75' });
-    expect(await row()).toEqual({ value_type: 'amount', amount: '75.00', percent: null });
-    expect((await snap())[0]).not.toHaveProperty('percent');
-    await change(f, f.admin, optionId, { valueType: 'percent', percent: '10' });
-    expect(await row()).toEqual({ value_type: 'percent', amount: '0.00', percent: '10.00' });
     const [audit] = await auditRows(f, 'charge_option.created');
     expect(audit!.after).toMatchObject({ percent: '10.00' });
   });
@@ -86,9 +81,25 @@ describe('T-776 setup', () => {
     expect(await messageOf(create(f, f.admin, 'Service', { percent: '10', perUnit: true }))).toBe('A percent charge is taken once per bill.');
     const g = await create(f, f.admin, 'Griller', { amount: '150' });
     await change(f, f.admin, g.id, { amount: '150', isGriller: true });
-    expect(await messageOf(change(f, f.admin, g.id, { valueType: 'percent', percent: '10' }))).toBe('The griller charge must be a peso amount, not a percent.');
     const s = await create(f, f.admin, 'Service', { percent: '10' });
     expect(await messageOf(change(f, f.admin, s.id, { isGriller: true, percent: '10' }))).toBe('The griller charge must be a peso amount, not a percent.');
+  });
+
+  it('a charge never changes kind, in the domain and in the database', async () => {
+    const f = await fixture();
+    const peso = await on(f, 'Leftover', { amount: '75' });
+    const service = await on(f, 'Service', { percent: '10' });
+    const kinds = () => sql<{ value_type: string; amount: string; percent: string | null }[]>`
+      select value_type, amount::text, percent::text from charge_options where id in (${peso.optionId}, ${service.optionId}) order by name`;
+    const before = await kinds();
+    const refusal = 'A charge keeps its kind, peso or percent. Make a new charge instead.';
+    expect(await messageOf(change(f, f.admin, peso.optionId, { valueType: 'percent', percent: '10' }))).toBe(refusal);
+    expect(await messageOf(change(f, f.admin, service.optionId, { valueType: 'amount', amount: '75' }))).toBe(refusal);
+    const direct = (q: Promise<unknown>) => q.then(() => null, (e: unknown) => pgMessageOf(e));
+    expect(await direct(sql`update charge_options set value_type = 'percent', amount = 0, percent = 10 where id = ${peso.optionId}`)).toContain('Make a new charge instead');
+    expect(await direct(sql`update charge_options set value_type = 'amount', amount = 75, percent = null where id = ${service.optionId}`)).toContain('Make a new charge instead');
+    expect(await kinds()).toEqual(before);
+    expect(await direct(sql`update charge_options set percent = 12 where id = ${service.optionId}`)).toBeNull();
   });
 
   it('a person without the setup right cannot create or change a percent charge', async () => {
@@ -99,6 +110,56 @@ describe('T-776 setup', () => {
       await expect(change(f, who, id, { percent: '1' })).rejects.toBeInstanceOf(AuthorizationError);
     }
     expect((await sql<{ percent: string }[]>`select percent::text from charge_options where id = ${id}`)[0]!.percent).toBe('10.00');
+  });
+
+  it('the store, open table and receipt tables refuse a row that is neither a plain amount nor a plain percent', async () => {
+    const w = await world();
+    const { s } = await percentSale(w);
+    const [sess] = await sql<{ session_id: string; store_id: string }[]>`select table_session_id as session_id, store_id from pos_sales_receipts where id = ${s.receiptId}`;
+    const other = await create(w, w.admin, 'Spare', { percent: '1' });
+    const rollback = new Error('rollback');
+    /** The insert alone, with the table's own row trigger off (it would refuse or overwrite first); nothing is kept. */
+    const probe = (table: string, trigger: string, row: (t: typeof sql) => Promise<unknown>) =>
+      sql.begin(async (t) => {
+        await t.unsafe(`alter table ${table} disable trigger ${trigger}`);
+        await row(t as unknown as typeof sql);
+        throw rollback;
+      }).then(() => null, (e: unknown) => (e === rollback ? null : pgMessageOf(e)));
+
+    type V = [valueType: string, amount: string, percent: string | null];
+    const preset = ([valueType, amount, percent]: V) => probe('pos_charge_presets', 'pos_charge_presets_mirror_option', (t) => t`
+      insert into pos_charge_presets (org_id, store_id, charge_option_id, name, amount, value_type, percent, status, created_by)
+      values (${w.orgId}, ${w.storeId}, ${other.id}, 'Probe', ${amount}, ${valueType}, ${percent}, 'retired', ${w.adminId})`);
+    const session = ([valueType, amount, percent]: V, qty = 1) => probe('table_session_charges', 'table_session_charges_guard', (t) => t`
+      insert into table_session_charges (org_id, store_id, session_id, name, unit_amount, qty, value_type, percent, added_by, added_at_device)
+      values (${w.orgId}, ${sess!.store_id}, ${sess!.session_id}, 'Probe', ${amount}, ${qty}, ${valueType}, ${percent}, ${w.adminId}, now())`);
+    const receipt = (unit: string, percent: string | null, qty = 1) => probe('pos_sales_receipt_charges', 'pos_sales_receipt_charges_append_guard', (t) => t`
+      insert into pos_sales_receipt_charges (org_id, receipt_id, charge_no, name, unit_amount, qty, amount, percent)
+      values (${w.orgId}, ${s.receiptId}, 99, 'Probe', ${unit}, ${qty}, ${(Number(unit) * qty).toFixed(2)}, ${percent})`);
+
+    expect(await preset(['percent', '0', '10'])).toBeNull();
+    expect(await preset(['amount', '5', null])).toBeNull();
+    for (const bad of [['amount', '0', null], ['amount', '10', '10'], ['percent', '0', null], ['percent', '5', '10'], ['percent', '0', '100.01'], ['percent', '0', 'NaN']] as V[]) {
+      expect(await preset(bad), bad.join()).toContain('pos_charge_presets_amount_check');
+    }
+    expect(await preset(['other', '5', null])).toMatch(/pos_charge_presets_(amount|value_type)_check/);
+
+    expect(await session(['percent', '0', '10'])).toBeNull();
+    expect(await session(['amount', '5', null], 3)).toBeNull();
+    for (const bad of [['amount', '0', null], ['amount', '10', '10'], ['percent', '0', null], ['percent', '5', '10'], ['percent', '0', '0']] as V[]) {
+      expect(await session(bad), bad.join()).toContain('table_session_charges_unit_amount_check');
+    }
+    expect(await session(['percent', '0', '10'], 2)).toContain('table_session_charges_unit_amount_check');
+    expect(await session(['other', '5', null])).toMatch(/table_session_charges_(unit_amount|value_type)_check/);
+
+    expect(await receipt('90.00', '10')).toBeNull();
+    expect(await receipt('0.00', '10')).toBeNull();
+    expect(await receipt('20.00', null, 2)).toBeNull();
+    for (const bad of [await receipt('0.00', null), await receipt('90.00', '0'), await receipt('90.00', '100.01'), await receipt('45.00', '10', 2)]) {
+      expect(bad).toContain('pos_sales_receipt_charges_unit_amount_check');
+    }
+    expect(await receipt('90.00', 'NaN')).toContain('pos_sales_receipt_charges_percent_finite_check');
+    expect(await session(['percent', '0', 'NaN'])).toContain('table_session_charges_percent_finite_check');
   });
 
   it('the database refuses a row that is neither a plain amount nor a plain percent', async () => {
@@ -185,6 +246,52 @@ describe('T-776 on a bill', () => {
       pay: [{ tenderId: w.cash, amount: '20.00' }],
     });
     expect((await receiptCharges(s.receiptId))[0]).toEqual({ name: 'Service charge', qty: 1, unit_amount: '0.00', amount: '0.00', percent: '10.00' });
+    expect(s).toMatchObject({ total: '0.00', chargeTotal: '20.00' });
+    const paper = await asOrg(w.orgId, (tx) => receiptPaperOf(tx, w.counter, { storeId: w.storeId, receiptId: s.receiptId }, RATES));
+    expect(paper.charges).toEqual([{ name: 'Service charge 10%', qty: 1, amount: '0.00' }, { name: 'Corkage', qty: 1, amount: '20.00' }]);
+    expect(paper.amountDue).toBe('20.00');
+  });
+
+  it('charges that all come to 0.00 still print on the reprint, with the amount due', async () => {
+    const w = await world();
+    const service = await on(w, 'Service charge', { percent: '10' });
+    // 250.00 less 249.99 leaves 0.01, and 10% of it rounds to nothing
+    const s = await sell(w, {
+      at: manila(D1, '19:00'), items: [{ item: w.menu.pork, qty: 1 }], expectTotal: '0.01',
+      discounts: [{ lineIndex: 0, kind: 'custom', valueType: 'fixed', value: '249.99', qty: 1 }],
+      charges: [{ presetId: service.presetId }], pay: [{ tenderId: w.cash, amount: '0.01' }],
+    });
+    expect(s.chargeTotal).toBe('0.00');
+    const paper = await asOrg(w.orgId, (tx) => receiptPaperOf(tx, w.counter, { storeId: w.storeId, receiptId: s.receiptId }, RATES));
+    expect(paper.charges).toEqual([{ name: 'Service charge 10%', qty: 1, amount: '0.00' }]);
+    expect(paper.amountDue).toBe('0.01');
+  });
+
+  it('the same percent goes on a bill once: a second add is refused in words, a replay is a duplicate, and it can return after removal', async () => {
+    const f = await fixture();
+    await signedIn(f, f.counterId, f.managerId);
+    const service = await on(f, 'Service charge', { percent: '10' });
+    const levy = await on(f, 'Levy', { percent: '5' });
+    const leftover = await on(f, 'Leftover', { amount: '75' });
+    const sessionId = uuid();
+    const add = (seq: number, presetId: string, chargeId = uuid()) => ev(seq, 'charge.added', f.counterId, { chargeId, sessionId, qty: 1, addedAtDevice: nowIso(), presetId });
+    const firstId = uuid();
+    const first = add(3, service.presetId, firstId);
+    const send = async (events: ReturnType<typeof ev>[]) => (await applyPosEvents({ pairing: { pairingId: f.pairingId, orgId: f.orgId, storeId: f.storeId }, events }, RATES)).results;
+    const opening = [
+      ev(1, 'stand.opened', f.counterId, standOpenedPayload(sessionId, f.stand7)),
+      ev(2, 'lines.added', f.counterId, linesAddedPayload(sessionId, [{ lineId: uuid(), item: f.menu.pork, qty: 2 }])),
+    ];
+    expect((await send([...opening, first])).map((x) => x.status)).toEqual(['applied', 'applied', 'applied']);
+    expect((await send([first]))[0]!.status).toBe('duplicate');
+    // the same charge id in a new event is also a replay, never a second charge
+    const again = add(4, service.presetId, firstId);
+    expect((await send([again]))[0]!.status).toBe('applied');
+    expect((await send([add(5, service.presetId)]))[0]).toMatchObject({ status: 'quarantined', error: 'POS_EVENT_REFUSED: Service charge is already on this bill. A percent is taken once per bill.' });
+    expect((await send([add(6, levy.presetId), add(7, leftover.presetId), add(8, leftover.presetId)])).map((x) => x.status)).toEqual(['applied', 'applied', 'applied']);
+    expect((await send([ev(9, 'charge.removed', f.counterId, { chargeId: firstId, removedAtDevice: nowIso() }), add(10, service.presetId)])).map((x) => x.status)).toEqual(['applied', 'applied']);
+    const [n] = await sql<{ n: number }[]>`select count(*)::int as n from table_session_charges where session_id = ${sessionId} and status = 'active' and preset_id = ${service.presetId}`;
+    expect(n!.n).toBe(1);
   });
 
   it('offline: the replayed outbox prices to the centavo as the tablet did', async () => {

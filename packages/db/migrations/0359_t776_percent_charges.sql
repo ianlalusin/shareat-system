@@ -11,6 +11,8 @@
 -- RECEIPTS. A percent charge is frozen as qty 1, unit_amount = the final pesos, percent beside it, so amount = qty * unit_amount still holds and refunds, the Z and posting
 -- are unchanged. unit_amount may be 0.00 there (a percent of an empty base), and the 100,000 cap is on a typed amount, not on a computed one.
 --
+-- KIND. A charge never changes kind: a tablet prices it from the kind it cached, so the 0287 update guard refuses it too.
+--
 -- MIRROR. The 0287 triggers carry value_type and percent from charge_options to every store row. The diner's bill view shows them so the phone prices as the till does.
 -- A percent griller charge is refused: the diner app and the griller confirm show one peso price.
 --
@@ -97,6 +99,24 @@ BEGIN
 	NEW.per_unit := o.per_unit;
 	NEW.value_type := o.value_type;
 	NEW.percent := o.percent;
+	RETURN NEW;
+END;
+$fn$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION "charge_options_guard"() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $fn$
+BEGIN
+	IF NEW.org_id IS DISTINCT FROM OLD.org_id THEN
+		RAISE EXCEPTION 'A charge option never changes organisation (%).', OLD.id USING ERRCODE = 'restrict_violation';
+	END IF;
+	IF NEW.name IS DISTINCT FROM OLD.name THEN
+		RAISE EXCEPTION 'A charge keeps its name ("%"). To rename it, retire it and add a new one.', OLD.name USING ERRCODE = 'restrict_violation';
+	END IF;
+	IF NEW.value_type IS DISTINCT FROM OLD.value_type THEN
+		RAISE EXCEPTION 'A charge keeps its kind ("%"). Make a new charge instead.', OLD.name USING ERRCODE = 'restrict_violation';
+	END IF;
+	IF NEW.status = 'retired' AND OLD.status <> 'retired' AND EXISTS (SELECT 1 FROM pos_charge_presets p WHERE p.charge_option_id = OLD.id AND p.status = 'active') THEN
+		RAISE EXCEPTION 'The charge "%" is switched on at a store, so it cannot be retired.', OLD.name USING ERRCODE = 'restrict_violation';
+	END IF;
 	RETURN NEW;
 END;
 $fn$;

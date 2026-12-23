@@ -179,6 +179,17 @@ describe('T-627 the Payment screen', () => {
     expect(Object.keys((sendEvent.mock.calls[0]![0] as { payload: object }).payload)).not.toContain('unitAmount');
   });
 
+  it('T-776: the tile of a percent already on the bill is off, also while its add is still unsent; other charges stay on', async () => {
+    const presets = [{ id: id(53), name: 'Service charge', amount: '0.00', perUnit: false, percent: '10.00' }, { id: id(54), name: 'Levy', amount: '0.00', perUnit: false, percent: '5.00' }, PRESETS[1]!];
+    const onBill = [charge(1, 'Service charge', '0.00', 1, { presetId: id(53), percent: '10.00', pending: true }), charge(2, 'Extra griller', '150.00', 1, { presetId: id(52) })];
+    await render(bill(onBill), { chargePresets: presets });
+    await click(button('+ Add charge'));
+    const dialog = document.querySelector('dialog')!;
+    expect(button(/Service charge/, dialog)!.disabled).toBe(true);
+    expect(button(/Levy/, dialog)!.disabled).toBe(false);
+    expect(button(/Extra griller/, dialog)!.disabled).toBe(false);
+  });
+
   it('a custom charge needs a name and an amount, then sends its own name and a two-decimal amount, once', async () => {
     await render(bill([]));
     await click(button('+ Add charge'));

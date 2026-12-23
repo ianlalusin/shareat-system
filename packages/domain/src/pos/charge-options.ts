@@ -93,6 +93,10 @@ export async function updateChargeOption(
 ): Promise<{ outcome: 'updated' | 'unchanged'; storesOn: number }> {
   await authorize(tx, actor, MASTER, {});
   const before = await loadLocked(tx, actor, input.chargeOptionId);
+  // a tablet prices a charge from the kind it cached, so a new kind has to be a new charge
+  if ((input.valueType === 'amount' || input.valueType === 'percent') && input.valueType !== before.valueType) {
+    throw refuse(`charge options: ${before.id} kind ${before.valueType} to ${input.valueType}`, 'A charge keeps its kind, peso or percent. Make a new charge instead.');
+  }
   const c = checkChargePreset({ name: before.name, amount: input.amount, percent: input.percent, valueType: input.valueType ?? before.valueType, perUnit: input.perUnit === undefined ? before.perUnit : input.perUnit });
   if (input.isGriller !== undefined && typeof input.isGriller !== 'boolean') throw refuse('charge options: griller flag is not a boolean', 'Choose whether this is the griller charge: on or off.');
   const isGriller = input.isGriller === undefined ? before.isGriller : input.isGriller;
@@ -105,7 +109,7 @@ export async function updateChargeOption(
     if (other && other.id !== before.id) throw anotherGriller(other.name);
   }
   try {
-    await posStoreSetupRepo.updateChargeOptionRow(tx, actor.orgId, before.id, { amount: c.amount, perUnit: c.perUnit, ...(percentChanged ? { valueType: c.valueType, percent: c.percent } : {}), isGriller });
+    await posStoreSetupRepo.updateChargeOptionRow(tx, actor.orgId, before.id, { amount: c.amount, perUnit: c.perUnit, ...(percentChanged ? { percent: c.percent } : {}), isGriller });
   } catch (err) {
     if (constraintOf(err) === 'charge_options_one_griller_key') throw anotherGriller('Another charge');
     throw err;

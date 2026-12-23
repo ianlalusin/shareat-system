@@ -1735,7 +1735,7 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     table: 'charge_options',
     mode: 'origin',
     kind: 'validator',
-    reason: 'Reads the store charge rows of the option: retiring is refused while any store has it switched on; the org and the name never change (0287, T-634).',
+    reason: 'Reads the store charge rows of the option: retiring is refused while any store has it switched on; the org, the name and the kind (peso or percent, T-776) never change (0287, T-634).',
   },
   charge_options_mirror_presets: {
     table: 'charge_options',
