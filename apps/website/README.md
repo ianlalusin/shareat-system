@@ -1,14 +1,11 @@
-# @shareat/website — not yet built
+# @shareat/website
 
-Reserved for the website front-end. **Port 9007** (bible §8 — ports are never shared).
+The SharEat public multi-branch website (`shareat.net`), built with Astro and Tailwind CSS.
+Copied from the old site on 2026-12; the original is read-only.
 
-Nothing lives here yet. Sequencing is set by ADR-003: the accounting spine ships
-first, then front-ends one at a time behind feature flags, never two at once.
-
-When this app is built it consumes `@shareat/db` and `@shareat/core` like every
-other front-end. It must **never** import from another app — apps talk to packages,
-never to each other. That rule is the whole reason the integration layer was deleted.
-
-The corresponding reference repo is READ-ONLY (bible §2 rule 1, §13 row 80): copy from
-it, keep what is clean, clean what is not, omit what is not needed, add what is missing.
-Findings go to `docs/DEFECTS-REGISTER.md`, never a patch at the source.
+- **Port:** 9007 (`astro dev --port 9007` / `astro preview --port 9007`, bible §8 — ports are never shared).
+- **Build:** `npm run build -w @shareat/website` (builds statically into `dist/` using the committed fallback price feed `src/data/.generated/store-packages.json`, with no v1 key or `prebuild` fetch).
+- **Tests:** `npm test -w @shareat/website` (runs `node --test "tests/*.test.mjs"`).
+- **Hosting:** `firebase.json` carries only the `hosting` config (redirects, headers, rewrites) so v1 branches keep working while stores migrate; Ian publishes the site himself.
+- **Boundary:** Must never import from another app (`tests/unit/app-boundaries.test.ts`).
+- **Environment:** Variable names only are documented in `.env.example`. Never commit `.env` or secret files.

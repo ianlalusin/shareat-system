@@ -359,8 +359,8 @@ describe('T-778 WO-1 shareat_site RESTRICTIVE policies, security_barrier view, a
     await sql`
       insert into site_orders (org_id, store_id, status, contact_name, contact_phone, fulfilment, pay_method, lines, subtotal, delivery_fee, total, token_hash, checkout_jti)
       values
-        (${orgId}, ${storeB}, 'awaiting_payment', 'StoreB Unpaid', '+639170003333', 'pickup', 'wallet', ${sql.json(JSON.parse(sampleLinesJson()))}, 200.00, 0.00, 200.00, ${tokenHex()}, ${uid('jti')}),
-        (${otherOrgId}, ${otherStore}, 'awaiting_payment', 'OtherOrg Unpaid', '+639170004444', 'pickup', 'wallet', ${sql.json(JSON.parse(sampleLinesJson()))}, 200.00, 0.00, 200.00, ${tokenHex()}, ${uid('jti')})`;
+        (${orgId}, ${storeB}, 'awaiting_payment', 'StoreB Unpaid', '+639170003333', 'pickup', 'wallet', ${sampleLinesJson()}::text::jsonb, 200.00, 0.00, 200.00, ${tokenHex()}, ${uid('jti')}),
+        (${otherOrgId}, ${otherStore}, 'awaiting_payment', 'OtherOrg Unpaid', '+639170004444', 'pickup', 'wallet', ${sampleLinesJson()}::text::jsonb, 200.00, 0.00, 200.00, ${tokenHex()}, ${uid('jti')})`;
 
     // Unset storeId -> 0 rows.
     const unset = await withSitePrincipal(orgId, {}, async (tx) => {

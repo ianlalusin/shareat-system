@@ -16,6 +16,7 @@
 Description=Shareat — draft today's due recurring expenses (T-216)
 After=network-online.target
 Wants=network-online.target
+OnFailure=shareat-job-failed@%n.service
 # No After=postgresql.service — the database is DO Managed Postgres, off-box (ADR-002 §1).
 
 [Service]
@@ -29,7 +30,7 @@ Group=shareat
 # tree shipped by CI — bible §2.10.
 Environment=NODE_ENV=production
 
-# ⭐ The exit code is load-bearing: non-zero when anything failed, so the host's mailer speaks up.
+# ⭐ The exit code is load-bearing: non-zero when anything failed, so OnFailure= triggers shareat-job-failed@%n.service.
 # ⛔ A template with no supplier prints here as a named failure. It is the commonest one, it is a
 # configuration fault rather than a bug, and the fix is one field on /expenses/recurring.
 StandardOutput=append:/var/log/shareat/recurring-expense-draft.log

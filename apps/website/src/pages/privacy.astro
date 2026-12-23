@@ -1,0 +1,73 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import PageHeader from "../components/PageHeader.astro";
+import GlanceCard from "../components/GlanceCard.astro";
+
+const sections = [
+  {
+    title: "What we collect",
+    body: "Just what you give us — your name, phone number (if you share it), and the details of your reservation or chat. Nothing more.",
+  },
+  {
+    title: "Why we collect it",
+    body: "So we can confirm your reservation, reply to your chat, or hand your order to the right branch. That's it.",
+  },
+  {
+    title: "Who sees it",
+    body: "Only our SharEat team and the tools we use to run our chat. We don't sell your info, share it with marketers, or post it anywhere public. Ever.",
+  },
+  {
+    title: "How long we keep it",
+    body: "Reservations and chat records stay with us as long as we need them for service, then we clean them out. You can ask us to delete your info anytime — just email us.",
+  },
+  {
+    title: "Chat assistant",
+    body: "Chat messages may be answered first by an AI assistant provided by Anthropic, and our staff may read them. A team member can take over at any time. Chat records, including any contact info you leave, are kept for up to 90 days for the AI log, and as long as needed for service in the branch inbox. Please don't share anything sensitive in chat.",
+  },
+  {
+    title: "Cookies & analytics",
+    body: "The site uses Google Analytics and the Meta (Facebook) Pixel to see which pages people visit and which ads work. These set cookies in your browser. When you book a table, we also send Meta the booking event with your name, phone number and party size so it can match it to an ad, through Meta's Conversions API. Google Analytics anonymizes your IP. Order status pages do not use either tool. You can block these cookies in your browser settings.",
+  },
+];
+---
+
+<BaseLayout
+  title="Privacy — SharEat"
+  description="A short, plain-language note on how SharEat handles your information when you use shareat.net, from browsing the menu to reserving or ordering."
+>
+  <PageHeader
+    eyebrow="The short version"
+    title="Privacy, simply."
+    lede="We keep this short because nobody reads the long ones."
+  >
+    <GlanceCard
+      title="Questions?"
+      items={[
+        { label: "Email", value: "admin@shareat.net", href: "mailto:admin@shareat.net" },
+        { label: "Last updated", value: "October 2026" },
+      ]}
+    />
+  </PageHeader>
+
+  <section class="wrap py-10 md:py-14">
+    <div class="mx-auto max-w-2xl">
+      <div class="card divide-y divide-line">
+        {
+          sections.map((s) => (
+            <div class="px-5 py-5 md:px-7 md:py-6">
+              <h2 class="text-xl">{s.title}</h2>
+              <p class="mt-2 leading-relaxed text-ink-soft">{s.body}</p>
+            </div>
+          ))
+        }
+        <div class="px-5 py-5 md:px-7 md:py-6">
+          <h2 class="text-xl">Your rights</h2>
+          <p class="mt-2 leading-relaxed text-ink-soft">
+            Under the Data Privacy Act of the Philippines, you can ask to see, correct, or delete the info we hold about you. Email
+            <a href="mailto:admin@shareat.net" class="link">admin@shareat.net</a> and we'll handle it.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,92 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="AI chat admin - SharEat" description="Internal admin." noIndex={true} noAnalytics={true}>
+  <section class="border-b border-line">
+    <div class="wrap py-8 md:py-10">
+      <p class="eyebrow">Staff only</p>
+      <h1 class="mt-2 text-[2rem] sm:text-[2.4rem]">AI chat assistant</h1>
+    </div>
+  </section>
+
+  <section class="wrap py-8 md:py-10" id="admin-ai-root">
+    <div class="mx-auto max-w-3xl">
+      <!-- Sign in -->
+      <div id="admin-login" class="card hidden max-w-sm p-5">
+        <p class="mb-4 text-sm text-ink-soft">Sign in with an authorized admin account.</p>
+        <form id="admin-login-form" class="space-y-3">
+          <div>
+            <label for="admin-email" class="mb-1 block text-sm font-semibold text-ink">Email</label>
+            <input id="admin-email" type="email" required autocomplete="username" class="min-h-11 w-full rounded-xl border border-line bg-white px-4 py-2.5 text-base text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30" />
+          </div>
+          <div>
+            <label for="admin-password" class="mb-1 block text-sm font-semibold text-ink">Password</label>
+            <input id="admin-password" type="password" required autocomplete="current-password" class="min-h-11 w-full rounded-xl border border-line bg-white px-4 py-2.5 text-base text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30" />
+          </div>
+          <p id="admin-login-error" role="alert" class="hidden rounded-lg border border-brand/25 bg-brand-wash px-3 py-2 text-sm font-medium text-brand-deep"></p>
+          <button type="submit" class="btn btn-brand min-h-11 w-full">Sign in</button>
+        </form>
+      </div>
+
+      <!-- Authed app -->
+      <div id="admin-app" class="hidden">
+        <div class="mb-8 flex flex-wrap items-center justify-between gap-3">
+          <p class="text-sm text-ink-soft">Signed in as <span id="admin-whoami" class="font-semibold text-ink"></span></p>
+          <div class="flex flex-wrap items-center gap-2">
+            <a href="/admin" class="btn btn-outline btn-sm min-h-11">Reservation admin</a>
+            <button id="admin-signout" class="btn btn-outline btn-sm min-h-11">Sign out</button>
+          </div>
+        </div>
+
+        <!-- Latest weekly review -->
+        <section class="mb-10" aria-labelledby="ai-weekly-h">
+          <h2 id="ai-weekly-h" class="mb-1 text-xl">This week's review</h2>
+          <p class="mb-4 text-sm text-ink-soft">
+            Every Monday the assistant reads last week's chats (names, phone numbers and other personal details removed) and suggests answers. Suggestions appear below in "Answers to review" and are never used until you approve them.
+          </p>
+          <div id="ai-weekly"></div>
+        </section>
+
+        <!-- Pending proposals -->
+        <section class="mb-10" aria-labelledby="ai-pending-h">
+          <div class="mb-1 flex items-center gap-2">
+            <h2 id="ai-pending-h" class="text-xl">Answers to review</h2>
+            <span id="ai-pending-count" class="pill pill-brand empty:hidden"></span>
+          </div>
+          <p class="mb-4 text-sm text-ink-soft">
+            Answers staff gave customers. Once approved, the assistant can use them. Check every price, time and phone number first, remove anything internal (red chips) and tick the "nothing internal here" box.
+          </p>
+          <p class="mb-4 text-sm text-ink-soft">
+            The assistant only sees the answer, never the customer's question. Write the answer so it makes sense without the customer's question; never include names, phone numbers, emails or order details.
+          </p>
+          <p id="ai-pending-notice" role="alert" class="mb-4 hidden rounded-lg border border-brand/25 bg-brand-wash px-3 py-2 text-sm font-medium text-brand-deep"></p>
+          <div id="ai-pending" class="space-y-4"></div>
+          <p class="mt-3 text-xs text-ink-soft">
+            A decision cannot be changed here. To take back an approved answer, delete it in the Firebase console (aiLearning).
+          </p>
+        </section>
+
+        <!-- Settings -->
+        <section class="mb-10" aria-labelledby="ai-settings-h">
+          <h2 id="ai-settings-h" class="mb-3 text-xl">Settings</h2>
+          <div id="ai-settings" class="card p-4 sm:p-5"></div>
+        </section>
+
+        <!-- Log -->
+        <section aria-labelledby="ai-log-h">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="ai-log-h" class="text-xl">Recent activity</h2>
+            <button id="ai-refresh-log" type="button" class="btn btn-outline btn-sm min-h-11">Refresh</button>
+          </div>
+          <p class="mb-3 text-sm text-ink-soft">The latest 50 times the assistant ran. Read only.</p>
+          <div id="ai-log"></div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    import "../../scripts/admin-ai.ts";
+  </script>
+</BaseLayout>

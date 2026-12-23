@@ -1,0 +1,203 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import BranchContactFallback from "../components/BranchContactFallback.astro";
+
+// Reservations launch switch. When false, the booking form is rendered behind a
+// translucent "Coming soon" overlay (teaser) and the live script is NOT loaded.
+// Set PUBLIC_RESERVATIONS_ENABLED=true in .env (and rebuild) to go live.
+const reservationsEnabled = import.meta.env.PUBLIC_RESERVATIONS_ENABLED === "true";
+
+const steps = [
+  {
+    title: "You send a request",
+    body: "Pick a branch, a date and your party size.",
+    icon: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  },
+  {
+    title: "We confirm",
+    body: "Our team contacts you to lock in your table.",
+    icon: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  },
+  {
+    title: "Walk-ins welcome",
+    body: "No booking needed. Just drop by.",
+    icon: '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/>',
+    href: "/branches",
+    cta: "Find a branch",
+  },
+];
+
+const field =
+  "min-h-11 w-full rounded-xl border border-line bg-white px-4 py-2.5 text-base text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
+---
+
+<BaseLayout
+  title="Reserve a Table at SharEat | Unli Samgyupsal Batangas"
+  description="Request a table at your nearest SharEat unli samgyupsal branch. Tell us the date, time and group size and we'll contact you to confirm."
+  noIndex={!reservationsEnabled}
+>
+  <section class="border-b border-line">
+    <!-- Full-width, responsive: copy on the left, booking form on the right (first screen on desktop).
+         On phones the order is heading, form, then the how-it-works steps. -->
+    <div
+      class="mx-auto grid w-full max-w-[1680px] gap-8 px-5 py-8 md:px-8 md:py-10 lg:grid-cols-[minmax(0,1fr)_minmax(30rem,36rem)] lg:gap-x-12 lg:gap-y-8 lg:px-12 lg:py-12 xl:grid-cols-[minmax(0,1fr)_42rem] xl:gap-x-16 2xl:grid-cols-[minmax(0,1fr)_46rem]"
+    >
+      <!-- Intro -->
+      <div class="min-w-0 lg:col-start-1 lg:row-start-1">
+        <p class="eyebrow">Reservations</p>
+        <h1 class="mt-3 text-[2.4rem] leading-[1.04] sm:text-5xl xl:text-6xl">Reserve a table</h1>
+        <p class="lede mt-4 max-w-xl xl:text-lg">
+          Tell us when you're coming and how many. We'll reach out to confirm your booking.
+        </p>
+      </div>
+
+      <!-- Form column -->
+      <div class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+        <!-- Wrapper holds the form and, until reservations go live, the coming-soon overlay -->
+        <div class="relative">
+          <div
+            id="reserve-status"
+            data-kind="info"
+            role="status"
+            aria-live="polite"
+            class="hidden mb-4 rounded-xl border px-4 py-3 text-sm font-medium data-[kind=error]:border-brand/25 data-[kind=error]:bg-brand-wash data-[kind=error]:text-brand-deep data-[kind=success]:border-open/25 data-[kind=success]:bg-open-wash data-[kind=success]:text-open data-[kind=info]:border-line data-[kind=info]:bg-sand data-[kind=info]:text-ink-soft"
+          >
+          </div>
+          <BranchContactFallback id="reserve-fallback" heading="Can't book online right now? Call or message a branch and we'll book you in." />
+
+          <!-- Success confirmation -->
+          <div id="reserve-success" class="hidden card p-6 text-center md:p-8">
+            <span class="pill pill-open">Request sent</span>
+            <h2 class="mt-4 text-2xl">Request received!</h2>
+            <p class="mt-2 text-ink-soft">
+              Thank you. Our team will contact you shortly to confirm your reservation.
+            </p>
+            <a
+              id="reserve-fb-link"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-brand mt-6 min-h-11"
+            >
+              Message us on Facebook
+            </a>
+          </div>
+
+          <!-- Form (inert + aria-hidden while reservations are still coming soon) -->
+          <form
+            id="reserve-form"
+            class="card grid grid-cols-1 gap-x-4 gap-y-4 p-5 sm:grid-cols-2 md:p-7"
+            inert={!reservationsEnabled}
+            aria-hidden={!reservationsEnabled}
+          >
+            <div class="sm:col-span-2">
+              <label for="reserve-location" class="mb-1.5 block text-sm font-semibold text-ink">Branch</label>
+              <select id="reserve-location" required class={field}>
+                <option value="">Select a branch</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="reserve-name" class="mb-1.5 block text-sm font-semibold text-ink">Your name</label>
+              <input id="reserve-name" type="text" required maxlength="60" autocomplete="name" class={field} />
+            </div>
+            <div>
+              <label for="reserve-phone" class="mb-1.5 block text-sm font-semibold text-ink">Phone <span class="font-normal text-ink-soft">(optional)</span></label>
+              <input id="reserve-phone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="09xx xxx xxxx" class={`${field} placeholder:text-ink-soft`} />
+            </div>
+
+            <div>
+              <label for="reserve-when" class="mb-1.5 block text-sm font-semibold text-ink">Date &amp; time</label>
+              <input id="reserve-when" type="datetime-local" required class={field} />
+              <p id="reserve-when-hint" class="mt-1.5 hidden text-xs text-ink-soft"></p>
+            </div>
+            <div>
+              <label for="reserve-party" class="mb-1.5 block text-sm font-semibold text-ink">Party size</label>
+              <input id="reserve-party" type="number" required min="1" max="50" value="2" class={field} />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="reserve-notes" class="mb-1.5 block text-sm font-semibold text-ink">Notes <span class="font-normal text-ink-soft">(optional)</span></label>
+              <textarea id="reserve-notes" rows="2" maxlength="200" placeholder="Birthday, seating preference, etc." class="w-full resize-y rounded-xl border border-line bg-white px-4 py-2.5 text-base text-ink placeholder:text-ink-soft focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
+            </div>
+
+            <label class="flex cursor-pointer items-start gap-3 rounded-xl bg-sand px-4 py-3 text-sm text-ink-soft sm:col-span-2">
+              <input id="reserve-consent" type="checkbox" required class="mt-0.5 h-5 w-5 shrink-0 rounded border-line accent-brand" />
+              <span>
+                OK to use my name and contact to handle this reservation. <a href="/privacy" target="_blank" rel="noopener" class="link">Privacy</a>
+              </span>
+            </label>
+
+            <div class="sm:col-span-2">
+              <button id="reserve-submit" type="submit" class="btn btn-brand min-h-12 w-full text-base disabled:cursor-not-allowed disabled:opacity-50">
+                Request reservation
+              </button>
+              <p class="mt-3 text-center text-xs text-ink-soft">
+                Submitting sends a request only. Your table is confirmed once our team contacts you.
+              </p>
+            </div>
+          </form>
+
+          {!reservationsEnabled && (
+            <div class="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-[1.25rem] border border-line bg-paper/95 px-6 text-center backdrop-blur-[2px]">
+              <span class="pill pill-gold mb-4">Online booking</span>
+              <h2 class="text-4xl md:text-5xl">Coming soon</h2>
+              <p class="mt-4 max-w-sm leading-relaxed text-ink-soft">
+                Online table booking is on the way. In the meantime, message your branch directly
+                or drop by. Use the buttons below to find the nearest SharEat.
+              </p>
+              <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <a href="/branches" class="btn btn-brand min-h-11">Find a branch</a>
+                <a href="/menu" class="btn btn-outline min-h-11">See the menu</a>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <!-- How booking works + photo (fills the rest of the left column on desktop) -->
+      <div class="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-start-2">
+        <div class="card px-5 py-5 md:px-6">
+          <p class="text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-ink-soft">How booking works</p>
+          <ol class="mt-5">
+            {
+              steps.map((s, i) => (
+                <li class="relative flex gap-4 pb-6 last:pb-0">
+                  {i < steps.length - 1 && (
+                    <span class="absolute bottom-0 left-5 top-11 w-px bg-line" aria-hidden="true" />
+                  )}
+                  <span class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-wash text-brand">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={s.icon} />
+                  </span>
+                  <div class="min-w-0 pt-1.5">
+                    <p class="font-semibold leading-snug text-ink">{s.title}</p>
+                    <p class="mt-0.5 text-sm text-ink-soft">{s.body}</p>
+                    {s.href && (
+                      <a href={s.href} class="link mt-1 inline-block text-sm font-semibold">{s.cta}</a>
+                    )}
+                  </div>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+
+        <div class="relative hidden min-h-56 flex-1 overflow-hidden rounded-[1.25rem] border border-line lg:block">
+          <img
+            src="/photos/grill-overhead-real-setup.webp"
+            alt="A SharEat table with meat on the grill and side dishes around it"
+            loading="lazy"
+            decoding="async"
+            class="absolute inset-0 h-full w-full object-cover"
+          />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {reservationsEnabled && (
+    <script>
+      import "../scripts/reserve.ts";
+    </script>
+  )}
+</BaseLayout>

@@ -5,12 +5,13 @@
 # the franchise" to-do in the SELLER's own organisation, one per short shipment line. It posts nothing and never writes a franchise's books.
 #
 # Runs as each organisation's own system principal (never a cross-organisation read); the other side is read only through the one-number
-# SECURITY DEFINER functions of migration 0218. Exit code is load-bearing: non-zero when any organisation failed, so the host's mailer speaks up.
+# SECURITY DEFINER functions of migration 0218. Exit code is load-bearing: non-zero when any organisation failed, so OnFailure= triggers shareat-job-failed@%n.service.
 
 [Unit]
 Description=Shareat - 06:30 Manila inter-entity reconciliation, commissary and franchise books (T-398 S5e)
 After=network-online.target
 Wants=network-online.target
+OnFailure=shareat-job-failed@%n.service
 # No After=postgresql.service - the database is DO Managed Postgres, off-box (ADR-002 section 1).
 
 [Service]

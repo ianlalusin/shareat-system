@@ -1,0 +1,30 @@
+---
+interface Props {
+  eyebrow: string;
+  title: string;
+  lede?: string;
+}
+
+const { eyebrow, title, lede } = Astro.props;
+---
+
+<!-- Compact: title, lede and actions on the left; the "at a glance" card (default slot)
+     sits beside them on laptops and up, so the page content starts higher. -->
+<section class="border-b border-line">
+  <div class="wrap py-5 md:py-7">
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-center lg:gap-10">
+      <div class="min-w-0">
+        <p class="eyebrow">{eyebrow}</p>
+        <h1 class="mt-1.5 text-[1.9rem] leading-[1.05] sm:text-[2.4rem]">{title}</h1>
+        {lede && <p class="lede mt-2 max-w-2xl text-[0.9375rem] sm:text-base">{lede}</p>}
+        <div class="mt-4 empty:hidden">
+          <slot name="actions" />
+        </div>
+      </div>
+
+      <div class="min-w-0 md:max-w-md lg:max-w-none">
+        <slot />
+      </div>
+    </div>
+  </div>
+</section>

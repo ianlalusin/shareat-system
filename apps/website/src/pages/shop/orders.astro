@@ -1,0 +1,53 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PageHeader from "../../components/PageHeader.astro";
+
+const shopEnabled = import.meta.env.PUBLIC_SHOP_ENABLED === "true";
+---
+
+<BaseLayout title="My Orders - SharEat" description="Your saved SharEat order history." noIndex={true}>
+  <PageHeader
+    eyebrow="Online ordering"
+    title="My orders"
+    lede="Showing orders from this branch, on this device."
+  >
+    <a slot="actions" href="/shop" class="link inline-flex min-h-11 items-center">← Back to menu</a>
+  </PageHeader>
+
+  <section class="py-8 md:py-12">
+    <div class="wrap">
+      <div class="mx-auto max-w-2xl">
+        {shopEnabled ? (
+          <>
+            <div id="orders-loading" class="card p-8 text-center text-ink-soft" role="status">
+              Loading…
+            </div>
+            <div id="orders-empty" class="card hidden p-8 text-center">
+              <p class="text-ink-soft">No saved orders yet from this branch.</p>
+              <a href="/shop" class="btn btn-brand mt-4 min-h-11">Order now</a>
+            </div>
+            <div id="orders-signed-out" class="card hidden p-8 text-center">
+              <p class="text-ink-soft">
+                We don't have a saved session on this device. Verify your mobile number at checkout and tick
+                "Save my info" — your orders will show up here after that.
+              </p>
+              <a href="/shop" class="btn btn-brand mt-4 min-h-11">Go to menu</a>
+            </div>
+            <div id="orders-list" class="hidden space-y-3"></div>
+          </>
+        ) : (
+          <div class="card p-8 text-center">
+            <p class="text-ink-soft">Online ordering isn't available yet.</p>
+            <a href="/menu" class="btn btn-brand mt-4 min-h-11">See the menu</a>
+          </div>
+        )}
+      </div>
+    </div>
+  </section>
+
+  {shopEnabled && (
+    <script>
+      import "../../scripts/shop-orders.ts";
+    </script>
+  )}
+</BaseLayout>

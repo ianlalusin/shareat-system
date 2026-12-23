@@ -26,6 +26,11 @@ export async function endDays(orgId: string, storeId: string, upTo: string): Pro
   });
 }
 
+/** T-316 / T-777 S9: where the store's till float stands against its configured target. */
+export async function tillFloorPosition(orgId: string, storeId: string, upTo: string) {
+  return withOrgPrincipal(orgId, (tx) => remittanceRepo.tillFloorPosition(tx, orgId, { storeId, upTo }));
+}
+
 /** The cashier accounts money can be handed over FROM, with what each holds. */
 export async function cashierAccounts(orgId: string, storeId: string) {
   return withOrgPrincipal(orgId, async (tx) => {
