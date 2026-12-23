@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SiteLiveStoreRow } from '@shareat/db';
 import type { ProjectedStoreMenu } from '../../src/menu/project';
 import {
@@ -12,6 +12,7 @@ import {
   isWithinRadiusKm,
   priceQuoteFromShopMenu,
   shopConfigFromStore,
+  siteShopMenuAt,
   type SiteShopMenu,
 } from '../../src/site';
 
@@ -384,9 +385,53 @@ describe('T-778 WO-3 — shop menu & packages feed projection', () => {
     expect(feed).toHaveLength(1);
     expect(feed[0]!.name).toBe('Unli Samgyup');
     expect(feed[0]!.variants).toEqual([
-      { id: 'var-pkg-head', label: 'Per head', isDefault: true, pricingMode: 'per_head', price: '599.00', bundleHeads: null, extraHeadAmount: null },
-      { id: 'var-pkg-bundle', label: 'Group of 4', isDefault: false, pricingMode: 'bundle', price: '2200.00', bundleHeads: 4, extraHeadAmount: '550.00' },
+      { id: 'var-pkg-head', label: 'Per head', isDefault: true, pricingMode: 'per_head', price: '599.00', bundleHeads: null, extraHeadAmount: null, hours: [] },
+      { id: 'var-pkg-bundle', label: 'Group of 4', isDefault: false, pricingMode: 'bundle', price: '2200.00', bundleHeads: 4, extraHeadAmount: '550.00', hours: [] },
     ]);
+  });
+
+  it('a package sold only at certain hours keeps its store price outside them, with its hours', () => {
+    const projected = mkProjectedMenu();
+    const variant = projected.menu.items[0]!.variants[0]!;
+    const priced = (amount: string) => ({ orderable: true as const, amount, bundleHeads: null, extraHeadAmount: null });
+    const none = { orderable: false as const, notOffered: 'no_offer' as const };
+    variant.channels.store = { orderable: false, notOffered: 'outside_hours', availableFrom: '11:00' };
+    variant.slots = [
+      { daypartId: 'dp-dinner', store: priced('699.00'), online: none },
+      { daypartId: 'dp-lunch', store: priced('499.00'), online: none },
+    ];
+    projected.menu.hours = {
+      timeZone: 'Asia/Manila',
+      dayparts: [
+        { id: 'dp-dinner', days: [5, 6], start: '17:00', end: '22:00' },
+        { id: 'dp-lunch', days: [1, 2], start: '11:00', end: '14:00' },
+      ],
+    };
+
+    const head = buildPackagesFeedFromProjection(projected)[0]!.variants[0]!;
+    expect(head.price).toBe('499.00');
+    expect(head.hours).toEqual([
+      { days: [1, 2], start: '11:00', end: '14:00', price: '499.00' },
+      { days: [5, 6], start: '17:00', end: '22:00', price: '699.00' },
+    ]);
+  });
+
+  it('drops a dish not sold a la carte and one with no kitchen station', () => {
+    const projected = mkProjectedMenu();
+    projected.menu.items.find((i) => i.id === 'item-bento')!.soldALaCarte = false;
+    projected.menu.items.find((i) => i.id === 'item-soldout')!.stationId = null;
+    expect(buildShopMenuFromProjection(projected, [], new Map()).items).toEqual([]);
+  });
+
+  it('a closed store is answered empty without loading its menu', async () => {
+    const load = vi.fn(async () => ({ projected: mkProjectedMenu(), marks: [], photos: new Map<string, Date>() }));
+    const shut = await siteShopMenuAt(mkStoreRow({ openMode: 'closed' }), new Date(), load);
+    expect(shut).toMatchObject({ open: false, categories: [], items: [] });
+    expect(load).not.toHaveBeenCalled();
+
+    const open = await siteShopMenuAt(mkStoreRow({ openMode: 'open' }), new Date(), load);
+    expect(open.items.length).toBeGreaterThan(0);
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -525,6 +570,8 @@ describe('T-778 WO-3 — server quote pricing and guards', () => {
     expect(haversineKm(lipa, lipa)).toBe(0);
     expect(isWithinRadiusKm(4.99, '5.00')).toBe(true);
     expect(isWithinRadiusKm(5.01, '5.00')).toBe(false);
+    expect(isWithinRadiusKm(5, '5.00')).toBe(true);
+    expect(isWithinRadiusKm(5.004, '5.00')).toBe(false);
   });
 });
 

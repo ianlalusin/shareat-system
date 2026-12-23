@@ -3,11 +3,20 @@
  *
  * Reads the ONE store-menu projection (`loadStoreMenu(..., { forDiner: true })`) on the `store`
  * channel and exposes package names, per-head prices, and bundle prices. Packages are never
- * orderable in the online shop; this feed powers the public menu price display only.
+ * orderable in the online shop; this feed powers the public menu price display only, so a package
+ * sold only at certain hours keeps its price outside them.
  */
-import { menuRepo, type SiteLiveStoreRow, type Tx } from '@shareat/db';
-import { loadStoreMenu } from '../menu/load-store-menu';
-import type { ProjectedItem, ProjectedStoreMenu } from '../menu/project';
+import type { SiteLiveStoreRow } from '@shareat/db';
+import type { ChannelOffer, ProjectedItem, ProjectedStoreMenu, ProjectedVariant } from '../menu/project';
+
+export interface SitePackageHours {
+  /** 0 = Sunday. */
+  readonly days: readonly number[];
+  /** Store-local 'HH:MM'. */
+  readonly start: string;
+  readonly end: string;
+  readonly price: string;
+}
 
 export interface SitePackageVariant {
   readonly id: string;
@@ -20,6 +29,8 @@ export interface SitePackageVariant {
   readonly bundleHeads: number | null;
   /** Extra-head price on a bundle, or null. */
   readonly extraHeadAmount: string | null;
+  /** The windows that carry their own price; empty for a package with no hours. */
+  readonly hours: readonly SitePackageHours[];
 }
 
 export interface SitePackageEntry {
@@ -39,16 +50,39 @@ export interface SitePackagesFeed {
   readonly packages: readonly SitePackageEntry[];
 }
 
+type PricedOffer = Extract<ChannelOffer, { orderable: true }> & { amount: string };
+const isPriced = (o: ChannelOffer): o is PricedOffer => o.orderable && o.amount !== null;
+
+/** The store price to show now (outside its hours, its first window's), and every priced window. */
+function publicPriceOf(
+  v: ProjectedVariant,
+  dayparts: ReadonlyMap<string, { days: number[]; start: string; end: string }>,
+): { offer: PricedOffer; hours: SitePackageHours[] } | null {
+  const now = v.channels.store;
+  if (!now.orderable && now.notOffered !== 'outside_hours') return null;
+  const windows = (v.slots ?? [])
+    .flatMap((s) => {
+      const d = dayparts.get(s.daypartId);
+      return d && isPriced(s.store) ? [{ offer: s.store, days: d.days, start: d.start, end: d.end }] : [];
+    })
+    .sort((a, b) => a.start.localeCompare(b.start));
+  const offer = isPriced(now) ? now : windows[0]?.offer;
+  if (!offer) return null;
+  return { offer, hours: windows.map((w) => ({ days: w.days, start: w.start, end: w.end, price: w.offer.amount })) };
+}
+
 /** Pure: extract store-channel package prices from a projected store menu. */
 export function buildPackagesFeedFromProjection(projected: ProjectedStoreMenu): SitePackageEntry[] {
   const catNameById = new Map(projected.menu.categories.map((c) => [c.id, c.name]));
+  const dayparts = new Map((projected.menu.hours?.dayparts ?? []).map((d) => [d.id, d]));
   const out: SitePackageEntry[] = [];
   for (const item of projected.menu.items as readonly ProjectedItem[]) {
     if (item.itemType !== 'package') continue;
     const variants: SitePackageVariant[] = [];
     for (const v of item.variants) {
-      const offer = v.channels.store;
-      if (!offer.orderable || offer.amount === null) continue;
+      const priced = publicPriceOf(v, dayparts);
+      if (!priced) continue;
+      const { offer, hours } = priced;
       variants.push({
         id: v.id,
         label: v.label,
@@ -57,6 +91,7 @@ export function buildPackagesFeedFromProjection(projected: ProjectedStoreMenu): 
         price: offer.amount,
         bundleHeads: offer.bundleHeads,
         extraHeadAmount: offer.extraHeadAmount,
+        hours,
       });
     }
     if (variants.length === 0) continue;
@@ -71,18 +106,7 @@ export function buildPackagesFeedFromProjection(projected: ProjectedStoreMenu): 
   return out;
 }
 
-/**
- * Load the public package price feed for one live store.
- * Must run inside `withSitePrincipal(orgId, { storeId: store.storeId })`.
- */
-export async function loadSitePackagesFeed(
-  tx: Tx,
-  orgId: string,
-  store: SiteLiveStoreRow,
-  opts?: { readonly now?: Date },
-): Promise<SitePackagesFeed> {
-  const at = opts?.now ?? (await menuRepo.dbNow(tx));
-  const projected = await loadStoreMenu(tx, orgId, store.storeId, at, { forDiner: true });
+export function sitePackagesFeedOf(store: SiteLiveStoreRow, projected: ProjectedStoreMenu): SitePackagesFeed {
   return {
     ok: true,
     storeId: store.storeId,

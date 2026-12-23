@@ -3,31 +3,41 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 const mocks = vi.hoisted(() => ({
+  RefusalError: class extends Error {
+    constructor(message: string, readonly userMessage: string) {
+      super(message);
+    }
+  },
   listSiteStores: vi.fn(),
-  loadSiteShopMenu: vi.fn(),
-  loadSitePackagesFeed: vi.fn(),
-  quoteSiteOrder: vi.fn(),
+  loadSiteMenuSource: vi.fn(),
+  siteShopMenuAt: vi.fn(),
+  sitePackagesFeedOf: vi.fn(),
+  priceQuoteFromShopMenu: vi.fn(),
   getLiveStoreByRef: vi.fn(),
 }));
 
 vi.mock('@shareat/db', () => ({
-  withSitePrincipal: vi.fn(async (_orgId: string, _ctx: unknown, fn: (tx: unknown) => Promise<unknown>) => fn({})),
+  withSitePrincipal: vi.fn(async (_orgId: string, ctx: unknown, fn: (tx: unknown) => Promise<unknown>) => fn({ ctx })),
   siteRepo: {
     getLiveStoreByRef: mocks.getLiveStoreByRef,
   },
 }));
 
 vi.mock('@shareat/domain', () => ({
+  RefusalError: mocks.RefusalError,
   isStoreLiveOnDate: () => true,
+  siteStoreCoords: () => null,
   listSiteStores: mocks.listSiteStores,
-  loadSiteShopMenu: mocks.loadSiteShopMenu,
-  loadSitePackagesFeed: mocks.loadSitePackagesFeed,
-  quoteSiteOrder: mocks.quoteSiteOrder,
+  loadSiteMenuSource: mocks.loadSiteMenuSource,
+  siteShopMenuAt: mocks.siteShopMenuAt,
+  sitePackagesFeedOf: mocks.sitePackagesFeedOf,
+  priceQuoteFromShopMenu: mocks.priceQuoteFromShopMenu,
 }));
 
 import { SITE_QUOTE_LIMIT, SITE_READ_LIMIT } from '@shareat/core/site-limits';
 import { handleSitePreflight, siteCorsHeaders } from './cors';
 import { handleSiteMenu, handleSitePackages, handleSiteQuote, handleSiteStores } from './handlers';
+import { siteMenuCacheTestControl } from './menu-cache';
 import { siteRateLimitTestControl } from './rate-limit';
 
 const ORG_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -69,11 +79,15 @@ const origEnv = { ...process.env };
 beforeEach(() => {
   vi.clearAllMocks();
   siteRateLimitTestControl.reset();
+  siteMenuCacheTestControl.reset();
   process.env.LOBBY_ORG_ID = ORG_ID;
   process.env.SITE_ALLOWED_ORIGINS = 'https://shareat.net, https://www.shareat.net';
   mocks.listSiteStores.mockResolvedValue([{ storeId: STORE_ID, code: 'LIPA', name: 'Lipa', openNow: true }]);
   mocks.getLiveStoreByRef.mockResolvedValue(LIVE_STORE);
-  mocks.loadSiteShopMenu.mockResolvedValue({
+  mocks.loadSiteMenuSource.mockResolvedValue({ projected: {}, marks: [], photos: new Map() });
+  mocks.siteShopMenuAt.mockImplementation(async (_store: unknown, _at: Date, load: () => Promise<unknown>) => {
+    await load();
+    return {
     ok: true,
     open: true,
     storeId: STORE_ID,
@@ -84,8 +98,9 @@ beforeEach(() => {
     categories: [],
     items: [],
     config: { pickupEnabled: true, deliveryEnabled: true, deliveryFee: '50.00', deliveryRadiusKm: null, minOrder: null, prepEtaMinutes: 30, contactPhone: null, serviceAreaNote: '' },
+    };
   });
-  mocks.loadSitePackagesFeed.mockResolvedValue({
+  mocks.sitePackagesFeedOf.mockReturnValue({
     ok: true,
     storeId: STORE_ID,
     storeCode: 'LIPA',
@@ -93,7 +108,7 @@ beforeEach(() => {
     currency: 'PHP',
     packages: [],
   });
-  mocks.quoteSiteOrder.mockResolvedValue({
+  mocks.priceQuoteFromShopMenu.mockReturnValue({
     ok: true,
     storeId: STORE_ID,
     storeCode: 'LIPA',
@@ -208,5 +223,75 @@ describe('T-778 WO-3 — rate limits (per address bucket, independent across add
     const pkgRes = await handleSitePackages(mkReq('https://order.shareat.net/api/site/packages?store=LIPA', { ip: '203.0.113.70' }));
     expect(pkgRes.status).toBe(200);
     expect(pkgRes.headers.get('cache-control')).toBe('no-store');
+  });
+});
+
+describe('T-778 WO-3 — bound store, reuse, and bad input', () => {
+  const GET_MENU = 'https://order.shareat.net/api/site/menu?store=LIPA';
+  const quoteBody = (over: Record<string, unknown> = {}) =>
+    JSON.stringify({ store: 'LIPA', fulfilment: 'pickup', lines: [{ menuItemId: 'i', variantId: 'v', quantity: 1 }], ...over });
+  const postQuote = (body: string) =>
+    handleSiteQuote(mkReq('https://order.shareat.net/api/site/quote', { method: 'POST', ip: '203.0.113.90', body }));
+
+  it.each([
+    ['menu', () => handleSiteMenu(mkReq(GET_MENU))],
+    ['packages', () => handleSitePackages(mkReq('https://order.shareat.net/api/site/packages?store=LIPA'))],
+    ['quote', () => postQuote(quoteBody())],
+  ])('%s loads under the principal of the store it resolved', async (_name, call) => {
+    expect((await call()).status).toBe(200);
+    expect(mocks.loadSiteMenuSource.mock.calls).toEqual([[{ ctx: { storeId: STORE_ID } }, ORG_ID, STORE_ID]]);
+  });
+
+  it('reuses a loaded menu for 10 seconds, then loads again; a failed load is not kept', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      mocks.loadSiteMenuSource.mockRejectedValueOnce(new Error('db down'));
+      expect((await handleSiteMenu(mkReq(GET_MENU))).status).toBe(500);
+      await handleSiteMenu(mkReq(GET_MENU));
+      await handleSitePackages(mkReq('https://order.shareat.net/api/site/packages?store=LIPA'));
+      await postQuote(quoteBody());
+      expect(mocks.loadSiteMenuSource).toHaveBeenCalledTimes(2);
+
+      vi.advanceTimersByTime(10_001);
+      await handleSiteMenu(mkReq(GET_MENU));
+      expect(mocks.loadSiteMenuSource).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a refused quote is a 422 with its sentence', async () => {
+    mocks.priceQuoteFromShopMenu.mockImplementationOnce(() => {
+      throw new mocks.RefusalError('closed', 'Lipa is closed for online orders right now.');
+    });
+    const res = await postQuote(quoteBody());
+    expect(res.status).toBe(422);
+    expect((await res.json()).error).toBe('Lipa is closed for online orders right now.');
+  });
+
+  it.each(['%00', 'LIPA%00', 'LI%1FPA'])('a store code with a control character (%s) is a plain 400', async (code) => {
+    const res = await handleSiteMenu(mkReq(`https://order.shareat.net/api/site/menu?store=${code}`));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('Please check your order details and try again.');
+    expect(mocks.getLiveStoreByRef).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { fulfilment: { toString: 1, valueOf: 1 } },
+    { fulfilment: null },
+    { store: 5 },
+    { store: null, storeId: 'LIPA' },
+    { storeId: {} },
+    { store: 'LI\u0000PA' },
+    { geoLat: '13.9' },
+    { geoLng: {} },
+    { lines: {} },
+    { lines: [null] },
+    { lines: [{ menuItemId: 'i', variantId: 'v', quantity: '1' }] },
+    { lines: [{ menuItemId: 'i', variantId: 'v', quantity: 1, optionValueIds: null }] },
+  ])('quote with a wrong-typed field %j is a plain 400', async (over) => {
+    const res = await postQuote(quoteBody(over));
+    expect(res.status).toBe(400);
+    expect(mocks.priceQuoteFromShopMenu).not.toHaveBeenCalled();
   });
 });

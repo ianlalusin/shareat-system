@@ -6,8 +6,11 @@ export { haversineKm, isStoreOpenNow, isWithinRadiusKm, manilaMinutesOf, parseTi
 export { filterLiveSiteStores, isStoreLiveOnDate, listSiteStores, toPublicSiteStore, type PublicSiteStore } from './stores';
 export {
   buildShopMenuFromProjection,
+  loadSiteMenuSource,
   loadSiteShopMenu,
   shopConfigFromStore,
+  siteShopMenuAt,
+  type SiteMenuSource,
   type SiteShopCategory,
   type SiteShopConfig,
   type SiteShopItem,
@@ -18,14 +21,16 @@ export {
 } from './shop-menu';
 export {
   buildPackagesFeedFromProjection,
-  loadSitePackagesFeed,
+  sitePackagesFeedOf,
   type SitePackageEntry,
+  type SitePackageHours,
   type SitePackagesFeed,
   type SitePackageVariant,
 } from './packages-feed';
 export {
   priceQuoteFromShopMenu,
   quoteSiteOrder,
+  siteStoreCoords,
   type SiteFulfilment,
   type SitePricedLine,
   type SitePricedOption,

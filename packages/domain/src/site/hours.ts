@@ -79,13 +79,11 @@ export function haversineKm(
 }
 
 /**
- * Exact decimal comparison (in thousandths of a km = metres) without relational operators on
- * string-derived floats: returns true when `distanceKm <= radiusKmText`.
+ * Exact decimal comparison of the unrounded distance against the radius in whole metres: returns true when `distanceKm <= radiusKmText`.
  */
 export function isWithinRadiusKm(distanceKm: number, radiusKmText: string): boolean {
   const m = /^(\d+)(?:\.(\d{1,3})\d*)?$/.exec(radiusKmText.trim());
   if (!m) return false;
   const limitMetres = BigInt(m[1]!) * 1000n + BigInt((m[2] ?? '').padEnd(3, '0'));
-  const distMetres = BigInt(Math.round(distanceKm * 1000));
-  return distMetres <= limitMetres;
+  return distanceKm * 1000 <= limitMetres;
 }

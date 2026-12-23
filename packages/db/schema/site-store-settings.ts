@@ -77,6 +77,7 @@ export const siteStoreSettings = pgTable(
       'site_store_settings_hours_pair_check',
       sql`(${t.opensAt} is null) = (${t.closesAt} is null) and (${t.opensAt} is null or ${t.opensAt} <> ${t.closesAt})`,
     ),
+    check('site_store_settings_hours_range_check', sql`${t.opensAt} < '24:00'::time and ${t.closesAt} < '24:00'::time`),
     check('site_store_settings_delivery_fee_finite_check', sql`${t.deliveryFee} > '-Infinity'::numeric and ${t.deliveryFee} < 'Infinity'::numeric`),
     check('site_store_settings_delivery_fee_nonneg_check', sql`${t.deliveryFee} is null or ${t.deliveryFee} >= 0`),
     check('site_store_settings_delivery_requires_fee_check', sql`not ${t.deliveryOn} or ${t.deliveryFee} is not null`),

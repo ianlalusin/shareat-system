@@ -6,20 +6,24 @@
  *   - `listSiteStores` (flips with `live_from`, excludes `off`/`test`, Manila open-now rules)
  *   - `loadSiteShopMenu` (a_la_carte + online offer only; excludes package/refill/store-only/withdrawn/
  *     unlisted-required-group/other-store; sold-out greyed; online price != store price)
- *   - `loadSitePackagesFeed` (packages on store channel: per-head and bundle)
+ *   - `sitePackagesFeedOf` (packages on store channel; a dayparted one keeps its price outside its hours)
  *   - `quoteSiteOrder` (online prices, server fee, optional min/radius, radius requires pin, refusals)
  */
 import { sql as dsql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { addDays, businessDayRange, toBusinessDate } from '@shareat/core/datetime';
-import { closeDb, siteRepo, withSitePrincipal } from '@shareat/db';
+import { closeDb, RefusalError, siteRepo, withSitePrincipal } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import {
   listSiteStores,
-  loadSitePackagesFeed,
+  loadSiteMenuSource,
   loadSiteShopMenu,
   quoteSiteOrder,
+  sitePackagesFeedOf,
 } from '@shareat/domain';
 import {
+  insDaypart,
+  insDaypartOffer,
   menuFixture,
   newItem,
   refusal,
@@ -32,15 +36,19 @@ afterAll(async () => {
   await sql.end({ timeout: 5 });
 });
 
-async function expectRefused(p: Promise<unknown>): Promise<Error> {
+async function errorOf(p: Promise<unknown>): Promise<unknown> {
   try {
     await p;
-    throw new Error('expected refusal, but call succeeded');
   } catch (err) {
-    const e = err as Error;
-    if (e.message === 'expected refusal, but call succeeded') throw e;
-    return e;
+    return err;
   }
+  throw new Error('expected a failure, but the call succeeded');
+}
+
+async function expectRefused(p: Promise<unknown>, sentence: string): Promise<void> {
+  const err = await errorOf(p);
+  expect(err).toBeInstanceOf(RefusalError);
+  expect((err as RefusalError).userMessage).toBe(sentence);
 }
 
 describe('T-778 WO-3 — migration 0362 constraints, shareat_site RLS, and site read domain', () => {
@@ -77,6 +85,13 @@ describe('T-778 WO-3 — migration 0362 constraints, shareat_site RLS, and site 
     );
     expect(badHours?.constraint_name).toBe('site_store_settings_hours_pair_check');
 
+    const midnight = await refusal(
+      () => sql`
+        insert into site_store_settings (org_id, store_id, opens_at, closes_at)
+        values (${fx.orgId}, ${fx.storeId}, '10:00', '24:00')`,
+    );
+    expect(midnight?.constraint_name).toBe('site_store_settings_hours_range_check');
+
     // Insert valid settings for store 1 and store 2 (with wallet details).
     await sql`
       insert into site_store_settings
@@ -94,11 +109,25 @@ describe('T-778 WO-3 — migration 0362 constraints, shareat_site RLS, and site 
         (${otherOrg!.id}, ${otherStore!.id}, 'live', '2026-12-01', ${otherPerson!.id})`;
 
     // shareat_site cannot read updated_by on site_store_settings.
-    await expectRefused(
+    const denied = await errorOf(
       withSitePrincipal(fx.orgId, { storeId: fx.storeId }, (tx) =>
         tx.execute(dsql`select updated_by from site_store_settings`),
       ),
     );
+    expect(pgMessageOf(denied)).toContain('permission denied');
+
+    const otherStoreRows = await withSitePrincipal(fx.orgId, { storeId: fx.storeId }, (tx) =>
+      tx.execute(dsql`select wallet_number from site_store_settings where store_id = ${fx.store2Id}::uuid`),
+    );
+    expect([...(otherStoreRows as unknown as unknown[])]).toEqual([]);
+
+    const noWallet = await errorOf(
+      withSitePrincipal(fx.orgId, { storeId: fx.storeId }, (tx) =>
+        tx.execute(dsql`select wallet_number from site_live_stores`),
+      ),
+    );
+    expect(pgMessageOf(noWallet)).toContain('wallet_number');
+    expect(pgMessageOf(noWallet)).toContain('does not exist');
 
     // shareat_site unbound sees 0 rows of site_store_settings; bound to store 1 sees ONLY store 1.
     const unbound = await withSitePrincipal(fx.orgId, {}, async (tx) => {
@@ -170,14 +199,15 @@ describe('T-778 WO-3 — migration 0362 constraints, shareat_site RLS, and site 
     const otherStoreItem = await newItem(fx, 'a_la_carte', 'Store2 Only Dish');
     const pkg = await newItem(fx, 'package', 'Unli Samgyup');
     const refill = await newItem(fx, 'refill', 'Pork Refill');
+    const lunchPkg = await newItem(fx, 'package', 'Lunch Unli');
 
     // Required depletion rules + kitchen routes (effective_from = now(), never back-dated).
-    for (const it of [bento, storeOnly, withdrawnItem, reqDrop, soldOutItem, otherStoreItem, pkg, refill]) {
+    for (const it of [bento, storeOnly, withdrawnItem, reqDrop, soldOutItem, otherStoreItem, pkg, refill, lunchPkg]) {
       await sql`
         insert into menu_depletion_rules (org_id, variant_id, effective_from, mode, created_by)
         values (${fx.orgId}, ${it.variantId}, now(), 'no_stock', ${fx.personId})`;
     }
-    for (const it of [bento, storeOnly, withdrawnItem, reqDrop, soldOutItem, pkg, refill]) {
+    for (const it of [bento, storeOnly, withdrawnItem, reqDrop, soldOutItem, pkg, refill, lunchPkg]) {
       await sql`
         insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, station_status, created_by)
         values (${fx.orgId}, ${fx.storeId}, ${it.itemId}, ${ks!.id}, 'active', ${fx.personId})`;
@@ -234,6 +264,9 @@ describe('T-778 WO-3 — migration 0362 constraints, shareat_site RLS, and site 
       insert into menu_offers (org_id, store_id, variant_id, channel, effective_from, pricing_mode, amount, withdrawn, created_by)
       values (${fx.orgId}, ${fx.storeId}, ${withdrawnItem.variantId}, 'online', now() + interval '1 second', 'fixed', null, true, ${fx.personId})`;
 
+    const lunch = (await insDaypart(fx, { name: 'Lunch', start: '08:00', end: '11:00' }))[0]!.id;
+    await insDaypartOffer(fx, lunchPkg.variantId, lunch, '499.00');
+
     // Mark soldOutItem sold out on liveDay.
     await sql`
       insert into menu_sold_out (org_id, store_id, menu_item_id, business_date, set_by_person_id)
@@ -249,7 +282,8 @@ describe('T-778 WO-3 — migration 0362 constraints, shareat_site RLS, and site 
 
     const stores25 = await withSitePrincipal(fx.orgId, {}, (tx) => listSiteStores(tx, { now: dec25At }));
     expect(stores25.map((s) => s.storeId).sort()).toEqual([fx.storeId, fx.store2Id].sort());
-    expect(stores25.find((s) => s.storeId === fx.store2Id)!.openNow).toBe(false); // no settings row -> closed
+    const unset = stores25.find((s) => s.storeId === fx.store2Id)!;
+    expect(unset).toMatchObject({ openNow: false, pickupEnabled: false, deliveryEnabled: false }); // no settings row
 
     // 2. loadSiteShopMenu under shareat_site bound to store 1.
     const liveStore1 = (await withSitePrincipal(fx.orgId, {}, (tx) => siteRepo.getLiveStoreByRef(tx, fx.storeId)))!;
@@ -263,12 +297,17 @@ describe('T-778 WO-3 — migration 0362 constraints, shareat_site RLS, and site 
     expect(bentoOut.variants[0]!.optionGroups[0]!.values[0]!.priceDelta).toBe('15.00');
     expect(shop.items.find((i) => i.id === soldOutItem.itemId)!.soldOut).toBe(true);
 
-    // 3. loadSitePackagesFeed returns package on store channel (599.00, NOT 699.00).
-    const feed = await withSitePrincipal(fx.orgId, { storeId: fx.storeId }, (tx) =>
-      loadSitePackagesFeed(tx, fx.orgId, liveStore1, { now: openAt }),
+    // 3. The packages feed is on the store channel (599.00, NOT 699.00); the lunch package stays listed at 14:00.
+    const source = await withSitePrincipal(fx.orgId, { storeId: fx.storeId }, (tx) =>
+      loadSiteMenuSource(tx, fx.orgId, fx.storeId, openAt),
     );
-    expect(feed.packages.map((p) => p.id)).toEqual([pkg.itemId]);
-    expect(feed.packages[0]!.variants[0]!.price).toBe('599.00');
+    const feed = sitePackagesFeedOf(liveStore1, source.projected);
+    expect(feed.packages.map((p) => p.id).sort()).toEqual([pkg.itemId, lunchPkg.itemId].sort());
+    expect(feed.packages.find((p) => p.id === pkg.itemId)!.variants[0]!.price).toBe('599.00');
+    expect(feed.packages.find((p) => p.id === lunchPkg.itemId)!.variants[0]).toMatchObject({
+      price: '499.00',
+      hours: [{ days: [0, 1, 2, 3, 4, 5, 6], start: '08:00', end: '11:00', price: '499.00' }],
+    });
 
     // 4. quoteSiteOrder: prices online + fee, enforces radius+pin & minOrder, refuses closed/sold-out/package.
     const quote = await withSitePrincipal(fx.orgId, { storeId: fx.storeId }, (tx) =>
@@ -303,6 +342,7 @@ describe('T-778 WO-3 — migration 0362 constraints, shareat_site RLS, and site 
           { now: openAt },
         ),
       ),
+      'Drop a delivery pin on the map so we can check if your address is within our delivery area.',
     );
 
     // Closed hours refused.
@@ -319,6 +359,7 @@ describe('T-778 WO-3 — migration 0362 constraints, shareat_site RLS, and site 
           { now: closedAt },
         ),
       ),
+      `${liveStore1.name} is closed for online orders right now.`,
     );
   });
 });

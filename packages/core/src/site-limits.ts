@@ -15,6 +15,9 @@ export const SITE_READ_WINDOW_MS = 60_000;
 export const SITE_QUOTE_LIMIT = 30;
 export const SITE_QUOTE_WINDOW_MS = 60_000;
 
+/** Performance: how long the public menu, packages and quote routes may reuse one store's loaded menu. An order never does. */
+export const SITE_MENU_CACHE_MS = 10_000;
+
 /** Format: request-shape bounds on a single cart quote / order payload. */
 export const SITE_MAX_LINES = 50;
 export const SITE_MAX_LINE_QTY = 99;

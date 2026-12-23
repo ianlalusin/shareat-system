@@ -71,7 +71,7 @@ export interface StoreCoordinates {
   readonly lng: number;
 }
 
-function parseStoreCoords(store: SiteLiveStoreRow): StoreCoordinates | null {
+export function siteStoreCoords(store: SiteLiveStoreRow): StoreCoordinates | null {
   if (store.lat === null || store.lng === null) return null;
   const lat = Number(store.lat);
   const lng = Number(store.lng);
@@ -95,7 +95,7 @@ export function priceQuoteFromShopMenu(
   }
 
   if (input.fulfilment !== 'pickup' && input.fulfilment !== 'delivery') {
-    throw refuse(`quoteSiteOrder: bad fulfilment ${String(input.fulfilment)}`, 'Choose pickup or delivery.');
+    throw refuse(`quoteSiteOrder: bad fulfilment of type ${typeof input.fulfilment}`, 'Choose pickup or delivery.');
   }
   if (input.fulfilment === 'pickup' && !menu.config.pickupEnabled) {
     throw refuse(`quoteSiteOrder: pickup off at ${menu.storeId}`, 'Pickup is not available at this branch right now.');
@@ -116,9 +116,12 @@ export function priceQuoteFromShopMenu(
   let subtotal: Money = money('0.00');
 
   for (const rawLine of input.lines) {
+    if (!rawLine || typeof rawLine !== 'object') {
+      throw refuse('quoteSiteOrder: line is not an object', 'Please check your order details and try again.');
+    }
     const qty = rawLine.quantity;
     if (typeof qty !== 'number' || !Number.isInteger(qty) || qty < 1 || qty > SITE_MAX_LINE_QTY) {
-      throw refuse(`quoteSiteOrder: bad qty ${String(qty)}`, `Quantity must be a whole number from 1 to ${SITE_MAX_LINE_QTY}.`);
+      throw refuse(`quoteSiteOrder: bad qty of type ${typeof qty}`, `Quantity must be a whole number from 1 to ${SITE_MAX_LINE_QTY}.`);
     }
 
     const item = itemById.get(rawLine.menuItemId);
@@ -146,7 +149,7 @@ export function priceQuoteFromShopMenu(
     const seenOptionIds = new Set<string>();
     for (const id of chosenIds) {
       if (typeof id !== 'string' || seenOptionIds.has(id)) {
-        throw refuse(`quoteSiteOrder: duplicate or invalid option value ${String(id)}`, `Please check the choices for ${item.name}.`);
+        throw refuse(`quoteSiteOrder: duplicate or invalid option value on item ${item.id}`, `Please check the choices for ${item.name}.`);
       }
       seenOptionIds.add(id);
     }
@@ -259,8 +262,9 @@ export function priceQuoteFromShopMenu(
         'Delivery is not available at this branch right now.',
       );
     }
-    distanceKm = Math.round(haversineKm(storeCoords, { lat, lng }) * 100) / 100;
-    if (!isWithinRadiusKm(distanceKm, menu.config.deliveryRadiusKm)) {
+    const exactKm = haversineKm(storeCoords, { lat, lng });
+    distanceKm = Math.round(exactKm * 100) / 100;
+    if (!isWithinRadiusKm(exactKm, menu.config.deliveryRadiusKm)) {
       throw refuse(
         `quoteSiteOrder: distance ${distanceKm}km exceeds radius ${menu.config.deliveryRadiusKm}km`,
         `Your pin is outside our ${menu.config.deliveryRadiusKm} km delivery area. Switch to pickup or choose a closer branch.`,
@@ -304,5 +308,5 @@ export async function quoteSiteOrder(
     throw refuse(`quoteSiteOrder: store ${store.storeId} not live on ${today}`, 'Online ordering is not open at this branch yet.');
   }
   const shopMenu = await loadSiteShopMenu(tx, orgId, store, { now: at });
-  return priceQuoteFromShopMenu(shopMenu, parseStoreCoords(store), input);
+  return priceQuoteFromShopMenu(shopMenu, siteStoreCoords(store), input);
 }

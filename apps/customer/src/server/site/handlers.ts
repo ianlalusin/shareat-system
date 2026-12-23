@@ -5,16 +5,18 @@ import { siteRepo, withSitePrincipal } from '@shareat/db';
 import {
   isStoreLiveOnDate,
   listSiteStores,
-  loadSitePackagesFeed,
-  loadSiteShopMenu,
-  quoteSiteOrder,
+  priceQuoteFromShopMenu,
+  RefusalError,
+  sitePackagesFeedOf,
+  siteShopMenuAt,
+  siteStoreCoords,
   type SiteFulfilment,
   type SiteQuoteLineInput,
 } from '@shareat/domain';
-import { RefusalError } from '@shareat/domain/refusal-leaf';
 import { BodyTooLarge, json, readJsonObject } from '../lobby/http';
 import { readSiteOrgId } from './config';
 import { siteCorsHeaders } from './cors';
+import { cachedMenuSource } from './menu-cache';
 import { siteQuoteAllowed, siteReadAllowed } from './rate-limit';
 
 /**
@@ -46,10 +48,18 @@ function failReply(req: Request, methods: string, status: number, error: string)
   return reply(req, methods, status, { ok: false, error });
 }
 
-function storeParamOf(req: Request): string | null {
+const CONTROL_CHARS = /\p{Cc}/u;
+
+/** The branch asked for, or the sentence to refuse it with. */
+function storeRefOf(raw: string): { ref: string } | { error: string } {
+  if (CONTROL_CHARS.test(raw)) return { error: SITE_SENTENCES.badInput };
+  const ref = raw.trim();
+  return ref.length > 0 && ref.length <= 64 ? { ref } : { error: SITE_SENTENCES.storeMissing };
+}
+
+function storeParamOf(req: Request): ReturnType<typeof storeRefOf> {
   const url = new URL(req.url);
-  const raw = (url.searchParams.get('store') ?? url.searchParams.get('storeId') ?? '').trim();
-  return raw.length > 0 && raw.length <= 64 ? raw : null;
+  return storeRefOf(url.searchParams.get('store') ?? url.searchParams.get('storeId') ?? '');
 }
 
 async function resolveLiveStore(orgId: string, storeRef: string) {
@@ -91,28 +101,13 @@ export async function handleSiteMenu(req: Request): Promise<Response> {
     const orgId = readSiteOrgId();
     if (!orgId) return failReply(req, GET_METHODS, 503, SITE_SENTENCES.unavailable);
 
-    const ref = storeParamOf(req);
-    if (!ref) return failReply(req, GET_METHODS, 400, SITE_SENTENCES.storeMissing);
+    const asked = storeParamOf(req);
+    if ('error' in asked) return failReply(req, GET_METHODS, 400, asked.error);
 
-    const store = await resolveLiveStore(orgId, ref);
+    const store = await resolveLiveStore(orgId, asked.ref);
     if (!store) return failReply(req, GET_METHODS, 404, SITE_SENTENCES.storeNotFound);
 
-    const menu = await withSitePrincipal(orgId, { storeId: store.storeId }, (tx) =>
-      loadSiteShopMenu(tx, orgId, store),
-    );
-    if (!menu.open) {
-      return reply(req, GET_METHODS, 200, {
-        ok: true,
-        open: false,
-        storeId: menu.storeId,
-        storeCode: menu.storeCode,
-        storeName: menu.storeName,
-        currency: menu.currency,
-        categories: [],
-        items: [],
-        config: menu.config,
-      });
-    }
+    const menu = await siteShopMenuAt(store, new Date(), () => cachedMenuSource(orgId, store.storeId));
     return reply(req, GET_METHODS, 200, { ...menu });
   });
 }
@@ -123,15 +118,14 @@ export async function handleSitePackages(req: Request): Promise<Response> {
     const orgId = readSiteOrgId();
     if (!orgId) return failReply(req, GET_METHODS, 503, SITE_SENTENCES.unavailable);
 
-    const ref = storeParamOf(req);
-    if (!ref) return failReply(req, GET_METHODS, 400, SITE_SENTENCES.storeMissing);
+    const asked = storeParamOf(req);
+    if ('error' in asked) return failReply(req, GET_METHODS, 400, asked.error);
 
-    const store = await resolveLiveStore(orgId, ref);
+    const store = await resolveLiveStore(orgId, asked.ref);
     if (!store) return failReply(req, GET_METHODS, 404, SITE_SENTENCES.storeNotFound);
 
-    const feed = await withSitePrincipal(orgId, { storeId: store.storeId }, (tx) =>
-      loadSitePackagesFeed(tx, orgId, store),
-    );
+    const { projected } = await cachedMenuSource(orgId, store.storeId);
+    const feed = sitePackagesFeedOf(store, projected);
     return reply(req, GET_METHODS, 200, { ...feed });
   });
 }
@@ -171,8 +165,13 @@ export async function handleSiteQuote(req: Request): Promise<Response> {
     const body = await readJsonObject(req);
     if (!body) return failReply(req, POST_METHODS, 400, SITE_SENTENCES.badInput);
 
-    const rawRef = typeof body.store === 'string' ? body.store.trim() : typeof body.storeId === 'string' ? body.storeId.trim() : '';
-    if (!rawRef || rawRef.length > 64) return failReply(req, POST_METHODS, 400, SITE_SENTENCES.storeMissing);
+    const named = body.store ?? body.storeId ?? '';
+    const wrongType = [body.store, body.storeId].some((v) => v !== undefined && typeof v !== 'string');
+    if (wrongType || typeof named !== 'string' || typeof body.fulfilment !== 'string') {
+      return failReply(req, POST_METHODS, 400, SITE_SENTENCES.badInput);
+    }
+    const asked = storeRefOf(named);
+    if ('error' in asked) return failReply(req, POST_METHODS, 400, asked.error);
 
     const lines = parseQuoteLines(body.lines);
     if (!lines) return failReply(req, POST_METHODS, 400, SITE_SENTENCES.badInput);
@@ -184,12 +183,11 @@ export async function handleSiteQuote(req: Request): Promise<Response> {
       return failReply(req, POST_METHODS, 400, SITE_SENTENCES.badInput);
     }
 
-    const store = await resolveLiveStore(orgId, rawRef);
+    const store = await resolveLiveStore(orgId, asked.ref);
     if (!store) return failReply(req, POST_METHODS, 404, SITE_SENTENCES.storeNotFound);
 
-    const quote = await withSitePrincipal(orgId, { storeId: store.storeId }, (tx) =>
-      quoteSiteOrder(tx, orgId, store, { fulfilment, lines, geoLat, geoLng }),
-    );
+    const menu = await siteShopMenuAt(store, new Date(), () => cachedMenuSource(orgId, store.storeId));
+    const quote = priceQuoteFromShopMenu(menu, siteStoreCoords(store), { fulfilment, lines, geoLat, geoLng });
     return reply(req, POST_METHODS, 200, { ...quote });
   });
 }

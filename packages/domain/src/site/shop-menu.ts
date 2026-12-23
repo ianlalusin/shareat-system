@@ -2,7 +2,8 @@
  * T-778 WO-3 — public online shop menu (`GET /api/site/menu`).
  *
  * Uses the ONE menu projection (`loadStoreMenu(..., { forDiner: true })`) on the `online` channel:
- *   - ONLY items with `itemType === 'a_la_carte'` (packages, refills, and flavour lists never appear).
+ *   - ONLY items with `itemType === 'a_la_carte'` (packages, refills, and flavour lists never appear),
+ *     sold a la carte and routed to a kitchen station (the till could not ticket one without).
  *   - ONLY variants with a live, unwithdrawn `online` offer (`channels.online.orderable === true`).
  *   - Option values ONLY if `channels.online.orderable === true`; if a required option group
  *     (`minSelections > 0`) has fewer than `minSelections` online-offered values, that variant is
@@ -132,8 +133,7 @@ export function buildShopMenuFromProjection(
 ): { categories: SiteShopCategory[]; items: SiteShopItem[] } {
   const items: SiteShopItem[] = [];
   for (const i of projected.menu.items as readonly ProjectedItem[]) {
-    // ONLY a_la_carte items; packages, refills, and flavour lists NEVER appear on the shop menu.
-    if (i.itemType !== 'a_la_carte') continue;
+    if (i.itemType !== 'a_la_carte' || !i.soldALaCarte || i.stationId === null) continue;
     const variants: SiteShopVariant[] = [];
     for (const v of i.variants) {
       const offer = v.channels.online;
@@ -192,27 +192,37 @@ export function shopConfigFromStore(store: SiteLiveStoreRow): SiteShopConfig {
   };
 }
 
-/**
- * Load the public online shop menu for one live store.
- * Must run inside `withSitePrincipal(orgId, { storeId: store.storeId })`.
- */
-export async function loadSiteShopMenu(
-  tx: Tx,
-  orgId: string,
-  store: SiteLiveStoreRow,
-  opts?: { readonly now?: Date },
-): Promise<SiteShopMenu> {
-  const at = opts?.now ?? (await menuRepo.dbNow(tx));
-  const open = isStoreOpenNow(store, at);
-  const config = shopConfigFromStore(store);
+/** What one store's public pages are built from. The customer app may reuse it for a few seconds; an order never does. */
+export interface SiteMenuSource {
+  readonly projected: ProjectedStoreMenu;
+  readonly marks: readonly { readonly menuItemId: string; readonly variantId: string | null }[];
+  readonly photos: ReadonlyMap<string, Date>;
+}
 
-  const projected = await loadStoreMenu(tx, orgId, store.storeId, at, { forDiner: true });
-  const businessDate = await businessDateOf(tx, orgId, store.storeId, undefined, at);
+/** Must run inside `withSitePrincipal(orgId, { storeId })`. */
+export async function loadSiteMenuSource(tx: Tx, orgId: string, storeId: string, at?: Date): Promise<SiteMenuSource> {
+  const when = at ?? (await menuRepo.dbNow(tx));
+  const projected = await loadStoreMenu(tx, orgId, storeId, when, { forDiner: true });
+  const businessDate = await businessDateOf(tx, orgId, storeId, undefined, when);
   const [marks, photos] = await Promise.all([
-    soldOutRepo.activeMarks(tx, orgId, store.storeId, businessDate),
+    soldOutRepo.activeMarks(tx, orgId, storeId, businessDate),
     dinerMenuRepo.photoVersions(tx, orgId),
   ]);
-  const { categories, items } = buildShopMenuFromProjection(projected, marks, photos);
+  return { projected, marks, photos };
+}
+
+/** The shop menu at `at`. A closed store is answered empty and `load` is never called. */
+export async function siteShopMenuAt(
+  store: SiteLiveStoreRow,
+  at: Date,
+  load: () => Promise<SiteMenuSource>,
+): Promise<SiteShopMenu> {
+  const open = isStoreOpenNow(store, at);
+  const config = shopConfigFromStore(store);
+  const source = open ? await load() : null;
+  const { categories, items } = source
+    ? buildShopMenuFromProjection(source.projected, source.marks, source.photos)
+    : { categories: [], items: [] };
 
   const body = { storeId: store.storeId, open, categories, items, config };
   return {
@@ -227,4 +237,18 @@ export async function loadSiteShopMenu(
     items,
     config,
   };
+}
+
+/**
+ * Load the public online shop menu for one live store, never reused.
+ * Must run inside `withSitePrincipal(orgId, { storeId: store.storeId })`.
+ */
+export async function loadSiteShopMenu(
+  tx: Tx,
+  orgId: string,
+  store: SiteLiveStoreRow,
+  opts?: { readonly now?: Date },
+): Promise<SiteShopMenu> {
+  const at = opts?.now ?? (await menuRepo.dbNow(tx));
+  return siteShopMenuAt(store, at, () => loadSiteMenuSource(tx, orgId, store.storeId, at));
 }

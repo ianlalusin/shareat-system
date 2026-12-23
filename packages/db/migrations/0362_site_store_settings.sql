@@ -1,7 +1,7 @@
 -- 0362 - T-778 WO-3: per-store online ordering settings (`site_store_settings`) and live store view (`site_live_stores`).
--- Hand-authored per ADR-012 s5. Journal idx 362 (gap at 361 reserved for WO-15), `when` = 0361's (1817263907084) + 86400000 = 1817350307084.
+-- Hand-authored per ADR-012 s5. Journal idx 362 (after 0361_checklists), `when` = 0361's (1817263907084) + 86400000 = 1817350307084.
 -- WHAT IT ADDS
---   1. `site_store_settings`: one row per store (PK (org_id, store_id), UNIQUE (store_id)), carrying open_mode, opens_at/closes_at (closing may pass midnight),
+--   1. `site_store_settings`: one row per store (PK (org_id, store_id), UNIQUE (store_id)), carrying open_mode, opens_at/closes_at (closing may pass midnight; 24:00 refused),
 --      pickup_on, delivery_on, delivery_fee, delivery_radius_km (null = no limit), min_order (null = no limit), prep_minutes, lat/lng, wallet_name/number,
 --      contact_phone, service_note, updated_by/at. CHECKs: delivery_on needs a fee; a radius needs lat and lng; finite CHECKs on every numeric column.
 --   2. ENABLE + FORCE RLS (`org_id = app_current_org()`); `shareat_app` SELECT/INSERT/column-UPDATE (no DELETE);
@@ -38,6 +38,7 @@ CREATE TABLE "site_store_settings" (
 	CONSTRAINT "site_store_settings_updated_by_same_org_fk" FOREIGN KEY ("org_id", "updated_by") REFERENCES "persons"("org_id", "id") ON DELETE RESTRICT,
 	CONSTRAINT "site_store_settings_open_mode_check" CHECK ("open_mode" IN ('auto', 'open', 'closed')),
 	CONSTRAINT "site_store_settings_hours_pair_check" CHECK (("opens_at" IS NULL) = ("closes_at" IS NULL) AND ("opens_at" IS NULL OR "opens_at" <> "closes_at")),
+	CONSTRAINT "site_store_settings_hours_range_check" CHECK ("opens_at" < '24:00'::time AND "closes_at" < '24:00'::time),
 	CONSTRAINT "site_store_settings_delivery_fee_finite_check" CHECK ("delivery_fee" > '-Infinity'::numeric AND "delivery_fee" < 'Infinity'::numeric),
 	CONSTRAINT "site_store_settings_delivery_fee_nonneg_check" CHECK ("delivery_fee" IS NULL OR "delivery_fee" >= 0),
 	CONSTRAINT "site_store_settings_delivery_requires_fee_check" CHECK (NOT "delivery_on" OR "delivery_fee" IS NOT NULL),
@@ -102,7 +103,7 @@ CREATE VIEW "site_live_stores" WITH (security_barrier) AS
 		ss."open_mode",
 		ss."opens_at",
 		ss."closes_at",
-		COALESCE(ss."pickup_on", true) AS "pickup_on",
+		COALESCE(ss."pickup_on", false) AS "pickup_on",
 		COALESCE(ss."delivery_on", false) AS "delivery_on",
 		ss."delivery_fee",
 		ss."delivery_radius_km",
