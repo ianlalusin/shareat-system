@@ -7,6 +7,7 @@
 Description=Shareat - nightly tablet clean-up (T-766 S2)
 After=network-online.target
 Wants=network-online.target
+OnFailure=shareat-job-failed@%n.service
 # No After=postgresql.service - the database is DO Managed Postgres, off-box (ADR-002 s1).
 
 [Service]
@@ -19,6 +20,6 @@ Group=shareat
 # NEVER build here. This is a 4 GB droplet; a build OOMs it. This unit runs an already-installed tree shipped by CI (bible 2.10).
 Environment=NODE_ENV=production
 
-# The exit code is load-bearing: non-zero when any org failed or the delete failed, so the host's mailer speaks up.
+# The exit code is load-bearing: non-zero when any org failed or the delete failed, so OnFailure= triggers shareat-job-failed@%n.service.
 StandardOutput=append:/var/log/shareat/tablet-nightly.log
 StandardError=append:/var/log/shareat/tablet-nightly.log

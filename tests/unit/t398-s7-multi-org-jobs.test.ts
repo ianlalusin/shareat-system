@@ -23,6 +23,10 @@ const ALLOW: Readonly<Record<string, string>> = {
   'restore-drill': 'restores a whole-database backup by design, not per company',
   start: 'the web server (shareat-erp and, T-455 S9a, shareat-customer), not a job',
 };
+/** Non-npm systemd units pinned by exact filename (DEF-632: failure-alert template, not a per-company job). */
+const ALLOW_SERVICE: Readonly<Record<string, string>> = {
+  'shareat-job-failed@.service': 'DEF-632: OnFailure= alert template invoked by systemd when a scheduled job fails, not a per-company job',
+};
 const LOOP = 'listOrgsToRun';
 
 type Read = (path: string) => string | undefined;
@@ -95,6 +99,7 @@ export interface Verdict {
 }
 
 export function judge(service: string, unit: string, read: Read, idx: Map<string, string>, pkgScripts: Record<string, string>): Verdict {
+  if (ALLOW_SERVICE[service]) return { service, npmScript: '(none)', ok: true, via: 'allow-list', detail: ALLOW_SERVICE[service]! };
   const exec = /^ExecStart=.*\bnpm run ([A-Za-z0-9:_-]+)/m.exec(unit);
   if (!exec) return { service, npmScript: '?', ok: false, via: 'none', detail: 'no `npm run <script>` ExecStart' };
   const npmScript = exec[1]!;
@@ -136,11 +141,13 @@ describe('O7 - every docs/ops/*.service runs per company or is allow-listed', ()
       expect(script, `${s}: if the SCRIPT itself held the loop the follow-through would be untested`).not.toMatch(new RegExp(`\\b${LOOP}\\b`));
     }
   });
-  it('the allow-list is EXACTLY db-backup, restore-drill, start (x2) and each is really used (mutant: a widened or stale list)', () => {
+  it('the allow-list is EXACTLY db-backup, restore-drill, start (x2) and shareat-job-failed@.service and each is really used (mutant: a widened or stale list)', () => {
     expect(Object.keys(ALLOW).sort()).toEqual(['db-backup', 'restore-drill', 'start']);
+    expect(Object.keys(ALLOW_SERVICE).sort()).toEqual(['shareat-job-failed@.service']);
     const used = verdicts.filter((v) => v.via === 'allow-list');
-    expect(used.map((v) => v.npmScript).sort()).toEqual(['db-backup', 'restore-drill', 'start', 'start']);
+    expect(used.map((v) => v.npmScript).sort()).toEqual(['(none)', 'db-backup', 'restore-drill', 'start', 'start']);
     expect(used.filter((v) => v.npmScript === 'start').map((v) => v.service).sort()).toEqual(['shareat-customer.service', 'shareat-erp.service']);
+    expect(used.filter((v) => v.npmScript === '(none)').map((v) => v.service).sort()).toEqual(['shareat-job-failed@.service']);
   });
   it('no dual-run service exists and none is allow-listed (K6)', () => {
     expect(services().some((s) => /dual-run/.test(s))).toBe(false);
