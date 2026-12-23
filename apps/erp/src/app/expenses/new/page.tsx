@@ -10,7 +10,7 @@ import { NewDeliveryForm } from '../../inventory/deliveries/NewDeliveryForm';
 import { createDeliveryAction } from '../../inventory/deliveries/actions';
 import { billFormData, deliveryFormData } from '../../inventory/deliveries/lib';
 import { actionsAllowed } from '@/lib/action-access';
-import { FILTER_CHIP } from '@/components/action-link';
+import { FILTER_CHIP, FILTER_CHIP_ON } from '@/components/action-link';
 import { budgetsRepo } from '@shareat/db';
 import { withOrgPrincipal } from '../lib';
 import { BudgetHint } from './BudgetHint';
@@ -50,7 +50,7 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
   const doors = (
     <nav aria-label="Kind of expense" className="flex gap-2">
       {(['goods', 'other'] as const).map((d) => (
-        <Link key={d} href={`/expenses/new?store=${storeId}&tab=${d}`} aria-current={door === d ? 'page' : undefined} className={FILTER_CHIP}>
+        <Link key={d} href={`/expenses/new?store=${storeId}&tab=${d}`} aria-current={door === d ? 'page' : undefined} className={door === d ? FILTER_CHIP_ON : FILTER_CHIP}>
           {d === 'goods' ? 'Goods' : 'Other expense'}
         </Link>
       ))}
