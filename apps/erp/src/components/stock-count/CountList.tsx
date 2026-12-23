@@ -70,8 +70,9 @@ function Row({ row, data, roomName, withCost, mode, shown }: { row: DraftRow; da
   const invalid = state.status === 'error';
   return (
     <li data-count-row={data.itemId} hidden={!shown} className="border-b border-surface-border py-1">
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1">
+      {/* Two boxes leave no room for a name on a phone: there it takes its own line. */}
+      <div className={`flex items-center justify-end gap-2 ${withCost ? 'flex-wrap sm:flex-nowrap' : ''}`}>
+        <div className={`min-w-0 flex-1 ${withCost ? 'basis-full sm:basis-0' : ''}`}>
           <p data-count-name className="text-sm font-medium break-words">{data.name}</p>
           {data.books !== undefined && <p className="text-xs text-muted">{data.books === null ? 'Not on the books' : `Books ${data.books}`}</p>}
           {total && <p className="text-xs text-muted">{total}</p>}
