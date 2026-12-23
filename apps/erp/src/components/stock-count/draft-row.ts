@@ -143,6 +143,8 @@ export class DraftRow {
 const scopes = new Map<string, Map<string, DraftRow>>();
 
 export function draftRow(scope: string, rowKey: string, make: () => DraftRow): DraftRow {
+  // On the server this module is shared by every request: nothing may be remembered there.
+  if (typeof window === 'undefined') return make();
   let rows = scopes.get(scope);
   if (!rows) scopes.set(scope, (rows = new Map()));
   let row = rows.get(rowKey);

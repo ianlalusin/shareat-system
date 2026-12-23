@@ -205,7 +205,16 @@ export async function readyToPost(f: S2Fixture): Promise<{ entryA: string; entry
   const b = await value(f, f.storeB);
   await settle3900(f);
   await attestC3P(f);
+  await lockCounts(f.orgId, f.adminId);
   return { entryA: a!.entryId, entryB: b!.entryId };
+}
+
+/** T-783: the posting refuses a counted store that nobody locked (pressed Save all on). */
+export async function lockCounts(orgId: string, byPersonId: string): Promise<void> {
+  await sql`
+    insert into cutover_steps (org_id, store_id, step_code, completion, completed_by)
+    select distinct ${orgId}::uuid, store_id, 'B3', 'performed', ${byPersonId}::uuid from opening_counts where org_id = ${orgId}
+    on conflict (org_id, step_code, coalesce(store_id, '00000000-0000-0000-0000-000000000000'::uuid)) do nothing`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
