@@ -188,7 +188,7 @@ describe('T-440 S5: a bad value is refused with the rule sentence and nothing is
     await refused(
       'opening_counts',
       async (f) => {
-        const { saveOpeningBoxAction } = await import('../../../../apps/erp/src/app/opening-balances/actions');
+        const saveOpeningBoxAction = (await load('opening-balances/actions', 'saveOpeningBoxAction')) as unknown as (input: object) => Promise<{ ok: boolean; reason?: string }>;
         h.actor = f.admin;
         // A made-up room, like the other ids here: the field rule must answer before any lookup.
         const answer = await saveOpeningBoxAction({ storeId: f.storeId, locationId: FAKE_ID, itemId: FAKE_ID, quantity: '-1', unitCost: '', costChanged: false });
