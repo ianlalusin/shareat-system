@@ -153,6 +153,7 @@ export interface JsonbReference {
 
 /** Every jsonb column, each declared as carrying no authoritative cross-row reference (A8). */
 export const JSONB_REFERENCES: readonly JsonbReference[] = [
+  { column: 'site_orders.lines', kind: 'snapshot', reason: 'T-778 WO-1: server-priced snapshot of ordered items (variant id, option value ids, names, qty, unit price as text money) frozen at placement; never read back as an authoritative cross-row reference' },
   { column: 'diner_order_requests.lines', kind: 'snapshot', reason: 'T-723: the lines a diner asked for (menu item id, size, options, quantity) exactly as the phone sent them; staff Confirm re-checks and prices every line from the live menu, so none is trusted or read back as a reference' },
   { column: 'pos_approval_requests.summary', kind: 'snapshot', reason: 'T-742: a display-only snapshot of what is being approved (amounts and kind words, no names); never read back as a reference' },
   { column: 'v1_replay_runs.counts', kind: 'snapshot', reason: 'T-725: what a replay or wipe run counted (seen, landed, refused, errors and the first few error sentences), for the run page; never read back as a reference' },

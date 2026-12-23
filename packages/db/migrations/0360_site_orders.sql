@@ -4,18 +4,21 @@
 -- Journal idx 360 (0359 is T-776); `when` = 0359's (1817091107084) + 86400000 = 1817177507084.
 --
 -- WHAT IT ADDS
---   site_orders                  web shop orders with numeric(14,2) money (finite CHECKs), single-use checkout_jti per store,
---                                hashed lookup token, optional take-out session_id (set at Accept), and retention blanking
---                                (personal_cleared_at nulls all personal fields while keeping totals). PURGE.
+--   site_orders                  web shop orders with numeric(14,2) money (finite CHECKs), single-use checkout_jti per org,
+--                                hashed lookup token, optional take-out session_id (set at Accept), delivery-requires-address
+--                                CHECK, text length bounds, and retention blanking (personal_cleared_at nulls all personal
+--                                fields and may also null wallet_reference and cancel_reason while keeping totals). PURGE.
 --   site_order_events            append-only status history per order (no UPDATE/DELETE grant + ENABLE ALWAYS trigger). PURGE.
+--                                `note` must never carry personal data (retention does not edit append-only events).
 --   table_sessions.price_channel text NOT NULL DEFAULT 'store' CHECK ('store'|'online'); 'online' allowed only with
 --                                mode = 'take_out'; frozen from insert in table_sessions_forward_only.
---   site_unpaid_order_counts     plain owner view exposing only (store_id, unpaid_count) for the bound org + app.site_store.
+--   site_unpaid_order_counts     security_barrier owner view exposing only (store_id, unpaid_count) for the bound org + app.site_store.
 --   shareat_site                 NOLOGIN role (0225/0323 pattern, member of nothing, granted to shareat_app INHERIT FALSE, SET TRUE):
---                                - site_orders: INSERT customer+order columns (status placed|awaiting_payment via RESTRICTIVE policy),
---                                  SELECT order-page columns only (no confirm, tender, session or person columns; RESTRICTIVE
---                                  policy matching app.site_token_hash or app.site_phone, both unset = 0 rows). No UPDATE/DELETE.
---                                - site_order_events: INSERT only (no by_person_id).
+--                                - site_orders: INSERT customer+order columns (RESTRICTIVE: bound app.site_store, wallet => awaiting_payment,
+--                                  cod => placed), SELECT order-page columns only (no confirm, tender, session or person columns;
+--                                  RESTRICTIVE policy matching app.site_token_hash or app.site_phone, both unset = 0 rows). No UPDATE/DELETE.
+--                                - site_order_events: INSERT (id, org_id, store_id, order_id, kind) only; RESTRICTIVE policy requiring
+--                                  bound app.site_store, kind = 'placed', and order_id IN (SELECT id FROM site_orders).
 --                                - site_unpaid_order_counts: SELECT.
 --                                - Same menu, sold-out, photo, stores, pos_stores (+ live_from) and pos_day_closes grants as
 --                                  shareat_diner (0323/0328/0333), with one-store RESTRICTIVE policies on app.site_store.
@@ -25,8 +28,11 @@
 -- RLS: site_orders and site_order_events have ENABLE + FORCE RLS and standard org isolation (org_id = app_current_org()).
 --      shareat_diner and anonymous principals receive no grants on either table.
 -- TRIGGERS: site_order_events_append_only (BEFORE UPDATE OR DELETE, ENABLE ALWAYS, registered in triggers/registry.ts).
--- LOCK BUDGET: lock_timeout 5s first; two new empty tables, one ADD COLUMN with constant default (metadata-only) + CHECKs,
---              one function replace, one view, one role, GRANTs and policies. Nothing is rewritten or scanned.
+-- LOCK BUDGET: lock_timeout 5s first; two new empty tables, one ADD COLUMN with constant default (metadata-only),
+--              the two new table_sessions CHECK constraints scan table_sessions under ACCESS EXCLUSIVE lock,
+--              one function replace, one security_barrier view, one role, GRANTs, and CREATE POLICY briefly locks the
+--              8 existing tables (menu_offers, menu_option_offers, menu_daypart_versions, kitchen_stations,
+--              kitchen_routes, menu_sold_out, pos_day_closes, business_rule_values).
 
 SET LOCAL lock_timeout = '5s';
 --> statement-breakpoint
@@ -55,6 +61,7 @@ CREATE TABLE "site_orders" (
 	"session_id" uuid,
 	"payment_confirmed_at" timestamp with time zone,
 	"payment_confirmed_by" uuid,
+	-- Nullable; retention may also blank wallet_reference and cancel_reason when personal_cleared_at is set.
 	"wallet_reference" text,
 	"tender_id" uuid,
 	"cancel_reason" text,
@@ -63,7 +70,7 @@ CREATE TABLE "site_orders" (
 	"personal_cleared_at" timestamp with time zone,
 	CONSTRAINT "site_orders_org_id_id_unique" UNIQUE ("org_id","id"),
 	CONSTRAINT "site_orders_store_id_id_unique" UNIQUE ("store_id","id"),
-	CONSTRAINT "site_orders_store_checkout_jti_unique" UNIQUE ("store_id","checkout_jti"),
+	CONSTRAINT "site_orders_org_checkout_jti_unique" UNIQUE ("org_id","checkout_jti"),
 	CONSTRAINT "site_orders_token_hash_unique" UNIQUE ("token_hash"),
 	CONSTRAINT "site_orders_status_check" CHECK ("status" IN ('placed','awaiting_payment','accepted','ready','out_for_delivery','completed','cancelled','rejected','expired')),
 	CONSTRAINT "site_orders_fulfilment_check" CHECK ("fulfilment" IN ('pickup','delivery')),
@@ -72,6 +79,11 @@ CREATE TABLE "site_orders" (
 		("personal_cleared_at" IS NULL AND "contact_name" IS NOT NULL AND length(btrim("contact_name")) BETWEEN 1 AND 120 AND "contact_phone" IS NOT NULL AND length(btrim("contact_phone")) BETWEEN 3 AND 30)
 		OR ("personal_cleared_at" IS NOT NULL AND "contact_name" IS NULL AND "contact_phone" IS NULL AND "contact_email" IS NULL AND "address" IS NULL AND "address_notes" IS NULL AND "geo_lat" IS NULL AND "geo_lng" IS NULL AND "notes" IS NULL)
 	),
+	CONSTRAINT "site_orders_delivery_address_check" CHECK ("fulfilment" <> 'delivery' OR "personal_cleared_at" IS NOT NULL OR ("address" IS NOT NULL AND length(btrim("address")) BETWEEN 1 AND 300)),
+	CONSTRAINT "site_orders_contact_email_check" CHECK ("contact_email" IS NULL OR char_length("contact_email") <= 254),
+	CONSTRAINT "site_orders_address_check" CHECK ("address" IS NULL OR char_length("address") <= 300),
+	CONSTRAINT "site_orders_address_notes_check" CHECK ("address_notes" IS NULL OR char_length("address_notes") <= 300),
+	CONSTRAINT "site_orders_notes_check" CHECK ("notes" IS NULL OR char_length("notes") <= 500),
 	CONSTRAINT "site_orders_geo_lat_finite_check" CHECK ("geo_lat" > '-Infinity'::numeric AND "geo_lat" < 'Infinity'::numeric),
 	CONSTRAINT "site_orders_geo_lng_finite_check" CHECK ("geo_lng" > '-Infinity'::numeric AND "geo_lng" < 'Infinity'::numeric),
 	CONSTRAINT "site_orders_geo_lat_check" CHECK ("geo_lat" IS NULL OR "geo_lat" BETWEEN -90 AND 90),
@@ -81,7 +93,7 @@ CREATE TABLE "site_orders" (
 	CONSTRAINT "site_orders_delivery_fee_finite_check" CHECK ("delivery_fee" > '-Infinity'::numeric AND "delivery_fee" < 'Infinity'::numeric AND "delivery_fee" >= 0),
 	CONSTRAINT "site_orders_total_finite_check" CHECK ("total" > '-Infinity'::numeric AND "total" < 'Infinity'::numeric AND "total" >= 0 AND "total" = "subtotal" + "delivery_fee"),
 	CONSTRAINT "site_orders_token_hash_check" CHECK (length(btrim("token_hash")) >= 32),
-	CONSTRAINT "site_orders_checkout_jti_check" CHECK (length(btrim("checkout_jti")) >= 1),
+	CONSTRAINT "site_orders_checkout_jti_check" CHECK (length(btrim("checkout_jti")) BETWEEN 1 AND 200),
 	CONSTRAINT "site_orders_payment_confirm_pair_check" CHECK (("payment_confirmed_at" IS NULL) = ("payment_confirmed_by" IS NULL))
 );
 --> statement-breakpoint
@@ -94,6 +106,7 @@ CREATE TABLE "site_order_events" (
 	"at" timestamp with time zone DEFAULT now() NOT NULL,
 	"by_person_id" uuid,
 	"kind" text NOT NULL,
+	-- Never personal data: site_order_events is append-only and is not edited by personal-data retention.
 	"note" text,
 	CONSTRAINT "site_order_events_kind_check" CHECK (length(btrim("kind")) BETWEEN 1 AND 60),
 	CONSTRAINT "site_order_events_note_check" CHECK ("note" IS NULL OR length(btrim("note")) BETWEEN 1 AND 500)
@@ -235,8 +248,8 @@ GRANT UPDATE (
 ) ON "site_orders" TO "shareat_app";
 --> statement-breakpoint
 
--- Unpaid order count view (style of diner_session_pacing, 0330): exposes only store_id and unpaid_count for the bound org + store.
-CREATE VIEW "site_unpaid_order_counts" AS
+-- Unpaid order count view (style of diner_session_pacing, 0330): security_barrier owner view exposing only store_id and unpaid_count for the bound org + store.
+CREATE VIEW "site_unpaid_order_counts" WITH (security_barrier) AS
 	SELECT o."store_id", count(*)::integer AS "unpaid_count"
 	  FROM "site_orders" o
 	 WHERE o."org_id" = app_current_org()
@@ -283,9 +296,22 @@ CREATE POLICY "site_orders_site_read" ON "site_orders" AS RESTRICTIVE FOR SELECT
 	);
 --> statement-breakpoint
 CREATE POLICY "site_orders_site_insert" ON "site_orders" AS RESTRICTIVE FOR INSERT TO "shareat_site"
-	WITH CHECK ("status" IN ('placed', 'awaiting_payment'));
+	WITH CHECK (
+		"store_id"::text = current_setting('app.site_store', true)
+		AND (
+			("pay_method" = 'wallet' AND "status" = 'awaiting_payment')
+			OR ("pay_method" = 'cod' AND "status" = 'placed')
+		)
+	);
 --> statement-breakpoint
-GRANT INSERT ("id", "org_id", "store_id", "order_id", "at", "kind", "note") ON "site_order_events" TO "shareat_site";
+GRANT INSERT ("id", "org_id", "store_id", "order_id", "kind") ON "site_order_events" TO "shareat_site";
+--> statement-breakpoint
+CREATE POLICY "site_order_events_site_insert" ON "site_order_events" AS RESTRICTIVE FOR INSERT TO "shareat_site"
+	WITH CHECK (
+		"store_id"::text = current_setting('app.site_store', true)
+		AND "kind" = 'placed'
+		AND "order_id" IN (SELECT "id" FROM "site_orders")
+	);
 --> statement-breakpoint
 
 -- 1b. Unpaid-count view grant.

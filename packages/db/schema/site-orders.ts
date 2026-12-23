@@ -89,12 +89,13 @@ export const siteOrders = pgTable(
     total: numeric('total', { precision: 14, scale: 2 }).notNull(),
     /** Hash of the public order lookup token (raw token is never stored). */
     tokenHash: text('token_hash').notNull(),
-    /** Single-use OTP checkout token id, unique per store. */
+    /** Single-use OTP checkout token id, unique per org. */
     checkoutJti: text('checkout_jti').notNull(),
     /** Take-out session opened when staff Accept the order; composite FK (store_id, session_id) -> table_sessions. */
     sessionId: uuid('session_id'),
     paymentConfirmedAt: timestamp('payment_confirmed_at', { withTimezone: true }),
     paymentConfirmedBy: uuid('payment_confirmed_by').references(() => persons.id, { onDelete: 'restrict' }),
+    /** Nullable; retention may also blank wallet_reference and cancel_reason to NULL when personal_cleared_at is set. */
     walletReference: text('wallet_reference'),
     tenderId: uuid('tender_id').references(() => tenders.id, { onDelete: 'restrict' }),
     cancelReason: text('cancel_reason'),
@@ -105,7 +106,7 @@ export const siteOrders = pgTable(
   (t) => [
     unique('site_orders_org_id_id_unique').on(t.orgId, t.id),
     unique('site_orders_store_id_id_unique').on(t.storeId, t.id),
-    unique('site_orders_store_checkout_jti_unique').on(t.storeId, t.checkoutJti),
+    unique('site_orders_org_checkout_jti_unique').on(t.orgId, t.checkoutJti),
     unique('site_orders_token_hash_unique').on(t.tokenHash),
     // NOTE: site_orders_session_key partial UNIQUE (session_id) WHERE session_id IS NOT NULL - hand-added in migration 0360.
     uniqueIndex('site_orders_session_key')
@@ -126,6 +127,14 @@ export const siteOrders = pgTable(
       'site_orders_personal_shape_check',
       sql`(${t.personalClearedAt} is null and ${t.contactName} is not null and length(btrim(${t.contactName})) between 1 and 120 and ${t.contactPhone} is not null and length(btrim(${t.contactPhone})) between 3 and 30) or (${t.personalClearedAt} is not null and ${t.contactName} is null and ${t.contactPhone} is null and ${t.contactEmail} is null and ${t.address} is null and ${t.addressNotes} is null and ${t.geoLat} is null and ${t.geoLng} is null and ${t.notes} is null)`,
     ),
+    check(
+      'site_orders_delivery_address_check',
+      sql`${t.fulfilment} <> 'delivery' or ${t.personalClearedAt} is not null or (${t.address} is not null and length(btrim(${t.address})) between 1 and 300)`,
+    ),
+    check('site_orders_contact_email_check', sql`${t.contactEmail} is null or char_length(${t.contactEmail}) <= 254`),
+    check('site_orders_address_check', sql`${t.address} is null or char_length(${t.address}) <= 300`),
+    check('site_orders_address_notes_check', sql`${t.addressNotes} is null or char_length(${t.addressNotes}) <= 300`),
+    check('site_orders_notes_check', sql`${t.notes} is null or char_length(${t.notes}) <= 500`),
     check('site_orders_geo_lat_finite_check', sql`${t.geoLat} > '-Infinity'::numeric and ${t.geoLat} < 'Infinity'::numeric`),
     check('site_orders_geo_lng_finite_check', sql`${t.geoLng} > '-Infinity'::numeric and ${t.geoLng} < 'Infinity'::numeric`),
     check('site_orders_geo_lat_check', sql`${t.geoLat} is null or ${t.geoLat} between -90 and 90`),
@@ -135,7 +144,7 @@ export const siteOrders = pgTable(
     check('site_orders_delivery_fee_finite_check', sql`${t.deliveryFee} > '-Infinity'::numeric and ${t.deliveryFee} < 'Infinity'::numeric and ${t.deliveryFee} >= 0`),
     check('site_orders_total_finite_check', sql`${t.total} > '-Infinity'::numeric and ${t.total} < 'Infinity'::numeric and ${t.total} >= 0 and ${t.total} = ${t.subtotal} + ${t.deliveryFee}`),
     check('site_orders_token_hash_check', sql`length(btrim(${t.tokenHash})) >= 32`),
-    check('site_orders_checkout_jti_check', sql`length(btrim(${t.checkoutJti})) >= 1`),
+    check('site_orders_checkout_jti_check', sql`length(btrim(${t.checkoutJti})) between 1 and 200`),
     check(
       'site_orders_payment_confirm_pair_check',
       sql`(${t.paymentConfirmedAt} is null) = (${t.paymentConfirmedBy} is null)`,
@@ -163,6 +172,7 @@ export const siteOrderEvents = pgTable(
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
     byPersonId: uuid('by_person_id').references(() => persons.id, { onDelete: 'restrict' }),
     kind: text('kind').notNull(),
+    /** Never personal data: site_order_events is append-only and is not edited by personal-data retention. */
     note: text('note'),
   },
   (t) => [

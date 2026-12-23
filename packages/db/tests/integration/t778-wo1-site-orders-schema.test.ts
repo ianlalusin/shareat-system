@@ -6,8 +6,9 @@
  *
  * MUTANT INDEX:
  *  - drop site_orders_status_check / site_orders_fulfilment_check / site_orders_pay_method_check / site_orders_total_finite_check
+ *  - drop site_orders_delivery_address_check / length CHECKs (email 254, address 300, address_notes 300, notes 500, jti 200)
  *  - drop site_orders_personal_shape_check
- *  - drop site_orders_store_checkout_jti_unique
+ *  - drop site_orders_org_checkout_jti_unique
  *  - drop site_order_events_append_only trigger or change its firing mode from ALWAYS
  *  - drop table_sessions_price_channel_check / table_sessions_online_take_out_check or default 'store'
  *  - drop price_channel from table_sessions_forward_only frozen tuple
@@ -122,15 +123,26 @@ afterAll(async () => {
 });
 
 describe('T-778 WO-1 site_orders CHECKs and UNIQUEs', () => {
-  it('refuses invalid status, fulfilment, pay_method, and mismatched total [kills: CHECKs dropped]', async () => {
+  it('refuses invalid status, fulfilment, pay_method, mismatched total, delivery without address, and over-length text fields [kills: CHECKs dropped]', async () => {
     expectCode(await refusal(() => insertOrderRaw({ status: 'bogus_status' })), '23514');
     expectCode(await refusal(() => insertOrderRaw({ fulfilment: 'drone' })), '23514');
     expectCode(await refusal(() => insertOrderRaw({ pay_method: 'card' })), '23514');
     expectCode(await refusal(() => insertOrderRaw({ subtotal: '100.00', delivery_fee: '50.00', total: '120.00' })), '23514');
     expectCode(await refusal(() => insertOrderRaw({ subtotal: '-10.00', delivery_fee: '0.00', total: '-10.00' })), '23514');
+
+    // Delivery requires a non-blank address while personal_cleared_at is null.
+    expectCode(await refusal(() => insertOrderRaw({ fulfilment: 'delivery', address: null })), '23514');
+    expectCode(await refusal(() => insertOrderRaw({ fulfilment: 'delivery', address: '   ' })), '23514');
+
+    // Field length ceilings: email 254, address 300, address_notes 300, notes 500, checkout_jti 200.
+    expectCode(await refusal(() => insertOrderRaw({ contact_email: `${'a'.repeat(245)}@example.com` })), '23514');
+    expectCode(await refusal(() => insertOrderRaw({ fulfilment: 'delivery', address: 'a'.repeat(301) })), '23514');
+    expectCode(await refusal(() => insertOrderRaw({ address_notes: 'a'.repeat(301) })), '23514');
+    expectCode(await refusal(() => insertOrderRaw({ notes: 'a'.repeat(501) })), '23514');
+    expectCode(await refusal(() => insertOrderRaw({ checkout_jti: 'j'.repeat(201) })), '23514');
   });
 
-  it('enforces personal_cleared_at shape: blanking requires all personal fields NULL while totals stay [kills: personal_shape_check dropped]', async () => {
+  it('enforces personal_cleared_at shape: blanking requires all personal fields NULL, allows blanking wallet_reference/cancel_reason, and keeps totals [kills: personal_shape_check dropped]', async () => {
     const orderId = await insertOrderRaw({
       fulfilment: 'delivery',
       address: '123 Main St',
@@ -138,6 +150,8 @@ describe('T-778 WO-1 site_orders CHECKs and UNIQUEs', () => {
       geo_lat: '13.946728',
       geo_lng: '121.147722',
       notes: 'No spicy',
+      wallet_reference: 'GCASH-998877',
+      cancel_reason: 'Customer requested cancel',
       delivery_fee: '50.00',
       total: '448.00',
     });
@@ -150,7 +164,7 @@ describe('T-778 WO-1 site_orders CHECKs and UNIQUEs', () => {
       '23514',
     );
 
-    // Clearing all personal fields together succeeds and preserves totals.
+    // Clearing all personal fields (plus wallet_reference & cancel_reason) succeeds even for delivery and preserves totals.
     await sql`
       update site_orders
          set personal_cleared_at = now(),
@@ -161,20 +175,29 @@ describe('T-778 WO-1 site_orders CHECKs and UNIQUEs', () => {
              address_notes = null,
              geo_lat = null,
              geo_lng = null,
-             notes = null
+             notes = null,
+             wallet_reference = null,
+             cancel_reason = null
        where id = ${orderId}`;
-    const [row] = await sql<{ total: string; personal_cleared_at: Date | null }[]>`
-      select total, personal_cleared_at from site_orders where id = ${orderId}`;
+    const [row] = await sql<{
+      total: string;
+      personal_cleared_at: Date | null;
+      wallet_reference: string | null;
+      cancel_reason: string | null;
+    }[]>`select total, personal_cleared_at, wallet_reference, cancel_reason from site_orders where id = ${orderId}`;
     expect(row!.total).toBe('448.00');
     expect(row!.personal_cleared_at).not.toBeNull();
+    expect(row!.wallet_reference).toBeNull();
+    expect(row!.cancel_reason).toBeNull();
   });
 
-  it('unique (store_id, checkout_jti): second insert with same jti at same store fails, another store succeeds [kills: unique dropped]', async () => {
+  it('unique (org_id, checkout_jti): second insert with same jti in the same org (even at another store) fails; another org succeeds [kills: unique dropped]', async () => {
     const jti = uid('single-use');
-    await insertOrderRaw({ store_id: w.storeA1, checkout_jti: jti });
-    expectCode(await refusal(() => insertOrderRaw({ store_id: w.storeA1, checkout_jti: jti })), '23505');
-    const otherId = await insertOrderRaw({ store_id: w.storeA2, checkout_jti: jti });
-    expect(otherId).toBeTruthy();
+    await insertOrderRaw({ org_id: w.orgA, store_id: w.storeA1, checkout_jti: jti });
+    expectCode(await refusal(() => insertOrderRaw({ org_id: w.orgA, store_id: w.storeA1, checkout_jti: jti })), '23505');
+    expectCode(await refusal(() => insertOrderRaw({ org_id: w.orgA, store_id: w.storeA2, checkout_jti: jti })), '23505');
+    const otherOrgId = await insertOrderRaw({ org_id: w.orgB, store_id: w.storeB1, checkout_jti: jti });
+    expect(otherOrgId).toBeTruthy();
   });
 });
 

@@ -68,10 +68,13 @@ describe('T-778 WO-1 static migration 0360 and schema contract', () => {
     expect(migrationSql).toContain('ALTER TABLE "site_order_events" ENABLE ALWAYS TRIGGER "site_order_events_append_only";');
     expect(migrationSql).toContain('CREATE ROLE "shareat_site" NOLOGIN;');
     expect(migrationSql).toContain('GRANT "shareat_site" TO "shareat_app" WITH INHERIT FALSE, SET TRUE;');
-    expect(migrationSql).toContain('CREATE VIEW "site_unpaid_order_counts" AS');
+    expect(migrationSql).toContain('CREATE VIEW "site_unpaid_order_counts" WITH (security_barrier) AS');
     expect(migrationSql).toContain('CREATE POLICY "site_orders_site_read" ON "site_orders" AS RESTRICTIVE FOR SELECT TO "shareat_site"');
     expect(migrationSql).toContain('CREATE POLICY "site_orders_site_insert" ON "site_orders" AS RESTRICTIVE FOR INSERT TO "shareat_site"');
+    expect(migrationSql).toContain('CREATE POLICY "site_order_events_site_insert" ON "site_order_events" AS RESTRICTIVE FOR INSERT TO "shareat_site"');
     expect(migrationSql).toContain('CREATE POLICY "brv_site_online_only" ON "business_rule_values" AS RESTRICTIVE FOR SELECT TO "shareat_site"');
+    expect(migrationSql).toContain('CONSTRAINT "site_orders_org_checkout_jti_unique" UNIQUE ("org_id","checkout_jti")');
+    expect(migrationSql).toContain('CONSTRAINT "site_orders_delivery_address_check"');
     // Never grants UPDATE or DELETE to shareat_site anywhere in 0360.
     expect(migrationSql).not.toMatch(/GRANT\s+[^;]*\b(UPDATE|DELETE|TRUNCATE)\b[^;]*TO\s+"?shareat_site"?/i);
     // Never grants anything on site_orders/site_order_events to shareat_diner or shareat_lobby.
