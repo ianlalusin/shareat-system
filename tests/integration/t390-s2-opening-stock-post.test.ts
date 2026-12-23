@@ -28,6 +28,7 @@ import {
   openingMovements, post, postedOpeningLine, primePool, readyToPost, s2fixture, sentenceOf, settle3900, sleep, sql, standardCounts, uid, value,
   type LayerRow, type S2Fixture,
 } from './t390-s2-common';
+import { emptyTestDatabase } from './t390-real-purge';
 import { CONVERSION, peso, sentenceWith, sentences, tieOut, type TieOut } from './t390-s3-common';
 
 const asS3 = (f: S2Fixture) => f as unknown as Parameters<typeof tieOut>[0];

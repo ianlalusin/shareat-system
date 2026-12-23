@@ -57,6 +57,10 @@ let sql: postgres.Sql = undefined as unknown as postgres.Sql;
 let admin: postgres.Sql = undefined as unknown as postgres.Sql;
 
 beforeAll(async () => {
+  // Emptied before cloning: the purge refuses leftover openings, and its audit dump is taken from this shared database.
+  const lane = postgres(urlOf(laneName), { max: 1, onnotice: () => {} });
+  await emptyTestDatabase(lane);
+  await lane.end({ timeout: 5 });
   admin = postgres(urlOf('postgres'), { max: 1, onnotice: () => {} });
   for (let i = 0; ; i++) {
     try {
@@ -197,7 +201,6 @@ describe('T-394 S1 I5 - after the real purge on the copy', () => {
   let preCutoverNonC2 = 0;
 
   beforeAll(async () => {
-    await emptyTestDatabase(sql);
     ({ orgId, personId } = await mkOrg('purge'));
     const acct = async (code: string, type: string, normal: string): Promise<string> =>
       (
