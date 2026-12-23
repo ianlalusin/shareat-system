@@ -272,6 +272,12 @@ async function main(): Promise<void> {
  *  shell/date-scoped table's shape — printed identically whether this run is a dry run, a
  *  rehearsal or an apply, so the operator sees the same plan they are about to commit to. */
 function printPlan(say: (s: string) => void, plan: PurgePlan): void {
+  if (plan.opened.length > 0) {
+    say('**The books are already open. `--rehearse` and `--apply` will refuse:**');
+    say('');
+    for (const line of plan.opened) say(`- ${line}`);
+    say('');
+  }
   say('## Plan');
   say('');
   say('| Table | Class | Rows now | After |');

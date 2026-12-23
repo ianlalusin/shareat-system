@@ -15,7 +15,7 @@ let seq = 0;
 export const uid = (p: string) => `${p}-${Date.now()}-${++seq}-${Math.random().toString(36).slice(2, 6)}`;
 export const actorOf = (orgId: string, personId: string): Actor => ({ personId, orgId });
 
-export async function moneyFixture(sql: postgres.Sql, hint: string) {
+export async function moneyFixture(sql: postgres.Sql, hint: string, { openingBalance = true } = {}) {
   const code = uid(`t402s3-${hint}`);
   const [org] = await sql<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
   const orgId = org!.id;
@@ -42,16 +42,18 @@ export async function moneyFixture(sql: postgres.Sql, hint: string) {
   const [drawer] = await sql<{ id: string }[]>`
     select id from money_accounts where store_id = ${storeId} and instrument = 'cash' and custodian = 'cashier' and is_foundation`;
   const [period] = await sql<{ id: string }[]>`select id from fiscal_periods where org_id = ${orgId} order by starts_on limit 1`;
-  await sql.begin(async (tx) => {
-    const [e] = await tx<{ id: string }[]>`
-      insert into journal_entries (org_id, entry_date, period_id, source_type, source_id, status)
-      values (${orgId}, '2026-01-01', ${period!.id}, 'opening_balance', ${uid('ob')}, 'draft') returning id`;
-    const codes = await tx<{ id: string; code: string }[]>`select id, code from accounts where org_id = ${orgId} and code in ('1110', '3900')`;
-    const by = new Map(codes.map((c) => [c.code, c.id]));
-    await tx`insert into journal_lines (entry_id, line_no, account_id, store_id, debit, credit) values (${e!.id}, 1, ${by.get('1110')!}, ${storeId}, '500000.00', '0')`;
-    await tx`insert into journal_lines (entry_id, line_no, account_id, store_id, debit, credit) values (${e!.id}, 2, ${by.get('3900')!}, ${storeId}, '0', '500000.00')`;
-    await tx`update journal_entries set status = 'posted' where id = ${e!.id}`;
-  });
+  if (openingBalance) {
+    await sql.begin(async (tx) => {
+      const [e] = await tx<{ id: string }[]>`
+        insert into journal_entries (org_id, entry_date, period_id, source_type, source_id, status)
+        values (${orgId}, '2026-01-01', ${period!.id}, 'opening_balance', ${uid('ob')}, 'draft') returning id`;
+      const codes = await tx<{ id: string; code: string }[]>`select id, code from accounts where org_id = ${orgId} and code in ('1110', '3900')`;
+      const by = new Map(codes.map((c) => [c.code, c.id]));
+      await tx`insert into journal_lines (entry_id, line_no, account_id, store_id, debit, credit) values (${e!.id}, 1, ${by.get('1110')!}, ${storeId}, '500000.00', '0')`;
+      await tx`insert into journal_lines (entry_id, line_no, account_id, store_id, debit, credit) values (${e!.id}, 2, ${by.get('3900')!}, ${storeId}, '0', '500000.00')`;
+      await tx`update journal_entries set status = 'posted' where id = ${e!.id}`;
+    });
+  }
   const [category] = await sql<{ id: string }[]>`
     select id from expense_categories where org_id = ${orgId} and category = 'Cost of Goods Sold — General'`;
   const manager = actorOf(orgId, managerId);
