@@ -669,6 +669,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('cash_request.rejected', 'money', 'normal', 'store', 'cash_requests', 'T-402'),
   // T-414 R-AUTO: releasing a cash request at a store with no staff cash account creates one (actor = the releaser).
   def('money_account.created', 'money', 'normal', 'store', 'money_accounts', 'T-414'),
+  def('money_account.v1_copied', 'money', 'normal', 'store', 'money_accounts', 'T-777'),
   def('ap_invoice.approved', 'money', 'normal', 'store', 'ap_invoices', 'T-402'),
   // T-475 S3: an admin verified the supplier invoice they logged themselves (written beside ap_invoice.approved).
   def('ap_invoice.self_verified', 'money', 'high', 'store', 'ap_invoices', 'T-475'),
