@@ -10,7 +10,7 @@ import { logger } from '@shareat/core/logger';
 import { loyaltyRepo, posV1Repo, posV2Repo, type Tx } from '@shareat/db';
 import { loyaltyOfReceipt, type LoyaltyReceipt } from '../loyalty/bill';
 import { gone } from '../shared/refusal';
-import { priceSession } from './price';
+import { chargeLabel, priceSession } from './price';
 import { standLabel } from './stand-label';
 import { maskIdNumber } from './id-mask';
 export { maskIdNumber };
@@ -142,7 +142,7 @@ async function loadReceiptPaper(tx: Tx, actor: Actor, input: { storeId: string; 
     loyaltyDiscount: receipt.loyaltyDiscount,
     loyalty: await loyaltyOfReceipt(tx, orgId, receipt.id).then((l) => (l ? { ...l, rewardAmounts } : null)),
     total: receipt.total,
-    charges: charges.map((c) => ({ name: c.name, qty: c.qty, amount: c.amount })),
+    charges: charges.map((c) => ({ name: chargeLabel(c.name, c.percent), qty: c.qty, amount: c.amount })),
     amountDue: chargeTotal > 0n ? String(fromCentavos(toCentavos(money(receipt.total)) + chargeTotal)) : null,
     deposit: deposit > 0n ? String(fromCentavos(deposit)) : null,
     tenders: pays.map((p) => ({ name: tenderName.get(p.tenderId) ?? 'Tender', amount: p.amount, reference: p.referenceNo, toCheck: p.toCheck })),

@@ -7,6 +7,7 @@
  */
 import { useState } from 'react';
 import { fromCentavos } from '@shareat/core/money';
+import { chargeLabel, percentChargeAmount } from '@shareat/domain/pos/price';
 import { nativeAttrs, POS_CHARGE_RULES } from '@shareat/domain/field-rules';
 import { Dialog } from '@/components/ui';
 import { peso } from '@/lib/format';
@@ -34,7 +35,7 @@ export interface ChargeAdd {
   qty: number;
 }
 
-export function ChargeSheet({ presets, tableLabel = null, onClose, onAdd }: { presets: readonly ChargePresetLike[]; /** T-727: the table's label, shown in the griller confirm; null for take-out. */ tableLabel?: string | null; onClose: () => void; onAdd: (add: ChargeAdd) => Promise<string | null> }) {
+export function ChargeSheet({ presets, billTotal = '0.00', tableLabel = null, onClose, onAdd }: { presets: readonly ChargePresetLike[]; /** T-776: the goods after discounts, which a percent charge is a percent of. */ billTotal?: string; /** T-727: the table's label, shown in the griller confirm; null for take-out. */ tableLabel?: string | null; onClose: () => void; onAdd: (add: ChargeAdd) => Promise<string | null> }) {
   const [choice, setChoice] = useState<Choice | null>(null);
   // T-727 rule 4: picking the griller charge asks first; nothing is added until "Griller is set" is pressed.
   const [grillerAsk, setGrillerAsk] = useState<string | null>(null);
@@ -100,8 +101,8 @@ export function ChargeSheet({ presets, tableLabel = null, onClose, onAdd }: { pr
               const on = choice?.type === 'preset' && choice.presetId === p.id;
               return (
                 <button key={p.id} type="button" data-erp-size="free" aria-pressed={on} className={`${CHOICE} ${on ? chosen : idle}`} onClick={() => (p.isGriller ? (setError(null), setGrillerAsk(p.id)) : pick({ type: 'preset', presetId: p.id }))}>
-                  <span className="block truncate">{p.name}</span>
-                  <span className="block text-sm font-normal tabular-nums text-muted">{p.perUnit ? `${peso(p.amount)} each` : peso(p.amount)}</span>
+                  <span className="block truncate">{chargeLabel(p.name, p.percent)}</span>
+                  <span className="block text-sm font-normal tabular-nums text-muted">{p.percent ? peso(percentChargeAmount(billTotal, p.percent)) : p.perUnit ? `${peso(p.amount)} each` : peso(p.amount)}</span>
                 </button>
               );
             })}

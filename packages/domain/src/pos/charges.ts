@@ -5,7 +5,7 @@
  * written to an OPEN table (the lock and migration 0275's guard both refuse a paid or voided one). The arithmetic is `priceSession`'s, never here: charges come after
  * discounts and VAT, outside the VAT base. A preset's name and amount are copied onto the row, so retiring or changing the preset later never moves a table already billed.
  */
-import { compare, money, toCentavos, ZERO } from '@shareat/core/money';
+import { compare, decimal, money, toCentavos, ZERO } from '@shareat/core/money';
 import { authorize, type Actor } from '@shareat/auth';
 import { posV2Repo, type Tx } from '@shareat/db';
 import { refuse, gone } from '../shared/refusal';
@@ -30,13 +30,13 @@ export interface AddChargeInput {
 const MAX_QTY = 1000;
 
 /** What the row stores: the preset's own name and amount, or the custom input within its limits. */
-async function resolveCharge(tx: Tx, actor: Actor, input: AddChargeInput): Promise<{ presetId: string | null; name: string; unitAmount: string; qty: number }> {
+async function resolveCharge(tx: Tx, actor: Actor, input: AddChargeInput): Promise<{ presetId: string | null; name: string; unitAmount: string; qty: number; percent: string | null }> {
   const qty = wholeNumber(input.qty, { what: 'The quantity', min: 1, max: MAX_QTY });
   if (input.presetId !== undefined && input.presetId !== null) {
     const preset = await posV2Repo.getChargePreset(tx, actor.orgId, input.storeId, uuidInput(input.presetId, 'The charge'));
     if (!preset || preset.status !== 'active') throw refuse('pos: charge preset not available', 'That charge is not available at this store.');
     if (!preset.perUnit && qty !== 1) throw refuse('pos: charge is once per bill', `${preset.name} is charged once per bill.`);
-    return { presetId: preset.id, name: preset.name, unitAmount: preset.amount, qty };
+    return { presetId: preset.id, name: preset.name, unitAmount: preset.amount, qty, percent: preset.percent };
   }
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   if (name.length < 1 || name.length > 40) throw refuse('pos: custom charge name length', 'A charge name must be 1 to 40 characters.');
@@ -44,7 +44,7 @@ async function resolveCharge(tx: Tx, actor: Actor, input: AddChargeInput): Promi
   const unitAmount = parseDecimalInput(String(input.unitAmount ?? ''), '14,2', 'pos: the charge amount', 'The charge amount');
   if (compare(money(unitAmount), ZERO) <= 0) throw refuse('pos: custom charge not positive', 'A charge must be more than 0.');
   if (compare(money(unitAmount), money(CHARGE_UNIT_AMOUNT_MAX)) > 0) throw refuse('pos: custom charge over the cap', CHARGE_UNIT_AMOUNT_MAX_SENTENCE);
-  return { presetId: null, name, unitAmount, qty };
+  return { presetId: null, name, unitAmount, qty, percent: null };
 }
 
 export async function addCharge(tx: Tx, actor: Actor, input: AddChargeInput): Promise<{ wrote: boolean }> {
@@ -76,11 +76,11 @@ export async function writeCharge(tx: Tx, actor: Actor, input: AddChargeInput, p
   if ((await loadLiveCharges(tx, actor.orgId, input.storeId, session.id)).length >= CHARGE_MAX_PER_TABLE) throw refuse('pos: too many charges on a table', CHARGE_MAX_PER_TABLE_SENTENCE);
   const c = await resolveCharge(tx, actor, input);
   await posV2Repo.insertSessionCharge(tx, {
-    id: chargeId, orgId: actor.orgId, storeId: input.storeId, sessionId: session.id, presetId: c.presetId, name: c.name, unitAmount: money(c.unitAmount), qty: c.qty, addedBy: actor.personId, addedAtDevice: at,
+    id: chargeId, orgId: actor.orgId, storeId: input.storeId, sessionId: session.id, presetId: c.presetId, name: c.name, unitAmount: money(c.unitAmount), qty: c.qty, valueType: c.percent === null ? 'amount' : 'percent', percent: c.percent === null ? null : decimal(c.percent, '5,2'), addedBy: actor.personId, addedAtDevice: at,
   });
   await audit(tx, actor, 'pos.charge_added', {
     storeId: input.storeId, entityId: chargeId, pairingId, at,
-    after: { sessionId: session.id, name: c.name, unitAmount: c.unitAmount, qty: c.qty, presetId: c.presetId },
+    after: { sessionId: session.id, name: c.name, unitAmount: c.unitAmount, qty: c.qty, presetId: c.presetId, ...(c.percent === null ? {} : { percent: c.percent }) },
   });
   await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
   return { wrote: true };
@@ -97,7 +97,7 @@ export async function removeCharge(tx: Tx, actor: Actor, input: { storeId: strin
   await posV2Repo.removeSessionCharges(tx, actor.orgId, input.storeId, [c.id], actor.personId, at);
   await audit(tx, actor, 'pos.charge_removed', {
     storeId: input.storeId, entityId: c.id, pairingId, at,
-    before: { sessionId: c.sessionId, name: c.name, unitAmount: c.unitAmount, qty: c.qty },
+    before: { sessionId: c.sessionId, name: c.name, unitAmount: c.unitAmount, qty: c.qty, ...(c.percent === null ? {} : { percent: c.percent }) },
   });
   await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
   return { wrote: true };

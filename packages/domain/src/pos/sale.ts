@@ -8,7 +8,7 @@
  */
 import { toBusinessDate } from '@shareat/core/datetime';
 import { readReceiptLookupDays } from '../business-rules/pos-rules';
-import { add, compare, fromCentavos, money, subtract, toCentavos, type Money } from '@shareat/core/money';
+import { add, compare, decimal, fromCentavos, money, subtract, toCentavos, type Money } from '@shareat/core/money';
 import { authorize, can, type Actor } from '@shareat/auth';
 import { advisoryLocksRepo, dinerServiceRepo, loyaltyRepo, posChangeRequestRepo, posV1Repo, posV2Repo, statutoryDiscountsRepo, type Tx } from '@shareat/db';
 import { refuse, gone } from '../shared/refusal';
@@ -17,7 +17,7 @@ import { parseMoneyInput } from '../shared/money-input';
 import { POS_PAYMENT_REFERENCE_RULES, POS_REASON_RULES, POS_STATUTORY_HOLDER_RULES } from '../field-rules/pos';
 import { availableByPayment, keptOf, tenderNetsAfterCorrections } from './tender-correction';
 import { effectiveNets, refundRoutes, refundAmountsOfLine, refundNoOf } from './refund';
-import { priceSession, type PriceLoyaltyInput, type PricedSession } from './price';
+import { chargeLabel, priceSession, type PriceLoyaltyInput, type PricedSession } from './price';
 import { isUniqueViolation, lockOpenSession, RECENTLY_SERVED_HOURS, serveLeftoverLines } from './order';
 import { earlierUsesOfCard } from './senior-repeat';
 import { standLabel } from './stand-label';
@@ -403,7 +403,7 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   await posV2Repo.insertReceiptLineDiscounts(tx, discountRows);
   await posV2Repo.insertReceiptCharges(
     tx,
-    charges.map((c, i) => ({ orgId: actor.orgId, receiptId, chargeNo: i + 1, sessionChargeId: c.id, presetId: c.presetId, name: c.name, unitAmount: money(c.unitAmount), qty: c.qty, amount: priced.charges[i]!.amount })),
+    charges.map((c, i) => ({ orgId: actor.orgId, receiptId, chargeNo: i + 1, sessionChargeId: c.id, presetId: c.presetId, name: c.name, unitAmount: c.percent === null ? money(c.unitAmount) : priced.charges[i]!.amount, qty: c.qty, amount: priced.charges[i]!.amount, percent: c.percent === null ? null : decimal(c.percent, '5,2') })),
   );
   await posV2Repo.insertReceiptPayments(
     tx,
@@ -509,7 +509,7 @@ export async function getSessionBill(tx: Tx, actor: Actor, input: { storeId: str
       discounts: l.discounts.map((d) => ({ id: d.id, kind: d.kind, valueType: d.valueType, value: money(d.value), qty: d.qty, dinerNo: d.dinerNo, presetId: d.presetId })),
     })),
     // T-627: the table's ACTIVE store charges (an older tablet body has none).
-    charges: charges.map((c) => ({ id: c.id, presetId: c.presetId, name: c.name, unitAmount: money(c.unitAmount), qty: c.qty })),
+    charges: charges.map((c) => ({ id: c.id, presetId: c.presetId, name: c.name, unitAmount: money(c.unitAmount), qty: c.qty, ...(c.percent === null ? {} : { percent: c.percent }) })),
     // T-734: the loyalty rewards on the bill (a bill-level line each) and the card linked to the table; an older tablet body has neither.
     loyalty: await loyaltyBillOf(tx, actor.orgId, session.id, priced, input.storeId),
     pricing: priced,
@@ -675,7 +675,7 @@ async function receiptsView(tx: Tx, actor: Actor, storeId: string, rows: Awaited
         receiptId: r.receiptId, sessionId: r.sessionId, terminalId: r.terminalId, terminalSeq: r.terminalSeq, issuedAtDevice: r.issuedAtDevice, subtotal: r.subtotal, discountTotal: r.discountTotal, total: r.total, offline: r.offline,
         /** T-627: the store charges on this receipt (outside `total`; the amount due was total + chargeTotal), and how much of them can still be refunded (worked out here). */
         chargeTotal: r.chargeTotal,
-        charges: receiptCharges.filter((c) => c.receiptId === r.receiptId).map((c) => ({ name: c.name, qty: c.qty, amount: c.amount })),
+        charges: receiptCharges.filter((c) => c.receiptId === r.receiptId).map((c) => ({ name: chargeLabel(c.name, c.percent), qty: c.qty, amount: c.amount })),
         chargesLeft: String(fromCentavos(toCentavos(money(r.chargeTotal)) - refunds.filter((x) => x.parentReceiptId === r.receiptId).reduce((a, x) => a + toCentavos(money(x.chargesAmount)), 0n))),
         terminalNo: r.terminalNo,
         receiptNo: `${storeCode}-${pad(r.terminalNo, 2)}-${pad(r.terminalSeq, 6)}`,

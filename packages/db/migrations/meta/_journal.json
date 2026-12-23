@@ -2192,6 +2192,13 @@
       "when": 1817004707084,
       "tag": "0358_t775_seating_details",
       "breakpoints": true
+    },
+    {
+      "idx": 359,
+      "version": "7",
+      "when": 1817091107084,
+      "tag": "0359_t776_percent_charges",
+      "breakpoints": true
     }
   ]
 }

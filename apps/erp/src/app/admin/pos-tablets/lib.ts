@@ -83,6 +83,9 @@ export interface ChargeOptionView {
   /** Two decimals, as stored. */
   readonly amount: string;
   readonly perUnit: boolean;
+  /** T-776 */
+  readonly valueType: 'amount' | 'percent';
+  readonly percent: string | null;
   readonly status: 'active' | 'retired';
   readonly storesOn: number;
   /** T-727: this is the org's griller charge (staff confirm it before it is added; the diner app's Add griller uses its price). */
@@ -98,7 +101,7 @@ export async function loadChargeOptions(actor: Actor): Promise<{ options: Charge
     const rows = await posStoreSetupRepo.listChargeOptions(tx, actor.orgId);
     const options: ChargeOptionView[] = [];
     for (const o of rows) {
-      options.push({ id: o.id, name: o.name, amount: o.amount, perUnit: o.perUnit, status: o.status, isGriller: o.isGriller, storesOn: (await posStoreSetupRepo.storesWithChargeOn(tx, actor.orgId, o.id)).length });
+      options.push({ id: o.id, name: o.name, amount: o.amount, perUnit: o.perUnit, valueType: o.valueType, percent: o.percent, status: o.status, isGriller: o.isGriller, storesOn: (await posStoreSetupRepo.storesWithChargeOn(tx, actor.orgId, o.id)).length });
     }
     return { canManage: await can(tx, actor, 'manage_menu', {}), options };
   });
@@ -110,13 +113,14 @@ export async function loadStoreCharges(actor: Actor, storeId: string): Promise<{
     const on = new Set(await posStoreSetupRepo.chargeOptionsOnAt(tx, actor.orgId, storeId));
     const rows = (await posStoreSetupRepo.listChargeOptions(tx, actor.orgId))
       .filter((o) => o.status === 'active' || on.has(o.id))
-      .map((o) => ({ option: { id: o.id, name: o.name, amount: o.amount, perUnit: o.perUnit, status: o.status, isGriller: o.isGriller, storesOn: 0 }, on: on.has(o.id) }));
+      .map((o) => ({ option: { id: o.id, name: o.name, amount: o.amount, perUnit: o.perUnit, valueType: o.valueType, percent: o.percent, status: o.status, isGriller: o.isGriller, storesOn: 0 }, on: on.has(o.id) }));
     return { canManage: await can(tx, actor, 'manage_store_settings', { storeId }), rows };
   });
 }
 
-/** "150.00 each" or "150.00 once per bill" (display only; `peso` is the caller's money formatter). */
-export function chargeText(p: Pick<ChargeOptionView, 'amount' | 'perUnit'>, peso: (v: string) => string): string {
+/** "150.00 each", "150.00 once per bill" or "10% of the bill" (display only; `peso` is the caller's money formatter). */
+export function chargeText(p: Pick<ChargeOptionView, 'amount' | 'perUnit' | 'percent'>, peso: (v: string) => string): string {
+  if (p.percent) return `${Number(p.percent)}% of the bill`;
   return p.perUnit ? `${peso(p.amount)} each` : `${peso(p.amount)} once per bill`;
 }
 

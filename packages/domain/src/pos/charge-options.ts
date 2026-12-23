@@ -16,7 +16,7 @@
 import { auditLogRepo, posStoreSetupRepo, posV2Repo, type Tx } from '@shareat/db';
 import { uniqueConstraintOf } from '@shareat/db/pg-error';
 import { authorize, type Actor } from '@shareat/auth';
-import { money } from '@shareat/core/money';
+import { decimal, money } from '@shareat/core/money';
 import { gone, refuse, type RefusalError } from '../shared/refusal';
 import { checkChargePreset } from './store-setup';
 import { uuidInput } from './shared';
@@ -34,11 +34,14 @@ async function bump(tx: Tx, orgId: string, storeId: string): Promise<void> {
   if (await posV2Repo.getPosStore(tx, orgId, storeId)) await posV2Repo.bumpStateVersion(tx, orgId, storeId);
 }
 
+/** The percent in an audit row, only on a percent charge (an amount charge's rows read as before). */
+const pct = (percent: string | null | undefined): { percent?: string } => (percent ? { percent } : {});
+
 function constraintOf(err: unknown): string | undefined {
   return uniqueConstraintOf(err);
 }
 
-export async function createChargeOption(tx: Tx, actor: Actor, input: { name: unknown; amount: unknown; perUnit?: unknown }): Promise<{ id: string }> {
+export async function createChargeOption(tx: Tx, actor: Actor, input: { name: unknown; amount?: unknown; perUnit?: unknown; valueType?: unknown; percent?: unknown }): Promise<{ id: string }> {
   await authorize(tx, actor, MASTER, {});
   const c = checkChargePreset(input);
   const same = await posStoreSetupRepo.findChargeOptionByKey(tx, actor.orgId, chargeKey(c.name));
@@ -47,7 +50,7 @@ export async function createChargeOption(tx: Tx, actor: Actor, input: { name: un
   const sortOrder = all.reduce((m, o) => Math.max(m, o.sortOrder), 0) + 10;
   let id: string;
   try {
-    ({ id } = await posStoreSetupRepo.insertChargeOption(tx, { orgId: actor.orgId, name: c.name, amount: c.amount, perUnit: c.perUnit, sortOrder }));
+    ({ id } = await posStoreSetupRepo.insertChargeOption(tx, { orgId: actor.orgId, name: c.name, amount: c.amount, perUnit: c.perUnit, valueType: c.valueType, percent: c.percent, sortOrder }));
   } catch (err) {
     if (constraintOf(err) === 'charge_options_org_name_unique') throw refuse('charge options: charge_options_org_name_unique', `There is already a charge called "${c.name}".`);
     throw err;
@@ -58,7 +61,7 @@ export async function createChargeOption(tx: Tx, actor: Actor, input: { name: un
     storeId: null,
     entityId: id,
     before: null,
-    after: { name: c.name, amount: c.amount, perUnit: c.perUnit },
+    after: { name: c.name, amount: c.amount, perUnit: c.perUnit, ...pct(c.percent) },
     source: 'web',
   });
   return { id };
@@ -86,21 +89,23 @@ function anotherGriller(name: string): RefusalError {
 export async function updateChargeOption(
   tx: Tx,
   actor: Actor,
-  input: { chargeOptionId: unknown; amount: unknown; perUnit?: unknown; isGriller?: unknown },
+  input: { chargeOptionId: unknown; amount?: unknown; perUnit?: unknown; valueType?: unknown; percent?: unknown; isGriller?: unknown },
 ): Promise<{ outcome: 'updated' | 'unchanged'; storesOn: number }> {
   await authorize(tx, actor, MASTER, {});
   const before = await loadLocked(tx, actor, input.chargeOptionId);
-  const c = checkChargePreset({ name: before.name, amount: input.amount, perUnit: input.perUnit === undefined ? before.perUnit : input.perUnit });
+  const c = checkChargePreset({ name: before.name, amount: input.amount, percent: input.percent, valueType: input.valueType ?? before.valueType, perUnit: input.perUnit === undefined ? before.perUnit : input.perUnit });
   if (input.isGriller !== undefined && typeof input.isGriller !== 'boolean') throw refuse('charge options: griller flag is not a boolean', 'Choose whether this is the griller charge: on or off.');
   const isGriller = input.isGriller === undefined ? before.isGriller : input.isGriller;
   const stores = await posStoreSetupRepo.storesWithChargeOn(tx, actor.orgId, before.id);
-  if (c.amount === before.amount && c.perUnit === before.perUnit && isGriller === before.isGriller) return { outcome: 'unchanged', storesOn: stores.length };
+  const percentChanged = c.percent !== (before.percent ?? null);
+  if (isGriller && c.valueType === 'percent') throw refuse('charge options: percent griller', 'The griller charge must be a peso amount, not a percent.');
+  if (c.amount === before.amount && c.perUnit === before.perUnit && !percentChanged && isGriller === before.isGriller) return { outcome: 'unchanged', storesOn: stores.length };
   if (isGriller && !before.isGriller && before.status === 'active') {
     const other = await posStoreSetupRepo.findActiveGriller(tx, actor.orgId);
     if (other && other.id !== before.id) throw anotherGriller(other.name);
   }
   try {
-    await posStoreSetupRepo.updateChargeOptionRow(tx, actor.orgId, before.id, { amount: c.amount, perUnit: c.perUnit, isGriller });
+    await posStoreSetupRepo.updateChargeOptionRow(tx, actor.orgId, before.id, { amount: c.amount, perUnit: c.perUnit, ...(percentChanged ? { valueType: c.valueType, percent: c.percent } : {}), isGriller });
   } catch (err) {
     if (constraintOf(err) === 'charge_options_one_griller_key') throw anotherGriller('Another charge');
     throw err;
@@ -110,8 +115,8 @@ export async function updateChargeOption(
     action: 'charge_option.updated',
     storeId: null,
     entityId: before.id,
-    before: { name: before.name, amount: before.amount, perUnit: before.perUnit, isGriller: before.isGriller },
-    after: { name: before.name, amount: c.amount, perUnit: c.perUnit, isGriller, storesOn: stores.length },
+    before: { name: before.name, amount: before.amount, perUnit: before.perUnit, ...pct(before.percent), isGriller: before.isGriller },
+    after: { name: before.name, amount: c.amount, perUnit: c.perUnit, ...pct(c.percent), isGriller, storesOn: stores.length },
     source: 'web',
   });
   for (const storeId of stores) await bump(tx, actor.orgId, storeId);
@@ -182,6 +187,8 @@ export async function setStoreCharge(tx: Tx, actor: Actor, input: { storeId: unk
         name: option.name,
         amount: money(option.amount),
         perUnit: option.perUnit,
+        valueType: option.valueType,
+        percent: option.percent ? decimal(option.percent, '5,2') : null,
         createdBy: actor.personId,
       })
     ).id;
@@ -194,8 +201,8 @@ export async function setStoreCharge(tx: Tx, actor: Actor, input: { storeId: unk
     action: input.on ? 'pos.charge_preset_set' : 'pos.charge_preset_retired',
     storeId,
     entityId: presetId,
-    before: input.on ? null : { name: option.name, amount: option.amount, perUnit: option.perUnit },
-    after: input.on ? { name: option.name, amount: option.amount, perUnit: option.perUnit, chargeOptionId: option.id } : null,
+    before: input.on ? null : { name: option.name, amount: option.amount, perUnit: option.perUnit, ...pct(option.percent) },
+    after: input.on ? { name: option.name, amount: option.amount, perUnit: option.perUnit, ...pct(option.percent), chargeOptionId: option.id } : null,
     source: 'web',
   });
   await bump(tx, actor.orgId, storeId);

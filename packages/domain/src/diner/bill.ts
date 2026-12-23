@@ -10,6 +10,7 @@
  */
 import { dinerOrdersRepo, dinerServiceRepo, type Tx } from '@shareat/db';
 import { loadRuleBook } from '../business-rules/rules';
+import { chargeLabel } from '../pos/price';
 import { priceBill } from '../pos/sale';
 import { foldLiveLines, type PosDeps, type PosRules } from '../pos/shared';
 import { checkDinerParticipant } from './join';
@@ -79,7 +80,7 @@ export async function loadDinerBill(tx: Tx, a: DinerAccess, deps?: PosDeps): Pro
       const p = byId.get(l.id);
       return { name: l.name, qty: l.qty, heads: l.bundleHeads !== null && l.bundleHeads > 1 ? l.bundleHeads : null, isPackage: l.kind === 'package', gross: String(p?.gross ?? '0.00'), discount: String(p?.discountTotal ?? '0.00'), net: String(p?.net ?? '0.00') };
     }),
-    charges: charges.map((c) => ({ name: c.name, qty: c.qty, amount: String(chargeById.get(c.id)?.amount ?? '0.00') })),
+    charges: charges.map((c) => ({ name: chargeLabel(c.name, c.percent), qty: c.qty, amount: String(chargeById.get(c.id)?.amount ?? '0.00') })),
     subtotal: String(priced.subtotal),
     discountTotal: String(priced.discountTotal),
     loyalty: loyaltyRows.map((r) => ({ name: r.name, amount: String(loyaltyById.get(r.id)?.amount ?? '0.00') })),

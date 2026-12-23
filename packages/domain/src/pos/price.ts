@@ -21,6 +21,9 @@
  *
  * T-627 store charges (leftover, an extra griller; docs/tasks/627-pos-charges.md): each active charge is qty x unit amount, exact centavos. They are added AFTER discounts and
  * VAT, sit OUTSIDE the VAT base, are never discounted and never part of the senior/PWD base (as v1): `total` and `vat` do not move, `amountDue = total + chargeTotal`.
+ *
+ * T-776 percent charges (docs/tasks/776-percent-charges.md): a percent of `total` (after every discount and reward), half-up to the centavo. Every percent uses that one base,
+ * so charges never compound and their order does not matter.
  */
 import { allocate, fromCentavos, money, toCentavos, type Money } from '@shareat/core/money';
 
@@ -47,6 +50,8 @@ export interface PriceChargeInput {
   /** A decimal string: the peso amount of ONE unit (or of the whole charge when it is once per bill, qty 1). */
   readonly unitAmount: string;
   readonly qty: number;
+  /** T-776: set on a percent charge (a decimal string, over 0 and at most 100); `unitAmount` and `qty` are then not read. */
+  readonly percent?: string | null;
 }
 /** T-734: a loyalty reward on the bill, as the code was made (the snapshot of the reward: kind and value never change after the code exists). `value`: pesos for fixed, a percent for percent. */
 export interface PriceLoyaltyInput {
@@ -68,7 +73,7 @@ export interface PriceSnapshot {
 }
 export interface PricedCharge {
   readonly chargeId: string;
-  /** qty x unit amount. */
+  /** qty x unit amount, or the percent of `total`. */
   readonly amount: Money;
 }
 export interface PricedDiscount {
@@ -124,6 +129,20 @@ function halfUp(n: bigint, d: bigint): bigint {
 function scaled(v: string): { n: bigint; scale: bigint } {
   const [whole = '0', frac = ''] = v.trim().split('.');
   return { n: BigInt(whole + frac), scale: BigInt(frac.length) };
+}
+
+function percentCents(baseCents: bigint, percent: string): bigint {
+  const v = scaled(percent);
+  return halfUp(baseCents * v.n, 100n * 10n ** v.scale);
+}
+
+/** T-776: the peso a percent charge makes on a bill whose `total` is `base`. */
+export const percentChargeAmount = (base: string, percent: string): Money => fromCentavos(percentCents(toCentavos(money(base)), percent));
+
+/** T-776: "Service charge 10%", "Service charge 12.5%"; an amount charge is its name. */
+export function chargeLabel(name: string, percent?: string | null): string {
+  if (!percent) return name;
+  return `${name} ${percent.includes('.') ? percent.replace(/0+$/, '').replace(/\.$/, '') : percent}%`;
 }
 
 function unitShares(line: PriceLineInput): bigint[] {
@@ -199,7 +218,10 @@ export function priceSession(snapshot: PriceSnapshot): PricedSession {
   const vat: PricedVat = snapshot.vatRegistered
     ? { vatableSales: fromCentavos(restNet - vatAmount), vatExemptSales: fromCentavos(exempt), vatAmount: fromCentavos(vatAmount), vatRemovedForScPwd: fromCentavos(removed) }
     : { vatableSales: fromCentavos(0n), vatExemptSales: fromCentavos(exempt), vatAmount: fromCentavos(0n), vatRemovedForScPwd: fromCentavos(0n) };
-  const charges: PricedCharge[] = (snapshot.charges ?? []).map((c) => ({ chargeId: c.chargeId, amount: fromCentavos(BigInt(c.qty) * toCentavos(money(c.unitAmount))) }));
+  const charges: PricedCharge[] = (snapshot.charges ?? []).map((c) => ({
+    chargeId: c.chargeId,
+    amount: fromCentavos(c.percent ? percentCents(total, c.percent) : BigInt(c.qty) * toCentavos(money(c.unitAmount))),
+  }));
   const chargeTotal = charges.reduce((a, c) => a + toCentavos(c.amount), 0n);
   return {
     lines, subtotal: fromCentavos(subtotal), discountTotal: fromCentavos(discountTotal), total: fromCentavos(total), loyaltyDiscount: fromCentavos(loyaltyTotal), loyalty, vat,

@@ -160,14 +160,15 @@ export interface BillChargeRow {
   readonly name: string;
   readonly unitAmount: string;
   readonly qty: number;
+  readonly percent: string | null;
   readonly status: string;
 }
 export async function billCharges(tx: Tx, orgId: string, sessionId: string): Promise<BillChargeRow[]> {
   return rowsOf(
     await tx.execute(sql`
-      select id, name, unit_amount::text as unit_amount, qty, status
+      select id, name, unit_amount::text as unit_amount, qty, percent::text as percent, status
         from diner_bill_charges where org_id = ${orgId} and session_id = ${sessionId} order by added_at_device, id`),
-  ).map((r) => ({ id: String(r.id), name: String(r.name), unitAmount: String(r.unit_amount), qty: Number(r.qty), status: String(r.status) }));
+  ).map((r) => ({ id: String(r.id), name: String(r.name), unitAmount: String(r.unit_amount), qty: Number(r.qty), percent: r.percent === null ? null : String(r.percent), status: String(r.status) }));
 }
 
 export interface BillLoyaltyRow {
