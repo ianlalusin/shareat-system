@@ -4,12 +4,13 @@
 # copied, DELETED after they were copied. It stores findings (v1_drift) for the Replay page and nothing else: it lands, voids and posts nothing.
 # OFF until the business rule replay.drift_check_enabled is On: with it Off the run makes no v1 read and says so.
 #
-# Runs as each organisation's own system principal. Exit code is load-bearing: non-zero when any organisation failed or a store could not be read, so the host's mailer speaks up.
+# Runs as each organisation's own system principal. Exit code is load-bearing: non-zero when any organisation failed or a store could not be read, so OnFailure= triggers shareat-job-failed@%n.service.
 
 [Unit]
 Description=Shareat - 02:30 Manila check of what changed in v1 since the replay copied it (T-735 S1)
 After=network-online.target
 Wants=network-online.target
+OnFailure=shareat-job-failed@%n.service
 # No After=postgresql.service - the database is DO Managed Postgres, off-box (ADR-002 section 1).
 
 [Service]

@@ -13,6 +13,7 @@
 Description=Shareat - weekly restore drill of the newest database backup (T-393)
 After=network-online.target
 Wants=network-online.target
+OnFailure=shareat-job-failed@%n.service
 # No After=postgresql.service - the database is DO Managed Postgres, off-box (ADR-002 s1).
 
 [Service]
