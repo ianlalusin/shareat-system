@@ -10,7 +10,8 @@
  *      `/srv/shareat-shared/.env.local` (stripping quotes), passes `%i` as a shell argument
  *      (never pasted into command text), POSTs one short line (unit + timestamp) to
  *      `$JOB_ALERT_URL/fail` with `curl --max-time 10`, logs `no alert address set` and exits 0
- *      when unset/empty, and names no secret or log contents.
+ *      when unset/empty, and names no secret or log contents. A delivered alert is followed by a
+ *      5 s wait and one plain request, so the check goes Up and the next failure alerts again.
  *   3. Stale "the host's mailer speaks up" comments are gone from alert-wired units.
  */
 import { spawnSync } from 'node:child_process';
@@ -201,7 +202,8 @@ describe('WO-11 / DEF-632 — shareat-job-failed@.service template', () => {
       const posix = (p: string) => p.split(path.sep).join('/');
 
       const curlStub = [
-        `curl() { { printf 'ARGS:'; printf ' [%s]' "$@"; printf '\\nENV_HAS_DB=%s\\nENV_HAS_OTHER=%s\\n' "$(printenv DATABASE_URL 2>/dev/null || true)" "$(printenv OTHER_SECRET_FROM_ENV_FILE 2>/dev/null || true)"; } > "${posix(curlLog)}"; return 0; }`,
+        `curl() { { printf 'ARGS:'; printf ' [%s]' "$@"; printf '\\nENV_HAS_DB=%s\\nENV_HAS_OTHER=%s\\n' "$(printenv DATABASE_URL 2>/dev/null || true)" "$(printenv OTHER_SECRET_FROM_ENV_FILE 2>/dev/null || true)"; } >> "${posix(curlLog)}"; return 0; }`,
+        'sleep() { :; }',
       ].join('\n');
       const patchedScript = `${curlStub}\n${script.replace('/srv/shareat-shared/.env.local', posix(envFile))}`;
       const cleanEnv = { ...process.env };
@@ -256,10 +258,64 @@ describe('WO-11 / DEF-632 — shareat-job-failed@.service template', () => {
     }
   });
 
+  it('re-arms after a delivered alert: fail POST, 5 s wait, one plain request; none after a failed POST or with no address', () => {
+    const text = readFileSync(path.join(OPS_DIR, TEMPLATE), 'utf8');
+    const { script, arg0 } = extractTemplateShellScript(text);
+
+    const dir = mkdtempSync(path.join(tmpdir(), 'job-alert-'));
+    try {
+      const posix = (p: string) => p.split(path.sep).join('/');
+      const envFile = path.join(dir, '.env.local');
+      const calls = path.join(dir, 'calls.log');
+      const run = (curlStatus: number) => {
+        rmSync(calls, { force: true });
+        const stubs = [
+          `curl() { { printf 'curl'; printf ' [%s]' "$@"; printf '\\n'; } >> "${posix(calls)}"; return ${curlStatus}; }`,
+          `sleep() { echo "sleep $1" >> "${posix(calls)}"; }`,
+        ].join('\n');
+        const patched = `${stubs}\n${script.replace('/srv/shareat-shared/.env.local', posix(envFile))}`;
+        const res = spawnSync('sh', ['-c', patched, arg0, 'a.service'], { encoding: 'utf8' });
+        expect(res.status, res.stderr).toBe(0);
+        const lines = existsSync(calls) ? readFileSync(calls, 'utf8').trim().split('\n') : [];
+        return { lines, stdout: res.stdout };
+      };
+
+      writeFileSync(envFile, 'JOB_ALERT_URL="https://alerts.example.invalid/abc/"\n', 'utf8');
+      const ok = run(0);
+      expect(ok.lines).toHaveLength(3);
+      expect(ok.lines[0]).toContain('[https://alerts.example.invalid/abc/fail]');
+      expect(ok.lines[1]).toBe('sleep 5');
+      expect(ok.lines[2]).toBe('curl [-fs] [--max-time] [10] [-o] [/dev/null] [https://alerts.example.invalid/abc]');
+
+      const failed = run(22);
+      expect(failed.lines).toHaveLength(1);
+      expect(failed.lines[0]).toContain('/fail]');
+      expect(failed.stdout).toContain('job alert delivery failed for a.service');
+
+      writeFileSync(envFile, 'JOB_ALERT_URL=\n', 'utf8');
+      expect(run(0).lines).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('TimeoutStartSec covers both requests and the wait', () => {
+    const text = readFileSync(path.join(OPS_DIR, TEMPLATE), 'utf8');
+    const { script } = extractTemplateShellScript(text);
+    const seconds = (re: RegExp) => [...script.matchAll(re)].map((m) => Number(m[1]));
+    const curls = seconds(/--max-time (\d+)/g);
+    const waits = seconds(/sleep (\d+)/g);
+    expect(curls).toEqual([10, 10]);
+    expect(waits).toEqual([5]);
+    const timeout = sectionDirectives(text, 'Service').find((l) => l.startsWith('TimeoutStartSec='))!;
+    expect(Number(/=(\d+)s$/.exec(timeout)![1])).toBeGreaterThan([...curls, ...waits].reduce((a, b) => a + b, 0));
+  });
+
   it('docs/ops/README.md documents the alert template, JOB_ALERT_URL, and how to test it once', () => {
     const readme = readFileSync(path.join(OPS_DIR, 'README.md'), 'utf8');
     expect(readme).toContain('shareat-job-failed@.service');
     expect(readme).toContain('JOB_ALERT_URL');
     expect(readme).toMatch(/systemctl start shareat-job-failed@/);
+    expect(readme).toMatch(/period to 365 days/);
   });
 });
