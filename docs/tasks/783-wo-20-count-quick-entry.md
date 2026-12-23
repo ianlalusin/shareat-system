@@ -14,6 +14,14 @@ Build ONE client component for the number box and use it on both. `components/ui
 3. Above the list: search by name (filters in the browser, keeps typed numbers), "Blank only", and "Counted X of Y". Compact rows. On a phone: name, unit, box, one line where it fits; the number keyboard opens. Enter moves to the next box.
 4. Several rooms in one count: one room at a time, with the existing tabs.
 
+## The paper sheet
+Ian, 23 Dec 2026: the count sheet is printed, carried to the stockroom, written on by hand, then typed into the ERP. The everyday count has no way to print it.
+1. A **Print** button at the top of BOTH screens, from the moment the count is opened (nothing typed yet). On the opening count it replaces the text link.
+2. Everyday count: a print page for this count, one pack per room of the count, reusing `opening-balances/stock-count/sheet/CountSheet.tsx` (move it to a shared folder; one component, not a copy). Same compact A4 layout, same blind rule: no expected or typed quantity on paper. It carries the store, room, count date and page X of Y.
+3. The print page has its own **Print** button that opens the browser's print window, so nobody needs Ctrl+P. The button itself does not print.
+4. Paper and screen show the same items in the same order, so typing goes straight down the page. A test proves it from one shared list.
+5. Who may open the everyday print page: whoever may open that count, checked on the server for its store.
+
 ## The draft
 1. A changed box saves by itself when the person leaves it or stops typing for about one second. No page reload, no scroll jump. The row says Saving, then Saved, or shows the reason in words and keeps what was typed.
 2. Saves of one box go in order: an older answer never overwrites a newer number. A failed save is tried again when the person edits it or presses Save all.
@@ -27,7 +35,7 @@ Build ONE client component for the number box and use it on both. `components/ui
    - everyday count: a blank item the books show stock for is saved as 0. Blank with nothing on the books: no line, nothing posted.
    - opening count: an item blank in EVERY room of the store is saved as 0, once, in the default room. An item counted in one room and blank in another is left alone.
 3. The server works out the blanks again inside the same transaction. If the list differs from the one the person confirmed, refuse, change nothing, and show the new list.
-4. Everyday count: Save all does what Commit does now (`commit_count`, manager and up), zeros and commit in ONE transaction, all or nothing. Remove Review and Commit from the screen; a count already in "reviewing" can still be locked. A person without `commit_count` sees no button, only "A manager saves the count." Cancel count stays.
+4. Everyday count: Save all does what Commit does now (`commit_count`, manager and up), zeros and commit in ONE transaction, all or nothing. Remove Review and Commit from the screen. A count already in "reviewing" can still be typed in and locked (today its Edit button shows but every save is refused, and the counted number is hidden behind Edit: fix both). A person without `commit_count` sees no button, only "A manager saves the count." Cancel count stays.
 5. If items were counted that have no cost history, today's refusal shows an item id. Collect all of them and name them in one message.
 6. Opening count: per store, all rooms. Same right as today (`run_cutover`, checked for the store). The lock is a `cutover_steps` row for B3 and that store, `performed` (the table and unique key exist). While locked: boxes are read-only, `recordOpeningCount` and the clear refuse, and the page says who locked it and when. **Unlock** (same right, audited) works only until the books are opened. Read how B3 is evaluated: it stays a query, and a lock row must never make it pass by itself.
 7. A draft never reaches the books: posting the opening refuses a store that has counts but no lock, by name. Take the same locks in the same order as `recordOpeningCount`, so no number can slip in between the lock and the posting. Fix the fixtures this breaks by locking them, not by weakening the rule.
