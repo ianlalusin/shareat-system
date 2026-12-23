@@ -105,6 +105,8 @@ export interface DateScopedPlan {
 
 export interface PurgePlan {
   readonly asOf: string;
+  /** What shows the books are already open, one line per finding and company. Any line here and `applyPurge` refuses. */
+  readonly opened: readonly string[];
   /** Purge-class tables due this run (past `notBefore`), children before parents. */
   readonly purgeOrder: readonly string[];
   readonly purgeRowsNow: ReadonlyMap<string, number>;
@@ -197,12 +199,47 @@ async function derivePurgeOrder(sql: Executor, tables: readonly string[]): Promi
   return ordered;
 }
 
+async function currentRole(sql: Executor): Promise<{ user: string; ok: boolean } | undefined> {
+  const [role] = await sql<{ user: string; ok: boolean }[]>`
+    select current_user as user, coalesce((rolsuper or rolbypassrls), false) as ok
+    from pg_roles where rolname = current_user`;
+  return role;
+}
+
+/** A purge after the opening erases it, and everything replayed since, with nothing to rebuild them from. */
+async function findOpened(sql: Executor): Promise<{ lines: string[]; replayOnly: boolean }> {
+  const found = await sql<{ kind: 'opening' | 'c5' | 'replay'; name: string; n: number }[]>`
+    select f.kind, o.name, count(*)::int as n
+    from (
+      select 'opening' as kind, org_id from journal_entries where source_type = 'opening_balance' and status in ('posted', 'reversed')
+      union all
+      select 'c5', org_id from cutover_steps where step_code = 'C5'
+      union all
+      select 'replay', org_id from v1_replay_links where state = 'landed'
+    ) f
+    join organizations o on o.id = f.org_id
+    group by f.kind, o.id, o.name
+    order by f.kind, o.name`;
+  const lines = found.map(({ kind, name, n }) =>
+    kind === 'opening'
+      ? `${n} posted opening balance ${n === 1 ? 'entry' : 'entries'} (${name})`
+      : kind === 'c5'
+        ? `opening step C5 recorded (${name})`
+        : `${n} landed v1 replay record${n === 1 ? '' : 's'} (${name})`,
+  );
+  return { lines, replayOnly: found.length > 0 && found.every((f) => f.kind === 'replay') };
+}
+
 /**
  * Read-only: order, counts, the shell/date-scoped tables' current shape, and every kept-child →
  * purged-parent FK, each with its captured definition. Never writes. `sql` may be a plain
  * connection or an open transaction — this only ever selects.
  */
 export async function planPurge(sql: Executor, asOf: string): Promise<PurgePlan> {
+  // A role under row-level security sees no rows, which must not read as "nothing is open".
+  const opened = (await currentRole(sql))?.ok
+    ? (await findOpened(sql)).lines
+    : ['whether the books are open cannot be checked: this role is subject to row-level security'];
   const purgeOrder = await derivePurgeOrder(
     sql,
     tablesInClass('purge').filter((t) => {
@@ -296,6 +333,7 @@ export async function planPurge(sql: Executor, asOf: string): Promise<PurgePlan>
 
   return {
     asOf,
+    opened,
     purgeOrder,
     purgeRowsNow,
     keepTables,
@@ -529,9 +567,7 @@ export async function applyPurge(tx: Tx, plan: PurgePlan, opts: ApplyPurgeOption
   // defences: the preflight gives a legible refusal; row_security=off is what makes a role that
   // somehow reaches this point anyway FAIL LOUDLY instead of silently matching zero rows (G).
   if (!opts.skipPreflightForTest) {
-    const [role] = await tx<{ user: string; ok: boolean }[]>`
-      select current_user as user, coalesce((rolsuper or rolbypassrls), false) as ok
-      from pg_roles where rolname = current_user`;
+    const role = await currentRole(tx);
     if (!role?.ok) {
       throw refuse(
         `cutover purge: role ${role?.user ?? 'current_user'} is subject to row-level security`,
@@ -541,6 +577,20 @@ export async function applyPurge(tx: Tx, plan: PurgePlan, opts: ApplyPurgeOption
     }
   }
   await tx.unsafe('set local row_security = off');
+
+  // Step 0a — never erase an opening. Locked first, so none can post between this read and the TRUNCATE.
+  await tx`lock table journal_entries in share row exclusive mode`;
+  const opened = await findOpened(tx);
+  if (opened.lines.length > 0) {
+    const found = opened.lines.join('; ');
+    const wayBack = opened.replayOnly
+      ? 'A practice replay is removed with `npm run replay -- ... --wipe`; otherwise the only way back is to restore a backup.'
+      : 'The purge cannot run again here; the only way back is to restore a backup.';
+    throw refuse(
+      `cutover purge: the books are already open - ${found}`,
+      `REFUSED. Nothing was changed. The books are already open: ${found}. ${wayBack}`,
+    );
+  }
 
   // Step 0b (DEF-640) — one performer per organization, validated BEFORE any write. A person must belong to the org it performs for.
   const orgIds = (await tx<{ id: string }[]>`select id from organizations order by id`).map((r) => r.id);
