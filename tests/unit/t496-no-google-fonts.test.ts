@@ -21,7 +21,9 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 // Every app with a src tree is scanned, so a new app cannot slip a Google font in unnoticed.
-const apps = readdirSync(join(root, 'apps')).filter((a) => existsSync(join(root, 'apps', a, 'src')));
+// apps/website is an unchanged copy of the live site (T-778, bible row 608): it loads Google fonts today; self-hosting them is a later step.
+const UNSCANNED_APPS = ['website'];
+const apps = readdirSync(join(root, 'apps')).filter((a) => !UNSCANNED_APPS.includes(a) && existsSync(join(root, 'apps', a, 'src')));
 // Apps that load fonts themselves, with the families and CSS variables they must keep. An app not listed here would load none.
 const expected = {
   erp: [

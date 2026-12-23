@@ -1,0 +1,107 @@
+---
+// Google Analytics 4 (GA4) — env-driven, production-only by default.
+//
+// SETUP:
+//   1. Create a GA4 property at https://analytics.google.com → Admin → Create Property
+//   2. Pick "Web" as the data stream, enter https://shareat.net as the website URL
+//   3. Copy the "Measurement ID" (format: G-XXXXXXXXXX)
+//   4. Set it in your .env file at the repo root:
+//          PUBLIC_GA_MEASUREMENT_ID=G-XXXXXXXXXX
+//      Note: must be prefixed PUBLIC_ for Astro to expose it to the client.
+//   5. Rebuild + redeploy. GA only loads in production builds.
+//
+// EVENT TRACKING:
+//   Pageviews are tracked automatically.
+//   For custom events, add data-track attributes to any element. Example:
+//       <a href="/reserve" data-track="reservation_click" data-track-source="header">Reserve</a>
+//   The click handler below auto-sends gtag events for any element with data-track.
+//
+// PRIVACY:
+//   IP anonymization is enabled. Cookies use SameSite=Lax;Secure.
+//   No analytics on /admin (noAnalytics prop on BaseLayout).
+//
+interface Props {
+  /** If true, do not render the GA snippet (e.g., admin pages). */
+  disable?: boolean;
+}
+const { disable = false } = Astro.props;
+
+const GA_ID = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
+const isProd = import.meta.env.PROD;
+const enabled = !disable && Boolean(GA_ID) && isProd;
+---
+
+{enabled && (
+  <>
+    <script is:inline define:vars={{ GA_ID }}>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){ window.dataLayer.push(arguments); }
+      window.gtag = gtag;
+
+      gtag('js', new Date());
+      gtag('config', GA_ID, {
+        anonymize_ip: true,
+        cookie_flags: 'SameSite=Lax;Secure',
+        send_page_view: true,
+      });
+
+      // WP-S2a — the gtag library loads AFTER the page is interactive (window load →
+      // idle, or the first user interaction, whichever comes first). Everything above
+      // is queued in dataLayer, so page_view and every click event still arrive; they
+      // are simply flushed a moment later instead of competing with the hero for
+      // bandwidth. Do not move this back to a blocking script tag in <head>.
+      (function () {
+        var loaded = false;
+        function loadGtag() {
+          if (loaded) return;
+          loaded = true;
+          var s = document.createElement('script');
+          s.async = true;
+          s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID;
+          document.head.appendChild(s);
+        }
+        function schedule() {
+          if ('requestIdleCallback' in window) requestIdleCallback(loadGtag, { timeout: 2500 });
+          else setTimeout(loadGtag, 1500);
+        }
+        if (document.readyState === 'complete') schedule();
+        else window.addEventListener('load', schedule, { once: true });
+        ['pointerdown', 'keydown', 'scroll'].forEach(function (ev) {
+          window.addEventListener(ev, loadGtag, { once: true, passive: true });
+        });
+      })();
+
+      // Auto-track clicks on any element with data-track attribute.
+      // Example: <a data-track="reservation_click" data-track-source="hero">Reserve</a>
+      document.addEventListener('click', function (e) {
+        const el = e.target.closest('[data-track]');
+        if (!el) return;
+        const eventName = el.getAttribute('data-track');
+        const params = {};
+        for (const attr of el.attributes) {
+          if (attr.name.startsWith('data-track-')) {
+            params[attr.name.slice('data-track-'.length)] = attr.value;
+          }
+        }
+        // Surface the href if it's an anchor (useful for outbound link tracking).
+        if (el.tagName === 'A' && el.href) params.link_url = el.href;
+        gtag('event', eventName, params);
+      });
+
+      // Track outbound link clicks (anything not on shareat.net) automatically.
+      document.addEventListener('click', function (e) {
+        const a = e.target.closest('a[href]');
+        if (!a) return;
+        try {
+          const url = new URL(a.href, location.href);
+          if (url.host && url.host !== location.host) {
+            gtag('event', 'outbound_click', {
+              link_url: a.href,
+              link_domain: url.host,
+            });
+          }
+        } catch (_) { /* no-op on malformed href */ }
+      });
+    </script>
+  </>
+)}

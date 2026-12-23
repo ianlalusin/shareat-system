@@ -1,0 +1,309 @@
+---
+import { Image } from "astro:assets";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SectionHead from "../components/SectionHead.astro";
+import { absoluteUrl, breadcrumbJsonLd, ORG_ID } from "../lib/seo";
+import { BRANCHES } from "../data/branches";
+import { CATERING, KSTREAT } from "../data/services";
+import wrapPhoto from "../assets/photos/lettuce-wrap-hand.webp";
+import cateringPhoto from "../assets/photos/raw-spread-takeout.webp";
+import storefrontPhoto from "../assets/photos/lipa-first-storefront-2022.webp";
+
+const branchCount = BRANCHES.length;
+const unliCount = BRANCHES.filter((b) => b.unli).length;
+
+const timeline = [
+  {
+    year: "Before 2022",
+    title: "It started with meat",
+    body: "SharEat was a retail and wholesale meat supplier before it was a restaurant. Pork and beef went out daily to grills and home kitchens around Batangas.",
+  },
+  {
+    year: "2022",
+    title: "The first restaurant",
+    body: "Five years of meat experience became a kitchen. The Lipa flagship opened on Calle Arzobispado, San Carlos, the first place where the grill met the sharelebration idea.",
+  },
+  {
+    year: "2023",
+    title: "South to Davao",
+    body: "Mindanao got its own branch in Matina-Aplaya, Davao City. Same unli, different city, different prices.",
+  },
+  {
+    year: "2024",
+    title: "Malvar, and a room of our own",
+    body: "Lipa and Davao were already running when Malvar opened with the VIP karaoke room, so a barkada could take the party behind a door and pass the mic around.",
+  },
+  {
+    year: "2025",
+    title: "Catering and K-Streat",
+    body: "We took the grill to events and launched K-Streat, a Korean street-food trailer at San Francisco Night Market, with the 10-yen coin pancake as its flagship.",
+  },
+  {
+    year: "2026",
+    title: "Padre Garcia",
+    body: "The newest branch, in Poblacion, Padre Garcia, opening December 2026. Hours are to be announced.",
+  },
+];
+
+const logoMeaning = [
+  {
+    title: "The “S” in the middle",
+    body: "The fire and the table: the heat that brings people together, and the place where they sit down.",
+  },
+  {
+    title: "The red dots",
+    body: "People sharelebrating, guests circling the grill.",
+  },
+  {
+    title: "The three grill bars",
+    body: "A tribute to the three original founders who built the foundation.",
+  },
+  {
+    title: "The circle",
+    body: "The grill pan, and inclusivity: everyone has a seat at this table.",
+  },
+  {
+    title: "The four trigrams",
+    body: "From the Korean flag: heaven, earth, water and fire, and respect for where samgyupsal comes from.",
+  },
+];
+
+const structuredData = [
+  breadcrumbJsonLd([
+    { name: "Home", url: absoluteUrl("/") },
+    { name: "Our story", url: absoluteUrl("/about") },
+  ]),
+  {
+    "@context": "https://schema.org",
+    "@type": "AboutPage",
+    name: "Our story · SharEat",
+    url: absoluteUrl("/about"),
+    about: { "@id": ORG_ID },
+    description:
+      "From meat supplier in 2022 to four samgyupsal branches: the SharEat story.",
+  },
+];
+---
+
+<BaseLayout
+  title="Our Story: From Meat Supplier to Samgyupsal Chain | SharEat"
+  description="SharEat started as a meat supplier before becoming an unli samgyupsal restaurant. The story, the logo, the catering service and the K-Streat foodtrailer."
+  structuredData={structuredData}
+  ogImage="/og/about.jpg"
+>
+  <section class="border-b border-line">
+    <div class="wrap grid items-center gap-10 py-10 md:py-16 lg:grid-cols-[1fr_0.9fr]">
+      <div>
+        <p class="eyebrow">Our story</p>
+        <h1 class="mt-3 text-[2.4rem] leading-[1.04] sm:text-[3rem]">
+          We didn't start as a restaurant.<br />
+          <span class="text-brand">We started with meat.</span>
+        </h1>
+        <p class="lede mt-5 max-w-xl">
+          Before we were four branches, we were a supplier of pork and beef. What five years
+          taught us about the right cut, the right marinade and the right table is what we brought
+          to the grill.
+        </p>
+      </div>
+
+      <Image
+        src={wrapPhoto}
+        alt="A lettuce wrap of grilled pork, kimchi and pickled radish held up with chopsticks at the table"
+        widths={[480, 700, 960]}
+        sizes="(min-width: 1024px) 460px, 100vw"
+        class="aspect-[4/3] w-full rounded-2xl border border-line object-cover"
+        loading="lazy"
+        decoding="async"
+      />
+    </div>
+  </section>
+
+  <!-- Timeline -->
+  <section class="py-12 md:py-16">
+    <div class="wrap grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+      <div class="min-w-0">
+        <SectionHead
+          eyebrow="The road here"
+          title="One branch at a time, no shortcuts"
+          body="No big investor, no franchise. Just one branch after another, as the lines got longer."
+        />
+        <figure class="mt-7">
+          <Image
+            src={storefrontPhoto}
+            alt="The first SharEat storefront in Lipa: a green awning, the original menu board on a stand, and two people sitting outside"
+            widths={[420, 640, 900]}
+            sizes="(min-width: 1024px) 420px, 100vw"
+            class="aspect-[4/3] w-full rounded-2xl border border-line object-cover"
+            loading="lazy"
+            decoding="async"
+          />
+          <figcaption class="mt-2.5 text-xs leading-relaxed text-ink-soft">
+            The first SharEat on Calle Arzobispado, Lipa, in 2022 — one storefront, one grill, and
+            a menu board out front.
+          </figcaption>
+        </figure>
+      </div>
+
+      <ol class="relative space-y-7 border-l border-line pl-6">
+        {
+          timeline.map((entry) => (
+            <li class="relative">
+              <span class="absolute -left-[1.9rem] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-brand" />
+              <p class="text-xs font-bold uppercase tracking-[0.1em] text-brand">{entry.year}</p>
+              <h3 class="mt-1 text-lg">{entry.title}</h3>
+              <p class="mt-1 text-sm leading-relaxed text-ink-soft">{entry.body}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <!-- Sharelebration -->
+  <section class="border-y border-line bg-sand py-12 md:py-14">
+    <div class="wrap grid gap-8 lg:grid-cols-[1.1fr_0.9fr]">
+      <div>
+        <p class="eyebrow">The word</p>
+        <h2 class="mt-2.5 text-[1.8rem] md:text-[2.2rem]">
+          Why “sharelebration”?
+        </h2>
+        <p class="mt-3 max-w-xl text-base leading-relaxed text-ink-soft">
+          Because more than food happens at an unli grill. Someone grills, someone passes the
+          lettuce, someone laughs at the wrong piece of meat. Every meal has a reason: a
+          birthday, a promotion, or just a Saturday.
+        </p>
+        <p class="mt-3 max-w-xl text-base leading-relaxed text-ink-soft">
+          That's the whole idea of SharEat: <em>every meal is a reason to sharelebrate.</em>
+        </p>
+      </div>
+      <div class="rounded-2xl border border-line bg-white p-6">
+        <p class="text-sm font-semibold text-ink">In numbers</p>
+        <dl class="mt-3 divide-y divide-line border-y border-line text-sm">
+          <div class="flex items-baseline justify-between gap-3 py-2.5">
+            <dt class="text-ink-soft">Branches</dt>
+            <dd class="font-bold text-ink">{branchCount}</dd>
+          </div>
+          <div class="flex items-baseline justify-between gap-3 py-2.5">
+            <dt class="text-ink-soft">Unli branches</dt>
+            <dd class="font-bold text-ink">{unliCount}</dd>
+          </div>
+          <div class="flex items-baseline justify-between gap-3 py-2.5">
+            <dt class="text-ink-soft">Cheapest per head</dt>
+            <dd class="font-bold text-brand">₱258</dd>
+          </div>
+          <div class="flex items-baseline justify-between gap-3 py-2.5">
+            <dt class="text-ink-soft">Years in meat</dt>
+            <dd class="font-bold text-ink">5+</dd>
+          </div>
+        </dl>
+        <p class="mt-3 text-xs leading-relaxed text-ink-soft">
+          Run by Ian Lalusin and Lorie Jane Mahinay, with the whole staff at every branch.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Logo -->
+  <section class="py-12 md:py-16">
+    <div class="wrap grid items-start gap-10 lg:grid-cols-[0.85fr_1.15fr]">
+      <div class="rounded-2xl border border-line bg-white p-6">
+        <img
+          src="/logo-icon-512.png"
+          alt="The SharEat logo: a red mark with an S, dots and trigrams"
+          width="512"
+          height="512"
+          loading="lazy"
+          decoding="async"
+          class="mx-auto h-52 w-52 object-contain"
+        />
+      </div>
+
+      <div>
+        <p class="eyebrow">The mark</p>
+        <h2 class="mt-2.5 text-[1.8rem] md:text-[2.2rem]">Every part of the logo means something.</h2>
+        <ul class="mt-6 space-y-4">
+          {
+            logoMeaning.map((item) => (
+              <li class="flex gap-3">
+                <span class="mt-[0.55rem] h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
+                <div>
+                  <h3 class="text-base font-bold">{item.title}</h3>
+                  <p class="mt-0.5 text-sm leading-relaxed text-ink-soft">{item.body}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Services -->
+  <section id="services" class="border-t border-line bg-white py-12 md:py-16">
+    <div class="wrap">
+      <SectionHead
+        eyebrow="Beyond the branches"
+        title="Catering & K-Streat"
+        body="Two ways to bring SharEat outside the four branches."
+      />
+
+      <div class="mt-7 grid gap-5 md:grid-cols-2">
+        <article class="card overflow-hidden">
+          <Image
+            src={cateringPhoto}
+            alt="Raw pork belly, bacon-wrapped enoki and side dishes laid out for a Grill at Home set"
+            widths={[480, 720]}
+            sizes="(min-width: 768px) 440px, 100vw"
+            class="aspect-[16/9] w-full object-cover"
+            loading="lazy"
+            decoding="async"
+          />
+          <div class="p-5 md:p-6">
+            <h3 class="text-xl">{CATERING.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-soft">{CATERING.aboutSummary}</p>
+            <p class="mt-3 text-sm text-ink-soft">{CATERING.aboutPricing}</p>
+            <a
+              href="mailto:admin@shareat.net?subject=Catering%20inquiry"
+              class="btn btn-outline btn-sm mt-4"
+            >
+              Ask about catering
+            </a>
+          </div>
+        </article>
+
+        <article class="card p-5 md:p-6">
+          <span class="pill pill-gold">{KSTREAT.place}</span>
+          <h3 class="mt-3 text-xl">{KSTREAT.title}</h3>
+          <p class="mt-2 text-sm leading-relaxed text-ink-soft">{KSTREAT.aboutSummary}</p>
+          <ul class="mt-4 space-y-2 text-sm text-ink-soft">
+            {KSTREAT.aboutFacts.map((fact) => <li>• {fact}</li>)}
+          </ul>
+          <a
+            href="https://www.facebook.com/shareatlipa"
+            target="_blank"
+            rel="noopener"
+            class="btn btn-outline btn-sm mt-4"
+          >
+            SharEat on Facebook
+          </a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Closing -->
+  <section class="border-t border-line bg-brand-wash">
+    <div class="wrap flex flex-col items-start justify-between gap-5 py-10 md:flex-row md:items-center">
+      <div>
+        <h2 class="text-2xl md:text-[1.85rem]">Better when you're together.</h2>
+        <p class="mt-1.5 text-sm text-ink-soft">
+          Pick a branch, check the hours, and walk in when you can.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <a href="/branches" class="btn btn-brand">Choose a branch</a>
+        <a href="/menu" class="btn btn-outline">Menu & prices</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,16 @@
+---
+interface Props {
+  eyebrow?: string;
+  title: string;
+  body?: string;
+  id?: string;
+}
+
+const { eyebrow, title, body, id } = Astro.props;
+---
+
+<div class="min-w-0 flex-1 basis-full md:basis-auto">
+  {eyebrow && <p class="eyebrow mb-2.5">{eyebrow}</p>}
+  <h2 id={id} class="text-[1.75rem] md:text-[2.125rem]">{title}</h2>
+  {body && <p class="lede mt-3 max-w-2xl">{body}</p>}
+</div>

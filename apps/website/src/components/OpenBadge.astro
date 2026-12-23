@@ -1,0 +1,22 @@
+---
+import { minutesOf, parseHours } from "../lib/hours";
+
+interface Props {
+  hours?: string;
+}
+
+const { hours } = Astro.props;
+const range = parseHours(hours);
+---
+
+{
+  range && (
+    <span
+      class="pill pill-closed"
+      data-open-badge
+      data-open={minutesOf(range.opens)}
+      data-close={minutesOf(range.closes)}
+      hidden
+    />
+  )
+}

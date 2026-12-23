@@ -1,0 +1,330 @@
+---
+import { Image } from "astro:assets";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import PageHeader from "../components/PageHeader.astro";
+import SectionHead from "../components/SectionHead.astro";
+import GlanceCard from "../components/GlanceCard.astro";
+import GrillSetsCarousel from "../components/GrillSetsCarousel.astro";
+import ChristmasBanner from "../components/ChristmasBanner.astro";
+import PromoExpiry from "../components/PromoExpiry.astro";
+import { BRANCHES } from "../data/branches";
+import { TAKEOUT_SETS } from "../data/menu";
+import { absoluteUrl, breadcrumbJsonLd, faqJsonLd } from "../lib/seo";
+import { peso } from "../lib/ui";
+import packedPhoto from "../assets/photos/raw-spread-takeout.webp";
+
+const first = TAKEOUT_SETS[0];
+const last = TAKEOUT_SETS[TAKEOUT_SETS.length - 1];
+
+const steps = [
+  {
+    title: "Message or call",
+    body: "Reach a branch on Facebook or by phone (contacts below). Sets Three to Five need 1 day's notice; Sets One and Two are often available same-day, while stock lasts.",
+  },
+  {
+    title: "Pick up",
+    body: "Drop by at your scheduled time. Everything comes packed cold and ready: meats portioned, sides separated, dips sealed, ramen and cheese in their own bags.",
+  },
+  {
+    title: "Grill & sharelebrate",
+    body: "Fire up your home grill, gas stove or portable burner. Lay the lettuce, plate the sides, boil the ramen on the side. The night is yours.",
+  },
+];
+
+const goodToKnow = [
+  {
+    question: "How far ahead should I order?",
+    answer:
+      "Set One and Set Two: usually same-day if you message the branch in the morning. Set Three onward: 1 day's notice so the meat-cut team can prep the right portions. For big events (Set Five especially), 2 days is safer.",
+  },
+  {
+    question: "Which branches do take-out sets?",
+    answer:
+      "Lipa, Malvar and Davao today, and Padre Garcia once it opens. All of them serve dine-in too, so coordinate timing with the branch on busy weekends.",
+  },
+  {
+    question: "Can I customize a set?",
+    answer:
+      "Yes, within reason. Want extra Coke? More cheese? Swap out a meat? Message us and we will quote it. Custom orders need 1 to 2 days' lead time depending on the change.",
+  },
+  {
+    question: "What if I do not have a grill?",
+    answer:
+      "A non-stick pan on the stove works great, and so does a portable butane burner. The meat is portioned to cook in batches, so you do not need restaurant-grade gear. (And if you want the full grill experience, just dine in.)",
+  },
+];
+
+const takeoutFaqs = [
+  {
+    question: "Saan may samgyupsal takeout sa Lipa, Batangas?",
+    answer:
+      "May samgyupsal takeout ang SharEat sa mga branch nito sa Lipa, Malvar at Davao — piliin ang pinakamalapit para sa mas mabilis na pickup, at ang Lipa para sa mas malalaking set.",
+  },
+  {
+    question: "Pwede bang umorder ng samgyupsal pang-bahay sa Batangas?",
+    answer:
+      "Oo. Ang SharEat Grill at Home packages ay para sa home grilling, family dinner, at barkada gatherings sa iba't ibang pickup point sa Batangas.",
+  },
+  {
+    question: "Kailangan ba ng advance order para sa takeout samgyupsal sets?",
+    answer:
+      "Ang mas maliliit na set ay kadalasang available same-day, habang ang mas malalaking Grill at Home sets ay karaniwang nangangailangan ng kahit isang araw na abiso para sa prep at pickup scheduling.",
+  },
+];
+
+const structuredData = [
+  breadcrumbJsonLd([
+    { name: "Home", url: absoluteUrl("/") },
+    { name: "Grill at Home", url: absoluteUrl("/grill-at-home") },
+  ]),
+  faqJsonLd(takeoutFaqs),
+];
+---
+
+<BaseLayout
+  title="SharEat Grill at Home: Samgyupsal Takeout in Batangas"
+  description="Need samgyupsal takeout in Lipa or Batangas? Order SharEat Grill at Home sets for pickup, barkada dinners, family meals, and home grilling."
+  structuredData={structuredData}
+>
+  <ChristmasBanner variant="set" />
+  <PromoExpiry />
+  <PageHeader
+    eyebrow="Grill at Home"
+    title="Take SharEat home. Light your own grill."
+    lede={`Five take-out samgyupsal sets, sized for everyone from a quiet 3-pax dinner to a 25-pax sharelebration. Pre-cut meats, prepped sides and our own-recipe dips. Pick up at Lipa, Malvar or Davao and skip the dine-in queue.`}
+  >
+    <div slot="actions" class="flex flex-wrap gap-3">
+      <a href="#how-to-order" class="btn btn-brand">Order from a branch</a>
+      <a href="#sets" class="btn btn-outline">Compare the sets</a>
+    </div>
+    <p slot="actions" class="mt-4 max-w-2xl text-sm leading-relaxed text-ink-soft">
+      Kung ang hinahanap mo ay <strong class="font-semibold text-ink">samgyupsal takeout sa Lipa o Batangas</strong>,
+      ito ang pinakamadaling paraan para iuwi ang SharEat sa mga birthday, family dinner, at barkada night.
+    </p>
+
+    <GlanceCard
+      items={[
+        { label: "Take-out sets", value: `5 sets, ₱${peso(first.price)} to ₱${peso(last.price)}` },
+        { label: "Feeds", value: "3 to 25 pax" },
+        { label: "Pickup at", value: "Lipa, Malvar, Davao" },
+        { label: "Same-day", value: "Set One and Two" },
+        { label: "1 day's notice", value: "Set Three and up" },
+      ]}
+    />
+  </PageHeader>
+
+  <!-- Sets -->
+  <section class="py-12 md:py-14">
+    <div class="wrap">
+      <SectionHead
+        eyebrow="Pick your set"
+        title="Five sets, one for every table"
+        body="Every set comes with meat, sides, house-made dips and Jin Ramen, packed and ready to grill."
+      />
+      <div class="mt-7">
+        <GrillSetsCarousel />
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="border-y border-line bg-sand py-12 md:py-14">
+    <div class="wrap grid items-center gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12">
+      <Image
+        src={packedPhoto}
+        alt="Pork belly, bacon-wrapped enoki, lettuce, sides and dips packed in take-out containers"
+        widths={[420, 640, 860]}
+        sizes="(min-width: 1024px) 460px, 100vw"
+        class="aspect-[4/3] w-full rounded-2xl border border-line object-cover"
+        loading="lazy"
+        decoding="async"
+      />
+
+      <div class="rounded-2xl border border-line bg-white p-6 md:p-7">
+        <p class="eyebrow">How it works</p>
+        <h2 class="mt-2.5 text-[1.5rem] md:text-[1.75rem]">Three steps from pickup to plate.</h2>
+        <ol class="mt-6 space-y-5">
+          {
+            steps.map((step, index) => (
+              <li class="flex gap-3.5">
+                <span class="price flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-wash text-sm text-brand-deep">
+                  {index + 1}
+                </span>
+                <div>
+                  <h3 class="text-base font-bold">{step.title}</h3>
+                  <p class="mt-0.5 text-sm leading-relaxed text-ink-soft">{step.body}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- How to order -->
+  <section id="how-to-order" class="py-12 md:py-14">
+    <div class="wrap">
+      <SectionHead
+        eyebrow="Order from a branch"
+        title="Message us on Facebook, or give us a ring."
+        body="Each branch handles its own pickup orders. Pick the one closest to you, send a message or call, and we will lock in your set and pickup time."
+      />
+
+      <div class="mt-7 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {
+          BRANCHES.map((branch) => {
+            const hours = branch.dineIn ?? branch.daily;
+            return (
+              <article class="card flex flex-col p-5">
+                <h3 class="text-lg">
+                  <a href={`/branches/${branch.slug}`} class="hover:text-brand">
+                    {branch.name}
+                  </a>
+                </h3>
+                {hours && (
+                  <p class="mt-1 text-xs font-semibold uppercase tracking-[0.06em] text-ink-soft">
+                    {hours}
+                  </p>
+                )}
+                <dl class="mt-4 space-y-3 text-sm">
+                  {branch.phone && (
+                    <div>
+                      <dt class="text-xs text-ink-soft">Call</dt>
+                      <dd class="mt-0.5 font-semibold text-ink">
+                        <a
+                          href={branch.phoneHref}
+                          class="hover:text-brand"
+                          data-track="phone_click"
+                          data-track-source="grill_at_home"
+                          data-track-branch={branch.name}
+                        >
+                          {branch.phone}
+                        </a>
+                      </dd>
+                    </div>
+                  )}
+                  {branch.messenger && (
+                    <div>
+                      <dt class="text-xs text-ink-soft">Message</dt>
+                      <dd class="mt-0.5 font-semibold text-ink">
+                        <a
+                          href={branch.messenger}
+                          target="_blank"
+                          rel="noopener"
+                          class="hover:text-brand"
+                          data-track="messenger_click"
+                          data-track-source="grill_at_home"
+                          data-track-branch={branch.name}
+                        >
+                          @{branch.messenger.split("/").pop()}
+                        </a>
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                {!branch.phone && branch.messenger && (
+                  <p class="mt-3 text-xs leading-relaxed text-ink-soft">
+                    Phone number coming soon. A Facebook message is the fastest channel.
+                  </p>
+                )}
+                <div class="mt-auto flex flex-wrap gap-2 pt-5">
+                  {branch.messenger ? (
+                    <a
+                      href={branch.messenger}
+                      target="_blank"
+                      rel="noopener"
+                      class="btn btn-brand btn-sm"
+                      data-track="messenger_click"
+                      data-track-source="grill_at_home_button"
+                      data-track-branch={branch.name}
+                    >
+                      Message
+                    </a>
+                  ) : (
+                    <a
+                      href={branch.phoneHref}
+                      class="btn btn-brand btn-sm"
+                      data-track="phone_click"
+                      data-track-source="grill_at_home_button"
+                      data-track-branch={branch.name}
+                    >
+                      Call
+                    </a>
+                  )}
+                  {branch.messenger && branch.phone && (
+                    <a
+                      href={branch.phoneHref}
+                      class="btn btn-outline btn-sm"
+                      data-track="phone_click"
+                      data-track-source="grill_at_home_button"
+                      data-track-branch={branch.name}
+                    >
+                      Call
+                    </a>
+                  )}
+                </div>
+              </article>
+            );
+          })
+        }
+      </div>
+
+      <div class="mt-5 rounded-xl border border-line bg-white px-4 py-3.5 text-sm leading-relaxed text-ink-soft">
+        <strong class="font-semibold text-ink">Heads-up:</strong> for Sets Three to Five, please
+        coordinate with <strong class="font-semibold text-ink">Lipa or Malvar</strong>. Those
+        branches handle the largest sharelebration sizes.
+      </div>
+    </div>
+  </section>
+
+  <!-- Good to know -->
+  <section class="border-t border-line bg-white py-12 md:py-14">
+    <div class="wrap">
+      <SectionHead
+        eyebrow="Good to know"
+        title="The fine print, the short version."
+        body="Short answers to what we hear most before an order."
+      />
+
+      <div class="mt-7 grid gap-4 md:grid-cols-2">
+        {
+          goodToKnow.map((item) => (
+            <article class="card p-5">
+              <h3 class="text-base font-bold">{item.question}</h3>
+              <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">{item.answer}</p>
+            </article>
+          ))
+        }
+      </div>
+
+      <h3 class="mt-10 text-lg">Mga tanong tungkol sa takeout</h3>
+      <div class="mt-4 grid gap-4 md:grid-cols-3">
+        {
+          takeoutFaqs.map((item) => (
+            <article class="card p-5">
+              <h4 class="text-base font-bold">{item.question}</h4>
+              <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">{item.answer}</p>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Closing -->
+  <section class="border-t border-line bg-brand-wash">
+    <div class="wrap flex flex-col items-start justify-between gap-5 py-10 md:flex-row md:items-center">
+      <div>
+        <h2 class="text-2xl md:text-[1.85rem]">Ready to fire up the grill at home?</h2>
+        <p class="mt-1.5 text-sm text-ink-soft">
+          Pick a set, pick a branch, and we will have it cold-packed and ready when you pull up.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <a href="#how-to-order" class="btn btn-brand">Contact a branch</a>
+        <a href="/branches" class="btn btn-outline">See branches</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
