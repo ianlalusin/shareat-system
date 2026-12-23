@@ -26,7 +26,7 @@ export async function t785Fixture(sql: postgres.Sql, hint: string) {
     const categoryId = categoryName ? await f.category(categoryName) : null;
     return (await sql<{ id: string }[]>`
       insert into items (org_id, code, name, kind, base_unit, expense_category_id, created_by)
-      values (${f.orgId}, ${testItemCode()}, ${uid(name)}, ${kind}, 'kg', ${categoryId}, ${f.adminId}) returning id`)[0]!.id;
+      values (${f.orgId}, ${testItemCode()}, ${uid(name)}, ${kind}, ${kind === 'service' ? 'pcs' : 'kg'}, ${categoryId}, ${f.adminId}) returning id`)[0]!.id;
   };
   const porkId = await item('Pork', 'Meat');
   const sidesId = await item('Kimchi', 'Sides');
