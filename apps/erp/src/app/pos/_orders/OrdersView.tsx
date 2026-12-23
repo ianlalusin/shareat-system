@@ -28,6 +28,8 @@ export interface OrdersViewProps {
   onSelect: (sessionId: string) => void;
   onHeads: (sessionId: string, delta: 1 | -1) => void;
   onAddItems: (sessionId: string) => void;
+  /** T-775: the table's note and customer. Absent: no button. */
+  onDetails?: (sessionId: string) => void;
   onCancelLine: (lineId: string) => void;
   /** T-528: opens the Payment screen for a table. Absent: the Pay button stays off. */
   onPay?: (sessionId: string) => void;
@@ -152,6 +154,7 @@ function LineRow({ line, readOnly, onCancel }: { line: ProjectedLine; readOnly: 
 }
 
 interface PanelProps {
+  onDetails?: () => void;
   tile: Tile;
   session: ProjectedSession | undefined;
   readOnly: boolean;
@@ -174,7 +177,7 @@ interface PanelProps {
   loyaltyNote?: string | null;
 }
 
-function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLine, onPay, onVoid, voidBlockedNote, onUnlockHeads, unlockNote, onCorrectHeads, correctNote, onTableCode, tableCodeNote, onVoucher, voucherNote, onLoyalty, loyaltyNote }: PanelProps) {
+function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems, onCancelLine, onPay, onVoid, voidBlockedNote, onUnlockHeads, unlockNote, onCorrectHeads, correctNote, onTableCode, tableCodeNote, onVoucher, voucherNote, onLoyalty, loyaltyNote }: PanelProps) {
   const lines = session?.lines.filter((l) => !l.cancelled) ?? [];
   // T-671 S1 (v1 pending_verification): a dine-in package table is not billed until a server has counted the heads.
   const headsLock = tile.needsHeads && tile.paid !== true;
@@ -234,6 +237,11 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLi
           <button type="button" data-erp-size="free" className={SECONDARY} onClick={onAddItems}>
             Add items
           </button>
+          {onDetails && tile.paid !== true ? (
+            <button type="button" data-erp-size="free" className={SECONDARY} onClick={onDetails}>
+              Details
+            </button>
+          ) : null}
           {onVoucher && tile.paid !== true ? (
             <div className="space-y-2">
               <button type="button" data-erp-size="free" className={SECONDARY} disabled={!!voucherNote} aria-disabled={!!voucherNote} onClick={onVoucher}>
@@ -338,6 +346,7 @@ export function OrdersView(p: OrdersViewProps) {
             nowMs={p.nowMs}
             onHeads={(d) => p.onHeads(selected.sessionId, d)}
             onAddItems={() => p.onAddItems(selected.sessionId)}
+            onDetails={p.onDetails ? () => p.onDetails!(selected.sessionId) : undefined}
             onCancelLine={p.onCancelLine}
             {...(p.onPay ? { onPay: () => p.onPay!(selected.sessionId) } : {})}
             {...(p.unlockHeads ? { onUnlockHeads: () => p.unlockHeads!.onUnlock(selected.sessionId), unlockNote: p.unlockHeads.note } : {})}

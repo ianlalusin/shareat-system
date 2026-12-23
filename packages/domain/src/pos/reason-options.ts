@@ -18,7 +18,7 @@ import { SETTINGS_REASON_RULES } from '../field-rules/settings';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { gone, refuse } from '../shared/refusal';
 import { uuidInput } from './shared';
-import { REASON_KEEP_ONE_KINDS, REASON_KINDS, type ReasonKindKey } from './rules-leaf';
+import { REASON_KEEP_ONE_KINDS, REASON_KINDS, SEATING_COUNTS_MAX, type ReasonKindKey } from './rules-leaf';
 
 const CAPABILITY = 'manage_business_rules' as const;
 
@@ -27,6 +27,13 @@ export const REASON_DUPLICATE = 'That list already has this reason.';
 export const REASON_ORDER_BAD = 'Order must be a whole number from 0 to 999.';
 export const REASON_CHOOSE_LIST = 'Choose a list.';
 export const REASON_KEEP_ONE = 'Keep at least one active reason in this list.';
+export const SEATING_COUNTS_FULL = `Keep at most ${SEATING_COUNTS_MAX} seating counts on.`;
+
+/** T-775: at most four counts may be on; the list is locked first so two admins take turns. */
+async function assertSeatingRoom(tx: Tx, orgId: string): Promise<void> {
+  await reasonOptionsRepo.lockKind(tx, orgId, 'seating_count');
+  if ((await reasonOptionsRepo.countActiveOfKind(tx, orgId, 'seating_count')) >= SEATING_COUNTS_MAX) throw refuse('reason options: seating_count is full', SEATING_COUNTS_FULL);
+}
 
 export interface ReasonOptionView {
   readonly id: string;
@@ -77,6 +84,7 @@ export async function createReasonOption(tx: Tx, actor: Actor, input: { kind: un
   }
   const clean = cleanFields(input.label, sortOrder);
   if (await reasonOptionsRepo.findSameLabel(tx, actor.orgId, kind, clean.label)) throw refuse(`reason options: ${kind} already has "${clean.label}"`, REASON_DUPLICATE);
+  if (kind === 'seating_count') await assertSeatingRoom(tx, actor.orgId);
   let row;
   try {
     row = await reasonOptionsRepo.insert(tx, { orgId: actor.orgId, kind, label: clean.label, sortOrder: clean.sortOrder, by: actor.personId });
@@ -115,6 +123,7 @@ export async function updateReasonOption(tx: Tx, actor: Actor, input: { id: unkn
       throw refuse(`reason options: ${before.kind} would have no active reason`, REASON_KEEP_ONE);
     }
   }
+  if (!before.active && active && before.kind === 'seating_count') await assertSeatingRoom(tx, actor.orgId);
   if (clean.label.toLowerCase() !== before.label.trim().toLowerCase() && (await reasonOptionsRepo.findSameLabel(tx, actor.orgId, before.kind, clean.label, before.id))) {
     throw refuse(`reason options: ${before.kind} already has "${clean.label}"`, REASON_DUPLICATE);
   }

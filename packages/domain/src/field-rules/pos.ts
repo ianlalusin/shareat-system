@@ -30,6 +30,14 @@ export const POS_STATUTORY_HOLDER_RULES = defineFieldRules('pos.statutoryHolder'
   idNumber: { label: 'The card number', kind: 'text', max: 60, refuses: [POS_REDACTED], requires: 'Enter the senior or PWD card number.' },
 });
 
+/** T-775: the seating details, all optional (the columns' CHECKs hold the same lengths). */
+export const POS_SEATING_RULES = defineFieldRules('pos.seating', {
+  seatingNote: { label: 'The note', optional: true, kind: 'text', max: 200, requires: 'The note can be up to 200 characters.' },
+  customerName: { label: 'The name', optional: true, kind: 'text', max: 60, requires: 'The name can be up to 60 characters.' },
+  customerTin: { label: 'The TIN', optional: true, kind: 'text', max: 20, requires: 'The TIN can be up to 20 characters.' },
+  customerAddress: { label: 'The address', optional: true, kind: 'text', max: 200, requires: 'The address can be up to 200 characters.' },
+});
+
 /** T-628: a table reservation as typed at the till (the columns' CHECKs: name 1-60, phone 3-30 when given, note 1-200 when given). */
 export const POS_RESERVATION_RULES = defineFieldRules('pos.reservation', {
   customerName: { label: 'The customer name', kind: 'text', max: 60, requires: 'Enter the customer name (up to 60 characters).' },

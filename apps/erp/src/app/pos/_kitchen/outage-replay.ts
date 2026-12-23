@@ -56,7 +56,14 @@ export async function printUnprinted(deps: OutageDeps, pending: readonly OutageE
       tableLabels[p.sessionId] = st === undefined ? null : standShortLabel({ number: st.number, name: st.name });
     }
   }
-  const full = { ...deps, tableLabels };
+  // T-775: a table seated with no items gets its counts on the first order queued after it.
+  const seating = { ...deps.seating };
+  for (const e of todo) {
+    const p = e.payload as { sessionId?: string; lines?: { addedAtDevice?: string }[]; seatingCounts?: never[]; seatingNote?: string };
+    if (e.kind === 'stand.opened' && typeof p.sessionId === 'string' && !p.lines?.length) seating[p.sessionId] = { counts: p.seatingCounts, note: p.seatingNote };
+    else if (e.kind === 'lines.added' && typeof p.sessionId === 'string' && seating[p.sessionId] && seating[p.sessionId]!.firstAt === undefined) seating[p.sessionId] = { ...seating[p.sessionId], firstAt: p.lines?.[0]?.addedAtDevice };
+  }
+  const full = { ...deps, tableLabels, seating };
   const recoveryFailed: string[] = [];
   const mine = await locked(async () => {
     const printed = await readSet(deps, OUTAGE_PRINTED_KEY);

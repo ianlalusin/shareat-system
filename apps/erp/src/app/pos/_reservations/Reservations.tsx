@@ -29,6 +29,7 @@ import {
   checkDeposit, checkReservation, depositSlipView, depositTakenEvent, heldCents, needsSettling, projectReservations, reasonProblem, reservationCreatedEvent, reservationSeatedEvent,
   reservationStatusEvent, seatTableEvent, SENTENCES, sortReservations, statusLabel, type DepositTender, type ReservationRow,
 } from './logic';
+import { seatingCountLabels } from '../_orders/seating';
 
 // Plain literals: the touch-target census reads them.
 const PRIMARY = 'min-h-16 inline-flex w-full items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
@@ -155,7 +156,7 @@ export function Reservations() {
     setBusy(true);
     const now = new Date();
     const sessionId = newId();
-    if ((await send(seatTableEvent({ personId, now, sessionId, standId, heads: r.partySize }))) && (await send(reservationSeatedEvent({ personId, now: new Date(now.getTime() + 1), reservationId: r.id, sessionId })))) {
+    if ((await send(seatTableEvent({ personId, now, sessionId, standId, heads: r.partySize, customerName: r.customerName, countLabels: seatingCountLabels(snapshot) }))) && (await send(reservationSeatedEvent({ personId, now: new Date(now.getTime() + 1), reservationId: r.id, sessionId })))) {
       setNotice(`${r.customerName} is seated. Add their order on the Orders tab.`);
       close();
     } else setBusy(false);

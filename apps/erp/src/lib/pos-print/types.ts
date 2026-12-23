@@ -81,6 +81,8 @@ export interface ReceiptView {
   tableLabel: string | null;
   heads: number | null;
   cashierName: string;
+  /** T-775: a business customer's details; each prints only when present. */
+  customer?: { name: string | null; tin: string | null; address: string | null };
   lines: ReceiptLine[];
   subtotal: Money;
   discountTotal: Money;
@@ -148,6 +150,8 @@ export interface KitchenTicketView {
   sentAtLocal: string;
   items: { name: string; qty: number; note: string | null }[];
   offline: boolean;
+  /** T-775: the table's counts and note, on its first ticket only. */
+  seating?: string[];
 }
 
 /** A refill slip: the drinks a table asked for again. */

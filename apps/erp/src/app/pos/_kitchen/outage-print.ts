@@ -9,6 +9,8 @@ import { refillLineName, refillText } from '@shareat/domain/pos/refill-text';
 import { formatKitchenTicket, formatRefillSlip } from '@/lib/pos-print';
 import type { KitchenTicketView, PrintLayout } from '@/lib/pos-print';
 import { asStoreMenu, type MenuLike } from '../_orders/menu-filter';
+import { seatingLines } from './cards';
+import type { SeatingCount } from '@shareat/domain/pos/rules-leaf';
 
 export const KITCHEN_TICKET_SEQ_KEY = 'app.kitchenTicketSeq';
 /** The ticket label when the till number is unknown: an honest blank, never `K-0-…`. */
@@ -30,7 +32,15 @@ export interface OutageResult {
 type Printer = (lines: string[], o: { copies: number }) => Promise<'printed' | 'fallback' | 'failed'>;
 type MetaGet = <T>(key: string) => Promise<T | null>;
 type MetaSet = <T>(key: string, value: T) => Promise<void>;
+export interface TableSeating {
+  counts?: readonly SeatingCount[] | null;
+  note?: string | null;
+  /** The time of the table's earliest order; absent = it has none yet. */
+  firstAt?: string;
+}
 export interface OutageDeps {
+  /** T-775: the counts and note of tables that are already open, by session id: a `lines.added` payload carries only the id. */
+  seating?: Record<string, TableSeating>;
   online: boolean;
   menu: MenuLike;
   stands: { id: string; number: number; /** T-655: the optional table name. */ name?: string | null }[];
@@ -136,11 +146,16 @@ export async function printOutageForEvent(deps: OutageDeps, event: { kind: strin
   // already reserved is simply skipped: a gap in K-numbers is harmless). Phase 2 only sends, and `send` never throws, so once any paper may be out the
   // event always comes back as a result (T-561 audit F3): unsent or uncertain jobs are in `failed` for Reprint, never replayed automatically.
   const jobs: PrintJob[] = [];
+  // T-775: only the table's first order carries the counts and the note.
+  const open = typeof p.sessionId === 'string' ? deps.seating?.[p.sessionId] : undefined;
+  const at = (lines[0] as { addedAtDevice?: unknown } | undefined)?.addedAtDevice;
+  const payload = event.payload as { seatingCounts?: SeatingCount[]; seatingNote?: string };
+  const seating = seatingLines(event.kind === 'stand.opened' ? { counts: payload.seatingCounts, note: payload.seatingNote } : open && (open.firstAt === undefined || open.firstAt === at) ? open : null);
   for (const t of tickets) {
     const items = byStation.get(t.key);
     if (!items) continue;
     const ticketNo = deps.terminalNo === null ? NO_TICKET_NO : await nextKitchenTicketNo({ ...deps, terminalNo: deps.terminalNo });
-    jobs.push({ lines: formatKitchenTicket({ stationName: t.name, tableLabel, ticketNo, sentAtLocal: deps.sentAtLocal, items, offline: true }, deps.layout), copies: deps.copies });
+    jobs.push({ lines: formatKitchenTicket({ stationName: t.name, tableLabel, ticketNo, sentAtLocal: deps.sentAtLocal, items, offline: true, ...(seating.length > 0 ? { seating } : {}) }, deps.layout), copies: deps.copies });
   }
   for (const job of jobs) await send(deps.printLines, job, tally);
   return settle(tally, deps.lastPrintFailure?.());

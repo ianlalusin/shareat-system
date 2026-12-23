@@ -41,6 +41,8 @@ export interface ReceiptPaper {
   change: string;
   diners: { dinerNo: number; kind: 'senior' | 'pwd'; holderName: string; idNumber: string }[];
   offline: boolean;
+  /** T-775: the business customer as copied at payment; null when none was taken. */
+  customer?: { name: string | null; tin: string | null; address: string | null } | null;
   /** Null: the VAT block is left off (the split could not be reproduced from the saved lines). */
   vat: null | { vatableSales: string; vatExemptSales: string; vatAmount: string; vatRemovedForScPwd: string; scPwdDiscount: string; vatPercentBasisPoints: number };
 }
@@ -150,6 +152,7 @@ async function loadReceiptPaper(tx: Tx, actor: Actor, input: { storeId: string; 
       .map((s) => ({ dinerNo: s.dinerNo!, kind: s.kind, holderName: s.holderName.trim(), idNumber: s.idNumber.trim() }))
       .sort((a, b) => a.dinerNo - b.dinerNo),
     offline: receipt.offline,
+    customer: receipt.customerName || receipt.customerTin || receipt.customerAddress ? { name: receipt.customerName, tin: receipt.customerTin, address: receipt.customerAddress } : null,
     vat,
   };
 }

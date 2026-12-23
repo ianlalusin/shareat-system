@@ -4,6 +4,7 @@
  */
 import { standLabel } from '@shareat/domain/pos/stand-label';
 import { refillText } from '@shareat/domain/pos/refill-text';
+import { seatingCountsText, type SeatingCount } from '@shareat/domain/pos/rules-leaf';
 import type { MenuMetaStation } from './menu-meta';
 
 /** T-524 `listKitchenQueue` ticket (`packages/domain/src/pos/sale.ts`). */
@@ -26,7 +27,11 @@ export interface KitchenTicket {
   servedQty?: number;
   /** T-670: a refill of a side (rice, cheese). A meat refill is one and prints without a number. */
   isSide?: boolean;
+  /** T-775: the counts and note, on the table's first ticket only (an older body has none). */
+  seating?: { counts: SeatingCount[]; note: string | null } | null;
 }
+/** The words the kitchen reads for a table's counts and note, one line each. */
+export const seatingLines = (s: { counts?: readonly SeatingCount[] | null; note?: string | null } | null | undefined): string[] => [seatingCountsText(s?.counts), s?.note ?? ''].filter((x) => x !== '');
 export interface KitchenCardLine {
   lineId: string;
   name: string;
@@ -46,6 +51,8 @@ export interface KitchenCard {
   ageLabel: string;
   late: boolean;
   lines: KitchenCardLine[];
+  /** T-775: present while a line of the table's first ticket is still on the card. */
+  seating?: string[];
 }
 
 /** Same as `byId` in _orders/project.ts: string order by code unit, no relational compare (t371 G2). */
@@ -75,7 +82,9 @@ export function buildKitchenCards(
         return limit !== undefined && (o.nowMs - Date.parse(l.addedAtDevice)) / 60_000 > limit;
       });
       const takeOut = first.standNumber === null;
+      const seating = seatingLines(lines.find((l) => l.seating)?.seating);
       return {
+        ...(seating.length > 0 ? { seating } : {}),
         sessionId: first.sessionId,
         title: standLabel({ number: first.standNumber, name: first.standName }),
         standNumber: first.standNumber,

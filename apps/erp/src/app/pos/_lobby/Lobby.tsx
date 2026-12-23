@@ -20,6 +20,7 @@ import { newDeviceId } from '../_orders/ids';
 import type { MenuLike } from '../_orders/menu-filter';
 import { OrderDialog, type OrderSend, type SeatPrefill } from '../_orders/OrderDialogs';
 import { actingPersonId, seatEvent, submitPosEvent } from '../_orders/payloads';
+import { seatingCountLabels } from '../_orders/seating';
 import { projectOrders, type ServerStand } from '../_orders/project';
 import { usePos } from '../_shell/pos-context';
 import { Keypad } from '../_shell/Keypad';
@@ -171,7 +172,7 @@ export function Lobby() {
     setProblem(null);
     setNotice(null);
     const { cart, byHand } = mapLobbyLines(e.lines, menu, menuAt ?? new Date());
-    setSeating({ e, prefill: { title: `Seat ${nameOf(e)} · ${e.partySize} ${e.partySize === 1 ? 'guest' : 'guests'}`, heads: e.partySize, cart, byHand } });
+    setSeating({ e, prefill: { title: `Seat ${nameOf(e)} · ${e.partySize} ${e.partySize === 1 ? 'guest' : 'guests'}`, heads: e.partySize, cart, byHand, name: e.displayName?.trim() ?? '' } });
   };
   const seatDeps: SeatDeps = {
     submit: async (event) => {
@@ -193,7 +194,7 @@ export function Lobby() {
     if (!stand || o.standId === null) return 'Pick a table first.';
     let event: ReturnType<typeof seatEvent>;
     try {
-      event = seatEvent({ personId, menu, now: new Date(), newId: newDeviceId, cart: o.cart, standId: o.standId, heads: o.heads });
+      event = seatEvent({ personId, menu, now: new Date(), newId: newDeviceId, cart: o.cart, standId: o.standId, heads: o.heads, seating: o.seating });
     } catch (err) {
       return err instanceof Error ? err.message : 'That could not be sent.';
     }
@@ -234,7 +235,7 @@ export function Lobby() {
 
   return (
     <>
-      {seating ? <OrderDialog mode={{ kind: 'seat' }} menu={menu} stands={snapshot?.stands ?? []} tiles={tiles} onClose={() => setSeating(null)} onSend={(o) => sendSeat(seating.e, o)} at={menuAt} prefill={seating.prefill} /> : null}
+      {seating ? <OrderDialog mode={{ kind: 'seat' }} menu={menu} stands={snapshot?.stands ?? []} tiles={tiles} onClose={() => setSeating(null)} onSend={(o) => sendSeat(seating.e, o)} at={menuAt} prefill={seating.prefill} countLabels={seatingCountLabels(snapshot)} /> : null}
       <div hidden={seating !== null}>
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

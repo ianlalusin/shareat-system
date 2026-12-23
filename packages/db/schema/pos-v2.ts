@@ -232,8 +232,15 @@ export const tableSessions = pgTable(
     voidedAtDevice: timestamp('voided_at_device', { withTimezone: true }),
     voidReason: text('void_reason'),
     voidedOffline: boolean('voided_offline').notNull().default(false),
+    /** T-775 (migration 0358). The counts are written once, at seating; the other four may be edited while the table is open. */
+    seatingNote: text('seating_note'),
+    seatingCounts: jsonb('seating_counts').$type<{ label: string; qty: number }[]>(),
+    customerName: text('customer_name'),
+    customerTin: text('customer_tin'),
+    customerAddress: text('customer_address'),
   },
   (t) => [
+    // NOTE: the CHECKs table_sessions_seating_note_check, _seating_counts_check and _customer_{name,tin,address}_check are hand-added in migration 0358.
     unique('table_sessions_store_id_id_unique').on(t.storeId, t.id),
     // NOTE: table_sessions_one_open_per_stand_key, a partial UNIQUE (stand_id) WHERE status = 'open' AND stand_id IS NOT NULL - hand-added in migration 0238 (row 371).
     uniqueIndex('table_sessions_one_open_per_stand_key')
@@ -663,8 +670,13 @@ export const posSalesReceipts = pgTable(
     depositApplied: numeric('deposit_applied', { precision: 14, scale: 2 }).notNull().default('0'),
     /** T-734 (migration 0337): the loyalty rewards taken off the bill AFTER the line discounts (bill-level; posts to 4910 through the sales day). total = subtotal - discount_total - loyalty_discount. */
     loyaltyDiscount: numeric('loyalty_discount', { precision: 14, scale: 2 }).notNull().default('0'),
+    /** T-775 (migration 0358): copied from the table at payment, so a reprint never changes. Frozen from insert by the existing receipt trigger. */
+    customerName: text('customer_name'),
+    customerTin: text('customer_tin'),
+    customerAddress: text('customer_address'),
   },
   (t) => [
+    // NOTE: pos_sales_receipts_customer_{name,tin,address}_check are hand-added in migration 0358.
     check('pos_sales_receipts_subtotal_finite_check', sql`${t.subtotal} > '-Infinity'::numeric and ${t.subtotal} < 'Infinity'::numeric`),
     check('pos_sales_receipts_discount_total_finite_check', sql`${t.discountTotal} > '-Infinity'::numeric and ${t.discountTotal} < 'Infinity'::numeric`),
     check('pos_sales_receipts_total_finite_check', sql`${t.total} > '-Infinity'::numeric and ${t.total} < 'Infinity'::numeric`),

@@ -8,9 +8,19 @@ import type { PosEvent, PosEventResult } from '@/lib/pos-device';
 import { standLabel } from '@shareat/domain/pos/stand-label';
 import { stripUppercaseCode } from '@/lib/refusal-text';
 import { offlineFor } from '../_shell/status-pill';
+import type { SeatingCount } from '@shareat/domain/pos/rules-leaf';
 import { asStoreMenu, pendingPrice, storeAnswer, whenOf } from './menu-filter';
 
-export interface ServerStand {
+/** T-775: a table's seating details. An older server list has none; the customer is null for a person who may not see it. */
+export interface SeatingDetails {
+  seatingNote?: string | null;
+  seatingCounts?: SeatingCount[] | null;
+  customerName?: string | null;
+  customerTin?: string | null;
+  customerAddress?: string | null;
+}
+const DETAIL_TEXTS = ['seatingNote', 'customerName', 'customerTin', 'customerAddress'] as const;
+export interface ServerStand extends SeatingDetails {
   sessionId: string;
   standId: string | null;
   standNumber: number | null;
@@ -81,7 +91,7 @@ export interface OrdersSnapshot {
   menu: StoreMenuV2 | ProjectedStoreMenu;
 }
 
-export interface Tile {
+export interface Tile extends SeatingDetails {
   sessionId: string;
   standId: string | null;
   standNumber: number | null;
@@ -265,10 +275,14 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
           needsHeads: false,
           headsMismatch: false,
           pending: true,
+          ...Object.fromEntries(DETAIL_TEXTS.flatMap((k) => (str(p[k]) === null ? [] : [[k, str(p[k])]]))),
+          ...(Array.isArray(p.seatingCounts) ? { seatingCounts: p.seatingCounts as SeatingCount[] } : {}),
         });
         work.set(sessionId, { headsCashier: heads, headsServer: null, loaded: true, kinds: new Map(), bundles: new Set(), headsPending: false, headsAt: null, lines: [] });
       }
       addPending(work.get(sessionId)!, p.lines);
+    } else if (e.kind === 'session.details_set' && sessionId && tiles.has(sessionId)) {
+      tiles.set(sessionId, { ...tiles.get(sessionId)!, ...Object.fromEntries(DETAIL_TEXTS.flatMap((k) => (str(p[k]) === null ? [] : [[k, str(p[k])!.trim() || null]]))) });
     } else if (e.kind === 'lines.added' && sessionId && work.has(sessionId)) {
       addPending(work.get(sessionId)!, p.lines);
     } else if (e.kind === 'heads.set' && sessionId && work.has(sessionId) && typeof p.headsCashier === 'number') {
@@ -357,6 +371,7 @@ export function tileClock(openedAtDevice: string, nowMs: number, warnMinutes: nu
 const REFUSED_KIND_NOUN: Record<string, string> = {
   'sale.completed': 'sale',
   'stand.opened': 'table opening',
+  'session.details_set': 'table details change',
   'lines.added': 'order',
   'heads.set': 'head count',
   'refill.requested': 'refill',

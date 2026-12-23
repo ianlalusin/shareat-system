@@ -2185,6 +2185,13 @@
       "when": 1816918307084,
       "tag": "0357_count_session_timer",
       "breakpoints": true
+    },
+    {
+      "idx": 358,
+      "version": "7",
+      "when": 1817004707084,
+      "tag": "0358_t775_seating_details",
+      "breakpoints": true
     }
   ]
 }

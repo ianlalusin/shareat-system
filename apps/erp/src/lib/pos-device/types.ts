@@ -6,11 +6,12 @@
  * is what this replaces and is read as requirements only; these names and shapes are the v2 contract.
  */
 
-/** The twelve things a till action can be. Anything else is refused before it is stored. */
+/** What a till action can be. Anything else is refused before it is stored. */
 export type PosEventKind =
   | 'stand.opened'
   | 'lines.added'
   | 'heads.set'
+  | 'session.details_set'
   | 'refill.requested'
   | 'line.cancelled'
   | 'discount.added'

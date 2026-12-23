@@ -11,7 +11,9 @@ import { Dialog } from '@/components/ui';
 import { ItemsSoFar, ItemsSoFarTotal } from './ItemsSoFar';
 import { MenuPicker } from './MenuPicker';
 import type { MenuLike } from './menu-filter';
-import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, HEADS_CORRECT_REASON_MIN, HEADS_MAX, HEADS_MIN, TAKE_OUT_NAME_MAX, type CartLine } from './payloads';
+import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, HEADS_CORRECT_REASON_MIN, HEADS_MAX, HEADS_MIN, TAKE_OUT_NAME_MAX, type CartLine, type SeatingFields } from './payloads';
+import { CUSTOMER_ADDRESS_MAX, CUSTOMER_NAME_MAX, CUSTOMER_TIN_MAX, SEATING_COUNT_QTY_MAX, SEATING_NOTE_MAX } from '@shareat/domain/pos/rules-leaf';
+import { countsOf, takeOutHint } from './seating';
 import { seatStandChoices, type Tile } from './project';
 import { useHoldSheetOpen } from '../_lobby/sheet-open';
 import { LineApprovalField } from '../_shell/LineApprovalField';
@@ -38,6 +40,67 @@ export interface OrderSend {
   heads: number;
   cart: CartLine[];
   name: string;
+  /** T-775: the seat sheet only. */
+  seating?: SeatingFields;
+}
+
+export interface DetailValues {
+  note: string;
+  name: string;
+  tin: string;
+  address: string;
+}
+const DETAIL_FIELDS: { key: keyof DetailValues; label: string; max: number }[] = [
+  { key: 'note', label: 'Note', max: SEATING_NOTE_MAX },
+  { key: 'name', label: 'Name', max: CUSTOMER_NAME_MAX },
+  { key: 'tin', label: 'TIN', max: CUSTOMER_TIN_MAX },
+  { key: 'address', label: 'Address', max: CUSTOMER_ADDRESS_MAX },
+];
+function DetailInputs({ values, onChange }: { values: DetailValues; onChange: (v: DetailValues) => void }) {
+  return (
+    <div className="space-y-4">
+      {DETAIL_FIELDS.map((f) => (
+        <label key={f.key} className="block space-y-2 text-sm font-semibold text-muted">
+          <span className="block">{f.label}</span>
+          <input type="text" data-erp-size="free" autoComplete="off" className={FIELD} value={values[f.key]} onChange={(e) => onChange({ ...values, [f.key]: e.target.value.slice(0, f.max) })} />
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** T-775: correct the note and the customer while the table is open. The counts are not here: extra rice is a refill. */
+export function DetailsDialog({ label, values, onClose, onConfirm }: { label: string; values: DetailValues; onClose: () => void; onConfirm: (changed: Partial<DetailValues>) => Promise<string | null> }) {
+  const [opened] = useState(values);
+  const [draft, setDraft] = useState(values);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const confirm = async () => {
+    setBusy(true);
+    const changed = (Object.keys(draft) as (keyof DetailValues)[]).filter((k) => draft[k].trim() !== opened[k].trim());
+    const message = await onConfirm(Object.fromEntries(changed.map((k) => [k, draft[k]])));
+    setBusy(false);
+    if (message) setError(message);
+    else onClose();
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`Details · ${label}`}
+      size="sm"
+      footer={
+        <div className="space-y-2">
+          {error ? <p role="alert" className="text-sm font-semibold text-danger">{error}</p> : null}
+          <button type="button" data-erp-size="free" className={SEND} disabled={busy} aria-disabled={busy} onClick={confirm}>
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      }
+    >
+      <DetailInputs values={draft} onChange={setDraft} />
+    </Dialog>
+  );
 }
 
 /** `at` is the shell's menu clock (T-559): the picker and the items-so-far price at that instant and flip at each daypart boundary. */
@@ -47,13 +110,19 @@ export interface SeatPrefill {
   heads: number;
   cart: CartLine[];
   byHand: string[];
+  /** T-775: the party's or reservation's name, filled into Details. */
+  name?: string;
 }
 
-export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, prefill, headsMax = HEADS_MAX }: { /** T-741 S2: the rule pos.party_size_max (from the snapshot). */ headsMax?: number; mode: OrderDialogMode; menu: MenuLike | null; stands: { id: string; number: number; /** T-655: the optional table name. */ name?: string | null }[]; tiles: Tile[]; onClose: () => void; onSend: (o: OrderSend) => Promise<string | null>; at?: Date; prefill?: SeatPrefill }) {
+export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, prefill, headsMax = HEADS_MAX, countLabels = [] }: { /** T-741 S2: the rule pos.party_size_max (from the snapshot). */ headsMax?: number; /** T-775: what the store counts at seating. */ countLabels?: readonly string[]; mode: OrderDialogMode; menu: MenuLike | null; stands: { id: string; number: number; /** T-655: the optional table name. */ name?: string | null }[]; tiles: Tile[]; onClose: () => void; onSend: (o: OrderSend) => Promise<string | null>; at?: Date; prefill?: SeatPrefill }) {
   const [standId, setStandId] = useState<string | null>(null);
   const [heads, setHeads] = useState(prefill?.heads ?? START_HEADS);
   const [cart, setCart] = useState<CartLine[]>(prefill?.cart ?? []);
   const [name, setName] = useState('');
+  const [details, setDetails] = useState<DetailValues>({ note: '', name: prefill?.name?.slice(0, CUSTOMER_NAME_MAX) ?? '', tin: '', address: '' });
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [touched, setTouched] = useState<Record<string, number>>({});
+  const counts = countsOf(countLabels, heads, touched);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const seat = mode.kind === 'seat';
@@ -79,12 +148,13 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
-  const ready = mode.kind === 'seat' ? standId !== null : cart.length > 0;
+  const hint = mode.kind === 'seat' ? (standId === null ? 'Pick a table first.' : null) : mode.kind === 'take_out' ? takeOutHint(cart.length, name) : cart.length === 0 ? 'Pick at least one item first.' : null;
+  const ready = hint === null;
   const title = seat ? (prefill?.title ?? 'Seat a party') : mode.kind === 'take_out' ? 'Take-out' : `Add items · ${mode.label}`;
   const send = async () => {
     setBusy(true);
     setError(null);
-    const message = await onSend({ standId, heads: mode.kind === 'add' ? mode.heads : mode.kind === 'take_out' ? 0 : heads, cart, name });
+    const message = await onSend({ standId, heads: mode.kind === 'add' ? mode.heads : mode.kind === 'take_out' ? 0 : heads, cart, name, ...(seat ? { seating: { counts, ...details } } : {}) });
     setBusy(false);
     if (message) setError(message);
     else onClose();
@@ -154,11 +224,27 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
               </button>
               <span className="text-xs text-muted">The server confirms the count at the stand; the higher number is billed.</span>
             </div>
+            {counts.map((c) => (
+              <div key={c.label} className="flex flex-wrap items-center gap-2" role="group" aria-label={c.label}>
+                <span className="min-w-20 text-sm font-semibold text-muted">{c.label}</span>
+                <button type="button" data-erp-size="free" className={STEP} aria-label={`Fewer ${c.label}`} disabled={c.qty <= 0} onClick={() => setTouched((t) => ({ ...t, [c.label]: c.qty - 1 }))}>
+                  −
+                </button>
+                <span data-qty className="min-w-8 text-center text-xl font-semibold tabular-nums">{c.qty}</span>
+                <button type="button" data-erp-size="free" className={STEP} aria-label={`More ${c.label}`} disabled={c.qty >= SEATING_COUNT_QTY_MAX} onClick={() => setTouched((t) => ({ ...t, [c.label]: c.qty + 1 }))}>
+                  +
+                </button>
+              </div>
+            ))}
+            <button type="button" data-erp-size="free" className={`${REASON} ${idle}`} aria-expanded={detailsOpen} onClick={() => setDetailsOpen((o) => !o)}>
+              Details
+            </button>
+            {detailsOpen ? <DetailInputs values={details} onChange={setDetails} /> : null}
           </section>
         ) : null}
         {mode.kind === 'take_out' ? (
           <label className="block space-y-2 text-sm font-semibold text-muted">
-            <span className="block">Name (optional)</span>
+            <span className="block">Name</span>
             <input type="text" data-erp-size="free" className={FIELD} value={name} onChange={(e) => setName(e.target.value.slice(0, TAKE_OUT_NAME_MAX))} />
           </label>
         ) : null}
@@ -185,7 +271,7 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
           <button type="button" data-erp-size="free" className={SEND} disabled={!ready || busy} aria-disabled={!ready || busy} onClick={send}>
             {busy ? 'Saving…' : sendLabel}
           </button>
-          {!ready ? <p className="text-center text-xs text-muted">{seat ? 'Pick a table first.' : 'Pick at least one item first.'}</p> : null}
+          {hint ? <p className="text-center text-xs text-muted">{hint}</p> : null}
         </div>
       </aside>
     </section>
