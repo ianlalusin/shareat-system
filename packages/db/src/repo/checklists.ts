@@ -5,7 +5,7 @@
  * with not-done items FIRST (`done ASC, sort_order ASC, id ASC`) so a reviewing manager sees
  * missed duties at the top.
  */
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, notInArray } from 'drizzle-orm';
 import {
   checklistReportItems,
   checklistReports,
@@ -18,6 +18,7 @@ import {
   type ChecklistTemplateItemRow,
   type ChecklistTemplateRow,
 } from '../../schema/checklists';
+import { storedFiles } from '../../schema/stored-files';
 import type { Tx } from '../client';
 import { recordGone } from './record-gone';
 
@@ -58,9 +59,12 @@ export async function insertTemplate(
     positionId: string | null;
     name: string;
     isActive: boolean;
+    retiredAt: Date | null;
     sortOrder: number;
     createdBy: string;
     updatedBy: string;
+    createdAt?: Date;
+    updatedAt?: Date;
   },
 ): Promise<ChecklistTemplateRow> {
   const [row] = await tx.insert(checklistTemplates).values(input).returning();
@@ -76,6 +80,7 @@ export async function updateTemplate(
     positionId: string | null;
     name: string;
     isActive: boolean;
+    retiredAt: Date | null;
     sortOrder: number;
     updatedBy: string;
     updatedAt: Date;
@@ -145,8 +150,6 @@ export async function updateTemplateItem(
   orgId: string,
   id: string,
   patch: {
-    text?: string;
-    needsPhoto?: boolean;
     sortOrder?: number;
     isActive?: boolean;
     updatedAt: Date;
@@ -298,6 +301,7 @@ export async function insertReportItems(
     done: boolean;
     fileId: string | null;
     sentBack: boolean;
+    answeredBy: string;
   }[],
 ): Promise<ChecklistReportItemRow[]> {
   if (rows.length === 0) return [];
@@ -312,6 +316,7 @@ export async function updateReportItem(
     done?: boolean;
     fileId?: string | null;
     sentBack?: boolean;
+    answeredBy?: string;
     updatedAt: Date;
   },
 ): Promise<ChecklistReportItemRow> {
@@ -322,4 +327,27 @@ export async function updateReportItem(
     .returning();
   if (!row) throw recordGone(`updateReportItem: item ${id} not found in org ${orgId}`, 'checklist report item');
   return row;
+}
+
+/**
+ * Replaced `checklist_photo` files still linked to `reportItemIds` that are no longer referenced
+ * by any item's active `file_id`. Kept until acceptance, then released in `acceptChecklist`.
+ */
+export async function listSupersededChecklistFiles(
+  tx: Tx,
+  orgId: string,
+  reportItemIds: readonly string[],
+  activeFileIds: readonly string[],
+): Promise<string[]> {
+  if (reportItemIds.length === 0) return [];
+  const conds = [
+    eq(storedFiles.orgId, orgId),
+    eq(storedFiles.purpose, 'checklist_photo'),
+    inArray(storedFiles.linkedTo, [...reportItemIds]),
+  ];
+  if (activeFileIds.length > 0) {
+    conds.push(notInArray(storedFiles.id, [...activeFileIds]));
+  }
+  const rows = await tx.select({ id: storedFiles.id }).from(storedFiles).where(and(...conds));
+  return rows.map((r) => r.id);
 }

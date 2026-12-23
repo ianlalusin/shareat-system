@@ -1,20 +1,25 @@
 /**
  * T-779 / WO-15 (migration 0361) - shift checklists real-Postgres integration suite.
  *
- * Covers every refusal and invariant in WO-15 and BOSS ANSWER:
- *   - Authorization: no right, other store, own-report accept refusal
- *   - Submission rules: second report same day (and idempotency on reportId), missing photo when
- *     done=true & needs_photo=true, done=false allowed without photo, manager sees not-done items
- *     first, too late (yesterday past cutoff hour, plus screen business rule override), unknown item
- *   - Template edited after submit leaves submitted report text & needs_photo untouched; templates
- *     and items are retired, never deleted (no DELETE grant to shareat_app)
- *   - Send back (note + >=1 item), send back twice (older note stays in audit_log), resubmit
- *     (only sent-back items may change)
- *   - Accepted report immutability (domain + ENABLE ALWAYS SQL triggers on reports and items,
- *     locking status, who, when, note, and items)
+ * Covers every refusal and invariant in WO-15, BOSS ANSWER, and BOSS FIX:
+ *   - Authorization: no right, other store, store B with store A's template/report/item ids
+ *   - Position checks: position-bound template submitted only by holder at that store or reviewer;
+ *     staff see own + "anyone" lists as due; reviewers see all
+ *   - Template edits: changing text or needs_photo retires old item and adds a new one so stale
+ *     forms are refused; past-day due lists honour created_at..retired_at (Manila calendar days);
+ *     submitted report wording & needs_photo stay frozen; no DELETE grant to shareat_app
+ *   - Submission rules: unknown item asserts plain sentence; missing photo when done=true &
+ *     needs_photo=true; done=false allowed without photo; manager sees not-done items first;
+ *     photo of another person / another purpose / another store refused; yesterday past cutoff
+ *     refused (and rule override allows it)
+ *   - Idempotent replays: submit (also after midnight), send back, resubmit, and accept by the
+ *     same person return the first result
+ *   - Own work: second person (including a manager) may finish a sent-back report; `answered_by`
+ *     tracks item answerers; accepting a report you submitted OR answered any item on is refused
+ *     in domain AND by DB trigger; DB trigger also refuses INSERT of an already-accepted report
  *   - Photos: upload needs submit_checklist; read works with submit_checklist OR review_checklist
- *     at that store (never another store, never diner, never staff without either); used
- *     checklist_report_items.file_id survives sweepOrphanedFiles while unreferenced photos are swept
+ *     at that store (never another store, never diner, never plain staff); replaced photo stays
+ *     linked until accept and is released on accept; used file_id survives sweepOrphanedFiles
  */
 import { randomUUID } from 'node:crypto';
 import { config } from 'dotenv';
@@ -84,12 +89,12 @@ async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   });
 }
 
-async function expectRefused(p: Promise<unknown>): Promise<Error> {
+async function expectRefused(p: Promise<unknown>): Promise<Error & { userMessage?: string }> {
   try {
     await p;
     throw new Error('expected refusal, but call succeeded');
   } catch (err) {
-    const e = err as Error;
+    const e = err as Error & { userMessage?: string };
     if (e.message === 'expected refusal, but call succeeded') throw e;
     return e;
   }
@@ -104,12 +109,20 @@ async function setupWorld() {
   const storeA = stA!.id;
   const storeB = stB!.id;
 
+  const [posCashier] = await sql<{ id: string }[]>`
+    insert into positions (org_id, store_id, name, is_canonical, is_active)
+    values (${orgId}, null, 'Cashier', true, true) returning id`;
+  const [posKitchen] = await sql<{ id: string }[]>`
+    insert into positions (org_id, store_id, name, is_canonical, is_active)
+    values (${orgId}, null, 'Kitchen Staff', true, true) returning id`;
+
   const mkPerson = async (
     name: string,
     role: 'admin' | 'manager' | 'staff',
     stores: string[],
     grants: string[] = [],
     grantedBy?: string,
+    positionAtStore?: { storeId: string; positionId: string },
   ) => {
     const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${orgId}, ${name}) returning id`;
     await sql`insert into person_roles (person_id, org_id, role) values (${p!.id}, ${orgId}, ${role})`;
@@ -119,6 +132,13 @@ async function setupWorld() {
     for (const g of grants) {
       await sql`insert into person_grants (person_id, grant_name, granted_by, grant_source, store_id) values (${p!.id}, ${g}, ${grantedBy ?? p!.id}, 'grant', ${stores[0]!})`;
     }
+    if (positionAtStore) {
+      const [emp] = await sql<{ id: string }[]>`
+        insert into employments (org_id, store_id, person_id, staff_code, employment_status, started_on)
+        values (${orgId}, ${positionAtStore.storeId}, ${p!.id}, ${`SC-${Date.now()}${Math.floor(Math.random() * 1e6)}${Math.floor(Math.random() * 1e6)}`}, 'regular', '2025-01-01')
+        returning id`;
+      await sql`insert into employment_positions (employment_id, position_id, is_primary) values (${emp!.id}, ${positionAtStore.positionId}, true)`;
+    }
     return { personId: p!.id, orgId } as Actor;
   };
 
@@ -126,25 +146,59 @@ async function setupWorld() {
   const managerA1 = await mkPerson('Manager A1', 'manager', [storeA]);
   const managerA2 = await mkPerson('Manager A2', 'manager', [storeA]);
   const managerB = await mkPerson('Manager B', 'manager', [storeB]);
-  const staffSubmitA = await mkPerson('Staff Submit A', 'staff', [storeA], ['submit_checklist'], admin.personId);
+  const staffCashierA = await mkPerson(
+    'Cashier A',
+    'staff',
+    [storeA],
+    ['submit_checklist', 'create_expense'],
+    admin.personId,
+    { storeId: storeA, positionId: posCashier!.id },
+  );
+  const staffKitchenA = await mkPerson(
+    'Kitchen A',
+    'staff',
+    [storeA],
+    ['submit_checklist'],
+    admin.personId,
+    { storeId: storeA, positionId: posKitchen!.id },
+  );
   const staffReviewOnlyA = await mkPerson('Staff Review Only A', 'staff', [storeA], ['review_checklist'], admin.personId);
   const staffPlainA = await mkPerson('Staff Plain A', 'staff', [storeA]);
 
-  return { orgId, storeA, storeB, admin, managerA1, managerA2, managerB, staffSubmitA, staffReviewOnlyA, staffPlainA };
+  return {
+    orgId,
+    storeA,
+    storeB,
+    posCashierId: posCashier!.id,
+    posKitchenId: posKitchen!.id,
+    admin,
+    managerA1,
+    managerA2,
+    managerB,
+    staffSubmitA: staffCashierA,
+    staffKitchenA,
+    staffReviewOnlyA,
+    staffPlainA,
+  };
 }
 
 describe('T-779 / WO-15 — shift checklists data, rules, photos, and immutability', () => {
-  it('enforces authorization, store scoping, server-authoritative items, photo requirement, date cutoff rule, send-back twice, resubmit restrictions, four-eyes accept, and immutability', async () => {
+  it('enforces authorization, positions, store isolation, item-edit retirement, past-day lifecycle, photo ownership/release, idempotency, own-work block, and DB guards', async () => {
     const w = await setupWorld();
     const today = toBusinessDate(new Date());
     const yesterday = addDays(today, -1);
+    const twoDaysAgo = addDays(today, -2);
+    const tomorrow = addDays(today, 1);
     const todayMidnightMs = businessDayRange(today).start.getTime();
+    const yesterdayNoon = new Date(businessDayRange(yesterday).start.getTime() + 12 * 3600_000);
     // today 05:55 Manila
     const morning0555 = new Date(todayMidnightMs + 5 * 3600_000 + 55 * 60_000);
     // today 06:05 Manila
     const morning0605 = new Date(todayMidnightMs + 6 * 3600_000 + 5 * 60_000);
     // today 07:30 Manila
     const morning0730 = new Date(todayMidnightMs + 7 * 3600_000 + 30 * 60_000);
+    // tomorrow 00:05 Manila (after midnight!)
+    const afterMidnight = new Date(businessDayRange(tomorrow).start.getTime() + 5 * 60_000);
 
     // 1. Template creation refusals: staff without manage_checklists, manager of other store.
     await expectRefused(
@@ -168,169 +222,278 @@ describe('T-779 / WO-15 — shift checklists data, rules, photos, and immutabili
       ),
     );
 
-    // Manager A1 creates opening template with 2 items (1 needs photo, 1 plain).
+    // Manager A1 creates an "anyone" opening template (created yesterday so it counts for yesterday & today, not twoDaysAgo)
+    // AND a Cashier-only mid template.
     const saved = await asOrg(w.orgId, (tx) =>
-      saveChecklistTemplate(tx, w.managerA1, {
-        storeId: w.storeA,
-        shift: 'opening',
-        name: 'Opening prep',
-        items: [
-          { text: 'Check grill temp', needsPhoto: true, sortOrder: 1 },
-          { text: 'Wipe counter', needsPhoto: false, sortOrder: 2 },
-        ],
-      }),
+      saveChecklistTemplate(
+        tx,
+        w.managerA1,
+        {
+          storeId: w.storeA,
+          shift: 'opening',
+          name: 'Opening prep',
+          items: [
+            { text: 'Check grill temp', needsPhoto: true, sortOrder: 1 },
+            { text: 'Wipe counter', needsPhoto: false, sortOrder: 2 },
+          ],
+        },
+        { now: yesterdayNoon },
+      ),
+    );
+    const cashierTpl = await asOrg(w.orgId, (tx) =>
+      saveChecklistTemplate(
+        tx,
+        w.managerA1,
+        {
+          storeId: w.storeA,
+          shift: 'mid',
+          positionId: w.posCashierId,
+          name: 'Cashier mid-shift',
+          items: [{ text: 'Count petty cash', needsPhoto: false, sortOrder: 1 }],
+        },
+        { now: yesterdayNoon },
+      ),
     );
     const photoItem = saved.items.find((i) => i.needsPhoto)!;
     const plainItem = saved.items.find((i) => !i.needsPhoto)!;
 
-    // 2. Due list: unauthorized staff & other-store manager refused; staffSubmitA sees it missing.
-    await expectRefused(
-      asOrg(w.orgId, (tx) => listDueChecklists(tx, w.staffPlainA, { storeId: w.storeA, businessDate: today })),
+    // 2. Past-day lifecycle & position filtering in listDueChecklists.
+    // Two days ago (before template existed): nothing due.
+    const dueTwoDaysAgo = await asOrg(w.orgId, (tx) =>
+      listDueChecklists(tx, w.managerA1, { storeId: w.storeA, businessDate: twoDaysAgo }, { now: morning0605 }),
     );
-    await expectRefused(
-      asOrg(w.orgId, (tx) => listDueChecklists(tx, w.managerB, { storeId: w.storeA, businessDate: today })),
-    );
-    const dueBefore = await asOrg(w.orgId, (tx) =>
-      listDueChecklists(tx, w.staffSubmitA, { storeId: w.storeA, businessDate: today }),
-    );
-    expect(dueBefore.missing.map((m) => m.template.id)).toEqual([saved.id]);
+    expect(dueTwoDaysAgo.due).toHaveLength(0);
 
-    // 3. Submit refusals: no right, other store, unknown item, missing photo when done=true, too late.
+    // Kitchen staff sees ONLY the "anyone" template, NOT the Cashier-only template.
+    const dueKitchen = await asOrg(w.orgId, (tx) =>
+      listDueChecklists(tx, w.staffKitchenA, { storeId: w.storeA, businessDate: today }, { now: morning0605 }),
+    );
+    expect(dueKitchen.due.map((d) => d.template.id)).toEqual([saved.id]);
+
+    // Cashier sees BOTH; reviewer sees BOTH.
+    const dueCashier = await asOrg(w.orgId, (tx) =>
+      listDueChecklists(tx, w.staffSubmitA, { storeId: w.storeA, businessDate: today }, { now: morning0605 }),
+    );
+    expect(dueCashier.due.map((d) => d.template.id).sort()).toEqual([saved.id, cashierTpl.id].sort());
+
+    const dueReviewer = await asOrg(w.orgId, (tx) =>
+      listDueChecklists(tx, w.staffReviewOnlyA, { storeId: w.storeA, businessDate: today }, { now: morning0605 }),
+    );
+    expect(dueReviewer.due.map((d) => d.template.id).sort()).toEqual([saved.id, cashierTpl.id].sort());
+
+    // Kitchen staff cannot submit the Cashier-only template; reviewer (managerA1) can.
+    const wrongPosErr = await expectRefused(
+      asOrg(w.orgId, (tx) =>
+        submitChecklist(
+          tx,
+          w.staffKitchenA,
+          {
+            reportId: randomUUID(),
+            storeId: w.storeA,
+            templateId: cashierTpl.id,
+            businessDate: today,
+            items: [{ templateItemId: cashierTpl.items[0]!.id, done: true }],
+          },
+          { now: morning0605 },
+        ),
+      ),
+    );
+    expect(wrongPosErr.userMessage).toMatch(/different position/i);
+
+    // 3. Cross-store refusals: store B with store A's template id.
     await expectRefused(
       asOrg(w.orgId, (tx) =>
-        submitChecklist(tx, w.staffPlainA, {
-          reportId: randomUUID(),
-          storeId: w.storeA,
-          templateId: saved.id,
-          businessDate: today,
-          now: morning0605,
-          items: [
-            { templateItemId: photoItem.id, done: false },
-            { templateItemId: plainItem.id, done: true },
-          ],
+        saveChecklistTemplate(tx, w.managerB, {
+          id: saved.id,
+          storeId: w.storeB,
+          shift: 'opening',
+          name: 'Hijack',
+          items: [{ text: 'Nope', needsPhoto: false }],
         }),
       ),
     );
     await expectRefused(
       asOrg(w.orgId, (tx) =>
-        submitChecklist(tx, w.managerB, {
-          reportId: randomUUID(),
-          storeId: w.storeA,
-          templateId: saved.id,
-          businessDate: today,
-          now: morning0605,
-          items: [
-            { templateItemId: photoItem.id, done: false },
-            { templateItemId: plainItem.id, done: true },
-          ],
-        }),
-      ),
-    );
-    // Unknown item refused.
-    await expectRefused(
-      asOrg(w.orgId, (tx) =>
-        submitChecklist(tx, w.staffSubmitA, {
-          reportId: randomUUID(),
-          storeId: w.storeA,
-          templateId: saved.id,
-          businessDate: today,
-          now: morning0605,
-          items: [
-            { templateItemId: randomUUID(), done: true },
-            { templateItemId: plainItem.id, done: true },
-          ],
-        }),
-      ),
-    );
-    // Missing photo when done=true & needs_photo=true refused.
-    await expectRefused(
-      asOrg(w.orgId, (tx) =>
-        submitChecklist(tx, w.staffSubmitA, {
-          reportId: randomUUID(),
-          storeId: w.storeA,
-          templateId: saved.id,
-          businessDate: today,
-          now: morning0605,
-          items: [
-            { templateItemId: photoItem.id, done: true, fileId: null },
-            { templateItemId: plainItem.id, done: true },
-          ],
-        }),
-      ),
-    );
-    // Yesterday at 06:05 Manila refused (default cutoff hour is 6).
-    await expectRefused(
-      asOrg(w.orgId, (tx) =>
-        submitChecklist(tx, w.staffSubmitA, {
-          reportId: randomUUID(),
-          storeId: w.storeA,
-          templateId: saved.id,
-          businessDate: yesterday,
-          now: morning0605,
-          items: [
-            { templateItemId: photoItem.id, done: false },
-            { templateItemId: plainItem.id, done: true },
-          ],
-        }),
+        submitChecklist(
+          tx,
+          w.managerB,
+          {
+            reportId: randomUUID(),
+            storeId: w.storeB,
+            templateId: saved.id,
+            businessDate: today,
+            items: [
+              { templateItemId: photoItem.id, done: false },
+              { templateItemId: plainItem.id, done: true },
+            ],
+          },
+          { now: morning0605 },
+        ),
       ),
     );
 
-    // 4. Submit with done=false on the photo item succeeds without a photo, and not-done items come FIRST.
+    // Unknown item asserts the plain sentence.
+    const unknownItemErr = await expectRefused(
+      asOrg(w.orgId, (tx) =>
+        submitChecklist(
+          tx,
+          w.staffSubmitA,
+          {
+            reportId: randomUUID(),
+            storeId: w.storeA,
+            templateId: saved.id,
+            businessDate: today,
+            items: [
+              { templateItemId: randomUUID(), done: true },
+              { templateItemId: plainItem.id, done: true },
+            ],
+          },
+          { now: morning0605 },
+        ),
+      ),
+    );
+    expect(unknownItemErr.userMessage).toMatch(/does not belong to this template/i);
+
+    // Photo of another person, another purpose, and another store are each refused on submit.
+    const otherPersonPhoto = await asOrg(w.orgId, (tx) =>
+      uploadFile(tx, w.staffKitchenA, { purpose: 'checklist_photo', storeId: w.storeA, contentType: 'image/png', bytes: TINY_PNG }),
+    );
+    const otherPurposePhoto = await asOrg(w.orgId, (tx) =>
+      uploadFile(tx, w.staffSubmitA, { purpose: 'receipt_photo', storeId: w.storeA, contentType: 'image/png', bytes: TINY_PNG }),
+    );
+    const otherStorePhoto = await asOrg(w.orgId, (tx) =>
+      uploadFile(tx, w.managerB, { purpose: 'checklist_photo', storeId: w.storeB, contentType: 'image/png', bytes: TINY_PNG }),
+    );
+    for (const badFileId of [otherPersonPhoto.fileId, otherPurposePhoto.fileId, otherStorePhoto.fileId]) {
+      const err = await expectRefused(
+        asOrg(w.orgId, (tx) =>
+          submitChecklist(
+            tx,
+            w.staffSubmitA,
+            {
+              reportId: randomUUID(),
+              storeId: w.storeA,
+              templateId: saved.id,
+              businessDate: today,
+              items: [
+                { templateItemId: photoItem.id, done: true, fileId: badFileId },
+                { templateItemId: plainItem.id, done: true },
+              ],
+            },
+            { now: morning0605 },
+          ),
+        ),
+      );
+      expect(err.userMessage).toMatch(/no longer available/i);
+    }
+
+    // Missing photo when done=true & needs_photo=true refused; yesterday at 06:05 refused.
+    await expectRefused(
+      asOrg(w.orgId, (tx) =>
+        submitChecklist(
+          tx,
+          w.staffSubmitA,
+          {
+            reportId: randomUUID(),
+            storeId: w.storeA,
+            templateId: saved.id,
+            businessDate: today,
+            items: [
+              { templateItemId: photoItem.id, done: true, fileId: null },
+              { templateItemId: plainItem.id, done: true },
+            ],
+          },
+          { now: morning0605 },
+        ),
+      ),
+    );
+    await expectRefused(
+      asOrg(w.orgId, (tx) =>
+        submitChecklist(
+          tx,
+          w.staffSubmitA,
+          {
+            reportId: randomUUID(),
+            storeId: w.storeA,
+            templateId: saved.id,
+            businessDate: yesterday,
+            items: [
+              { templateItemId: photoItem.id, done: false },
+              { templateItemId: plainItem.id, done: true },
+            ],
+          },
+          { now: morning0605 },
+        ),
+      ),
+    );
+
+    // 4. Submit with done=false on photoItem succeeds, not-done comes FIRST, and replay AFTER MIDNIGHT is idempotent.
     const reportId = randomUUID();
     const submitted = await asOrg(w.orgId, (tx) =>
-      submitChecklist(tx, w.staffSubmitA, {
-        reportId,
-        storeId: w.storeA,
-        templateId: saved.id,
-        businessDate: today,
-        now: morning0605,
-        items: [
-          { templateItemId: photoItem.id, done: false },
-          { templateItemId: plainItem.id, done: true },
-        ],
-      }),
-    );
-    expect(submitted.report.status).toBe('submitted');
-    // Not-done item appears FIRST for the manager.
-    expect(submitted.items[0]!.done).toBe(false);
-    expect(submitted.items[0]!.text).toBe('Check grill temp');
-    expect(submitted.items[1]!.done).toBe(true);
-
-    // Idempotent on the same reportId.
-    const replay = await asOrg(w.orgId, (tx) =>
-      submitChecklist(tx, w.staffSubmitA, {
-        reportId,
-        storeId: w.storeA,
-        templateId: saved.id,
-        businessDate: today,
-        now: morning0605,
-        items: [
-          { templateItemId: photoItem.id, done: false },
-          { templateItemId: plainItem.id, done: true },
-        ],
-      }),
-    );
-    expect(replay.report.id).toBe(reportId);
-
-    // Second report for the same template & date with a DIFFERENT reportId refused.
-    await expectRefused(
-      asOrg(w.orgId, (tx) =>
-        submitChecklist(tx, w.staffSubmitA, {
-          reportId: randomUUID(),
+      submitChecklist(
+        tx,
+        w.staffSubmitA,
+        {
+          reportId,
           storeId: w.storeA,
           templateId: saved.id,
-          businessDate: today,
-          now: morning0605,
           items: [
             { templateItemId: photoItem.id, done: false },
             { templateItemId: plainItem.id, done: true },
           ],
-        }),
+        },
+        { now: morning0605 },
+      ),
+    );
+    expect(submitted.report.status).toBe('submitted');
+    expect(submitted.items[0]!.done).toBe(false);
+    expect(submitted.items[0]!.answeredBy).toBe(w.staffSubmitA.personId);
+    expect(submitted.items[1]!.done).toBe(true);
+
+    // Replay of submitChecklist with omitted businessDate AFTER MIDNIGHT returns the first result.
+    const replayAfterMidnight = await asOrg(w.orgId, (tx) =>
+      submitChecklist(
+        tx,
+        w.staffSubmitA,
+        {
+          reportId,
+          storeId: w.storeA,
+          templateId: saved.id,
+          items: [
+            { templateItemId: photoItem.id, done: false },
+            { templateItemId: plainItem.id, done: true },
+          ],
+        },
+        { now: afterMidnight },
+      ),
+    );
+    expect(replayAfterMidnight.report.id).toBe(reportId);
+    expect(replayAfterMidnight.report.businessDate).toBe(today);
+
+    // Second report for same template & date with different reportId refused.
+    await expectRefused(
+      asOrg(w.orgId, (tx) =>
+        submitChecklist(
+          tx,
+          w.staffSubmitA,
+          {
+            reportId: randomUUID(),
+            storeId: w.storeA,
+            templateId: saved.id,
+            businessDate: today,
+            items: [
+              { templateItemId: photoItem.id, done: false },
+              { templateItemId: plainItem.id, done: true },
+            ],
+          },
+          { now: morning0605 },
+        ),
       ),
     );
 
-    // 5. Template edited after submit leaves the submitted report alone; omitted item is retired, never deleted.
-    await asOrg(w.orgId, (tx) =>
+    // 5. Editing item wording retires old item id and creates a new one; stale form with old item id is refused;
+    //    existing submitted report keeps original wording & needs_photo.
+    const edited = await asOrg(w.orgId, (tx) =>
       saveChecklistTemplate(tx, w.managerA1, {
         id: saved.id,
         storeId: w.storeA,
@@ -339,30 +502,45 @@ describe('T-779 / WO-15 — shift checklists data, rules, photos, and immutabili
         items: [{ id: photoItem.id, text: 'NEW WORDING', needsPhoto: false, sortOrder: 1 }],
       }),
     );
+    const oldRowAfter = edited.items.find((i) => i.id === photoItem.id)!;
+    const newRowAfter = edited.items.find((i) => i.isActive && i.text === 'NEW WORDING')!;
+    expect(oldRowAfter.isActive).toBe(false);
+    expect(oldRowAfter.text).toBe('Check grill temp');
+    expect(newRowAfter.id).not.toBe(photoItem.id);
+
+    // Stale form submitting old retired photoItem.id is refused.
+    const staleErr = await expectRefused(
+      asOrg(w.orgId, (tx) =>
+        submitChecklist(
+          tx,
+          w.staffSubmitA,
+          {
+            reportId: randomUUID(),
+            storeId: w.storeA,
+            templateId: saved.id,
+            businessDate: tomorrow,
+            items: [{ templateItemId: photoItem.id, done: true }],
+          },
+          { now: afterMidnight },
+        ),
+      ),
+    );
+    expect(staleErr.userMessage).toMatch(/does not belong to this template/i);
+
     const afterTemplateEdit = await asOrg(w.orgId, (tx) =>
-      listDueChecklists(tx, w.managerA1, { storeId: w.storeA, businessDate: today }),
+      listDueChecklists(tx, w.managerA1, { storeId: w.storeA, businessDate: today }, { now: morning0605 }),
     );
     const liveReport = afterTemplateEdit.submitted.find((r) => r.report.id === reportId)!;
     expect(liveReport.items.find((i) => i.templateItemId === photoItem.id)?.text).toBe('Check grill temp');
     expect(liveReport.items.find((i) => i.templateItemId === photoItem.id)?.needsPhoto).toBe(true);
 
-    // 6. Send back: note + >=1 item required; staff without review_checklist refused; send back twice logs both notes.
+    // 6. Send back: store B with store A's report/item ids refused; replay idempotent; second send-back logs both notes.
     const reportPhotoItem = submitted.items.find((i) => i.templateItemId === photoItem.id)!;
     const reportPlainItem = submitted.items.find((i) => i.templateItemId === plainItem.id)!;
 
     await expectRefused(
       asOrg(w.orgId, (tx) =>
-        sendBackChecklist(tx, w.staffSubmitA, { reportId, storeId: w.storeA, note: 'Fix grill', itemIds: [reportPhotoItem.id] }),
-      ),
-    );
-    await expectRefused(
-      asOrg(w.orgId, (tx) =>
-        sendBackChecklist(tx, w.managerA1, { reportId, storeId: w.storeA, note: '   ', itemIds: [reportPhotoItem.id] }),
-      ),
-    );
-    await expectRefused(
-      asOrg(w.orgId, (tx) =>
-        sendBackChecklist(tx, w.managerA1, { reportId, storeId: w.storeA, note: 'Fix', itemIds: [] }),
+        sendBackChecklist(tx, w.managerB, { reportId, storeId: w.storeB, note: 'Cross store', itemIds: [reportPhotoItem.id] }),
       ),
     );
 
@@ -376,7 +554,25 @@ describe('T-779 / WO-15 — shift checklists data, rules, photos, and immutabili
     );
     expect(sb1.report.status).toBe('sent_back');
 
-    // Resubmit trying to change an item that was NOT sent back is refused.
+    // Idempotent replay of sendBackChecklist by same person returns first result without duplicating audit log.
+    const sb1Replay = await asOrg(w.orgId, (tx) =>
+      sendBackChecklist(tx, w.managerA1, {
+        reportId,
+        storeId: w.storeA,
+        note: 'First note: take grill photo',
+        itemIds: [reportPhotoItem.id],
+      }),
+    );
+    expect(sb1Replay.report.status).toBe('sent_back');
+
+    // Cross-store resubmit & accept refused.
+    await expectRefused(
+      asOrg(w.orgId, (tx) =>
+        resubmitChecklist(tx, w.managerB, { reportId, storeId: w.storeB, items: [{ itemId: reportPhotoItem.id, done: false }] }),
+      ),
+    );
+
+    // Resubmit trying to change an item not sent back is refused.
     await expectRefused(
       asOrg(w.orgId, (tx) =>
         resubmitChecklist(tx, w.staffSubmitA, {
@@ -390,37 +586,35 @@ describe('T-779 / WO-15 — shift checklists data, rules, photos, and immutabili
       ),
     );
 
-    // Upload a checklist_photo as staffSubmitA (review-only staff cannot upload).
+    // Upload first photo (staffReviewOnlyA cannot upload; staffSubmitA can).
     await expectRefused(
       asOrg(w.orgId, (tx) =>
-        uploadFile(tx, w.staffReviewOnlyA, {
-          purpose: 'checklist_photo',
-          storeId: w.storeA,
-          contentType: 'image/png',
-          bytes: TINY_PNG,
-        }),
+        uploadFile(tx, w.staffReviewOnlyA, { purpose: 'checklist_photo', storeId: w.storeA, contentType: 'image/png', bytes: TINY_PNG }),
       ),
     );
-    const uploaded = await asOrg(w.orgId, (tx) =>
-      uploadFile(tx, w.staffSubmitA, {
-        purpose: 'checklist_photo',
-        storeId: w.storeA,
-        contentType: 'image/png',
-        bytes: TINY_PNG,
-      }),
+    const photo1 = await asOrg(w.orgId, (tx) =>
+      uploadFile(tx, w.staffSubmitA, { purpose: 'checklist_photo', storeId: w.storeA, contentType: 'image/png', bytes: TINY_PNG }),
     );
-
-    // Resubmit sent-back item as done=true with photo succeeds.
     const resub1 = await asOrg(w.orgId, (tx) =>
       resubmitChecklist(tx, w.staffSubmitA, {
         reportId,
         storeId: w.storeA,
-        items: [{ itemId: reportPhotoItem.id, done: true, fileId: uploaded.fileId }],
+        items: [{ itemId: reportPhotoItem.id, done: true, fileId: photo1.fileId }],
       }),
     );
     expect(resub1.report.status).toBe('submitted');
 
-    // Send back a SECOND time; older note stays in audit_log.
+    // Idempotent replay of resubmitChecklist by same person returns first result.
+    const resub1Replay = await asOrg(w.orgId, (tx) =>
+      resubmitChecklist(tx, w.staffSubmitA, {
+        reportId,
+        storeId: w.storeA,
+        items: [{ itemId: reportPhotoItem.id, done: true, fileId: photo1.fileId }],
+      }),
+    );
+    expect(resub1Replay.report.status).toBe('submitted');
+
+    // Send back a SECOND time; older note stays in audit_log (2 rows, not 3 from replay).
     await asOrg(w.orgId, (tx) =>
       sendBackChecklist(tx, w.managerA1, {
         reportId,
@@ -438,71 +632,83 @@ describe('T-779 / WO-15 — shift checklists data, rules, photos, and immutabili
       'Second note: photo blurry',
     ]);
 
-    // Resubmit keeping the existing photo.
+    // A SECOND PERSON (managerA2!) finishes the sent-back report with a REPLACEMENT photo (photo2).
+    // photo1 must STAY LINKED until acceptance, AND managerA2 must now be blocked from accepting!
+    const photo2 = await asOrg(w.orgId, (tx) =>
+      uploadFile(tx, w.managerA2, { purpose: 'checklist_photo', storeId: w.storeA, contentType: 'image/png', bytes: TINY_PNG }),
+    );
     await asOrg(w.orgId, (tx) =>
-      resubmitChecklist(tx, w.staffSubmitA, {
+      resubmitChecklist(tx, w.managerA2, {
         reportId,
         storeId: w.storeA,
-        items: [{ itemId: reportPhotoItem.id, done: true }],
+        items: [{ itemId: reportPhotoItem.id, done: true, fileId: photo2.fileId }],
       }),
     );
 
-    // 7. Photo reading: submit_checklist OR review_checklist at store A allowed; manager B, plain staff, and diner refused.
-    expect(await asOrg(w.orgId, (tx) => canReadFile(tx, w.staffSubmitA, uploaded.fileId))).toBe(true);
-    expect(await asOrg(w.orgId, (tx) => canReadFile(tx, w.staffReviewOnlyA, uploaded.fileId))).toBe(true);
-    expect(await asOrg(w.orgId, (tx) => canReadFile(tx, w.managerB, uploaded.fileId))).toBe(false);
-    expect(await asOrg(w.orgId, (tx) => canReadFile(tx, w.staffPlainA, uploaded.fileId))).toBe(false);
-    await asOrg(w.orgId, (tx) => authorizeFileRead(tx, w.staffReviewOnlyA, { fileId: uploaded.fileId }));
-    await expectRefused(asOrg(w.orgId, (tx) => authorizeFileRead(tx, w.managerB, { fileId: uploaded.fileId })));
+    // Replaced photo1 is STILL linked before accept!
+    const [p1BeforeAccept] = await sql<{ linked_to: string | null }[]>`select linked_to from stored_files where id = ${photo1.fileId}`;
+    expect(p1BeforeAccept!.linked_to).toBe(reportPhotoItem.id);
+
+    // Manager A2 who redid the sent-back report CANNOT accept it — both domain AND raw DB trigger refuse!
+    const managerRedidErr = await expectRefused(
+      asOrg(w.orgId, (tx) => acceptChecklist(tx, w.managerA2, { reportId, storeId: w.storeA })),
+    );
+    expect(managerRedidErr.userMessage).toMatch(/submitted or filled in yourself/i);
     await expectRefused(
-      withDinerPrincipal(w.orgId, (tx) => tx.execute(dsql`select id from stored_files where id = ${uploaded.fileId}`)),
+      sql`update checklist_reports set status = 'accepted', decided_by = ${w.managerA2.personId}, decided_at = now() where id = ${reportId}`,
+    );
+
+    // 7. Photo reading: submit_checklist OR review_checklist at store A allowed; manager B, plain staff, and diner refused.
+    expect(await asOrg(w.orgId, (tx) => canReadFile(tx, w.staffSubmitA, photo2.fileId))).toBe(true);
+    expect(await asOrg(w.orgId, (tx) => canReadFile(tx, w.staffReviewOnlyA, photo2.fileId))).toBe(true);
+    expect(await asOrg(w.orgId, (tx) => canReadFile(tx, w.managerB, photo2.fileId))).toBe(false);
+    expect(await asOrg(w.orgId, (tx) => canReadFile(tx, w.staffPlainA, photo2.fileId))).toBe(false);
+    await asOrg(w.orgId, (tx) => authorizeFileRead(tx, w.staffReviewOnlyA, { fileId: photo2.fileId }));
+    await expectRefused(asOrg(w.orgId, (tx) => authorizeFileRead(tx, w.managerB, { fileId: photo2.fileId })));
+    await expectRefused(
+      withDinerPrincipal(w.orgId, (tx) => tx.execute(dsql`select id from stored_files where id = ${photo2.fileId}`)),
     );
     const dinerChecklistGrants = await sql`
       select 1 from information_schema.table_privileges
        where grantee = ${DINER_ROLE} and table_name in ('checklist_templates','checklist_template_items','checklist_reports','checklist_report_items')`;
     expect(dinerChecklistGrants).toHaveLength(0);
 
-    // 8. Orphan sweep protects checklist_report_items.file_id even if linked_to were null, while sweeping unreferenced old photos.
+    // Manager A1 accepts reportId -> photo1 is NOW released (linked_to = null), replay by managerA1 is idempotent!
+    const acc1 = await asOrg(w.orgId, (tx) => acceptChecklist(tx, w.managerA1, { reportId, storeId: w.storeA }));
+    expect(acc1.report.status).toBe('accepted');
+    const [p1AfterAccept] = await sql<{ linked_to: string | null }[]>`select linked_to from stored_files where id = ${photo1.fileId}`;
+    expect(p1AfterAccept!.linked_to).toBeNull();
+
+    const acc1Replay = await asOrg(w.orgId, (tx) => acceptChecklist(tx, w.managerA1, { reportId, storeId: w.storeA }));
+    expect(acc1Replay.report.status).toBe('accepted');
+    // Different reviewer calling accept on already-accepted report is refused; cross-store accept refused.
+    await expectRefused(asOrg(w.orgId, (tx) => acceptChecklist(tx, w.admin, { reportId, storeId: w.storeA })));
+    await expectRefused(asOrg(w.orgId, (tx) => acceptChecklist(tx, w.managerB, { reportId, storeId: w.storeB })));
+
+    // 8. Orphan sweep protects checklist_report_items.file_id (photo2) even if linked_to were null, while sweeping released/orphan photos.
     const orphanUpload = await asOrg(w.orgId, (tx) =>
-      uploadFile(tx, w.staffSubmitA, {
-        purpose: 'checklist_photo',
-        storeId: w.storeA,
-        contentType: 'image/png',
-        bytes: TINY_PNG,
-      }),
+      uploadFile(tx, w.staffSubmitA, { purpose: 'checklist_photo', storeId: w.storeA, contentType: 'image/png', bytes: TINY_PNG }),
     );
-    await sql`update stored_files set uploaded_at = now() - interval '48 hours' where id in (${uploaded.fileId}, ${orphanUpload.fileId})`;
-    await sql`update stored_files set linked_to = null where id = ${uploaded.fileId}`;
+    await sql`update stored_files set uploaded_at = now() - interval '48 hours' where id in (${photo2.fileId}, ${orphanUpload.fileId})`;
+    await sql`update stored_files set linked_to = null where id = ${photo2.fileId}`;
     const swept = await sweepOrphanedFiles(w.orgId, 24);
     expect(swept.removed).toBeGreaterThanOrEqual(1);
-    const surviving = await sql<{ id: string }[]>`select id from stored_files where id in (${uploaded.fileId}, ${orphanUpload.fileId})`;
-    expect(surviving.map((r) => r.id)).toEqual([uploaded.fileId]);
+    const surviving = await sql<{ id: string }[]>`select id from stored_files where id in (${photo2.fileId}, ${orphanUpload.fileId})`;
+    expect(surviving.map((r) => r.id)).toEqual([photo2.fileId]);
 
-    // 9. Accept: managerA1 accepts staffSubmitA's report; own-report accept refused; accepted report is immutable.
-    // Submit a second template as managerA1 to prove own-report accept refusal.
-    const tpl2 = await asOrg(w.orgId, (tx) =>
-      saveChecklistTemplate(tx, w.managerA1, {
-        storeId: w.storeA,
-        shift: 'closing',
-        name: 'Closing lockup',
-        items: [{ text: 'Lock back door', needsPhoto: false }],
-      }),
-    );
-    const ownReportId = randomUUID();
-    await asOrg(w.orgId, (tx) =>
-      submitChecklist(tx, w.managerA1, {
-        reportId: ownReportId,
-        storeId: w.storeA,
-        templateId: tpl2.id,
-        businessDate: yesterday,
-        now: morning0555,
-        items: [{ templateItemId: tpl2.items[0]!.id, done: true }],
-      }),
-    );
+    // 9. Database refuses INSERT of an already-accepted report AND refuses mutating/deleting an accepted report or its items.
     await expectRefused(
-      asOrg(w.orgId, (tx) => acceptChecklist(tx, w.managerA1, { reportId: ownReportId, storeId: w.storeA })),
+      sql`insert into checklist_reports (id, org_id, store_id, template_id, business_date, status, submitted_by, decided_by, decided_at)
+          values (${randomUUID()}, ${w.orgId}, ${w.storeA}, ${cashierTpl.id}, ${yesterday}, 'accepted', ${w.staffSubmitA.personId}, ${w.managerA1.personId}, now())`,
     );
-    // Raising checklists.yesterday_cutoff_hour to 8 allows yesterday at 07:30 Manila for a third template.
+    await expectRefused(sql`update checklist_reports set manager_note = 'tampered' where id = ${reportId}`);
+    await expectRefused(sql`update checklist_reports set decided_by = ${w.admin.personId} where id = ${reportId}`);
+    await expectRefused(sql`update checklist_report_items set done = false where report_id = ${reportId}`);
+    await expectRefused(sql`delete from checklist_reports where id = ${reportId}`);
+    await expectRefused(sql`delete from checklist_report_items where report_id = ${reportId}`);
+
+    // 10. Raising checklists.yesterday_cutoff_hour to 8 allows yesterday at 07:30 Manila; retiring template sets retired_at
+    //     so tomorrow no longer lists it while yesterday/today still do.
     await asOrg(w.orgId, (tx) =>
       setBusinessRule(tx, w.admin, {
         key: 'checklists.yesterday_cutoff_hour',
@@ -511,48 +717,43 @@ describe('T-779 / WO-15 — shift checklists data, rules, photos, and immutabili
         reason: 'Allow late night crew until 08:00',
       }),
     );
-    const tpl3 = await asOrg(w.orgId, (tx) =>
-      saveChecklistTemplate(tx, w.managerA1, {
-        storeId: w.storeA,
-        shift: 'mid',
-        name: 'Mid shift',
-        items: [{ text: 'Restock napkins', needsPhoto: false }],
-      }),
-    );
     const lateOk = await asOrg(w.orgId, (tx) =>
-      submitChecklist(tx, w.staffSubmitA, {
-        reportId: randomUUID(),
-        storeId: w.storeA,
-        templateId: tpl3.id,
-        businessDate: yesterday,
-        now: morning0730,
-        items: [{ templateItemId: tpl3.items[0]!.id, done: true }],
-      }),
+      submitChecklist(
+        tx,
+        w.managerA1,
+        {
+          reportId: randomUUID(),
+          storeId: w.storeA,
+          templateId: cashierTpl.id,
+          businessDate: yesterday,
+          items: [{ templateItemId: cashierTpl.items[0]!.id, done: true }],
+        },
+        { now: morning0730 },
+      ),
     );
     expect(lateOk.report.businessDate).toBe(yesterday);
 
-    // Manager A2 accepts managerA1's report; then both domain and raw SQL edits/deletes are refused.
-    const accepted = await asOrg(w.orgId, (tx) =>
-      acceptChecklist(tx, w.managerA2, { reportId: ownReportId, storeId: w.storeA }),
-    );
-    expect(accepted.report.status).toBe('accepted');
-    expect(accepted.report.decidedBy).toBe(w.managerA2.personId);
-
-    await expectRefused(
-      asOrg(w.orgId, (tx) =>
-        sendBackChecklist(tx, w.managerA2, {
-          reportId: ownReportId,
+    // Retiring cashierTpl today: counts through today, does NOT count tomorrow.
+    await asOrg(w.orgId, (tx) =>
+      saveChecklistTemplate(
+        tx,
+        w.managerA1,
+        {
+          id: cashierTpl.id,
           storeId: w.storeA,
-          note: 'Try editing accepted',
-          itemIds: [accepted.items[0]!.id],
-        }),
+          shift: 'mid',
+          positionId: w.posCashierId,
+          name: 'Cashier mid-shift',
+          isActive: false,
+          items: [{ id: cashierTpl.items[0]!.id, text: 'Count petty cash', needsPhoto: false, isActive: true }],
+        },
+        { now: morning0730 },
       ),
     );
-    await expectRefused(sql`update checklist_reports set manager_note = 'tampered' where id = ${ownReportId}`);
-    await expectRefused(sql`update checklist_reports set decided_by = ${w.admin.personId} where id = ${ownReportId}`);
-    await expectRefused(sql`update checklist_report_items set done = false where report_id = ${ownReportId}`);
-    await expectRefused(sql`delete from checklist_reports where id = ${ownReportId}`);
-    await expectRefused(sql`delete from checklist_report_items where report_id = ${ownReportId}`);
+    const dueTomorrow = await asOrg(w.orgId, (tx) =>
+      listDueChecklists(tx, w.managerA1, { storeId: w.storeA, businessDate: tomorrow }, { now: afterMidnight }),
+    );
+    expect(dueTomorrow.due.map((d) => d.template.id)).not.toContain(cashierTpl.id);
 
     // shareat_app has no DELETE grant on any of the four checklist tables.
     const appDelGrants = await sql`

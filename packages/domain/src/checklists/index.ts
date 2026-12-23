@@ -2,20 +2,26 @@
  * Shift checklists domain rules (T-779 / WO-15, migration 0361).
  *
  * Every function calls `authorize()` FIRST and audits every write.
- * - Templates and items are retired (`is_active = false`), never deleted.
+ * - Templates and items are retired (`is_active = false`, `retired_at`), never deleted.
+ * - Changing a template item's wording or `needs_photo` retires the old item and creates a new one,
+ *   so a stale form referencing the old item id is refused rather than recorded against new words.
+ * - A template counts for a Manila calendar day only from the day it was created through the day it
+ *   was retired (`retired_at`).
+ * - A template bound to a position may be submitted/resubmitted only by someone holding that
+ *   position at that store, or by a reviewer (`review_checklist`). Staff see their own and "anyone"
+ *   lists as due; reviewers see all.
  * - Submitted items ALWAYS come from the template on the server (text & needs_photo copied at submit),
- *   so later template edits never alter a submitted report.
+ *   and every item records `answered_by` (updated on resubmit when a second person finishes a
+ *   sent-back report). Accepting a report you submitted OR answered any item on is refused (domain
+ *   + DB CHECK/trigger).
  * - An item may be submitted as `done = false`. A photo (`checklist_photo`) is required only when
- *   `done = true` AND `needs_photo = true`.
- * - Reports belong to the Manila calendar day (`toBusinessDate`), allowed only for today or for
- *   yesterday before `checklists.yesterday_cutoff_hour` (default 6 -> 06:00 Manila).
- * - Accepting one's own report is refused (domain + DB CHECK). Accepted reports never change (domain
- *   + `ENABLE ALWAYS` triggers on both `checklist_reports` and `checklist_report_items`).
- * - Sending back twice is allowed; older manager notes stay in `audit_log`. On resubmit, only items
- *   marked `sent_back` may change.
+ *   `done = true` AND `needs_photo = true`. A replaced photo is kept linked during review and
+ *   released only when the report is accepted.
+ * - Replaying submit (same `reportId`, even after midnight), send-back, resubmit, or accept by the
+ *   same person returns the first result idempotently.
  */
 import { authorize, can, type Actor } from '@shareat/auth';
-import { parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
+import { businessDayRange, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import {
   auditLogRepo,
   checklistsRepo,
@@ -38,7 +44,46 @@ import { checkChecklistDateWindow } from './date-window';
 
 export { checkChecklistDateWindow, manilaHourOf, type ChecklistDateWindowVerdict } from './date-window';
 
+/** Test-only clock argument (never part of public input DTOs). */
+export interface ChecklistClock {
+  readonly now?: Date;
+}
+
 const VALID_SHIFTS: ReadonlySet<string> = new Set(['opening', 'mid', 'closing']);
+
+function dayStartMs(yyyyMmDd: string): number {
+  return businessDayRange(parseBusinessDate(yyyyMmDd)).start.getTime();
+}
+
+function sameStringSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const v of a) if (!b.has(v)) return false;
+  return true;
+}
+
+async function heldPositionIdsAtStore(tx: Tx, personId: string, storeId: string): Promise<Set<string>> {
+  const emp = await employmentRepo.findOpenEmployment(tx, personId, storeId);
+  if (!emp) return new Set();
+  const rows = await employmentRepo.listEmploymentPositions(tx, emp.id);
+  return new Set(rows.map((r) => r.positionId));
+}
+
+async function assertMaySubmitForPosition(
+  tx: Tx,
+  actor: Actor,
+  storeId: string,
+  positionId: string | null,
+): Promise<void> {
+  if (positionId === null) return;
+  if (await can(tx, actor, 'review_checklist', { storeId })) return;
+  const held = await heldPositionIdsAtStore(tx, actor.personId, storeId);
+  if (!held.has(positionId)) {
+    throw refuse(
+      `checklist: actor ${actor.personId} does not hold position ${positionId} at store ${storeId}`,
+      'This checklist is assigned to a different position at this store.',
+    );
+  }
+}
 
 export interface SaveChecklistTemplateItemInput {
   readonly id?: string;
@@ -57,7 +102,6 @@ export interface SaveChecklistTemplateInput {
   readonly isActive?: boolean;
   readonly sortOrder?: number;
   readonly items: readonly SaveChecklistTemplateItemInput[];
-  readonly now?: Date;
 }
 
 export interface SavedChecklistTemplate {
@@ -70,6 +114,7 @@ export async function saveChecklistTemplate(
   tx: Tx,
   actor: Actor,
   input: SaveChecklistTemplateInput,
+  clock?: ChecklistClock,
 ): Promise<SavedChecklistTemplate> {
   await authorize(tx, actor, 'manage_checklists', { storeId: input.storeId });
 
@@ -122,7 +167,7 @@ export async function saveChecklistTemplate(
     throw refuse('saveChecklistTemplate: active template has no active items', 'An active checklist template needs at least one active item.');
   }
 
-  const now = input.now ?? new Date();
+  const now = clock?.now ?? new Date();
   let template: ChecklistTemplateRow;
   let beforeState: Record<string, unknown> | null = null;
 
@@ -139,13 +184,16 @@ export async function saveChecklistTemplate(
       positionId: existing.positionId,
       name: existing.name,
       isActive: existing.isActive,
+      retiredAt: existing.retiredAt,
       sortOrder: existing.sortOrder,
     };
+    const retiredAt = isActive ? null : (existing.retiredAt ?? now);
     template = await checklistsRepo.updateTemplate(tx, actor.orgId, existing.id, {
       shift: input.shift,
       positionId,
       name,
       isActive,
+      retiredAt,
       sortOrder,
       updatedBy: actor.personId,
       updatedAt: now,
@@ -157,20 +205,43 @@ export async function saveChecklistTemplate(
 
     for (const item of parsedItems) {
       if (item.id) {
-        if (!existingById.has(item.id)) {
+        const old = existingById.get(item.id);
+        if (!old) {
           throw refuse(`saveChecklistTemplate: unknown item ${item.id} on template ${existing.id}`, 'One of the checklist items does not belong to this template.');
         }
         if (seenIds.has(item.id)) {
           throw refuse(`saveChecklistTemplate: duplicate item ${item.id}`, 'Duplicate checklist item in request.');
         }
         seenIds.add(item.id);
-        await checklistsRepo.updateTemplateItem(tx, actor.orgId, item.id, {
-          text: item.text,
-          needsPhoto: item.needsPhoto,
-          sortOrder: item.sortOrder,
-          isActive: item.isActive,
-          updatedAt: now,
-        });
+
+        // Changing wording or photo requirement retires the old item and creates a new row so a
+        // stale form carrying the old item id is refused rather than recorded against new words.
+        const meaningChanged = old.text !== item.text || old.needsPhoto !== item.needsPhoto;
+        if (meaningChanged) {
+          if (old.isActive) {
+            await checklistsRepo.updateTemplateItem(tx, actor.orgId, old.id, {
+              isActive: false,
+              updatedAt: now,
+            });
+          }
+          if (item.isActive) {
+            await checklistsRepo.insertTemplateItem(tx, {
+              orgId: actor.orgId,
+              storeId: input.storeId,
+              templateId: existing.id,
+              text: item.text,
+              needsPhoto: item.needsPhoto,
+              sortOrder: item.sortOrder,
+              isActive: true,
+            });
+          }
+        } else {
+          await checklistsRepo.updateTemplateItem(tx, actor.orgId, old.id, {
+            sortOrder: item.sortOrder,
+            isActive: item.isActive,
+            updatedAt: now,
+          });
+        }
       } else {
         await checklistsRepo.insertTemplateItem(tx, {
           orgId: actor.orgId,
@@ -204,9 +275,12 @@ export async function saveChecklistTemplate(
       positionId,
       name,
       isActive,
+      retiredAt: isActive ? null : now,
       sortOrder,
       createdBy: actor.personId,
       updatedBy: actor.personId,
+      createdAt: now,
+      updatedAt: now,
     });
     for (const item of parsedItems) {
       await checklistsRepo.insertTemplateItem(tx, {
@@ -263,20 +337,26 @@ export interface DueChecklistsResult {
   readonly accepted: readonly ChecklistReportWithItems[];
 }
 
+export interface ListDueChecklistsInput {
+  readonly storeId: string;
+  readonly businessDate?: string;
+}
+
 export async function listDueChecklists(
   tx: Tx,
   actor: Actor,
-  input: { readonly storeId: string; readonly businessDate?: string; readonly now?: Date },
+  input: ListDueChecklistsInput,
+  clock?: ChecklistClock,
 ): Promise<DueChecklistsResult> {
   const scope = { storeId: input.storeId };
-  const mayView =
+  const isReviewer =
     (await can(tx, actor, 'review_checklist', scope)) ||
     (await can(tx, actor, 'manage_checklists', scope));
-  if (!mayView) {
+  if (!isReviewer) {
     await authorize(tx, actor, 'submit_checklist', scope);
   }
 
-  const now = input.now ?? new Date();
+  const now = clock?.now ?? new Date();
   let businessDate: string;
   try {
     businessDate = input.businessDate ? parseBusinessDate(input.businessDate) : toBusinessDate(now);
@@ -284,14 +364,36 @@ export async function listDueChecklists(
     throw refuse(`listDueChecklists: invalid businessDate ${JSON.stringify(input.businessDate)}`, 'Choose a valid checklist date (YYYY-MM-DD).');
   }
 
-  const templates = await checklistsRepo.listTemplatesForStore(tx, actor.orgId, input.storeId, { activeOnly: true });
+  const targetDayMs = dayStartMs(businessDate);
+  const allTemplates = await checklistsRepo.listTemplatesForStore(tx, actor.orgId, input.storeId);
+  const heldPositions = isReviewer ? null : await heldPositionIdsAtStore(tx, actor.personId, input.storeId);
+
+  // A template counts for `businessDate` only from the Manila day it was created through the day
+  // it was retired (`retired_at`). Staff see their own position's and "anyone" lists; reviewers see all.
+  const templates = allTemplates.filter((t) => {
+    const createdMs = dayStartMs(toBusinessDate(t.createdAt));
+    if (targetDayMs < createdMs) return false;
+    if (t.retiredAt !== null) {
+      const retiredMs = dayStartMs(toBusinessDate(t.retiredAt));
+      if (targetDayMs > retiredMs) return false;
+    }
+    if (heldPositions !== null && t.positionId !== null && !heldPositions.has(t.positionId)) {
+      return false;
+    }
+    return true;
+  });
+
+  const visibleTemplateIds = new Set(templates.map((t) => t.id));
   const templateItems = await checklistsRepo.listTemplateItemsForTemplates(
     tx,
     actor.orgId,
     templates.map((t) => t.id),
     { activeOnly: true },
   );
-  const reports = await checklistsRepo.listReportsForStoreDate(tx, actor.orgId, input.storeId, businessDate);
+  const allReportsRaw = await checklistsRepo.listReportsForStoreDate(tx, actor.orgId, input.storeId, businessDate);
+  const reports = isReviewer
+    ? allReportsRaw
+    : allReportsRaw.filter((r) => visibleTemplateIds.has(r.templateId));
   const reportItems = await checklistsRepo.listReportItemsForReports(
     tx,
     actor.orgId,
@@ -353,13 +455,13 @@ export interface SubmitChecklistInput {
   /** Manila calendar date (defaults to today in Manila). */
   readonly businessDate?: string;
   readonly items: readonly SubmitChecklistItemInput[];
-  readonly now?: Date;
 }
 
 export async function submitChecklist(
   tx: Tx,
   actor: Actor,
   input: SubmitChecklistInput,
+  clock?: ChecklistClock,
 ): Promise<ChecklistReportWithItems> {
   await authorize(tx, actor, 'submit_checklist', { storeId: input.storeId });
 
@@ -370,17 +472,15 @@ export async function submitChecklist(
     throw refuse(`submitChecklist: invalid templateId ${input.templateId}`, 'That checklist template could not be found.');
   }
 
-  const now = input.now ?? new Date();
-  const rawDate = input.businessDate ?? toBusinessDate(now);
-
-  // Idempotent on reportId when re-submitted by the same person for the same store, template, and date.
+  // Idempotent replay on the same reportId by the same person — checked BEFORE defaulting
+  // businessDate or enforcing the date cutoff so a retry after midnight returns the first result.
   const existingById = await checklistsRepo.getReportById(tx, actor.orgId, input.reportId);
   if (existingById) {
     if (
       existingById.storeId === input.storeId &&
       existingById.templateId === input.templateId &&
-      existingById.businessDate === rawDate &&
-      existingById.submittedBy === actor.personId
+      existingById.submittedBy === actor.personId &&
+      (input.businessDate === undefined || existingById.businessDate === input.businessDate)
     ) {
       const items = await checklistsRepo.listReportItems(tx, actor.orgId, existingById.id);
       return { report: existingById, items };
@@ -388,7 +488,9 @@ export async function submitChecklist(
     throw refuse(`submitChecklist: reportId ${input.reportId} already belongs to another checklist`, 'That submission id is already used by another checklist.');
   }
 
+  const now = clock?.now ?? new Date();
   const todayManila = toBusinessDate(now);
+  const rawDate = input.businessDate ?? todayManila;
   const cutoffRule = await ruleValue(tx, actor.orgId, 'checklists.yesterday_cutoff_hour', todayManila);
   const cutoffHour = Number(cutoffRule.text);
   const verdict = checkChecklistDateWindow(rawDate, now, cutoffHour);
@@ -404,6 +506,7 @@ export async function submitChecklist(
   if (!template.isActive) {
     throw refuse(`submitChecklist: template ${input.templateId} is retired`, 'That checklist template is retired and cannot be submitted.');
   }
+  await assertMaySubmitForPosition(tx, actor, input.storeId, template.positionId);
 
   const activeItems = await checklistsRepo.listTemplateItems(tx, actor.orgId, template.id, { activeOnly: true });
   if (activeItems.length === 0) {
@@ -480,6 +583,7 @@ export async function submitChecklist(
         done: ans.done,
         fileId: ans.fileId,
         sentBack: false,
+        answeredBy: actor.personId,
       };
     }),
   );
@@ -523,13 +627,13 @@ export interface SendBackChecklistInput {
   readonly storeId: string;
   readonly note: string;
   readonly itemIds: readonly string[];
-  readonly now?: Date;
 }
 
 export async function sendBackChecklist(
   tx: Tx,
   actor: Actor,
   input: SendBackChecklistInput,
+  clock?: ChecklistClock,
 ): Promise<ChecklistReportWithItems> {
   await authorize(tx, actor, 'review_checklist', { storeId: input.storeId });
 
@@ -552,11 +656,19 @@ export async function sendBackChecklist(
   if (report.status === 'accepted') {
     throw refuse(`sendBackChecklist: report ${report.id} already accepted`, 'An accepted checklist never changes.');
   }
-  if (report.status !== 'submitted') {
-    throw refuse(`sendBackChecklist: report ${report.id} is ${report.status}`, 'Only a submitted checklist can be sent back.');
-  }
 
   const existingItems = await checklistsRepo.listReportItems(tx, actor.orgId, report.id);
+  const flagged = new Set(uniqueIds);
+
+  // Idempotent replay of the exact same send-back by the same person.
+  if (report.status === 'sent_back') {
+    const currentSentBack = new Set(existingItems.filter((i) => i.sentBack).map((i) => i.id));
+    if (report.decidedBy === actor.personId && report.managerNote === note && sameStringSet(currentSentBack, flagged)) {
+      return { report, items: existingItems };
+    }
+    throw refuse(`sendBackChecklist: report ${report.id} is already sent_back`, 'Only a submitted checklist can be sent back.');
+  }
+
   const existingIds = new Set(existingItems.map((i) => i.id));
   for (const id of uniqueIds) {
     if (!existingIds.has(id)) {
@@ -564,8 +676,7 @@ export async function sendBackChecklist(
     }
   }
 
-  const now = input.now ?? new Date();
-  const flagged = new Set(uniqueIds);
+  const now = clock?.now ?? new Date();
   const updatedReport = await checklistsRepo.updateReport(tx, actor.orgId, report.id, {
     status: 'sent_back',
     decidedBy: actor.personId,
@@ -605,13 +716,13 @@ export interface ResubmitChecklistInput {
   readonly reportId: string;
   readonly storeId: string;
   readonly items: readonly ResubmitChecklistItemInput[];
-  readonly now?: Date;
 }
 
 export async function resubmitChecklist(
   tx: Tx,
   actor: Actor,
   input: ResubmitChecklistInput,
+  clock?: ChecklistClock,
 ): Promise<ChecklistReportWithItems> {
   await authorize(tx, actor, 'submit_checklist', { storeId: input.storeId });
 
@@ -626,21 +737,41 @@ export async function resubmitChecklist(
   if (report.status === 'accepted') {
     throw refuse(`resubmitChecklist: report ${report.id} already accepted`, 'An accepted checklist never changes.');
   }
-  if (report.status !== 'sent_back') {
-    throw refuse(`resubmitChecklist: report ${report.id} is ${report.status}`, 'Only a sent-back checklist can be resubmitted.');
+
+  const template = await checklistsRepo.getTemplateById(tx, actor.orgId, report.templateId);
+  if (template) {
+    await assertMaySubmitForPosition(tx, actor, input.storeId, template.positionId);
   }
 
   const existingItems = await checklistsRepo.listReportItems(tx, actor.orgId, report.id);
   const byId = new Map(existingItems.map((i) => [i.id, i]));
-  const sentBackIds = new Set(existingItems.filter((i) => i.sentBack).map((i) => i.id));
 
+  // Idempotent replay of a resubmit by the same person after the report already returned to `submitted`.
+  if (report.status === 'submitted') {
+    const anyStillSentBack = existingItems.some((i) => i.sentBack);
+    const replayMatches =
+      report.managerNote !== null &&
+      !anyStillSentBack &&
+      input.items.length > 0 &&
+      input.items.every((ans) => {
+        const existing = byId.get(ans.itemId);
+        if (!existing) return false;
+        const wantFile = ans.fileId === undefined ? existing.fileId : (ans.fileId ? ans.fileId.trim() : null);
+        return existing.answeredBy === actor.personId && existing.done === Boolean(ans.done) && existing.fileId === wantFile;
+      });
+    if (replayMatches) {
+      return { report, items: existingItems };
+    }
+    throw refuse(`resubmitChecklist: report ${report.id} is submitted`, 'Only a sent-back checklist can be resubmitted.');
+  }
+
+  const sentBackIds = new Set(existingItems.filter((i) => i.sentBack).map((i) => i.id));
   const seen = new Set<string>();
   const updates: Array<{
     existing: ChecklistReportItemRow;
     done: boolean;
     nextFileId: string | null;
     newClaimFileId: string | null;
-    releaseOldFileId: string | null;
   }> = [];
 
   for (const ans of input.items) {
@@ -665,13 +796,11 @@ export async function resubmitChecklist(
     }
 
     const newClaimFileId = supplied && supplied !== existing.fileId ? supplied : null;
-    const releaseOldFileId = existing.fileId && existing.fileId !== supplied ? existing.fileId : null;
     updates.push({
       existing,
       done: Boolean(ans.done),
       nextFileId: supplied,
       newClaimFileId,
-      releaseOldFileId,
     });
   }
 
@@ -679,7 +808,7 @@ export async function resubmitChecklist(
     throw refuse('resubmitChecklist: not all sent-back items addressed', 'Update every item that was sent back before resubmitting.');
   }
 
-  const now = input.now ?? new Date();
+  const now = clock?.now ?? new Date();
   for (const u of updates) {
     if (u.newClaimFileId) {
       await claimUpload(tx, actor, {
@@ -689,15 +818,15 @@ export async function resubmitChecklist(
         linkTo: u.existing.id,
       });
     }
+    // Keep any replaced photo linked while the report is still in review; acceptChecklist releases
+    // superseded photos once the report is accepted.
     await checklistsRepo.updateReportItem(tx, actor.orgId, u.existing.id, {
       done: u.done,
       fileId: u.nextFileId,
       sentBack: false,
+      answeredBy: actor.personId,
       updatedAt: now,
     });
-    if (u.releaseOldFileId) {
-      await filesRepo.releaseFile(tx, actor.orgId, u.releaseOldFileId);
-    }
   }
 
   const updatedReport = await checklistsRepo.updateReport(tx, actor.orgId, report.id, {
@@ -725,13 +854,13 @@ export async function resubmitChecklist(
 export interface AcceptChecklistInput {
   readonly reportId: string;
   readonly storeId: string;
-  readonly now?: Date;
 }
 
 export async function acceptChecklist(
   tx: Tx,
   actor: Actor,
   input: AcceptChecklistInput,
+  clock?: ChecklistClock,
 ): Promise<ChecklistReportWithItems> {
   await authorize(tx, actor, 'review_checklist', { storeId: input.storeId });
 
@@ -743,23 +872,45 @@ export async function acceptChecklist(
   if (!report || report.storeId !== input.storeId) {
     throw refuse(`acceptChecklist: report ${input.reportId} not in store ${input.storeId}`, 'That checklist report could not be found at this store.');
   }
+
+  const existingItems = await checklistsRepo.listReportItems(tx, actor.orgId, report.id);
   if (report.status === 'accepted') {
+    // Idempotent replay by the same person who accepted it.
+    if (report.decidedBy === actor.personId) {
+      return { report, items: existingItems };
+    }
     throw refuse(`acceptChecklist: report ${report.id} already accepted`, 'This checklist has already been accepted.');
   }
   if (report.status !== 'submitted') {
     throw refuse(`acceptChecklist: report ${report.id} is ${report.status}`, 'A sent-back checklist must be resubmitted before it can be accepted.');
   }
-  if (report.submittedBy === actor.personId) {
-    throw refuse(`acceptChecklist: actor ${actor.personId} submitted report ${report.id}`, 'You cannot accept a checklist you submitted yourself.');
+  if (report.submittedBy === actor.personId || existingItems.some((i) => i.answeredBy === actor.personId)) {
+    throw refuse(
+      `acceptChecklist: actor ${actor.personId} submitted or answered an item on report ${report.id}`,
+      'You cannot accept a checklist you submitted or filled in yourself.',
+    );
   }
 
-  const now = input.now ?? new Date();
+  const now = clock?.now ?? new Date();
   const updatedReport = await checklistsRepo.updateReport(tx, actor.orgId, report.id, {
     status: 'accepted',
     decidedBy: actor.personId,
     decidedAt: now,
     updatedAt: now,
   });
+
+  // Release any photos that were replaced during earlier send-back/resubmit rounds now that the
+  // report is accepted and final.
+  const activeFileIds = existingItems.map((i) => i.fileId).filter((id): id is string => id !== null);
+  const superseded = await checklistsRepo.listSupersededChecklistFiles(
+    tx,
+    actor.orgId,
+    existingItems.map((i) => i.id),
+    activeFileIds,
+  );
+  for (const oldFileId of superseded) {
+    await filesRepo.releaseFile(tx, actor.orgId, oldFileId);
+  }
 
   const orderedItems = await checklistsRepo.listReportItems(tx, actor.orgId, report.id);
   await auditLogRepo.append(tx, actor.orgId, {

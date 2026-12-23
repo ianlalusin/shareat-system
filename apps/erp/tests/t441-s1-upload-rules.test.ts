@@ -40,7 +40,7 @@ describe('the leaf (audit A7)', () => {
     expect(Object.keys(PURPOSE_LIMITS).sort()).toEqual(
       // T-722: + 'menu_item_photo'. T-727: + 'diner_banner'. T-659 S1: + 'punch_photo'.
       // T-511 S2a (2026-11-03): + 'channel_settlement_file' (CSV / zip settlement statements). RED until the builder adds the purpose.
-      ['ar_collection_proof', 'channel_settlement_file', 'diner_banner', 'leave_document', 'memo_document', 'menu_item_photo', 'onboarding_document', 'punch_photo', 'receipt_photo', 'staff_deduction_agreement', 'staff_photo', 'staff_signature', 'wastage_dispute'],
+      ['ar_collection_proof', 'channel_settlement_file', 'checklist_photo', 'diner_banner', 'leave_document', 'memo_document', 'menu_item_photo', 'onboarding_document', 'punch_photo', 'receipt_photo', 'staff_deduction_agreement', 'staff_photo', 'staff_signature', 'wastage_dispute'],
     );
     const src = read('packages/domain/src/files/limits.ts');
     expect(src).not.toMatch(/@shareat\/db/); // type-only imports count: client-bundle-boundary walks them too

@@ -50,6 +50,7 @@ export const checklistTemplates = pgTable(
     positionId: uuid('position_id').references(() => positions.id, { onDelete: 'restrict' }),
     name: text('name').notNull(),
     isActive: boolean('is_active').notNull().default(true),
+    retiredAt: timestamp('retired_at', { withTimezone: true }),
     sortOrder: integer('sort_order').notNull().default(0),
     createdBy: uuid('created_by')
       .notNull()
@@ -66,6 +67,7 @@ export const checklistTemplates = pgTable(
     index('checklist_templates_store_active_idx').on(t.storeId, t.isActive, t.shift, t.sortOrder),
     check('checklist_templates_shift_check', sql`${t.shift} in ('opening','mid','closing')`),
     check('checklist_templates_name_check', sql`length(btrim(${t.name})) between 1 and 120`),
+    check('checklist_templates_retired_at_check', sql`${t.isActive} = (${t.retiredAt} is null)`),
     check('checklist_templates_sort_order_check', sql`${t.sortOrder} >= 0`),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'checklist_templates_store_id_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.positionId], foreignColumns: [positions.orgId, positions.id], name: 'checklist_templates_position_id_same_org_fk' }).onDelete('restrict'),
@@ -166,6 +168,9 @@ export const checklistReportItems = pgTable(
     done: boolean('done').notNull(),
     fileId: uuid('file_id').references(() => storedFiles.id, { onDelete: 'restrict' }),
     sentBack: boolean('sent_back').notNull().default(false),
+    answeredBy: uuid('answered_by')
+      .notNull()
+      .references(() => persons.id, { onDelete: 'restrict' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -181,6 +186,7 @@ export const checklistReportItems = pgTable(
     foreignKey({ columns: [t.storeId, t.reportId], foreignColumns: [checklistReports.storeId, checklistReports.id], name: 'checklist_report_items_report_same_store_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.storeId, t.templateItemId], foreignColumns: [checklistTemplateItems.storeId, checklistTemplateItems.id], name: 'checklist_report_items_template_item_same_store_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.fileId], foreignColumns: [storedFiles.orgId, storedFiles.id], name: 'checklist_report_items_file_id_same_org_fk' }).onDelete('restrict'),
+    foreignKey({ columns: [t.orgId, t.answeredBy], foreignColumns: [persons.orgId, persons.id], name: 'checklist_report_items_answered_by_same_org_fk' }).onDelete('restrict'),
   ],
 );
 

@@ -18,9 +18,11 @@
 -- RLS: all four tables have ENABLE + FORCE RLS and standard org isolation (org_id = app_current_org()).
 --      shareat_app receives SELECT, INSERT, and column-level UPDATE only (no DELETE on any of the four tables).
 -- TRIGGERS: checklist_reports_guard, checklist_report_items_guard (ENABLE ALWAYS, registered in triggers/registry.ts).
--- LOCK BUDGET: lock_timeout 5s first; four new empty tables, brief ACCESS EXCLUSIVE on stored_files for DROP/ADD NOT VALID
---              plus SHARE UPDATE EXCLUSIVE for VALIDATE CONSTRAINT, inserts into position_capability_defaults/person_grants/audit_log,
---              and one function replace on log_break_glass_approval.
+-- LOCK BUDGET: lock_timeout 5s first; four new empty tables (SHARE ROW EXCLUSIVE on referenced parent tables
+--              organizations/stores/positions/persons/stored_files when adding FKs), brief ACCESS EXCLUSIVE on
+--              stored_files for DROP/ADD CONSTRAINT NOT VALID plus SHARE UPDATE EXCLUSIVE for VALIDATE CONSTRAINT,
+--              row-level inserts into position_capability_defaults/person_grants/audit_log, and one CREATE OR REPLACE
+--              FUNCTION on log_break_glass_approval.
 
 SET LOCAL lock_timeout = '5s';
 --> statement-breakpoint
@@ -33,6 +35,7 @@ CREATE TABLE "checklist_templates" (
 	"position_id" uuid,
 	"name" text NOT NULL,
 	"is_active" boolean DEFAULT true NOT NULL,
+	"retired_at" timestamp with time zone,
 	"sort_order" integer DEFAULT 0 NOT NULL,
 	"created_by" uuid NOT NULL,
 	"updated_by" uuid NOT NULL,
@@ -42,6 +45,7 @@ CREATE TABLE "checklist_templates" (
 	CONSTRAINT "checklist_templates_store_id_id_unique" UNIQUE ("store_id","id"),
 	CONSTRAINT "checklist_templates_shift_check" CHECK ("shift" IN ('opening','mid','closing')),
 	CONSTRAINT "checklist_templates_name_check" CHECK (length(btrim("name")) BETWEEN 1 AND 120),
+	CONSTRAINT "checklist_templates_retired_at_check" CHECK ("is_active" = ("retired_at" IS NULL)),
 	CONSTRAINT "checklist_templates_sort_order_check" CHECK ("sort_order" >= 0)
 );
 --> statement-breakpoint
@@ -102,6 +106,7 @@ CREATE TABLE "checklist_report_items" (
 	"done" boolean NOT NULL,
 	"file_id" uuid,
 	"sent_back" boolean DEFAULT false NOT NULL,
+	"answered_by" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "checklist_report_items_text_check" CHECK (length(btrim("text")) BETWEEN 1 AND 200),
@@ -197,6 +202,12 @@ ALTER TABLE "checklist_report_items" ADD CONSTRAINT "checklist_report_items_file
 ALTER TABLE "checklist_report_items" ADD CONSTRAINT "checklist_report_items_file_id_same_org_fk"
 	FOREIGN KEY ("org_id","file_id") REFERENCES "stored_files"("org_id","id") ON DELETE RESTRICT;
 --> statement-breakpoint
+ALTER TABLE "checklist_report_items" ADD CONSTRAINT "checklist_report_items_answered_by_persons_id_fk"
+	FOREIGN KEY ("answered_by") REFERENCES "persons"("id") ON DELETE RESTRICT;
+--> statement-breakpoint
+ALTER TABLE "checklist_report_items" ADD CONSTRAINT "checklist_report_items_answered_by_same_org_fk"
+	FOREIGN KEY ("org_id","answered_by") REFERENCES "persons"("org_id","id") ON DELETE RESTRICT;
+--> statement-breakpoint
 
 CREATE INDEX "checklist_templates_store_active_idx" ON "checklist_templates" ("store_id", "is_active", "shift", "sort_order");
 --> statement-breakpoint
@@ -209,7 +220,7 @@ CREATE INDEX "checklist_report_items_report_order_idx" ON "checklist_report_item
 CREATE INDEX "checklist_report_items_file_idx" ON "checklist_report_items" ("file_id") WHERE "file_id" IS NOT NULL;
 --> statement-breakpoint
 
--- Immutability guards (ENABLE ALWAYS, registered in triggers/registry.ts).
+-- Immutability and own-work guards (ENABLE ALWAYS, registered in triggers/registry.ts).
 CREATE FUNCTION "checklist_reports_guard_fn"() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public, pg_temp
@@ -218,6 +229,13 @@ BEGIN
 	IF TG_OP = 'DELETE' THEN
 		RAISE EXCEPTION 'checklist_reports cannot be deleted (report %).', OLD.id
 			USING ERRCODE = 'restrict_violation';
+	END IF;
+	IF TG_OP = 'INSERT' THEN
+		IF NEW.status = 'accepted' THEN
+			RAISE EXCEPTION 'A checklist report cannot be inserted already accepted (report %).', NEW.id
+				USING ERRCODE = 'restrict_violation';
+		END IF;
+		RETURN NEW;
 	END IF;
 	IF OLD.status = 'accepted' THEN
 		RAISE EXCEPTION 'An accepted checklist report never changes (report %).', OLD.id
@@ -228,6 +246,15 @@ BEGIN
 		RAISE EXCEPTION 'A checklist report''s identity, date and submitter never change (report %).', OLD.id
 			USING ERRCODE = 'restrict_violation';
 	END IF;
+	IF NEW.status = 'accepted' AND EXISTS (
+		SELECT 1 FROM "checklist_report_items" i
+		 WHERE i."store_id" = NEW."store_id"
+		   AND i."report_id" = NEW."id"
+		   AND i."answered_by" = NEW."decided_by"
+	) THEN
+		RAISE EXCEPTION 'A person who answered any item on a checklist report cannot accept it (report %).', NEW.id
+			USING ERRCODE = 'check_violation';
+	END IF;
 	RETURN NEW;
 END;
 $fn$;
@@ -235,7 +262,7 @@ $fn$;
 REVOKE ALL ON FUNCTION "checklist_reports_guard_fn"() FROM PUBLIC;
 --> statement-breakpoint
 CREATE TRIGGER "checklist_reports_guard"
-	BEFORE UPDATE OR DELETE ON "checklist_reports"
+	BEFORE INSERT OR UPDATE OR DELETE ON "checklist_reports"
 	FOR EACH ROW EXECUTE FUNCTION "checklist_reports_guard_fn"();
 --> statement-breakpoint
 ALTER TABLE "checklist_reports" ENABLE ALWAYS TRIGGER "checklist_reports_guard";
@@ -313,13 +340,13 @@ CREATE POLICY "checklist_report_items_org_isolation" ON "checklist_report_items"
 -- Grants to shareat_app: SELECT, INSERT, and column-level UPDATE only (no DELETE on any of the four tables).
 GRANT SELECT, INSERT ON "checklist_templates", "checklist_template_items", "checklist_reports", "checklist_report_items" TO "shareat_app";
 --> statement-breakpoint
-GRANT UPDATE ("shift", "position_id", "name", "is_active", "sort_order", "updated_by", "updated_at") ON "checklist_templates" TO "shareat_app";
+GRANT UPDATE ("shift", "position_id", "name", "is_active", "retired_at", "sort_order", "updated_by", "updated_at") ON "checklist_templates" TO "shareat_app";
 --> statement-breakpoint
-GRANT UPDATE ("text", "needs_photo", "sort_order", "is_active", "updated_at") ON "checklist_template_items" TO "shareat_app";
+GRANT UPDATE ("sort_order", "is_active", "updated_at") ON "checklist_template_items" TO "shareat_app";
 --> statement-breakpoint
 GRANT UPDATE ("status", "submitted_at", "decided_by", "decided_at", "manager_note", "updated_at") ON "checklist_reports" TO "shareat_app";
 --> statement-breakpoint
-GRANT UPDATE ("done", "file_id", "sent_back", "updated_at") ON "checklist_report_items" TO "shareat_app";
+GRANT UPDATE ("done", "file_id", "sent_back", "answered_by", "updated_at") ON "checklist_report_items" TO "shareat_app";
 --> statement-breakpoint
 
 -- Widen stored_files_purpose_check with 'checklist_photo' (14 values).
@@ -344,11 +371,12 @@ WITH org_attribution AS (
 		COALESCE(
 			(SELECT pr."person_id" FROM "person_roles" pr
 			 WHERE pr."org_id" = o."id" AND pr."role" = 'super_admin' AND pr."revoked_at" IS NULL
-			 AND (SELECT count(*) FROM "person_roles" x WHERE x."org_id" = o."id" AND x."role" = 'super_admin' AND x."revoked_at" IS NULL) = 1),
+			 ORDER BY pr."granted_at" ASC, pr."person_id" ASC
+			 LIMIT 1),
 			(SELECT pr."person_id" FROM "person_roles" pr
 			 WHERE pr."org_id" = o."id" AND pr."role" = 'admin' AND pr."revoked_at" IS NULL
-			 AND (SELECT count(*) FROM "person_roles" x WHERE x."org_id" = o."id" AND x."role" = 'super_admin' AND x."revoked_at" IS NULL) = 0
-			 AND (SELECT count(*) FROM "person_roles" x WHERE x."org_id" = o."id" AND x."role" = 'admin' AND x."revoked_at" IS NULL) = 1)
+			 ORDER BY pr."granted_at" ASC, pr."person_id" ASC
+			 LIMIT 1)
 		) AS set_by
 	FROM "organizations" o
 )
