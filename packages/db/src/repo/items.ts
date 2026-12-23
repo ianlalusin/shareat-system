@@ -560,7 +560,7 @@ export interface CatalogueEntry {
  * money, not the fact that the relationship exists. Filtering voided invoices out here would make
  * the catalogue flicker as bills are corrected.
  */
-const catalogueQuery = (where: ReturnType<typeof sql>) => sql`
+export const catalogueQuery = (where: ReturnType<typeof sql>) => sql`
   with observed as (
     select si.supplier_id, l.item_id,
            min(si.invoice_date)::text as first_seen_on,

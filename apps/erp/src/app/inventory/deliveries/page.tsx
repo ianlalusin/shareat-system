@@ -90,6 +90,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
                 tab={tab}
                 suppliers={formData.suppliers}
                 items={formData.items}
+                usual={formData.usual}
                 locations={formData.locations}
                 today={toBusinessDate()}
               />
