@@ -152,7 +152,7 @@ describe('B0361 — submit_checklist backfill for all active store positions', (
         const [emp] = await rows<{ id: string }>(
           tx,
           dsql`insert into employments (org_id, store_id, person_id, staff_code, employment_status, started_on, ended_on)
-               values (${orgId}, ${storeId}, ${personId}, ${`SC-${Date.now()}${Math.floor(Math.random() * 1e6)}${Math.floor(Math.random() * 1e6)}`}, ${endedOn ? 'resigned' : 'regular'}, '2025-01-01', ${endedOn})
+               values (${orgId}, ${storeId}, ${personId}, ${`SE-${Date.now()}${Math.floor(Math.random() * 1e6)}${Math.floor(Math.random() * 1e6)}`}, ${endedOn ? 'resigned' : 'regular'}, '2025-01-01', ${endedOn})
                returning id`,
         );
         await tx.execute(

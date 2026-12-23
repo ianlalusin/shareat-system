@@ -5,8 +5,8 @@
  * - Templates and items are retired (`is_active = false`, `retired_at`), never deleted.
  * - Changing a template item's wording or `needs_photo` retires the old item and creates a new one,
  *   so a stale form referencing the old item id is refused rather than recorded against new words.
- * - A template counts for a Manila calendar day only from the day it was created through the day it
- *   was retired (`retired_at`).
+ * - A template is due on a Manila calendar day from the day it was created up to, not including, the
+ *   day it was retired (`retired_at`). Reports already sent for it stay visible.
  * - A template bound to a position may be submitted/resubmitted only by someone holding that
  *   position at that store, or by a reviewer (`review_checklist`). Staff see their own and "anyone"
  *   lists as due; reviewers see all.
@@ -368,22 +368,19 @@ export async function listDueChecklists(
   const allTemplates = await checklistsRepo.listTemplatesForStore(tx, actor.orgId, input.storeId);
   const heldPositions = isReviewer ? null : await heldPositionIdsAtStore(tx, actor.personId, input.storeId);
 
-  // A template counts for `businessDate` only from the Manila day it was created through the day
-  // it was retired (`retired_at`). Staff see their own position's and "anyone" lists; reviewers see all.
+  // Staff see their own position's and "anyone" lists; reviewers see all.
+  const holds = (t: ChecklistTemplateRow) => heldPositions === null || t.positionId === null || heldPositions.has(t.positionId);
   const templates = allTemplates.filter((t) => {
     const createdMs = dayStartMs(toBusinessDate(t.createdAt));
     if (targetDayMs < createdMs) return false;
     if (t.retiredAt !== null) {
       const retiredMs = dayStartMs(toBusinessDate(t.retiredAt));
-      if (targetDayMs > retiredMs) return false;
+      if (targetDayMs >= retiredMs) return false;
     }
-    if (heldPositions !== null && t.positionId !== null && !heldPositions.has(t.positionId)) {
-      return false;
-    }
-    return true;
+    return holds(t);
   });
 
-  const visibleTemplateIds = new Set(templates.map((t) => t.id));
+  const heldTemplateIds = new Set(allTemplates.filter(holds).map((t) => t.id));
   const templateItems = await checklistsRepo.listTemplateItemsForTemplates(
     tx,
     actor.orgId,
@@ -391,9 +388,7 @@ export async function listDueChecklists(
     { activeOnly: true },
   );
   const allReportsRaw = await checklistsRepo.listReportsForStoreDate(tx, actor.orgId, input.storeId, businessDate);
-  const reports = isReviewer
-    ? allReportsRaw
-    : allReportsRaw.filter((r) => visibleTemplateIds.has(r.templateId));
+  const reports = allReportsRaw.filter((r) => heldTemplateIds.has(r.templateId) || r.submittedBy === actor.personId);
   const reportItems = await checklistsRepo.listReportItemsForReports(
     tx,
     actor.orgId,

@@ -135,7 +135,7 @@ async function setupWorld() {
     if (positionAtStore) {
       const [emp] = await sql<{ id: string }[]>`
         insert into employments (org_id, store_id, person_id, staff_code, employment_status, started_on)
-        values (${orgId}, ${positionAtStore.storeId}, ${p!.id}, ${`SC-${Date.now()}${Math.floor(Math.random() * 1e6)}${Math.floor(Math.random() * 1e6)}`}, 'regular', '2025-01-01')
+        values (${orgId}, ${positionAtStore.storeId}, ${p!.id}, ${`SE-${Date.now()}${Math.floor(Math.random() * 1e6)}${Math.floor(Math.random() * 1e6)}`}, 'regular', '2025-01-01')
         returning id`;
       await sql`insert into employment_positions (employment_id, position_id, is_primary) values (${emp!.id}, ${positionAtStore.positionId}, true)`;
     }
@@ -150,7 +150,7 @@ async function setupWorld() {
     'Cashier A',
     'staff',
     [storeA],
-    ['submit_checklist', 'create_expense'],
+    ['submit_checklist', 'record_supplier_invoice'],
     admin.personId,
     { storeId: storeA, positionId: posCashier!.id },
   );
@@ -708,7 +708,7 @@ describe('T-779 / WO-15 — shift checklists data, rules, photos, and immutabili
     await expectRefused(sql`delete from checklist_report_items where report_id = ${reportId}`);
 
     // 10. Raising checklists.yesterday_cutoff_hour to 8 allows yesterday at 07:30 Manila; retiring template sets retired_at
-    //     so tomorrow no longer lists it while yesterday/today still do.
+    //     so tomorrow no longer lists it.
     await asOrg(w.orgId, (tx) =>
       setBusinessRule(tx, w.admin, {
         key: 'checklists.yesterday_cutoff_hour',
@@ -733,7 +733,7 @@ describe('T-779 / WO-15 — shift checklists data, rules, photos, and immutabili
     );
     expect(lateOk.report.businessDate).toBe(yesterday);
 
-    // Retiring cashierTpl today: counts through today, does NOT count tomorrow.
+    // Retiring cashierTpl today: not due tomorrow.
     await asOrg(w.orgId, (tx) =>
       saveChecklistTemplate(
         tx,
@@ -761,5 +761,79 @@ describe('T-779 / WO-15 — shift checklists data, rules, photos, and immutabili
        where grantee = ${APP_ROLE} and privilege_type = 'DELETE'
          and table_name in ('checklist_templates','checklist_template_items','checklist_reports','checklist_report_items')`;
     expect(appDelGrants).toHaveLength(0);
+  });
+  it('a template is due only before its retirement day, and reports already sent stay visible', async () => {
+    const w = await setupWorld();
+    const today = toBusinessDate(new Date());
+    const yesterday = addDays(today, -1);
+    const yesterdayNoon = new Date(businessDayRange(yesterday).start.getTime() + 12 * 3600_000);
+    const morning = new Date(businessDayRange(today).start.getTime() + 6 * 3600_000);
+    const later = new Date(morning.getTime() + 3600_000);
+
+    const mk = (name: string, positionId: string | null) =>
+      asOrg(w.orgId, (tx) =>
+        saveChecklistTemplate(
+          tx,
+          w.managerA1,
+          { storeId: w.storeA, shift: 'closing', positionId, name, items: [{ text: 'Lock up' }] },
+          { now: yesterdayNoon },
+        ),
+      );
+    const anyoneSent = await mk('Anyone sent', null);
+    const cashierSent = await mk('Cashier sent', w.posCashierId);
+    const cashierUnsent = await mk('Cashier unsent', w.posCashierId);
+
+    const send = (tpl: typeof anyoneSent) =>
+      asOrg(w.orgId, (tx) =>
+        submitChecklist(
+          tx,
+          w.staffSubmitA,
+          { reportId: randomUUID(), storeId: w.storeA, templateId: tpl.id, items: [{ templateItemId: tpl.items[0]!.id, done: true }] },
+          { now: morning },
+        ),
+      );
+    const anyoneReport = (await send(anyoneSent)).report.id;
+    const cashierReport = (await send(cashierSent)).report.id;
+
+    for (const tpl of [anyoneSent, cashierSent, cashierUnsent]) {
+      await asOrg(w.orgId, (tx) =>
+        saveChecklistTemplate(
+          tx,
+          w.managerA1,
+          {
+            id: tpl.id,
+            storeId: w.storeA,
+            shift: 'closing',
+            positionId: tpl.template.positionId,
+            name: tpl.template.name,
+            isActive: false,
+            items: [{ id: tpl.items[0]!.id, text: 'Lock up' }],
+          },
+          { now: later },
+        ),
+      );
+    }
+
+    const list = (actor: Actor, businessDate: string) =>
+      asOrg(w.orgId, (tx) => listDueChecklists(tx, actor, { storeId: w.storeA, businessDate }, { now: later }));
+    const all = [anyoneSent.id, cashierSent.id, cashierUnsent.id].sort();
+
+    for (const actor of [w.managerA1, w.staffSubmitA, w.staffKitchenA]) {
+      const res = await list(actor, today);
+      expect(res.due).toHaveLength(0);
+      expect(res.missing).toHaveLength(0);
+    }
+    expect((await list(w.managerA1, yesterday)).due.map((d) => d.template.id).sort()).toEqual(all);
+
+    const visible = async (actor: Actor) => (await list(actor, today)).submitted.map((r) => r.report.id).sort();
+    const both = [anyoneReport, cashierReport].sort();
+    expect(await visible(w.managerA1)).toEqual(both);
+    expect(await visible(w.staffSubmitA)).toEqual(both);
+    expect(await visible(w.staffKitchenA)).toEqual([anyoneReport]);
+
+    await sql`
+      delete from employment_positions where employment_id in
+        (select id from employments where person_id = ${w.staffSubmitA.personId})`;
+    expect(await visible(w.staffSubmitA)).toEqual(both);
   });
 });
