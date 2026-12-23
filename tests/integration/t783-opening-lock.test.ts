@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { closeDb } from '@shareat/db';
-import { count, errorOf, post, readyToPost, s2fixture, sentenceOf, sql, asOrg, domain, defer, sleep, type S2Fixture } from './t390-s2-common';
+import { count, errorOf, post, primePool, readyToPost, s2fixture, sentenceOf, sql, asOrg, domain, defer, sleep, type S2Fixture } from './t390-s2-common';
 
 /** T-783: the opening count's draft boxes, Save all = lock, Unlock, and the posting that refuses an unlocked store. */
 
@@ -170,6 +170,7 @@ describe('T-783 opening count - Save all locks', () => {
 
 describe('T-783 opening count - a draft never reaches the books', () => {
   it('posting refuses a counted store with no lock, by name; locked posts; then nothing unlocks or changes', async () => {
+    await primePool(1); // the purge refuses while any organisation left in the test database has opened books
     const f = await s2fixture('post', 'real');
     await readyToPost(f);
     await sql`delete from cutover_steps where org_id = ${f.orgId} and step_code = 'B3' and store_id = ${f.storeB}`;

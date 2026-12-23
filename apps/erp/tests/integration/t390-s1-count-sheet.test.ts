@@ -7,7 +7,7 @@ import { sql as dsql } from 'drizzle-orm';
 
 /**
  * T-390 S1 (audit round) - the count screen's read side with one item counted in two rooms.
- * `loadMergedLines` shows ONE line per item with the store total; `countsWithoutCost` lists an item ONCE.
+ * `loadOtherRooms` gives each room the other rooms' figures, never its own; `countsWithoutCost` lists an item ONCE.
  */
 config({ path: '.env.local' });
 
@@ -19,7 +19,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { closeDb, transaction, APP_ROLE, cutoverRepo, type Tx } from '@shareat/db';
 import { seedChartOfAccounts } from '../../../../packages/db/seed/chart-of-accounts';
-import { loadMergedLines } from '../../src/app/opening-balances/lib';
+import { loadOtherRooms } from '../../src/app/opening-balances/lib';
 import { testItemCode } from '../../../../packages/domain/tests/integration/_fixtures/item-code';
 import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
@@ -73,15 +73,12 @@ afterAll(async () => {
 });
 
 describe('an item counted in two rooms', () => {
-  it('loadMergedLines shows ONE line for it, with the store total (5 + 7 = 12)', async () => {
+  it('loadOtherRooms: the Kitchen sees the Freezer 7 and the Freezer sees the Kitchen 5, never their own', async () => {
     const f = await fixture('sheet');
     await insertCount(f, f.kitchen, 5);
     await insertCount(f, f.freezer, 7);
-    const merged = await loadMergedLines(f.orgId, f.storeId);
-    const lines = merged.filter((r) => r.itemId === f.itemId);
-    expect(lines).toHaveLength(1);
-    expect(Number(lines[0]!.total)).toBe(12);
-    expect(lines[0]!.parts).toHaveLength(2);
+    expect((await loadOtherRooms(f.orgId, f.storeId, f.kitchen)).get(f.itemId)).toEqual([{ room: 'FRZ', quantity: '7.000' }]);
+    expect((await loadOtherRooms(f.orgId, f.storeId, f.freezer)).get(f.itemId)).toEqual([{ room: 'KIT', quantity: '5.000' }]);
   });
 
   it('countsWithoutCost lists the uncosted item ONCE, not once per room', async () => {
