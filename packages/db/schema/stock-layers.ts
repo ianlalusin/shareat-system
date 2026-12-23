@@ -88,6 +88,9 @@ export const stockLayers = pgTable(
     invoiceLineId: uuid('invoice_line_id').references(() => supplierInvoiceLines.id, {
       onDelete: 'restrict',
     }),
+    /** T-785 (0363): set on a layer split off another when stock is given back after that layer was re-costed; it keeps the old cost. */
+    // NOTE: same-org FK (org_id, split_from_layer_id) -> stock_layers hand-added in migration 0363.
+    splitFromLayerId: uuid('split_from_layer_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
   },
@@ -105,7 +108,8 @@ export const stockLayers = pgTable(
       sql`${t.isProvisional} = (${t.invoiceLineId} is null)`,
     ),
     /** One layer per stock-in movement. A retried receipt cannot double the cost basis. */
-    uniqueIndex('stock_layers_movement_key').on(t.movementId),
+    uniqueIndex('stock_layers_movement_key').on(t.movementId).where(sql`${t.splitFromLayerId} is null`),
+    uniqueIndex('stock_layers_split_key').on(t.movementId, t.splitFromLayerId).where(sql`${t.splitFromLayerId} is not null`),
     /** The consumption query: open layers for an item in a store, oldest first. */
     index('stock_layers_open_idx')
       .on(t.itemId, t.storeId, t.receivedAt)

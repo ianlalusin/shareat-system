@@ -53,7 +53,7 @@ import { persons } from './persons';
 import { stockLocations } from './stock-locations';
 import { storedFiles } from './stored-files';
 import { stores } from './stores';
-import { suppliers } from './suppliers';
+import { supplierInvoices, suppliers } from './suppliers';
 
 /** T-398 S5 (migration 0218): `inter_entity` = a franchise receiving a shipment another organisation sent (inter_entity_shipment_id required). */
 export const DELIVERY_KINDS = ['supplier', 'purchase', 'commissary', 'inter_entity'] as const;
@@ -114,6 +114,10 @@ export const deliveries = pgTable(
     voidedAt: timestamp('voided_at', { withTimezone: true }),
     voidedBy: uuid('voided_by').references(() => persons.id, { onDelete: 'restrict' }),
     voidReason: text('void_reason'),
+    /** T-785 (0363): the bill these goods are on. A linked bill's expense debits 2120, not cost (DEF-1089). One live delivery per bill. */
+    supplierInvoiceId: uuid('supplier_invoice_id').references(() => supplierInvoices.id, { onDelete: 'restrict' }),
+    /** T-785 (0363): the form's request id; a double tap finds the delivery already written. */
+    requestId: uuid('request_id'),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => persons.id, { onDelete: 'restrict' }),
@@ -151,6 +155,13 @@ export const deliveries = pgTable(
       .where(sql`${t.referenceNo} is not null and ${t.status} <> 'void'`),
     index('deliveries_store_status_idx').on(t.storeId, t.status, t.deliveredOn),
     index('deliveries_org_idx').on(t.orgId),
+    uniqueIndex('deliveries_live_bill_key').on(t.supplierInvoiceId).where(sql`${t.supplierInvoiceId} is not null and ${t.status} <> 'void'`),
+    uniqueIndex('deliveries_request_key').on(t.orgId, t.requestId).where(sql`${t.requestId} is not null`),
+    foreignKey({
+      columns: [t.orgId, t.supplierInvoiceId],
+      foreignColumns: [supplierInvoices.orgId, supplierInvoices.id],
+      name: 'deliveries_supplier_invoice_id_same_org_fk',
+    }).onDelete('restrict'),
     // T-398 S1 / DEF-491, migration 0194 - same-org twins of the single-column persons/stores FKs
     // above: RLS checks only this row's own org_id and the FK check runs as the table owner, so a
     // cross-org person/store was accepted. They reference `persons_org_id_id_unique` /
