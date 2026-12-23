@@ -15,7 +15,8 @@ Branch `feat/t785-s4-stockroom-out`, after WO-24 is merged. No migration. If you
 2. A reason is shown only to a person who holds its right at that store. The server checks again.
 3. **Move, not Used, for what sales already take.** A sale of an à la carte item lowers stock by itself, from the store's default room; packages and refills lower nothing (row 514, T-648). When Used is picked for an item that a menu rule takes at this store, the line says: "Sales already lower this. Enter only what packages and refills used." It warns; it does not refuse, because one meat may serve both.
 4. More than the room holds is refused with the amount in the room. That number may be shown here: it is not a blind count.
-5. Items come from the chosen room, with search. Receiving is never a source here (WO-23).
+5. Items come from the chosen room, with search. Receiving is never a source here (WO-23, row 621).
+   Used and Waste work only from a room where stock is used; the database refuses them from a storage room (0067). In a storage room those two are not shown, and the page says "Move it to the kitchen first."
 6. After Confirm: "Done" for Move and Return; "Sent to the manager" for Used and Waste.
 7. A retry after a lost reply records once.
 

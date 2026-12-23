@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1954` 13. Decision log
-- `1955–1974` 14. Amendment protocol
-- `1975–1979` 15. Engineering standards — the industry practices this project follows
-  - `1980–1985` 15.1 Build order: walking skeleton first
-  - `1986–1997` 15.2 Golden-master testing — the most important practice here
-  - `1998–2006` 15.3 Strangler Fig, not big-bang cutover
-  - `2007–2011` 15.4 No dual-write
-  - `2012–2020` 15.5 Expand/contract migrations
-  - `2021–2029` 15.6 Observability from day zero, not later
-  - `2030–2034` 15.7 CI gates
-  - `2035–2039` 15.8 Backups and a tested restore
-  - `2040–2044` 15.9 Twelve-Factor config
-  - `2045–2052` 15.10 Append-only ledgers — but not event sourcing
-  - `2053–2057` 15.11 Defence in depth
-  - `2058–2086` 15.12 Skills are lenses, not assurance
-  - `2087–2093` 15.13 Reconciliation is a permanent feature
-- `2094–2098` 16. The accounting spine
-  - `2099–2130` 16.0 What we are actually fixing — the diagnosis
-  - `2131–2174` 16.1 The ten invariants — non-negotiable
-  - `2175–2189` 16.2 The oracle: how "correct" is tested
-  - `2190–2211` 16.3 The model — header + lines, not legs
-  - `2212–2231` 16.4 Deliberately simpler than ERPNext
-  - `2232–2301` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2302–2326` 16.6 What v1 already gets right — preserve the intent
-  - `2327–2348` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2349–2363` 16.8 What v1's accounting already gets right
-  - `2364–2407` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2408–2458` 16.10 Posting patterns — one canonical pattern per business event
-  - `2459–2491` 16.11 Inventory's accounting integration
+- `1350–1955` 13. Decision log
+- `1956–1975` 14. Amendment protocol
+- `1976–1980` 15. Engineering standards — the industry practices this project follows
+  - `1981–1986` 15.1 Build order: walking skeleton first
+  - `1987–1998` 15.2 Golden-master testing — the most important practice here
+  - `1999–2007` 15.3 Strangler Fig, not big-bang cutover
+  - `2008–2012` 15.4 No dual-write
+  - `2013–2021` 15.5 Expand/contract migrations
+  - `2022–2030` 15.6 Observability from day zero, not later
+  - `2031–2035` 15.7 CI gates
+  - `2036–2040` 15.8 Backups and a tested restore
+  - `2041–2045` 15.9 Twelve-Factor config
+  - `2046–2053` 15.10 Append-only ledgers — but not event sourcing
+  - `2054–2058` 15.11 Defence in depth
+  - `2059–2087` 15.12 Skills are lenses, not assurance
+  - `2088–2094` 15.13 Reconciliation is a permanent feature
+- `2095–2099` 16. The accounting spine
+  - `2100–2131` 16.0 What we are actually fixing — the diagnosis
+  - `2132–2175` 16.1 The ten invariants — non-negotiable
+  - `2176–2190` 16.2 The oracle: how "correct" is tested
+  - `2191–2212` 16.3 The model — header + lines, not legs
+  - `2213–2232` 16.4 Deliberately simpler than ERPNext
+  - `2233–2302` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2303–2327` 16.6 What v1 already gets right — preserve the intent
+  - `2328–2349` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2350–2364` 16.8 What v1's accounting already gets right
+  - `2365–2408` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2409–2459` 16.10 Posting patterns — one canonical pattern per business event
+  - `2460–2492` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1951,6 +1951,7 @@ just a patch.**
 | 618 | 2026-12-23 | **A STOCK COUNT LISTS EVERY ITEM, SAVES EACH NUMBER AS A DRAFT AS IT IS TYPED, AND IS LOCKED BY ONE "SAVE ALL" (T-783).** No "Add item". A blank is not counted while drafting; at Save all the screen names the blanks the books show stock for, and they are saved as 0. A draft never reaches the books. Count boxes are the exception to "locked until Edit". Both count screens have a Print button: the sheet is written on in the stockroom, then typed in, so paper and screen keep one order. | Ian, 23 Dec 2026: "blank means 0 or not counted then quick edit of qty each saving as draft as count change. then a single save all button to lock all counts"; naming the blanks first is BOSS's safeguard | Yes |
 | 619 | 2026-12-23 | **A NEW DELIVERY FINDS ITEMS BY TYPING, WITH UP TO 3 USUAL ITEMS OF THE CHOSEN SUPPLIER ON TOP (T-784).** Usual means in the most of that supplier's deliveries in the last 180 days. A line starts empty, not on the first item of the alphabet. | Ian, 23 Dec 2026: "use combobox, add suggestions 3 items at top of list these are the usual items the supplier is supplying"; the 180 days is BOSS's choice | Yes |
 | 620 | 2026-12-23 | **GOODS ARE TYPED ONCE BY THE CASHIER, WAIT IN RECEIVING, AND A SECOND PERSON COUNTS THEM INTO A ROOM ON A STOCKROOM PHONE (T-785).** The person counting is never shown the recorded number. The cashier does not put goods in a room; inventory staff do, with a manager as backup, and never the person who recorded them. Taking out asks why: Move, Used, Waste or Return. The phone is a page of the ERP on a phone linked to the store, signed in by PIN. Ready before Lipa opens on 1 February; if time is short, In goes first. Built as WO-22 to WO-25. | Ian, 23 Dec 2026: "the inventory is recorded as floating waiting for room", "the count will be double checked in effect", "im planning to station a dedicated phone for this purpose"; then "yes to both, write the plan and add to queue". The 2 hours before a manager is told, and one recount, are BOSS's choices | Yes |
+| 621 | 2026-12-23 | **GOODS IN THE RECEIVING ROOM CANNOT BE USED (T-785).** They must be counted into a room first. This covers usage, waste, sales, slicing, cooking and stock sent out. Usage and waste are already refused by the database; Receiving as the default room, and production, are closed by WO-23. | Ian, 23 Dec 2026: "receiving room items must not be used in recording usage"; the other ways of using stock are BOSS's reading of the same rule | Yes |
 
 ## 14. Amendment protocol
 

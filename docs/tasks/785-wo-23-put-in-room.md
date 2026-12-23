@@ -6,7 +6,20 @@ Branch `feat/t785-s2-put-in-room`, after WO-22 is merged. Migration: next free n
 ## Who
 1. New right **Put goods in a room** (`put_away_stock`, store): default ON for Inventory Staff, and manager and up. OFF for Cashier; Roles & Access can change it. Backfill existing stores' position defaults the way 0240 and 0311 did.
 2. **Not the same person.** Whoever recorded the waiting goods cannot put them in a room, whatever their rights: "You recorded this delivery. Another person must count it in."
-3. Moving stock OUT of a Receiving room needs this right and goes only through this function. The Transfers page, usage and wastage drafts no longer offer Receiving as a source; the server refuses it too. A cashier holds `transfer_stock` today, so without this the check can be skipped.
+3. Moving stock OUT of a Receiving room needs this right and goes only through this function. The Transfers page no longer offers Receiving as a source; the server refuses it too. A cashier holds `transfer_stock` today, so without this the check can be skipped.
+
+## Nothing in Receiving can be used (row 621)
+Ian, 23 Dec 2026: "receiving room items must not be used in recording usage".
+Goods must be counted into a room first. What the code does today, and what to close:
+
+| Way to use stock | Today | Do |
+|---|---|---|
+| Usage and wastage records, by hand or automatic | refused by the database (`stock_usage_operating_location`, 0067) | keep; the screens never offer Receiving, and the refusal reads "These goods are still in Receiving. Put them in a room first." |
+| A sale | takes from the store's default room, and `setDefaultLocation` lets Receiving BE the default | Receiving can never be the default: refused in words, and by a constraint. The migration stops with a clear message if a store has it; it does not pick another room itself |
+| Slicing and cooking | `production/index.ts` checks no room | refuse Receiving on save and on post; not offered on the screen |
+| Stock sent to another store, or sold wholesale | not checked | find where each takes its stock and refuse Receiving; list any other caller of `consume` in the report |
+
+Quantities offered or checked for use never include Receiving. Lists that show the store's total say how much of it is "Waiting".
 
 ## The count
 `putAway({ requestId, storeId, roomId, lines: [{ itemId, quantity }], answer })`. The waiting amount of an item = its on-hand in Receiving. The move is an ordinary `transferNow`; do not write a second mover.
@@ -27,7 +40,7 @@ Branch `feat/t785-s2-put-in-room`, after WO-22 is merged. Migration: next free n
 ## The manager's list
 Deliveries gets a tab **Waiting**: item, since when, recorded by, recorded, counted, difference (table; stacked rows on a phone). For a difference, one of:
 - **Supplier owes**: the existing supplier return, from Receiving;
-- **Missing**: the existing wastage record, posted from Receiving with a reason;
+- **Missing**: the existing count adjustment (`postCountVariance`) for that item in Receiving. Not a wastage record: the database refuses waste from Receiving, and that stays;
 - **Wrong entry**: Void delivery (WO-22), after undoing its moves, then type it again. Refused if any was used or sold;
 - **Extra**: opens a new goods entry with the item filled in, or **Ignore** with a reason.
 No new posting: each choice calls what exists.
@@ -38,5 +51,5 @@ Waiting goods do count as stock of the store, so they do not make a menu item so
 
 Not: the phone screen, Out, commissary receipts, offline.
 
-Tests first, each red when its guard is removed: every row of the table; the recorder refused, also when they are the manager; the cashier refused here and on Transfers; the number absent from replies and pages; two phones at once (two connections); a retry; one item over two rooms; two deliveries of one item; every manager choice leaves Receiving, stock value and 2120 right; another store and another company refused; the alert setting is read.
+Tests first, each red when its guard is removed: every row of the table; the recorder refused, also when they are the manager; the cashier refused here and on Transfers; the number absent from replies and pages; two phones at once (two connections); a retry; one item over two rooms; two deliveries of one item; every manager choice leaves Receiving, stock value and 2120 right; another store and another company refused; the alert setting is read; each row of the "Nothing in Receiving can be used" table, with goods in Receiving only and with some in both rooms.
 Also update: CAPABILITY-MATRIX (with the ✗ test), position defaults, classification, RLS registry, audit catalogue, READMEs, ledgers.
