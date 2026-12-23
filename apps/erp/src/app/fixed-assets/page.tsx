@@ -12,10 +12,11 @@ import {
   readPolicyForDisplay,
 } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
+import { FilterRow } from '@/components/FilterRow';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
-import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, HelpTip, LinkRow, RowLink, Select, Input, EmptyState } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, FlashBanner, HelpTip, LinkRow, RowLink, Select, Input, EmptyState } from '@/components/ui';
 
 export const metadata = { title: 'Fixed assets — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -148,11 +149,7 @@ export default async function FixedAssetsPage({
         </form>
       </ActionGate>
 
-      <form
-        method="GET"
-        action="/fixed-assets"
-        className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
-      >
+      <FilterRow action="/fixed-assets" submitLabel="Apply">
         <Picker
           name="status"
           label="Status"
@@ -173,10 +170,7 @@ export default async function FixedAssetsPage({
             { v: '1', t: 'Needs review' },
           ]}
         />
-        <Button type="submit" variant="primary">
-          Apply
-        </Button>
-      </form>
+      </FilterRow>
 
       {rows.length === 0 ? (
         <EmptyState size="sm" illustration="magnifier" title="No assets match this filter." />

@@ -7,7 +7,8 @@ import { receiptCheckLine } from './receipt-check';
 import { storeListScope } from '@/lib/store-scope';
 import { withOrgPrincipal } from '../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, Button, Input, LinkRow, RowLink, Select, EmptyState, Table, Th, Td, NumTd } from '@/components/ui';
+import { FilterRow } from '@/components/FilterRow';
+import { Badge, Banner, Input, LinkRow, RowLink, Select, EmptyState, Table, Th, Td, NumTd } from '@/components/ui';
 import { ListPager } from '@/components/ListPager';
 import { listHref, monthRange, openWorkRange, readListParams } from '@/lib/list-params';
 
@@ -130,11 +131,7 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
         </Banner>
       )}
 
-      <form
-        method="GET"
-        action="/sales-days"
-        className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
-      >
+      <FilterRow action="/sales-days" submitLabel="Apply">
         <Picker
           name="status"
           label="Status"
@@ -150,10 +147,7 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
         />
         <Picker name="from" label="From" value={from ?? ''} options={[]} date />
         <Picker name="to" label="To" value={to ?? ''} options={[]} date />
-        <Button type="submit" variant="secondary">
-          Apply
-        </Button>
-      </form>
+      </FilterRow>
 
       {days.length === 0 ? (
         <EmptyState size="sm" illustration="magnifier" title="No sales days match this filter." />

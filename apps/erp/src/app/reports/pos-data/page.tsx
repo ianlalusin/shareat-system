@@ -4,7 +4,8 @@ import { reportScope } from '../lib';
 import { PickOneStore } from '@/lib/page-access';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, Field, FormGrid, Input } from '@/components/ui';
+import { FilterRow } from '@/components/FilterRow';
+import { Input } from '@/components/ui';
 
 export const metadata = { title: 'POS data download — Shareat System' };
 
@@ -53,25 +54,16 @@ export default async function PosDataPage({ searchParams }: { searchParams: Prom
         </PageDescription>
       </div>
 
-      <form
-        method="GET"
-        action="/reports/pos-data"
-        className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
-      >
-        <FormGrid layout="fields" className="[&.erp-form-fields]:items-end">
-          <Field label="From" width="date">
-            <Input type="date" name="from" defaultValue={from} className="w-full" />
-          </Field>
-          <Field label="To" width="date">
-            <Input type="date" name="to" defaultValue={to} className="w-full" />
-          </Field>
-          <div style={{ flex: 'none' }}>
-            <Button type="submit" variant="primary">
-              Apply
-            </Button>
-          </div>
-        </FormGrid>
-      </form>
+      <FilterRow action="/reports/pos-data" submitLabel="Apply">
+        <label className="flex flex-col gap-2 text-sm">
+          <span className="text-xs font-medium text-muted">From</span>
+          <Input type="date" name="from" defaultValue={from} />
+        </label>
+        <label className="flex flex-col gap-2 text-sm">
+          <span className="text-xs font-medium text-muted">To</span>
+          <Input type="date" name="to" defaultValue={to} />
+        </label>
+      </FilterRow>
 
       {storeId ? (
         <>

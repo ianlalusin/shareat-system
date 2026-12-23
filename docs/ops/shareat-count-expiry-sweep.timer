@@ -1,0 +1,14 @@
+# Physical-count expiry sweep - every 5 minutes. The freeze triggers already let an expired count's room go the instant it expires (they read the clock themselves),
+# so this timer only decides how soon an expired count shows as cancelled; a person touching it first cancels it on the spot. The sweep is idempotent.
+
+[Unit]
+Description=Shareat - physical-count expiry sweep, every 5 minutes
+
+[Timer]
+OnCalendar=*:0/5
+# Catch up after a reboot or an outage rather than skipping silently - the same reasoning as every other job's timer (DEF-044).
+Persistent=true
+AccuracySec=30sec
+
+[Install]
+WantedBy=timers.target

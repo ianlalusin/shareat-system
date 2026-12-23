@@ -531,6 +531,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // The system posted a pull-made usage draft itself (14:00 Manila the day after its business date); written by the usage auto-post job, never by a person.
   // The org's usage system person (the author of every POS-pull usage draft) was created, once, on first use (audit ruling A9).
   def('stock.usage_system_author_created', 'stock', 'normal', 'org', 'persons', 'T-401', { actor: 'system' }),
+  // 22 Dec 2026: a physical count ran past its time limit and the system cancelled it (reason `expired`), freeing its rooms. One row per count; ids and the deadline only.
+  def('stock.count_auto_cancelled', 'stock', 'normal', 'store', 'count_sessions', 'T-169', { actor: 'system' }),
   def('stock.usage_auto_posted', 'stock', 'normal', 'store', 'stock_usage_records', 'T-401', { actor: 'system', reserved: true }),
   // T-430: a recurring template was created (carries starts_on), resumed, or had its interval/anchor changed (the last two record dropped_due_dates).
   def('recurring.template_created', 'money', 'normal', 'store', 'recurring_expenses', 'T-430'),
