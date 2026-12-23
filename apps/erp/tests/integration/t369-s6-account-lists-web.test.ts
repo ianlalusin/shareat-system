@@ -444,7 +444,7 @@ describe('S6b T4 (render) — the folded "Another branch" group on the two scree
   async function newExpenseHtml(who: Actor, f: S6bFixture): Promise<string> {
     ACTOR_HOLDER.actor = who;
     const { default: Page } = await load(() => import('../../src/app/expenses/new/page'), 'expenses/new/page.tsx');
-    return renderToStaticMarkup((await Page({ searchParams: Promise.resolve({ store: f.lipaId }) } as never)) as never);
+    return renderToStaticMarkup((await Page({ searchParams: Promise.resolve({ store: f.lipaId, tab: 'other' }) } as never)) as never);
   }
   async function invoiceHtml(who: Actor, f: S6bFixture): Promise<string> {
     ACTOR_HOLDER.actor = who;
@@ -478,7 +478,7 @@ describe("S6b audit — another branch's options say which branch they are at", 
     await sql`update money_accounts set name = 'Office safe' where id in (${f.malvarSafeId}, ${f.lipaSafeId})`;
     ACTOR_HOLDER.actor = f.twoStore;
     const { default: Page } = await load(() => import('../../src/app/expenses/new/page'), 'expenses/new/page.tsx');
-    const html = decodeEntities(renderToStaticMarkup((await Page({ searchParams: Promise.resolve({ store: f.lipaId }) } as never)) as never));
+    const html = decodeEntities(renderToStaticMarkup((await Page({ searchParams: Promise.resolve({ store: f.lipaId, tab: 'other' }) } as never)) as never));
     const option = (id: string) => (html.match(new RegExp(`<option[^>]*value="account:${id}"[^>]*>([^<]*)</option>`)) ?? [])[1];
     const other = option(f.malvarSafeId);
     const own = option(f.lipaSafeId);

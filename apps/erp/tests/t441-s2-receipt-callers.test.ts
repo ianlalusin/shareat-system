@@ -25,7 +25,7 @@ describe('T-441 S2 receipt controls and atomic claims', () => {
 
   it.each([
     ['customers/actions.ts', 'recordCollectionAction', 'receiptPhoto', 'recordCollection', 'collectionId'],
-    ['inventory/deliveries/actions.ts', 'createDeliveryAction', 'proofPhoto', 'createDeliveryDocument', 'deliveryId'],
+    ['inventory/deliveries/actions.ts', 'createDeliveryAction', 'proofPhoto', 'recordGoodsPurchase', 'deliveryId'],
     ['trade/orders/actions.ts', 'dispatchOrderAction', 'receiptPhoto', 'dispatchTradeOrder', 'collectionId'],
   ])('%s resolves both upload paths and claims the actual file owner', (path, name, field, write, owner) => {
     const source = action(`apps/erp/src/app/${path}`, name);

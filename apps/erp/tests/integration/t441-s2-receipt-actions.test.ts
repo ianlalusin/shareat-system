@@ -33,6 +33,11 @@ const fdOf = (values: Record<string, string>) => {
   for (const [key, value] of Object.entries(values)) fd.set(key, value);
   return fd;
 };
+// T-785: the one save parks the goods in Receiving and carries its request id.
+async function receivingRoom(f: Fx) {
+  await sql`insert into stock_locations (org_id, store_id, code, name, type_id, purpose, created_by)
+            select org_id, store_id, 'RCV', 'Receiving', type_id, 'receiving', created_by from stock_locations where id = ${f.locationId}`;
+}
 async function outcome(run: () => Promise<void>) {
   try { await run(); } catch (error) { if (error instanceof Outcome) return error.messageData; throw error; }
   throw new Error('Expected redirect outcome');
@@ -88,8 +93,9 @@ describe.each(['id', 'file'] as const)('S2 actual actions: %s upload path', mode
     const order = await orderWorth(sql, f, customerId, '100.00');
     const [stockProof] = await sql`select id from deliveries where org_id = ${f.orgId}`;
     await asOrg(f.orgId, tx => claimUpload(tx, f.superAdmin, { fileId: f.fileId, purpose: 'receipt_photo', storeId: f.storeId, linkTo: stockProof!.id }));
+    await receivingRoom(f);
     const fd = fdOf({ storeId: f.storeId, kind: 'purchase', deliveredOn: '2026-10-16', itemId: order.itemId,
-      orderedQuantity: '1', purchaseUnit: 'kg', conversionFactor: '1', unitCost: '10.0000', locationId: f.locationId });
+      orderedQuantity: '1', purchaseUnit: 'kg', conversionFactor: '1', unitCost: '10.0000', requestId: crypto.randomUUID(), payment: 'none' });
     await attach(f, fd, 'proofPhoto', mode);
     expect(await outcome(() => createDeliveryAction(fd))).toHaveProperty('ok');
     const [saved] = await sql`select id, proof_file_id from deliveries where org_id = ${f.orgId} and id <> ${stockProof!.id}`;
@@ -101,6 +107,7 @@ it.each(['customer', 'trade', 'delivery'] as const)('%s refuses another uploader
   const f = await fixture(sql, `441-refuse-${flow}`); current.actor = f.manager;
   const customerId = await buyer(sql, f);
   const order = await orderWorth(sql, f, customerId, '100.00');
+  await receivingRoom(f);
   const charged = flow === 'customer' ? await asOrg(f.orgId, tx => recordCharge(tx, f.manager, {
     storeId: f.storeId, customerId, chargeDate: '2026-10-16', totalAmount: '100.00', revenueAccountCode: WHOLESALE_REVENUE_CODE,
   })) : null;
@@ -110,7 +117,7 @@ it.each(['customer', 'trade', 'delivery'] as const)('%s refuses another uploader
     : flow === 'trade'
       ? fdOf({ orderId: order.orderId, payNowAmount: '100.00', moneyAccountId: f.walletA })
       : fdOf({ storeId: f.storeId, kind: 'purchase', deliveredOn: '2026-10-16', itemId: order.itemId,
-          orderedQuantity: '1', purchaseUnit: 'kg', conversionFactor: '1', unitCost: '10.0000', locationId: f.locationId });
+          orderedQuantity: '1', purchaseUnit: 'kg', conversionFactor: '1', unitCost: '10.0000', requestId: crypto.randomUUID(), payment: 'none' });
   const fileId = await attach(f, fd, flow === 'delivery' ? 'proofPhoto' : 'receiptPhoto', 'id', f.superAdmin);
   const snapshot = async () => ({
     collections: await sql`select * from ar_collections where org_id = ${f.orgId} order by id`,
