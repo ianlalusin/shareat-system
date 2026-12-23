@@ -48,7 +48,7 @@ const IDENTITY_ALLOWLIST: ReadonlyMap<string, string> = new Map([
 const NOT_IDENTITY: ReadonlyMap<string, string> = new Map([
   ['loyalty_member_logins', 'T-734: the diner password hash, keyed to loyalty_members.id, which is keyed to persons.id; not a second identity'],
   ['loyalty_login_attempts', 'T-734: sign-in miss counters keyed by an HMAC hash of a phone or an address; no person, no identity'],
-  ['site_orders', "T-778: a shopper's contact on one order, blanked by retention; not an identity"],
+  ['site_orders', 'T-778 (BOSS decision 23 Dec): a shopper contact on one order, blanked by retention, not an account'],
 ]);
 
 /** R3 exemptions: `persons` is the target itself; `clock_terminals` is a device, not a human. */

@@ -140,9 +140,13 @@ export const siteOrders = pgTable(
     check('site_orders_geo_lat_check', sql`${t.geoLat} is null or ${t.geoLat} between -90 and 90`),
     check('site_orders_geo_lng_check', sql`${t.geoLng} is null or ${t.geoLng} between -180 and 180`),
     check('site_orders_lines_check', sql`jsonb_typeof(${t.lines}) = 'array' and jsonb_array_length(${t.lines}) between 1 and 100`),
-    check('site_orders_subtotal_finite_check', sql`${t.subtotal} > '-Infinity'::numeric and ${t.subtotal} < 'Infinity'::numeric and ${t.subtotal} >= 0`),
-    check('site_orders_delivery_fee_finite_check', sql`${t.deliveryFee} > '-Infinity'::numeric and ${t.deliveryFee} < 'Infinity'::numeric and ${t.deliveryFee} >= 0`),
-    check('site_orders_total_finite_check', sql`${t.total} > '-Infinity'::numeric and ${t.total} < 'Infinity'::numeric and ${t.total} >= 0 and ${t.total} = ${t.subtotal} + ${t.deliveryFee}`),
+    check('site_orders_subtotal_finite_check', sql`${t.subtotal} > '-Infinity'::numeric and ${t.subtotal} < 'Infinity'::numeric`),
+    check('site_orders_subtotal_non_negative_check', sql`${t.subtotal} >= 0`),
+    check('site_orders_delivery_fee_finite_check', sql`${t.deliveryFee} > '-Infinity'::numeric and ${t.deliveryFee} < 'Infinity'::numeric`),
+    check('site_orders_delivery_fee_non_negative_check', sql`${t.deliveryFee} >= 0`),
+    check('site_orders_total_finite_check', sql`${t.total} > '-Infinity'::numeric and ${t.total} < 'Infinity'::numeric`),
+    check('site_orders_total_non_negative_check', sql`${t.total} >= 0`),
+    check('site_orders_total_sum_check', sql`${t.total} = ${t.subtotal} + ${t.deliveryFee}`),
     check('site_orders_token_hash_check', sql`length(btrim(${t.tokenHash})) >= 32`),
     check('site_orders_checkout_jti_check', sql`length(btrim(${t.checkoutJti})) between 1 and 200`),
     check(
@@ -166,9 +170,8 @@ export const siteOrderEvents = pgTable(
     storeId: uuid('store_id')
       .notNull()
       .references(() => stores.id, { onDelete: 'restrict' }),
-    orderId: uuid('order_id')
-      .notNull()
-      .references(() => siteOrders.id, { onDelete: 'restrict' }),
+    /** Composite same-store FK (store_id, order_id) -> site_orders(store_id, id) only (matches session_id). */
+    orderId: uuid('order_id').notNull(),
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
     byPersonId: uuid('by_person_id').references(() => persons.id, { onDelete: 'restrict' }),
     kind: text('kind').notNull(),
@@ -181,7 +184,6 @@ export const siteOrderEvents = pgTable(
     check('site_order_events_kind_check', sql`length(btrim(${t.kind})) between 1 and 60`),
     check('site_order_events_note_check', sql`${t.note} is null or length(btrim(${t.note})) between 1 and 500`),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'site_order_events_store_id_same_org_fk' }).onDelete('restrict'),
-    foreignKey({ columns: [t.orgId, t.orderId], foreignColumns: [siteOrders.orgId, siteOrders.id], name: 'site_order_events_order_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.storeId, t.orderId], foreignColumns: [siteOrders.storeId, siteOrders.id], name: 'site_order_events_order_same_store_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.byPersonId], foreignColumns: [persons.orgId, persons.id], name: 'site_order_events_by_person_same_org_fk' }).onDelete('restrict'),
   ],

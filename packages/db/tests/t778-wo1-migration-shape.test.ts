@@ -79,6 +79,16 @@ describe('T-778 WO-1 static migration 0360 and schema contract', () => {
     expect(migrationSql).not.toMatch(/GRANT\s+[^;]*\b(UPDATE|DELETE|TRUNCATE)\b[^;]*TO\s+"?shareat_site"?/i);
     // Never grants anything on site_orders/site_order_events to shareat_diner or shareat_lobby.
     expect(migrationSql).not.toMatch(/TO\s+"?shareat_(diner|lobby)"?/i);
+    // Every _finite_check in 0360 holds ONLY `col > -Infinity AND col < Infinity` (t327 exact shape).
+    const finiteLines = [...migrationSql.matchAll(/CONSTRAINT\s+"([^"]+_finite_check)"\s+CHECK\s+\(([^)]+)\)/g)];
+    expect(finiteLines.length).toBe(5);
+    for (const [, name, body] of finiteLines) {
+      expect(body, name).toMatch(/^"[a-z_]+" > '-Infinity'::numeric AND "[a-z_]+" < 'Infinity'::numeric$/);
+    }
+    // site_order_events.order_id carries only the composite same-store FK (matches session_id; t398-s3).
+    expect(migrationSql).toContain('site_order_events_order_same_store_fk');
+    expect(migrationSql).not.toContain('site_order_events_order_id_site_orders_id_fk');
+    expect(migrationSql).not.toContain('site_order_events_order_same_org_fk');
     // Freezes price_channel in table_sessions_forward_only.
     expect(migrationSql).toContain('NEW.price_channel');
     expect(migrationSql).toContain('OLD.price_channel');

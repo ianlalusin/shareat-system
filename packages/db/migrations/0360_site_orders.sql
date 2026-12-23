@@ -89,9 +89,13 @@ CREATE TABLE "site_orders" (
 	CONSTRAINT "site_orders_geo_lat_check" CHECK ("geo_lat" IS NULL OR "geo_lat" BETWEEN -90 AND 90),
 	CONSTRAINT "site_orders_geo_lng_check" CHECK ("geo_lng" IS NULL OR "geo_lng" BETWEEN -180 AND 180),
 	CONSTRAINT "site_orders_lines_check" CHECK (jsonb_typeof("lines") = 'array' AND jsonb_array_length("lines") BETWEEN 1 AND 100),
-	CONSTRAINT "site_orders_subtotal_finite_check" CHECK ("subtotal" > '-Infinity'::numeric AND "subtotal" < 'Infinity'::numeric AND "subtotal" >= 0),
-	CONSTRAINT "site_orders_delivery_fee_finite_check" CHECK ("delivery_fee" > '-Infinity'::numeric AND "delivery_fee" < 'Infinity'::numeric AND "delivery_fee" >= 0),
-	CONSTRAINT "site_orders_total_finite_check" CHECK ("total" > '-Infinity'::numeric AND "total" < 'Infinity'::numeric AND "total" >= 0 AND "total" = "subtotal" + "delivery_fee"),
+	CONSTRAINT "site_orders_subtotal_finite_check" CHECK ("subtotal" > '-Infinity'::numeric AND "subtotal" < 'Infinity'::numeric),
+	CONSTRAINT "site_orders_subtotal_non_negative_check" CHECK ("subtotal" >= 0),
+	CONSTRAINT "site_orders_delivery_fee_finite_check" CHECK ("delivery_fee" > '-Infinity'::numeric AND "delivery_fee" < 'Infinity'::numeric),
+	CONSTRAINT "site_orders_delivery_fee_non_negative_check" CHECK ("delivery_fee" >= 0),
+	CONSTRAINT "site_orders_total_finite_check" CHECK ("total" > '-Infinity'::numeric AND "total" < 'Infinity'::numeric),
+	CONSTRAINT "site_orders_total_non_negative_check" CHECK ("total" >= 0),
+	CONSTRAINT "site_orders_total_sum_check" CHECK ("total" = "subtotal" + "delivery_fee"),
 	CONSTRAINT "site_orders_token_hash_check" CHECK (length(btrim("token_hash")) >= 32),
 	CONSTRAINT "site_orders_checkout_jti_check" CHECK (length(btrim("checkout_jti")) BETWEEN 1 AND 200),
 	CONSTRAINT "site_orders_payment_confirm_pair_check" CHECK (("payment_confirmed_at" IS NULL) = ("payment_confirmed_by" IS NULL))
@@ -146,12 +150,6 @@ ALTER TABLE "site_order_events" ADD CONSTRAINT "site_order_events_store_id_store
 --> statement-breakpoint
 ALTER TABLE "site_order_events" ADD CONSTRAINT "site_order_events_store_id_same_org_fk"
 	FOREIGN KEY ("org_id","store_id") REFERENCES "stores"("org_id","id") ON DELETE RESTRICT;
---> statement-breakpoint
-ALTER TABLE "site_order_events" ADD CONSTRAINT "site_order_events_order_id_site_orders_id_fk"
-	FOREIGN KEY ("order_id") REFERENCES "site_orders"("id") ON DELETE RESTRICT;
---> statement-breakpoint
-ALTER TABLE "site_order_events" ADD CONSTRAINT "site_order_events_order_same_org_fk"
-	FOREIGN KEY ("org_id","order_id") REFERENCES "site_orders"("org_id","id") ON DELETE RESTRICT;
 --> statement-breakpoint
 ALTER TABLE "site_order_events" ADD CONSTRAINT "site_order_events_order_same_store_fk"
 	FOREIGN KEY ("store_id","order_id") REFERENCES "site_orders"("store_id","id") ON DELETE RESTRICT;
