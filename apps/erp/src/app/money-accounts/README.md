@@ -10,7 +10,8 @@ Parent blueprint: [up one directory](../README.md).
 
 - Page route `/money-accounts`; dynamic route segments are supplied through App Router params.
 - [lib.ts](./lib.ts) — `MoneyAccountRow`, `listAll`, `CUSTODIAN_LABEL`, `INSTRUMENT_LABEL`, `listStores`, `withOrgPrincipal`, `StoreOption`.
-- [actions.ts](./actions.ts) — `createMoneyAccountAction`, `retireMoneyAccountAction`, `renameMoneyAccountAction`.
+- [actions.ts](./actions.ts) — `createMoneyAccountAction`, `retireMoneyAccountAction`, `renameMoneyAccountAction`, `copyV1AccountsAction`.
+- [CopyV1.tsx](./CopyV1.tsx) — `CopyV1`, the Copy from v1 table (`?copy=v1`, one store linked to v1).
 - [page.tsx](./page.tsx) — `MoneyAccountsPage`.
 - [typed-forms.ts](./typed-forms.ts) — `MONEY_ACCOUNT_RENAME`.
 

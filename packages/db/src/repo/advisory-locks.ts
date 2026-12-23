@@ -22,6 +22,7 @@
  *     575001 (one senior/PWD card at one store, keyed on org:store:normalised card number), 584001 (issued-document numbering, keyed on org:year).
  *   - Migration 0211: namespace 443001 (item family structure, keyed on org id).
  *   - `employment.ts` `allocateStaffCode` (T-710 F3): `pg_advisory_xact_lock(hashtextextended('staff_code:' || org_id, 0))` (single bigint; org-wide staff-code numbering).
+ *   - Namespace 777001 (T-777 S0: copying a store's money accounts from v1, keyed on the store id).
  *   - Namespace 712001 (T-712 B): one person's one shift day across stores (attendance adjudication), keyed on org:person:shiftDay.
  *   - A `hashtext(storeId)` collision only serialises two stores for a moment; it never gives a
  *     wrong answer (the same reasoning as `access.ts` `lockOrgAccess`).
@@ -202,5 +203,14 @@ const PERSON_SHIFT_DAY_LOCK_NAMESPACE = 712001;
 export async function lockPersonShiftDay(tx: Tx, orgId: string, personId: string, shiftDay: string): Promise<void> {
   await tx.execute(
     sql`select pg_advisory_xact_lock(${PERSON_SHIFT_DAY_LOCK_NAMESPACE}::int4, hashtext(${orgId}::text || ':' || ${personId}::text || ':' || ${shiftDay}::text))`,
+  );
+}
+
+const V1_ACCOUNT_COPY_LOCK_NAMESPACE = 777001;
+
+/** Serialises two saves of one store's v1 accounts, so neither creates the account the other is creating. */
+export async function lockStoreV1AccountCopy(tx: Tx, storeId: string): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(${V1_ACCOUNT_COPY_LOCK_NAMESPACE}::int4, hashtext(${storeId}))`,
   );
 }

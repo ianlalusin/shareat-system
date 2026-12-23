@@ -19,3 +19,4 @@ export { LOYALTY_KINDS, loyaltyRewardKind, loyaltyMemberKind, loyaltyLedgerKind,
 export { LOYALTY_REPLAY_KINDS, parseReward, parseMember, parseLedgerEntry, parseRedemption, parseLog, derivedUuid } from './loyalty-v1';
 export { checkV1Drift, compareDrift, readDriftRules, loadDrift, countOpenDrift, dismissDrift, DRIFT_TAIL_DAYS, DRIFT_AGREE_AGAIN, type DriftDeps, type DriftInput, type DriftReport } from './drift';
 export { v1DriftSweep, type V1DriftSweepResult } from './v1-drift-job';
+export { proposeV1Accounts, copyV1Accounts, NEW_ACCOUNT, type V1AccountRow, type V1AccountChoiceTarget, type V1AccountsProposal } from './v1-accounts';
