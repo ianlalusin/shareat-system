@@ -122,7 +122,7 @@ they need weekly, the boundary is wrong.
 | `record_supplier_invoice` | store | ✅ | ✅ | ✅ | ✗ | T-130. Logging a pending invoice moves no money — same bar as `create_expense`. ⚠️ **T-318 (2026-09-14):** staff column moved to position-granted, not automatic |
 | `verify_own_supplier_invoice` | org | ✅ | ✅ | ✗ | ✗ | T-475 S3. Ian 2026-10-24: an admin or super admin may verify a supplier invoice they logged themselves (flagged and audited). ROLE ONLY (Q3=A): never grantable, no person grant or position default confers it (`ROLE_ONLY_CAPABILITIES`), and a manager standing in for a missing admin does not receive it (Q4=A). Matrix-held, no backfill |
 | `verify_supplier_invoice` | store | ✅ | ✅ | ✅ | ✗ | T-130. Ian, 2026-08-27: *"yes manager verifies receipts."* The verification IS the approval — recording the expense against a verified invoice still needs `approve_expense` too, so only a manager can complete the whole flow |
-| `void_supplier_invoice` | store | ✅ | ✅ | ✅ | ✗ | T-130. Cascades through the existing expense-void primitive for every linked expense — never a reimplemented reversal |
+| `void_supplier_invoice` | store | ✅ | ✅ | ✅ | ✗ | T-130. Cascades through the existing expense-void primitive for every linked expense — never a reimplemented reversal. T-785: also **Void delivery** (with an administrator PIN) |
 
 ## Wholesale (ADR-008 §11)
 

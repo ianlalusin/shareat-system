@@ -43,3 +43,17 @@ Not: purchase orders, matching three documents, commissary or franchise deliveri
 
 Tests first: the double count above; bill first and goods first both leave 2120 at zero; cash, bank, pay later and split payments; mixed goods and fees; bill later at a higher and a lower price, before and after some is used; double tap; one failing part saves nothing; void before use, refused after; a return of billed goods gives 1240 and of unbilled 2120; another store and another company refused; trial balance balanced and tie-out clean in every case.
 Also update: POSTING-PATTERNS (the table above), GLOSSARY ("goods" and "other expense"), classification, RLS registry, field rules, READMEs, ledgers. List every report that reads goods spend from expense categories (`budgets`, `commissary`, `daily-review`, `expense-alerts`, `expense-items`, `findings`) and say what each one shows after this.
+
+## Built (24 Dec 2026): what each goods-spend report shows now
+
+All read the expense rows, which are unchanged: they show **purchases** (money spent or owed), goods and fees, by category.
+Cost in the books (P&L) now comes only from usage, sales, waste and the `5450` price difference.
+
+| Report | Shows after this |
+|---|---|
+| `budgets` | posted expense totals by category and store: purchases, as before |
+| `expense-alerts` | weekly category spikes and large expenses from expense rows: purchases, as before |
+| `expense-items` | posted expense parts per bill and item: purchases, as before |
+| `daily-review` | self-approved and large expenses: the same rows |
+| `findings` | ledger checks read the journal; `expenseCategoryUnpostable` unchanged (a linked bill's goods part does not use the category account) |
+| `commissary` | reads categories only to label the branch item map; no spend totals |
