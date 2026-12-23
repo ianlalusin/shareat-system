@@ -6,7 +6,7 @@
  * file just shapes what a `page.tsx` needs to render.
  */
 import { countSessionsRepo, itemsRepo } from '@shareat/db';
-import { isFrozenBySessions } from '@shareat/domain';
+import { countTimeLimits, isFrozenBySessions, type CountTimeLimits } from '@shareat/domain';
 import { listStores, withOrgPrincipal } from '../../expenses/lib';
 
 export { listStores, withOrgPrincipal };
@@ -25,11 +25,17 @@ export interface RegisterSessionRow {
   readonly note: string | null;
   readonly openedByName: string;
   readonly openedAt: Date;
+  readonly expiresAt: Date | null;
+  /** Past its time limit by the database clock but not yet swept. */
+  readonly expired: boolean;
+  readonly closedAt: Date | null;
   readonly locations: readonly { id: string; name: string }[];
   readonly lineCount: number;
 }
 
 export interface CountsRegister {
+  /** The business rules for a count's time limit: what the Open form starts at and its ceiling. */
+  readonly limits: CountTimeLimits;
   readonly locations: readonly RegisterLocation[];
   /** Counts in progress: always all of them, whatever their date. */
   readonly inProgress: readonly RegisterSessionRow[];
@@ -62,10 +68,14 @@ export async function countsRegister(orgId: string, storeId: string, filter: { p
       note: s.note,
       openedByName: names.get(s.openedBy) ?? 'Someone',
       openedAt: s.openedAt,
+      expiresAt: s.expiresAt,
+      expired: s.expired,
+      closedAt: s.closedAt,
       locations: s.locations,
       lineCount: s.lineCount,
     });
     return {
+      limits: await countTimeLimits(tx, orgId),
       locations,
       inProgress: progress.rows.map(shape),
       finished: { rows: done.rows.map(shape), total: done.total, page: done.page, pageSize: done.pageSize },
@@ -108,6 +118,8 @@ export interface CountSessionDetail {
   readonly journalEntryId: string | null;
   readonly openedByName: string;
   readonly openedAt: Date;
+  readonly expiresAt: Date | null;
+  readonly expired: boolean;
   readonly closedByName: string | null;
   readonly closedAt: Date | null;
   readonly locations: readonly { id: string; name: string }[];
@@ -206,6 +218,8 @@ export async function getCountSessionDetail(orgId: string, id: string): Promise<
       journalEntryId: session.journalEntryId,
       openedByName: names.get(session.openedBy) ?? 'Someone',
       openedAt: session.openedAt,
+      expiresAt: session.expiresAt,
+      expired: session.expired,
       closedByName: session.closedBy ? (names.get(session.closedBy) ?? 'Someone') : null,
       closedAt: session.closedAt,
       locations: session.locations,

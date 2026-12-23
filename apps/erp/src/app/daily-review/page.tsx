@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { storeListScope } from '@/lib/store-scope';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Button, DataTable, DialogActions, Field, FlashBanner, FormGrid, Input, type DataColumn } from '@/components/ui';
+import { FilterRow } from '@/components/FilterRow';
+import { DataTable, Field, FlashBanner, Input, type DataColumn } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { withFlash } from '@/lib/flash';
 import { hiddenRoutesForViewer } from '@/lib/staff-page-visibility';
@@ -120,24 +121,22 @@ export default async function DailyReviewPage({ searchParams }: { searchParams: 
       />
       <FlashBanner flash={sp} />
 
-      <form method="GET" action="/daily-review" className="rounded-lg border border-surface-border bg-surface p-4 text-sm">
-        <FormGrid>
-          <Field label="Day" width="date">
-            <Input type="date" name="date" defaultValue={day} className="w-full" />
-          </Field>
-          {onlyStore ? <input type="hidden" name="store" value={onlyStore} /> : null}
-        </FormGrid>
-        <DialogActions>
-          <Button type="submit" variant="primary">
-            Show
-          </Button>
-          {mayChangeLimits ? (
+      <FilterRow
+        action="/daily-review"
+        trailing={
+          mayChangeLimits ? (
             <Link href="/settings/business-rules" className={NAV_LINK}>
               Change the limits
             </Link>
-          ) : null}
-        </DialogActions>
-      </form>
+          ) : undefined
+        }
+      >
+        <label className="flex flex-col gap-2 text-sm">
+          <span className="text-xs font-medium text-muted">Day</span>
+          <Input type="date" name="date" defaultValue={day} />
+        </label>
+        {onlyStore ? <input type="hidden" name="store" value={onlyStore} /> : null}
+      </FilterRow>
 
       <p className="text-sm text-muted">
         {formatBusinessDayLong(day)}

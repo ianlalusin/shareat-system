@@ -202,6 +202,27 @@ export const RULE_REGISTRY = {
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'stock',
   },
+  // Ian, 22 Dec 2026: a physical count freezes its rooms for a time limit, then is cancelled automatically. Unseeded on purpose: the reader falls back to these defaults.
+  'stock.count_time_limit_default_hours': {
+    label: 'Hours a physical count may stay open (default)',
+    help: 'A new physical count freezes its rooms for this many hours unless the person opening it asks for less. When the time runs out and the count was not committed, it is cancelled automatically and the rooms are free again. Nothing is posted. Counts already open when this was added have no time limit.',
+    unit: 'hours',
+    default: '24',
+    min: '1',
+    max: '168',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'stock',
+  },
+  'stock.count_time_limit_max_hours': {
+    label: 'Most hours a physical count may stay open',
+    help: 'The longest time limit anyone may give a physical count. A request for more is refused. If the default above is longer than this, this is used instead.',
+    unit: 'hours',
+    default: '48',
+    min: '1',
+    max: '168',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'stock',
+  },
   // T-639 - the expense-alert thresholds. No seed row: the reader falls back to these defaults until an admin sets a value.
   'expenses.alert_spike_multiplier': {
     label: 'Weekly spending in a category that counts as a spike (times the usual week)',

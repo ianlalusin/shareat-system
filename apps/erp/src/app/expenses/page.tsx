@@ -80,7 +80,7 @@ export default async function ExpensesListPage({ searchParams }: { searchParams:
         }
       />
 
-      <FilterRow submitLabel="Apply" className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900">
+      <FilterRow submitLabel="Apply">
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Status</span>
           <Select name="status" defaultValue={status ?? ''}>
