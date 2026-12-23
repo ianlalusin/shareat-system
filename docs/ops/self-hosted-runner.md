@@ -169,4 +169,4 @@ changes. To remove the runner itself: `sudo ./svc.sh stop && sudo ./svc.sh unins
 | Jobs sit at *Waiting for a runner* | PC off or asleep, distro stopped, or the service is not running (`sudo ./svc.sh status`) |
 | `Container operations are only supported on Linux runners` / Docker errors | Docker Engine not installed in this distro, or the runner user is not in the `docker` group |
 | Integration tests fail to connect, or `port is already allocated` | Something else holds 5435 in this distro. Move dev Postgres out of it |
-| `ssh-keyscan` or `scp` not found in deploy | `openssh-client` missing (step 2) |
+| `ssh` or `scp` not found in deploy | `openssh-client` missing (step 2) |

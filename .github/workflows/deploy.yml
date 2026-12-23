@@ -11,7 +11,7 @@ name: Deploy
 # were ever unset would ship this app onto someone else's live production box. Fail closed instead.
 #
 # GitHub Secrets this workflow reads (checklist §4b — Ian sets these, never through an agent):
-# DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS (optional: the server's pinned host key line; see the "Set up
+# DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS (REQUIRED: the server's pinned host key line; see the "Set up
 # the deploy key" step), DEPLOY_HOST (the new droplet's IP — REQUIRED, no default, checked by the
 # "Require DEPLOY_HOST" step below),NEXT_PUBLIC_FIREBASE_API_KEY, NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
 # NEXT_PUBLIC_FIREBASE_PROJECT_ID, NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET, NEXT_PUBLIC_FIREBASE_APP_ID.
@@ -143,20 +143,18 @@ jobs:
         env:
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
+          if [ -z "$DEPLOY_KNOWN_HOSTS" ]; then
+            echo "::error::DEPLOY_KNOWN_HOSTS is empty: add the server's host key line as a repository secret. Nothing was deployed."
+            exit 1
+          fi
           mkdir -p ~/.ssh
           printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          # T-760 B (S-21): when DEPLOY_KNOWN_HOSTS is set it is the ONLY thing trusted: no scan, and
-          # every ssh/scp below refuses a server whose key does not match it.
-          # shortcut: falls back to ssh-keyscan until Ian adds DEPLOY_KNOWN_HOSTS; then delete the fallback.
-          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
-            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-            printf 'Host *\n  StrictHostKeyChecking yes\n  UserKnownHostsFile ~/.ssh/known_hosts\n' > ~/.ssh/config
-            chmod 600 ~/.ssh/config ~/.ssh/known_hosts
-          else
-            echo "::warning::DEPLOY_KNOWN_HOSTS is not set: trusting whatever key the server shows. Add the secret."
-            ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
-          fi
+          # T-760 B (S-21): DEPLOY_KNOWN_HOSTS is the ONLY thing trusted: every ssh/scp below refuses
+          # a server whose key does not match it.
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host *\n  StrictHostKeyChecking yes\n  UserKnownHostsFile ~/.ssh/known_hosts\n' > ~/.ssh/config
+          chmod 600 ~/.ssh/config ~/.ssh/known_hosts
 
       - name: Ship the artifact (shareat user only — never root)
         run: |
