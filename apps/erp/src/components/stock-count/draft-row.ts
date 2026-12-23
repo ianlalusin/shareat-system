@@ -5,6 +5,11 @@
  * overwrite a newer number. Rows live outside the components, so a failed save keeps its typing when the room tab changes.
  */
 
+import { formatNumberEntry } from '@/lib/number-entry';
+
+/** A box as a form would submit it: the app's thousands commas (NumericEntry adds them on focus) are not a change. */
+export const plain = (v: string): string => formatNumberEntry(v, { decimal: true, negative: true, group: false });
+
 export interface SaveResult {
   readonly ok: boolean;
   readonly reason?: string;
@@ -26,7 +31,7 @@ export interface RowState {
 export const SAVE_PAUSE_MS = 1000;
 export const NOT_SAVED = 'Not saved. Check the connection.';
 
-const key = (v: readonly string[]) => JSON.stringify(v);
+const key = (v: readonly string[]) => JSON.stringify(v.map(plain));
 
 export class DraftRow {
   private state: RowState;
@@ -113,11 +118,11 @@ export class DraftRow {
   private async drain(): Promise<void> {
     while (this.dirty && key(this.state.values) !== this.failed) {
       const sent = this.state.values;
-      const changed = sent.map((v, i) => v !== this.state.saved[i]);
+      const changed = sent.map((v, i) => plain(v) !== plain(this.state.saved[i]!));
       this.update({ status: 'saving', error: null });
       let result: SaveResult;
       try {
-        result = await this.send(sent, changed);
+        result = await this.send(sent.map(plain), changed);
       } catch {
         result = { ok: false, reason: NOT_SAVED };
       }
@@ -128,7 +133,7 @@ export class DraftRow {
         const saved = [...sent];
         for (const [i, v] of Object.entries(result.set ?? {})) {
           const n = Number(i);
-          if (!changed[n] && values[n] === sent[n]) values[n] = saved[n] = v;
+          if (!changed[n] && values[n] === sent[n] && plain(v) !== plain(values[n]!)) values[n] = saved[n] = v;
         }
         this.update({ values, saved, status: key(values) === key(saved) ? 'saved' : 'saving' });
       } else if (key(this.state.values) === key(sent)) {

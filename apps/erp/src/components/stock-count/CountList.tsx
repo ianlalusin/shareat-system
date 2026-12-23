@@ -8,7 +8,7 @@ import { decimal, multiplyToMoney } from '@shareat/core/money';
 import { peso } from '@/lib/format';
 import { Input, EmptyNote } from '@/components/ui';
 import { CountBox } from './CountBox';
-import { DraftRow, draftRow, hasUnsaved, type SaveResult } from './draft-row';
+import { DraftRow, draftRow, hasUnsaved, plain, type SaveResult } from './draft-row';
 
 export interface CountListRow {
   readonly itemId: string;
@@ -49,7 +49,7 @@ const asQuantity = (t: bigint) => `${t / 1000n}.${String(t % 1000n).padStart(3, 
 function valueOf(quantity: string, cost: string): string {
   if (!quantity.trim() || !cost.trim()) return '—';
   try {
-    return peso(multiplyToMoney(decimal(quantity.trim(), '14,3'), decimal(cost.trim(), '14,4')));
+    return peso(multiplyToMoney(decimal(plain(quantity), '14,3'), decimal(plain(cost), '14,4')));
   } catch {
     return '—';
   }
@@ -64,7 +64,7 @@ function Row({ row, data, roomName, withCost, mode, shown }: { row: DraftRow; da
   let total: string | null = null;
   if (data.others?.length) {
     const parts = [...data.others, ...(quantity.trim() ? [{ room: roomName, quantity }] : [])];
-    const sum = parts.reduce((n, p) => n + (thousandths(p.quantity) ?? 0n), 0n);
+    const sum = parts.reduce((n, p) => n + (thousandths(plain(p.quantity)) ?? 0n), 0n);
     total = `All rooms ${asQuantity(sum)} (${parts.map((p) => `${p.room} ${p.quantity}`).join(', ')})`;
   }
   const invalid = state.status === 'error';
