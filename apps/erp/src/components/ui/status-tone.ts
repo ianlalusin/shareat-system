@@ -15,12 +15,12 @@ const group = (tone: Tone, values: readonly string[]): ReadonlyArray<readonly [s
 
 export const STATUS_TONE: Readonly<Record<string, Tone>> = Object.fromEntries([
   ...group('info', ['draft', 'open', 'planned', 'reserved', 'queued', 'rules_only', 'held']), // T-717: a daily review with no AI summary yet; T-734: a loyalty code that holds points
-  ...group('warning', ['duplicate', 'submitted', 'requested', 'pending', 'waiting', 'needs_review', 'deferred', 'pending_valuation', 'paused', 'disputed', 'quarantined']),
+  ...group('warning', ['duplicate', 'submitted', 'requested', 'pending', 'waiting', 'needs_review', 'deferred', 'pending_valuation', 'paused', 'disputed', 'quarantined', 'placed', 'awaiting_payment']),
   ...group('success', [
     'approved', 'posted', 'confirmed', 'accepted', 'seated', 'played', 'released', 'received', 'verified', 'computed', 'finalized',
     'resolved', 'ai_summarised', 'succeeded', 'completed', 'sent', 'active', 'liquidated', 'fully_amortised', 'paid_off', 'final', 'paid', 'applied', 'served', 'acknowledged',
   ]),
-  ...group('progress', ['counting', 'reviewing', 'preparing', 'running', 'in_transit', 'dispatched', 'ready', 'called', 'booked']),
+  ...group('progress', ['counting', 'reviewing', 'preparing', 'running', 'in_transit', 'dispatched', 'ready', 'called', 'booked', 'out_for_delivery']),
   ...group('danger', ['void', 'voided', 'overdue', 'rejected', 'declined', 'failed', 'ai_failed', 'aborted', 'defaulted', 'written_off', 'suspended', 'no_show']),
   ...group('closed', [
     'closed', 'done', 'cancelled', 'removed', 'expired', 'reversed', 'disposed', 'merged', 'archived', 'inactive', 'locked', 'charged', 'income',
