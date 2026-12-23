@@ -6,7 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
  * Data layer mocked, markup asserted. Replaces T-627's per-store add / change / retire page test.
  */
 const STORE = { id: 'store-1', name: 'SharEat Lipa', code: 'LIPA' };
-type Opt = { id: string; name: string; amount: string; perUnit: boolean; status: 'active' | 'retired'; storesOn: number };
+type Opt = { id: string; name: string; amount: string; perUnit: boolean; valueType?: 'amount' | 'percent'; percent?: string | null; status: 'active' | 'retired'; storesOn: number };
 const H: { master: { options: Opt[]; canManage: boolean }; store: { rows: { option: Opt; on: boolean }[]; canManage: boolean } } = {
   master: { options: [], canManage: true },
   store: { rows: [], canManage: true },
@@ -92,6 +92,16 @@ describe('T-634 Charges (all stores): the org list', () => {
     const [leftover] = rowsOf(html, 'data-charge-option');
     expect(leftover).toMatch(/aria-label="Edit Leftover"/);
     expect(leftover).toContain('name="chargeOptionId"');
+  });
+
+  it('T-776: the Add form chooses the kind; an Edit shows it and cannot change it', async () => {
+    H.master = { options: [{ ...GRILLER, id: 'o-4', name: 'Service', valueType: 'percent', percent: '10.00', amount: '0.00' }], canManage: true };
+    const html = await master();
+    expect(html.match(/<select[^>]*name="valueType"/g)).toHaveLength(1);
+    const [row] = rowsOf(html, 'data-charge-option');
+    expect(row).not.toContain('<select');
+    expect(row).toMatch(/name="valueType"[^>]*value="percent"|value="percent"[^>]*name="valueType"/);
+    expect(row).toContain('Kind: Percent');
   });
 
   it('without manage_menu (a store manager) the list is read-only: no Add, Edit, Retire or Restore', async () => {

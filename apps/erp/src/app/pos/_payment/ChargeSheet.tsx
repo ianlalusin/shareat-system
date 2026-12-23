@@ -7,6 +7,7 @@
  */
 import { useState } from 'react';
 import { fromCentavos } from '@shareat/core/money';
+import { chargeLabel, percentChargeAmount } from '@shareat/domain/pos/price';
 import { nativeAttrs, POS_CHARGE_RULES } from '@shareat/domain/field-rules';
 import { Dialog } from '@/components/ui';
 import { peso } from '@/lib/format';
@@ -16,7 +17,7 @@ import { amountCents, appendAmountKey, CHARGE_QTY_MAX, checkCharge } from './log
 import type { ChargePresetLike } from './bill';
 
 // Plain literals: the touch-target census reads them.
-const CHOICE = 'min-h-12 rounded-2xl border px-4 py-2 text-left text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
+const CHOICE = 'min-h-12 rounded-2xl border px-4 py-2 text-left text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50 disabled:cursor-not-allowed';
 const STEP = 'min-h-12 min-w-12 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface text-xl font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const PRIMARY = 'min-h-16 w-full inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
 const FIELD = 'min-h-12 w-full rounded-2xl border border-field-border bg-field px-4 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
@@ -34,7 +35,7 @@ export interface ChargeAdd {
   qty: number;
 }
 
-export function ChargeSheet({ presets, tableLabel = null, onClose, onAdd }: { presets: readonly ChargePresetLike[]; /** T-727: the table's label, shown in the griller confirm; null for take-out. */ tableLabel?: string | null; onClose: () => void; onAdd: (add: ChargeAdd) => Promise<string | null> }) {
+export function ChargeSheet({ presets, onBill = [], billTotal = '0.00', tableLabel = null, onClose, onAdd }: { presets: readonly ChargePresetLike[]; /** The charges already on the bill, unsent ones included. */ onBill?: readonly { presetId: string | null }[]; /** T-776: the goods after discounts, which a percent charge is a percent of. */ billTotal?: string; /** T-727: the table's label, shown in the griller confirm; null for take-out. */ tableLabel?: string | null; onClose: () => void; onAdd: (add: ChargeAdd) => Promise<string | null> }) {
   const [choice, setChoice] = useState<Choice | null>(null);
   // T-727 rule 4: picking the griller charge asks first; nothing is added until "Griller is set" is pressed.
   const [grillerAsk, setGrillerAsk] = useState<string | null>(null);
@@ -99,9 +100,9 @@ export function ChargeSheet({ presets, tableLabel = null, onClose, onAdd }: { pr
             {presets.map((p) => {
               const on = choice?.type === 'preset' && choice.presetId === p.id;
               return (
-                <button key={p.id} type="button" data-erp-size="free" aria-pressed={on} className={`${CHOICE} ${on ? chosen : idle}`} onClick={() => (p.isGriller ? (setError(null), setGrillerAsk(p.id)) : pick({ type: 'preset', presetId: p.id }))}>
-                  <span className="block truncate">{p.name}</span>
-                  <span className="block text-sm font-normal tabular-nums text-muted">{p.perUnit ? `${peso(p.amount)} each` : peso(p.amount)}</span>
+                <button key={p.id} type="button" data-erp-size="free" aria-pressed={on} disabled={!!p.percent && onBill.some((c) => c.presetId === p.id)} className={`${CHOICE} ${on ? chosen : idle}`} onClick={() => (p.isGriller ? (setError(null), setGrillerAsk(p.id)) : pick({ type: 'preset', presetId: p.id }))}>
+                  <span className="block truncate">{chargeLabel(p.name, p.percent)}</span>
+                  <span className="block text-sm font-normal tabular-nums text-muted">{p.percent ? peso(percentChargeAmount(billTotal, p.percent)) : p.perUnit ? `${peso(p.amount)} each` : peso(p.amount)}</span>
                 </button>
               );
             })}

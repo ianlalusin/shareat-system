@@ -17,5 +17,10 @@
 - A custom (typed) charge stays pesos only, as today. The griller charge must stay an amount; refuse a percent griller.
 - Refunds: check how a partial refund treats charges today and keep that rule with the stored peso amount.
 
+## Rollout and limits
+- No percent charge is created until every till runs this version: an older till prices it 0.00.
+- A charge that is the staff's service charge (RA 11360, bible rows 134 and 135) must not be created as a POS charge yet: POS charges post to 4500 and it belongs to 2160.
+- A charge never changes kind (peso or percent), and a percent charge is on a bill at most once.
+
 ## Tests (red first)
 Amount rows price exactly as before (golden cases untouched); percent with discounts, senior/PWD, package plus add-ons, zero lines; two percents do not compound; rounding at .005; the same bill online and offline to the centavo; the preset edited after it was added leaves the open bill alone; receipt and reprint; ledger lines; DB CHECKs; a person without the setup capability is refused.

@@ -65,6 +65,8 @@ export interface ServerCharge {
   presetId: string | null;
   name: string;
   unitAmount: string;
+  /** T-776: set on a percent charge. */
+  percent?: string;
   qty: number;
 }
 /** T-734: the loyalty rewards applied to the table (a bill-level line each) and the card linked to it. An older body has none. The amounts are the server's pricing; the tablet re-prices from kind and value. */

@@ -8,7 +8,7 @@
  */
 import { auditLogRepo, posStoreSetupRepo, posV2Repo, type Tx } from '@shareat/db';
 import { authorize, type Actor } from '@shareat/auth';
-import { compare, money, type Money } from '@shareat/core/money';
+import { compare, decimal, money, type Decimal, type Money } from '@shareat/core/money';
 import { refuse } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { standNameProblem } from './stand-label';
@@ -276,15 +276,29 @@ export async function retirePosDiscountPreset(tx: Tx, actor: Actor, input: { sto
 // ---------------------------------------------------------------------------------------------------------------------
 export interface CheckedChargePreset {
   readonly name: string;
-  /** Two decimals, as the column stores it. */
+  /** Two decimals, as the column stores it. '0.00' on a percent charge. */
   readonly amount: Money;
   readonly perUnit: boolean;
+  readonly valueType: 'amount' | 'percent';
+  /** T-776: two decimals on a percent charge, else null. */
+  readonly percent: Decimal<'5,2'> | null;
 }
 
 /** The rules of a charge, in words (pure). The database CHECKs say the same; this says it first. */
-export function checkChargePreset(raw: { name: unknown; amount: unknown; perUnit?: unknown }): CheckedChargePreset {
+export function checkChargePreset(raw: { name: unknown; amount?: unknown; perUnit?: unknown; valueType?: unknown; percent?: unknown }): CheckedChargePreset {
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
   if (name.length < 1 || name.length > 40) throw refuse('checkChargePreset: name length', 'A charge name must be 1 to 40 characters.');
+  const perUnit = raw.perUnit === true || raw.perUnit === 'true' || raw.perUnit === 'on';
+  const valueType = raw.valueType ?? 'amount';
+  if (valueType === 'percent') {
+    const p = typeof raw.percent === 'number' ? String(raw.percent) : typeof raw.percent === 'string' ? raw.percent.trim() : '';
+    const [pw, pf = ''] = p.split('.');
+    const hundredths = /^\d{1,3}(\.\d{1,2})?$/.test(p) ? BigInt(pw! + pf.padEnd(2, '0')) : 0n;
+    if (hundredths <= 0n || hundredths > 10000n) throw refuse(`checkChargePreset: percent of "${name}"`, `The charge "${name}" needs a percent above 0 and at most 100, with at most two decimals.`);
+    if (perUnit) throw refuse(`checkChargePreset: percent per unit "${name}"`, 'A percent charge is taken once per bill.');
+    return { name, amount: money('0.00'), perUnit, valueType, percent: decimal(`${hundredths / 100n}.${String(hundredths % 100n).padStart(2, '0')}`, '5,2') };
+  }
+  if (valueType !== 'amount') throw refuse(`checkChargePreset: kind ${String(valueType)}`, 'Choose peso or percent.');
   const text = typeof raw.amount === 'number' ? String(raw.amount) : typeof raw.amount === 'string' ? raw.amount.trim() : '';
   if (!/^\d{1,12}(\.\d{1,2})?$/.test(text)) {
     throw refuse(`checkChargePreset: amount of "${name}"`, `The charge "${name}" needs an amount above 0 with at most two decimals.`);
@@ -293,7 +307,7 @@ export function checkChargePreset(raw: { name: unknown; amount: unknown; perUnit
   const amount = money(`${BigInt(whole!)}.${frac.padEnd(2, '0')}`);
   if (amount === '0.00') throw refuse(`checkChargePreset: zero "${name}"`, `The charge "${name}" has an amount of 0. A charge must be more than 0.`);
   if (compare(amount, money(CHARGE_UNIT_AMOUNT_MAX)) > 0) throw refuse(`checkChargePreset: over the cap "${name}"`, CHARGE_UNIT_AMOUNT_MAX_SENTENCE);
-  return { name, amount, perUnit: raw.perUnit === true || raw.perUnit === 'true' || raw.perUnit === 'on' };
+  return { name, amount, perUnit, valueType, percent: null };
 }
 
 // T-634 (0287): a store no longer adds or prices its own charges. The org master list and the store switch are in charge-options.ts; checkChargePreset above

@@ -11,7 +11,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSP
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { fromCentavos, money, toCentavos } from '@shareat/core/money';
 import { nativeAttrs, POS_STATUTORY_HOLDER_RULES, rulesOf } from '@shareat/domain/field-rules';
-import type { PricedSession } from '@shareat/domain/pos/price';
+import { chargeLabel, type PricedSession } from '@shareat/domain/pos/price';
 import { Banner } from '@/components/ui';
 import { peso } from '@/lib/format';
 import { billAskedBanner } from '../_orders/bill-asked';
@@ -469,7 +469,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
         footerLines: [],
         lines: receiptLinesOf(p.bill.lines, priced),
         scPwdDiscount,
-        charges: billCharges.map((c, n) => ({ name: c.name, qty: c.qty, amount: priced.charges[n]!.amount })),
+        charges: billCharges.map((c, n) => ({ name: chargeLabel(c.name, c.percent), qty: c.qty, amount: priced.charges[n]!.amount })),
         ...(billLoyalty.length > 0 || p.bill.loyaltyCard
           ? { loyalty: { rewards: billLoyalty.map((l) => ({ redemptionId: l.redemptionId, name: l.name })), ...(p.bill.loyaltyCard ? { maskedPhone: p.bill.loyaltyCard.maskedPhone, points: { balance: p.bill.loyaltyCard.balance, pesosPerPoint: p.bill.loyaltyCard.pesosPerPoint, earning: p.bill.loyaltyCard.earning, spends: p.bill.loyaltyCard.spends } } : {}) } }
           : {}),
@@ -558,9 +558,9 @@ export function PaymentPanel(p: PaymentPanelProps) {
             <ul aria-label="Charges on this bill">
               {billCharges.map((c, n) => (
                 <li key={c.id} className="flex items-center justify-between gap-2 px-2 text-base">
-                  <span className="min-w-0 truncate" title={c.name}>
+                  <span className="min-w-0 truncate" title={chargeLabel(c.name, c.percent)}>
                     {c.qty > 1 ? `${c.qty} × ` : ''}
-                    {c.name}
+                    {chargeLabel(c.name, c.percent)}
                     {c.pending ? <span className="ml-2 text-sm text-muted">sending</span> : null}
                   </span>
                   <span className="flex shrink-0 items-center gap-1">
@@ -783,7 +783,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
         />
       ) : null}
 
-      {chargeSheet ? <ChargeSheet presets={p.chargePresets ?? []} tableLabel={p.isTakeOut ? null : p.label} onClose={() => setChargeSheet(false)} onAdd={addCharge} /> : null}
+      {chargeSheet ? <ChargeSheet presets={p.chargePresets ?? []} onBill={billCharges} billTotal={priced?.total} tableLabel={p.isTakeOut ? null : p.label} onClose={() => setChargeSheet(false)} onAdd={addCharge} /> : null}
 
       {removing ? <ManagerPinDialog title="Remove this discount?" description="A manager PIN is needed to remove a discount." confirmLabel="Remove discount" onClose={() => setRemoving(null)} onConfirm={(pin) => removeDiscount(removing, pin)} /> : null}
 

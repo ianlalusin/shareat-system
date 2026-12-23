@@ -6,7 +6,7 @@
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { chargeOptions, posChargePresets, posDiscountPresets, posStands, tableSessions, type ChargeOptionRow, type PosChargePresetRow, type PosDiscountPresetRow, type PosStandRow } from '../../schema/pos-v2';
 import { posV1StoreLinks } from '../../schema/pos-v1';
-import type { Money } from '@shareat/core/money';
+import type { Decimal, Money } from '@shareat/core/money';
 import type { Tx } from '../client';
 
 export async function getStandByNumber(tx: Tx, orgId: string, storeId: string, number: number): Promise<PosStandRow | undefined> {
@@ -145,13 +145,13 @@ export async function findChargeOptionByKey(tx: Tx, orgId: string, key: string):
   return row;
 }
 
-export async function insertChargeOption(tx: Tx, input: { orgId: string; name: string; amount: Money; perUnit: boolean; sortOrder: number }): Promise<ChargeOptionRow> {
+export async function insertChargeOption(tx: Tx, input: { orgId: string; name: string; amount: Money; perUnit: boolean; valueType: 'amount' | 'percent'; percent: Decimal<'5,2'> | null; sortOrder: number }): Promise<ChargeOptionRow> {
   const [row] = await tx.insert(chargeOptions).values({ ...input, status: 'active' }).returning();
   return row!;
 }
 
 /** The name is never changed (the 0287 guard refuses it): a rename is retire + add. */
-export async function updateChargeOptionRow(tx: Tx, orgId: string, id: string, set: { amount?: Money; perUnit?: boolean; status?: 'active' | 'retired'; isGriller?: boolean }): Promise<void> {
+export async function updateChargeOptionRow(tx: Tx, orgId: string, id: string, set: { amount?: Money; perUnit?: boolean; valueType?: 'amount' | 'percent'; percent?: Decimal<'5,2'> | null; status?: 'active' | 'retired'; isGriller?: boolean }): Promise<void> {
   await tx
     .update(chargeOptions)
     .set({ ...set, updatedAt: new Date() })
@@ -188,7 +188,7 @@ export async function latestChargeSwitch(tx: Tx, orgId: string, storeId: string,
 /** A first switch-on at this store. name / amount / per_unit are passed for the column types; the 0287 trigger overwrites them from the option. */
 export async function insertChargeSwitch(
   tx: Tx,
-  input: { orgId: string; storeId: string; chargeOptionId: string; name: string; amount: Money; perUnit: boolean; createdBy: string },
+  input: { orgId: string; storeId: string; chargeOptionId: string; name: string; amount: Money; perUnit: boolean; valueType: 'amount' | 'percent'; percent: Decimal<'5,2'> | null; createdBy: string },
 ): Promise<PosChargePresetRow> {
   const [row] = await tx.insert(posChargePresets).values({ ...input, status: 'active' }).returning();
   return row!;

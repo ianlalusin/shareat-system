@@ -442,6 +442,9 @@ export const tableSessionLineDiscounts = pgTable(
 // T-634 (migration 0287) charge_options - the ORG's one master list of charges (leftover, an extra griller...). keep.
 // ---------------------------------------------------------------------------------------------------------------------
 export const CHARGE_OPTION_STATUSES = ['active', 'retired'] as const;
+/** T-776 (0359): pesos, or a percent of the goods after discounts. A percent row holds amount 0. */
+export const CHARGE_VALUE_TYPES = ['amount', 'percent'] as const;
+export type ChargeValueType = (typeof CHARGE_VALUE_TYPES)[number];
 export type ChargeOptionStatus = (typeof CHARGE_OPTION_STATUSES)[number];
 
 /**
@@ -460,6 +463,8 @@ export const chargeOptions = pgTable(
     /** Pesos, for one unit (or once per bill when per_unit is false). */
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
     perUnit: boolean('per_unit').notNull().default(false),
+    valueType: text('value_type', { enum: CHARGE_VALUE_TYPES }).notNull().default('amount'),
+    percent: numeric('percent', { precision: 5, scale: 2 }),
     sortOrder: integer('sort_order').notNull().default(0),
     status: text('status', { enum: CHARGE_OPTION_STATUSES }).notNull().default('active'),
     /** T-727 (migration 0324): this is THE griller charge: staff confirm a griller is free and set up before it is added, and the diner app's Add griller uses its price. One ACTIVE one per org. */
@@ -473,7 +478,10 @@ export const chargeOptions = pgTable(
     unique('charge_options_org_id_id_unique').on(t.orgId, t.id),
     check('charge_options_status_check', sql`${t.status} in ('active','retired')`),
     check('charge_options_name_check', sql`char_length(btrim(${t.name})) between 1 and 40`),
-    check('charge_options_amount_check', sql`${t.amount} > 0 and ${t.amount} <= 100000`),
+    check('charge_options_value_type_check', sql`${t.valueType} in ('amount','percent')`),
+    check('charge_options_amount_check', sql`(${t.valueType} = 'amount' and ${t.percent} is null and ${t.amount} > 0 and ${t.amount} <= 100000) or (${t.valueType} = 'percent' and ${t.percent} is not null and ${t.percent} > 0 and ${t.percent} <= 100 and ${t.amount} = 0 and not ${t.perUnit})`),
+    check('charge_options_percent_finite_check', sql`${t.percent} > '-Infinity'::numeric and ${t.percent} < 'Infinity'::numeric`),
+    check('charge_options_griller_amount_check', sql`not (${t.isGriller} and ${t.valueType} = 'percent')`),
     check('charge_options_amount_finite_check', sql`${t.amount} > '-Infinity'::numeric and ${t.amount} < 'Infinity'::numeric`),
     // NOTE: charge_options_org_name_unique UNIQUE (org_id, the a-z0-9 key of name) (expression index, as payment_options) is hand-added in migration 0287.
     // NOTE: the charge_options_guard (org and name frozen; retire refused while any store has it on) and charge_options_mirror_presets triggers are hand-added in 0287.
@@ -498,6 +506,9 @@ export const posChargePresets = pgTable(
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
     /** True: the cashier enters a quantity (leftover per 100 g, per tray). False: once per bill. A mirror of the option's. */
     perUnit: boolean('per_unit').notNull().default(false),
+    /** T-776: mirrors of the option's, as amount is. */
+    valueType: text('value_type', { enum: CHARGE_VALUE_TYPES }).notNull().default('amount'),
+    percent: numeric('percent', { precision: 5, scale: 2 }),
     /** T-634: active = switched on at this store. */
     status: text('status', { enum: POS_PRESET_STATUSES }).notNull().default('active'),
     createdBy: personCol('created_by').notNull(),
@@ -512,7 +523,9 @@ export const posChargePresets = pgTable(
       .on(t.storeId, sql`lower(${t.name})`)
       .where(sql`${t.status} = 'active'`),
     check('pos_charge_presets_name_check', sql`length(trim(${t.name})) between 1 and 40`),
-    check('pos_charge_presets_amount_check', sql`${t.amount} > 0 and ${t.amount} <= 100000`),
+    check('pos_charge_presets_value_type_check', sql`${t.valueType} in ('amount','percent')`),
+    check('pos_charge_presets_amount_check', sql`(${t.valueType} = 'amount' and ${t.percent} is null and ${t.amount} > 0 and ${t.amount} <= 100000) or (${t.valueType} = 'percent' and ${t.percent} is not null and ${t.percent} > 0 and ${t.percent} <= 100 and ${t.amount} = 0 and not ${t.perUnit})`),
+    check('pos_charge_presets_percent_finite_check', sql`${t.percent} > '-Infinity'::numeric and ${t.percent} < 'Infinity'::numeric`),
     check('pos_charge_presets_status_check', sql`${t.status} in ('active','retired')`),
     check('pos_charge_presets_amount_finite_check', sql`${t.amount} > '-Infinity'::numeric and ${t.amount} < 'Infinity'::numeric`),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'pos_charge_presets_store_id_same_org_fk' }).onDelete('restrict'),
@@ -544,6 +557,9 @@ export const tableSessionCharges = pgTable(
     name: text('name').notNull(),
     unitAmount: numeric('unit_amount', { precision: 14, scale: 2 }).notNull(),
     qty: integer('qty').notNull(),
+    /** T-776: copied from the preset when added. A percent row has unit_amount 0; its pesos are worked out when the bill is priced. */
+    valueType: text('value_type', { enum: CHARGE_VALUE_TYPES }).notNull().default('amount'),
+    percent: numeric('percent', { precision: 5, scale: 2 }),
     addedBy: personCol('added_by').notNull(),
     addedAtDevice: timestamp('added_at_device', { withTimezone: true }).notNull(),
     status: text('status', { enum: SESSION_CHARGE_STATUSES }).notNull().default('active'),
@@ -556,7 +572,9 @@ export const tableSessionCharges = pgTable(
     index('table_session_charges_session_idx').on(t.storeId, t.sessionId),
     // NOTE: the trigger table_session_charges_guard (INSERT on a paid / voided session refused, 23001; active -> removed only, 23514, and refused once the session is closed, 23001; other columns frozen, 23001) is hand-added in migration 0275, ENABLE ALWAYS.
     check('table_session_charges_name_check', sql`length(trim(${t.name})) between 1 and 40`),
-    check('table_session_charges_unit_amount_check', sql`${t.unitAmount} > 0 and ${t.unitAmount} <= 100000`),
+    check('table_session_charges_value_type_check', sql`${t.valueType} in ('amount','percent')`),
+    check('table_session_charges_unit_amount_check', sql`(${t.valueType} = 'amount' and ${t.percent} is null and ${t.unitAmount} > 0 and ${t.unitAmount} <= 100000) or (${t.valueType} = 'percent' and ${t.percent} is not null and ${t.percent} > 0 and ${t.percent} <= 100 and ${t.unitAmount} = 0 and ${t.qty} = 1)`),
+    check('table_session_charges_percent_finite_check', sql`${t.percent} > '-Infinity'::numeric and ${t.percent} < 'Infinity'::numeric`),
     check('table_session_charges_qty_check', sql`${t.qty} between 1 and 1000`),
     check('table_session_charges_status_check', sql`${t.status} in ('active','removed')`),
     check('table_session_charges_removed_shape_check', sql`(${t.status} = 'removed') = (${t.removedBy} is not null)`),
@@ -787,6 +805,8 @@ export const posSalesReceiptCharges = pgTable(
     qty: integer('qty').notNull(),
     /** qty * unit_amount (CHECK). */
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    /** T-776: set on a percent charge, which is frozen as qty 1 with unit_amount = the final pesos. */
+    percent: numeric('percent', { precision: 5, scale: 2 }),
   },
   (t) => [
     unique('pos_sales_receipt_charges_org_id_id_unique').on(t.orgId, t.id),
@@ -795,7 +815,8 @@ export const posSalesReceiptCharges = pgTable(
     index('pos_sales_receipt_charges_receipt_idx').on(t.receiptId),
     // NOTE: the triggers pos_sales_receipt_charges_append_only (UPDATE / DELETE refused, 23001) and pos_sales_receipt_charges_append_guard (INSERT under an earlier transaction's receipt refused, 23001) are hand-added in migration 0275, ENABLE ALWAYS.
     check('pos_sales_receipt_charges_name_check', sql`length(trim(${t.name})) between 1 and 40`),
-    check('pos_sales_receipt_charges_unit_amount_check', sql`${t.unitAmount} > 0 and ${t.unitAmount} <= 100000`),
+    check('pos_sales_receipt_charges_unit_amount_check', sql`(${t.percent} is null and ${t.unitAmount} > 0 and ${t.unitAmount} <= 100000) or (${t.percent} is not null and ${t.percent} > 0 and ${t.percent} <= 100 and ${t.unitAmount} >= 0 and ${t.qty} = 1)`),
+    check('pos_sales_receipt_charges_percent_finite_check', sql`${t.percent} > '-Infinity'::numeric and ${t.percent} < 'Infinity'::numeric`),
     check('pos_sales_receipt_charges_qty_check', sql`${t.qty} > 0`),
     check('pos_sales_receipt_charges_amount_check', sql`${t.amount} = ${t.qty} * ${t.unitAmount}`),
     check('pos_sales_receipt_charges_unit_amount_finite_check', sql`${t.unitAmount} > '-Infinity'::numeric and ${t.unitAmount} < 'Infinity'::numeric`),

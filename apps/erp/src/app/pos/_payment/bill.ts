@@ -23,6 +23,8 @@ export interface ChargePresetLike {
   name: string;
   amount: string;
   perUnit: boolean;
+  /** T-776: set on a percent charge (`amount` is then 0). */
+  percent?: string;
   /** T-727: the org's griller charge; picking it opens the confirm modal instead of adding at once. */
   isGriller?: boolean;
 }
@@ -33,6 +35,8 @@ export interface BillChargeRow {
   name: string;
   /** Pesos for one unit (the whole amount for a custom charge). */
   unitAmount: string;
+  /** T-776: set on a percent charge; its pesos come from pricing the bill. */
+  percent?: string;
   qty: number;
   /** The charge is in the outbox, not on the server yet. */
   pending: boolean;
@@ -243,7 +247,7 @@ export function projectBill(i: { extraIds?: Readonly<Record<string, string>>; se
     }
   }
   // T-627: the store charges: the server's, plus the outbox's adds for this table, minus its removes.
-  const charges: BillChargeRow[] = (i.body?.charges ?? []).map((c) => ({ id: c.id, presetId: c.presetId, name: c.name, unitAmount: c.unitAmount, qty: c.qty, pending: false }));
+  const charges: BillChargeRow[] = (i.body?.charges ?? []).map((c) => ({ id: c.id, presetId: c.presetId, name: c.name, unitAmount: c.unitAmount, qty: c.qty, ...(c.percent ? { percent: c.percent } : {}), pending: false }));
   for (const e of i.pending) {
     const p = e.payload as Payload;
     if (e.kind === 'charge.added' && str(p.sessionId) === i.sessionId) {
@@ -255,7 +259,7 @@ export function projectBill(i: { extraIds?: Readonly<Record<string, string>>; se
         if (problem === null) problem = 'A charge on this table is not on this tablet yet. Connect once to refresh it.';
         continue;
       }
-      charges.push({ id, presetId: preset?.id ?? null, name: preset?.name ?? (str(p.name) ?? 'Charge'), unitAmount: preset?.amount ?? (str(p.unitAmount) ?? '0'), qty, pending: true });
+      charges.push({ id, presetId: preset?.id ?? null, name: preset?.name ?? (str(p.name) ?? 'Charge'), unitAmount: preset?.amount ?? (str(p.unitAmount) ?? '0'), qty, ...(preset?.percent ? { percent: preset.percent } : {}), pending: true });
     } else if (e.kind === 'charge.removed') {
       const id = str(p.chargeId);
       const at = charges.findIndex((c) => c.id === id);
@@ -276,7 +280,7 @@ export function toPriceLoyalty(loyalty: readonly { redemptionId: string; kind: '
 
 /** T-627: the bill's charges as the one pricing function takes them. */
 export function toPriceCharges(charges: readonly BillChargeRow[]): PriceChargeInput[] {
-  return charges.map((c) => ({ chargeId: c.id, unitAmount: c.unitAmount, qty: c.qty }));
+  return charges.map((c) => ({ chargeId: c.id, unitAmount: c.unitAmount, qty: c.qty, ...(c.percent ? { percent: c.percent } : {}) }));
 }
 
 export function toPriceLines(bill: readonly BillLineRow[]): PriceLineInput[] {
