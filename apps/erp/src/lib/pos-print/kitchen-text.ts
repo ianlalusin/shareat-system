@@ -38,6 +38,7 @@ export function formatKitchenTicket(view: KitchenTicketView, layout: PrintLayout
   else out.push(...justify('TABLE:', view.tableLabel, cols));
   out.push(...justify('TICKET:', view.ticketNo, cols));
   out.push(...justify('TIME:', view.sentAtLocal, cols));
+  for (const line of view.seating ?? []) pushWrapped(out, line, cols);
 
   out.push(rule(cols));
   for (const item of view.items) {

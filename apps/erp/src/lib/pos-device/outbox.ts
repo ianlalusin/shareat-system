@@ -51,6 +51,7 @@ const EVENT_KINDS: readonly PosEventKind[] = [
   'stand.opened',
   'lines.added',
   'heads.set',
+  'session.details_set',
   'refill.requested',
   'line.cancelled',
   'discount.added',

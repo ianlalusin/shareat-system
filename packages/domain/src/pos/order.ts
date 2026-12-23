@@ -18,7 +18,7 @@ import { refillLineName } from './refill-text';
 import { packageAllows, packageFlavours, type FlavourRef } from './refill-flavours';
 import { refuse, gone, RefusalError } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
-import { POS_HEADS_CORRECTION_RULES, POS_LINE_NOTE_RULES, POS_REASON_RULES } from '../field-rules/pos';
+import { POS_HEADS_CORRECTION_RULES, POS_LINE_NOTE_RULES, POS_REASON_RULES, POS_SEATING_RULES } from '../field-rules/pos';
 import { loadStoreMenuWithVersions } from '../menu/load-store-menu';
 import type { ProjectedItem, ProjectedStoreMenu, ProjectedVariant } from '../menu/project';
 import {
@@ -39,6 +39,7 @@ import { postSaleApprover } from './tender-correction';
 import { isSoldOut, soldOutSentence, soldOutToday } from './sold-out';
 import { freeVouchersForLines } from '../vouchers/free';
 import { readPartySizeMax } from '../business-rules/pos-rules';
+import { cleanSeatingCounts, seatingRaw, seatingText, type SeatingInput } from './seating';
 
 type SessionRow = posV2Repo.TableSessionRow;
 
@@ -308,7 +309,7 @@ const lineAudit = (written: posV2Repo.NewSessionLine[]) =>
 // ---------------------------------------------------------------------------------------------------------------------
 // R3 openStand
 // ---------------------------------------------------------------------------------------------------------------------
-export interface OpenStandInput {
+export interface OpenStandInput extends SeatingInput {
   storeId: string;
   pairingId: string | null;
   sessionId: string;
@@ -329,6 +330,7 @@ export async function openStand(tx: Tx, actor: Actor, input: OpenStandInput): Pr
   if (input.mode === 'take_out' && input.standId) throw refuse('pos: take-out with a stand', 'A take-out order has no stand.');
   if (input.mode === 'dine_in' && !input.standId) throw refuse('pos: dine-in without a stand', 'Choose the stand for this table.');
   const standId = input.mode === 'dine_in' ? uuidInput(input.standId, 'The stand') : null;
+  const seating = { ...seatingText(assertFieldRules(POS_SEATING_RULES, seatingRaw(input))), seatingCounts: cleanSeatingCounts(input.seatingCounts) };
 
   const prior = await posV2Repo.getTableSession(tx, actor.orgId, input.storeId, sessionId);
   if (prior) {
@@ -343,7 +345,7 @@ export async function openStand(tx: Tx, actor: Actor, input: OpenStandInput): Pr
     if (busy) throw refuse('pos: stand in use', `${standLabel(stand)} is already in use.`);
   }
   try {
-    await posV2Repo.insertSession(tx, { id: sessionId, orgId: actor.orgId, storeId: input.storeId, standId, mode: input.mode, headsCashier: heads, openedBy: actor.personId, openedAtDevice: at, openedOnPairingId: pairingId! });
+    await posV2Repo.insertSession(tx, { id: sessionId, orgId: actor.orgId, storeId: input.storeId, standId, mode: input.mode, headsCashier: heads, openedBy: actor.personId, openedAtDevice: at, openedOnPairingId: pairingId!, ...seating });
   } catch (err) {
     if (isUniqueViolation(err, 'table_sessions_one_open_per_stand_key')) throw refuse('pos: stand in use (race)', 'That stand is already in use.');
     throw err;
@@ -577,6 +579,31 @@ export async function setHeadsCashier(tx: Tx, actor: Actor, input: { storeId: st
   const mode = (await posV2Repo.getTableSession(tx, actor.orgId, input.storeId, sessionId))?.mode;
   const headsCashier = wholeNumber(input.headsCashier, { what: 'The number of guests', min: mode === 'take_out' ? 0 : 1, max: await headsMax(tx, actor.orgId) });
   return changeHeads(tx, actor, input, pairingId, { headsCashier });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T-775 the cashier corrects the note and the customer while the table is open (last write wins). The counts are fixed once sent: extra rice is a refill.
+// ---------------------------------------------------------------------------------------------------------------------
+export async function setSessionDetails(
+  tx: Tx,
+  actor: Actor,
+  input: { storeId: string; pairingId: string | null; sessionId: string; seatingNote?: string; customerName?: string; customerTin?: string; customerAddress?: string; atDevice: string | Date },
+): Promise<{ wrote: boolean }> {
+  await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
+  const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, false);
+  const sessionId = uuidInput(input.sessionId, 'The table id');
+  const at = deviceTime(input.atDevice, 'The time of the change');
+  const all = seatingText(assertFieldRules(POS_SEATING_RULES, seatingRaw(input)));
+  const sent = (Object.keys(all) as (keyof typeof all)[]).filter((k) => input[k] !== undefined);
+  if (sent.length === 0) return { wrote: false };
+  const session = await lockOpenSession(tx, actor.orgId, input.storeId, sessionId);
+  const changed = sent.filter((k) => all[k] !== session[k]);
+  if (changed.length === 0) return { wrote: false };
+  await posV2Repo.setSessionDetails(tx, actor.orgId, input.storeId, sessionId, Object.fromEntries(changed.map((k) => [k, all[k]])));
+  // which fields changed, never their words (row 353: no name in the activity log)
+  await audit(tx, actor, 'pos.session_details_set', { storeId: input.storeId, entityId: sessionId, pairingId, at, after: { changed } });
+  await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
+  return { wrote: true };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

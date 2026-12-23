@@ -22,7 +22,7 @@ export default async function ReasonsPage({ searchParams }: { searchParams: Prom
   if (refusal) return refusal;
   const [rows, canManage] = await Promise.all([loadReasons(actor), withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'manage_business_rules', {}))]);
   return (
-    <Page density="table" title="Reason lists" description="The reasons the POS offers for a cancel, a void, an unlock, a birthday decline or a claim reject.">
+    <Page density="table" title="Reason lists" description="The reasons the POS offers for a cancel, a void, an unlock, a birthday decline or a claim reject, and what is counted at seating.">
       <FlashBanner flash={sp} />
       {REASON_KINDS.map((kind) => {
         const own = rows.filter((r) => r.kind === kind);

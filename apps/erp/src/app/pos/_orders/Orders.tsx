@@ -25,7 +25,7 @@ import { usePos } from '../_shell/pos-context';
 import { OutageBanner } from '../_kitchen/outage-jobs';
 import { useOutagePrint } from '../_kitchen/use-outage-print';
 import { newDeviceId } from './ids';
-import { OrderDialog, CancelLineDialog, VoidStandDialog, UnlockHeadsDialog, CorrectHeadsDialog, VoucherDialog, VOUCHER_OFFLINE, LoyaltyDialog, LOYALTY_OFFLINE, type OrderDialogMode, type OrderSend } from './OrderDialogs';
+import { OrderDialog, CancelLineDialog, VoidStandDialog, UnlockHeadsDialog, CorrectHeadsDialog, VoucherDialog, VOUCHER_OFFLINE, LoyaltyDialog, LOYALTY_OFFLINE, DetailsDialog, type OrderDialogMode, type OrderSend } from './OrderDialogs';
 import type { MenuLike } from './menu-filter';
 import { OrdersView } from './OrdersView';
 import { TableCodeDialog, TABLE_CODE_OFFLINE } from './TableCodeDialog';
@@ -33,7 +33,8 @@ import { redeemVoucherAction } from '../vouchers/actions';
 import { applyLoyaltyCodeAction, findLoyaltyMembersAction, linkLoyaltyCardAction, readLoyaltyBillAction, removeLoyaltyCardAction, removeLoyaltyRewardAction } from '../loyalty/actions';
 import { ApprovalQueue, type ChangeRequestRow } from './ApprovalQueue';
 import { PhoneRequests } from './PhoneRequests';
-import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, headsMaxOf, HEADS_MIN, HEADS_UNLOCK_OFFLINE, HEADS_CORRECT_OFFLINE, reasonsOf } from './payloads';
+import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, sessionDetailsEvent, voidSessionEvent, headsMaxOf, HEADS_MIN, HEADS_UNLOCK_OFFLINE, HEADS_CORRECT_OFFLINE, reasonsOf } from './payloads';
+import { seatingCountLabels } from './seating';
 import { projectOrders, type GhostLine, type ServerStand, type SessionBody } from './project';
 import { droppedEvents, SETTLE_MAX_MS, stillSettling, type Settling } from './settle';
 import { depositForSession, type ReservationRow } from '../_reservations/logic';
@@ -66,6 +67,7 @@ export function Orders() {
   const [unlocking, setUnlocking] = useState<{ sessionId: string; label: string } | null>(null);
   const [correcting, setCorrecting] = useState<{ sessionId: string; label: string; current: number } | null>(null);
   const [voiding, setVoiding] = useState<{ sessionId: string; label: string } | null>(null);
+  const [detailing, setDetailing] = useState<string | null>(null);
   const [tableCode, setTableCode] = useState<{ sessionId: string; label: string } | null>(null);
   const [voucher, setVoucher] = useState<{ sessionId: string; label: string } | null>(null);
   const [loyalty, setLoyalty] = useState<{ sessionId: string; label: string } | null>(null); // T-734 S4
@@ -106,7 +108,18 @@ export function Orders() {
     return projectOrders({ openStands: stands, sessions: bodies }, applied, snapshot && menu ? { stands: snapshot.stands, menu } : null, ghosts);
   }, [stands, bodies, applied, snapshot, menu]);
   // T-529 R3: offline, a sent order also goes out on paper (one ticket per station). The tables' labels come from the view, which includes tables opened offline.
-  const printOutage = useOutagePrint(pos, () => Object.fromEntries(view.tiles.map((t) => [t.sessionId, standShortLabel({ number: t.standNumber, name: t.standName })])));
+  const printOutage = useOutagePrint(
+    pos,
+    () => Object.fromEntries(view.tiles.map((t) => [t.sessionId, standShortLabel({ number: t.standNumber, name: t.standName })])),
+    // T-775: the counts go on the table's first order only; a table whose lines are not loaded is left out rather than guessed.
+    () =>
+      Object.fromEntries(
+        view.tiles.flatMap((t) => {
+          const s = view.sessions[t.sessionId];
+          return s?.loaded ? [[t.sessionId, { counts: t.seatingCounts, note: t.seatingNote, firstAt: s.lines.map((l) => l.addedAtDevice).find((a) => a !== null) ?? undefined }]] : [];
+        }),
+      ),
+  );
   const sessionOf = (e: PosEvent): string | null => {
     const p = e.payload as { sessionId?: unknown; lineId?: unknown };
     if (typeof p.sessionId === 'string') return p.sessionId;
@@ -248,7 +261,7 @@ export function Orders() {
   const send = (o: OrderSend): Promise<string | null> => {
     if (!menu || !dialog) return Promise.resolve('The menu is not on this tablet yet.');
     const base = { personId, menu, now: new Date(), newId: newDeviceId, cart: o.cart };
-    if (dialog.kind === 'seat') return build(() => seatEvent({ ...base, standId: o.standId!, heads: o.heads }));
+    if (dialog.kind === 'seat') return build(() => seatEvent({ ...base, standId: o.standId!, heads: o.heads, seating: o.seating }));
     if (dialog.kind === 'take_out') return build(() => takeOutEvent({ ...base, name: o.name }));
     return build(() => addLinesEvent({ ...base, sessionId: dialog.sessionId, heads: o.heads }));
   };
@@ -282,6 +295,7 @@ export function Orders() {
             heads={Math.max(session?.headsCashier ?? 0, session?.headsServer ?? 0)}
             isTakeOut={payingTile.mode === 'take_out'}
             billRequestedAt={payingTile.billRequestedAt ?? null}
+            customer={{ name: payingTile.customerName ?? null, tin: payingTile.customerTin ?? null, address: payingTile.customerAddress ?? null }}
             bill={draftBill}
             loadFailed={loadFailed[paying] === true}
             onRetryLoad={() => setReload((n) => n + 1)}
@@ -345,7 +359,7 @@ export function Orders() {
       {access.canWrite && stands === null ? <p className="text-sm text-muted">Waiting for the open tables…</p> : null}
       {storeId && (pos.held?.has('record_sale') || pos.held?.has('request_pos_refill')) ? <PhoneRequests storeId={storeId} online={pos.online} version={version} /> : null}
       {pos.held?.has('record_sale') && Array.isArray(pos.changeRequests) ? <ApprovalQueue storeId={storeId ?? ''} rows={pos.changeRequests as ChangeRequestRow[]} online={pos.online} /> : null}
-      {dialog ? <OrderDialog mode={dialog} menu={menu} stands={snapshot?.stands ?? []} tiles={view.tiles} onClose={() => setDialog(null)} onSend={send} at={menuAt} headsMax={headsMaxOf(snapshot?.partySizeMax)} /> : null}
+      {dialog ? <OrderDialog mode={dialog} menu={menu} stands={snapshot?.stands ?? []} tiles={view.tiles} onClose={() => setDialog(null)} onSend={send} at={menuAt} headsMax={headsMaxOf(snapshot?.partySizeMax)} countLabels={seatingCountLabels(snapshot)} /> : null}
       <div hidden={dialog !== null}>
         <OrdersView
           readOnly={!access.canWrite}
@@ -363,6 +377,7 @@ export function Orders() {
           }}
           onAddItems={(id) => open({ kind: 'add', sessionId: id, label: labelOf(id), heads: view.sessions[id]?.headsCashier ?? 0, packageOpen: tileOf(id)?.packageName != null, takeOut: tileOf(id)?.mode === 'take_out' })}
           onPay={(id) => setPaying(id)}
+          onDetails={pos.held?.has('record_sale') ? (id) => setDetailing(id) : undefined}
           canReprint={lastReceipt !== null}
           onReprint={() => void reprint()}
           unlockHeads={{ onUnlock: (id) => setUnlocking({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : HEADS_UNLOCK_OFFLINE }}
@@ -445,6 +460,14 @@ export function Orders() {
         />
       ) : null}
       {tableCode && storeId ? <TableCodeDialog storeId={storeId} sessionId={tableCode.sessionId} label={tableCode.label} online={pos.online} layout={deviceLayout} onClose={() => setTableCode(null)} /> : null}
+      {detailing && tileOf(detailing) ? (
+        <DetailsDialog
+          label={labelOf(detailing)}
+          values={{ note: tileOf(detailing)!.seatingNote ?? '', name: tileOf(detailing)!.customerName ?? '', tin: tileOf(detailing)!.customerTin ?? '', address: tileOf(detailing)!.customerAddress ?? '' }}
+          onClose={() => setDetailing(null)}
+          onConfirm={async (v) => (Object.keys(v).length === 0 ? null : build(() => sessionDetailsEvent({ personId, sessionId: detailing, ...v, now: new Date() })))}
+        />
+      ) : null}
       {voiding ? <VoidStandDialog label={voiding.label} reasons={reasonsOf(snapshot, 'table_void')} onClose={() => setVoiding(null)} onConfirm={(reason) => confirmVoid(voiding, reason)} /> : null}
       {cancelling ? (
         <CancelLineDialog

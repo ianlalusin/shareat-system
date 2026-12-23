@@ -64,6 +64,8 @@ export interface PaymentPanelProps {
   isTakeOut: boolean;
   /** T-738 S3: when this table's diner asked for the bill (ISO); the banner "Bill requested HH:MM" shows while it is set. */
   billRequestedAt?: string | null;
+  /** T-775: the table's business customer, printed on the receipt. */
+  customer?: { name: string | null; tin: string | null; address: string | null };
   bill: ProjectedBill;
   /** C-08/C-09: this table's bill could not be read from the server. An empty bill then means "not loaded", never "nothing on this table". */
   loadFailed?: boolean;
@@ -462,6 +464,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
         tableLabel: p.isTakeOut ? null : p.label,
         heads: p.isTakeOut ? null : p.heads,
         cashierName: p.cashierName,
+        ...(p.customer ? { customer: p.customer } : {}),
         issuedAtLocal: formatBusinessDateTime(now, { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', ''),
         footerLines: [],
         lines: receiptLinesOf(p.bill.lines, priced),

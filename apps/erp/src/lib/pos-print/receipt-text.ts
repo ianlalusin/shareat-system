@@ -61,6 +61,10 @@ export function formatReceipt(view: ReceiptView, layout: PrintLayout): string[] 
   if (view.tableLabel !== null) out.push(...justify('TABLE:', view.tableLabel, cols));
   if (view.heads !== null) out.push(...justify('HEADS:', String(view.heads), cols));
   out.push(...justify('CASHIER:', view.cashierName, cols));
+  // T-775: a long name or address wraps under its label.
+  for (const [label, value] of [['SOLD TO:', view.customer?.name], ['TIN:', view.customer?.tin], ['ADDRESS:', view.customer?.address]] as const) {
+    if (value) pushWrapped(out, `${label} ${value}`, cols);
+  }
 
   // 4. The itemized lines.
   out.push(rule(cols));

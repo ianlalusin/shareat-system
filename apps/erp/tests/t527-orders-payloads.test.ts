@@ -114,6 +114,7 @@ describe('takeOutEvent - no stand, no package (R3)', () => {
         sessionId: S,
         mode: 'take_out',
         headsCashier: 0,
+        customerName: 'Ana',
         openedAtDevice: NOW_ISO,
         lines: [
           { lineId: L1, menuItemId: IDS.plain, qty: 2, note: 'For: Ana', addedAtDevice: NOW_ISO },

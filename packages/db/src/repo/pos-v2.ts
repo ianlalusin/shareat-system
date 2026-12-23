@@ -231,9 +231,27 @@ export async function insertSession(
     openedBy: string;
     openedAtDevice: Date;
     openedOnPairingId: string;
+    seatingNote: string | null;
+    seatingCounts: { label: string; qty: number }[] | null;
+    customerName: string | null;
+    customerTin: string | null;
+    customerAddress: string | null;
   },
 ): Promise<void> {
   await tx.insert(tableSessions).values(row);
+}
+
+export async function setSessionDetails(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+  sessionId: string,
+  details: Partial<{ seatingNote: string | null; customerName: string | null; customerTin: string | null; customerAddress: string | null }>,
+): Promise<void> {
+  await tx
+    .update(tableSessions)
+    .set(details)
+    .where(and(eq(tableSessions.id, sessionId), eq(tableSessions.orgId, orgId), eq(tableSessions.storeId, storeId)));
 }
 
 /** The session row locked FOR UPDATE (serialises two tablets acting on one table). */
@@ -583,6 +601,9 @@ export async function terminalSeqUsed(tx: Tx, orgId: string, terminalId: string,
 }
 
 export interface NewReceipt {
+  customerName: string | null;
+  customerTin: string | null;
+  customerAddress: string | null;
   id: string;
   orgId: string;
   storeId: string;
@@ -661,6 +682,9 @@ export async function insertReceipt(tx: Tx, r: NewReceipt): Promise<void> {
     ...(r.chargeTotal !== undefined ? { chargeTotal: r.chargeTotal } : {}),
     ...(r.depositApplied !== undefined ? { depositApplied: r.depositApplied } : {}),
     ...(r.loyaltyDiscount !== undefined ? { loyaltyDiscount: r.loyaltyDiscount } : {}),
+    customerName: r.customerName,
+    customerTin: r.customerTin,
+    customerAddress: r.customerAddress,
   });
 }
 export async function insertReceiptLines(tx: Tx, rows: NewReceiptLine[]): Promise<void> {
@@ -835,7 +859,12 @@ export async function listOpenSessionsWithStand(tx: Tx, orgId: string, storeId: 
 /** Session lines of a store still queued (kitchen), optionally one station, optionally only refills; voided sessions left out. */
 export async function listQueuedLines(tx: Tx, orgId: string, storeId: string, o: { stationId?: string; refillsOnly?: boolean } = {}) {
   return tx
-    .select({ line: tableSessionLines, standNumber: posStands.number, standName: posStands.name, sessionMode: tableSessions.mode, askedBy: persons.displayName, refillIsSide: menuItems.refillIsSide })
+    .select({
+      line: tableSessionLines, standNumber: posStands.number, standName: posStands.name, sessionMode: tableSessions.mode, askedBy: persons.displayName, refillIsSide: menuItems.refillIsSide,
+      seatingNote: tableSessions.seatingNote, seatingCounts: tableSessions.seatingCounts,
+      // T-775: the table's first ticket = the lines of its earliest order not cancelled whole (a refill is never an order).
+      firstOrder: sql<boolean>`${tableSessionLines.kind} <> 'refill' and ${tableSessionLines.addedAtDevice} = (select min(x.added_at_device) from table_session_lines x where x.store_id = ${tableSessionLines.storeId} and x.session_id = ${tableSessionLines.sessionId} and x.kind <> 'refill' and x.kitchen_status <> 'cancelled')`,
+    })
     .from(tableSessionLines)
     .innerJoin(tableSessions, and(eq(tableSessions.id, tableSessionLines.sessionId), eq(tableSessions.storeId, tableSessionLines.storeId)))
     .leftJoin(menuItems, and(eq(menuItems.orgId, tableSessionLines.orgId), eq(menuItems.id, tableSessionLines.menuItemId))) // T-670: a refill SIDE keeps its quantity on the card
