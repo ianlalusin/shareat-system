@@ -201,13 +201,43 @@ export async function reverseConsumption(
 
   // ⭐ Back to the layer it actually came from — never to the oldest open layer, which would be a
   // silent re-costing (T-162 invariant 7).
+  // The consumption row's FK names this layer, so it exists.
+  const layer = (await tx.select().from(stockLayers).where(eq(stockLayers.id, row.layerId)).for('update'))[0]!;
+  const sameCost = compareDecimal(decimal(layer.unitCost, '14,4'), unitCost) === 0;
+  const empty = compareDecimal(decimal(layer.remainingQuantity, '14,3'), decimal('0', '14,3')) === 0;
+  if (sameCost || empty) {
+    await tx
+      .update(stockLayers)
+      .set({
+        remainingQuantity: sql`${stockLayers.remainingQuantity} + ${quantity}::numeric`,
+        unitCost,
+        updatedAt: new Date(),
+      })
+      .where(eq(stockLayers.id, row.layerId));
+    return;
+  }
+
+  // T-785: the layer was re-costed after this quantity left it. It comes back at the cost it left at (the reversal entry's own
+  // figure) in a layer split off this one, so stock keeps tying to the ledger.
   await tx
     .update(stockLayers)
-    .set({
-      remainingQuantity: sql`${stockLayers.remainingQuantity} + ${quantity}::numeric`,
-      updatedAt: new Date(),
-    })
+    .set({ quantity: sql`${stockLayers.quantity} - ${quantity}::numeric`, updatedAt: new Date() })
     .where(eq(stockLayers.id, row.layerId));
+  await tx.insert(stockLayers).values({
+    orgId: layer.orgId,
+    storeId: layer.storeId,
+    itemId: layer.itemId,
+    receivedAt: layer.receivedAt,
+    quantity,
+    unitCost,
+    remainingQuantity: quantity,
+    source: layer.source,
+    sourceId: layer.sourceId,
+    movementId: reversedByMovementId,
+    isProvisional: layer.isProvisional,
+    invoiceLineId: layer.invoiceLineId,
+    splitFromLayerId: layer.id,
+  });
 }
 
 /** A branded decimal as its integer count of 10^-scale units (the brand guarantees the plain decimal form). */
@@ -225,28 +255,6 @@ function divideRoundHalfUp(numerator: bigint, denominator: bigint): bigint {
   const quotient = abs / denominator;
   const rounded = (abs % denominator) * 2n >= denominator ? quotient + 1n : quotient;
   return negative ? -rounded : rounded;
-}
-
-/**
- * ⭐ T-170's `credit_basis` derivation. A delivery's layers are tagged `source='delivery',
- * sourceId=deliveryId` at receipt (one per line — see `deliveries/receive.ts`), so this is the
- * one query that answers "does the receipt this item came from carry a linked supplier invoice?"
- * — `isProvisional` is false exactly when `invoiceLineId` is set (the schema's own CHECK).
- *
- * Returns the layer regardless of `remainingQuantity` — a fully-consumed layer's invoice status
- * still answers the question; only the COST a return relieves comes from wherever stock actually
- * is now (T-162 invariant 4), never from this row.
- */
-export async function findByDeliveryItem(
-  tx: Tx,
-  deliveryId: string,
-  itemId: string,
-): Promise<{ id: string; isProvisional: boolean } | undefined> {
-  const [row] = await tx
-    .select({ id: stockLayers.id, isProvisional: stockLayers.isProvisional })
-    .from(stockLayers)
-    .where(and(eq(stockLayers.source, 'delivery'), eq(stockLayers.sourceId, deliveryId), eq(stockLayers.itemId, itemId)));
-  return row;
 }
 
 /**

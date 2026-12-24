@@ -67,13 +67,14 @@ describe('T-445 approved compact controls', () => {
   it('preserves delivery fields, required receipt and line actions inside the named sections', () => {
     const html = renderToStaticMarkup(createElement(NewDeliveryForm, {
       action: () => {}, storeId: 'store', today: '2026-10-19',
-      suppliers: [{ id: 'supplier', name: 'Sample Foods' }],
-      items: [{ id: 'item', code: 'KMCH-001', name: 'Kimchi', baseUnit: 'g' }], locations: [],
+      suppliers: [{ id: 'supplier', name: 'Sample Foods', creditTermsDays: null }],
+      items: [{ id: 'item', code: 'KMCH-001', name: 'Kimchi', baseUnit: 'g', hasCategory: true }],
+      hasReceivingRoom: true, billChoices: { moneyLines: { sources: [], staff: [] }, categories: [] }, requestId: 'r',
     }));
-    for (const name of ['storeId', 'kind', 'supplierId', 'referenceNo', 'deliveredOn', 'proofPhoto', 'itemId', 'orderedQuantity', 'purchaseUnit', 'conversionFactor', 'unitCost', 'locationId']) {
+    for (const name of ['storeId', 'kind', 'supplierId', 'referenceNo', 'deliveredOn', 'proofPhoto', 'itemId', 'orderedQuantity', 'purchaseUnit', 'conversionFactor', 'unitCost', 'requestId', 'payment', 'invoiceDate', 'deliveryFee', 'vatType']) {
       expect(html).toContain(`name="${name}"`);
     }
-    for (const section of ['Document', 'Receipt evidence', 'Items received']) expect(html).toContain(`>${section}</legend>`);
+    for (const section of ['Document', 'Receipt evidence', 'Goods (stocked items only)', 'Payment', 'Bill']) expect(html).toContain(`>${section}</legend>`);
     expect(html).toMatch(/<input[^>]*name="proofPhoto"[^>]*required=""/);
     expect(html).toContain('aria-label="Remove line"');
     expect((html.match(/<form\b/g) ?? []).length).toBe(1);

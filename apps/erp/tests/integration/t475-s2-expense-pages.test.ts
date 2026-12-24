@@ -106,7 +106,7 @@ async function renderNew(who: { orgId: string; personId: string }, storeId: stri
   ACTOR_HOLDER.actor = who;
   CAPTURED.length = 0;
   const { default: Page } = await import('../../src/app/expenses/new/page');
-  return renderToStaticMarkup((await Page({ searchParams: Promise.resolve({ store: storeId }) } as never)) as never);
+  return renderToStaticMarkup((await Page({ searchParams: Promise.resolve({ store: storeId, tab: 'other' }) } as never)) as never);
 }
 async function renderDetail(who: { orgId: string; personId: string }, expenseId: string): Promise<string> {
   ACTOR_HOLDER.actor = who;

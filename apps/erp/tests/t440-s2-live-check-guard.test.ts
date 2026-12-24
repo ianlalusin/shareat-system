@@ -435,6 +435,8 @@ const EXEMPT: Record<string, { count: number; reason: string }> = {
   'commissary/orders/[id]/page.tsx': { count: 1, reason: 'repeated line family, S8' },
   'inventory/deliveries/NewDeliveryForm.tsx': { count: 4, reason: 'repeated line family, S8 (the item is a Combobox since T-784)' },
   'inventory/deliveries/[id]/page.tsx': { count: 1, reason: 'repeated line family, S8' },
+  'inventory/deliveries/AddBillForm.tsx': { count: 2, reason: 'T-785: one price per received line (repeated family) and the supplier box of a delivery that has none; recordInvoice judges both' },
+  'components/goods/BillFields.tsx': { count: 7, reason: 'T-785: the bill fields shared by two goods forms, inside the form that uses them; recordInvoice judges each with the /ap sentences before anything is written' },
   'trade/orders/NewOrderForm.tsx': { count: 3, reason: 'repeated line family, S8' },
   'trade/orders/[id]/page.tsx': { count: 1, reason: 'repeated line family, S8' },
   'wastage/[id]/page.tsx': { count: 1, reason: 'repeated line family, S8' },

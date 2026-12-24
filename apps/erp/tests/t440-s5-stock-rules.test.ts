@@ -99,6 +99,7 @@ const ROWS: Record<string, Row> = {
   'inventory.createTransfer.itemId': req('Choose the item to transfer.'),
   'inventory.createTransfer.quantity': num0('The quantity'),
   'inventory.voidTransfer.reason': req('A void needs a reason.'),
+  'inventory.voidDelivery.reason': req('Say why this delivery is being voided.'),
   'inventory.voidUsage.reason': req('Say why this usage record is being voided.'),
   // ---- items
   'items.requestItem.name': req('Give the item a name people will recognise.'),

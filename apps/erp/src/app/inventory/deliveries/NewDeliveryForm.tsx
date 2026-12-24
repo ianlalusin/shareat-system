@@ -4,7 +4,8 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 
 /**
- * The "New delivery" form — T-166 / DEF-135. One document for a supplier delivery or a cash
+ * The goods form — T-166 / DEF-135, T-785: one save for the delivery into Receiving, its bill and its payment. Used by
+ * New delivery and by /expenses/new (Goods). One document for a supplier delivery or a cash
  * purchase; the kind picked here decides whether the supplier select is required (`purchase` must
  * still submit with none — a cash buy may genuinely have no registered vendor). Dynamic item rows,
  * same shape `NewOrderForm.tsx` (trade orders) and `NewUsageForm.tsx` (usage/wastage) already use
@@ -15,6 +16,9 @@ import { CheckedForm } from '@/components/forms';
  */
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { useId, useState } from 'react';
+import Link from 'next/link';
+import { NAV_LINK } from '@/components/action-link';
+import { BillFields, goodsTotalOf, type BillChoices, type PaymentMode } from '@/components/goods/BillFields';
 import { Button, Combobox, DialogActions, FormGrid, FormSection, Field, Input, Select } from '@/components/ui';
 
 interface ItemOption {
@@ -22,14 +26,12 @@ interface ItemOption {
   code: string;
   name: string;
   baseUnit: string;
+  hasCategory: boolean;
 }
 interface SupplierOption {
   id: string;
   name: string;
-}
-interface LocationOption {
-  id: string;
-  name: string;
+  creditTermsDays: number | null;
 }
 interface LineDraft {
   key: number;
@@ -38,7 +40,6 @@ interface LineDraft {
   purchaseUnit: string;
   conversionFactor: string;
   unitCost: string;
-  locationId: string;
   unitTyped: boolean;
 }
 
@@ -49,7 +50,6 @@ const emptyLine = (key: number): LineDraft => ({
   purchaseUnit: '',
   conversionFactor: '1',
   unitCost: '',
-  locationId: '',
   unitTyped: false,
 });
 const isBlank = (l: LineDraft) => !l.itemId && !l.orderedQuantity && !l.unitCost;
@@ -61,7 +61,10 @@ export function NewDeliveryForm({
   suppliers,
   items,
   usual = {},
-  locations,
+  hasReceivingRoom,
+  billChoices,
+  requestId,
+  from,
   today,
 }: {
   action: (fd: FormData) => void | Promise<void>;
@@ -71,9 +74,15 @@ export function NewDeliveryForm({
   items: readonly ItemOption[];
   /** Supplier id -> its usual item ids, best first. */
   usual?: Readonly<Record<string, readonly string[]>>;
-  locations: readonly LocationOption[];
+  hasReceivingRoom: boolean;
+  billChoices: BillChoices;
+  /** Minted once per page view, so a double tap is one purchase. */
+  requestId: string;
+  /** `expense` when opened from /expenses/new, so a refusal comes back there. */
+  from?: 'expense';
   today: string;
 }) {
+  const [mode, setMode] = useState<PaymentMode>('now');
   const [kind, setKind] = useState<'supplier' | 'purchase'>('supplier');
   const [supplierId, setSupplierId] = useState('');
   const [lines, setLines] = useState<LineDraft[]>([emptyLine(1)]);
@@ -106,19 +115,37 @@ export function NewDeliveryForm({
         ]
       : [{ options: items.map(option) }];
   const anyFilled = lines.some((l) => !isBlank(l));
+  const filled = lines.filter((l) => !isBlank(l));
+  const goodsTotal = filled.length ? goodsTotalOf(filled.map((l) => ({ quantity: l.orderedQuantity, unitCost: l.unitCost }))) : null;
+  const needsCategory = filled.some((l) => items.find((i) => i.id === l.itemId)?.hasCategory === false);
+  const billNeedsSupplier = kind === 'supplier' || mode !== 'none';
+
+  if (!hasReceivingRoom) {
+    return (
+      <p className="mt-2 text-sm text-warning-ink">
+        This store has no Receiving room.{' '}
+        <Link href={`/inventory/locations?store=${storeId}`} className={NAV_LINK}>
+          Add one under Rooms
+        </Link>
+        , then record the goods.
+      </p>
+    );
+  }
 
   if (items.length === 0) {
     return (
       <p className="mt-2 text-sm text-warning-ink">
-        No purchasable items yet — mark one purchasable under Items first.
+        No stocked items to buy yet — mark one purchasable under Items first. Anything else is an Other expense.
       </p>
     );
   }
 
   return (
-    <CheckedForm rules={INVENTORY_DELIVERY_RULES} action={createDeliveryAction} onReset={() => setSupplierId('')} className="mt-4 space-y-4">
+    <CheckedForm rules={INVENTORY_DELIVERY_RULES} action={createDeliveryAction} onReset={() => { setSupplierId(''); setMode('now'); }} className="mt-4 space-y-4">
       <input type="hidden" name="storeId" value={storeId} />
       <input type="hidden" name="tab" value={tab} />
+      <input type="hidden" name="requestId" value={requestId} />
+      {from && <input type="hidden" name="from" value={from} />}
 
       <FormSection title="Document">
         <FormGrid layout="fields">
@@ -134,9 +161,9 @@ export function NewDeliveryForm({
               <option value="purchase">Cash purchase</option>
             </Select>
           </Field>
-          {kind === 'supplier' ? (
+          {billNeedsSupplier ? (
             <Field rule={INVENTORY_DELIVERY_RULES.supplierId} width="long" label="Supplier" className={FLABEL}>
-              <Select {...nativeAttrs(INVENTORY_DELIVERY_RULES.supplierId)} defaultValue="" onChange={(e) => setSupplierId(e.target.value)} className={FULL}>
+              <Select {...nativeAttrs(INVENTORY_DELIVERY_RULES.supplierId)} required value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className={FULL}>
                 <option value="" disabled>
                   Choose…
                 </option>
@@ -149,7 +176,7 @@ export function NewDeliveryForm({
             </Field>
           ) : (
             <Field rule={INVENTORY_DELIVERY_RULES.supplierId} width="long" label="Supplier (optional)" className={FLABEL}>
-              <Select {...nativeAttrs(INVENTORY_DELIVERY_RULES.supplierId)} defaultValue="" onChange={(e) => setSupplierId(e.target.value)} className={FULL}>
+              <Select {...nativeAttrs(INVENTORY_DELIVERY_RULES.supplierId)} value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className={FULL}>
                 <option value="">— none, cash purchase —</option>
                 {suppliers.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -184,7 +211,7 @@ export function NewDeliveryForm({
         Required. Upload a photo of the delivery receipt or invoice. A link or a typed reference is not enough.
       </p>
 
-      <FormSection title="Items received" className="erp-delivery-lines space-y-2">
+      <FormSection title="Goods (stocked items only)" className="erp-delivery-lines space-y-2">
         <div className="flex items-baseline justify-between">
           <h3 className="text-sm font-medium">Lines</h3>
           <Button type="button" variant="secondary" onClick={addLine} className="text-xs">
@@ -258,21 +285,6 @@ export function NewDeliveryForm({
                 className="tabular-nums"
               />
             </label>
-            <label className={label}>
-              Room (blank = Receiving)
-              <Select
-                name="locationId"
-                value={l.locationId}
-                onChange={(e) => update(l.key, { locationId: e.target.value })}
-              >
-                <option value="">— park in Receiving —</option>
-                {locations.map((loc) => (
-                  <option key={loc.id} value={loc.id}>
-                    {loc.name}
-                  </option>
-                ))}
-              </Select>
-            </label>
             <Button
               type="button"
               variant="danger"
@@ -287,6 +299,16 @@ export function NewDeliveryForm({
           );
         })}
       </FormSection>
+
+      <BillFields
+        mode={mode}
+        onMode={setMode}
+        supplier={suppliers.find((s) => s.id === supplierId)}
+        choices={billChoices}
+        goodsTotal={goodsTotal}
+        needsCategory={needsCategory}
+        today={today}
+      />
 
       <DialogActions>
         <SubmitButton variant="primary">

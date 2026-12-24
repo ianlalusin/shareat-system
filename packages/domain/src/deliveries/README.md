@@ -5,6 +5,9 @@ The delivery document and its receiving engine (T-166). A delivery is drafted wi
 ## Interface
 - `documents.ts`: `CreateDeliveryLineInput`, `CreateDeliveryInput`, `CreateDeliveryResult`, `createDeliveryDocument`, `ReceiveDeliveryLineInput`, `ReceiveDeliveryDocumentInput`, `receiveDeliveryDocument`.
 - `receive.ts`: `ReceiveLineInput`, `ReceiveDeliveryInput`, `ReceiveResult`, `ReceiveOutcome`, `receiveDelivery`, `toBaseUnits`, `perBaseUnit`.
+- `purchase.ts` (T-785): `recordGoodsPurchase` (the one save: delivery into Receiving, bill, expense; all or nothing, request id), `addBillToDelivery`, `billableLines`.
+- `billed-goods.ts` (T-785): `linkBillToDelivery`, `planBilledGoods` (what `approveExpense` posts for a linked bill), `restoreCostBeforeVoid`, `returnCreditBasis`.
+- `void.ts` (T-785): `voidDelivery` (manager up, `void_supplier_invoice`).
 - `duplicate-risk.ts`: `DuplicateRiskInput`, `DuplicateWarning` (codes `same_reference`, `same_item_same_day`, `overstock`), `duplicateRisk`.
 
 ## Invariants
@@ -16,7 +19,8 @@ The delivery document and its receiving engine (T-166). A delivery is drafted wi
 - Proof photo must exist in the org (`filesRepo.getById`), not merely be a non-null id. Kind is `supplier` or `purchase` (commissary deliveries come from the cross-store receipt). A supplier delivery needs a supplier and at least one line.
 - Non-commissary lines naming a non-active item are refused on receive.
 - `duplicateRisk` WARNS, never blocks (a hard duplicate, same supplier plus reference, is a database unique index). Overstock means incoming at least doubles on-hand (`OVERSTOCK_MULTIPLIER = 2`).
-- Quantities use the `stock/quantity` brand; costs are four-decimal per base unit. Void and invoice-link wiring are NOT built here.
+- Quantities use the `stock/quantity` brand; costs are four-decimal per base unit.
+- A linked bill's expense debits `2120` for its goods part and its category for the fees part (DEF-1089). The bill's items and quantities must equal what was received and kept; only prices may differ.
 - Duplicate window: deliveries in the last 30 days (`DUPLICATE_RISK_WINDOW_DAYS`).
 
 ## Side Effects

@@ -34,12 +34,14 @@ async function mount() {
         storeId: 's',
         today: '2026-12-24',
         suppliers: [
-          { id: 'meat', name: 'Meat Co' },
-          { id: 'new', name: 'New Co' },
+          { id: 'meat', name: 'Meat Co', creditTermsDays: null },
+          { id: 'new', name: 'New Co', creditTermsDays: null },
         ],
-        items,
+        items: items.map((i) => ({ ...i, hasCategory: true })),
         usual: { meat: ['c', 'b'] },
-        locations: [],
+        hasReceivingRoom: true,
+        billChoices: { moneyLines: { sources: [], staff: [] }, categories: [] },
+        requestId: 'r',
       }),
     );
   });

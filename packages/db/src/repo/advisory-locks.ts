@@ -18,7 +18,7 @@
  *     return credit, keyed on the supplier id), 369003 (inter-store pair settlement, keyed on the
  *     UNORDERED pair of store ids), 392001 (dual-run store-week, keyed on org:store:week), 436001 (a
  *     person's leave: caps, SIL balance, one-leave-day-per-date, keyed on the person id), 511001
- *     (settlement upload, keyed on the channel id), 511002 (a booked period charge being netted by a payout, keyed on the charge id), 574001 (one delivery line's returnable quantity, keyed on the line id), 574002 (customer returns on a charge-less trade order, keyed on the order id), 531001 (a store's POS day close / backlog close, keyed on the store id).
+ *     (settlement upload, keyed on the channel id), 511002 (a booked period charge being netted by a payout, keyed on the charge id), 574001 (one delivery line's returnable quantity, keyed on the line id), 574002 (customer returns on a charge-less trade order, keyed on the order id), 531001 (a store's POS day close / backlog close, keyed on the store id), 785001 (one goods form's request id, T-785).
  *     575001 (one senior/PWD card at one store, keyed on org:store:normalised card number), 584001 (issued-document numbering, keyed on org:year).
  *   - Migration 0211: namespace 443001 (item family structure, keyed on org id).
  *   - `employment.ts` `allocateStaffCode` (T-710 F3): `pg_advisory_xact_lock(hashtextextended('staff_code:' || org_id, 0))` (single bigint; org-wide staff-code numbering).
@@ -204,6 +204,14 @@ export async function lockPersonShiftDay(tx: Tx, orgId: string, personId: string
   await tx.execute(
     sql`select pg_advisory_xact_lock(${PERSON_SHIFT_DAY_LOCK_NAMESPACE}::int4, hashtext(${orgId}::text || ':' || ${personId}::text || ':' || ${shiftDay}::text))`,
   );
+}
+
+/** Namespace (first int4) for the goods-entry request lock. T-785. */
+const GOODS_REQUEST_LOCK_NAMESPACE = 785001;
+
+/** A double tap of one goods form queues here and then finds the delivery the first one wrote. */
+export async function lockGoodsRequest(tx: Tx, requestId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(${GOODS_REQUEST_LOCK_NAMESPACE}::int4, hashtext(${requestId}::text))`);
 }
 
 const V1_ACCOUNT_COPY_LOCK_NAMESPACE = 777001;

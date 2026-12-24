@@ -89,6 +89,10 @@ function actionShapedExports(): Map<string, string> {
  * off the same day** by T-226, and the stale-exemption rule below is what forced their rows out.
  */
 const EXEMPT: Record<string, string> = {
+  createDeliveryDocument:
+    'INTERNAL — T-785: `recordGoodsPurchase` (packages/domain/src/deliveries/purchase.ts) calls it in the one save; the New delivery and /expenses/new screens call `createDeliveryAction`.',
+  linkBillToDelivery:
+    'INTERNAL — T-785: `recordGoodsPurchase` and `addBillToDelivery` call it in their own transaction; the delivery screens call `createDeliveryAction` / `addBillAction`.',
   commitCount:
     'INTERNAL — T-783: `saveAllCount` (packages/domain/src/stock/count-workflow.ts) calls it in the same transaction as the zeros; the count screen calls `saveAllCountAction`. The separate Commit button is gone.',
   recordOpeningCount:

@@ -39,7 +39,7 @@ import {
 } from './lib/numeric-write-census';
 
 /** Raw-SQL writers, by function name. A new one fails closed. */
-const RAW_SQL_WRITERS: ReadonlySet<string> = new Set(['insertInvoiceLines', 'mergeItemInto', 'recomputePurgeAfter', 'refreshOrderTotal', 'upsertItemPricing', 'insertReward', 'updateReward', 'insertRedemption', 'insertReplayRedemption', 'updateReplayRedemption', 'markApplied', 'markSpent', 'markCancelled', 'markReleased', 'cancelLiveOfMember', 'clearOpeningCost']);
+const RAW_SQL_WRITERS: ReadonlySet<string> = new Set(['insertInvoiceLines', 'mergeItemInto', 'recomputePurgeAfter', 'refreshOrderTotal', 'upsertItemPricing', 'insertReward', 'updateReward', 'insertRedemption', 'insertReplayRedemption', 'updateReplayRedemption', 'markApplied', 'markSpent', 'markCancelled', 'markReleased', 'cancelLiveOfMember', 'clearOpeningCost', 'addLayerCost', 'setLayerCost']);
 
 /**
  * A dev-only seed that is OUT of G1's production scope, by `file::function`. The exemption holds only while the file still refuses to run against
@@ -156,7 +156,7 @@ const EXEMPT: Record<string, (typeof EXEMPT_REASONS)[number]> = {
   'packages/domain/src/prepaid/index.ts::checkFullyAmortised::asOfPeriod < last.period': 'not-a-column-value',
   'packages/domain/src/prepaid/index.ts::run::posted.size > coverageMonths': 'not-a-column-value',
   'packages/domain/src/liabilities/index.ts::isOverdue::dueOn < asOf': 'not-a-column-value',
-  'apps/erp/src/app/expenses/actions.ts::parseExpenseForm::i < lineCount': 'not-a-column-value',
+  'apps/erp/src/lib/money-lines/read.ts::readMoneyLines::i < lineCount': 'not-a-column-value',
   // T-502 s12: the batch's part count passed `/^\d+$/` first (finite, whole), is a loop bound and a 200 cap, never written to a column.
   'apps/erp/src/app/expenses/actions.ts::recordInvoiceExpensesBatchAction::i < partCount': 'not-a-column-value',
   'apps/erp/src/app/expenses/actions.ts::recordInvoiceExpensesBatchAction::partCount > 200': 'not-a-column-value',
@@ -205,7 +205,7 @@ const EXEMPT: Record<string, (typeof EXEMPT_REASONS)[number]> = {
   'packages/db/src/repo/remittance.ts::tillFloorPosition::r.businessDate > latestVerified': 'not-a-column-value',
   // T-374 S5: whole-number bounds, each NaN-safe. `lineCount` passed `/^\d+$/` first; `typedLife` is a `parseWholeNumberInput` result (regex ^\d+$, finite) or a typed
   // number already refused by `!Number.isInteger(...)` (which catches NaN) before `< 1` / `> MAX` are reached; `usefulLifeMonths` is likewise `Number.isInteger`-guarded first.
-  'apps/erp/src/app/expenses/actions.ts::parseExpenseForm::lineCount > 50': 'not-a-column-value',
+  'apps/erp/src/lib/money-lines/read.ts::readMoneyLines::lineCount > 50': 'not-a-column-value',
   'packages/domain/src/fixed-assets/capitalize.ts::runCreateAsset::typedLife < 1': 'not-a-column-value',
   'packages/domain/src/fixed-assets/capitalize.ts::runCreateAsset::typedLife > MAX_USEFUL_LIFE_MONTHS': 'not-a-column-value',
   'packages/domain/src/fixed-assets/capitalize.ts::runCreateAsset::usefulLifeMonths < 1': 'not-a-column-value',

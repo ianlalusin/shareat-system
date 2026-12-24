@@ -86,6 +86,7 @@ const createDeliveryDocument = vi.fn<(...args: unknown[]) => Promise<unknown>>(a
   deliveryId: 'delivery-1',
   warnings: [],
 }));
+const recordGoodsPurchase = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({ deliveryId: 'delivery-1', invoiceId: null, replay: false, warnings: [] }));
 const receiveDeliveryDocument = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({
   totalValue: '0.00',
   entryId: 'je-1',
@@ -110,6 +111,7 @@ vi.mock('@shareat/domain', () => ({
   updateStoreDetails: vi.fn(async () => undefined),
   // inventory/deliveries
   createDeliveryDocument: (...args: unknown[]) => createDeliveryDocument(...args),
+  recordGoodsPurchase: (...args: unknown[]) => recordGoodsPurchase(...args),
   receiveDeliveryDocument: (...args: unknown[]) => receiveDeliveryDocument(...args),
   uploadFile: (...args: unknown[]) => uploadFile(...args),
   // inventory/locations
@@ -135,6 +137,7 @@ afterEach(() => {
   createStore.mockClear();
   setStoreOpeningDate.mockClear();
   createDeliveryDocument.mockClear();
+  recordGoodsPurchase.mockClear();
   receiveDeliveryDocument.mockClear();
   uploadFile.mockClear();
   createLocation.mockClear();
@@ -385,6 +388,8 @@ function deliveryFormData(): FormData {
   fd.set('storeId', 'store-1');
   fd.set('kind', 'purchase');
   fd.set('deliveredOn', '2026-01-15');
+  fd.set('payment', 'none');
+  fd.set('requestId', '0190a3b4-5c6d-7e8f-9a0b-1c2d3e4f5a6b');
   fd.set('itemId', 'item-1');
   fd.set('orderedQuantity', '10');
   fd.set('proofPhoto', new File([new Uint8Array([1, 2, 3])], 'proof.jpg', { type: 'image/jpeg' }));
@@ -397,7 +402,7 @@ describe('D3 — createDeliveryAction decodes an AuthorizationError’s userMess
     async () => {
       const { AuthorizationError } = await import('../../../packages/auth/src/errors');
       const S = "You aren't assigned to this store, so you can't create a delivery there.";
-      createDeliveryDocument.mockRejectedValueOnce(
+      recordGoodsPurchase.mockRejectedValueOnce(
         new AuthorizationError(`authorize: person p1 (role 'staff') has no store scope for ${U}`, 'create_delivery' as never, S),
       );
 
@@ -414,7 +419,7 @@ describe('D4 — createDeliveryAction decodes a gone-proof-file refusal’s user
     'error === S, not "That photo could not be found…" (was the bypass sentence)',
     async () => {
       const S = 'The attached photo has gone missing — attach it again.';
-      createDeliveryDocument.mockRejectedValueOnce(
+      recordGoodsPurchase.mockRejectedValueOnce(
         refuse(`createDeliveryDocument: proof file ${U} does not exist in this org`, S),
       );
 
@@ -449,7 +454,7 @@ describe('D6 (⛔) — a real DB constraint (duplicate supplier reference) keeps
   it(
     'green now and after',
     async () => {
-      createDeliveryDocument.mockRejectedValueOnce(
+      recordGoodsPurchase.mockRejectedValueOnce(
         pgError(
           'duplicate key value violates unique constraint "deliveries_supplier_reference_key"',
           '23505',

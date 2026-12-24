@@ -571,7 +571,7 @@ describe('C5 refuses in words, from the same tie-out (I6, I7) and test 18 - doub
 describe('test 18b - F1 verdict: a return of OPENING stock credits 1240, never 2120 (kills M31)', () => {
   /**
    * CHARACTERISATION TEST: it is GREEN today. F1 (DEF-624) is already unreachable because `deriveLineCreditBasis` returns
-   * `supplier_advance` for a return with no delivery and `findByDeliveryItem` only reads `source = 'delivery'` layers. This pins
+   * `supplier_advance` for a return with no delivery and a delivery's own bill decides for returns that name one. This pins
    * it so a later change to either function cannot reopen it silently. The layer is seeded in the exact shape S2's
    * `writeOpeningStock` writes (movement kind opening / source_type opening_count, layer source opening, provisional).
    * Movement and layer carry a date in the past so FIFO can consume them today; the real ones carry 2027-01-01.
