@@ -95,21 +95,27 @@ async function planVariance(
 ): Promise<{ lines: PriceDifferenceLine[]; layerDeltas: { layerId: string; delta: Decimal<'14,4'> }[] }> {
   const provisional = money(await billedGoodsRepo.grniFromReceipt(tx, orgId, deliveryId));
   const total = subtract(billedGoods, provisional);
-  if (toCentavos(total) === 0n) return { lines: [], layerDeltas: [] };
 
   const goods = await goodsByItem(tx, orgId, deliveryId);
   const billed = new Map((await billedGoodsRepo.invoiceItemTotals(tx, invoiceId)).map((r) => [r.item_id, money(r.total)]));
   const layers = await billedGoodsRepo.deliveryLayersForUpdate(tx, orgId, deliveryId);
 
   const items = [...goods.entries()];
-  const byAccount = new Map<string, Money>();
-  const layerDeltas: { layerId: string; delta: Decimal<'14,4'> }[] = [];
-  let consumed = ZERO;
   let apportioned = ZERO;
-  for (const [index, [itemId, g]] of items.entries()) {
-    // The last item takes the remainder, so the shares add up to the entry's difference to the centavo.
+  // The last item takes the remainder, so the shares add up to the entry's difference to the centavo.
+  const owns = items.map(([itemId, g], index) => {
     const own = index === items.length - 1 ? subtract(total, apportioned) : subtract(billed.get(itemId) ?? ZERO, g.cost);
     apportioned = add(apportioned, own);
+    return own;
+  });
+  if (owns.every((own) => toCentavos(own) === 0n)) return { lines: [], layerDeltas: [] };
+
+  // One stock line per item, never one per account: items that cancel out must still be posted, and a layer is only re-costed under its own line.
+  const lines: PriceDifferenceLine[] = [];
+  const layerDeltas: { layerId: string; delta: Decimal<'14,4'> }[] = [];
+  let consumed = ZERO;
+  for (const [index, [itemId, g]] of items.entries()) {
+    const own = owns[index]!;
     const mine = layers.filter((l) => l.item_id === itemId);
     const open = mine.reduce((sum, l) => sum + toThousandths(quantity(l.remaining)), 0n);
     const split = splitVariance(own, fromThousandths(open), fromThousandths(g.keptThousandths));
@@ -122,16 +128,15 @@ async function planVariance(
     if (toCentavos(inventory) !== 0n) {
       const account = INVENTORY_ACCOUNT_BY_ITEM_KIND[g.kind];
       if (!account) throw internalFault(`planVariance: item kind ${g.kind} has no inventory account`);
-      byAccount.set(account, add(byAccount.get(account) ?? ZERO, inventory));
+      lines.push(signedLine(account, inventory));
       const delta = perUnit4(inventory, open);
       for (const l of mine) if (toThousandths(quantity(l.remaining)) > 0n) layerDeltas.push({ layerId: l.id, delta });
     }
     consumed = add(consumed, used);
   }
 
-  const lines: PriceDifferenceLine[] = [...byAccount.entries()].map(([account, amount]) => signedLine(account, amount));
   if (toCentavos(consumed) !== 0n) lines.push(signedLine(PRICE_VARIANCE_ACCOUNT, consumed));
-  lines.push(signedLine(GRNI_ACCOUNT, subtract(ZERO, total)));
+  if (toCentavos(total) !== 0n) lines.push(signedLine(GRNI_ACCOUNT, subtract(ZERO, total)));
   return { lines, layerDeltas };
 }
 

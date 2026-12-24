@@ -351,3 +351,75 @@ describe('supplier returns (DEF-124)', () => {
     await expect(giveBack(f, deliveryId, '1')).rejects.toMatchObject({ userMessage: expect.stringMatching(/Verify it first/) });
   });
 });
+
+describe('price differences that cancel out', () => {
+  const unitCosts = async (f: T785) =>
+    Object.fromEntries(
+      (await sql<{ item_id: string; unit_cost: string }[]>`select item_id, unit_cost::text from stock_layers where org_id = ${f.orgId}`).map((r) => [r.item_id, Number(r.unit_cost)]),
+    );
+  const recosting = async (f: T785) =>
+    sql<{ id: string }[]>`
+      select e.id from expenses e where e.org_id = ${f.orgId} and e.status = 'posted' and exists (
+        select 1 from journal_lines l join accounts a on a.id = l.account_id where l.entry_id = e.journal_entry_id and a.code in ('1310','1320','1330'))`;
+
+  /** Pork +10 and kimchi -10 (both 1310); `third` adds a supply +5 (1320). */
+  async function cancelling(f: T785, third: boolean, usedPork: string | null) {
+    const soapId = third ? await f.item('Soap', 'Sides', 'supply') : null;
+    const was: Line[] = [PORK(f), { itemId: f.sidesId, qty: '5', price: '40' }, ...(soapId ? [{ itemId: soapId, qty: '5', price: '20' }] : [])];
+    const billedAt: Line[] = [PORK(f, '101'), { itemId: f.sidesId, qty: '5', price: '38' }, ...(soapId ? [{ itemId: soapId, qty: '5', price: '21' }] : [])];
+    const deliveryId = await received(f, was);
+    if (usedPork) await f.use(f.porkId, usedPork);
+    const invoiceId = await bill(f, billedAt);
+    await link(f, deliveryId, invoiceId);
+    const total = pesos(billedAt.reduce((t, l) => t + Number(l.qty) * Number(l.price), 0));
+    await drafts(f, invoiceId, [cash(f, total)], { meat: true, sides: true });
+    await verify(f, invoiceId);
+    return { invoiceId, soapId };
+  }
+
+  it.each([
+    ['nothing used', null, 101, 0],
+    ['4 of 10 pork used', '4', 101, 4],
+  ])('on one account with a third item on another, %s', async (_name, used, porkCost, variance) => {
+    const f = await t785Fixture(sql, `cancel3${used ?? '0'}`);
+    const { soapId } = await cancelling(f, true, used);
+    expect(await unitCosts(f)).toEqual({ [f.porkId]: porkCost, [f.sidesId]: 38, [soapId!]: 21 });
+    expect(await bal(f, '5450')).toBe(variance);
+    expect(await bal(f, '2120')).toBe(0);
+    await clean(f);
+  });
+
+  it.each([
+    ['nothing used', null, 0],
+    ['4 of 10 pork used', '4', 4],
+  ])('to exactly zero over two items, %s, still re-costs the layers', async (_name, used, variance) => {
+    const f = await t785Fixture(sql, `cancel2${used ?? '0'}`);
+    await cancelling(f, false, used);
+    expect(await unitCosts(f)).toEqual({ [f.porkId]: 101, [f.sidesId]: 38 });
+    expect(await bal(f, '5450')).toBe(variance);
+    expect(await bal(f, '2120')).toBe(0);
+    await clean(f);
+  });
+
+  it('two expenses on one bill re-cost once, and voiding the re-costing one restores the layers', async () => {
+    const f = await t785Fixture(sql, 'cancelvoid');
+    const { invoiceId } = await cancelling(f, false, null);
+    const rows = await recosting(f);
+    expect(rows).toHaveLength(1);
+    await asOrg(f.orgId, (tx) => voidExpense(tx, f.admin, rows[0]!.id, 'wrong money account'));
+    expect(await unitCosts(f)).toEqual({ [f.porkId]: 100, [f.sidesId]: 40 });
+    await clean(f);
+    const [voided] = await sql<{ category_id: string; total_amount: string }[]>`select category_id, total_amount::text from expenses where id = ${rows[0]!.id}`;
+    await asOrg(f.orgId, async (tx) => {
+      const { recordExpenseForInvoice } = await import('../../src/ap');
+      await recordExpenseForInvoice(tx, f.admin, {
+        storeId: f.storeId, supplierInvoiceId: invoiceId, supplierId: f.supplierId, categoryId: voided!.category_id, particulars: 'again',
+        payments: [cash(f, voided!.total_amount)],
+      });
+    });
+    expect(await unitCosts(f)).toEqual({ [f.porkId]: 101, [f.sidesId]: 38 });
+    expect(await recosting(f)).toHaveLength(1);
+    expect(await bal(f, '2120')).toBe(0);
+    await clean(f);
+  });
+});
