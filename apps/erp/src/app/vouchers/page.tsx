@@ -7,9 +7,9 @@ import { peso } from '@/lib/format';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { DataTable, FlashBanner, Input, type DataColumn } from '@/components/ui';
-import { NAV_LINK } from '@/components/action-link';
 import { withActorPrincipal } from '../expenses/lib';
 import { IssueForm } from './IssueForm';
+import { NameLink } from '../inventory/ui';
 import { FilterRow } from '@/components/FilterRow';
 import { ListPager } from '@/components/ListPager';
 import { ListRangeFields } from '@/components/ListRangeFields';
@@ -48,9 +48,7 @@ export default async function VouchersPage({ searchParams }: { searchParams: Pro
       key: 'name',
       header: 'Batch',
       cell: (b) => (
-        <a className={NAV_LINK} href={`/vouchers/${b.id}`}>
-          {b.name}
-        </a>
+        <NameLink href={`/vouchers/${b.id}`}>{b.name}</NameLink>
       ),
       sortValue: (b) => b.name,
     },

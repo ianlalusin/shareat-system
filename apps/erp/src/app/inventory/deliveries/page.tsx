@@ -11,7 +11,7 @@ import { NewDeliveryForm } from './NewDeliveryForm';
 import { createDeliveryAction } from './actions';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Badge, DataTable, EmptyState, FlashBanner, FormModal, Tabs } from '@/components/ui';
-import { LinkRowBar, NameLink, OpenLink, pickTab } from '../ui';
+import { LinkRowBar, NameLink, pickTab } from '../ui';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
 import { ActionGate } from '@/components/ActionGate';
@@ -149,7 +149,6 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
             { key: 'ref', header: 'Reference', cell: (d) => <span className="text-muted">{d.referenceNo ?? '—'}</span> },
             { key: 'lines', header: 'Lines', numeric: true, cell: (d) => d.lineCount },
             { key: 'total', header: 'Total', numeric: true, cell: (d) => <span className="font-mono">{peso(d.total)}</span> },
-            { key: 'open', header: 'Open', phoneBare: true, phoneClass: 'max-md:hidden', cell: (d) => <OpenLink href={`/inventory/deliveries/${d.id}`} label="Open" name={formatBusinessDayLong(d.deliveredOn)} /> },
           ]}
         />
       )}

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requirePageAccess } from '../../../lib/page-access';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Badge, DataTable, FlashBanner, Tabs, Toolbar } from '@/components/ui';
-import { LinkRowBar, NameLink, OpenLink } from '../ui';
+import { LinkRowBar, NameLink } from '../ui';
 import { NAV_LINK } from '@/components/action-link';
 import { matchesQuery, readQ } from '@/lib/search';
 import { withFlash } from '@/lib/flash';
@@ -76,7 +76,6 @@ export default async function CookbookPage({ searchParams }: { searchParams: Pro
           { key: 'status', header: 'Status', phoneRight: true, cell: (r) => <Badge status={r.status} /> },
           { key: 'makes', header: 'Makes', cell: (r) => `${fmtQty(r.outputQuantity)} portion${fmtQty(r.outputQuantity) === '1' ? '' : 's'}` },
           { key: 'ingredients', header: 'Ingredients', cell: (r) => `${r.ingredientCount} ingredient${r.ingredientCount === 1 ? '' : 's'}` },
-          { key: 'open', header: 'Open', phoneBare: true, phoneClass: 'max-md:hidden', cell: (r) => <OpenLink href={`${COOKBOOK_PATH}/${r.id}`} label="Open" name={r.name} /> },
         ]}
       />
     </Page>

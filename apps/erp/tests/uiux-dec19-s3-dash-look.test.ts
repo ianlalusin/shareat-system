@@ -116,7 +116,7 @@ describe('Compact and Board render from outcomes, with no loader call', () => {
     { tile: byId('wait-disputes'), data: null, failed: true },
   ];
 
-  it('Compact: one table, What / Figure / Note / Open, linked rows, failed row, no loader used', () => {
+  it('Compact: one table, What / Figure / Note, the label is the row link, failed row, no loader used', () => {
     for (const t of TILES) {
       // A loader that ran would need a database; make that loud if a renderer ever calls one.
       (t as unknown as { load: unknown }).load = () => {
@@ -125,7 +125,8 @@ describe('Compact and Board render from outcomes, with no loader call', () => {
     }
     const html = renderToStaticMarkup(createElement(CompactBand, { band: 'wait', group }));
     expect(html.match(/<table/g)).toHaveLength(1);
-    for (const h of ['What', 'Figure', 'Note', 'Open']) expect(html).toContain(`>${h}</th>`);
+    for (const h of ['What', 'Figure', 'Note']) expect(html).toContain(`>${h}</th>`);
+    expect(html).not.toContain('>Open</th>'); // T-786: no column only to say Open
     expect(html).toContain('Low stock');
     expect(html).toContain('href="/inventory/low-stock"');
     expect(html).toContain('Could not load');

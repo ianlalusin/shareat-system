@@ -115,10 +115,10 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
             {rows.map((d) => (
               <LinkRow key={d.id} className={d.voided ? 'opacity-60' : undefined}>
                 <Td>
-                  <RowLink href={`/documents/${d.id}`}>{d.number}</RowLink>
+                  {d.number}
                 </Td>
                 <Td>
-                  {d.templateName}
+                  <RowLink href={`/documents/${d.id}`}>{d.templateName}</RowLink>
                   <div className="text-xs text-muted">{d.kindName}</div>
                 </Td>
                 <Td>{d.employeeName ?? '—'}</Td>

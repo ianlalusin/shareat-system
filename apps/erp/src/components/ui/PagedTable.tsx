@@ -331,7 +331,7 @@ export function PagedTable({ label, columns, items, prefix, noun = 'records', to
                 );
               }
               out.push(
-                <tr key={item.key} data-phone-row className="hover:bg-canvas max-md:flex max-md:!h-auto max-md:flex-wrap max-md:items-baseline max-md:gap-x-2 max-md:border-t max-md:border-surface-border max-md:px-4 max-md:py-2 max-md:after:order-1 max-md:after:basis-full max-md:after:content-[''] md:h-[52px]">
+                <tr key={item.key} data-phone-row className="relative hover:bg-canvas max-md:flex max-md:!h-auto max-md:flex-wrap max-md:items-baseline max-md:gap-x-2 max-md:border-t max-md:border-surface-border max-md:px-4 max-md:py-2 max-md:after:order-1 max-md:after:basis-full max-md:after:content-[''] md:h-[52px]">
                   {columns.map((c, i) => {
                     const phone = i === 0 ? 'max-md:min-w-0 max-md:flex-1 max-md:font-medium' : c.phoneRight ? 'max-md:shrink-0' : c.phoneBare ? 'max-md:order-2 max-md:ml-auto max-md:shrink-0' : 'max-md:order-2 max-md:inline-flex max-md:items-baseline max-md:gap-1 max-md:text-xs max-md:before:text-muted max-md:before:content-[attr(data-label)]';
                     return (

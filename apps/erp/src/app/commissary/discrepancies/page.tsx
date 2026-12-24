@@ -141,9 +141,9 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
               <tbody key={row.id}>
                 <LinkRow className="align-top">
                   <Td>
-                    <span className="font-medium">
+                    <RowLink href={`/commissary/orders/${row.orderId}`} className="font-medium">
                       {row.quantity} {row.unit} of {row.itemName}
-                    </span>
+                    </RowLink>
                     {row.direction === 'over' && (
                       <p className="mt-1 text-sm font-medium text-warning-ink">
                         Counted over: the store counted more than was sent. Decide what happens to the extra.
@@ -152,10 +152,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                   </Td>
                   <NumTd>₱{row.value}</NumTd>
                   <Td className="text-muted">
-                    To {row.branchName ?? 'a store'} · order {formatBusinessDayLong(row.orderDate)} ·{' '}
-                    <RowLink href={`/commissary/orders/${row.orderId}`}>
-                      view order
-                    </RowLink>
+                    To {row.branchName ?? 'a store'} · order {formatBusinessDayLong(row.orderDate)}
                     {row.note && <p className="mt-1 italic">“{row.note}”</p>}
                   </Td>
                   <Td>
@@ -320,13 +317,12 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                 {recount.map((r) => (
                   <LinkRow key={r.id} className="align-top">
                     <Td className="font-medium">
-                      {r.quantity} {r.unit} of {r.itemName}
+                      <RowLink href={`/commissary/orders/${r.orderId}`}>
+                        {r.quantity} {r.unit} of {r.itemName}
+                      </RowLink>
                     </Td>
                     <Td className="text-muted">
-                      From {r.fromStoreName} · order {formatBusinessDayLong(r.orderDate)} ·{' '}
-                      <RowLink href={`/commissary/orders/${r.orderId}`}>
-                        view order
-                      </RowLink>
+                      From {r.fromStoreName} · order {formatBusinessDayLong(r.orderDate)}
                     </Td>
                     <ActionGate allowed={canResolve}>
                     <Td>

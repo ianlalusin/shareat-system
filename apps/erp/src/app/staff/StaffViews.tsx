@@ -262,7 +262,7 @@ function DayStrip({ entry, now }: { entry: LiveEntry | undefined; now: Date }) {
     }
   }
   return (
-    <span className="relative block h-5 rounded-md bg-closed-soft" aria-hidden="true">
+    <span className="pointer-events-none relative block h-5 rounded-md bg-closed-soft" aria-hidden="true">
       {worked ? (
         <span className="absolute inset-y-[3px] rounded bg-success" style={{ left: `${worked[0]}%`, width: `${worked[1] - worked[0]}%` }} />
       ) : null}

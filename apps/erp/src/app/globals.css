@@ -953,7 +953,7 @@ html { scrollbar-gutter: stable; }
     overflow: visible; white-space: normal !important; overflow-wrap: break-word; word-break: normal;
   }
   [data-phone-table-root] [data-card-slot="key"] {
-    position: relative; z-index: 10; grid-column: 3; grid-row: 1;
+    grid-column: 3; grid-row: 1;
     text-align: right !important; font-weight: 600; font-variant-numeric: tabular-nums; max-width: min(40vw, 10rem);
   }
   [data-phone-table-root] [data-card-slot="key"][data-card-key-order="2"] {
@@ -966,8 +966,11 @@ html { scrollbar-gutter: stable; }
   [data-phone-table-root] [data-card-slot="title"] a:has([data-card-image]) { position: static; }
   [data-phone-table-root] [data-card-slot="actions"],
   [data-phone-table-root] [data-card-slot="extra"] {
-    position: relative; z-index: 10; grid-column: 2 / -1; margin-top: 0.5rem;
+    grid-column: 2 / -1; margin-top: 0.5rem;
   }
+  /* T-786: a cell sits above the row's stretched link only when it holds another control; a plain figure lets the tap through.
+     A control in a RowAction lifts itself, so it does not lift the whole cell. */
+  [data-phone-table-root] :is([data-card-slot="key"], [data-card-slot="extra"], [data-card-slot="actions"]):has(:is(a[href]:not([data-row-link]), button, input:not([type="hidden"]), select, textarea, summary, [tabindex]):not([data-row-action] *)) { position: relative; z-index: 10; }
   /* A link-only action needs no "Actions" heading; a form action still needs its field label. */
   [data-phone-table-root] [data-card-slot="actions"]:has(> a):not(:has(:is(input, select, textarea, button)))::before { content: none; }
   /* T-589 B8: a form that spans several columns is labelled by its own fields; the joined column names ("Quantity · Cost per unit · Value · Count") are not a heading. */

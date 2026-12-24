@@ -258,11 +258,11 @@ function RosterRow({ day }: { day: ReviewDayRow }) {
   return (
     <LinkRow>
       <Td>
-        <RowLink href={`/attendance/${day.id}`}>
-          {formatBusinessDayLong(day.shiftDay)}
-        </RowLink>
+        {formatBusinessDayLong(day.shiftDay)}
       </Td>
-      <Td>{day.personName}</Td>
+      <Td>
+        <RowLink href={`/attendance/${day.id}`}>{day.personName}</RowLink>
+      </Td>
       <NumTd>
         {asHours(day.computedMinutes)}
         {day.isHalfDay ? ' ½' : ''}

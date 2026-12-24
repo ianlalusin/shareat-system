@@ -321,7 +321,9 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
               {mine.requests.map((r) => (
                 <LinkRow key={r.requestId}>
                   <Td className="tabular-nums">
-                    {r.firstDate === r.lastDate ? formatBusinessDayLong(r.firstDate) : `${formatBusinessDayLong(r.firstDate)} to ${formatBusinessDayLong(r.lastDate)}`}
+                    <RowLink href={`/attendance/leave?request=${r.requestId}`}>
+                      {r.firstDate === r.lastDate ? formatBusinessDayLong(r.firstDate) : `${formatBusinessDayLong(r.firstDate)} to ${formatBusinessDayLong(r.lastDate)}`}
+                    </RowLink>
                     <span className="text-neutral-500"> ({r.dayCount} {r.dayCount === 1 ? 'day' : 'days'})</span>
                   </Td>
                   <Td>{labelFor(mine.types, r.leaveType)}</Td>
@@ -334,9 +336,6 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                   <Td className="text-xs text-neutral-500">{r.hasProof ? 'Proof attached' : null}</Td>
                   <Td>
                     <span className="flex flex-wrap items-center gap-2">
-                      <RowLink href={`/attendance/leave?request=${r.requestId}`}>
-                        Details
-                      </RowLink>
                       {r.status === 'pending' && (
                         <RowAction>
                           <form action={cancelLeaveAction}>

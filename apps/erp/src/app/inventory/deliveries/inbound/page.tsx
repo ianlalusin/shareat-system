@@ -4,7 +4,7 @@ import { peso } from '../../../../lib/format';
 import { inboundList } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Badge, DataTable, FlashBanner } from '@/components/ui';
-import { NameLink, OpenLink } from '../../ui';
+import { NameLink } from '../../ui';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { NAV_LINK } from '@/components/action-link';
@@ -64,7 +64,6 @@ export default async function InboundShipmentsPage({
           { key: 'items', header: 'Items', numeric: true, cell: (s) => s.lines.length },
           { key: 'billed', header: 'Billed', numeric: true, cell: (s) => <span className="font-mono">{peso(s.billedTotal)}</span> },
           { key: 'received', header: 'Received', numeric: true, cell: (s) => <span className="font-mono">{s.receivedTotal !== null ? peso(s.receivedTotal) : '—'}</span> },
-          { key: 'open', header: 'Open', phoneBare: true, phoneClass: 'max-md:hidden', cell: (s) => <OpenLink href={`/inventory/deliveries/inbound/${s.id}`} label="Open" name={formatBusinessDayLong(s.shippedOn)} /> },
         ]}
       />
     </Page>
