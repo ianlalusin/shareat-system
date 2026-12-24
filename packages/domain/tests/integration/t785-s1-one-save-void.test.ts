@@ -6,6 +6,7 @@ import { verifyInvoice, voidInvoice } from '../../src/ap';
 import { addBillToDelivery, recordGoodsPurchase, type GoodsBillInput, type RecordGoodsPurchaseInput } from '../../src/deliveries/purchase';
 import { voidDelivery } from '../../src/deliveries/void';
 import { voidExpense } from '../../src/expenses/void';
+import { recordReturn, voidReturn } from '../../src/stock/supplier-returns';
 import { transferNow } from '../../src/stock/transfers';
 import { asOrg, uid } from './_fixtures/t475-ap';
 import { t785Fixture, TODAY, type T785 } from './_fixtures/t785';
@@ -210,5 +211,96 @@ describe('the same item twice', () => {
       userMessage: expect.stringMatching(/Pork.* is on this record twice/),
     });
     expect(await written(f)).toBe('0');
+  });
+});
+
+describe('two people at once', () => {
+  type Tx = Parameters<Parameters<typeof asOrg>[1]>[0];
+
+  /** Runs `first` and keeps its transaction open until `second` is waiting on a lock (or has finished), then commits it. */
+  async function race<A, B>(f: T785, first: (tx: Tx) => Promise<A>, second: (tx: Tx) => Promise<B>) {
+    let commit!: () => void;
+    const gate = new Promise<void>((r) => (commit = r));
+    let done!: () => void;
+    const ran = new Promise<void>((r) => (done = r));
+    const one = asOrg(f.orgId, async (tx) => {
+      const value = await first(tx);
+      done();
+      await gate;
+      return value;
+    });
+    await Promise.race([ran, one]);
+    let settled = false;
+    const two = asOrg(f.orgId, second).finally(() => (settled = true));
+    two.catch(() => {});
+    for (let i = 0; i < 100 && !settled; i++) {
+      const [row] = await sql<{ n: number }[]>`
+        select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+      if (row!.n > 0) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    commit();
+    return Promise.allSettled([one, two]);
+  }
+
+  async function unbilled(hint: string) {
+    const f = await t785Fixture(sql, hint);
+    const { deliveryId } = await save(f, input(f, { bill: null }));
+    const [line] = await sql<{ id: string }[]>`select id from delivery_lines where delivery_id = ${deliveryId}`;
+    const addBill = (tx: Tx) =>
+      addBillToDelivery(tx, f.admin, {
+        deliveryId, prices: { [f.porkId]: '100' }, supplierId: null, bill: { invoiceNo: uid('or'), invoiceDate: TODAY, payments: 'pay_later' },
+      });
+    const giveBack = (tx: Tx) =>
+      recordReturn(tx, {
+        storeId: f.storeId, supplierId: f.supplierId, deliveryId, returnedOn: TODAY, reason: 'spoiled', actor: f.admin,
+        lines: [{ itemId: f.porkId, itemKind: 'raw_material', locationId: f.receivingId, quantity: '3', deliveryLineId: line!.id }],
+      });
+    return { f, deliveryId, addBill, giveBack };
+  }
+
+  /** The bill is verified: 2120 must be zero, the stock `kept` and the books tied. */
+  async function settles(f: T785, kept: number) {
+    const [invoice] = await sql<{ id: string }[]>`select id from supplier_invoices where org_id = ${f.orgId}`;
+    await verify(f, invoice!.id);
+    expect(await bal(f, '2120')).toBe(0);
+    expect(await bal(f, '1310')).toBe(kept);
+    await clean(f);
+  }
+
+  it('a return started while a bill is being added is told to reload', async () => {
+    const { f, addBill, giveBack } = await unbilled('racebill');
+    const [bill, back] = await race(f, addBill, giveBack);
+    expect(bill.status).toBe('fulfilled');
+    expect(back).toMatchObject({ status: 'fulfilled', value: { ok: false, reason: expect.stringMatching(/Reload the page/) } });
+    await settles(f, 1000);
+  });
+
+  it('a bill added while a return is being saved is for what was kept', async () => {
+    const { f, addBill, giveBack } = await unbilled('raceret');
+    const [back, bill] = await race(f, giveBack, addBill);
+    expect(back).toMatchObject({ status: 'fulfilled', value: { ok: true } });
+    expect(bill.status).toBe('fulfilled');
+    await settles(f, 700);
+  });
+
+  it('voiding a return while a bill is being added is refused', async () => {
+    const { f, addBill, giveBack } = await unbilled('racevoidb');
+    const res = await asOrg(f.orgId, giveBack);
+    const returnId = res.ok ? res.returnId : '';
+    const [bill, voided] = await race(f, addBill, (tx) => voidReturn(tx, f.admin, returnId, 'x'));
+    expect(bill.status).toBe('fulfilled');
+    expect(voided).toMatchObject({ status: 'fulfilled', value: { ok: false, reason: expect.stringMatching(/bill was added/) } });
+    await settles(f, 700);
+  });
+
+  it('a bill added while a return is being voided is for the whole delivery', async () => {
+    const { f, addBill, giveBack } = await unbilled('racevoidr');
+    const res = await asOrg(f.orgId, giveBack);
+    const returnId = res.ok ? res.returnId : '';
+    const [voided, bill] = await race(f, (tx) => voidReturn(tx, f.admin, returnId, 'x'), addBill);
+    expect(voided).toMatchObject({ status: 'fulfilled', value: { ok: true } });
+    expect(bill.status).toBe('fulfilled');
+    await settles(f, 1000);
   });
 });

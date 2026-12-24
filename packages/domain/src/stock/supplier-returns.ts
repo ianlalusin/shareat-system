@@ -189,9 +189,16 @@ export async function recordReturn(tx: Tx, input: RecordReturnInput): Promise<Re
     }
   }
 
-  // T-785 (DEF-124): billed or not, read from the bill itself under its lock, before the first write.
-  const billId = input.deliveryId ? (await billedGoodsRepo.getBillDelivery(tx, orgId, input.deliveryId))?.supplier_invoice_id : null;
-  if (billId) await apRepo.lockInvoiceForRecording(tx, orgId, billId);
+  // T-785 (DEF-124): billed or not, read from the bill itself, before the first write. Invoice then delivery, as Void delivery and
+  // Add bill lock them; read again under the lock, so a bill added or a void in flight is waited for and seen.
+  if (input.deliveryId) {
+    const billId = (await billedGoodsRepo.getBillDelivery(tx, orgId, input.deliveryId))?.supplier_invoice_id ?? null;
+    if (billId) await apRepo.lockInvoiceForRecording(tx, orgId, billId);
+    const locked = await billedGoodsRepo.getBillDelivery(tx, orgId, input.deliveryId, true);
+    if (!locked || locked.status === 'void' || locked.supplier_invoice_id !== billId) {
+      return { ok: false, reason: 'This delivery changed while you were recording the return. Reload the page and try again.' };
+    }
+  }
   const basis = input.deliveryId ? await returnCreditBasis(tx, orgId, input.deliveryId) : 'supplier_advance';
   // An item that was never on the named delivery has nothing sitting in 2120 for it.
   const onDelivery = new Set(input.deliveryId ? (await billedGoodsRepo.receivedLines(tx, input.deliveryId)).map((l) => l.item_id) : []);
@@ -369,17 +376,18 @@ export async function voidReturn(
   if (closedReturnedOn) return { ok: false, reason: closedReturnedOn };
 
   const lines = await supplierReturnsRepo.getReturnLines(tx, returnId);
-  // T-785: a bill added after an unbilled return was matched without these goods; bringing them back would leave 2120 open.
-  if (ret.deliveryId && lines.some((l) => l.creditBasis === 'grni')) {
-    const delivery = await billedGoodsRepo.getBillDelivery(tx, actor.orgId, ret.deliveryId);
-    if (delivery?.supplier_invoice_id) {
-      return { ok: false, reason: 'A bill was added for this delivery after the return, so the return can not be voided.' };
-    }
-  }
-
   // T-574 (DEF-838): a void gives quantity back to the lines' returnable cap, so it takes the same per-line locks as a new return (sorted).
   for (const id of [...new Set(lines.flatMap((l) => (l.deliveryLineId ? [l.deliveryLineId] : [])))].sort()) {
     await advisoryLocksRepo.lockDeliveryLine(tx, id);
+  }
+
+  // T-785: a bill added after an unbilled return was matched without these goods; bringing them back would leave 2120 open.
+  // The delivery is locked after the line locks, the order a new return takes them, so an Add bill in flight is waited for.
+  if (ret.deliveryId && lines.some((l) => l.creditBasis === 'grni')) {
+    const delivery = await billedGoodsRepo.getBillDelivery(tx, actor.orgId, ret.deliveryId, true);
+    if (delivery?.supplier_invoice_id) {
+      return { ok: false, reason: 'A bill was added for this delivery after the return, so the return can not be voided.' };
+    }
   }
 
   // ⭐ Invariant 9. The credit this return contributed to 1240 is not tracked per-return — it is
