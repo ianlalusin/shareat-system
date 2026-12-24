@@ -25,6 +25,7 @@ import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { grantEverydayPositionAccess } from './_fixtures/staff-everyday-access';
 import { testItemCode } from './_fixtures/item-code';
+import { billDelivery } from './_fixtures/bill-delivery';
 import { heldRace } from './_fixtures/held-race';
 import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
@@ -212,25 +213,9 @@ async function receiveOne(
   };
 }
 
-/** Marks a layer as invoiced — the real domain path (`linkInvoiceToReceipt`) never touches
- *  `stock_layers` (DEF-124, found while building this test), so this fixture updates the layer
- *  directly, after creating a REAL invoice + line so the FK is genuine. */
-async function markInvoiced(f: Fixture, layerId: string, itemId = f.itemId): Promise<void> {
-  const inv = await asOrg(f.orgId, (tx) =>
-    recordInvoice(tx, f.manager, {
-      storeId: f.storeId,
-      supplierId: f.supplierId,
-      invoiceDate: '2026-01-01',
-      totalAmount: '1000.00',
-    }),
-  );
-  await asOrg(f.orgId, (tx) =>
-    setInvoiceLines(tx, f.manager, inv.id, [
-      { itemId, quantity: '10.000', purchaseUnit: 'kg', conversionFactor: '1', unitPrice: '100.00', lineTotal: '1000.00' },
-    ]),
-  );
-  const [line] = await sql<{ id: string }[]>`select id from supplier_invoice_lines where supplier_invoice_id = ${inv.id}`;
-  await sql`update stock_layers set is_provisional = false, invoice_line_id = ${line!.id} where id = ${layerId}`;
+/** T-785 (DEF-124): billed means a bill linked to the delivery with its expense posted, as the app does it. */
+async function markInvoiced(f: Fixture, deliveryId: string): Promise<void> {
+  await billDelivery(sql, asOrg, { orgId: f.orgId, storeId: f.storeId, deliveryId, maker: f.manager, verifierId: f.manager2.personId });
 }
 
 async function onHand(itemId: string, locationId: string): Promise<string> {
@@ -295,7 +280,7 @@ describe('T-170 — the invoiced case: a real credit', () => {
   it('returning against an invoiced receipt posts Dr 1240 / Cr 1310 with the supplier as party', async () => {
     const f = await fixture();
     const { deliveryId, deliveryLineId, layerId } = await receiveOne(f, '30.000', '100.0000', '2026-01-05');
-    await markInvoiced(f, layerId);
+    await markInvoiced(f, deliveryId);
 
     const res = await asOrg(f.orgId, (tx) =>
       recordReturn(tx, {
@@ -316,43 +301,22 @@ describe('T-170 — the invoiced case: a real credit', () => {
     expect(line!.party_id).toBe(f.supplierId);
   });
 
-  it('⭐ a return spanning BOTH cases (one delivery, two items) posts both legs in ONE entry, and it balances', async () => {
+  it('⭐ a return spanning BOTH cases (an unbilled delivery plus an item never on it) posts both legs in ONE entry, and it balances', async () => {
     const f = await fixture();
     const [item2] = await sql<{ id: string }[]>`
       insert into items (org_id, code, name, kind, base_unit, created_by)
       values (${f.orgId}, ${testItemCode()}, 'Chicken Breast', 'raw_material', 'kg', ${f.staff.personId}) returning id`;
-
-    // ONE delivery, two lines — item A stays uninvoiced, item B's layer is marked invoiced.
-    const [d] = await sql<{ id: string }[]>`
-      insert into deliveries (org_id, store_id, kind, supplier_id, delivered_on, proof_file_id, created_by)
-      values (${f.orgId}, ${f.storeId}, 'supplier', ${f.supplierId}, '2026-01-05', ${f.fileId}, ${f.staff.personId}) returning id`;
-    await sql`
-      insert into delivery_lines (delivery_id, line_no, item_id, ordered_quantity, received_quantity, purchase_unit, conversion_factor, unit_cost, location_id)
-      values (${d!.id}, '1', ${f.itemId}, '10.000', '10.000', 'kg', '1', '100.0000', ${f.locationId}),
-             (${d!.id}, '2', ${item2!.id}, '10.000', '10.000', 'kg', '1', '80.0000', ${f.locationId})`;
-    const result = await asOrg(f.orgId, (tx) =>
-      receiveDelivery(tx, {
-        orgId: f.orgId, storeId: f.storeId, deliveryId: d!.id, deliveredOn: '2026-01-05',
-        locations: locations(f), receivedBy: f.staff.personId,
-        lines: [
-          { lineId: '1', itemId: f.itemId, itemKind: 'raw_material', receivedQuantity: quantity('10.000'), conversionFactor: '1', unitCost: '100.0000', locationId: f.locationId },
-          { lineId: '2', itemId: item2!.id, itemKind: 'raw_material', receivedQuantity: quantity('10.000'), conversionFactor: '1', unitCost: '80.0000', locationId: f.locationId },
-        ],
-      }),
-    );
-    if (!result.ok) throw new Error('setup failed');
-    const layerByLine = new Map(result.layers.map((l) => [l.lineId, l.layerId]));
-    await markInvoiced(f, layerByLine.get('2')!, item2!.id);
-    const [dl1, dl2] = await sql<{ id: string; item_id: string }[]>`
-      select id, item_id from delivery_lines where delivery_id = ${d!.id} order by line_no`;
+    const first = await receiveOne(f, '10.000', '100.0000', '2026-01-05');
+    const other = { ...f, itemId: item2!.id };
+    await receiveOne(other, '10.000', '80.0000', '2026-01-05');
 
     const res = await asOrg(f.orgId, (tx) =>
       recordReturn(tx, {
-        storeId: f.storeId, supplierId: f.supplierId, deliveryId: d!.id,
+        storeId: f.storeId, supplierId: f.supplierId, deliveryId: first.deliveryId,
         returnedOn: '2026-01-06', reason: 'mixed batch',
         lines: [
-          { itemId: f.itemId, itemKind: 'raw_material', locationId: f.locationId, quantity: quantity('5.000'), deliveryLineId: dl1!.id },
-          { itemId: item2!.id, itemKind: 'raw_material', locationId: f.locationId, quantity: quantity('4.000'), deliveryLineId: dl2!.id },
+          { itemId: f.itemId, itemKind: 'raw_material', locationId: f.locationId, quantity: quantity('5.000'), deliveryLineId: first.deliveryLineId },
+          { itemId: item2!.id, itemKind: 'raw_material', locationId: f.locationId, quantity: quantity('4.000'), deliveryLineId: null },
         ],
         actor: f.staff,
       }),
@@ -360,7 +324,7 @@ describe('T-170 — the invoiced case: a real credit', () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
 
-    // 5kg @ 100 = 500 uninvoiced (Dr 2120), 4kg @ 80 = 320 invoiced (Dr 1240) — ONE entry, both legs.
+    // 5kg @ 100 = 500 unbilled (Dr 2120), 4kg @ 80 = 320 not on this delivery (Dr 1240) — ONE entry, both legs.
     const [entry] = await sql<{ n: string }[]>`
       select count(distinct l.entry_id)::text as n from journal_lines l join accounts a on a.id = l.account_id
       where a.code in ('2120','1240') and l.debit in ('500.00', '320.00')`;
@@ -481,7 +445,7 @@ describe('T-170 — the relieved cost, not the delivery cost', () => {
 describe('T-170 — the credit is spendable', () => {
   async function invoicedReturnCredit(f: Fixture, amount: string): Promise<void> {
     const { deliveryId, deliveryLineId, layerId } = await receiveOne(f, '30.000', amount, '2026-01-05');
-    await markInvoiced(f, layerId);
+    await markInvoiced(f, deliveryId);
     const res = await asOrg(f.orgId, (tx) =>
       recordReturn(tx, {
         storeId: f.storeId, supplierId: f.supplierId, deliveryId,
@@ -617,7 +581,7 @@ describe('T-170 — void reverses everything, together', () => {
   it('void reverses stock, the credit, and the entry; the trial balance ties', async () => {
     const f = await fixture();
     const { deliveryId, deliveryLineId, layerId } = await receiveOne(f, '30.000', '100.0000', '2026-01-05');
-    await markInvoiced(f, layerId);
+    await markInvoiced(f, deliveryId);
 
     const res = await asOrg(f.orgId, (tx) =>
       recordReturn(tx, {
@@ -648,7 +612,7 @@ describe('T-170 — void reverses everything, together', () => {
   it('⭐ void after the credit was allocated is refused, naming the allocation', async () => {
     const f = await fixture();
     const { deliveryId, deliveryLineId, layerId } = await receiveOne(f, '30.000', '100.0000', '2026-01-05');
-    await markInvoiced(f, layerId);
+    await markInvoiced(f, deliveryId);
 
     const res = await asOrg(f.orgId, (tx) =>
       recordReturn(tx, {
@@ -853,7 +817,7 @@ describe('T-231 / DEF-210 — a supplier return is stamped with the actor’s or
     // another describe, so the three steps are inlined: an UNINVOICED return posts no credit at
     // all (Dr 2120 / Cr inventory), and a refund with nothing to draw down proves nothing.
     const { deliveryId, deliveryLineId, layerId } = await receiveOne(f, '30.000', '100.0000', '2026-01-05');
-    await markInvoiced(f, layerId);
+    await markInvoiced(f, deliveryId);
     await asOrg(f.orgId, (tx) =>
       recordReturn(tx, {
         storeId: f.storeId,

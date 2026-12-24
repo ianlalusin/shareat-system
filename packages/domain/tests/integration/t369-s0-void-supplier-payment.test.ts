@@ -632,8 +632,9 @@ describe("T8 (S0·N4) — voiding a payment funded from Malvar's safe", () => {
 // S0 AUDIT legs (A, B, C, and the locked-period leg of E) — added after the auditor's findings.
 // -----------------------------------------------------------------------------------------------
 
-import { refundSupplierCredit, recordReturn, voidReturn, setInvoiceLines, receiveDelivery, quantity } from '@shareat/domain';
+import { refundSupplierCredit, recordReturn, voidReturn, receiveDelivery, quantity } from '@shareat/domain';
 import { testItemCode } from './_fixtures/item-code';
+import { billDelivery } from './_fixtures/bill-delivery';
 import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const succeeded = (s: Settled<unknown>) => s.status === 'fulfilled' && (s.value as { ok?: boolean } | undefined)?.ok !== false;
@@ -702,10 +703,8 @@ async function returnCredit(f: Fixture, unitCost: string): Promise<string> {
     }),
   );
   if (!received.ok) throw new Error(`returnCredit setup (receive) failed: ${received.reason}`);
-  const inv = await asOrg(f.orgId, (tx) => recordInvoice(tx, f.manager, { storeId: f.storeId, supplierId: f.supplierId, invoiceDate: '2026-01-01', totalAmount: '1000.00' }));
-  await asOrg(f.orgId, (tx) => setInvoiceLines(tx, f.manager, inv.id, [{ itemId: item!.id, quantity: '10.000', purchaseUnit: 'kg', conversionFactor: '1', unitPrice: '100.00', lineTotal: '1000.00' }]));
-  const [line] = await sql<{ id: string }[]>`select id from supplier_invoice_lines where supplier_invoice_id = ${inv.id}`;
-  await sql`update stock_layers set is_provisional = false, invoice_line_id = ${line!.id} where id = ${received.layers[0]!.layerId}`;
+  const [verifier] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${f.orgId}, 'Bill checker') returning id`;
+  await billDelivery(sql, asOrg, { orgId: f.orgId, storeId: f.storeId, deliveryId: d!.id, maker: f.manager, verifierId: verifier!.id });
   const ret = await asOrg(f.orgId, (tx) =>
     recordReturn(tx, {
       storeId: f.storeId, supplierId: f.supplierId, deliveryId: d!.id, returnedOn: '2026-01-06', reason: 'credit setup',

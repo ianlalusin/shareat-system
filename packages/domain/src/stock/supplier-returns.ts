@@ -193,6 +193,8 @@ export async function recordReturn(tx: Tx, input: RecordReturnInput): Promise<Re
   const billId = input.deliveryId ? (await billedGoodsRepo.getBillDelivery(tx, orgId, input.deliveryId))?.supplier_invoice_id : null;
   if (billId) await apRepo.lockInvoiceForRecording(tx, orgId, billId);
   const basis = input.deliveryId ? await returnCreditBasis(tx, orgId, input.deliveryId) : 'supplier_advance';
+  // An item that was never on the named delivery has nothing sitting in 2120 for it.
+  const onDelivery = new Set(input.deliveryId ? (await billedGoodsRepo.receivedLines(tx, input.deliveryId)).map((l) => l.item_id) : []);
 
   const returnId = await supplierReturnsRepo.nextReturnId(tx);
   const returnLines: {
@@ -228,7 +230,7 @@ export async function recordReturn(tx: Tx, input: RecordReturnInput): Promise<Re
     // returned `{ok:false}` lets the caller commit them with no return row. The throw rolls the whole return back; same sentence.
     if (!result.ok) throw refuse(`recordReturn: ${result.reason}`, result.reason);
 
-    const creditBasis = basis;
+    const creditBasis = onDelivery.has(line.itemId) ? basis : ('supplier_advance' as const);
     const unitCost = perBaseUnit(result.totalCost, line.quantity);
 
     returnLines.push({
