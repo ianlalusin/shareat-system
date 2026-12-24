@@ -119,12 +119,10 @@ export default async function VatListPage({ searchParams }: { searchParams: Prom
                   {data.invoices.map((i) => (
                     <LinkRow key={i.id}>
                       <Td>{formatBusinessDayLong(i.invoiceDate)}</Td>
-                      <Td>{i.supplierName}</Td>
                       <Td>
-                        <RowLink href={`/ap/invoices/${i.id}`}>
-                          {i.invoiceNo ?? i.id.slice(0, 8)}
-                        </RowLink>
+                        <RowLink href={`/ap/invoices/${i.id}`}>{i.supplierName}</RowLink>
                       </Td>
+                      <Td>{i.invoiceNo ?? i.id.slice(0, 8)}</Td>
                       <NumTd className="font-mono">{peso(i.totalAmount)}</NumTd>
                       <NumTd className="font-mono">{i.vatAmount != null ? peso(i.vatAmount) : '—'}</NumTd>
                       <Td>{TYPE_LABEL.get(i.vatType)}</Td>

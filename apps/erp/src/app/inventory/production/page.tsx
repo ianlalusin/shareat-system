@@ -8,7 +8,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { ActionIcon } from '@/components/ui/action-icons';
 import { Badge, Banner, DataTable, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Tabs } from '@/components/ui';
-import { LinkRowBar, NameLink, OpenLink, pickTab } from '../ui';
+import { LinkRowBar, NameLink, pickTab } from '../ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_PRODUCTION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -232,7 +232,6 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
           { key: 'status', header: 'Status', phoneRight: true, cell: (r) => <Badge status={r.status} /> },
           { key: 'kind', header: 'Kind', cell: (r) => KIND_LABEL[r.kind] ?? r.kind },
           { key: 'revision', header: 'Revision', numeric: true, cell: (r) => r.revision },
-          { key: 'open', header: 'Open', phoneBare: true, phoneClass: 'max-md:hidden', cell: (r) => <OpenLink href={`/inventory/production/${r.id}`} label="Open" name={formatBusinessDayLong(r.producedOn)} /> },
         ]}
       />
     </Page>

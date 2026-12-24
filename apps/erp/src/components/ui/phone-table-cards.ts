@@ -82,7 +82,10 @@ function summarizeRow(table: HTMLTableElement, row: HTMLTableRowElement) {
   const editable = (cell: HTMLTableCellElement) => Array.from(cell.querySelectorAll(EDITOR)).some(meaningful);
   const imageCell = cells.find(cell => cell.querySelector('img') && (/photo|image|picture|avatar/i.test(label(cell)) || !headerText(cell)));
   const available = cells.filter(cell => cell !== imageCell);
+  // T-786: with no configured title, the cell that opens the record is the title, so the link is never hidden behind "More details". An action cell stays an action.
+  const linked = available.find(cell => cell.querySelector('[data-row-link]') && !cell.hasAttribute('data-card-action') && !editable(cell));
   const title = named(table.getAttribute('data-card-title'))
+    ?? linked
     ?? available.find(cell => /^(item|name|person|supplier|customer|account|figure|activity|description|what|reference|invoice|order)(\b|$)/i.test(label(cell)) && !editable(cell))
     ?? available.find(cell => !editable(cell)) ?? available[0];
   if (!title) return;

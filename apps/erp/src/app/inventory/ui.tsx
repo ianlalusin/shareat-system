@@ -1,28 +1,18 @@
 /**
  * T-674 batch 2 - the few pieces every Inventory list page shares, so the twelve pages read the same way:
- * the row name link, the visible "Open" action,
- * and the quiet row of secondary links under the header. Server-renderable; no hooks.
+ * the row name link (T-786: it covers its whole row) and the quiet row of secondary links under the header. Server-renderable; no hooks.
  */
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { ROW_LINK_STRETCH } from '@/components/ui/Table';
 
 /** A row's name: the way into the record (44px tap height on a phone, the same on a laptop so the row never grows past ~52px). */
 export const NAME_LINK = 'inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline';
-/** The visible row action: Open / Edit as a quiet pill. */
-export const OPEN_LINK = 'inline-flex min-h-11 items-center rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas';
 
 export function NameLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className={NAME_LINK}>
+    <Link href={href} data-row-link="" className={`${NAME_LINK} ${ROW_LINK_STRETCH}`}>
       {children}
-    </Link>
-  );
-}
-
-export function OpenLink({ href, label, name }: { href: string; label: string; name: string }) {
-  return (
-    <Link href={href} aria-label={`${label} ${name}`} className={OPEN_LINK}>
-      {label}
     </Link>
   );
 }

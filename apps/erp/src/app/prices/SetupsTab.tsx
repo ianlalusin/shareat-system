@@ -148,10 +148,10 @@ export function SetupsTab({ data, errorText, typed }: { data: SetupsData; errorT
           </div>
           <div className="space-y-4 md:hidden">
             {setups.map(({ list, exceptions }) => (
-              <div key={list.id} className="space-y-2 rounded-[14px] border border-surface-border p-4">
-                <Link href={`/prices?tab=setups&setup=${list.id}`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+              <div key={list.id} className="relative space-y-2 rounded-[14px] border border-surface-border p-4">
+                <RowLink href={`/prices?tab=setups&setup=${list.id}`} className="inline-flex min-h-11 items-center font-medium underline-offset-4">
                   {list.name}
-                </Link>
+                </RowLink>
                 {list.isDefault && <Badge tone="success" label="Default" />}
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                   <dt className="text-muted">Rule</dt>
@@ -159,7 +159,11 @@ export function SetupsTab({ data, errorText, typed }: { data: SetupsData; errorT
                   <dt className="text-muted">Exceptions</dt>
                   <dd className="text-right tabular-nums">{exceptions}</dd>
                 </dl>
-                {mayRows && <DefaultControl list={list} anyDefault={setups.some((s) => s.list.isDefault)} />}
+                {mayRows && (
+                  <RowAction>
+                    <DefaultControl list={list} anyDefault={setups.some((s) => s.list.isDefault)} />
+                  </RowAction>
+                )}
               </div>
             ))}
           </div>

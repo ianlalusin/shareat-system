@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { addDays, formatBusinessDateTime, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { liveV1ErpDocLister, liveV1PhotoProbe, loadCellRecords, loadDrift, loadGaps, loadMatch, loadPreflight, readVerifyOldBills, type GapRow, type MatchRow } from '@shareat/domain';
 import { requirePageAccess } from '@/lib/page-access';
@@ -10,9 +9,9 @@ import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { FilterRow } from '@/components/FilterRow';
 import { Badge, ConfirmDestructive, DataTable, Field, FlashBanner, Input, SectionTabs, type DataColumn } from '@/components/ui';
-import { NAV_LINK } from '@/components/action-link';
 import { REPLAY_DRIFT_DISMISS_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withActorPrincipal } from '../expenses/lib';
+import { NameLink } from '../inventory/ui';
 import { checkDriftAction, dismissDriftAction, replayAction, setVerifyOldBillsAction, wipeAction } from './actions';
 
 export const metadata = { title: 'Replay v1 - Shareat System' };
@@ -79,7 +78,13 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
   const amber = rows.filter((r) => r.state === 'amber').length;
 
   const columns: DataColumn<MatchRow>[] = [
-    { key: 'store', header: 'Store', filter: 'values', cell: (r) => r.storeName },
+    {
+      key: 'store',
+      header: 'Store',
+      filter: 'values',
+      // A row that differs opens "why"; a green row has nothing behind it.
+      cell: (r) => (r.state !== 'green' ? <NameLink href={`/replay?${range.toString()}&open=${r.kind}|${r.storeId}|${r.businessDate}`}>{r.storeName}</NameLink> : r.storeName),
+    },
     { key: 'day', header: 'Day', cell: (r) => r.businessDate, sortValue: (r) => r.businessDate },
     { key: 'kind', header: 'Kind', filter: 'values', cell: (r) => KIND_LABEL[r.kind] ?? r.kind },
     { key: 'v1c', header: 'v1 records', numeric: true, cell: (r) => String(r.v1Count), sortValue: (r) => r.v1Count },
@@ -108,18 +113,6 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
       sortable: false,
       searchable: false,
       cell: (r) => [...(r.expected > 0 ? [`${r.expected} expected (not carried by v2)`] : []), ...r.flags].join('; '),
-    },
-    {
-      key: 'why',
-      header: '',
-      sortable: false,
-      searchable: false,
-      cell: (r) =>
-        r.state !== 'green' ? (
-          <Link href={`/replay?${range.toString()}&open=${r.kind}|${r.storeId}|${r.businessDate}`} className={NAV_LINK}>
-            Show why
-          </Link>
-        ) : null,
     },
   ];
 

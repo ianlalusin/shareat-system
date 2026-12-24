@@ -135,13 +135,11 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
             {orders.rows.map((o) => (
               <LinkRow key={o.id}>
                 <Td className="tabular-nums">
-                  <RowLink href={`/trade/orders/${o.id}`}>
-                    {formatBusinessDayLong(o.orderDate)}
-                  </RowLink>
+                  {formatBusinessDayLong(o.orderDate)}
                   {o.referenceNo && <span className="ml-2 text-xs text-neutral-500">{o.referenceNo}</span>}
                 </Td>
                 <Td>
-                  {o.customerName}
+                  <RowLink href={`/trade/orders/${o.id}`}>{o.customerName}</RowLink>
                   {o.counterpartyStoreId && (
                     <span className="ml-2 text-xs text-info">internal</span>
                   )}

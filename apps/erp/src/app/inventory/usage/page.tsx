@@ -12,7 +12,7 @@ import { Page, PageHeader } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { withFlash } from '@/lib/flash';
 import { Badge, Banner, DataTable, EmptyState, FlashBanner, FormModal, Input, Tabs } from '@/components/ui';
-import { LinkRowBar, NameLink, OpenLink, pickTab } from '../ui';
+import { LinkRowBar, NameLink, pickTab } from '../ui';
 import { ListPager } from '@/components/ListPager';
 import { ListRangeFields } from '@/components/ListRangeFields';
 import { listHref, monthRange, readListParams } from '@/lib/list-params';
@@ -242,7 +242,6 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
             { key: 'room', header: 'Room', cell: (d) => d.locationName },
             { key: 'by', header: 'Written by', cell: (d) => d.createdByName },
             { key: 'lines', header: 'Lines', cell: (d) => <span className="text-muted max-md:truncate">{d.lines.map((l) => `${l.itemName} ${plainQty(l.quantity)} ${l.unit}`).join('; ')}</span> },
-            { key: 'open', header: 'Open', phoneBare: true, phoneClass: 'max-md:hidden', cell: (d) => <OpenLink href={`/inventory/usage/${d.id}`} label="Open" name={formatBusinessDayLong(d.usedOn)} /> },
           ]}
         />
       </section>
@@ -289,7 +288,6 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
               { key: 'room', header: 'Room', cell: (r) => r.locationName },
               { key: 'reason', header: 'Reason', cell: (r) => <span className="text-muted">{r.reasonCode ? wastageReasonLabel(r.reasonCode) : '—'}</span> },
               { key: 'lines', header: 'Lines', numeric: true, cell: (r) => r.lineCount },
-              { key: 'open', header: 'Open', phoneBare: true, phoneClass: 'max-md:hidden', cell: (r) => <OpenLink href={`/inventory/usage/${r.id}`} label="Open" name={formatBusinessDayLong(r.usedOn)} /> },
             ]}
           />
         )}

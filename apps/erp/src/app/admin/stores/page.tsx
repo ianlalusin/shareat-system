@@ -129,14 +129,13 @@ export default async function StoresPage({
                 className="border-t border-neutral-200 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900"
               >
                 <td className="p-4 font-medium">
-                  <RowLink
-                    href={`/admin/stores/${s.id}`}
-                    aria-label={`Open store ${s.code} — ${s.name}`}
-                  >
-                    {s.code}
+                  {s.code}
+                </td>
+                <td className="p-4">
+                  <RowLink href={`/admin/stores/${s.id}`} aria-label={`Open store ${s.code} — ${s.name}`}>
+                    {s.name}
                   </RowLink>
                 </td>
-                <td className="p-4">{s.name}</td>
                 <td className="p-4">
                   {CADENCE_LABEL[s.remittanceCadence] ?? s.remittanceCadence}
                   {s.unremittedCeiling ? ` · ceiling ${s.unremittedCeiling}` : ''}

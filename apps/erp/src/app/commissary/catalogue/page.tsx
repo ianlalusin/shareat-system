@@ -208,7 +208,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
                       {l.branchName} <span className="ml-1 font-mono text-xs text-neutral-500">{l.branchCode}</span>
                     </td>
                     <td className="px-4 py-2">{statusLabel(l.status)}</td>
-                    <td className="px-4 py-2">
+                    <td data-card-action="" className="px-4 py-2">
                       <RowLink href={`/commissary/catalogue?commissary=${commissaryStoreId}&branch=${l.branchStoreId}`}>
                         Map items
                       </RowLink>
@@ -286,7 +286,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
                 {offeringsShown.map((o) => (
                   <LinkRow key={o.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
                     <td className="px-4 py-2">
-                      {o.itemName} <span className="ml-1 font-mono text-xs text-neutral-500">{o.itemCode}</span>
+                      <RowLink href={`/items/${o.itemId}#price-to-stores`}>{o.itemName}</RowLink> <span className="ml-1 font-mono text-xs text-neutral-500">{o.itemCode}</span>
                     </td>
                     <td className="px-4 py-2">{o.baseUnit}</td>
                     <td className="px-4 py-2 text-right font-mono tabular-nums">
@@ -294,9 +294,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
                     </td>
                     {/* T-638: read-only; the price is set on the item page (Wholesale row), so each one links there. */}
                     <td className="px-4 py-2">
-                      <RowLink href={`/items/${o.itemId}#price-to-stores`}>
-                        <PriceToStoresText view={prices[o.itemId]!} />
-                      </RowLink>
+                      <PriceToStoresText view={prices[o.itemId]!} />
                     </td>
                     <td className="px-4 py-2">{statusLabel(o.status)}</td>
                     <td className="px-4 py-2 text-right">
