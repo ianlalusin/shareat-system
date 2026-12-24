@@ -191,14 +191,17 @@ describe('a linked bill', () => {
     await clean(f);
   });
 
-  it('a bill at a higher price with nothing used re-costs the stock', async () => {
-    const f = await t785Fixture(sql, 'higher');
-    await purchase(f, '100', '110');
-    expect(await bal(f, '1310')).toBe(1100);
+  it.each([
+    ['110', 1100],
+    ['90', 900],
+  ])('a bill at %s with nothing used re-costs the stock', async (billedAt, value) => {
+    const f = await t785Fixture(sql, `unused${billedAt}`);
+    await purchase(f, '100', billedAt);
+    expect(await bal(f, '1310')).toBe(value);
     expect(await bal(f, '5450')).toBe(0);
     expect(await bal(f, '2120')).toBe(0);
     await f.use(f.porkId, '10');
-    expect(Number(await f.costTotal())).toBe(1100);
+    expect(Number(await f.costTotal())).toBe(value);
     await clean(f);
   });
 
