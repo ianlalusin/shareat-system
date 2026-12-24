@@ -121,6 +121,7 @@ export const NO_FK_REFERENCES: readonly NoFkReference[] = [
   { column: 'pos_v1_day_feeds.pos_store_id', kind: 'external-key', reason: 'v1 POS store id string, mapped through pos_v1_store_links' },
   { column: 'pos_v1_store_links.pos_store_id', kind: 'external-key', reason: 'v1 POS store id string' },
   { column: 'pos_v1_store_links.v1_erp_store_id', kind: 'external-key', reason: 'external v1 ERP Firestore id (T-707), not a v2 row' },
+  { column: 'deliveries.request_id', kind: 'idempotency-key', reason: 'T-785: the once-per-page-view request id of the goods form (unique per org); a minted uuid, not a row of ours' },
   { column: 'salary_advances.request_id', kind: 'idempotency-key', reason: 'T-678: the once-per-render retry key of the form for one salary advance (unique per org); a minted uuid, not a row of ours' },
   { column: 'pos_approval_requests.request_id', kind: 'idempotency-key', reason: 'T-742: the client idempotency key for one approval request (unique per org); a minted uuid, not a row reference' },
   { column: 'pos_approval_requests.subject_id', kind: 'polymorphic', reason: 'T-742: the receipt or the reservation id, by kind; polymorphic so no single FK is possible' },
