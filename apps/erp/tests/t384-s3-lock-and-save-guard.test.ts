@@ -54,6 +54,8 @@ const EXEMPT: Record<string, string> = {
   'inventory/production/[id]/page.tsx': 'T-635: the draft slicer and paid-line ticks, saved separately on an unposted draft; not an edit-in-place stored record',
   // T-193 S5: an add form (hidden request id and hidden month/agency inputs), not a record-bound edit-in-place form.
   'payroll/statutory-payments/new/page.tsx': 'T-193 S5: an add form with hidden id inputs, not record-bound',
+  // T-785 (NEEDS BOSS APPROVAL): the goods add form; its hidden *Id is the per-view request id and its date default is today, not a record.
+  'inventory/deliveries/NewDeliveryForm.tsx': 'T-785: an add form with a hidden request id, not record-bound',
   // DEF-778: an add form whose only hidden *Id is the per-render request id; its date default is a prop, not a record.
   'money-transfers/RecordTransferForm.tsx': 'DEF-778: an add form with a hidden request id, not record-bound',
   // T-584 (NEEDS BOSS APPROVAL): the issue form. Its hidden template / employee / store ids say WHAT to draft; the textarea default is the server-filled draft (or what the issuer typed), not a stored record's value. The edit-in-place shape A0 outlaws is the revise form, which IS an EditableRecord.

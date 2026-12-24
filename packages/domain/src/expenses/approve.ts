@@ -15,7 +15,7 @@
 import { authorize, can, CAPABILITY_LABEL, type Actor, type Capability } from '@shareat/auth';
 import { apRepo, auditLogRepo, cashRequestsRepo, expensesRepo, goneSentence, journalRepo, moneyAccountsRepo, ownersRepo, personsRepo, type Tx } from '@shareat/db';
 import type { PeriodOverrideReason } from '@shareat/db/schema';
-import { add, compare, formatMoney, money, subtract, ZERO, type Money } from '@shareat/core/money';
+import { add, compare, formatMoney, money, subtract, isZero, ZERO, type Money } from '@shareat/core/money';
 import { judgeDraw, type DrawVerdict } from '../money-accounts/draw-verdict';
 import {
   buildPeriodFacts,
@@ -544,10 +544,10 @@ function billedLines<L extends { accountCode: string; storeId: string; debit: Mo
       out.push(line);
       continue;
     }
-    if (compare(billed.goods, ZERO) > 0) {
+    if (!isZero(billed.goods)) {
       out.push({ ...line, accountCode: GRNI_ACCOUNT, partyType: null, partyId: null, debit: billed.goods, lineMemo: 'Goods on this bill' });
     }
-    if (compare(billed.fees, ZERO) > 0) out.push({ ...line, debit: billed.fees });
+    if (!isZero(billed.fees)) out.push({ ...line, debit: billed.fees });
   }
   for (const v of billed.variance) {
     out.push({ accountCode: v.accountCode, storeId, partyType: null, partyId: null, debit: v.debit, credit: v.credit, lineMemo: 'Price difference on the bill' } as L);
@@ -621,8 +621,8 @@ async function runApproveExpense(
 
   // T-785 (DEF-1089): a bill with a delivery debits 2120 for its goods, so the goods are cost once, when they are used.
   const billed = await planBilledGoods(tx, actor.orgId, expense);
-  const capitalises = detail.category!.group === 'CAPEX' && !(billed && compare(billed.goods, ZERO) > 0);
-  if (billed && detail.category!.group === 'CAPEX' && !capitalises && compare(billed.fees, ZERO) > 0) {
+  const capitalises = detail.category!.group === 'CAPEX' && !(billed && !isZero(billed.goods));
+  if (billed && detail.category!.group === 'CAPEX' && !capitalises && !isZero(billed.fees)) {
     throw refuse(
       `approveExpense: expense ${expenseId} mixes billed goods and fees under a CAPEX category`,
       'Goods on a bill and a capital purchase cannot be one expense. Record the fees under another category.',

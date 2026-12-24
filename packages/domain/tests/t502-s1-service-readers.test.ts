@@ -62,6 +62,8 @@ export const READERS: Readonly<Record<string, 'STOCK' | 'LABEL' | 'ACCOUNT'>> = 
   'packages/domain/src/diner/orders.ts': 'LABEL',
   'packages/db/schema/items.ts': 'LABEL',
   'packages/db/src/index.ts': 'LABEL',
+  'packages/db/src/repo/billed-goods.ts': 'STOCK',
+  'packages/domain/src/deliveries/purchase.ts': 'STOCK',
   'packages/db/src/repo/commissary-catalogue.ts': 'STOCK',
   'packages/db/src/repo/commissary.ts': 'STOCK',
   'packages/db/src/repo/count-sessions.ts': 'STOCK',

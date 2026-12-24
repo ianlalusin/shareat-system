@@ -17,6 +17,7 @@ import { CheckedForm } from '@/components/forms';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { useId, useState } from 'react';
 import Link from 'next/link';
+import { NAV_LINK } from '@/components/action-link';
 import { BillFields, goodsTotalOf, type BillChoices, type PaymentMode } from '@/components/goods/BillFields';
 import { Button, Combobox, DialogActions, FormGrid, FormSection, Field, Input, Select } from '@/components/ui';
 
@@ -123,7 +124,7 @@ export function NewDeliveryForm({
     return (
       <p className="mt-2 text-sm text-warning-ink">
         This store has no Receiving room.{' '}
-        <Link href={`/inventory/locations?store=${storeId}`} className="underline">
+        <Link href={`/inventory/locations?store=${storeId}`} className={NAV_LINK}>
           Add one under Rooms
         </Link>
         , then record the goods.

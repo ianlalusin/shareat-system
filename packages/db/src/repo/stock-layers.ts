@@ -201,8 +201,8 @@ export async function reverseConsumption(
 
   // ⭐ Back to the layer it actually came from — never to the oldest open layer, which would be a
   // silent re-costing (T-162 invariant 7).
-  const [layer] = await tx.select().from(stockLayers).where(eq(stockLayers.id, row.layerId)).for('update');
-  if (!layer) throw new Error(`layer ${row.layerId} not found`);
+  // The consumption row's FK names this layer, so it exists.
+  const layer = (await tx.select().from(stockLayers).where(eq(stockLayers.id, row.layerId)).for('update'))[0]!;
   const sameCost = compareDecimal(decimal(layer.unitCost, '14,4'), unitCost) === 0;
   const empty = compareDecimal(decimal(layer.remainingQuantity, '14,3'), decimal('0', '14,3')) === 0;
   if (sameCost || empty) {

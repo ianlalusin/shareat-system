@@ -201,7 +201,7 @@ traced; "grep only" = not traced further than the pattern match.
 | `approvedOtMinutes` L74 | apps/erp/src/app/attendance/[dayId]/actions.ts | OUT | minutes, not money — grep only |
 | `chosenAnchorMinute` L82 | apps/erp/src/app/attendance/[dayId]/actions.ts | OUT | minutes, not money — grep only |
 | `effectiveOutMinute` L90 | apps/erp/src/app/attendance/[dayId]/actions.ts | OUT | minutes, not money — grep only |
-| `lineCount` L119 | apps/erp/src/app/expenses/actions.ts | OUT | a loop bound (count), not money — grep only |
+| `lineCount` L119 | apps/erp/src/lib/money-lines/read.ts | OUT | a loop bound (count), not money — grep only |
 | `anchorDay` L44 | apps/erp/src/app/expenses/recurring/actions.ts | OUT | day-of-month, not money — grep only |
 | `anchorDay` L71 | apps/erp/src/app/expenses/recurring/actions.ts | OUT | day-of-month, not money — grep only |
 | `usefulLifeMonths` L96 | apps/erp/src/app/fixed-assets/actions.ts | OUT | a month count, not money — grep only |
@@ -225,12 +225,12 @@ traced; "grep only" = not traced further than the pattern match.
 | `line${i}_conversionFactor` L188 | apps/erp/src/app/ap/actions.ts | OUT | a unit-conversion ratio, not currency; separately guarded correctly for finiteness in `validateInvoiceLines` — read the block |
 | `allocateAmount_${expenseId}` L249 | apps/erp/src/app/ap/actions.ts | IN | reaches `recordPayment`, which itself correctly uses `parseMoneyInput` (DEF-272) — read the block — the app-layer pre-filter (was L246, now L251 after conversion — see 7th-shape row) has been converted, see below |
 | `allocateAmount_${chargeId}` L120 | apps/erp/src/app/customers/actions.ts | IN | reached `recordCollection` (ar domain); both this field's read and `recordCollection` itself have been converted — see "Beyond this task's named spellings" #1 |
-| `lineMethod_${i}` L122 | apps/erp/src/app/expenses/actions.ts | OUT | an enum selector — grep only |
-| `lineAmount_${i}` L123 | apps/erp/src/app/expenses/actions.ts | OUT | reaches `money-lines.ts`'s `tryMoney`/validation, which refuses `abc` with a readable (if independently-worded) sentence before any write — read the block; see QUESTION 5 |
-| `lineAccount_${i}` L128 | apps/erp/src/app/expenses/actions.ts | OUT | an id — grep only |
-| `lineRequest_${i}` L129 | apps/erp/src/app/expenses/actions.ts | OUT | an id — grep only |
-| `lineStaff_${i}` L130 | apps/erp/src/app/expenses/actions.ts | OUT | an id — grep only |
-| `lineRef_${i}` L131 | apps/erp/src/app/expenses/actions.ts | OUT | free text — grep only |
+| `lineMethod_${i}` L122 | apps/erp/src/lib/money-lines/read.ts | OUT | an enum selector — grep only |
+| `lineAmount_${i}` L123 | apps/erp/src/lib/money-lines/read.ts | OUT | reaches `money-lines.ts`'s `tryMoney`/validation, which refuses `abc` with a readable (if independently-worded) sentence before any write — read the block; see QUESTION 5 |
+| `lineAccount_${i}` L128 | apps/erp/src/lib/money-lines/read.ts | OUT | an id — grep only |
+| `lineRequest_${i}` L129 | apps/erp/src/lib/money-lines/read.ts | OUT | an id — grep only |
+| `lineStaff_${i}` L130 | apps/erp/src/lib/money-lines/read.ts | OUT | an id — grep only |
+| `lineRef_${i}` L131 | apps/erp/src/lib/money-lines/read.ts | OUT | free text — grep only |
 | `partKey_${i}` | apps/erp/src/app/expenses/actions.ts | OUT | T-502 s12 batch action: a part key (a category id, 'uncategorised' or 'fees'), not money — grep only |
 | `partPick_${i}` | apps/erp/src/app/expenses/actions.ts | OUT | T-502 s12 batch action: a category id picked for an open part, not money — grep only |
 | `lineTo_${i}` L68 | apps/erp/src/app/remittance/actions.ts | OUT | an id — grep only |
@@ -296,6 +296,8 @@ traced; "grep only" = not traced further than the pattern match.
 | `shortageReason` L181 | apps/erp/src/app/commissary/orders/[id]/actions.ts | OUT | free text — grep only |
 | `itemId` L121 | apps/erp/src/app/inventory/deliveries/actions.ts | OUT | id — grep only |
 | `orderedQuantity` L122 | apps/erp/src/app/inventory/deliveries/actions.ts | OUT | validated (`isPositiveQuantity`) in `deliveries/documents.ts` — read the block |
+| `priceItemId` | apps/erp/src/app/inventory/deliveries/actions.ts | OUT | T-785 Add bill: an item id — grep only |
+| `price` | apps/erp/src/app/inventory/deliveries/actions.ts | OUT | T-785 Add bill: parsed by `lineTotalFromParts` then `recordInvoice` (`validateInvoiceLines`), which refuses a bad figure in words before any write |
 | `purchaseUnit` L123 | apps/erp/src/app/inventory/deliveries/actions.ts | OUT | unit label — grep only |
 | `conversionFactor` L124 | apps/erp/src/app/inventory/deliveries/actions.ts | OUT | validated (`Number.isFinite && >0`) in `deliveries/documents.ts` — read the block |
 | `unitCost` L125 | apps/erp/src/app/inventory/deliveries/actions.ts | IN | **the named real corruption path** — validation loop skips it entirely, reaches `delivery_lines.unit_cost` raw — read the block |
