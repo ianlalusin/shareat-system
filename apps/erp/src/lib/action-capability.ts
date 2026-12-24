@@ -59,6 +59,7 @@ export const ACTION_CAPABILITY = {
   'loans/actions.ts:recordPaymentAction': 'record_ap_payment',
   'loans/actions.ts:reverseEntryAction': 'record_ap_payment',
 
+  'money-accounts/actions.ts:copyV1AccountsAction': 'manage_chart_of_accounts',
   'money-accounts/actions.ts:createMoneyAccountAction': 'manage_chart_of_accounts',
   'money-accounts/actions.ts:renameMoneyAccountAction': 'manage_chart_of_accounts',
   'money-accounts/actions.ts:retireMoneyAccountAction': 'manage_chart_of_accounts',

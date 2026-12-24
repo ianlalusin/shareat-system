@@ -33,6 +33,7 @@ const CHECKBOX_ALLOWLIST: Record<string, string> = {
   'app/settings/customer-app/feedback/page.tsx': 'report filter: which star ratings to list (a selection, T-731)',
   'app/loyalty/RewardForm.tsx': 'T-734: tick the stores that offer a reward, and the stores that do not (a selection of stores, not a setting)',
   'app/vouchers/IssueForm.tsx': 'T-729: tick the stores a voucher batch is valid at (a selection of stores, not a setting)',
+  'app/money-accounts/CopyV1.tsx': 'T-777 S0: tick which v1 accounts to copy (row selection)',
   'components/ui/SwitchField.tsx': 'the form switch IS a native checkbox, drawn as a switch',
   'components/ui/phone-table-cards.ts': 'reads a row-select checkbox when it turns a table into cards',
   'components/forms/CheckAllButtons.tsx': 'Select all / none for a group of selection boxes',

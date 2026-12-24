@@ -7,7 +7,7 @@ SQL and row-level operations for the business modules. The package barrel expose
 ## Interface
 
 - [access.ts](./access.ts): includes `RoleName`, `ActiveRoleRow`, `activeRoleForPerson`, `hasActiveAdmin`, `personIsActiveAdmin`, `personIsTerminal`, `listActiveAdminsWithPinState`, `hasOtherActiveAdmin`, `hasOtherActiveAdminWhoCanSignIn`, `lockOrgAccess`, `insertRole`, `revokeActiveRole`.
-- [advisory-locks.ts](./advisory-locks.ts): includes `lockStoreCashCustody`, `lockReimbursementPayee`, `lockServiceChargeFloat`, `lockSupplierCredit`, `lockInterStorePair`, `lockDualRunWeek`, `lockPersonLeave`.
+- [advisory-locks.ts](./advisory-locks.ts): includes `lockStoreCashCustody`, `lockReimbursementPayee`, `lockServiceChargeFloat`, `lockSupplierCredit`, `lockInterStorePair`, `lockDualRunWeek`, `lockPersonLeave`, `lockStoreV1AccountCopy`.
 - [ap.ts](./ap.ts): includes `AP_CONTROL_CODE`, `ADVANCES_CODE`, `PARTY_TYPE`, `FULLY_RECORDED_TOLERANCE`, `SupplierRow`, `insertSupplier`, `getSupplierById`, `listSuppliers`, `updateSupplier`, `SupplierInvoiceRow`, `InsertSupplierInvoiceInput`, `insertSupplierInvoice`.
 - [ar.ts](./ar.ts): includes `AR_CONTROL_CODE`, `STORE_CREDIT_CODE`, `BAD_DEBT_CODE`, `PLATFORM_FEE_CODE`, `PARTY_TYPE`, `ArChargeRow`, `InsertChargeInput`, `insertCharge`, `getChargeById`, `markChargePosted`, `markChargeVoided`, `ArPosition`.
 - [attendance-adjustments.ts](./attendance-adjustments.ts): includes `AttendanceAdjustmentRow`, `InsertAdjustmentInput`, `nextAdjustmentId`, `listLive`, `listAll`, `findLiveOfKind`, `insertAdjustment`, `markSuperseded`.

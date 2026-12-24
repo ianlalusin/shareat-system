@@ -234,6 +234,8 @@ traced; "grep only" = not traced further than the pattern match.
 | `partKey_${i}` | apps/erp/src/app/expenses/actions.ts | OUT | T-502 s12 batch action: a part key (a category id, 'uncategorised' or 'fees'), not money — grep only |
 | `partPick_${i}` | apps/erp/src/app/expenses/actions.ts | OUT | T-502 s12 batch action: a category id picked for an open part, not money — grep only |
 | `lineTo_${i}` L68 | apps/erp/src/app/remittance/actions.ts | OUT | an id — grep only |
+| `take:${k}` | apps/erp/src/app/money-accounts/actions.ts | OUT | T-777 S0: a tick (copy this v1 account), not money |
+| `to:${key}` | apps/erp/src/app/money-accounts/actions.ts | OUT | T-777 S0: a money account id or "new", not money |
 | `lineAmount_${i}` L69 | apps/erp/src/app/remittance/actions.ts | IN | `createRemittance` itself validates via `money()` correctly (read the block) — **but** the app-layer pre-filter at L91 silently drops a malformed line before that check ever runs; see 7th-shape row below |
 | `lineOverage_${i}` L70 | apps/erp/src/app/remittance/actions.ts | OUT | `createRemittance` validates every line's `declaredOverage` via `parseMoneyInput` directly during the write (L206) — read the block |
 
