@@ -93,6 +93,11 @@ export const INVENTORY_TRANSFER_VOID_RULES = defineFieldRules('inventory.voidTra
   reason: { label: 'The reason', kind: 'text', requires: 'A void needs a reason.' },
 });
 
+/** Void a delivery. */
+export const INVENTORY_DELIVERY_VOID_RULES = defineFieldRules('inventory.voidDelivery', {
+  reason: { label: 'The reason', kind: 'text', requires: 'Say why this delivery is being voided.' },
+});
+
 /** Void a usage record. */
 export const INVENTORY_USAGE_VOID_RULES = defineFieldRules('inventory.voidUsage', {
   reason: { label: 'The reason', kind: 'text', requires: 'Say why this usage record is being voided.' },

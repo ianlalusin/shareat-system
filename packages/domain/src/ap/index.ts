@@ -28,7 +28,7 @@
  * version silently skipped budget release, cash-request liquidation, the expense-summary
  * projection, and a CAPEX asset's live-depreciation guard. `voidInvoice` below does the same.
  */
-import { advisoryLocksRepo, apRepo, auditLogRepo, cashRequestsRepo, itemsRepo, journalRepo, expensesRepo, filesRepo, moneyAccountsRepo, personsRepo, storesRepo, type Tx } from '@shareat/db';
+import { advisoryLocksRepo, apRepo, billedGoodsRepo, auditLogRepo, cashRequestsRepo, itemsRepo, journalRepo, expensesRepo, filesRepo, moneyAccountsRepo, personsRepo, storesRepo, type Tx } from '@shareat/db';
 import { pgMessageOf } from '@shareat/db/pg-error';
 import type {
   SupplierClassification,
@@ -724,6 +724,12 @@ export async function setInvoiceLines(
         `This invoice is ${invoice.status}. Lines can only be changed while it is still pending — after verification they are what somebody attested to.`,
       );
     }
+    if (await billedGoodsRepo.liveDeliveryOfInvoice(trx, actor.orgId, invoiceId)) {
+      throw refuse(
+        `setInvoiceLines: invoice ${invoiceId} has a live delivery matched to its lines`,
+        'These goods are already received against this bill, so its items can not be changed. Void the delivery first.',
+      );
+    }
     // T-367 S3 (R8): the goods total in `Money`, never `Number` - the same figure `recordInvoice` checked its lines against.
     const goodsTotal = subtract(
       subtract(money(invoice.totalAmount), money(invoice.deliveryFee ?? '0')),
@@ -948,6 +954,14 @@ export async function voidInvoice(
       throw refuse(
         `voidInvoice: supplier invoice ${input.invoiceId} is already voided.`,
         'This invoice is already voided.',
+      );
+    }
+
+    // T-785: goods in stock keep their bill; the delivery is voided first.
+    if (await billedGoodsRepo.liveDeliveryOfInvoice(trx, actor.orgId, input.invoiceId)) {
+      throw refuse(
+        `voidInvoice: supplier invoice ${input.invoiceId} has a live delivery`,
+        'The goods on this bill are in stock. Void the delivery first.',
       );
     }
 

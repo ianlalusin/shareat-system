@@ -15,6 +15,7 @@ Owns the expense document lifecycle: capture a draft, edit or delete it while a 
 
 ## Invariants
 - Drafts are pure document capture: no ledger writes and no routing validation. An unmapped category or payment-method account may sit in a draft; only approval is blocked.
+- A bill with a delivery posts its goods part to `2120`, not to cost (`../deliveries/billed-goods.ts`, T-785); voiding the expense that re-costed stock puts the cost back.
 - Approve is the post, with idempotency key `expense:{id}:post`; re-approving a posted expense is a safe no-op (`created: false`). It short-circuits before loading category/payments.
 - A posted expense is never edited or deleted. The only correction is `voidExpense`, which reverses through `reverseEntry`. Only a DRAFT can be deleted (`deleteExpenseDraft`).
 - Live payment methods are `cash`, `online`, `credit`, `reimbursable`; `other` and `ar_collection` are retired and refused at create/edit (`assertLivePaymentMethod`) and again at approval (`routeExpense`).

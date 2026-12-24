@@ -39,6 +39,7 @@ import { EXPENSE_APPROVE_RULES, EXPENSE_DRAFT_EDIT_RULES, EXPENSE_CREATE_RULES, 
 import { withOrgPrincipal } from './lib';
 import { closedMonthOf, closedMonths, periodOverrideProblem, readPeriodOverride } from '../../lib/period-override';
 import { loadMoneyLines } from '@/lib/money-lines/load';
+import { readMoneyLines } from '@/lib/money-lines/read';
 import { requireActor } from '../../lib/session';
 import { errorMessage as sharedErrorMessage } from '@/lib/constraint-messages';
 import { authorize, can, verifyAdminApproval, type Actor, type Capability } from '@shareat/auth';
@@ -162,28 +163,7 @@ async function parseExpenseForm(
   // fixed 8-row grid. `lineAccount_`/`lineRequest_` are the component's HIDDEN resolved ids: the
   // visible picker holds one combined source key, and the component splits it, so a float carries
   // both the staff-float account (which resolves the 1120 GL code) and the request (its party).
-  // T-374 S5 / DEF-579 — the count is judged, never clamped or defaulted: an unreadable one used to read as 0 lines
-  // (`|| 0`) and a 51st line was silently dropped (`Math.min`). `<MoneyLines>` has no 50 cap, so above 50 refuses.
-  const lineCountRaw = str(formData, 'lineCount');
-  if (!/^\d+$/.test(lineCountRaw)) {
-    throw new Error("The payment lines didn't arrive complete — reload the page and try again.");
-  }
-  const lineCount = Number(lineCountRaw);
-  if (lineCount > 50) throw new Error('An expense can carry at most 50 payment lines.');
-  const lines: MoneyLine[] = [];
-  for (let i = 0; i < lineCount; i++) {
-    const method = str(formData, `lineMethod_${i}`);
-    const amount = str(formData, `lineAmount_${i}`);
-    if (!method || !amount) continue;
-    lines.push({
-      method: method as MoneyLine['method'],
-      amount,
-      moneyAccountId: str(formData, `lineAccount_${i}`) || null,
-      cashRequestId: str(formData, `lineRequest_${i}`) || null,
-      staffId: str(formData, `lineStaff_${i}`) || null,
-      referenceNo: str(formData, `lineRef_${i}`) || null,
-    });
-  }
+  const lines: MoneyLine[] = readMoneyLines(formData);
 
   if (!supplierInvoiceId) throw new Error('Choose a supplier invoice.');
   if (!supplierId) {

@@ -6,13 +6,8 @@
  * invariant 3's "no negative on-hand, no override, not even admin" is `consume()`'s own refusal,
  * not a second copy of the rule here.
  *
- * ⭐ **`credit_basis` is derived PER LINE**, not once for the whole document — see
- * `packages/db/schema/supplier-returns.ts`'s header for why the task spec's two-value contract
- * needed a third, `mixed`, value at the header. `deriveLineCreditBasis` below is where the
- * per-line derivation actually happens: it reads the ORIGINAL layer the delivery created
- * (`stockLayersRepo.findByDeliveryItem`), never the layer `consume()` actually relieves — those
- * can differ once part of the lot has been used (invariant 4), and the question `credit_basis`
- * answers is about the RECEIPT's invoice status, not about which shelf the goods came off today.
+ * ⭐ **`credit_basis` is about the receipt's bill, not the shelf the goods came off** (T-785, DEF-124): `returnCreditBasis`
+ * reads the delivery's linked bill and its posted expense.
  *
  * ⚠️ **An untraceable return (no `deliveryLineId`) defaults to `supplier_advance`.** Not in the
  * task spec's 15 tests — a judgement call for the case it left silent. Reasoning: with no receipt
@@ -27,7 +22,7 @@
  * fixed first and both the stock movements and the entry carry it from the start.
  */
 import { add, compare, decimal, money, multiplyToMoney, ZERO, type Decimal, type Money } from '@shareat/core/money';
-import { advisoryLocksRepo, apRepo, deliveriesRepo, itemsRepo, moneyAccountsRepo, stockLayersRepo, storesRepo, supplierReturnsRepo, type Tx } from '@shareat/db';
+import { advisoryLocksRepo, apRepo, deliveriesRepo, itemsRepo, moneyAccountsRepo, billedGoodsRepo, storesRepo, supplierReturnsRepo, type Tx } from '@shareat/db';
 import { parseMoneyInput } from '../shared/money-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { INVENTORY_REFUND_RULES } from '../field-rules/inventory';
@@ -40,6 +35,7 @@ import { postEntryOnce, requireRequestId } from '../ledger/replay';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { GRNI_ACCOUNT, INVENTORY_ACCOUNT_BY_ITEM_KIND } from './receipt-posting';
 import { perBaseUnit } from '../deliveries/receive';
+import { returnCreditBasis } from '../deliveries/billed-goods';
 import { closedStockPeriodSentence, closedStockPeriodSentenceToday } from './period-guard';
 import { addQuantity, compareQuantity, isPositiveQuantity, quantity, subtractQuantity, type Quantity } from './quantity';
 import { parseRequiredQuantity } from './quantity-field';
@@ -70,17 +66,6 @@ export interface RecordReturnInput {
 export type RecordReturnOutcome =
   | { readonly ok: true; readonly returnId: string }
   | { readonly ok: false; readonly reason: string };
-
-async function deriveLineCreditBasis(
-  tx: Tx,
-  deliveryId: string | null,
-  itemId: string,
-): Promise<'grni' | 'supplier_advance'> {
-  if (!deliveryId) return 'supplier_advance';
-  const layer = await stockLayersRepo.findByDeliveryItem(tx, deliveryId, itemId);
-  if (!layer) return 'supplier_advance';
-  return layer.isProvisional ? 'grni' : 'supplier_advance';
-}
 
 /** T-574 (DEF-857): a return is made at the store that received the goods; names both stores. null = same store. */
 async function otherStoreSentence(tx: Tx, orgId: string, deliveryStoreId: string, returnStoreId: string): Promise<string | null> {
@@ -204,6 +189,20 @@ export async function recordReturn(tx: Tx, input: RecordReturnInput): Promise<Re
     }
   }
 
+  // T-785 (DEF-124): billed or not, read from the bill itself, before the first write. Invoice then delivery, as Void delivery and
+  // Add bill lock them; read again under the lock, so a bill added or a void in flight is waited for and seen.
+  if (input.deliveryId) {
+    const billId = (await billedGoodsRepo.getBillDelivery(tx, orgId, input.deliveryId))?.supplier_invoice_id ?? null;
+    if (billId) await apRepo.lockInvoiceForRecording(tx, orgId, billId);
+    const locked = await billedGoodsRepo.getBillDelivery(tx, orgId, input.deliveryId, true);
+    if (!locked || locked.status === 'void' || locked.supplier_invoice_id !== billId) {
+      return { ok: false, reason: 'This delivery changed while you were recording the return. Reload the page and try again.' };
+    }
+  }
+  const basis = input.deliveryId ? await returnCreditBasis(tx, orgId, input.deliveryId) : 'supplier_advance';
+  // An item that was never on the named delivery has nothing sitting in 2120 for it.
+  const onDelivery = new Set(input.deliveryId ? (await billedGoodsRepo.receivedLines(tx, input.deliveryId)).map((l) => l.item_id) : []);
+
   const returnId = await supplierReturnsRepo.nextReturnId(tx);
   const returnLines: {
     lineNo: string;
@@ -238,7 +237,7 @@ export async function recordReturn(tx: Tx, input: RecordReturnInput): Promise<Re
     // returned `{ok:false}` lets the caller commit them with no return row. The throw rolls the whole return back; same sentence.
     if (!result.ok) throw refuse(`recordReturn: ${result.reason}`, result.reason);
 
-    const creditBasis = await deriveLineCreditBasis(tx, input.deliveryId, line.itemId);
+    const creditBasis = onDelivery.has(line.itemId) ? basis : ('supplier_advance' as const);
     const unitCost = perBaseUnit(result.totalCost, line.quantity);
 
     returnLines.push({
@@ -377,10 +376,18 @@ export async function voidReturn(
   if (closedReturnedOn) return { ok: false, reason: closedReturnedOn };
 
   const lines = await supplierReturnsRepo.getReturnLines(tx, returnId);
-
   // T-574 (DEF-838): a void gives quantity back to the lines' returnable cap, so it takes the same per-line locks as a new return (sorted).
   for (const id of [...new Set(lines.flatMap((l) => (l.deliveryLineId ? [l.deliveryLineId] : [])))].sort()) {
     await advisoryLocksRepo.lockDeliveryLine(tx, id);
+  }
+
+  // T-785: a bill added after an unbilled return was matched without these goods; bringing them back would leave 2120 open.
+  // The delivery is locked after the line locks, the order a new return takes them, so an Add bill in flight is waited for.
+  if (ret.deliveryId && lines.some((l) => l.creditBasis === 'grni')) {
+    const delivery = await billedGoodsRepo.getBillDelivery(tx, actor.orgId, ret.deliveryId, true);
+    if (delivery?.supplier_invoice_id) {
+      return { ok: false, reason: 'A bill was added for this delivery after the return, so the return can not be voided.' };
+    }
   }
 
   // ⭐ Invariant 9. The credit this return contributed to 1240 is not tracked per-return — it is

@@ -36,6 +36,9 @@ afterAll(async () => { await closeDb(); await sql.end({ timeout: 5 }); });
 async function world(hint: string) {
   const f = await fixture(sql, hint);
   const me = f.superAdmin.personId;
+  // T-785: one save parks the goods in the store's Receiving room.
+  await sql`insert into stock_locations (org_id, store_id, code, name, type_id, purpose, created_by)
+            select org_id, store_id, 'RCV', 'Receiving', type_id, 'receiving', created_by from stock_locations where id = ${f.locationId}`;
   const store = async (code: string) =>
     (await sql<{ id: string }[]>`insert into stores (org_id, code, name, stock_model) values (${f.orgId}, ${code + testItemCode()}, ${code}, 'multi_room') returning id`)[0]!.id;
   const supplier = async (name: string) =>
@@ -127,6 +130,8 @@ async function submit(f: Fx, rows: Row[]) {
   fd.set('storeId', f.storeId);
   fd.set('kind', 'purchase');
   fd.set('deliveredOn', toBusinessDate());
+  fd.set('requestId', crypto.randomUUID());
+  fd.set('payment', 'none');
   fd.set('proofPhoto', new File([new Uint8Array([255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 255, 217])], 'r.jpg', { type: 'image/jpeg' }));
   for (const r of rows) {
     fd.append('itemId', r.itemId);

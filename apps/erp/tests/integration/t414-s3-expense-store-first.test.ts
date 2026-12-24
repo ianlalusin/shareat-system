@@ -162,7 +162,7 @@ const world = () => (shared ??= fixture());
 async function renderNew(f: F, store?: string): Promise<string> {
   ACTOR_HOLDER.actor = f.admin;
   const { default: Page } = await import('../../src/app/expenses/new/page');
-  return renderToStaticMarkup((await Page({ searchParams: Promise.resolve(store ? { store } : {}) } as never)) as never);
+  return renderToStaticMarkup((await Page({ searchParams: Promise.resolve(store ? { store, tab: 'other' } : { tab: 'other' }) } as never)) as never);
 }
 const floatIdsIn = (html: string) => [...html.matchAll(/value="float:([0-9a-f-]{36})"/g)].map((m) => m[1]!);
 const decode = (s: string) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;/g, "'");

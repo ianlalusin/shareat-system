@@ -180,6 +180,7 @@ export const reasonBesideDestructive = (src: string): boolean =>
  * S2 took every destructive-button reason into the modal: nothing else may sit beside a ConfirmDestructive.
  */
 export const EXEMPT: Record<string, string> = {
+  'app/inventory/deliveries/[id]/page.tsx': 'T-785: the reason box is the shortage reason of each line on the Receive form; Void delivery asks its own reason inside ConfirmDestructive',
   'app/admin/permissions/PersonTable.tsx': 'the reason belongs to a custom save panel (plain Save button); its ConfirmDestructive posts no reason',
   'app/admin/stores/[id]/page.tsx': 'the close-store ConfirmDestructive has no reason; the hidden reason belongs to the POS-link form',
   'app/attendance/[dayId]/page.tsx': 'overtime / start-anchor / early-out reasons are real fields on save forms; void-day moved into the modal',

@@ -271,6 +271,7 @@ export * as stockLedgerRepo from './repo/stock-ledger';
 export * as stockLayersRepo from './repo/stock-layers';
 export * as stockTransfersRepo from './repo/stock-transfers';
 export * as supplierReturnsRepo from './repo/supplier-returns';
+export * as billedGoodsRepo from './repo/billed-goods';
 export * as deliveriesRepo from './repo/deliveries';
 export * as tradeDiscrepanciesRepo from './repo/trade-discrepancies';
 export * as interEntityRepo from './repo/inter-entity';

@@ -6,15 +6,20 @@ import { canViewPhoto, photoKinds } from '../../../../lib/photo-link';
 import { requirePageAccess } from '../../../../lib/page-access';
 import { recordInScope } from '../../../../lib/store-scope';
 import { peso } from '../../../../lib/format';
-import { receiveDeliveryAction } from '../actions';
-import { deliveryDetail, withOrgPrincipal } from '../lib';
+import { addBillAction, receiveDeliveryAction, voidDeliveryAction } from '../actions';
+import { billFormData, deliveryDetail, withOrgPrincipal } from '../lib';
+import { AddBillForm } from '../AddBillForm';
+import { CheckedForm } from '@/components/forms';
+import { INVENTORY_DELIVERY_VOID_RULES } from '@shareat/domain/field-rules';
 import { can } from '@shareat/auth';
 import { ActionGate } from '@/components/ActionGate';
 import { canAct } from '@/lib/action-access';
 import { Page } from '@/components/shell/Page';
 import {
   Button,
+  ConfirmDestructive,
   FlashBanner,
+  FormModal,
   Input,
   LinkRow,
   RowAction,
@@ -31,7 +36,7 @@ import {
 import { PageDescription } from '@/components/shell/PageDescription';
 import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { withFlash } from '@/lib/flash';
-import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
+import { formatBusinessDateTime, formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Delivery — Shareat System' };
@@ -75,20 +80,25 @@ export default async function DeliveryPage({
   if (refusal) return refusal;
   const detail = await deliveryDetail(actor.orgId, id);
   if (!detail || !(await recordInScope(actor, `/inventory/deliveries/${id}`, detail.doc.storeId))) notFound();
-  const { doc, locations } = detail;
+  const { doc, locations, billable, invoiceId, suppliers, needsCategory } = detail;
 
   const [canViewProof, may] = await Promise.all([
     canViewPhoto(actor, doc.proofFileId),
     withOrgPrincipal(actor.orgId, async (tx) => {
-      const [canReceiveDelivery, canOverReceipt] = await Promise.all([
+      const [canReceiveDelivery, canOverReceipt, canAddBill, canVoid] = await Promise.all([
         canAct(tx, actor, 'inventory/deliveries/actions.ts:receiveDeliveryAction', doc.storeId),
         can(tx, actor, 'allow_over_receipt', { storeId: doc.storeId }),
+        canAct(tx, actor, 'inventory/deliveries/actions.ts:addBillAction', doc.storeId),
+        canAct(tx, actor, 'inventory/deliveries/actions.ts:voidDeliveryAction', doc.storeId),
       ]);
-      return { canReceiveDelivery, canOverReceipt };
+      return { canReceiveDelivery, canOverReceipt, canAddBill, canVoid };
     }),
   ]);
   const proofKind = canViewProof && doc.proofFileId ? ((await photoKinds(actor, [doc.proofFileId])).get(doc.proofFileId) ?? 'image') : 'image';
   const canReceive = doc.status === 'draft' && may.canReceiveDelivery;
+  const addBill = billable && billable.length > 0 && may.canAddBill ? billable : null;
+  const billChoices = addBill ? await billFormData(actor, doc.storeId) : null;
+  const canVoid = may.canVoid && doc.status !== 'void' && (doc.kind === 'supplier' || doc.kind === 'purchase');
   const hero = DELIVERY_HERO[doc.status];
   if (!hero) throw new Error(`DeliveryPage: no hero for status ${doc.status}`);
   // `void` is an exit and maps to the first step (the delivery has no step-level timestamps beyond receivedAt).
@@ -267,9 +277,41 @@ export default async function DeliveryPage({
         </dl>
       )}
 
-      <Link href={`/inventory?store=${doc.storeId}`} className={NAV_LINK}>
-        View stock on hand
-      </Link>
+      <div className="flex flex-wrap items-center gap-2">
+        {invoiceId && (
+          <Link href={`/ap/invoices/${invoiceId}`} className={NAV_LINK}>
+            View bill
+          </Link>
+        )}
+        {addBill && billChoices && (
+          <FormModal trigger="Add bill" title="Add bill" size="lg">
+            <AddBillForm
+              action={addBillAction}
+              deliveryId={doc.id}
+              supplierId={doc.supplierId}
+              suppliers={suppliers}
+              lines={addBill}
+              billChoices={billChoices}
+              needsCategory={needsCategory}
+              today={toBusinessDate()}
+            />
+          </FormModal>
+        )}
+        {canVoid && (
+          <CheckedForm rules={INVENTORY_DELIVERY_VOID_RULES} action={voidDeliveryAction}>
+            <input type="hidden" name="deliveryId" value={doc.id} />
+            <ConfirmDestructive
+              tier="admin-pin"
+              label="Void delivery"
+              reason={{ rule: INVENTORY_DELIVERY_VOID_RULES.reason, label: 'Void reason' }}
+              consequence="Undoes this delivery's stock and entry. Refused once any of it was used, sold or returned. An administrator must approve with their own PIN."
+            />
+          </CheckedForm>
+        )}
+        <Link href={`/inventory?store=${doc.storeId}`} className={NAV_LINK}>
+          View stock on hand
+        </Link>
+      </div>
     </Page>
   );
 }

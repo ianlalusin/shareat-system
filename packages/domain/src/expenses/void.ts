@@ -13,6 +13,7 @@ import { advisoryLocksRepo, apRepo, auditLogRepo, cashRequestsRepo, expensesRepo
 import { add, compare, formatMoney, money, ZERO, type Money } from '@shareat/core/money';
 import { parseBusinessDate } from '@shareat/core/datetime';
 import { reverseEntry } from '../ledger/reverse-entry';
+import { restoreCostBeforeVoid } from '../deliveries/billed-goods';
 import { retireAssetFromVoidedExpense } from '../fixed-assets/capitalize';
 import { refuse, gone, internalFault, humanDate } from '../shared/refusal';
 import { capAuditText } from '../shared/audit-text';
@@ -166,6 +167,14 @@ async function runVoidExpense(tx: Tx, actor: Actor, expenseId: string, reason: s
         );
       }
     }
+  }
+
+  if (expense.status !== 'voided') {
+    await restoreCostBeforeVoid(tx, actor.orgId, {
+      id: expenseId,
+      supplierInvoiceId: expense.supplierInvoiceId,
+      journalEntryId: expense.journalEntryId,
+    });
   }
 
   const result = await reverseEntry(tx, {

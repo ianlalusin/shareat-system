@@ -6,7 +6,7 @@ import { ListRangeFields } from '@/components/ListRangeFields';
 import { listHref, lookupRange, monthRange, readListParams } from '@/lib/list-params';
 import { storePageScope } from '../../../lib/store-scope';
 import { peso } from '../../../lib/format';
-import { deliveryFormData, deliveryRegister } from './lib';
+import { billFormData, deliveryFormData, deliveryRegister } from './lib';
 import { NewDeliveryForm } from './NewDeliveryForm';
 import { createDeliveryAction } from './actions';
 import { Page, PageHeader } from '@/components/shell/Page';
@@ -65,6 +65,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
     }),
     actionsAllowed(actor, ['inventory/deliveries/actions.ts:createDeliveryAction'], storeId),
   ]);
+  const billChoices = may['inventory/deliveries/actions.ts:createDeliveryAction'] ? await billFormData(actor, storeId) : null;
   const shown = found.rows;
   const counts = found.statusCounts;
   const drafts = counts.draft;
@@ -77,7 +78,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
         wrapActions
         title="Deliveries"
         description={<>
-            Record what is coming, then receive what actually arrived. Receiving is how stock enters the store.
+            Record goods once: they go into Receiving with their bill and payment.
           </>}
         actions={
           /* T-448: the new-delivery form opens from a button. */
@@ -91,7 +92,9 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
                 suppliers={formData.suppliers}
                 items={formData.items}
                 usual={formData.usual}
-                locations={formData.locations}
+                hasReceivingRoom={formData.hasReceivingRoom}
+                billChoices={billChoices!}
+                requestId={crypto.randomUUID()}
                 today={toBusinessDate()}
               />
             </FormModal>
@@ -133,7 +136,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
         <EmptyState
           illustration="truck"
           title="No deliveries in this range"
-          body="Widen the dates (or clear them to see every month), or use New delivery to record goods that are on the way."
+          body="Widen the dates (or clear them to see every month), or use New delivery to record goods bought."
         />
       ) : (
         <DataTable
