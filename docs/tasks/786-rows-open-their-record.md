@@ -1,6 +1,6 @@
 # T-786 - Clicking a row opens its record, and the Open button goes away
 
-**Status:** 🔨 IN PROGRESS. Ian, 24 Dec 2026, about `/inventory/counts` on a phone: "in phone this links table has no show button but clicking the row does not open it. audit other table, clicking row must open it. delete the show button". Defect: DEF-1090. No migration.
+**Status:** ✅ BUILT (24 Dec 2026), not merged. Ian, 24 Dec 2026, about `/inventory/counts` on a phone: "in phone this links table has no show button but clicking the row does not open it. audit other table, clicking row must open it. delete the show button". Defect: DEF-1090. No migration.
 
 ## What is wrong (read in the code, 24 Dec)
 1. **Lists built with `DataTable`.** `PagedTable` draws a plain row. `NameLink` (`app/inventory/ui.tsx`) covers only its own words, and the Open column is `max-md:hidden`. So a phone has no button and a dead row; a desktop needs the button. The T-411 census never saw these files: it only classifies `<table>` / `<Table`.
