@@ -14,6 +14,7 @@ import { requireRequestId } from '../ledger/replay';
 import { lineTotalFromParts, type InvoiceLineDraft } from '../items';
 import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { fromThousandths, quantity, toThousandths } from '../stock/quantity';
+import { repeatedItemSentence } from '../stock/usage';
 import { linkBillToDelivery } from './billed-goods';
 import { createDeliveryDocument, receiveDeliveryDocument, type CreateDeliveryLineInput } from './documents';
 import type { DuplicateWarning } from './duplicate-risk';
@@ -160,6 +161,9 @@ export async function recordGoodsPurchase(tx: Tx, actor: Actor, input: RecordGoo
     throw refuse('recordGoodsPurchase: a bill needs a supplier', 'Choose the supplier. A bill needs one.');
   }
   await assertStocked(tx, actor.orgId, input.lines);
+  // A bill is matched one line per item.
+  const repeated = await repeatedItemSentence(tx, actor.orgId, input.lines.map((l) => ({ key: l.itemId, itemId: l.itemId })));
+  if (repeated) throw refuse(`recordGoodsPurchase: ${repeated}`, repeated);
   const rooms = await deliveriesRepo.listLocationsLike(tx, input.storeId);
   if (!rooms.some((r) => r.purpose === 'receiving' && r.status === 'active')) {
     throw refuse(

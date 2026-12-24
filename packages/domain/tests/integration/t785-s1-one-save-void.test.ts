@@ -198,3 +198,17 @@ describe('Void delivery', () => {
     await clean(f);
   });
 });
+
+describe('the same item twice', () => {
+  it.each([
+    ['with a bill', true],
+    ['with no bill yet', false],
+  ])('is refused in words %s, and nothing is saved', async (_name, billed) => {
+    const f = await t785Fixture(sql, `twice${billed ? 'b' : 'n'}`);
+    const line = { itemId: f.porkId, orderedQuantity: '5', purchaseUnit: 'kg', conversionFactor: '1', unitCost: '100', locationId: null };
+    await expect(save(f, input(f, { lines: [line, line], ...(billed ? {} : { bill: null }) }))).rejects.toMatchObject({
+      userMessage: expect.stringMatching(/Pork.* is on this record twice/),
+    });
+    expect(await written(f)).toBe('0');
+  });
+});
