@@ -8,7 +8,7 @@ import type { PosEvent, PosEventResult } from '@/lib/pos-device';
 import { standLabel } from '@shareat/domain/pos/stand-label';
 import { stripUppercaseCode } from '@/lib/refusal-text';
 import { offlineFor } from '../_shell/status-pill';
-import type { SeatingCount } from '@shareat/domain/pos/rules-leaf';
+import type { PendingOrders, SeatingCount } from '@shareat/domain/pos/rules-leaf';
 import { asStoreMenu, pendingPrice, storeAnswer, whenOf } from './menu-filter';
 
 /** T-775: a table's seating details. An older server list has none; the customer is null for a person who may not see it. */
@@ -77,6 +77,8 @@ export interface ServerLoyalty {
   points?: { balance: number; pesosPerPoint: number; earning: boolean } | null;
 }
 export interface SessionBody {
+  /** T-787: an older server answer lacks it. */
+  pending?: PendingOrders;
   session: { id: string; mode: string; standId: string | null; status: string; headsCashier: number; headsServer: number | null };
   lines: ServerLine[];
   /** T-627: the table's ACTIVE store charges. An older body has none. */
@@ -137,6 +139,8 @@ export interface ProjectedSession {
   /** False until the table's own body has arrived: the panel says so instead of showing an empty list as a fact. */
   loaded: boolean;
   lines: ProjectedLine[];
+  /** T-787: what the server said the table still waits for (refills and phone orders are not among `lines`). Absent until a body arrived. */
+  waiting?: PendingOrders;
 }
 export interface OrdersView {
   tiles: Tile[];
@@ -351,7 +355,8 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
       headsMismatch: dineIn && t.headsServer !== null && t.headsServer !== w.headsCashier,
       ...(paidSessions.has(id) ? { paid: true as const } : {}),
     });
-    sessions[id] = { headsCashier: w.headsCashier, headsServer: w.headsServer, loaded: w.loaded, lines: w.lines };
+    const waiting = server.sessions[id]?.pending;
+    sessions[id] = { headsCashier: w.headsCashier, headsServer: w.headsServer, loaded: w.loaded, lines: w.lines, ...(waiting ? { waiting } : {}) };
   }
   out.sort((a, b) => Date.parse(a.openedAtDevice) - Date.parse(b.openedAtDevice) || a.sessionId.localeCompare(b.sessionId));
   return { tiles: out, sessions };

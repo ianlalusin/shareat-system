@@ -33,6 +33,8 @@ import { redeemVoucherAction } from '../vouchers/actions';
 import { applyLoyaltyCodeAction, findLoyaltyMembersAction, linkLoyaltyCardAction, readLoyaltyBillAction, removeLoyaltyCardAction, removeLoyaltyRewardAction } from '../loyalty/actions';
 import { ApprovalQueue, type ChangeRequestRow } from './ApprovalQueue';
 import { PhoneRequests } from './PhoneRequests';
+import { serveLineAction } from '../kitchen/actions';
+import { checkPendingOrders } from './pending';
 import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, sessionDetailsEvent, voidSessionEvent, headsMaxOf, HEADS_MIN, HEADS_UNLOCK_OFFLINE, HEADS_CORRECT_OFFLINE, reasonsOf } from './payloads';
 import { seatingCountLabels } from './seating';
 import { projectOrders, type GhostLine, type ServerStand, type SessionBody } from './project';
@@ -74,6 +76,7 @@ export function Orders() {
   const [landed, setLanded] = useState<Record<string, number | null>>({});
   const [settling, setSettling] = useState<Settling[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  const [serving, setServing] = useState<string | null>(null);
   const [paying, setPaying] = useState<string | null>(null);
   const [lastReceipt, setLastReceipt] = useState<{ view: ReceiptView; layout: PrintLayout; receiptNo: string } | null>(null);
   // The receipt screen after Finish. It lives HERE, not in the Payment panel: the panel goes when the paid table leaves the open list (the poll), the receipt stays until Done.
@@ -266,9 +269,29 @@ export function Orders() {
     return build(() => addLinesEvent({ ...base, sessionId: dialog.sessionId, heads: o.heads }));
   };
 
+  // T-787: asks the server for a dine-in table's pending orders. Undefined = nothing to ask (offline, an offline sign-in the server does not know, or take-out).
+  const pendingCheck = (sessionId: string) =>
+    storeId && pos.online && !pos.offlineActorPersonId && tileOf(sessionId)?.mode === 'dine_in' ? () => checkPendingOrders({ storeId, sessionId, fetch: (...x) => fetch(...x) }) : undefined;
   // T-671 S2: any cashier voids a whole table with a reason only, online or offline (saved to the outbox like any action).
-  const confirmVoid = (v: { sessionId: string }, reason: string): Promise<string | null> =>
-    build(() => voidSessionEvent({ personId, sessionId: v.sessionId, reason, now: new Date(), offline: !pos.online }));
+  const confirmVoid = async (v: { sessionId: string }, reason: string): Promise<string | null> => {
+    const checked = await pendingCheck(v.sessionId)?.();
+    if (checked?.kind === 'stopped') return checked.sentence;
+    return build(() => voidSessionEvent({ personId, sessionId: v.sessionId, reason, now: new Date(), offline: !pos.online || checked?.kind === 'unreachable' }));
+  };
+  // T-787: the kitchen forgot to tap. Online only, the same action the Kitchen tab uses (all that is left on the line).
+  const serve = async (lineId: string) => {
+    setServing(lineId);
+    try {
+      const r = await serveLineAction({ storeId: storeId ?? '', lineId });
+      if (isNavigating(r)) return;
+      setProblem(r.ok ? null : r.error);
+      if (r.ok) setReload((n) => n + 1);
+    } catch (err) {
+      setProblem(actionFailureSentence(err, pos.online));
+    } finally {
+      setServing(null);
+    }
+  };
 
   const payment = snapshot?.payment ?? null;
   const deviceLayout = useDeviceLayout();
@@ -313,6 +336,7 @@ export function Orders() {
             cashierName={pos.personName ?? payment.staff.find((s) => s.personId === personId)?.displayName ?? ''}
             personId={personId}
             online={pos.online}
+            checkPending={pendingCheck(paying)}
             approvalMode={approvalMode}
             loadLobbyClaims={pos.lobby?.approvedClaims}
             layout={deviceLayout}
@@ -386,10 +410,13 @@ export function Orders() {
           loyalty={{ onOpen: (id) => setLoyalty({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : LOYALTY_OFFLINE }}
           tableCode={{ onOpen: (id) => setTableCode({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : TABLE_CODE_OFFLINE }}
           voidTable={{ onVoid: (id) => setVoiding({ sessionId: id, label: labelOf(id) }), blockedNote: null }}
-          onCancelLine={(lineId) => {
+          onCancelLine={(lineId, name) => {
             const line = Object.values(view.sessions).flatMap((s) => s.lines).find((l) => l.id === lineId);
-            setCancelling({ lineId, name: line ? `${line.qty} × ${line.name}` : 'This line' });
+            setCancelling({ lineId, name: line ? `${line.qty} × ${line.name}` : (name ?? 'This line') });
           }}
+          offline={!pos.online}
+          {...(pos.online && storeId && pos.held?.has('serve_pos_ticket') ? { onServe: (lineId: string) => void serve(lineId) } : {})}
+          servingLineId={serving}
         />
       </div>
       {unlocking && pos.storeId ? (
