@@ -13,6 +13,8 @@ export async function billDelivery(
   asOrg: <T>(orgId: string, fn: (tx: Tx) => Promise<T>) => Promise<T>,
   o: { orgId: string; storeId: string; deliveryId: string; maker: Actor; verifierId: string },
 ): Promise<string> {
+  // Older fixtures receive through the engine alone, which leaves the document a draft.
+  await sql`update deliveries set status = 'received', received_at = now(), received_by = ${o.maker.personId} where id = ${o.deliveryId} and status = 'draft'`;
   const [d] = await sql<{ supplier_id: string; delivered_on: string }[]>`select supplier_id, delivered_on::text from deliveries where id = ${o.deliveryId}`;
   const lines = await sql<{ item_id: string; received_quantity: string; unit_cost: string; total: string }[]>`
     select item_id, received_quantity::text, unit_cost::text, round(received_quantity * unit_cost, 2)::text as total
