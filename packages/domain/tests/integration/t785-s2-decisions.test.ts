@@ -10,7 +10,8 @@ import { putAway } from '../../src/stock/put-away';
 import { ignoreDifference, markExtraEntered, resolveMissing, resolveSupplierOwes, resolveWrongEntry, waitingList } from '../../src/stock/put-away-decisions';
 import { recordReturn } from '../../src/stock/supplier-returns';
 import { quantity } from '../../src/stock/quantity';
-import { waitingView } from '../../src/stock/waiting';
+import { waitingTooLong, waitingView } from '../../src/stock/waiting';
+import { listFindings } from '../../src/findings';
 import { actorOf, asOrg, uid } from './_fixtures/t475-ap';
 import { t785Fixture, TODAY, type T785 } from './_fixtures/t785';
 
@@ -231,5 +232,24 @@ describe('the alert hours', () => {
       await expect(asOrg(f.orgId, (tx) => setReceivingAlertHours(tx, f.admin, { storeId: f.storeId, hours: bad }))).rejects.toMatchObject({ userMessage: expect.stringMatching(/1 to 72/) });
     }
     await expect(asOrg(f.orgId, (tx) => setReceivingAlertHours(tx, f.counter, { storeId: f.storeId, hours: '3' }))).rejects.toThrow();
+  });
+});
+
+describe('waiting too long', () => {
+  it('is a finding and a count once older than the store’s hours, with no quantity in it', async () => {
+    const f = await setup('late');
+    await receive(f, '8765.432');
+    const late = () => asOrg(f.orgId, (tx) => waitingTooLong(tx, f.orgId));
+    const age = (hours: number) => sql`update deliveries set received_at = now() - make_interval(hours => ${hours}) where org_id = ${f.orgId}`;
+    expect(await late()).toEqual([]);
+    await age(3);
+    expect(await late()).toMatchObject([{ storeId: f.storeId, items: 1, hours: 2 }]);
+    await asOrg(f.orgId, (tx) => setReceivingAlertHours(tx, f.admin, { storeId: f.storeId, hours: '5' }));
+    expect(await late()).toEqual([]);
+    await age(6);
+    const feed = await asOrg(f.orgId, (tx) => listFindings(tx, f.orgId, { period: TODAY.slice(0, 7) }));
+    const found = feed.findings.find((x) => x.kind === 'goodsWaitingTooLong');
+    expect(found).toMatchObject({ storeId: f.storeId, key: `goodsWaitingTooLong:${f.storeId}` });
+    expect(found!.detail).not.toMatch(/8765|8,765/);
   });
 });
