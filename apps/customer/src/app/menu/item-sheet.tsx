@@ -10,6 +10,7 @@ import { flatChoices, displayTotal, initialVariantId, missingGroups, ruleText, t
 import { stagger } from '@/lib/motion';
 import { clock } from '@/lib/refill-wait';
 import { useSheetA11y } from '@/lib/use-sheet-a11y';
+import { backdropHandlers } from '@shareat/core/backdrop';
 
 /** One round-radio row, as in the mockup: the selected one gets an ink border and a red dot. */
 function Choice({ name, note, checked, disabled, type, group, onChange }: { name: string; note?: string; checked: boolean; disabled?: boolean; type: 'radio' | 'checkbox'; group: string; onChange: () => void }) {
@@ -63,7 +64,7 @@ export function ItemSheet({
 
   // Rendered on <body>: the screen above it animates, and an animated parent would trap the sheet under the tab bar.
   return createPortal(
-    <div ref={dialogRef} className="motion-backdrop fixed inset-0 z-30 flex items-end justify-center bg-foreground/50" role="dialog" aria-modal="true" aria-label={item.name} onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div ref={dialogRef} className="motion-backdrop fixed inset-0 z-30 flex items-end justify-center bg-foreground/50" role="dialog" aria-modal="true" aria-label={item.name} {...backdropHandlers(onClose)}>
       <div className="motion-sheet max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-card p-4 pt-2 text-card-foreground">
         <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-input" aria-hidden="true" />
         <div className="flex items-center justify-between gap-2">

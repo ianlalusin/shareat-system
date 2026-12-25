@@ -13,6 +13,7 @@
  * nothing is fetched). Never a storage URL, path or signed link.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { backdropHandlers } from '@shareat/core/backdrop';
 
 /** Open/close state plus the counter, bumped in the same batch as `open` so the first render already has the fresh value. */
 export function useLightbox() {
@@ -62,9 +63,7 @@ export function Lightbox({
       ref={ref}
       aria-label={label}
       onClose={onClose}
-      onClick={(e) => {
-        if (e.target === ref.current) onClose();
-      }}
+      {...backdropHandlers(onClose)}
       className="erp-lightbox open:flex flex-col max-h-[95dvh] max-w-[95vw] overflow-hidden rounded-[10px] text-sm border border-field-border bg-surface p-4 text-ink backdrop:bg-black/60"
     >
       {open && (

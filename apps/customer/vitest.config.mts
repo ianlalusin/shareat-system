@@ -13,6 +13,7 @@ export default defineConfig({
     alias: {
       '@': `${here}src`,
       '@shareat/core/money': `${repo}packages/core/src/money.ts`,
+      '@shareat/core/backdrop': `${repo}packages/core/src/backdrop.ts`,
       '@shareat/core/datetime': `${repo}packages/core/src/datetime.ts`,
       '@shareat/core/logger': `${repo}packages/core/src/logger.ts`,
       '@shareat/core/speed': `${repo}packages/core/src/speed.ts`,
