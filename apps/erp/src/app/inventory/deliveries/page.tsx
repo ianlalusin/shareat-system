@@ -6,7 +6,8 @@ import { ListRangeFields } from '@/components/ListRangeFields';
 import { listHref, lookupRange, monthRange, readListParams } from '@/lib/list-params';
 import { storePageScope } from '../../../lib/store-scope';
 import { peso } from '../../../lib/format';
-import { billFormData, deliveryFormData, deliveryRegister } from './lib';
+import { billFormData, deliveryFormData, deliveryRegister, hiddenDeliveries, waitingRows } from './lib';
+import { WaitingList } from './WaitingList';
 import { NewDeliveryForm } from './NewDeliveryForm';
 import { createDeliveryAction } from './actions';
 import { Page, PageHeader } from '@/components/shell/Page';
@@ -14,6 +15,7 @@ import { Badge, DataTable, EmptyState, FlashBanner, FormModal, Tabs } from '@/co
 import { LinkRowBar, NameLink, pickTab } from '../ui';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
+import { ExtraGoods } from './ExtraGoods';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
 
@@ -30,6 +32,8 @@ interface SearchParams {
   ok?: string;
   error?: string;
   warning?: string;
+  /** T-785: the count whose extra goods are being typed. */
+  extra?: string;
 }
 
 const KIND_LABEL: Record<string, string> = { supplier: 'Supplier', purchase: 'Cash purchase', commissary: 'Commissary', inter_entity: 'From another company' };
@@ -54,7 +58,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
   const lp = readListParams(sp, [], month);
   const range = lookupRange(lp, month);
   const tab = pickTab(sp.tab, ['all', 'draft', 'received', 'void'] as const, 'all');
-  const [formData, found, may] = await Promise.all([
+  const [formData, found, may, hidden, mayDecide] = await Promise.all([
     deliveryFormData(actor.orgId, storeId),
     deliveryRegister(actor.orgId, storeId, {
       page: lp.page,
@@ -64,7 +68,13 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
       ...(tab === 'all' ? {} : { status: tab }),
     }),
     actionsAllowed(actor, ['inventory/deliveries/actions.ts:createDeliveryAction'], storeId),
+    hiddenDeliveries(actor, storeId),
+    actionsAllowed(actor, ['inventory/deliveries/waiting-actions.ts:supplierOwesAction', 'inventory/deliveries/waiting-actions.ts:missingAction', 'inventory/deliveries/waiting-actions.ts:wrongEntryAction', 'inventory/deliveries/waiting-actions.ts:ignoreDifferenceAction'], storeId),
   ]);
+  const manager = Object.values(mayDecide).every(Boolean);
+  const waiting = manager ? await waitingRows(actor, storeId) : [];
+  const onWaiting = manager && sp.tab === 'waiting';
+  const extra = onWaiting ? waiting.find((r) => r.countId === sp.extra && r.choices.includes('add_goods')) : undefined;
   const billChoices = may['inventory/deliveries/actions.ts:createDeliveryAction'] ? await billFormData(actor, storeId) : null;
   const shown = found.rows;
   const counts = found.statusCounts;
@@ -116,15 +126,38 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
         basePath="/inventory/deliveries"
         params={{ store: storeId, ...(lp.q ? { q: lp.q } : {}), from: lp.from ?? '', to: lp.to ?? '' }}
         label="Delivery status"
-        current={tab}
-        attentionWords="waiting to be received"
+        current={onWaiting ? 'waiting' : tab}
+        attentionWords="needing a look"
         items={[
           { key: 'all', label: 'All', count: everything },
           { key: 'draft', label: 'Draft', count: drafts, attention: drafts },
           { key: 'received', label: 'Received', count: counts.received },
           { key: 'void', label: 'Void', count: counts.void },
+          ...(manager ? [{ key: 'waiting', label: 'Waiting', count: waiting.length, attention: waiting.filter((r) => r.countId).length }] : []),
         ]}
       />
+
+      {extra && billChoices ? (
+        <ExtraGoods closeHref={`/inventory/deliveries?store=${storeId}&tab=waiting`}>
+          <NewDeliveryForm
+            action={createDeliveryAction}
+            storeId={storeId}
+            tab="waiting"
+            suppliers={formData.suppliers}
+            items={formData.items}
+            usual={formData.usual}
+            hasReceivingRoom={formData.hasReceivingRoom}
+            billChoices={billChoices}
+            requestId={crypto.randomUUID()}
+            preset={{ itemId: extra.itemId, countId: extra.countId! }}
+            today={toBusinessDate()}
+          />
+        </ExtraGoods>
+      ) : null}
+
+      {onWaiting ? <WaitingList rows={waiting} storeId={storeId} /> : null}
+      {onWaiting ? null : (
+        <>
 
       <FilterRow>
         <input type="hidden" name="store" value={storeId} />
@@ -151,11 +184,13 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
             { key: 'supplier', header: 'Supplier', cell: (d) => <span className="text-muted">{d.supplierName ?? '—'}</span> },
             { key: 'ref', header: 'Reference', cell: (d) => <span className="text-muted">{d.referenceNo ?? '—'}</span> },
             { key: 'lines', header: 'Lines', numeric: true, cell: (d) => d.lineCount },
-            { key: 'total', header: 'Total', numeric: true, cell: (d) => <span className="font-mono">{peso(d.total)}</span> },
+            { key: 'total', header: 'Total', numeric: true, cell: (d) => (hidden.has(d.id) ? <span className="text-muted">Waiting</span> : <span className="font-mono">{peso(d.total)}</span>) },
           ]}
         />
       )}
       <ListPager label="Deliveries" page={found.page} pageSize={found.pageSize} total={found.total} hrefFor={(p) => listHref('/inventory/deliveries', keep, p, ['from', 'to'])} />
+        </>
+      )}
     </Page>
   );
 }

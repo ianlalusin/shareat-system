@@ -93,6 +93,7 @@ positionsBySupplier
 previewDrawingClose
 proxy
 purgeComplete
+putAway
 quoteSiteOrder
 realSourceTypesForSpecName
 recentRuns
@@ -150,4 +151,5 @@ updateOwner
 upsertCategoryLife
 validateFingerprintTemplates
 voidShift
+waitingForCount
 withPrincipal

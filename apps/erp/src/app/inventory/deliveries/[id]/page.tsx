@@ -78,9 +78,10 @@ export default async function DeliveryPage({
   const sp = await withFlash(searchParams);
   const { actor, refusal } = await requirePageAccess(`/inventory/deliveries/${id}`);
   if (refusal) return refusal;
-  const detail = await deliveryDetail(actor.orgId, id);
+  const detail = await deliveryDetail(actor, id);
   if (!detail || !(await recordInScope(actor, `/inventory/deliveries/${id}`, detail.doc.storeId))) notFound();
-  const { doc, locations, billable, invoiceId, suppliers, needsCategory } = detail;
+  const { doc, locations, billable, invoiceId, suppliers, needsCategory, hidden } = detail;
+  const shown = (value: string) => (hidden ? 'Waiting' : value);
 
   const [canViewProof, may] = await Promise.all([
     canViewPhoto(actor, doc.proofFileId),
@@ -119,7 +120,7 @@ export default async function DeliveryPage({
           {formatBusinessDayLong(doc.deliveredOn)}
           {doc.referenceNo && <> · ref {doc.referenceNo}</>}
         </PageDescription>
-        {doc.proofFileId && canViewProof && (
+        {doc.proofFileId && canViewProof && !hidden && (
           <PhotoThumb purpose="receipt_photo" label="Delivery proof" existing={{ fileId: doc.proofFileId, kind: proofKind }} className="mt-2" />
         )}
       </div>
@@ -168,9 +169,9 @@ export default async function DeliveryPage({
                     <span className="ml-2 font-mono text-xs text-neutral-500">{l.itemCode}</span>
                   </td>
                   <td className="px-2 py-2 text-right tabular-nums">
-                    {l.orderedQuantity} {l.purchaseUnit}
+                    {shown(l.orderedQuantity)} {l.purchaseUnit}
                   </td>
-                  <td className="px-2 py-2 text-right font-mono tabular-nums">{peso(l.unitCost)}</td>
+                  <td className="px-2 py-2 text-right font-mono tabular-nums">{shown(peso(l.unitCost))}</td>
                   {canReceive ? (
                     <>
                       <td className="px-2 py-2 text-right tabular-nums">
@@ -212,10 +213,10 @@ export default async function DeliveryPage({
                   ) : (
                     <>
                       <td className="px-2 py-2 text-right tabular-nums">
-                        {l.receivedQuantity !== null ? `${l.receivedQuantity} ${l.purchaseUnit}` : '—'}
+                        {l.receivedQuantity !== null ? `${shown(l.receivedQuantity)} ${l.purchaseUnit}` : '—'}
                       </td>
                       <td className="px-2 py-2 text-neutral-600 dark:text-neutral-400">
-                        {l.shortageReason ? (REASON_LABEL[l.shortageReason] ?? l.shortageReason) : '—'}
+                        {l.shortageReason && !hidden ? (REASON_LABEL[l.shortageReason] ?? l.shortageReason) : '—'}
                         {l.overReceiptAllowed && <span className="ml-1 text-warning-ink">(over-receipt approved)</span>}
                       </td>
                     </>
@@ -229,7 +230,7 @@ export default async function DeliveryPage({
                   As ordered
                 </td>
                 <td className="px-2 py-2 text-right font-mono tabular-nums" colSpan={canReceive ? 4 : 3}>
-                  {peso(goods.toFixed(2))}
+                  {shown(peso(goods.toFixed(2)))}
                 </td>
               </tr>
             </tfoot>

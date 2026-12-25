@@ -104,9 +104,39 @@ export async function waitingView(tx: Tx, actor: Actor, storeId: string): Promis
   return { manager, waiting, hiddenItems, hiddenDeliveries };
 }
 
-export const waitingQuantity = (w: WaitingItem | undefined): Quantity => w?.onHand ?? ZERO_QUANTITY;
+/** What a list says beside a store total: how much of it waits, or only that some does. */
+export function waitingNote(view: WaitingView, itemId: string): string | null {
+  const w = view.waiting.get(itemId);
+  if (!w) return null;
+  return view.hiddenItems.has(itemId) ? '+ Waiting' : `(${w.onHand} waiting)`;
+}
 
 /** `a` minus `b`, never below zero. */
 export function atLeastZero(a: Quantity, b: Quantity): Quantity {
   return compareQuantity(a, b) > 0 ? fromThousandths(toThousandths(a) - toThousandths(b)) : ZERO_QUANTITY;
+}
+
+export interface LateStore {
+  readonly storeId: string;
+  readonly storeName: string;
+  /** Items waiting longer than the store's limit. */
+  readonly items: number;
+  readonly since: Date;
+  readonly hours: number;
+}
+
+/** Stores where goods have waited in Receiving longer than their setting allows. */
+export async function waitingTooLong(tx: Tx, orgId: string, only?: { readonly storeIds: readonly string[] }, now: Date = new Date()): Promise<LateStore[]> {
+  const stores = await stockPutawayRepo.alertHoursByStore(tx, orgId);
+  const holding = new Set((await stockPutawayRepo.waitingBalances(tx, orgId, null)).map((b) => b.store_id));
+  const out: LateStore[] = [];
+  for (const store of stores.filter((s) => holding.has(s.id) && (!only || only.storeIds.includes(s.id)))) {
+    const limit = now.getTime() - store.hours * 3_600_000;
+    const late = [...(await waitingAt(tx, orgId, store.id)).values()]
+      .map((w) => w.deliveries[w.deliveries.length - 1]?.receivedAt)
+      .filter((d): d is Date => !!d && d.getTime() <= limit);
+    if (late.length === 0) continue;
+    out.push({ storeId: store.id, storeName: store.name, items: late.length, since: new Date(Math.min(...late.map((d) => d.getTime()))), hours: store.hours });
+  }
+  return out;
 }

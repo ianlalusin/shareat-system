@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { and, asc, desc, eq, inArray, ne, sql as dsql } from 'drizzle-orm';
 import { schema } from '@shareat/db';
 import { compare, ZERO } from '@shareat/core/money';
-import { isPositiveQuantity, quantity, subtractQuantity, supplierCreditBalances } from '@shareat/domain';
+import { isPositiveQuantity, quantity, subtractQuantity, supplierCreditBalances, toBaseUnits, waitingView } from '@shareat/domain';
 import { recordReturnAction, refundCreditAction, voidReturnAction } from './actions';
 import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
@@ -47,13 +47,13 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const [{ returnableLines, suppliers, credits, recent, locations, moneyAccountId }, may] = await Promise.all([
+  const [{ returnableLines, hidden, suppliers, credits, recent, locations, moneyAccountId }, may] = await Promise.all([
     withOrgPrincipal(actor.orgId, async (tx) => {
     // Returnable = received − already returned (posted only) — invariant 2's cap, rendered.
     const lines = await tx.execute(dsql`
       select dl.id as delivery_line_id, d.id as delivery_id, d.supplier_id, s.name as supplier_name,
              i.id as item_id, i.name as item_name, i.kind as item_kind, i.base_unit,
-             dl.received_quantity, dl.location_id,
+             dl.received_quantity, dl.conversion_factor, dl.location_id,
              coalesce((
                select sum(srl.quantity) from supplier_return_lines srl
                join supplier_returns sr on sr.id = srl.return_id
@@ -68,12 +68,12 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
     `) as unknown as {
       delivery_line_id: string; delivery_id: string; supplier_id: string; supplier_name: string;
       item_id: string; item_name: string; item_kind: string; base_unit: string;
-      received_quantity: string | null; location_id: string | null; already_returned: string;
+      received_quantity: string | null; conversion_factor: string; location_id: string | null; already_returned: string;
     }[];
 
     const returnable = lines
       // T-371 C4: exact (14,3) arithmetic on minted values, never `Number(...) - Number(...)` and a float `> 0`.
-      .map((l) => ({ ...l, returnable: subtractQuantity(quantity(l.received_quantity ?? '0'), quantity(l.already_returned)) }))
+      .map((l) => ({ ...l, returnable: subtractQuantity(toBaseUnits(quantity(l.received_quantity ?? '0'), l.conversion_factor), quantity(l.already_returned)) }))
       .filter((l) => isPositiveQuantity(l.returnable));
 
     const supplierRows = await tx
@@ -124,6 +124,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
       .limit(1);
 
     return {
+      hidden: (await waitingView(tx, actor, storeId)).hiddenDeliveries,
       returnableLines: returnable,
       suppliers: supplierRows,
       credits: creditBySupplier,
@@ -204,13 +205,13 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
             ),
           },
           { key: 'supplier', header: 'Supplier', cell: (l) => <span className="text-muted">{l.supplier_name}</span> },
-          { key: 'returnable', header: 'Returnable', numeric: true, cell: (l) => l.returnable },
+          { key: 'returnable', header: 'Returnable', numeric: true, cell: (l) => (hidden.has(l.delivery_id) ? 'Waiting' : l.returnable) },
           {
             key: 'record',
             header: 'Record',
             phoneBare: true,
             cell: (l) =>
-              l.location_id ? (
+              hidden.has(l.delivery_id) ? null : l.location_id ? (
                 <ActionGate allowed={may['inventory/returns/actions.ts:recordReturnAction']}>
                 <FormModal trigger="Return" triggerVariant="secondary" triggerIcon={null} triggerLabel={`Return ${l.item_name}`} title={`Return ${l.item_name} to ${l.supplier_name}`} size="sm">
                   <CheckedForm rules={INVENTORY_RETURN_RULES} action={recordReturnAction} className="space-y-4">

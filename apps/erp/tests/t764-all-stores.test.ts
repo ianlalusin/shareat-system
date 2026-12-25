@@ -178,6 +178,7 @@ const ONE_STORE = [
   'app/settings/attendance/page.tsx',
   'app/settings/customer-app/page.tsx',
   'app/settings/sales-channels/page.tsx',
+  'app/settings/waiting-goods/page.tsx',
   'app/settings/wastage-monitor/page.tsx',
   'app/staff/page.tsx',
   'app/till/page.tsx',

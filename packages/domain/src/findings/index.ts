@@ -15,6 +15,8 @@ import { authorize, type Actor } from '@shareat/auth';
 import { fromCentavos } from '@shareat/core/money';
 // T-639 - the expense-alert thresholds are business rules (`expenses.alert_*`), read here because a repo may not import this package (ADR-004).
 import { loadRuleBook } from '../business-rules/rules';
+import { waitingTooLong } from '../stock/waiting';
+import { formatBusinessDateTime } from '@shareat/core/datetime';
 // ⭐ Reused, not redefined. T-140 already owns "the last COMPLETED month" and the scorecard must
 // observe exactly the month the screen shows, or the two disagree about what was ever asked.
 import { lastCompletedPeriod } from '../scheduler';
@@ -53,6 +55,19 @@ export interface FindingsFeed {
   openCount: number;
   acknowledgedCount: number;
   hardCount: number;
+}
+
+/** T-785: no quantities here; the Waiting tab has them, for managers. */
+async function goodsWaitingFindings(tx: Tx, orgId: string): Promise<findingsRepo.DetectedFinding[]> {
+  return (await waitingTooLong(tx, orgId)).map((s) => ({
+    kind: 'goodsWaitingTooLong',
+    key: `goodsWaitingTooLong:${s.storeId}`,
+    storeId: s.storeId,
+    severity: 'soft' as const,
+    detail:
+      `${s.storeName} has ${s.items} item${s.items === 1 ? '' : 's'} still in Receiving after ${s.hours} hour${s.hours === 1 ? '' : 's'}, ` +
+      `the oldest since ${formatBusinessDateTime(s.since, { dateStyle: 'medium', timeStyle: 'short' })}. Count the goods into a room.`,
+  }));
 }
 
 /**
@@ -259,6 +274,7 @@ export async function listFindings(
     ...(await findingsRepo.itemsMissingThreshold(tx, orgId)),
     // T-167 — a room-to-room transfer dispatched but never received.
     ...(await findingsRepo.stuckStockTransfer(tx, orgId)),
+    ...(await goodsWaitingFindings(tx, orgId)),
     // T-170 — a supplier return credit sitting unspent.
     ...(await findingsRepo.supplierCreditAgeing(tx, orgId)),
     // ⭐ T-199 — the sweep's alarm. Detects the missing OUTCOME, not the missing run, so it is

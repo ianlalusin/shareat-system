@@ -174,6 +174,10 @@ const EXEMPT: Record<string, string> = {
     'UNWIRED — T-391 S3 item apply is its caller (the master-data load script); there is no screen for the buying unit yet, ' +
     'and the load is the only writer planned.',
   // ---- 1. internal: called by another domain function that is itself wired -------------------
+  refuseIfWaitingForOthers:
+    'INTERNAL — T-785: `addBillToDelivery` (deliveries/purchase.ts) and `linkBillToDelivery` (deliveries/billed-goods.ts) call it; the delivery screen calls `addBillAction`.',
+  waitingForCount:
+    'UNWIRED — T-785: the stockroom phone screen that calls it (and `putAway`) is WO-24, a later spec (docs/tasks/785-wo-23-put-in-room.md, "Not: the phone screen").',
   writeCharge:
     'INTERNAL — `addCharge` (pos/charges.ts, the till charge sheet) and `confirmDinerGriller` (diner/service-staff.ts, the POS From phones queue: confirmPhoneGrillerAction) both call it; it is the body of addCharge after the right and context checks, so a griller a diner asked for lands exactly as one a cashier adds (T-733).',
   serveLeftoverLines:

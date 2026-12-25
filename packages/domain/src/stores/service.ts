@@ -748,8 +748,8 @@ export async function setReceivingAlertHours(tx: Tx, actor: Actor, input: { stor
   const before = await storesRepo.getReceivingAlertHours(tx, actor.orgId, input.storeId);
   if (before === null) throw refuse('setReceivingAlertHours: no such store', 'That store does not exist.');
   const text = input.hours.trim();
-  const hours = /^[0-9]{1,2}$/.test(text) ? Number(text) : 0;
-  if (hours < 1 || hours > 72) throw refuse(`setReceivingAlertHours: ${text} is not 1 to 72`, 'Type the hours as a whole number from 1 to 72.');
+  const hours = /^([1-9]|[1-6][0-9]|7[0-2])$/.test(text) ? Number(text) : null;
+  if (hours === null) throw refuse(`setReceivingAlertHours: ${text} is not 1 to 72`, 'Type the hours as a whole number from 1 to 72.');
   await storesRepo.setReceivingAlertHours(tx, actor.orgId, input.storeId, hours);
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,

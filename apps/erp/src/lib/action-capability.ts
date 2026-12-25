@@ -181,6 +181,10 @@ export const ACTION_CAPABILITY = {
   'inventory/deliveries/actions.ts:addBillAction': 'record_supplier_invoice',
   'inventory/deliveries/actions.ts:voidDeliveryAction': 'void_supplier_invoice',
   'inventory/deliveries/actions.ts:receiveDeliveryAction': 'receive_delivery',
+  'inventory/deliveries/waiting-actions.ts:supplierOwesAction': 'commit_count',
+  'inventory/deliveries/waiting-actions.ts:missingAction': 'commit_count',
+  'inventory/deliveries/waiting-actions.ts:wrongEntryAction': 'commit_count',
+  'inventory/deliveries/waiting-actions.ts:ignoreDifferenceAction': 'commit_count',
 
   'inventory/locations/actions.ts:createLocationAction': 'manage_locations',
 

@@ -2,6 +2,7 @@
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { stockPutawayCounts, type PutawayDecision, type PutawayResult } from '../../schema/stock-putaway';
 import type { Tx } from '../client';
+import type { Decimal, Quantity } from '@shareat/core/money';
 
 const rows = <T>(r: unknown) => r as T[];
 
@@ -79,8 +80,17 @@ export async function latestTry(tx: Tx, orgId: string, storeId: string, itemId: 
   return row;
 }
 
-export async function insertCount(tx: Tx, values: typeof stockPutawayCounts.$inferInsert): Promise<{ id: string }> {
-  const [row] = await tx.insert(stockPutawayCounts).values(values).returning({ id: stockPutawayCounts.id });
+export type NewCount = Omit<typeof stockPutawayCounts.$inferInsert, 'counted' | 'waiting' | 'unitFactor'> & {
+  readonly counted: Quantity;
+  readonly waiting: Quantity;
+  readonly unitFactor: Decimal<'14,6'>;
+};
+
+export async function insertCount(tx: Tx, values: NewCount): Promise<{ id: string }> {
+  const [row] = await tx
+    .insert(stockPutawayCounts)
+    .values({ ...values, counted: values.counted, waiting: values.waiting, unitFactor: values.unitFactor })
+    .returning({ id: stockPutawayCounts.id });
   return row!;
 }
 
@@ -127,3 +137,8 @@ export async function decide(tx: Tx, orgId: string, ids: readonly string[], deci
 }
 
 export type { PutawayResult, PutawayDecision };
+
+export async function alertHoursByStore(tx: Tx, orgId: string): Promise<{ id: string; name: string; hours: number }[]> {
+  return rows<{ id: string; name: string; hours: number }>(await tx.execute(sql`
+    select id::text as id, name, receiving_alert_hours::int as hours from stores where org_id = ${orgId}`));
+}

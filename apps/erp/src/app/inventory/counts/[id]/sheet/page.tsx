@@ -17,7 +17,7 @@ export default async function CountPrintPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   const { actor, refusal } = await requirePageAccess(`/inventory/counts/${id}`);
   if (refusal) return refusal;
-  const detail = await getCountSessionDetail(actor.orgId, id);
+  const detail = await getCountSessionDetail(actor, id);
   if (!detail || !(await recordInScope(actor, `/inventory/counts/${id}`, detail.storeId))) notFound();
 
   return (

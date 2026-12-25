@@ -98,6 +98,11 @@ export const INVENTORY_DELIVERY_VOID_RULES = defineFieldRules('inventory.voidDel
   reason: { label: 'The reason', kind: 'text', requires: 'Say why this delivery is being voided.' },
 });
 
+/** T-785: the reason on a Waiting choice (Supplier owes, Ignore). */
+export const INVENTORY_WAITING_RULES = defineFieldRules('inventory.waitingChoice', {
+  reason: { label: 'The reason', kind: 'text', requires: 'Say why.' },
+});
+
 /** Void a usage record. */
 export const INVENTORY_USAGE_VOID_RULES = defineFieldRules('inventory.voidUsage', {
   reason: { label: 'The reason', kind: 'text', requires: 'Say why this usage record is being voided.' },

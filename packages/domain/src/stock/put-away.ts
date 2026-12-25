@@ -6,6 +6,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { advisoryLocksRepo, auditLogRepo, itemsRepo, stockLedgerRepo, stockLocationsRepo, stockPutawayRepo, type Tx } from '@shareat/db';
+import { decimal } from '@shareat/core/money';
 import { refuse } from '../shared/refusal';
 import { toBaseUnits } from '../deliveries/receive';
 import { parseRequiredQuantity } from './quantity-field';
@@ -145,7 +146,7 @@ async function putAwayUnbatched(tx: Tx, actor: Actor, input: PutAwayInput): Prom
       counted,
       waiting: waitingNow,
       unit,
-      unitFactor: factor,
+      unitFactor: decimal(factor, '14,6'),
       tryNo: retrying ? retrying.tryNo + 1 : 1,
       result: outcome,
       transferId,

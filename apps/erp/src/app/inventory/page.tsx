@@ -45,9 +45,9 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const summary = await stockSummary(actor.orgId, storeId);
+  const summary = await stockSummary(actor, storeId);
   // Peso values and the books total are for managers and up at this store (view_financial_reports); everyone else sees quantities.
-  const showValues = await recordInScope(actor, '/reports/income-statement', storeId);
+  const showValues = !summary.hidden && (await recordInScope(actor, '/reports/income-statement', storeId));
   const q = readQ(sp.q); // T-645
   const rows = summary.rows.filter((r) => matchesQuery(q, r.name, r.code));
   const drift = (Number(summary.accountValue) - Number(summary.layerValue)).toFixed(2);
@@ -159,7 +159,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                 </span>
               ),
             },
-            { key: 'onhand', header: 'On hand', numeric: true, cell: (row) => <>{row.quantity} {row.baseUnit}</> },
+            { key: 'onhand', header: 'On hand', numeric: true, cell: (row) => <>{row.quantity} {row.baseUnit}{row.waiting ? <span className="ml-2 text-muted">{row.waiting}</span> : null}</> },
             ...(showValues
               ? [
                   {

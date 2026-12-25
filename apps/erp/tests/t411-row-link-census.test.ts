@@ -188,6 +188,7 @@ const DATA_ROW_LINK: readonly string[] = [
 /** T-786: `<DataTable` files whose rows have no page of their own. */
 const DATA_NO_ROW_TARGET: Readonly<Record<string, string>> = {
   'app/dev/kit/KitDemo.tsx': 'the kit demo page',
+  'app/inventory/deliveries/WaitingList.tsx': 'waiting goods: each row has only its own choices',
   'app/inventory/locations/page.tsx': 'rooms: each row has only its own buttons',
   'app/inventory/low-stock/page.tsx': 'low stock: a figure, no record page',
   'app/inventory/page.tsx': 'stock on hand: figures per item, nothing to open',
