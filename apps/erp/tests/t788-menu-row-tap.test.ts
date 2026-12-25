@@ -15,7 +15,7 @@ const src = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (rel: string) => readFileSync(resolve(src, rel), 'utf8');
 
 describe('T-788 MenuRow and RowNameLink', () => {
-  const row = renderToStaticMarkup(createElement(MenuRow, { grid: 'g' }, 'x'));
+  const row = renderToStaticMarkup(createElement(MenuRow, { grid: 'g', children: 'x' }));
   const link = renderToStaticMarkup(createElement(RowNameLink, { id: 'i', href: '/menu/items/i', children: 'Name' }));
 
   it('the row is the containing block and marked [kills: every tap opens the last row]', () => {
