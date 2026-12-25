@@ -53,3 +53,25 @@ Do step 4 (delete the repository-level copies) only after BOTH of these:
 - a main build signs with the same certificate as build 18 (SHA-256 starting `9b78e5585c8ff8d2`).
 
 On 24 Dec 2026, build 19, signed from the environment secrets, had a different certificate (`559c3594db257a82`).
+
+## Slice 4 — recover the signing key from GitHub, one time (Ian, 25 Dec 2026: "yes")
+
+**Why.** The repository-level `ANDROID_*` secrets hold the right key (build 20 signed with it), but no file copy was found. GitHub never shows a secret again. A one-time job locks the key with Ian's public certificate, so only the private half on his laptop opens it. Removed again right after use.
+
+**1. `.github/workflows/key-recovery.yml`** (new; comment at the top: one time, T-753 S4, delete after use)
+- `on: workflow_dispatch` only. Top-level `permissions: contents: read`.
+- One job `recover`: the same main-only `if` as `release`, `environment: apk-signing`, `runs-on: ubuntu-latest`, `timeout-minutes: 5`.
+- Steps: checkout (same pinned id as `pos-shell-build.yml`, `persist-credentials: false`); **Lock the key**; upload artifact (same pinned id) named `locked-signing-key`, path `locked/`, `retention-days: 1`, `if-no-files-found: error`.
+- **Lock the key** gets the four secrets through `env:` only and runs, with `set -euo pipefail` and `umask 077`:
+  1. fail with `::error::` if `.github/key-recovery-public.pem` is missing or any of the four is empty;
+  2. decode the keystore to `$RUNNER_TEMP/release.jks` (`printf '%s' … | base64 -d`);
+  3. `keytool -exportcert -keystore … -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS"` piped to `sha256sum`; fail with `::error::` unless it equals `9b78e5585c8ff8d2de6098e12ee1d0cd0ff58195fcf43c25c97c954ac9ba7469` (public: it is in every APK);
+  4. write `$RUNNER_TEMP/key-details.txt` (alias, keystore password, key password; one per line);
+  5. for each of the two files: `openssl cms -encrypt -binary -aes-256-cbc -outform DER -in <file> -out locked/<name>.locked .github/key-recovery-public.pem`;
+  6. remove the two unlocked files (also on failure: `trap … EXIT`). Never `set -x`, never echo a value.
+
+**2. `.github/key-recovery-public.pem`**: Ian's public certificate. BOSS adds it before the pull request; the builder does not create one.
+
+**3. Guard** (`tests/unit/t753-apk-signing-main-only.test.ts`): `strayKeyAccess` accepts keys in the `recover` job of `key-recovery.yml` ONLY when that job has `environment: apk-signing` and the main-only `if`, and the file's only trigger is `workflow_dispatch`. Self-checks: each of the three taken away is reported. One test that the upload path is `locked/` only and that every output file in it comes from `openssl cms -encrypt`. All other files stay as strict as now.
+
+**After use:** delete the artifact, then a second pull request deletes the workflow, the certificate and the guard's exception. Then Ian adds the four values to the `apk-signing` environment, one main build must match the certificate above, and only then may the repository-level copies go.
