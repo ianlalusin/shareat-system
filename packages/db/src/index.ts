@@ -269,6 +269,7 @@ export * as dualRunReadsRepo from './repo/dual-run-reads';
 export type { V2Line as DualRunV2Line, V2Figures as DualRunV2Figures } from './repo/dual-run';
 export * as stockLedgerRepo from './repo/stock-ledger';
 export * as stockLayersRepo from './repo/stock-layers';
+export * as stockPutawayRepo from './repo/stock-putaway';
 export * as stockTransfersRepo from './repo/stock-transfers';
 export * as supplierReturnsRepo from './repo/supplier-returns';
 export * as billedGoodsRepo from './repo/billed-goods';

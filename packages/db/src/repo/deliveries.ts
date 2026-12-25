@@ -57,6 +57,7 @@ export interface DeliveryLineRow {
   readonly deliveryId: string;
   readonly itemId: string;
   readonly receivedQuantity: string | null;
+  readonly conversionFactor: string;
 }
 
 /** ⭐ T-170 invariant 2: a return is capped at `received − already returned` for this line. */
@@ -67,6 +68,7 @@ export async function getDeliveryLine(tx: Tx, id: string): Promise<DeliveryLineR
       deliveryId: deliveryLines.deliveryId,
       itemId: deliveryLines.itemId,
       receivedQuantity: deliveryLines.receivedQuantity,
+      conversionFactor: deliveryLines.conversionFactor,
     })
     .from(deliveryLines)
     .where(eq(deliveryLines.id, id));

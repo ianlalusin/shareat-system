@@ -53,3 +53,10 @@ Not: the phone screen, Out, commissary receipts, offline.
 
 Tests first, each red when its guard is removed: every row of the table; the recorder refused, also when they are the manager; the cashier refused here and on Transfers; the number absent from replies and pages; two phones at once (two connections); a retry; one item over two rooms; two deliveries of one item; every manager choice leaves Receiving, stock value and 2120 right; another store and another company refused; the alert setting is read; each row of the "Nothing in Receiving can be used" table, with goods in Receiving only and with some in both rooms.
 Also update: CAPABILITY-MATRIX (with the ✗ test), position defaults, classification, RLS registry, audit catalogue, READMEs, ledgers.
+
+## Built (25 Dec 2026): how the open points were settled
+- A different wrong number is a first try again; the same number counts as "again" only for the same person and while the waiting amount is unchanged.
+- "Manager" is whoever holds `commit_count` at the store.
+- A supplier return from Receiving, and Add bill on a waiting delivery, are refused to anyone who is not a manager or the recorder, so no refusal tells them the number.
+- Every caller of `consume`: commissary dispatch and discrepancy, POS sale usage, production (save, post, edit), count commit, supplier return, usage and wastage, trade dispatch, trade returns. Only a supplier return and a count correction may take from Receiving.
+- The settings field is at Settings > Waiting goods.

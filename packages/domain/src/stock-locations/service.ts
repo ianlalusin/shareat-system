@@ -22,8 +22,10 @@ import { authorize, type Actor } from '@shareat/auth';
 import { stockLocationsRepo, type Tx } from '@shareat/db';
 import type { LocationPurpose, LocationRole } from '@shareat/db/schema';
 import { defaultsToClear, normaliseRole } from './rules';
+import { refuse } from '../shared/refusal';
 
 const CAPABILITY = 'manage_locations' as const;
+const RECEIVING_NOT_DEFAULT = 'The Receiving room cannot be the default room.';
 
 // -----------------------------------------------------------------------------------------
 // The location-type catalogue — v1's, kept. A screen with no types to pick from is unusable.
@@ -217,6 +219,7 @@ export async function createLocation(
   // explicitly asked for a parking spot should never see a role error for a field they didn't mean
   // to set.
   const role: LocationRole = purpose === 'receiving' ? 'storage' : normaliseRole(input.role);
+  if (purpose === 'receiving' && input.isDefault) throw refuse('createLocation: the Receiving room cannot be the default', RECEIVING_NOT_DEFAULT);
 
   const { id } = await stockLocationsRepo.insertLocation(tx, {
     orgId: store.orgId,
@@ -297,6 +300,7 @@ export async function setDefaultLocation(tx: Tx, actor: Actor, input: { id: stri
   if (row.status !== 'active') {
     throw new Error('setDefaultLocation: an inactive room cannot be the default — reactivate it first.');
   }
+  if (row.purpose === 'receiving') throw refuse('setDefaultLocation: the Receiving room cannot be the default', RECEIVING_NOT_DEFAULT);
   if (row.isDefault) return { id: input.id };
 
   await applyDefault(tx, row.storeId, input.id);

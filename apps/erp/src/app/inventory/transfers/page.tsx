@@ -14,6 +14,7 @@ import { Page, PageHeader } from '@/components/shell/Page';
 import { Badge, ConfirmDestructive, DataTable, FlashBanner, FormModal, RowActions, Tabs } from '@/components/ui';
 import { LinkRowBar, pickTab } from '../ui';
 import { CheckedForm } from '@/components/forms';
+import { waitingView } from '@shareat/domain';
 import { INVENTORY_TRANSFER_VOID_RULES } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
@@ -43,10 +44,10 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const [{ locations, items, open }, may] = await Promise.all([
+  const [{ locations, items, open, hiddenItems }, may] = await Promise.all([
     withOrgPrincipal(actor.orgId, async (tx) => {
     const locs = await tx
-      .select({ id: schema.stockLocations.id, name: schema.stockLocations.name, code: schema.stockLocations.code })
+      .select({ id: schema.stockLocations.id, name: schema.stockLocations.name, code: schema.stockLocations.code, purpose: schema.stockLocations.purpose })
       .from(schema.stockLocations)
       .where(and(eq(schema.stockLocations.storeId, storeId), eq(schema.stockLocations.status, 'active')))
       .orderBy(asc(schema.stockLocations.name));
@@ -86,6 +87,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
     }
 
     return {
+      hiddenItems: (await waitingView(tx, actor, storeId)).hiddenItems,
       locations: locs,
       items: its,
       open: openTransfers.map((t) => ({ ...t, lines: linesByTransfer.get(t.id) ?? [] })),
@@ -100,6 +102,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
   const itemName = new Map(items.map((i) => [i.id, `${i.name} (${i.baseUnit})`]));
   const tab = pickTab(sp.tab, ['all', 'draft', 'in_transit'] as const, 'all');
   const shown = tab === 'all' ? open : open.filter((t) => t.status === tab);
+  const receiving = new Set(locations.filter((l) => l.purpose === 'receiving').map((l) => l.id));
   const routeOf = (t: (typeof open)[number]) => `${locName.get(t.fromLocationId) ?? '?'} to ${locName.get(t.toLocationId) ?? '?'}`;
 
   return (
@@ -118,6 +121,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                 storeId={storeId}
                 tab={tab}
                 locations={locations.map((l) => ({ id: l.id, label: l.name }))}
+                fromLocations={locations.filter((l) => l.purpose !== 'receiving').map((l) => ({ id: l.id, label: l.name }))}
                 items={items}
               />
             </FormModal>
@@ -167,7 +171,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                 {t.lines.map((l, i) => (
                   <span key={i}>
                     {i > 0 ? ' · ' : ''}
-                    {itemName.get(l.itemId) ?? l.itemId} <span className="tabular-nums">{l.quantity}</span>
+                    {itemName.get(l.itemId) ?? l.itemId} <span className="tabular-nums">{hiddenItems.has(l.itemId) && receiving.has(t.fromLocationId) ? 'Waiting' : l.quantity}</span>
                   </span>
                 ))}
               </span>

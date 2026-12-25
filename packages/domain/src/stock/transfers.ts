@@ -16,7 +16,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { stockLedgerRepo, stockTransfersRepo, type Tx } from '@shareat/db';
-import { compareQuantity, fromThousandths, quantity, toThousandths, type Quantity } from './quantity';
+import { compareQuantity, quantity, type Quantity } from './quantity';
 import { closedStockPeriodSentenceToday } from './period-guard';
 import { parseRequiredQuantity } from './quantity-field';
 import {
@@ -24,6 +24,8 @@ import {
   validateTransferRequest,
 } from './transfer-rules';
 import { recordMovement, recordMovements, withSoldOutBatch } from './record-movement';
+import { isReceivingRoom } from './consume';
+import { moveNow, negate } from './transfer-mover';
 
 export interface TransferLineInput {
   readonly itemId: string;
@@ -42,14 +44,11 @@ export interface CreateTransferInput {
   readonly actor: Actor;
 }
 
+export const FROM_RECEIVING_SENTENCE = 'Goods leave Receiving only when they are counted into a room.';
+
 export type TransferOutcome =
   | { readonly ok: true; readonly transferId: string }
   | { readonly ok: false; readonly reason: string };
-
-/** T-371 G3: negated in scaled bigint and minted by the one mint, never a string flip cast to the brand. */
-function negate(q: Quantity): Quantity {
-  return fromThousandths(-toThousandths(q));
-}
 
 /** T-371 S3 (R5, R6): every line's quantity parsed into the brand, after `authorize()`; a blank is refused. */
 function parseLines(fn: string, lines: readonly TransferLineInput[]): { itemId: string; quantity: Quantity }[] {
@@ -92,6 +91,7 @@ async function transferNowUnbatched(tx: Tx, input: CreateTransferInput): Promise
 
   const validation = validateTransferRequest({ ...input, lines: parsedLines });
   if (!validation.ok) return validation;
+  if (await isReceivingRoom(tx, input.fromLocationId)) return { ok: false, reason: FROM_RECEIVING_SENTENCE };
 
   const now = new Date(); // read ONCE: the instant checked is the instant stamped
   const closed = await closedStockPeriodSentenceToday(tx, orgId, now, 'moved');
@@ -100,59 +100,7 @@ async function transferNowUnbatched(tx: Tx, input: CreateTransferInput): Promise
   const sufficiency = await checkSufficiency(tx, input.storeId, input.fromLocationId, parsedLines);
   if (!sufficiency.ok) return sufficiency;
 
-  // ⭐ Header, movements and lines all agree on `now` from the start — `received` with its
-  // dispatched/received timestamps set in this ONE insert, never a later update. The shape
-  // checks (`stock_transfers_dispatched_when_in_transit_check` etc.) require the timestamp the
-  // MOMENT status says `received`; there is no valid intermediate row a two-step create-then-
-  // update could pass through.
-  const { id: transferId } = await stockTransfersRepo.createTransfer(tx, {
-    orgId,
-    storeId: input.storeId,
-    fromLocationId: input.fromLocationId,
-    toLocationId: input.toLocationId,
-    mode: 'immediate',
-    status: 'received',
-    dispatchedAt: now,
-    dispatchedBy: input.actor.personId,
-    receivedAt: now,
-    receivedBy: input.actor.personId,
-    note: input.note ?? null,
-    createdBy: input.actor.personId,
-    lines: parsedLines.map((l, i) => ({ lineNo: String(i + 1), itemId: l.itemId, quantity: l.quantity })),
-  });
-
-  const lines = await stockTransfersRepo.getTransferLines(tx, transferId);
-
-  for (const line of lines) {
-    const outMovement = await recordMovement(tx, {
-      orgId,
-      storeId: input.storeId,
-      locationId: input.fromLocationId,
-      itemId: line.itemId,
-      movedAt: now,
-      quantity: negate(quantity(line.quantity)),
-      kind: 'transfer_out',
-      sourceType: 'stock_transfer',
-      sourceId: transferId,
-      createdBy: input.actor.personId,
-    });
-    await stockTransfersRepo.setLineOutMovement(tx, line.id, outMovement.id);
-
-    const inMovement = await recordMovement(tx, {
-      orgId,
-      storeId: input.storeId,
-      locationId: input.toLocationId,
-      itemId: line.itemId,
-      movedAt: now,
-      quantity: quantity(line.quantity),
-      kind: 'transfer_in',
-      sourceType: 'stock_transfer',
-      sourceId: transferId,
-      createdBy: input.actor.personId,
-    });
-    await stockTransfersRepo.setLineInMovement(tx, line.id, inMovement.id);
-  }
-
+  const { transferId } = await moveNow(tx, { ...input, orgId, lines: parsedLines, now });
   return { ok: true, transferId };
 }
 
@@ -164,6 +112,7 @@ export async function saveDraft(tx: Tx, input: CreateTransferInput): Promise<Tra
 
   const validation = validateTransferRequest({ ...input, lines: parsedLines });
   if (!validation.ok) return validation;
+  if (await isReceivingRoom(tx, input.fromLocationId)) return { ok: false, reason: FROM_RECEIVING_SENTENCE };
 
   const { id: transferId } = await stockTransfersRepo.createTransfer(tx, {
     orgId,
@@ -188,6 +137,7 @@ async function dispatchUnbatched(tx: Tx, actor: Actor, transferId: string): Prom
   if (transfer.status !== 'draft') {
     return { ok: false, reason: `transfer ${transferId} is ${transfer.status}, not draft` };
   }
+  if (await isReceivingRoom(tx, transfer.fromLocationId)) return { ok: false, reason: FROM_RECEIVING_SENTENCE };
 
   const now = new Date(); // read ONCE: the instant checked is the instant stamped
   const closed = await closedStockPeriodSentenceToday(tx, transfer.orgId, now, 'moved');

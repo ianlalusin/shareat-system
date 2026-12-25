@@ -12,6 +12,8 @@ import {
   stockLedgerRepo,
   type Tx,
 } from '@shareat/db';
+import type { Actor } from '@shareat/auth';
+import { waitingNote, waitingView } from '@shareat/domain';
 import { withOrgPrincipal } from '../expenses/lib';
 
 export { listStores } from '../expenses/lib';
@@ -26,6 +28,8 @@ export interface OnHandRow {
   /** Σ (remaining × unit cost) from the FIFO layers. `null` when the item has no open layer. */
   value: string | null;
   byLocation: { locationName: string; quantity: string }[];
+  /** T-785: "(n waiting)" or "+ Waiting"; null when nothing of it waits. */
+  waiting: string | null;
 }
 
 export interface StockSummary {
@@ -36,6 +40,8 @@ export interface StockSummary {
   accountValue: string;
   /** ⭐ Goods on a truck. In NO layer, on purpose, so it is shown apart rather than netted in. */
   inTransitValue: string;
+  /** True: some numbers are withheld from this person, so the store totals are too. */
+  hidden: boolean;
 }
 
 /**
@@ -47,8 +53,10 @@ export interface StockSummary {
  * because a layer is a thing on a shelf; DEF-098 is what happens when the two are conflated. It is
  * shown as its own figure and reconciles against the open transit shortfalls instead.
  */
-export async function stockSummary(orgId: string, storeId: string): Promise<StockSummary> {
+export async function stockSummary(actor: Actor, storeId: string): Promise<StockSummary> {
+  const orgId = actor.orgId;
   return withOrgPrincipal(orgId, async (tx) => {
+    const view = await waitingView(tx, actor, storeId);
     const [byLoc, valued, accounts] = await Promise.all([
       stockLedgerRepo.onHandByStore(tx, storeId),
       stockLayersRepo.valuation(tx, storeId),
@@ -81,10 +89,12 @@ export async function stockSummary(orgId: string, storeId: string): Promise<Stoc
     const totalByItem = new Map<string, number>();
 
     for (const row of byLoc) {
+      // T-785: a number still to be counted is not shown, in its room or in the total.
+      const hide = view.hiddenItems.has(row.itemId) && view.waiting.get(row.itemId)?.receivingId === row.locationId;
       const list = grouped.get(row.itemId) ?? [];
-      list.push({ locationName: locName.get(row.locationId) ?? 'Unknown room', quantity: row.quantity });
+      list.push({ locationName: locName.get(row.locationId) ?? 'Unknown room', quantity: hide ? 'Waiting' : row.quantity });
       grouped.set(row.itemId, list);
-      totalByItem.set(row.itemId, (totalByItem.get(row.itemId) ?? 0) + Number(row.quantity));
+      totalByItem.set(row.itemId, (totalByItem.get(row.itemId) ?? 0) + (hide ? 0 : Number(row.quantity)));
     }
 
     const rows: OnHandRow[] = items.map((item) => ({
@@ -93,7 +103,8 @@ export async function stockSummary(orgId: string, storeId: string): Promise<Stoc
       name: item.name,
       baseUnit: item.baseUnit,
       quantity: (totalByItem.get(item.id) ?? 0).toFixed(3),
-      value: valueByItem.get(item.id) ?? null,
+      value: view.hiddenItems.has(item.id) ? null : (valueByItem.get(item.id) ?? null),
+      waiting: waitingNote(view, item.id),
       byLocation: (grouped.get(item.id) ?? []).sort((a, b) => a.locationName.localeCompare(b.locationName)),
     }));
 
@@ -103,6 +114,7 @@ export async function stockSummary(orgId: string, storeId: string): Promise<Stoc
       layerValue,
       accountValue: accounts.shelves,
       inTransitValue: accounts.inTransit,
+      hidden: view.hiddenItems.size > 0,
     };
   });
 }

@@ -89,7 +89,8 @@ const ORG_LESS_PIN: readonly string[] = ['etl_quarantine', 'etl_reconciliation',
 // T-734 (0335): +loyalty_ledger.session_id / receipt_id / replay_link_id, +loyalty_redemptions.session_id / receipt_id, +loyalty_session_links.session_id (snapshots: sessions and receipts are purged at cutover, loyalty is kept). 49 -> 55.
 // T-742: +pos_approval_requests.request_id (idempotency-key), .subject_id (polymorphic). 55 -> 57.
 // T-785 (0363): +deliveries.request_id (idempotency-key). 57 -> 58.
-const NO_FK_PIN = { count: 58, sha256: 'd553347b442c1e21ee1bd131a764bacd8f9e73b8b63c5bd33c85fa0ce6f32331' } as const;
+// T-785 S2 (0364): +stock_putaway_counts.request_id (idempotency-key). 58 -> 59.
+const NO_FK_PIN = { count: 59, sha256: '4d115981218da96dc5fff92f84f938b5afa6bd0991fccbab1d786e34f3ebb5bc' } as const;
 // T-523 (0238): +pos_events.payload (snapshot). 10 -> 11.
 // T-584 (0259): +issued_document_versions.letterhead (snapshot). 11 -> 12.
 // T-511 S8b (0260): +settlement_uploads.prior_items (snapshot). 12 -> 13.

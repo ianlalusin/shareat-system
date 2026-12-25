@@ -229,7 +229,9 @@ export async function createDeliveryDocument(
   // ⭐ Read what already exists BEFORE writing this one, so the new draft never gets compared
   // against itself.
   const recent = await deliveriesRepo.recentDeliveriesForRisk(tx, input.storeId, DUPLICATE_RISK_WINDOW_DAYS);
-  const onHandRows = await stockLedgerRepo.onHandByStore(tx, input.storeId);
+  // T-785: the overstock warning quotes the figure, so goods still waiting to be counted are not in it.
+  const waitingRooms = new Set((await deliveriesRepo.listLocationsLike(tx, input.storeId)).filter((r) => r.purpose === 'receiving').map((r) => r.id));
+  const onHandRows = (await stockLedgerRepo.onHandByStore(tx, input.storeId)).filter((r) => !waitingRooms.has(r.locationId));
   const onHandByItem: Record<string, Quantity> = {};
   for (const row of onHandRows) {
     onHandByItem[row.itemId] = addQuantity(onHandByItem[row.itemId] ?? ZERO_QUANTITY, quantity(row.quantity));

@@ -87,6 +87,7 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/settings/pos-link': 'manage_chart_of_accounts',
   // T-401 S6: the usage tolerance band is org policy, admin-only like the menu depletion rules (`set_menu_depletion`); the setters check the same word.
   '/settings/usage-tolerance': 'set_menu_depletion',
+  '/settings/waiting-goods': 'manage_store_settings',
   '/settings/business-rules': 'manage_business_rules',
   '/settings/pages': 'manage_business_rules',
   '/settings/reasons': 'manage_business_rules', // T-741 S3: the company reason lists the POS offers (cancel, void, unlock, birthday decline, claim reject)

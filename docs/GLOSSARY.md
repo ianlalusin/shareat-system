@@ -158,6 +158,8 @@ DEF-002.
 | **journal entry** | The whole transaction: a header plus **two or more** lines that balance. In the legacy ERP an "entry" was a *single leg* with no header — the root defect (DEF-006) |
 | **leg / line** | One account movement. v2 stores explicit `debit` / `credit`; v1 stored `direction: in\|out` and derived the rest from an account-name prefix |
 | **goods** (T-785) | Stocked items bought: typed once on the goods form, they go into Receiving (Dr 1310/1320/1330 · Cr 2120) with their bill and payment. Their cost counts when used, not when paid |
+| **waiting** (T-785) | Goods on hand in a store's Receiving room: recorded, counted as the store's stock, but usable only after a second person counts them into a room. The number is shown only to a manager and to whoever recorded the goods |
+| **put in a room** / `putAway` (T-785) | The count that moves waiting goods into a room. It is an ordinary transfer out of Receiving, the only one there is. Its tries are kept in `stock_putaway_counts` |
 | **other expense** (T-785) | Everything that is not stocked items (rent, gas refill, repairs). Its expense debits its category's account as always |
 | **nominal ledger** | The revenue and expense accounts. **The legacy system has none** — the P&L is a hand-maintained scan list. Building one is the reason this project exists |
 | **control account** | A summary account (AP, AR, Inventory) that a subsidiary ledger must reconcile to. The legacy system has none: `ap__{supplierId}` *is* the account, so "AP total" is just a sum with nothing to check it against |

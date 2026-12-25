@@ -16,10 +16,10 @@
 import { redirectWithFlash } from '@/lib/flash';
 import { inventoryNav } from '../nav';
 
-const nav = (fd: FormData) => inventoryNav(fd, ['all', 'draft', 'received', 'void']);
+const nav = (fd: FormData) => inventoryNav(fd, ['all', 'draft', 'received', 'void', 'waiting']);
 import { revalidatePath } from 'next/cache';
 import { can, verifyAdminApproval, type Actor } from '@shareat/auth';
-import { addBillToDelivery, assertFieldRules, claimUpload, receiveDeliveryDocument, recordGoodsPurchase, voidDelivery, type ExpensePaymentMethod, type GoodsBillInput } from '@shareat/domain';
+import { addBillToDelivery, assertFieldRules, claimUpload, markExtraEntered, receiveDeliveryDocument, recordGoodsPurchase, voidDelivery, type ExpensePaymentMethod, type GoodsBillInput } from '@shareat/domain';
 import { validateMoneyLines } from '@shareat/domain/money-lines';
 import { apRepo, billedGoodsRepo } from '@shareat/db';
 import { loadMoneyLines } from '@/lib/money-lines/load';
@@ -228,6 +228,8 @@ export async function createDeliveryAction(fd: FormData): Promise<void> {
         bill,
       });
       if (!saved.replay) await claimUpload(tx, actor, { fileId: proofFileId, purpose: 'receipt_photo', storeId, linkTo: saved.deliveryId });
+      const countId = str(fd, 'putawayCountId');
+      if (countId && !saved.replay) await markExtraEntered(tx, actor, { countId });
       return saved;
     });
     deliveryId = result.deliveryId;

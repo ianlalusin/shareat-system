@@ -21,7 +21,7 @@
  * is what makes the plan still true by the time it is applied.
  */
 import { decimal, money, type Money } from '@shareat/core/money';
-import { stockLayersRepo, type Tx } from '@shareat/db';
+import { stockLayersRepo, stockLocationsRepo, type Tx } from '@shareat/db';
 import { planConsumption, planReversal, type ConsumedLine, type CostLayer } from './layers';
 import { fromThousandths, quantity, toThousandths, type Quantity } from './quantity';
 import type { StockMovementKind } from '@shareat/db/schema';
@@ -50,6 +50,15 @@ export interface ConsumeResult {
 
 export type ConsumeOutcome = ConsumeResult | { readonly ok: false; readonly reason: string };
 
+export const RECEIVING_SENTENCE = 'These goods are still in Receiving. Put them in a room first.';
+
+/** Row 621: the only ways out of Receiving are a supplier return and a count correction (transfers are not a consume). */
+const MAY_LEAVE_RECEIVING: readonly StockMovementKind[] = ['return_out', 'count_adjustment'];
+
+export async function isReceivingRoom(tx: Tx, locationId: string): Promise<boolean> {
+  return (await stockLocationsRepo.getLocation(tx, locationId))?.purpose === 'receiving';
+}
+
 /**
  * Consume stock: relieve the oldest layers, write the movement, record the subledger.
  *
@@ -58,6 +67,10 @@ export type ConsumeOutcome = ConsumeResult | { readonly ok: false; readonly reas
  * instead, and this is where that refusal lives.
  */
 export async function consume(tx: Tx, input: ConsumeInput): Promise<ConsumeOutcome> {
+  if (!MAY_LEAVE_RECEIVING.includes(input.kind) && (await isReceivingRoom(tx, input.locationId))) {
+    return { ok: false, reason: RECEIVING_SENTENCE };
+  }
+
   // 1. Lock first. Everything below is only true because of this line.
   const open = await stockLayersRepo.openLayersForUpdate(tx, input.itemId, input.storeId);
   const layers: CostLayer[] = open.map((l) => ({

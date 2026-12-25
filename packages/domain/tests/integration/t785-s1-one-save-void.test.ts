@@ -8,6 +8,8 @@ import { voidDelivery } from '../../src/deliveries/void';
 import { voidExpense } from '../../src/expenses/void';
 import { recordReturn, voidReturn } from '../../src/stock/supplier-returns';
 import { transferNow } from '../../src/stock/transfers';
+import { moveNow } from '../../src/stock/transfer-mover';
+import { quantity } from '../../src/stock/quantity';
 import { asOrg, uid } from './_fixtures/t475-ap';
 import { t785Fixture, TODAY, type T785 } from './_fixtures/t785';
 
@@ -184,7 +186,8 @@ describe('Void delivery', () => {
     const res = await save(f, input(f, { bill: null }));
     const move = (from: string, to: string) =>
       asOrg(f.orgId, (tx) => transferNow(tx, { storeId: f.storeId, fromLocationId: from, toLocationId: to, lines: [{ itemId: f.porkId, quantity: '10' }], actor: f.admin }));
-    await move(f.receivingId, f.kitchenId);
+    // Goods leave Receiving only through the count, so the move out is the mover itself.
+    await asOrg(f.orgId, (tx) => moveNow(tx, { orgId: f.orgId, storeId: f.storeId, fromLocationId: f.receivingId, toLocationId: f.kitchenId, lines: [{ itemId: f.porkId, quantity: quantity('10') }], actor: { personId: f.adminId }, now: new Date() }));
     await expect(voidIt(f, res.deliveryId)).rejects.toMatchObject({ userMessage: expect.stringMatching(/Move it back first/) });
     await move(f.kitchenId, f.receivingId);
     const added = await asOrg(f.orgId, (tx) =>

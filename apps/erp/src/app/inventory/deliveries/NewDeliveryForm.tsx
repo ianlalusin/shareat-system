@@ -65,6 +65,7 @@ export function NewDeliveryForm({
   billChoices,
   requestId,
   from,
+  preset,
   today,
 }: {
   action: (fd: FormData) => void | Promise<void>;
@@ -80,12 +81,17 @@ export function NewDeliveryForm({
   requestId: string;
   /** `expense` when opened from /expenses/new, so a refusal comes back there. */
   from?: 'expense';
+  /** T-785: extra goods found at a count: the item filled in, and the count this entry closes. */
+  preset?: { itemId: string; countId: string };
   today: string;
 }) {
   const [mode, setMode] = useState<PaymentMode>('now');
   const [kind, setKind] = useState<'supplier' | 'purchase'>('supplier');
   const [supplierId, setSupplierId] = useState('');
-  const [lines, setLines] = useState<LineDraft[]>([emptyLine(1)]);
+  const [lines, setLines] = useState<LineDraft[]>(() => {
+    const item = items.find((i) => i.id === preset?.itemId);
+    return [item ? { ...emptyLine(1), itemId: item.id, purchaseUnit: item.baseUnit } : emptyLine(1)];
+  });
   const [nextKey, setNextKey] = useState(2);
   const idBase = useId();
 
@@ -146,6 +152,7 @@ export function NewDeliveryForm({
       <input type="hidden" name="tab" value={tab} />
       <input type="hidden" name="requestId" value={requestId} />
       {from && <input type="hidden" name="from" value={from} />}
+      {preset && <input type="hidden" name="putawayCountId" value={preset.countId} />}
 
       <FormSection title="Document">
         <FormGrid layout="fields">

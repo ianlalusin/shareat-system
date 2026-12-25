@@ -13,11 +13,14 @@ export function NewTransferForm({
   storeId,
   tab = 'all',
   locations,
+  fromLocations,
   items,
 }: {
   storeId: string;
   tab?: string;
   locations: readonly PickerOption[];
+  /** Without Receiving: goods leave it only by being counted into a room. */
+  fromLocations: readonly PickerOption[];
   items: readonly { id: string; name: string }[];
 }) {
   const fieldLabel = 'text-xs text-neutral-600 dark:text-neutral-400';
@@ -31,6 +34,7 @@ export function NewTransferForm({
 
       <TwoWayPicker
         options={locations}
+        fromOptions={fromLocations}
         fromName="fromLocationId"
         toName="toLocationId"
         labelClassName={fieldLabel}
