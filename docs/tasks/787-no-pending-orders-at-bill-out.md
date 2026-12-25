@@ -1,6 +1,6 @@
 # T-787 - A table with a pending order cannot be billed out or voided
 
-**Status:** 🔨 IN PROGRESS. Ian, 24 Dec 2026: "when a table is billed out or voided all its orders must be voided served or cancelled. if there is a pending order disable voiding or billing out until orders are cleared". No migration. No new capability.
+**Status:** ✅ BUILT 24 Dec 2026, not yet merged. Ian, 24 Dec 2026: "when a table is billed out or voided all its orders must be voided served or cancelled. if there is a pending order disable voiding or billing out until orders are cleared". No migration. No new capability.
 
 ## Today
 - Paying a table marks every unserved line served by itself (`serveLeftoverLines`, bible row 507: "payment clears the board"). Food nobody brought is charged and leaves the kitchen screen.

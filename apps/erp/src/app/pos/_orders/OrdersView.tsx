@@ -262,7 +262,7 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems,
       {offBill.length > 0 ? (
         <ul aria-label="Refills not served">
           {offBill.map((w) => (
-            <li key={w.id} className="flex items-center justify-between gap-3 border-b border-surface-border py-3">
+            <li key={w.id} className="flex items-center justify-between gap-4 border-b border-surface-border py-2">
               <p className="min-w-0 text-sm font-semibold">{w.name}</p>
               <div className="flex shrink-0 flex-col items-end gap-2">
                 <button type="button" data-erp-size="free" className={SECONDARY} aria-label={`Cancel ${w.name}`} onClick={() => onCancelLine(w.id, w.name)}>
