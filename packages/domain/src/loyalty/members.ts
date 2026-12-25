@@ -12,7 +12,8 @@ import { env } from '@shareat/core/env';
 import { auditLogRepo, loyaltyRepo, RefusalError, type Tx } from '@shareat/db';
 import { isUniqueViolation as pgIsUniqueViolation } from '@shareat/db/pg-error';
 import { refuse } from '../shared/refusal';
-import { maskPhone, normalizePhone } from './codes';
+import { secretUsable } from '../diner/qr';
+import { cardCodeMatches, cleanLoyaltyCode, maskPhone, normalizePhone } from './codes';
 import { LOYALTY_SENTENCES as S } from './refusal';
 import { readLoyaltyRules } from './rules';
 
@@ -52,18 +53,35 @@ export interface SignUpInput {
   readonly address?: string | null;
   /** YYYY-MM-DD. */
   readonly birthday?: string | null;
+  /** T-758: the card code the cashier gave for THIS phone number at the till (S-09). */
+  readonly cardCode?: string | null;
   readonly consentAccepted: boolean;
   /** The version of the privacy notice the diner was shown. */
   readonly consentVersion: string;
 }
 
-export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): Promise<{ memberId: string; claimed: boolean; epoch: string }> {
+/** What sign-up needs from outside the domain to check a card code: DINER_JOIN_SECRET (the caller reads the environment, never the domain) and, for tests, the clock. */
+export interface CardCodeDeps {
+  readonly secret: string | null;
+  readonly now?: () => number;
+}
+
+/**
+ * T-758 (S-09): a wrong card code is a RETURNED answer, never a throw - the try recorded below must COMMIT (a thrown refusal rolls it back and guessing would be free). Every other
+ * refusal here stays thrown.
+ */
+export type SignUpResult = { readonly ok: true; readonly memberId: string; readonly claimed: boolean; readonly epoch: string } | { readonly ok: false; readonly sentence: string };
+
+export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput, deps: CardCodeDeps): Promise<SignUpResult> {
   const phone = normalizePhone(input.phone);
   if (!phone) throw refuse('loyalty: bad phone', S.PHONE_BAD);
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   if (name.length < 1 || name.length > 120) throw refuse('loyalty: bad name', S.NAME);
   const pw = password(input.password);
   if (input.consentAccepted !== true || typeof input.consentVersion !== 'string' || input.consentVersion.trim() === '') throw refuse('loyalty: no consent', S.CONSENT);
+  // No code sent is not a guess: refused before the limiter, counting nothing.
+  const typedCode = cleanLoyaltyCode(input.cardCode);
+  if (typedCode === '') throw refuse('loyalty: no card code', S.CARD_CODE_NEEDED);
   const birthday = typeof input.birthday === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.birthday) ? input.birthday : null;
   // The same limiter as sign-in (rules, not literals), on its own keys so a sign-up burst never locks a real member's sign-in. Every attempt that gets this far counts; a sign-up
   // that is refused later rolls back with its count, but one that SUCCEEDS cannot be repeated past the limit.
@@ -77,6 +95,9 @@ export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): P
   const rule = { max: rules.loginMaxTries, windowSeconds: rules.loginWindowMinutes * 60, pauseSeconds: rules.loginPauseMinutes * 60 };
   await loyaltyRepo.recordMiss(tx, who.orgId, 'phone', phoneKey, rule);
   await loyaltyRepo.recordMiss(tx, who.orgId, 'ip', ipKey, rule);
+  // The card code, AFTER the limiter and its recorded try and BEFORE anything that depends on the phone's state: nobody learns whether a phone has a card without holding a good code for it.
+  // shortcut: derived code has no revoke and a fuzzy lifetime (1 to 2 windows); upgrade to a stored one-use row if a code must be cancelled.
+  if (!secretUsable(deps.secret) || !cardCodeMatches(deps.secret, who.orgId, phone, rules.cardCodeMinutes, rules.cardCodeLength, (deps.now ?? Date.now)(), typedCode)) return { ok: false, sentence: S.CARD_CODE_BAD };
   const hash = await hashPin(pw);
 
   await loyaltyRepo.lockPhone(tx, who.orgId, phone);
@@ -95,7 +116,7 @@ export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): P
       after: { claimed: true },
       source: 'customer',
     });
-    return { memberId: existing.memberId, claimed: true, epoch };
+    return { ok: true, memberId: existing.memberId, claimed: true, epoch };
   }
   if (await loyaltyRepo.dinerPhoneTaken(tx, phone)) throw refuse('loyalty: phone belongs to another person', S.PHONE_TAKEN);
 
@@ -116,7 +137,7 @@ export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): P
     after: { claimed: false, source: 'app' },
     source: 'customer',
   });
-  return { memberId: made.memberId, claimed: false, epoch: made.epoch };
+  return { ok: true, memberId: made.memberId, claimed: false, epoch: made.epoch };
 }
 
 /** A Postgres unique violation (23505), however deep the driver wrapped it. */

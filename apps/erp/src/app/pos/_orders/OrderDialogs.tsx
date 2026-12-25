@@ -570,6 +570,8 @@ export interface LoyaltyDialogApi {
   apply: (code: string) => Promise<{ ok: true; bill: LoyaltyDialogBill } | { ok: false; error: string }>;
   removeReward: (redemptionId: string) => Promise<{ ok: true; bill: LoyaltyDialogBill } | { ok: false; error: string }>;
   removeCard: () => Promise<{ ok: true; bill: LoyaltyDialogBill } | { ok: false; error: string }>;
+  /** T-758: the card code for the phone number the customer gave at the counter. */
+  cardCode: (phone: string) => Promise<{ ok: true; code: { code: string; minutes: number; parked: boolean } } | { ok: false; error: string }>;
 }
 export function LoyaltyDialog({ label, onClose, api }: { label: string; onClose: () => void; api: LoyaltyDialogApi }) {
   const [bill, setBill] = useState<LoyaltyDialogBill | null>(null);
@@ -578,6 +580,9 @@ export function LoyaltyDialog({ label, onClose, api }: { label: string; onClose:
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // T-758: the card code for a customer who wants to open or claim a card on their phone.
+  const [cardAsk, setCardAsk] = useState<{ phone: string } | null>(null);
+  const [cardShown, setCardShown] = useState<{ code: string; minutes: number; parked: boolean } | null>(null);
   useEffect(() => {
     let alive = true;
     void api.read().then((r) => {
@@ -609,6 +614,15 @@ export function LoyaltyDialog({ label, onClose, api }: { label: string; onClose:
     const r = await api.find(query.trim());
     setBusy(false);
     if (r.ok) setHits(r.members);
+    else setError(r.error);
+  };
+  const giveCardCode = async () => {
+    if (busy || !cardAsk || cardAsk.phone.trim().length === 0) return;
+    setBusy(true);
+    setError(null);
+    const r = await api.cardCode(cardAsk.phone.trim());
+    setBusy(false);
+    if (r.ok) setCardShown(r.code);
     else setError(r.error);
   };
   return (
@@ -713,6 +727,43 @@ export function LoyaltyDialog({ label, onClose, api }: { label: string; onClose:
           <button type="button" data-erp-size="free" className={SEND} disabled={busy || code.trim().length === 0} aria-disabled={busy || code.trim().length === 0} onClick={() => run(() => api.apply(code.trim()), () => setCode(''))}>
             {busy ? 'Checking…' : 'Use reward'}
           </button>
+        </div>
+        <div className="space-y-2" aria-label="Card code for a new card">
+          {cardShown ? (
+            <div className="space-y-2 rounded-2xl border border-surface-border px-4 py-2 text-center">
+              <p aria-label="Card code" className="font-mono text-4xl font-bold tracking-widest text-ink">{cardShown.code}</p>
+              <p className="text-sm text-muted">Good for {cardShown.minutes} minutes</p>
+              {cardShown.parked ? <p className="text-sm font-semibold text-ink">This number has an old card with points. Check that the customer is its owner first.</p> : null}
+              <button type="button" data-erp-size="free" className={CLOSE} onClick={() => { setCardShown(null); setCardAsk(null); }}>Close</button>
+            </div>
+          ) : cardAsk ? (
+            <>
+              <label className="block space-y-2 text-sm font-semibold text-muted">
+                <span className="block">Customer's phone number</span>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  data-erp-size="free"
+                  className={FIELD}
+                  value={cardAsk.phone}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(e) => setCardAsk({ phone: e.target.value })}
+                  onKeyDown={(e: ReactKeyboardEvent<HTMLInputElement>) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void giveCardCode();
+                    }
+                  }}
+                />
+              </label>
+              <button type="button" data-erp-size="free" className={SEND} disabled={busy || cardAsk.phone.trim().length === 0} aria-disabled={busy || cardAsk.phone.trim().length === 0} onClick={giveCardCode}>
+                {busy ? 'Checking…' : 'Show code'}
+              </button>
+            </>
+          ) : (
+            <button type="button" data-erp-size="free" className={CLOSE} disabled={busy} onClick={() => setCardAsk({ phone: '' })}>Card code</button>
+          )}
         </div>
       </div>
     </Dialog>

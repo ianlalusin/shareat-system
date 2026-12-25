@@ -16,8 +16,9 @@ if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDb
 import { RefusalError, withDinerMemberPrincipal, withDinerPrincipal, type Tx } from '@shareat/db';
 import {
   addLineDiscount, addLines, adjustPoints, applyLoyaltyCodeToBill, finalizeLoyaltyForSale, createRedemptionCode, linkCardByDiner, linkLoyaltyCard, openStand, readLoyaltyBill, recordRefund, removeLoyaltyCardFromBill, removeLoyaltyRewardFromBill,
-  saveLoyaltyReward, setLoyaltyStoreSwitch, signUpMember, verifySalesDay, voidUnpaidSession, LOYALTY_SENTENCES as S,
+  saveLoyaltyReward, setLoyaltyStoreSwitch, verifySalesDay, voidUnpaidSession, LOYALTY_SENTENCES as S,
 } from '../../src';
+import { signUpGood } from './_fixtures/t758-card-code';
 import { effectiveNets } from '../../src/pos/refund';
 import { issueDinerJoinCode, joinTableByCode, loadDinerBill } from '../../src/diner';
 import { getSessionBill } from '../../src/pos';
@@ -52,7 +53,7 @@ const epochOf = async (memberId: string) => (await sql<{ e: string }[]>`select (
 const whoM = async (l: L, memberId: string) => ({ orgId: l.f.orgId, memberId, epoch: await epochOf(memberId) });
 async function member(l: L, points = 0) {
   const { memberId } = await asAuth(l.f.orgId, (tx) =>
-    signUpMember(tx, { orgId: l.f.orgId, ipHash: 'ip-test' }, { phone: newPhone(), name: 'Mia Member', password: 'correct horse', consentAccepted: true, consentVersion: 'v1' }),
+    signUpGood(tx, { orgId: l.f.orgId, ipHash: 'ip-test' }, { phone: newPhone(), name: 'Mia Member', password: 'correct horse', consentAccepted: true, consentVersion: 'v1' }),
   );
   if (points) await asOrg(l.f.orgId, (tx) => adjustPoints(tx, l.owner, { memberId, points, reason: 'test opening points' }));
   return memberId;
