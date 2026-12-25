@@ -148,6 +148,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('tablet_link.declined', 'security', 'normal', 'store', 'tablet_link_requests', 'T-766'),
   def('tablet_link.contested', 'security', 'high', 'store', 'tablet_link_requests', 'T-766', { actor: 'system' }),
   def('pos_tablet.pos_set', 'settings', 'normal', 'store', 'pos_tablet_pairings', 'T-766'),
+  def('pos_tablet.stockroom_set', 'settings', 'normal', 'store', 'pos_tablet_pairings', 'T-785'),
   // T-766 S2: the Clock switch of a tablet (dotted: new). Never a token or a uid in a payload. `revoked` is written by a person (Remove) or by the daily job when a tablet died (actor either).
   def('clock_terminal.switched_on', 'security', 'high', 'store', 'clock_terminals', 'T-766'),
   def('clock_terminal.switched_off', 'security', 'high', 'store', 'clock_terminals', 'T-766'),

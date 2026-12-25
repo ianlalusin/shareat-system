@@ -105,7 +105,7 @@ export function AddTablet({ storeId, storeName, canClock }: { storeId: string; s
     }
   };
 
-  const approve = async (posEnabled: boolean, clockEnabled: boolean) => {
+  const approve = async (posEnabled: boolean, clockEnabled: boolean, stockroomEnabled: boolean) => {
     if (phase.kind !== 'waiting') return;
     setBusy(true);
     setProblem(null);
@@ -117,6 +117,7 @@ export function AddTablet({ storeId, storeName, canClock }: { storeId: string; s
         label,
         posEnabled,
         clockEnabled: canClock && clockEnabled,
+        stockroomEnabled,
       });
       if (r.kind === 'approved') {
         setPhase({ kind: 'ended', message: `${r.label} is linked as tablet ${r.tabletNo}.`, tone: 'success' });
@@ -163,7 +164,7 @@ export function AddTablet({ storeId, storeName, canClock }: { storeId: string; s
           onSubmit={(e) => {
             e.preventDefault();
             const fd = new FormData(e.currentTarget);
-            void approve(fd.get('posEnabled') === 'on', fd.get('clockEnabled') === 'on');
+            void approve(fd.get('posEnabled') === 'on', fd.get('clockEnabled') === 'on', fd.get('stockroomEnabled') === 'on');
           }}
         >
           <p className="text-sm font-semibold">A tablet is waiting</p>
@@ -182,6 +183,7 @@ export function AddTablet({ storeId, storeName, canClock }: { storeId: string; s
           <SwitchField name="posEnabled" label="POS" text="POS (cashier sign-in)" defaultOn />
           <SwitchField name="clockEnabled" label="Clock" text="Clock (staff clock in and out)" disabled={!canClock} />
           {canClock ? null : <p data-clock-reason className="text-xs text-muted">{CLOCK_NEEDS_ADMIN}</p>}
+          <SwitchField name="stockroomEnabled" label="Stockroom" text="Stockroom (count goods into a room)" />
           {problem ? <Banner full tone="warning">{problem}</Banner> : null}
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" variant="primary" icon={null} disabled={busy}>

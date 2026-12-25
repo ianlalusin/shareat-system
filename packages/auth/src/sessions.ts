@@ -20,7 +20,7 @@ import { logger } from '@shareat/core/logger';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { EASY_PIN_SENTENCE, PIN_DAY_MISS_CEILING, PIN_DAY_STOP_MINUTES, isEasyPin, pinDayBucketKey, staffNumberKey } from '@shareat/core/pin-rules';
 import { IdWaitError, afterWrongPin, peekIdDay, resetIdOnSuccess, wrongPinError } from './pin-id-door';
-import type { Actor } from './authorize';
+import { can, type Actor } from './authorize';
 import { AuthenticationError } from './errors';
 import { accountNotActive } from './refusal-text';
 import { tabletEmployeeIdToStaffCode } from './tablet-employee-id';
@@ -783,6 +783,7 @@ export const BAD_ID_OR_PIN = 'Sign-in failed: that Employee ID and PIN do not ma
 export async function signInWithStaffCodeAndPin(
   tx: Tx | null,
   input: { orgId: string; storeId: string; pairingId: string; staffCode: string; pin: string },
+  run: typeof runStaffCodeSignIn = runStaffCodeSignIn,
 ): Promise<SignInResult> {
   const code = tabletEmployeeIdToStaffCode(input.staffCode);
   // Public rules (1-3 digits, 6-digit PIN): refused before any charge, as `runPinSignIn` does for a malformed PIN.
@@ -800,7 +801,7 @@ export async function signInWithStaffCodeAndPin(
         { bucket: { store: input.storeId } },
         { bucket: { store: input.storeId, staffCode: code } },
       ],
-      (lookupTx) => runStaffCodeSignIn(lookupTx, { ...input, staffCode: code }),
+      (lookupTx) => run(lookupTx, { ...input, staffCode: code }),
     );
     // T-761 (C3): a correct ID + PIN resets THIS ID's own rows at this store (daily key, clock key, the till's key); the store's own bucket is never reset by anybody's success.
     await resetIdOnSuccess(tx, input.orgId, input.storeId, number);
@@ -862,10 +863,8 @@ export async function signInOnPairedTablet(
   return { ...result, pairing };
 }
 
-async function runStaffCodeSignIn(
-  tx: Tx,
-  input: { orgId: string; storeId: string; pairingId: string; staffCode: string; pin: string },
-): Promise<SignInResult> {
+/** The person an Employee ID + PIN names at this store, or a refusal. One rule for the till and the stockroom phone. */
+async function verifyStaffCodeAndPin(tx: Tx, input: { orgId: string; storeId: string; staffCode: string; pin: string }): Promise<{ personId: string; credentialId: string }> {
   // The LIVE employment at this store holding this number (read-only, no lock). Never throws on a non-standard stored code.
   const employment = await employmentRepo.findLiveEmploymentByStaffNumber(tx, input.orgId, input.storeId, input.staffCode.slice(3));
   const credential = employment
@@ -878,6 +877,14 @@ async function runStaffCodeSignIn(
     if (employment && credential && verified && !allowed) throw new AuthenticationError((await accountRefusal(tx, employment.personId)) ?? BAD_ID_OR_PIN);
     throw new AuthenticationError(BAD_ID_OR_PIN);
   }
+  return { personId: employment.personId, credentialId: credential.id };
+}
+
+async function runStaffCodeSignIn(
+  tx: Tx,
+  input: { orgId: string; storeId: string; pairingId: string; staffCode: string; pin: string },
+): Promise<SignInResult> {
+  const who = await verifyStaffCodeAndPin(tx, input);
   // ⭐ T-676 - the store row lock FIRST (the same lock `pairPosTablet` takes, so the order store -> pairing never inverts), then the pairing is re-checked under ITS row lock,
   // then the sessions over the store's limit end (oldest first, 'superseded'), then the new one is issued: all in this one transaction, so two sign-ins at once queue on the lock
   // and cannot both stay. Never 'revoked': the R4 offline-sale check drops revoked sessions and would quarantine the displaced cashier's earlier offline sales.
@@ -892,8 +899,8 @@ async function runStaffCodeSignIn(
   const evict = others.slice(0, Math.max(0, others.length + 1 - limit));
 
   const signedIn = await issue(tx, {
-    personId: employment.personId,
-    credentialId: credential.id,
+    personId: who.personId,
+    credentialId: who.credentialId,
     credentialKind: 'pin',
     storeId: input.storeId,
     deviceId: input.pairingId,
@@ -912,6 +919,134 @@ async function runStaffCodeSignIn(
     deviceId: input.pairingId,
   });
   return signedIn;
+}
+
+// -------------------------------------------------------------------------------------
+// T-785 S3 - the stockroom phone. Its session opens `/stockroom` and nothing else.
+// -------------------------------------------------------------------------------------
+
+/**
+ * ⛔ The mark of a stockroom session: `sessions.device_id` is this + the pairing id. `resolveActor` refuses it, so it opens no other page or action whatever cookie carries it;
+ * every rule that counts a tablet's sessions matches the bare pairing id, so it is never a cashier session either.
+ */
+export const STOCKROOM_DEVICE_PREFIX = 'stockroom:';
+/** Minutes without a tap before the PIN is asked for again. */
+export const STOCKROOM_IDLE_MINUTES = 5;
+const STOCKROOM_MAX_HOURS = PIN_SESSION_TTL_MS / 3_600_000;
+
+export const STOCKROOM_OFF = 'This phone is not a stockroom phone. Ask a manager.';
+export const STOCKROOM_NOT_ALLOWED = 'You may not put goods in a room at this store.';
+
+export interface StockroomPhone {
+  readonly pairingId: string;
+  readonly orgId: string;
+  readonly storeId: string;
+  readonly label: string;
+}
+
+/** The linked phone this tablet cookie names, only while its Stockroom switch is on (auth door, one table, like `resolvePosTablet`). */
+export async function resolveStockroomPhone(tx: Tx | null, token: string | null | undefined): Promise<StockroomPhone | null> {
+  if (!token || !TABLET_TOKEN_SHAPE.test(token)) return null;
+  const run = async (trx: Tx): Promise<StockroomPhone | null> => {
+    const p = await posTabletPairingsRepo.findLiveStockroomByTokenHash(trx, posTabletTokenHash(token));
+    return p ? { pairingId: p.id, orgId: p.orgId, storeId: p.storeId, label: p.label } : null;
+  };
+  if (tx) return run(tx);
+  return authTransaction(run);
+}
+
+/** Employee ID + PIN on a stockroom phone, with the till's lockout rules. The person needs `put_away_stock` at the phone's store. */
+export async function signInOnStockroomPhone(
+  tx: Tx | null,
+  input: { cookieToken: string | null | undefined; staffCode: string; pin: string },
+): Promise<SignInResult & { phone: StockroomPhone }> {
+  const phone = await resolveStockroomPhone(tx, input.cookieToken);
+  if (!phone) throw new AuthenticationError(STOCKROOM_OFF);
+  const result = await signInWithStaffCodeAndPin(
+    tx,
+    { orgId: phone.orgId, storeId: phone.storeId, pairingId: phone.pairingId, staffCode: input.staffCode, pin: input.pin },
+    runStockroomSignIn,
+  );
+  return { ...result, phone };
+}
+
+async function runStockroomSignIn(
+  tx: Tx,
+  input: { orgId: string; storeId: string; pairingId: string; staffCode: string; pin: string },
+): Promise<SignInResult> {
+  const who = await verifyStaffCodeAndPin(tx, input);
+  if (!(await can(tx, { personId: who.personId, orgId: input.orgId }, 'put_away_stock', { storeId: input.storeId }))) throw new AuthenticationError(STOCKROOM_NOT_ALLOWED);
+  await posV1Repo.lockStoreForUpdate(tx, input.orgId, input.storeId);
+  // Re-checked under the pairing's row lock: a switch-off or removal that landed meanwhile refuses here.
+  if (!(await posTabletPairingsRepo.touchLastUsedForStockroom(tx, input.orgId, input.pairingId))) throw new AuthenticationError(STOCKROOM_OFF);
+  const deviceId = STOCKROOM_DEVICE_PREFIX + input.pairingId;
+  await sessionsRepo.endLivePinSessionsForDevice(tx, deviceId, 'signed_out');
+  const signedIn = await issue(tx, { ...who, credentialKind: 'pin', storeId: input.storeId, deviceId, ttlMs: STOCKROOM_IDLE_MINUTES * 60_000 });
+  await sessionsRepo.slideExpiry(tx, signedIn.sessionId, STOCKROOM_IDLE_MINUTES, STOCKROOM_MAX_HOURS);
+  await auditLogRepo.append(tx, input.orgId, {
+    actorPersonId: signedIn.personId,
+    action: 'auth.pin_signin_succeeded',
+    storeId: input.storeId,
+    entityId: signedIn.personId,
+    before: null,
+    after: { sessionId: signedIn.sessionId, credentialKind: 'pin', via: 'stockroom' },
+    source: 'web',
+    deviceId: input.pairingId,
+  });
+  return signedIn;
+}
+
+export interface StockroomSession {
+  readonly actor: Actor;
+  readonly sessionId: string;
+  readonly storeId: string;
+  readonly phone: StockroomPhone;
+}
+
+/** ⭐ The only door a stockroom session opens: its own token AND the cookie of the phone it was made on, the switch still on. Null otherwise. */
+export async function resolveStockroomSession(
+  tx: Tx | null,
+  input: { sessionToken: string | null | undefined; pairingCookie: string | null | undefined },
+): Promise<StockroomSession | null> {
+  if (!input.sessionToken) return null;
+  const run = async (trx: Tx): Promise<StockroomSession | null> => {
+    const phone = await resolveStockroomPhone(trx, input.pairingCookie);
+    if (!phone) return null;
+    const live = await sessionsRepo.findLiveByTokenHash(trx, sessionTokenHash(input.sessionToken!));
+    if (!live || live.orgId !== phone.orgId || live.deviceId !== STOCKROOM_DEVICE_PREFIX + phone.pairingId) return null;
+    return { actor: { personId: live.personId, orgId: live.orgId }, sessionId: live.id, storeId: phone.storeId, phone };
+  };
+  if (tx) return run(tx);
+  return authTransaction(run);
+}
+
+/** A tap on the phone: the idle limit starts again. False = the session is gone and the PIN is asked for. */
+export async function touchStockroomSession(
+  tx: Tx | null,
+  input: { sessionToken: string | null | undefined; pairingCookie: string | null | undefined },
+): Promise<boolean> {
+  const session = await resolveStockroomSession(tx, input);
+  if (!session) return false;
+  const run = (trx: Tx) => sessionsRepo.slideExpiry(trx, session.sessionId, STOCKROOM_IDLE_MINUTES, STOCKROOM_MAX_HOURS);
+  if (tx) return run(tx);
+  return withOrgPrincipal(session.actor.orgId, run);
+}
+
+/** Ends the stockroom sessions of one phone (its switch went off, or it was removed). */
+export async function endStockroomSessions(tx: Tx, input: { pairingId: string; actorPersonId: string; orgId: string }): Promise<{ ended: number }> {
+  const ended = await sessionsRepo.endAllForDevice(tx, STOCKROOM_DEVICE_PREFIX + input.pairingId, 'revoked');
+  if (ended > 0) {
+    await auditLogRepo.append(tx, input.orgId, {
+      actorPersonId: input.actorPersonId,
+      action: 'session.ended_all',
+      storeId: null,
+      entityId: input.pairingId,
+      before: null,
+      after: { reason: 'revoked', deviceId: STOCKROOM_DEVICE_PREFIX + input.pairingId, ended },
+      source: 'web',
+    });
+  }
+  return { ended };
 }
 
 async function issue(

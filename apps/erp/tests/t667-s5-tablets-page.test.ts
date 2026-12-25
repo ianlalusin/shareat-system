@@ -36,7 +36,7 @@ vi.mock('../src/lib/store-scope', async () => ({
 }));
 vi.mock('../src/app/staff/lib', () => ({ staffStoresFor: vi.fn(async () => H.stores) }));
 vi.mock('../src/app/settings/tablets/lib', async (orig) => ({ ...(await orig<Record<string, unknown>>()), loadTabletsPage: vi.fn(async () => H.view) }));
-vi.mock('../src/app/settings/tablets/actions', () => ({ editTabletAction: vi.fn(), setTabletPosAction: vi.fn(), setTabletClockAction: vi.fn(), setCashierLimitAction: vi.fn() }));
+vi.mock('../src/app/settings/tablets/actions', () => ({ editTabletAction: vi.fn(), setTabletPosAction: vi.fn(), setTabletClockAction: vi.fn(), setTabletStockroomAction: vi.fn(), setCashierLimitAction: vi.fn() }));
 vi.mock('../src/app/settings/tablets/link-actions', () => ({ startTabletLinkAction: vi.fn(), tabletLinkStatusAction: vi.fn(), approveTabletLinkAction: vi.fn(), declineTabletLinkAction: vi.fn() }));
 vi.mock('../src/app/settings/pos-tablet/actions', () => ({ unpairPosTabletAction: vi.fn() }));
 vi.mock('../src/app/staff/actions', () => ({ issuePinAction: vi.fn() }));
@@ -56,7 +56,7 @@ const staff = (over: Partial<StaffRowView> = {}): StaffRowView => ({
   locked: { capped: false, cappedAt: null }, ...over,
 });
 const tablet = (over: Record<string, unknown> = {}) => ({
-  id: 'tab-1', tabletNo: 1, posEnabled: true, clockOn: false, label: 'Counter 1', state: 'ready' as const, lastUsedAt: new Date('2026-12-01T01:12:00Z'), pairedAt: new Date('2026-11-01T01:00:00Z'), pairedByName: 'Admin', signedIn: null as { name: string; since: Date } | null,
+  id: 'tab-1', tabletNo: 1, posEnabled: true, clockOn: false, stockroomEnabled: false, label: 'Counter 1', state: 'ready' as const, lastUsedAt: new Date('2026-12-01T01:12:00Z'), pairedAt: new Date('2026-11-01T01:00:00Z'), pairedByName: 'Admin', signedIn: null as { name: string; since: Date } | null,
   register: { terminalId: 'reg-1', terminalNo: 1, copies: 1, autoPrint: false }, ...over,
 });
 const store = (over: Partial<StoreTabletsView> = {}): StoreTabletsView => ({

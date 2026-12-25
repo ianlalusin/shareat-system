@@ -44,6 +44,8 @@ export interface TabletRowView {
   readonly posEnabled: boolean;
   /** T-766 S2: the Clock switch - on when the tablet has a live clock terminal. */
   readonly clockOn: boolean;
+  /** T-785 S3: the Stockroom switch. */
+  readonly stockroomEnabled: boolean;
   readonly label: string;
   readonly state: TabletState;
   readonly lastUsedAt: Date | null;
@@ -174,6 +176,7 @@ export async function loadTabletsPage(actor: Actor, stores: readonly { id: strin
           tabletNo: r.tabletNo,
           posEnabled: r.posEnabled,
           clockOn: liveClockPairings.has(r.id),
+          stockroomEnabled: r.stockroomEnabled,
           label: r.label,
           state: tabletState(r, now),
           lastUsedAt: r.lastUsedAt,

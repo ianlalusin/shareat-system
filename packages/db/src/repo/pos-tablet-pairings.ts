@@ -43,6 +43,23 @@ export async function findLiveByTokenHash(tx: Tx, tokenHash: string): Promise<(L
   return row;
 }
 
+/** T-785 S3: `findLiveByTokenHash` for a stockroom phone: the same auth-door read, and only a tablet whose Stockroom switch is on. */
+export async function findLiveStockroomByTokenHash(tx: Tx, tokenHash: string): Promise<Omit<LivePairing, 'posEnabled'> | undefined> {
+  const [row] = await tx
+    .select({ id: posTabletPairings.id, orgId: posTabletPairings.orgId, storeId: posTabletPairings.storeId, label: posTabletPairings.label })
+    .from(posTabletPairings)
+    .where(
+      and(
+        eq(posTabletPairings.cookieDigest, tokenHash),
+        isNull(posTabletPairings.revokedAt),
+        eq(posTabletPairings.stockroomEnabled, true),
+        sql`coalesce(${posTabletPairings.lastUsedAt}, ${posTabletPairings.pairedAt}) > now() - make_interval(days => ${PAIRING_IDLE_DAYS})`,
+      ),
+    )
+    .limit(1);
+  return row;
+}
+
 export interface PairingByDigest {
   readonly id: string;
   readonly orgId: string;
@@ -79,6 +96,7 @@ export async function findByTokenHash(tx: Tx, tokenHash: string): Promise<Pairin
 
 export interface PairingRow extends LivePairing {
   readonly tabletNo: number;
+  readonly stockroomEnabled: boolean;
   readonly pairedBy: string;
   readonly pairedByName: string;
   readonly pairedAt: Date;
@@ -94,6 +112,7 @@ const listCols = {
   label: posTabletPairings.label,
   posEnabled: posTabletPairings.posEnabled,
   tabletNo: posTabletPairings.tabletNo,
+  stockroomEnabled: posTabletPairings.stockroomEnabled,
   pairedBy: posTabletPairings.pairedBy,
   pairedByName: persons.displayName,
   pairedAt: posTabletPairings.pairedAt,
@@ -139,7 +158,7 @@ export async function getById(tx: Tx, orgId: string, id: string): Promise<(LiveP
   return row;
 }
 
-export async function getByIdForUpdate(tx: Tx, orgId: string, id: string): Promise<(LivePairing & { revokedAt: Date | null }) | undefined> {
+export async function getByIdForUpdate(tx: Tx, orgId: string, id: string): Promise<(LivePairing & { revokedAt: Date | null; stockroomEnabled: boolean }) | undefined> {
   const [row] = await tx
     .select({
       id: posTabletPairings.id,
@@ -147,6 +166,7 @@ export async function getByIdForUpdate(tx: Tx, orgId: string, id: string): Promi
       storeId: posTabletPairings.storeId,
       label: posTabletPairings.label,
       posEnabled: posTabletPairings.posEnabled,
+      stockroomEnabled: posTabletPairings.stockroomEnabled,
       revokedAt: posTabletPairings.revokedAt,
     })
     .from(posTabletPairings)
@@ -162,7 +182,7 @@ export async function getByIdForUpdate(tx: Tx, orgId: string, id: string): Promi
  */
 export async function insertPairing(
   tx: Tx,
-  input: { orgId: string; storeId: string; label: string; tokenHash: string; pairedBy: string; posEnabled?: boolean },
+  input: { orgId: string; storeId: string; label: string; tokenHash: string; pairedBy: string; posEnabled?: boolean; stockroomEnabled?: boolean },
 ): Promise<{ id: string; tabletNo: number }> {
   const [row] = await tx
     .insert(posTabletPairings)
@@ -173,6 +193,7 @@ export async function insertPairing(
       cookieDigest: input.tokenHash,
       pairedBy: input.pairedBy,
       posEnabled: input.posEnabled ?? true,
+      stockroomEnabled: input.stockroomEnabled ?? false,
       tabletNo: sql`(select coalesce(max(p.tablet_no), 0) + 1 from pos_tablet_pairings p where p.store_id = ${input.storeId}::uuid)`,
     })
     .returning({ id: posTabletPairings.id, tabletNo: posTabletPairings.tabletNo });
@@ -185,6 +206,26 @@ export async function setPosEnabled(tx: Tx, orgId: string, id: string, enabled: 
     .update(posTabletPairings)
     .set({ posEnabled: enabled })
     .where(and(eq(posTabletPairings.orgId, orgId), eq(posTabletPairings.id, id), isNull(posTabletPairings.revokedAt)))
+    .returning({ id: posTabletPairings.id });
+  return rows.length === 1;
+}
+
+/** T-785 S3: the Stockroom switch of a LIVE tablet. True when a row was changed. */
+export async function setStockroomEnabled(tx: Tx, orgId: string, id: string, enabled: boolean): Promise<boolean> {
+  const rows = await tx
+    .update(posTabletPairings)
+    .set({ stockroomEnabled: enabled })
+    .where(and(eq(posTabletPairings.orgId, orgId), eq(posTabletPairings.id, id), isNull(posTabletPairings.revokedAt)))
+    .returning({ id: posTabletPairings.id });
+  return rows.length === 1;
+}
+
+/** T-785 S3: `touchLastUsed` for a stockroom sign-in: the row lock, and false when the switch went off or the tablet was removed meanwhile. */
+export async function touchLastUsedForStockroom(tx: Tx, orgId: string, id: string): Promise<boolean> {
+  const rows = await tx
+    .update(posTabletPairings)
+    .set({ lastUsedAt: sql`now()` })
+    .where(and(eq(posTabletPairings.orgId, orgId), eq(posTabletPairings.id, id), isNull(posTabletPairings.revokedAt), eq(posTabletPairings.stockroomEnabled, true)))
     .returning({ id: posTabletPairings.id });
   return rows.length === 1;
 }
