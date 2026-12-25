@@ -297,6 +297,8 @@ function missingLegs(def: string, legs: { tbl: string; col: string }[], rhs = 'p
   return missing;
 }
 const EXEMPT: Record<string, string> = {
+  'stock_putaway_counts.item_id': 'T-785: a log of tries at a count, which records the unit it was typed in; goods that exist are already stock_movements history',
+  'stock_putaway_counts.org_id': 'T-785: the org half of the composite same-org FK; not an item id',
   'supplier_items.item_id': 'a declaration, no quantity or price (C2 ex)',
   'store_item_sellability.item_id': 'three booleans (C2 ex)',
   'item_requests.created_item_id': 'provenance only (C2 ex)',
