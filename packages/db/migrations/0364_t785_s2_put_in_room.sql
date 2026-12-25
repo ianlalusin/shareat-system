@@ -19,6 +19,74 @@ END $$;
 ALTER TABLE "stock_locations" ADD CONSTRAINT "stock_locations_receiving_not_default_check" CHECK ("purpose" <> 'receiving' OR NOT "is_default");
 --> statement-breakpoint
 
+-- How long goods may wait before a manager is told, per store (Settings > Waiting goods).
+ALTER TABLE "stores" ADD COLUMN "receiving_alert_hours" smallint DEFAULT 2 NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "stores" ADD CONSTRAINT "stores_receiving_alert_hours_check" CHECK ("receiving_alert_hours" BETWEEN 1 AND 72);
+--> statement-breakpoint
+-- Every try at counting waiting goods into a room. Add-only except the manager's decision (column grant below).
+CREATE TABLE "stock_putaway_counts" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"org_id" uuid NOT NULL,
+	"store_id" uuid NOT NULL,
+	"request_id" uuid NOT NULL,
+	"person_id" uuid NOT NULL,
+	"room_id" uuid NOT NULL,
+	"item_id" uuid NOT NULL,
+	"counted" numeric(14,3) NOT NULL,
+	"waiting" numeric(14,3) NOT NULL,
+	"unit" text NOT NULL,
+	"unit_factor" numeric(14,6) NOT NULL,
+	"try_no" integer NOT NULL,
+	"result" text NOT NULL,
+	"transfer_id" uuid,
+	"delivery_id" uuid,
+	"counted_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"decision" text,
+	"decision_note" text,
+	"decided_by" uuid,
+	"decided_at" timestamp with time zone,
+	CONSTRAINT "stock_putaway_counts_org_id_id_unique" UNIQUE ("org_id", "id"),
+	CONSTRAINT "stock_putaway_counts_counted_positive_check" CHECK ("counted" > 0 AND "counted" < 'Infinity'::numeric),
+	CONSTRAINT "stock_putaway_counts_waiting_check" CHECK ("waiting" >= 0 AND "waiting" < 'Infinity'::numeric),
+	CONSTRAINT "stock_putaway_counts_unit_factor_check" CHECK ("unit_factor" > 0 AND "unit_factor" < 'Infinity'::numeric),
+	CONSTRAINT "stock_putaway_counts_try_no_check" CHECK ("try_no" >= 1),
+	CONSTRAINT "stock_putaway_counts_result_check" CHECK ("result" IN ('moved','fewer','more','short_moved','more_to_come','extra_moved','not_waiting')),
+	CONSTRAINT "stock_putaway_counts_decision_check" CHECK ("decision" IS NULL OR "decision" IN ('supplier_owes','missing','wrong_entry','extra_entered','ignored')),
+	CONSTRAINT "stock_putaway_counts_decision_stamps_check" CHECK (("decision" IS NULL) = ("decided_by" IS NULL) AND ("decision" IS NULL) = ("decided_at" IS NULL))
+);
+--> statement-breakpoint
+ALTER TABLE "stock_putaway_counts" ADD CONSTRAINT "stock_putaway_counts_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organizations"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "stock_putaway_counts" ADD CONSTRAINT "stock_putaway_counts_store_id_same_org_fk" FOREIGN KEY ("org_id", "store_id") REFERENCES "public"."stores"("org_id", "id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "stock_putaway_counts" ADD CONSTRAINT "stock_putaway_counts_person_id_same_org_fk" FOREIGN KEY ("org_id", "person_id") REFERENCES "public"."persons"("org_id", "id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "stock_putaway_counts" ADD CONSTRAINT "stock_putaway_counts_room_id_same_org_fk" FOREIGN KEY ("org_id", "room_id") REFERENCES "public"."stock_locations"("org_id", "id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "stock_putaway_counts" ADD CONSTRAINT "stock_putaway_counts_item_id_same_org_fk" FOREIGN KEY ("org_id", "item_id") REFERENCES "public"."items"("org_id", "id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "stock_putaway_counts" ADD CONSTRAINT "stock_putaway_counts_transfer_id_same_org_fk" FOREIGN KEY ("org_id", "transfer_id") REFERENCES "public"."stock_transfers"("org_id", "id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "stock_putaway_counts" ADD CONSTRAINT "stock_putaway_counts_delivery_id_same_org_fk" FOREIGN KEY ("org_id", "delivery_id") REFERENCES "public"."deliveries"("org_id", "id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "stock_putaway_counts" ADD CONSTRAINT "stock_putaway_counts_decided_by_same_org_fk" FOREIGN KEY ("org_id", "decided_by") REFERENCES "public"."persons"("org_id", "id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+CREATE UNIQUE INDEX "stock_putaway_counts_request_item_key" ON "stock_putaway_counts" ("org_id", "request_id", "item_id");
+--> statement-breakpoint
+CREATE INDEX "stock_putaway_counts_store_item_idx" ON "stock_putaway_counts" ("org_id", "store_id", "item_id", "counted_at");
+--> statement-breakpoint
+ALTER TABLE "stock_putaway_counts" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "stock_putaway_counts" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY "stock_putaway_counts_org_isolation" ON "stock_putaway_counts" USING ("org_id" = app_current_org()) WITH CHECK ("org_id" = app_current_org());
+--> statement-breakpoint
+GRANT SELECT, INSERT ON "stock_putaway_counts" TO "shareat_app";
+--> statement-breakpoint
+GRANT UPDATE ("decision", "decision_note", "decided_by", "decided_at") ON "stock_putaway_counts" TO "shareat_app";
+--> statement-breakpoint
+
 -- B0364:begin
 -- Inventory Staff defaults (WO-23: put goods in a room). Insert-if-absent; the same shape as B0240 and B0311. An organisation whose attribution person is not exactly one active super_admin (else exactly one admin) gets no rows
 -- and the migration does not refuse.

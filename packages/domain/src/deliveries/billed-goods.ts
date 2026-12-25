@@ -13,6 +13,7 @@ import { buildInvoiceParts } from '../expenses/parts';
 import { lineCost } from '../stock/layers';
 import { INVENTORY_ACCOUNT_BY_ITEM_KIND, GRNI_ACCOUNT, PRICE_VARIANCE_ACCOUNT } from '../stock/receipt-posting';
 import { splitVariance } from '../stock/invoice-link';
+import { waitingView } from '../stock/waiting';
 import { fromThousandths, quantity, toThousandths } from '../stock/quantity';
 import { perBaseUnit, toBaseUnits } from './receive';
 import { gone, internalFault, refuse } from '../shared/refusal';
@@ -31,6 +32,15 @@ export interface BilledGoodsPlan {
   /** The price difference's own lines, empty when the bill agrees with the delivery. */
   readonly variance: readonly PriceDifferenceLine[];
   readonly layerDeltas: readonly { layerId: string; delta: Decimal<'14,4'> }[];
+}
+
+export const BILL_WAITS_SENTENCE = 'These goods are still in Receiving. A manager or the person who recorded them can add the bill.';
+
+/** T-785: a bill shows the quantities, so it waits for the count unless a manager or the recorder adds it. */
+export async function refuseIfWaitingForOthers(tx: Tx, actor: Actor, storeId: string, deliveryId: string): Promise<void> {
+  if ((await waitingView(tx, actor, storeId)).hiddenDeliveries.has(deliveryId)) {
+    throw refuse(`refuseIfWaitingForOthers: delivery ${deliveryId} is still waiting`, BILL_WAITS_SENTENCE);
+  }
 }
 
 const max0 = (m: Money): Money => (compare(m, ZERO) < 0 ? ZERO : m);
@@ -227,6 +237,7 @@ export async function linkBillToDelivery(tx: Tx, actor: Actor, input: { delivery
   if (!found) throw gone(`linkBillToDelivery: delivery ${input.deliveryId} does not exist`, 'delivery');
   await authorize(tx, actor, 'receive_delivery', { storeId: found.store_id });
   await authorize(tx, actor, 'record_supplier_invoice', { storeId: found.store_id });
+  await refuseIfWaitingForOthers(tx, actor, found.store_id, input.deliveryId);
 
   const invoice = await apRepo.getSupplierInvoiceById(tx, actor.orgId, input.invoiceId);
   if (!invoice || invoice.storeId !== found.store_id) {

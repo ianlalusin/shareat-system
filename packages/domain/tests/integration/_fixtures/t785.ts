@@ -55,9 +55,10 @@ export async function t785Fixture(sql: postgres.Sql, hint: string) {
       select coalesce(sum(l.debit) - sum(l.credit), 0)::text as t from journal_lines l join accounts a on a.id = l.account_id where a.org_id = ${f.orgId}`)[0]!.t;
 
   // Row 621: nothing is used from Receiving, so goods are counted into the kitchen first.
-  const use = async (itemId: string, qty: string, locationId: string = kitchenId) => {
+  const use = async (itemId: string, qty: string, from?: string) => {
+    const locationId = from ?? kitchenId;
     const res = await asOrg(f.orgId, async (tx) => {
-      if (locationId === kitchenId) {
+      if (!from) {
         await moveNow(tx, { orgId: f.orgId, storeId: f.storeId, fromLocationId: receivingId, toLocationId: kitchenId, lines: [{ itemId, quantity: quantity(qty) }], actor: { personId: f.adminId }, now: new Date() });
       }
       return postUsageRecord(tx, {
@@ -69,7 +70,8 @@ export async function t785Fixture(sql: postgres.Sql, hint: string) {
     return res;
   };
 
-  return { ...f, date: TODAY, receivingId, kitchenId, porkId, sidesId, item, room, balances, costTotal, tieOut, trialBalance, use };
+  const floor = { orgId: f.orgId, personId: f.staffId };
+  return { ...f, floor, date: TODAY, receivingId, kitchenId, porkId, sidesId, item, room, balances, costTotal, tieOut, trialBalance, use };
 }
 
 export type T785 = Awaited<ReturnType<typeof t785Fixture>>;

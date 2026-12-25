@@ -11,6 +11,7 @@ import {
   check,
   date,
   numeric,
+  smallint,
   pgTable,
   text,
   timestamp,
@@ -84,6 +85,8 @@ export const stores = pgTable(
      * two, because a store that quietly became multi-room is exactly the drift being prevented.
      */
     stockModel: text('stock_model', { enum: STOCK_MODELS }).notNull().default('single_room'),
+    /** T-785: hours goods may wait in Receiving before a manager is told. */
+    receivingAlertHours: smallint('receiving_alert_hours').notNull().default(2),
 
     /**
      * ⚠️ **NOT NULL with a default, so "unset" cannot exist.** Row 129: *"a store with none
@@ -133,6 +136,7 @@ export const stores = pgTable(
     uniqueIndex('stores_org_id_code_unique').on(t.orgId, t.code),
     /** ⭐ T-229 slice 4 R1 — digits only; the domain strips dashes and spaces first. Same reasoning
      *  as `organizations_tin_format_check`, and deliberately no rule tying it to the org's TIN. */
+    check('stores_receiving_alert_hours_check', sql`${t.receivingAlertHours} between 1 and 72`),
     check('stores_tin_branch_code_format_check', sql`${t.tinBranchCode} is null or ${t.tinBranchCode} ~ '^[0-9]{3,5}$'`),
     check(
       'stores_remittance_cadence_check',

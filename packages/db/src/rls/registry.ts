@@ -186,6 +186,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
   },
 
   // ---- T-167: stock transfers ------------------------------------------------------------
+  stock_putaway_counts: {
+    scope: 'org_column',
+    reason: 'T-785: one person’s count of waiting goods at one store, with what was recorded; org-scoped like the transfer it may make.',
+  },
   stock_transfers: {
     scope: 'org_column',
     reason: 'A transfer belongs to a store, and a store to one org.',
