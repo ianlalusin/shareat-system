@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1958` 13. Decision log
-- `1959–1978` 14. Amendment protocol
-- `1979–1983` 15. Engineering standards — the industry practices this project follows
-  - `1984–1989` 15.1 Build order: walking skeleton first
-  - `1990–2001` 15.2 Golden-master testing — the most important practice here
-  - `2002–2010` 15.3 Strangler Fig, not big-bang cutover
-  - `2011–2015` 15.4 No dual-write
-  - `2016–2024` 15.5 Expand/contract migrations
-  - `2025–2033` 15.6 Observability from day zero, not later
-  - `2034–2038` 15.7 CI gates
-  - `2039–2043` 15.8 Backups and a tested restore
-  - `2044–2048` 15.9 Twelve-Factor config
-  - `2049–2056` 15.10 Append-only ledgers — but not event sourcing
-  - `2057–2061` 15.11 Defence in depth
-  - `2062–2090` 15.12 Skills are lenses, not assurance
-  - `2091–2097` 15.13 Reconciliation is a permanent feature
-- `2098–2102` 16. The accounting spine
-  - `2103–2134` 16.0 What we are actually fixing — the diagnosis
-  - `2135–2178` 16.1 The ten invariants — non-negotiable
-  - `2179–2193` 16.2 The oracle: how "correct" is tested
-  - `2194–2215` 16.3 The model — header + lines, not legs
-  - `2216–2235` 16.4 Deliberately simpler than ERPNext
-  - `2236–2305` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2306–2330` 16.6 What v1 already gets right — preserve the intent
-  - `2331–2352` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2353–2367` 16.8 What v1's accounting already gets right
-  - `2368–2411` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2412–2462` 16.10 Posting patterns — one canonical pattern per business event
-  - `2463–2495` 16.11 Inventory's accounting integration
+- `1350–1959` 13. Decision log
+- `1960–1979` 14. Amendment protocol
+- `1980–1984` 15. Engineering standards — the industry practices this project follows
+  - `1985–1990` 15.1 Build order: walking skeleton first
+  - `1991–2002` 15.2 Golden-master testing — the most important practice here
+  - `2003–2011` 15.3 Strangler Fig, not big-bang cutover
+  - `2012–2016` 15.4 No dual-write
+  - `2017–2025` 15.5 Expand/contract migrations
+  - `2026–2034` 15.6 Observability from day zero, not later
+  - `2035–2039` 15.7 CI gates
+  - `2040–2044` 15.8 Backups and a tested restore
+  - `2045–2049` 15.9 Twelve-Factor config
+  - `2050–2057` 15.10 Append-only ledgers — but not event sourcing
+  - `2058–2062` 15.11 Defence in depth
+  - `2063–2091` 15.12 Skills are lenses, not assurance
+  - `2092–2098` 15.13 Reconciliation is a permanent feature
+- `2099–2103` 16. The accounting spine
+  - `2104–2135` 16.0 What we are actually fixing — the diagnosis
+  - `2136–2179` 16.1 The ten invariants — non-negotiable
+  - `2180–2194` 16.2 The oracle: how "correct" is tested
+  - `2195–2216` 16.3 The model — header + lines, not legs
+  - `2217–2236` 16.4 Deliberately simpler than ERPNext
+  - `2237–2306` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2307–2331` 16.6 What v1 already gets right — preserve the intent
+  - `2332–2353` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2354–2368` 16.8 What v1's accounting already gets right
+  - `2369–2412` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2413–2463` 16.10 Posting patterns — one canonical pattern per business event
+  - `2464–2496` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -106,7 +106,7 @@
 |---|---|
 | **Version** | 3.24 — **ERP v2 goes live together with POS v2; no store runs ERP v2 with POS v1 (row 523, T-686).** Earlier: 3.23 — **POS v2 is a full-screen module of the ERP app on the one Postgres, with no Firebase database, sign-in or server; offline selling uses the tablet's own outbox and a snapshot; Lipa on it by 7 Dec 2026 with the 24 h soak as the go-live gate; loyalty not in the first release; the edge-lane wording follows row 280; Lipa's December totals bridge to v1 until 31 Dec; per-diner SC/PWD; split payment like v1; an itemized bill with per-line discounts any cashier may give (§13 rows 430–440, `docs/plans/pos-v2-design.md`).** Carries 3.22 — **Ian's 2026-10-14 answers: one person one id, the clock stays fingerprint/card; a narrowing-only position pick (part of row 198); a true per-category receipt exemption with its detector (reverses T-196 decision 2); a local OCR engine allowed (narrows row 251); settlement files parsed; liabilities = one unpaid view (§13 rows 319–331).** Carries 3.21 — **POS and CUSTOMER v1 are copied into this monorepo and moved onto the one Postgres and one auth; sales figures are never typed or edited in the ERP; one Postgres, no hot/cold; POS sells offline 24 h per device; Firebase exit scope PROVISIONAL; `other` retired as an expense method; a push to main is a deploy (§13 rows 269–278, ADR-015).** Carries 3.20 — **push only at wrap-up; every visible refusal names things in words, and only records visible at THIS store; hand grants close-and-replace rather than re-label, staying at that store (supersedes row 188's re-label and T-291 decision 5's mechanism); tests assert the target; number boxes are text with inputMode; blank means not decided; payout account admin-only; descriptions clamp at 3 lines (§13 rows 228–237).** Carries 3.19 (**a POSITION, not a role, decides what a person may do — the `staff` baseline is shrunk to nothing and all 21 everyday capabilities become position grants (§13 row 210); a capability REMOVAL ships backfill-first then flip, never the flip alone, and the backfill is the task rather than a precaution (§13 row 211); and a static census only NOMINATES candidates — running them is what settles it, because three passes of careful reading said 19, 20, and the real number was 22 (§13 row 212).** Carries 3.18 (**prefer a guard to `!` on a regex match; where `!` is used, a comment names what makes it safe, because `!` is the one remedy that silently switches off the `noUncheckedIndexedAccess` this repo turned on deliberately (§13 row 206).** Carries 3.17 (**a remedy is as perishable as a diagnosis: any comment or register row naming a specific token — an identifier, a line number, a secret, a file — and asserting a present-tense fact about it goes stale with nobody editing it, so record the RULING and prefer a NAME to a POSITION (§13 row 204); and production publishes the commit it is running at `/api/health`, the disclosure accepted and named rather than discovered (§13 row 205).** Carries 3.16 (**position access defaults are materialised `person_grants` rows with provenance `'position'`, reconciled at the five moments a human is present and never consulted at check time; a position can only ADD to the role matrix, never subtract; the screen is gated on `grant_capability`, not the `super_admin` literal (§13 row 198).** Carries 3.15 (**the fiscal-period override reaches an elevated manager in an organisation with NO administrator, and that enrolment is intended rather than a leak in row 193 — the adminless fallback is DERIVED from the matrix, so an admin-only capability joins it with no edit to any list (§13 row 196).** Carries 3.14 (**the bootstrap question *“has this system been set up at all?”* joins the closed cross-org caller list at all three sites that ask it, using bootstrap’s own door rather than widening the auth door (§13 row 195); the guard enforcing that list scanned two of nine source roots and now scans all of them (DEF-295).** Carries 3.13 (**an elevated manager's grants are revoked when the organisation gains an active administrator; the elevation ends when the administrator arrives, and is never re-derived at check time (§13 row 188).** Carries 3.12 (a recurring expense drafts itself and never auto-pays; the job acts as its author through the ordinary gates — §13 row 183), 3.11 (§12 gains the sweep-control landmine: a sweep that reports a total must first report a known non-zero control — §13 row 181), 3.10 (the cutover wipes transactional data, not stores and store settings — the Wastage Monitor survives cutover — §13 row 182), 3.9 (the tenancy id never comes from the client, and RLS is the second layer behind the repository filter — never the only one, never absent — §13 row 181), 3.8 (order-wastage tracked-vs-instant is a per-CHANNEL policy, not a per-record choice — §13 row 180), 3.7 (every v1 feature is accounted for in v2 — carried, folded or evolved, never silently dropped — and where v1's data shape drifted over time the most recent shape outweighs the old — §1.2d, §13 row 179), 3.6 (§4.2 rule 7 covers every dashboard tile, not only accounting statements: a separately-accumulated counter is forbidden even when it is called a cache — §13 row 173), 3.5 (discovery has a stated method, §1.2d: synthesize v1's goal in writing, weigh whether the live data is in good shape, then design v2 to beat that goal — v1 is the flawed version, v2 is the improved one), 3.4 (UI/UX is a third authority: familiar-but-upgraded screens, one visual family across ERP/POS/CUSTOMER), 3.3 (an unverified supplier invoice may carry a DRAFT expense), 3.2 (inventory is PERPETUAL from v2's first posting; a return is a credit in both directions), 3.1 (no SC/PWD statutory record is kept) and 3.0 (the card id joins the hot set) — §13 rows 164–173))))))) |
 | **Created** | 2026-08-22 |
-| **Last amended** | 2026-12-23 | <!-- ⚠️ This field read 2026-09-12 while rows 201, 202 and 203 had already landed on 2026-09-13: §14 step 3 says bump it and the bump was missed. The hand-maintained half of any pair is the half that rots (DEF-240), and this field is the hand-maintained half of §13. -->
+| **Last amended** | 2026-12-26 | <!-- ⚠️ This field read 2026-09-12 while rows 201, 202 and 203 had already landed on 2026-09-13: §14 step 3 says bump it and the bump was missed. The hand-maintained half of any pair is the half that rots (DEF-240), and this field is the hand-maintained half of §13. -->
 | **Status** | Accounting-correctness project (§1.1). All discovery complete. Root cause identified (§16.0). **Chart of accounts aligned and signed off.** Ready to write Phase 0/1 task specs. |
 | **Scale being replatformed** | 149 page routes (~53,700 LOC of pages), 20 API routes, 9 cron jobs, ~90 Firestore collection paths, 144 server-action modules / 578 exported functions |
 | **Source project** | `C:\Users\ianla\webapps\ERP-rebuild` (branch `upgrade-next16`) — **READ-ONLY, NEVER MODIFY** |
@@ -1955,6 +1955,7 @@ just a patch.**
 | 622 | 2026-12-24 | **A ROW OPENS ITS RECORD; NO BUTTON ONLY TO OPEN IT (T-786).** A list row that has a record opens it when clicked or tapped anywhere, except on another control in that row. It is one real link stretched over the row, never a click handler on the row. No column or button exists only to say Open, Show, View or Details. | Ian, 24 Dec 2026: "in phone this links table has no show button but clicking the row does not open it. audit other table, clicking row must open it. delete the show button" | Yes |
 | 623 | 2026-12-24 | **A DINE-IN TABLE WITH A PENDING ORDER CANNOT BE BILLED OUT OR VOIDED (T-787).** Pending is a line with something still to serve (part-served and refills included) or a phone order not yet confirmed or declined. Staff mark it Served or cancel it first. Changes row 507 (1): paying no longer stands in for serving at the till, which asks before Finish. Changes row 505 (2): voiding a table no longer cancels its unserved lines online. **When the kitchen cannot be asked** (offline, sales not sending, an offline sign-in, or no list of pending orders from the server): Pay and Void stay usable with a note, a void is recorded (stored as offline), and a sale is never refused (the receipt is already printed and the money taken); a sale with leftovers serves them and writes `pos.paid_with_pending_orders`. Take-out is unchanged (Ian, 25 Dec 2026: "leave take-out as it is"). | Ian, 24 Dec 2026: "when a table is billed out or voided all its orders must be voided served or cancelled. if there is a pending order disable voiding or billing out until orders are cleared" | Yes |
 | 624 | 2026-12-24 | **A LOYALTY CARD IS OPENED OR CLAIMED ONLY WITH A CARD CODE FROM THE CASHIER (T-758).** The cashier types the customer's phone number on the till and gives the 8-character code shown for it. Any cashier gives one for a new card. Only a manager gives one for an old v1 card with points. This change is merged and deployed BEFORE the customer sign-up server settings are set. | Ian, 24 Dec 2026: "Yes ok" to both questions: only a manager gives the code for an old card with points (any cashier for a new card), and the code is 8 characters. | Yes |
+| 625 | 2026-12-25 | **WHEN WAITING GOODS ARE COUNTED INTO A ROOM, THE THIRD COUNT IS FINAL (T-785).** Changes the "one recount" in row 620. A count that does not match what was recorded moves nothing and may be done again. The same number twice, or a third count whatever its number, moves the goods and leaves the difference for a manager on the Waiting tab, which shows "3 tries". This way the recorded number cannot be guessed. | BOSS ruling, 25 Dec 2026 (coordination board: "the third count is final"); built in PR #702 | Yes |
 
 ## 14. Amendment protocol
 
