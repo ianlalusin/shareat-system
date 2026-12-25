@@ -109,6 +109,7 @@ export type Capability =
   | 'charge_staff_for_discrepancy'
   /** T-167. Room-to-room within one store. */
   | 'transfer_stock'
+  | 'put_away_stock'
   /** T-167. ⛔ Manager+, same asymmetry as `void_expense` — voiding is supervisory. */
   | 'void_transfer'
   /** T-170. Staff-open, same bar as record_stock_movement — a return is recorded when the goods
@@ -420,6 +421,7 @@ export const CAPABILITIES: readonly Capability[] = [
   'record_wastage',
   'charge_staff_for_discrepancy',
   'transfer_stock',
+  'put_away_stock',
   'void_transfer',
   'record_supplier_return',
   'void_supplier_return',
@@ -586,6 +588,7 @@ export const CAPABILITY_SCOPE: Readonly<Record<Capability, CapabilityScope>> = {
   charge_staff_for_discrepancy: 'store',
   // A transfer's two locations are both in one store — T-167 §8 out-of-scope excludes cross-store.
   transfer_stock: 'store',
+  put_away_stock: 'store',
   void_transfer: 'store',
   record_supplier_return: 'store',
   void_supplier_return: 'store',
@@ -865,6 +868,7 @@ export const CAPABILITY_AREA: Readonly<Record<Capability, CapabilityArea>> = {
   record_wastage: 'inventory',
   charge_staff_for_discrepancy: 'inventory',
   transfer_stock: 'inventory',
+  put_away_stock: 'inventory',
   void_transfer: 'inventory',
   manage_locations: 'inventory',
   post_usage: 'inventory',
@@ -1051,6 +1055,8 @@ export const CAPABILITY_MATRIX: Readonly<Record<Capability, Readonly<Record<Role
   // T-167. Staff-open, same bar as record_stock_movement: a floor worker moves crates between
   // rooms without finding a manager first.
   transfer_stock: { super_admin: true, admin: true, manager: true, staff: false },
+  // WO-23 (T-785, rows 620, 621): counting waiting goods into a room. Inventory Staff by position default; a cashier does not hold it.
+  put_away_stock: { super_admin: true, admin: true, manager: true, staff: false },
   // ⛔ Voiding is supervisory, same asymmetry as void_expense / void_statutory_discount.
   void_transfer: { super_admin: true, admin: true, manager: true, staff: false },
   // T-170. Staff-open — a return is one act by one person when the goods physically leave, same
@@ -1456,6 +1462,7 @@ export const CAPABILITY_LABEL: Readonly<Record<Capability, string>> = {
   record_wastage: 'record wastage',
   charge_staff_for_discrepancy: 'charge a staff member for a discrepancy',
   transfer_stock: 'move stock between rooms in one store',
+  put_away_stock: 'put goods in a room',
   void_transfer: 'void a stock transfer',
   record_supplier_return: 'record a supplier return',
   void_supplier_return: 'void a supplier return',

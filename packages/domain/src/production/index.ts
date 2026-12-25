@@ -36,7 +36,7 @@ import { parseDecimalInput } from '../shared/money-input';
 import { notActiveItemSentence } from '../items/not-active';
 import { postEntry, type PostEntryLine } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
-import { consume, reverseConsumption } from '../stock/consume';
+import { consume, isReceivingRoom, RECEIVING_SENTENCE, reverseConsumption } from '../stock/consume';
 import { lineCost } from '../stock/layers';
 import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { WASTAGE_ACCOUNT } from '../stock/consumption-posting';
@@ -134,6 +134,7 @@ export type ProductionDraftOutcome = { readonly ok: true; readonly recordId: str
 
 export async function createProductionDraft(tx: Tx, actor: Actor, input: CreateProductionDraftInput): Promise<ProductionDraftOutcome> {
   await authorize(tx, actor, 'record_stock_movement', { storeId: input.storeId });
+  if (await isReceivingRoom(tx, input.locationId)) return { ok: false, reason: RECEIVING_SENTENCE };
 
   // T-409 R2: a cook starts from a recipe, so its input lines are never typed (checked below, once the recipe is known).
   if (input.kind === 'cook' && !input.recipeId) return { ok: false, reason: 'A cook starts from a recipe. Pick the recipe and say how much was made.' };
@@ -778,6 +779,7 @@ export async function postProduction(tx: Tx, actor: Actor, input: { recordId: st
   if (closedPost) return { ok: false, reason: closedPost };
 
   if (record.status !== 'draft') return { ok: false, reason: `production record ${input.recordId} is ${record.status}, not draft` };
+  if (await isReceivingRoom(tx, record.locationId)) return { ok: false, reason: RECEIVING_SENTENCE };
 
   // T-635: a slice record has to say who sliced it, and that person has to hold Slicer at this store on the day.
   if (record.kind === 'slice') {

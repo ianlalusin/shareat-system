@@ -543,6 +543,15 @@ describe('T-383 S1 - an item cannot be blank-named or blank-coded', () => {
     expect(row.constraintName).toBe('items_org_name_key');
     expect(row.message).toBe(CONSTRAINT_MESSAGES.items_org_name_key);
   });
+  it('stock_locations_receiving_not_default_check (T-785: Receiving is never the default room)', async () => {
+    const f = await blankItemOrg();
+    const [store] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${f.orgId}, ${uid('store')}, 'Store') returning id`;
+    const [type] = await sql<{ id: string }[]>`insert into location_types (org_id, code, name) values (${f.orgId}, 'STK', 'Stockroom') returning id`;
+    const err = await provoke(() => sql`insert into stock_locations (org_id, store_id, code, name, type_id, purpose, is_default, created_by) values (${f.orgId}, ${store!.id}, 'RCV', 'Receiving', ${type!.id}, 'receiving', true, ${f.personId})`);
+    const row = record('stock_locations_receiving_not_default_check', err);
+    expect(row.constraintName).toBe('stock_locations_receiving_not_default_check');
+    expect(row.message).toBe(CONSTRAINT_MESSAGES.stock_locations_receiving_not_default_check);
+  });
   it('suppliers_org_name_key (T-598 DEF-507)', async () => {
     const f = await blankItemOrg();
     const name = uid('Supplier');
@@ -922,5 +931,5 @@ it('sanity: every CONSTRAINT_MESSAGES key was exercised above', () => {
   // T-193: 50 -> 53, three real statutory payment errors above.
   // T-502: 53 -> 72, fourteen real item-catalog errors plus five sub-category errors above (re-measured).
   // T-502 section 13 (A6): 72 -> 74, the two service-not-a-variation CHECK keys (re-measured).
-  expect(rows.length).toBe(80); // T-660 amendment: +store_attendance_config_short_confirm_threshold_check; T-598 DEF-507 suppliers_org_name_key; T-502 S4: +items_org_name_key; T-592: +2 (the two sales_channels store-code keys); T-655: +pos_stands_store_active_name_key
+  expect(rows.length).toBe(81); // T-785: +stock_locations_receiving_not_default_check. T-660 amendment: +store_attendance_config_short_confirm_threshold_check; T-598 DEF-507 suppliers_org_name_key; T-502 S4: +items_org_name_key; T-592: +2 (the two sales_channels store-code keys); T-655: +pos_stands_store_active_name_key
 });

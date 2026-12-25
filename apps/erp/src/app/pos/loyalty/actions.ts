@@ -93,6 +93,8 @@ export async function removeLoyaltyCardAction(input: { storeId: string; sessionI
  */
 export async function issueCardCodeAction(input: { storeId: string; phone: string }): Promise<CardCodeResult> {
   const actor = await requireActor(ROUTE);
+  // DEF-1060: one count with the member search, so codes cannot be used to go round its limit.
+  if (!t760RateLimiters().memberLookup.allow(actor.personId)) return { ok: false, error: 'Too many tries. Wait a minute.' };
   try {
     const store = await actionStore(actor, input?.storeId);
     if ('error' in store) return { ok: false, error: store.error };

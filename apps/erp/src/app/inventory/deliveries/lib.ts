@@ -7,7 +7,7 @@
  * `packages/domain` and is enforced there.
  */
 import { apRepo, billedGoodsRepo, deliveriesRepo, itemsRepo, stockLocationsRepo, type Tx } from '@shareat/db';
-import { billableLines, type BillableLine } from '@shareat/domain';
+import { billableLines, waitingList, waitingView, type BillableLine, type WaitingRow } from '@shareat/domain';
 import type { Actor } from '@shareat/auth';
 import { listActiveCategoriesGrouped, listStores, withOrgPrincipal, type StoreOption } from '../../expenses/lib';
 import { loadMoneyLines, type MoneyLinesData } from '@/lib/money-lines/load';
@@ -106,9 +106,12 @@ export interface DeliveryDetail {
   readonly suppliers: DeliverySupplierOption[];
   /** A billable item has no category, so the bill's form asks for one. */
   readonly needsCategory: boolean;
+  /** True: this person may not see the quantities or money of this delivery yet. */
+  readonly hidden: boolean;
 }
 
-export async function deliveryDetail(orgId: string, id: string): Promise<DeliveryDetail | null> {
+export async function deliveryDetail(actor: Actor, id: string): Promise<DeliveryDetail | null> {
+  const orgId = actor.orgId;
   return withOrgPrincipal(orgId, async (tx) => {
     const doc = await deliveriesRepo.getDeliveryDocument(tx, orgId, id);
     // ⭐ The RLS principal already confines the read to this org, but a stray delivery from another
@@ -118,11 +121,23 @@ export async function deliveryDetail(orgId: string, id: string): Promise<Deliver
     const locations = await activeLocations(tx, doc.storeId);
     const bill = await billedGoodsRepo.getBillDelivery(tx, orgId, id);
     const invoiceId = bill?.supplier_invoice_id ?? null;
-    const open = doc.status === 'received' && !invoiceId && (doc.kind === 'supplier' || doc.kind === 'purchase');
+    // T-785: goods still waiting show no numbers to anyone but a manager or the person who recorded them.
+    const hidden = (await waitingView(tx, actor, doc.storeId)).hiddenDeliveries.has(doc.id);
+    const open = !hidden && doc.status === 'received' && !invoiceId && (doc.kind === 'supplier' || doc.kind === 'purchase');
     const suppliers = open ? (await apRepo.listSuppliers(tx, orgId)).map((s) => ({ id: s.id, name: s.name, creditTermsDays: s.creditTermsDays })) : [];
     const billable = open ? await billableLines(tx, orgId, id) : null;
     let needsCategory = false;
     for (const l of billable ?? []) needsCategory ||= !(await itemsRepo.getItemById(tx, orgId, l.itemId))?.expenseCategoryId;
-    return { doc, locations, billable, invoiceId, suppliers, needsCategory };
+    return { doc, locations, billable, invoiceId, suppliers, needsCategory, hidden };
   });
+}
+
+/** T-785: which of the store's deliveries this person may not see the numbers of. */
+export async function hiddenDeliveries(actor: Actor, storeId: string): Promise<ReadonlySet<string>> {
+  return withOrgPrincipal(actor.orgId, async (tx) => (await waitingView(tx, actor, storeId)).hiddenDeliveries);
+}
+
+/** T-785: the manager's Waiting tab. */
+export async function waitingRows(actor: Actor, storeId: string): Promise<WaitingRow[]> {
+  return withOrgPrincipal(actor.orgId, (tx) => waitingList(tx, actor, storeId));
 }

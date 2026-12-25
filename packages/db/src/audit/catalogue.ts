@@ -216,6 +216,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('salary_advance.repaid_cash', 'money', 'high', 'store', 'salary_advances', 'T-678'),
   def('salary_advance_policy.set', 'settings', 'normal', 'store', 'salary_advance_policies', 'T-678'),
   def('payroll.advance_amount_set', 'money', 'high', 'store', 'payroll_advance_deductions', 'T-678'),
+  // T-785 S2: a try at counting waiting goods into a room (ids and the result, never a quantity), and a manager's choice about a difference.
+  def('stock.put_away', 'stock', 'normal', 'store', 'stock_putaway_counts', 'T-785'),
+  def('stock.put_away_decided', 'stock', 'high', 'store', 'stock_putaway_counts', 'T-785'),
+  def('store.receiving_alert_set', 'settings', 'high', 'store', 'stores', 'T-785'),
   def('position_default.backfilled', 'settings', 'high', 'org', 'position_capability_defaults', 'T-678', { actor: 'system', reserved: true }),
   // T-508 S2a: kitchen stations and the item-to-station routes (dotted: new). Payloads are station settings and item/station ids, no personal data.
   def('kitchen_station.created', 'settings', 'high', 'store', 'kitchen_stations', 'T-508'),

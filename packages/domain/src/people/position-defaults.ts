@@ -127,6 +127,8 @@ export const CANONICAL_POSITION_DEFAULTS: Readonly<
     'set_item_threshold',
     'record_stock_movement',
     'transfer_stock',
+    // WO-23 (T-785): counts waiting goods into a room (backfilled for existing stores by migration 0364's B0364 block).
+    'put_away_stock',
     'record_wastage',
     'request_pos_map',
     'submit_checklist',

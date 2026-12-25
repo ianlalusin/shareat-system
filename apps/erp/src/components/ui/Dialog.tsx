@@ -13,6 +13,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Button, type ButtonProps, type ButtonVariant } from './Button';
+import { backdropHandlers } from '@shareat/core/backdrop';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -64,10 +65,7 @@ export function Dialog({ open, onClose, title, description, size = 'md', childre
       className="erp-dialog"
       data-size={size}
       aria-labelledby={titleId}
-      onClick={(e) => {
-        // A click on the backdrop lands on the <dialog> itself, never on the panel's children.
-        if (e.target === e.currentTarget) e.currentTarget.close();
-      }}
+      {...backdropHandlers(() => ref.current?.close())}
     >
       <div className="flex h-full max-h-[inherit] flex-col">
         {size === 'sheet' ? <div data-sheet-handle aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-surface-border" /> : null}

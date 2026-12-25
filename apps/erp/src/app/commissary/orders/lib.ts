@@ -176,7 +176,7 @@ export async function orderView(orgId: string, id: string): Promise<OrderView | 
       lines,
       commissary,
       branch,
-      rooms,
+      rooms: rooms.filter((r) => r.purpose !== 'receiving'),
       catalogue: stage === 'draft' ? await orderableCatalogue(tx, orgId, order.storeId, order.requestedByStoreId) : [],
       items:
         stage === 'accepted' || stage === 'ready'

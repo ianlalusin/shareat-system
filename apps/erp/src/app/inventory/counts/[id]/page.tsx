@@ -71,7 +71,7 @@ export default async function CountSessionPage({
   if (refusal) return refusal;
   // Taken before the reads: a save that lands during them must not look older than this page.
   const readAt = Date.now();
-  const detail = await getCountSessionDetail(actor.orgId, id);
+  const detail = await getCountSessionDetail(actor, id);
   if (!detail || !(await recordInScope(actor, `/inventory/counts/${id}`, detail.storeId))) notFound();
 
   const may = await actionsAllowed(

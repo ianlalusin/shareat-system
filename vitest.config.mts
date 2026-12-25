@@ -25,6 +25,7 @@ const alias = {
   // `unit`'s glob needs splitting into a per-app project FIRST, and this alias follows that split.
   '@': `${root}apps/erp/src`,
   '@shareat/core/money': `${root}packages/core/src/money.ts`,
+  '@shareat/core/backdrop': `${root}packages/core/src/backdrop.ts`,
   '@shareat/core/datetime': `${root}packages/core/src/datetime.ts`,
   '@shareat/core/logger': `${root}packages/core/src/logger.ts`,
   '@shareat/core/speed': `${root}packages/core/src/speed.ts`,

@@ -27,6 +27,7 @@
  * both stores' books move. This file is the conversation before the truck.
  */
 import { authorize, type Actor } from '@shareat/auth';
+import { RECEIVING_SENTENCE } from '../stock/consume';
 import { commissaryRepo, itemsRepo, lowStockRepo, refuse, stockLocationsRepo, tradeRepo, type Tx } from '@shareat/db';
 import { notActiveItemSentence } from '../items/not-active';
 import { dispatchTradeOrder, type DispatchResult } from '../trade';
@@ -66,6 +67,9 @@ async function resolveSourceLocation(
 ): Promise<string | null> {
   if (sourceLocationId == null || sourceLocationId === '') return fallback;
   const rooms = await stockLocationsRepo.listActiveLocations(tx, commissaryStoreId);
+  if (rooms.some((r) => r.id === sourceLocationId && r.purpose === 'receiving')) {
+    throw refuse(`resolveSourceLocation: ${sourceLocationId} is the Receiving room`, RECEIVING_SENTENCE);
+  }
   if (!rooms.some((r) => r.id === sourceLocationId)) {
     throw refuse('that source room is not one of the commissary\'s active rooms.', 'That source room is not one of the commissary\'s active rooms.');
   }

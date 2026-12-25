@@ -39,6 +39,9 @@ import { returnCreditBasis } from '../deliveries/billed-goods';
 import { closedStockPeriodSentence, closedStockPeriodSentenceToday } from './period-guard';
 import { addQuantity, compareQuantity, isPositiveQuantity, quantity, subtractQuantity, type Quantity } from './quantity';
 import { parseRequiredQuantity } from './quantity-field';
+import { isReceivingRoom, RECEIVING_SENTENCE } from './consume';
+import { waitingView } from './waiting';
+import { toBaseUnits } from '../deliveries/receive';
 
 const ADVANCES_ACCOUNT = apRepo.ADVANCES_CODE;
 
@@ -89,6 +92,12 @@ export async function recordReturn(tx: Tx, input: RecordReturnInput): Promise<Re
     ...l,
     quantity: parseRequiredQuantity(l.quantity, `recordReturn: the quantity for item ${l.itemId}`, `Line ${i + 1}'s quantity`),
   }));
+
+  // T-785: goods still waiting go back only on a manager's or the recorder's word, so no refusal here tells anyone else how many there are.
+  const waiting = await waitingView(tx, input.actor, input.storeId);
+  for (const line of lines) {
+    if (waiting.hiddenItems.has(line.itemId) && (await isReceivingRoom(tx, line.locationId))) return { ok: false, reason: RECEIVING_SENTENCE };
+  }
 
   // T-369 S4a (DEF-528): the stock moves at NOW but the entry posts at `returnedOn`, so BOTH months have to
   // take it. Said in words, before the first write; the trigger stays the backstop.
@@ -163,6 +172,7 @@ export async function recordReturn(tx: Tx, input: RecordReturnInput): Promise<Re
       const supplierName = async (id: string | null) => (id ? (await apRepo.getSupplierById(tx, orgId, id))?.name : undefined) ?? 'another supplier';
       return { ok: false, reason: `That item came from ${await supplierName(lineDelivery.supplierId)}'s delivery, not ${await supplierName(input.supplierId)}'s.` };
     }
+    if (waiting.hiddenDeliveries.has(deliveryLine.deliveryId)) return { ok: false, reason: RECEIVING_SENTENCE };
     ofLines.set(line.deliveryLineId, deliveryLine);
   }
   // T-574 (DEF-838): serialise per delivery line BEFORE the first read of what is already returned, in sorted id order so two
@@ -174,7 +184,8 @@ export async function recordReturn(tx: Tx, input: RecordReturnInput): Promise<Re
   for (const line of lines) {
     if (!line.deliveryLineId) continue;
     const deliveryLine = ofLines.get(line.deliveryLineId)!; // set for every id in the loop above
-    const received = quantity(deliveryLine.receivedQuantity ?? '0');
+    // DEF-1093: a return is in base units, so the cap is what was received in base units, not in the purchase unit.
+    const received = toBaseUnits(quantity(deliveryLine.receivedQuantity ?? '0'), deliveryLine.conversionFactor);
     const alreadyReturned = quantity(
       await supplierReturnsRepo.returnedQuantityForDeliveryLine(tx, line.deliveryLineId),
     );
@@ -441,7 +452,7 @@ export async function voidReturn(
 export async function returnableQuantity(tx: Tx, deliveryLineId: string): Promise<Quantity> {
   const line = await deliveriesRepo.getDeliveryLine(tx, deliveryLineId);
   if (!line) return quantity('0');
-  const received = quantity(line.receivedQuantity ?? '0');
+  const received = toBaseUnits(quantity(line.receivedQuantity ?? '0'), line.conversionFactor);
   const alreadyReturned = quantity(await supplierReturnsRepo.returnedQuantityForDeliveryLine(tx, deliveryLineId));
   return subtractQuantity(received, alreadyReturned);
 }

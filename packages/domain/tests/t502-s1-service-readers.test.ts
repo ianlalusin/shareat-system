@@ -63,6 +63,7 @@ export const READERS: Readonly<Record<string, 'STOCK' | 'LABEL' | 'ACCOUNT'>> = 
   'packages/db/schema/items.ts': 'LABEL',
   'packages/db/src/index.ts': 'LABEL',
   'packages/db/src/repo/billed-goods.ts': 'STOCK',
+  'packages/domain/src/stock/put-away-decisions.ts': 'STOCK', // T-785: items on a waiting delivery are stocked goods
   'packages/domain/src/deliveries/purchase.ts': 'STOCK',
   'packages/db/src/repo/commissary-catalogue.ts': 'STOCK',
   'packages/db/src/repo/commissary.ts': 'STOCK',

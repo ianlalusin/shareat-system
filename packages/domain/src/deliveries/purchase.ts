@@ -15,7 +15,7 @@ import { lineTotalFromParts, type InvoiceLineDraft } from '../items';
 import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { fromThousandths, quantity, toThousandths } from '../stock/quantity';
 import { repeatedItemSentence } from '../stock/usage';
-import { linkBillToDelivery } from './billed-goods';
+import { linkBillToDelivery, refuseIfWaitingForOthers } from './billed-goods';
 import { createDeliveryDocument, receiveDeliveryDocument, type CreateDeliveryLineInput } from './documents';
 import type { DuplicateWarning } from './duplicate-risk';
 import { toBaseUnits } from './receive';
@@ -252,6 +252,7 @@ export async function addBillToDelivery(tx: Tx, actor: Actor, input: AddBillInpu
   const delivery = await billedGoodsRepo.getBillDelivery(tx, actor.orgId, input.deliveryId, true);
   if (!delivery) throw gone(`addBillToDelivery: delivery ${input.deliveryId} does not exist`, 'delivery');
   await authorize(tx, actor, 'receive_delivery', { storeId: delivery.store_id });
+  await refuseIfWaitingForOthers(tx, actor, delivery.store_id, input.deliveryId);
   if (delivery.supplier_invoice_id) throw refuse('addBillToDelivery: already billed', 'This delivery already has a bill.');
   const supplierId = delivery.supplier_id ?? input.supplierId;
   if (!supplierId) throw refuse('addBillToDelivery: a bill needs a supplier', 'Choose the supplier. A bill needs one.');

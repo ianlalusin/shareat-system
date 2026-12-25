@@ -87,7 +87,7 @@ describe('summary output', () => {
       },
       position: { today: '2026-12-19', ar: '1', ap: '1', balance: { assets: '1', ties: true } },
       rightnow: { onShift: 1, onTheRoad: 2, receivedNote: 'x' },
-      'wait-findings': { count: 1, hint: 'h' }, 'wait-lowstock': { count: 1 }, 'wait-disputes': { count: 1, hint: 'h' }, 'wait-floats': { count: 1 }, 'wait-v1-drift': { count: 1 },
+      'wait-findings': { count: 1, hint: 'h' }, 'wait-receiving': { count: 1 }, 'wait-lowstock': { count: 1 }, 'wait-disputes': { count: 1, hint: 'h' }, 'wait-floats': { count: 1 }, 'wait-v1-drift': { count: 1 },
       govpay: { totalOutstanding: '1', totalOverdue: '0', oldestUnpaidMonth: null, agencies: [] },
       'me-clock': { value: 'v', line: 'l' }, 'me-week': { days: [], total: '0' }, 'me-leave': { remaining: 1, entitlement: 5, pending: 0 }, 'me-requests': { asked: 1, approved: 0, held: 0 },
       'cash-sales': { total: '5.00', stores: 1 }, 'cash-day': { line: 'Not started' }, 'cash-till': { open: 1, owed: 0, stores: 1 }, 'cash-tables': { count: 1, oldestMinutes: 3 },
