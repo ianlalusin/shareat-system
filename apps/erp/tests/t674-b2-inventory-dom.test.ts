@@ -11,7 +11,7 @@ import { join } from 'node:path';
 vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k: string]: unknown }) => h('a', { href: p.href, className: p.className, 'aria-label': p['aria-label'] }, p.children as never) }));
 
 import { Toolbar } from '../src/components/ui';
-import { NameLink, OpenLink, pickTab } from '../src/app/inventory/ui';
+import { NameLink, pickTab } from '../src/app/inventory/ui';
 
 const app = join(__dirname, '..', 'src', 'app', 'inventory');
 const src = (p: string) => readFileSync(join(app, p), 'utf8');
@@ -149,10 +149,9 @@ describe('Toolbar and row links', () => {
     const out = renderToStaticMarkup(h(Toolbar, { hidden: {}, q: '', noun: 'recipes', show: 'all', chips: [{ key: 'all', label: 'All', href: '/' }, { key: 'retired', label: 'Retired', href: '/?status=retired' }], param: 'status' }));
     expect(out).toMatch(/<select[^>]*name="status"/);
   });
-  it('NameLink and OpenLink are 44px links to the record, Open names its row for a screen reader [kills: short tap target, no accessible name]', () => {
-    const out = renderToStaticMarkup(h('div', null, h(NameLink, { href: '/inventory/counts/1', children: 'Kitchen' }), h(OpenLink, { href: '/inventory/counts/1', label: 'Open', name: 'Kitchen' })));
+  it('NameLink is a 44px link to the record [kills: short tap target]', () => {
+    const out = renderToStaticMarkup(h(NameLink, { href: '/inventory/counts/1', children: 'Kitchen' }));
     expect(out).toContain('href="/inventory/counts/1"');
-    expect(out.match(/min-h-11/g)).toHaveLength(2);
-    expect(out).toContain('aria-label="Open Kitchen"');
+    expect(out.match(/min-h-11/g)).toHaveLength(1);
   });
 });

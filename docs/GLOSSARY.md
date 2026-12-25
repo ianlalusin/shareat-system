@@ -281,3 +281,6 @@ DEF-002.
 | **usual items** (T-784) | Up to 3 items shown first on a new delivery: the ones in most of the chosen supplier's deliveries in the last 180 days |
 | **Top up / float shortfall** (T-777) | How far the cashier drawer is below its set float on Remittance. Top up opens a transfer from office cash for that amount |
 | **Copy v1** (T-777) | The button on Money accounts that copies a store's cash and online accounts from the old system and links each to an account here |
+| **No bill yet / Add bill** (T-785) | A delivery can be saved before its bill comes. The goods are in stock and the company shows them as received but not billed. Add bill on the delivery records the bill later; only the prices may differ |
+| **price difference on a bill** (T-785) | The bill came at another price than the delivery. The part for goods still on hand changes their cost; the part for goods already used goes to purchase price variance |
+| **Void delivery** (T-785) | Undoes a delivery: its goods leave stock and its entry is reversed. Only before any of the goods were used, sold or returned. The bill is voided after it |

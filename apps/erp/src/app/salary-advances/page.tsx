@@ -8,13 +8,13 @@ import { withFlash } from '@/lib/flash';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Banner, Checkbox, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, FormModal, Input, Select, type DataColumn } from '@/components/ui';
+import { Badge, Banner, Checkbox, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, FormModal, Input, RowAction, Select, type DataColumn } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
-import { NAV_LINK } from '@/components/action-link';
 import { SALARY_ADVANCE_POLICY_RULES, SALARY_ADVANCE_RECORD_RULES, SALARY_ADVANCE_REPAY_RULES, SALARY_ADVANCE_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { advanceStoresFor, payFromAccounts, peso, withOrgPrincipal } from './lib';
 import { OverrideReasonField } from './OverrideReasonField';
 import { PayFromField } from './PayFromField';
+import { NameLink } from '../inventory/ui';
 import { recordAdvanceAction, repayAdvanceAction, savePolicyAction, voidAdvanceAction } from './actions';
 
 export const metadata = { title: 'Salary advances - Shareat System' };
@@ -67,7 +67,7 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
 
   const listColumns: DataColumn<(typeof data.list)[number]>[] = [
     { key: 'when', header: 'Paid out', cell: (r) => toBusinessDate(new Date(r.recordedAt)), sortValue: (r) => new Date(r.recordedAt).getTime() },
-    { key: 'person', header: 'Person', cell: (r) => <a className={NAV_LINK} href={`/salary-advances?store=${store.id}&person=${r.personId}`}>{r.personName}</a>, searchText: (r) => r.personName },
+    { key: 'person', header: 'Person', cell: (r) => <NameLink href={`/salary-advances?store=${store.id}&person=${r.personId}`}>{r.personName}</NameLink>, searchText: (r) => r.personName },
     { key: 'amount', header: 'Amount', numeric: true, cell: (r) => peso(Number(r.amount)), sortValue: (r) => Number(r.amount) },
     { key: 'reason', header: 'Reason', cell: (r) => r.reason },
     { key: 'by', header: 'Paid by', cell: (r) => r.recordedByName },
@@ -84,12 +84,14 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
       key: 'void', header: '', phoneBare: true, sortable: false, searchable: false,
       cell: (r) =>
         store.isManager && r.advanceId && r.status === 'Paid out' ? (
+          <RowAction>
           <CheckedForm rules={SALARY_ADVANCE_VOID_RULES} action={voidAdvanceAction} className="space-y-2">
             <input type="hidden" name="storeId" value={store.id} />
             <input type="hidden" name="personId" value={sp.person ?? ''} />
             <input type="hidden" name="advanceId" value={r.advanceId} />
             <ConfirmDestructive tier="confirm" label="Void advance" shortLabel="Void" consequence="This puts the cash back on the books and stops it being taken from pay. It only works while nothing has been paid back yet." reason={{ rule: SALARY_ADVANCE_VOID_RULES.reason, label: 'Why void it?' }} />
           </CheckedForm>
+          </RowAction>
         ) : null,
     },
   ];

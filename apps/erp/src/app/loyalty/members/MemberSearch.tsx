@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { Banner, Button, DataTable, Field, FormGrid, Input, type DataColumn } from '@/components/ui';
-import { NAV_LINK } from '@/components/action-link';
 import { searchMembersAction, type SearchResult } from './actions';
+import { NameLink } from '../../inventory/ui';
 
 // The row type comes through the server-action file: the bare domain barrel may not be imported from a client file (client-bundle-boundary).
 type MemberListItem = Extract<SearchResult, { ok: true }>['rows'][number];
@@ -15,9 +15,7 @@ const columns: DataColumn<MemberListItem>[] = [
     key: 'name',
     header: 'Member',
     cell: (m) => (
-      <a className={NAV_LINK} href={`/loyalty/members/${m.id}`}>
-        {m.name}
-      </a>
+      <NameLink href={`/loyalty/members/${m.id}`}>{m.name}</NameLink>
     ),
     sortValue: (m) => m.name,
   },

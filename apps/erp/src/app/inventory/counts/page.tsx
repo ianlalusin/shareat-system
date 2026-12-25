@@ -9,7 +9,7 @@ import { storePageScope } from '../../../lib/store-scope';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Badge, DataTable, DialogActions, EmptyState, FlashBanner, FormGrid, FormModal, Field, Input, Tabs, statusTone } from '@/components/ui';
-import { LinkRowBar, NameLink, OpenLink, pickTab } from '../ui';
+import { LinkRowBar, NameLink, pickTab } from '../ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_COUNT_OPEN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -198,7 +198,6 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
             { key: 'on', header: 'Counted on', cell: (x) => <span className="tabular-nums">{formatBusinessDayLong(x.countedOn)}</span> },
             { key: 'lines', header: 'Lines', numeric: true, cell: (x) => x.lineCount },
             { key: 'opened', header: 'Opened', cell: (x) => <span className="text-xs text-muted">{x.openedByName} · {when(x.openedAt)}</span> },
-            { key: 'open', header: 'Open', phoneBare: true, phoneClass: 'max-md:hidden', cell: (x) => <OpenLink href={`/inventory/counts/${x.id}`} label="Open" name={x.locations.map((l) => l.name).join(', ') || 'count'} /> },
           ]}
         />
       )}

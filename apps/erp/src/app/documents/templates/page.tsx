@@ -183,7 +183,9 @@ function TemplateRows({ template, versions }: { template: TemplateListItem; vers
   return (
     <tbody>
       <LinkRow>
-        <Td className="font-medium">{template.name}</Td>
+        <Td className="font-medium">
+          <RowLink href={`/documents/templates/${template.id}`}>{template.name}</RowLink>
+        </Td>
         <Td className="text-muted">{template.kindName}</Td>
         <Td>
           <Badge tone="info" label={`Version ${template.latest.versionNo}`} />
@@ -193,7 +195,6 @@ function TemplateRows({ template, versions }: { template: TemplateListItem; vers
         </Td>
         <Td>
           <div className="flex flex-wrap items-center gap-4">
-            <RowLink href={`/documents/templates/${template.id}`}>Edit and preview</RowLink>
             <RowAction>
               <form action={retireTemplateAction}>
                 <input type="hidden" name="templateId" value={template.id} />
