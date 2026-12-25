@@ -40,6 +40,8 @@ export const posTabletPairings = pgTable(
     revokeReason: text('revoke_reason'),
     /** T-766 S1: the POS switch. Off = cashier sign-in on this tablet is refused and its open cashier sessions end. */
     posEnabled: boolean('pos_enabled').notNull().default(true),
+    /** T-785 S3: the Stockroom switch (migration 0365). On = Employee ID + PIN opens `/stockroom` on this device. */
+    stockroomEnabled: boolean('stockroom_enabled').notNull().default(false),
     /** T-766 S1: the tablet's number in its store (1, 2, 3 in link order). Never reused: a removed tablet keeps its row and its number. */
     tabletNo: integer('tablet_no').notNull(),
   },

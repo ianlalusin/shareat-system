@@ -308,6 +308,16 @@ export async function findLiveByTokenHash(tx: Tx, tokenHash: string): Promise<Li
   return row;
 }
 
+/** T-785 S3: an idle limit that a tap slides, on the DATABASE's clock, never past `maxHours` from sign-in. An ended or expired session is not revived. */
+export async function slideExpiry(tx: Tx, id: string, idleMinutes: number, maxHours: number): Promise<boolean> {
+  const rows = await tx
+    .update(sessions)
+    .set({ expiresAt: sql`least(${sessions.issuedAt} + make_interval(hours => ${maxHours}), now() + make_interval(mins => ${idleMinutes}))` })
+    .where(and(eq(sessions.id, id), isNull(sessions.endedAt), sql`${sessions.expiresAt} > now()`))
+    .returning({ id: sessions.id });
+  return rows.length === 1;
+}
+
 /**
  * Ends a session, with a reason. ⚠️ Ending an already-ended session is a NO-OP rather than an
  * error: a cashier who signs out and then closes a stale tab has done nothing wrong, and turning

@@ -9,7 +9,7 @@
  */
 import { authorize } from '@shareat/auth';
 import { posTabletPairingsRepo, posV2Repo, refuse } from '@shareat/db';
-import { renameStoreTablet, assertFieldRules, setMaxCashierSessions, setTabletPosEnabled, setTerminalPrinter, switchClockOff, switchClockOn } from '@shareat/domain';
+import { renameStoreTablet, assertFieldRules, setMaxCashierSessions, setTabletPosEnabled, setTabletStockroomEnabled, setTerminalPrinter, switchClockOff, switchClockOn } from '@shareat/domain';
 import { createFirestoreTerminalDriver } from '@shareat/sync-firestore';
 import { TABLET_SETUP_RULES } from '@shareat/domain/field-rules';
 import { requireActor } from '../../../lib/session';
@@ -53,6 +53,22 @@ export async function setTabletPosAction(fd: FormData): Promise<void> {
     if (!UUID.test(pairingId)) throw refuse(`setTabletPosAction: pairing ${pairingId} is not an id`, 'That tablet is not set up any more.');
     const r = await withOrgPrincipal(actor.orgId, (tx) => setTabletPosEnabled(tx, actor, { pairingId, enabled }));
     ok = r.enabled ? 'POS is on for that tablet.' : `POS is off for that tablet.${r.sessionsEnded > 0 ? ' Its cashier was signed out.' : ''}`;
+  } catch (err) {
+    return await redirectWithFlash(PAGE, {}, { error: errorMessage(err) });
+  }
+  return await redirectWithFlash(PAGE, {}, { ok });
+}
+
+/** T-785 S3: the Stockroom switch of one tablet (`pair_pos_tablet` at the tablet's own store; `setTabletStockroomEnabled` authorizes, writes, ends the stockroom sign-in when it goes off, and audits). */
+export async function setTabletStockroomAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(PAGE);
+  const pairingId = str(fd, 'pairingId');
+  const enabled = str(fd, 'enabled') === 'on';
+  let ok: string;
+  try {
+    if (!UUID.test(pairingId)) throw refuse(`setTabletStockroomAction: pairing ${pairingId} is not an id`, 'That tablet is not set up any more.');
+    const r = await withOrgPrincipal(actor.orgId, (tx) => setTabletStockroomEnabled(tx, actor, { pairingId, enabled }));
+    ok = r.enabled ? 'Stockroom is on for that tablet.' : `Stockroom is off for that tablet.${r.sessionsEnded > 0 ? ' It was signed out.' : ''}`;
   } catch (err) {
     return await redirectWithFlash(PAGE, {}, { error: errorMessage(err) });
   }

@@ -185,6 +185,12 @@ const ALLOWLISTED_UNWRAPPED_NULL_TX_SITES: ReadonlySet<string> = new Set([
   'app/tablet-setup/page.tsx:resolvePosTabletState', // T-667 S3: a tablet that is already set up is told so before any session exists (same lookup as the sign-in page)
   'app/sign-in/lib.ts:signInWithFirebase',
   'lib/session.ts:resolveActor',
+  // T-785 S3 - the stockroom phone has no ERP session: its two cookies are the proof, read on the auth door, which DISCOVERS the org and store (the same shape as the paired tablet above).
+  'app/stockroom/actions.ts:signInOnStockroomPhone',
+  'app/stockroom/actions.ts:signOut',
+  'app/stockroom/actions.ts:touchStockroomSession',
+  'app/stockroom/lib.ts:resolveStockroomSession',
+  'app/stockroom/page.tsx:resolveStockroomPhone',
 ]);
 
 describe('T-261 — every null-tx call bypassing the chokepoint is accounted for (§B4.1)', () => {

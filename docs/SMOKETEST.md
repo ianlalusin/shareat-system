@@ -233,4 +233,5 @@ a silent omission.
   screen. Specced as T-332. ⚠️ **This was first written here as DEF-405, which is retracted as a
   duplicate** — cite **DEF-249**, and read **DEF-251** and **DEF-256** with it.
 
+- **The stockroom phone (T-785, `/stockroom`).** It needs a tablet pairing row with `stockroom_enabled`, its cookie `shareat_pos_tablet` (the column `cookie_digest` is `posTabletTokenHash(token)`, so seed with the same `SESSION_SECRET` the server runs with) and a person with an Employee ID, a PIN and `put_away_stock`. A browser signed in there is sent back to `/stockroom` from every other address until Sign out.
 - **Running the integration suite in parallel locally (T-400).** `node scripts/make-integration-worker-dbs.mjs 4 && INTEGRATION_WORKERS=4 DATABASE_POOL_MAX=4 npm run test:integration`. Re-run the first command after every migration; unset, the suite is serial on one DB as before.

@@ -152,6 +152,8 @@ function linkGraph(): Map<string, Set<string>> {
  * manager never be given a link to this?* — not *"it was easier than linking it"*.
  */
 const UNLINKED_BY_DESIGN: Record<string, string> = {
+  '/stockroom':
+    'T-785: the stockroom phone opens it from its home screen. It takes only a linked phone and its own sign-in, so an ERP link would lead a manager to a page that refuses them.',
   '/items/labels':
     'T-728: the item label print sheet. It takes its item ids in the address (?ids=...) and is reached only from the Print label button on an item page and the bulk-print links (label-links.ts), never as a bare nav link, so the route scan sees no plain link to it.',
   '/kitchen':

@@ -8,7 +8,7 @@ import { Badge, ConfirmDestructive, DialogActions, Field, FormModal, Input, Sele
 import { TillsSection } from '../../admin/pos-tablets/TillsSection';
 import { PendingSalesFence } from '../pos-tablet/PendingSalesFence';
 import { unpairPosTabletAction } from '../pos-tablet/actions';
-import { editTabletAction, setCashierLimitAction, setTabletClockAction, setTabletPosAction } from './actions';
+import { editTabletAction, setCashierLimitAction, setTabletClockAction, setTabletPosAction, setTabletStockroomAction } from './actions';
 import { AddTablet, CLOCK_NEEDS_ADMIN } from './AddTablet';
 import { StaffList } from './StaffList';
 import type { StoreTabletsView, TabletRowView } from './lib';
@@ -28,7 +28,7 @@ function StatePill({ tone, label }: { tone: 'success' | 'warning'; label: string
 }
 
 /**
- * T-766 S1: one store's tablets as a TABLE (stacked rows on a phone, by the shared Table): No. - Name - POS switch - Clock switch - Last used - Edit - Remove (T-766 S2 added Clock: administrators only; a manager sees it disabled, with the reason). One Edit per tablet: the name and the printer
+ * T-766 S1: one store's tablets as a TABLE (stacked rows on a phone, by the shared Table): No. - Name - POS switch - Clock switch - Stockroom switch (T-785 S3) - Last used - Edit - Remove (T-766 S2 added Clock: administrators only; a manager sees it disabled, with the reason). One Edit per tablet: the name and the printer
  * paper save together, all or nothing. The POS switch is a submit button in its own form (the hidden field carries the value it should BECOME); off = cashier sign-in on that tablet is
  * refused and its cashier is signed out.
  */
@@ -41,6 +41,7 @@ function TabletsTable({ tablets, storeName, canClock }: { tablets: TabletRowView
           <Th>Name</Th>
           <Th>POS</Th>
           <Th>Clock</Th>
+          <Th>Stockroom</Th>
           <Th>Last used</Th>
           <Th>
             <span className="sr-only">Actions</span>
@@ -76,6 +77,13 @@ function TabletsTable({ tablets, storeName, canClock }: { tablets: TabletRowView
                 <input type="hidden" name="pairingId" value={t.id} />
                 <input type="hidden" name="enabled" value={t.clockOn ? 'off' : 'on'} />
                 <Switch on={t.clockOn} label={`Clock on ${t.label}`} blockedBecause={canClock ? null : CLOCK_NEEDS_ADMIN} />
+              </form>
+            </Td>
+            <Td>
+              <form action={setTabletStockroomAction}>
+                <input type="hidden" name="pairingId" value={t.id} />
+                <input type="hidden" name="enabled" value={t.stockroomEnabled ? 'off' : 'on'} />
+                <Switch on={t.stockroomEnabled} label={`Stockroom on ${t.label}`} />
               </form>
             </Td>
             <Td>{when(t.lastUsedAt)}</Td>

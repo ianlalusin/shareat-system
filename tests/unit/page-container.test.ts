@@ -121,6 +121,8 @@ const OWNS_ITS_LAYOUT: Record<string, string> = {
   '/setup':
     'Pre-session, and reachable only while zero organizations exist. Same centred-card layout as ' +
     'sign-in, deliberately identical so the two screens feel like one flow.',
+  '/stockroom':
+    'T-785: the stockroom phone. No ERP session and no shell (its own sign-in), so it owns its one <main>: a one-hand phone column.',
   '/clock':
     'The terminal kiosk. Bible §5.2 forbids it touching the server at all, it renders no shell, ' +
     'and its chrome is owned by the terminal rather than by this app.',

@@ -37,7 +37,7 @@ export default async function TabletsPage({ searchParams }: { searchParams: Prom
     <Page
       density="table"
       title="Tablets"
-      description="The tablets in each store, and who can sign in on them. Staff sign in with their Employee ID and PIN. To link a tablet, press Add tablet here and scan the code with the tablet."
+      description="The tablets in each store, and who can sign in on them. Staff sign in with their Employee ID and PIN. To link a tablet, press Add tablet here and scan the code with the tablet. Switch Stockroom on for a phone that counts goods into rooms."
     >
       <FlashBanner full flash={sp} />
       {view.stores.length === 0 ? (

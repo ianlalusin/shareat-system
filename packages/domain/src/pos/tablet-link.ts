@@ -15,6 +15,7 @@ import {
   TABLET_LINK_WRONG_CODE_LIMIT,
   authorize,
   endAllForDevice,
+  endStockroomSessions,
   newSessionToken,
   normaliseMatchCode,
   posTabletTokenHash,
@@ -130,7 +131,7 @@ function sameDigits(a: string, b: string): boolean {
 export async function approveTabletLink(
   tx: Tx,
   actor: Actor,
-  input: { requestId: string; storeId: string; typedCode: unknown; label: string; posEnabled: boolean },
+  input: { requestId: string; storeId: string; typedCode: unknown; label: string; posEnabled: boolean; stockroomEnabled?: boolean },
 ): Promise<ApproveResult> {
   const peek = await tabletLinkRequestsRepo.getById(tx, actor.orgId, input.requestId, TABLET_LINK_APPROVE_SECONDS);
   if (!peek) throw refuse(`approveTabletLink: request ${input.requestId} not in org`, NO_REQUEST);
@@ -184,6 +185,7 @@ export async function approveTabletLink(
     tokenHash: row.deviceDigest,
     pairedBy: actor.personId,
     posEnabled: input.posEnabled,
+    stockroomEnabled: input.stockroomEnabled === true,
   });
   await tabletLinkRequestsRepo.decide(tx, actor.orgId, row.id, { decision: 'approved', decidedBy: actor.personId, pairingId });
   if (input.posEnabled) await ensureRegister(tx, actor, row.storeId, pairingId);
@@ -193,7 +195,7 @@ export async function approveTabletLink(
     storeId: row.storeId,
     entityId: pairingId,
     before: null,
-    after: { pairingId, label, storeId: row.storeId, tabletNo, posEnabled: input.posEnabled, via: 'qr', requestId: row.id },
+    after: { pairingId, label, storeId: row.storeId, tabletNo, posEnabled: input.posEnabled, stockroomEnabled: input.stockroomEnabled === true, via: 'qr', requestId: row.id },
     source: 'web',
   });
   return { ok: true, pairingId, tabletNo, label };
@@ -248,6 +250,31 @@ export async function setTabletPosEnabled(tx: Tx, actor: Actor, input: { pairing
     entityId: row.id,
     before: { posEnabled: row.posEnabled },
     after: { posEnabled: input.enabled, sessionsEnded },
+    source: 'web',
+  });
+  return { pairingId: row.id, enabled: input.enabled, sessionsEnded };
+}
+
+/**
+ * T-785 S3: the Stockroom switch. `pair_pos_tablet` at the tablet's own store. Off: Employee ID + PIN on `/stockroom` is refused and the phone's open stockroom session ends now.
+ */
+export async function setTabletStockroomEnabled(tx: Tx, actor: Actor, input: { pairingId: string; enabled: boolean }): Promise<{ pairingId: string; enabled: boolean; sessionsEnded: number }> {
+  const row = await posTabletPairingsRepo.getByIdForUpdate(tx, actor.orgId, input.pairingId);
+  if (!row) throw refuse(`setTabletStockroomEnabled: pairing ${input.pairingId} not in org`, 'That tablet is not set up any more.');
+  await authorize(tx, actor, CAPABILITY, { storeId: row.storeId });
+  if (row.revokedAt) throw refuse(`setTabletStockroomEnabled: pairing ${row.id} already revoked`, 'That tablet is not set up any more.');
+  if (row.stockroomEnabled === input.enabled) return { pairingId: row.id, enabled: row.stockroomEnabled, sessionsEnded: 0 };
+  if (!(await posTabletPairingsRepo.setStockroomEnabled(tx, actor.orgId, row.id, input.enabled))) {
+    throw refuse(`setTabletStockroomEnabled: pairing ${row.id} changed under the switch`, 'That tablet is not set up any more.');
+  }
+  const sessionsEnded = input.enabled ? 0 : (await endStockroomSessions(tx, { pairingId: row.id, actorPersonId: actor.personId, orgId: actor.orgId })).ended;
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'pos_tablet.stockroom_set',
+    storeId: row.storeId,
+    entityId: row.id,
+    before: { stockroomEnabled: row.stockroomEnabled },
+    after: { stockroomEnabled: input.enabled, sessionsEnded },
     source: 'web',
   });
   return { pairingId: row.id, enabled: input.enabled, sessionsEnded };

@@ -53,12 +53,12 @@ export async function tabletLinkStatusAction(requestId: string): Promise<StatusR
   }
 }
 
-export async function approveTabletLinkAction(input: { requestId: string; storeId: string; typedCode: string; label: string; posEnabled: boolean; clockEnabled?: boolean }): Promise<ApproveActionResult> {
+export async function approveTabletLinkAction(input: { requestId: string; storeId: string; typedCode: string; label: string; posEnabled: boolean; clockEnabled?: boolean; stockroomEnabled?: boolean }): Promise<ApproveActionResult> {
   const actor = await requireActor(PAGE);
   try {
     // T-766 S2: the approval and (when asked) the Clock switch are ONE transaction: a Clock switch-on the person may not make (no `provision_clock_terminal` at this store) refuses it, and nothing is linked.
     const r = await withOrgPrincipal(actor.orgId, async (tx) => {
-      const approved = await approveTabletLink(tx, actor, { requestId: asId(input.requestId, 'request'), storeId: asId(input.storeId, 'store'), typedCode: input.typedCode, label: String(input.label ?? ''), posEnabled: input.posEnabled === true });
+      const approved = await approveTabletLink(tx, actor, { requestId: asId(input.requestId, 'request'), storeId: asId(input.storeId, 'store'), typedCode: input.typedCode, label: String(input.label ?? ''), posEnabled: input.posEnabled === true, stockroomEnabled: input.stockroomEnabled === true });
       if (approved.ok && input.clockEnabled === true) await switchClockOn(tx, actor, createFirestoreTerminalDriver(), { pairingId: approved.pairingId });
       return approved;
     });
