@@ -170,7 +170,7 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
         </p>
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4">
         <div className="min-w-0 space-y-2">
           <h3 className="text-sm font-medium">Tablets</h3>
           <div data-cashier-limit className="text-sm">
