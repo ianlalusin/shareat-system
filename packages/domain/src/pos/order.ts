@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { add, compare, money, ZERO, type Money } from '@shareat/core/money';
 import { authorize, can, type Actor } from '@shareat/auth';
-import { menuRepo, posV2Repo, type Tx } from '@shareat/db';
+import { dinerOrdersRepo, menuRepo, posV2Repo, type Tx } from '@shareat/db';
 import { isUniqueViolation as pgIsUniqueViolation } from '@shareat/db/pg-error';
 import { standLabel } from './stand-label';
 import { toBusinessDate } from '@shareat/core/datetime';
@@ -29,6 +29,8 @@ import {
   loadLiveLines,
   recordedDifferently,
   requireContext,
+  requireStoreScope,
+  type PendingOrders,
   uuidInput,
   uuidv5,
   wholeNumber,
@@ -731,15 +733,34 @@ async function writeServe(tx: Tx, actor: Actor, o: { storeId: string; pairingId:
  * lock held. Every line of the table still on the board is marked served for what is left (a refill too), each with the same `pos.line_served` audit as a tap, `via: 'payment'`,
  * by the cashier who took the payment at the time of the sale. A line with nothing left, or already off the board, is not touched. Authorized by the sale itself.
  */
-export async function serveLeftoverLines(tx: Tx, actor: Actor, o: { storeId: string; pairingId: string | null; sessionId: string; at: Date }): Promise<number> {
-  let n = 0;
+export async function serveLeftoverLines(tx: Tx, actor: Actor, o: { storeId: string; pairingId: string | null; sessionId: string; at: Date }): Promise<{ lineId: string; name: string; qty: number }[]> {
+  const served: { lineId: string; name: string; qty: number }[] = [];
   // FOR UPDATE (session lock first, then the lines): a kitchen Serve tap that commits meanwhile is waited for, so the remainder is computed from what is true now.
   for (const line of await posV2Repo.listQueuedLinesOfSession(tx, actor.orgId, o.storeId, o.sessionId, { forUpdate: true })) {
     const qty = toServe(line);
     if (qty <= 0) continue;
-    if (await writeServe(tx, actor, { storeId: o.storeId, pairingId: o.pairingId, line, at: o.at, qty, via: 'payment' })) n += 1;
+    if (await writeServe(tx, actor, { storeId: o.storeId, pairingId: o.pairingId, line, at: o.at, qty, via: 'payment' })) served.push({ lineId: line.id, name: line.name, qty });
   }
-  return n;
+  return served;
+}
+
+/**
+ * T-787: what a table still waits for. Dine-in only (take-out is paid before it is cooked). `forUpdate` locks the queued lines, so a Serve in flight is waited for;
+ * the caller holds the session lock first.
+ */
+export async function readPendingOrders(tx: Tx, orgId: string, storeId: string, session: { id: string; mode: string }, o: { forUpdate?: boolean } = {}): Promise<PendingOrders> {
+  if (session.mode !== 'dine_in') return { lines: [], phoneOrders: 0 };
+  const queued = await posV2Repo.listQueuedLinesOfSession(tx, orgId, storeId, session.id, o);
+  return {
+    lines: queued.filter((l) => toServe(l) > 0).map((l) => ({ id: l.id, name: l.name })),
+    phoneOrders: (await dinerOrdersRepo.listPending(tx, orgId, storeId, session.id)).length,
+  };
+}
+
+export async function pendingOrdersOf(tx: Tx, actor: Actor, input: { storeId: string; sessionId: string }): Promise<PendingOrders> {
+  await requireStoreScope(tx, actor, input.storeId);
+  const session = await posV2Repo.getTableSession(tx, actor.orgId, input.storeId, uuidInput(input.sessionId, 'The table id'));
+  return session?.status === 'open' ? readPendingOrders(tx, actor.orgId, input.storeId, session) : { lines: [], phoneOrders: 0 };
 }
 
 /** T-671 S4: how far back the Recently served view reaches, (Ian's spec: "last 2 h"). The list is read-only: Ian, 3 Dec 2026, "Server cant undo that, cashier voids item if needed" - there is no recall. */

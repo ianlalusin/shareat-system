@@ -63,3 +63,22 @@ export interface SnapshotReason {
   kind: ReasonKindKey;
   label: string;
 }
+
+/** T-787: what a dine-in table still waits for: lines with something left to serve, and phone orders not yet confirmed or declined. */
+export interface PendingOrders {
+  readonly lines: readonly { readonly id: string; readonly name: string }[];
+  readonly phoneOrders: number;
+}
+const PENDING_NAMES_MAX = 3;
+/** T-787 (Ian, 24 Dec 2026): why the table cannot be paid or voided yet, or null. The server's refusal and the till's note are this one sentence. */
+export function pendingOrdersSentence({ lines, phoneOrders }: PendingOrders): string | null {
+  const out: string[] = [];
+  if (lines.length > 0) {
+    const one = lines.length === 1;
+    const more = lines.length - PENDING_NAMES_MAX;
+    const names = lines.slice(0, PENDING_NAMES_MAX).map((l) => l.name).join(', ') + (more > 0 ? ` and ${more} more` : '');
+    out.push(`${lines.length} ${one ? 'order is' : 'orders are'} not served yet: ${names}. Serve or cancel ${one ? 'it' : 'them'} first.`);
+  }
+  if (phoneOrders > 0) out.push('A phone order is waiting. Confirm or decline it first.');
+  return out.length > 0 ? out.join(' ') : null;
+}

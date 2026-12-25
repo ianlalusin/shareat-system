@@ -18,7 +18,7 @@ const UNLOCK_REASONS = ['Server is busy', 'Server cannot count', 'Count already 
 const NOW = new Date('2026-11-21T09:00:00.000Z');
 const S = id(100);
 const stand = (headsServer: number | null) => ({ openStands: [{ sessionId: S, standId: IDS.stand5, standNumber: 5, mode: 'dine_in', headsCashier: 2, headsServer, openedAtDevice: '2026-11-21T08:00:00.000Z' }], sessions: {} });
-const body = (headsServer: number | null) => ({ [S]: { session: { id: S, mode: 'dine_in', standId: IDS.stand5, status: 'open', headsCashier: 2, headsServer }, lines: [{ id: id(200), kind: 'package', name: 'Unli Grill', qty: 2, unitPrice: '499.00', kitchenStatus: 'queued', servedQty: 0, cancelledQty: 0, note: null, optionNames: [], addedAtDevice: '2026-11-21T08:00:00.000Z', menuItemId: null, bundleHeads: null, discounts: [] }] } });
+const body = (headsServer: number | null) => ({ [S]: { session: { id: S, mode: 'dine_in', standId: IDS.stand5, status: 'open', headsCashier: 2, headsServer }, lines: [{ id: id(200), kind: 'package', name: 'Unli Grill', qty: 2, unitPrice: '499.00', kitchenStatus: 'served', servedQty: 2, cancelledQty: 0, note: null, optionNames: [], addedAtDevice: '2026-11-21T08:00:00.000Z', menuItemId: null, bundleHeads: null, discounts: [] }] } });
 
 function view(o: { headsServer: number | null; package?: boolean; unlock?: { note: string | null } }) {
   const server = stand(o.headsServer);
