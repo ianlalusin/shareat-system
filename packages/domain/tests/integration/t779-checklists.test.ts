@@ -925,4 +925,55 @@ describe('T-779 / WO-15 — shift checklists data, rules, photos, and immutabili
     expect(own.userMessage).toMatch(/submitted or filled in yourself/i);
     expect(await reportRow(reportId)).toMatchObject({ status: 'submitted', decided_by: null });
   });
+
+  it('submit and the due list share one rule: a list retired today still takes yesterday, one created today does not', async () => {
+    const w = await setupWorld();
+    const today = toBusinessDate(new Date());
+    const yesterday = addDays(today, -1);
+    const todayStart = businessDayRange(today).start.getTime();
+    const early = new Date(todayStart + 5 * 3600_000);
+    const save = (name: string, now: Date, extra: { id?: string; itemId?: string; isActive?: boolean } = {}) =>
+      asOrg(w.orgId, (tx) =>
+        saveChecklistTemplate(
+          tx,
+          w.managerA1,
+          { id: extra.id, storeId: w.storeA, shift: 'closing', name, isActive: extra.isActive, items: [{ id: extra.itemId, text: 'Lock up' }] },
+          { now },
+        ),
+      );
+    const send = (tpl: Awaited<ReturnType<typeof save>>, businessDate: string) =>
+      asOrg(w.orgId, (tx) =>
+        submitChecklist(
+          tx,
+          w.staffSubmitA,
+          { reportId: randomUUID(), storeId: w.storeA, templateId: tpl.id, businessDate, items: [{ templateItemId: tpl.items[0]!.id, done: true }] },
+          { now: early },
+        ),
+      );
+
+    const retired = await save('Retired today', new Date(businessDayRange(yesterday).start.getTime() + 3600_000));
+    await save('Retired today', new Date(todayStart + 3600_000), { id: retired.id, itemId: retired.items[0]!.id, isActive: false });
+    expect((await send(retired, yesterday)).report.businessDate).toBe(yesterday);
+    expect((await expectRefused(send(retired, today))).userMessage).toMatch(/retired/i);
+
+    const fresh = await save('Created today', new Date(todayStart + 3600_000));
+    expect((await expectRefused(send(fresh, yesterday))).userMessage).toBe('That checklist did not exist yet on that date.');
+    expect((await send(fresh, today)).report.businessDate).toBe(today);
+  });
+
+  it('the same report id submitted twice at the same moment: the second gets the first result', async () => {
+    const w = await setupWorld();
+    const tpl = await asOrg(w.orgId, (tx) =>
+      saveChecklistTemplate(tx, w.managerA1, { storeId: w.storeA, shift: 'closing', name: uid('Twice'), items: [{ text: 'Lock up' }] }),
+    );
+    const reportId = randomUUID();
+    const submit = (tx: Tx) =>
+      submitChecklist(tx, w.staffSubmitA, { reportId, storeId: w.storeA, templateId: tpl.id, items: [{ templateItemId: tpl.items[0]!.id, done: true }] });
+    const [a, b] = await overlap(w.orgId, submit, submit);
+    expect([a.status, loserSentence(b)]).toEqual(['fulfilled', 'did not fail']);
+    const reportOf = (r: PromiseSettledResult<unknown>) => (r as PromiseFulfilledResult<{ report: { id: string } }>).value.report.id;
+    expect(reportOf(b)).toBe(reportOf(a));
+    const rows = await sql`select count(*)::int as n from checklist_reports where template_id = ${tpl.id}`;
+    expect(rows[0]!.n).toBe(1);
+  });
 });

@@ -23,6 +23,7 @@
  *   - Migration 0211: namespace 443001 (item family structure, keyed on org id).
  *   - `employment.ts` `allocateStaffCode` (T-710 F3): `pg_advisory_xact_lock(hashtextextended('staff_code:' || org_id, 0))` (single bigint; org-wide staff-code numbering).
  *   - Namespace 777001 (T-777 S0: copying a store's money accounts from v1, keyed on the store id).
+ *   - Namespace 779001 (T-779: one shift checklist submission id).
  *   - Namespace 712001 (T-712 B): one person's one shift day across stores (attendance adjudication), keyed on org:person:shiftDay.
  *   - A `hashtext(storeId)` collision only serialises two stores for a moment; it never gives a
  *     wrong answer (the same reasoning as `access.ts` `lockOrgAccess`).
@@ -230,4 +231,9 @@ export async function lockPutAwayRequest(tx: Tx, orgId: string, requestId: strin
 /** Two phones counting one item queue here, so the second reads what the first left. */
 export async function lockPutAwayItem(tx: Tx, storeId: string, itemId: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(785003::int4, hashtext(${`${storeId}:${itemId}`}))`);
+}
+
+/** A second submit of one checklist report id queues here, then finds the report the first one wrote. */
+export async function lockChecklistSubmit(tx: Tx, reportId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(779001::int4, hashtext(${reportId}::text))`);
 }
