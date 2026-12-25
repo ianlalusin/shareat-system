@@ -73,7 +73,7 @@ Roadmap: updated (new wave "Security audit and sign-in, 19–21 Dec"; T-751, T-7
 
 ## Do not decide these alone — they are Ian's
 
-- T-764 open choices; T-758 (built: branch `fix/t758-loyalty-card-code`, on GitHub) choices and the diner join secret. T-753 (APK signing keys): merged on 24 Dec; Ian's steps in its spec are still open.
+- T-764 open choices; T-758 is live since 25 Dec (PR #695) and the diner join secret is set. T-753 (APK signing keys): merged on 24 Dec; Ian's steps in its spec are still open.
 - Play Store / AAB for the customer app (not for staff tablets: recommendation already given).
 - Are leavers charged for a till shortage? Can a store manager add another store's staff?
 - `/prices`: the per-slot "Change price" for dayparted items moved into the More menu. Keep it?
