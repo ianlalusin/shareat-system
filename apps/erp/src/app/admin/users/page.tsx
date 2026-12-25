@@ -58,12 +58,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
             <Th>Role</Th>
             <Th numeric>Stores</Th>
             <Th numeric>Extra grants</Th>
-            <Th className="w-24" />
           </tr>
         </thead>
         <tbody>
           {users.length === 0 && (
-            <EmptyRow colSpan={5}>
+            <EmptyRow colSpan={4}>
               {lp.q ? 'Nobody matches that name.' : 'Nobody in this organisation yet.'} People are created by hiring them on{' '}
               <a href="/staff" className="underline underline-offset-4">
                 Staff
@@ -74,7 +73,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           {users.map((u) => (
             <LinkRow key={u.id}>
               <Td>
-                <span className="font-medium">{u.displayName}</span>
+                <RowLink href={`/admin/users/${u.id}`} className="font-medium">{u.displayName}</RowLink>
                 {!u.isActive && <span className="ml-2 text-xs text-muted">(inactive)</span>}
               </Td>
               <Td>
@@ -90,9 +89,6 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               </Td>
               <NumTd className="text-muted">{u.storeScopeCount}</NumTd>
               <NumTd className="text-muted">{u.activeGrantCount}</NumTd>
-              <td data-card-action="" className="border-t border-surface-border px-4 py-2 text-right">
-                <RowLink href={`/admin/users/${u.id}`}>Manage</RowLink>
-              </td>
             </LinkRow>
           ))}
         </tbody>

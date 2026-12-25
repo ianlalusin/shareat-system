@@ -3,7 +3,7 @@ import { storeListScope } from '@/lib/store-scope';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
-import { DataTable, Field, FlashBanner, Input, type DataColumn } from '@/components/ui';
+import { DataTable, Field, FlashBanner, Input, RowAction, type DataColumn } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { withFlash } from '@/lib/flash';
 import { hiddenRoutesForViewer } from '@/lib/staff-page-visibility';
@@ -14,6 +14,7 @@ import { staffRouteVisible, type DailyReviewViewHit } from '@shareat/domain';
 import { DAILY_REVIEW_ACK_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { acknowledgeDailyHitAction } from './actions';
 import { canChangeLimits, pickDay, reviewFor } from './lib';
+import { NameLink } from '../inventory/ui';
 
 export const metadata = { title: 'Daily review — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -62,7 +63,7 @@ export default async function DailyReviewPage({ searchParams }: { searchParams: 
       cell: (h) => (
         <span>
           <span className="block text-xs text-muted">{KIND_LABEL[h.kind] ?? h.kind}</span>
-          {h.text}
+          {staffRouteVisible(h.recordHref, hiddenRoutes) ? <NameLink href={h.recordHref}>{h.text}</NameLink> : h.text}
         </span>
       ),
       searchText: (h) => `${KIND_LABEL[h.kind] ?? ''} ${h.text}`,
@@ -70,17 +71,6 @@ export default async function DailyReviewPage({ searchParams }: { searchParams: 
     },
     { key: 'amount', header: 'Amount', numeric: true, cell: (h) => (h.amount === null ? '' : peso(h.amount)), sortValue: (h) => (h.amount === null ? null : Number(h.amount)) },
     { key: 'who', header: 'Who', cell: (h) => h.who ?? '' },
-    {
-      key: 'record',
-      header: 'Record',
-      sortable: false,
-      cell: (h) =>
-        staffRouteVisible(h.recordHref, hiddenRoutes) ? (
-          <Link href={h.recordHref} className={NAV_LINK}>
-            Open record
-          </Link>
-        ) : null,
-    },
     {
       key: 'seen',
       header: 'Seen',
@@ -93,6 +83,7 @@ export default async function DailyReviewPage({ searchParams }: { searchParams: 
             {h.acknowledgementExpiresAt ? ` (until ${formatBusinessDayLong(toBusinessDate(h.acknowledgementExpiresAt))})` : ''}
           </span>
         ) : (
+          <RowAction className="w-full">
           <CheckedForm
             rules={DAILY_REVIEW_ACK_RULES}
             action={acknowledgeDailyHitAction}
@@ -107,6 +98,7 @@ export default async function DailyReviewPage({ searchParams }: { searchParams: 
               Mark seen
             </SubmitButton>
           </CheckedForm>
+          </RowAction>
         ),
     },
   ];

@@ -455,12 +455,14 @@ return (
                     running += Number(e.totalAmount);
                     return (
                       <LinkRow key={e.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                        <Td>{cat?.category ?? e.categoryId}</Td>
+                        <Td>
+                          <RowLink href={`/expenses/${e.id}`}>{cat?.category ?? e.categoryId}</RowLink>
+                        </Td>
                         <Td className="text-xs text-muted">
                           {cat?.accountCode ? accountLabel(cat.accountCode) : <span className="text-danger">No account set. Verifying will be blocked.</span>}
                         </Td>
                         <Td>
-                          <RowLink href={`/expenses/${e.id}`}>{e.particulars}</RowLink>
+                          {e.particulars}
                         </Td>
                         <NumTd>{peso(e.totalAmount)}</NumTd>
                         <NumTd>{peso(running.toFixed(2))}</NumTd>

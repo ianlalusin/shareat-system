@@ -126,7 +126,7 @@ export default async function StatutoryMonthPage({ searchParams }: { searchParam
         {detail.payments.length === 0 ? (
           <EmptyNote>Nothing has been paid to {label} for this month yet.</EmptyNote>
         ) : (
-          <Table card={{ title: 'Receipt', subtitle: 'Paid on', keys: ['Amount', 'Status'] }}>
+          <Table card={{ title: 'Receipt no.', subtitle: 'Paid on', keys: ['Amount', 'Status'] }}>
             <thead>
               <tr>
                 <Th>Receipt no.</Th>

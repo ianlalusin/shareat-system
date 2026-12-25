@@ -361,7 +361,7 @@ export default async function ChannelSettlementsPage({
                     <NumTd className={d.ageDays >= 14 ? 'font-medium text-warning-ink' : ''}>
                       {d.ageDays}d
                     </NumTd>
-                    <NumTd>
+                    <NumTd data-card-action="">
                       <RowLink
                         href={`/channel-settlements/record?channel=${d.channelId}&day=${d.salesDayId}`}
                         className="inline-flex min-h-11 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas"

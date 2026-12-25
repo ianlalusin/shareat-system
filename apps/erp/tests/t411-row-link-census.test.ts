@@ -169,6 +169,40 @@ const ALLOWED_PLAIN_LINK_ROWS: Readonly<Record<string, readonly string[]>> = {
   'app/admin/users/page.tsx': ['"/staff"'],
 };
 
+/** T-786: files with a `<DataTable` whose rows open a record (they use NameLink or RowLink). */
+const DATA_ROW_LINK: readonly string[] = [
+  'app/daily-review/page.tsx',
+  'app/inventory/cookbook/page.tsx',
+  'app/inventory/counts/page.tsx',
+  'app/inventory/deliveries/inbound/page.tsx',
+  'app/inventory/deliveries/page.tsx',
+  'app/inventory/production/page.tsx',
+  'app/inventory/production/recipes/page.tsx',
+  'app/inventory/usage/page.tsx',
+  'app/loyalty/members/MemberSearch.tsx',
+  'app/replay/page.tsx',
+  'app/salary-advances/page.tsx',
+  'app/vouchers/page.tsx',
+];
+
+/** T-786: `<DataTable` files whose rows have no page of their own. */
+const DATA_NO_ROW_TARGET: Readonly<Record<string, string>> = {
+  'app/dev/kit/KitDemo.tsx': 'the kit demo page',
+  'app/inventory/locations/page.tsx': 'rooms: each row has only its own buttons',
+  'app/inventory/low-stock/page.tsx': 'low stock: a figure, no record page',
+  'app/inventory/page.tsx': 'stock on hand: figures per item, nothing to open',
+  'app/inventory/returns/page.tsx': 'returns: no page per row',
+  'app/inventory/transfers/page.tsx': 'transfers: no page per row',
+  'app/licensees/page.tsx': 'each row has only its own buttons',
+  'app/loyalty/members/[memberId]/page.tsx': "record lines: a member's points history",
+  'app/loyalty/page.tsx': 'rewards, stores and rules: edited in place',
+  'app/remittance/page.tsx': 'remittance days: no page per row',
+  'app/salary-advances/mine/page.tsx': "the viewer's own history, read-only",
+  'app/settings/expense-categories/page.tsx': 'categories: edited in place',
+  'app/settings/sales-channels/page.tsx': 'channels: edited in place',
+  'app/vouchers/[batchId]/page.tsx': 'record lines: the codes of one batch',
+};
+
 /** Matches a file that renders a table (rule 1). `<Table>` with no trailing space is real; the spec's literal `<Table ` misses two files. */
 const TABLE_RE = /<table\b|<Table\b/;
 
@@ -391,6 +425,20 @@ describe('T-411 census — every table file is classified', () => {
   it('rule 5: every <tr> / <LinkRow> open tag has a matching close (an unmatched open is a failure, not a skipped row)', () => {
     const unmatched = allTsx.flatMap((rel) => scanRows(read(rel)).unmatched.map((u) => `${rel} :: ${u}`));
     expect(unmatched, 'row open tags with no matching close').toEqual([]);
+  });
+});
+
+describe('T-786 census — every DataTable file is classified', () => {
+  const found = allTsx.filter((rel) => /<DataTable\b/.test(maskComments(read(rel))));
+  it('DataTable files == DATA_ROW_LINK ∪ DATA_NO_ROW_TARGET, disjoint [kills: a new list nobody classified]', () => {
+    const listed = [...DATA_ROW_LINK, ...Object.keys(DATA_NO_ROW_TARGET)];
+    expect(found.filter((f) => !listed.includes(f))).toEqual([]);
+    expect(listed.filter((f) => !found.includes(f))).toEqual([]);
+    expect(new Set(listed).size).toBe(listed.length);
+  });
+  it('a DATA_ROW_LINK file links its row with NameLink or RowLink, never only a plain <a>; a no-target file has neither', () => {
+    expect(DATA_ROW_LINK.filter((f) => !/<(NameLink|RowLink)\b/.test(maskComments(read(f))))).toEqual([]);
+    expect(Object.keys(DATA_NO_ROW_TARGET).filter((f) => /<(NameLink|RowLink)\b/.test(maskComments(read(f))))).toEqual([]);
   });
 });
 

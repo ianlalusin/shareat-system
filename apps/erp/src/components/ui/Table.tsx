@@ -16,11 +16,12 @@ export function LinkRow({ className, ...rest }: HTMLAttributes<HTMLTableRowEleme
 }
 /** The row's ONE link: a real anchor with an accessible name (T-258 point 4), stretched over the whole row. */
 export function RowLink({ className, ...rest }: ComponentProps<typeof Link>) {
-  return <Link className={join(`text-sm underline underline-offset-2 ${ROW_LINK_STRETCH}`, className)} {...rest} />;
+  // data-row-link lets the phone card code find the cell that opens the record (T-786).
+  return <Link data-row-link="" className={join(`text-sm underline underline-offset-2 ${ROW_LINK_STRETCH}`, className)} {...rest} />;
 }
 /** Anything else in a linked row (a form, a second link, an input) sits ABOVE the stretched box. */
 export function RowAction({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={join('relative z-10 inline-block', className)} {...rest} />;
+  return <div data-row-action="" className={join('relative z-10 inline-block', className)} {...rest} />;
 }
 
 /** Semantic metadata only; layout is the same shared default for every ERP list. */

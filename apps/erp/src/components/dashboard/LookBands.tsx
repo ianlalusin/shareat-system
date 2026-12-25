@@ -61,17 +61,15 @@ export function CompactBand({ band, group }: { band: BandId; group: TileOutcome[
               <Th>What</Th>
               <Th numeric>Figure</Th>
               <Th>Note</Th>
-              <Th>Open</Th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r, i) => {
               const cells = (
                 <>
-                  <Td>{r.label}</Td>
+                  <Td>{r.href ? <RowLink href={r.href}>{r.label}</RowLink> : r.label}</Td>
                   <NumTd>{r.value}</NumTd>
                   <Td className="text-muted"><Note r={r} /></Td>
-                  <Td>{r.href ? <RowLink href={r.href} aria-label={`Open ${r.label}`}>Open</RowLink> : null}</Td>
                 </>
               );
               return r.href ? <LinkRow key={`${r.label}-${i}`}>{cells}</LinkRow> : <tr key={`${r.label}-${i}`} className="h-11">{cells}</tr>;
