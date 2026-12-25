@@ -1,6 +1,7 @@
 import type postgres from 'postgres';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { quantity } from '../../../src/stock/quantity';
+import { moveNow } from '../../../src/stock/transfer-mover';
 import { postUsageRecord } from '../../../src/stock/usage';
 import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../../../src/stock/receipt-posting';
 import { cogsCategoryForItemKind } from '../../../src/stock/usage-records';
@@ -53,18 +54,24 @@ export async function t785Fixture(sql: postgres.Sql, hint: string) {
     (await sql<{ t: string }[]>`
       select coalesce(sum(l.debit) - sum(l.credit), 0)::text as t from journal_lines l join accounts a on a.id = l.account_id where a.org_id = ${f.orgId}`)[0]!.t;
 
-  const use = async (itemId: string, qty: string, locationId: string = receivingId) => {
-    const res = await asOrg(f.orgId, (tx) =>
-      postUsageRecord(tx, {
+  // Row 621: nothing is used from Receiving, so goods are counted into the kitchen first.
+  const use = async (itemId: string, qty: string, from?: string) => {
+    const locationId = from ?? kitchenId;
+    const res = await asOrg(f.orgId, async (tx) => {
+      if (!from) {
+        await moveNow(tx, { orgId: f.orgId, storeId: f.storeId, fromLocationId: receivingId, toLocationId: kitchenId, lines: [{ itemId, quantity: quantity(qty) }], actor: { personId: f.adminId }, now: new Date() });
+      }
+      return postUsageRecord(tx, {
         orgId: f.orgId, storeId: f.storeId, locationId, recordId: crypto.randomUUID(), kind: 'usage', usedOn: TODAY, postedBy: f.adminId,
         lines: [{ lineId: crypto.randomUUID(), itemId, quantity: quantity(qty), inventoryAccount: INVENTORY_ACCOUNT_BY_ITEM_KIND.raw_material!, cogsCategory: cogsCategoryForItemKind('raw_material') }],
-      }),
-    );
+      });
+    });
     if (!res.ok) throw new Error(res.reason);
     return res;
   };
 
-  return { ...f, date: TODAY, receivingId, kitchenId, porkId, sidesId, item, room, balances, costTotal, tieOut, trialBalance, use };
+  const floor = { orgId: f.orgId, personId: f.staffId };
+  return { ...f, floor, date: TODAY, receivingId, kitchenId, porkId, sidesId, item, room, balances, costTotal, tieOut, trialBalance, use };
 }
 
 export type T785 = Awaited<ReturnType<typeof t785Fixture>>;

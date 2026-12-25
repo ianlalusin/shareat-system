@@ -298,7 +298,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
                       more={{
                         name: loc.name,
                         items: [
-                          ...(loc.status === 'active' && !loc.isDefault
+                          ...(loc.status === 'active' && !loc.isDefault && loc.purpose !== 'receiving'
                             ? [
                                 {
                                   key: 'default',

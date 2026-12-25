@@ -2227,6 +2227,13 @@
       "when": 1817436707084,
       "tag": "0363_t785_s1_goods_one_entry",
       "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1817523107084,
+      "tag": "0364_t785_s2_put_in_room",
+      "breakpoints": true
     }
   ]
 }

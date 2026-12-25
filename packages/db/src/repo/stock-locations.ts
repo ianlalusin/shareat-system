@@ -27,6 +27,7 @@ export interface LocationOption {
   code: string;
   name: string;
   isDefault: boolean;
+  purpose: LocationPurpose;
 }
 
 /** T-172. The rooms a fulfilment line may draw from — the source-room picker's list. */
@@ -38,6 +39,7 @@ export async function listActiveLocations(tx: Tx, storeId: string): Promise<Loca
       code: stockLocations.code,
       name: stockLocations.name,
       isDefault: stockLocations.isDefault,
+      purpose: stockLocations.purpose,
     })
     .from(stockLocations)
     .where(and(eq(stockLocations.storeId, storeId), eq(stockLocations.status, 'active')))

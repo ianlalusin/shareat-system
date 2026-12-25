@@ -413,3 +413,12 @@ export function isValidDateString(value: string): boolean {
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
+
+export async function getReceivingAlertHours(tx: Tx, orgId: string, storeId: string): Promise<number | null> {
+  const [row] = await tx.select({ hours: stores.receivingAlertHours }).from(stores).where(and(eq(stores.orgId, orgId), eq(stores.id, storeId))).limit(1);
+  return row?.hours ?? null;
+}
+
+export async function setReceivingAlertHours(tx: Tx, orgId: string, storeId: string, hours: number): Promise<void> {
+  await tx.update(stores).set({ receivingAlertHours: hours }).where(and(eq(stores.orgId, orgId), eq(stores.id, storeId)));
+}

@@ -65,6 +65,7 @@ they need weekly, the boundary is wrong.
 | `record_wastage` | store | ✅ | ✅ | ✅ | ✗ | Recording waste must be frictionless, or it goes unrecorded. ⚠️ **T-318 (2026-09-14):** staff column moved to position-granted, not automatic |
 | `charge_staff_for_discrepancy` | store | ✅ | ✅ | ✅ | ✗ | v1's `canChargeStaff`. Takes money off a person — never staff-level |
 | `transfer_stock` | store | ✅ | ✅ | ✅ | ✗ | T-167. Room-to-room within one store — a floor worker moves crates without finding a manager first, same bar as `record_stock_movement`. ⚠️ **T-318 (2026-09-14):** staff column moved to position-granted, not automatic |
+| `put_away_stock` | store | ✅ | ✅ | ✅ | ✗ | WO-23 (T-785, rows 620, 621). Put goods in a room: count goods waiting in Receiving into a room, never the person who recorded them. Staff ✗ by role; **Inventory Staff ON by position default** (migration 0364 backfills every existing store); Cashier OFF. ✗ test: `t785-s2-right-transfers.test.ts` and `t785-s2-put-away.test.ts` |
 | `void_transfer` | store | ✅ | ✅ | ✅ | ✗ | T-167. Voiding is supervisory — same asymmetry as `void_expense` |
 | `record_supplier_return` | store | ✅ | ✅ | ✅ | ✗ | T-170. One act by one person when the goods physically leave — same bar as `record_stock_movement`. ⚠️ **T-318 (2026-09-14):** staff column moved to position-granted, not automatic |
 | `void_supplier_return` | store | ✅ | ✅ | ✅ | ✗ | T-170. Voiding is supervisory — same asymmetry as `void_transfer`/`void_expense` |

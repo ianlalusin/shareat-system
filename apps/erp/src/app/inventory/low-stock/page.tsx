@@ -15,6 +15,7 @@ import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, EditableRecord } from '@/components/forms';
+import { atLeastZero, compareQuantity, quantity, waitingNote, waitingView } from '@shareat/domain';
 import { INVENTORY_THRESHOLD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Badge, DataTable, EmptyState, Field, FlashBanner, HelpTip, Input, Toolbar } from '@/components/ui';
 import { LinkRowBar } from '../ui';
@@ -65,7 +66,7 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
     );
   }
 
-  const [{ low, missing, thresholds, items, categories, subcategories, onHandRows }, may] = await Promise.all([
+  const [{ low: lowStored, missing, thresholds, items, categories, subcategories, onHandRows: onHandStored, view: waitingSeen }, may] = await Promise.all([
     withOrgPrincipal(actor.orgId, async (tx) => {
       const [lowRows, missingRows, thresholdRows, itemRows, categoryRows, subcategoryRows, stockRows] =
         await Promise.all([
@@ -115,6 +116,7 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
             .groupBy(schema.stockMovements.itemId),
         ]);
       return {
+        view: await waitingView(tx, actor, storeId),
         low: lowRows,
         missing: missingRows,
         thresholds: thresholdRows,
@@ -132,7 +134,19 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
   const missingIds = new Set(missing.map((m) => m.itemId));
   const categoryNameById = new Map(categories.map((c) => [c.id, c.category]));
   const subcategoryNameById = new Map(subcategories.map((s) => [s.id, s.name]));
-  const onHandByItem = new Map(onHandRows.map((r) => [r.itemId, r.qty]));
+  // T-785: for someone who may not see the waiting number, everything here counts only what is in rooms.
+  const inRooms = (itemId: string, total: string): string => atLeastZero(quantity(total), waitingSeen.waiting.get(itemId)!.onHand);
+  const onHandByItem = new Map(onHandStored.map((r) => [r.itemId, waitingSeen.hiddenItems.has(r.itemId) ? inRooms(r.itemId, r.qty) : r.qty]));
+  const low = [
+    ...lowStored.filter((r) => !waitingSeen.hiddenItems.has(r.itemId)),
+    ...items.flatMap((item) => {
+      const threshold = thresholdByItem.get(item.id);
+      if (!waitingSeen.hiddenItems.has(item.id) || !threshold) return [];
+      const onHand = quantity(onHandByItem.get(item.id) ?? '0');
+      if (compareQuantity(onHand, quantity(threshold)) > 0) return [];
+      return [{ itemId: item.id, itemName: item.name, baseUnit: item.baseUnit, onHand: onHand as string, threshold, shortfall: atLeastZero(quantity(threshold), onHand) as string }];
+    }),
+  ];
   const allCategoryLabels = new Map<string, string>();
 
   const enrichedItems = items.map((item) => {
@@ -149,6 +163,7 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
       categoryLabel: cat.label,
       threshold: thresholdByItem.get(item.id) ?? null,
       onHand: plainQty(onHandByItem.get(item.id) ?? '0'),
+      waiting: waitingNote(waitingSeen, item.id),
       movingWithoutThreshold: missingIds.has(item.id),
     };
   });
@@ -166,6 +181,7 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
       categoryKey: cat.key,
       categoryLabel: cat.label,
       onHandShown: plainQty(r.onHand),
+      waiting: waitingNote(waitingSeen, r.itemId),
       shortShown: plainQty(r.shortfall),
     };
   });
@@ -383,7 +399,7 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
                 sortValue: (row) => Number(row.onHand),
                 cell: (row) => (
                   <span className="tabular-nums">
-                    {row.onHandShown} <span className="text-muted">{row.baseUnit}</span>
+                    {row.onHandShown} <span className="text-muted">{row.baseUnit} {row.waiting}</span>
                   </span>
                 ),
               },
@@ -447,7 +463,7 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
                 sortValue: (item) => Number(item.onHand),
                 cell: (item) => (
                   <span className="tabular-nums">
-                    {item.onHand} <span className="text-muted">{item.baseUnit}</span>
+                    {item.onHand} <span className="text-muted">{item.baseUnit} {item.waiting}</span>
                   </span>
                 ),
               },
@@ -503,7 +519,7 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
                 sortValue: (item) => Number(item.onHand),
                 cell: (item) => (
                   <span className="tabular-nums">
-                    {item.onHand} <span className="text-muted">{item.baseUnit}</span>
+                    {item.onHand} <span className="text-muted">{item.baseUnit} {item.waiting}</span>
                   </span>
                 ),
               },

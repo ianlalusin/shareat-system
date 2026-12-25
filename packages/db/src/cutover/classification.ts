@@ -1092,6 +1092,10 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
       'carry pilot stock into the real books while the ledger behind it was deleted.',
   },
 
+  stock_putaway_counts: {
+    class: 'purge',
+    reason: 'T-785: the tries at counting pilot goods into rooms; points at pilot transfers and deliveries, which purge.',
+  },
   stock_transfers: {
     class: 'purge',
     reason:

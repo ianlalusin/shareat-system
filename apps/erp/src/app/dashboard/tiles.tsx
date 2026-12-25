@@ -19,7 +19,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import {
-  countOpenDrift, getApAgingReport, getArAgingReport, getBalanceSheet, getIncomeStatement, getSalesRollup, silBalance, staffRouteVisible, usageCheckScorecard,
+  countOpenDrift, getApAgingReport, waitingTooLong, getArAgingReport, getBalanceSheet, getIncomeStatement, getSalesRollup, silBalance, staffRouteVisible, usageCheckScorecard,
 } from '@shareat/domain';
 import {
   attendanceDaysRepo, cashRequestsRepo, commissaryKpisRepo, dailyReviewRepo, leaveRepo, lowStockRepo, posChangeRequestRepo, posV2Repo, remittanceRepo, salesDaysRepo, tillShiftsRepo,
@@ -558,6 +558,20 @@ const waitLowStock = tile<{ count: number }>({
   },
   summary: (d) => [{ label: 'Low stock', value: String(d.count), note: 'items below reorder', href: LOW_STOCK_HREF }],
   Render: ({ data: d }) => <OutlineCount href={LOW_STOCK_HREF} count={d.count} label="Low stock" hint="items below reorder" />,
+});
+
+// T-785: goods left in Receiving past the store's hours. Shown only when there are some.
+const WAITING_HREF = '/inventory/deliveries?tab=waiting';
+const waitReceiving = tile<{ count: number }>({
+  id: 'wait-receiving', title: 'Waiting goods', needs: ['commit_count'], scope: 'store', href: WAITING_HREF, band: 'wait',
+  async load(ctx) {
+    const stores = await ctx.storesFor(['commit_count']);
+    if (stores.length === 0) return null;
+    const count = (await waitingTooLong(ctx.tx, ctx.actor.orgId, { storeIds: stores.map((s) => s.id) })).reduce((n, s) => n + s.items, 0);
+    return count > 0 ? { count } : null;
+  },
+  summary: (d) => [{ label: 'Waiting goods', value: String(d.count), note: 'not yet put in a room', href: WAITING_HREF, tone: 'warn' }],
+  Render: ({ data: d }) => <OutlineCount href={WAITING_HREF} count={d.count} label="Waiting goods" hint="not yet put in a room" />,
 });
 
 const DISPUTES_HREF = '/commissary/discrepancies';
@@ -1226,7 +1240,7 @@ const floorLog = tile<{ wastage: boolean; usage: boolean }>({
 export const TILES: readonly AnyTile[] = [
   // The original page, in its original order (S1: no behaviour change).
   salesTile, positionTile, channelsTile, rightNowTile, storesTile,
-  waitFindings, waitLowStock, waitDisputes, waitFloats, waitV1Drift,
+  waitFindings, waitReceiving, waitLowStock, waitDisputes, waitFloats, waitV1Drift,
   govPayTile, usageTile,
   // Own items, then each role's tiles (new, appended after).
   meClock, meWeek, meLeave, meRequests,

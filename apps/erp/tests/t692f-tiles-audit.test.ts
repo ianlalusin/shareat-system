@@ -71,7 +71,7 @@ function fakeRepos() {
     salesDaysRepo: { listSalesDays: [], countSubmittedAtStores: 0 },
     tillShiftsRepo: { openShiftsForStores: [], countMomentsOfShifts: [] },
   };
-  h.domain = { silBalance: { remaining: 0, entitlement: 0 } };
+  h.domain = { silBalance: { remaining: 0, entitlement: 0 }, waitingTooLong: [] };
 }
 
 /** The tx the loaders get: `transaction` runs the callback on the same object (a savepoint); any direct query is a test failure. */
@@ -200,7 +200,7 @@ describe('M4 - the owner sees every tile, in list order', () => {
   it('visibleTiles for a holder of every word is TILES, id for id', () => {
     const ids = visibleTiles(ALL_WORDS).map((t) => t.id);
     expect(ids).toEqual([
-      'sales', 'position', 'channels', 'rightnow', 'stores', 'wait-findings', 'wait-lowstock', 'wait-disputes', 'wait-floats', 'wait-v1-drift', 'govpay', 'usage',
+      'sales', 'position', 'channels', 'rightnow', 'stores', 'wait-findings', 'wait-receiving', 'wait-lowstock', 'wait-disputes', 'wait-floats', 'wait-v1-drift', 'govpay', 'usage',
       'me-clock', 'me-week', 'me-leave', 'me-requests',
       'cash-sales', 'cash-day', 'cash-till', 'cash-tables', 'cash-mine', 'cash-receive',
       'mgr-waiting', 'mgr-shift', 'mgr-remit', 'mgr-added-vendors',

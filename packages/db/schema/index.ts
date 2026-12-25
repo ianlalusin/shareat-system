@@ -213,3 +213,4 @@ export * from './site-orders';
 export * from './checklists';
 // T-778 WO-3 - per-store online ordering settings (migration 0362).
 export * from './site-store-settings';
+export * from './stock-putaway';

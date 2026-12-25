@@ -14,6 +14,11 @@ const TOLERANCE_SAYS = 'A tolerance is a number from 0 to 1 with at most four de
 /** A fraction from 0 to 1 with at most four decimals ("0", "0.10", "1", "1.0000"). */
 const TOLERANCE_PATTERN = '^(0+(\\.\\d{1,4})?|0*1(\\.0{1,4})?)$';
 
+/** /settings/waiting-goods (T-785). */
+export const SETTINGS_WAITING_HOURS_RULES = defineFieldRules('settings.waitingHours', {
+  hours: { label: 'Waiting time', kind: 'number', min: 1, max: 72, integer: true },
+});
+
 /** /settings/usage-tolerance, the organisation-wide band (required). */
 export const SETTINGS_ORG_TOLERANCE_RULES = defineFieldRules('settings.setOrgUsageTolerance', {
   tolerance: { label: 'The tolerance', kind: 'pattern', pattern: TOLERANCE_PATTERN, patternSays: 'a fraction from 0 to 1', requires: TOLERANCE_SAYS },

@@ -308,7 +308,8 @@ async function resolveAsExtraDispatch(
 
   // ⛔ If the commissary's books do not hold the quantity, it cannot have sent it. Checked FIRST, so nothing is written.
   const extra = quantity(row.quantity);
-  const onHand = (await stockLedgerRepo.onHandByItemInStore(tx, row.storeId, line.itemId)) ?? '0';
+  // Row 621: goods still in Receiving are not stock the commissary could have sent.
+  const onHand = (await stockLedgerRepo.onHandByItemOutsideReceiving(tx, row.storeId, line.itemId)) ?? '0';
   if (toThousandths(quantity(onHand)) < toThousandths(extra)) {
     return {
       ok: false,

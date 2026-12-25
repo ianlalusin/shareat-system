@@ -7,7 +7,8 @@
  */
 import { countSessionsRepo, cutoverRepo, expensesRepo, itemsRepo } from '@shareat/db';
 import { toSheetItems, type SheetItem } from '@/components/stock-count/sheet-model';
-import { countTimeLimits, isFrozenBySessions, type CountTimeLimits } from '@shareat/domain';
+import type { Actor } from '@shareat/auth';
+import { countTimeLimits, isFrozenBySessions, waitingView, type CountTimeLimits } from '@shareat/domain';
 import { listStores, withOrgPrincipal } from '../../expenses/lib';
 
 export { listStores, withOrgPrincipal };
@@ -150,12 +151,16 @@ export interface CountRoom {
 
 /** ⚠️ `orgId` is the ACTOR's org, not derived from the row — a session id from another org
  *  resolves to "not found" under this org's RLS principal rather than ever being read. */
-export async function getCountSessionDetail(orgId: string, id: string): Promise<CountSessionDetail | undefined> {
+export async function getCountSessionDetail(actor: Actor, id: string): Promise<CountSessionDetail | undefined> {
+  const orgId = actor.orgId;
   return withOrgPrincipal(orgId, async (tx) => {
     const session = await countSessionsRepo.getCountSession(tx, orgId, id);
     if (!session || session.orgId !== orgId) return undefined;
 
     const locationIds = session.locations.map((l) => l.id);
+    // T-785: the books figure of goods still waiting is theirs to count, not to read.
+    const view = await waitingView(tx, actor, session.storeId);
+    const hidden = (itemId: string, locationId: string) => view.hiddenItems.has(itemId) && view.waiting.get(itemId)?.receivingId === locationId;
     // `includeInactive`: an inactive item the books still show (or someone already counted) stays on the list.
     const [expected, lines, resolvedStoreName, itemRows, categories, storeRooms] = await Promise.all([
       countSessionsRepo.expectedItemsAt(tx, locationIds),
@@ -184,7 +189,7 @@ export async function getCountSessionDetail(orgId: string, id: string): Promise<
           const line = counted.get(i.id);
           return {
             ...i,
-            books: booked.get(i.id) ?? null,
+            books: hidden(i.id, room.id) ? 'Waiting' : (booked.get(i.id) ?? null),
             counted: line?.countedQuantity ?? null,
             countedBy: line?.countedBy ?? null,
             countedByName: line ? (names.get(line.countedBy) ?? 'Someone') : null,
@@ -207,10 +212,10 @@ export async function getCountSessionDetail(orgId: string, id: string): Promise<
         baseUnit: e.baseUnit,
         locationId: e.locationId,
         locationName: e.locationName,
-        ledgerQuantity: e.quantity,
+        ledgerQuantity: hidden(e.itemId, e.locationId) ? null : e.quantity,
         countedQuantity: line?.countedQuantity ?? null,
-        expectedQuantity: line?.expectedQuantity ?? null,
-        variance: line?.variance ?? null,
+        expectedQuantity: hidden(e.itemId, e.locationId) ? 'Waiting' : (line?.expectedQuantity ?? null),
+        variance: hidden(e.itemId, e.locationId) ? null : (line?.variance ?? null),
         movementId: line?.movementId ?? null,
       };
     });
@@ -227,8 +232,8 @@ export async function getCountSessionDetail(orgId: string, id: string): Promise<
         locationName: locName.get(l.locationId) ?? l.locationName,
         ledgerQuantity: null,
         countedQuantity: l.countedQuantity,
-        expectedQuantity: l.expectedQuantity,
-        variance: l.variance,
+        expectedQuantity: hidden(l.itemId, l.locationId) ? 'Waiting' : l.expectedQuantity,
+        variance: hidden(l.itemId, l.locationId) ? null : l.variance,
         movementId: l.movementId,
       }));
 

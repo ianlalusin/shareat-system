@@ -50,6 +50,7 @@ const A = 'apps/erp/src/app';
 const WRITE: Record<string, { caps: string[]; files: string[] }> = {
   '/settings/sales-channels': { caps: ['manage_store_settings'], files: [`${D}/sales-channels/index.ts`] },
   '/settings/wastage-monitor': { caps: ['manage_store_settings'], files: [`${D}/stores/service.ts`] },
+  '/settings/waiting-goods': { caps: ['manage_store_settings'], files: [`${D}/stores/service.ts`] },
   '/settings/attendance': { caps: ['manage_store_settings'], files: [`${D}/attendance/config.ts`] },
   '/settings/organization': { caps: ['manage_chart_of_accounts'], files: [`${D}/organizations/index.ts`] },
   '/settings/expense-categories': { caps: ['manage_chart_of_accounts'], files: [`${D}/expenses/categories.ts`] },
@@ -103,8 +104,8 @@ describe('T-587 S2 - the View only pill, one test per row', () => {
     const hubHrefs = [...src.matchAll(/<SettingsRow\s+href="([^"]+)"/g)].map((m) => m[1]);
     expect([...new Set(hubHrefs)].sort()).toEqual([...HREFS].sort());
     // T-640: 22 -> 23 (+/settings/ai-hub). T-655: 23 -> 23 rows (POS tablet approvals out, "Tables, discounts and charges" in); that new row shares /admin/stores with "Stores", so 22 distinct routes.
-    expect(hubHrefs.length).toBe(20); // staff-page-switches: 19 -> 20 (+/settings/pages). // T-741 S3: 18 -> 19 (+/settings/reasons). // T-732: 25 -> 18 (hours, tables row, kitchen, budgets, recurring, positions, failed punches left for the Elsewhere band; /admin/stores is one row). Before that: // T-727: 24 -> 25 (+/settings/customer-app); T-659 S3: 23 -> 24 (+/settings/face-clock); T-685: 24 -> 23 (the Usage source row left with the usage-source page); T-654: 23 -> 24 (+/settings/social)
-    expect(HREFS.length).toBe(20); // staff-page-switches: 19 -> 20. // T-741 S3: 18 -> 19. // T-732: 24 -> 18. Before that: // T-727: 23 -> 24 (+/settings/customer-app); T-659 S3: 22 -> 23 (+/settings/face-clock); T-685: 23 -> 22 (/menu/usage-source); T-654: 22 -> 23 (+/settings/social)
+    expect(hubHrefs.length).toBe(21); // T-785: 20 -> 21 (+/settings/waiting-goods). staff-page-switches: 19 -> 20 (+/settings/pages). // T-741 S3: 18 -> 19 (+/settings/reasons). // T-732: 25 -> 18 (hours, tables row, kitchen, budgets, recurring, positions, failed punches left for the Elsewhere band; /admin/stores is one row). Before that: // T-727: 24 -> 25 (+/settings/customer-app); T-659 S3: 23 -> 24 (+/settings/face-clock); T-685: 24 -> 23 (the Usage source row left with the usage-source page); T-654: 23 -> 24 (+/settings/social)
+    expect(HREFS.length).toBe(21); // T-785: 20 -> 21. staff-page-switches: 19 -> 20. // T-741 S3: 18 -> 19. // T-732: 24 -> 18. Before that: // T-727: 23 -> 24 (+/settings/customer-app); T-659 S3: 22 -> 23 (+/settings/face-clock); T-685: 23 -> 22 (/menu/usage-source); T-654: 22 -> 23 (+/settings/social)
   });
 
   it.each(HREFS)('%s: without its write capability the row is View only (hidden when the route needs that same word); with it, no pill', async (href) => {
