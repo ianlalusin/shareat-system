@@ -299,11 +299,13 @@ export function Stockroom({ storeName, initial }: { storeName: string; initial: 
         </ul>
       ) : null}
 
-      <FormGrid>
-        <Field label="Add item" size="L">
-          <Combobox name="addItem" groups={[{ options: addable }]} value="" placeholder="Type a name" onChange={(id) => id && setAdded((old) => [...old, id])} />
-        </Field>
-      </FormGrid>
+      <div className="[&_[role=option]]:min-h-12 [&_input]:min-h-12 [&_input]:text-base">
+        <FormGrid>
+          <Field label="Add item" size="L">
+            <Combobox name="addItem" groups={[{ options: addable }]} value="" placeholder="Type a name" onChange={(id) => id && setAdded((old) => [...old, id])} />
+          </Field>
+        </FormGrid>
+      </div>
 
       {problem ? <Banner full tone="warning">{problem}</Banner> : null}
       <div className="sticky bottom-0 bg-canvas py-2">
