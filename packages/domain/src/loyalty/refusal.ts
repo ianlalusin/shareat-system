@@ -43,5 +43,10 @@ export const LOYALTY_SENTENCES = {
   CURRENT_WRONG: 'That is not your current password. Type the temporary password a manager gave you.',
   NOTHING_TO_CHANGE: 'Your password is already set. If you forgot it, ask a manager to reset it.',
   SAME_PASSWORD: 'Choose a different password from the temporary one.',
+  CARD_CODE_NEEDED: 'Ask the cashier for a card code, then type it here.',
+  CARD_CODE_BAD: 'That card code is not right or has run out. Ask the cashier for a new one.',
+  CARD_CODE_OFF: 'Card codes are not set up yet. Ask a manager.',
+  CARD_CODE_HAS_CARD: 'That number already has a card. They can sign in on their phone.',
+  CARD_CODE_OLD_CARD: 'This number has an old card with points. A manager must give this code: ask one to sign in on this tablet.',
   DELETE_ON_BILL: 'This member has a code on an open bill. Finish or void that bill first.',
 } as const;

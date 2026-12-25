@@ -18,8 +18,9 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import {
   adjustPoints, applyRedemptionCode, cancelRedemptionCode, changeMemberPassword, loadMemberCard, loyaltyKeyHash, normalizePhone, createRedemptionCode, deleteLoyaltyMember, finalizeLoyaltyForSale, linkCardByCashier, linkCardByDiner, loadLoyaltyAdmin,
   loadLoyaltyMember, lookupMembersForCashier, openStand, releaseLoyaltyForVoidedSession, resetMemberPassword, reverseLoyaltyForRefund, saveLoyaltyReward, searchLoyaltyMembers,
-  setLoyaltyStoreSwitch, signInMember, signUpMember, LOYALTY_SENTENCES as S,
+  setLoyaltyStoreSwitch, signInMember, LOYALTY_SENTENCES as S,
 } from '../../src';
+import { signUpGood } from './_fixtures/t758-card-code';
 import { actorOf, asOrg, closeAll, sql, uuid, world, type World } from './_fixtures/t531-day-close';
 
 afterAll(closeAll);
@@ -58,7 +59,7 @@ const whoM = async (l: { f: { orgId: string } }, memberId: string) => ({ orgId: 
 async function member(l: L, points = 0, name = 'Mia Member') {
   const phone = newPhone();
   const { memberId } = await asAuth(l.f.orgId, (tx) =>
-    signUpMember(tx, { orgId: l.f.orgId, ipHash: 'ip-test' }, { phone, name, password: 'correct horse', consentAccepted: true, consentVersion: 'v1' }),
+    signUpGood(tx, { orgId: l.f.orgId, ipHash: 'ip-test' }, { phone, name, password: 'correct horse', consentAccepted: true, consentVersion: 'v1' }),
   );
   if (points) await asOrg(l.f.orgId, (tx) => adjustPoints(tx, l.owner, { memberId, points, reason: 'test opening points' }));
   return { memberId, phone };
@@ -436,13 +437,13 @@ describe('T-734 sign up and sign in', () => {
   it('the phone is the identity: normalised, never stored twice, and the sign-up audit carries no phone or password [kills: a duplicate member; PII in the log]', async () => {
     const l = await loyal();
     const phone = newPhone();
-    const { memberId } = await asAuth(l.f.orgId, (tx) => signUpMember(tx, who(l), { phone, name: 'Pia Phone', password: 'pw-for-pia-1', consentAccepted: true, consentVersion: 'v1' }));
+    const { memberId } = await asAuth(l.f.orgId, (tx) => signUpGood(tx, who(l), { phone, name: 'Pia Phone', password: 'pw-for-pia-1', consentAccepted: true, consentVersion: 'v1' }));
     const [id] = await sql<{ value: string }[]>`select value from person_identities pi join loyalty_members m on m.person_id = pi.person_id where m.id = ${memberId} and pi.kind = 'phone'`;
     expect(id!.value).toMatch(/^\+639\d{9}$/);
-    expect(await sentenceOf(asAuth(l.f.orgId, (tx) => signUpMember(tx, who(l), { phone, name: 'Pia Again', password: 'another-pw-1', consentAccepted: true, consentVersion: 'v1' })))).toBe(S.PHONE_TAKEN);
-    expect(await sentenceOf(asAuth(l.f.orgId, (tx) => signUpMember(tx, who(l), { phone: '12345', name: 'x', password: 'another-pw-1', consentAccepted: true, consentVersion: 'v1' })))).toBe(S.PHONE_BAD);
-    expect(await sentenceOf(asAuth(l.f.orgId, (tx) => signUpMember(tx, who(l), { phone: newPhone(), name: 'x', password: 'short', consentAccepted: true, consentVersion: 'v1' })))).toBe(S.PASSWORD_SHORT);
-    expect(await sentenceOf(asAuth(l.f.orgId, (tx) => signUpMember(tx, who(l), { phone: newPhone(), name: 'x', password: 'long-enough-1', consentAccepted: false, consentVersion: 'v1' })))).toBe(S.CONSENT);
+    expect(await sentenceOf(asAuth(l.f.orgId, (tx) => signUpGood(tx, who(l), { phone, name: 'Pia Again', password: 'another-pw-1', consentAccepted: true, consentVersion: 'v1' })))).toBe(S.PHONE_TAKEN);
+    expect(await sentenceOf(asAuth(l.f.orgId, (tx) => signUpGood(tx, who(l), { phone: '12345', name: 'x', password: 'another-pw-1', consentAccepted: true, consentVersion: 'v1' })))).toBe(S.PHONE_BAD);
+    expect(await sentenceOf(asAuth(l.f.orgId, (tx) => signUpGood(tx, who(l), { phone: newPhone(), name: 'x', password: 'short', consentAccepted: true, consentVersion: 'v1' })))).toBe(S.PASSWORD_SHORT);
+    expect(await sentenceOf(asAuth(l.f.orgId, (tx) => signUpGood(tx, who(l), { phone: newPhone(), name: 'x', password: 'long-enough-1', consentAccepted: false, consentVersion: 'v1' })))).toBe(S.CONSENT);
     const audit = JSON.stringify(await sql`select before, after from audit_log where org_id = ${l.f.orgId}`);
     expect(audit).not.toContain(phone.slice(-7));
     expect(audit).not.toContain('pw-for-pia-1');
@@ -457,10 +458,10 @@ describe('T-734 sign up and sign in', () => {
     await sql`insert into person_identities (person_id, kind, value) values (${p!.id}, 'phone', ${phone})`;
     const [m] = await sql<{ id: string }[]>`insert into loyalty_members (org_id, person_id, display_name, source) values (${l.f.orgId}, ${p!.id}, 'Legacy Lola', 'v1_legacy_unclaimed') returning id`;
     await sql`insert into loyalty_ledger (org_id, member_id, kind, points) values (${l.f.orgId}, ${m!.id}, 'v1_opening', 40)`;
-    const r = await asAuth(l.f.orgId, (tx) => signUpMember(tx, who(l), { phone: typed, name: 'Lola', password: 'claim-pw-123', consentAccepted: true, consentVersion: 'v1' }));
+    const r = await asAuth(l.f.orgId, (tx) => signUpGood(tx, who(l), { phone: typed, name: 'Lola', password: 'claim-pw-123', consentAccepted: true, consentVersion: 'v1' }));
     expect(r).toMatchObject({ memberId: m!.id, claimed: true, epoch: await epochOf(m!.id) });
     expect(await balance(m!.id)).toBe(40);
-    expect(await sentenceOf(asAuth(l.f.orgId, (tx) => signUpMember(tx, who(l), { phone, name: 'Thief', password: 'thief-pw-123', consentAccepted: true, consentVersion: 'v1' })))).toBe(S.PHONE_TAKEN);
+    expect(await sentenceOf(asAuth(l.f.orgId, (tx) => signUpGood(tx, who(l), { phone, name: 'Thief', password: 'thief-pw-123', consentAccepted: true, consentVersion: 'v1' })))).toBe(S.PHONE_TAKEN);
   });
 
   it('sign-in: right password works; wrong phone and wrong password give the SAME sentence [kills: telling a stranger which phones are members]', async () => {
@@ -668,7 +669,7 @@ describe('T-734 audit fixes (PR #529)', () => {
   it('sign-up has the same limiter: after the allowed tries one address / one phone is paused, and sign-in is not touched [kills: unlimited sign-up]', async () => {
     const l = await loyal();
     await rule(l.f, 'loyalty.login_max_tries', '3');
-    const up = (ip: string, phone = newPhone()) => asAuth(l.f.orgId, (tx) => signUpMember(tx, who(l, ip), { phone, name: 'Sign Up', password: 'correct horse', consentAccepted: true, consentVersion: 'v1' }));
+    const up = (ip: string, phone = newPhone()) => asAuth(l.f.orgId, (tx) => signUpGood(tx, who(l, ip), { phone, name: 'Sign Up', password: 'correct horse', consentAccepted: true, consentVersion: 'v1' }));
     for (let i = 0; i < 3; i++) await up('ip-signup');
     expect(await sentenceOf(up('ip-signup'))).toMatch(/Too many tries/);
     await up('ip-other'); // another address is not paused

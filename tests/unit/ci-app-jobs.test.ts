@@ -132,14 +132,14 @@ describe('T-417 ci.yml: change detection and app jobs (case 9)', () => {
     expect(tail).toMatch(/GITHUB_OUTPUT/);
   });
 
-  it.each(['customer'])('app-%s: needs changes, gated on its own output, calls app-build.yml with app: %s and secrets: inherit', (app) => {
+  it.each(['customer'])('app-%s: needs changes, gated on its own output, calls app-build.yml with app: %s and passes no secrets', (app) => {
     const block = jobBlock(ci(), `app-${app}`);
     expect(block, `job app-${app} missing`).toBeDefined();
     expect(block).toMatch(/needs:\s*changes\b/);
     expect(block).toMatch(new RegExp(`if:\\s*needs\\.changes\\.outputs\\.${app}\\s*==\\s*'true'`));
     expect(block).toMatch(/uses:\s*\.\/\.github\/workflows\/app-build\.yml/);
     expect(block).toMatch(new RegExp(`^\\s+app:\\s*${app}\\s*$`, 'm'));
-    expect(block).toMatch(/secrets:\s*inherit/);
+    expect(block).not.toMatch(/secrets:/);
   });
 
   it('there is no app-pos job and no job reads a pos output. Mutant: app-pos job back in ci.yml', () => {
@@ -172,62 +172,21 @@ describe('T-417 app-build.yml (cases 9, 15, 17)', () => {
     expect(t).not.toMatch(/runs-on:\s*\$\{\{/);
   });
 
-  it('no `run:` line (or run block body) contains secrets. - secrets reach scripts only through env:', () => {
-    const lines = appBuild().split('\n');
-    const bad: string[] = [];
-    let inRun = false;
-    let runIndent = 0;
-    for (const line of lines) {
-      const indent = line.length - line.trimStart().length;
-      const m = /^(\s*)(?:-\s+)?run:\s*(.*)$/.exec(line);
-      if (m) {
-        runIndent = m[1]!.length + (line.trimStart().startsWith('- ') ? 2 : 0);
-        inRun = m[2] === '|' || m[2] === '>' || m[2] === '|-' || m[2] === '>-';
-        if (/secrets\./.test(m[2]!)) bad.push(line.trim());
-        continue;
-      }
-      if (inRun) {
-        if (line.trim() === '' || indent > runIndent) {
-          if (/secrets\./.test(line)) bad.push(line.trim());
-        } else {
-          inRun = false;
-        }
-      }
-    }
-    expect(bad).toEqual([]);
-  });
-
-  it('the four keystore secrets are wired through env: to the signing gate', () => {
-    const t = appBuild();
-    for (const v of ['ANDROID_KEYSTORE_BASE64', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD']) {
-      expect(t, v).toMatch(new RegExp(`${v}:\\s*\\$\\{\\{\\s*secrets\\.${v}\\s*\\}\\}`));
-    }
-    expect(t).toContain('node scripts/apk-signing-gate.mjs');
-  });
-
   it('runs the web gates for the chosen app: node 22 with npm cache, npm ci, app tsc, server build, capacitor build', () => {
     const t = appBuild();
     expect(t).toMatch(/node-version:\s*'?22'?/);
     expect(t).toMatch(/cache:\s*npm/);
     expect(t).toContain('npm ci');
+    expect(t).toMatch(/npm test -w @shareat\/\$\{\{\s*inputs\.app\s*\}\}/);
     expect(t).toMatch(/npx tsc -p apps\/\$\{\{\s*inputs\.app\s*\}\}\/tsconfig\.json --noEmit/);
     expect(t).toMatch(/npm run build -w @shareat\/\$\{\{\s*inputs\.app\s*\}\}/);
     expect(t).toMatch(/npm run build:cap -w @shareat\/\$\{\{\s*inputs\.app\s*\}\}/);
   });
 
-  it('the APK steps (java 17, keystore decode, cap sync, assembleRelease, artifact) only run when signing == release', () => {
+  // T-753 S3 (DEF-1039): the diner app is web only, so this file builds no APK and reads no secret. It runs on pull requests.
+  it('reads no secret and has no APK step. Mutant: a signing gate or keystore decode put back', () => {
     const t = appBuild();
-    expect(t).toMatch(/java-version:\s*'?17'?/);
-    expect(t).toContain('npx cap sync android');
-    expect(t).toMatch(/\.\/gradlew assembleRelease\s+-PversionCode=\$\{\{\s*github\.run_number\s*\}\}\s+-PversionName=0\.1\.\$\{\{\s*github\.run_number\s*\}\}/);
-    expect(t).toMatch(/apps\/\$\{\{\s*inputs\.app\s*\}\}\/android\/app\/release\.jks/);
-    expect(t).toMatch(/\$\{\{\s*inputs\.app\s*\}\}-v2-\$\{\{\s*github\.run_number\s*\}\}\.apk/);
-    // Every APK-only step is guarded: split into steps and check each.
-    const steps = t.split(/\n\s+- (?=name:|uses:|run:)/);
-    const apkOnly = steps.filter((s) => /setup-java|cap sync|gradlew|release\.jks|upload-artifact/.test(s));
-    expect(apkOnly.length).toBeGreaterThanOrEqual(4);
-    for (const s of apkOnly) {
-      expect(s, s.slice(0, 80)).toMatch(/if:\s*steps\.[\w-]+\.outputs\.signing\s*==\s*'release'/);
-    }
+    expect(t).not.toContain('secrets.');
+    expect(t).not.toMatch(/setup-java|cap sync|gradlew|release\.jks|upload-artifact|apk-signing-gate/);
   });
 });

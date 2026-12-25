@@ -197,6 +197,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
     offlineActorPersonId: actor?.personId ?? null,
     personName: name,
     online: state.online,
+    stuck: Boolean(stuck),
     openStands: state.body?.openStands ?? null,
     kitchenQueue: state.body?.kitchenQueue ?? null,
     refillQueue: state.body?.refillQueue ?? null,

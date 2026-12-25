@@ -16,12 +16,14 @@ if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDb
 import { RefusalError, withDinerMemberPrincipal, withDinerPrincipal, type Tx } from '@shareat/db';
 import {
   addLineDiscount, addLines, adjustPoints, applyLoyaltyCodeToBill, finalizeLoyaltyForSale, createRedemptionCode, linkCardByDiner, linkLoyaltyCard, openStand, readLoyaltyBill, recordRefund, removeLoyaltyCardFromBill, removeLoyaltyRewardFromBill,
-  saveLoyaltyReward, setLoyaltyStoreSwitch, signUpMember, verifySalesDay, voidUnpaidSession, LOYALTY_SENTENCES as S,
+  saveLoyaltyReward, setLoyaltyStoreSwitch, verifySalesDay, voidUnpaidSession, LOYALTY_SENTENCES as S,
 } from '../../src';
+import { signUpGood } from './_fixtures/t758-card-code';
 import { effectiveNets } from '../../src/pos/refund';
 import { issueDinerJoinCode, joinTableByCode, loadDinerBill } from '../../src/diner';
 import { getSessionBill } from '../../src/pos';
 import { D1, RATES, actorOf, asOrg, close, closeAll, journalLines, manila, pinOf, salesDaysOf, sell, sql, uuid, world, type World } from './_fixtures/t531-day-close';
+import { clearTable } from './_fixtures/t787-clear-table';
 
 afterAll(closeAll);
 
@@ -51,7 +53,7 @@ const epochOf = async (memberId: string) => (await sql<{ e: string }[]>`select (
 const whoM = async (l: L, memberId: string) => ({ orgId: l.f.orgId, memberId, epoch: await epochOf(memberId) });
 async function member(l: L, points = 0) {
   const { memberId } = await asAuth(l.f.orgId, (tx) =>
-    signUpMember(tx, { orgId: l.f.orgId, ipHash: 'ip-test' }, { phone: newPhone(), name: 'Mia Member', password: 'correct horse', consentAccepted: true, consentVersion: 'v1' }),
+    signUpGood(tx, { orgId: l.f.orgId, ipHash: 'ip-test' }, { phone: newPhone(), name: 'Mia Member', password: 'correct horse', consentAccepted: true, consentVersion: 'v1' }),
   );
   if (points) await asOrg(l.f.orgId, (tx) => adjustPoints(tx, l.owner, { memberId, points, reason: 'test opening points' }));
   return memberId;
@@ -284,6 +286,7 @@ describe('T-734 S4 - the bill: remove the line, void, and the till reads', () =>
     await asOrg(l.f.orgId, (tx) => addLines(tx, l.f.counter, { storeId: l.f.storeId, pairingId: l.f.pairingId, sessionId: sid, lines: [{ lineId: uuid(), menuItemId: l.f.menu.pork.itemId, variantId: l.f.menu.pork.variantId, qty: 2, addedAtDevice: AT.toISOString() }] }));
     await applyOnBill(l, sid, c.code);
     expect(await redemption(sid)).toMatchObject({ status: 'applied', spent_at: null });
+    await clearTable(sql, sid);
     await asOrg(l.f.orgId, (tx) => voidUnpaidSession(tx, l.f.counter, { storeId: l.f.storeId, pairingId: l.f.pairingId, sessionId: sid, reason: 'Customer left', voidedAtDevice: AT.toISOString(), offline: false }));
     expect(await redemption(sid)).toMatchObject({ status: 'released', spent_at: null });
     expect(Number((await sql<{ n: number }[]>`select count(*)::int n from loyalty_session_links where session_id = ${sid}`)[0]!.n)).toBe(0);
@@ -450,6 +453,7 @@ describe('T-734 audit C1 - one lock order: table, then member, then code', () =>
         sid = sessionId;
         await dinerLink(l, m, sessionId);
         const c = await makeCode(l, m, sessionId);
+        await clearTable(sql, sessionId);
         holder = asOrg(l.f.orgId, async (tx) => {
           await voidUnpaidSession(tx, l.f.counter, { storeId: l.f.storeId, pairingId: l.f.pairingId, sessionId, reason: 'customer left', voidedAtDevice: AT, offline: false });
           voided = true;

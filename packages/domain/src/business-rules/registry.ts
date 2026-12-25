@@ -457,6 +457,26 @@ export const RULE_REGISTRY = {
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'loyalty',
   },
+  'loyalty.card_code_minutes': {
+    label: 'Minutes a card code from the cashier stays good (minutes)',
+    help: 'To open or claim a loyalty card on the phone, the customer needs a card code the cashier gives for their number at the till. The code works for that number only and runs out between one and two of these periods later. Changing this makes codes already handed out stop working.',
+    unit: 'minutes',
+    default: '15',
+    min: '5',
+    max: '120',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
+  },
+  'loyalty.card_code_length': {
+    label: 'Characters in a card code from the cashier (count)',
+    help: 'How many letters and numbers the card code has. Longer is safer; 6 is easier to type but easier to guess.',
+    unit: 'count',
+    default: '8',
+    min: '6',
+    max: '10',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
+  },
   // T-723 (diner app C3) - ordering from the phone. Both are per organisation and have no seed row (the reader falls back to these defaults).
   'customer.request_expiry_minutes': {
     label: 'Minutes a phone order waits for staff (minutes)',

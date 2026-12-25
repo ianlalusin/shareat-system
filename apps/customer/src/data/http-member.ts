@@ -50,7 +50,7 @@ async function call<T>(path: string, method: 'GET' | 'POST', body?: unknown): Pr
 
 export const memberApi = {
   consent: () => call<{ version: string; text: string }>('consent', 'GET'),
-  signUp: (b: { phone: string; name: string; password: string; email: string; birthday: string; consent: boolean; consentVersion: string }) => call<object>('sign-up', 'POST', b),
+  signUp: (b: { phone: string; cardCode: string; name: string; password: string; email: string; birthday: string; consent: boolean; consentVersion: string }) => call<object>('sign-up', 'POST', b),
   signIn: (b: { phone: string; password: string }) => call<{ mustChange: boolean }>('sign-in', 'POST', b),
   setPassword: (currentPassword: string, newPassword: string) => call<object>('password', 'POST', { currentPassword, newPassword }),
   signOut: () => call<object>('sign-out', 'POST', {}),

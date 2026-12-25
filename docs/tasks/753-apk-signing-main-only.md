@@ -42,3 +42,14 @@ Artifact name, versionCode/versionName, app ids and app names are unchanged. `te
 5. Run it by hand on main once more; still signed. Only then is S-01 closed.
 
 ⚠️ Doing step 4 before this workflow is on main makes main builds go green with debug-only APKs.
+
+## Slice 3 — the customer build stops reading the keys
+
+`app-build.yml` (called by `ci.yml` with `secrets: inherit`) read the four repository-level `ANDROID_*` secrets on every run, pull requests included: the same hole as slice 1, and it blocked deleting the repository copies. Ian ruled on 23 Dec 2026 that the diner app is web only, so its APK is not needed. The signing and APK steps are deleted (typecheck, unit tests, web build and static export stay), and `app-customer` passes no secrets. `scripts/apk-signing-gate.mjs` (used by `pos-shell-build.yml`) and `apps/customer/android` stay. The guard in `t753-apk-signing-main-only.test.ts` fails if `secrets.ANDROID_` appears in any workflow outside the `release` job of `pos-shell-build.yml`, or if a job uses `secrets: inherit`.
+
+### Correction to Ian's steps above
+Do step 4 (delete the repository-level copies) only after BOTH of these:
+- this slice is in main, and
+- a main build signs with the same certificate as build 18 (SHA-256 starting `9b78e5585c8ff8d2`).
+
+On 24 Dec 2026, build 19, signed from the environment secrets, had a different certificate (`559c3594db257a82`).

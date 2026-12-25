@@ -132,10 +132,12 @@ export async function handleMemberSignUp(req: Request): Promise<Response> {
     if (body.consentVersion !== LOYALTY_CONSENT.version) return fail(409, 'The privacy notice has changed. Please read it again, then tick the box.');
     const done = await withDinerMemberPrincipal(cfg.orgId, { mode: 'auth' }, (tx) =>
       signUpMember(tx, { orgId: cfg.orgId, ipHash: ipKey }, {
-        phone: text(body.phone, 40), name: text(body.name, 200), password: text(body.password, 200), email: text(body.email, 200), address: null,
+        phone: text(body.phone, 40), cardCode: text(body.cardCode, 40), name: text(body.name, 200), password: text(body.password, 200), email: text(body.email, 200), address: null,
         birthday: text(body.birthday, 10), consentAccepted: true, consentVersion: LOYALTY_CONSENT.version,
-      }),
+      }, { secret: cfg.secret }),
     );
+    // T-758: a wrong card code is a RETURNED answer (its recorded try committed), shown like any other refusal.
+    if (!done.ok) return fail(409, done.sentence);
     return withCookie(json(200, { ok: true }), memberSetCookie(done.memberId, done.epoch, cfg.secret, Math.floor(Date.now() / 1000)));
   });
 }

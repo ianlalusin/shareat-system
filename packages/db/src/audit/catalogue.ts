@@ -339,6 +339,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('loyalty.reward_saved', 'settings', 'normal', 'org', 'loyalty_rewards', 'T-734'),
   def('loyalty.store_switched', 'settings', 'normal', 'store', 'loyalty_store_switches', 'T-734'),
   def('loyalty.member_signed_up', 'customer', 'normal', 'org', 'loyalty_members', 'T-734', { actor: 'either' }),
+  def('loyalty.card_code_issued', 'security', 'normal', 'store', 'loyalty_members', 'T-758'),
   def('loyalty.card_linked', 'customer', 'low', 'store', 'loyalty_session_links', 'T-734', { actor: 'either' }),
   def('loyalty.code_created', 'customer', 'normal', 'store', 'loyalty_redemptions', 'T-734', { actor: 'either' }),
   def('loyalty.code_cancelled', 'customer', 'normal', 'store', 'loyalty_redemptions', 'T-734', { actor: 'either' }),
@@ -374,6 +375,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-524 took over two reserved T-402 entries (pos.session_voided, pos.discount_removed): same label, now written, entity moved to the v2 tables.
   def('pos.session_voided', 'order', 'high', 'store', 'table_sessions', 'T-524', { clientSources: ['pos'] }),
   def('pos.sale_completed', 'money', 'normal', 'store', 'pos_sales_receipts', 'T-524'),
+  def('pos.paid_with_pending_orders', 'order', 'high', 'store', 'table_sessions', 'T-787'),
   def('pos.sale_recompute_mismatch', 'money', 'high', 'store', 'pos_sales_receipts', 'T-524'),
   // T-558 (row 453): a sale paid short of the server's total is recorded, never refused. Up to the tolerance it is a routine variance; above it, a finding for a manager.
   def('pos.sale_payment_variance', 'money', 'low', 'store', 'pos_sales_receipts', 'T-558'),

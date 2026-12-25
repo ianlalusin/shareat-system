@@ -14,8 +14,9 @@ if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDb
 
 import { withDinerMemberPrincipal, RefusalError } from '@shareat/db';
 import { toBusinessDate } from '@shareat/core/datetime';
-import { LOYALTY_CONSENT, requireCurrentSession, signOutMember, signUpMember } from '../../src';
+import { LOYALTY_CONSENT, requireCurrentSession, signOutMember } from '../../src';
 import { closeAll, sql, uuid, world } from './_fixtures/t531-day-close';
+import { signUpGood } from './_fixtures/t758-card-code';
 
 afterAll(closeAll);
 
@@ -26,7 +27,7 @@ async function member() {
   const f = await world('live', TODAY);
   const phone = `09${String(190_000_000 + (Date.now() % 1_000_000) * 10 + Math.floor(Math.random() * 9)).slice(0, 9)}`;
   const { memberId } = await withDinerMemberPrincipal(f.orgId, { mode: 'auth' }, (tx) =>
-    signUpMember(tx, { orgId: f.orgId, ipHash: 'ip-t760' }, { phone, name: 'Sam Signout', password: 'correct horse', consentAccepted: true, consentVersion: LOYALTY_CONSENT.version }),
+    signUpGood(tx, { orgId: f.orgId, ipHash: 'ip-t760' }, { phone, name: 'Sam Signout', password: 'correct horse', consentAccepted: true, consentVersion: LOYALTY_CONSENT.version }),
   );
   return { orgId: f.orgId, memberId };
 }
@@ -60,7 +61,7 @@ describe('T-760 S-15 sign-out ends the session', () => {
   it('signing out one member does not touch another member of the same org [kills: an update with no member filter]', async () => {
     const a = await member();
     const b = await withDinerMemberPrincipal(a.orgId, { mode: 'auth' }, (tx) =>
-      signUpMember(tx, { orgId: a.orgId, ipHash: 'ip-t760' }, { phone: `09${String(195_000_000 + (Date.now() % 1_000_000) * 10 + Math.floor(Math.random() * 9)).slice(0, 9)}`, name: 'Bea Other', password: 'correct horse', consentAccepted: true, consentVersion: LOYALTY_CONSENT.version }),
+      signUpGood(tx, { orgId: a.orgId, ipHash: 'ip-t760' }, { phone: `09${String(195_000_000 + (Date.now() % 1_000_000) * 10 + Math.floor(Math.random() * 9)).slice(0, 9)}`, name: 'Bea Other', password: 'correct horse', consentAccepted: true, consentVersion: LOYALTY_CONSENT.version }),
     );
     const bEpoch = await epochOf(b.memberId);
     await signOut(a, a.memberId, await epochOf(a.memberId));

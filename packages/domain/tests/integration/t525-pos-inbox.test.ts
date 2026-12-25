@@ -40,6 +40,7 @@ import {
 } from './_fixtures/t525-pos';
 import { putRule } from './_fixtures/t512-rules';
 import { insOffer } from '../../../db/tests/integration/_fixtures/t401-menu';
+import { clearTable } from './_fixtures/t787-clear-table';
 
 afterAll(closeAll);
 afterEach(() => {
@@ -567,6 +568,7 @@ describe('R3 - a PIN never lands in a table', () => {
     await signedIn(f, f.counterId);
     const managerPin = await pinOf(f, f.managerId);
     const t = await tableWithPork(f, 1);
+    await clearTable(sql, t.sessionId);
     const r = await sendOne(f, ev(3, 'session.voided', f.counterId, { sessionId: t.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false, approval: { pin: managerPin } }));
     expect(r.status).toBe('applied');
     expect((await sessionRow(t.sessionId))?.status).toBe('voided');
@@ -582,6 +584,7 @@ describe('R3 - a PIN never lands in a table', () => {
     await signedIn(f, f.counterId);
     const t = await tableWithPork(f, 1);
     const wrong = '999999';
+    await clearTable(sql, t.sessionId);
     const r = await sendOne(f, ev(3, 'session.voided', f.counterId, { sessionId: t.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false, approval: { pin: wrong } }));
     expect(r.status).toBe('applied');
     expect((await sessionRow(t.sessionId))?.status).toBe('voided');
@@ -597,6 +600,7 @@ describe('R3 - a PIN never lands in a table', () => {
     await signedIn(f, f.counterId);
     const managerPin = await pinOf(f, f.managerId);
     const t = await tableWithPork(f, 1);
+    await clearTable(sql, t.sessionId);
     const e = ev(3, 'session.voided', f.counterId, { sessionId: t.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false, approval: { pin: managerPin } });
     expect((await sendOne(f, e)).status).toBe('applied');
     expect((await sendOne(f, e)).status).toBe('duplicate');
@@ -1155,6 +1159,7 @@ describe('T-620 - the till builds the void event the inbox understands', () => {
       ev(startSeq + 1, 'lines.added', f.counterId, linesAddedPayload(sessionId, [{ lineId: uuid(), item: f.menu.pork, qty: 2 }])),
     ]);
     expect(statuses(r)).toEqual(['applied', 'applied']);
+    await clearTable(sql, sessionId);
     return sessionId;
   }
   // The payload the till's voidSessionEvent builds (apps/erp/.../_orders/payloads.ts; a package test may not import an app,

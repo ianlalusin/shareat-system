@@ -21,6 +21,7 @@ import {
   voidUnpaidSession, voucherIssueOptions, voucherMonthSummary, VOUCHER_CODE_SHAPE, VOUCHER_SENTENCES,
 } from '../../src';
 import { actorOf, asOrg, closeAll, sell, sql, uuid, world, type World } from './_fixtures/t531-day-close';
+import { clearTable } from './_fixtures/t787-clear-table';
 
 afterAll(closeAll);
 
@@ -215,6 +216,7 @@ describe('T-729 redeem', () => {
     await sql`insert into person_roles (person_id, org_id, role) values (${stranger!.id}, ${s.f.orgId}, 'staff')`;
     await refused(redeem(s, sessionId, c1!, actorOf(s.f.orgId, stranger!.id)));
     await redeem(s, sessionId, c1!); // the cashier, with record_sale only, passes
+    await clearTable(sql, sessionId);
     await asOrg(s.f.orgId, (tx) => voidUnpaidSession(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, sessionId, reason: 'test', voidedAtDevice: new Date().toISOString(), offline: false }));
     expect(await sentenceOf(redeem(s, sessionId, c2!))).toMatch(/voided/i);
   });
@@ -242,6 +244,7 @@ describe('T-729 giving the voucher back (ruling 5)', () => {
     const codes = await codesOf(batchId);
     const sessionId = await openTable(s);
     for (const c of codes) await redeem(s, sessionId, c);
+    await clearTable(sql, sessionId);
     await asOrg(s.f.orgId, (tx) => voidUnpaidSession(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, sessionId, reason: 'Walked out', voidedAtDevice: new Date().toISOString(), offline: false }));
     for (const c of codes) expect(await voucherRow(c)).toMatchObject({ status: 'active', used_session_id: null });
     expect(await auditRows(s.f, 'voucher.freed')).toHaveLength(2);
