@@ -202,6 +202,9 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/remittance': 'accept_remittance',
   '/trade/returns': ['record_customer_return', 'void_customer_return', 'apply_customer_credit'],
   '/wastage': ['record_order_wastage', 'resolve_order_wastage'],
+  // T-779: the day's shift checklists: whoever sends, reviews or edits them. The longer /settings key wins over '/settings' for the list editor.
+  '/checklists': ['submit_checklist', 'review_checklist', 'manage_checklists'],
+  '/settings/checklists': 'manage_checklists',
   // T-603 S3 (DEF-911): the expense list and form are for people who record or approve expenses, at their stores (the same words `expenses/[id]` already reads by). `/expenses/reimbursements` and `/expenses/recurring` keep their longer keys.
   '/expenses': ['create_expense', 'edit_own_expense', 'approve_expense'],
   '/expenses/recurring': 'manage_recurring_expenses',
