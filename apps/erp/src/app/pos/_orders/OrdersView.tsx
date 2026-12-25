@@ -14,7 +14,7 @@ import { peso } from '@/lib/format';
 import { offlineFor } from '../_shell/status-pill';
 import { pendingOrdersSentence } from '@shareat/domain/pos/rules-leaf';
 import { HEADS_LOCK_NOTE, POS_READ_ONLY_NOTE } from './payloads';
-import { PENDING_OFFLINE_NOTE, pendingOnTill } from './pending';
+import { PENDING_UNCHECKED_NOTE, pendingOnTill } from './pending';
 import { tileClock, type ProjectedLine, type ProjectedSession, type Tile } from './project';
 
 export interface OrdersViewProps {
@@ -33,11 +33,11 @@ export interface OrdersViewProps {
   /** T-775: the table's note and customer. Absent: no button. */
   onDetails?: (sessionId: string) => void;
   onCancelLine: (lineId: string, name?: string) => void;
-  /** T-787: marks all that is left of a line served. Absent (no right, or offline): no button. */
+  /** T-787: marks all that is left of a line served. Absent (no right, or the kitchen cannot be asked): no button. */
   onServe?: (lineId: string) => void;
   /** T-787: the line whose Served is being sent. */
   servingLineId?: string | null;
-  /** T-787: the till is offline, so the kitchen cannot be checked: Pay and Void stay usable with a note. */
+  /** T-787: the kitchen cannot be asked (offline, not sending, an offline sign-in): Pay and Void stay usable with a note. */
   offline?: boolean;
   /** T-528: opens the Payment screen for a table. Absent: the Pay button stays off. */
   onPay?: (sessionId: string) => void;
@@ -203,7 +203,7 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems,
   const lines = session?.lines.filter((l) => !l.cancelled) ?? [];
   // T-671 S1 (v1 pending_verification): a dine-in package table is not billed until a server has counted the heads.
   const headsLock = tile.needsHeads && tile.paid !== true;
-  // T-787: a dine-in table with a pending order is neither paid nor voided; offline the kitchen cannot be asked, so the till only reminds.
+  // T-787: a dine-in table with a pending order is neither paid nor voided; when the kitchen cannot be asked the till only reminds.
   const checked = !readOnly && tile.mode === 'dine_in' && tile.paid !== true && session !== undefined;
   const held = checked && !offline ? pendingOrdersSentence(pendingOnTill(session)) : null;
   // Refills are never on the bill, so they are not among the lines: they get their own rows here, or the cashier could not clear them.
@@ -323,7 +323,7 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems,
             </>
           ) : null}
           {held ? <p role="status" className="text-sm font-semibold text-warning-ink">{held}</p> : null}
-          {checked && offline ? <p className="text-xs text-muted">{PENDING_OFFLINE_NOTE}</p> : null}
+          {checked && offline ? <p className="text-xs text-muted">{PENDING_UNCHECKED_NOTE}</p> : null}
         </div>
       )}
     </aside>

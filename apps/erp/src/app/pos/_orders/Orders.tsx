@@ -269,14 +269,16 @@ export function Orders() {
     return build(() => addLinesEvent({ ...base, sessionId: dialog.sessionId, heads: o.heads }));
   };
 
-  // T-787: asks the server for a dine-in table's pending orders. Undefined = nothing to ask (offline, an offline sign-in the server does not know, or take-out).
+  // T-787: false while offline, while sales are not going through, or under an offline sign-in: the server's list of this table cannot be trusted or read.
+  const kitchenAskable = pos.online && !pos.stuck && !pos.offlineActorPersonId;
+  // T-787: asks the server for a dine-in table's pending orders. Undefined = nothing to ask (the kitchen cannot be asked, or take-out).
   const pendingCheck = (sessionId: string) =>
-    storeId && pos.online && !pos.offlineActorPersonId && tileOf(sessionId)?.mode === 'dine_in' ? () => checkPendingOrders({ storeId, sessionId, fetch: (...x) => fetch(...x) }) : undefined;
+    storeId && kitchenAskable && tileOf(sessionId)?.mode === 'dine_in' ? () => checkPendingOrders({ storeId, sessionId, fetch: (...x) => fetch(...x) }) : undefined;
   // T-671 S2: any cashier voids a whole table with a reason only, online or offline (saved to the outbox like any action).
   const confirmVoid = async (v: { sessionId: string }, reason: string): Promise<string | null> => {
     const checked = await pendingCheck(v.sessionId)?.();
     if (checked?.kind === 'stopped') return checked.sentence;
-    return build(() => voidSessionEvent({ personId, sessionId: v.sessionId, reason, now: new Date(), offline: !pos.online || checked?.kind === 'unreachable' }));
+    return build(() => voidSessionEvent({ personId, sessionId: v.sessionId, reason, now: new Date(), offline: !kitchenAskable || checked?.kind === 'unreachable' }));
   };
   // T-787: the kitchen forgot to tap. Online only, the same action the Kitchen tab uses (all that is left on the line).
   const serve = async (lineId: string) => {
@@ -414,8 +416,8 @@ export function Orders() {
             const line = Object.values(view.sessions).flatMap((s) => s.lines).find((l) => l.id === lineId);
             setCancelling({ lineId, name: line ? `${line.qty} × ${line.name}` : (name ?? 'This line') });
           }}
-          offline={!pos.online}
-          {...(pos.online && storeId && pos.held?.has('serve_pos_ticket') ? { onServe: (lineId: string) => void serve(lineId) } : {})}
+          offline={!kitchenAskable}
+          {...(kitchenAskable && storeId && pos.held?.has('serve_pos_ticket') ? { onServe: (lineId: string) => void serve(lineId) } : {})}
           servingLineId={serving}
         />
       </div>

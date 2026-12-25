@@ -321,6 +321,8 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
     }
   }
 
+  // T-787: a line this tablet is cancelling no longer waits, though the last server answer still names it.
+  const cancellingIds = new Set(pending.filter((e) => e.kind === 'line.cancelled').map((e) => str((e.payload as Payload).lineId)));
   const sessions: Record<string, ProjectedSession> = {};
   const out: Tile[] = [];
   for (const [id, t] of tiles) {
@@ -356,7 +358,7 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
       ...(paidSessions.has(id) ? { paid: true as const } : {}),
     });
     const waiting = server.sessions[id]?.pending;
-    sessions[id] = { headsCashier: w.headsCashier, headsServer: w.headsServer, loaded: w.loaded, lines: w.lines, ...(waiting ? { waiting } : {}) };
+    sessions[id] = { headsCashier: w.headsCashier, headsServer: w.headsServer, loaded: w.loaded, lines: w.lines, ...(waiting ? { waiting: { ...waiting, lines: waiting.lines.filter((l) => !cancellingIds.has(l.id)) } } : {}) };
   }
   out.sort((a, b) => Date.parse(a.openedAtDevice) - Date.parse(b.openedAtDevice) || a.sessionId.localeCompare(b.sessionId));
   return { tiles: out, sessions };

@@ -168,6 +168,22 @@ describe('T-787 voidUnpaidSession', () => {
     expect(await lineStatus(t.lineIds[0]!)).toBe('cancelled');
   });
 
+  it('the audit row of a void that skipped the check says it was offline and how many lines were not served', async () => {
+    const f = await fixture();
+    const t = await table(f, [1, 3, 1]);
+    await serve(f, t.lineIds[1]!, 1);
+    await serve(f, t.lineIds[2]!);
+    await doVoid(f, t.sessionId, true);
+    const withRefill = await refillTable(f);
+    await doVoid(f, withRefill.sessionId, true);
+    for (const [sessionId, unserved] of [[t.sessionId, 2], [withRefill.sessionId, 1]] as const) {
+      const rows = await auditFor(f, 'pos.session_voided', sessionId);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.before).toMatchObject({ linesCancelled: unserved });
+      expect(rows[0]!.after).toMatchObject({ offline: true });
+    }
+  });
+
   it('a take-out order with queued lines is voided as before', async () => {
     const f = await fixture();
     const t = await table(f, [1], { mode: 'take_out' });
