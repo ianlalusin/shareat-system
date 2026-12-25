@@ -102,7 +102,18 @@ export function strayKeyAccess(file: string, workflow: string): string[] {
   const text = workflow.replace(/\r\n/g, '\n').replace(/^\s*#.*\n/gm, '');
   const release = file === 'pos-shell-build.yml' ? splitJobs(text).release : undefined;
   const out: string[] = [];
-  if (/secrets\.ANDROID_/.test(release ? text.replace(release, '') : text)) out.push(`${file}: secrets.ANDROID_ outside the release job`);
+  // T-753 S4, one time: the recover job may read the keys, only while all three locks hold. Delete with the workflow.
+  let allowed = release;
+  const recover = file === 'key-recovery.yml' ? splitJobs(text).recover : undefined;
+  if (recover) {
+    const missing: string[] = [];
+    if (!/\n    environment:\s*apk-signing\s*(\n|$)/.test(recover)) missing.push('recover job lacks environment: apk-signing');
+    if (jobIf(recover) !== MAIN_ONLY) missing.push('recover job lacks the main-only job-level if');
+    if (text.match(/^on:.*$/gm)?.join() !== 'on: workflow_dispatch') missing.push('trigger is not workflow_dispatch only');
+    if (missing.length === 0) allowed = recover;
+    out.push(...missing.map((m) => `${file}: ${m}`));
+  }
+  if (/secrets\.ANDROID_/.test(allowed ? text.replace(allowed, '') : text)) out.push(`${file}: secrets.ANDROID_ outside the release job`);
   if (/^\s*secrets:\s*inherit\b/m.test(text)) out.push(`${file}: secrets: inherit`);
   return out;
 }
@@ -121,5 +132,44 @@ describe('T-753 S3: no other workflow reaches the signing keys', () => {
     const key = '          X: ${{ secrets.ANDROID_KEY_ALIAS }}\n';
     expect(strayKeyAccess('app-build.yml', read('app-build.yml') + key)).toEqual(['app-build.yml: secrets.ANDROID_ outside the release job']);
     expect(strayKeyAccess('ci.yml', read('ci.yml') + '    secrets: inherit\n')).toEqual(['ci.yml: secrets: inherit']);
+  });
+});
+
+describe('T-753 S4: the one-time key recovery uploads only locked files', () => {
+  const lf = readFileSync(path.resolve(__dirname, '..', '..', '.github', 'workflows', 'key-recovery.yml'), 'utf8').replace(/\r\n/g, '\n');
+
+  /** The upload path is `locked/` and every Lock the key line that names it (bar the mkdir) writes it with openssl cms -encrypt. */
+  function uploadViolations(workflow: string): string[] {
+    const out: string[] = [];
+    const paths = [...workflow.matchAll(/^\s+path:\s*(.*)$/gm)].map((m) => m[1]);
+    if (paths.join() !== 'locked/') out.push('upload path is not locked/ only');
+    const lock = splitSteps(splitJobs(workflow).recover ?? '').find((s) => s.name === 'Lock the key')?.body ?? '';
+    const writes = lock.split('\n').map((l) => l.trim()).filter((l) => l.includes('locked') && l !== 'mkdir -p locked');
+    if (writes.length === 0 || writes.some((l) => !/^openssl cms -encrypt [^;&|>]*-out "locked\/[^"]*" "\$cert"$/.test(l))) out.push('locked/ is written by something other than openssl cms -encrypt');
+    return out;
+  }
+
+  it('has no violation', () => {
+    expect(strayKeyAccess('key-recovery.yml', lf)).toEqual([]);
+    expect(uploadViolations(lf)).toEqual([]);
+  });
+
+  it('the guard reports each lock taken away (self-check)', () => {
+    const mutate = (from: string, to: string) => {
+      const m = lf.replace(from, to);
+      expect(m).not.toBe(lf);
+      return strayKeyAccess('key-recovery.yml', m);
+    };
+    const stray = 'key-recovery.yml: secrets.ANDROID_ outside the release job';
+    expect(mutate('    environment: apk-signing\n', '')).toEqual(['key-recovery.yml: recover job lacks environment: apk-signing', stray]);
+    expect(mutate(`    if: ${MAIN_ONLY}\n`, '')).toEqual(['key-recovery.yml: recover job lacks the main-only job-level if', stray]);
+    expect(mutate('on: workflow_dispatch\n', 'on: [workflow_dispatch, pull_request]\n')).toEqual(['key-recovery.yml: trigger is not workflow_dispatch only', stray]);
+    expect(strayKeyAccess('other.yml', lf)).toEqual(['other.yml: secrets.ANDROID_ outside the release job']);
+  });
+
+  it('the upload guard detects another path and an unlocked file (self-check)', () => {
+    expect(uploadViolations(lf.replace('path: locked/', 'path: .'))).toEqual(['upload path is not locked/ only']);
+    expect(uploadViolations(lf.replace('          mkdir -p locked\n', '          mkdir -p locked\n          cp "$jks" locked/\n'))).toEqual(['locked/ is written by something other than openssl cms -encrypt']);
+    expect(uploadViolations(lf.replace('          mkdir -p locked\n', '          mkdir -p locked\n          cp "$jks" locked\n'))).toEqual(['locked/ is written by something other than openssl cms -encrypt']);
   });
 });
