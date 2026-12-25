@@ -4,7 +4,7 @@ import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { TABLET_SETUP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { Badge, ConfirmDestructive, DialogActions, Field, FormModal, Input, Select, Switch, SwitchField, Table, Td, Th, EmptyNote } from '@/components/ui';
+import { Badge, ConfirmDestructive, DialogActions, Field, FormModal, Input, RowActions, Select, Switch, SwitchField, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { TillsSection } from '../../admin/pos-tablets/TillsSection';
 import { PendingSalesFence } from '../pos-tablet/PendingSalesFence';
 import { unpairPosTabletAction } from '../pos-tablet/actions';
@@ -28,7 +28,7 @@ function StatePill({ tone, label }: { tone: 'success' | 'warning'; label: string
 }
 
 /**
- * T-766 S1: one store's tablets as a TABLE (stacked rows on a phone, by the shared Table): No. - Name - POS switch - Clock switch - Stockroom switch (T-785 S3) - Last used - Edit - Remove (T-766 S2 added Clock: administrators only; a manager sees it disabled, with the reason). One Edit per tablet: the name and the printer
+ * T-766 S1: one store's tablets as a TABLE (stacked rows on a phone, by the shared Table): No. - Name - POS switch - Clock switch - Stockroom switch (T-785 S3) - Last used - More (Edit and Remove, T-782) (T-766 S2 added Clock: administrators only; a manager sees it disabled, with the reason). One Edit per tablet: the name and the printer
  * paper save together, all or nothing. The POS switch is a submit button in its own form (the hidden field carries the value it should BECOME); off = cashier sign-in on that tablet is
  * refused and its cashier is signed out.
  */
@@ -88,31 +88,46 @@ function TabletsTable({ tablets, storeName, canClock }: { tablets: TabletRowView
             </Td>
             <Td>{when(t.lastUsedAt)}</Td>
             <Td>
-              <div className="flex flex-wrap items-center gap-2">
-                <FormModal trigger="Edit" title={`Edit ${t.label}`} size="md" triggerVariant="secondary" triggerClassName={BTN}>
-                  <CheckedForm rules={TABLET_SETUP_RULES} action={editTabletAction} className="space-y-4 text-sm">
-                    <input type="hidden" name="pairingId" value={t.id} />
-                    <Field label="Name for this tablet" width="name" rule={TABLET_SETUP_RULES.label}>
-                      <Input {...nativeAttrs(TABLET_SETUP_RULES.label)} defaultValue={t.label} autoComplete="off" />
-                    </Field>
-                    {t.register ? (
-                      <>
-                        <input type="hidden" name="paperSent" value="1" />
-                        <PaperFields copies={t.register.copies} autoPrint={t.register.autoPrint} />
-                      </>
-                    ) : null}
-                    <DialogActions>
-                      <SubmitButton variant="primary">Save</SubmitButton>
-                    </DialogActions>
-                  </CheckedForm>
-                </FormModal>
-                <form action={unpairPosTabletAction} className="contents">
-                  <PendingSalesFence>
-                    <input type="hidden" name="pairingId" value={t.id} />
-                    <ConfirmDestructive tier="retype" label="Remove" showLabel consequence="Removes this tablet. Staff are signed out at once. Nothing is deleted." expectedName={t.label} />
-                  </PendingSalesFence>
-                </form>
-              </div>
+              <RowActions
+                more={{
+                  name: t.label,
+                  items: [
+                    {
+                      key: 'edit',
+                      node: (
+                        <FormModal trigger="Edit" title={`Edit ${t.label}`} size="md" triggerVariant="secondary" triggerClassName={BTN}>
+                          <CheckedForm rules={TABLET_SETUP_RULES} action={editTabletAction} className="space-y-4 text-sm">
+                            <input type="hidden" name="pairingId" value={t.id} />
+                            <Field label="Name for this tablet" width="name" rule={TABLET_SETUP_RULES.label}>
+                              <Input {...nativeAttrs(TABLET_SETUP_RULES.label)} defaultValue={t.label} autoComplete="off" />
+                            </Field>
+                            {t.register ? (
+                              <>
+                                <input type="hidden" name="paperSent" value="1" />
+                                <PaperFields copies={t.register.copies} autoPrint={t.register.autoPrint} />
+                              </>
+                            ) : null}
+                            <DialogActions>
+                              <SubmitButton variant="primary">Save</SubmitButton>
+                            </DialogActions>
+                          </CheckedForm>
+                        </FormModal>
+                      ),
+                    },
+                    {
+                      key: 'remove',
+                      node: (
+                        <form action={unpairPosTabletAction} className="contents">
+                          <PendingSalesFence>
+                            <input type="hidden" name="pairingId" value={t.id} />
+                            <ConfirmDestructive tier="retype" label="Remove" showLabel consequence="Removes this tablet. Staff are signed out at once. Nothing is deleted." expectedName={t.label} />
+                          </PendingSalesFence>
+                        </form>
+                      ),
+                    },
+                  ],
+                }}
+              />
             </Td>
           </tr>
         ))}

@@ -34,8 +34,6 @@ const LONG: Readonly<Record<string, number>> = {
   // Empty. S3 (Decide window) took commissary/discrepancies, items and menu/requests off; S2b took attendance/leave, reports/dual-run and trade/returns off (each row now shows
   // one Decide / Return button) and fixed the scan so settings/expense-categories (its ⋯ items are built into `sheetItems` before the RowActions call) reads as the one
   // control it shows. A file never comes back: a new row over the limit fails the test below.
-  // settings/tablets is OUT of T-767 scope: main's new Tablets table row (T-766) carries 2 switches, Edit and Remove. T-766 owns; next T-767 row.
-  'settings/tablets/StoreCard.tsx': 1,
 };
 
 /** RowActions call sites whose `controls` cannot be counted from the source, with why each is safe (at most 3 by construction). Empty today. */
@@ -259,7 +257,7 @@ describe('T-767 S2: a row shows at most 3 controls, the rest are behind the ⋯'
   });
 
   it('hard ceiling on rows over the limit (lower it as pages are fixed)', () => {
-    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(1); // 1 = settings/tablets/StoreCard.tsx (T-766 row, next T-767 row); back to 0 when it is fixed
+    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(0);
   });
 });
 
