@@ -1,6 +1,6 @@
 # T-788 - The menu lists open from the whole row, and the card code gets a limit
 
-**Status:** BUILT (25 Dec 2026), not merged. Defects: DEF-1060 (part B); found on the way: DEF-1093, DEF-1094. Spec of 25 Dec 2026. Follow-up of T-786 (Ian, 24 Dec 2026: "audit other table, clicking row must open it"). No migration.
+**Status:** BUILT (25 Dec 2026), not merged. Defects: DEF-1060 (part B); found on the way: DEF-1094, DEF-1095. Spec of 25 Dec 2026. Follow-up of T-786 (Ian, 24 Dec 2026: "audit other table, clicking row must open it"). No migration.
 
 ## A. Menu lists
 Same rule as T-786: a row that has a record opens it when clicked or tapped anywhere, except on another control in that row. One real link, stretched (`ROW_LINK_STRETCH`), never an onClick on the row.
