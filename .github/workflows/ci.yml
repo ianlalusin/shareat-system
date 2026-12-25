@@ -395,7 +395,6 @@ jobs:
     uses: ./.github/workflows/app-build.yml
     with:
       app: customer
-    secrets: inherit
 
   website:
     name: apps/website
