@@ -43,6 +43,7 @@ import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { ITEM_EDIT, ITEM_REQUEST_DECISION } from './typed-forms';
 import { Page, PageHeader } from '@/components/shell/Page';
+import { KeepSiblingForms } from '@/components/forms/KeepSiblingForms';
 import { Banner, DialogActions, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, Table, Td, Th, statusLabel, EmptyState } from '@/components/ui';
 import { FilterRow } from '@/components/FilterRow';
 import { KeepParams, NoMatches, SearchBox } from '@/components/SearchBox';
@@ -373,7 +374,7 @@ export default async function ItemsPage({
 
 
           {(dupes.length > 0 || dismissed.length > 0 || requests.length > 0) && (
-            <details className="rounded-lg border border-surface-border bg-surface p-4">
+            <details open={requests.some((r) => typedFor(sp, ITEM_REQUEST_DECISION, r.id, actor.personId) !== null)} className="rounded-lg border border-surface-border bg-surface p-4">
               <summary className="cursor-pointer py-1 text-sm font-semibold">Review and approvals · {requests.length} waiting · {dupes.length} similar pairs</summary>
               <div className="mt-4 space-y-4">
 
@@ -542,7 +543,7 @@ export default async function ItemsPage({
                     defaultOpen={typed !== null}
                   >
                   {typed !== null && <FlashBanner flash={sp} />}
-                  <div className="space-y-8">
+                  <KeepSiblingForms className="space-y-8">
                   <CheckedForm rules={ITEMS_APPROVE_RULES} action={approveItemRequestAction} className="space-y-4">
                     <input type="hidden" name="requestId" value={r.id} />
                     {/* T-378 R5: the approver confirms the unit (pre-selected to the requester's choice) and the three ticks. */}
@@ -605,7 +606,7 @@ export default async function ItemsPage({
                       </SubmitButton>
                     </DialogActions>
                   </CheckedForm>
-                  </div>
+                  </KeepSiblingForms>
                   </FormModal>
                 </Td>
               </tr>
