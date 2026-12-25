@@ -12,9 +12,12 @@ const ORDER = ['md:order-1', 'md:order-2', 'md:order-3', 'md:order-4', 'md:order
 /** The laptop column of a child (1 = first). */
 export const cell = (n: number): string => ORDER[n - 1] ?? '';
 
+/** What makes a row one tap target: the containing block of its stretched link, with hover and focus only where there is a link. */
+export const MENU_ROW_TAP = 'relative has-[[data-row-link]]:hover:bg-canvas has-[[data-row-link]]:focus-within:bg-canvas';
+
 export function MenuRow({ id, grid, muted, children }: { id?: string; grid: string; muted?: boolean; children: ReactNode }) {
   return (
-    <li id={id} data-menu-row="" className={`relative flex flex-col gap-1 py-2 text-sm md:gap-0 has-[[data-row-link]]:hover:bg-canvas has-[[data-row-link]]:focus-within:bg-canvas ${grid} ${muted ? 'text-muted' : ''}`}>
+    <li id={id} data-menu-row="" className={`${MENU_ROW_TAP} flex flex-col gap-1 py-2 text-sm md:gap-0 ${grid} ${muted ? 'text-muted' : ''}`}>
       {children}
     </li>
   );

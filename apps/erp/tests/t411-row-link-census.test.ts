@@ -442,6 +442,39 @@ describe('T-786 census — every DataTable file is classified', () => {
   });
 });
 
+/** T-788: menu lists (`<MenuRow` or a `data-menu-row` <li>) whose rows open a record. */
+const MENU_ROW_LINK: readonly string[] = [
+  'app/menu/CategoriesTab.tsx',
+  'app/menu/ItemsTab.tsx',
+  'app/menu/PackagesTab.tsx',
+  'app/menu/RefillsTab.tsx',
+  'app/menu/stores/[storeId]/page.tsx',
+];
+
+/** T-788: menu lists whose rows have no page of their own. */
+const MENU_NO_ROW_TARGET: Readonly<Record<string, string>> = {
+  'app/dev/kit/KitDemo.tsx': 'the kit demo page',
+  'app/menu/FlavoursTab.tsx': 'a flavour is edited in its row',
+  'app/menu/HoursTab.tsx': 'a menu hour is edited in its row',
+  'app/menu/KitchenTab.tsx': 'stations and routes are edited in their rows',
+};
+
+const STRETCHED_RE = /<RowNameLink(?![A-Za-z])|data-row-link=""[^>]*\$\{ROW_LINK_STRETCH\}/;
+
+describe('T-788 census — every menu list is classified', () => {
+  const found = allTsx.filter((rel) => rel !== 'components/ui/MenuRow.tsx' && /<MenuRow(?![A-Za-z])|data-menu-row/.test(maskComments(read(rel))));
+  it('menu list files == MENU_ROW_LINK ∪ MENU_NO_ROW_TARGET, disjoint [kills: a new list nobody classified]', () => {
+    const listed = [...MENU_ROW_LINK, ...Object.keys(MENU_NO_ROW_TARGET)];
+    expect(found.filter((f) => !listed.includes(f))).toEqual([]);
+    expect(listed.filter((f) => !found.includes(f))).toEqual([]);
+    expect(new Set(listed).size).toBe(listed.length);
+  });
+  it('a MENU_ROW_LINK file has a stretched row link; a no-target file has none', () => {
+    expect(MENU_ROW_LINK.filter((f) => !STRETCHED_RE.test(maskComments(read(f))))).toEqual([]);
+    expect(Object.keys(MENU_NO_ROW_TARGET).filter((f) => STRETCHED_RE.test(maskComments(read(f))))).toEqual([]);
+  });
+});
+
 describe('T-411 census — self-check for the row scanner (rule 5)', () => {
   it('a mismatched </tr> closing a <LinkRow> is reported as unmatched, not silently skipped', () => {
     const bad = '<table><LinkRow className="x"><td>a</td></tr></table>';

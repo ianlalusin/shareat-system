@@ -9,7 +9,7 @@ import { withFlash } from '@/lib/flash';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SignalTip, SwitchTrack, EmptyState } from '@/components/ui';
+import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SignalTip, SwitchTrack, EmptyState, MENU_ROW_TAP, ROW_LINK_STRETCH } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { isUuid, storesInScope, withOrgPrincipal } from '../../lib';
@@ -165,9 +165,9 @@ function ItemRow({ item, storeId, canPrice, canPair, hasDayparts, canKitchen }: 
   const solo = item.variants.length === 1 && !item.variants[0]?.label;
   const controls = (v: SellsVariant) => <VariantControls item={item} variant={v} storeId={storeId} canPrice={canPrice} canPair={canPair} hasDayparts={hasDayparts} />;
   return (
-    <li className="space-y-2 p-4 sm:p-4">
+    <li data-menu-row="" className={`${MENU_ROW_TAP} space-y-2 p-4 first:rounded-t-[14px] last:rounded-b-[14px] sm:p-4`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Link href={`/menu/items/${item.itemId}`} className="inline-flex min-h-6 items-center font-medium underline underline-offset-4">
+        <Link href={`/menu/items/${item.itemId}`} data-row-link="" className={`inline-flex min-h-6 items-center font-medium underline underline-offset-4 ${ROW_LINK_STRETCH}`}>
           {item.name}
         </Link>
         <span className="text-sm text-muted">{TYPE_LABEL[item.itemType] ?? item.itemType}</span>

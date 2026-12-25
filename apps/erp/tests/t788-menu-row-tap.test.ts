@@ -31,6 +31,14 @@ describe('T-788 MenuRow and RowNameLink', () => {
     expect(link).toContain(ROW_LINK_STRETCH.replace(/'/g, '&#x27;'));
     expect(link).toContain('min-h-11');
   });
+  it('Categories and the store list use the same row and one stretched link each', () => {
+    for (const f of ['app/menu/CategoriesTab.tsx', 'app/menu/stores/[storeId]/page.tsx']) {
+      const s = read(f);
+      expect(s).toMatch(/<li[^>]*data-menu-row=""[^>]*MENU_ROW_TAP/);
+      expect(s.split('data-row-link').length - 1).toBe(1);
+      expect(s).toContain('${ROW_LINK_STRETCH}');
+    }
+  });
   it('controls in a menu row are lifted above the link, in a layer a utility can override [kills: a switch that navigates]', () => {
     const css = read('app/globals.css');
     const at = css.indexOf('[data-menu-row] :is(');
