@@ -80,6 +80,7 @@ export * from './stock/transfers';
 export * from './stock/waiting';
 export * from './stock/put-away';
 export * from './stock/put-away-decisions';
+export * from './stock/stockroom';
 export * from './stock/supplier-returns';
 export * from './stock-locations/rules';
 export * from './deliveries/receive';

@@ -15,6 +15,7 @@ export const APPROVED_OPEN_ROUTES: Readonly<Record<string, string>> = {
   '/sign-in': 'T-232: no session exists yet',
   '/setup': 'T-232: first-run setup, no session exists yet',
   '/clock': 'Firebase kiosk terminal: no ERP session',
+  '/stockroom': 'T-785: a linked phone with its own sign-in, no ERP session; every action authorizes put_away_stock',
 };
 
 /**

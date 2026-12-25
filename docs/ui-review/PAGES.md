@@ -215,6 +215,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /inventory/cookbook | apps/erp/src/app/inventory/cookbook/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /inventory/cookbook/[id] | apps/erp/src/app/inventory/cookbook/[id]/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /menu/flavours | apps/erp/src/app/menu/flavours/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /stockroom | apps/erp/src/app/stockroom/page.tsx | 2026-12-25 | not reviewed | - | T-785 S3 | The stockroom phone: Employee ID and PIN, room, In, Confirm. Checked in a browser at 360 and 412 wide with synthetic data; not yet reviewed by the page reviewers. |
 | /tablet-setup | apps/erp/src/app/tablet-setup/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /dev/kit | apps/erp/src/app/dev/kit/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /salary-advances/mine | apps/erp/src/app/salary-advances/mine/page.tsx | - | not reviewed | - | - | new page, not reviewed |

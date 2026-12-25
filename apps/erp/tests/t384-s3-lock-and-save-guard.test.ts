@@ -236,7 +236,7 @@ const COMMANDS: Record<string, string> = {
 /** Forms that only navigate, filter, preview or retry. Not data entry, so G8 does not judge them (ruling 2). */
 const NAVIGATION = new Set(['Show', 'Search', 'Filter', 'Go', 'Refresh', 'Preview', 'Check POS', 'Retry']);
 /** Q1 (A4): sign-in, setup and the clock kiosk are out of the lock-and-edit sweep. */
-const OUT_OF_SCOPE = ['sign-in/', 'setup/', 'clock/'];
+const OUT_OF_SCOPE = ['sign-in/', 'setup/', 'clock/', 'stockroom/']; // T-785: the stockroom phone is a sign-in and a kiosk, like sign-in and clock
 /** Toggle pairs (state flips; either label is the verb of the next state). */
 const TOGGLES: ReadonlyArray<readonly string[]> = [
   ['On', 'Off'],

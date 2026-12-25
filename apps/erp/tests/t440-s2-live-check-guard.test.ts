@@ -417,6 +417,7 @@ const serverFiles = [
  */
 const REPEATED = 'repeated line family: the name is built per row (S8 owns the family rule, orchestrator ruling O2)';
 const EXEMPT: Record<string, { count: number; reason: string }> = {
+  'stockroom/Stockroom.tsx': { count: 1, reason: 'T-785: one nameless count box per waiting item (a repeated row family, spec 440 S8), outside any form; putAway parses and refuses each number' },
   'components/money/MoneyLines.tsx': { count: 1, reason: `shared MoneyLines (9 consumer files): ${REPEATED}` },
   'components/two-way-picker.tsx': { count: 2, reason: 'shared picker: the control names arrive as props (fromName / toName), one component for every caller' },
   'components/ui/ConfirmDestructive.tsx': { count: 1, reason: 'shared control: the controlled administrator-PIN input of ConfirmDestructive (A12)' },

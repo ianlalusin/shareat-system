@@ -63,15 +63,19 @@ async function receivingRoomId(tx: Tx, storeId: string): Promise<string | null> 
   return rooms.find((r) => r.purpose === 'receiving')?.id ?? null;
 }
 
-/** What waits to be counted: the items and the unit to count each in. No numbers. */
-export async function waitingForCount(tx: Tx, actor: Actor, input: { storeId: string }): Promise<{ itemId: string; name: string; code: string; unit: string }[]> {
+/** What waits to be counted, oldest first: the items and the unit to count each in. No numbers. `recorded`: this person recorded it, so another counts it. */
+export async function waitingForCount(tx: Tx, actor: Actor, input: { storeId: string }): Promise<{ itemId: string; name: string; code: string; unit: string; recorded?: true }[]> {
   await authorize(tx, actor, 'put_away_stock', { storeId: input.storeId });
-  const out: { itemId: string; name: string; code: string; unit: string }[] = [];
+  const out: { since: number; row: { itemId: string; name: string; code: string; unit: string; recorded?: true } }[] = [];
   for (const w of (await waitingAt(tx, actor.orgId, input.storeId)).values()) {
     const item = await itemsRepo.getItemById(tx, actor.orgId, w.itemId);
-    if (item) out.push({ itemId: item.id, name: item.name, code: item.code, unit: countingUnit(w, item.baseUnit).unit });
+    if (!item) continue;
+    out.push({
+      since: w.deliveries[w.deliveries.length - 1]?.receivedAt.getTime() ?? 0,
+      row: { itemId: item.id, name: item.name, code: item.code, unit: countingUnit(w, item.baseUnit).unit, ...(recordedBy(w, actor.personId) ? { recorded: true as const } : {}) },
+    });
   }
-  return out.sort((a, b) => a.name.localeCompare(b.name));
+  return out.sort((a, b) => a.since - b.since || a.row.name.localeCompare(b.row.name)).map((o) => o.row);
 }
 
 async function replay(tx: Tx, actor: Actor, input: PutAwayInput, lines: readonly { itemId: string; quantity: Quantity }[]): Promise<PutAwayReplyLine[] | null> {
