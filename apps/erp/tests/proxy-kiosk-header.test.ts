@@ -22,11 +22,12 @@ const proxySourcePath = resolve(here, '..', 'src', 'proxy.ts');
 const proxySource = readFileSync(proxySourcePath, 'utf8');
 
 function extractMatcher(source: string): string[] {
-  const block = source.match(/matcher:\s*\[([\s\S]*?)\]/);
+  const block = source.match(/matcher:\s*\[([\s\S]*?)\n {2}\],/);
   if (!block) {
     throw new Error('config.matcher not found in proxy.ts — did it move or get renamed?');
   }
-  return [...block[1]!.matchAll(/'([^']+)'/g)].map((m) => m[1]!);
+  // The plain string entries: these run on every request to their address. A `{ source, has }` entry runs only for a cookie (T-785).
+  return [...block[1]!.matchAll(/^ {4}'([^']+)',$/gm)].map((m) => m[1]!);
 }
 
 describe('proxy.ts — the matcher stays scoped to the kiosk route', () => {
@@ -36,9 +37,15 @@ describe('proxy.ts — the matcher stays scoped to the kiosk route', () => {
     expect(proxySource).toContain('/clock');
   });
 
-  // T-526 R1: the POS v2 kiosk joins /clock, so AppShell hides the ERP chrome on /pos too. Exactness is kept: four entries, in this order.
-  it('matches exactly ["/clock", "/clock/:path*", "/pos", "/pos/:path*"] — no more, no fewer', () => {
-    expect(matcher).toEqual(['/clock', '/clock/:path*', '/pos', '/pos/:path*']);
+  // T-526 R1: the POS v2 kiosk joins /clock, and T-785 the stockroom phone. Exactness is kept: six entries, in this order.
+  it('matches exactly /clock, /pos and /stockroom with their trees for everybody — no more, no fewer', () => {
+    expect(matcher).toEqual(['/clock', '/clock/:path*', '/pos', '/pos/:path*', '/stockroom', '/stockroom/:path*']);
+  });
+
+  it('T-785: every wider entry is tied to a stockroom cookie', () => {
+    const wide = [...proxySource.matchAll(/\{ source: '[^']+'(?:, has: \[\{ type: 'cookie', key: '([^']+)' \}\])? \}/g)].map((m) => m[1]);
+    expect(wide).toEqual(['__Host-shareat_stockroom', 'shareat_stockroom']);
+    expect(proxySource.match(/source: /g)).toHaveLength(2);
   });
 
   it('T-526: the source names /pos at all (a matcher scan that finds nothing must not pass)', () => {

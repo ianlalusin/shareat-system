@@ -1109,6 +1109,8 @@ async function runResolve(tx: Tx, token: string): Promise<ResolvedSession> {
   const hash = sessionTokenHash(token);
   const live = await sessionsRepo.findLiveByTokenHash(tx, hash);
   if (!live) throw new AuthenticationError(NO_SESSION);
+  // T-785 S3: a stockroom phone's session opens /stockroom only (resolveStockroomSession), never anything that asks here.
+  if (live.deviceId?.startsWith(STOCKROOM_DEVICE_PREFIX)) throw new AuthenticationError(NO_SESSION);
 
   // Belt and braces on top of the SQL predicate: the lookup already filtered on the DATABASE's
   // clock (never the app's — two servers with drifting clocks would otherwise disagree about

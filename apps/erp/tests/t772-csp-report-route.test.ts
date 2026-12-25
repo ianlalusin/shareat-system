@@ -49,7 +49,8 @@ describe('POST /api/csp-report (erp)', () => {
   });
 
   it('is reachable without a session: the proxy only matches /clock and /pos', () => {
-    const covers = (path: string) => proxyConfig.matcher.some((m) => new RegExp(`^${m.replace(/:path\*/g, '.*')}$`).test(path));
+    // A `{ source, has }` entry runs only for a stockroom cookie (T-785), and its pattern leaves /api out.
+    const covers = (path: string) => proxyConfig.matcher.some((m) => new RegExp(`^${(typeof m === 'string' ? m : m.source).replace(/:path\*/g, '.*')}$`).test(path));
     expect(covers('/api/csp-report')).toBe(false);
     expect(covers('/pos')).toBe(true);
   });
