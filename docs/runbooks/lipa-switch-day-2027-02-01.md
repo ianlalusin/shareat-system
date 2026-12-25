@@ -11,7 +11,7 @@ This list says **what, when and who**. The detailed clicks stay in the older run
 ## 1. By Fri 8 January: everything is switched on
 | # | Step | Who | Done when |
 |---|---|---|---|
-| 1.1 | Server settings for the customer app: `DINER_JOIN_SECRET` (32+ characters, the same on ERP and customer app), `DINER_ORG_ID`, `DINER_BASE_URL` = `https://order.shareat.net` | Server | A table QR shows on the POS |
+| 1.1 | Server settings for the customer app: `DINER_JOIN_SECRET` (32+ characters, the same on ERP and customer app), `DINER_ORG_ID`, `DINER_BASE_URL` = `https://order.shareat.net`. **Only after T-758 is live**: set earlier, sign-up opens without a card code | Server | A table QR shows on the POS |
 | 1.2 | Check which timers are on: `systemctl list-timers 'shareat-*'`. Needed: attendance sweep, fiscal period seed, month end and its retry, lobby nightly, tablet nightly, sold-out day start, orphan file sweep, Firestore relay, count expiry sweep (new, PR #660) | Server | Each shows a next run time |
 | 1.3 | Backups: the nightly database backup and the weekly restore drill (`docs/ops/README.md`, "Backups") | Ian says yes, then Server | One backup file AND one restore drill passed, with dates |
 | 1.4 | Memory: run `free -m` in a busy hour | Server | At least 500 MB available |
