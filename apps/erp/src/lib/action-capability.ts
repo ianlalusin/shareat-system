@@ -110,6 +110,10 @@ export const ACTION_CAPABILITY = {
   'trade/orders/actions.ts:voidOrderAction': ['approve_buyer', 'dispatch_branch_order'],
   'trade/returns/actions.ts:voidReturnAction': 'admin-pin',
 
+  'checklists/actions.ts:submitChecklistAction': 'submit_checklist',
+  'checklists/actions.ts:resubmitChecklistAction': 'submit_checklist',
+  'checklists/actions.ts:sendBackChecklistAction': 'review_checklist',
+  'checklists/actions.ts:acceptChecklistAction': 'review_checklist',
   'wastage/actions.ts:recordOrderWastageAction': 'record_order_wastage',
   'wastage/actions.ts:disputeOrderWastageAction': 'resolve_order_wastage',
   'wastage/actions.ts:resolveOrderWastageAction': 'resolve_order_wastage',
