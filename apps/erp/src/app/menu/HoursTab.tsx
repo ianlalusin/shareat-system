@@ -13,7 +13,8 @@ import { daysText, windowText } from './daypart-text';
 import { pricedWords } from './hours-kitchen-helpers';
 import type { HourRow, OnePageData } from './one-page-data';
 
-const GRID = 'md:grid md:grid-cols-[minmax(7rem,1.2fr)_9.5rem_minmax(8rem,1.4fr)_9rem_6.5rem_4.5rem_2.75rem] md:items-center md:gap-x-2';
+/* The column tracks, and which columns a narrow list drops, are in globals.css (`menu-list-hours`). */
+const GRID = 'menu-grid md:grid md:items-center md:gap-x-2';
 
 function Hidden({ storeId }: { storeId: string }) {
   return (
@@ -48,7 +49,7 @@ function RetireHours({ storeId, d }: { storeId: string; d: HourRow }) {
 export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: CopyStoreChoice[] | null }) {
   const can = data.canKitchen;
   return (
-    <div>
+    <div className="menu-list menu-list-hours">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
         <SignalTip kind="help" label="Menu hours">{`The hours a price can follow at ${data.storeName}, like Lunch from 8:00 AM to 5:00 PM. A price tied to hours is only on sale in them.`}</SignalTip>
         <div className="flex flex-wrap items-center gap-2">
@@ -70,9 +71,9 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
       </div>
       <div role="row" className={`hidden border-b border-surface-border pb-1 text-xs font-semibold text-muted ${GRID}`}>
         <span>Hours</span>
-        <span>From – to</span>
-        <span>Days</span>
-        <span>Priced in this slot</span>
+        <span data-col="window">From – to</span>
+        <span data-col="days">Days</span>
+        <span data-col="priced">Priced in this slot</span>
         <span>Status</span>
         <span />
       </div>
@@ -93,27 +94,21 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
                   },
                 ]
               : [];
-            const more: SheetItem[] = can
-              ? [
-                  {
-                    key: 'retire',
-                    node: <RetireHours storeId={data.storeId} d={d} />,
-                  },
-                ]
-              : [];
+            const more: SheetItem[] = [{ key: 'priced', label: 'Priced in this slot', value: pricedWords(d.pricedItems), node: null }];
+            if (can) more.push({ key: 'retire', node: <RetireHours storeId={data.storeId} d={d} /> });
             return (
               <MenuRow key={d.id} id={`row-${d.id}`} grid={GRID}>
                 <RowHead>
                   <div className={`min-w-0 ${cell(1)}`}>
                     <span className="font-semibold">{d.name}</span>
-                    <p className="truncate text-xs text-muted md:hidden">{`${windowText(d.start, d.end)} · ${daysText(d.days)}`}</p>
+                    <p className="menu-sub truncate text-xs text-muted md:hidden">{`${windowText(d.start, d.end)} · ${daysText(d.days)}`}</p>
                   </div>
                   <span className={`shrink-0 ${cell(5)}`}>{d.pricedItems > 0 ? <Badge tone="success" label="In use" /> : <Badge tone="closed" label="Not used" />}</span>
                 </RowHead>
                 <RowActions controls={controls} moreOrder={7} more={{ name: d.name, items: more }}>
-                  <span className={`hidden tabular-nums md:inline ${cell(2)}`}>{windowText(d.start, d.end)}</span>
-                  <span className={`hidden text-xs md:inline ${cell(3)}`}>{daysText(d.days)}</span>
-                  <span className={`hidden text-xs tabular-nums md:inline ${cell(4)}`}>{pricedWords(d.pricedItems)}</span>
+                  <span data-col="window" className={`hidden tabular-nums md:inline ${cell(2)}`}>{windowText(d.start, d.end)}</span>
+                  <span data-col="days" className={`hidden text-xs md:inline ${cell(3)}`}>{daysText(d.days)}</span>
+                  <span data-col="priced" className={`hidden text-xs tabular-nums md:inline ${cell(4)}`}>{pricedWords(d.pricedItems)}</span>
                 </RowActions>
               </MenuRow>
             );

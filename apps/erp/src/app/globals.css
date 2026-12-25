@@ -145,6 +145,120 @@
 }
 
 /*
+ * T-788 - a menu list row opens its record from anywhere (its one link is stretched over it), so every control in it sits above that link.
+ * This selector outranks a single utility: an `absolute` control in such a row needs its own rule.
+ */
+@layer components {
+  [data-menu-row] :is(a[href]:not([data-row-link]), button, input:not([type='hidden']), select, textarea, label, summary, details > :not(summary), [data-row-tip]):not(dialog *) {
+    position: relative;
+    z-index: 10;
+  }
+
+  /* T-790 (DEF-1094): a menu list shows fewer columns where ITS OWN width is short (the side menu changes it, so this asks the list, not the screen). Every tier repeats the drops of the wider ones. Phones keep the card rows. */
+  .menu-list { container: menulist / inline-size; }
+  .menu-list .menu-narrow { display: none; }
+  @media (min-width: 768px) {
+    .menu-list-items .menu-grid { grid-template-columns: 1.75rem minmax(6rem, 1.5fr) 6.5rem 6.5rem 3.5rem minmax(6rem, 1fr) 8rem 4.5rem 6rem 5rem 4rem 2.75rem; }
+    @container menulist (max-width: 71.98rem) {
+      .menu-list-items [data-col='category'] { display: none; }
+      .menu-list-items .menu-grid { grid-template-columns: 1.75rem minmax(6rem, 1.5fr) 6.5rem 6.5rem 3.5rem minmax(6rem, 1fr) 4.5rem 6rem 5rem 4rem 2.75rem; }
+    }
+    @container menulist (max-width: 61.98rem) {
+      .menu-list-items [data-col='kitchen'] { display: none; }
+      .menu-list-items .menu-grid { grid-template-columns: 1.75rem minmax(6rem, 1fr) 6.5rem 6.5rem 3.5rem 4.5rem 6rem 5rem 4rem 2.75rem; }
+    }
+    @container menulist (max-width: 51.98rem) {
+      .menu-list-items [data-col='online'] { display: none; }
+      .menu-list-items .menu-grid { grid-template-columns: 1.75rem minmax(6rem, 1fr) 6.5rem 3.5rem 4.5rem 6rem 5rem 4rem 2.75rem; }
+    }
+    @container menulist (max-width: 45.98rem) {
+      .menu-list-items [data-col='stock'] { display: none; }
+      .menu-list-items .menu-grid { grid-template-columns: 1.75rem minmax(6rem, 1fr) 6.5rem 4.5rem 6rem 5rem 4rem 2.75rem; }
+    }
+    @container menulist (max-width: 39.98rem) {
+      .menu-list-items [data-col='price'] { display: none; }
+      .menu-list-items .menu-sub { display: block; white-space: normal; }
+      .menu-list-items .menu-grid { grid-template-columns: 1.75rem minmax(0, 1fr) 4.5rem 4.5rem 4.25rem 2.75rem; }
+      .menu-list-items [role='row'] [data-col='status'] { display: none; }
+      .menu-list-items li.menu-grid [data-col='name'] { grid-area: 1 / 2; }
+      .menu-list-items li.menu-grid [data-col='status'] { grid-area: 2 / 2; }
+      .menu-list-items li.menu-grid :is([class*='md:order-'], [data-row-more]):not([data-col='name'], [data-col='status'], dialog *) { grid-row: 1 / span 2; }
+    }
+
+    .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 4.25rem 3.25rem 8.4rem 3.5rem 4.5rem 4.25rem 4.25rem 2.75rem; }
+    @container menulist (min-width: 66rem) {
+      .menu-list-packages .menu-grid { column-gap: 1rem; }
+    }
+    @container menulist (max-width: 65.98rem) {
+      .menu-list-packages [data-col='kitchen'] { display: none; }
+      .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 4.25rem 3.25rem 3.5rem 4.5rem 4.25rem 4.25rem 2.75rem; }
+    }
+    @container menulist (max-width: 55.98rem) {
+      .menu-list-packages [data-col='hours'] { display: none; }
+      .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 4.25rem 3.5rem 4.5rem 4.25rem 4.25rem 2.75rem; }
+    }
+    @container menulist (max-width: 51.98rem) {
+      .menu-list-packages [data-col='online'] { display: none; }
+      .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 3.5rem 4.5rem 4.25rem 4.25rem 2.75rem; }
+    }
+    @container menulist (max-width: 37.98rem) {
+      .menu-list-packages :is([data-col='price'], [data-col='counts']) { display: none; }
+      .menu-list-packages .menu-sub { display: block; white-space: normal; }
+      .menu-list-packages .menu-grid { grid-template-columns: minmax(0, 1fr) 6rem 4.5rem 4.25rem 2.75rem; }
+    }
+
+    .menu-list-refills .menu-grid { grid-template-columns: minmax(7.5rem, 1.6fr) minmax(8.5rem, 1.4fr) 9rem 6rem 6.5rem 7.5rem 6.5rem 5.5rem 2.75rem; }
+    @container menulist (max-width: 65.98rem) {
+      .menu-list-refills [data-col='kitchen'] { display: none; }
+      .menu-list-refills .menu-narrow { display: flex; }
+      .menu-list-refills .menu-grid { grid-template-columns: minmax(7.5rem, 1fr) 9rem 6rem 6.5rem 7.5rem 6.5rem 5.5rem 2.75rem; }
+    }
+    @container menulist (max-width: 55.98rem) {
+      .menu-list-refills [data-col='other'] { display: none; }
+      .menu-list-refills .menu-grid { grid-template-columns: minmax(6rem, 1fr) 6rem 6.5rem 6rem 5rem 4.5rem 2.75rem; }
+    }
+    @container menulist (max-width: 39.98rem) {
+      .menu-list-refills :is([data-col='flavours'], [data-col='packages']) { display: none; }
+      .menu-list-refills .menu-sub { display: block; white-space: normal; }
+      .menu-list-refills .menu-grid { grid-template-columns: minmax(0, 1fr) 6rem 4rem 4.5rem 2.75rem; }
+    }
+
+    .menu-list-flavours .menu-grid { grid-template-columns: minmax(7rem, 1.4fr) minmax(9rem, 1.6fr) 7.5rem 6.5rem 5rem 6rem 2.75rem; }
+    @container menulist (max-width: 47.98rem) {
+      .menu-list-flavours [data-col='used'] { display: none; }
+      .menu-list-flavours .menu-sub { display: block; white-space: normal; }
+      .menu-list-flavours .menu-grid { grid-template-columns: minmax(7rem, 1fr) 7.5rem 6.5rem 5rem 6rem 2.75rem; }
+    }
+    @container menulist (max-width: 37.98rem) {
+      .menu-list-flavours .menu-grid { grid-template-columns: minmax(0, 1fr) 6.5rem 4.5rem 5.5rem 2.75rem; }
+      .menu-list-flavours [role='row'] [data-col='status'] { display: none; }
+      .menu-list-flavours li.menu-grid [data-col='name'] { grid-area: 1 / 1; }
+      .menu-list-flavours li.menu-grid [data-col='status'] { grid-area: 2 / 1; }
+      .menu-list-flavours li.menu-grid :is([class*='md:order-'], [data-row-more]):not([data-col='name'], [data-col='status'], dialog *) { grid-row: 1 / span 2; }
+    }
+
+    .menu-list-hours .menu-grid { grid-template-columns: minmax(7rem, 1.2fr) 9.5rem minmax(8rem, 1.4fr) 9rem 6.5rem 4.5rem 2.75rem; }
+    @container menulist (max-width: 51.98rem) {
+      .menu-list-hours [data-col='priced'] { display: none; }
+      .menu-list-hours .menu-grid { grid-template-columns: minmax(7rem, 1.2fr) 9.5rem minmax(8rem, 1.4fr) 6.5rem 4.5rem 2.75rem; }
+    }
+    @container menulist (max-width: 39.98rem) {
+      .menu-list-hours :is([data-col='window'], [data-col='days']) { display: none; }
+      .menu-list-hours .menu-sub { display: block; white-space: normal; }
+      .menu-list-hours .menu-grid { grid-template-columns: minmax(0, 1fr) 6.5rem 4.5rem 2.75rem; }
+    }
+
+    .menu-list-kitchen .menu-grid-stations { grid-template-columns: minmax(8rem, 1.4fr) minmax(0, 3fr) 5rem 2.75rem; }
+    .menu-list-kitchen .menu-grid { grid-template-columns: 1.75rem minmax(8rem, 1.6fr) minmax(7rem, 1fr) minmax(9rem, 1.2fr) 6.5rem; }
+    @container menulist (max-width: 35.98rem) {
+      .menu-list-kitchen [data-col='category'] { display: none; }
+      .menu-list-kitchen .menu-narrow { display: block; }
+      .menu-list-kitchen .menu-grid { grid-template-columns: 1.75rem minmax(8rem, 1.6fr) minmax(9rem, 1.2fr) 6.5rem; }
+    }
+  }
+}
+
+/*
  * T-526 R1 (bible row 433) - the POS Kitchen screen is dark unless the viewer chose light. `/pos/kitchen/layout.tsx` decides on the server
  * and puts `.pos-theme[data-theme]` on its wrapper; when that says dark, the SAME tokens as the block above apply to the whole page (top
  * bar and body included), so the first paint is right with no script. ⛔ A copy of that block: `tests/t526-kitchen-token-sync.test.ts`

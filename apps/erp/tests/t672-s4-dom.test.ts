@@ -509,7 +509,7 @@ describe('Flavours tab', () => {
     const host = await mount(h(FlavoursTab, { data: { ...fdata, canManage: false } as unknown as OnePageData, rows: flavours, hasAny: true }));
     expect(host.querySelector('input[aria-label="New flavour"]')).toBeNull();
     expect(byLabel(host, 'Rename Garlic')).toBeNull();
-    expect(host.querySelector('[data-row-more]')).toBeNull();
+    expect(host.querySelector('[data-row-sheet-closed] :is(a, button, input, select)')).toBeNull(); // T-790: the ⋯ only reads out the dropped column
   });
 });
 

@@ -11,7 +11,8 @@ import { EditRefillWindow, KindPick } from './RefillControls';
 import { problemCount } from './setup-helpers';
 import type { OnePageData, RefillRow } from './one-page-data';
 
-const GRID = 'md:grid md:grid-cols-[minmax(7.5rem,1.6fr)_minmax(8.5rem,1.4fr)_9rem_6rem_6.5rem_7.5rem_6.5rem_5.5rem_2.75rem] md:items-center md:gap-x-2';
+/* The column tracks, and which columns a narrow list drops, are in globals.css (`menu-list-refills`). */
+const GRID = 'menu-grid md:grid md:items-center md:gap-x-2';
 
 export const flavoursWords = (r: Pick<RefillRow, 'isSide' | 'flavourIds'>): string => (r.isSide ? 'No flavours' : r.flavourIds.length === 0 ? 'Plain' : `${r.flavourIds.length} ${r.flavourIds.length === 1 ? 'flavour' : 'flavours'}`);
 export const packagesWords = (n: number): string => (n === 0 ? 'in no package' : `in ${n} ${n === 1 ? 'package' : 'packages'}`);
@@ -50,13 +51,31 @@ function controls(data: OnePageData, r: RefillRow, defaultOpen: boolean): RowCon
       key: 'kitchen',
       phoneClass: 'flex-1',
       node: (
-        <div className={`min-w-0 flex-1 basis-20 md:flex-none ${cell(2)}`}>
+        <div data-col="kitchen" className={`min-w-0 flex-1 basis-20 md:flex-none ${cell(2)}`}>
           <KitchenPick storeId={data.storeId} itemId={r.itemId} stationId={r.stationId} stations={data.stations} lockedBecause={null} />
         </div>
       ),
     });
   }
   return out;
+}
+
+/** The ⋯ list: what a narrow list drops from the row is here, to change if this viewer may, else to read. */
+function moreItems(data: OnePageData, r: RefillRow): SheetItem[] {
+  const items: SheetItem[] = [];
+  if (data.canKitchen) {
+    items.push({
+      key: 'kitchen',
+      node: (
+        <div className="menu-narrow flex-col gap-2">
+          <span className="text-xs text-muted">Kitchen station</span>
+          <KitchenPick storeId={data.storeId} itemId={r.itemId} stationId={r.stationId} stations={data.stations} lockedBecause={null} />
+        </div>
+      ),
+    });
+  } else items.push({ key: 'kitchen', label: 'Kitchen station', value: data.stations.find((x) => x.id === r.stationId)?.name ?? 'No station', node: null });
+  items.push({ key: 'kind', label: 'Other refill', value: r.isSide ? 'Yes' : 'No (meat)', node: data.canManage ? <KindPick itemId={r.itemId} name={r.name} isSide={r.isSide} lockedBecause={null} /> : null });
+  return items;
 }
 
 function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow[]; data: OnePageData; openEdit: string | null }) {
@@ -76,7 +95,7 @@ function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow
                 ) : (
                   <span className="inline-flex min-h-11 items-center font-semibold md:min-h-6">{r.name}</span>
                 )}
-                <p className="truncate text-xs text-muted md:hidden">{`${flavoursWords(r)} · ${packagesWords(r.packageCount)}`}</p>
+                <p className="menu-sub truncate text-xs text-muted md:hidden">{`${flavoursWords(r)} · ${packagesWords(r.packageCount)}`}</p>
               </div>
               <span className={`shrink-0 ${cell(6)}`}>
                 <Status row={r} />
@@ -85,21 +104,14 @@ function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow
             <RowActions
               controls={controls(data, r, openEdit === r.itemId)}
               moreOrder={9}
-              more={
-                data.canManage
-                  ? {
-                      name: r.name,
-                      items: [{ key: 'kind', label: 'Other refill', value: r.isSide ? 'Yes' : 'No (meat)', node: <KindPick itemId={r.itemId} name={r.name} isSide={r.isSide} lockedBecause={null} /> }] satisfies SheetItem[],
-                    }
-                  : undefined
-              }
+              more={{ name: r.name, items: moreItems(data, r) }}
             >
-              {!data.canKitchen && <span className={`truncate text-xs max-md:hidden ${cell(2)}`}>{data.stations.find((x) => x.id === r.stationId)?.name ?? 'No station'}</span>}
+              {!data.canKitchen && <span data-col="kitchen" className={`truncate text-xs max-md:hidden ${cell(2)}`}>{data.stations.find((x) => x.id === r.stationId)?.name ?? 'No station'}</span>}
               {!data.canPrice && <Gap n={7} />}
               {!data.canManage && <Gap n={8} />}
-              <span className={`text-xs max-md:hidden ${cell(3)}`}>{r.isSide ? 'Yes' : 'No (meat)'}</span>
-              <span className={`hidden text-xs tabular-nums md:inline ${cell(4)}`}>{flavoursWords(r)}</span>
-              <span className={`hidden text-xs tabular-nums md:inline ${cell(5)}`}>{packagesWords(r.packageCount)}</span>
+              <span data-col="other" className={`text-xs max-md:hidden ${cell(3)}`}>{r.isSide ? 'Yes' : 'No (meat)'}</span>
+              <span data-col="flavours" className={`hidden text-xs tabular-nums md:inline ${cell(4)}`}>{flavoursWords(r)}</span>
+              <span data-col="packages" className={`hidden text-xs tabular-nums md:inline ${cell(5)}`}>{packagesWords(r.packageCount)}</span>
             </RowActions>
           </MenuRow>
         ))}
@@ -110,13 +122,13 @@ function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow
 
 export function RefillsTab({ data, rows, openEdit }: { data: OnePageData; rows: RefillRow[]; openEdit: string | null }) {
   return (
-    <div>
+    <div className="menu-list menu-list-refills">
       <div role="row" className={`hidden border-b border-surface-border pb-1 text-xs font-semibold text-muted ${GRID}`}>
         <span>Refill</span>
-        <span>Kitchen</span>
-        <span>Other refill</span>
-        <span>Flavours</span>
-        <span>Packages</span>
+        <span data-col="kitchen">Kitchen</span>
+        <span data-col="other">Other refill</span>
+        <span data-col="flavours">Flavours</span>
+        <span data-col="packages">Packages</span>
         <span>Status</span>
         <span>{`On at ${data.storeName}`}</span>
         <span />

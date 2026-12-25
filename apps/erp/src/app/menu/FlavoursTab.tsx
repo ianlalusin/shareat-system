@@ -11,7 +11,8 @@ import { deltaWords, flavourUsedWords } from './items-helpers';
 import type { FlavourRow } from './items-data';
 import type { OnePageData } from './one-page-data';
 
-const GRID = 'md:grid md:grid-cols-[minmax(7rem,1.4fr)_minmax(9rem,1.6fr)_7.5rem_6.5rem_5rem_6rem_2.75rem] md:items-center md:gap-x-2';
+/* The column tracks, and which columns a narrow list drops, are in globals.css (`menu-list-flavours`). */
+const GRID = 'menu-grid md:grid md:items-center md:gap-x-2';
 
 function Status({ row, storeId }: { row: FlavourRow; storeId: string }) {
   if (row.setupWords) return <StatusBadge lines={[{ words: row.setupWords, fixHref: `/menu?store=${storeId}&tab=flavours` }]} />;
@@ -69,12 +70,12 @@ export function FlavoursTab({ data, rows, hasAny }: { data: OnePageData; rows: F
   return (
     <div className="space-y-2">
       {data.canManage && <AddFlavour disabledBecause={null} />}
-      <div>
+      <div className="menu-list menu-list-flavours">
         <div role="row" className={`hidden border-b border-surface-border pb-1 text-xs font-semibold text-muted ${GRID}`}>
-          <span>Flavour</span>
-          <span>Used by</span>
+          <span data-col="name">Flavour</span>
+          <span data-col="used">Used by</span>
           <span>Price change here</span>
-          <span>Status</span>
+          <span data-col="status">Status</span>
           <span>{`On at ${data.storeName}`}</span>
           <span />
           <span />
@@ -83,27 +84,26 @@ export function FlavoursTab({ data, rows, hasAny }: { data: OnePageData; rows: F
           {rows.map((f) => (
             <MenuRow key={f.id} id={`row-${f.id}`} grid={GRID} muted={!f.on}>
               <RowHead>
-                <div className={`min-w-0 ${cell(1)}`}>
+                <div data-col="name" className={`min-w-0 ${cell(1)}`}>
                   <p className="font-semibold">{f.name}</p>
-                  <p className="truncate text-xs text-muted md:hidden">{`${flavourUsedWords(f.refills, f.packages)} · ${deltaWords(f.priceDelta)}`}</p>
+                  <p className="menu-sub truncate text-xs text-muted md:hidden">{`${flavourUsedWords(f.refills, f.packages)} · ${deltaWords(f.priceDelta)}`}</p>
                 </div>
-                <span className={`shrink-0 ${cell(4)}`}>
+                <span data-col="status" className={`shrink-0 ${cell(4)}`}>
                   <Status row={f} storeId={data.storeId} />
                 </span>
               </RowHead>
               <RowActions
                 controls={controls(data, f)}
                 moreOrder={7}
-                more={
-                  data.canManage
-                    ? {
-                        name: f.name,
-                        items: [{ key: 'more', node: <FlavourMore groupId={groupId} id={f.id} name={f.name} canManage={data.canManage} /> }] satisfies SheetItem[],
-                      }
-                    : undefined
-                }
+                more={{
+                  name: f.name,
+                  items: [
+                    { key: 'used', label: 'Used by', value: flavourUsedWords(f.refills, f.packages), node: null },
+                    ...(data.canManage ? [{ key: 'more', node: <FlavourMore groupId={groupId} id={f.id} name={f.name} canManage={data.canManage} /> }] : []),
+                  ] satisfies SheetItem[],
+                }}
               >
-                <span className={`hidden text-xs md:inline ${cell(2)}`}>{flavourUsedWords(f.refills, f.packages)}</span>
+                <span data-col="used" className={`hidden text-xs md:inline ${cell(2)}`}>{flavourUsedWords(f.refills, f.packages)}</span>
                 {!data.canPrice && <span className={`hidden text-xs md:inline ${cell(3)}`}>{deltaWords(f.priceDelta)}</span>}
                 {!data.canPrice && <Gap n={5} />}
                 {!data.canManage && <Gap n={6} />}
