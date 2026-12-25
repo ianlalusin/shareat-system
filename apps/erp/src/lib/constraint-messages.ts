@@ -24,6 +24,7 @@ const SALES_LOCKED_SENTENCE =
   "Sales figures for this store come only from POS and can't be changed here. A wrong sale is refunded on the POS.";
 
 export const CONSTRAINT_MESSAGES: Record<string, string> = {
+  stock_locations_receiving_not_default_check: 'The Receiving room cannot be the default room.',
   // T-193 (0222): the database's last word on a statutory payment. The domain and the screen refuse first, in these words.
   statutory_payments_posted_reference_unique: 'That agency receipt number is already recorded on another payment. Each receipt can be used once.',
   statutory_payments_history_guard: 'A recorded payment cannot be changed. Void it and record a new one.',

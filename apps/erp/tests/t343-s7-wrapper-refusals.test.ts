@@ -614,7 +614,7 @@ describe('K1 (⛔) — a non-presentable error still hits its kept local branch,
       fd.append('itemId', 'item-1');
       fd.append('quantity', '1');
       const to = await expectRedirectTo(() => saveUsageDraftAction(fd));
-      expect(errorOf(to)).toBe('The Receiving room is a parking spot for new deliveries — it cannot be a usage source.');
+      expect(errorOf(to)).toBe('These goods are still in Receiving. Put them in a room first.');
     },
     30000,
   );

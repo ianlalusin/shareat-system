@@ -52,7 +52,7 @@ function errorMessage(err: unknown): string {
   const raw = pgMessageOf(err);
 
   if (/is a parking spot/.test(raw)) {
-    return 'The Receiving room is a parking spot for new deliveries — it cannot be a usage source.';
+    return 'These goods are still in Receiving. Put them in a room first.';
   }
   if (/storage room; only an operating room/.test(raw)) {
     return 'That room is a storage room — usage can only be recorded from an operating room (kitchen, bar, display case).';
