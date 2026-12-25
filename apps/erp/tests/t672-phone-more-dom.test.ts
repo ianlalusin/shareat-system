@@ -100,7 +100,11 @@ describe('RowActions cap contract', () => {
   it('tapping outside (the backdrop) closes the sheet [kills: no outside-tap close]', async () => {
     const host = await mount(h(RowActions, { controls: FIVE, more: { name: 'Pork', items: [{ key: 'a', node: h('span', null, 'A') }] } }));
     await act(async () => dots(host).click());
-    await act(async () => (document.querySelector('dialog') as HTMLElement).click());
+    await act(async () => {
+      const backdrop = document.querySelector('dialog') as HTMLElement;
+      for (const type of ['pointerdown', 'pointerup']) backdrop.dispatchEvent(new Event(type, { bubbles: true }));
+      backdrop.click();
+    });
     expect(document.querySelector('[data-row-sheet]')).toBeNull();
   });
 });

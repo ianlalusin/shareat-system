@@ -10,6 +10,7 @@ import { newId } from '@/lib/ids';
 import { peso } from '@/lib/format';
 import { useLive } from '@/lib/use-live';
 import { useSheetA11y } from '@/lib/use-sheet-a11y';
+import { backdropHandlers } from '@shareat/core/backdrop';
 
 /**
  * T-733 rules 3 and 4 - "Call staff" and "Add griller" on the diner's phone. One tap on Call staff opens a short sheet of preset reasons (all optional) and sends ONE call for the table;
@@ -135,9 +136,9 @@ export function ServicePanel() {
           role="dialog"
           aria-modal="true"
           aria-label="Call staff"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !busy) setSheet(null);
-          }}
+          {...backdropHandlers(() => {
+            if (!busy) setSheet(null);
+          })}
         >
           <div className="motion-sheet w-full rounded-t-lg border border-border bg-card p-2 text-card-foreground">
             <fieldset className="space-y-2">
@@ -174,9 +175,9 @@ export function ServicePanel() {
           role="dialog"
           aria-modal="true"
           aria-label="Add griller"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !busy) setSheet(null);
-          }}
+          {...backdropHandlers(() => {
+            if (!busy) setSheet(null);
+          })}
         >
           <div className="motion-sheet w-full rounded-t-lg border border-border bg-card p-2 text-card-foreground">
             <Card className="border-0 shadow-none">

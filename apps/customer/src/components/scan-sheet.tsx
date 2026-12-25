@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { Button, Strip } from '@/components/ui';
 import { tokenFromScan } from '@/lib/qr-token';
 import { useSheetA11y } from '@/lib/use-sheet-a11y';
+import { backdropHandlers } from '@shareat/core/backdrop';
 
 /** The browser's built-in barcode reader (Chrome and Android). Not in TypeScript's DOM types yet, so the little we use is written out here. No library. */
 interface Detector {
@@ -66,9 +67,7 @@ export function ScanSheet({ onToken, onClose }: { onToken: (token: string) => vo
   return createPortal(
     <div
       className="motion-backdrop fixed inset-0 z-30 flex items-end justify-center bg-foreground/50"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      {...backdropHandlers(onClose)}
     >
       <div ref={dialogRef} className="motion-sheet w-full max-w-md rounded-t-3xl bg-card p-4 text-card-foreground" role="dialog" aria-modal="true" aria-label="Scan the table QR">
         <p className="font-display text-xl font-bold">Scan the table QR</p>

@@ -8,7 +8,8 @@ import { NAV_LINK } from '@/components/action-link';
 import { EditableRecord } from '@/components/forms';
 import { typedFor } from '@/lib/keep-typing';
 import { MENU_CATEGORY_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, ConfirmDestructive, Field, FormGrid, HelpTip, Input, EmptyNote } from '@/components/ui';
+import { Badge, ConfirmDestructive, Field, FormGrid, HelpTip, Input, EmptyNote, MENU_ROW_TAP } from '@/components/ui';
+import { ROW_LINK_STRETCH } from '@/components/ui/Table';
 import { editCategoryAction, retireCategoryAction } from './actions';
 import { AddItemsButton, AddItemsHost } from './AddItemsModal';
 import type { CategoryRow, OverviewItem } from './lib';
@@ -111,8 +112,8 @@ export function CategoriesTab({
               ) : (
                 <ul className="divide-y divide-surface-border">
                   {inCategory.map((i) => (
-                    <li key={i.id} className="flex flex-wrap items-center gap-2 py-0 text-sm">
-                      <Link href={`/menu/items/${i.id}`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+                    <li key={i.id} data-menu-row="" className={`${MENU_ROW_TAP} flex flex-wrap items-center gap-2 py-0 text-sm`}>
+                      <Link href={`/menu/items/${i.id}`} data-row-link="" className={`inline-flex min-h-11 items-center font-medium underline underline-offset-4 ${ROW_LINK_STRETCH}`}>
                         {i.name}
                       </Link>
                       <span className="text-muted">{TYPE_LABEL[i.itemType] ?? i.itemType}</span>

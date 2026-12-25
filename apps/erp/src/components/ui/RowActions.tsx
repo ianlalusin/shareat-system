@@ -7,6 +7,7 @@
  */
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Dialog } from './Dialog';
+import { ROW_LINK_STRETCH } from './Table';
 
 /** One control of a row, in priority order. Only the first `max` render; the rest must be reached through the ⋯ sheet (`more.items`). */
 export interface RowControl {
@@ -25,19 +26,22 @@ export interface SheetItem {
 
 const SheetClose = createContext<() => void>(() => undefined);
 
+const editButton = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-edit-for="${id}"]`);
+
 /** Ask the row's own Edit window to open (the Edit button carries `data-edit-for`), so the name, the sheet and the button all do the same thing. */
 export function openRowEdit(id: string): void {
-  document.querySelector<HTMLElement>(`[data-edit-for="${id}"]`)?.click();
+  editButton(id)?.click();
 }
 
-/** The row name: on a phone it is the way into Edit; on a laptop it stays a plain link to the item. */
+/** The row name, stretched over its MenuRow: on a phone it is the way into Edit (the item page when this viewer has no Edit); on a laptop it stays a link to the item. */
 export function RowNameLink({ id, href, children }: { id: string; href: string; children: ReactNode }) {
   return (
     <a
       href={href}
-      className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline md:min-h-6"
+      data-row-link=""
+      className={`inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline md:min-h-6 ${ROW_LINK_STRETCH}`}
       onClick={(e) => {
-        if (window.matchMedia('(max-width: 767px)').matches) {
+        if (window.matchMedia('(max-width: 767px)').matches && editButton(id)) {
           e.preventDefault();
           openRowEdit(id);
         }

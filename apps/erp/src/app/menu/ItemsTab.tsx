@@ -15,8 +15,8 @@ import type { ItemRow } from './items-data';
 import type { OnePageData } from './one-page-data';
 import type { CategoryChoice } from './ItemControls';
 
-const GRID =
-  'md:grid md:grid-cols-[1.75rem_minmax(6rem,1.5fr)_6.5rem_6.5rem_3.5rem_minmax(6rem,1fr)_8rem_4.5rem_6rem_5rem_4rem_2.75rem] md:items-center md:gap-x-2';
+/* The column tracks, and which columns a narrow list drops, are in globals.css (`menu-list-items`). */
+const GRID = 'menu-grid md:grid md:items-center md:gap-x-2';
 
 function Status({ row }: { row: ItemRow }) {
   if (row.status === 'off') return <Badge tone="closed" label="Off" />;
@@ -26,8 +26,8 @@ function Status({ row }: { row: ItemRow }) {
 
 /** WHY a row is sold out: the system did it at zero stock ("Sold out · stock 0"), or a person did (their name and the time on hover). */
 export function SoldOutBadge({ why }: { why: ItemRow['soldOutWhy'] }) {
-  if (why?.auto) return <span title="Sold out by itself: the stock at this store reached 0. It clears when stock arrives."><Badge tone="warning" label="Sold out · stock 0" className="whitespace-nowrap" /></span>;
-  return <span title={why ? `Marked sold out by ${why.by} at ${why.at}.` : 'Marked sold out today.'}><Badge tone="warning" label="Sold out" className="whitespace-nowrap" /></span>;
+  if (why?.auto) return <span data-row-tip="" title="Sold out by itself: the stock at this store reached 0. It clears when stock arrives."><Badge tone="warning" label="Sold out · stock 0" className="whitespace-nowrap" /></span>;
+  return <span data-row-tip="" title={why ? `Marked sold out by ${why.by} at ${why.at}.` : 'Marked sold out today.'}><Badge tone="warning" label="Sold out" className="whitespace-nowrap" /></span>;
 }
 
 function priceLock(d: OnePageData, r: ItemRow): string | null {
@@ -93,6 +93,12 @@ function controls(data: OnePageData, r: ItemRow): RowControl[] {
 function moreItems(data: OnePageData, r: ItemRow, moveTo: CategoryChoice[]): SheetItem[] {
   const lock = priceLock(data, r);
   const items: SheetItem[] = [];
+  const read = (key: string, label: string, value: string): void => void items.push({ key, label, value, node: null });
+  const online = `${r.online.text}${r.online.amount ? ` · ${peso(r.online.amount)}` : ''}`;
+  if (!data.canPrice) read('online', 'Online price', online);
+  if (!data.canKitchen) read('kitchen', 'Kitchen station', data.stations.find((x) => x.id === r.stationId)?.name ?? 'No station');
+  if (!data.canManage) read('category', 'Category', r.categoryName);
+  read('stock', 'Stock (base unit)', stockWords(r.onHand, r.onHandUnit));
   if (data.canPrice) {
     items.push(
       {
@@ -107,7 +113,7 @@ function moreItems(data: OnePageData, r: ItemRow, moveTo: CategoryChoice[]): She
           </div>
         ),
       },
-      { key: 'online', label: 'Online price', value: `${r.online.text}${r.online.amount ? ` · ${peso(r.online.amount)}` : ''}`, node: <OnlinePriceCell storeId={data.storeId} name={r.name} variantIds={[r.variantId]} view={r.online} storePrice={r.storePrice} lockedBecause={lock} /> },
+      { key: 'online', label: 'Online price', value: online, node: <OnlinePriceCell storeId={data.storeId} name={r.name} variantIds={[r.variantId]} view={r.online} storePrice={r.storePrice} lockedBecause={lock} /> },
     );
   }
   if (data.canKitchen) {
@@ -158,17 +164,17 @@ export function ItemsTab({ data, rows: allRows, moveTo = [] }: { data: OnePageDa
   const priceBlock = data.canPrice ? null : 'You can see prices here but not change them.';
   return (
     <BatchProvider>
-      <div>
+      <div className="menu-list menu-list-items">
         <div role="row" className={`hidden border-b border-surface-border pb-1 text-xs font-semibold text-muted ${GRID}`}>
           <span />
-          <span>Item</span>
-          <span>Store price</span>
-          <span>Online price</span>
-          <span>Stock (base unit)</span>
-          <span>Kitchen</span>
-          <span>Category</span>
+          <span data-col="name">Item</span>
+          <span data-col="price">Store price</span>
+          <span data-col="online">Online price</span>
+          <span data-col="stock">Stock (base unit)</span>
+          <span data-col="kitchen">Kitchen</span>
+          <span data-col="category">Category</span>
           <span>Sold out</span>
-          <span>Status</span>
+          <span data-col="status">Status</span>
           <span>{`On at ${data.storeName}`}</span>
           <span />
           <span />
@@ -190,7 +196,7 @@ export function ItemsTab({ data, rows: allRows, moveTo = [] }: { data: OnePageDa
                       <div className={`shrink-0 ${cell(1)}`}>
                         {data.canPrice && <RowCheck id={r.variantId} name={r.name} disabledBecause={priceLock(data, r)} />}
                       </div>
-                      <div className={`min-w-0 ${cell(2)}`}>
+                      <div data-col="name" className={`min-w-0 ${cell(2)}`}>
                         <div className="flex flex-wrap items-center gap-2">
                           {data.canManage || data.canPrice ? (
                             <RowNameLink id={r.itemId} href={`/menu/items/${r.itemId}`}>
@@ -201,24 +207,24 @@ export function ItemsTab({ data, rows: allRows, moveTo = [] }: { data: OnePageDa
                           )}
                           {r.soldOut && <SoldOutBadge why={r.soldOutWhy} />}
                         </div>
-                        <p className="truncate text-xs text-muted md:hidden">{`Store ${storePriceText(r)} · Online ${r.online.text}${r.online.amount ? ` ${peso(r.online.amount)}` : ''} · Stock ${stockWords(r.onHand, r.onHandUnit)}`}</p>
+                        <p className="menu-sub truncate text-xs text-muted md:hidden">{`Store ${storePriceText(r)} · Online ${r.online.text}${r.online.amount ? ` ${peso(r.online.amount)}` : ''} · Stock ${stockWords(r.onHand, r.onHandUnit)}`}</p>
                       </div>
                     </div>
-                    <span className={`shrink-0 ${cell(9)}`}>
+                    <span data-col="status" className={`shrink-0 ${cell(9)}`}>
                       <Status row={r} />
                     </span>
                   </RowHead>
                   <RowActions controls={controls(data, r)} moreOrder={12} more={more.length > 0 ? { name: r.name, items: more } : undefined}>
-                    <span className={`text-xs tabular-nums max-md:hidden ${cell(3)}`}>{storePriceText(r)}</span>
-                    <span className={`min-w-0 text-xs max-md:hidden ${cell(4)}`}>
+                    <span data-col="price" className={`text-xs tabular-nums max-md:hidden ${cell(3)}`}>{storePriceText(r)}</span>
+                    <span data-col="online" className={`min-w-0 text-xs max-md:hidden ${cell(4)}`}>
                       <span className="block truncate">{r.online.text}</span>
                       {r.online.amount !== null && <span className="font-semibold tabular-nums">{peso(r.online.amount)}</span>}
                     </span>
-                    <span className={`text-xs tabular-nums max-md:hidden ${cell(5)}`} title="On hand at this store. A dash means stock is not counted for it.">
+                    <span data-col="stock" className={`text-xs tabular-nums max-md:hidden ${cell(5)}`} title="On hand at this store. A dash means stock is not counted for it.">
                       {stockWords(r.onHand, r.onHandUnit)}
                     </span>
-                    <span className={`truncate text-xs max-md:hidden ${cell(6)}`}>{data.stations.find((x) => x.id === r.stationId)?.name ?? 'No station'}</span>
-                    <span className={`truncate text-xs max-md:hidden ${cell(7)}`}>{r.categoryName}</span>
+                    <span data-col="kitchen" className={`truncate text-xs max-md:hidden ${cell(6)}`}>{data.stations.find((x) => x.id === r.stationId)?.name ?? 'No station'}</span>
+                    <span data-col="category" className={`truncate text-xs max-md:hidden ${cell(7)}`}>{r.categoryName}</span>
                     {!data.canSell && <Gap n={8} />}
                     {!data.canPrice && <Gap n={10} />}
                     {!data.canManage && <Gap n={11} />}
