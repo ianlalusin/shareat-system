@@ -5,6 +5,7 @@ import {
 } from '../../../../packages/domain/src';
 import { RATES, asOrg, closeAll, fixture, makeServer0240, makeStaff, newStand, nowIso, sql, uuid, actorOf, type Fx } from '../../../../packages/domain/tests/integration/_fixtures/t525-pos';
 import { insOptionOffer, insRule, newItem, newOption } from '../../../../packages/db/tests/integration/_fixtures/t401-menu';
+import { clearTable } from '../../../../packages/domain/tests/integration/_fixtures/t787-clear-table';
 
 /**
  * T-681 S3+S4 AUDIT FIX PASS on real PostgreSQL. Each test below is red without its fix. Mutants (each makes the named test red):
@@ -271,6 +272,7 @@ describe('L6: no request dangles', () => {
     const b = await ask(f, sv, paid.sessionId, { kind: 'package', variantId: dinner.variantId });
     const c = await ask(f, sv, voided.sessionId, { kind: 'heads', heads: 3 });
     expect(await pay(f, paid.sessionId, paid.packageLineId, '898.00')).toMatchObject({ wrote: true });
+    await clearTable(sql, voided.sessionId);
     await asOrg(f.orgId, (tx) => voidUnpaidSession(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: voided.sessionId, reason: 'walked out', voidedAtDevice: nowIso(), offline: false }));
     for (const id of [a.requestId, b.requestId, c.requestId]) expect(await request(id)).toMatchObject({ status: 'closed', decided_by: f.counterId }); // [L6]
     expect(await asOrg(f.orgId, (tx) => listPendingChangeRequests(tx, f.counter, { storeId: f.storeId }))).toEqual([]);

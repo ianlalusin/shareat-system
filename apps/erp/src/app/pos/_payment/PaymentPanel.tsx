@@ -8,6 +8,7 @@
  * Tokens only. Every control is 3rem or taller (`min-h-12`) and opts out of the compact-control rule (`data-erp-size="free"`).
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import type { PendingCheck } from '../_orders/pending';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { fromCentavos, money, toCentavos } from '@shareat/core/money';
 import { nativeAttrs, POS_STATUTORY_HOLDER_RULES, rulesOf } from '@shareat/domain/field-rules';
@@ -89,6 +90,8 @@ export interface PaymentPanelProps {
   cashierName: string;
   personId: string;
   online: boolean;
+  /** T-787: asked at Finish, BEFORE anything is saved or a receipt number is used. Absent: nothing to ask (offline or take-out). */
+  checkPending?: () => Promise<PendingCheck>;
   /** T-576: the store asks for a manager PIN on a custom or preset discount, and on removing one (pin), or flags it for review while offline (review). */
   approvalMode?: LineApprovalMode;
   /** T-644 S4 (ruling 6): asks the server for the senior / PWD claims approved at the lobby for this table. Absent = none are offered. It never applies a discount. */
@@ -214,6 +217,13 @@ export function PaymentPanel(p: PaymentPanelProps) {
   const sectionRef = useRef<HTMLElement>(null);
   // A second tap in the same moment sees the old `busy`, so the guard is a ref: one sale per Finish.
   const finishing = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [fitPx, setFitPx] = useState<number | null>(null);
   const fitRef = useRef<number | null>(null);
   const uid = useId();
@@ -442,6 +452,16 @@ export function PaymentPanel(p: PaymentPanelProps) {
     finishing.current = true;
     setBusy(true);
     setProblem(null);
+    if (p.checkPending) {
+      const checked = await p.checkPending();
+      if (!mounted.current) return; // the cashier left this screen while it asked: nothing is saved
+      if (checked.kind === 'stopped') {
+        finishing.current = false;
+        setBusy(false);
+        setProblem(checked.sentence);
+        return;
+      }
+    }
     const now = new Date();
     const result = await paySale(p.deps, {
       personId: p.personId,
@@ -498,6 +518,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
   return (
     <section
       ref={sectionRef}
+      inert={busy} // T-787: no edits and no Back while Finish asks the server
       aria-label={`Payment · ${p.label}`}
       style={fitPx === null ? undefined : ({ '--pay-h': `${fitPx}px` } as CSSProperties)}
       className="grid gap-4 lg:h-[var(--pay-h,calc(100dvh-8rem))] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden"

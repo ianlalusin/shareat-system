@@ -12,6 +12,7 @@ import { chargePresetRow } from './_fixtures/t634-charges';
 import {
   asOrg, auditRows, closeAll, ev, fixture, linesAddedPayload, nowIso, RATES, salePayload, signedIn, sql, standOpenedPayload, uuid, type Ev, type Fx,
 } from './_fixtures/t525-pos';
+import { clearTable } from './_fixtures/t787-clear-table';
 
 afterAll(closeAll);
 
@@ -206,6 +207,7 @@ describe('T-627 store charges through the inbox', () => {
     const bill = await asOrg(f.orgId, (tx) => getSessionBill(tx, f.counter, { storeId: f.storeId, sessionId: t.sessionId }, RATES));
     expect(bill.charges).toMatchObject([{ name: 'Corkage', unitAmount: '50.00', qty: 1 }]);
     expect(bill.pricing).toMatchObject({ total: '500.00', chargeTotal: '50.00', amountDue: '550.00' });
+    await clearTable(sql, t.sessionId);
     const v = await send(f, [ev(4, 'session.voided', f.managerId, { sessionId: t.sessionId, reason: 'walked out', voidedAtDevice: nowIso(), offline: false })]);
     expect(statuses(v)).toEqual(['applied']);
     expect((await sql<{ status: string }[]>`select status from table_session_charges where session_id = ${t.sessionId}`)[0]!.status).toBe('removed');

@@ -56,6 +56,7 @@ import { uuidv5 } from '../../src/pos/shared';
 import { grantEverydayPositionAccess } from './_fixtures/staff-everyday-access';
 import { insDaypart, insDaypartOffer, insOptionOffer, insRule, menuFixture, newItem, newOption, sql, uid } from '../../../db/tests/integration/_fixtures/t401-menu';
 import { insertTenderRaw } from '../../../db/tests/integration/_fixtures/t629-tender';
+import { clearTable } from './_fixtures/t787-clear-table';
 
 // ------------------------------------------------------------------------------------------------------------------------------
 // The subject, loaded lazily so a missing module fails each case with its own message instead of killing the file at import.
@@ -782,6 +783,7 @@ describe('R4 / test 4 - addLines: the server\'s menu decides', () => {
     expect(await asOrg(f.orgId, (tx) => P.addLines(tx, f.counter, input(line)))).toMatchObject({ wrote: false });
     await expectRefusal(asOrg(f.orgId, (tx) => P.addLines(tx, f.counter, input({ ...line, qty: 3 }))), SAME_ID_SENTENCE);
     expect(await linesOf(s.sessionId)).toHaveLength(1);
+    await clearTable(sql, s.sessionId);
     await asOrg(f.orgId, (tx) => P.voidUnpaidSession(tx, f.admin, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false }));
     await expectRefusal(add(f, s.sessionId, [{ item: f.menu.cola, qty: 1 }]));
   });
@@ -880,6 +882,7 @@ describe('R5 / test 5 - heads, and the package line that follows them', () => {
   it('heads can only change while the session is open', async () => {
     const f = await fixture();
     const s = await fullSession(f, 4, false);
+    await clearTable(sql, s.sessionId);
     await asOrg(f.orgId, (tx) => P.voidUnpaidSession(tx, f.admin, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false }));
     await expectRefusal(asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsServer: 9 })));
     await expectRefusal(asOrg(f.orgId, (tx) => P.setHeadsCashier(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsCashier: 9 })));
@@ -1101,8 +1104,10 @@ describe('R6 / test 7 - per-line discounts', () => {
 
 // ==============================================================================================================================
 describe('R8 / test 8 - voidUnpaidSession (row 356)', () => {
-  const voidIt = (f: Fx, who: Actor, sessionId: string, over: Record<string, unknown> = {}) =>
-    asOrg(f.orgId, (tx) => P.voidUnpaidSession(tx, who, { storeId: f.storeId, pairingId: f.pairingId, sessionId, reason: 'Party walked out', voidedAtDevice: nowIso(), offline: false, ...over }));
+  const voidIt = async (f: Fx, who: Actor, sessionId: string, over: Record<string, unknown> = {}) => {
+    if (over.offline !== true) await clearTable(sql, sessionId);
+    return asOrg(f.orgId, (tx) => P.voidUnpaidSession(tx, who, { storeId: f.storeId, pairingId: f.pairingId, sessionId, reason: 'Party walked out', voidedAtDevice: nowIso(), offline: false, ...over }));
+  };
 
   it('by a holder of approve_pos_correction (an admin): voided, lines cancelled, discounts removed, the stand freed, audited high', async () => {
     const f = await fixture();
@@ -1515,6 +1520,7 @@ describe('R9 / test 9 - completeSale: the server recomputes, then freezes', () =
     await expectRefusal(saleInput(f, empty.sessionId).then((i) => complete(f, i)));
     const voided = await porkSession(f);
     const vi = await saleInput(f, voided.sessionId);
+    await clearTable(sql, voided.sessionId);
     await asOrg(f.orgId, (tx) => P.voidUnpaidSession(tx, f.admin, { storeId: f.storeId, pairingId: f.pairingId, sessionId: voided.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false }));
     await expectRefusal(complete(f, vi));
     const s = await porkSession(f);
@@ -1811,6 +1817,7 @@ describe('R12 / test 10 - the audit catalogue, the polling counter, and personal
     const t = await porkSession(f);
     await bump('completeSale', async () => { await complete(f, await saleInput(f, t.sessionId)); });
     const u = await porkSession(f);
+    await clearTable(sql, u.sessionId);
     await bump('voidUnpaidSession', () => asOrg(f.orgId, (tx) => P.voidUnpaidSession(tx, f.admin, { ...base, sessionId: u.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false })));
   });
 
