@@ -353,9 +353,12 @@ export function VoidStandDialog({ label, reasons, onClose, onConfirm }: { label:
   return (
     <Dialog
       open
-      onClose={onClose}
+      // T-787: Confirm may be asking the server; closing then would void a table the cashier thinks was left alone.
+      onClose={() => {
+        if (!busy) onClose();
+      }}
       title={`Void ${label}?`}
-      description="Its unsent kitchen lines are cancelled. This cannot be undone."
+      description="This cannot be undone."
       size="sm"
       footer={
         <div className="space-y-2">

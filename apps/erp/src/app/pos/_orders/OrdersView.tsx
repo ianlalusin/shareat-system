@@ -12,7 +12,9 @@ import { Badge } from '@/components/ui';
 import { billAskedClock, SETTLING_TAG } from './bill-asked';
 import { peso } from '@/lib/format';
 import { offlineFor } from '../_shell/status-pill';
+import { pendingOrdersSentence } from '@shareat/domain/pos/rules-leaf';
 import { HEADS_LOCK_NOTE, POS_READ_ONLY_NOTE } from './payloads';
+import { PENDING_UNCHECKED_NOTE, pendingOnTill } from './pending';
 import { tileClock, type ProjectedLine, type ProjectedSession, type Tile } from './project';
 
 export interface OrdersViewProps {
@@ -30,7 +32,13 @@ export interface OrdersViewProps {
   onAddItems: (sessionId: string) => void;
   /** T-775: the table's note and customer. Absent: no button. */
   onDetails?: (sessionId: string) => void;
-  onCancelLine: (lineId: string) => void;
+  onCancelLine: (lineId: string, name?: string) => void;
+  /** T-787: marks all that is left of a line served. Absent (no right, or the kitchen cannot be asked): no button. */
+  onServe?: (lineId: string) => void;
+  /** T-787: the line whose Served is being sent. */
+  servingLineId?: string | null;
+  /** T-787: the kitchen cannot be asked (offline, not sending, an offline sign-in): Pay and Void stay usable with a note. */
+  offline?: boolean;
   /** T-528: opens the Payment screen for a table. Absent: the Pay button stays off. */
   onPay?: (sessionId: string) => void;
   /** T-528: prints the last receipt again (REPRINT). Absent or false: no button. */
@@ -108,11 +116,21 @@ function TileCard({ tile, loaded, selected, nowMs, warnMinutes, onSelect }: { ti
   );
 }
 
-function LineRow({ line, readOnly, onCancel }: { line: ProjectedLine; readOnly: boolean; onCancel: () => void }) {
+/** T-787: the Served button of one line. */
+function ServedButton({ name, busy, onServe }: { name: string; busy: boolean; onServe: () => void }) {
+  return (
+    <button type="button" data-erp-size="free" className={SECONDARY} disabled={busy} aria-disabled={busy} aria-label={`Served ${name}`} onClick={onServe}>
+      Served
+    </button>
+  );
+}
+
+function LineRow({ line, readOnly, onCancel, onServe, serving }: { line: ProjectedLine; readOnly: boolean; onCancel: () => void; onServe?: () => void; serving: boolean }) {
   const served = line.servedQty ?? 0;
   const rest = line.qty - served;
   // A part-served line offers only the rest (the served part stays on the bill); nothing left, nothing to cancel.
   const cancellable = !readOnly && !line.cancelled && !line.extraHeads && line.kitchenStatus === 'queued' && rest > 0;
+  const servable = !readOnly && !line.cancelled && !line.extraHeads && !line.pending && line.kitchenStatus === 'queued' && rest > 0;
   return (
     <li className="flex items-start justify-between gap-3 border-b border-surface-border py-3">
       <div className="min-w-0">
@@ -148,6 +166,7 @@ function LineRow({ line, readOnly, onCancel }: { line: ProjectedLine; readOnly: 
             {served > 0 ? `Cancel the rest (${rest})` : 'Cancel'}
           </button>
         ) : null}
+        {servable && onServe ? <ServedButton name={line.name} busy={serving} onServe={onServe} /> : null}
       </div>
     </li>
   );
@@ -161,7 +180,10 @@ interface PanelProps {
   nowMs: number;
   onHeads: (delta: 1 | -1) => void;
   onAddItems: () => void;
-  onCancelLine: (lineId: string) => void;
+  onCancelLine: (lineId: string, name?: string) => void;
+  onServe?: (lineId: string) => void;
+  servingLineId?: string | null;
+  offline?: boolean;
   onPay?: () => void;
   onVoid?: () => void;
   voidBlockedNote?: string | null;
@@ -177,11 +199,16 @@ interface PanelProps {
   loyaltyNote?: string | null;
 }
 
-function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems, onCancelLine, onPay, onVoid, voidBlockedNote, onUnlockHeads, unlockNote, onCorrectHeads, correctNote, onTableCode, tableCodeNote, onVoucher, voucherNote, onLoyalty, loyaltyNote }: PanelProps) {
+function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems, onCancelLine, onServe, servingLineId, offline, onPay, onVoid, voidBlockedNote, onUnlockHeads, unlockNote, onCorrectHeads, correctNote, onTableCode, tableCodeNote, onVoucher, voucherNote, onLoyalty, loyaltyNote }: PanelProps) {
   const lines = session?.lines.filter((l) => !l.cancelled) ?? [];
   // T-671 S1 (v1 pending_verification): a dine-in package table is not billed until a server has counted the heads.
   const headsLock = tile.needsHeads && tile.paid !== true;
-  const canPay = onPay !== undefined && tile.paid !== true && session?.loaded === true && lines.length > 0 && !headsLock;
+  // T-787: a dine-in table with a pending order is neither paid nor voided; when the kitchen cannot be asked the till only reminds.
+  const checked = !readOnly && tile.mode === 'dine_in' && tile.paid !== true && session !== undefined;
+  const held = checked && !offline ? pendingOrdersSentence(pendingOnTill(session)) : null;
+  // Refills are never on the bill, so they are not among the lines: they get their own rows here, or the cashier could not clear them.
+  const offBill = checked ? (session.waiting?.lines ?? []).filter((w) => !session.lines.some((l) => l.id === w.id)) : [];
+  const canPay = onPay !== undefined && tile.paid !== true && session?.loaded === true && lines.length > 0 && !headsLock && held === null;
   const clock = tileClock(tile.openedAtDevice, nowMs, null); // the panel shows only the label
   return (
     <aside aria-label={`${standLabel(tile)} order`} className="flex flex-col rounded-2xl border border-surface-border bg-surface p-4 lg:w-96 lg:shrink-0">
@@ -228,7 +255,22 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems,
       {session && session.lines.length > 0 ? (
         <ul className="mt-2">
           {session.lines.map((l) => (
-            <LineRow key={l.id} line={l} readOnly={readOnly} onCancel={() => onCancelLine(l.id)} />
+            <LineRow key={l.id} line={l} readOnly={readOnly} onCancel={() => onCancelLine(l.id)} {...(onServe ? { onServe: () => onServe(l.id) } : {})} serving={servingLineId === l.id} />
+          ))}
+        </ul>
+      ) : null}
+      {offBill.length > 0 ? (
+        <ul aria-label="Refills not served">
+          {offBill.map((w) => (
+            <li key={w.id} className="flex items-center justify-between gap-4 border-b border-surface-border py-2">
+              <p className="min-w-0 text-sm font-semibold">{w.name}</p>
+              <div className="flex shrink-0 flex-col items-end gap-2">
+                <button type="button" data-erp-size="free" className={SECONDARY} aria-label={`Cancel ${w.name}`} onClick={() => onCancelLine(w.id, w.name)}>
+                  Cancel
+                </button>
+                {onServe ? <ServedButton name={w.name} busy={servingLineId === w.id} onServe={() => onServe(w.id)} /> : null}
+              </div>
+            </li>
           ))}
         </ul>
       ) : null}
@@ -274,12 +316,14 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems,
           ) : null}
           {onVoid && tile.paid !== true ? (
             <>
-              <button type="button" data-erp-size="free" className={VOID} disabled={!!voidBlockedNote} aria-disabled={!!voidBlockedNote} onClick={onVoid}>
+              <button type="button" data-erp-size="free" className={VOID} disabled={!!voidBlockedNote || held !== null} aria-disabled={!!voidBlockedNote || held !== null} onClick={onVoid}>
                 Void table
               </button>
               {voidBlockedNote ? <p className="text-xs text-muted">{voidBlockedNote}</p> : null}
             </>
           ) : null}
+          {held ? <p role="status" className="text-sm font-semibold text-warning-ink">{held}</p> : null}
+          {checked && offline ? <p className="text-xs text-muted">{PENDING_UNCHECKED_NOTE}</p> : null}
         </div>
       )}
     </aside>
@@ -348,6 +392,9 @@ export function OrdersView(p: OrdersViewProps) {
             onAddItems={() => p.onAddItems(selected.sessionId)}
             onDetails={p.onDetails ? () => p.onDetails!(selected.sessionId) : undefined}
             onCancelLine={p.onCancelLine}
+            {...(p.onServe ? { onServe: p.onServe } : {})}
+            servingLineId={p.servingLineId ?? null}
+            offline={p.offline === true}
             {...(p.onPay ? { onPay: () => p.onPay!(selected.sessionId) } : {})}
             {...(p.unlockHeads ? { onUnlockHeads: () => p.unlockHeads!.onUnlock(selected.sessionId), unlockNote: p.unlockHeads.note } : {})}
             {...(p.correctHeads ? { onCorrectHeads: () => p.correctHeads!.onCorrect(selected.sessionId), correctNote: p.correctHeads.note } : {})}

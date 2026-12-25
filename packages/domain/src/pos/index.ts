@@ -2,7 +2,7 @@
 export { priceSession } from './price';
 export type { PriceDiscountInput, PriceLineInput, PriceSnapshot, PricedDiscount, PricedLine, PricedSession } from './price';
 export type { PosDeps, PosRules } from './shared';
-export { openStand, addLines, confirmHeads, correctHeads, unlockHeads, setHeadsCashier, setSessionDetails, requestRefill, serveLine, serveLeftoverLines, RECENTLY_SERVED_HOURS, cancelLine, cancelLineRemaining } from './order';
+export { openStand, addLines, confirmHeads, correctHeads, unlockHeads, setHeadsCashier, setSessionDetails, requestRefill, serveLine, serveLeftoverLines, pendingOrdersOf, RECENTLY_SERVED_HOURS, cancelLine, cancelLineRemaining } from './order';
 export type { LineInput, OpenStandInput } from './order';
 export { requestChange, decideChange, listChangePackages, listPendingChangeRequests, listPendingChangeKinds, previewChange, CHANGE_REASON_LABELS } from './change-requests';
 export type { RequestChangeInput, DecideChangeInput, ChangeReasonKey, ChangeKind } from './change-requests';
@@ -120,3 +120,4 @@ export { upsertPosStand, addPosStands, retirePosStand, renamePosStand, parseTabl
 export { chargeKey, createChargeOption, updateChargeOption, setChargeOptionStatus, setStoreCharge } from './charge-options';
 export type { StandOutcome, AddTablesResult, PresetOutcome, PresetInput, CheckedPreset } from './store-setup';
 export { standLabel, standShortLabel, standLabelFromShort, TAKE_OUT_LABEL, STAND_NAME_MAX } from './stand-label';
+export { pendingOrdersSentence, type PendingOrders } from './rules-leaf';

@@ -214,6 +214,9 @@ export const HEADS_UNCONFIRMED = 'Waiting for the server to confirm the head cou
 export const headsLocked = (session: { mode: string; headsServer: number | null }, lines: readonly { kind: string }[]): boolean =>
   session.mode === 'dine_in' && session.headsServer === null && lines.some((l) => l.kind === 'package');
 
+/** T-787: the other thing that holds a bill back; it lives in the db-free leaf so the till can show the same words. */
+export { pendingOrdersSentence, type PendingOrders } from './rules-leaf';
+
 export const billedHeads = (headsCashier: number, headsServer: number | null): number => Math.max(headsCashier, headsServer ?? 0);
 
 export function snapshotOf(lines: readonly BillableLine[], vatRegistered: boolean, rules: Pick<PosRules, 'vatPercentBasisPoints' | 'scPwdPercentBasisPoints'>, charges: readonly { readonly id: string; readonly unitAmount: string; readonly qty: number; readonly percent?: string | null }[] = [], loyalty: readonly PriceLoyaltyInput[] = []): PriceSnapshot {

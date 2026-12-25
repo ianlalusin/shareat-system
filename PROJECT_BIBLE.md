@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1957` 13. Decision log
-- `1958–1977` 14. Amendment protocol
-- `1978–1982` 15. Engineering standards — the industry practices this project follows
-  - `1983–1988` 15.1 Build order: walking skeleton first
-  - `1989–2000` 15.2 Golden-master testing — the most important practice here
-  - `2001–2009` 15.3 Strangler Fig, not big-bang cutover
-  - `2010–2014` 15.4 No dual-write
-  - `2015–2023` 15.5 Expand/contract migrations
-  - `2024–2032` 15.6 Observability from day zero, not later
-  - `2033–2037` 15.7 CI gates
-  - `2038–2042` 15.8 Backups and a tested restore
-  - `2043–2047` 15.9 Twelve-Factor config
-  - `2048–2055` 15.10 Append-only ledgers — but not event sourcing
-  - `2056–2060` 15.11 Defence in depth
-  - `2061–2089` 15.12 Skills are lenses, not assurance
-  - `2090–2096` 15.13 Reconciliation is a permanent feature
-- `2097–2101` 16. The accounting spine
-  - `2102–2133` 16.0 What we are actually fixing — the diagnosis
-  - `2134–2177` 16.1 The ten invariants — non-negotiable
-  - `2178–2192` 16.2 The oracle: how "correct" is tested
-  - `2193–2214` 16.3 The model — header + lines, not legs
-  - `2215–2234` 16.4 Deliberately simpler than ERPNext
-  - `2235–2304` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2305–2329` 16.6 What v1 already gets right — preserve the intent
-  - `2330–2351` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2352–2366` 16.8 What v1's accounting already gets right
-  - `2367–2410` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2411–2461` 16.10 Posting patterns — one canonical pattern per business event
-  - `2462–2494` 16.11 Inventory's accounting integration
+- `1350–1958` 13. Decision log
+- `1959–1978` 14. Amendment protocol
+- `1979–1983` 15. Engineering standards — the industry practices this project follows
+  - `1984–1989` 15.1 Build order: walking skeleton first
+  - `1990–2001` 15.2 Golden-master testing — the most important practice here
+  - `2002–2010` 15.3 Strangler Fig, not big-bang cutover
+  - `2011–2015` 15.4 No dual-write
+  - `2016–2024` 15.5 Expand/contract migrations
+  - `2025–2033` 15.6 Observability from day zero, not later
+  - `2034–2038` 15.7 CI gates
+  - `2039–2043` 15.8 Backups and a tested restore
+  - `2044–2048` 15.9 Twelve-Factor config
+  - `2049–2056` 15.10 Append-only ledgers — but not event sourcing
+  - `2057–2061` 15.11 Defence in depth
+  - `2062–2090` 15.12 Skills are lenses, not assurance
+  - `2091–2097` 15.13 Reconciliation is a permanent feature
+- `2098–2102` 16. The accounting spine
+  - `2103–2134` 16.0 What we are actually fixing — the diagnosis
+  - `2135–2178` 16.1 The ten invariants — non-negotiable
+  - `2179–2193` 16.2 The oracle: how "correct" is tested
+  - `2194–2215` 16.3 The model — header + lines, not legs
+  - `2216–2235` 16.4 Deliberately simpler than ERPNext
+  - `2236–2305` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2306–2330` 16.6 What v1 already gets right — preserve the intent
+  - `2331–2352` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2353–2367` 16.8 What v1's accounting already gets right
+  - `2368–2411` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2412–2462` 16.10 Posting patterns — one canonical pattern per business event
+  - `2463–2495` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1953,6 +1953,7 @@ just a patch.**
 | 620 | 2026-12-23 | **GOODS ARE TYPED ONCE BY THE CASHIER, WAIT IN RECEIVING, AND A SECOND PERSON COUNTS THEM INTO A ROOM ON A STOCKROOM PHONE (T-785).** The person counting is never shown the recorded number. The cashier does not put goods in a room; inventory staff do, with a manager as backup, and never the person who recorded them. Taking out asks why: Move, Used, Waste or Return. The phone is a page of the ERP on a phone linked to the store, signed in by PIN. Ready before Lipa opens on 1 February; if time is short, In goes first. Built as WO-22 to WO-25. | Ian, 23 Dec 2026: "the inventory is recorded as floating waiting for room", "the count will be double checked in effect", "im planning to station a dedicated phone for this purpose"; then "yes to both, write the plan and add to queue". The 2 hours before a manager is told, and one recount, are BOSS's choices | Yes |
 | 621 | 2026-12-23 | **GOODS IN THE RECEIVING ROOM CANNOT BE USED (T-785).** They must be counted into a room first. This covers usage, waste, sales, slicing, cooking and stock sent out. Usage and waste are already refused by the database; Receiving as the default room, and production, are closed by WO-23. | Ian, 23 Dec 2026: "receiving room items must not be used in recording usage"; the other ways of using stock are BOSS's reading of the same rule | Yes |
 | 622 | 2026-12-24 | **A ROW OPENS ITS RECORD; NO BUTTON ONLY TO OPEN IT (T-786).** A list row that has a record opens it when clicked or tapped anywhere, except on another control in that row. It is one real link stretched over the row, never a click handler on the row. No column or button exists only to say Open, Show, View or Details. | Ian, 24 Dec 2026: "in phone this links table has no show button but clicking the row does not open it. audit other table, clicking row must open it. delete the show button" | Yes |
+| 623 | 2026-12-24 | **A DINE-IN TABLE WITH A PENDING ORDER CANNOT BE BILLED OUT OR VOIDED (T-787).** Pending is a line with something still to serve (part-served and refills included) or a phone order not yet confirmed or declined. Staff mark it Served or cancel it first. Changes row 507 (1): paying no longer stands in for serving at the till, which asks before Finish. Changes row 505 (2): voiding a table no longer cancels its unserved lines online. **When the kitchen cannot be asked** (offline, sales not sending, an offline sign-in, or no list of pending orders from the server): Pay and Void stay usable with a note, a void is recorded (stored as offline), and a sale is never refused (the receipt is already printed and the money taken); a sale with leftovers serves them and writes `pos.paid_with_pending_orders`. Take-out is unchanged (Ian, 25 Dec 2026: "leave take-out as it is"). | Ian, 24 Dec 2026: "when a table is billed out or voided all its orders must be voided served or cancelled. if there is a pending order disable voiding or billing out until orders are cleared" | Yes |
 | 624 | 2026-12-24 | **A LOYALTY CARD IS OPENED OR CLAIMED ONLY WITH A CARD CODE FROM THE CASHIER (T-758).** The cashier types the customer's phone number on the till and gives the 8-character code shown for it. Any cashier gives one for a new card. Only a manager gives one for an old v1 card with points. This change is merged and deployed BEFORE the customer sign-up server settings are set. | Ian, 24 Dec 2026: "Yes ok" to both questions: only a manager gives the code for an old card with points (any cashier for a new card), and the code is 8 characters. | Yes |
 
 ## 14. Amendment protocol

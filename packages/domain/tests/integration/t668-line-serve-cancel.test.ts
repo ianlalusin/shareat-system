@@ -18,6 +18,7 @@ import { putRule } from './_fixtures/t512-rules';
 import * as P from '../../src/pos';
 import { grantLineApproval } from '../../src/pos/line-approval';
 import { listKitchenQueue } from '../../src/pos/sale';
+import { clearTable } from './_fixtures/t787-clear-table';
 
 afterAll(closeAll);
 
@@ -128,10 +129,11 @@ describe('T-668 money: a part-cancelled line is charged for what was not cancell
     expect(await row(t.lineId)).toMatchObject({ kitchen_status: 'served', cancelled_qty: 0 });
   });
 
-  it('voiding the table cancels what was left on a part-served line and keeps what was served', async () => {
+  it('a part-served table is voided once the rest is cancelled, and keeps what was served', async () => {
     const f = await fixture();
     const t = await table(f, 3);
     await serve(f, t.lineId, 1);
+    await clearTable(sql, t.sessionId);
     await asOrg(f.orgId, (tx) => P.voidUnpaidSession(tx, f.admin, { storeId: f.storeId, pairingId: f.pairingId, sessionId: t.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false }));
     expect(await row(t.lineId)).toMatchObject({ kitchen_status: 'served', served_qty: 1, cancelled_qty: 2 });
   });

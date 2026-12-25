@@ -23,6 +23,7 @@ import {
 import { addLines } from '../../src/pos/order';
 import { completeSale, listOpenStands, openStand, voidUnpaidSession } from '../../src/pos';
 import { asOrg, closeAll, fixture, makeStaff, newStand, nowIso, salePayload, sql, stateVersionOf, uuid, type Fx } from './_fixtures/t525-pos';
+import { clearTable } from './_fixtures/t787-clear-table';
 
 afterAll(closeAll);
 
@@ -149,6 +150,7 @@ describe('T-738 S3 rule 14d - it closes by itself when the bill is paid or voide
     const x = await openTable();
     const a = await join(x.sessionId, x.code, 'a');
     const { request } = await ask(a);
+    await clearTable(sql, x.sessionId);
     await staff((tx) => voidUnpaidSession(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: x.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false } as never));
     expect(await row(request.id)).toMatchObject({ status: 'closed', closed_reason: 'table voided', handled_by: f.counterId });
     expect(await audits('pos.bill_request_closed', request.id)).toEqual([{ tableId: x.sessionId, outcome: 'voided' }]);

@@ -21,6 +21,8 @@ export interface PosContextValue {
   /** The name of whoever is selling now (the offline cashier when there is one): the receipt's CASHIER line. */
   personName?: string;
   online: boolean;
+  /** DEF-985: sales are waiting and the server is not taking them, though the till is online. */
+  stuck?: boolean;
   /** The state poll's open stands (T-524 `listOpenStands` rows); null until the first answer, or when this person may not read them. */
   openStands: unknown[] | null;
   /** T-529: the polled kitchen and refill queues and the open package tables; each null until the first answer or when this person may not read it. */

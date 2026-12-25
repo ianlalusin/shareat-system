@@ -18,7 +18,7 @@ import { POS_PAYMENT_REFERENCE_RULES, POS_REASON_RULES, POS_STATUTORY_HOLDER_RUL
 import { availableByPayment, keptOf, tenderNetsAfterCorrections } from './tender-correction';
 import { effectiveNets, refundRoutes, refundAmountsOfLine, refundNoOf } from './refund';
 import { chargeLabel, priceSession, type PriceLoyaltyInput, type PricedSession } from './price';
-import { isUniqueViolation, lockOpenSession, RECENTLY_SERVED_HOURS, serveLeftoverLines } from './order';
+import { isUniqueViolation, lockOpenSession, readPendingOrders, RECENTLY_SERVED_HOURS, serveLeftoverLines } from './order';
 import { earlierUsesOfCard } from './senior-repeat';
 import { standLabel } from './stand-label';
 import { lowerStockForSale } from './sale-usage';
@@ -40,6 +40,7 @@ import {
   deviceTime,
   loadLiveCharges,
   loadLiveLines,
+  pendingOrdersSentence,
   recordedDifferently,
   requireContext,
   requireStoreScope,
@@ -80,6 +81,12 @@ export async function voidUnpaidSession(tx: Tx, actor: Actor, input: VoidInput):
   // T-671 S2 (Ian, 2 Dec 2026, "Like v1: reason only"): any cashier with record_sale at the store voids a whole table with a reason - no manager PIN, online or offline
   // (v1 void-session-dialog). Who and why are audited. A PIN an older tablet still sends is ignored. Line voids keep their store PIN setting (cancelLine).
   const approverId = actor.personId;
+
+  // T-787 (row 623): a dine-in table with a pending order is not voided. An offline void was already decided at the till, so it is recorded.
+  if (!offline) {
+    const pending = pendingOrdersSentence(await readPendingOrders(tx, actor.orgId, input.storeId, session, { forUpdate: true }));
+    if (pending) throw refuse('pos: orders pending', pending);
+  }
 
   // Lines and discounts first: the database refuses to change them once the session is closed.
   const lines = await posV2Repo.listSessionLines(tx, actor.orgId, input.storeId, session.id);
@@ -418,7 +425,9 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   // T-738 S3: the table's bill request (the diner asked for the bill) ends with the sale, in this transaction.
   await closeBillRequestsOfSession(tx, actor, { storeId, sessionId, pairingId, outcome: 'paid', at: issuedAt });
   // T-671 S4 (v1: paying a table clears its tickets): whatever of this table is still on the kitchen board is marked served now, so no ticket for a paid table is left to cook. Online and inbox replay both come through here.
-  await serveLeftoverLines(tx, actor, { storeId, pairingId, sessionId, at: issuedAt });
+  const leftovers = await serveLeftoverLines(tx, actor, { storeId, pairingId, sessionId, at: issuedAt });
+  // T-787: the till asks before Finish, so this is an offline sale or an order added in between. Recorded for a manager, never refused.
+  if (leftovers.length > 0 && session.mode === 'dine_in') await audit(tx, actor, 'pos.paid_with_pending_orders', { storeId, entityId: sessionId, pairingId, at: issuedAt, after: { lines: leftovers, offline, receiptId } });
   // T-628: the deposit event, written in the sale's own transaction (consume-once: the partial uniques refuse a second one, a race included), then the reservation closes when nothing is left held.
   const linked = depositReservation ?? (await posV2Repo.getReservationBySession(tx, actor.orgId, storeId, sessionId));
   if (depositReservation) {
