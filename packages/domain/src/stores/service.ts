@@ -44,6 +44,7 @@ import {
   personsRepo,
   stockLocationsRepo,
   storesRepo,
+  auditLogRepo,
   type StoreRow,
   type Tx,
 } from '@shareat/db';
@@ -55,6 +56,7 @@ import { describeStoreReversal, executeReversals, planInServiceReversal, require
 // this file, so importing its barrel back would close an import cycle. See `identifiers.ts`.
 import { normaliseBranchCode } from '../organizations/identifiers';
 import { atField } from '../shared/field-refusal';
+import { refuse } from '../shared/refusal';
 // ⛔ The pure rule is CALLED, never re-implemented here — see `setStoreStockModel`.
 import { singleRoomViolation, type StockModel } from '../stock-locations/rules';
 import { seedAttendanceConfig } from '../attendance/config';
@@ -738,4 +740,24 @@ export async function storeReadiness(
             : `Opened ${formatBusinessDayLong(store.openingDate)}`,
     },
   ];
+}
+
+/** T-785: how long goods may wait in Receiving before the store's manager is told. */
+export async function setReceivingAlertHours(tx: Tx, actor: Actor, input: { storeId: string; hours: string }): Promise<void> {
+  await authorize(tx, actor, 'manage_store_settings', { storeId: input.storeId });
+  const before = await storesRepo.getReceivingAlertHours(tx, actor.orgId, input.storeId);
+  if (before === null) throw refuse('setReceivingAlertHours: no such store', 'That store does not exist.');
+  const text = input.hours.trim();
+  const hours = /^([1-9]|[1-6][0-9]|7[0-2])$/.test(text) ? Number(text) : null;
+  if (hours === null) throw refuse(`setReceivingAlertHours: ${text} is not 1 to 72`, 'Type the hours as a whole number from 1 to 72.');
+  await storesRepo.setReceivingAlertHours(tx, actor.orgId, input.storeId, hours);
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'store.receiving_alert_set',
+    storeId: input.storeId,
+    entityId: input.storeId,
+    before: { hours: before },
+    after: { hours },
+    source: 'web',
+  });
 }

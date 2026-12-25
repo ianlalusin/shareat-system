@@ -56,6 +56,7 @@ const PARTY_SAYS = 'The largest party must be a whole number from 1 to 30.';
 
 const ROWS: Record<string, Row> = {
   'settings.setOrganizationIdentity.tin': { ok: '123-456-789', stored: '123456789', bad: [['1234', TIN], ['abcdefghijk', TIN], ['1234567890123', TIN]] },
+  'settings.waitingHours.hours': { ok: '2', bad: [['0', 'Waiting time must be a whole number from 1 to 72.'], ['73', 'Waiting time must be a whole number from 1 to 72.'], ['1.5', 'Waiting time must be a whole number from 1 to 72.'], ['abc', 'Waiting time must be a whole number from 1 to 72.']] },
   'settings.setOrgUsageTolerance.tolerance': { ok: '0.10', bad: [['abc', TOL], ['1.5', TOL], ['-0.2', TOL], ['0.12345', TOL]], blank: TOL },
   'settings.setItemUsageTolerance.tolerance': { ok: '0.25', bad: [['abc', TOL], ['1.5', TOL], ['-0.2', TOL], ['0.12345', TOL]] },
   'settings.updateAttendanceConfig.effectiveFrom': { ok: '2026-07-01', bad: [['soon', 'The effective date must be a real date.']] },

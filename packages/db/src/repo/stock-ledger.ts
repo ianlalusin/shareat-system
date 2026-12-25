@@ -5,8 +5,9 @@
  * one would be DEF-075 for the ninth time. If this ever becomes slow the answer is a materialised
  * view refreshed from these rows — derived, rebuildable, and still not authoritative.
  */
-import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, lte, ne, sql } from 'drizzle-orm';
 import { stockMovements } from '../../schema/stock-ledger';
+import { stockLocations } from '../../schema/stock-locations';
 import type { Tx } from '../client';
 import type { Quantity } from '@shareat/core/money';
 
@@ -137,6 +138,15 @@ export async function onHandByItemInStore(tx: Tx, storeId: string, itemId: strin
     .where(and(eq(stockMovements.storeId, storeId), eq(stockMovements.itemId, itemId)));
   if (!row || row.rows === 0) return null;
   return row.total;
+}
+
+export async function onHandByItemOutsideReceiving(tx: Tx, storeId: string, itemId: string): Promise<string | null> {
+  const [row] = await tx
+    .select({ total: sql<string | null>`sum(${stockMovements.quantity})::text` })
+    .from(stockMovements)
+    .innerJoin(stockLocations, eq(stockLocations.id, stockMovements.locationId))
+    .where(and(eq(stockMovements.storeId, storeId), eq(stockMovements.itemId, itemId), ne(stockLocations.purpose, 'receiving')));
+  return row?.total ?? null;
 }
 
 /** `onHandByItemInStore` for MANY items in one query: a zero balance is KEPT ("0"), an item with no movement at all is absent (= not tracked, null). */
