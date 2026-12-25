@@ -108,8 +108,25 @@ function blocks(body) {
   return out.filter((b) => b.length > 0);
 }
 
-/** Greedy merge of blocks into chunks of at most MAX_CHARS (a single longer block is cut). */
-function merge(list) {
+/** A block over MAX_CHARS in parts that fit: cut after the last sentence end, else at the last space. */
+function split(block) {
+  const parts = [];
+  let rest = block;
+  while (rest.length > MAX_CHARS) {
+    // one character past the limit, so an end that falls exactly on it is seen
+    const head = rest.slice(0, MAX_CHARS + 1);
+    const end = [...head.matchAll(/[.!?]["')\]]*(?=\s)/g)].at(-1);
+    let at = end ? end.index + end[0].length : head.search(/\s\S*$/);
+    if (at <= 0) at = MAX_CHARS;
+    parts.push(rest.slice(0, at).trimEnd());
+    rest = rest.slice(at).trimStart();
+  }
+  parts.push(rest);
+  return parts;
+}
+
+/** Greedy merge of blocks into chunks of at most MAX_CHARS (a single longer block is split). */
+export function merge(list) {
   const out = [];
   let cur = '';
   for (const b of list.map((x) => clean(x)).filter(Boolean)) {
@@ -119,7 +136,7 @@ function merge(list) {
     }
     cur = cur ? `${cur}\n${b}` : b;
     if (cur.length > MAX_CHARS) {
-      out.push(cur.slice(0, MAX_CHARS));
+      out.push(...split(cur));
       cur = '';
     }
   }
@@ -127,7 +144,7 @@ function merge(list) {
   return out;
 }
 
-function fromMarkdown(md, { source, audience, prefix, firstChunkOnly = false, skip = () => false }) {
+export function fromMarkdown(md, { source, audience, prefix, firstChunkOnly = false, skip = () => false }) {
   const chunks = [];
   const used = new Map();
   const noCode = md.replace(/```[\s\S]*?```/g, ' ');
