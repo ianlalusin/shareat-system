@@ -89,7 +89,15 @@ export function WaitingList({ rows, storeId }: { rows: readonly WaitingRow[]; st
         { key: 'since', header: 'Since', cell: (r) => (r.since ? formatBusinessDateTime(r.since, { dateStyle: 'medium', timeStyle: 'short' }) : '—') },
         { key: 'by', header: 'Recorded by', cell: (r) => <span className="text-muted">{r.recordedBy || '—'}</span> },
         { key: 'recorded', header: 'Recorded', numeric: true, cell: (r) => <>{r.recorded} {r.unit}</> },
-        { key: 'counted', header: 'Counted', numeric: true, cell: (r) => (r.counted === null ? '—' : <>{r.counted} {r.unit}</>) },
+        { key: 'counted', header: 'Counted', numeric: true, cell: (r) =>
+            r.counted === null ? (
+              '—'
+            ) : (
+              <>
+                {r.counted} {r.unit}
+                {r.tries ? <span className="ml-2 text-xs text-muted">{r.tries} tries</span> : null}
+              </>
+            ) },
         { key: 'difference', header: 'Difference', numeric: true, cell: (r) => (r.difference === null ? '—' : <span className="text-warning-ink">{signed(r.difference)} {r.unit}</span>) },
         { key: 'choices', header: 'Choose', phoneBare: true, cell: (r) => (r.countId ? choicesOf(r, r.countId, storeId) : null) },
       ]}

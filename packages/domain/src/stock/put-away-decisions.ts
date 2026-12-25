@@ -14,6 +14,7 @@ import { compareQuantity, fromThousandths, quantity, subtractQuantity, toThousan
 import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from './receipt-posting';
 import { recordReturn } from './supplier-returns';
 import { voidTransfer } from './transfers';
+import { PUTAWAY_TRIES } from './put-away';
 import { waitingAt, type WaitingItem } from './waiting';
 
 export type PutAwayChoice = 'supplier_owes' | 'missing' | 'wrong_entry' | 'add_goods' | 'ignore';
@@ -29,6 +30,8 @@ export interface WaitingRow {
   readonly recordedBy: string;
   readonly recorded: Quantity;
   readonly counted: Quantity | null;
+  /** Set when it took three counts: the last one stood whatever it was. */
+  readonly tries?: number;
   /** Counted less recorded. */
   readonly difference: Quantity | null;
   readonly choices: readonly PutAwayChoice[];
@@ -72,6 +75,7 @@ export async function waitingList(tx: Tx, actor: Actor, storeId: string): Promis
         recordedBy: delivery ? await nameOf([delivery.receivedBy ?? delivery.createdBy]) : '—',
         recorded,
         counted,
+        ...(c.tryNo >= PUTAWAY_TRIES ? { tries: c.tryNo } : {}),
         difference: subtractQuantity(counted, recorded),
         choices,
       }),
