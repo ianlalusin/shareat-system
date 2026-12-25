@@ -5,7 +5,7 @@
  * then a ⋯ button that opens a small modal with every other action stacked. A control past `max` is NOT rendered in the row: the caller lists it in `more.items`.
  * A leaf client island (the sheet's open/closed state); `cell`, MenuRow and RowHead stay server-renderable in MenuRow.tsx.
  */
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Dialog } from './Dialog';
 import { ROW_LINK_STRETCH } from './Table';
 
@@ -23,8 +23,6 @@ export interface SheetItem {
   readonly value?: string;
   readonly node: ReactNode;
 }
-
-const SheetClose = createContext<() => void>(() => undefined);
 
 const editButton = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-edit-for="${id}"]`);
 
@@ -49,23 +47,6 @@ export function RowNameLink({ id, href, children }: { id: string; href: string; 
     >
       {children}
     </a>
-  );
-}
-
-/** A sheet line whose whole job is to open the row's Edit window (the sheet closes first, so two modals are never stacked). */
-export function SheetEditButton({ id, label }: { id: string; label: string }) {
-  const close = useContext(SheetClose);
-  return (
-    <button
-      type="button"
-      className="inline-flex min-h-11 w-full items-center rounded-[8px] px-2 text-left text-sm hover:bg-canvas"
-      onClick={() => {
-        close();
-        setTimeout(() => openRowEdit(id), 0);
-      }}
-    >
-      {label}
-    </button>
   );
 }
 
@@ -126,21 +107,19 @@ export function RowActions({
           </button>
           {(() => {
             const list = (
-              <SheetClose.Provider value={() => setOpen(false)}>
-                <ul {...(open ? { 'data-row-sheet': '' } : {})} className="flex flex-col gap-1">
-                  {more.items.map((it) => (
-                    <li key={it.key} className="flex flex-col gap-0.5">
-                      {it.label && (
-                        <span className="text-xs text-muted">
-                          {it.label}
-                          {it.value ? `: ${it.value}` : ''}
-                        </span>
-                      )}
-                      {it.node}
-                    </li>
-                  ))}
-                </ul>
-              </SheetClose.Provider>
+              <ul {...(open ? { 'data-row-sheet': '' } : {})} className="flex flex-col gap-1">
+                {more.items.map((it) => (
+                  <li key={it.key} className="flex flex-col gap-0.5">
+                    {it.label && (
+                      <span className="text-xs text-muted">
+                        {it.label}
+                        {it.value ? `: ${it.value}` : ''}
+                      </span>
+                    )}
+                    {it.node}
+                  </li>
+                ))}
+              </ul>
             );
             // The items always exist in the page, in exactly one place: inside the sheet while it is open, otherwise in a hidden
             // holder - so the server HTML carries each form (no-JS and typed values survive) and no id/name is ever duplicated.

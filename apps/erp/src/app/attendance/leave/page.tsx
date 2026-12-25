@@ -38,6 +38,7 @@ import {
 import { Page } from '@/components/shell/Page';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { CertificateView } from './CertificateView';
+import { KeepSiblingForms } from '@/components/forms/KeepSiblingForms';
 import { Badge, Banner, Button, Field, FlashBanner, FormGrid, Input, Select, Textarea, FormSection, FormModal, DialogActions, LinkRow, RowAction, RowLink, Table, Td, Th, EmptyState } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
@@ -427,7 +428,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                               defaultOpen={decided !== null}
                             >
                               {decided !== null && <FlashBanner flash={sp} />}
-                              <div className="space-y-8">
+                              <KeepSiblingForms className="space-y-8">
                                 <form action={approveLeaveAction} className="space-y-4">
                                   <input type="hidden" name="requestId" value={g.requestId} />
                                   <Field label="Pay" className="text-sm">
@@ -455,7 +456,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                                     </SubmitButton>
                                   </DialogActions>
                                 </form>
-                              </div>
+                              </KeepSiblingForms>
                             </FormModal>
                           </Td>
                         </tr>

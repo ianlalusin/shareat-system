@@ -12,6 +12,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { KeepSiblingForms } from '@/components/forms/KeepSiblingForms';
 import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, NumTd, RowAction, RowLink, SwitchField, Table, Td, Th, EmptyState, SignalTip } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_DEFER_RULES, COMMISSARY_RETURN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -175,7 +176,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                           defaultOpen={typed !== null}
                         >
                         {typed !== null && <FlashBanner flash={sp} />}
-                        <div className="space-y-8">
+                        <KeepSiblingForms className="space-y-8">
                         <form action={resolveDiscrepancyAction} className="space-y-4 text-sm">
                           <input type="hidden" name="id" value={row.id} />
                           <input type="hidden" name="storeId" value={storeId} />
@@ -270,7 +271,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                             </SubmitButton>
                           </DialogActions>
                         </CheckedForm>
-                        </div>
+                        </KeepSiblingForms>
                         </FormModal>
                       </RowAction>
                     </ActionGate>

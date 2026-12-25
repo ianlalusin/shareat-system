@@ -112,12 +112,14 @@ export function keepTyping(
 
   const raw = fd.get('__changed');
   const changed = typeof raw === 'string' ? raw.split(',').map((n) => n.trim()).filter(Boolean) : null;
-  const names = changed ?? [...new Set([...fd.keys()])];
+  // T-782: `__also_<name>` is a sibling form's value (KeepSiblingForms); it counts only when the sent form has no <name>.
+  const names = changed ?? [...fd.keys()].map((n) => n.replace(/^__also_/, ''));
 
   const fields: Record<string, string | string[]> = {};
   for (const name of new Set(names)) {
     if (!allowed(def, name)) continue;
-    const values = fd.getAll(name).filter((v): v is string => typeof v === 'string');
+    const sent = fd.has(name) ? fd.getAll(name) : fd.getAll(`__also_${name}`);
+    const values = sent.filter((v): v is string => typeof v === 'string');
     if (values.length === 0) {
       if (changed) fields[name] = []; // changed but not sent: an unticked box. Reopen it unticked.
       continue;

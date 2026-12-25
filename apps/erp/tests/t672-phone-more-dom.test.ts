@@ -29,7 +29,7 @@ vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k
 
 import { MoreActions } from '../src/app/menu/PackageControls';
 import { KindPick } from '../src/app/menu/RefillControls';
-import { RowActions, SheetEditButton } from '../src/components/ui';
+import { RowActions } from '../src/components/ui';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const mounted: Array<() => void> = [];
@@ -132,20 +132,6 @@ describe('the sheet runs the same actions as the row', () => {
     expect(calls.map((c) => c.name)).toEqual(['copy', 'move', 'move']);
     expect(calls[0]!.fd.get('storeId')).toBe(V);
     expect(calls.slice(1).map((c) => c.fd.get('direction'))).toEqual(['up', 'down']);
-  });
-  it('Edit in the sheet closes it and clicks the row Edit button [kills: Edit item dead / sheet left open over the Edit window]', async () => {
-    vi.useFakeTimers();
-    let edits = 0;
-    const edit = h('button', { type: 'button', 'data-edit-for': S, onClick: () => edits++ }, 'Edit');
-    const host = await mount(h('div', null, edit, h(RowActions, { controls: FIVE, more: { name: 'Pork', items: [{ key: 'e', node: h(SheetEditButton, { id: S, label: 'Edit flavours' }) }] } })));
-    await act(async () => dots(host).click());
-    await act(async () => ([...document.querySelectorAll('dialog button')].find((b) => b.textContent?.startsWith('Edit flavours')) as HTMLButtonElement).click());
-    await act(async () => {
-      vi.runAllTimers();
-    });
-    vi.useRealTimers();
-    expect(edits).toBe(1);
-    expect(document.querySelector('[data-row-sheet]')).toBeNull();
   });
 });
 
