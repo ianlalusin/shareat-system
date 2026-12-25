@@ -8,12 +8,16 @@
  * connection, is cleared when another person signs in, and is not in the page while the phone is locked.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PutAwayReplyLine, StockroomItem, StockroomView } from '@shareat/domain';
 import { Banner, Button, Combobox, Dialog, DialogActions, Field, FormGrid, Input, PageHeader, Select } from '@/components/ui';
 import { actionFailureSentence } from '@/lib/action-failure';
 import { waitFromNow } from '@/lib/pin-wait';
 import { IdPinPad } from '../clock/Keypad';
-import { stockroomPutAwayAction, stockroomSignInAction, stockroomSignOutAction, stockroomTouchAction } from './actions';
+import { stockroomPutAwayAction, stockroomSignInAction, stockroomSignOutAction, stockroomTouchAction, type PutAwayReply, type SignInReply } from './actions';
+
+// From the actions' own answers: a browser file never names the domain package.
+type StockroomView = Extract<SignInReply, { ok: true }>['view'];
+type StockroomItem = StockroomView['items'][number];
+type PutAwayReplyLine = Extract<PutAwayReply, { ok: true }>['lines'][number];
 
 /** Five minutes without a tap, as the server has it (`STOCKROOM_IDLE_MINUTES`). */
 export const IDLE_MS = 5 * 60 * 1000;
