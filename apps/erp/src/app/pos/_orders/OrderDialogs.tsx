@@ -730,7 +730,7 @@ export function LoyaltyDialog({ label, onClose, api }: { label: string; onClose:
         </div>
         <div className="space-y-2" aria-label="Card code for a new card">
           {cardShown ? (
-            <div className="space-y-1 rounded-2xl border border-surface-border px-4 py-3 text-center">
+            <div className="space-y-2 rounded-2xl border border-surface-border px-4 py-2 text-center">
               <p aria-label="Card code" className="font-mono text-4xl font-bold tracking-widest text-ink">{cardShown.code}</p>
               <p className="text-sm text-muted">Good for {cardShown.minutes} minutes</p>
               {cardShown.parked ? <p className="text-sm font-semibold text-ink">This number has an old card with points. Check that the customer is its owner first.</p> : null}

@@ -135,7 +135,7 @@ function SignUp({ onDone }: { onDone: () => void }) {
       <label className="block text-sm font-medium">
         Card code
         <input name="cardCode" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={16} value={cardCode} onChange={(e) => setCardCode(e.target.value.toUpperCase())} className={inputClass} />
-        <span className="mt-1 block text-xs font-normal text-muted-foreground">Ask the cashier for your card code.</span>
+        <span className="mt-2 block text-xs font-normal text-muted-foreground">Ask the cashier for your card code.</span>
       </label>
       <label className="block text-sm font-medium">
         Password (at least 8 characters)
