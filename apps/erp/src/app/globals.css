@@ -145,8 +145,8 @@
 }
 
 /*
- * T-788 - a menu list row opens its record from anywhere (its one link is stretched over it), so every control in it sits above that link. In the components layer,
- * so a utility such as `absolute` or `sr-only` still wins.
+ * T-788 - a menu list row opens its record from anywhere (its one link is stretched over it), so every control in it sits above that link.
+ * This selector outranks a single utility: an `absolute` control in such a row needs its own rule.
  */
 @layer components {
   [data-menu-row] :is(a[href]:not([data-row-link]), button, input:not([type='hidden']), select, textarea, label, summary, details > :not(summary), [data-row-tip]):not(dialog *) {
