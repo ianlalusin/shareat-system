@@ -1,6 +1,8 @@
 # T-758 — a loyalty card needs a card code from the cashier (security audit S-09)
 
-**Status (24 Dec 2026):** built on `fix/t758-loyalty-card-code` @ e226f654f (AUDIT: merge with conditions), not merged. It waits on Ian's two choices below and on the check that `DINER_JOIN_SECRET` is the same on both apps. Do not build it again. **Earlier:** spec. **Branch:** `fix/t758-loyalty-card-code`. **Register:** DEF-1047. **Owner ruling (Ian, 19 Dec):** a cashier-issued
+**Status (25 Dec 2026):** built on `fix/t758-loyalty-code-current` (e226f654f brought up to date), not merged. Both choices were answered by Ian on 24 Dec (bible row 624). Do not build it again.
+**Order:** this merges and deploys FIRST; only then are `DINER_JOIN_SECRET`, `DINER_ORG_ID` and `DINER_BASE_URL` set on the server. All three were missing there on 24 Dec, so sign-up is closed; setting them before this is live would open sign-up without a card code.
+**Earlier:** spec. **Branch:** `fix/t758-loyalty-card-code`. **Register:** DEF-1047. **Owner ruling (Ian, 19 Dec):** a cashier-issued
 claim code, no SMS; the code's length and lifetime are ERP settings.
 
 ## What is wrong today
@@ -75,10 +77,10 @@ A card is opened or claimed only by someone who stood at the counter and got a c
 7. **Not in this task.** Cashier member lookup by two letters and "link a card to any member" (audit S-22) are in T-760. No SMS.
    No change to how a signed-in member links their own card.
 
-## For Ian to confirm (BOSS rulings he may amend)
-- Any cashier gives a code for a NEW card. For one of the 106 old v1 cards (about 1,980 points in total) a manager must give it,
-  as in v1. The other choice: any cashier for old cards too, with those codes shown on a manager's attention list (T-762).
-- Defaults 15 minutes and 8 characters (6 is allowed; it is easier to type and weaker).
+## For Ian to confirm: answered
+Ian, 24 Dec 2026: "Yes ok" to both (bible row 624).
+- Any cashier gives a code for a NEW card. Only a manager gives it for an old v1 card with points.
+- The code is 8 characters. The default lifetime stays 15 minutes. Both remain ERP settings.
 - What is left open after the fix: the staff member's own judgement at the counter is the only proof that the customer owns the
   number. And, as today, anyone can pause sign-up for a phone number for a few minutes by sending wrong tries for it.
 

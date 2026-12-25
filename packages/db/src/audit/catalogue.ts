@@ -343,6 +343,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('loyalty.reward_saved', 'settings', 'normal', 'org', 'loyalty_rewards', 'T-734'),
   def('loyalty.store_switched', 'settings', 'normal', 'store', 'loyalty_store_switches', 'T-734'),
   def('loyalty.member_signed_up', 'customer', 'normal', 'org', 'loyalty_members', 'T-734', { actor: 'either' }),
+  def('loyalty.card_code_issued', 'security', 'normal', 'store', 'loyalty_members', 'T-758'),
   def('loyalty.card_linked', 'customer', 'low', 'store', 'loyalty_session_links', 'T-734', { actor: 'either' }),
   def('loyalty.code_created', 'customer', 'normal', 'store', 'loyalty_redemptions', 'T-734', { actor: 'either' }),
   def('loyalty.code_cancelled', 'customer', 'normal', 'store', 'loyalty_redemptions', 'T-734', { actor: 'either' }),

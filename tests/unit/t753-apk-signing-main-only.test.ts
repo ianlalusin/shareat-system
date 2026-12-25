@@ -1,7 +1,7 @@
 /** T-753 (audit S-01, DEF-1039) — the Android signing secrets are reachable only from the `release` job, which runs on main
  * inside the `apk-signing` GitHub environment (deployment branches: main). The `build` job (pull requests and other refs)
  * names no environment and mentions no secret. Text-level job parser (no YAML parser in the repo). */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -94,5 +94,32 @@ describe('T-753 pos-shell-build.yml: signing secrets only behind the apk-signing
     expect(mutate(`    if: ${MAIN_ONLY}\n`, '')).toContain('release job lacks the main-only job-level if');
     expect(mutate('      - name: Install\n        run: npm ci --no-audit --no-fund\n\n      - name: Set up Java 17', '      - name: Install\n        run: npm ci --no-audit --no-fund\n        env:\n          X: ${{ secrets.ANDROID_KEY_ALIAS }}\n\n      - name: Set up Java 17')).toContain('secrets.ANDROID_ outside release (job build)');
     expect(mutate('    runs-on: ubuntu-latest\n    # job level', '    runs-on: ubuntu-latest\n    environment: apk-signing\n    # job level')).toContain('build job names an environment');
+  });
+});
+
+/** T-753 S3: a pull request runs its own copy of every workflow it triggers, so no other file may read the keys either. */
+export function strayKeyAccess(file: string, workflow: string): string[] {
+  const text = workflow.replace(/\r\n/g, '\n').replace(/^\s*#.*\n/gm, '');
+  const release = file === 'pos-shell-build.yml' ? splitJobs(text).release : undefined;
+  const out: string[] = [];
+  if (/secrets\.ANDROID_/.test(release ? text.replace(release, '') : text)) out.push(`${file}: secrets.ANDROID_ outside the release job`);
+  if (/^\s*secrets:\s*inherit\b/m.test(text)) out.push(`${file}: secrets: inherit`);
+  return out;
+}
+
+describe('T-753 S3: no other workflow reaches the signing keys', () => {
+  const dir = path.resolve(__dirname, '..', '..', '.github', 'workflows');
+  const read = (f: string) => readFileSync(path.join(dir, f), 'utf8').replace(/\r\n/g, '\n');
+
+  it('secrets.ANDROID_ appears only in the release job of pos-shell-build.yml, and no job inherits secrets', () => {
+    const files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
+    expect(files).toEqual(expect.arrayContaining(['app-build.yml', 'ci.yml', 'pos-shell-build.yml']));
+    expect(files.flatMap((f) => strayKeyAccess(f, read(f)))).toEqual([]);
+  });
+
+  it('the guard detects a key read and an inherit put back (self-check)', () => {
+    const key = '          X: ${{ secrets.ANDROID_KEY_ALIAS }}\n';
+    expect(strayKeyAccess('app-build.yml', read('app-build.yml') + key)).toEqual(['app-build.yml: secrets.ANDROID_ outside the release job']);
+    expect(strayKeyAccess('ci.yml', read('ci.yml') + '    secrets: inherit\n')).toEqual(['ci.yml: secrets: inherit']);
   });
 });

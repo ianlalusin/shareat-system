@@ -90,6 +90,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
 function SignUp({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [cardCode, setCardCode] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [birthday, setBirthday] = useState('');
@@ -115,7 +116,7 @@ function SignUp({ onDone }: { onDone: () => void }) {
     if (!notice) return;
     setBusy(true);
     setError(null);
-    const r = await memberApi.signUp({ name, phone, password, email, birthday, consent, consentVersion: notice.version });
+    const r = await memberApi.signUp({ name, phone, cardCode, password, email, birthday, consent, consentVersion: notice.version });
     setBusy(false);
     if (r.ok) onDone();
     else setError(r.reason);
@@ -130,6 +131,11 @@ function SignUp({ onDone }: { onDone: () => void }) {
       <label className="block text-sm font-medium">
         Mobile number
         <input name="phone" inputMode="tel" autoComplete="tel" maxLength={16} placeholder="0917 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} />
+      </label>
+      <label className="block text-sm font-medium">
+        Card code
+        <input name="cardCode" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={16} value={cardCode} onChange={(e) => setCardCode(e.target.value.toUpperCase())} className={inputClass} />
+        <span className="mt-2 block text-xs font-normal text-muted-foreground">Ask the cashier for your card code.</span>
       </label>
       <label className="block text-sm font-medium">
         Password (at least 8 characters)

@@ -4,7 +4,7 @@
  * A code is SIX characters from v1's alphabet (no 0, 1, I, L, O), drawn with the crypto RNG (`randomInt`, never Math.random: v1's collision fallback is a defect not to copy);
  * the database holds uniqueness among HELD codes. A voucher code (T-729) is EIGHT characters, so each dialog can tell the other's codes by length.
  */
-import { randomInt } from 'node:crypto';
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 
 export const LOYALTY_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const LOYALTY_CODE_LENGTH = 6;
@@ -21,6 +21,43 @@ export function newLoyaltyCode(): string {
 /** What a person (or a scanner) typed, made comparable: upper case, spaces and dashes removed. May still be the wrong shape. */
 export function cleanLoyaltyCode(raw: unknown): string {
   return typeof raw === 'string' ? raw.toUpperCase().replace(/[\s-]+/g, '') : '';
+}
+
+/**
+ * T-758 (audit S-09) - the CARD CODE a cashier gives a customer so they may open or claim a loyalty card on THAT phone number. Derived, never stored:
+ * `HMAC-SHA256(DINER_JOIN_SECRET, "loyalty-card-code:v1:" + orgId + ":" + phone + ":" + minutes + ":" + window)` mapped onto the loyalty alphabet and cut to `length`.
+ * `window = floor(now / minutes)`; a check accepts this window and the one before, so a code lives between one and two lifetimes. The phone is the `normalizePhone` form.
+ */
+function cardCodeOfWindow(secret: string, orgId: string, phone: string, minutes: number, length: number, window: number): string {
+  const digest = createHmac('sha256', secret).update(`loyalty-card-code:v1:${orgId}:${phone}:${minutes}:${window}`).digest();
+  // 16 bytes (128 bits) read as one number, then peeled base 31: the bias of a modulo over 2^128 is nil.
+  let n = BigInt('0x' + digest.subarray(0, 16).toString('hex'));
+  const base = BigInt(LOYALTY_CODE_ALPHABET.length);
+  let out = '';
+  for (let i = 0; i < length; i++) {
+    out += LOYALTY_CODE_ALPHABET[Number(n % base)];
+    n /= base;
+  }
+  return out;
+}
+
+const windowOf = (nowMs: number, minutes: number): number => Math.floor(nowMs / (minutes * 60_000));
+
+/** The code for this phone right now. `phone` must be the `normalizePhone` form. */
+export function deriveCardCode(secret: string, orgId: string, phone: string, minutes: number, length: number, nowMs: number): string {
+  return cardCodeOfWindow(secret, orgId, phone, minutes, length, windowOf(nowMs, minutes));
+}
+
+/** True when `typed` is the code for this phone in the current window or the one before. Cleans the text first; compares in constant time. */
+export function cardCodeMatches(secret: string, orgId: string, phone: string, minutes: number, length: number, nowMs: number, typed: unknown): boolean {
+  const given = Buffer.from(cleanLoyaltyCode(typed), 'utf8');
+  const w = windowOf(nowMs, minutes);
+  let ok = false;
+  for (const window of [w, w - 1]) {
+    const want = Buffer.from(cardCodeOfWindow(secret, orgId, phone, minutes, length, window), 'utf8');
+    if (given.length === want.length && timingSafeEqual(given, want)) ok = true;
+  }
+  return ok;
 }
 
 /** The last two characters: the only part a screen or a log may show. */

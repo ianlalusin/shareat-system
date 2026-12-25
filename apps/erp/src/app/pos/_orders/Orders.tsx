@@ -30,7 +30,7 @@ import type { MenuLike } from './menu-filter';
 import { OrdersView } from './OrdersView';
 import { TableCodeDialog, TABLE_CODE_OFFLINE } from './TableCodeDialog';
 import { redeemVoucherAction } from '../vouchers/actions';
-import { applyLoyaltyCodeAction, findLoyaltyMembersAction, linkLoyaltyCardAction, readLoyaltyBillAction, removeLoyaltyCardAction, removeLoyaltyRewardAction } from '../loyalty/actions';
+import { applyLoyaltyCodeAction, findLoyaltyMembersAction, issueCardCodeAction, linkLoyaltyCardAction, readLoyaltyBillAction, removeLoyaltyCardAction, removeLoyaltyRewardAction } from '../loyalty/actions';
 import { ApprovalQueue, type ChangeRequestRow } from './ApprovalQueue';
 import { PhoneRequests } from './PhoneRequests';
 import { serveLineAction } from '../kitchen/actions';
@@ -485,6 +485,7 @@ export function Orders() {
             apply: (code) => loyaltyCall(() => applyLoyaltyCodeAction({ storeId: storeId ?? '', sessionId: loyalty.sessionId, code }), pos.online),
             removeReward: (redemptionId) => loyaltyCall(() => removeLoyaltyRewardAction({ storeId: storeId ?? '', sessionId: loyalty.sessionId, redemptionId }), pos.online),
             removeCard: () => loyaltyCall(() => removeLoyaltyCardAction({ storeId: storeId ?? '', sessionId: loyalty.sessionId }), pos.online),
+            cardCode: (phone) => loyaltyCall(() => issueCardCodeAction({ storeId: storeId ?? '', phone }), pos.online),
           }}
         />
       ) : null}

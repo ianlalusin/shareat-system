@@ -1,6 +1,6 @@
 name: App build
 
-# T-417: typecheck + web build + (when signing secrets exist) a signed Android APK for one app.
+# T-417: typecheck, unit tests, web build and static export for one app. No APK and no secrets: the diner app is web only (T-753 S3).
 # Called from ci.yml. GitHub-hosted runner on purpose: never the self-hosted one that runs `verify`.
 on:
   workflow_call:
@@ -45,49 +45,3 @@ jobs:
         run: npm run build:cap -w @shareat/${{ inputs.app }}
         env:
           NEXT_PUBLIC_API_BASE: https://app.shareat.net
-
-      # Secrets reach the script only through env:. Missing keystore = skip (green); half-set = fail.
-      - name: Signing gate
-        id: gate
-        run: node scripts/apk-signing-gate.mjs
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-
-      - name: Set up Java 17
-        if: steps.gate.outputs.signing == 'release'
-        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
-        with:
-          distribution: temurin
-          java-version: '17'
-          # Caches ~/.gradle (incl. the wrapper distribution): services.gradle.org timed out twice on 5 Nov.
-          cache: gradle
-
-      - name: Decode keystore
-        if: steps.gate.outputs.signing == 'release'
-        run: echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > apps/${{ inputs.app }}/android/app/release.jks
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-
-      - name: Capacitor sync
-        if: steps.gate.outputs.signing == 'release'
-        working-directory: apps/${{ inputs.app }}
-        run: npx cap sync android
-
-      - name: Assemble release APK
-        if: steps.gate.outputs.signing == 'release'
-        working-directory: apps/${{ inputs.app }}/android
-        run: ./gradlew assembleRelease -PversionCode=${{ github.run_number }} -PversionName=0.1.${{ github.run_number }}
-        env:
-          RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-
-      - name: Upload APK
-        if: steps.gate.outputs.signing == 'release'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ${{ inputs.app }}-v2-${{ github.run_number }}.apk
-          path: apps/${{ inputs.app }}/android/app/build/outputs/apk/release/*.apk
