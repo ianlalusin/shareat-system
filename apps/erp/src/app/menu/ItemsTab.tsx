@@ -26,8 +26,8 @@ function Status({ row }: { row: ItemRow }) {
 
 /** WHY a row is sold out: the system did it at zero stock ("Sold out · stock 0"), or a person did (their name and the time on hover). */
 export function SoldOutBadge({ why }: { why: ItemRow['soldOutWhy'] }) {
-  if (why?.auto) return <span title="Sold out by itself: the stock at this store reached 0. It clears when stock arrives."><Badge tone="warning" label="Sold out · stock 0" className="whitespace-nowrap" /></span>;
-  return <span title={why ? `Marked sold out by ${why.by} at ${why.at}.` : 'Marked sold out today.'}><Badge tone="warning" label="Sold out" className="whitespace-nowrap" /></span>;
+  if (why?.auto) return <span data-row-tip="" title="Sold out by itself: the stock at this store reached 0. It clears when stock arrives."><Badge tone="warning" label="Sold out · stock 0" className="whitespace-nowrap" /></span>;
+  return <span data-row-tip="" title={why ? `Marked sold out by ${why.by} at ${why.at}.` : 'Marked sold out today.'}><Badge tone="warning" label="Sold out" className="whitespace-nowrap" /></span>;
 }
 
 function priceLock(d: OnePageData, r: ItemRow): string | null {

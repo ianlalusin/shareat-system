@@ -4,6 +4,7 @@
  *   line 2  (see RowActions.tsx, the one client island) AT MOST three controls (every button, switch, select and in-place cell counts) and a 4th ⋯ button that opens a small modal with every other action stacked, on EVERY width (Ian, 3 Dec 2026; board 5 = B, 20 Dec).
  * `RowHead` and `RowActions` are `md:contents`, so on a laptop their children are the grid cells themselves; put `md:order-N` (use `cell(N)`) on every child to
  * pick its column. T-674 reuses it for the rest of the ERP.
+ * T-788: the row is the containing block of its one stretched link (RowNameLink); globals.css lifts every control in a `data-menu-row` above it.
  */
 import type { ReactNode } from 'react';
 
@@ -13,7 +14,7 @@ export const cell = (n: number): string => ORDER[n - 1] ?? '';
 
 export function MenuRow({ id, grid, muted, children }: { id?: string; grid: string; muted?: boolean; children: ReactNode }) {
   return (
-    <li id={id} className={`flex flex-col gap-1 py-2 text-sm md:gap-0 ${grid} ${muted ? 'text-muted' : ''}`}>
+    <li id={id} data-menu-row="" className={`relative flex flex-col gap-1 py-2 text-sm md:gap-0 has-[[data-row-link]]:hover:bg-canvas has-[[data-row-link]]:focus-within:bg-canvas ${grid} ${muted ? 'text-muted' : ''}`}>
       {children}
     </li>
   );

@@ -145,6 +145,17 @@
 }
 
 /*
+ * T-788 - a menu list row opens its record from anywhere (its one link is stretched over it), so every control in it sits above that link. In the components layer,
+ * so a utility such as `absolute` or `sr-only` still wins.
+ */
+@layer components {
+  [data-menu-row] :is(a[href]:not([data-row-link]), button, input:not([type='hidden']), select, textarea, label, summary, details > :not(summary), [data-row-tip]):not(dialog *) {
+    position: relative;
+    z-index: 10;
+  }
+}
+
+/*
  * T-526 R1 (bible row 433) - the POS Kitchen screen is dark unless the viewer chose light. `/pos/kitchen/layout.tsx` decides on the server
  * and puts `.pos-theme[data-theme]` on its wrapper; when that says dark, the SAME tokens as the block above apply to the whole page (top
  * bar and body included), so the first paint is right with no script. ⛔ A copy of that block: `tests/t526-kitchen-token-sync.test.ts`
