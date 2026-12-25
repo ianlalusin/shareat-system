@@ -46,7 +46,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
   const [{ locations, items, open }, may] = await Promise.all([
     withOrgPrincipal(actor.orgId, async (tx) => {
     const locs = await tx
-      .select({ id: schema.stockLocations.id, name: schema.stockLocations.name, code: schema.stockLocations.code })
+      .select({ id: schema.stockLocations.id, name: schema.stockLocations.name, code: schema.stockLocations.code, purpose: schema.stockLocations.purpose })
       .from(schema.stockLocations)
       .where(and(eq(schema.stockLocations.storeId, storeId), eq(schema.stockLocations.status, 'active')))
       .orderBy(asc(schema.stockLocations.name));
@@ -118,6 +118,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                 storeId={storeId}
                 tab={tab}
                 locations={locations.map((l) => ({ id: l.id, label: l.name }))}
+                fromLocations={locations.filter((l) => l.purpose !== 'receiving').map((l) => ({ id: l.id, label: l.name }))}
                 items={items}
               />
             </FormModal>

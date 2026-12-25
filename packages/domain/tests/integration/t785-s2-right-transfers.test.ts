@@ -46,13 +46,17 @@ describe('the right', () => {
 
   it('migration 0364 gives it to existing Inventory Staff defaults and their open employees, once', async () => {
     const f = await t785Fixture(sql, 'backfill');
+    // The backfill attributes to the one super_admin, as 0240 and 0311 do.
+    await sql`update person_roles set role = 'super_admin' where person_id = ${f.adminId}`;
     const [pos] = await sql<{ id: string }[]>`
-      insert into positions (org_id, name) values (${f.orgId}, 'Inventory Staff') on conflict do nothing returning id`;
+      insert into positions (org_id, name, is_canonical) values (${f.orgId}, 'Inventory Staff', true) on conflict do nothing returning id`;
     const positionId = pos?.id ?? (await sql<{ id: string }[]>`select id from positions where org_id = ${f.orgId} and name = 'Inventory Staff'`)[0]!.id;
     const [person] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${f.orgId}, ${uid('Stocker')}) returning id`;
+    await sql`insert into person_roles (person_id, org_id, role) values (${person!.id}, ${f.orgId}, 'staff')`;
+    await sql`insert into person_store_scope (person_id, store_id) values (${person!.id}, ${f.storeId})`;
     const [emp] = await sql<{ id: string }[]>`
-      insert into employments (org_id, person_id, store_id, started_on) values (${f.orgId}, ${person!.id}, ${f.storeId}, ${TODAY}) returning id`;
-    await sql`insert into employment_positions (org_id, employment_id, position_id) values (${f.orgId}, ${emp!.id}, ${positionId})`;
+      insert into employments (org_id, person_id, store_id, staff_code, employment_status, started_on) values (${f.orgId}, ${person!.id}, ${f.storeId}, ${`SE-${Date.now()}${Math.floor(Math.random() * 1e6)}`}, 'regular', ${TODAY}) returning id`;
+    await sql`insert into employment_positions (employment_id, position_id) values (${emp!.id}, ${positionId})`;
 
     const file = readFileSync(resolve(__dirname, '../../../db/migrations/0364_t785_s2_put_in_room.sql'), 'utf8');
     const block = file.slice(file.indexOf('-- B0364:begin'), file.indexOf('-- B0364:end'));

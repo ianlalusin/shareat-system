@@ -65,6 +65,7 @@ function Options({ options, exclude }: { options: readonly PickerOption[]; exclu
 
 export function TwoWayPicker({
   options,
+  fromOptions = options,
   fromName,
   toName,
   fromLabel = 'From',
@@ -78,6 +79,8 @@ export function TwoWayPicker({
   labelClassName,
 }: {
   options: readonly PickerOption[];
+  /** What "From" may offer, when that is less than what "To" may. */
+  fromOptions?: readonly PickerOption[];
   fromName: string;
   toName: string;
   fromLabel?: string;
@@ -88,7 +91,7 @@ export function TwoWayPicker({
   selectClassName?: string;
   labelClassName?: string;
 }) {
-  const validInitialFrom = initialFrom && options.some((o) => o.id === initialFrom) ? initialFrom : '';
+  const validInitialFrom = initialFrom && fromOptions.some((o) => o.id === initialFrom) ? initialFrom : '';
   const validInitialTo =
     initialTo && initialTo !== validInitialFrom && options.some((o) => o.id === initialTo) ? initialTo : '';
   const firstTwoDistinct =
@@ -96,7 +99,7 @@ export function TwoWayPicker({
       ? [validInitialFrom, validInitialTo]
       : blankPlaceholder
         ? ['', '']
-        : [options[0]?.id ?? '', options.find((o) => o.id !== options[0]?.id)?.id ?? ''];
+        : [fromOptions[0]?.id ?? '', options.find((o) => o.id !== fromOptions[0]?.id)?.id ?? ''];
   const [from, setFrom] = useState(firstTwoDistinct[0]!);
   const [to, setTo] = useState(firstTwoDistinct[1]!);
 
@@ -126,7 +129,7 @@ export function TwoWayPicker({
           className={selectClassName}
         >
           {blankPlaceholder && <option value="">{blankPlaceholder}</option>}
-          <Options options={options} />
+          <Options options={fromOptions} />
         </Select>
       </label>
       <label className={labelClassName}>
