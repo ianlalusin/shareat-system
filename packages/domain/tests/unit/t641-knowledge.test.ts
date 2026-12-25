@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { buildKnowledge, clean, OUTPUT, render } from '../../../../scripts/build-ask-knowledge.mjs';
+import { buildKnowledge, clean, fromMarkdown, merge, OUTPUT, render } from '../../../../scripts/build-ask-knowledge.mjs';
 import { scrubText } from '@shareat/ai';
 import { searchChunks, searchKnowledge, tokenize, type KnowledgeChunk } from '../../src/ask-erp/knowledge';
 
@@ -164,5 +164,70 @@ describe('T-641 the knowledge file is business knowledge only (BOSS ruling)', ()
     expect(rows.some((r) => r.id.startsWith('rules:'))).toBe(false);
     expect(rows.filter((r) => r.id.startsWith('bible-13:')).length).toBeGreaterThan(100);
     expect(rows.some((r) => r.id === 'bible-13:1')).toBe(true);
+  });
+});
+
+describe('a block longer than the limit is split, never cut', () => {
+  const words = (s: string) => s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const sentence = (i: number) => `Sentence number${i} says that the store keeps its cash until the office collects it.`;
+
+  it('keeps every word, each part within the limit, ending at a sentence end [kills: the tail dropped; a cut inside a sentence that had an end to use]', () => {
+    const block = Array.from({ length: 40 }, (_, i) => sentence(i)).join(' ');
+    const parts = merge([block]);
+    expect(parts.length).toBeGreaterThan(2);
+    for (const p of parts) {
+      expect(p.length).toBeLessThanOrEqual(1200);
+      expect(p.endsWith('.')).toBe(true);
+    }
+    expect(parts.join(' ')).toBe(block);
+  });
+
+  it('splits at the last space when no sentence end fits, never inside a word [kills: a word cut in two]', () => {
+    const block = Array.from({ length: 400 }, (_, i) => `word${i}`).join(' ');
+    const parts = merge([block]);
+    for (const p of parts) expect(p.length).toBeLessThanOrEqual(1200);
+    expect(parts.join(' ')).toBe(block);
+  });
+
+  it('a sentence that ends exactly at the limit stays whole, and a run with no space is still kept [kills: off by one; an endless loop]', () => {
+    const first = `${'ab '.repeat(399)}ab.`;
+    expect(first.length).toBe(1200);
+    expect(merge([`${first} Then more.`])).toEqual([first, 'Then more.']);
+    const unbroken = 'abcdefghij,'.repeat(150);
+    expect(merge([unbroken]).join('')).toBe(unbroken);
+  });
+
+  it('blocks around a long one merge as before [kills: a changed merge of short blocks]', () => {
+    const long = 'x y '.repeat(400).trim();
+    expect(merge(['one', 'two'])).toEqual(['one\ntwo']);
+    const parts = merge(['one', long, 'two']);
+    expect(parts[0]).toBe('one');
+    expect(parts.at(-1)).toBe('two');
+  });
+
+  it('the parts of one section have unique ids [kills: two parts under one id]', () => {
+    const md = `## Long\n\n${Array.from({ length: 40 }, (_, i) => sentence(i)).join(' ')}\n`;
+    const made = fromMarkdown(md, { source: 'glossary', audience: 'everyone', prefix: 'glossary' });
+    expect(made.length).toBeGreaterThan(2);
+    expect(new Set(made.map((c) => c.id)).size).toBe(made.length);
+  });
+
+  it.each([
+    ['manual', 'docs/ask-erp-manual.md'],
+    ['glossary', 'docs/GLOSSARY.md'],
+  ])('no word of any %s section is lost before the engineering filter, and no part is over the limit [kills: a section that loses its ending]', (source, file) => {
+    const md = readFileSync(join(ROOT, file), 'utf8').replace(/\r\n/g, '\n').replace(/```[\s\S]*?```/g, ' ');
+    const made = fromMarkdown(md, { source, audience: 'everyone', prefix: source });
+    for (const c of made) expect(c.text.length, c.id).toBeLessThanOrEqual(1200);
+    const have = new Map<string, number>();
+    for (const w of made.flatMap((c) => words(c.text))) have.set(w, (have.get(w) ?? 0) + 1);
+    // headings become titles, and a table's header and separator rows are dropped on purpose
+    const body = md
+      .split('\n')
+      .filter((line, i, all) => !/^#{1,3}\s/.test(line) && !/^\|[\s:|-]+\|?\s*$/.test(line) && !(line.startsWith('|') && !all[i - 1]?.startsWith('|')))
+      .join('\n');
+    const need = new Map<string, number>();
+    for (const w of words(clean(body))) need.set(w, (need.get(w) ?? 0) + 1);
+    expect([...need].filter(([w, n]) => (have.get(w) ?? 0) < n)).toEqual([]);
   });
 });
