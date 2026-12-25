@@ -253,3 +253,19 @@ describe('waiting too long', () => {
     expect(found!.detail).not.toMatch(/8765|8,765/);
   });
 });
+
+describe('3 tries (T-785 S3)', () => {
+  it('a difference that took three tries says so; one settled in two does not', async () => {
+    const f = await setup('tries');
+    await receive(f, '10');
+    await count(f, '7');
+    await count(f, '7');
+    expect((await difference(f)).tries).toBeUndefined();
+    const g = await setup('tries3');
+    await receive(g, '10');
+    await count(g, '7');
+    await count(g, '8');
+    await count(g, '6');
+    expect(await difference(g)).toMatchObject({ counted: '6.000', tries: 3 });
+  });
+});

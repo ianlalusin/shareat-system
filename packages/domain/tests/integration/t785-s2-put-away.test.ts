@@ -141,6 +141,66 @@ describe('the count table', () => {
   });
 });
 
+describe('the third try is final (T-785 S3)', () => {
+  it('two different wrong numbers, then the third low one moves and leaves the rest for the manager', async () => {
+    const f = await setup('third-low');
+    await receive(f, '10');
+    await expect(count(f, '7')).resolves.toEqual({ itemId: f.porkId, outcome: 'fewer', message: MISMATCH, unit: 'kg' });
+    await expect(count(f, '8')).resolves.toEqual({ itemId: f.porkId, outcome: 'fewer', message: MISMATCH, unit: 'kg', lastTry: true });
+    await expect(count(f, '6')).resolves.toMatchObject({ outcome: 'short_moved' });
+    expect([await onHand(f, f.receivingId), await onHand(f, f.kitchenId)]).toEqual([4, 6]);
+    expect(await tries(f)).toMatchObject([{ try_no: 1 }, { try_no: 2 }, { try_no: 3, result: 'short_moved' }]);
+    await clean(f);
+  });
+
+  it('More to come on a third low number keeps the rest waiting', async () => {
+    const f = await setup('third-more');
+    await receive(f, '10');
+    await count(f, '7');
+    await count(f, '8');
+    await expect(count(f, '6', { answer: 'more_to_come' })).resolves.toMatchObject({ outcome: 'more_to_come' });
+    expect(await onHand(f, f.receivingId)).toBe(4);
+  });
+
+  it('a third high number moves only what was recorded and leaves the extra for the manager', async () => {
+    const f = await setup('third-high');
+    await receive(f, '10');
+    await count(f, '7');
+    await count(f, '8');
+    await expect(count(f, '15')).resolves.toMatchObject({ outcome: 'extra_moved' });
+    expect([await onHand(f, f.receivingId), await onHand(f, f.kitchenId)]).toEqual([0, 10]);
+    await clean(f);
+  });
+
+  it('a right number on the third try is simply moved', async () => {
+    const f = await setup('third-right');
+    await receive(f, '10');
+    await count(f, '7');
+    await count(f, '8');
+    await expect(count(f, '10')).resolves.toMatchObject({ outcome: 'moved' });
+  });
+
+  it('a changed waiting amount starts again at try 1', async () => {
+    const f = await setup('third-reset');
+    await receive(f, '10');
+    await count(f, '7');
+    await count(f, '8');
+    await receive(f, '5');
+    await expect(count(f, '6')).resolves.toEqual({ itemId: f.porkId, outcome: 'fewer', message: MISMATCH, unit: 'kg' });
+    expect((await tries(f)).map((t) => t.try_no)).toEqual([1, 2, 1]);
+  });
+
+  it('a lost reply on the second try keeps saying the next one is last', async () => {
+    const f = await setup('third-replay');
+    await receive(f, '10');
+    await count(f, '7');
+    const requestId = crypto.randomUUID();
+    const first = await count(f, '8', { requestId });
+    await expect(count(f, '8', { requestId })).resolves.toEqual(first);
+    expect(first).toMatchObject({ lastTry: true });
+  });
+});
+
 describe('units', () => {
   it('counts in the purchase unit when every waiting delivery uses it, else the base unit', async () => {
     const f = await setup('units');

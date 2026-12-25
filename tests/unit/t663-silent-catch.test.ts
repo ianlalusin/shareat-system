@@ -24,6 +24,8 @@ const NO_CATCH_ALLOWED: readonly { action: string; why: string }[] = [
   { action: 'apps/erp/src/app/ap/actions.ts: checkInvoiceNumberAction', why: 'a live lookup typed { matches }: no error arm; the field shows nothing when the call fails' },
   { action: 'apps/erp/src/app/items/actions.ts: suggestItemCodeAction', why: 'a live lookup typed ItemCodeSuggestion: no error arm; the field shows nothing when the call fails' },
   { action: 'apps/erp/src/app/sign-in/actions.ts: signOutAction', why: 'returns void and ends in redirect(): there is no result to put an error in' },
+  { action: 'apps/erp/src/app/stockroom/actions.ts: stockroomSignOutAction', why: 'returns void; the screen catches and says what failed' },
+  { action: 'apps/erp/src/app/stockroom/actions.ts: stockroomTouchAction', why: 'a tap typed boolean: a lost call is ignored by the screen and the server still ends an idle session' },
 ];
 
 /** R5 allow-list: a silent catch that is the right behaviour. `comment` is a fragment of the comment inside it. At most 5. */

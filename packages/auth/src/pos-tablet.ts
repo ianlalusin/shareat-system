@@ -13,7 +13,7 @@
 import { auditLogRepo, clockTerminalsRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, refuse, type Tx } from '@shareat/db';
 import { authorize, type Actor } from './authorize';
 import { newSessionToken, posTabletTokenHash } from './credentials';
-import { endAllForDevice } from './sessions';
+import { endAllForDevice, endStockroomSessions } from './sessions';
 
 /** The httpOnly cookie that holds a paired tablet's secret. The name is public; the value is 32 random bytes. */
 export const POS_TABLET_COOKIE = 'shareat_pos_tablet';
@@ -53,6 +53,7 @@ export async function pairPosTablet(
     await posTabletPairingsRepo.revoke(tx, actor.orgId, previous.id, actor.personId, 'replaced by a new tablet');
     // The old tablet's live sessions end now (deviceId = the pairing id; the org is passed because a pairing is not a persons row).
     await endAllForDevice(tx, { deviceId: previous.id, actorPersonId: actor.personId, orgId: actor.orgId });
+    await endStockroomSessions(tx, { pairingId: previous.id, actorPersonId: actor.personId, orgId: actor.orgId });
   }
 
   // ⭐ This browser was already another store's tablet: holding its cookie is what proves the right to give it up, so no second
@@ -61,6 +62,7 @@ export async function pairPosTablet(
   if (held && held.orgId === actor.orgId && held.id !== previous?.id) {
     await posTabletPairingsRepo.revoke(tx, actor.orgId, held.id, actor.personId, 'this browser was paired to another store');
     await endAllForDevice(tx, { deviceId: held.id, actorPersonId: actor.personId, orgId: actor.orgId });
+    await endStockroomSessions(tx, { pairingId: held.id, actorPersonId: actor.personId, orgId: actor.orgId });
     await auditLogRepo.append(tx, actor.orgId, {
       actorPersonId: actor.personId,
       action: 'pos_tablet.unpaired',
@@ -127,6 +129,7 @@ export async function unpairPosTablet(
 
   await posTabletPairingsRepo.revoke(tx, actor.orgId, row.id, actor.personId, 'un-paired by a manager');
   const { ended } = await endAllForDevice(tx, { deviceId: row.id, actorPersonId: actor.personId, orgId: actor.orgId });
+  await endStockroomSessions(tx, { pairingId: row.id, actorPersonId: actor.personId, orgId: actor.orgId });
 
   // T-766 S2: removing a tablet also revokes its live clock terminal. Authority is the removal itself (`pair_pos_tablet` above): taking a device out of service can only lower access, so it does not need the
   // admin-only `provision_clock_terminal` that SWITCHING a clock on needs. Fail-closed: if the Firebase user cannot be disabled the removal is refused and can be tried again.

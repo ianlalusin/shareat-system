@@ -149,7 +149,7 @@ describe('the manager\'s Add tablet panel', () => {
     H.approve.mockResolvedValue({ kind: 'wrong_code', left: 2 });
     await typeInto('digits', '4821');
     await submit();
-    expect(H.approve).toHaveBeenCalledWith({ requestId: 'req-1', storeId: 'store-1', typedCode: '4821', label: 'Tablet 3', posEnabled: true });
+    expect(H.approve).toHaveBeenCalledWith({ requestId: 'req-1', storeId: 'store-1', typedCode: '4821', label: 'Tablet 3', posEnabled: true, stockroomEnabled: false });
     await typeInto('digits', 'a4-8x2 1999');
     expect((host.querySelector('input[name="digits"]') as HTMLInputElement).value, 'only digits, at most four').toBe('4821');
     expect(host.textContent).toContain('2 tries left');

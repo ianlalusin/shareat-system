@@ -90,6 +90,9 @@ describe('DEF-064 — no read surface reaches the database without a session', (
       // somebody with no session can choose where to sign in. It writes nothing and exposes no
       // financial figure — a store's existence is not a secret.
       if (file.endsWith('/sign-in/page.tsx')) continue;
+      // T-785: the stockroom phone has no ERP session. It reads one store's name for a phone proven by its own linked cookie, and everything else goes through
+      // the phone's own sign-in (`stockroomSession`), never a value from the URL.
+      if (file.endsWith('/stockroom/page.tsx')) continue;
 
       const touchesDb = DB_HANDLES.some((h) => src.includes(h));
       if (!touchesDb) continue;

@@ -2,7 +2,8 @@
  * T-785 S2 (WO-23, bible rows 620 and 621) — a second person counts waiting goods into a room.
  *
  * The recorded number is never told to the person counting: no reply, error or audit row here carries it. A try that does not match
- * moves nothing; the same number again moves and leaves the difference for a manager (`put-away-decisions.ts`).
+ * moves nothing; the same number again moves and leaves the difference for a manager (`put-away-decisions.ts`). The third try on the same waiting amount is
+ * final whatever the number, so the recorded one cannot be guessed.
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { advisoryLocksRepo, auditLogRepo, itemsRepo, stockLedgerRepo, stockLocationsRepo, stockPutawayRepo, type Tx } from '@shareat/db';
@@ -29,6 +30,8 @@ const REPLY = {
 } as const;
 export type PutAwayOutcome = keyof typeof REPLY;
 
+export const PUTAWAY_TRIES = 3;
+
 export interface PutAwayInput {
   readonly requestId: string;
   readonly storeId: string;
@@ -43,24 +46,36 @@ export interface PutAwayReplyLine {
   readonly outcome: PutAwayOutcome;
   readonly message: string;
   readonly unit: string;
+  /** The next count of this item is the last one. */
+  readonly lastTry?: boolean;
 }
 
-const reply = (itemId: string, outcome: PutAwayOutcome, unit: string): PutAwayReplyLine => ({ itemId, outcome, message: REPLY[outcome], unit });
+const reply = (itemId: string, outcome: PutAwayOutcome, unit: string, tryNo: number): PutAwayReplyLine => ({
+  itemId,
+  outcome,
+  message: REPLY[outcome],
+  unit,
+  ...((outcome === 'fewer' || outcome === 'more') && tryNo === PUTAWAY_TRIES - 1 ? { lastTry: true } : {}),
+});
 
 async function receivingRoomId(tx: Tx, storeId: string): Promise<string | null> {
   const rooms = await stockLocationsRepo.listActiveLocations(tx, storeId);
   return rooms.find((r) => r.purpose === 'receiving')?.id ?? null;
 }
 
-/** What waits to be counted: the items and the unit to count each in. No numbers. */
-export async function waitingForCount(tx: Tx, actor: Actor, input: { storeId: string }): Promise<{ itemId: string; name: string; code: string; unit: string }[]> {
+/** What waits to be counted, oldest first: the items and the unit to count each in. No numbers. `recorded`: this person recorded it, so another counts it. */
+export async function waitingForCount(tx: Tx, actor: Actor, input: { storeId: string }): Promise<{ itemId: string; name: string; code: string; unit: string; recorded?: true }[]> {
   await authorize(tx, actor, 'put_away_stock', { storeId: input.storeId });
-  const out: { itemId: string; name: string; code: string; unit: string }[] = [];
+  const out: { since: number; row: { itemId: string; name: string; code: string; unit: string; recorded?: true } }[] = [];
   for (const w of (await waitingAt(tx, actor.orgId, input.storeId)).values()) {
     const item = await itemsRepo.getItemById(tx, actor.orgId, w.itemId);
-    if (item) out.push({ itemId: item.id, name: item.name, code: item.code, unit: countingUnit(w, item.baseUnit).unit });
+    if (!item) continue;
+    out.push({
+      since: w.deliveries[w.deliveries.length - 1]?.receivedAt.getTime() ?? 0,
+      row: { itemId: item.id, name: item.name, code: item.code, unit: countingUnit(w, item.baseUnit).unit, ...(recordedBy(w, actor.personId) ? { recorded: true as const } : {}) },
+    });
   }
-  return out.sort((a, b) => a.name.localeCompare(b.name));
+  return out.sort((a, b) => a.since - b.since || a.row.name.localeCompare(b.row.name)).map((o) => o.row);
 }
 
 async function replay(tx: Tx, actor: Actor, input: PutAwayInput, lines: readonly { itemId: string; quantity: Quantity }[]): Promise<PutAwayReplyLine[] | null> {
@@ -79,7 +94,7 @@ async function replay(tx: Tx, actor: Actor, input: PutAwayInput, lines: readonly
   if (!same) throw refuse('putAway: request id reused with other figures', 'This count was already sent with different figures. Reload and count again.');
   return lines.map((l) => {
     const row = byItem.get(l.itemId)!;
-    return reply(l.itemId, row.result, row.unit);
+    return reply(l.itemId, row.result, row.unit, row.tryNo);
   });
 }
 
@@ -120,16 +135,18 @@ async function putAwayUnbatched(tx: Tx, actor: Actor, input: PutAwayInput): Prom
     const counted = toBaseUnits(line.quantity, factor);
     const waitingNow = waiting?.onHand ?? ZERO_QUANTITY;
     const previous = await stockPutawayRepo.latestTry(tx, actor.orgId, input.storeId, line.itemId, actor.personId);
-    const retrying = previous && (previous.result === 'fewer' || previous.result === 'more') ? previous : undefined;
-    const sameAgain =
-      !!retrying && compareQuantity(quantity(retrying.counted), counted) === 0 && compareQuantity(quantity(retrying.waiting), waitingNow) === 0;
+    const retrying =
+      previous && (previous.result === 'fewer' || previous.result === 'more') && compareQuantity(quantity(previous.waiting), waitingNow) === 0 ? previous : undefined;
+    const sameAgain = !!retrying && compareQuantity(quantity(retrying.counted), counted) === 0;
+    const tryNo = retrying ? retrying.tryNo + 1 : 1;
+    const final = sameAgain || tryNo >= PUTAWAY_TRIES;
 
     let outcome: PutAwayOutcome;
     let move: Quantity | null = null;
     const side = waiting ? compareQuantity(counted, waitingNow) : 0;
     if (!waiting) outcome = 'not_waiting';
     else if (side === 0) [outcome, move] = ['moved', counted];
-    else if (!sameAgain) outcome = side < 0 ? 'fewer' : 'more';
+    else if (!final) outcome = side < 0 ? 'fewer' : 'more';
     else if (side > 0) [outcome, move] = ['extra_moved', waitingNow];
     else [outcome, move] = [input.answer === 'more_to_come' ? 'more_to_come' : 'short_moved', counted];
 
@@ -147,7 +164,7 @@ async function putAwayUnbatched(tx: Tx, actor: Actor, input: PutAwayInput): Prom
       waiting: waitingNow,
       unit,
       unitFactor: decimal(factor, '14,6'),
-      tryNo: retrying ? retrying.tryNo + 1 : 1,
+      tryNo,
       result: outcome,
       transferId,
       deliveryId: waiting?.deliveries[0]?.deliveryId ?? null,
@@ -161,7 +178,7 @@ async function putAwayUnbatched(tx: Tx, actor: Actor, input: PutAwayInput): Prom
       after: { itemId: line.itemId, roomId: input.roomId, result: outcome, ...(transferId ? { transferId } : {}) },
       source: 'web',
     });
-    out.set(line.itemId, reply(line.itemId, outcome, unit));
+    out.set(line.itemId, reply(line.itemId, outcome, unit, tryNo));
   }
   return { lines: lines.map((l) => out.get(l.itemId)!) };
 }

@@ -2234,6 +2234,13 @@
       "when": 1817523107084,
       "tag": "0364_t785_s2_put_in_room",
       "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1817609507084,
+      "tag": "0365_t785_s3_stockroom_phone",
+      "breakpoints": true
     }
   ]
 }

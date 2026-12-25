@@ -14,3 +14,5 @@ Cash registers and earlier tablets sit under Advanced; clock-in tablets are list
 - Words: tablet, cash register, Employee ID, PIN, Manager PIN. Never terminal, till, pair or approval login on screen (guarded by t667-s5-tablets-page).
 
 - T-766 S2: the Clock column. A switch per tablet (`setTabletClockAction` -> `switchClockOn` / `switchClockOff`, `provision_clock_terminal` at the tablet's store: administrators; a manager sees it disabled with the reason) and the same switch in the approve panel (off by default; the approval and the switch are one transaction). A tablet with its Clock on opens `/clock` and signs in by itself (`POST /api/clock/device-token`, the tablet cookie is the proof); the clock-in tablets listed under the table are only those not linked to a tablet. Edit also renames the clock terminal; Remove also revokes it.
+
+- T-785 S3: the Stockroom column and approve-panel switch (`setTabletStockroomAction` -> `setTabletStockroomEnabled`, `pair_pos_tablet`, audited `pos_tablet.stockroom_set`; off by default). On = [`/stockroom`](../../stockroom/README.md) takes Employee ID + PIN on that device. Off or Remove ends its sign-in at once.

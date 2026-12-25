@@ -111,6 +111,23 @@ export async function setPosPromoteCookie(): Promise<void> {
   (await cookies()).set(POS_PROMOTE_COOKIE, '1', { httpOnly: false, sameSite: 'lax' as const, secure: process.env.NODE_ENV === 'production', path: '/pos', maxAge: 300 });
 }
 
+// T-785 S3: the stockroom phone's session has its own cookie, so nothing that reads the ERP cookie ever sees it. `proxy.ts` names both forms literally.
+export function stockroomCookieName(prod: boolean = process.env.NODE_ENV === 'production'): string {
+  return prod ? '__Host-shareat_stockroom' : 'shareat_stockroom';
+}
+
+export async function setStockroomCookie(token: string, expiresAt: Date): Promise<void> {
+  (await cookies()).set(stockroomCookieName(), token, sessionCookieOptions(expiresAt));
+}
+
+export async function readStockroomToken(): Promise<string | null> {
+  return (await cookies()).get(stockroomCookieName())?.value ?? null;
+}
+
+export async function clearStockroomCookie(): Promise<void> {
+  (await cookies()).delete(hostDeleteOptions(stockroomCookieName()));
+}
+
 /** T-766 S1: a waiting tablet whose request was declined, cancelled, contested or timed out forgets its cookie (it opens nothing anyway; this just stops asking). */
 export async function clearPosTabletCookie(): Promise<void> {
   (await cookies()).delete(POS_TABLET_COOKIE);
