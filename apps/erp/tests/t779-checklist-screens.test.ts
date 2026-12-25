@@ -1,6 +1,6 @@
 /** T-779 / WO-16 - the checklist screens' own logic: the order and words of the day's list. */
 import { describe, expect, it } from 'vitest';
-import { buildDayRows, type DaySource } from '../src/app/checklists/view';
+import { buildDayRows, panelFor, type DaySource } from '../src/app/checklists/view';
 
 const tpl = (id: string, shift: 'opening' | 'mid' | 'closing', name: string, positionId: string | null = null, sortOrder = 0) => ({ id, shift, name, positionId, sortOrder });
 const rep = (templateId: string, status: 'submitted' | 'sent_back' | 'accepted', submittedBy = 'p1') => ({
@@ -40,5 +40,30 @@ describe('buildDayRows', () => {
   it('keeps a report that was sent although its list is no longer due that day', () => {
     const rows = buildDayRows(source({ templates: [tpl('gone', 'closing', 'Old')], due: [], reports: [rep('gone', 'submitted')] }));
     expect(rows.map((r) => [r.templateId, r.state.label])).toEqual([['gone', 'Sent']]);
+  });
+});
+
+describe('panelFor: which controls a record shows', () => {
+  const panel = (status: 'submitted' | 'sent_back' | 'accepted' | null, canSend: boolean, canReview: boolean, dayOpen = true) =>
+    panelFor({ status, canSend, canReview, dayOpen });
+
+  it('nothing sent: only somebody who may send, on a day still open, gets the tick list', () => {
+    expect(panel(null, true, false)).toBe('fill');
+    expect(panel(null, false, true)).toBe('read');
+    expect(panel(null, true, true, false)).toBe('read');
+  });
+
+  it('a sent report: a reviewer gets Accept and Send back, the sender only reads', () => {
+    expect(panel('submitted', true, false)).toBe('read');
+    expect(panel('submitted', false, true)).toBe('review');
+  });
+
+  it('a sent-back report: whoever may send fixes it, whatever the day', () => {
+    expect(panel('sent_back', true, true, false)).toBe('fix');
+    expect(panel('sent_back', false, true)).toBe('read');
+  });
+
+  it('an accepted report has no controls', () => {
+    expect(panel('accepted', true, true)).toBe('read');
   });
 });

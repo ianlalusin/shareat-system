@@ -77,3 +77,11 @@ export function buildDayRows(source: DaySource): DayRow[] {
     )
     .map((x) => x.row);
 }
+
+/** Which controls the record page draws. The rights and the open day are the server's answers; the action is refused again when pressed. */
+export function panelFor(input: { status: ReportStatus | null; canSend: boolean; canReview: boolean; dayOpen: boolean }): 'fill' | 'fix' | 'review' | 'read' {
+  if (input.status === null) return input.canSend && input.dayOpen ? 'fill' : 'read';
+  if (input.status === 'sent_back') return input.canSend ? 'fix' : 'read';
+  if (input.status === 'submitted' && input.canReview) return 'review';
+  return 'read';
+}
