@@ -169,8 +169,11 @@ const flavourRow: FlavourRow = {
   setupWords: null,
 };
 
+/** What can be acted on inside the ⋯ list: T-790 gives every viewer one for the columns a narrow list drops, as read lines. */
+const inMore = (host: Element): string[] => [...host.querySelectorAll('[data-row-sheet-closed] :is(a, button, input, select, textarea)')].map((e) => e.getAttribute('aria-label') ?? e.textContent ?? '');
+
 describe('menu edit gates by role capability', () => {
-  it('staff on ItemsTab see ONLY the Sold out switch — no Edit, On switch, checkboxes, batch bar, links, or ⋯ menu', async () => {
+  it('staff on ItemsTab see ONLY the Sold out switch — no Edit, On switch, checkboxes, batch bar, links, or anything to act on under ⋯', async () => {
     const host = await mount(h(ItemsTab, { data: baseData(), rows: [itemRow], moveTo: MOVE_TO }));
     const switches = [...host.querySelectorAll('[role="switch"]')];
     expect(switches).toHaveLength(1);
@@ -178,28 +181,28 @@ describe('menu edit gates by role capability', () => {
     expect(host.querySelector('a[data-edit-for]')).toBeNull();
     expect(host.querySelector('a[href="/menu/items/item-1"]')).toBeNull();
     expect(host.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
-    expect(host.querySelector('[data-row-more]')).toBeNull();
+    expect(inMore(host)).toEqual([]);
   });
 
-  it('staff on PackagesTab, RefillsTab, and FlavoursTab see zero edit, switch, kitchen, add, or ⋯ controls', async () => {
+  it('staff on PackagesTab, RefillsTab, and FlavoursTab see zero edit, switch, kitchen or add controls, in the row or under ⋯', async () => {
     const p = await mount(h(PackagesTab, { data: baseData(), rows: [pkgRow], openEdit: null }));
     expect(p.querySelectorAll('[role="switch"]')).toHaveLength(0);
     expect(p.querySelector('[data-edit-for]')).toBeNull();
     expect(p.querySelector('a[href="/menu/items/pkg-1"]')).toBeNull();
-    expect(p.querySelector('[data-row-more]')).toBeNull();
+    expect(inMore(p)).toEqual([]);
 
     const r = await mount(h(RefillsTab, { data: baseData(), rows: [refillRow], openEdit: null }));
     expect(r.querySelectorAll('[role="switch"]')).toHaveLength(0);
     expect(r.querySelector('[data-edit-for]')).toBeNull();
     expect(r.querySelector('select')).toBeNull();
     expect(r.querySelector('a[href="/menu/items/ref-1"]')).toBeNull();
-    expect(r.querySelector('[data-row-more]')).toBeNull();
+    expect(inMore(r)).toEqual([]);
 
     const f = await mount(h(FlavoursTab, { data: baseData(), rows: [flavourRow], hasAny: true }));
     expect(f.querySelector('input[aria-label="New flavour"]')).toBeNull();
     expect(f.querySelectorAll('[role="switch"]')).toHaveLength(0);
     expect(f.querySelector('button[aria-label="Rename Garlic"]')).toBeNull();
-    expect(f.querySelector('[data-row-more]')).toBeNull();
+    expect(inMore(f)).toEqual([]);
   });
 
   it('manager (canPrice + canKitchen, no manage_menu) keeps store controls and never sees catalog Edit or Category', async () => {
@@ -216,7 +219,7 @@ describe('menu edit gates by role capability', () => {
 
     const refs = await mount(h(RefillsTab, { data: mgr, rows: [refillRow], openEdit: null }));
     expect(refs.querySelector('[data-edit-for="ref-1"]')).toBeNull();
-    expect(refs.querySelector('[data-row-more]')).toBeNull();
+    expect(inMore(refs)).toEqual(['Kitchen station']); // the picker again, for when its column is dropped
     expect(refs.querySelector('select')).not.toBeNull();
   });
 
@@ -282,7 +285,7 @@ describe('menu gates: manager, admin and mutants', () => {
     expect(f.querySelectorAll('[role="switch"]')).toHaveLength(1);
     expect(f.querySelector('button[aria-label="Rename Garlic"]')).toBeNull();
     expect(f.querySelector('input[aria-label="New flavour"]')).toBeNull();
-    expect(f.querySelector('[data-row-more]')).toBeNull();
+    expect(inMore(f)).toEqual([]);
   });
 
   it('Refills kitchen picker follows canKitchen alone', async () => {
@@ -307,7 +310,6 @@ describe('menu gates: manager, admin and mutants', () => {
 
   it('manager has no Category control on Items; admin has it', async () => {
     const m = await mount(h(ItemsTab, { data: MANAGER(), rows: [itemRow], moveTo: MOVE_TO }));
-    expect(m.textContent).not.toContain('Category:');
     expect(m.querySelector('[aria-label*="Category" i][role="combobox"], select[aria-label*="ategory"]')).toBeNull();
     const a = await mount(h(ItemsTab, { data: ADMIN(), rows: [itemRow], moveTo: MOVE_TO }));
     expect(a.textContent).toContain('Category:');

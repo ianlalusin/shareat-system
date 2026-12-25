@@ -67,7 +67,7 @@ function moreItems(data: OnePageData, r: RefillRow): SheetItem[] {
     items.push({
       key: 'kitchen',
       node: (
-        <div className="menu-narrow flex-col gap-0.5">
+        <div className="menu-narrow flex-col gap-2">
           <span className="text-xs text-muted">Kitchen station</span>
           <KitchenPick storeId={data.storeId} itemId={r.itemId} stationId={r.stationId} stations={data.stations} lockedBecause={null} />
         </div>
