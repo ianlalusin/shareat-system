@@ -19,8 +19,8 @@ import { KitchenPick } from './PackageControls';
 import { stationWords } from './hours-kitchen-helpers';
 import type { OnePageData, RoutingRow, StationRow } from './one-page-data';
 
-const STATION_GRID = 'md:grid md:grid-cols-[minmax(8rem,1.4fr)_minmax(14rem,3fr)_5rem_2.75rem] md:items-center md:gap-x-2';
-const ROUTE_GRID = 'md:grid md:grid-cols-[1.75rem_minmax(8rem,1.6fr)_minmax(7rem,1fr)_minmax(9rem,1.2fr)_6.5rem] md:items-center md:gap-x-2';
+const STATION_GRID = 'menu-grid-stations md:grid md:items-center md:gap-x-2';
+const ROUTE_GRID = 'menu-grid md:grid md:items-center md:gap-x-2';
 
 function RetireStation({ storeId, s }: { storeId: string; s: StationRow }) {
   return (
@@ -141,8 +141,11 @@ function RouteRow({ data, r }: { data: OnePageData; r: RoutingRow }) {
         <span className={`shrink-0 ${cell(5)}`}>{r.stationId ? <Badge tone="success" label="Ready" /> : <Badge tone="warning" label="No station" />}</span>
       </RowHead>
       <RowActions>
-        <span className={`hidden min-w-0 truncate font-semibold md:inline ${cell(2)}`}>{r.name}</span>
-        <span className={`hidden truncate text-xs text-muted md:inline ${cell(3)}`}>{r.categoryName}</span>
+        <span className={`hidden min-w-0 md:block ${cell(2)}`}>
+          <span className="block truncate font-semibold">{r.name}</span>
+          <span className="menu-narrow truncate text-xs text-muted">{r.categoryName}</span>
+        </span>
+        <span data-col="category" className={`hidden truncate text-xs text-muted md:inline ${cell(3)}`}>{r.categoryName}</span>
         <div className={`min-w-0 flex-1 md:flex-none ${cell(4)}`}>
           <KitchenPick storeId={data.storeId} itemId={r.itemId} stationId={r.stationId} stations={data.stations} lockedBecause={lock} />
         </div>
@@ -186,7 +189,7 @@ export function KitchenTab({
   const allMissing = data.routing.filter((r) => r.stationId === null).length;
   return (
     <BatchProvider>
-      <div className="space-y-1">
+      <div className="menu-list menu-list-kitchen space-y-1">
         {data.canKitchen && copyStores && (
           <div className="flex justify-end pb-1">
             <CopyFromStoreDialog key={data.storeId} kind="kitchen" currentStoreId={data.storeId} stores={copyStores} />
@@ -203,7 +206,7 @@ export function KitchenTab({
           <div role="row" className={`hidden border-b border-surface-border pb-1 pt-1 text-xs font-semibold text-muted ${ROUTE_GRID}`}>
             <span />
             <span>Item</span>
-            <span>Category</span>
+            <span data-col="category">Category</span>
             <span>Kitchen station</span>
             <span>Status</span>
           </div>

@@ -37,3 +37,6 @@ Measured in Chromium on seeded data at 390x740, 768x1024 and 1280x800, for each 
 - Items row at 390 and 1280: checkbox, both switches, the more button, price box, kitchen picker and online price did their own job on the same page. Store list: a click inside the open flavours panel stayed.
 - Not measured: a viewer who may not open the item (the row then has no link), real Safari, a production build.
 
+## T-790 - what was found while measuring (25 Dec 2026)
+- DEF-1094, narrow lists: column tiers by list width in `globals.css`. Refills drops Kitchen before Other refill. Under 640px of list width the status of Items and Flavours sits under the name, and the sub-line shows again.
+- DEF-1095, drag out of a window: `packages/core/src/backdrop.ts` needs the press, the release and the click on the backdrop.

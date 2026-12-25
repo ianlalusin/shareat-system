@@ -10,11 +10,8 @@ import { OnlinePriceCell } from './ItemControls';
 import { hiddenLine, PAIR_WORDS, willSeeLines } from './setup-helpers';
 import type { OnePageData, PackageRow } from './one-page-data';
 
-/**
- * T-687 fix pass: 16 px between columns on a laptop (8 on a tablet, where the row is tighter). The tracks are what the content needs, the name takes the rest:
- * price 8rem = read-only text now (T-767 S2); kitchen 8.4rem = "Pick a station" in full; the last two = Edit (4.25rem) and the 44 px ⋯ target, which ends exactly at the page gutter.
- */
-const GRID = 'md:grid md:grid-cols-[minmax(6.5rem,1fr)_8rem_4.25rem_3.25rem_8.4rem_3.5rem_4.5rem_4.25rem_4.25rem_2.75rem] md:items-center md:gap-x-2 xl:gap-x-4';
+/* The column tracks, and which columns a narrow list drops, are in globals.css (`menu-list-packages`). */
+const GRID = 'menu-grid md:grid md:items-center md:gap-x-2';
 
 function Status({ row }: { row: PackageRow }) {
   if (row.status === 'off') return <Badge tone="closed" label="Off" />;
@@ -79,14 +76,14 @@ function controls(data: OnePageData, p: PackageRow, flipLock: string | null, def
 
 export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows: PackageRow[]; openEdit: string | null }) {
   return (
-    <div>
+    <div className="menu-list menu-list-packages">
       <div role="row" className={`hidden border-b border-surface-border pb-1 text-xs font-semibold text-muted ${GRID}`}>
         <span>Package</span>
-        <span>Price per head</span>
-        <span>Online price</span>
-        <span>Hours</span>
-        <span>Kitchen</span>
-        <span>Refills · flavours</span>
+        <span data-col="price">Price per head</span>
+        <span data-col="online">Online price</span>
+        <span data-col="hours">Hours</span>
+        <span data-col="kitchen">Kitchen</span>
+        <span data-col="counts">Refills · flavours</span>
         <span>Status</span>
         <span>{`On at ${data.storeName}`}</span>
         <span />
@@ -97,8 +94,13 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
           const see = willSeeLines(p.willSee);
           const flipLock = p.mayFlip ? null : data.canPrice ? 'This store prices by menu hours, so only a super admin can switch a package on or off.' : 'You can see this but not change it.';
           const more: SheetItem[] = [];
+          const online = `${p.online.text}${p.online.amount ? ` · ${peso(p.online.amount)}` : ''}`;
+          const read = (key: string, label: string, value: string): void => void more.push({ key, label, value, node: null });
+          read('hours', 'Hours', p.hoursText);
+          if (!data.canPrice) read('online', 'Online price', online);
+          if (!data.canKitchen) read('kitchen', 'Kitchen station', data.stations.find((x) => x.id === p.stationId)?.name ?? 'No station');
           if (data.canPrice) {
-            more.push({ key: 'online', label: 'Online price', value: `${p.online.text}${p.online.amount ? ` · ${peso(p.online.amount)}` : ''}`, node: <OnlinePriceCell storeId={data.storeId} name={p.name} variantIds={p.variantIds} view={p.online} storePrice={p.slots[0]?.amount ?? null} lockedBecause={priceLock(data, p)} /> });
+            more.push({ key: 'online', label: 'Online price', value: online, node: <OnlinePriceCell storeId={data.storeId} name={p.name} variantIds={p.variantIds} view={p.online} storePrice={p.slots[0]?.amount ?? null} lockedBecause={priceLock(data, p)} /> });
           }
           if (data.canKitchen) {
             more.push({ key: 'kitchen', label: 'Kitchen station', value: data.stations.find((x) => x.id === p.stationId)?.name ?? 'Pick a station', node: <KitchenPick storeId={data.storeId} itemId={p.itemId} stationId={p.stationId} stations={data.stations} lockedBecause={null} /> });
@@ -121,7 +123,7 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
                     {p.isBundle && <Badge tone="info" label="Bundle" />}
                   </div>
                   <p className="truncate text-xs text-muted">{see.other ? `${see.headline} + ${see.other.replace('Other refills: ', '')}` : see.headline}</p>
-                  <p className="truncate text-xs text-muted md:hidden">{`${priceText(p)} · ${p.hoursText} · ${countsWords(p)}`}</p>
+                  <p className="menu-sub truncate text-xs text-muted md:hidden">{`${priceText(p)} · ${p.hoursText} · ${countsWords(p)}`}</p>
                   {hiddenLine(data.storeName, p.hidden) && <p className="truncate text-xs text-muted">{hiddenLine(data.storeName, p.hidden)}</p>}
                 </div>
                 <span className={`shrink-0 ${cell(7)}`}>
@@ -133,14 +135,14 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
                 moreOrder={10}
                 more={more.length > 0 ? { name: p.name, items: more } : undefined}
               >
-                <span className={`text-xs tabular-nums max-md:hidden ${cell(2)}`}>{priceText(p)}</span>
-                <span className={`min-w-0 text-xs max-md:hidden ${cell(3)}`}>
+                <span data-col="price" className={`text-xs tabular-nums max-md:hidden ${cell(2)}`}>{priceText(p)}</span>
+                <span data-col="online" className={`min-w-0 text-xs max-md:hidden ${cell(3)}`}>
                   <span className="block truncate">{p.online.text}</span>
                   {p.online.amount !== null && <span className="font-semibold tabular-nums">{peso(p.online.amount)}</span>}
                 </span>
-                <span className={`text-xs max-md:hidden ${cell(4)}`}>{p.hoursText}</span>
-                <span className={`truncate text-xs max-md:hidden ${cell(5)}`}>{data.stations.find((x) => x.id === p.stationId)?.name ?? 'No station'}</span>
-                <span className={`text-xs tabular-nums max-md:hidden ${cell(6)}`}>{countsWords(p)}</span>
+                <span data-col="hours" className={`text-xs max-md:hidden ${cell(4)}`}>{p.hoursText}</span>
+                <span data-col="kitchen" className={`truncate text-xs max-md:hidden ${cell(5)}`}>{data.stations.find((x) => x.id === p.stationId)?.name ?? 'No station'}</span>
+                <span data-col="counts" className={`text-xs tabular-nums max-md:hidden ${cell(6)}`}>{countsWords(p)}</span>
                 {!data.canPrice && <Gap n={8} />}
                 {!(data.canManage || data.canPrice || data.canKitchen) && <Gap n={9} />}
               </RowActions>
