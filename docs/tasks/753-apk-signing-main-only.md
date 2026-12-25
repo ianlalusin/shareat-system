@@ -75,3 +75,9 @@ On 24 Dec 2026, build 19, signed from the environment secrets, had a different c
 **3. Guard** (`tests/unit/t753-apk-signing-main-only.test.ts`): `strayKeyAccess` accepts keys in the `recover` job of `key-recovery.yml` ONLY when that job has `environment: apk-signing` and the main-only `if`, and the file's only trigger is `workflow_dispatch`. Self-checks: each of the three taken away is reported. One test that the upload path is `locked/` only and that every output file in it comes from `openssl cms -encrypt`. All other files stay as strict as now.
 
 **After use:** delete the artifact, then a second pull request deletes the workflow, the certificate and the guard's exception. Then Ian adds the four values to the `apk-signing` environment, one main build must match the certificate above, and only then may the repository-level copies go.
+
+## Done, 26 Dec 2026
+
+Ian ran the one-time job, opened the locked files and checked two copies outside GitHub. He put the four secrets in `apk-signing`; build 21 of main signed with `9b78e558…`. The one-time job was removed (#701), the repository-level copies were deleted with Ian's yes, and build 22, signed from the environment alone, has the same certificate. S-01 / DEF-1039 closed.
+
+GitHub can never show the secrets again. If the environment is ever emptied, the copies Ian keeps are the only source.
