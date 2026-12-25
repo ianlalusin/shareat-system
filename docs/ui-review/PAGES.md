@@ -59,6 +59,8 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /channel-settlements/record | apps/erp/src/app/channel-settlements/record/page.tsx | 2026-11-15 | minor | G4 | T-589 B6, #298 | could improve: Phone-only: squeezed header, and the Post settlement button sits far down the long form. |
 | /channel-settlements/review | apps/erp/src/app/channel-settlements/review/page.tsx | 2026-11-15 | minor | G4 |  | good: Clear filters and empty state at both widths. Nothing blocking. |
 | /channel-settlements/upload | apps/erp/src/app/channel-settlements/upload/page.tsx | 2026-11-15 | minor | G4 | T-589 B3d, #288, T-589 B8, #301 | could improve: A stray round floating icon sits over the upload area at both widths. No clear primary button. |
+| /checklists | apps/erp/src/app/checklists/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /checklists/[templateId] | apps/erp/src/app/checklists/[templateId]/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /clock | apps/erp/src/app/clock/page.tsx | 2026-11-15 | minor | G2 | T-589 B3c, #287 | good: Shows the Pair this terminal screen with no sidebar. Clear and readable at both widths. |
 | /commissary/catalogue | apps/erp/src/app/commissary/catalogue/page.tsx | 2026-11-15 | minor | G2 | T-589 B3c, #287, T-589 B8, #301 | could improve: Empty state tells the user to link a store but gives no link or button. |
 | /commissary/discrepancies | apps/erp/src/app/commissary/discrepancies/page.tsx | 2026-11-15 | fix | G2 | T-589 B3c, #287 | good: Clear explanation, store picker and empty state at both widths. |
@@ -231,6 +233,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /replay | apps/erp/src/app/replay/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /partners/setup | apps/erp/src/app/partners/setup/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /items/at-store | apps/erp/src/app/items/at-store/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /settings/checklists | apps/erp/src/app/settings/checklists/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /settings/customer-app | apps/erp/src/app/settings/customer-app/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /pos/feedback | apps/erp/src/app/pos/feedback/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /settings/customer-app/feedback | apps/erp/src/app/settings/customer-app/feedback/page.tsx | - | not reviewed | - | - | new page, not reviewed |

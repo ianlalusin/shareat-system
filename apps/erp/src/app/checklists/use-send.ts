@@ -1,5 +1,5 @@
 'use client';
-/** T-779 / WO-16 - run one checklist action: the server's own words on a refusal, "check the internet" only when offline. */
+/** T-779 / WO-16 - run one checklist action: the server's own words on a refusal; the offline sentence only when the device is offline. */
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';

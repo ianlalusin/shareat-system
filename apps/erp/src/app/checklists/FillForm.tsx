@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { Button } from '@/components/ui';
+import { Button, Checkbox } from '@/components/ui';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { resubmitChecklistAction, submitChecklistAction } from './actions';
 import { useDraft } from './use-draft';
@@ -85,15 +85,14 @@ export function FillForm({ draftKey, storeId, target, items }: { draftKey: strin
           const kept = draft.files[item.id] ?? item.fileId;
           return (
             <li key={item.id} className="px-4 py-2">
-              <label className="flex min-h-11 cursor-pointer items-center gap-4 text-base text-ink">
-                <input
-                  type="checkbox"
-                  className="h-6 w-6 shrink-0 accent-ink"
+              {/* The whole row is the tap target. */}
+              <div className="flex [&>label]:w-full">
+                <Checkbox
+                  label={<span className="min-w-0 break-words text-base">{item.text}</span>}
                   checked={isDone(item)}
                   onChange={(e) => update((d) => ({ ...d, done: { ...d.done, [item.id]: e.target.checked } }))}
                 />
-                <span className="min-w-0 break-words">{item.text}</span>
-              </label>
+              </div>
               {item.needsPhoto ? (
                 <div className="pb-2 pl-8">
                   <PhotoUpload

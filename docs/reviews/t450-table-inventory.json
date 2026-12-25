@@ -132,6 +132,12 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/app/checklists/page.tsx",
+    "tables": 0,
+    "sharedTables": 1,
+    "headerless": 0
+  },
+  {
     "file": "apps/erp/src/app/commissary/catalogue/page.tsx",
     "tables": 3,
     "sharedTables": 0,
@@ -553,6 +559,12 @@
   },
   {
     "file": "apps/erp/src/app/settings/attendance/page.tsx",
+    "tables": 0,
+    "sharedTables": 1,
+    "headerless": 0
+  },
+  {
+    "file": "apps/erp/src/app/settings/checklists/ChecklistEditor.tsx",
     "tables": 0,
     "sharedTables": 1,
     "headerless": 0

@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Textarea } from '@/components/ui';
+import { Button, Checkbox, Textarea } from '@/components/ui';
 import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { acceptChecklistAction, sendBackChecklistAction } from './actions';
 import { useDraft } from './use-draft';
@@ -34,22 +34,18 @@ export function ReviewForm({ draftKey, storeId, reportId, items }: { draftKey: s
               <p className={`text-xs ${item.done ? 'text-muted' : 'font-semibold text-danger'}`}>{item.done ? 'Done' : 'Not done'}</p>
             </div>
             {item.fileId ? <PhotoThumb purpose="checklist_photo" label={`Photo of ${item.text}`} existing={{ fileId: item.fileId, kind: 'image' }} /> : null}
-            <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="h-6 w-6 accent-ink"
-                aria-label={`Redo ${item.text}`}
-                checked={draft.redo[item.id] ?? false}
-                onChange={(e) => update((d) => ({ ...d, redo: { ...d.redo, [item.id]: e.target.checked } }))}
-              />
-              Redo
-            </label>
+            <Checkbox
+              label="Redo"
+              aria-label={`Redo ${item.text}`}
+              checked={draft.redo[item.id] ?? false}
+              onChange={(e) => update((d) => ({ ...d, redo: { ...d.redo, [item.id]: e.target.checked } }))}
+            />
           </li>
         ))}
       </ul>
       <label className="block text-sm">
         Note
-        <Textarea value={draft.note} maxLength={500} rows={2} className="mt-1 block w-full" onChange={(e) => update((d) => ({ ...d, note: e.target.value }))} />
+        <Textarea value={draft.note} rows={2} className="mt-2 block w-full" onChange={(e) => update((d) => ({ ...d, note: e.target.value }))} />
       </label>
       {error ? (
         <p role="alert" className="text-sm text-danger">

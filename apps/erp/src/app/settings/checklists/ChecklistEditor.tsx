@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge, Button, Dialog, EmptyNote, Input, LinkRow, NumTd, ROW_LINK_STRETCH, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, Button, Dialog, EmptyNote, Input, LinkRow, NumTd, RowButton, Select, Switch, Table, Td, Th } from '@/components/ui';
 import { useDraft } from '../../checklists/use-draft';
 import { useSend } from '../../checklists/use-send';
 import { SHIFT_LABEL, type Shift } from '../../checklists/view';
@@ -78,9 +78,9 @@ export function ChecklistEditor({
             {lists.map((l) => (
               <LinkRow key={l.id}>
                 <Td>
-                  <button type="button" data-row-link="" aria-label={`Edit ${l.name}`} className={`min-h-11 text-left underline underline-offset-2 ${ROW_LINK_STRETCH}`} onClick={() => setEditing(l)}>
+                  <RowButton aria-label={`Edit ${l.name}`} onClick={() => setEditing(l)}>
                     {l.name}
-                  </button>
+                  </RowButton>
                 </Td>
                 <Td>{SHIFT_LABEL[l.shift]}</Td>
                 <Td>{l.position}</Td>
@@ -174,12 +174,12 @@ function EditWindow({
       <div className="space-y-4 px-[var(--erp-dialog-pad)]">
         <label className="block text-sm">
           Name
-          <Input name="name" value={draft.name} maxLength={120} className="mt-1 block w-full" onChange={(e) => update((d) => ({ ...d, name: e.target.value }))} />
+          <Input name="name" value={draft.name} className="mt-2 block w-full" onChange={(e) => update((d) => ({ ...d, name: e.target.value }))} />
         </label>
         <div className="grid grid-cols-2 gap-2">
           <label className="block text-sm">
             Shift
-            <Select value={draft.shift} className="mt-1 block w-full" onChange={(e) => update((d) => ({ ...d, shift: e.target.value as Shift }))}>
+            <Select value={draft.shift} className="mt-2 block w-full" onChange={(e) => update((d) => ({ ...d, shift: e.target.value as Shift }))}>
               {Object.entries(SHIFT_LABEL).map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
               ))}
@@ -187,7 +187,7 @@ function EditWindow({
           </label>
           <label className="block text-sm">
             Position
-            <Select value={draft.positionId} className="mt-1 block w-full" onChange={(e) => update((d) => ({ ...d, positionId: e.target.value }))}>
+            <Select value={draft.positionId} className="mt-2 block w-full" onChange={(e) => update((d) => ({ ...d, positionId: e.target.value }))}>
               <option value="">Anyone</option>
               {positions.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
@@ -195,24 +195,23 @@ function EditWindow({
             </Select>
           </label>
         </div>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" className="h-4 w-4 accent-ink" checked={draft.isActive} onChange={(e) => update((d) => ({ ...d, isActive: e.target.checked }))} />
+        <div className="flex items-center gap-2 text-sm">
+          <Switch on={draft.isActive} label="Active" onToggle={() => update((d) => ({ ...d, isActive: !d.isActive }))} />
           Active
-        </label>
+        </div>
         <ul className="space-y-2">
           {draft.items.map((item, index) => (
             <li key={item.key} className="flex flex-wrap items-center gap-2 border-t border-surface-border pt-2">
               <Input
                 aria-label={`Item ${index + 1}`}
                 value={item.text}
-                maxLength={200}
                 className="min-w-0 flex-[1_1_100%] sm:flex-1"
                 onChange={(e) => setItem(item.key, { text: e.target.value })}
               />
-              <label className="flex min-h-11 items-center gap-2 text-sm">
-                <input type="checkbox" className="h-4 w-4 accent-ink" checked={item.needsPhoto} onChange={(e) => setItem(item.key, { needsPhoto: e.target.checked })} />
+              <div className="flex items-center gap-2 text-sm">
+                <Switch on={item.needsPhoto} label={`Photo for item ${index + 1}`} onToggle={() => setItem(item.key, { needsPhoto: !item.needsPhoto })} />
                 Photo
-              </label>
+              </div>
               <Button type="button" icon={null} aria-label={`Move item ${index + 1} up`} disabled={index === 0} onClick={() => move(index, -1)}>
                 Up
               </Button>

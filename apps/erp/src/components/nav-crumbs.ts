@@ -63,6 +63,8 @@ export const CRUMB_PAGES: readonly string[] = [
   '/channel-settlements/record',
   '/channel-settlements/review',
   '/channel-settlements/upload',
+  '/checklists', // T-779
+  '/checklists/[templateId]',
   '/commissary/catalogue',
   '/commissary/discrepancies',
   '/commissary/orders',
@@ -199,6 +201,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/settings/social',
   '/settings/attendance',
   '/settings/business-rules',
+  '/settings/checklists', // T-779
   '/settings/customer-app', // T-727
   '/settings/customer-app/feedback', // T-731
   '/settings/expense-categories',
@@ -256,6 +259,7 @@ export const SEGMENT_LABELS: Readonly<Record<string, string>> = {
   '/attendance/[dayId]': 'Day',
   '/cash-requests/[id]': 'Cash request',
   '/commissary/orders/[id]': 'Branch order',
+  '/checklists/[templateId]': 'Checklist',
   '/customers/[customerId]': 'Customer',
   '/customers/price-lists/[id]': 'Price list',
   '/documents/[id]': 'Document',

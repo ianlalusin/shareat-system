@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
-import { Page } from '@/components/shell/Page';
+import { Page, PageHeader } from '@/components/shell/Page';
 import { Badge, Banner } from '@/components/ui';
 import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { canAct } from '@/lib/action-access';
@@ -44,8 +44,10 @@ export default async function ChecklistRecordPage({
       people,
       position: day.positions.find((p) => p.id === template.positionId)?.name,
       open: await dateWindow(tx, actor.orgId, date),
-      canSend: await canAct(tx, actor, 'checklists/actions.ts:submitChecklistAction', storeId),
-      canReview: await canAct(tx, actor, 'checklists/actions.ts:acceptChecklistAction', storeId),
+      canSend: await canAct(tx, actor, sent ? 'checklists/actions.ts:resubmitChecklistAction' : 'checklists/actions.ts:submitChecklistAction', storeId),
+      canReview:
+        (await canAct(tx, actor, 'checklists/actions.ts:acceptChecklistAction', storeId)) &&
+        (await canAct(tx, actor, 'checklists/actions.ts:sendBackChecklistAction', storeId)),
     };
   });
   if (!data) notFound();
@@ -59,16 +61,18 @@ export default async function ChecklistRecordPage({
   const when = (at: Date) => formatBusinessDateTime(at, { dateStyle: 'medium', timeStyle: 'short' });
 
   return (
-    <Page view="detail" density="table">
-      <div>
-        <Link data-screen-return href={`/checklists?store=${storeId}&date=${date}`} className="text-sm underline underline-offset-4">
-          Checklists
-        </Link>
-        <h1 className="mt-2 flex flex-wrap items-center gap-2 text-2xl font-semibold">
-          {template.name}
+    <Page view="detail" sectioned density="table">
+      <PageHeader
+        title={template.name}
+        crumb={
+          <Link data-screen-return href={`/checklists?store=${storeId}&date=${date}`} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
+            Checklists
+          </Link>
+        }
+      />
+      <div className="space-y-2">
+        <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
           <Badge tone={state.tone} label={state.label} />
-        </h1>
-        <p className="mt-1 text-sm text-muted">
           {SHIFT_LABEL[template.shift]} · {data.position ?? 'Anyone'} · {formatBusinessDayLong(date)}
         </p>
         {report ? (

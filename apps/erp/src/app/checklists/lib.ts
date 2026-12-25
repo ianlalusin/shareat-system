@@ -1,9 +1,10 @@
 /** T-779 / WO-16 - the reads of the checklist screens. What is due, what was sent and whether the day still takes a submit are the domain's answers. */
-import { can, type Actor } from '@shareat/auth';
+import type { Actor } from '@shareat/auth';
 import { parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { checklistsRepo, employmentRepo, schema, type Tx } from '@shareat/db';
 import { checkChecklistDateWindow, listDueChecklists, ruleValue } from '@shareat/domain';
 import { inArray } from 'drizzle-orm';
+import { canAct } from '@/lib/action-access';
 
 export function readDate(raw: string | undefined): string {
   try {
@@ -32,7 +33,7 @@ export async function loadDay(tx: Tx, actor: Actor, storeId: string, businessDat
     positions,
     people,
     hasList: templates.some((t) => t.isActive),
-    canManage: await can(tx, actor, 'manage_checklists', { storeId }),
+    canManage: await canAct(tx, actor, 'settings/checklists/actions.ts:saveChecklistAction', storeId),
   };
 }
 

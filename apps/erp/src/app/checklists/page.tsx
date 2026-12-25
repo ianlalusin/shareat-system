@@ -40,7 +40,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
         <input type="hidden" name="store" value={storeId} />
         <label className="text-sm">
           Day
-          <Input type="date" name="date" defaultValue={date} max={toBusinessDate()} className="mt-1 block" />
+          <Input type="date" name="date" defaultValue={date} max={toBusinessDate()} className="mt-2 block" />
         </label>
       </FilterRow>
 

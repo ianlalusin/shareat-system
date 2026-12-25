@@ -56,7 +56,8 @@ describe('T-448 responsive dashboards and record details', () => {
     // T-729 S3: 31 -> 32, new detail page app/vouchers/[batchId]/page.tsx
     // T-734 S2: 32 -> 33, new detail page app/loyalty/members/[memberId]/page.tsx
         // T-701 S3: 33 -> 32 detail pages counted: app/customers/price-lists/[id] became a redirect (excluded above).
-    expect(details.length).toBe(32);
+    // T-779: 32 -> 33, app/checklists/[templateId]/page.tsx
+    expect(details.length).toBe(33);
     for (const p of details) {
       const src = readFileSync(p, 'utf8');
       expect(src, p).toContain('view="detail"');
