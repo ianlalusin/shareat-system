@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { classifyExpense } from '../../../etl/src/replay/v1-expense-fields';
 import { classifyReceipt } from '../../../etl/src/replay/v1-receipt-fields';
 import { classifySalesDay } from '../../../etl/src/replay/v1-sales-day-fields';
 import { v1TimeRange } from '../../src/pos/v1-erp-feed';
@@ -95,5 +96,18 @@ describe('WO-28 slice 2 - the supplier invoice', () => {
     const lister = countingLister({ list: async () => [], listByTime: async () => [receiptDoc(REAL_RECEIPT)] }, (n) => (reads += n));
     await lister.listByTime!('p', 'receiptDate', '2026-12-01', '2026-12-31');
     expect(reads).toBe(1);
+  });
+});
+
+describe('WO-28 slice 3 - the expense', () => {
+  it('knows every real field, and the payment fields account and referenceNo', () => {
+    const v = classifyExpense({
+      dayKey: '2026-12-05', totalAmount: 10, apStatus: 'closed', creditAmount: 10, paidAmount: 10, outstandingAmount: 1, paidAt: 5,
+      createdVia: 'channel_adjustment', platform: 'made-up', projectionState: 'applied', refundOf: 'ref', budgetId: 'b', localActorPosition: 'cashier',
+      sourceId: 's', sourceType: 't', sourcePeriod: '2026-12', vatType: 'vatable', vatRate: 12, vatAmount: 1, vatExclusiveAmount: 9,
+      payments: [{ method: 'cash', amount: 10, accountId: 'cashier', account: 'Cashier', referenceNo: 'R-9', cashRequestId: 'CR' }],
+    });
+    expect(v.unknown).toEqual([]);
+    expect(v.kept).toMatchObject({ apStatus: 'closed', vatAmount: 1, createdVia: 'channel_adjustment' });
   });
 });

@@ -59,22 +59,29 @@ interface V1Payment {
   readonly accountName: string | null;
   /** True when the v1 amount had a fraction of a centavo. */
   readonly subCentavo: boolean;
-  /** The document names cash request(s) at document level while 2+ payments exist: which payment they belong to is unknown. */
+  /** The document names a cash request no payment names while 2+ payments exist: which payment used it is unknown. */
   readonly ambiguousDocCashRequest: boolean;
+}
+
+function requestIdsOf(v: Readonly<Record<string, unknown>>): string[] {
+  return [...(Array.isArray(v['cashRequestIds']) ? (v['cashRequestIds'] as unknown[]) : []), v['cashRequestId']].map(text).filter((x): x is string => x !== null);
 }
 
 function paymentsOf(data: Readonly<Record<string, unknown>>): V1Payment[] | null {
   const raw = data['payments'];
   if (!Array.isArray(raw) || raw.length === 0) return null;
-  const docLevel = [...(Array.isArray(data['cashRequestIds']) ? (data['cashRequestIds'] as unknown[]) : []), data['cashRequestId']].map(text).filter((x): x is string => x !== null);
-  const ambiguous = raw.length > 1 && docLevel.length > 0;
-  return raw.map((p): V1Payment => {
-    const row = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
-    const ids = [...(Array.isArray(row['cashRequestIds']) ? (row['cashRequestIds'] as unknown[]) : []), row['cashRequestId']].map(text).filter((x): x is string => x !== null);
-    return { method: typeof row['method'] === 'string' ? row['method'].trim() : '', amount: moneyOf(row['amount']), accountId: text(row['accountId']), cashRequestIds: ids.length > 0 ? ids : raw.length === 1 ? docLevel : [], otherType: row['otherType'], staffId: text(row['staffId']), staffName: text(row['staffName']), reference: text(row['reference']), note: text(row['note']), accountName: text(row['accountName']), subCentavo: typeof row['amount'] === 'number' && Number.isFinite(row['amount']) ? moneyFromLegacyFloat(row['amount']).rounded : false, ambiguousDocCashRequest: ambiguous };
+  // v1 names a request on the document as well as on the payment, often twice.
+  const docLevel = [...new Set(requestIdsOf(data))];
+  const rows = raw.map((p) => (p && typeof p === 'object' ? p : {}) as Record<string, unknown>);
+  const named = new Set(rows.flatMap(requestIdsOf));
+  const ambiguous = rows.length > 1 && docLevel.some((id) => !named.has(id));
+  return rows.map((row): V1Payment => {
+    const ids = requestIdsOf(row);
+    return { method: typeof row['method'] === 'string' ? row['method'].trim() : '', amount: moneyOf(row['amount']), accountId: text(row['accountId']), cashRequestIds: ids.length > 0 ? ids : raw.length === 1 ? docLevel : [], otherType: row['otherType'], staffId: text(row['staffId']), staffName: text(row['staffName']), reference: text(row['referenceNo']) ?? text(row['reference']), note: text(row['note']), accountName: text(row['accountName']) ?? text(row['account']), subCentavo: typeof row['amount'] === 'number' && Number.isFinite(row['amount']) ? moneyFromLegacyFloat(row['amount']).rounded : false, ambiguousDocCashRequest: ambiguous };
   });
 }
 
+const NO_PARTICULARS = 'No particulars (old system)';
 const GAP_RECEIPT = 'gap.receiptId (no supplier invoice)';
 
 export const expenseKind: ReplayKind = {
@@ -132,7 +139,7 @@ export const expenseKind: ReplayKind = {
       if (!LIVE_METHODS.includes(p.method)) return { refused: `unknown v1 payment method ${JSON.stringify(p.method)}` };
       if (p.amount === null || compare(p.amount, ZERO) <= 0) return { refused: 'a payment amount must be greater than zero' };
     }
-    if (payments.some((p) => p.ambiguousDocCashRequest)) return { refused: `${WAIT_CASH_REQUEST}: this expense names a cash request on the document but has several payments, so it waits for the cash-request kind (R2)` };
+    if (payments.some((p) => p.ambiguousDocCashRequest)) return { refused: 'v1 names a cash request on this expense but not which payment used it' };
     const paid = add(...payments.map((p) => p.amount!));
     if (compare(paid, total) !== 0) return { refused: `payments (₱${String(paid)}) do not add up to the total (₱${pesos})` };
 
@@ -162,8 +169,7 @@ export const expenseKind: ReplayKind = {
     if (!group || !categoryName) return { refused: 'v1 names no category or group for this expense', v1Checks: { 'gap.category (not in v2)': pesos } };
     const category = group === 'OTHERS' ? undefined : await v1ReplayRepo.expenseCategoryByName(tx, actor.orgId, categoryName);
     if (!category || category.group !== group) return { refused: `category ${group}/${categoryName} is not in v2`, v1Checks: { 'gap.category (not in v2)': pesos } };
-    const particulars = text(data['particulars']);
-    if (!particulars) return { refused: 'Particulars is required — what the spend was actually for.' };
+    const particulars = text(data['particulars']) ?? NO_PARTICULARS;
 
     // Where the money came from.
     const accounts = await moneyAccountsRepo.listMoneyAccounts(tx, actor.orgId, { storeId: store.storeId });
@@ -187,6 +193,7 @@ export const expenseKind: ReplayKind = {
           mapped.push({ method: 'cash', amount, moneyAccountId: float.moneyAccountId, cashRequestId: request.v2Id });
           continue;
         }
+        if (p.accountId === 'staff') return { refused: 'paid from a cash request float but names no request' };
         const linked = p.accountId && p.accountId !== 'office' ? accountLinkFor(moneyLinks, p.accountId, store.v1StoreId) : undefined;
         if (linked) {
           mapped.push({ method: 'cash', amount, moneyAccountId: linked.v2Id });

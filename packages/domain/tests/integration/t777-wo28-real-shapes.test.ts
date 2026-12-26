@@ -141,3 +141,90 @@ describe('WO-28 slice 2 - a real supplier invoice lands', () => {
     expect(await item([receipt('R1'), receipt('R2', { receiptDate: '2026-12-05' })])).toMatchObject({ state: 'red' });
   });
 });
+
+/** A real expense: one account field and one referenceNo per payment, the v1 bookkeeping fields on the document. */
+const expense = (id: string, payments: Record<string, unknown>[], over: Record<string, unknown> = {}): V1Doc => ({
+  path: `stores/V1LIPA/expenses/${id}`,
+  data: {
+    dayKey: '2026-12-05', totalAmount: payments.reduce((a, p) => a + Number(p['amount']), 0), receiptId: 'R1', supplierId: 'SUP-A', expenseEntryGroup: 'COGS', category: 'Meat', particulars: 'Made-up meat',
+    status: 'posted', apStatus: 'closed', paidAmount: 1, outstandingAmount: 0, paidAt: 5, createdVia: 'form', projectionState: 'applied', budgetId: 'B1', vatType: 'non_vat', payments, ...over,
+  },
+});
+const cash = (amount: number, over: Record<string, unknown> = {}) => ({ method: 'cash', amount, ...over });
+const request = (id: string, over: Record<string, unknown> = {}): V1Doc => ({
+  path: `stores/V1LIPA/cashRequests/${id}`,
+  data: { dayKey: '2026-12-05', status: 'open', releasedAmount: 500, requestedAmount: 500, releaseSource: 'cashier', requesterUid: 'loginAsker', requesterName: 'Made Up Asker', purpose: 'Market', ...over },
+});
+const EXPENSE_KINDS = ['supplier_invoice', 'cash_request', 'expense'];
+const openWorld = async () => {
+  const w = await world();
+  await w.link('person', 'loginAsker', w.managerId);
+  return w;
+};
+const paidFrom = async (w: World, id: string) => {
+  const link = await linkOf(w, 'expense', `expenses/${id}`);
+  expect(link.reason).toBeNull();
+  return sql<{ money_account_id: string; cash_request_id: string | null }[]>`select p.money_account_id, p.cash_request_id from expense_payments p where p.expense_id = ${link.v2_id} order by p.amount`;
+};
+const floatAccount = async (w: World) => (await sql<{ id: string }[]>`select id from money_accounts where store_id = ${w.storeId} and instrument = 'cash' and custodian = 'staff'`)[0]!.id;
+
+describe('WO-28 slice 3 - which cash request, which account', () => {
+  it('staff + a request is the float, cashier and nothing are the till, office is the office cash', async () => {
+    const w = await openWorld();
+    const r = await run(w, EXPENSE_KINDS, [
+      receipt('R1'), request('CR1'),
+      expense('F1', [cash(10, { accountId: 'staff', cashRequestId: 'CR1' })], { cashRequestId: 'CR1', cashRequestIds: ['CR1'] }),
+      expense('C1', [cash(20, { accountId: 'cashier', account: 'Cashier', referenceNo: 'R-9' })]),
+      expense('N1', [cash(30)]),
+      expense('O1', [cash(40, { accountId: 'office' })]),
+    ]);
+    expect(r.counts).toMatchObject({ refused: 0, errors: 0 });
+    expect(await paidFrom(w, 'F1')).toMatchObject([{ money_account_id: await floatAccount(w) }]);
+    expect((await paidFrom(w, 'F1'))[0]!.cash_request_id).not.toBeNull();
+    expect(await paidFrom(w, 'C1')).toMatchObject([{ money_account_id: w.tillId, cash_request_id: null }]);
+    expect(await paidFrom(w, 'N1')).toMatchObject([{ money_account_id: w.tillId }]);
+    expect(await paidFrom(w, 'O1')).toMatchObject([{ money_account_id: w.safeId }]);
+    const [audit] = await sql<{ after: { v1PaymentNotes?: unknown } }[]>`select after from audit_log where org_id = ${w.orgId} and action = 'replay.expense_landed' and after->>'v1Path' = 'stores/V1LIPA/expenses/C1'`;
+    expect(audit!.after.v1PaymentNotes).toEqual([{ i: 0, reference: 'R-9', accountName: 'Cashier' }]);
+  });
+
+  it('a float payment that names no request is refused by name, not taken from the till', async () => {
+    const w = await openWorld();
+    await run(w, EXPENSE_KINDS, [receipt('R1'), expense('S1', [cash(10, { accountId: 'staff' })])]);
+    expect((await linkOf(w, 'expense', 'expenses/S1')).reason).toBe('paid from a cash request float but names no request');
+  });
+
+  it('two payments that each name the request on the document land; one payment with the document naming it twice is one request', async () => {
+    const w = await openWorld();
+    await run(w, EXPENSE_KINDS, [
+      receipt('R1'), request('CR1'),
+      expense('T1', [cash(10, { accountId: 'staff', cashRequestId: 'CR1' }), cash(15, { accountId: 'staff', cashRequestId: 'CR1' })], { cashRequestId: 'CR1', cashRequestIds: ['CR1'] }),
+      expense('T2', [cash(25, { accountId: 'staff' })], { cashRequestId: 'CR1', cashRequestIds: ['CR1'] }),
+    ]);
+    expect(await paidFrom(w, 'T1')).toHaveLength(2);
+    expect((await paidFrom(w, 'T2'))[0]!.cash_request_id).not.toBeNull();
+  });
+
+  it('a request on the document that no payment names, with two payments, is refused as ambiguous (not a wait)', async () => {
+    const w = await openWorld();
+    await run(w, EXPENSE_KINDS, [receipt('R1'), request('CR1'), expense('A1', [cash(10, { accountId: 'staff', cashRequestId: 'CR1' }), cash(15)], { cashRequestIds: ['CR1', 'CR2'] })]);
+    expect((await linkOf(w, 'expense', 'expenses/A1')).reason).toBe('v1 names a cash request on this expense but not which payment used it');
+  });
+
+  it('empty particulars never refuse a real spend', async () => {
+    const w = await openWorld();
+    await run(w, EXPENSE_KINDS, [receipt('R1'), expense('P1', [cash(10)], { particulars: '' })]);
+    const link = await linkOf(w, 'expense', 'expenses/P1');
+    const [e] = await sql<{ particulars: string }[]>`select particulars from expenses where id = ${link.v2_id}`;
+    expect(e!.particulars).toBe('No particulars (old system)');
+  });
+
+  it('a real channel fee and refund stay the grey channel-settlement refusal', async () => {
+    const w = await openWorld();
+    const [c] = await sql<{ id: string }[]>`insert into customers (org_id, name, status, created_by) values (${w.orgId}, 'Made Up Platform', 'active', ${w.adminId}) returning id`;
+    await w.link('customer', 'channel_X', c!.id);
+    const fee = (id: string, createdVia: string) => expense(id, [{ method: 'ar_collection', amount: 12 }], { receiptId: '', supplierId: 'channel_X', createdVia, platform: 'made-up', refundOf: id === 'G2' ? 'ref-1' : '', expenseEntryGroup: 'OPEX' });
+    await run(w, ['expense'], [fee('G1', 'channel_settlement'), fee('G2', 'channel_adjustment')]);
+    for (const id of ['G1', 'G2']) expect((await linkOf(w, 'expense', `expenses/${id}`)).reason).toMatch(/^belongs to the channel settlement/);
+  });
+});
