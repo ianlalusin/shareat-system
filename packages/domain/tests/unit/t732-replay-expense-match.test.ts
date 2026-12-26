@@ -3,7 +3,7 @@ import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import { buildMatchRows } from '../../src/replay/match-rows';
 import { classifyReceipt } from '../../../etl/src/replay/v1-receipt-fields';
 import { MAX_V1_PHOTO_BYTES, preparePhoto, type V1PhotoReader } from '../../src/replay/photo';
-import { photoPathOnly, receiptDateTypeProblem } from '../../src/replay/supplier-invoice';
+import { dateTypeProblem, photoPathOnly, receiptDateTypeProblem } from '../../src/replay/supplier-invoice';
 import { classifyStorageFailure, parsePhotoRef, readerOver, V1_ERP_BUCKET } from '../../src/replay/photo-live';
 import { waitingKindOf } from '../../src/replay/constants';
 
@@ -165,12 +165,15 @@ describe('T-732 S2 live photo reader (pure parts; nothing touches Storage)', () 
     expect(await preparePhoto(huge, 'x')).toMatchObject({ state: 'too_large' });
   });
 
-  it('the receipt-date type proof: text and an empty collection pass; a Timestamp or a number is refused in a plain sentence; a reader that cannot sample passes', async () => {
+  it('the receipt-date type proof: text, a timestamp and an empty collection pass; a number or a mix is refused in a plain sentence; a reader that cannot sample passes', async () => {
     const lister = (t: 'string' | 'timestamp' | 'number' | 'other' | 'empty') => ({ list: async () => [], sampleFieldType: async () => t });
     expect(await receiptDateTypeProblem(lister('string'), 'V1')).toBeNull();
     expect(await receiptDateTypeProblem(lister('empty'), 'V1')).toBeNull();
     expect(await receiptDateTypeProblem({ list: async () => [] }, 'V1')).toMatch(/cannot check how the invoice date is stored/);
-    expect(await receiptDateTypeProblem(lister('timestamp'), 'V1')).toMatch(/timestamp, not as text.*not read/);
+    // T-777 WO-28: invoice dates are timestamps and are listed by time; a field listed as text still refuses one.
+    expect(await receiptDateTypeProblem({ ...lister('timestamp'), listByTime: async () => [] }, 'V1')).toBeNull();
+    expect(await receiptDateTypeProblem(lister('timestamp'), 'V1')).toMatch(/cannot list supplier invoices by time.*not read/);
+    expect(await dateTypeProblem(lister('timestamp'), 'p', 'dayKey', 'expense', 'expenses')).toMatch(/timestamp, not as text.*not read/);
     expect(await receiptDateTypeProblem(lister('number'), 'V1')).toMatch(/number, not as text/);
     expect(await receiptDateTypeProblem(lister('other'), 'V1')).toMatch(/not text/);
   });

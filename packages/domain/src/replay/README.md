@@ -17,4 +17,6 @@ A record ends `landed` or `refused` with a plain reason. A wipe takes back only 
 
 Before a replay of cash requests, link each asker once: `scripts/replay-requesters.ts` (v1 names them by login). Expenses, supplier payments and advances paid from a float wait until its request has landed.
 
+The field names, dates and lists are v1's real ones (T-777 WO-28): invoice dates are timestamps, supplier payments are read from each supplier's own records (the `paymentsIndex` summary only proves none was missed), and where a payment left comes from `paymentSource`. `scripts/replay-field-check.ts` checks a month of them before a replay.
+
 After a replay of salary advances, `scripts/replay-advance-balances.ts --org= --store= --on=` compares each person's balance, v1 against v2 (read only).

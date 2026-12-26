@@ -1,5 +1,5 @@
 /**
- * T-732 R1b S3 - the `supplier_payment` replay kind: a v1 supplier payment (`stores/{s}/suppliers/{sid}/payments/{pid}`, listed through the collection group `paymentsIndex`) becomes a v2 AP payment.
+ * T-732 R1b S3 - the `supplier_payment` replay kind: a v1 supplier payment (`stores/{s}/suppliers/{sid}/payments/{pid}`, listed through `stores/{s}/paymentsIndex`, a summary, then read in full) becomes a v2 AP payment.
  * docs/tasks/732-replay-r1b-expenses-and-supplier-money.md ("Kind 3").
  *
  * ## How a payment lands
@@ -29,9 +29,9 @@ import { accountLinkFor } from './sales-day';
 import { dateTypeProblem } from './supplier-invoice';
 import type { Landed, Refused, ReplayContext, ReplayKind, ReplayStore, V1Doc, V1Lister } from './types';
 
-/** The v1 field the payments are listed by (the indexed field of `paymentsIndex`, TO CONFIRM by the S0 census). */
+/** The v1 field the payments are listed by. */
 export const PAYMENT_DATE_FIELD = 'dayKey';
-export const PAYMENT_GROUP = 'paymentsIndex';
+export const PAYMENT_INDEX = 'paymentsIndex';
 
 /** Generation 0 is the first id; a wipe voids that payment (the row stays), so the next run lands under generation 1, and so on. */
 export function replayPaymentId(orgId: string, v1Path: string, generation = 0): string {
@@ -72,18 +72,47 @@ function allocationsOf(data: Readonly<Record<string, unknown>>): V1Allocation[] 
   });
 }
 
+/** v1's `paymentSource` says where the money left; real payments carry no `method`. A float is cash whether v1 says so or not; a payment without a source keeps the account and method as written. */
+function whereItLeft(data: Readonly<Record<string, unknown>>, fromFloat: boolean): { readonly v1Account: string | null; readonly method: string | null } | Refused {
+  const v1Account = text(data['accountId']);
+  const source = text(data['paymentSource']);
+  // v1 marks a float payment with the account "staff": the request is the account, so only the store's staff cash account is looked up.
+  if (fromFloat && source && source !== 'staff') return { refused: `v1 names a cash request on this payment but says it left the ${source}` };
+  if (fromFloat) return { v1Account: v1Account === 'staff' || v1Account === 'cash__staff' ? null : v1Account, method: text(data['method']) ?? 'cash' };
+  if (!source) return { v1Account, method: text(data['method']) };
+  if (source !== 'cashier' && source !== 'office' && source !== 'online') return { refused: `unknown v1 paymentSource ${JSON.stringify(source)}` };
+  const code = text(data['paymentMethodCode']);
+  if ((code === 'cash' && source === 'online') || (code === 'e_wallet' && source !== 'online')) return { refused: `v1 says paymentSource ${source} and paymentMethodCode ${code}, which do not go together` };
+  if (source === 'online') return v1Account ? { v1Account, method: 'online' } : { refused: 'an online supplier payment names no account in v1, and v2 needs the wallet it left' };
+  return { v1Account: source === 'office' ? 'office' : null, method: 'cash' };
+}
+
+const idOf = (d: V1Doc): string => d.path.slice(d.path.lastIndexOf('/') + 1);
+
 export const supplierPaymentKind: ReplayKind = {
   kind: 'supplier_payment',
   label: 'Supplier payments',
   order: 50,
 
+  // The suppliers' own records hold the payments. The index is a summary with no allocations, and v1 can fail to write a row of it: it only proves that nothing it names was missed.
   async listV1(lister: V1Lister, store: ReplayStore, from: string, to: string): Promise<V1Doc[]> {
-    if (!lister.listGroup) throw refuse('replay: the v1 reader cannot list a collection group', 'The old ERP reader cannot list a collection group, which supplier payments need.');
-    const problem = await dateTypeProblem(lister, PAYMENT_GROUP, PAYMENT_DATE_FIELD, 'payment', 'supplier payments', 'group');
-    if (problem) throw refuse(`replay: ${PAYMENT_DATE_FIELD} is not stored as text (${PAYMENT_GROUP})`, problem);
-    const docs = await lister.listGroup(PAYMENT_GROUP, PAYMENT_DATE_FIELD, from, to);
-    // A collection group spans every store: keep this store's.
-    return docs.filter((d) => d.path.startsWith(`stores/${store.v1StoreId}/`) || text(d.data['storeId']) === store.v1StoreId);
+    if (!lister.listByField) throw refuse('replay: the v1 reader cannot list documents by a field', 'The old ERP reader cannot list documents by a field, which supplier payments need.');
+    const listByField = lister.listByField.bind(lister);
+    const read = async (path: string): Promise<V1Doc[]> => {
+      const problem = await dateTypeProblem(lister, path, PAYMENT_DATE_FIELD, 'payment', 'supplier payments');
+      if (problem) throw refuse(`replay: ${PAYMENT_DATE_FIELD} is not stored as text (${path})`, problem);
+      return listByField(path, PAYMENT_DATE_FIELD, from, to);
+    };
+    const index = await read(`stores/${store.v1StoreId}/${PAYMENT_INDEX}`);
+    const unnamed = index.filter((d) => !text(d.data['supplierId'])).length;
+    if (unnamed > 0) throw refuse('replay: payment index rows without a supplier', `${unnamed} of the ${index.length} payments in the old payment list name no supplier, so their records cannot be found. The supplier payments were not read.`);
+    const docs: V1Doc[] = [];
+    const suppliers = await lister.list(`stores/${store.v1StoreId}/suppliers`, ' ', '\uf8ff');
+    for (const supplierId of [...new Set([...suppliers.map((d) => idOf(d)), ...index.map((d) => text(d.data['supplierId'])!)])].sort()) docs.push(...(await read(`stores/${store.v1StoreId}/suppliers/${supplierId}/payments`)));
+    const found = new Set(docs.map(idOf));
+    const missing = index.filter((d) => !found.has(idOf(d))).length;
+    if (missing > 0) throw refuse('replay: payment index rows without a record', `${missing} of the ${index.length} payments in the old payment list for these days have no record under their supplier, so the supplier payments were not read.`);
+    return docs;
   },
 
   v1Amount(doc) {
@@ -113,6 +142,11 @@ export const supplierPaymentKind: ReplayKind = {
     // The expenses it settles: all replayed, all posted.
     const v1Allocations = allocationsOf(data);
     if (v1Allocations.length === 0) return { refused: 'v1 allocated this payment to no expense, and v2 will not take a payment that floats unallocated' };
+    if (data['allocatedAmount'] !== undefined && data['allocatedAmount'] !== null && v1Allocations.every((a) => a.applied !== null)) {
+      const stated = moneyOf(data['allocatedAmount']);
+      const rowsTotal = add(...v1Allocations.map((a) => a.applied!));
+      if (stated === null || compare(stated, rowsTotal) !== 0) return { refused: `v1 says ₱${stated === null ? String(data['allocatedAmount']) : String(stated)} of this payment is allocated, but its allocations add up to ₱${String(rowsTotal)}` };
+    }
     const allocations: { expenseId: string; amountApplied: string }[] = [];
     let allocated: Money = ZERO;
     let notReplayed = 0;
@@ -155,9 +189,9 @@ export const supplierPaymentKind: ReplayKind = {
       if (!reqLink || reqLink.state !== 'landed' || !reqLink.v2Id) return { refused: `${WAIT_CASH_REQUEST}: run the cash requests first` };
       cashRequestId = reqLink.v2Id;
     }
-    // v1 marks a float payment with the account "staff": the request is the account, so only the store's staff cash account is looked up.
-    const v1Account = text(data['accountId']);
-    const funding = await v1FundingAccount(tx, actor, store, { v1Account: cashRequestId && (v1Account === 'staff' || v1Account === 'cash__staff') ? null : v1Account, method: text(data['method']), fromFloat: cashRequestId !== null });
+    const left = whereItLeft(data, cashRequestId !== null);
+    if ('refused' in left) return left;
+    const funding = await v1FundingAccount(tx, actor, store, { ...left, fromFloat: cashRequestId !== null });
     if ('refused' in funding) return funding;
     const { moneyAccountId } = funding;
 

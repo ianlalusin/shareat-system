@@ -47,7 +47,6 @@ const lister = (docs: V1Doc[]) => ({
   list: async () => [],
   sampleFieldType: async () => 'string' as const,
   listByField: async (path: string, field: string, from: string, to: string) => docs.filter((d) => d.path.startsWith(`${path}/`) && String(d.data[field]) >= from && String(d.data[field]) <= to),
-  listGroup: async () => [],
 });
 const store = (w: World) => ({ storeId: w.storeId, name: 'Lipa', v1StoreId: w.v1Store });
 const as = <T>(w: World, fn: (tx: Tx) => Promise<T>) => withOrgPrincipal(w.orgId, fn);
@@ -77,6 +76,15 @@ describe('T-777 S6: the askers of the cash requests', () => {
     expect(rows).toEqual([{ v2: w.annaId }]);
     const audits = await sql<{ actor: string }[]>`select actor_person_id as actor from audit_log where org_id = ${w.orgId} and action = 'replay.requester_linked'`;
     expect(audits).toEqual([{ actor: w.adminId }]);
+  });
+
+  it("a login that equals another store's staff id is not linked here, and can still be linked", async () => {
+    const w = await world();
+    await sql`insert into v1_master_links (org_id, entity, v1_store_id, v1_id, v2_id, created_by) values (${w.orgId}, 'person', ${uid('V1OTHER')}, 'loginAnna', ${w.adminId}, ${w.adminId})`;
+    const docs = [request(w, 'R1', {})];
+    expect((await askers(w, docs))[0]).toMatchObject({ uid: 'loginAnna', linkedTo: null });
+    await link(w, 'loginAnna', w.annaId);
+    expect((await askers(w, docs))[0]).toMatchObject({ linkedTo: { personId: w.annaId, name: 'Test Anna' } });
   });
 
   it('a second link for one person does not count them twice in the advance balance check', async () => {

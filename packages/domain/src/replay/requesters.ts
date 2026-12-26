@@ -5,6 +5,7 @@
 import { authorize, type Actor } from '@shareat/auth';
 import { auditLogRepo, masterLinksRepo, personsRepo, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
+import { accountLinkFor } from './sales-day';
 import { dateTypeProblem } from './supplier-invoice';
 import type { ReplayStore, V1Doc, V1Lister } from './types';
 
@@ -40,7 +41,8 @@ export async function listRequesters(tx: Tx, orgId: string, store: ReplayStore, 
   const links = await masterLinksRepo.linksFor(tx, orgId, 'person');
   const out: Requester[] = [];
   for (const [uid, asker] of seen) {
-    const link = uid ? links.find((l) => l.v1Id === uid) : undefined;
+    // The replay's own rule: this store's link or an org-wide one, never another store's.
+    const link = uid ? accountLinkFor(links, uid, store.v1StoreId) : undefined;
     const person = link ? await personsRepo.getPersonById(tx, orgId, link.v2Id) : undefined;
     out.push({ uid, ...asker, linkedTo: link ? { personId: link.v2Id, name: person?.displayName ?? link.v2Id } : null });
   }
@@ -52,7 +54,7 @@ export async function linkRequester(tx: Tx, actor: Actor, input: { readonly uid:
   await authorize(tx, actor, 'run_legacy_replay');
   const uid = input.uid.trim();
   if (!uid) throw refuse('linkRequester: no uid', 'Name the old login to link.');
-  const existing = (await masterLinksRepo.linksFor(tx, actor.orgId, 'person')).find((l) => l.v1Id === uid);
+  const existing = (await masterLinksRepo.linksFor(tx, actor.orgId, 'person')).find((l) => l.v1Id === uid && l.v1StoreId === '');
   if (existing) throw refuse(`linkRequester: ${uid} is already linked`, `That old login is already linked to person ${existing.v2Id}, and a link is never changed.`);
   if (!(await personsRepo.getPersonById(tx, actor.orgId, input.personId))) throw refuse('linkRequester: unknown person', 'That person does not exist.');
   await masterLinksRepo.insertLink(tx, { orgId: actor.orgId, entity: 'person', v1StoreId: '', v1Id: uid, v2Id: input.personId, v1Unit: null, factorToBase: null, createdBy: actor.personId });

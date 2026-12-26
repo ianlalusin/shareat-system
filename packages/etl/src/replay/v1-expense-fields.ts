@@ -21,6 +21,8 @@ const own = (note: string): ExpenseFieldRule => ({ disposition: 'own', note });
 const kept = (note: string): ExpenseFieldRule => ({ disposition: 'kept', note });
 const check = (by: string, note: string): ExpenseFieldRule => ({ disposition: 'check', note, by });
 
+const OWED = 'v2 reads what is owed from its own ledger';
+const VAT = 'VAT sits on the invoice in v2';
 const WHO = 'who recorded / changed it in v1, and when: kept as text in the replay audit row; `created_by` is the replay actor (T-725 rule 3)';
 
 export const V1_EXPENSE_FIELDS: Readonly<Record<string, ExpenseFieldRule>> = {
@@ -66,10 +68,28 @@ export const V1_EXPENSE_FIELDS: Readonly<Record<string, ExpenseFieldRule>> = {
   localActorId: kept(WHO),
   localActorName: kept(WHO),
   staffName: kept(WHO),
+  localActorPosition: kept(WHO),
+  apStatus: kept(OWED),
+  creditAmount: kept(OWED),
+  paidAmount: kept(OWED),
+  outstandingAmount: kept(OWED),
+  paidAt: kept(OWED),
+  createdVia: kept('which v1 flow made it'),
+  platform: kept('the delivery platform of a channel fee'),
+  projectionState: kept('v1 bookkeeping'),
+  refundOf: kept('the reference a channel refund returns'),
+  budgetId: kept('the v1 budget'),
+  sourceId: kept('the v1 record that made it'),
+  sourceType: kept('the v1 record that made it'),
+  sourcePeriod: kept('the v1 record that made it'),
+  vatType: kept(VAT),
+  vatRate: kept(VAT),
+  vatAmount: kept(VAT),
+  vatExclusiveAmount: kept(VAT),
 };
 
 /** A payment-level field of a v1 expense `payments[]` row (convert.ts `ExpensePaymentSplit`). */
-export const V1_EXPENSE_PAYMENT_FIELDS: readonly string[] = ['method', 'amount', 'accountId', 'cashRequestId', 'cashRequestIds', 'otherType', 'staffId', 'staffName', 'accountName', 'reference', 'note'];
+export const V1_EXPENSE_PAYMENT_FIELDS: readonly string[] = ['method', 'amount', 'accountId', 'cashRequestId', 'cashRequestIds', 'otherType', 'staffId', 'staffName', 'accountName', 'account', 'reference', 'referenceNo', 'note'];
 
 /** The v1 methods v2 still has. `other` and `ar_collection` are retired (bible row 277, migration 0182). */
 export const LIVE_METHODS: readonly string[] = ['cash', 'online', 'credit', 'reimbursable'];
