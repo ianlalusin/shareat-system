@@ -191,6 +191,7 @@ const ALLOWLISTED_UNWRAPPED_NULL_TX_SITES: ReadonlySet<string> = new Set([
   'app/stockroom/actions.ts:touchStockroomSession',
   'app/stockroom/lib.ts:resolveStockroomSession',
   'app/stockroom/page.tsx:resolveStockroomPhone',
+  'app/sign-in/page.tsx:resolveStockroomPhone', // T-785 S4 (DEF-1097): the same lookup, to send a Stockroom-only phone to /stockroom
 ]);
 
 describe('T-261 — every null-tx call bypassing the chokepoint is accounted for (§B4.1)', () => {

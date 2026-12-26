@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { and, asc, desc, eq, inArray, ne, sql as dsql } from 'drizzle-orm';
-import { schema } from '@shareat/db';
+import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
+import { schema, supplierReturnsRepo } from '@shareat/db';
 import { compare, ZERO } from '@shareat/core/money';
 import { isPositiveQuantity, quantity, subtractQuantity, supplierCreditBalances, toBaseUnits, waitingView } from '@shareat/domain';
 import { recordReturnAction, refundCreditAction, voidReturnAction } from './actions';
@@ -50,26 +50,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   const [{ returnableLines, hidden, suppliers, credits, recent, locations, moneyAccountId }, may] = await Promise.all([
     withOrgPrincipal(actor.orgId, async (tx) => {
     // Returnable = received − already returned (posted only) — invariant 2's cap, rendered.
-    const lines = await tx.execute(dsql`
-      select dl.id as delivery_line_id, d.id as delivery_id, d.supplier_id, s.name as supplier_name,
-             i.id as item_id, i.name as item_name, i.kind as item_kind, i.base_unit,
-             dl.received_quantity, dl.conversion_factor, dl.location_id,
-             coalesce((
-               select sum(srl.quantity) from supplier_return_lines srl
-               join supplier_returns sr on sr.id = srl.return_id
-               where srl.delivery_line_id = dl.id and sr.status = 'posted'
-             ), 0) as already_returned
-      from delivery_lines dl
-      join deliveries d on d.id = dl.delivery_id
-      join suppliers s on s.id = d.supplier_id
-      join items i on i.id = dl.item_id
-      where d.store_id = ${storeId} and d.status = 'received' and d.kind = 'supplier'
-      order by d.delivered_on desc
-    `) as unknown as {
-      delivery_line_id: string; delivery_id: string; supplier_id: string; supplier_name: string;
-      item_id: string; item_name: string; item_kind: string; base_unit: string;
-      received_quantity: string | null; conversion_factor: string; location_id: string | null; already_returned: string;
-    }[];
+    const lines = await supplierReturnsRepo.receivedSupplierLines(tx, storeId);
 
     const returnable = lines
       // T-371 C4: exact (14,3) arithmetic on minted values, never `Number(...) - Number(...)` and a float `> 0`.

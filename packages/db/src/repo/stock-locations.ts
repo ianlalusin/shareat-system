@@ -28,6 +28,7 @@ export interface LocationOption {
   name: string;
   isDefault: boolean;
   purpose: LocationPurpose;
+  role: (typeof stockLocations.$inferSelect)['role'];
 }
 
 /** T-172. The rooms a fulfilment line may draw from — the source-room picker's list. */
@@ -40,6 +41,7 @@ export async function listActiveLocations(tx: Tx, storeId: string): Promise<Loca
       name: stockLocations.name,
       isDefault: stockLocations.isDefault,
       purpose: stockLocations.purpose,
+      role: stockLocations.role,
     })
     .from(stockLocations)
     .where(and(eq(stockLocations.storeId, storeId), eq(stockLocations.status, 'active')))

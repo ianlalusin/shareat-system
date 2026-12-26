@@ -5,7 +5,7 @@ import { OldStoreSignIn } from './OldStoreSignIn';
 import { EmailSignInForm } from './EmailSignInForm';
 import { TabletSignInForm } from './TabletSignInForm';
 import { currentSession, readPosTabletToken } from '../../lib/session';
-import { resolvePosTabletState, resolveTabletLinkStatus, supersededNoticeForTablet } from '@shareat/auth';
+import { resolvePosTabletState, resolveStockroomPhone, resolveTabletLinkStatus, supersededNoticeForTablet } from '@shareat/auth';
 import { TabletLinkPanel, type LinkStart } from './TabletLinkPanel';
 import { TABLET_SETUP_HREF, deadTabletSentence, supersededSentence } from './tablet-copy';
 import { FlashBanner } from '@/components/ui';
@@ -77,9 +77,11 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
 
   // T-766 S2: the tablet's other job. A live clock terminal is read under the tablet's own org (a lookup that fails reads as "no clock": the sign-in page must load).
   const clockLive = pairing ? await withOrgPrincipal(pairing.orgId, (tx) => clockTerminalsRepo.getLiveByPairing(tx, pairing.orgId, pairing.pairingId)).then((t) => t !== undefined, () => false) : false;
-  const jobs = pairing ? tabletJobs(pairing.posEnabled, clockLive) : null;
+  const stockroomOn = pairing && !pairing.posEnabled && !clockLive ? (await resolveStockroomPhone(null, tabletToken)) !== null : false;
+  const jobs = pairing ? tabletJobs(pairing.posEnabled, clockLive, stockroomOn) : null;
   // POS off + Clock on: this tablet has no cashier job, so it goes to the clock.
   if (jobs === 'clock') redirect('/clock');
+  if (jobs === 'stockroom') redirect('/stockroom');
 
   if (jobs === 'none') {
     return (
