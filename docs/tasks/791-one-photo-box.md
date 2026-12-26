@@ -26,3 +26,7 @@ Then the pages' own tests, touch target, spacing ratchets, form-grid and caller 
 
 ## Left out
 The camera steps of the clock (they take the picture themselves); cropping; several photos in one field.
+
+## Done 26 Dec 2026
+Built as written. The three self-saving actions now return a refusal (success still redirects).
+Tests: `t791-one-photo-box-dom` and `-guards` (written after the code). Old-look pins updated: `t779-checklist-compact-dom` (Replace and Remove are in the view; the two 96 px snapshots removed), `t771-p4-staff-detail-gates` (the tile name replaces "Change photo"), `t384-s3` (three button words dropped from the allowlist). The control census total rose by one passing control (`touch-target-baseline.json`; FAIL and UNRESOLVED unchanged).

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** T-779 S3 - the compact photo rows: tile on the left, words and buttons beside it; every other photo box as before. */
+/** T-779 S3 - the compact photo rows: tile on the left, words and buttons beside it; the photo box itself is T-791. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement as h } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -17,7 +17,6 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 import { FillForm } from '../src/app/checklists/FillForm';
 import { ReadItems } from '../src/app/checklists/ReadItems';
 import { ReviewForm } from '../src/app/checklists/ReviewForm';
-import { PhotoUpload } from '../src/components/upload/PhotoUpload';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
@@ -91,19 +90,18 @@ describe('FillForm compact rows', () => {
     expect(li.querySelector('[role="img"].w-16')).not.toBeNull();
   });
 
-  it('after an upload the words, Replace and Remove are beside the tile', async () => {
+  it('after an upload the words are beside the tile, and Replace and Remove are in the view', async () => {
     send.mockResolvedValue({ fileId: 'f1', contentType: 'image/jpeg', byteSize: 2048 });
     const li = rows(await mount(fill()))[1]!;
     await pick(li);
     const tile = tileOf(li)!;
-    const buttons = [...li.querySelectorAll('button')].filter((b) => b !== tile);
-    expect(buttons.map((b) => b.textContent)).toEqual(['Replace', 'Remove']);
     const column = boxOf(li).closest('.flex-1')!;
     expect(column.contains(tile)).toBe(false);
-    for (const b of buttons) expect(column.contains(b)).toBe(true);
     expect(visibleText(column)).toContain('Uploaded');
-    expect(before(boxOf(li), buttons[0]!)).toBe(true);
+    expect(column.querySelector('button')).toBeNull();
     expect(tile.getAttribute('aria-label')).toBe('Photo of Check the grill: open full size');
+    await act(async () => tile.click());
+    expect([...li.querySelectorAll('dialog button')].map((b) => b.textContent)).toEqual(['Replace', 'Remove', 'Close']);
   });
 
   it('ticking does not open the file picker, and the tile does not tick', async () => {
@@ -143,17 +141,5 @@ describe('review and read-only rows', () => {
     const host = await mount(h(ReadItems, { items: [{ ...stored[0]!, sentBack: true }] }));
     const line = tileThenTextThenState(rows(host)[0]!).nextElementSibling!;
     expect(line.textContent).toBe('Sent backNot done');
-  });
-});
-
-describe('PhotoUpload without beside is the box it was', () => {
-  it('empty', async () => {
-    const host = await mount(h(PhotoUpload, { name: 'p', purpose: 'receipt_photo', label: 'Receipt photo' }));
-    expect(host.innerHTML).toMatchInlineSnapshot(`"<div class="space-y-2"><div class="relative h-24 w-24 overflow-hidden rounded-[10px] border border-dashed border-field-border bg-neutral-100 dark:bg-neutral-800"><button type="button" aria-label="Receipt photo: Add photo or PDF" aria-busy="false" class="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-[inherit] text-sm text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"><svg viewBox="0 0 24 24" class="h-8 w-8" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19h14"></path></svg></button></div><input type="file" name="p" accept="image/jpeg,image/png,image/webp,application/pdf" tabindex="-1" class="sr-only py-2 text-sm"><p class="max-w-[12rem] text-xs text-muted">Add photo or PDF</p><p class="sr-only" aria-live="polite">Add photo or PDF</p><div class="flex flex-wrap gap-2 text-xs"></div><dialog aria-label="Receipt photo" class="erp-lightbox open:flex flex-col max-h-[95dvh] max-w-[95vw] overflow-hidden rounded-[10px] text-sm border border-field-border bg-surface p-4 text-ink backdrop:bg-black/60"></dialog></div>"`);
-  });
-
-  it('on file', async () => {
-    const host = await mount(h(PhotoUpload, { name: 'p', purpose: 'receipt_photo', label: 'Receipt photo', existing: { fileId: 'f1', kind: 'image' } }));
-    expect(host.innerHTML).toMatchInlineSnapshot(`"<div class="space-y-2"><div class="relative h-24 w-24 overflow-hidden rounded-[10px] border border-field-border bg-field"><button type="button" aria-label="Receipt photo: open full size" aria-busy="false" class="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-[inherit] text-sm text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"><img src="/files/f1" alt="Receipt photo (on file)" loading="lazy" class="h-full w-full object-cover"></button></div><input type="file" name="p" accept="image/jpeg,image/png,image/webp,application/pdf" tabindex="-1" class="sr-only py-2 text-sm"><p class="max-w-[12rem] text-xs text-muted">On file</p><p class="sr-only" aria-live="polite">On file</p><div class="flex flex-wrap gap-2 text-xs"><button type="button" class="rounded-[10px] border border-field-border bg-field px-2 py-1 text-xs text-ink">Replace</button></div><dialog aria-label="Receipt photo" class="erp-lightbox open:flex flex-col max-h-[95dvh] max-w-[95vw] overflow-hidden rounded-[10px] text-sm border border-field-border bg-surface p-4 text-ink backdrop:bg-black/60"></dialog></div>"`);
   });
 });

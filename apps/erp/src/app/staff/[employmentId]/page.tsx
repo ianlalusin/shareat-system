@@ -26,13 +26,13 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { SignaturePad } from '@/components/SignaturePad';
 import { Page } from '@/components/shell/Page';
+import { photoKinds } from '@/lib/photo-link';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { staffRoleTitle } from '../role-title';
 import { STAFF_END_RULES, STAFF_GOV_ID_RULES, STAFF_PIN_RULES, STAFF_RENAME_RULES, STAFF_SUSPEND_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, HelpTip, Input, SwitchField } from '@/components/ui';
-import { ActionIcon } from '@/components/ui/action-icons';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { STAFF_POSITIONS, STAFF_RENAME } from '../typed-forms';
@@ -123,6 +123,8 @@ export default async function EmploymentDetailPage({
     // issuePinAction needs manage_users (organisation-wide) on top when the target is a manager or above.
     actionsAllowed(actor, ['staff/actions.ts:issueAdminPinAction']),
   ]);
+  // A scan may be a PDF, so its kind comes from the stored file.
+  const scanKinds = await photoKinds(actor, agreements?.agreements.flatMap((a) => (a.evidenceFileId ? [a.evidenceFileId] : [])) ?? []);
   const mayAdminPin = adminPin['staff/actions.ts:issueAdminPinAction'];
   const ownManagerPin = detail.role === 'manager' && detail.isSelf;
   // Domain people/staff-media.ts refuses a person editing their OWN photo or signature, so those controls are not drawn for self.
@@ -226,45 +228,16 @@ export default async function EmploymentDetailPage({
             {isEnded || !canPhoto ? (
               <Avatar name={detail.personName} photoFileId={media.photoFileId} />
             ) : (
-              <FormModal
-                trigger={
-                  <>
-                    <Avatar name={detail.personName} photoFileId={media.photoFileId} inLink />
-                    <span aria-hidden="true" className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-ink text-canvas ring-2 ring-surface">
-                      <ActionIcon name="camera" size={14} />
-                    </span>
-                  </>
-                }
-                triggerLabel="Change photo"
-                triggerVariant="ghost"
-                triggerClassName="relative h-16 w-16 shrink-0 !border-0 !p-0"
-                title="Staff photo"
-                size="md"
-              >
-                <div className="space-y-3">
-                  <p className="text-sm text-muted">Prints on the ID card.</p>
-                  <form action={setStaffPhotoAction} className="flex flex-wrap items-end gap-3">
-                    <input type="hidden" name="employmentId" value={employmentId} />
-                    <PhotoUpload
-                      name="photo"
-                      purpose="staff_photo"
-                      label="Staff photo"
-                      capture="user"
-                      storeId={detail.employment.storeId}
-                      existing={media.photoFileId ? { fileId: media.photoFileId, kind: 'image' } : undefined}
-                    />
-                    <SubmitButton variant="primary">
-                      Save photo
-                    </SubmitButton>
-                  </form>
-                  {media.photoFileId && canRemovePhoto && (
-                    <form action={removeStaffPhotoAction}>
-                      <input type="hidden" name="employmentId" value={employmentId} />
-                      <SubmitButton variant="secondary" icon={null}>Remove photo</SubmitButton>
-                    </form>
-                  )}
-                </div>
-              </FormModal>
+              <PhotoUpload
+                key={media.photoFileId ?? 'none'}
+                name="photo"
+                purpose="staff_photo"
+                label="Staff photo"
+                capture="user"
+                storeId={detail.employment.storeId}
+                existing={media.photoFileId ? { fileId: media.photoFileId, kind: 'image' } : undefined}
+                autoSave={{ action: setStaffPhotoAction, remove: canRemovePhoto ? removeStaffPhotoAction : undefined, values: { employmentId } }}
+              />
             )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -375,7 +348,7 @@ export default async function EmploymentDetailPage({
       <div className="grid gap-6 lg:grid-cols-3 xl:gap-4">
         {/* busiest-first: Deduction agreements (advances and deductions change every payroll), then Government numbers, Documents (T-683). */}
         <div className="min-w-0 space-y-4 lg:col-span-2">
-          <DeductionAgreementsSection view={agreements} employmentId={employmentId} storeId={detail.employment.storeId} />
+          <DeductionAgreementsSection view={agreements} employmentId={employmentId} storeId={detail.employment.storeId} scanKinds={scanKinds} />
 
           {govIds && may['staff/actions.ts:setGovernmentIdsAction'] && (
             <section className={CARD}>

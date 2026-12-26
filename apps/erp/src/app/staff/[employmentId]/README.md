@@ -19,7 +19,7 @@ Parent blueprint: [up one directory](../README.md).
 
 ## Side Effects
 
-- Submitted forms invoke `renamePersonAction`, `setPositionsAction`, `issuePinAction`, `setGovernmentIdsAction`, `setStaffPhotoAction`, `removeStaffPhotoAction`; these adapters perform the authorized workflow and return feedback/navigation.
+- The photo tile calls `setStaffPhotoAction` / `removeStaffPhotoAction` itself (no form). Submitted forms invoke `renamePersonAction`, `setPositionsAction`, `issuePinAction`, `setGovernmentIdsAction`; these adapters perform the authorized workflow and return feedback/navigation.
 - Loads screen/report data through `employmentDetail`.
 
 ## Verification

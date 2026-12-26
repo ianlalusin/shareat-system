@@ -722,9 +722,6 @@
   .erp-field-group[data-n="3"] { display: grid; grid-column: 1 / -1; grid-row: span 3; grid-template-rows: subgrid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 1rem; min-width: 0; }
 }
 /* The receipt photo (PhotoUpload, unchanged) as one strip: the tile at the first column line, its words and actions to its right. */
-.erp-photo-strip > div { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1rem; row-gap: 0.5rem; align-content: start; align-items: start; }
-.erp-photo-strip > div > :first-child { grid-row: 1 / span 4; }
-.erp-photo-strip > div > :not(:first-child) { grid-column: 2; margin-top: 0; max-width: none; }
 .erp-item-form { container-type: inline-size; }
 .erp-item-identity {
   display: grid;
