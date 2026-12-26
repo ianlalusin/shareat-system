@@ -2,16 +2,17 @@
  * T-778 WO-2 - an online take-out session is priced on the online channel, and an unconfirmed wallet order cannot be sold.
  * docs/tasks/778-wo-2.md. Real Postgres on a scratch "_test" database, through the T-525 fixture.
  *
- * MUTANT INDEX: price the online session on `store`; remove the wallet guard; make the guard also hit COD.
+ * MUTANT INDEX: price the online session on `store`; remove the wallet guard; make the guard also hit COD; lose the outside-hours sentence;
+ * stamp the store daypart on an online line; drop the sold-a-la-carte or item-type check; run the guard before the voided answer.
  */
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { RefusalError } from '@shareat/db';
-import { insOffer, insOptionOffer, insRule, newItem } from '../../../db/tests/integration/_fixtures/t401-menu';
+import { insDaypart, insDaypartOffer, insOffer, insOptionOffer, insRule, insRuleOffer, newItem } from '../../../db/tests/integration/_fixtures/t401-menu';
 import { applyPosEvents } from '../../src/pos/inbox';
 import { addLines, openStand, requestRefill } from '../../src/pos/order';
-import { completeSale, getSessionBill } from '../../src/pos/sale';
+import { completeSale, getSessionBill, voidUnpaidSession } from '../../src/pos/sale';
 import { soldOutToday } from '../../src/pos/sold-out';
 import { redeemVoucher } from '../../src/vouchers/redeem';
 import { asOrg, auditRows, closeAll, ev, eventsOf, fixture, nowIso, RATES, signedIn, sql, uid, uuid, type Fx, type Item } from './_fixtures/t525-pos';
@@ -33,12 +34,16 @@ let needStoreValue: Item; // required group whose only value has no online offer
 let seq = 0;
 const who = () => ({ storeId: f.storeId, pairingId: f.pairingId });
 
+// offers are stamped by the database clock and lines by this one: let the line's time be safely later
+const settle = () => new Promise((r) => setTimeout(r, 100));
+
 async function offered(name: string, o: { store?: string; online?: string; station?: boolean; type?: 'a_la_carte' | 'package' } = {}): Promise<Item> {
   const it = await newItem(f, o.type ?? 'a_la_carte', `${name} ${uid('x')}`);
   await insRule(f, it.variantId);
   if (o.store !== undefined) await insOffer(f, it.variantId, o.store);
   if (o.online !== undefined) await insOffer(f, it.variantId, o.online, null, 'online');
   if (o.station !== false) await sql`insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, created_by) values (${f.orgId}, ${f.storeId}, ${it.itemId}, ${f.grill}, ${f.personId})`;
+  await settle();
   return it;
 }
 
@@ -101,6 +106,15 @@ const sale = (sessionId: string, lineId: string, amount: string, o: { receiptId?
 });
 const pay = (input: ReturnType<typeof sale>) => asOrg(f.orgId, (tx) => completeSale(tx, f.counter, { ...who(), ...input }, RATES));
 const receiptsOf = async (sessionId: string) => (await sql`select 1 from pos_sales_receipts where table_session_id = ${sessionId}`).length;
+
+/** A daypart from `from` to `to` hours off the store clock; an end before its start runs over midnight. */
+async function hoursFromNow(from: number, to: number): Promise<string> {
+  const [t] = await sql<{ start: string; end: string }[]>`
+    select to_char(local + make_interval(hours => ${from}), 'HH24:MI') as start, to_char(local + make_interval(hours => ${to}), 'HH24:MI') as end
+    from (select now() at time zone 'Asia/Manila' as local) n`;
+  return (await insDaypart(f, t!))[0]!.id;
+}
+const daypartOf = async (lineId: string) => (await sql<{ daypart_version_id: string | null }[]>`select daypart_version_id from table_session_lines where id = ${lineId}`)[0]!.daypart_version_id;
 
 /** An online session with one line of `plain` on it. */
 async function ready(): Promise<{ sessionId: string; lineId: string }> {
@@ -165,9 +179,40 @@ describe('T-778 WO-2 online prices on lines', () => {
     expect(await sentenceOf(add(await session('store'), line(needStoreValue)))).toMatch(/choose at least 1/);
   });
 
+  it('tells an online item outside its hours when it is served, not that it is not sold online', async () => {
+    const item = await offered('Later', { store: '120' });
+    await insDaypartOffer(f, item.variantId, await hoursFromNow(2, 3), '150', null, 'online');
+    await settle();
+    expect(await sentenceOf(add(await session('online'), line(item)))).toMatch(/is not served at this hour/);
+  });
+
+  it('keeps the store daypart off an online line', async () => {
+    const item = await offered('Dayparted', { online: '150' });
+    await insDaypartOffer(f, item.variantId, await hoursFromNow(-2, 2), '120');
+    await settle();
+    const online = line(item);
+    const store = line(item);
+    expect(await priceAdded(await session('online'), online)).toBe('150.00');
+    expect(await priceAdded(await session('store'), store)).toBe('120.00');
+    expect(await daypartOf(online.lineId)).toBeNull();
+    expect(await daypartOf(store.lineId)).not.toBeNull();
+  });
+
+  it('refuses an item not sold a la carte, and writes nothing', async () => {
+    const notAlone = await offered('Not alone', { store: '120', online: '150' });
+    await sql`update menu_items set sold_a_la_carte = false where id = ${notAlone.itemId}`;
+    const id = await session('online');
+    expect(await sentenceOf(add(id, line(notAlone)))).toBe(NOT_ONLINE);
+    expect(await sql`select 1 from table_session_lines where session_id = ${id}`).toHaveLength(0);
+  });
+
   it('refuses a package and a refill, by addLines and by requestRefill', async () => {
     const id = await session('online');
     await insOffer(f, f.menu.unli.variantId, '500', null, 'online');
+    await insRuleOffer(f, f.menu.refillRice.variantId, { mode: 'fixed' });
+    // a package flagged a la carte leaves only the item-type guard to refuse it
+    await sql`update menu_items set sold_a_la_carte = true where id = ${f.menu.unli.itemId}`;
+    await settle();
     expect(await sentenceOf(add(id, line(f.menu.unli)))).toBe(NOT_ONLINE);
     expect(await sentenceOf(add(id, line(f.menu.refillRice)))).toBe(NOT_ONLINE);
     const refill = { lineId: uuid(), menuItemId: f.menu.refillRice.itemId, qty: 1, addedAtDevice: nowIso() };
@@ -242,6 +287,13 @@ describe('T-778 WO-2 the wallet guard of completeSale', () => {
     await pay(input);
     await sql`update site_orders set payment_confirmed_at = null, payment_confirmed_by = null where session_id = ${sessionId}`;
     expect((await pay(input)).wrote).toBe(false);
+  });
+
+  it('answers a voided session before the guard', async () => {
+    const { sessionId, lineId } = await ready();
+    await order(sessionId, 'wallet');
+    await asOrg(f.orgId, (tx) => voidUnpaidSession(tx, f.counter, { ...who(), sessionId, reason: 'Diner left', voidedAtDevice: nowIso(), offline: false }));
+    expect(await sentenceOf(pay(sale(sessionId, lineId, '150.00')))).toBe('This table was voided.');
   });
 
   it('a sale taken offline is refused the same way and the event is kept for a manager', async () => {
