@@ -14,7 +14,7 @@ Daily review (/daily-review): admin and super admin (a manager only if given). R
 
 ## Recording an expense
 
-Open Expenses, then New expense (/expenses/new). The expense is for the store picked in the top bar. First choose the kind: "Goods" for stocked items (they go into Receiving with their bill and payment, see New delivery), or "Other expense" for everything else, such as rent, gas or repairs.
+To record an expense, open Expenses, then New expense (/expenses/new). The expense is for the store picked in the top bar. First choose the kind: "Goods" for stocked items (they go into Receiving with their bill and payment, see New delivery), or "Other expense" for everything else, such as rent, gas or repairs.
 
 Other expense needs the supplier's bill first; if it is not there yet, press "Log one first". Pick it in "Supplier invoice" (it sets the date and the supplier), then choose "Which part of this bill?", check Particulars, and add a payment line for each place the money came from. A bill with no items listed says "This bill isn't itemised yet." and cannot be saved until you list them. "Save draft" saves it; it posts when the bill is verified, or when somebody who may approve expenses approves it.
 
@@ -24,7 +24,7 @@ An expense paid by a staff member out of their own pocket is a reimbursement (/e
 
 A cash request (/cash-requests) is money given out ahead of a purchase. It must be liquidated afterwards: the receipts are recorded and any change is returned. A cash request not liquidated for a long time shows up in Findings.
 
-Press "+ New request" to ask. After it is approved, "Hand over" gives out the cash and the request reads "Out with the holder". Press "Close" to record cash handed back, or an amount that is short and why. When everything was spent and nothing is left, the request reads "Settled" by itself: there is nothing to close, and the same person can receive their next one. If an expense paid from it is voided later, the money is back on the request and it reads "Out with the holder" again.
+Press "+ New request" to ask. After it is approved, "Hand over" gives out the cash and the request reads "Out with the holder". Press "Close" to enter cash handed back, or an amount that is short and why. When everything was spent and nothing is left, the request reads "Settled" by itself: there is nothing to close, and the same person can receive their next one. If an expense paid from it is voided later, the money is back on the request and it reads "Out with the holder" again.
 
 ## Suppliers and bills
 
