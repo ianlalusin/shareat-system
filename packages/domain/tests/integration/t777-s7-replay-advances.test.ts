@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { closeDb, withOrgPrincipal, type Tx } from '@shareat/db';
 import { RefusalError } from '../../src/shared/refusal';
+import { livePorts, loadMatch, replayRun, wipeReplay, type V1Doc } from '../../src/replay';
 import { advanceOwedAndSuggested } from '../../src/payroll/deduction-agreements';
 import { listSalaryAdvanceHistory, listStoreSalaryAdvances, recordSalaryAdvance, recordSalaryAdvanceRepayment, setSalaryAdvancePolicy } from '../../src/salary-advance';
 import { money } from '@shareat/core/money';
@@ -159,5 +160,147 @@ describe('T-777 S7: the date option of the two writers', () => {
     await expect(
       as(w, (tx) => recordSalaryAdvanceRepayment(tx, admin(w), { storeId: w.storeId, personId: w.annaId, amount: '1.00', moneyAccountId: w.safeId, requestId: crypto.randomUUID() })),
     ).rejects.toThrow(/more than owed/);
+  });
+});
+
+// ---- the replay ---------------------------------------------------------------------------------------------------------------------
+
+const doc = (w: World, id: string, over: Record<string, unknown> = {}): V1Doc => ({
+  path: `stores/${w.v1Store}/salaryAdvances/${id}`,
+  data: { id, storeId: w.v1Store, staffId: 'V1ANNA', staffName: 'Test Anna', txType: 'salary_advance', dayKey: D5, txDate: 1, totalAmount: 300, payments: [{ method: 'cash', amount: 300 }], reason: 'Test medicine', ...over },
+});
+const advanceDoc = (w: World, id: string, amount = 300, over: Record<string, unknown> = {}) => doc(w, id, { totalAmount: amount, payments: [{ method: 'cash', amount }], ...over });
+const repayDoc = (w: World, id: string, amount: number, over: Record<string, unknown> = {}) =>
+  doc(w, id, { txType: 'repayment', dayKey: D7, totalAmount: amount, payments: [{ method: 'cash', amount, accountId: 'office' }], reason: null, ...over });
+const chargeDoc = (w: World, id: string, amount: number, over: Record<string, unknown> = {}) =>
+  doc(w, id, { txType: 'charge', totalAmount: amount, payments: [], reason: 'Food wastage test', chargeCounterAccountId: 'income__charge_recovery', ...over });
+
+const lister = (docs: V1Doc[]) => ({
+  list: async () => [],
+  sampleFieldType: async () => 'string' as const,
+  listByField: async (path: string, field: string, from: string, to: string) => docs.filter((d) => d.path.startsWith(`${path}/`) && String(d.data[field]) >= from && String(d.data[field]) <= to),
+  listGroup: async () => [],
+});
+const BOTH = ['advance', 'advance_repayment'];
+const input = (w: World, kinds: string[]) => ({ orgId: w.orgId, operatorId: w.adminId, kinds, from: '2026-01-01', to: '2026-01-31' });
+const ports = (docs: V1Doc[]) => livePorts({ lister: lister(docs), lastDay: async () => null });
+const replay = (w: World, docs: V1Doc[], kinds = BOTH) => replayRun(input(w, kinds), ports(docs));
+const wipe = (w: World, docs: V1Doc[], kinds = BOTH) => wipeReplay(input(w, kinds), ports(docs));
+const linkOf = async (w: World, id: string) =>
+  (await sql<{ kind: string; state: string; reason: string | null; v2_table: string | null; v2_id: string | null }[]>`select kind, state, reason, v2_table, v2_id from v1_replay_links where org_id = ${w.orgId} and v1_path like ${`%/salaryAdvances/${id}`}`)[0];
+const matchOf = (w: World, kinds = BOTH) => as(w, (tx) => loadMatch(tx, admin(w), { from: '2026-01-01', to: '2026-01-31', kinds }));
+const count = async (w: World, table: 'salary_advances' | 'journal_entries' | 'v1_replay_links') =>
+  Number((await sql.unsafe<{ n: string }[]>(`select count(*)::text as n from ${table} where org_id = '${w.orgId}'`))[0]!.n);
+const balanceOfAccount = async (id: string) =>
+  Number((await sql<{ n: string }[]>`select coalesce(sum(l.debit - l.credit), 0)::text as n from journal_lines l join money_accounts m on m.id = ${id} join accounts a on a.id = l.account_id and a.code = m.gl_account_code join journal_entries e on e.id = l.entry_id where l.store_id = m.store_id and e.org_id = m.org_id and e.status <> 'draft'`)[0]!.n);
+const advanceRow = async (id: string) =>
+  (await sql<{ status: string; reason: string; request_id: string; journal_entry_id: string }[]>`select status, reason, request_id, journal_entry_id from salary_advances where id = ${id}`)[0]!;
+/** A sales day link carrying v1's "advances paid from the till", for the day's cross-check. */
+async function salesDayCheck(w: World, day: string, amount: number) {
+  const [run] = await sql<{ id: string }[]>`select id from v1_replay_runs where org_id = ${w.orgId} limit 1`;
+  await sql`insert into v1_replay_links (org_id, run_id, kind, v1_path, v1_hash, state, v2_table, v2_id, store_id, business_date, v1_checks)
+    values (${w.orgId}, ${run!.id}, 'sales_day', ${`stores/${w.v1Store}/salesDays/${day}`}, 'h', 'landed', 'sales_days', ${crypto.randomUUID()}, ${w.storeId}, ${day}, ${sql.json({ 'less.salaryAdvanceCashier': amount })})`;
+  return (await matchOf(w, ['sales_day', 'advance'])).find((r) => r.kind === 'sales_day' && r.businessDate === day)!;
+}
+
+describe('T-777 S7: the advance kind', () => {
+  it('a till advance on a past day: entry, agreement and history carry that day, the till falls, the sales-day check matches', async () => {
+    const w = await world();
+    const before = await balanceOfAccount(w.tillId);
+    const r = await replay(w, [advanceDoc(w, 'A1', 300, { reason: 'Meds' })], ['advance']);
+    expect(r.counts).toMatchObject({ landed: 1, refused: 0, errors: 0 });
+    const link = (await linkOf(w, 'A1'))!;
+    expect(link).toMatchObject({ kind: 'advance', state: 'landed', v2_table: 'salary_advances' });
+    const row = await advanceRow(link.v2_id!);
+    expect(row.reason).toBe('Old system: Meds');
+    expect(await entryDate(row.journal_entry_id)).toBe(D5);
+    expect(await linesOf(row.journal_entry_id)).toEqual([['1110', 0, 300], ['1230', 300, 0]]);
+    const [agreement] = await sql<{ signed: string }[]>`select signed_on::text as signed from staff_deduction_agreements where org_id = ${w.orgId}`;
+    expect(agreement!.signed).toBe(D5);
+    const history = await as(w, (tx) => listSalaryAdvanceHistory(tx, admin(w), { personId: w.annaId, storeId: w.storeId }));
+    expect(history.rows.map((x) => x.date)).toEqual([D5]);
+    expect(await balanceOfAccount(w.tillId)).toBe(before - 300);
+    expect((await matchOf(w, ['advance']))[0]).toMatchObject({ state: 'green', v1Count: 1, v2Count: 1, v2Amount: '300.00' });
+    expect((await salesDayCheck(w, D5, 300)).mismatches).toEqual([]);
+  });
+
+  it('a weekday rule and limits at the store do not stop it, and the override is audited', async () => {
+    const w = await world();
+    await as(w, (tx) => setSalaryAdvancePolicy(tx, admin(w), { storeId: w.storeId, maxPerAdvance: '10.00', maxOwed: '10.00', allowedWeekdays: [3] }));
+    const r = await replay(w, [advanceDoc(w, 'A1')], ['advance']);
+    expect(r.counts).toMatchObject({ landed: 1, refused: 0 });
+    const audits = await sql<{ after: { reason: string } }[]>`select after from audit_log where org_id = ${w.orgId} and action = 'salary_advance.override'`;
+    expect(audits.map((a) => a.after.reason)).toEqual(['Already paid in the old system']);
+  });
+
+  it('a charge is one entry Dr 1230 / Cr 7310 with no agreement', async () => {
+    const w = await world();
+    await replay(w, [chargeDoc(w, 'C1', 120)], ['advance']);
+    const link = (await linkOf(w, 'C1'))!;
+    expect(link).toMatchObject({ state: 'landed', v2_table: 'journal_entries' });
+    expect(await linesOf(link.v2_id!)).toEqual([['1230', 120, 0], ['7310', 0, 120]]);
+    expect(await entryDate(link.v2_id!)).toBe(D5);
+    expect((await sql`select source_type from journal_entries where id = ${link.v2_id!}`)[0]).toEqual({ source_type: 'salary_advance_charge' });
+    expect(await count(w, 'salary_advances')).toBe(0);
+    expect((await sql`select 1 from staff_deduction_agreements where org_id = ${w.orgId}`).length).toBe(0);
+    expect((await matchOf(w, ['advance']))[0]).toMatchObject({ state: 'green', v2Amount: '120.00' });
+  });
+
+  it('voided, float-funded, unknown field, unlinked person, two payments, other charge account, initial balance, unknown type: the right state, nothing posted', async () => {
+    const w = await world();
+    const entries = await count(w, 'journal_entries');
+    const docs = [
+      advanceDoc(w, 'VOID', 300, { voided: true }),
+      advanceDoc(w, 'FLOAT', 300, { cashRequestId: 'CR-1', payments: [{ method: 'cash', amount: 300, accountId: 'staff', cashRequestId: 'CR-1' }] }),
+      advanceDoc(w, 'ODD', 300, { mystery: 'x' }),
+      advanceDoc(w, 'WHO', 300, { staffId: 'V1NOBODY' }),
+      advanceDoc(w, 'TWO', 300, { payments: [{ method: 'cash', amount: 100 }, { method: 'cash', amount: 200 }] }),
+      chargeDoc(w, 'OTHER', 50, { chargeCounterAccountId: 'equity__opening_balance' }),
+      chargeDoc(w, 'INIT', 50, { reason: 'Initial balance of the old sheet' }),
+      advanceDoc(w, 'LOAN', 300, { txType: 'loan' }),
+    ];
+    const r = await replay(w, docs, ['advance']);
+    expect(r.counts).toMatchObject({ landed: 0, refused: 8, errors: 0 });
+    const reason = async (id: string) => (await linkOf(w, id))!.reason;
+    expect(await reason('VOID')).toMatch(/^voided in v1/);
+    expect(await reason('FLOAT')).toMatch(/^cash request not replayed yet/);
+    expect(await reason('ODD')).toBe('unknown v1 field mystery');
+    expect(await reason('WHO')).toBe('staff not linked: v1 staff V1NOBODY has no v2 person');
+    expect(await reason('TWO')).toMatch(/2 payments/);
+    expect(await reason('OTHER')).toContain('equity__opening_balance');
+    expect(await reason('INIT')).toMatch(/^the opening balance already holds it/);
+    expect(await reason('LOAN')).toBe('unknown v1 transaction type "loan"');
+    expect(await count(w, 'journal_entries')).toBe(entries);
+    expect((await matchOf(w, ['advance']))[0]).toMatchObject({ state: 'red', refused: 5, expected: 2, waiting: ['cash_request'] });
+  });
+
+  it('run twice nothing doubles; a wipe and a run again give the same totals under new ids', async () => {
+    const w = await world();
+    const docs = [advanceDoc(w, 'A1'), chargeDoc(w, 'C1', 120)];
+    await replay(w, docs, ['advance']);
+    const first = [(await linkOf(w, 'A1'))!.v2_id!, (await linkOf(w, 'C1'))!.v2_id!];
+    const totals = await matchOf(w, ['advance']);
+    expect((await replay(w, docs, ['advance'])).counts).toMatchObject({ landed: 0, alreadyLanded: 2 });
+    expect(await count(w, 'salary_advances')).toBe(1);
+    expect(await owed1230(w, w.annaId)).toBe(420);
+
+    expect((await wipe(w, docs, ['advance'])).counts).toMatchObject({ wiped: 2, errors: 0 });
+    expect(await owed1230(w, w.annaId)).toBe(0);
+    expect((await replay(w, docs, ['advance'])).counts).toMatchObject({ landed: 2, refused: 0, errors: 0 });
+    const second = [(await linkOf(w, 'A1'))!.v2_id!, (await linkOf(w, 'C1'))!.v2_id!];
+    expect(second[0]).not.toBe(first[0]);
+    expect(second[1]).not.toBe(first[1]);
+    expect(await matchOf(w, ['advance'])).toEqual(totals);
+    expect(await owed1230(w, w.annaId)).toBe(420);
+  });
+
+  it('a changed v1 figure whose link was lost is refused "changed in v1", never paid twice', async () => {
+    const w = await world();
+    await replay(w, [advanceDoc(w, 'A1'), chargeDoc(w, 'C1', 120)], ['advance']);
+    await sql`delete from v1_replay_links where org_id = ${w.orgId}`;
+    await replay(w, [advanceDoc(w, 'A1', 301), chargeDoc(w, 'C1', 121)], ['advance']);
+    expect((await linkOf(w, 'A1'))!.reason).toMatch(/^changed in v1/);
+    expect((await linkOf(w, 'C1'))!.reason).toMatch(/^changed in v1/);
+    expect(await owed1230(w, w.annaId)).toBe(420);
   });
 });

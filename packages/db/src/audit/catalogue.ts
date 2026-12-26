@@ -260,6 +260,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('replay.expense_landed', 'money', 'normal', 'store', 'expenses', 'T-732'),
   // T-732 S3: a supplier payment the replay landed through recordPayment (entity = the ap_payments row; the after-image keeps the v1 path and provenance).
   def('replay.supplier_payment_landed', 'money', 'normal', 'store', 'ap_payments', 'T-732'),
+  // T-777 S7: v1 salary advances. entity = the salary_advances row, or the journal entry for a staff charge or a repayment.
+  def('replay.salary_advance_landed', 'money', 'normal', 'store', 'salary_advances', 'T-777'),
+  def('replay.salary_advance_charge_landed', 'money', 'normal', 'store', 'journal_entries', 'T-777'),
+  def('replay.advance_repayment_landed', 'money', 'normal', 'store', 'journal_entries', 'T-777'),
   def('ap_invoice.verified_by_replay', 'money', 'high', 'store', 'ap_invoices', 'T-732'),
   def('replay.verify_old_bills_changed', 'data', 'high', 'org', 'v1_replay_settings', 'T-732', ADMIN),
   def('replay.wiped', 'data', 'high', 'org', 'v1_replay_runs', 'T-725', ADMIN),

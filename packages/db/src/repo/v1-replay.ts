@@ -22,6 +22,7 @@ import type { Money } from '@shareat/core/money';
 import { persons } from '../../schema/persons';
 import { personCredentials, sessions } from '../../schema/sessions';
 import { posV1StoreLinks } from '../../schema/pos-v1';
+import { entryLive } from './deduction-agreements';
 
 export type { V1ReplayCounts, V1ReplayLinkRow, V1ReplayRunRow, V1ReplayMode, V1ReplayRunStatus };
 
@@ -390,6 +391,61 @@ export async function apPaymentTotalsOfLinks(
       cashFromCashier: String(r['cashier']),
     },
   }));
+}
+
+/**
+ * T-777 S7: what v2 holds for the `advance` kind: live salary advances and live staff charges the replay made, per store and v1 date. `cashFromCashier` = the advances
+ * that left the cashier till.
+ */
+export async function advanceTotalsOfLinks(
+  tx: Tx,
+  orgId: string,
+  input: { readonly storeIds?: readonly string[]; readonly from: string; readonly to: string },
+): Promise<{ storeId: string; businessDate: string; count: number; amount: string; extra: Record<string, string> }[]> {
+  const stores = input.storeIds && input.storeIds.length > 0 ? sql`and l.store_id in (${sql.join(input.storeIds.map((s) => sql`${s}::uuid`), sql`, `)})` : sql``;
+  const rows = (await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, count(*)::int as n,
+           coalesce(sum(x.amount), 0)::text as amount, coalesce(sum(x.cashier), 0)::text as cashier
+    from v1_replay_links l
+    join lateral (
+      select a.amount, case when ma.instrument = 'cash' and ma.custodian = 'cashier' then a.amount else 0 end as cashier
+      from salary_advances a join money_accounts ma on ma.id = a.money_account_id
+      where l.v2_table = 'salary_advances' and a.id = l.v2_id and a.org_id = l.org_id and a.status = 'paid'
+      union all
+      select sum(jl.debit), 0 from journal_lines jl join accounts ac on ac.id = jl.account_id
+      where l.v2_table = 'journal_entries' and jl.entry_id = l.v2_id and ac.code = '1230' and ${entryLive(sql`l.v2_id`)}
+      having count(*) > 0
+    ) x on true
+    where l.org_id = ${orgId} and l.kind = 'advance' and l.state = 'landed'
+      and l.business_date >= ${input.from} and l.business_date <= ${input.to} ${stores}
+    group by l.store_id, l.business_date
+    order by l.business_date, l.store_id`)) as unknown as Record<string, unknown>[];
+  return rows.map((r) => ({
+    storeId: String(r['store_id']),
+    businessDate: String(r['business_date']),
+    count: Number(r['n']),
+    amount: String(r['amount']),
+    extra: { cashFromCashier: String(r['cashier']) },
+  }));
+}
+
+/** T-777 S7 wipe guard: the facts of a journal entry the replay made on 1230 (a staff charge or a repayment). Undefined when the org has no such entry. */
+export async function staffEntryFacts(
+  tx: Tx,
+  orgId: string,
+  entryId: string,
+): Promise<{ status: string; sourceType: string; postedBy: string | null; periodStatus: string; personId: string | null; charged: string } | undefined> {
+  const rows = (await tx.execute(sql`
+    select e.status, e.source_type as "sourceType", e.posted_by as "postedBy", p.status as "periodStatus",
+           (array_agg(jl.party_id) filter (where a.code = '1230' and jl.party_type = 'employee'))[1] as "personId",
+           coalesce(sum(jl.debit - jl.credit) filter (where a.code = '1230' and jl.party_type = 'employee'), 0)::text as charged
+    from journal_entries e
+    join fiscal_periods p on p.id = e.period_id
+    join journal_lines jl on jl.entry_id = e.id
+    join accounts a on a.id = jl.account_id
+    where e.org_id = ${orgId} and e.id = ${entryId}
+    group by e.id, p.status`)) as unknown as { status: string; sourceType: string; postedBy: string | null; periodStatus: string; personId: string | null; charged: string }[];
+  return rows[0];
 }
 
 /** T-732 S3 wipe guard: has anyone other than `actorPersonId` written an audit row about this payment? (A person who acted on it has made it theirs.) */
