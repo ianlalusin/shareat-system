@@ -5,9 +5,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { insertTenderRaw } from '../../../db/tests/integration/_fixtures/t629-tender';
+import { addLines, cancelLine } from '../../src/pos/order';
 import { unconfirmWalletPayment } from '../../src/site/staff';
 import { asOrg, closeAll, sql, uuid } from './_fixtures/t525-pos';
-import { accept, at, confirm, eventKinds, order, orderRow, pay, receiptsOf, sentenceOf, sessionOf, shop, siteAudit, type Shop } from './_fixtures/site-staff';
+import { accept, at, confirm, eventKinds, order, orderRow, pay, receiptsOf, sentenceOf, sessionLines, sessionOf, shop, siteAudit, type Shop } from './_fixtures/site-staff';
 
 let s: Shop;
 beforeAll(async () => {
@@ -54,6 +55,17 @@ describe('confirm', () => {
     expect(await orderRow(id)).toMatchObject({ status: 'awaiting_payment', confirmed: false, wallet_reference: null });
     expect(await eventKinds(id)).toEqual([]);
     expect(await confirm(s, id, { reference: 'x'.repeat(40) })).toEqual({ wrote: true });
+  });
+
+  it('refuses a reference another order of the store already holds on that tender', async () => {
+    const taken = 'This reference is already on another online order. Check the wallet app again.';
+    const first = await wallet();
+    await confirm(s, first, { reference: 'Gx-9001' });
+    const second = await wallet();
+    expect(await sentenceOf(confirm(s, second, { reference: '  gX-9001 ' }))).toBe(taken);
+    expect(await orderRow(second)).toMatchObject({ status: 'awaiting_payment', confirmed: false });
+    await unconfirm(first);
+    expect(await confirm(s, second, { reference: 'Gx-9001' })).toEqual({ wrote: true });
   });
 
   it.each([
@@ -131,5 +143,51 @@ describe('take back', () => {
     await pending;
     expect((await sessionOf(id))!.status).toBe('voided');
     expect(await orderRow(id)).toMatchObject({ confirmed: false });
+  });
+});
+
+describe('the sale takes in what the diner already sent', () => {
+  const diner = 'The diner already paid 360.00 by GCash. Take that amount on it. If the bill is lower now, put it back first, then refund the difference after the sale.';
+  const on = (tenderId: string, amount: string) => ({ tenderId, amount, referenceNo: 'SALE-1', toCheck: false });
+  const accepted = async () => {
+    const id = await wallet();
+    await confirm(s, id);
+    await accept(s, id);
+    return id;
+  };
+  const ring = (id: string, payments: Parameters<typeof pay>[3]) => pay(s, id, undefined, payments);
+  const unsold = async (id: string) => {
+    expect(await receiptsOf(id)).toBe(0);
+    expect((await sessionOf(id))!.status).toBe('open');
+  };
+
+  it('refuses cash, and another wallet tender', async () => {
+    const id = await accepted();
+    expect(await sentenceOf(ring(id, [{ tenderId: s.f.cash, amount: '360.00', toCheck: false }]))).toBe(diner);
+    const [acct] = await sql<{ id: string }[]>`insert into money_accounts (org_id, store_id, name, instrument, gl_account_code, custodian) values (${s.f.orgId}, ${s.f.storeId}, 'Wallet C', 'bank', '1140', 'office') returning id`;
+    const maya = await insertTenderRaw(sql, { orgId: s.f.orgId, storeId: s.f.storeId, name: 'Maya C', kind: 'wallet', moneyAccountId: acct!.id, isActive: true });
+    expect(await sentenceOf(ring(id, [on(maya, '360.00')]))).toBe(diner);
+    await unsold(id);
+  });
+
+  it('refuses a bill that is now lower than what the diner sent', async () => {
+    const id = await accepted();
+    const juice = (await sessionLines(id))[1]!;
+    await asOrg(s.f.orgId, (tx) => cancelLine(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, lineId: juice.id, reason: 'Ran out' }));
+    expect(await sentenceOf(ring(id, [on(s.f.gcash, '300.00')]))).toBe(diner);
+    await unsold(id);
+  });
+
+  it('takes an extra line paid in cash on top of the full wallet amount', async () => {
+    const id = await accepted();
+    await asOrg(s.f.orgId, (tx) => addLines(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, sessionId: id, lines: [{ lineId: uuid(), menuItemId: s.juice.itemId, variantId: s.juice.variantId, qty: 1, optionValueIds: [], addedAtDevice: new Date() }] }));
+    await ring(id, [on(s.f.gcash, '360.00'), { tenderId: s.f.cash, amount: '60.00', toCheck: false }]);
+    expect(await receiptsOf(id)).toBe(1);
+  });
+
+  it('takes the exact amount', async () => {
+    const id = await accepted();
+    await ring(id, [on(s.f.gcash, '360.00')]);
+    expect(await receiptsOf(id)).toBe(1);
   });
 });

@@ -316,6 +316,13 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
     }
     return { tenderId: t.id, kind: t.kind, amount, referenceNo, toCheck: p.toCheck };
   });
+  // T-778 WO-5: what the diner already sent is money in, so the sale takes at least the order's total on that tender (offline too).
+  if (siteOrder?.payMethod === 'wallet') {
+    const onIt = rows.filter((r) => r.tenderId === siteOrder.tenderId).reduce((a, r) => add(a, r.amount), money('0'));
+    if (compare(onIt, money(siteOrder.total)) < 0) {
+      throw refuse('pos: diner payment not taken', `The diner already paid ${siteOrder.total} by ${siteOrder.tenderName}. Take that amount on it. If the bill is lower now, put it back first, then refund the difference after the sale.`);
+    }
+  }
   const paid = add(rows.reduce((a, r) => add(a, r.amount), money('0')), depositApplied);
   // T-627: what the customer owes is the goods plus the store charges (charges sit outside `total`, so the receipt's total identity is untouched).
   const total = money(priced.amountDue);

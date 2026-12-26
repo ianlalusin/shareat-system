@@ -240,6 +240,17 @@ export async function changeStaffOrder(tx: Tx, orgId: string, storeId: string, i
   return rows.length === 1;
 }
 
+/** Another order of the store already holds this wallet reference as a confirmed payment on the same tender. */
+export async function referenceHeld(tx: Tx, orgId: string, storeId: string, exceptOrderId: string, tenderId: string, reference: string): Promise<boolean> {
+  const rows = (await tx.execute(sql`
+    select 1 from site_orders
+     where org_id = ${orgId}::uuid and store_id = ${storeId}::uuid and id <> ${exceptOrderId}::uuid and tender_id = ${tenderId}::uuid
+       and payment_confirmed_at is not null and lower(btrim(wallet_reference)) = lower(${reference})
+     limit 1
+  `)) as unknown as unknown[];
+  return rows.length > 0;
+}
+
 export async function insertStaffEvent(tx: Tx, orgId: string, storeId: string, orderId: string, kind: string, personId: string): Promise<void> {
   await tx.insert(siteOrderEvents).values({ orgId, storeId, orderId, kind, byPersonId: personId });
 }

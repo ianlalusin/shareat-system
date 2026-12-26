@@ -62,8 +62,9 @@ export async function order(s: Shop, o: OrderOpts = {}): Promise<string> {
 
 export const at = (s: Shop, orderId: string) => ({ storeId: s.f.storeId, pairingId: s.f.pairingId, orderId });
 export const accept = (s: Shop, orderId: string, actor = s.f.counter) => asOrg(s.f.orgId, (tx) => acceptSiteOrder(tx, actor, at(s, orderId)));
+/** Each order gets its own reference: one wallet payment cannot stand for two orders. */
 export const confirm = (s: Shop, orderId: string, over: Record<string, unknown> = {}) =>
-  asOrg(s.f.orgId, (tx) => confirmWalletPayment(tx, s.f.counter, { ...at(s, orderId), reference: 'REF-778-A', tenderId: s.f.gcash, checkedApp: true, ...over }));
+  asOrg(s.f.orgId, (tx) => confirmWalletPayment(tx, s.f.counter, { ...at(s, orderId), reference: `REF-${orderId.slice(-12)}`, tenderId: s.f.gcash, checkedApp: true, ...over }));
 
 export async function sentenceOf(p: Promise<unknown>): Promise<string> {
   const err = await p.then(() => null, (e: unknown) => e);
@@ -91,11 +92,18 @@ export const siteAudit = (f: Fx) =>
     select action, actor_person_id, store_id, entity_id, before, after from audit_log where org_id = ${f.orgId} and action like 'site_order.%' order by recorded_at, id`;
 
 let seq = 7000;
-/** The sale the Pay screen rings: cash, for exactly what the server says is due. */
-export async function pay(s: Shop, sessionId: string, till: { pairingId: string; terminalNo: number } = { pairingId: s.f.pairingId, terminalNo: 1 }) {
+/** The sale the Pay screen rings: what the server says is due, on a confirmed order's wallet tender, else cash. */
+export async function pay(
+  s: Shop,
+  sessionId: string,
+  till: { pairingId: string; terminalNo: number } = { pairingId: s.f.pairingId, terminalNo: 1 },
+  payments?: { tenderId: string; amount: string; referenceNo?: string; toCheck: boolean }[],
+) {
   const { f } = s;
   const bill = await asOrg(f.orgId, (tx) => getSessionBill(tx, f.counter, { storeId: f.storeId, sessionId }, RATES));
   const p = bill.pricing;
+  const [sent] = await sql<{ tender_id: string; wallet_reference: string }[]>`
+    select tender_id, wallet_reference from site_orders where session_id = ${sessionId} and payment_confirmed_at is not null`;
   return asOrg(f.orgId, (tx) =>
     completeSale(
       tx,
@@ -103,7 +111,7 @@ export async function pay(s: Shop, sessionId: string, till: { pairingId: string;
       {
         storeId: f.storeId, pairingId: till.pairingId, sessionId, receiptId: uuid(), terminalNo: till.terminalNo, terminalSeq: ++seq, issuedAtDevice: nowIso(), offline: false,
         device: { subtotal: p.subtotal, discountTotal: p.discountTotal, total: p.total, chargeTotal: p.chargeTotal, lines: p.lines.map((l) => ({ lineId: l.lineId, gross: l.gross, discountTotal: l.discountTotal, net: l.net })) },
-        payments: [{ tenderId: f.cash, amount: p.amountDue, toCheck: false }],
+        payments: payments ?? [{ tenderId: sent?.tender_id ?? f.cash, amount: p.amountDue, ...(sent ? { referenceNo: sent.wallet_reference } : {}), toCheck: false }],
         seniors: [],
       },
       RATES,

@@ -91,17 +91,17 @@ async function sentenceOf(p: Promise<unknown>): Promise<string> {
 
 async function order(sessionId: string, payMethod: 'wallet' | 'cod', confirmed = false): Promise<void> {
   await sql`
-    insert into site_orders (org_id, store_id, status, contact_name, contact_phone, fulfilment, pay_method, lines, subtotal, delivery_fee, total, token_hash, checkout_jti, session_id, payment_confirmed_at, payment_confirmed_by)
+    insert into site_orders (org_id, store_id, status, contact_name, contact_phone, fulfilment, pay_method, lines, subtotal, delivery_fee, total, token_hash, checkout_jti, session_id, payment_confirmed_at, payment_confirmed_by, wallet_reference, tender_id)
     values (${f.orgId}, ${f.storeId}, 'accepted', 'Test Diner', '000000000', 'pickup', ${payMethod},
             ${sql.json([{ variantId: uuid(), optionValueIds: [], name: 'x', variantLabel: null, optionNames: [], qty: 1, unitPrice: '150.00' }])},
-            '150.00', '0.00', '150.00', ${randomBytes(32).toString('hex')}, ${uid('jti')}, ${sessionId}, ${confirmed ? new Date() : null}, ${confirmed ? f.counterId : null})`;
+            '150.00', '0.00', '150.00', ${randomBytes(32).toString('hex')}, ${uid('jti')}, ${sessionId}, ${confirmed ? new Date() : null}, ${confirmed ? f.counterId : null}, ${confirmed ? 'REF-WO2' : null}, ${confirmed ? f.gcash : null})`;
 }
 
-/** The sale.completed input of one line at `amount`, paid in cash. */
-const sale = (sessionId: string, lineId: string, amount: string, o: { receiptId?: string; offline?: boolean } = {}) => ({
+/** The sale.completed input of one line at `amount`, paid in cash (or on the order's wallet tender). */
+const sale = (sessionId: string, lineId: string, amount: string, o: { receiptId?: string; offline?: boolean; wallet?: boolean } = {}) => ({
   sessionId, receiptId: o.receiptId ?? uuid(), terminalNo: 1, terminalSeq: 9000 + ++seq, issuedAtDevice: nowIso(), offline: o.offline ?? false,
   device: { subtotal: amount, discountTotal: '0.00', total: amount, lines: [{ lineId, gross: amount, discountTotal: '0.00', net: amount }] },
-  payments: [{ tenderId: f.cash, amount, toCheck: false }],
+  payments: [o.wallet ? { tenderId: f.gcash, amount, referenceNo: 'REF-WO2', toCheck: false } : { tenderId: f.cash, amount, toCheck: false }],
   seniors: [],
 });
 const pay = (input: ReturnType<typeof sale>) => asOrg(f.orgId, (tx) => completeSale(tx, f.counter, { ...who(), ...input }, RATES));
@@ -270,7 +270,7 @@ describe('T-778 WO-2 the wallet guard of completeSale', () => {
   ] as const)('sells %s', async (_n, method, confirmed) => {
     const { sessionId, lineId } = await ready();
     await order(sessionId, method, confirmed);
-    await pay(sale(sessionId, lineId, '150.00'));
+    await pay(sale(sessionId, lineId, '150.00', { wallet: confirmed }));
     expect(await receiptsOf(sessionId)).toBe(1);
   });
 
@@ -283,7 +283,7 @@ describe('T-778 WO-2 the wallet guard of completeSale', () => {
   it('answers the replay of a recorded sale before the guard', async () => {
     const { sessionId, lineId } = await ready();
     await order(sessionId, 'wallet', true);
-    const input = sale(sessionId, lineId, '150.00');
+    const input = sale(sessionId, lineId, '150.00', { wallet: true });
     await pay(input);
     await sql`update site_orders set payment_confirmed_at = null, payment_confirmed_by = null where session_id = ${sessionId}`;
     expect((await pay(input)).wrote).toBe(false);

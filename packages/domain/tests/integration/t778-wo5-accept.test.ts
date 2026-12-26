@@ -40,7 +40,7 @@ describe('accept', () => {
       [uuidv5('line-1', id), 1, '60.00', s.bar, 'queued'],
     ]);
     expect(lines[0]!.note).toBe(`no onions please ${'x'.repeat(300)}`.slice(0, 200));
-    expect(lines[1]!.note).toBeNull();
+    expect(lines[1]!.note).toBe(lines[0]!.note);
     expect(await chargesOf(id)).toEqual([{ name: 'Delivery fee', unit_amount: '50.00', qty: 1, status: 'active' }]);
     expect(await orderRow(id)).toMatchObject({ status: 'accepted', session_id: id });
     expect(await eventKinds(id)).toEqual(['accepted']);

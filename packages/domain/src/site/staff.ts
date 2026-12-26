@@ -118,7 +118,7 @@ export async function acceptSiteOrder(tx: Tx, actor: Actor, input: SiteOrderActi
     if (!variant) throw notSoldOnline();
     lines.push({
       lineId: uuidv5(`line-${i}`, order.id), menuItemId: variant.menuItemId, variantId: l.variantId, qty: l.qty,
-      optionValueIds: [...l.optionValueIds], addedAtDevice: placedAt, ...(i === 0 && note ? { note } : {}),
+      optionValueIds: [...l.optionValueIds], addedAtDevice: placedAt, ...(note ? { note } : {}),
     });
   }
   await addLines(tx, actor, { storeId, pairingId, sessionId, lines });
@@ -162,6 +162,10 @@ export async function confirmWalletPayment(
     if (order.walletReference === reference && order.tenderId === tenderId) return { wrote: false };
     throw refuse('site order: already confirmed', 'This payment is already confirmed. Take it back first to change it.');
   }
+  // shortcut: no lock or unique index, so two confirmations at the same moment could both pass.
+  if (await siteOrdersRepo.referenceHeld(tx, actor.orgId, input.storeId, order.id, tenderId, reference)) {
+    throw refuse('site order: reference already used', 'This reference is already on another online order. Check the wallet app again.');
+  }
   // A late payment counts: an expired order comes back.
   const status = order.status === 'awaiting_payment' || order.status === 'expired' ? 'placed' : order.status;
   await change(tx, actor, { storeId: input.storeId, pairingId }, order, { status, payment: { personId: actor.personId, reference, tenderId } }, {
@@ -195,7 +199,7 @@ export async function rejectOrCancelSiteOrder(tx: Tx, actor: Actor, input: SiteO
   if (order.status === 'completed' || order.status === 'expired') throw wrongStatus(order);
   const status = order.status === 'placed' || order.status === 'awaiting_payment' ? 'rejected' : 'cancelled';
   // The order first: the void refuses a session whose order is still live.
-  await change(tx, actor, { storeId, pairingId }, order, { status, cancelReason: reason }, { event: status, action: 'site_order.status_changed' });
+  await change(tx, actor, { storeId, pairingId }, order, { status, cancelReason: reason }, { event: status, action: 'site_order.status_changed', after: { reason } });
   if (order.sessionId) await voidUnpaidSession(tx, actor, { storeId, pairingId, sessionId: order.sessionId, reason, voidedAtDevice: new Date(), offline: false });
   return { wrote: true };
 }

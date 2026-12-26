@@ -47,6 +47,7 @@ describe('reject and cancel', () => {
     expect((await sessionOf(id))!.status).toBe('voided');
     expect((await sessionLines(id)).map((l) => l.kitchen_status)).toEqual(['cancelled', 'cancelled']);
     expect((await chargesOf(id)).map((c) => c.status)).toEqual(['removed']);
+    expect((await siteAudit(s.f)).filter((a) => a.entity_id === id).at(-1)).toMatchObject({ after: { status: 'cancelled', reason: 'Diner called' } });
     expect(await eventKinds(id)).toEqual(['accepted', 'ready', 'cancelled']);
     expect(await sentenceOf(accept(s, id))).toBe('This order was cancelled.');
   });
