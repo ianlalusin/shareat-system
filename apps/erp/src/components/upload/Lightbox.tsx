@@ -27,6 +27,8 @@ export function useLightbox() {
   return { open, count, show, hide };
 }
 
+const BUTTON = 'min-h-11 rounded-[10px] border border-field-border bg-field px-4 py-2 text-sm text-ink';
+
 export function Lightbox({
   open,
   count,
@@ -35,6 +37,8 @@ export function Lightbox({
   fileId,
   kind,
   localSrc,
+  onReplace,
+  onRemove,
 }: {
   open: boolean;
   count: number;
@@ -46,6 +50,9 @@ export function Lightbox({
   kind: 'image' | 'pdf';
   /** A just-picked file's local object URL: shown instead of fetching. */
   localSrc?: string | null;
+  /** Only the upload control passes these; both close the view first. */
+  onReplace?: () => void;
+  onRemove?: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -55,6 +62,12 @@ export function Lightbox({
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
   }, [open]);
+
+  const closeThen = (run: () => void) => () => {
+    ref.current?.close();
+    onClose();
+    run();
+  };
 
   const src = localSrc ?? (fileId ? `/files/${fileId}?open=${count}` : null);
 
@@ -68,13 +81,18 @@ export function Lightbox({
     >
       {open && (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
-          <div className="flex shrink-0 justify-end">
-            <button
-              type="button"
-              autoFocus
-              onClick={onClose}
-              className="rounded-[10px] border border-field-border bg-field px-4 py-2 text-sm text-ink"
-            >
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+            {onReplace ? (
+              <button type="button" onClick={closeThen(onReplace)} className={BUTTON}>
+                Replace
+              </button>
+            ) : null}
+            {onRemove ? (
+              <button type="button" onClick={closeThen(onRemove)} className={BUTTON}>
+                Remove
+              </button>
+            ) : null}
+            <button type="button" autoFocus onClick={onClose} className={BUTTON}>
               Close
             </button>
           </div>

@@ -20,6 +20,7 @@ import {
   voidLeave,
 } from '@shareat/domain';
 import { redirectWithFlash } from '@/lib/flash';
+import { photoRefused, type PhotoRefusal } from '@/lib/photo-save';
 import { keepTyping } from '@/lib/keep-typing';
 import { LEAVE_DECISION, LEAVE_VOID } from './typed-forms';
 import { errorMessage } from '@/lib/constraint-messages';
@@ -134,14 +135,14 @@ export async function voidLeaveAction(formData: FormData): Promise<void> {
  * only then claims the uploaded id or stores the posted bytes, so a refused save leaves nothing behind. The store is the
  * request's own, read by the domain. Nothing about the file is echoed back.
  */
-export async function attachLeaveDocumentAction(formData: FormData): Promise<void> {
+export async function attachLeaveDocumentAction(formData: FormData): Promise<PhotoRefusal> {
   const { actor } = await requireSession();
   if (!(await canActOnStaffRoute(actor, BACK))) return await redirectWithFlash(BACK, {}, { error: PAGE_OFF_MSG });
   const requestId = str(formData, 'requestId');
   const fileId = str(formData, 'certificateFileId');
   const photo = formData.get('certificate');
   const hasFile = photo instanceof File && photo.size > 0;
-  if (!fileId && !hasFile) return await redirectWithFlash(BACK, {}, { error: 'Choose a photo of the certificate first.' });
+  if (!fileId && !hasFile) return photoRefused('Choose a photo of the certificate first.');
   try {
     const bytes = !fileId && hasFile ? new Uint8Array(await photo.arrayBuffer()) : null;
     await withOrgPrincipal(actor.orgId, (tx) =>
@@ -152,7 +153,7 @@ export async function attachLeaveDocumentAction(formData: FormData): Promise<voi
       ),
     );
   } catch (err) {
-    return await redirectWithFlash(BACK, {}, { error: errorMessage(err) });
+    return photoRefused(errorMessage(err));
   }
   return await redirectWithFlash(BACK, {}, { ok: 'Certificate attached.' });
 }

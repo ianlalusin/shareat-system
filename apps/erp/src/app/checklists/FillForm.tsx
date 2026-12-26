@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { Button, Checkbox } from '@/components/ui';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { resubmitChecklistAction, submitChecklistAction } from './actions';
+import { StateTile } from './StateTile';
 import { useDraft } from './use-draft';
 import { useSend } from './use-send';
 
@@ -47,7 +48,8 @@ export function FillForm({ draftKey, storeId, target, items }: { draftKey: strin
     [update],
   );
 
-  const isDone = (item: FillItem) => draft.done[item.id] ?? item.done;
+  // A sent-back item with no photo to redo starts unticked, so ticking it again is the answer.
+  const isDone = (item: FillItem) => draft.done[item.id] ?? (target.kind === 'fix' && !item.needsPhoto ? false : item.done);
 
   const send = () => {
     if (target.kind === 'new') {
@@ -108,7 +110,10 @@ export function FillForm({ draftKey, storeId, target, items }: { draftKey: strin
                   beside={tick}
                 />
               ) : (
-                tick
+                <div className="flex items-start gap-4">
+                  <StateTile state={isDone(item) ? 'done' : target.kind === 'fix' ? 'sent-back' : 'waiting'} />
+                  <div className="flex min-h-16 min-w-0 flex-1 items-center">{tick}</div>
+                </div>
               )}
             </li>
           );

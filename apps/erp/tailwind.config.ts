@@ -46,7 +46,7 @@ export default {
         progress: { DEFAULT: alpha('--progress'), soft: alpha('--progress-soft') },
         closed: { DEFAULT: alpha('--closed'), soft: alpha('--closed-soft') },
         // T-767 S1: signal icon fills and glyphs (SignalIcon draws them with var(), these keep the utilities honest).
-        signal: { warning: alpha('--signal-warning'), 'warning-glyph': alpha('--signal-warning-glyph'), error: alpha('--signal-error'), 'error-glyph': alpha('--signal-error-glyph'), 'done-glyph': alpha('--signal-done-glyph') },
+        signal: { warning: alpha('--signal-warning'), 'warning-glyph': alpha('--signal-warning-glyph'), error: alpha('--signal-error'), 'error-glyph': alpha('--signal-error-glyph'), 'done-glyph': alpha('--signal-done-glyph'), waiting: alpha('--signal-waiting') },
         canvas: alpha('--canvas'),
         surface: { DEFAULT: alpha('--surface'), border: alpha('--surface-border') },
         field: { DEFAULT: alpha('--field'), border: alpha('--field-border') },

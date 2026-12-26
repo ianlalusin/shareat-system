@@ -124,7 +124,6 @@ const COMMANDS: Record<string, string> = {
   'Cancel agreement': 'T-519 S2 review fixes, 6 Nov 2026, NEEDS BOSS APPROVAL: ends a charge-repayment agreement, inside a reveal that also asks for a reason; audited',
   'Request leave': 'T-436: files a pending leave request for approval',
   'Record absence': 'T-436: records a leave or absence day that already happened',
-  'Attach certificate': 'T-436: attaches a medical certificate to a leave request',
   'Add kind': 'T-436: adds a leave kind',
   'Delete draft': 'T-418: discards an unposted expense draft; one click, no PIN (Ian 16 Oct)',
   'Delete template': 'T-418: deletes a never-used recurring template; one click, no PIN (Ian 16 Oct)',
@@ -229,8 +228,6 @@ const COMMANDS: Record<string, string> = {
   'Set up': 'issues a device credential (attendance terminals; full name Set up terminal is the hover title)',
   'Reinstate': 'moves a status',
   // T-434 staff photo/signature (managers only; bible rows 353/355)
-  'Save photo': 'T-434 staff photo/signature (managers only; bible rows 353/355): uploads a photo; plain data entry that should read "Save"',
-  'Remove photo': 'T-434 staff photo/signature (managers only; bible rows 353/355): removes the photo',
   'Remove signature': 'T-434 staff photo/signature (managers only; bible rows 353/355): removes the signature',
 };
 /** Forms that only navigate, filter, preview or retry. Not data entry, so G8 does not judge them (ruling 2). */
