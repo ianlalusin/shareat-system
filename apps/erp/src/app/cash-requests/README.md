@@ -9,7 +9,7 @@ Parent blueprint: [up one directory](../README.md).
 ## Interface
 
 - Page route `/cash-requests`; dynamic route segments are supplied through App Router params.
-- [lib.ts](./lib.ts) — `CashRequestListRow`, `listRegister`, `CashRequestDetail`, `getDetail`, `moneyAccounts`, `STATUS_LABEL`, `today`, `peso`, `listStores`, `listActivePersons`, `withOrgPrincipal`, `StoreOption`.
+- [lib.ts](./lib.ts) — `CashRequestListRow`, `listRegister`, `CashRequestDetail`, `getDetail`, `moneyAccounts`, `STATUS_LABEL`, `statusOf`, `today`, `peso`, `listStores`, `listActivePersons`, `withOrgPrincipal`, `StoreOption`.
 - [actions.ts](./actions.ts) — `createRequestAction`, `decideAction`, `releaseAction`, `settleAction`, `cancelAction`.
 - [page.tsx](./page.tsx) — `CashRequestsPage`.
 - [[id]](./[id]/README.md) — Cash request at `/cash-requests/[id]`. Cash-request approval, release, settlement and ledger-derived float positions.

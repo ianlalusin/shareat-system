@@ -9,6 +9,7 @@ import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { createRequestAction } from './actions';
 import {
   STATUS_LABEL,
+  statusOf,
   cashRequestStoreIds,
   listActivePersons,
   listRegister,
@@ -167,10 +168,8 @@ export default async function CashRequestsPage({
           </thead>
           <tbody>
             {requests.map((r) => {
-              const dormant =
-                r.status === 'rejected' ||
-                r.status === 'cancelled' ||
-                r.status === 'liquidated';
+              const status = statusOf(r);
+              const dormant = status === 'rejected' || status === 'cancelled' || status === 'liquidated';
               return (
                 <LinkRow key={r.id} className={dormant ? 'opacity-60' : ''}>
                   <Td>
@@ -206,7 +205,7 @@ export default async function CashRequestsPage({
                     {peso(r.float.outstanding)}
                   </NumTd>
                   <Td>
-                    <Badge tone={statusTone(r.status)} label={STATUS_LABEL[r.status] ?? r.status} />
+                    <Badge tone={statusTone(status)} label={STATUS_LABEL[status] ?? status} />
                   </Td>
                 </LinkRow>
               );

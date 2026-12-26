@@ -15,6 +15,7 @@ import { findingAcknowledgements } from '../../schema/findings';
 // source of truth for a number the screen also shows — bible §6.3.
 import { CADENCE_DAYS } from '../../schema/stores';
 import { ZERO, add, compare, equals, formatMoney, isZero, money, negate, subtract, type Money } from '@shareat/core/money';
+import { floatHoldsCash } from './cash-requests';
 // ⛔ T-218 — the ONE definition of "today" for the repo layer. Never bare `current_date`.
 import { MANILA_TODAY, daysBetweenDates, manilaToday } from './sql-time';
 import { isPreOpeningSql } from './stores';
@@ -1403,7 +1404,7 @@ export async function cashRequestFloatAgeing(
            (${MANILA_TODAY} - cr.released_on)::int as age_days
     from cash_requests cr
     left join persons p on p.id = cr.requested_for
-    where cr.org_id = ${orgId} and cr.status = 'released'
+    where cr.org_id = ${orgId} and cr.status = 'released' and ${floatHoldsCash(sql`cr.org_id`, sql`cr.id`)}
       and cr.released_on < (${MANILA_TODAY} - (${thresholdDays} || ' days')::interval)
   `)) as unknown as {
     request_id: string; person_name: string; amount: string; released_on: string; age_days: number;

@@ -10,6 +10,7 @@ import { cancelAction, decideAction, releaseAction, settleAction } from '../acti
 import {
   CASH_REQUEST_CAPABILITIES,
   STATUS_LABEL,
+  statusOf,
   getDetail,
   listActivePersons,
   listStores,
@@ -75,7 +76,8 @@ export default async function CashRequestPage({
   );
   const canDecide = req.status === 'requested' && may['cash-requests/actions.ts:decideAction'];
   const canRelease = req.status === 'approved' && may['cash-requests/actions.ts:releaseAction'];
-  const canSettle = req.status === 'released' && may['cash-requests/actions.ts:settleAction'];
+  const status = statusOf(req);
+  const canSettle = req.status === 'released' && may['cash-requests/actions.ts:settleAction'] && status === 'released';
   const canCancel = (req.status === 'requested' || req.status === 'approved') && may['cash-requests/actions.ts:cancelAction'];
 
   return (
@@ -87,7 +89,7 @@ export default async function CashRequestPage({
         <h1 className="mt-2 text-2xl font-semibold">{req.purpose}</h1>
         <PageDescription>
           {holder?.displayName ?? 'Unknown holder'} · {store?.name ?? '—'} ·{' '}
-          {STATUS_LABEL[req.status] ?? req.status} · asked {formatBusinessDayLong(req.requestedOn)}
+          {STATUS_LABEL[status] ?? status} · asked {formatBusinessDayLong(req.requestedOn)}
         </PageDescription>
       </div>
 

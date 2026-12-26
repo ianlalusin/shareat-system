@@ -37,8 +37,8 @@ import { stores } from './stores';
 /**
  * `requested` → `approved` | `rejected` → `released` → `liquidated` | `cancelled`
  *
- * ⚠️ **`liquidated` is reached by ARITHMETIC**, when the float's ledger position hits zero. The
- * column records the state; the ledger decides it — the same rule loans use for `paid_off`.
+ * ⚠️ `liquidated` is written by `settleCashRequest` alone, when a return or shortage brings the float to zero. A float SPENT to zero stays
+ * `released` (a voided expense puts money back and it is open again by itself); "money is out" is `released` plus a ledger balance (`floatHoldsCash`).
  */
 export const CASH_REQUEST_STATUSES = [
   'requested',
