@@ -36,7 +36,7 @@ import { postStaffShortageCharge } from '../shared/staff-shortage-charge';
 import { REMITTANCE_CADENCES, advisoryLocksRepo, moneyAccountsRepo, personsRepo, remittanceRepo, storesRepo, type RemittanceCadence, type Tx } from '@shareat/db';
 import { pgMessageOf } from '@shareat/db/pg-error';
 import { add, compare, formatMoney, isZero, money, negate, subtract, ZERO, type Money } from '@shareat/core/money';
-import { parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
+import { formatBusinessDayLong, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { createMoneyTransfer, voidMoneyTransfer } from '../money-transfers';
 import { recordRemittanceEvent } from './audit';
 import { lockLiveSalesDay } from '../sales-days/live-day';
@@ -81,6 +81,8 @@ export interface CreateRemittanceInput {
   remittedOn: string;
   /** One per money account handed over — the till and the wallet remit separately. */
   lines: RemittanceLineInput[];
+  /** T-777 WO-29: the last business date this handover covers. Null = every owed day up to `remittedOn`. */
+  settleThrough?: string | null;
   acceptedBy?: string | null;
   reference?: string | null;
   notes?: string | null;
@@ -166,7 +168,7 @@ async function runCreate(
     storeId: input.storeId,
     upTo: input.remittedOn,
   });
-  const settleable = reports.filter((r) => r.remittable && compare(money(r.owed), ZERO) > 0);
+  const owedDays = reports.filter((r) => r.remittable && compare(money(r.owed), ZERO) > 0);
 
   // ⛔⛔ DEF-358/T-319 — REFUSE BEFORE ANY WRITE. Placed here, immediately after `settleable` is
   // computed and BEFORE `insertRemittance` and the transfer loop below: those move real money and
@@ -179,7 +181,7 @@ async function runCreate(
   //
   // Two distinct refusals, not one: the remedy differs, and a single message would send someone to
   // verify a day that is already verified and already fully settled.
-  if (settleable.length === 0) {
+  if (owedDays.length === 0) {
     if (!reports.some((r) => r.remittable)) {
       throw new Error(
         `createRemittance: no sales day at or before ${input.remittedOn} has been verified yet — ` +
@@ -191,6 +193,10 @@ async function runCreate(
         'nothing — there is nothing to settle.',
     );
   }
+
+  // DEF-1102: oldest first still holds; the choice only cuts the newer end off the list.
+  const settleable = input.settleThrough ? daysThrough(owedDays, input.settleThrough, input.remittedOn) : owedDays;
+  const laterOwed = settleable.length < owedDays.length;
 
   // `owed` is Postgres numeric(14,2) text; `.toFixed(2)` normalises its form for `money()` (see the
   // measured note at T-324 check 2 below).
@@ -211,11 +217,12 @@ async function runCreate(
     const storeName = store?.name ?? 'This store';
     throw refuse(
       `createRemittance: ${formatMoney(handedOver)} handed over exceeds the ${formatMoney(totalOwed)} the ` +
-        `verified days owe at float store ${input.storeId} (float ${floatAccount.floatTarget})`,
-      `This hands over ${formatMoney(handedOver)}, but the verified days owe ${formatMoney(totalOwed)}. ` +
+        `${laterOwed ? 'chosen' : 'verified'} days owe at float store ${input.storeId} (float ${floatAccount.floatTarget})`,
+      `This hands over ${formatMoney(handedOver)}, but the ${laterOwed ? 'chosen' : 'verified'} days owe ${formatMoney(totalOwed)}. ` +
         `${storeName}'s till keeps a ${formatMoney(money(floatAccount.floatTarget))} float, so only what ` +
         "the verified days owe can be handed over. Cash from a day that isn't verified yet is handed " +
-        'over after that day is verified. Extra float goes back to the office as a transfer.',
+        'over after that day is verified. Extra float goes back to the office as a transfer.' +
+        (laterOwed ? ' Or choose a later day.' : ''),
     );
   }
 
@@ -298,7 +305,7 @@ async function runCreate(
             compare(declaredSum, money('0')) > 0
               ? ` (${formatMoney(declaredSum)} of that is already declared)`
               : ''
-          }.`,
+          }.${laterOwed && compare(handedOver, totalOwed) > 0 ? ' Or choose a later day.' : ''}`,
       );
     }
   }
@@ -335,11 +342,11 @@ async function runCreate(
     // exists, and an overshooting cashier is bounced to check 1, which names the account and its
     // own minimum.
     throw new Error(
-      `createRemittance: ${formatMoney(handedOver)} was handed over, but the settleable days owe ` +
+      `createRemittance: ${formatMoney(handedOver)} was handed over, but the ${laterOwed ? 'chosen' : 'settleable'} days owe ` +
         `only ${formatMoney(totalOwed)}${
           compare(totalDeclared, money('0')) > 0 ? ` plus ${formatMoney(totalDeclared)} declared` : ''
         } — declare at least ${formatMoney(subtract(handedOver, totalOwed))} total overage ` +
-        `across the lines to hand over that much.`,
+        `across the lines to hand over that much${laterOwed ? ', or choose a later day' : ''}.`,
     );
   }
 
@@ -436,6 +443,29 @@ async function runCreate(
     variance: isZero(result.variance) ? null : String(result.variance),
     varianceId,
   };
+}
+
+/** The owed days on or before `through`, refusing a choice that is not usable. */
+function daysThrough<T extends { businessDate: string }>(owedDays: T[], through: string, remittedOn: string): T[] {
+  try {
+    parseBusinessDate(through);
+  } catch {
+    throw refuse(`createRemittance: "${through}" is not a date to settle through.`, 'Choose which days this handover covers from the list.');
+  }
+  if (through > remittedOn) {
+    throw refuse(
+      `createRemittance: settle-through ${through} is after the handover date ${remittedOn}.`,
+      `The last day covered (${formatBusinessDayLong(through)}) is after the handover date. Choose an earlier day, or change the date.`,
+    );
+  }
+  const chosen = owedDays.filter((d) => d.businessDate <= through);
+  if (chosen.length === 0) {
+    throw refuse(
+      `createRemittance: nothing is owed at or before ${through}.`,
+      `Nothing is owed on days up to ${formatBusinessDayLong(through)}. Choose a later day.`,
+    );
+  }
+  return chosen;
 }
 
 /** T-594 DEF-904: take every distinct sales day a handover (or a charge that closes days) settles, in id order, through the shared live-day door. */
