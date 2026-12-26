@@ -66,7 +66,7 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
   if (policy?.allowedWeekdays) limitWords.push(`only on ${policy.allowedWeekdays.map((d) => DAYS[d]).join(', ')}`);
 
   const listColumns: DataColumn<(typeof data.list)[number]>[] = [
-    { key: 'when', header: 'Paid out', cell: (r) => toBusinessDate(new Date(r.recordedAt)), sortValue: (r) => new Date(r.recordedAt).getTime() },
+    { key: 'when', header: 'Paid out', cell: (r) => r.entryDate, sortValue: (r) => r.entryDate },
     { key: 'person', header: 'Person', cell: (r) => <NameLink href={`/salary-advances?store=${store.id}&person=${r.personId}`}>{r.personName}</NameLink>, searchText: (r) => r.personName },
     { key: 'amount', header: 'Amount', numeric: true, cell: (r) => peso(Number(r.amount)), sortValue: (r) => Number(r.amount) },
     { key: 'reason', header: 'Reason', cell: (r) => r.reason },
