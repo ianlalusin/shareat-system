@@ -51,6 +51,8 @@ export interface ReplayContext {
   readonly photos?: V1PhotoReader;
   /** T-734 S5: the v1 loyalty reader (INJECTED: a test hands in documents; nothing here touches Firestore). Absent = the loyalty kinds refuse to run, with one plain sentence. */
   readonly loyaltyReader?: LoyaltyV1Reader;
+  /** T-777 S6: the last day of the running command for this store. */
+  readonly runTo?: string;
 }
 
 /** T-734 S5: read-only access to the v1 loyalty collections (project shareat-hub-v2). Every method only reads. */

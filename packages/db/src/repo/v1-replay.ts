@@ -497,3 +497,79 @@ export async function paymentAllocationsTouchedByOthers(tx: Tx, orgId: string, p
       and (e.created_by is distinct from ${actorPersonId}::uuid or (e.approved_by is not null and e.approved_by is distinct from ${actorPersonId}::uuid)) limit 1`)) as unknown as unknown[];
   return rows.length > 0;
 }
+
+/**
+ * T-777 S6, kind `cash_request`: per store and release day, the live requests the replay made and the money released; `releasedFromCashier` leaves out envelope releases, as v1's
+ * sales day does; `returnedToCashier` is counted on the day of the RETURN (a day with only a return gives a count of 0); `left.<request>` = what a request v1 calls closed still holds.
+ */
+export async function cashRequestTotalsOfLinks(
+  tx: Tx,
+  orgId: string,
+  input: { readonly storeIds?: readonly string[]; readonly from: string; readonly to: string },
+): Promise<{ storeId: string; businessDate: string; count: number; amount: string; extra: Record<string, string> }[]> {
+  const stores = input.storeIds && input.storeIds.length > 0 ? sql`and l.store_id in (${sql.join(input.storeIds.map((s) => sql`${s}::uuid`), sql`, `)})` : sql``;
+  const scope = sql`l.org_id = ${orgId} and l.kind = 'cash_request' and l.state = 'landed' and l.v2_table = 'cash_requests' ${stores}`;
+  const released = (await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, r.id::text as request_id, r.approved_amount::text as amount,
+           (ma.instrument = 'cash' and ma.custodian = 'cashier' and l.v1_checks->>'envelope' is null) as from_till,
+           l.v1_checks->>'v1Status' as v1_status,
+           (select coalesce(sum(jl.debit - jl.credit), 0) from journal_lines jl join journal_entries je on je.id = jl.entry_id join accounts a on a.id = jl.account_id
+             where je.org_id = r.org_id and je.status <> 'draft' and a.code = '1120' and jl.party_type = 'cash_request' and jl.party_id = r.id::text)::text as held
+    from v1_replay_links l
+    join cash_requests r on r.id = l.v2_id and r.org_id = l.org_id and r.status <> 'cancelled'
+    join money_accounts ma on ma.id = r.released_from_money_account_id
+    where ${scope} and l.business_date >= ${input.from} and l.business_date <= ${input.to}
+    order by l.business_date, l.store_id, r.id`)) as unknown as Record<string, unknown>[];
+  const returns = (await tx.execute(sql`
+    select l.store_id::text as store_id, je.entry_date::text as business_date, coalesce(sum(jl.debit), 0)::text as amount
+    from v1_replay_links l
+    join journal_entries je on je.org_id = l.org_id and je.source_type = 'cash_request_return' and je.source_id = l.v2_id::text and ${entryLive(sql`je.id`)}
+    join journal_lines jl on jl.entry_id = je.id
+    join accounts a on a.id = jl.account_id and a.code = '1110'
+    where ${scope} and je.entry_date >= ${input.from} and je.entry_date <= ${input.to}
+    group by l.store_id, je.entry_date`)) as unknown as Record<string, unknown>[];
+
+  const out = new Map<string, { storeId: string; businessDate: string; count: number; amount: number; till: number; back: number; left: Record<string, string> }>();
+  const cellOf = (r: Record<string, unknown>) => {
+    const key = `${String(r['store_id'])}|${String(r['business_date'])}`;
+    let c = out.get(key);
+    if (!c) out.set(key, (c = { storeId: String(r['store_id']), businessDate: String(r['business_date']), count: 0, amount: 0, till: 0, back: 0, left: {} }));
+    return c;
+  };
+  const cents = (v: unknown) => Math.round(Number(v) * 100);
+  const pesos = (c: number) => (c / 100).toFixed(2);
+  for (const r of released) {
+    const c = cellOf(r);
+    c.count += 1;
+    c.amount += cents(r['amount']);
+    if (r['from_till']) c.till += cents(r['amount']);
+    if (r['v1_status'] === 'closed' && cents(r['held']) > 0) c.left[`left.${String(r['request_id'])}`] = pesos(cents(r['held']));
+  }
+  for (const r of returns) cellOf(r).back += cents(r['amount']);
+  return [...out.values()]
+    .sort((a, b) => a.businessDate.localeCompare(b.businessDate) || a.storeId.localeCompare(b.storeId))
+    .map((c) => ({ storeId: c.storeId, businessDate: c.businessDate, count: c.count, amount: pesos(c.amount), extra: { releasedFromCashier: pesos(c.till), returnedToCashier: pesos(c.back), ...c.left } }));
+}
+
+/** T-777 S6: the float's own postings (release, return, shortage and their reversals), for the wipe. */
+export async function cashRequestEntries(
+  tx: Tx,
+  orgId: string,
+  requestId: string,
+): Promise<{ id: string; sourceType: string; status: string; postedBy: string | null; reversal: boolean; periodStatus: string }[]> {
+  const rows = (await tx.execute(sql`
+    select e.id::text as id, e.source_type as "sourceType", e.status::text as status, e.posted_by::text as "postedBy", (e.reversal_of_entry_id is not null) as reversal, p.status::text as "periodStatus"
+    from journal_entries e
+    join fiscal_periods p on p.id = e.period_id
+    where e.org_id = ${orgId} and e.source_id = ${requestId} and e.source_type in ('cash_request_release', 'cash_request_return', 'cash_request_shortage') and e.status <> 'draft'
+    order by e.entry_date, e.id`)) as unknown as { id: string; sourceType: string; status: string; postedBy: string | null; reversal: boolean; periodStatus: string }[];
+  return [...rows];
+}
+
+/** T-777 S6: expenses (draft or posted) and supplier payments not voided that still name a cash request. */
+export async function liveSpendsOfCashRequest(tx: Tx, orgId: string, requestId: string): Promise<number> {
+  const rows = (await tx.execute(sql`
+    select (select count(*) from expense_payments p join expenses e on e.id = p.expense_id where e.org_id = ${orgId} and e.status <> 'voided' and p.cash_request_id = ${requestId})
+         + (select count(*) from ap_payments where org_id = ${orgId} and status <> 'voided' and cash_request_id = ${requestId}) as n`)) as unknown as { n: string | number }[];
+  return Number(rows[0]?.n ?? 0);
+}

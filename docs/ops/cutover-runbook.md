@@ -217,6 +217,7 @@ export PG_BIN_DIR=/usr/lib/postgresql/18/bin NODE_ENV=production   # NODE_ENV is
 | Platform money not yet paid out for December days | 1220, per channel | December days are not replayed, so their payouts are recorded by hand |
 | Supplier balances | 2110, per supplier | a January v1 payment of a December bill cannot be replayed (its expense is never landed); type it by hand |
 | Staff advances still owed | 1230, per person | January's advances are replayed (WO-26). Enter each person's balance as at 31 December from v1's Salary advance page. |
+| Who asked for January's cash requests | replay links | **Ian, before the January replay of cash requests**: `tsx scripts/replay-requesters.ts --org= --store= --from= --to=` lists each asker; link each one once with `--as=<your person id> --link=<login>:<person id>` (WO-27). An unlinked asker's requests are refused by name. |
 | Loans | 2400, per loan | ⚠️ **the POST refuses while any active loan of the company has no figure, whatever its store** |
 | Fixed assets and prepaids | 1510, 1400 | ⚠️ **the POST refuses while any asset of the company is unvalued, whatever its store**: value it or dispose of it |
 | Reservation deposits held, other liabilities | 2170 and as listed | |

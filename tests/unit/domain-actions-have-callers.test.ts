@@ -89,6 +89,8 @@ function actionShapedExports(): Map<string, string> {
  * off the same day** by T-226, and the stale-exemption rule below is what forced their rows out.
  */
 const EXEMPT: Record<string, string> = {
+  linkRequester:
+    'JOB — T-777 S6: the script scripts/replay-requesters.ts calls it (Ian runs it once before the January replay of cash requests); no screen on purpose (7 askers, once)',
   v1FundingAccount:
     'INTERNAL — T-777 S7: the v1 replay kinds (packages/domain/src/replay/supplier-payment.ts and staff-advance.ts) call it while landing a record; it only reads, and is not a screen action of its own. Not in the domain barrel.',
   createDeliveryDocument:

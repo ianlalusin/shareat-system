@@ -7,7 +7,7 @@
  * already knows. Here the float is read off `1120`, attributed by the party — so *"who still owes
  * a liquidation?"* has exactly one answer.
  */
-import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, or, sql, type SQL } from 'drizzle-orm';
 import { LIST_PAGE_SIZE, clampPage, type Paged } from './list-search';
 import type { Tx } from '../client';
 import { cashRequests, type CashRequestStatus } from '../../schema/cash-requests';
@@ -21,6 +21,21 @@ export const RELEASE_SOURCE = 'cash_request_release';
 export const RETURN_SOURCE = 'cash_request_return';
 export const SHORTAGE_SOURCE = 'cash_request_shortage';
 export const PARTY_TYPE = 'cash_request';
+
+/**
+ * DEF-1100: a `released` request has money out only while the ledger says so (the sum `floatPositionOf` calls outstanding). A float spent to the last
+ * centavo stays `released`, so a voided expense opens it again by itself. Every read that means "money is out" goes through this.
+ */
+export const floatHoldsCash = (orgColumn: SQL, idColumn: SQL): SQL => sql`(
+  select coalesce(sum(jl.debit - jl.credit), 0)
+  from journal_lines jl
+  join journal_entries je on je.id = jl.entry_id
+  join accounts a on a.id = jl.account_id
+  where je.org_id = ${orgColumn} and jl.party_type = ${PARTY_TYPE} and jl.party_id = ${idColumn}::text
+    and a.code = ${STAFF_FLOAT_CODE} and je.status <> 'draft'
+) > 0`;
+
+const moneyOut = (): SQL => and(eq(cashRequests.status, 'released'), floatHoldsCash(sql`${cashRequests.orgId}`, sql`${cashRequests.id}`))!;
 
 export interface CashRequestRow {
   id: string;
@@ -102,7 +117,7 @@ export async function listRequestsPage(tx: Tx, orgId: string, f: RequestsPageFil
   return { rows: rows as CashRequestRow[], total, page, pageSize: LIST_PAGE_SIZE };
 }
 
-/** Every request still open (asked, or cash released and not closed), whatever its date: the figures that must not hide behind a date range. Few by nature. */
+/** Every request still open (asked, or released with money still out), whatever its date: the figures that must not hide behind a date range. Few by nature. */
 export async function listOpenRequests(tx: Tx, orgId: string, storeIds?: readonly string[]): Promise<CashRequestRow[]> {
   const rows = await tx
     .select()
@@ -110,7 +125,7 @@ export async function listOpenRequests(tx: Tx, orgId: string, storeIds?: readonl
     .where(
       and(
         eq(cashRequests.orgId, orgId),
-        inArray(cashRequests.status, ['requested', 'released']),
+        or(eq(cashRequests.status, 'requested'), moneyOut()),
         storeIds ? (storeIds.length ? inArray(cashRequests.storeId, [...storeIds]) : sql`false`) : undefined,
       ),
     )
@@ -257,13 +272,7 @@ export async function openFloats(tx: Tx, orgId: string): Promise<CashRequestRow[
   const rows = await tx
     .select()
     .from(cashRequests)
-    .where(
-      and(
-        eq(cashRequests.orgId, orgId),
-        eq(cashRequests.status, 'released'),
-        ne(cashRequests.status, 'liquidated'),
-      ),
-    )
+    .where(and(eq(cashRequests.orgId, orgId), moneyOut()))
     .orderBy(desc(cashRequests.releasedOn));
   return rows as CashRequestRow[];
 }
@@ -290,12 +299,12 @@ export async function lockForSpend(tx: Tx, orgId: string, ids: readonly string[]
 
 // ---- T-692: the dashboard's own-requests and to-approve reads -----------------------------------------------------------
 
-/** ⭐ T-692 `me-requests`: the person's OWN cash requests that are still open (asked, approved or released, not yet closed), newest first. Own = `created_by`; no person parameter. */
+/** ⭐ T-692 `me-requests`: the person's OWN cash requests that are still open (asked, approved, or released with money still out), newest first. Own = `created_by`; no person parameter. */
 export async function openOfCreator(tx: Tx, orgId: string, personId: string): Promise<CashRequestRow[]> {
   const rows = await tx
     .select()
     .from(cashRequests)
-    .where(and(eq(cashRequests.orgId, orgId), eq(cashRequests.createdBy, personId), inArray(cashRequests.status, ['requested', 'approved', 'released'])))
+    .where(and(eq(cashRequests.orgId, orgId), eq(cashRequests.createdBy, personId), or(inArray(cashRequests.status, ['requested', 'approved']), moneyOut())))
     .orderBy(desc(cashRequests.createdAt))
     .limit(50);
   return rows as CashRequestRow[];

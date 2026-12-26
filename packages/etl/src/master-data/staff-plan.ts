@@ -218,7 +218,9 @@ export function planStaff(input: PlanStaffInput): StaffPlan {
     if (l.entity === 'employment') empLinked.add(`${l.v1StoreId}|${l.v1Id}`);
     else if (l.entity === 'person') personLink.set(`${l.v1StoreId}|${l.v1Id}`, l.v2Id);
   }
-  const linkedPersonIds = new Set(personLink.values());
+  // A '' link that names no identity group is a v1 login uid (who asked for a cash request), not a loaded staff record.
+  const groupIds = new Set((input.snapshot.staffIdentities ?? []).map((g) => str(g.id)));
+  const linkedPersonIds = new Set(input.links.filter((l) => l.entity === 'person' && (l.v1StoreId !== '' || groupIds.has(l.v1Id))).map((l) => l.v2Id));
   const existingById = new Map(input.existingPersons.map((p) => [p.id, p]));
 
   // ---- identity groups

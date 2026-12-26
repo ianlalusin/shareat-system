@@ -8,6 +8,8 @@ Cash requests (T-144): a float handed to a person and what comes back. Owns crea
 ## Invariants
 - Posting shapes: release DR 1120 / CR funding account; return DR funding account / CR 1120; shortage DR 1230 / CR 1120 so 1120 nets to zero. Spend (DR expense / CR 1120) is posted by the expenses module, not here.
 - The request itself posts nothing (bible 16.10).
+- "Money is out" is `released` AND a ledger balance on the float (`cashRequestsRepo.floatHoldsCash`): a float spent to zero stays `released` but counts nowhere, and a voided spend opens it again (DEF-1100).
+- `releaseCashRequest`'s fourth argument `{ alreadyReleased: true }` skips only the one-open-float rule; the v1 replay alone passes it.
 - A shortage is charged to the person holding the float (1230 is party-bearing, `party_type = 'employee'`), never to nobody.
 - Create/cancel authorize `create_expense`; decide/release/settle authorize `approve_expense`, all at the request's own store.
 - Typed fields are validated by the `CASH_REQUEST_*_RULES` field rules.

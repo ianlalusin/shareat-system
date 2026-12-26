@@ -29,7 +29,7 @@
  */
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import { fromCentavos, money, toCentavos } from '@shareat/core/money';
-import { CHANGED_IN_V1, GREY_REFUSAL_KINDS, isExpectedRefusal, SUB_CENTAVO_FLAG, waitingKindOf } from './constants';
+import { CHANGED_IN_V1, GREY_REFUSAL_KINDS, isExpectedRefusal, RETURN_AFTER_RUN_FLAG, SUB_CENTAVO_FLAG, waitingKindOf } from './constants';
 import type { ReplayUnit } from './types';
 import { pesoText, V1_NESTED_FIELDS, V1_SALES_DAY_FIELDS } from '../../../etl/src/replay/v1-sales-day-fields';
 
@@ -116,6 +116,12 @@ const draftsOf = (t: V2Totals | undefined): number => Number.parseInt(t?.extra?.
 
 const unique = (xs: readonly string[]): string[] => [...new Set(xs)];
 
+/** The kinds that spend from a cash request float; all on the request's own day (T-777 S6). */
+const FLOAT_SPENDERS: readonly string[] = ['expense', 'supplier_payment', 'advance'];
+
+/** v1 field of the sales day -> the cash request kind's figure it is compared with. */
+const CASH_REQUEST_COMPARE: Readonly<Record<string, string>> = { 'less.cashRequestReleasedCashier': 'releasedFromCashier', 'plus.cashRequestReturnToCashier': 'returnedToCashier' };
+
 const keyOf = (kind: string, storeId: string | null, date: string | null) => `${kind}|${storeId ?? ''}|${date ?? ''}`;
 
 export function buildMatchRows(input: {
@@ -177,9 +183,10 @@ export function buildMatchRows(input: {
       g.set(group, (g.get(group) ?? 0n) + toCentavos(money(l.v1Amount)));
       v1Groups.set(k, g);
     }
-    if (l.state === 'landed' && l.v1Checks?.[SUB_CENTAVO_FLAG]) {
+    for (const [flag, note] of [[SUB_CENTAVO_FLAG, 'sub-centavo total in v1'], [RETURN_AFTER_RUN_FLAG, "a return is dated after the run's last day"]] as const) {
+      if (l.state !== 'landed' || !l.v1Checks?.[flag]) continue;
       const k = keyOf(l.kind, l.storeId, l.businessDate);
-      recordNotes.set(k, [...(recordNotes.get(k) ?? []), 'sub-centavo total in v1']);
+      recordNotes.set(k, [...(recordNotes.get(k) ?? []), note]);
     }
     c.v1Count += 1;
     if (l.v1Amount !== null) c.v1 += toCentavos(money(l.v1Amount));
@@ -187,6 +194,8 @@ export function buildMatchRows(input: {
     else if (l.reason === CHANGED_IN_V1) c.changed += 1;
   }
   for (const t of input.v2) {
+    // A day that only has a return (no record of its own) is checked on the sales day, not listed.
+    if (t.kind === 'cash_request' && t.count === 0) continue;
     const c = cell(t.kind, t.storeId, t.businessDate);
     c.v2Count += t.count;
     // Points are whole numbers; the links hold them as "n.00", so v2's figure is scaled the same way and ONE integer comparison serves both units.
@@ -237,6 +246,15 @@ export function buildMatchRows(input: {
         }
         continue;
       }
+      if (owner === 'cash_request') {
+        const figure = CASH_REQUEST_COMPARE[field];
+        const v1Text = pesoText(value);
+        const v2Text = figure ? (v2Of.get(ownerKey)?.extra?.[figure] ?? '0.00') : null;
+        if (v2Text !== null && v1Text !== null && toCentavos(money(v1Text)) !== toCentavos(money(v2Text))) {
+          mismatches.set(cellKey, [...(mismatches.get(cellKey) ?? []), { field, v1: v1Text, v2: v2Text }]);
+        }
+        continue;
+      }
       if (owner === 'supplier_payment') {
         // T-732 S3: what left the cashier till to suppliers, v1 against the v2 AP payments the replay landed.
         const t = v2Of.get(ownerKey);
@@ -279,6 +297,20 @@ export function buildMatchRows(input: {
       set.add('invoice_verification');
       waiting.set(k, set);
     }
+  }
+  // What a request v1 closed still holds in v2: "left over" once everything that spends from a float is in for the day, else "still to be explained".
+  for (const c of cells.values()) {
+    if (c.kind !== 'cash_request' || !c.storeId || !c.date) continue;
+    const k = keyOf(c.kind, c.storeId, c.date);
+    const held = Object.entries(v2Of.get(k)?.extra ?? {}).filter(([e]) => e.startsWith('left.'));
+    if (held.length === 0) continue;
+    const copied = FLOAT_SPENDERS.every((kind) => {
+      const key = keyOf(kind, c.storeId, c.date);
+      const refused = input.links.some((l) => l.kind === kind && l.storeId === c.storeId && l.businessDate === c.date && l.state === 'refused' && !isExpectedRefusal(l.reason));
+      return (landedOf.has(key) || covered(kind, c.storeId!, c.date!)) && !refused && draftsOf(v2Of.get(key)) === 0;
+    });
+    const notes = held.map(([, amount]) => (copied ? `v1 closed this with ₱${amount} left over; settle it on the Cash requests page` : `₱${amount} still to be explained by expenses not copied yet`));
+    recordNotes.set(k, [...(recordNotes.get(k) ?? []), ...notes]);
   }
   for (const [k, set] of cellWaits) {
     const merged = waiting.get(k) ?? new Set<string>();
