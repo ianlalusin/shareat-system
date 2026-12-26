@@ -97,17 +97,23 @@ class MenuAt {
   }
 }
 
-/** The menu's answer for one item at one time: the item, its variant and the store offer, or a plain refusal. */
-export function offerFor(menu: ProjectedStoreMenu, itemId: string, variantId: string | undefined) {
+type PriceChannel = SessionRow['priceChannel'];
+export const notSoldOnline = () => refuse('pos: not sold online', 'This item is not sold online.');
+
+/** The menu's answer for one item at one time: the item, its variant and the channel's offer, or a plain refusal. An online session sells à la carte items only. */
+export function offerFor(menu: ProjectedStoreMenu, itemId: string, variantId: string | undefined, channel: PriceChannel = 'store') {
   const item = menu.menu.items.find((i) => i.id === itemId);
   if (!item) {
     const off = menu.menu.notOnPos.find((n) => n.itemId === itemId);
     if (off) throw refuse('pos: item has no kitchen station', `${off.name} has no kitchen station yet, so it cannot be ordered on the POS.`);
+    if (channel === 'online') throw notSoldOnline();
     throw refuse('pos: item not on the store menu', 'That item is not on this store\'s menu.');
   }
   const variant: ProjectedVariant | undefined = variantId ? item.variants.find((v) => v.id === variantId) : item.variants.find((v) => v.isDefault) ?? item.variants[0];
+  if (channel === 'online' && (item.itemType !== 'a_la_carte' || !item.soldALaCarte || !variant)) throw notSoldOnline();
   if (!variant) throw refuse('pos: variant not on the menu', `${item.name} does not come in that size.`);
-  const offer = variant.channels.store;
+  const offer = variant.channels[channel];
+  if (channel === 'online' && (offer.orderable ? offer.amount === null : offer.notOffered !== 'outside_hours')) throw notSoldOnline();
   if (!offer.orderable) {
     if (offer.notOffered === 'outside_hours') {
       throw refuse('pos: outside hours', `${item.name} is not served at this hour${offer.availableFrom ? `. It opens at ${offer.availableFrom}` : ''}.`);
@@ -118,21 +124,25 @@ export function offerFor(menu: ProjectedStoreMenu, itemId: string, variantId: st
   return { item, variant, offer };
 }
 
-function optionDelta(item: ProjectedItem, variant: ProjectedVariant, chosen: readonly string[] | undefined): { delta: Money; names: string[] } {
+function optionDelta(item: ProjectedItem, variant: ProjectedVariant, chosen: readonly string[] | undefined, channel: PriceChannel = 'store'): { delta: Money; names: string[] } {
+  // As the shop menu: a required group without enough choices sold online means the item is not sold online.
+  if (channel === 'online' && variant.optionGroups.some((g) => g.values.filter((v) => v.channels.online.orderable).length < g.minSelections)) throw notSoldOnline();
   let delta = money('0');
   const names: string[] = [];
   const perGroup = new Map<string, number>();
   for (const id of new Set(chosen ?? [])) {
     const group = variant.optionGroups.find((g) => g.values.some((v) => v.id === id));
     const value = group?.values.find((v) => v.id === id);
+    if (channel === 'online' && !value?.channels.online.orderable) throw notSoldOnline();
     if (!group || !value) throw refuse('pos: option not on the item', `That choice is not available for ${item.name}.`);
-    if (!value.channels.store.orderable) throw refuse('pos: option not offered', `${value.name} is not available at this store.`);
+    const offer = value.channels[channel];
+    if (!offer.orderable) throw refuse('pos: option not offered', `${value.name} is not available at this store.`);
     const n = (perGroup.get(group.id) ?? 0) + 1;
     perGroup.set(group.id, n);
     if (n > group.maxSelections || (group.selectionMode === 'single' && n > 1)) {
       throw refuse('pos: too many options', `${group.name}: too many choices for ${item.name}.`);
     }
-    delta = add(delta, money(value.channels.store.priceDelta));
+    delta = add(delta, money(offer.priceDelta));
     names.push(value.name);
   }
   // T-552 (audit P-003): every group the variant offers is judged, not only the ones the line chose from. Same rule as the screen's isOptionChoiceValid,
@@ -249,7 +259,7 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
     }
     fresh++;
     const asOf = await menus.at(s.at);
-    const { item, variant, offer } = offerFor(asOf.menu, s.l.menuItemId, s.l.variantId);
+    const { item, variant, offer } = offerFor(asOf.menu, s.l.menuItemId, s.l.variantId, session.priceChannel);
     // T-654 S2: sold out today at this store (the whole item, or this size): refused here, so a tablet with a stale menu cannot sell it. The tablet greys it from the state poll.
     // judged at the line's own time (`s.at`): an offline sale made before the mark and replayed after it still lands, on its own day; a sale after the mark is refused
     let sold = soldAt.get(s.at.getTime());
@@ -266,7 +276,7 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
       newPackages++;
     }
     if (offer.amount === null) throw refuse('pos: no amount', `${item.name} has no price here yet.`);
-    const { delta, names } = optionDelta(item, variant, s.l.optionValueIds);
+    const { delta, names } = optionDelta(item, variant, s.l.optionValueIds, session.priceChannel);
     const base = lineName(item, variant, names);
     const common = {
       orgId: actor.orgId,
@@ -275,7 +285,7 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
       menuItemId: item.id,
       menuItemVariantId: variant.id,
       kitchenStationId: item.stationId,
-      daypartVersionId: asOf.versionOfVariant.get(variant.id) ?? null,
+      daypartVersionId: session.priceChannel === 'store' ? asOf.versionOfVariant.get(variant.id) ?? null : null,
       note: s.note,
       bundleHeads: null as number | null,
       optionValueIds: [...new Set(s.l.optionValueIds ?? [])].sort(),
@@ -632,7 +642,7 @@ export async function requestRefill(
     if (shaped.some((s) => !sameRefill(s, existing.get(s.lineId)!))) throw recordedDifferently();
     return { wrote: false };
   }
-  await lockOpenSession(tx, actor.orgId, input.storeId, sessionId);
+  if ((await lockOpenSession(tx, actor.orgId, input.storeId, sessionId)).priceChannel === 'online') throw notSoldOnline();
   const live = await loadLiveLines(tx, actor.orgId, input.storeId, sessionId);
   const packageLines = live.filter((l) => l.kind === 'package');
   const packageVariants = new Set(packageLines.map((l) => l.menuItemVariantId));

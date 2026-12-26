@@ -1,9 +1,10 @@
 /**
  * T-778 WO-3 — SQL reads for the public website (`/api/site/*`), running under `withSitePrincipal`
  * (`shareat_site`, migrations 0360 + 0362). Every query selects ONLY columns granted to `shareat_site`
- * or reads the `security_barrier` view `site_live_stores`.
+ * or reads the `security_barrier` view `site_live_stores`. The one exception is `orderOfSession`, a staff read for the till.
  */
 import { sql } from 'drizzle-orm';
+import type { SiteOrderPayMethod } from '../../schema/site-orders';
 import type { SiteOpenMode } from '../../schema/site-store-settings';
 import type { Tx } from '../client';
 
@@ -98,4 +99,14 @@ export async function getLiveStoreByRef(tx: Tx, ref: string): Promise<SiteLiveSt
            limit 1`,
   )) as unknown as Record<string, unknown>[];
   return rows[0] ? mapLiveStore(rows[0]) : null;
+}
+
+/** The website order a till session was opened from, if any (`session_id` is unique). Staff principal. */
+export async function orderOfSession(tx: Tx, orgId: string, storeId: string, sessionId: string): Promise<{ payMethod: SiteOrderPayMethod; paymentConfirmed: boolean } | null> {
+  const rows = (await tx.execute(sql`
+    select pay_method, payment_confirmed_at is not null as confirmed
+      from site_orders
+     where org_id = ${orgId}::uuid and store_id = ${storeId}::uuid and session_id = ${sessionId}::uuid
+  `)) as unknown as Record<string, unknown>[];
+  return rows[0] ? { payMethod: String(rows[0].pay_method) as SiteOrderPayMethod, paymentConfirmed: Boolean(rows[0].confirmed) } : null;
 }
