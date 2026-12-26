@@ -36,7 +36,7 @@ import { postStaffShortageCharge } from '../shared/staff-shortage-charge';
 import { REMITTANCE_CADENCES, advisoryLocksRepo, moneyAccountsRepo, personsRepo, remittanceRepo, storesRepo, type RemittanceCadence, type Tx } from '@shareat/db';
 import { pgMessageOf } from '@shareat/db/pg-error';
 import { add, compare, formatMoney, isZero, money, negate, subtract, ZERO, type Money } from '@shareat/core/money';
-import { parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
+import { formatBusinessDayLong, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { createMoneyTransfer, voidMoneyTransfer } from '../money-transfers';
 import { recordRemittanceEvent } from './audit';
 import { lockLiveSalesDay } from '../sales-days/live-day';
@@ -81,6 +81,8 @@ export interface CreateRemittanceInput {
   remittedOn: string;
   /** One per money account handed over — the till and the wallet remit separately. */
   lines: RemittanceLineInput[];
+  /** T-777 WO-29: the last business date this handover covers. Null = every owed day up to `remittedOn`. */
+  settleThrough?: string | null;
   acceptedBy?: string | null;
   reference?: string | null;
   notes?: string | null;
@@ -166,7 +168,7 @@ async function runCreate(
     storeId: input.storeId,
     upTo: input.remittedOn,
   });
-  const settleable = reports.filter((r) => r.remittable && compare(money(r.owed), ZERO) > 0);
+  const owedDays = reports.filter((r) => r.remittable && compare(money(r.owed), ZERO) > 0);
 
   // ⛔⛔ DEF-358/T-319 — REFUSE BEFORE ANY WRITE. Placed here, immediately after `settleable` is
   // computed and BEFORE `insertRemittance` and the transfer loop below: those move real money and
@@ -179,7 +181,7 @@ async function runCreate(
   //
   // Two distinct refusals, not one: the remedy differs, and a single message would send someone to
   // verify a day that is already verified and already fully settled.
-  if (settleable.length === 0) {
+  if (owedDays.length === 0) {
     if (!reports.some((r) => r.remittable)) {
       throw new Error(
         `createRemittance: no sales day at or before ${input.remittedOn} has been verified yet — ` +
@@ -192,9 +194,20 @@ async function runCreate(
     );
   }
 
+  // DEF-1102: oldest first still holds; the choice only cuts the newer end off the list.
+  const settleable = input.settleThrough ? daysThrough(owedDays, input.settleThrough, input.remittedOn) : owedDays;
+
   // `owed` is Postgres numeric(14,2) text; `.toFixed(2)` normalises its form for `money()` (see the
   // measured note at T-324 check 2 below).
   const totalOwed = settleable.reduce((sum, r) => add(sum, money(Number(r.owed).toFixed(2))), money('0'));
+
+  // Cash above the chosen days while a later day waits is that day's cash: declared as an overage it could become income and then a shortage charged to staff.
+  if (settleable.length < owedDays.length && compare(handedOver, totalOwed) > 0) {
+    throw refuse(
+      `createRemittance: ${formatMoney(handedOver)} handed over exceeds the ${formatMoney(totalOwed)} the chosen days owe while later days are still owed.`,
+      `The chosen days owe ${formatMoney(totalOwed)}, and later days are still waiting. Hand over ${formatMoney(totalOwed)}, or choose a later day. Extra cash is declared with the last waiting day.`,
+    );
+  }
 
   // ⛔⛔ T-316 ✎S-1 — AT A FLOAT-CARRYING STORE A HANDOVER CARRIES WHAT THE VERIFIED DAYS OWE AND
   // NOTHING MORE. The float is a target on the cashier's drawer (1110), so the drawer is the
@@ -438,6 +451,29 @@ async function runCreate(
   };
 }
 
+/** The owed days on or before `through`, refusing a choice that is not usable. */
+function daysThrough<T extends { businessDate: string }>(owedDays: T[], through: string, remittedOn: string): T[] {
+  try {
+    parseBusinessDate(through);
+  } catch {
+    throw refuse(`createRemittance: "${through}" is not a date to settle through.`, 'Choose which days this handover covers from the list.');
+  }
+  if (through.localeCompare(remittedOn) > 0) {
+    throw refuse(
+      `createRemittance: settle-through ${through} is after the handover date ${remittedOn}.`,
+      `The last day covered (${formatBusinessDayLong(through)}) is after the handover date. Choose an earlier day, or change the date.`,
+    );
+  }
+  const chosen = owedDays.filter((d) => d.businessDate.localeCompare(through) <= 0);
+  if (chosen.length === 0) {
+    throw refuse(
+      `createRemittance: nothing is owed at or before ${through}.`,
+      `Nothing is owed on days up to ${formatBusinessDayLong(through)}. Choose a later day.`,
+    );
+  }
+  return chosen;
+}
+
 /** T-594 DEF-904: take every distinct sales day a handover (or a charge that closes days) settles, in id order, through the shared live-day door. */
 async function lockHandoverDays(tx: Tx, orgId: string, storeId: string, salesDayIds: (string | null | undefined)[]): Promise<void> {
   const ids = [...new Set(salesDayIds.filter((d): d is string => !!d))].sort();
@@ -528,7 +564,7 @@ export async function reverseRemittance(
  * beside the handover's own transfer — never merged into it — so the two together net to exactly
  * `POSTING-PATTERNS` `remittance.shortage`. It also writes `source 'charge'` settlement rows, so
  * "charge closes" (row 216(3)): the day reads remitted. And it is CAPPED at what is still owed
- * (R4): if a later cash remittance has covered part of the shortage, nobody is charged for money
+ * up to the variance's date (R4, DEF-1102): if a later cash remittance has covered part of the shortage, nobody is charged for money
  * that has since arrived.
  *
  * ## ⭐ What `recognise_income` does (T-366 S3, R1/R7)
@@ -739,11 +775,11 @@ export async function resolveRemittanceVariance(
       return;
     }
 
-    // R4 — CAP at what is still owed. The days are the ones the handover could have settled:
-    // verified and owing, on or before its date.
+    // R4 — CAP at what is still owed, on days up to the VARIANCE's own date (DEF-1102): a handover may have left later
+    // days out on purpose, and their cash is not part of this shortage.
     const reports = await remittanceRepo.endDayReports(trx, actor.orgId, {
       storeId: variance.storeId,
-      upTo: variance.remittedOn,
+      upTo: variance.businessDate,
     });
     const owedDays: DayOwed[] = reports
       .filter((r) => r.remittable && compare(money(r.owed), ZERO) > 0)

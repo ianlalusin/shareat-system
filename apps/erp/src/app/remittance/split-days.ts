@@ -1,4 +1,6 @@
-import { compare, money, ZERO } from '@shareat/core/money';
+import { formatBusinessDateTime } from '@shareat/core/datetime';
+import { peso } from '../../lib/format';
+import { add, compare, money, ZERO } from '@shareat/core/money';
 
 interface DayLike {
   readonly businessDate: string;
@@ -24,4 +26,18 @@ export function splitDays<D extends DayLike>(days: readonly D[]): { notRemitted:
   const closed = days.filter((d) => !notRemitted.includes(d));
   const remittedNewestFirst = [...closed].sort((a, b) => b.businessDate.localeCompare(a.businessDate));
   return { notRemitted, remittedNewestFirst };
+}
+
+/** DEF-1102: the "Covers" choices, one per owed day (oldest first), with the running total. Each posts its own date, so a day verified while the form is open is not added unseen. */
+export function coverChoices(days: readonly { businessDate: string; owed: string }[]): { value: string; label: string }[] {
+  let total = ZERO;
+  return days.map((d, i) => {
+    total = add(total, money(d.owed));
+    const at = new Date(`${d.businessDate}T00:00:00+08:00`);
+    const part = (options: Intl.DateTimeFormatOptions) => formatBusinessDateTime(at, options);
+    return {
+      value: d.businessDate,
+      label: `Through ${part({ weekday: 'short' })}, ${part({ day: 'numeric' })} ${part({ month: 'short' })} (${i + 1} day${i === 0 ? '' : 's'}, ${peso(total)})`,
+    };
+  });
 }
