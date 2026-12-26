@@ -10,7 +10,7 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { readReceiptLookupDays } from '../business-rules/pos-rules';
 import { add, compare, decimal, fromCentavos, money, subtract, toCentavos, type Money } from '@shareat/core/money';
 import { authorize, can, type Actor } from '@shareat/auth';
-import { advisoryLocksRepo, dinerServiceRepo, loyaltyRepo, posChangeRequestRepo, posV1Repo, posV2Repo, statutoryDiscountsRepo, type Tx } from '@shareat/db';
+import { advisoryLocksRepo, dinerServiceRepo, loyaltyRepo, posChangeRequestRepo, posV1Repo, posV2Repo, siteRepo, statutoryDiscountsRepo, type Tx } from '@shareat/db';
 import { refuse, gone } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { parseMoneyInput } from '../shared/money-input';
@@ -234,6 +234,9 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   }
   if (await posV2Repo.getSalesReceipt(tx, actor.orgId, storeId, receiptId)) throw recordedDifferently();
   if (session.status !== 'open') throw refuse(`pos: session is ${session.status}`, session.status === 'voided' ? 'This table was voided.' : 'This table is already paid.');
+  // T-778 WO-2: a website wallet order is sold only after staff confirmed the money.
+  const siteOrder = await siteRepo.orderOfSession(tx, actor.orgId, storeId, sessionId);
+  if (siteOrder?.payMethod === 'wallet' && !siteOrder.paymentConfirmed) throw refuse('pos: wallet payment not confirmed', 'Confirm the wallet payment first.');
   const lines = await loadLiveLines(tx, actor.orgId, storeId, sessionId);
   if (lines.length === 0) throw refuse('pos: nothing to pay', 'There is nothing on this table to pay for.');
   // T-671 S1: the bill is locked until a server has counted the heads (v1). A sale taken OFFLINE is already paid in the till's hand and was judged by the tablet's own lock, so it is recorded, never refused.

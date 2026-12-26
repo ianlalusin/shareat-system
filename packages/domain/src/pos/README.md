@@ -25,6 +25,8 @@ Bridge between the live POS v1 system and the ERP: store and terminal links, ten
 - The day-import job only drafts `open` sales days: it never submits, verifies, posts or voids; it runs under `withOrgPrincipal`; an existing day in any status is skipped; a dry run rolls back and writes no run row.
 - `depletion-source.ts` is the only `pos/**` file that may name the menu, and writes only menu tables, never v1 tables.
 - Rechecks store what POS says now against the basis feed's stored store id (not the current link).
+- T-778 WO-2: a line is priced on its session's `price_channel`. An `online` session sells à la carte items with an online offer only (no package, refill or free voucher line), and records no daypart version (that column is the store offer's).
+- T-778 WO-2: `completeSale` refuses a session whose linked website order is `wallet` with no confirmed payment. An `online` session with NO linked order is not refused: the staff Accept (WO-5) is what links them.
 ## Side Effects
 - Network: `v1-feed.ts` calls the POS bridge using `POS_API_URL`/`POS_API_KEY` read via `env()` at call time.
 - DB writes via `posV1Repo`, `posMappingRepo`, `salesDaysRepo`, `stockUsageRepo`, `auditLogRepo` and related repos on the caller's `Tx`; the recheck functions and the sweep open their own short transactions (`withOrgPrincipal`).
