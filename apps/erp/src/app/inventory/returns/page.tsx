@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
-import { schema, supplierReturnsRepo } from '@shareat/db';
+import { schema, stockLedgerRepo } from '@shareat/db';
 import { compare, ZERO } from '@shareat/core/money';
-import { isPositiveQuantity, quantity, subtractQuantity, supplierCreditBalances, toBaseUnits, waitingView } from '@shareat/domain';
+import { isPositiveQuantity, quantity, returnableLines, supplierCreditBalances, waitingView } from '@shareat/domain';
 import { recordReturnAction, refundCreditAction, voidReturnAction } from './actions';
 import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
@@ -10,7 +10,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
-import { Badge, Button, ConfirmDestructive, DataTable, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, RowActions } from '@/components/ui';
+import { Badge, ConfirmDestructive, DataTable, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, RowActions, Select } from '@/components/ui';
 import { LinkRowBar } from '../ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_REFUND_RULES, INVENTORY_RETURN_RULES, INVENTORY_RETURN_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -47,15 +47,9 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const [{ returnableLines, hidden, suppliers, credits, recent, locations, moneyAccountId }, may] = await Promise.all([
+  const [{ lines: returnable, hidden, suppliers, credits, recent, locations, held, moneyAccountId }, may] = await Promise.all([
     withOrgPrincipal(actor.orgId, async (tx) => {
-    // Returnable = received − already returned (posted only) — invariant 2's cap, rendered.
-    const lines = await supplierReturnsRepo.receivedSupplierLines(tx, storeId);
-
-    const returnable = lines
-      // T-371 C4: exact (14,3) arithmetic on minted values, never `Number(...) - Number(...)` and a float `> 0`.
-      .map((l) => ({ ...l, returnable: subtractQuantity(toBaseUnits(quantity(l.received_quantity ?? '0'), l.conversion_factor), quantity(l.already_returned)) }))
-      .filter((l) => isPositiveQuantity(l.returnable));
+    const lines = await returnableLines(tx, storeId);
 
     const supplierRows = await tx
       .select({ id: schema.suppliers.id, name: schema.suppliers.name })
@@ -88,7 +82,10 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
     const locs = await tx
       .select({ id: schema.stockLocations.id, name: schema.stockLocations.name })
       .from(schema.stockLocations)
-      .where(and(eq(schema.stockLocations.storeId, storeId), eq(schema.stockLocations.status, 'active')));
+      .where(and(eq(schema.stockLocations.storeId, storeId), eq(schema.stockLocations.status, 'active')))
+      .orderBy(asc(schema.stockLocations.name));
+
+    const held = (await stockLedgerRepo.onHandByStore(tx, storeId)).filter((r) => isPositiveQuantity(quantity(r.quantity)));
 
     const [money] = await tx
       .select({ id: schema.moneyAccounts.id })
@@ -106,11 +103,12 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
 
     return {
       hidden: (await waitingView(tx, actor, storeId)).hiddenDeliveries,
-      returnableLines: returnable,
+      lines,
       suppliers: supplierRows,
       credits: creditBySupplier,
       recent: recentReturns,
       locations: locs,
+      held,
       moneyAccountId: money?.id,
     };
   }),
@@ -118,7 +116,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   ]);
 
   const supplierName = new Map(suppliers.map((s) => [s.id, s.name]));
-  const locName = new Map(locations.map((l) => [l.id, l.name]));
+  const roomsHolding = (itemId: string) => locations.filter((room) => held.some((h) => h.itemId === itemId && h.locationId === room.id));
 
   return (
     <Page density="table" className="space-y-4">
@@ -172,7 +170,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
       <h2 className="text-lg font-medium">Returnable lines</h2>
       <DataTable
         label="Returnable lines"
-        rows={returnableLines}
+        rows={returnable}
         rowKey={(l) => l.delivery_line_id}
         emptyWords="Nothing received at this store has any quantity left to return."
         columns={[
@@ -191,39 +189,49 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
             key: 'record',
             header: 'Record',
             phoneBare: true,
-            cell: (l) =>
-              hidden.has(l.delivery_id) ? null : l.location_id ? (
+            cell: (l) => {
+              if (hidden.has(l.delivery_id)) return null;
+              const rooms = roomsHolding(l.item_id);
+              if (rooms.length === 0) return <span className="text-muted">None in stock</span>;
+              const chosen = rooms.find((r) => r.id === l.location_id) ?? (rooms.length === 1 ? rooms[0] : undefined);
+              return (
                 <ActionGate allowed={may['inventory/returns/actions.ts:recordReturnAction']}>
-                <FormModal trigger="Return" triggerVariant="secondary" triggerIcon={null} triggerLabel={`Return ${l.item_name}`} title={`Return ${l.item_name} to ${l.supplier_name}`} size="sm">
-                  <CheckedForm rules={INVENTORY_RETURN_RULES} action={recordReturnAction} className="space-y-4">
-                    <input type="hidden" name="storeId" value={storeId} />
-                    <input type="hidden" name="supplierId" value={l.supplier_id} />
-                    <input type="hidden" name="deliveryId" value={l.delivery_id} />
-                    <input type="hidden" name="deliveryLineId" value={l.delivery_line_id} />
-                    <input type="hidden" name="itemId" value={l.item_id} />
-                    <input type="hidden" name="itemKind" value={l.item_kind} />
-                    <input type="hidden" name="locationId" value={l.location_id ?? ''} />
-                    <FormGrid layout="fields">
-                      <Field label="Quantity" width="name" rule={INVENTORY_RETURN_RULES.quantity}>
-                        <Input {...nativeAttrs(INVENTORY_RETURN_RULES.quantity)} placeholder={`up to ${l.returnable}`} className="w-full tabular-nums" />
-                      </Field>
-                      <Field label="Reason" width="name" rule={INVENTORY_RETURN_RULES.reason}>
-                        <Input {...nativeAttrs(INVENTORY_RETURN_RULES.reason)} placeholder="reason" className="w-full" />
-                      </Field>
-                    </FormGrid>
-                    <DialogActions>
-                      <SubmitButton variant="primary" icon={null}>
-                        Return
-                      </SubmitButton>
-                    </DialogActions>
-                  </CheckedForm>
-                </FormModal>
+                  <FormModal trigger="Return" triggerVariant="secondary" triggerIcon={null} triggerLabel={`Return ${l.item_name}`} title={`Return ${l.item_name} to ${l.supplier_name}`} size="sm">
+                    <CheckedForm rules={INVENTORY_RETURN_RULES} action={recordReturnAction} className="space-y-4">
+                      <input type="hidden" name="storeId" value={storeId} />
+                      <input type="hidden" name="supplierId" value={l.supplier_id} />
+                      <input type="hidden" name="deliveryId" value={l.delivery_id} />
+                      <input type="hidden" name="deliveryLineId" value={l.delivery_line_id} />
+                      <input type="hidden" name="itemId" value={l.item_id} />
+                      <input type="hidden" name="itemKind" value={l.item_kind} />
+                      <FormGrid layout="fields">
+                        <Field label="Room" width="name" rule={INVENTORY_RETURN_RULES.locationId}>
+                          <Select {...nativeAttrs(INVENTORY_RETURN_RULES.locationId)} defaultValue={chosen?.id ?? ''} className="w-full">
+                            <option value="">Choose a room</option>
+                            {rooms.map((r) => (
+                              <option key={r.id} value={r.id}>
+                                {r.name}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+                        <Field label="Quantity" width="name" rule={INVENTORY_RETURN_RULES.quantity}>
+                          <Input {...nativeAttrs(INVENTORY_RETURN_RULES.quantity)} placeholder={`up to ${l.returnable}`} className="w-full tabular-nums" />
+                        </Field>
+                        <Field label="Reason" width="name" rule={INVENTORY_RETURN_RULES.reason}>
+                          <Input {...nativeAttrs(INVENTORY_RETURN_RULES.reason)} placeholder="reason" className="w-full" />
+                        </Field>
+                      </FormGrid>
+                      <DialogActions>
+                        <SubmitButton variant="primary" icon={null}>
+                          Return
+                        </SubmitButton>
+                      </DialogActions>
+                    </CheckedForm>
+                  </FormModal>
                 </ActionGate>
-              ) : (
-                <Button type="button" variant="secondary" icon={null} disabled>
-                  Return
-                </Button>
-              ),
+              );
+            },
           },
         ]}
       />

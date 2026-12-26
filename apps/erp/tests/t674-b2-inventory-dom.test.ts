@@ -90,7 +90,8 @@ describe('rare and destructive row actions sit behind the row ⋯', () => {
     expect(more).toContain('tier="admin-pin"');
     const modal = s.slice(s.indexOf('<FormModal trigger="Return"'), s.indexOf('</FormModal>'));
     expect(modal).toContain('action={recordReturnAction}');
-    for (const n of ['storeId', 'supplierId', 'deliveryId', 'deliveryLineId', 'itemId', 'itemKind', 'locationId']) expect(modal).toContain(`name="${n}"`);
+    for (const n of ['storeId', 'supplierId', 'deliveryId', 'deliveryLineId', 'itemId', 'itemKind']) expect(modal).toContain(`name="${n}"`);
+    expect(modal).toContain('INVENTORY_RETURN_RULES.locationId');
     expect(modal).toContain('INVENTORY_RETURN_RULES.quantity');
     expect(modal).toContain('INVENTORY_RETURN_RULES.reason');
   });

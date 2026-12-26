@@ -93,6 +93,7 @@ const ROWS: Record<string, Row> = {
     bad: [MONEY_BAD('The refund amount'), ['0', 'The refund amount must be an amount of 0.01 or more.'], ['-5', 'The refund amount must be an amount of 0.01 or more.']],
     blank: MONEY_BLANK('The refund amount'),
   },
+  'inventory.recordReturn.locationId': req('Choose the room the goods leave from.'),
   'inventory.recordReturn.quantity': num0('The quantity'),
   'inventory.recordReturn.reason': req('A return needs a reason.'),
   'inventory.voidReturn.reason': req('A void needs a reason.'),

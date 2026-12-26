@@ -94,7 +94,7 @@ Open the delivery and press "Void delivery". It is for a manager or higher, need
 A bill whose goods are in stock cannot be voided and its items cannot be changed: void the delivery first, then the bill. After a delivery is voided, a bill still waiting for its check can only be voided, not recorded as a cost.
 
 ## Returning goods to a supplier
-Record returns under Inventory, Returns (/inventory/returns). Goods from a delivery with no bill yet: returning them only lowers what the supplier will bill, and a bill added later is for what you kept. Goods from a delivery with a verified bill: the supplier owes you a credit. If the bill is still waiting, the return is refused: "This delivery's bill is still waiting for a manager's check. Verify it first, then return the goods." A return made before the bill came cannot be voided once a bill was added. "Returnable" is in the item's own unit, for example kilos, even when the goods came in sacks.
+Record returns under Inventory, Returns (/inventory/returns). Goods from a delivery with no bill yet: returning them only lowers what the supplier will bill, and a bill added later is for what you kept. Goods from a delivery with a verified bill: the supplier owes you a credit. If the bill is still waiting, the return is refused: "This delivery's bill is still waiting for a manager's check. Verify it first, then return the goods." A return made before the bill came cannot be voided once a bill was added. "Returnable" is in the item's own unit, for example kilos, even when the goods came in sacks. In the Return window, choose the "Room" the goods leave from: it lists the rooms that hold the item now. A line whose item is in no room reads "None in stock".
 
 ## Cash, till and remittance
 
