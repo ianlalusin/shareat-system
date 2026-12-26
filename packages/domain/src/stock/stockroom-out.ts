@@ -6,11 +6,13 @@
  */
 import { createHash } from 'node:crypto';
 import { authorize, type Actor } from '@shareat/auth';
+import { toBusinessDate } from '@shareat/core/datetime';
 import { advisoryLocksRepo, auditLogRepo, itemsRepo, stockLedgerRepo, stockLocationsRepo, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
 import { compareQuantity, quantity, ZERO_QUANTITY, type Quantity } from './quantity';
 import { parseRequiredQuantity } from './quantity-field';
 import { transferNow } from './transfers';
+import { saveUsageDraft } from './usage-records';
 
 export const OUT_RIGHT = {
   move: 'transfer_stock',
@@ -74,6 +76,15 @@ async function write(tx: Tx, actor: Actor, input: TakeOutInput, lines: readonly 
       throw refuse(`takeOut: cannot move to room ${input.toRoomId}`, 'Pick a room to move them to.');
     }
     return must(await transferNow(tx, { storeId: input.storeId, fromLocationId: input.roomId, toLocationId: to.id, lines: bare, note: null, actor })).transferId;
+  }
+  if (input.reason === 'used' || input.reason === 'waste') {
+    const waste = input.reason === 'waste';
+    // A storage room is refused by the database (0067).
+    const draft = await saveUsageDraft(tx, actor, {
+      orgId: actor.orgId, storeId: input.storeId, locationId: input.roomId, kind: waste ? 'wastage' : 'usage', usedOn: toBusinessDate(),
+      reasonCode: waste ? input.wastageReason : null, departmentId: null, lines: bare,
+    });
+    return must(draft).recordId;
   }
   throw refuse(`takeOut: no such reason ${input.reason}`, 'Pick what the goods are for.');
 }

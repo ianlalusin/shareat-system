@@ -35,6 +35,7 @@ import { actorOf, asOrg, uid } from '../../../../packages/domain/tests/integrati
 import { t785Fixture, TODAY } from '../../../../packages/domain/tests/integration/_fixtures/t785';
 import { stockroomOutAction } from '../../src/app/stockroom/actions';
 import { createTransferAction } from '../../src/app/inventory/transfers/actions';
+import { saveUsageDraftAction } from '../../src/app/inventory/usage/actions';
 
 const sql = postgres(url, { max: 5 });
 afterAll(async () => {
@@ -151,6 +152,54 @@ const bigScreen = async (f: World, action: (fd: FormData) => Promise<void>, fiel
   if (redirected) expect(outcomeOf(redirected).flash.error).toBeUndefined();
 };
 const count = async (f: World, table: string) => Number((await sql.unsafe<{ n: number }[]>(`select count(*)::int as n from ${table} where org_id = $1`, [f.orgId]))[0]!.n);
+
+for (const kind of ['used', 'waste'] as const) {
+  const reason = kind === 'waste' ? { wastageReason: 'spoilage' } : {};
+  const right: Capability = kind === 'waste' ? 'record_wastage' : 'record_stock_movement';
+  const sentence = kind === 'waste' ? "can't record wastage" : "can't";
+
+  describe(kind === 'waste' ? 'Waste' : 'Used', () => {
+    it('writes what the Usage page writes: a draft that has moved nothing', async () => {
+      const [a, b] = [await world(`${kind}big`), await world(`${kind}phone`)];
+      const big = await written(a, () =>
+        bigScreen(a, saveUsageDraftAction, { storeId: a.storeId, kind: kind === 'waste' ? 'wastage' : 'usage', locationId: a.kitchenId, usedOn: TODAY, reasonCode: reason.wastageReason ?? '', departmentId: '', itemId: a.porkId, quantity: '3' }),
+      );
+      const mine = await written(b, async () => expect(await message(phone(b, { reason: kind, ...reason }))).toBe('Sent to the manager'));
+      expect(big.stock_usage_records).toHaveLength(1);
+      expect(big.stock_movements).toEqual([]);
+      expect(mine).toEqual(big);
+    });
+
+    it('is shown and allowed only with its right', async () => {
+      const f = await world(`${kind}right`, ALL.filter((c) => c !== right));
+      expect((await view(f)).out[kind]).toBe(false);
+      expect(await message(phone(f, { reason: kind, ...reason }))).toContain(sentence);
+      expect(await count(f, 'stock_usage_records')).toBe(0);
+    });
+
+    it('refuses more than the room holds, and a storage room', async () => {
+      const f = await world(`${kind}much`);
+      expect(await message(phone(f, { reason: kind, ...reason, lines: pork(f, '11') }))).toBe(`Only 10 kg of ${f.porkName} is in Kitchen.`);
+      await message(phone(f, { reason: 'move', toRoomId: f.dryId }));
+      expect(await message(phone(f, { reason: kind, ...reason, roomId: f.dryId, lines: pork(f, '1') }))).toBe('Move it to the kitchen first.');
+      expect(await count(f, 'stock_usage_records')).toBe(0);
+    });
+
+    it('a retry records one draft', async () => {
+      const f = await world(`${kind}retry`);
+      const ask = { reason: kind, ...reason, requestId: crypto.randomUUID() } as const;
+      expect(await message(phone(f, ask))).toBe('Sent to the manager');
+      expect(await message(phone(f, ask))).toBe('Sent to the manager');
+      expect(await count(f, 'stock_usage_records')).toBe(1);
+    });
+
+    it('refuses a room of another store', async () => {
+      const [f, other] = [await world(`${kind}store`), await world(`${kind}other`)];
+      expect(await message(phone(f, { reason: kind, ...reason, roomId: other.kitchenId }))).toBe('Pick a room to take them from.');
+      expect(await count(f, 'stock_usage_records')).toBe(0);
+    });
+  });
+}
 
 describe('Move', () => {
   it('writes what the Transfers page writes', async () => {

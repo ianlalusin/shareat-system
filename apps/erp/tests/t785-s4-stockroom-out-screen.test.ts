@@ -28,6 +28,7 @@ const view = (over: Record<string, unknown> = {}) => ({
   storeName: 'Lipa',
   rooms: ROOMS,
   out: ALL,
+  wasteReasons: [{ value: 'spoilage', label: 'Spoilage' }],
   waiting: [],
   items: [PORK, RICE, OIL],
   ...over,
@@ -116,6 +117,45 @@ describe('the reasons offered', () => {
     await out();
     expect(host.querySelector('[role="combobox"]')).toBeNull();
     expect(button('Confirm')).toBeUndefined();
+  });
+});
+
+describe('Used and Waste', () => {
+  it('a storage room offers neither and says to move the goods first', async () => {
+    await render(view());
+    await out('r-dry');
+    for (const name of ['Used', 'Waste']) expect(button(name)).toBeUndefined();
+    expect(button('Move')).toBeDefined();
+    expect(host.textContent).toContain('Move it to the kitchen first.');
+  });
+
+  it('Used sends the lines and says Sent to the manager', async () => {
+    H.out.mockResolvedValue(done('Sent to the manager'));
+    await render(view());
+    await out();
+    expect(button('Used')!.title).toBe('Used up');
+    await press('Used');
+    await add('Pork');
+    await type(box('Pork, kg')!, '2');
+    await confirm();
+    expect(sent()).toMatchObject({ reason: 'used', roomId: 'r-kitchen', lines: [{ itemId: 'i-pork', quantity: '2' }] });
+    expect(host.querySelector('[role="status"]')!.textContent).toBe('Sent to the manager');
+  });
+
+  it('Waste asks why before Confirm, and sends it', async () => {
+    H.out.mockResolvedValue(done('Sent to the manager'));
+    await render(view());
+    await out();
+    expect(button('Waste')!.title).toBe('Waste or spoilage');
+    await press('Waste');
+    await add('Pork');
+    await type(box('Pork, kg')!, '2');
+    await press('Confirm');
+    expect(host.textContent).toContain('Pick why it is waste.');
+    expect(H.out).not.toHaveBeenCalled();
+    await choose('wastageReason', 'spoilage');
+    await confirm();
+    expect(sent()).toMatchObject({ reason: 'waste', wastageReason: 'spoilage' });
   });
 });
 

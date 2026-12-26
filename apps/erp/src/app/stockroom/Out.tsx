@@ -17,14 +17,21 @@ export type OutReason = keyof StockroomView['out'];
 export interface OutDraft {
   readonly reason: OutReason | null;
   readonly toRoomId: string;
+  readonly wastageReason: string;
   readonly added: readonly string[];
   readonly values: Readonly<Record<string, string>>;
   /** "Done" or "Sent to the manager", until something new is typed. */
   readonly done: string | null;
 }
-export const EMPTY_OUT: OutDraft = { reason: null, toRoomId: '', added: [], values: {}, done: null };
+export const EMPTY_OUT: OutDraft = { reason: null, toRoomId: '', wastageReason: '', added: [], values: {}, done: null };
 
-const REASONS: readonly { key: OutReason; label: string; full: string }[] = [{ key: 'move', label: 'Move', full: 'Move to another room' }];
+const REASONS: readonly { key: OutReason; label: string; full: string }[] = [
+  { key: 'move', label: 'Move', full: 'Move to another room' },
+  { key: 'used', label: 'Used', full: 'Used up' },
+  { key: 'waste', label: 'Waste', full: 'Waste or spoilage' },
+];
+/** Used and Waste are recorded only from a room where stock is used. */
+const NEEDS_USE_ROOM: ReadonlySet<OutReason> = new Set(['used', 'waste']);
 
 export function Out({
   view,
@@ -47,7 +54,9 @@ export function Out({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const reasons = REASONS.filter((r) => view.out[r.key]);
+  const held = REASONS.filter((r) => view.out[r.key]);
+  const storage = room !== undefined && !room.use;
+  const reasons = held.filter((r) => !(storage && NEEDS_USE_ROOM.has(r.key)));
   const reason = reasons.find((r) => r.key === draft.reason)?.key ?? null;
   const byId = new Map(view.items.map((i) => [i.itemId, i]));
   const holds = new Set(room?.holds ?? []);
@@ -68,13 +77,14 @@ export function Out({
   const ask = () => {
     if (!room) return setProblem('Pick a room first.');
     if (reason === 'move' && !to) return setProblem('Pick a room to move them to.');
+    if (reason === 'waste' && !draft.wastageReason) return setProblem('Pick why it is waste.');
     setProblem(null);
     setAsking(true);
   };
 
   const send = async () => {
     if (!room || !reason) return;
-    const what = { reason, roomId: room.id, toRoomId: to?.id, lines: lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity })) };
+    const what = { reason, roomId: room.id, toRoomId: to?.id, wastageReason: reason === 'waste' ? draft.wastageReason : undefined, lines: lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity })) };
     setBusy(true);
     setProblem(null);
     try {
@@ -114,6 +124,8 @@ export function Out({
         ))}
       </div>
 
+      {reasons.length < held.length ? <p className="text-base text-muted">Move it to the kitchen first.</p> : null}
+
       {draft.done ? (
         <p role="status" className="text-base font-semibold text-success-ink">
           {draft.done}
@@ -137,6 +149,21 @@ export function Out({
             </FormGrid>
           ) : null}
 
+          {reason === 'waste' ? (
+            <FormGrid>
+              <Field label="Why" size="L">
+                <Select name="wastageReason" className="min-h-12 text-base" value={draft.wastageReason} onChange={(e) => change({ wastageReason: e.target.value })}>
+                  <option value="">Pick why</option>
+                  {view.wasteReasons.map((r) => (
+                    <option key={r.value} value={r.value}>
+                      {r.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </FormGrid>
+          ) : null}
+
           {!room ? <p className="text-base text-muted">Pick a room first.</p> : null}
           <ul className="space-y-2">
             {rows.map((r) => (
@@ -152,7 +179,7 @@ export function Out({
             </Button>
           </div>
 
-          <ConfirmWindow open={asking} title={room?.name ?? 'Room'} note={reason === 'move' && to ? `Move to ${to.name}` : undefined} lines={lines} busy={busy} onCancel={() => setAsking(false)} onConfirm={() => void send()} />
+          <ConfirmWindow open={asking} title={room?.name ?? 'Room'} note={reason === 'move' && to ? `Move to ${to.name}` : reason === 'waste' ? `Waste: ${view.wasteReasons.find((r) => r.value === draft.wastageReason)?.label ?? ''}` : reason === 'used' ? 'Used' : undefined} lines={lines} busy={busy} onCancel={() => setAsking(false)} onConfirm={() => void send()} />
         </>
       )}
     </>

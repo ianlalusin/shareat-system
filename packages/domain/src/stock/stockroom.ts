@@ -6,6 +6,7 @@ import { itemsRepo, posV2Repo, stockLedgerRepo, stockLocationsRepo, storesRepo, 
 import { waitingForCount } from './put-away';
 import { compareQuantity, quantity, ZERO_QUANTITY } from './quantity';
 import { OUT_RIGHT, type OutReason } from './stockroom-out';
+import { WASTAGE_REASONS, WASTAGE_REASON_LABEL } from './wastage-reasons';
 
 export interface StockroomItem {
   readonly itemId: string;
@@ -33,6 +34,7 @@ export interface StockroomView {
   readonly storeName: string;
   readonly rooms: readonly StockroomRoom[];
   readonly out: StockroomOut;
+  readonly wasteReasons: readonly { readonly value: string; readonly label: string }[];
   /** Oldest first. */
   readonly waiting: readonly StockroomItem[];
   /** Everything that can be searched for and counted, each in its own unit. */
@@ -57,6 +59,7 @@ export async function stockroomView(tx: Tx, actor: Actor, input: { storeId: stri
       .filter((r) => r.purpose !== 'receiving')
       .map((r) => ({ id: r.id, name: r.name, use: r.role === 'operating', holds: held.filter((h) => h.locationId === r.id).map((h) => h.itemId) })),
     out,
+    wasteReasons: WASTAGE_REASONS.map((value) => ({ value, label: WASTAGE_REASON_LABEL[value] })),
     waiting: waiting.map((w) => ({ itemId: w.itemId, name: w.name, unit: w.unit, ...(w.recorded ? { recorded: true as const } : {}) })),
     items: items.map((i) => ({ itemId: i.id, name: i.name, unit: i.baseUnit })),
   };
