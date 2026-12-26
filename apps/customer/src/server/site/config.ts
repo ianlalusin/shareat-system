@@ -10,3 +10,9 @@ export function readSiteOrgId(env: Record<string, string | undefined> = process.
   const orgId = (env.LOBBY_ORG_ID ?? '').trim();
   return isUuid(orgId) ? orgId : null;
 }
+
+/** T-778 WO-4 - the secret the site's code sender signs with; read per request, under 32 characters = 503. */
+export function readSiteOrderSecret(env: Record<string, string | undefined> = process.env): string | null {
+  const secret = env.SITE_CHECKOUT_TOKEN_SECRET ?? '';
+  return secret.length >= 32 ? secret : null;
+}
