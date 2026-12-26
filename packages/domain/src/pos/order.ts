@@ -330,6 +330,8 @@ export interface OpenStandInput extends SeatingInput {
   headsCashier: number;
   openedAtDevice: string | Date;
   lines?: LineInput[];
+  /** Only the server's website-order path sets this; the tablet's outbox schema refuses the key. */
+  priceChannel?: PriceChannel;
 }
 
 export async function openStand(tx: Tx, actor: Actor, input: OpenStandInput): Promise<{ wrote: boolean; sessionId: string }> {
@@ -357,7 +359,7 @@ export async function openStand(tx: Tx, actor: Actor, input: OpenStandInput): Pr
     if (busy) throw refuse('pos: stand in use', `${standLabel(stand)} is already in use.`);
   }
   try {
-    await posV2Repo.insertSession(tx, { id: sessionId, orgId: actor.orgId, storeId: input.storeId, standId, mode: input.mode, headsCashier: heads, openedBy: actor.personId, openedAtDevice: at, openedOnPairingId: pairingId!, ...seating });
+    await posV2Repo.insertSession(tx, { id: sessionId, orgId: actor.orgId, storeId: input.storeId, standId, mode: input.mode, headsCashier: heads, openedBy: actor.personId, openedAtDevice: at, openedOnPairingId: pairingId!, priceChannel: input.priceChannel ?? 'store', ...seating });
   } catch (err) {
     if (isUniqueViolation(err, 'table_sessions_one_open_per_stand_key')) throw refuse('pos: stand in use (race)', 'That stand is already in use.');
     throw err;

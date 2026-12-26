@@ -44,3 +44,15 @@ export { placeSiteOrder, type PlaceSiteOrderInput, type PlaceSiteOrderResult } f
 export { getSiteOrderStatus, type SiteOrderStatusInput } from './status';
 export { listMySiteOrders, type MySiteOrdersInput } from './my-orders';
 export { runSiteOrderExpiryJob, type SiteOrderExpiryResult } from './expire';
+export {
+  acceptSiteOrder,
+  confirmWalletPayment,
+  listOpenSiteOrders,
+  markHandedOver as markSiteOrderHandedOver,
+  markOutForDelivery as markSiteOrderOutForDelivery,
+  // `markReady` is the commissary's name in the package barrel.
+  markReady as markSiteOrderReady,
+  rejectOrCancelSiteOrder,
+  unconfirmWalletPayment,
+  type SiteOrderActionInput,
+} from './staff';

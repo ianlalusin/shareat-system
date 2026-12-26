@@ -231,6 +231,7 @@ export async function insertSession(
     openedBy: string;
     openedAtDevice: Date;
     openedOnPairingId: string;
+    priceChannel?: 'store' | 'online';
     seatingNote: string | null;
     seatingCounts: { label: string; qty: number }[] | null;
     customerName: string | null;

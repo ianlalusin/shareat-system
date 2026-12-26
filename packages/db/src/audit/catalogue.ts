@@ -380,6 +380,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('diner_bill_request.requested', 'customer', 'normal', 'store', 'diner_service_requests', 'T-738', { actor: 'system' }),
   def('diner_bill_request.cancelled', 'customer', 'normal', 'store', 'diner_service_requests', 'T-738', { actor: 'system' }),
   def('pos.bill_request_closed', 'order', 'low', 'store', 'diner_service_requests', 'T-738'),
+  // T-778 WO-5: staff actions on a website order (no phone, name, address or wallet reference in a payload).
+  def('site_order.status_changed', 'order', 'low', 'store', 'site_orders', 'T-778'),
+  def('site_order.payment_confirmed', 'money', 'normal', 'store', 'site_orders', 'T-778'),
+  def('site_order.payment_unconfirmed', 'money', 'high', 'store', 'site_orders', 'T-778'),
   def('pos.line_served', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   // T-671 S4: the kitchen put a served line back on the board (who = the audit actor, when = `at`).
   def('pos.discount_added', 'money', 'normal', 'store', 'table_session_line_discounts', 'T-524'),
