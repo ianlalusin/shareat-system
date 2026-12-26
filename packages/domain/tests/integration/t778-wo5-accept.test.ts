@@ -130,6 +130,12 @@ describe('accept', () => {
     await nothingWritten(id);
   });
 
+  it('refuses a person without record_sale who repeats an accept', async () => {
+    const id = await order(s);
+    await accept(s, id);
+    await expect(accept(s, id, s.f.kitchen)).rejects.toMatchObject({ name: 'AuthorizationError' });
+  });
+
   it('gives an order of another store and an unknown order the same answer', async () => {
     const elsewhere = await order(s, { storeId: s.f.store2Id });
     expect(await sentenceOf(accept(s, elsewhere))).toBe('Order not found.');
