@@ -144,9 +144,25 @@ async function landCharge(tx: Tx, actor: Actor, store: ReplayStore, doc: V1Doc, 
   return { v2Table: 'journal_entries', v2Id: entryId, v1Checks: landedChecks(judged) };
 }
 
+/** The landed v2 request behind an advance paid from a float, or why it cannot land yet. */
+async function floatOfAdvance(tx: Tx, actor: Actor, store: ReplayStore, judged: Judged): Promise<string | Refused> {
+  const [v1Request, second] = judged.verdict.cashRequestIds;
+  if (!v1Request) return { refused: 'v1 paid it from a cash request float but names no request' };
+  if (second) return { refused: 'v1 paid it from several cash requests, which v2 takes one at a time' };
+  const link = await v1ReplayRepo.getLink(tx, actor.orgId, 'cash_request', `stores/${store.v1StoreId}/cashRequests/${v1Request}`);
+  if (!link || link.state !== 'landed' || !link.v2Id) return { refused: `${WAIT_CASH_REQUEST}: this advance was paid from a cash request float; run the cash requests first` };
+  return link.v2Id;
+}
+
 async function landAdvance(tx: Tx, actor: Actor, store: ReplayStore, doc: V1Doc, judged: Judged): Promise<Landed | Refused> {
-  if (judged.verdict.paidFromFloat) return { refused: `${WAIT_CASH_REQUEST}: this advance was paid from a cash request float, so it lands with the cash requests` };
-  const funding = await v1FundingAccount(tx, actor, store, { v1Account: judged.verdict.accountId, method: judged.verdict.method });
+  let cashRequestId: string | undefined;
+  if (judged.verdict.paidFromFloat) {
+    if (judged.verdict.method !== 'cash') return { refused: `v1 paid it from a cash request float by ${judged.verdict.method ?? 'no method'}, and a float holds only cash` };
+    const float = await floatOfAdvance(tx, actor, store, judged);
+    if (typeof float !== 'string') return float;
+    cashRequestId = float;
+  }
+  const funding = await v1FundingAccount(tx, actor, store, cashRequestId ? { v1Account: null, method: 'cash', fromFloat: true } : { v1Account: judged.verdict.accountId, method: judged.verdict.method });
   if ('refused' in funding) return funding;
   const requestId = await unspentReplayId(`${actor.orgId}|advance|${doc.path}`, async (id) => (await salaryAdvancesRepo.findByRequest(tx, actor.orgId, id))?.status === 'voided');
   if (!requestId) return tooManyWipes;
@@ -163,7 +179,7 @@ async function landAdvance(tx: Tx, actor: Actor, store: ReplayStore, doc: V1Doc,
     tx,
     actor,
     { storeId: store.storeId, personId: judged.personId, amount: String(judged.amount), reason: advanceReason(doc.data), moneyAccountId: funding.moneyAccountId, requestId, overrideReason: OVERRIDE_REASON },
-    { businessDate: judged.day },
+    { businessDate: judged.day, ...(cashRequestId ? { cashRequestId } : {}) },
   );
   await auditLanded(tx, actor, store.storeId, made.entryId, doc, judged);
   return { v2Table: 'salary_advances', v2Id: made.advanceId, v1Checks: landedChecks(judged) };

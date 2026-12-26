@@ -5,10 +5,11 @@
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { closeDb, cashRequestsRepo } from '@shareat/db';
+import { recordSalaryAdvance, voidSalaryAdvance } from '../../src/salary-advance';
 import { releaseCashRequest, createCashRequest, decideCashRequest, settleCashRequest } from '../../src/cash-requests';
 import { createMoneyAccount } from '../../src/money-accounts';
 import {
-  D5, D6, D7, admin, as, balanceOfAccount, countRequests, entriesOf, floatOf, journal, linkOf, match, replay, request, requestRow, salesDayCheck, sql, total1120, wipe, world, type World,
+  D5, D6, D7, admin, advance, as, expense, receipt, supplierPayment, verifyOldBills, balanceOfAccount, countRequests, entriesOf, floatOf, journal, linkOf, match, replay, request, requestRow, salesDayCheck, sql, total1120, wipe, world, type World,
 } from './_fixtures/t777-s6-world';
 
 afterAll(async () => {
@@ -180,5 +181,97 @@ describe('T-777 S6: the cash_request kind', () => {
     expect(blocked.counts).toMatchObject({ wiped: 0, errors: 1 });
     expect(blocked.counts.errorNotes[0]).toMatch(/person/);
     expect((await as(w, (tx) => cashRequestsRepo.getById(tx, w.orgId, second)))!.status).toBe('released');
+  });
+});
+
+const ALL = ['supplier_invoice', 'cash_request', 'expense', 'supplier_payment', 'advance', 'advance_repayment'];
+
+/** Two floats to one asker: 2,000 from the office on Monday (three expenses, a supplier payment, an advance, 500 back to the till) and 300 from the till on Tuesday, all spent. */
+function week(w: World) {
+  const paidFrom = (amount: number, id: string) => [{ method: 'cash', amount, cashRequestId: id }];
+  return [
+    receipt(w, 'RC1', D5, 1400),
+    receipt(w, 'RC2', D6, 300),
+    request(w, 'CR1', { releasedAmount: 2000, requestedAmount: 2000, returnAmount: 500 }),
+    request(w, 'CR2', { dayKey: D6, releasedAmount: 300, requestedAmount: 300, releaseSource: 'cashier', returnAmount: null, returnTarget: null, returnedDayKey: '' }),
+    expense(w, 'E1', D5, 'RC1', 300, paidFrom(300, 'CR1')),
+    expense(w, 'E2', D5, 'RC1', 400, paidFrom(400, 'CR1')),
+    expense(w, 'E3', D5, 'RC1', 500, paidFrom(500, 'CR1')),
+    expense(w, 'E4', D5, 'RC1', 200, [{ method: 'credit', amount: 200 }]),
+    supplierPayment(w, 'P1', D5, 200, 'E4', { cashRequestId: 'CR1', accountId: 'staff' }),
+    advance(w, 'A1', D5, 100, 'CR1'),
+    expense(w, 'E5', D6, 'RC2', 300, paidFrom(300, 'CR2')),
+  ];
+}
+
+describe('T-777 S6: one made-up week', () => {
+  it('one run of all kinds lands everything; the floats end at zero and the days match; a second run doubles nothing; a wipe puts it all back', async () => {
+    const w = await world();
+    await verifyOldBills(w);
+    const safe = await balanceOfAccount(w.safeId);
+    const till = await balanceOfAccount(w.tillId);
+    const docs = week(w);
+    const r = await replay(w, docs, ALL);
+    expect(r.counts.errorNotes).toEqual([]);
+    expect(r.counts).toMatchObject({ landed: docs.length, refused: 0, errors: 0 });
+    for (const k of ['CR1', 'CR2']) expect(await floatOf(w, (await linkOf(w, k))!.v2_id!)).toBe(0);
+    expect(await total1120(w)).toBe(0);
+    expect(await balanceOfAccount(w.safeId)).toBe(safe - 2000);
+    expect(await balanceOfAccount(w.tillId)).toBe(till + 500 - 300);
+    const cells = await match(w, ALL);
+    expect(cells.filter((c) => c.state !== 'green').map((c) => [c.kind, c.businessDate, c.state, c.flags, c.mismatches, c.waiting])).toEqual([]);
+    const figures = { 'less.cashRequestReleasedCashier': 0, 'plus.cashRequestReturnToCashier': 500, 'less.cashierExpense': 0, 'less.apPaymentsCashier': 0, 'less.salaryAdvanceCashier': 0 };
+    expect((await salesDayCheck(w, D5, figures, ALL)).mismatches).toEqual([]);
+    expect((await salesDayCheck(w, D6, { ...figures, 'less.cashRequestReleasedCashier': 300, 'plus.cashRequestReturnToCashier': 0 }, ALL)).mismatches).toEqual([]);
+
+    const again = await replay(w, docs, ALL);
+    expect(again.counts).toMatchObject({ landed: 0, refused: 0, errors: 0, alreadyLanded: docs.length });
+    expect(await total1120(w)).toBe(0);
+    expect(await countRequests(w)).toBe(2);
+
+    const first = await wipe(w, docs, ['cash_request']);
+    expect(first.counts).toMatchObject({ wiped: 0, errors: 2 });
+    expect(first.counts.errorNotes[0]).toMatch(/run the wipe of expenses, supplier payments and advances first/);
+
+    const gone = await wipe(w, docs, ALL);
+    expect(gone.counts.errorNotes).toEqual([]);
+    expect(await total1120(w)).toBe(0);
+    expect(await balanceOfAccount(w.safeId)).toBe(safe);
+    expect(await balanceOfAccount(w.tillId)).toBe(till);
+    expect((await sql`select 1 from cash_requests where org_id = ${w.orgId} and status <> 'cancelled'`).length).toBe(0);
+
+    expect((await replay(w, docs, ALL)).counts).toMatchObject({ landed: docs.length, refused: 0, errors: 0 });
+    expect(await total1120(w)).toBe(0);
+  });
+
+  it('a spender run before the requests waits, then lands', async () => {
+    const w = await world();
+    await verifyOldBills(w);
+    const docs = week(w);
+    const early = await replay(w, docs, ['supplier_invoice', 'expense', 'supplier_payment', 'advance']);
+    for (const k of ['E1', 'A1']) expect((await linkOf(w, k))!.reason).toMatch(/^cash request not replayed yet/);
+    expect(early.counts.errors).toBe(0);
+    expect((await replay(w, docs, ALL)).counts).toMatchObject({ errors: 0, refused: 0 });
+    expect(await total1120(w)).toBe(0);
+  });
+
+  it('the staff cash account is only allowed with a cash request, the advance draws on that float, and its void needs the request still out', async () => {
+    const w = await world();
+    const docs = [request(w, 'CR1', { returnAmount: null, returnTarget: null })];
+    await replay(w, docs, KIND);
+    const requestId = (await linkOf(w, 'CR1'))!.v2_id!;
+    const [staff] = await sql<{ id: string }[]>`select id from money_accounts where store_id = ${w.storeId} and custodian = 'staff' and instrument = 'cash'`;
+    const give = (amount: string, opts: { businessDate: string; cashRequestId?: string }) =>
+      as(w, (tx) => recordSalaryAdvance(tx, admin(w), { storeId: w.storeId, personId: w.benId, amount, reason: 'Test medicine', moneyAccountId: staff!.id, requestId: crypto.randomUUID() }, opts));
+    await expect(give('100.00', { businessDate: D5 })).rejects.toThrow();
+    await expect(give('500.01', { businessDate: D5, cashRequestId: requestId })).rejects.toMatchObject({ userMessage: expect.stringContaining('500.00 left') });
+    const made = await give('500.00', { businessDate: D5, cashRequestId: requestId });
+    expect(await floatOf(w, requestId)).toBe(0);
+    await as(w, (tx) => voidSalaryAdvance(tx, admin(w), { advanceId: made.advanceId, reason: 'Entered by mistake' }));
+    expect(await floatOf(w, requestId)).toBe(500);
+
+    const held = await give('200.00', { businessDate: D5, cashRequestId: requestId });
+    await as(w, (tx) => settleCashRequest(tx, admin(w), { settleId: crypto.randomUUID(), requestId, returnedAmount: '300.00', toMoneyAccountId: w.tillId, on: D6 }));
+    await expect(as(w, (tx) => voidSalaryAdvance(tx, admin(w), { advanceId: held.advanceId, reason: 'Entered by mistake' }))).rejects.toMatchObject({ userMessage: expect.stringContaining('cash request') });
   });
 });

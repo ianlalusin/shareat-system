@@ -2,7 +2,7 @@
 import postgres from 'postgres';
 
 import { withOrgPrincipal, type Tx } from '@shareat/db';
-import { livePorts, loadMatch, replayRun, wipeReplay, type V1Doc } from '../../../src/replay';
+import { livePorts, loadMatch, replayRun, setVerifyOldBills, wipeReplay, type V1Doc, type V1PhotoReader } from '../../../src/replay';
 import { seedChartOfAccounts } from '../../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../../db/seed/expense-categories';
 import { uniqueStamp36 } from '../../../../../tests/helpers/unique-id';
@@ -50,6 +50,8 @@ export async function world() {
   for (const [v1Id, v2Id] of [['V1ANNA', annaId], ['V1BEN', benId], ['loginAnna', annaId], ['loginBen', benId]] as const) {
     await sql`insert into v1_master_links (org_id, entity, v1_store_id, v1_id, v2_id, created_by) values (${orgId}, 'person', '', ${v1Id}, ${v2Id}, ${adminId})`;
   }
+  const [sup] = await sql<{ id: string }[]>`insert into suppliers (org_id, name, status, credit_terms_days, created_by) values (${orgId}, 'Test Meat Co', 'active', 30, ${adminId}) returning id`;
+  await sql`insert into v1_master_links (org_id, entity, v1_store_id, v1_id, v2_id, created_by) values (${orgId}, 'supplier', '', 'SUP-A', ${sup!.id}, ${adminId})`;
   return { orgId, storeId, v1Store, adminId, annaId, benId, tillId, safeId };
 }
 export type World = Awaited<ReturnType<typeof world>>;
@@ -86,7 +88,27 @@ export const lister = (docs: V1Doc[]) => ({
   listByField: async (path: string, field: string, from: string, to: string) => docs.filter((d) => d.path.startsWith(`${path}/`) && String(d.data[field]) >= from && String(d.data[field]) <= to),
   listGroup: async (group: string, field: string, from: string, to: string) => docs.filter((d) => d.path.includes('/payments/') && group === 'paymentsIndex' && String(d.data[field]) >= from && String(d.data[field]) <= to),
 });
-export const ports = (docs: V1Doc[]) => livePorts({ lister: lister(docs), lastDay: async () => null });
+const JPEG = Uint8Array.from(Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==', 'base64'));
+const photos: V1PhotoReader = { read: async () => ({ ok: true, bytes: JPEG }) };
+export const ports = (docs: V1Doc[]) => livePorts({ lister: lister(docs), lastDay: async () => null, ctx: { photos } });
+export const verifyOldBills = (w: World) => as(w, (tx) => setVerifyOldBills(tx, admin(w), true));
+
+export const receipt = (w: World, id: string, day: string, total: number): V1Doc => ({
+  path: `stores/${w.v1Store}/receipts/${id}`,
+  data: { supplierId: 'SUP-A', receiptNo: `INV-${id}`, receiptDate: day, totalAmount: total, status: 'verified', receiptPhotoUrl: 'gs://v1/r.jpg' },
+});
+export const expense = (w: World, id: string, day: string, receiptId: string, amount: number, payments: Record<string, unknown>[]): V1Doc => ({
+  path: `stores/${w.v1Store}/expenses/${id}`,
+  data: { dayKey: day, totalAmount: amount, receiptId, supplierId: 'SUP-A', expenseEntryGroup: 'COGS', category: 'Meat', particulars: 'Pork belly', payments, status: 'posted' },
+});
+export const supplierPayment = (w: World, id: string, day: string, amount: number, apId: string, over: Record<string, unknown> = {}): V1Doc => ({
+  path: `stores/${w.v1Store}/suppliers/SUP-A/payments/${id}`,
+  data: { dayKey: day, amount, allocations: [{ apId, amountApplied: amount }], method: 'cash', ...over },
+});
+export const advance = (w: World, id: string, day: string, amount: number, requestId: string): V1Doc => ({
+  path: `stores/${w.v1Store}/salaryAdvances/${id}`,
+  data: { id, staffId: 'V1BEN', staffName: 'Test Ben', txType: 'salary_advance', dayKey: day, totalAmount: amount, payments: [{ method: 'cash', amount, accountId: 'staff', cashRequestId: requestId }], reason: 'Test medicine' },
+});
 export const input = (w: World, kinds: string[], to = '2026-01-31') => ({ orgId: w.orgId, operatorId: w.adminId, kinds, from: '2026-01-01', to });
 export const replay = (w: World, docs: V1Doc[], kinds: string[], to?: string) => replayRun(input(w, kinds, to), ports(docs));
 export const wipe = (w: World, docs: V1Doc[], kinds: string[], to?: string) => wipeReplay(input(w, kinds, to), ports(docs));
@@ -110,10 +132,10 @@ export const requestRow = async (id: string) =>
   (await sql<{ status: string; requested_for: string; requested_amount: string; approved_amount: string | null; requested_on: string; decided_on: string | null; released_on: string | null }[]>`
     select status, requested_for, requested_amount::text, approved_amount::text, requested_on::text, decided_on::text, released_on::text from cash_requests where id = ${id}`)[0]!;
 /** A sales day link carrying v1's cash request figures, for the day's cross-check. */
-export async function salesDayCheck(w: World, day: string, checks: Record<string, number>) {
+export async function salesDayCheck(w: World, day: string, checks: Record<string, number>, kinds: string[] = ['cash_request']) {
   const [run] = await sql<{ id: string }[]>`select id from v1_replay_runs where org_id = ${w.orgId} limit 1`;
   await sql`delete from v1_replay_links where org_id = ${w.orgId} and kind = 'sales_day' and business_date = ${day}`;
   await sql`insert into v1_replay_links (org_id, run_id, kind, v1_path, v1_hash, state, v2_table, v2_id, store_id, business_date, v1_checks)
     values (${w.orgId}, ${run!.id}, 'sales_day', ${`stores/${w.v1Store}/salesDays/${day}`}, 'h', 'landed', 'sales_days', ${crypto.randomUUID()}, ${w.storeId}, ${day}, ${sql.json(checks)})`;
-  return (await match(w, ['sales_day', 'cash_request'])).find((r) => r.kind === 'sales_day' && r.businessDate === day)!;
+  return (await match(w, ['sales_day', ...kinds])).find((r) => r.kind === 'sales_day' && r.businessDate === day)!;
 }

@@ -21,7 +21,7 @@
 import { authorize, can, isAdministrative, type Actor } from '@shareat/auth';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { ZERO, add, compare, formatMoney, money, subtract, type Money } from '@shareat/core/money';
-import { accessRepo, auditLogRepo, deductionAgreementsRepo, journalRepo, moneyAccountsRepo, salaryAdvancesRepo, statutoryRepo, storesRepo, type Tx } from '@shareat/db';
+import { accessRepo, auditLogRepo, cashRequestsRepo, deductionAgreementsRepo, journalRepo, moneyAccountsRepo, salaryAdvancesRepo, statutoryRepo, storesRepo, type Tx } from '@shareat/db';
 import { authorizeOtherStores, lockInterStorePairs, lockPairsOfEntries, withInterStoreLegs } from '../ledger/inter-store';
 import { postEntryOnce, requireRequestId } from '../ledger/replay';
 import { reverseEntry } from '../ledger/reverse-entry';
@@ -155,9 +155,10 @@ export interface RecordSalaryAdvanceResult {
 
 /**
  * R1/R2/R3: pay a colleague cash and record it. One transaction: the journal entry, the advance row and the deduction agreement.
- * `opts` is for the v1 replay ONLY (T-777 S7): the past day it happened, used everywhere today would be.
+ * `opts` is for the v1 replay ONLY (T-777 S7): the past day it happened, used everywhere today would be. `cashRequestId` (S6): the cash came out of that float, so the
+ * staff cash account is allowed and the credit is Cr 1120 with the REQUEST as party, judged against what the float still holds.
  */
-export async function recordSalaryAdvance(tx: Tx, actor: Actor, input: RecordSalaryAdvanceInput, opts?: { readonly businessDate: string }): Promise<RecordSalaryAdvanceResult> {
+export async function recordSalaryAdvance(tx: Tx, actor: Actor, input: RecordSalaryAdvanceInput, opts?: { readonly businessDate: string; readonly cashRequestId?: string }): Promise<RecordSalaryAdvanceResult> {
   const fn = 'recordSalaryAdvance';
   const storeId = input.storeId;
   await authorize(tx, actor, 'record_salary_advance', { storeId });
@@ -199,13 +200,23 @@ export async function recordSalaryAdvance(tx: Tx, actor: Actor, input: RecordSal
     throw refuse(`${fn}: unknown money account, or another store's without transfer_funds`, 'That money account could not be found.');
   }
   assertActiveAccount(account, fn);
-  assertPayrollMoneyAccount(account, fn); // not the staff float (1120): that belongs to one person through a cash request
+  const floatId = opts?.cashRequestId;
+  if (!floatId) assertPayrollMoneyAccount(account, fn); // not the staff float (1120): that belongs to one person through a cash request
+  else if (account.glAccountCode !== '1120' || crossStore) throw refuse(`${fn}: a float advance must come from this store's staff cash account`, "A cash request can only be paid from its store's staff cash account.");
   const isTill = account.custodian === 'cashier' && account.glAccountCode === '1110';
-  if (!crossStore && !isTill && !managerRights) {
+  if (!crossStore && !isTill && !floatId && !managerRights) {
     throw refuse(`${fn}: only the cashier till without manager rights`, 'Only a manager can pay an advance from the office or a bank account. Pay it from the cashier till.');
   }
   // DEF-943: a cross-store advance posts 1250/2150, so the store-pair lock comes FIRST - before the person lock and the account draw lock (the order every other inter-store writer keeps).
   if (crossStore) await lockInterStorePairs(tx, [[storeId, account.storeId]]);
+
+  // The float's request row is locked before anything about it is read, as every other spend of a float does.
+  const [float] = floatId ? await cashRequestsRepo.lockForSpend(tx, actor.orgId, [floatId]) : [];
+  if (floatId) {
+    if (!float || float.status !== 'released' || float.storeId !== storeId) throw refuse(`${fn}: cash request ${floatId} is not an open float of this store`, 'That cash request is no longer open at this store.');
+    const left = money((await cashRequestsRepo.floatPositionOf(tx, actor.orgId, floatId)).outstanding);
+    if (compare(amount, left) > 0) throw refuse(`${fn}: the float holds ${left}`, `That cash request has ${formatMoney(left)} left, and this advance is ${formatMoney(amount)}.`);
+  }
 
   // The person row lock: two advances for one person run one after the other, so the second reads a balance that includes the first.
   await statutoryRepo.lockPersons(tx, actor.orgId, [input.personId]);
@@ -240,7 +251,7 @@ export async function recordSalaryAdvance(tx: Tx, actor: Actor, input: RecordSal
   }
 
   // The cash leaves: a cashier drawer warns when it would go short, an office or bank account refuses (bible row 154).
-  const warning = await checkDraw(tx, actor.orgId, account, amount, fn);
+  const warning = floatId ? undefined : await checkDraw(tx, actor.orgId, account, amount, fn);
 
   const memo = `Salary advance — ${reason}`;
   const posted = await postEntryOnce(tx, {
@@ -256,7 +267,7 @@ export async function recordSalaryAdvance(tx: Tx, actor: Actor, input: RecordSal
       memo,
       lines: [
         { accountCode: SALARY_ADVANCE_ACCOUNT_CODE, storeId, debit: amount, partyType: 'employee' as const, partyId: input.personId },
-        { accountCode: account.glAccountCode, storeId: account.storeId, credit: amount, ...payrollMoneyParty(account) },
+        { accountCode: account.glAccountCode, storeId: account.storeId, credit: amount, ...(floatId ? { partyType: 'cash_request' as const, partyId: floatId } : payrollMoneyParty(account)) },
       ],
     }),
   });
@@ -323,6 +334,11 @@ export async function voidSalaryAdvance(tx: Tx, actor: Actor, input: { advanceId
   assertFieldRules(SALARY_ADVANCE_VOID_RULES, { reason: input.reason });
   const reason = reasonOf(input.reason, 'The reason for voiding', fn);
   if (adv.status !== 'paid') throw refuse(`${fn}: it is ${adv.status}`, 'That advance has already been voided.');
+  // T-415 ruling 4, as for an expense and a supplier payment: a void puts float money back on its request, so that request must still be open.
+  const floatIds = (await journalRepo.findLinesForEntryWithAccountCodes(tx, adv.journalEntryId)).filter((l) => l.partyType === 'cash_request' && l.partyId).map((l) => l.partyId!);
+  for (const req of await cashRequestsRepo.lockForSpend(tx, actor.orgId, floatIds)) {
+    if (req.status !== 'released') throw refuse(`${fn}: cash request ${req.id} is ${req.status}`, `The cash request this advance was paid from is ${req.status}, so it cannot be voided. The request must still be released.`);
+  }
   // The person row lock first (payroll takes it too), THEN the recovery question, so a payroll post and this void run one after the other.
   await statutoryRepo.lockPersons(tx, actor.orgId, [adv.personId]);
   await deductionAgreementsRepo.listActiveForPerson(tx, actor.orgId, adv.personId, true);
