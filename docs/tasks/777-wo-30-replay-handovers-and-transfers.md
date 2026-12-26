@@ -34,4 +34,16 @@ One made-up week through all kinds, days verified: an ordinary day; a day with t
 ## Docs
 The replay README, `docs/ops/cutover-runbook.md` (order of kinds and "run until nothing new lands"; set the drawer float after the replay; handovers of the last January days made after 31 January are recorded in v2 only; ruling 5's day by hand), `777-replay-r1c.md` section 2 marked replaced.
 
-Commits, tests first: spec; the shared "what is a handover" function with its field map; the reworked `remittance` kind; the `cash_transfer` kind; match and wipe; docs, then `npm.cmd run toc` and `node scripts/build-ask-knowledge.mjs`. Run every existing replay, remittance and money transfer test before you finish. Give each mutant's failing sentence.
+## BOSS, 27 Dec: answers after the first run (DEF-1108)
+These win over the text above.
+
+13. **The opening balance is never a day's takings (bible row 629, DEF-1108).** Add `opening_balance` to `CUSTODY_SOURCE_TYPES` in `packages/db/src/repo/remittance.ts`, the one list every "what does a day owe" read uses, with a line in its comment saying why: it is what the store already held when the books opened. The posting, its date and its lines do not change, the money stays in the account's balance, and a reversal of the opening is left out the same way. This is the first code commit, on its own.
+   - Tests, red first: an opening on the drawer and on a wallet plus one day of takings owes only the takings; handing those over leaves no variance and the opening still in the drawer; the per-account read and the findings read agree with it; a reversed opening changes nothing owed.
+   - Some fixtures use `opening_balance` only as a stand-in for "money the cashier took in" (`remittance.test.ts:128`, `t316-s2-remittance-floor.test.ts:102`, `t316-s3-float-detector.test.ts:157`, perhaps others). Change the fixture's source type to a real activity type already in the code. Never change what those tests expect. A test that really means an opening keeps the type: if its expectation then changes, list it in the report with the old and new figure.
+   - Check `tillFloorPosition` and the float finding: the opening held in the drawer must not read as a shortage, nor as takings kept back. Say what they show before and after.
+14. **Ruling 8's date.** The opening entry is dated the conversion date (`CONVERSION_DATE`, 1 January) and holds the position at the end of the day before. So "December's cash" is a transfer whose `businessDate` is BEFORE the opening entry's date and whose Manila day made is ON or AFTER it: it lands as a plain transfer on the day made. Made before the opening entry's date: skipped grey, "the opening balance already holds it". Read the date from the posted entry, not from the constant.
+   - Known limit, for the runbook: a December transfer made after midnight but before the count is finished would be taken out twice. The runbook says to make no transfer between midnight and the end of the count.
+15. **The sales day's match cell.** A handover that waits (ruling 4, or a day v1 has not handed over) shows as waiting (amber), never as a difference (red). A wrong figure on a landed handover stays red. Test both.
+16. Ruling 5 stands as written: with 13 in place, 1 January owes only its own takings.
+
+Commit order: 13; then the order given above. DEF-1108 closes in this work order (its register row gets the test names).
