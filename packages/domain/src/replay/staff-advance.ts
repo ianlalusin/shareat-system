@@ -90,14 +90,14 @@ async function judgeRecord(tx: Tx, actor: Actor, store: ReplayStore, doc: V1Doc,
   return { verdict, day, amount, personId: link.v2Id, subCentavo: moneyFromLegacyFloat(doc.data['totalAmount'] as number).rounded };
 }
 
-async function auditLanded(tx: Tx, actor: Actor, storeId: string, entityId: string, doc: V1Doc, judged: Judged, action: string): Promise<void> {
+async function auditLanded(tx: Tx, actor: Actor, storeId: string, entryId: string, doc: V1Doc, judged: Judged): Promise<void> {
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,
-    action,
+    action: 'replay.salary_advance_landed',
     storeId,
-    entityId,
+    entityId: entryId,
     before: null,
-    after: { v1Path: doc.path, businessDate: judged.day, v1Amount: String(judged.amount), personId: judged.personId, v1Kept: judged.verdict.kept },
+    after: { v1Path: doc.path, txType: judged.verdict.txType, businessDate: judged.day, v1Amount: String(judged.amount), personId: judged.personId, v1Kept: judged.verdict.kept },
     source: 'manual',
   });
 }
@@ -140,7 +140,7 @@ async function landCharge(tx: Tx, actor: Actor, store: ReplayStore, doc: V1Doc, 
     if (e instanceof RefusalError && /different figures/.test(e.userMessage)) return { refused: `${CHANGED_IN_V1}: v2 already holds this charge with other figures` };
     throw e;
   }
-  await auditLanded(tx, actor, store.storeId, entryId, doc, judged, 'replay.salary_advance_charge_landed');
+  await auditLanded(tx, actor, store.storeId, entryId, doc, judged);
   return { v2Table: 'journal_entries', v2Id: entryId, v1Checks: landedChecks(judged) };
 }
 
@@ -165,7 +165,7 @@ async function landAdvance(tx: Tx, actor: Actor, store: ReplayStore, doc: V1Doc,
     { storeId: store.storeId, personId: judged.personId, amount: String(judged.amount), reason: advanceReason(doc.data), moneyAccountId: funding.moneyAccountId, requestId, overrideReason: OVERRIDE_REASON },
     { businessDate: judged.day },
   );
-  await auditLanded(tx, actor, store.storeId, made.advanceId, doc, judged, 'replay.salary_advance_landed');
+  await auditLanded(tx, actor, store.storeId, made.entryId, doc, judged);
   return { v2Table: 'salary_advances', v2Id: made.advanceId, v1Checks: landedChecks(judged) };
 }
 
@@ -287,7 +287,7 @@ export const advanceRepaymentKind: ReplayKind = {
       if (e instanceof RefusalError && /different figures/.test(e.userMessage)) return { refused: `${CHANGED_IN_V1}: v2 already holds this repayment with other figures` };
       throw e;
     }
-    await auditLanded(tx, actor, store.storeId, made.entryId, doc, judged, 'replay.advance_repayment_landed');
+    await auditLanded(tx, actor, store.storeId, made.entryId, doc, judged);
     return { v2Table: 'journal_entries', v2Id: made.entryId, v1Checks: landedChecks(judged) };
   },
 

@@ -35,7 +35,10 @@ describe('T-777 S7: only the replay passes a date to the salary advance writers'
   });
 
   it('every call under apps/ passes tx, actor and input only', () => {
-    const calls = sources(APPS).flatMap((f) => callsOf(f, readFileSync(f, 'utf8')).map((c) => ({ ...c, file: f })));
+    const calls = sources(APPS).flatMap((f) => {
+      const code = readFileSync(f, 'utf8');
+      return code.includes('recordSalaryAdvance') ? callsOf(f, code).map((c) => ({ ...c, file: f })) : [];
+    });
     expect(calls.map((c) => c.name)).toEqual(expect.arrayContaining(['recordSalaryAdvance', 'recordSalaryAdvanceRepayment']));
     expect(calls.filter((c) => c.args !== PLAIN_ARGS[c.name])).toEqual([]);
   });
