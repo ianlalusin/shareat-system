@@ -133,7 +133,7 @@ The actor is `manager` (rep/actor.ts:36). Capabilities in packages/auth/src/capa
 Not satisfied by R1c: cash request, advance, vendor refund checks.
 
 ## 5. Order, wipe, idempotency, totals, refusals
-- Order: sales_day 10, remittance 20, **cash_transfer 25**, invoice 30, expense 40, payment 50, **advance 55, advance_repayment 58**, **ar_charge 60, ar_collection 70, channel_settlement 80, recurring_record 90**. Wipe is descending (rep/run.ts).
+- Order: sales_day 10, remittance 20, **cash_transfer 25**, invoice 30, **cash_request 35**, expense 40, payment 50, **advance 55, advance_repayment 58**, **ar_charge 60, ar_collection 70, channel_settlement 80, recurring_record 90**. Wipe is descending (rep/run.ts).
 - Kinds run one at a time over the whole range, so an outflow can be refused before its funding inflow has landed. Refused records are re-judged, so **run twice** and compare; do not bypass the draw rule.
 - All run only by `--kinds=` (rep/kinds.ts:66 unchanged).
 - Key: kind + v1 path + content hash; landed-then-changed = "changed in v1". Charge, collection and settlement have no request id: the link written in the same transaction is the guard.
@@ -218,6 +218,6 @@ Lipa, 1 Nov to 23 Dec, read-only counts. Ian, 23 Dec: "you may decide to improve
 
 **Small screen fix (own slice, S9).** Remittance page: a day with negative cash shows "Drawer paid out ₱X more than it took in", never "still owed", and leaves the "Not yet remitted" list. When the drawer is below its float, one line says by how much, with a **Top up** button that opens the normal transfer form filled in: office to drawer, the amount, today. No new record, no new posting, no link between the transfer and a day.
 
-S7 leaves one thing to S6: the advances paid from a cash request float (6 records) wait as "cash request not replayed yet", and S6 decides how they land.
+**S6 (built, `docs/tasks/777-wo-27-replay-cash-requests.md`).** Kind `cash_request` (order 35): release and return land as the screen makes them, the return on `returnedDayKey`. The expenses, supplier payments and advances that name one request land against it; the advances of S7 that waited now land (Cr 1120, party the request). Pending, approved and rejected requests are grey ("no money moved in v1"). The day's two till figures are compared; envelope releases are left out of the release figure, as v1's sales day does. A request v1 calls closed that still holds cash in v2 is amber on the match. v1 day coverage stays dropped.
 
 Build order: S7, S6, S2, S1, S9, S8.

@@ -217,6 +217,8 @@ export async function releaseCashRequest(
   tx: Tx,
   actor: Actor,
   input: { requestId: string; amount: string; fromMoneyAccountId: string; on: string },
+  /** For the v1 replay ONLY (T-777 S6): a copied month runs kind by kind, so the one-open-float rule cannot hold. Nothing else is skipped. */
+  opts?: { readonly alreadyReleased: true },
 ): Promise<{ entryId: string; warning?: string }> {
   const run = async (trx: Tx) => {
     // DEF-887: the same row lock cancel takes, so a cancel and a release of one request run one after the other.
@@ -247,9 +249,9 @@ export async function releaseCashRequest(
     // DEF-159 / bible §16.10: "enforce liquidation before a new advance to the same person."
     // A float is created here (release), not at request or approval, so this is the one point
     // that actually creates the exposure the rule is protecting against.
-    const openForPerson = (await cashRequestsRepo.openFloats(trx, actor.orgId)).filter(
-      (r) => r.requestedFor === req.requestedFor,
-    );
+    const openForPerson = opts?.alreadyReleased
+      ? []
+      : (await cashRequestsRepo.openFloats(trx, actor.orgId)).filter((r) => r.requestedFor === req.requestedFor);
     if (openForPerson.length > 0) {
       const other = openForPerson[0]!;
       throw new Error(

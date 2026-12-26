@@ -109,8 +109,8 @@ export const V1_SALES_DAY_FIELDS: Readonly<Record<string, FieldRule>> = {
   shortageChargeVoidReason: c('remittance', SHORT),
   shortageChargeVoidedAt: c('remittance', SHORT),
   shortageChargeVoidedByUid: c('remittance', SHORT),
-  coverageEvents: c('cash_request', 'sales-day cash used in place to fund a cash request'),
-  coveredCash: c('cash_request', 'sales-day cash used in place to fund a cash request'),
+  coverageEvents: k('v1 day coverage of a cash request: dropped (777 section 10)'),
+  coveredCash: k('v1 day coverage of a cash request: dropped (777 section 10)'),
   coveredOnline: k('reserved in v1 for a later slice; never populated'),
 
   // -- gaps: money v2 has no place for (refused only when non-zero) -----------------------------------------------------------------------------------------

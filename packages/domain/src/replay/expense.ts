@@ -23,6 +23,7 @@ import { approveExpense, createExpense, deleteExpenseDraft, voidExpense, type Cr
 import { normaliseBusinessDate } from '../../../etl/src/dual-run/week';
 import { classifyExpense, LIVE_METHODS, systemOtherKind } from '../../../etl/src/replay/v1-expense-fields';
 import { SUB_CENTAVO_FLAG, VOIDED_IN_V1, WAIT_INVOICE, WAIT_CASH_REQUEST } from './constants';
+import { v1FundingAccount } from './funding-account';
 import { accountLinkFor } from './sales-day';
 import { dateTypeProblem } from './supplier-invoice';
 import type { Landed, Refused, ReplayContext, ReplayKind, ReplayStore, V1Doc, V1Lister } from './types';
@@ -178,7 +179,14 @@ export const expenseKind: ReplayKind = {
       const amount = String(p.amount!);
       if (p.method === 'cash') {
         if (p.cashRequestIds.length > 1) return { refused: 'one payment draws on several cash requests, which v2 takes one at a time' };
-        if (p.cashRequestIds.length === 1) return { refused: `${WAIT_CASH_REQUEST}: run the cash requests first` };
+        if (p.cashRequestIds.length === 1) {
+          const request = await v1ReplayRepo.getLink(tx, actor.orgId, 'cash_request', `stores/${store.v1StoreId}/cashRequests/${p.cashRequestIds[0]}`);
+          if (!request || request.state !== 'landed' || !request.v2Id) return { refused: `${WAIT_CASH_REQUEST}: run the cash requests first` };
+          const float = await v1FundingAccount(tx, actor, store, { v1Account: null, method: 'cash', fromFloat: true });
+          if ('refused' in float) return float;
+          mapped.push({ method: 'cash', amount, moneyAccountId: float.moneyAccountId, cashRequestId: request.v2Id });
+          continue;
+        }
         const linked = p.accountId && p.accountId !== 'office' ? accountLinkFor(moneyLinks, p.accountId, store.v1StoreId) : undefined;
         if (linked) {
           mapped.push({ method: 'cash', amount, moneyAccountId: linked.v2Id });

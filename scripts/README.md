@@ -9,6 +9,7 @@ Operator and scheduler command-line entry points.
 - package.json scripts are the supported command entry points; these files are not a shared application API.
 - The bounded scan covers apk-signing-gate.mjs, attendance-sweep.ts, audit.ts, backfill-canonical-positions.ts, backfill-file-links.ts, backfill-fiscal-periods.ts, backfill-store-attendance-config.ts and part of backtick-parity.mjs. Other script names are discoverable in package.json; their behavior is not certified by this scan.
 - Observed named exports include backfillOrgPositions and the file-link backfill parseArgs.
+- `replay-requesters.ts` lists who asked for v1's cash requests and, with `--as` and `--link`, writes one login-to-person link (T-777 S6).
 - [lib](./lib/README.md) — child interface, invariants and side effects.
 
 ## Invariants

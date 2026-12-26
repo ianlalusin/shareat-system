@@ -13,18 +13,24 @@ export const CLAIMED_IN_V1 = 'claimed in v1';
 /** T-777 S7: a v1 "Initial balance" charge: the 31 December opening on 1230 already holds it, so it is skipped (grey). */
 export const HELD_IN_OPENING = 'the opening balance already holds it';
 
+/** T-777 S6: a v1 cash request that was asked, approved or refused but never handed out. */
+export const NO_MONEY_IN_V1 = 'no money moved in v1';
+
+/** T-777 S6: a landed request whose return is dated after the run's last day (amber on the match, never a refusal). */
+export const RETURN_AFTER_RUN_FLAG = 'flag.return after the last day of the run';
+
 /**
  * T-732 (open question 6, ruled yes): refusals that are EXPECTED because v2 is meant not to carry the record: grey on the match page, counted and listed, never red.
  * A refusal reason is expected when it starts with one of these.
  */
-export const EXPECTED_REFUSAL_PREFIXES: readonly string[] = [VOIDED_IN_V1, 're-made by a v2 job', 'belongs to the channel settlement', CLAIMED_IN_V1, HELD_IN_OPENING];
+export const EXPECTED_REFUSAL_PREFIXES: readonly string[] = [VOIDED_IN_V1, 're-made by a v2 job', 'belongs to the channel settlement', CLAIMED_IN_V1, HELD_IN_OPENING, NO_MONEY_IN_V1];
 
 export function isExpectedRefusal(reason: string | null): boolean {
   return reason !== null && EXPECTED_REFUSAL_PREFIXES.some((p) => reason.startsWith(p));
 }
 
 /** The kinds the grey rule applies to (R1b). `sales_day` keeps its R1a behaviour: a voided v1 day stays a red refusal. */
-export const GREY_REFUSAL_KINDS: ReadonlySet<string> = new Set(['supplier_invoice', 'expense', 'supplier_payment', 'loyalty_member', 'advance', 'advance_repayment']);
+export const GREY_REFUSAL_KINDS: ReadonlySet<string> = new Set(['supplier_invoice', 'expense', 'supplier_payment', 'loyalty_member', 'advance', 'advance_repayment', 'cash_request']);
 
 /** T-732 S2: ordering waits. A record refused with one of these is not wrong, it is early: the match shows it amber ("waiting for ...") instead of red. */
 export const WAIT_INVOICE = 'its invoice is not replayed yet';

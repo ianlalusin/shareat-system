@@ -108,6 +108,11 @@ export const STATUS_LABEL: Record<string, string> = {
   cancelled: 'Withdrawn',
 };
 
+/** DEF-1100: a released float that holds nothing any more reads as settled; its stored status stays `released`. */
+export function statusOf(r: Pick<CashRequestListRow, 'status' | 'float'>): string {
+  return r.status === 'released' && compare(money(r.float.outstanding), ZERO_MONEY) <= 0 ? 'liquidated' : r.status;
+}
+
 export function today(): string {
   return toBusinessDate();
 }

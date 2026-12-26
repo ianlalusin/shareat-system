@@ -51,6 +51,8 @@ export interface AdvanceVerdict {
   readonly unknown: readonly string[];
   readonly kept: Readonly<Record<string, unknown>>;
   readonly paidFromFloat: boolean;
+  /** The distinct cash requests the record or its payment names. */
+  readonly cashRequestIds: readonly string[];
   /** The one payment's method and account, when there is one. */
   readonly method: string | null;
   readonly accountId: string | null;
@@ -109,6 +111,7 @@ export function classifyAdvance(doc: Readonly<Record<string, unknown>>): Advance
     voided: doc['voided'] === true || !empty(doc['voidedAt']),
     unknown,
     kept: keptFields,
+    cashRequestIds: [...new Set([doc['cashRequestId'], ...(Array.isArray(doc['cashRequestIds']) ? doc['cashRequestIds'] : []), ...payments.map((p) => p['cashRequestId'])].map(text).filter((x): x is string => x !== null))],
     paidFromFloat: !empty(doc['cashRequestId']) || !empty(doc['cashRequestIds']) || payments.some((p) => !empty(p['cashRequestId']) || text(p['accountId']) === 'staff'),
     method: text(first?.['method']),
     accountId: text(first?.['accountId']),

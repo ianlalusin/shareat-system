@@ -155,7 +155,9 @@ export const supplierPaymentKind: ReplayKind = {
       if (!reqLink || reqLink.state !== 'landed' || !reqLink.v2Id) return { refused: `${WAIT_CASH_REQUEST}: run the cash requests first` };
       cashRequestId = reqLink.v2Id;
     }
-    const funding = await v1FundingAccount(tx, actor, store, { v1Account: text(data['accountId']), method: text(data['method']), fromFloat: cashRequestId !== null });
+    // v1 marks a float payment with the account "staff": the request is the account, so only the store's staff cash account is looked up.
+    const v1Account = text(data['accountId']);
+    const funding = await v1FundingAccount(tx, actor, store, { v1Account: cashRequestId && (v1Account === 'staff' || v1Account === 'cash__staff') ? null : v1Account, method: text(data['method']), fromFloat: cashRequestId !== null });
     if ('refused' in funding) return funding;
     const { moneyAccountId } = funding;
 
