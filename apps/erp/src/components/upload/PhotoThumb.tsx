@@ -23,14 +23,14 @@ export interface PhotoThumbProps {
   /** Used for the button's name and the picture's alt text, e.g. "Receipt photo". */
   label: string;
   existing: ExistingFile;
-  /** `md` 96 px (as PhotoUpload), `sm` 44 px for a list row, `fill` takes its box from `className`. */
-  size?: 'md' | 'sm' | 'fill';
+  /** `md` 96 px (as PhotoUpload), `tile` 64 px (beside a row's text), `sm` 44 px for a list row, `fill` takes its box from `className`. */
+  size?: 'md' | 'tile' | 'sm' | 'fill';
   /** Extra classes on the shape (ring, margin, border for `fill`). */
   className?: string;
   inLink?: boolean;
 }
 
-const BOX = { md: 'h-24 w-24', sm: 'h-11 w-11', fill: '' } as const;
+const BOX = { md: 'h-24 w-24', tile: 'h-16 w-16', sm: 'h-11 w-11', fill: '' } as const;
 
 export function PhotoThumb({ purpose, label, existing, size = 'md', className = '', inLink = false }: PhotoThumbProps) {
   const lightbox = useLightbox();
@@ -63,6 +63,7 @@ export function PhotoThumb({ purpose, label, existing, size = 'md', className = 
         <button
           type="button"
           onClick={lightbox.show}
+          data-erp-size={size === 'tile' ? 'free' : undefined}
           aria-label={`${label}: open full size`}
           className="flex h-full min-h-11 w-full min-w-11 items-center justify-center rounded-[inherit] text-sm text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         >

@@ -16,3 +16,9 @@ Run: your tests, route and nav tests, t687, t691, action-link-sweep, button-labe
 1. One rule decides whether a list is due on a day: created on or before that day, and not retired on or before it. `listDueChecklists` and the submit use the SAME function. So a list retired today can still be submitted for yesterday before the cutoff, and a list created today cannot be submitted for yesterday.
 2. Two submits at the same moment with the same report id: the second one gets the first one's result, like a retry does, not "already submitted".
 Tests first for both, the second on two connections.
+
+## S3, compact photos (Ian, 26 Dec 2026)
+A photo item is one row: a 64 px tile on the left; beside it the tick and text, then status words, then the small buttons.
+An empty tile carries "Add photo" itself. An item without a photo stays one line. Review and read-only rows use the same order.
+`PhotoUpload` takes an optional `beside`; without it every other screen draws as before (snapshot test). `PhotoThumb` gained size `tile`.
+Both 64 px buttons are `data-erp-size="free"`, or the compact desktop button rule shrinks them.
