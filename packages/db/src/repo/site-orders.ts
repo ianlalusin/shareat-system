@@ -1,5 +1,5 @@
 /**
- * T-778 WO-4 - SQL for website orders. Everything but `expireUnpaidOrders` runs under `withSitePrincipal` (`shareat_site`), which may name only the
+ * T-778 WO-4 - SQL for website orders. Everything but `expireUnpaidOrders` and `clearOldOrderContacts` runs under `withSitePrincipal` (`shareat_site`), which may name only the
  * columns migration 0360 grants it: raw SQL, because a drizzle insert lists every column.
  */
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -163,6 +163,23 @@ export async function expireUnpaidOrders(tx: Tx, orgId: string, minutes: number)
         insert into site_order_events (org_id, store_id, order_id, kind)
         select org_id, store_id, id, 'expired' from gone
         returning order_id`,
+  );
+  return rows.length;
+}
+
+/**
+ * T-778 WO-33 - system principal. One statement by the database clock over every status; `updated_at` is not moved. Irreversible.
+ * Returns how many orders were blanked.
+ */
+export async function clearOldOrderContacts(tx: Tx, orgId: string, days: number): Promise<number> {
+  const rows = await rowsOf(
+    tx,
+    sql`update site_orders
+           set contact_name = null, contact_phone = null, contact_email = null, address = null, address_notes = null,
+               geo_lat = null, geo_lng = null, notes = null, wallet_reference = null, cancel_reason = null, personal_cleared_at = now()
+         where org_id = ${orgId}::uuid and personal_cleared_at is null
+           and updated_at < now() - make_interval(days => ${days}::int)
+        returning id`,
   );
   return rows.length;
 }
