@@ -13,6 +13,23 @@ afterAll(async () => {
   await sql.end({ timeout: 5 });
 });
 
+/** Holds the event insert back until two posts are both waiting on a lock, so they truly overlap. */
+async function together<T>(two: () => [Promise<T>, Promise<T>]): Promise<[T, T]> {
+  let both!: Promise<[T, T]>;
+  await sql.begin(async (tx) => {
+    await tx`lock table site_order_events in exclusive mode`;
+    both = Promise.all(two());
+    both.catch(() => undefined);
+    for (let i = 0; i < 200; i++) {
+      const [w] = await sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+      if (w!.n >= 2) return;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    throw new Error('the two posts never both waited');
+  });
+  return both;
+}
+
 const EXPIRED = 'Your verification expired. Please verify again.';
 const USED = 'This code was already used. Please verify again.';
 
@@ -74,7 +91,7 @@ describe('placing an order', () => {
     const fx = await onlineShop('wo4-double');
     await setRule(fx, 'online.order_limit_per_phone', 1);
     const checkoutToken = codeToken(phoneNo());
-    const [a, b] = await Promise.all([placed(fx, { checkoutToken }), placed(fx, { checkoutToken })]);
+    const [a, b] = await together(() => [placed(fx, { checkoutToken }), placed(fx, { checkoutToken })]);
     expect(b.orderId).toBe(a.orderId);
     expect(b.publicToken).toBe(a.publicToken);
     expect(await orderRows(fx)).toHaveLength(1);
@@ -185,7 +202,7 @@ describe('refusals, in order, each writing nothing', () => {
   it('holds a store to online.unpaid_cap_per_store unpaid wallet orders, also when two arrive at once', async () => {
     const fx = await onlineShop('wo4-cap');
     await setRule(fx, 'online.unpaid_cap_per_store', 1);
-    const two = await Promise.all([refused(fx, { payMethod: 'wallet' }), refused(fx, { payMethod: 'wallet' })]);
+    const two = await together(() => [refused(fx, { payMethod: 'wallet' }), refused(fx, { payMethod: 'wallet' })]);
     expect(two.map((r) => r.status).sort()).toEqual([200, 429]);
     expect(two.find((r) => r.status === 429)!.sentence).toBe('This branch has too many unpaid online orders right now. Choose cash or try again later.');
     await placed(fx, {});

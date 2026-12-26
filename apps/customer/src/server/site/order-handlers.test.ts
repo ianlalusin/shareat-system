@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
@@ -98,7 +99,7 @@ describe.each(ROUTES)('POST /api/site/%s', (_name, route, domain) => {
     domain.mockRejectedValueOnce(boom);
     const res = await read(await route.POST(post(BODY)));
     expect(res.status).toBe(500);
-    const text = JSON.stringify([mocks.error.mock.calls, res.body]);
+    const text = inspect([mocks.error.mock.calls, res.body], { depth: 8, breakLength: Infinity });
     expect(mocks.error).toHaveBeenCalled();
     for (const secret of ['09171234567', 'Secret', 'secret@', 'the-checkout-token', 'the-session-token', 'the-order-token']) expect(text).not.toContain(secret);
   });
