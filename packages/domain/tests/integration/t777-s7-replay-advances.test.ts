@@ -152,6 +152,8 @@ describe('T-777 S7: the date option of the two writers', () => {
     expect(await recoveries(w)).toBe(0);
     expect(await payBack(w, '200.00', D7, w.annaId, id)).toEqual({ entryId: r.entryId, replayed: true });
     await expect(payBack(w, '201.00', D7, w.annaId, id)).rejects.toBeInstanceOf(RefusalError);
+    await expect(payBack(w, '200.00', D7, w.benId, id)).rejects.toBeInstanceOf(RefusalError);
+    await expect(payBack(w, '200.00', D9, w.annaId, id)).rejects.toBeInstanceOf(RefusalError);
     expect(await owed1230(w, w.annaId)).toBe(300);
   });
 

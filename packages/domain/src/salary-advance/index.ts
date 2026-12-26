@@ -393,7 +393,7 @@ export async function recordSalaryAdvanceRepayment(
   // Judged BEFORE the post (a retry of an already-posted repayment is let through to the replay answer below).
   const earlier = await journalRepo.findEntryByIdempotencyKey(tx, actor.orgId, key);
   const cover = opts?.coverUnagreed ? await coverOf(tx, actor.orgId, input.personId, input.storeId, today) : null;
-  if (cover && earlier) return sameAsPosted(tx, earlier, { entryDate: today, amount, glAccountCode: account.glAccountCode }, fn);
+  if (cover && earlier) return sameAsPosted(tx, earlier, { entryDate: today, amount, personId: input.personId, account }, fn);
   const owed = cover ? cover.available : await advanceBalanceOf(tx, actor.orgId, input.personId);
   if (cover && compare(amount, owed) > 0) {
     throw refuse(`${fn}: more than owed`, `${WAIT_ADVANCE}: v1 took ${formatMoney(amount)} back, but v2 shows only ${formatMoney(owed)} owed`);
@@ -460,12 +460,19 @@ async function coverOf(tx: Tx, orgId: string, personId: string, storeId: string,
   return { uncovered, available: compare(total, room) < 0 ? total : room };
 }
 
-/** A replayed repayment that is already posted: the same day, amount and receiving account is the answer; anything else was a different record. */
-async function sameAsPosted(tx: Tx, earlier: { id: string; entryDate: string }, wanted: { entryDate: string; amount: Money; glAccountCode: string }, fn: string): Promise<{ entryId: string; replayed: boolean }> {
-  const received = (await journalRepo.findLinesForEntryWithAccountCodes(tx, earlier.id))
-    .filter((l) => l.accountCode === wanted.glAccountCode)
+/** A replayed repayment that is already posted: the same day, person, amount and receiving account is the answer; anything else was a different record. */
+async function sameAsPosted(
+  tx: Tx,
+  earlier: { id: string; entryDate: string },
+  wanted: { entryDate: string; amount: Money; personId: string; account: { id: string; glAccountCode: string } },
+  fn: string,
+): Promise<{ entryId: string; replayed: boolean }> {
+  const lines = await journalRepo.findLinesForEntryWithAccountCodes(tx, earlier.id);
+  const received = lines
+    .filter((l) => l.accountCode === wanted.account.glAccountCode && (l.partyId === null || l.partyId === wanted.account.id))
     .reduce<Money>((sum, l) => add(sum, money(l.debit)), ZERO);
-  if (String(earlier.entryDate).slice(0, 10) !== wanted.entryDate || compare(received, wanted.amount) !== 0) {
+  const samePerson = lines.every((l) => l.accountCode !== SALARY_ADVANCE_ACCOUNT_CODE || l.partyId === wanted.personId);
+  if (String(earlier.entryDate).slice(0, 10) !== wanted.entryDate || !samePerson || compare(received, wanted.amount) !== 0) {
     throw refuse(`${fn}: request id already posted with different figures`, 'This was already recorded with different figures. Reload the page and try again.');
   }
   return { entryId: earlier.id, replayed: true };
