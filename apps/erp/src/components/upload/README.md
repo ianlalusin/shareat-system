@@ -21,6 +21,7 @@ Parent blueprint: [up one directory](../README.md).
 
 ## Invariants
 
+- `PhotoUpload` stacks vertically; its optional `beside` switches to a 64 px tile with that content and the words to its right.
 - Files declaring `use client` execute browser state/effects; props and callbacks form their component boundary.
 - Guarded files use authenticated viewing rather than public permanent URLs. Upload progress measures bytes; completed uploads return file ids for a later record save.
 

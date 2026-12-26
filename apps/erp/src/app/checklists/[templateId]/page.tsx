@@ -3,7 +3,6 @@ import { notFound } from 'next/navigation';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Badge, Banner } from '@/components/ui';
-import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { canAct } from '@/lib/action-access';
 import { personName } from '@/lib/person-name';
 import { storePageScope } from '../../../lib/store-scope';
@@ -11,6 +10,7 @@ import { withOrgPrincipal } from '../../expenses/lib';
 import { FillForm } from '../FillForm';
 import { ReviewForm } from '../ReviewForm';
 import { dateWindow, loadDay, peopleByIds, readDate } from '../lib';
+import { ReadItems } from '../ReadItems';
 import { panelFor, SHIFT_LABEL, stateOf } from '../view';
 
 export const metadata = { title: 'Checklist — Shareat System' };
@@ -135,21 +135,5 @@ export default async function ChecklistRecordPage({
         />
       ) : null}
     </Page>
-  );
-}
-
-function ReadItems({ items }: { items: ReadonlyArray<{ id: string; text: string; done: boolean | null; sentBack: boolean; fileId: string | null }> }) {
-  if (items.length === 0) return null;
-  return (
-    <ul className="divide-y divide-surface-border rounded-[20px] border border-surface-border bg-surface">
-      {items.map((item) => (
-        <li key={item.id} className="flex min-h-11 items-center gap-4 px-4 py-2">
-          <p className="min-w-0 flex-1 break-words text-sm text-ink">{item.text}</p>
-          {item.sentBack ? <Badge tone="warning" label="Sent back" /> : null}
-          {item.done === null ? null : <Badge tone={item.done ? 'success' : 'danger'} label={item.done ? 'Done' : 'Not done'} />}
-          {item.fileId ? <PhotoThumb purpose="checklist_photo" label={`Photo of ${item.text}`} existing={{ fileId: item.fileId, kind: 'image' }} /> : null}
-        </li>
-      ))}
-    </ul>
   );
 }
