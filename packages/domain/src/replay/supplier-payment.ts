@@ -72,12 +72,12 @@ function allocationsOf(data: Readonly<Record<string, unknown>>): V1Allocation[] 
   });
 }
 
-/** v1's `paymentSource` says where the money left; real payments carry no `method`. A float payment, and one without a source, keep the account and method as written. */
+/** v1's `paymentSource` says where the money left; real payments carry no `method`. A float is cash whether v1 says so or not; a payment without a source keeps the account and method as written. */
 function whereItLeft(data: Readonly<Record<string, unknown>>, fromFloat: boolean): { readonly v1Account: string | null; readonly method: string | null } | Refused {
   const v1Account = text(data['accountId']);
   const source = text(data['paymentSource']);
   // v1 marks a float payment with the account "staff": the request is the account, so only the store's staff cash account is looked up.
-  if (fromFloat) return { v1Account: v1Account === 'staff' || v1Account === 'cash__staff' ? null : v1Account, method: text(data['method']) };
+  if (fromFloat) return { v1Account: v1Account === 'staff' || v1Account === 'cash__staff' ? null : v1Account, method: text(data['method']) ?? 'cash' };
   if (!source) return { v1Account, method: text(data['method']) };
   if (source !== 'cashier' && source !== 'office' && source !== 'online') return { refused: `unknown v1 paymentSource ${JSON.stringify(source)}` };
   const code = text(data['paymentMethodCode']);

@@ -272,6 +272,18 @@ describe('WO-28 slice 4 - where a real payment left', () => {
     expect(await accountOf(w, 'PW')).toBe(w.walletId);
   });
 
+  it('a payment from a cash request float, which carries no method, leaves the float', async () => {
+    const w = await openWorld();
+    await withOrgPrincipal(w.orgId, (tx) => setVerifyOldBills(tx, admin(w), true));
+    await run(
+      w,
+      ['supplier_invoice', 'cash_request', 'expense', 'supplier_payment'],
+      [receipt('R1', { status: 'verified', totalAmount: 100000 }), request('CR1'), owed('E1', 25), payment('PR', 25, 'E1', { accountId: 'staff', cashRequestId: 'CR1' })],
+      { read: async () => ({ ok: true, bytes: JPEG }) },
+    );
+    expect(await accountOf(w, 'PR')).toBe(await floatAccount(w));
+  });
+
   it('refuses by name: a method code that disagrees, an unknown source, online with no account, an allocatedAmount that differs, no allocations', async () => {
     const w = await openWorld();
     await paymentRun(w, [
