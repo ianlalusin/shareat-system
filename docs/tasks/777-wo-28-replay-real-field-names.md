@@ -43,9 +43,10 @@ On all 86 days computed = less, for cash and online. They differ from `actualRem
 1. Kept: `apStatus`, `creditAmount`, `paidAmount`, `outstandingAmount`, `paidAt` ("v2 reads what is owed from its own ledger"); `createdVia`, `platform`, `projectionState`, `refundOf`, `budgetId`, `localActorPosition`, `sourceId`, `sourceType`, `sourcePeriod`; `vatType`, `vatRate`, `vatAmount`, `vatExclusiveAmount` ("VAT sits on the invoice in v2").
 2. Payment fields: `account` (the account's name as text, kept as `accountName` is) and `referenceNo` (read where `reference` is read).
 3. **Which cash request.** v1 always names the requests on the document as well as on the payment: 177 expenses since June have two or more payments and a request on the document, and in **every one** each request on the document is also on a payment. Today all 177 are refused as "ambiguous". Ambiguous now means: the document names a request that **no payment names**, and there are two or more payments. That refusal no longer starts with `WAIT_CASH_REQUEST` (running the cash requests would not help): "v1 names a cash request on this expense but not which payment used it".
+   Real documents name the same request twice, in `cashRequestId` and in `cashRequestIds`; every payment row names one, in `cashRequestId` only. So the document's ids are made distinct before they are counted: otherwise a one-payment expense that names it only on the document reads as "several cash requests".
 4. A payment from the float also carries `accountId: 'staff'`; one from the till carries `accountId: 'cashier'`, or nothing. Prove with tests: `staff` + a request lands on the float; `cashier` and nothing land on the till; `office` on the office cash. `accountId: 'staff'` with NO request is refused by name ("paid from a cash request float but names no request"). Today it would silently take the till.
 5. **Empty particulars** (2 of 1,661): use "No particulars (old system)". Never refuse a real spend over a missing description.
-6. Channel fees and refunds (`ar_collection`, 552) keep today's refusal: they belong to the channel settlement. Add a test with the real shape: `createdVia: 'channel_settlement'` or `'channel_adjustment'`, `platform`, `refundOf`, no `receiptId`, a supplier id that is a customer link. The reason must be the expected (grey) one, not a gap.
+6. Channel fees and refunds (`ar_collection`, 552) keep today's refusal: they belong to the channel settlement. Checked: all 552 carry a settlement id and a supplier id that is a customer. Add a test with the real shape: `createdVia: 'channel_settlement'` or `'channel_adjustment'`, `platform`, `refundOf`, no `receiptId`, a supplier id that is a customer link. The reason must be the expected (grey) one, not a gap.
 
 ## Slice 4 — supplier payment (`v1-payment-fields.ts`, `replay/supplier-payment.ts`)
 1. **The list.** `paymentsIndex` is a summary without `allocations`. New `listV1`: read `stores/<s>/paymentsIndex` by `dayKey` with `listByField`, take the distinct `supplierId`s, then read `stores/<s>/suppliers/<sid>/payments` by `dayKey` for each. Proven on real data: 31 in the index, 11 suppliers, 31 full documents.
@@ -53,6 +54,7 @@ On all 86 days computed = less, for cash and online. They differ from `actualRem
    `listGroup` then has no caller: delete it from the lister, `drift.ts` and the test listers.
 2. **Fields.** Own: `paymentSource` (`cashier` | `office` | `online`), `paymentMethodCode` (`cash` | `e_wallet`). Kept: `accountLabel`, `allocatedAmount`, `appliedAt`, `appliedBy`, `paymentDate`, `isVoided`; allocation field `id`. `isVoided: true` counts as voided too.
 3. **Where the money left.** Money rule, so follow it exactly:
+   - Real payments have no `method` field, and `v1FundingAccount` refuses an empty method. The method passed is `'cash'` for `cashier` and `office`, `'online'` for `online`. `paymentMethodCode` only confirms it: `cash` with `online`, or `e_wallet` with `cashier` or `office`, is refused by name.
    - `office` = the office cash (`v1Account: 'office'`, method cash). 15 real payments. By `accountId` alone they would land on the **till**.
    - `cashier` = the till. `online` = the linked `accountId`; no account id is a refusal by name.
    - A source that is none of these is refused by name. No `paymentSource` at all: today's rule.
@@ -68,6 +70,7 @@ On all 86 days computed = less, for cash and online. They differ from `actualRem
 
 ## Also in this branch (left over from WO-27)
 - **Online releases from the till's wallet.** `less.onlineDeductionsByAccount` on a sales day is compared with the replayed expenses only. If v1 adds a cash request released online to that figure, a day with one reads red though both sides are right. Read `src/lib` in the v1 copy (`C:\shareat\v1-erp-src`) to see what v1 adds, then make the comparison the sum of the same things. If v1 does not add it, change nothing and say so in the report.
+  Real figures since October: 2 online releases; 2 days have an online deduction, and on one of them it does not equal that day's online expenses; on 13 days there are online expenses and v1 shows no deduction at all. Find out which wallets v1 counts (the cashier's only?) and prove both cases with a test.
 - Move "T-777 S6: a v1 login uid linked to a person by hand" in `packages/db/src/audit/catalogue.ts` down one line, onto the entry it describes.
 
 ## Not in this work
@@ -77,3 +80,4 @@ A repayment that names a float (keeps its amber sentence). A person with two ope
 - tsc clean; every `t732*`, `t726*`, `t777*`, `replay*` unit and integration file green.
 - DEF-1101's row rewritten as fixed, with the table above in one sentence.
 - BOSS then runs slice 5's script on Lipa's real records: 0 unknown fields in all six kinds. **The PR does not merge before that.**
+- That run proves names, dates and lists. It does not prove that a record lands: categories, open months, account balances and photo reading are only proven by the January rehearsal on a production copy. The runbook says so.
