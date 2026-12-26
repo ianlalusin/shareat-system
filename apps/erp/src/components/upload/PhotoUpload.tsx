@@ -42,9 +42,11 @@ export interface PhotoUploadProps {
   storeField?: string;
   /** A file already on the record. Pass it ONLY when the loader decided this viewer may open it. */
   existing?: ExistingFile;
+  /** For a screen that holds the id itself rather than posting a form: the file now chosen (undefined = none) and whether one is still travelling. */
+  onFile?: (fileId: string | undefined, uploading: boolean) => void;
 }
 
-export function PhotoUpload({ name, purpose, label, required, capture, storeId, storeField, existing }: PhotoUploadProps) {
+export function PhotoUpload({ name, purpose, label, required, capture, storeId, storeField, existing, onFile }: PhotoUploadProps) {
   const [state, rawDispatch] = useReducer(reduce, existing, initialState);
   const stateRef = useRef(state);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -124,6 +126,13 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
     else if (state.status === 'failed') input.setCustomValidity('The photo did not upload - press Retry or choose another');
     else input.setCustomValidity('');
   }, [busy, state.status]);
+
+  const chosenId = state.status === 'done' || state.status === 'existing' ? state.fileId : undefined;
+  const onFileRef = useRef(onFile);
+  onFileRef.current = onFile;
+  useEffect(() => {
+    onFileRef.current?.(chosenId, busy);
+  }, [chosenId, busy]);
 
   const startUpload = useCallback(
     async (file: File, run: number) => {

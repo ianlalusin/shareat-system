@@ -39,6 +39,10 @@ Suppliers are under Accounts payable (/ap/suppliers). A cashier may add a suppli
 
 A figure always belongs to a period and a store. When Ask ERP gives a figure it names both.
 
+## Checklists
+
+Checklists (/checklists) shows the store's shift duties for a day, Missing first. Tap a checklist, tick what was done, add a photo where one is asked for, and press Send. A day can be sent the same day, and yesterday's only until early morning. A manager opens a sent checklist and presses Accept, or ticks Redo on items, writes a note and presses Send back; the staff member fixes those items and presses Send again. Nobody accepts a checklist they filled in. The lists themselves are made under Settings, Checklists (/settings/checklists).
+
 ## Stock
 
 Stock on hand and the moves are under Inventory (/inventory). Low stock (/inventory/low-stock) has three views, picked with the pills at the top: "Low stock" (items at or below their threshold, worst shortage first), "Setup needed" (items with no threshold yet, moving items first) and "All items". Under them, category pills filter the table; tap several to see several categories, or "All" to clear them. A search keeps the view and the categories you picked. When moving items have no threshold, a slim strip says how many and its "Set up" link opens Setup needed. A threshold is a number of 0 or more; 0 means "tell me the moment it runs out". Clearing the box removes the threshold and the item moves to Setup needed. Physical counts are at /inventory/counts (see Stock counts) and moves between rooms at /inventory/transfers. Goods still in Receiving are shown apart, as waiting (see Goods waiting in Receiving).

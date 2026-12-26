@@ -19,7 +19,7 @@
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { navHrefAllowed } from '../../lib/route-capability';
 import { crumbSteps } from '../nav-crumbs';
 
@@ -60,7 +60,8 @@ export function Breadcrumbs({ held }: { readonly held: readonly string[] }) {
   const [heading, setHeading] = useState<{ path: string; text: string } | undefined>(undefined);
   const [remembered, setRemembered] = useState<Record<string, string>>({});
 
-  useEffect(() => {
+  // Layout, not passive: the old observer must be gone before it can see the next page's heading and save it under this page's path.
+  useLayoutEffect(() => {
     setRemembered(readTitles());
     const read = () => {
       const text = pageHeading();

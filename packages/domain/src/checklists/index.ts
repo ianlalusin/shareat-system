@@ -23,6 +23,7 @@
 import { authorize, can, type Actor } from '@shareat/auth';
 import { parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import {
+  advisoryLocksRepo,
   auditLogRepo,
   checklistsRepo,
   employmentRepo,
@@ -55,6 +56,12 @@ function sameStringSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean 
   if (a.size !== b.size) return false;
   for (const v of a) if (!b.has(v)) return false;
   return true;
+}
+
+/** The one rule for whether a list is due on a day; the due list and submit both use it. */
+function isDueOn(template: ChecklistTemplateRow, businessDate: string): boolean {
+  if (businessDate < toBusinessDate(template.createdAt)) return false;
+  return template.retiredAt === null || businessDate < toBusinessDate(template.retiredAt);
 }
 
 async function heldPositionIdsAtStore(tx: Tx, personId: string, storeId: string): Promise<Set<string>> {
@@ -365,11 +372,7 @@ export async function listDueChecklists(
 
   // Staff see their own position's and "anyone" lists; reviewers see all.
   const holds = (t: ChecklistTemplateRow) => heldPositions === null || t.positionId === null || heldPositions.has(t.positionId);
-  const templates = allTemplates.filter((t) => {
-    if (businessDate < toBusinessDate(t.createdAt)) return false;
-    if (t.retiredAt !== null && businessDate >= toBusinessDate(t.retiredAt)) return false;
-    return holds(t);
-  });
+  const templates = allTemplates.filter((t) => isDueOn(t, businessDate) && holds(t));
 
   const heldTemplateIds = new Set(allTemplates.filter(holds).map((t) => t.id));
   const templateItems = await checklistsRepo.listTemplateItemsForTemplates(
@@ -458,6 +461,8 @@ export async function submitChecklist(
     throw refuse(`submitChecklist: invalid templateId ${input.templateId}`, 'That checklist template could not be found.');
   }
 
+  await advisoryLocksRepo.lockChecklistSubmit(tx, input.reportId);
+
   // Idempotent replay on the same reportId by the same person — checked BEFORE defaulting
   // businessDate or enforcing the date cutoff so a retry after midnight returns the first result.
   const existingById = await checklistsRepo.getReportById(tx, actor.orgId, input.reportId);
@@ -489,8 +494,13 @@ export async function submitChecklist(
   if (!template || template.storeId !== input.storeId) {
     throw refuse(`submitChecklist: template ${input.templateId} not in store ${input.storeId}`, 'That checklist template does not belong to this store.');
   }
-  if (!template.isActive) {
-    throw refuse(`submitChecklist: template ${input.templateId} is retired`, 'That checklist template is retired and cannot be submitted.');
+  if (!isDueOn(template, businessDate)) {
+    throw refuse(
+      `submitChecklist: template ${input.templateId} is not due on ${businessDate}`,
+      businessDate < toBusinessDate(template.createdAt)
+        ? 'That checklist did not exist yet on that date.'
+        : 'That checklist template is retired and cannot be submitted.',
+    );
   }
   await assertMaySubmitForPosition(tx, actor, input.storeId, template.positionId);
 
