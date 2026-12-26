@@ -20,7 +20,7 @@
  * T-732 R1b S2: a record refused only because it is EARLY ("its invoice is not replayed yet", `waitingKindOf`) is not a v1 record of the cell either: it makes the cell amber "waiting for <kind>".
  * The R1a checks of the expense kind go live: once the kind has landed for the store and day, or a finished replay run covers it (`coveredRuns`), `less.cashierExpense` and
  * `less.onlineDeductionsByAccount` (per v2 money account, `accountOf`) turn green or red. Draft expenses are not in those sums: a difference while the day has drafts is amber, not red.
- * T-732 S3: `less.apPaymentsCashier` goes live the same way against the `supplier_payment` kind's `cashFromCashier`.
+ * T-732 S3: `less.apPaymentsCashier` goes live the same way against the `supplier_payment` kind's `cashFromCashier`; T-777 S7: `less.salaryAdvanceCashier` against the `advance` kind's.
  * An expense cell also compares, per store-day, the v1 group totals (`v1Group` on each landed link) with the v2 category-group totals.
  *
  * T-734 S5: a kind's `unit` may be `points` - whole numbers, compared exactly, never formatted or compared as pesos - and a kind may be ORG-WIDE (links with no store and no date): its one row has a
@@ -223,6 +223,17 @@ export function buildMatchRows(input: {
           } else {
             mismatches.set(cellKey, [...(mismatches.get(cellKey) ?? []), ...found]);
           }
+        }
+        continue;
+      }
+      if (owner === 'advance') {
+        // T-777 S7: what left the cashier till as salary advances, v1 against the advances the replay landed. One that still waits (a cash request float) is amber.
+        const v1Text = pesoText(value);
+        const v2Text = v2Of.get(ownerKey)?.extra?.['cashFromCashier'] ?? '0.00';
+        if (field === 'less.salaryAdvanceCashier' && v1Text !== null && toCentavos(money(v1Text)) !== toCentavos(money(v2Text))) {
+          const waits = cellWaits.get(ownerKey);
+          if (waits && waits.size > 0) waiting.set(cellKey, new Set([...(waiting.get(cellKey) ?? []), ...waits]));
+          else mismatches.set(cellKey, [...(mismatches.get(cellKey) ?? []), { field, v1: v1Text, v2: v2Text }]);
         }
         continue;
       }
