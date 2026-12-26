@@ -82,11 +82,12 @@ export const request = (w: World, id: string, over: Record<string, unknown> = {}
   },
 });
 
+const indexRows = (docs: V1Doc[], path: string) =>
+  docs.filter((d) => d.path.includes('/payments/')).map((d) => ({ path: `${path}/${d.path.split('/').pop()}`, data: { supplierId: d.path.split('/')[3], dayKey: d.data['dayKey'] } }));
 export const lister = (docs: V1Doc[]) => ({
   list: async () => [],
   sampleFieldType: async () => 'string' as const,
-  listByField: async (path: string, field: string, from: string, to: string) => docs.filter((d) => d.path.startsWith(`${path}/`) && String(d.data[field]) >= from && String(d.data[field]) <= to),
-  listGroup: async (group: string, field: string, from: string, to: string) => docs.filter((d) => d.path.includes('/payments/') && group === 'paymentsIndex' && String(d.data[field]) >= from && String(d.data[field]) <= to),
+  listByField: async (path: string, field: string, from: string, to: string) => (path.endsWith('/paymentsIndex') ? indexRows(docs, path) : docs).filter((d) => d.path.startsWith(`${path}/`) && String(d.data[field]) >= from && String(d.data[field]) <= to),
 });
 const JPEG = Uint8Array.from(Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==', 'base64'));
 const photos: V1PhotoReader = { read: async () => ({ ok: true, bytes: JPEG }) };

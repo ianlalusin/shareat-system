@@ -47,7 +47,6 @@ const lister = (docs: V1Doc[]) => ({
   list: async () => [],
   sampleFieldType: async () => 'string' as const,
   listByField: async (path: string, field: string, from: string, to: string) => docs.filter((d) => d.path.startsWith(`${path}/`) && String(d.data[field]) >= from && String(d.data[field]) <= to),
-  listGroup: async () => [],
 });
 const store = (w: World) => ({ storeId: w.storeId, name: 'Lipa', v1StoreId: w.v1Store });
 const as = <T>(w: World, fn: (tx: Tx) => Promise<T>) => withOrgPrincipal(w.orgId, fn);

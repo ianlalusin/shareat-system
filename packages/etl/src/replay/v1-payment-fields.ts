@@ -35,6 +35,14 @@ export const V1_PAYMENT_FIELDS: Readonly<Record<string, PaymentFieldRule>> = {
   accountName: kept('the account name as text'),
   method: kept('how v1 labelled the funding (cash / online); v2 reads the account itself'),
   cashRequestId: own('cashRequestId (R2); not replayed yet waits'),
+  paymentSource: own('where the money left: cashier = the till, office = the office cash, online = the linked account'),
+  paymentMethodCode: own('cash or e_wallet: only confirms paymentSource'),
+  accountLabel: kept('the account name as text'),
+  allocatedAmount: kept('must equal the sum of the allocations'),
+  appliedAt: kept(WHO),
+  appliedBy: kept(WHO),
+  paymentDate: kept('the same day as dayKey, as a time'),
+  isVoided: kept('v1 void flag: refused "voided in v1"'),
   reference: own('referenceNo (TO CONFIRM name)'),
   referenceNo: own('referenceNo (TO CONFIRM name)'),
   note: own('notes (TO CONFIRM name)'),
@@ -62,7 +70,7 @@ export const V1_PAYMENT_FIELDS: Readonly<Record<string, PaymentFieldRule>> = {
 };
 
 /** A field of one `allocations[]` row. */
-export const V1_PAYMENT_ALLOCATION_FIELDS: readonly string[] = ['apId', 'expenseId', 'amountApplied', 'amount', 'supplierId', 'receiptId', 'reference', 'note'];
+export const V1_PAYMENT_ALLOCATION_FIELDS: readonly string[] = ['id', 'apId', 'expenseId', 'amountApplied', 'amount', 'supplierId', 'receiptId', 'reference', 'note'];
 
 function empty(v: unknown): boolean {
   if (v === null || v === undefined) return true;
@@ -109,7 +117,7 @@ export function classifyPayment(doc: Readonly<Record<string, unknown>>): Payment
     }
   }
   const status = typeof doc['status'] === 'string' ? (doc['status'] as string) : '';
-  const voided = status === 'voided' || doc['voided'] === true || doc['deleted'] === true || doc['isDeleted'] === true;
+  const voided = status === 'voided' || doc['isVoided'] === true || doc['voided'] === true || doc['deleted'] === true || doc['isDeleted'] === true;
   const reason = doc['voidReason'];
   return { status, voided, voidReason: typeof reason === 'string' && reason.trim() !== '' ? reason.trim() : null, unknown, checks, kept };
 }

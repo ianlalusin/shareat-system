@@ -95,7 +95,6 @@ export function countingLister(inner: V1Lister, add: (n: number) => void): V1Lis
     list: counted(inner.list.bind(inner)),
     ...(inner.listByField ? { listByField: counted(inner.listByField.bind(inner)) } : {}),
     ...(inner.listByTime ? { listByTime: counted(inner.listByTime.bind(inner)) } : {}),
-    ...(inner.listGroup ? { listGroup: counted(inner.listGroup.bind(inner)) } : {}),
   };
 }
 

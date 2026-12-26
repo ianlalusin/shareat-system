@@ -94,13 +94,14 @@ const expense = (id: string, amount: number, over: Record<string, unknown> = {})
 });
 const payment = (id: string, amount: number, allocations: { apId: string; amountApplied: number }[], over: Record<string, unknown> = {}): V1Doc => ({
   path: `stores/V1LIPA/suppliers/SUP-A/payments/${id}`,
-  data: { dayKey: '2026-12-06', amount, allocations, method: 'cash', ...over },
+  data: { dayKey: '2026-12-06', amount, allocations, paymentSource: 'cashier', paymentMethodCode: 'cash', allocatedAmount: allocations.reduce((a, x) => a + x.amountApplied, 0), ...over },
 });
+const indexRows = (docs: V1Doc[], path: string) =>
+  docs.filter((d) => d.path.includes('/payments/')).map((d) => ({ path: `${path}/${d.path.split('/').pop()}`, data: { supplierId: d.path.split('/')[3], dayKey: d.data['dayKey'] } }));
 const lister = (docs: V1Doc[]) => ({
   list: async () => [],
   sampleFieldType: async () => 'string' as const,
-  listByField: async (path: string, field: string, from: string, to: string) => docs.filter((d) => d.path.startsWith(`${path}/`) && String(d.data[field]) >= from && String(d.data[field]) <= to),
-  listGroup: async (group: string, field: string, from: string, to: string) => (group === 'paymentsIndex' ? docs.filter((d) => d.path.includes('/payments/') && String(d.data[field]) >= from && String(d.data[field]) <= to) : []),
+  listByField: async (path: string, field: string, from: string, to: string) => (path.endsWith('/paymentsIndex') ? indexRows(docs, path) : docs).filter((d) => d.path.startsWith(`${path}/`) && String(d.data[field]) >= from && String(d.data[field]) <= to),
 });
 const all = ['supplier_invoice', 'expense', 'supplier_payment'];
 const input = (w: World, kinds: string[] = all) => ({ orgId: w.orgId, operatorId: w.adminId, kinds, from: '2026-12-01', to: '2026-12-31' });
@@ -155,7 +156,7 @@ describe('T-732 S3 A - postings equal the named ap_payment patterns', () => {
       await releaseCashRequest(tx, manager, { requestId: id, amount: '1000.00', fromMoneyAccountId: w.safeId, on: '2026-12-02' });
       return id;
     });
-    const docs = [receipt('R1'), expense('E1', 600), payment('P1', 600, [{ apId: 'E1', amountApplied: 600 }], { cashRequestId: 'CR-1' })];
+    const docs = [receipt('R1'), expense('E1', 600), payment('P1', 600, [{ apId: 'E1', amountApplied: 600 }], { cashRequestId: 'CR-1', method: 'cash' })];
     const early = await replayRun(input(w), ports(docs));
     expect((await payLink(w, 'P1'))!.reason).toMatch(/^cash request not replayed yet/);
     expect(early.counts).toMatchObject({ refused: 1 });
@@ -171,7 +172,7 @@ describe('T-732 S3 A - postings equal the named ap_payment patterns', () => {
 
   it("cross-store: paid from another store's office safe (linked account) lands through transfer_funds and draws THAT account", async () => {
     const w = await world();
-    await landWith(w, [expense('E1', 500), payment('P1', 500, [{ apId: 'E1', amountApplied: 500 }], { accountId: 'SAFE-B' })]);
+    await landWith(w, [expense('E1', 500), payment('P1', 500, [{ apId: 'E1', amountApplied: 500 }], { paymentSource: '', method: 'cash', accountId: 'SAFE-B' })]);
     const l = await payLink(w, 'P1');
     expect(l!.state).toBe('landed');
     expect((await payRow(l!.v2_id!)).money_account_id).toBe(w.otherSafeId);
@@ -243,7 +244,7 @@ describe('T-732 S3 C - refusals and waits', () => {
       expense('E1', 500),
       payment('PV', 500, [{ apId: 'E1', amountApplied: 500 }], { status: 'voided', voidReason: 'typo' }),
       payment('PX', 500, [{ apId: 'E1', amountApplied: 500 }], { dayKey: '2026-12-07', mystery: 'x' }),
-      payment('PA', 500, [{ apId: 'E1', amountApplied: 500 }], { dayKey: '2026-12-08', accountId: 'GHOST' }),
+      payment('PA', 500, [{ apId: 'E1', amountApplied: 500 }], { dayKey: '2026-12-08', paymentSource: '', method: 'cash', accountId: 'GHOST' }),
       payment('PO', 900, [{ apId: 'E1', amountApplied: 900 }], { dayKey: '2026-12-09' }),
     ]);
     expect((await payLink(w, 'PV'))!.reason).toMatch(/^voided in v1/);
@@ -263,12 +264,12 @@ describe('T-732 S3 audit fixes - method, dates, sub-centavo, duplicate allocatio
     const alloc = (id: string) => [{ apId: id, amountApplied: 100 }];
     await landWith(w, [
       expense('E1', 100), expense('E2', 100), expense('E3', 100), expense('E4', 100), expense('E5', 100), expense('E6', 100),
-      payment('PO', 100, alloc('E1'), { method: 'online', dayKey: '2026-12-06' }),
-      payment('PB', 100, alloc('E2'), { method: 'Bank', dayKey: '2026-12-07' }),
-      payment('PC', 100, alloc('E3'), { method: 'cash', dayKey: '2026-12-08' }),
-      payment('PL', 100, alloc('E4'), { method: 'online', accountId: 'SAFE-B', dayKey: '2026-12-09' }),
-      payment('PN', 100, alloc('E5'), { dayKey: '2026-12-10', method: undefined }),
-      payment('PE', 100, alloc('E6'), { dayKey: '2026-12-11', method: '  ' }),
+      payment('PO', 100, alloc('E1'), { paymentSource: '', method: 'online', dayKey: '2026-12-06' }),
+      payment('PB', 100, alloc('E2'), { paymentSource: '', method: 'Bank', dayKey: '2026-12-07' }),
+      payment('PC', 100, alloc('E3'), { paymentSource: '', method: 'cash', dayKey: '2026-12-08' }),
+      payment('PL', 100, alloc('E4'), { paymentSource: '', method: 'online', accountId: 'SAFE-B', dayKey: '2026-12-09' }),
+      payment('PN', 100, alloc('E5'), { paymentSource: '', dayKey: '2026-12-10', method: undefined }),
+      payment('PE', 100, alloc('E6'), { paymentSource: '', dayKey: '2026-12-11', method: '  ' }),
     ]);
     expect((await payLink(w, 'PO'))).toMatchObject({ state: 'refused', reason: 'payment method online has no linked v2 account' });
     expect((await payLink(w, 'PB'))).toMatchObject({ state: 'refused', reason: 'payment method Bank has no linked v2 account' });
@@ -277,7 +278,7 @@ describe('T-732 S3 audit fixes - method, dates, sub-centavo, duplicate allocatio
     expect(await count('ap_payments', w)).toBe(2);
   });
 
-  it('a date type that is not text (expense dayKey, or the paymentsIndex group) refuses the run; a reader that cannot sample refuses too', async () => {
+  it('a date type that is not text (expense dayKey, or either payment read) refuses the run; a reader that cannot sample refuses too', async () => {
     const w = await world();
     const docs = [receipt('R1'), expense('E1', 100), payment('P1', 100, [{ apId: 'E1', amountApplied: 100 }])];
     const base = lister(docs);
@@ -287,11 +288,13 @@ describe('T-732 S3 audit fixes - method, dates, sub-centavo, duplicate allocatio
     expect(badExpense.status).toBe('failed');
     expect(badExpense.counts.errorNotes.join('|')).toMatch(/expense date as a timestamp, not as text/);
     expect(await count('expenses', w)).toBe(0);
-    const scopes: string[] = [];
-    const badGroup = await run({ ...base, sampleFieldType: async (p: string, _f: string, scope?: string) => (scope === 'group' ? (scopes.push(p), 'other') : 'string') }, ['supplier_payment']);
-    expect(badGroup.status).toBe('failed');
-    expect(scopes).toContain('paymentsIndex');
-    expect(badGroup.counts.errorNotes.join('|')).toMatch(/payment date as a value that is not text/);
+    for (const bad of ['/paymentsIndex', '/payments']) {
+      const sampled: string[] = [];
+      const badRead = await run({ ...base, sampleFieldType: async (p: string) => (p.endsWith(bad) ? (sampled.push(p), 'other') : 'string') }, ['supplier_payment']);
+      expect(badRead.status, bad).toBe('failed');
+      expect(sampled, bad).toHaveLength(1);
+      expect(badRead.counts.errorNotes.join('|')).toMatch(/payment date as a value that is not text/);
+    }
     const { sampleFieldType: _drop, ...noSample } = base;
     void _drop;
     for (const kinds of [['expense'], ['supplier_payment']]) expect((await run(noSample, kinds)).status, kinds[0]).toBe('failed');

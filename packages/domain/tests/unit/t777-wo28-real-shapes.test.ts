@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { classifyExpense } from '../../../etl/src/replay/v1-expense-fields';
+import { classifyPayment } from '../../../etl/src/replay/v1-payment-fields';
 import { classifyReceipt } from '../../../etl/src/replay/v1-receipt-fields';
 import { classifySalesDay } from '../../../etl/src/replay/v1-sales-day-fields';
 import { v1TimeRange } from '../../src/pos/v1-erp-feed';
 import { countingLister } from '../../src/replay/drift';
 import { supplierInvoiceKind } from '../../src/replay/supplier-invoice';
+import { supplierPaymentKind } from '../../src/replay/supplier-payment';
 
 /** T-777 WO-28: the replay reads v1's documents as they really are. Every fixture below is made up; only the field names and types are v1's. */
 describe('WO-28 slice 1 - the sales day', () => {
@@ -109,5 +111,55 @@ describe('WO-28 slice 3 - the expense', () => {
     });
     expect(v.unknown).toEqual([]);
     expect(v.kept).toMatchObject({ apStatus: 'closed', vatAmount: 1, createdVia: 'channel_adjustment' });
+  });
+});
+
+describe('WO-28 slice 4 - the supplier payment', () => {
+  const full = (sid: string, pid: string) => ({ path: `stores/V1S1/suppliers/${sid}/payments/${pid}`, data: { supplierId: sid, dayKey: '2026-12-05', amount: 10 } });
+  const summary = (sid: string, pid: string) => ({ path: `stores/V1S1/paymentsIndex/${pid}`, data: { ...(sid ? { supplierId: sid } : {}), dayKey: '2026-12-05', amount: 10 } });
+  const run = (byPath: Record<string, unknown[]>, type: 'string' | 'timestamp' = 'string') => {
+    const asked: string[] = [];
+    const sampled: string[] = [];
+    const lister = {
+      list: async () => [],
+      sampleFieldType: async (p: string) => (sampled.push(p), type),
+      listByField: async (p: string) => (asked.push(p), (byPath[p] ?? []) as never[]),
+    };
+    return { asked, sampled, out: supplierPaymentKind.listV1(lister, store, '2026-12-01', '2026-12-31') };
+  };
+
+  it('knows every real field, the allocation id, and isVoided counts as voided', () => {
+    const v = classifyPayment({
+      supplierId: 'S', dayKey: '2026-12-05', amount: 10, allocatedAmount: 10, paymentSource: 'office', paymentMethodCode: 'cash', accountLabel: 'Office', appliedAt: 1, appliedBy: 'u', paymentDate: 2, isVoided: false,
+      allocations: [{ id: 'E1', apId: 'E1', amountApplied: 10 }],
+    });
+    expect(v.unknown).toEqual([]);
+    expect(v.voided).toBe(false);
+    expect(classifyPayment({ isVoided: true }).voided).toBe(true);
+  });
+
+  it('reads the index, then each supplier once, and proves the text date on both', async () => {
+    const r = run({
+      'stores/V1S1/paymentsIndex': [summary('A', 'P1'), summary('B', 'P2'), summary('A', 'P3')],
+      'stores/V1S1/suppliers/A/payments': [full('A', 'P1'), full('A', 'P3')],
+      'stores/V1S1/suppliers/B/payments': [full('B', 'P2')],
+    });
+    expect((await r.out).map((d) => d.path)).toEqual(['stores/V1S1/suppliers/A/payments/P1', 'stores/V1S1/suppliers/A/payments/P3', 'stores/V1S1/suppliers/B/payments/P2']);
+    expect(r.asked).toEqual(['stores/V1S1/paymentsIndex', 'stores/V1S1/suppliers/A/payments', 'stores/V1S1/suppliers/B/payments']);
+    expect(r.sampled).toEqual(r.asked);
+  });
+
+  it('refuses the run when the two counts differ, saying both', async () => {
+    const r = run({ 'stores/V1S1/paymentsIndex': [summary('A', 'P1'), summary('A', 'P2')], 'stores/V1S1/suppliers/A/payments': [full('A', 'P1')] });
+    await expect(r.out).rejects.toMatchObject({ userMessage: expect.stringMatching(/holds 2 payments .* hold 1/) });
+  });
+
+  it('refuses the run when an index row names no supplier', async () => {
+    const r = run({ 'stores/V1S1/paymentsIndex': [summary('A', 'P1'), summary('', 'P2')] });
+    await expect(r.out).rejects.toMatchObject({ userMessage: expect.stringMatching(/1 of the 2 payments .* no supplier/) });
+  });
+
+  it('refuses when the dates are not text', async () => {
+    await expect(run({}, 'timestamp').out).rejects.toMatchObject({ userMessage: expect.stringMatching(/payment date as a timestamp/) });
   });
 });

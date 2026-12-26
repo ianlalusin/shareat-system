@@ -182,7 +182,6 @@ const lister = (docs: V1Doc[]) => ({
   list: async () => [],
   sampleFieldType: async () => 'string' as const,
   listByField: async (path: string, field: string, from: string, to: string) => docs.filter((d) => d.path.startsWith(`${path}/`) && String(d.data[field]) >= from && String(d.data[field]) <= to),
-  listGroup: async () => [],
 });
 const BOTH = ['advance', 'advance_repayment'];
 const input = (w: World, kinds: string[]) => ({ orgId: w.orgId, operatorId: w.adminId, kinds, from: '2026-01-01', to: '2026-01-31' });

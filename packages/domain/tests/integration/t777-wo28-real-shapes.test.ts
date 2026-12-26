@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { closeDb, withOrgPrincipal } from '@shareat/db';
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
-import { livePorts, loadMatch, loadPreflight, replayRun, type V1Doc, type V1PhotoReader } from '../../src/replay';
+import { livePorts, loadMatch, loadPreflight, replayRun, setVerifyOldBills, type V1Doc, type V1PhotoReader } from '../../src/replay';
 import { v1TimeRange } from '../../src/pos/v1-erp-feed';
 import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
@@ -89,13 +89,18 @@ const receipt = (id: string, over: Record<string, unknown> = {}): V1Doc => ({
 type Lister = ReturnType<typeof lister>;
 function lister(docs: V1Doc[]) {
   const under = (path: string) => docs.filter((d) => d.path.startsWith(`${path}/`) && !d.path.slice(path.length + 1).includes('/'));
+  // v1's paymentsIndex is a summary of every supplier's payments.
+  const rowsOf = (path: string) =>
+    path.endsWith('/paymentsIndex')
+      ? docs.filter((d) => d.path.includes('/payments/')).map((d) => ({ path: `${path}/${d.path.split('/').pop()}`, data: { supplierId: d.path.split('/')[3], dayKey: d.data['dayKey'] } }))
+      : under(path);
   return {
     list: async () => [] as V1Doc[],
     sampleFieldType: async (path: string, field: string) => {
       const types = new Set(under(path).map((d) => (typeof d.data[field] === 'number' ? 'timestamp' : 'string')));
       return types.size === 0 ? ('empty' as const) : types.size === 1 ? ([...types][0] as 'timestamp' | 'string') : ('other' as const);
     },
-    listByField: async (path: string, field: string, from: string, to: string) => under(path).filter((d) => String(d.data[field]) >= from && String(d.data[field]) <= to),
+    listByField: async (path: string, field: string, from: string, to: string) => rowsOf(path).filter((d) => String(d.data[field]) >= from && String(d.data[field]) <= to),
     listByTime: async (path: string, field: string, from: string, to: string) => {
       const range = v1TimeRange(from, to);
       return under(path).filter((d) => Number(d.data[field]) >= range.start.getTime() && Number(d.data[field]) < range.end.getTime());
@@ -226,5 +231,61 @@ describe('WO-28 slice 3 - which cash request, which account', () => {
     const fee = (id: string, createdVia: string) => expense(id, [{ method: 'ar_collection', amount: 12 }], { receiptId: '', supplierId: 'channel_X', createdVia, platform: 'made-up', refundOf: id === 'G2' ? 'ref-1' : '', expenseEntryGroup: 'OPEX' });
     await run(w, ['expense'], [fee('G1', 'channel_settlement'), fee('G2', 'channel_adjustment')]);
     for (const id of ['G1', 'G2']) expect((await linkOf(w, 'expense', `expenses/${id}`)).reason).toMatch(/^belongs to the channel settlement/);
+  });
+});
+
+/** A real payment: no `method`, the source and method code, an allocatedAmount, and each allocation's id. */
+const payment = (id: string, amount: number, apId: string, over: Record<string, unknown> = {}): V1Doc => ({
+  path: `stores/V1LIPA/suppliers/SUP-A/payments/${id}`,
+  data: {
+    supplierId: 'SUP-A', dayKey: '2026-12-06', amount, allocatedAmount: amount, paymentSource: 'cashier', paymentMethodCode: 'cash', accountLabel: 'Till', appliedAt: 1, appliedBy: 'u1', paymentDate: 2, isVoided: false,
+    allocations: [{ id: apId, apId, amountApplied: amount }], ...over,
+  },
+});
+const owed = (id: string, amount: number) => expense(id, [{ method: 'credit', amount }]);
+const paymentRun = async (w: World, docs: V1Doc[]) => {
+  await withOrgPrincipal(w.orgId, (tx) => setVerifyOldBills(tx, admin(w), true));
+  return run(w, ['supplier_invoice', 'expense', 'supplier_payment'], [receipt('R1', { status: 'verified', totalAmount: 100000 }), ...docs], { read: async () => ({ ok: true, bytes: JPEG }) });
+};
+const accountOf = async (w: World, id: string) => {
+  const link = await linkOf(w, 'supplier_payment', `suppliers/SUP-A/payments/${id}`);
+  expect(link.reason).toBeNull();
+  return (await sql<{ money_account_id: string }[]>`select money_account_id from ap_payments where id = ${link.v2_id}`)[0]!.money_account_id;
+};
+const reasonOfPayment = async (w: World, id: string) => (await linkOf(w, 'supplier_payment', `suppliers/SUP-A/payments/${id}`)).reason;
+
+describe('WO-28 slice 4 - where a real payment left', () => {
+  it('cashier is the till, office is the office cash (never the till), online is the linked account', async () => {
+    const w = await openWorld();
+    const r = await paymentRun(w, [
+      owed('E1', 100), owed('E2', 200), owed('E3', 300),
+      payment('PC', 100, 'E1', { accountId: 'cashier' }),
+      payment('PF', 200, 'E2', { paymentSource: 'office', accountId: 'some-office-id' }),
+      payment('PW', 300, 'E3', { paymentSource: 'online', paymentMethodCode: 'e_wallet', accountId: 'WALLET-1' }),
+    ]);
+    expect(r.counts).toMatchObject({ refused: 0, errors: 0 });
+    expect(await accountOf(w, 'PC')).toBe(w.tillId);
+    expect(await accountOf(w, 'PF')).toBe(w.safeId);
+    expect(await accountOf(w, 'PW')).toBe(w.walletId);
+  });
+
+  it('refuses by name: a method code that disagrees, an unknown source, online with no account, an allocatedAmount that differs, no allocations', async () => {
+    const w = await openWorld();
+    await paymentRun(w, [
+      owed('E1', 100), owed('E2', 100), owed('E3', 100), owed('E4', 100), owed('E5', 100),
+      payment('M1', 100, 'E1', { paymentSource: 'online', accountId: 'WALLET-1' }),
+      payment('M2', 100, 'E2', { paymentSource: 'office', paymentMethodCode: 'e_wallet' }),
+      payment('US', 100, 'E3', { paymentSource: 'piggy-bank' }),
+      payment('NA', 100, 'E4', { paymentSource: 'online', paymentMethodCode: 'e_wallet' }),
+      payment('AL', 100, 'E5', { allocatedAmount: 90 }),
+      payment('NONE', 100, 'E5', { allocations: [], allocatedAmount: 0 }),
+    ]);
+    expect(await reasonOfPayment(w, 'M1')).toBe('v1 says paymentSource online and paymentMethodCode cash, which do not go together');
+    expect(await reasonOfPayment(w, 'M2')).toBe('v1 says paymentSource office and paymentMethodCode e_wallet, which do not go together');
+    expect(await reasonOfPayment(w, 'US')).toBe('unknown v1 paymentSource "piggy-bank"');
+    expect(await reasonOfPayment(w, 'NA')).toBe('an online supplier payment names no account in v1, and v2 needs the wallet it left');
+    expect(await reasonOfPayment(w, 'AL')).toBe('v1 says ₱90.00 of this payment is allocated, but its allocations add up to ₱100.00');
+    expect(await reasonOfPayment(w, 'NONE')).toMatch(/allocated this payment to no expense/);
+    expect(Number((await sql<{ n: string }[]>`select count(*)::text as n from ap_payments where org_id = ${w.orgId}`)[0]!.n)).toBe(0);
   });
 });
