@@ -38,6 +38,7 @@ const ALWAYS_NULL = 'a v1 artefact, always null in the live data (T-707 ignores 
 const REMIT = 'the remittance of the day: checked against the v2 remittance';
 const SHORT = 'a cash shortage charged to staff: checked against the v2 remittance variance';
 const ADJ = 'an admin correction made after verify: the replay lands the CURRENT v1 figures; the history stays in the replay record';
+const SUBTRACTION = "v1's own subtraction; the actual figures are what lands";
 const VAT = 'a VAT breakdown typed on the day: v2 VAT is a label (bible row 75); kept in the replay record';
 
 /** Every top-level field of the v1 salesDay document, by name. */
@@ -113,6 +114,9 @@ export const V1_SALES_DAY_FIELDS: Readonly<Record<string, FieldRule>> = {
   coveredCash: k('v1 day coverage of a cash request: dropped (777 section 10)'),
   coveredOnline: k('reserved in v1 for a later slice; never populated'),
 
+  computedRemittanceCash: k(SUBTRACTION),
+  computedRemittanceOnline: k(SUBTRACTION),
+
   // -- gaps: money v2 has no place for (refused only when non-zero) -----------------------------------------------------------------------------------------
   remittanceDiscrepancyOnline: g('an online remittance discrepancy: v2 has no place for it'),
   otherPayments: g('other payment methods: v2 has no other-tender column on the sales day'),
@@ -174,6 +178,8 @@ export const V1_NESTED_FIELDS: Readonly<Record<string, FieldRule>> = {
   'less.apPaymentsCashier': c('supplier_payment', 'supplier payments from the till: checked against the v2 AP payments (R1b)'),
   'less.cashRequestReleasedCashier': c('cash_request', 'cash released on a cash request: checked against the v2 cash requests (R1b)'),
   'less.salaryAdvanceCashier': c('advance', 'salary advances paid from the till: checked against the v2 salary advances (R3)'),
+  'less.remittanceCash': k(SUBTRACTION),
+  'less.remittanceOnline': k(SUBTRACTION),
   'plus.arPaymentsCashier': c('ar_collection', 'customer payments received in the till: checked against the v2 AR collections (R1b)'),
   'plus.cashRequestReturnToCashier': c('cash_request', 'cash returned on a cash request: checked against the v2 cash requests (R1b)'),
   'plus.vendorRefunds': c('supplier_return', 'supplier refunds received in the till: checked against the v2 supplier returns (R1b)'),

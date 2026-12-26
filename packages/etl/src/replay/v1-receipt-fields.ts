@@ -11,7 +11,7 @@
  * Classes (T-726 four-class rule):  own = v2 stores it, the kind lands it · check = another v2 kind owns the fact, saved in `v1_checks` · kept = no v2 column, stays in the replay record.
  * A field with NO value (null, 0, '', [], an object of empties) is never a problem.
  */
-export type ReceiptDisposition = 'own' | 'check' | 'kept';
+export type ReceiptDisposition = 'own' | 'check' | 'kept' | 'dropped';
 
 export interface ReceiptFieldRule {
   readonly disposition: ReceiptDisposition;
@@ -24,10 +24,12 @@ const own = (note: string): ReceiptFieldRule => ({ disposition: 'own', note });
 const kept = (note: string): ReceiptFieldRule => ({ disposition: 'kept', note });
 const check = (by: string, note: string): ReceiptFieldRule => ({ disposition: 'check', note, by });
 
+/** Known, and never stored anywhere: not kept, not checked (a URL that carries a download token, v1's machine reading of the photo). */
+const dropped = (note: string): ReceiptFieldRule => ({ disposition: 'dropped', note });
 const WHO = 'who made / verified it in v1, and when: kept as text in the replay audit row; `created_by` is the replay actor (T-725 rule 3)';
 
 /** The v1 fields that can carry the proof photo (the name is TO CONFIRM by S0 census; v2 task 130:268 calls it `receipt_photo_url`, "relocated" from v1's `expenses.receiptPhotoUrl`). The first one with a value is the photo. */
-export const V1_RECEIPT_PHOTO_FIELDS: readonly string[] = ['receiptPhotoUrl', 'receiptPhotoPath', 'receiptPhoto', 'photoUrl', 'photoPath']; // TO CONFIRM by S0 census
+export const V1_RECEIPT_PHOTO_FIELDS: readonly string[] = ['proofPath', 'receiptPhotoUrl', 'receiptPhotoPath', 'receiptPhoto', 'photoUrl', 'photoPath']; // TO CONFIRM by S0 census
 
 /** Every top-level field of the v1 receipt document, by name. */
 export const V1_RECEIPT_FIELDS: Readonly<Record<string, ReceiptFieldRule>> = {
@@ -61,6 +63,20 @@ export const V1_RECEIPT_FIELDS: Readonly<Record<string, ReceiptFieldRule>> = {
 
   // -- the proof photo (docs/tasks/130:74,172,268) --------------------------------------------------------------------------------------------------------
   ...Object.fromEntries(V1_RECEIPT_PHOTO_FIELDS.map((f) => [f, own('the proof photo: copied through the upload broker into supplier_invoices.receipt_file_id (never the v1 URL)')])),
+
+  proofUrl: dropped('the same photo as proofPath, with a download token'),
+  aiCheck: dropped("v1's machine reading of the photo"),
+  proofHash: kept('the v1 hash of the photo'),
+  supplierNameSnapshot: kept('the supplier name as text, as v1 held it at the time; used in the refusal sentence'),
+  expenseCount: kept('a v1 count of the expenses on the invoice'),
+  salaryAdvanceCount: kept('a v1 count of the salary advances on the invoice'),
+  localActorId: kept(WHO),
+  localActorName: kept(WHO),
+  localActorPosition: kept(WHO),
+  submittedAt: kept(WHO),
+  submittedByUid: kept(WHO),
+  reviewedAt: kept(WHO),
+  reviewedByUid: kept(WHO),
 
   // -- provenance: who and when (TO CONFIRM by S0 census) -------------------------------------------------------------------------------------------------
   createdBy: kept(WHO),
@@ -124,10 +140,11 @@ export function classifyReceipt(doc: Readonly<Record<string, unknown>>): Receipt
     }
     if (rule.disposition === 'check') checks[field] = value;
     else if (rule.disposition === 'kept') kept[field] = value;
-    else if (V1_RECEIPT_PHOTO_FIELDS.includes(field) && typeof value === 'string') {
-      photoFields.push(field);
-      if (photoRef === null) photoRef = value.trim();
-    }
+    else if (V1_RECEIPT_PHOTO_FIELDS.includes(field) && typeof value === 'string') photoFields.push(field);
+  }
+  // The first field of the list with a value is the photo, so proofPath wins.
+  for (const field of V1_RECEIPT_PHOTO_FIELDS) {
+    if (photoRef === null && photoFields.includes(field)) photoRef = (doc[field] as string).trim();
   }
   const problems: string[] = [];
   if (photoFields.length > 1) problems.push(`two photo fields (${photoFields.join(', ')}): the replay will not pick one silently`);

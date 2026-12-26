@@ -357,6 +357,16 @@ export async function expenseCategoryByName(tx: Tx, orgId: string, category: str
   return r ? { id: String(r['id']), group: String(r['grp']), category: String(r['category']) } : undefined;
 }
 
+/** `online.<money account id>` pesos per `store|date` cell, from rows of (store_id, business_date, account, amount). */
+function onlineByCell(rows: Record<string, unknown>[]): Map<string, Record<string, string>> {
+  const out = new Map<string, Record<string, string>>();
+  for (const r of rows) {
+    const key = `${String(r['store_id'])}|${String(r['business_date'])}`;
+    out.set(key, { ...out.get(key), [`online.${String(r['account'])}`]: String(r['amount']) });
+  }
+  return out;
+}
+
 /**
  * T-732 S3, kind `supplier_payment`: per store and business date, the live (not voided) AP payments the replay made: count, sum of amount, and `extra` pesos for the match:
  * `allocated` (sum of allocations), `unallocated` (amount - allocated), `cashFromCashier` (paid from a CASH account held by the cashier: what the sales day's `less.apPaymentsCashier` is checked against).
@@ -379,6 +389,14 @@ export async function apPaymentTotalsOfLinks(
       and l.business_date >= ${input.from} and l.business_date <= ${input.to} ${stores}
     group by l.store_id, l.business_date
     order by l.business_date, l.store_id`)) as unknown as Record<string, unknown>[];
+  const online = onlineByCell((await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, ma.id::text as account, sum(p.amount)::text as amount
+    from v1_replay_links l
+    join ap_payments p on p.id = l.v2_id and p.org_id = l.org_id and p.status <> 'voided'
+    join money_accounts ma on ma.id = p.money_account_id and ma.instrument <> 'cash'
+    where l.org_id = ${orgId} and l.kind = 'supplier_payment' and l.state = 'landed' and l.v2_table = 'ap_payments'
+      and l.business_date >= ${input.from} and l.business_date <= ${input.to} ${stores}
+    group by l.store_id, l.business_date, ma.id`)) as unknown as Record<string, unknown>[]);
   const cents = (v: unknown) => Math.round(Number(v) * 100);
   return rows.map((r) => ({
     storeId: String(r['store_id']),
@@ -389,6 +407,7 @@ export async function apPaymentTotalsOfLinks(
       allocated: String(r['allocated']),
       unallocated: ((cents(r['amount']) - cents(r['allocated'])) / 100).toFixed(2),
       cashFromCashier: String(r['cashier']),
+      ...online.get(`${String(r['store_id'])}|${String(r['business_date'])}`),
     },
   }));
 }
@@ -420,12 +439,20 @@ export async function advanceTotalsOfLinks(
       and l.business_date >= ${input.from} and l.business_date <= ${input.to} ${stores}
     group by l.store_id, l.business_date
     order by l.business_date, l.store_id`)) as unknown as Record<string, unknown>[];
+  const online = onlineByCell((await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, ma.id::text as account, sum(a.amount)::text as amount
+    from v1_replay_links l
+    join salary_advances a on a.id = l.v2_id and a.org_id = l.org_id and a.status = 'paid'
+    join money_accounts ma on ma.id = a.money_account_id and ma.instrument <> 'cash'
+    where l.org_id = ${orgId} and l.kind = 'advance' and l.state = 'landed' and l.v2_table = 'salary_advances'
+      and l.business_date >= ${input.from} and l.business_date <= ${input.to} ${stores}
+    group by l.store_id, l.business_date, ma.id`)) as unknown as Record<string, unknown>[]);
   return rows.map((r) => ({
     storeId: String(r['store_id']),
     businessDate: String(r['business_date']),
     count: Number(r['n']),
     amount: String(r['amount']),
-    extra: { cashFromCashier: String(r['cashier']) },
+    extra: { cashFromCashier: String(r['cashier']), ...online.get(`${String(r['store_id'])}|${String(r['business_date'])}`) },
   }));
 }
 
@@ -511,6 +538,7 @@ export async function cashRequestTotalsOfLinks(
   const scope = sql`l.org_id = ${orgId} and l.kind = 'cash_request' and l.state = 'landed' and l.v2_table = 'cash_requests' ${stores}`;
   const released = (await tx.execute(sql`
     select l.store_id::text as store_id, l.business_date::text as business_date, r.id::text as request_id, r.approved_amount::text as amount,
+           case when ma.instrument <> 'cash' then ma.id::text end as online_account,
            (ma.instrument = 'cash' and ma.custodian = 'cashier' and l.v1_checks->>'envelope' is null) as from_till,
            l.v1_checks->>'v1Status' as v1_status,
            (select coalesce(sum(jl.debit - jl.credit), 0) from journal_lines jl join journal_entries je on je.id = jl.entry_id join accounts a on a.id = jl.account_id
@@ -529,11 +557,11 @@ export async function cashRequestTotalsOfLinks(
     where ${scope} and je.entry_date >= ${input.from} and je.entry_date <= ${input.to}
     group by l.store_id, je.entry_date`)) as unknown as Record<string, unknown>[];
 
-  const out = new Map<string, { storeId: string; businessDate: string; count: number; amount: number; till: number; back: number; left: Record<string, string> }>();
+  const out = new Map<string, { storeId: string; businessDate: string; count: number; amount: number; till: number; back: number; left: Record<string, string>; online: Record<string, number> }>();
   const cellOf = (r: Record<string, unknown>) => {
     const key = `${String(r['store_id'])}|${String(r['business_date'])}`;
     let c = out.get(key);
-    if (!c) out.set(key, (c = { storeId: String(r['store_id']), businessDate: String(r['business_date']), count: 0, amount: 0, till: 0, back: 0, left: {} }));
+    if (!c) out.set(key, (c = { storeId: String(r['store_id']), businessDate: String(r['business_date']), count: 0, amount: 0, till: 0, back: 0, left: {}, online: {} }));
     return c;
   };
   const cents = (v: unknown) => Math.round(Number(v) * 100);
@@ -543,12 +571,16 @@ export async function cashRequestTotalsOfLinks(
     c.count += 1;
     c.amount += cents(r['amount']);
     if (r['from_till']) c.till += cents(r['amount']);
+    if (r['online_account']) {
+      const k = `online.${String(r['online_account'])}`;
+      c.online[k] = (c.online[k] ?? 0) + cents(r['amount']);
+    }
     if (r['v1_status'] === 'closed' && cents(r['held']) > 0) c.left[`left.${String(r['request_id'])}`] = pesos(cents(r['held']));
   }
   for (const r of returns) cellOf(r).back += cents(r['amount']);
   return [...out.values()]
     .sort((a, b) => a.businessDate.localeCompare(b.businessDate) || a.storeId.localeCompare(b.storeId))
-    .map((c) => ({ storeId: c.storeId, businessDate: c.businessDate, count: c.count, amount: pesos(c.amount), extra: { releasedFromCashier: pesos(c.till), returnedToCashier: pesos(c.back), ...c.left } }));
+    .map((c) => ({ storeId: c.storeId, businessDate: c.businessDate, count: c.count, amount: pesos(c.amount), extra: { releasedFromCashier: pesos(c.till), returnedToCashier: pesos(c.back), ...Object.fromEntries(Object.entries(c.online).map(([k, v]) => [k, pesos(v)])), ...c.left } }));
 }
 
 /** T-777 S6: the float's own postings (release, return, shortage and their reversals), for the wipe. */

@@ -511,17 +511,19 @@ describe('T-732 audit fixes F4 - the receipt classifier refuses what it used to 
   });
 });
 
-describe('T-732 audit fixes F6 - a receiptDate stored as a Timestamp refuses the run and turns the preflight red', () => {
+describe('T-732 audit fixes F6 - a receiptDate the reader cannot range refuses the run and turns the preflight red', () => {
   it('refuses with a plain sentence instead of reporting an empty month; text dates run as before', async () => {
     const w = await world();
-    const withType = (t: 'string' | 'timestamp') => ({ ...lister([receipt('R1')]), sampleFieldType: async () => t });
+    // T-777 WO-28: a timestamp is listed by time (`listByTime`); this reader has none, so it still refuses. A number or a mix is refused by any reader.
+    const withType = (t: 'string' | 'timestamp' | 'number') => ({ ...lister([receipt('R1')]), sampleFieldType: async () => t });
     const bad = await replayRun(input(w, ['supplier_invoice']), livePorts({ lister: withType('timestamp'), lastDay: async () => null, ctx: {} }));
     expect(bad.status).toBe('failed');
     expect(bad.counts).toMatchObject({ landed: 0, seen: 0, errors: 1 });
-    expect(bad.counts.errorNotes[0]).toMatch(/stores the invoice date as a timestamp, not as text/);
+    expect(bad.counts.errorNotes[0]).toMatch(/cannot list supplier invoices by time/);
     expect(await count('supplier_invoices', w)).toBe(0);
-    const pre = (t: 'string' | 'timestamp') => withOrgPrincipal(w.orgId, (tx) => loadPreflight(tx, admin(w), { from: '2026-12-01', to: '2026-12-31', photosReadable: true, lister: withType(t) }));
+    const pre = (t: 'string' | 'timestamp' | 'number') => withOrgPrincipal(w.orgId, (tx) => loadPreflight(tx, admin(w), { from: '2026-12-01', to: '2026-12-31', photosReadable: true, lister: withType(t) }));
     expect((await pre('timestamp')).find((i) => i.key === 'receiptDate')).toMatchObject({ state: 'red' });
+    expect((await pre('number')).find((i) => i.key === 'receiptDate')).toMatchObject({ state: 'red', detail: expect.stringMatching(/as a number, not as text/) });
     expect((await pre('string')).find((i) => i.key === 'receiptDate')).toMatchObject({ state: 'green' });
     const ok = await replayRun(input(w, ['supplier_invoice']), livePorts({ lister: withType('string'), lastDay: async () => null, ctx: {} }));
     expect(ok.counts.landed).toBe(1);
@@ -529,13 +531,13 @@ describe('T-732 audit fixes F6 - a receiptDate stored as a Timestamp refuses the
 });
 
 describe('T-732 audit fixes S3b', () => {
-  it('a document-level cash request with 2+ payments REFUSES (waits for R2), never falls back to the till', async () => {
+  it('a document-level cash request that no payment names, with 2+ payments, REFUSES, never falls back to the till', async () => {
     const w = await world();
     await replayRun(input(w, both), ports([receipt('R1'), expense('D1', { totalAmount: 400, cashRequestId: 'CR-9', payments: [{ method: 'cash', amount: 100 }, { method: 'cash', amount: 300 }] }), expense('D2', { totalAmount: 400, cashRequestIds: ['CR-9'], payments: [{ method: 'cash', amount: 100 }, { method: 'credit', amount: 300 }] })]));
     for (const id of ['D1', 'D2']) {
       const l = await linkOf(w, 'expense', 'expenses', id);
       expect(l!.state).not.toBe('landed');
-      expect(l!.reason).toMatch(/^cash request not replayed yet.*cash-request kind \(R2\)/);
+      expect(l!.reason).toBe('v1 names a cash request on this expense but not which payment used it');
     }
     expect(await count('expenses', w)).toBe(0);
   });

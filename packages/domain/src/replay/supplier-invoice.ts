@@ -19,6 +19,7 @@ import { authorize } from '@shareat/auth';
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import type { Actor } from '@shareat/auth';
 import { compare, moneyFromLegacyFloat, ZERO, type Money } from '@shareat/core/money';
+import { toBusinessDate } from '@shareat/core/datetime';
 import { refuse, RefusalError } from '../shared/refusal';
 import { recordInvoice, voidInvoice } from '../ap';
 import { uploadFile } from '../files';
@@ -37,25 +38,42 @@ export const RECEIPT_DATE_FIELD = 'receiptDate';
  * it returns NOTHING, which would look like "no invoices that month" and report every cell green. Returns the plain sentence to refuse with, or null when the type is text (or cannot be sampled).
  */
 export async function receiptDateTypeProblem(lister: V1Lister, v1StoreId: string): Promise<string | null> {
-  return dateTypeProblem(lister, `stores/${v1StoreId}/receipts`, RECEIPT_DATE_FIELD, 'invoice', 'supplier invoices');
+  const read = await receiptDateRead(lister, v1StoreId);
+  return typeof read === 'string' ? null : read.problem;
 }
 
-/** The same both-ends proof for any listed v1 date field (`scope: 'group'` samples a collection group). `noun` = "invoice date", `what` = what was not read. */
-export async function dateTypeProblem(lister: V1Lister, path: string, field: string, noun: string, what: string, scope: 'collection' | 'group' = 'collection'): Promise<string | null> {
-  if (!lister.sampleFieldType) return `The old ERP reader cannot check how the ${noun} date is stored, so the ${what} were not read (a date range could silently find nothing).`;
-  const type = await lister.sampleFieldType(path, field, scope);
-  if (type === 'string' || type === 'empty') return null;
-  return `The old ERP stores the ${noun} date as a ${type === 'timestamp' ? 'timestamp' : type === 'number' ? 'number' : 'value that is not text'}, not as text, so asking it for a range of dates would find no ${what} at all and look like an empty month. The ${what} were not read.`;
+/** How the invoices of a store can be listed: by text date, or by time (a Firestore Timestamp). Anything else is refused. */
+async function receiptDateRead(lister: V1Lister, v1StoreId: string): Promise<'text' | 'time' | { readonly problem: string }> {
+  if (!lister.sampleFieldType) return { problem: cannotCheck('invoice', 'supplier invoices') };
+  const type = await lister.sampleFieldType(`stores/${v1StoreId}/receipts`, RECEIPT_DATE_FIELD);
+  if (type === 'string' || type === 'empty') return 'text';
+  if (type === 'timestamp') return lister.listByTime ? 'time' : { problem: 'The old ERP reader cannot list supplier invoices by time, which their timestamp date needs, so they were not read.' };
+  return { problem: notText(type, 'invoice', 'supplier invoices') };
+}
+
+const cannotCheck = (noun: string, what: string): string => `The old ERP reader cannot check how the ${noun} date is stored, so the ${what} were not read (a date range could silently find nothing).`;
+const notText = (type: string, noun: string, what: string): string =>
+  `The old ERP stores the ${noun} date as a ${type === 'timestamp' ? 'timestamp' : type === 'number' ? 'number' : 'value that is not text'}, not as text, so asking it for a range of dates would find no ${what} at all and look like an empty month. The ${what} were not read.`;
+
+/** The same both-ends proof for any v1 date field listed as text. `noun` = "invoice date", `what` = what was not read. */
+export async function dateTypeProblem(lister: V1Lister, path: string, field: string, noun: string, what: string): Promise<string | null> {
+  if (!lister.sampleFieldType) return cannotCheck(noun, what);
+  const type = await lister.sampleFieldType(path, field);
+  return type === 'string' || type === 'empty' ? null : notText(type, noun, what);
 }
 
 /** The v1 statuses the replay knows. Anything else refuses, so a new v1 state is never silently mapped. */
 const KNOWN_STATUSES: readonly string[] = ['', 'pending', 'verified', 'voided'];
 
+/** A v1 invoice date: a timestamp (read as milliseconds) is its Manila day, a text is read as typed. Null when it is neither. */
+function invoiceDayOf(v: unknown): string | null {
+  return typeof v === 'number' && Number.isFinite(v) ? toBusinessDate(new Date(v)) : normaliseBusinessDate(v);
+}
+
 function dateOf(doc: V1Doc): string {
   const raw = doc.data[RECEIPT_DATE_FIELD];
-  const norm = normaliseBusinessDate(raw);
-  // A value that does not normalise is returned as typed: the harness's range check drops it if it is outside the range, and `land` refuses it "date is not a real date" if inside.
-  return norm ?? (typeof raw === 'string' ? raw.trim() : '');
+  // A value that is no date is returned as typed: the harness's range check drops it if it is outside the range, and `land` refuses it "date is not a real date" if inside.
+  return invoiceDayOf(raw) ?? (typeof raw === 'string' ? raw.trim() : '');
 }
 
 /** The v1 photo PATH only: a query string or fragment (a `?token=` download credential) is never stored in the audit row or the link. */
@@ -117,9 +135,10 @@ export const supplierInvoiceKind: ReplayKind = {
   listV1(lister: V1Lister, store: ReplayStore, from: string, to: string): Promise<V1Doc[]> {
     if (!lister.listByField) throw refuse('replay: the v1 reader cannot list documents by a field', 'The old ERP reader cannot list documents by a field, which supplier invoices need.');
     const listByField = lister.listByField.bind(lister);
-    return receiptDateTypeProblem(lister, store.v1StoreId).then((problem) => {
-      if (problem) throw refuse(`replay: receiptDate is not stored as text (${store.v1StoreId})`, problem);
-      return listByField(`stores/${store.v1StoreId}/receipts`, RECEIPT_DATE_FIELD, from, to);
+    const path = `stores/${store.v1StoreId}/receipts`;
+    return receiptDateRead(lister, store.v1StoreId).then((read) => {
+      if (typeof read !== 'string') throw refuse(`replay: receiptDate cannot be listed by date (${store.v1StoreId})`, read.problem);
+      return read === 'time' ? lister.listByTime!(path, RECEIPT_DATE_FIELD, from, to) : listByField(path, RECEIPT_DATE_FIELD, from, to);
     });
   },
 
@@ -139,17 +158,17 @@ export const supplierInvoiceKind: ReplayKind = {
     if (verdict.problems.length > 0) return { refused: verdict.problems[0]! };
     if (!KNOWN_STATUSES.includes(verdict.status)) return { refused: `unknown v1 status ${JSON.stringify(verdict.status)}` };
 
-    const invoiceDate = normaliseBusinessDate(data[RECEIPT_DATE_FIELD]);
+    const invoiceDate = invoiceDayOf(data[RECEIPT_DATE_FIELD]);
     if (!invoiceDate) return { refused: 'date is not a real date' };
     const dueRaw = data['dueDate'];
-    const dueDate = text(dueRaw) === null ? null : normaliseBusinessDate(dueRaw);
+    const dueDate = text(dueRaw) === null ? null : invoiceDayOf(dueRaw);
     if (text(dueRaw) !== null && !dueDate) return { refused: 'the due date is not a real date' };
     const total = moneyOf(data['totalAmount']);
     if (total === null || compare(total, ZERO) <= 0) return { refused: 'total must be greater than zero' };
     const subCentavo = [data['totalAmount'], data['deliveryFee'], data['otherFees'], data['vatAmount']].some((v) => typeof v === 'number' && Number.isFinite(v) && moneyFromLegacyFloat(v).rounded);
 
     const v1Supplier = text(data['supplierId']);
-    const supplierName = text(data['supplierName']);
+    const supplierName = text(data['supplierName']) ?? text(data['supplierNameSnapshot']);
     const supplierLink = v1Supplier ? accountLinkFor(await masterLinksRepo.linksFor(tx, actor.orgId, 'supplier'), v1Supplier, store.v1StoreId) : undefined;
     if (!supplierLink) return { refused: `supplier ${supplierName ?? v1Supplier ?? '(none named)'} is not linked to a v2 supplier` };
 

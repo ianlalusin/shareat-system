@@ -13,6 +13,7 @@
  * The interface exists so every test injects a fake reader; no test touches Firestore.
  */
 import { readFileSync } from 'node:fs';
+import { businessDayRange, parseBusinessDate } from '@shareat/core/datetime';
 import { env } from '@shareat/core/env';
 import { RefusalError } from '../shared/refusal';
 
@@ -69,15 +70,14 @@ function withTimeout<T>(p: Promise<T>): Promise<T> {
 }
 
 type QueryLike = {
-  where(field: unknown, op: '>=' | '<=', value: string): QueryLike;
+  where(field: unknown, op: '>=' | '<=' | '<', value: string | Date): QueryLike;
   orderBy(field: string, direction: 'asc' | 'desc'): QueryLike;
   limit(n: number): QueryLike;
-  get(): Promise<{ docs: { id: string; ref: { path: string }; data(): Record<string, unknown> }[] }>;
+  get(): Promise<{ docs: { id: string; data(): Record<string, unknown> }[] }>;
 };
 type FirestoreLike = {
   doc(path: string): { get(): Promise<{ exists: boolean; data(): Record<string, unknown> | undefined }> };
   collection(path: string): QueryLike;
-  collectionGroup(id: string): QueryLike;
 };
 
 let cached: { path: string; db: FirestoreLike } | null = null;
@@ -162,10 +162,15 @@ export interface V1ErpDocLister {
   list(collectionPath: string, fromId: string, toId: string): Promise<V1ErpDoc[]>;
   /** T-732: the documents of one collection whose FIELD `field` is in [from, to] (expenses, receipts: auto-ids, so the id cannot be ranged). Read-only. */
   listByField?(collectionPath: string, field: string, from: string, to: string): Promise<V1ErpDoc[]>;
-  /** T-732: the STORED TYPE of `field` on the newest and oldest documents of the collection (`scope: 'group'` = a collection group) (a range query with text bounds finds nothing when the field is a Firestore Timestamp). 'empty' = no document carries the field. Read-only. */
-  sampleFieldType?(collectionPath: string, field: string, scope?: 'collection' | 'group'): Promise<'string' | 'timestamp' | 'number' | 'other' | 'empty'>;
-  /** T-732: the same over a collection GROUP (`paymentsIndex`); a document's `path` is its full path. Read-only. */
-  listGroup?(collectionGroup: string, field: string, from: string, to: string): Promise<V1ErpDoc[]>;
+  /** T-777: the documents of one collection whose TIMESTAMP `field` falls on a Manila day in [fromDay, toDay]. Read-only. */
+  listByTime?(collectionPath: string, field: string, fromDay: string, toDay: string): Promise<V1ErpDoc[]>;
+  /** T-732: the STORED TYPE of `field` on the newest and oldest documents of the collection (a range query with text bounds finds nothing when the field is a Firestore Timestamp). 'empty' = no document carries the field. Read-only. */
+  sampleFieldType?(collectionPath: string, field: string): Promise<'string' | 'timestamp' | 'number' | 'other' | 'empty'>;
+}
+
+/** The instants of the Manila days [fromDay, toDay]: start included, end excluded. */
+export function v1TimeRange(fromDay: string, toDay: string): { start: Date; end: Date } {
+  return { start: businessDayRange(parseBusinessDate(fromDay)).start, end: businessDayRange(parseBusinessDate(toDay)).end };
 }
 
 /** Firestore Timestamp -> milliseconds, recursively, so `JSON` and the content hash see plain values. */
@@ -206,12 +211,23 @@ export function liveV1ErpDocLister(): V1ErpDocLister | null {
         throw new V1ErpUnavailableError(`v1 ERP list of ${collectionPath} by ${field} failed: ${(err as { code?: unknown } | null)?.code ?? 'error'}`, plainReason(err));
       }
     },
-    async sampleFieldType(collectionPath, field, scope = 'collection') {
+    async listByTime(collectionPath, field, fromDay, toDay) {
+      try {
+        const db = await firestore(keyPath);
+        const { start, end } = v1TimeRange(fromDay, toDay);
+        const snap = await withTimeout(db.collection(collectionPath).where(field, '>=', start).where(field, '<', end).get());
+        return snap.docs.map((d) => ({ path: `${collectionPath}/${d.id}`, data: plain(d.data()) as Record<string, unknown> }));
+      } catch (err) {
+        if (err instanceof V1ErpUnavailableError) throw err;
+        throw new V1ErpUnavailableError(`v1 ERP list of ${collectionPath} by ${field} failed: ${(err as { code?: unknown } | null)?.code ?? 'error'}`, plainReason(err));
+      }
+    },
+    async sampleFieldType(collectionPath, field) {
       try {
         const db = await firestore(keyPath);
         // Both ends: a collection that was migrated half-way holds one type at one end and another at the other.
         const kindOf = (v: unknown): 'string' | 'timestamp' | 'number' | 'other' => (typeof v === 'string' ? 'string' : typeof v === 'number' ? 'number' : v && typeof v === 'object' && typeof (v as { toMillis?: unknown }).toMillis === 'function' ? 'timestamp' : 'other');
-        const source = scope === 'group' ? db.collectionGroup(collectionPath) : db.collection(collectionPath);
+        const source = db.collection(collectionPath);
         const newest = (await withTimeout(source.orderBy(field, 'desc').limit(1).get())).docs[0];
         const oldest = (await withTimeout(source.orderBy(field, 'asc').limit(1).get())).docs[0];
         if (!newest && !oldest) return 'empty';
@@ -220,16 +236,6 @@ export function liveV1ErpDocLister(): V1ErpDocLister | null {
       } catch (err) {
         if (err instanceof V1ErpUnavailableError) throw err;
         throw new V1ErpUnavailableError(`v1 ERP sample of ${collectionPath} by ${field} failed: ${(err as { code?: unknown } | null)?.code ?? 'error'}`, plainReason(err));
-      }
-    },
-    async listGroup(collectionGroup, field, from, to) {
-      try {
-        const db = await firestore(keyPath);
-        const snap = await withTimeout(db.collectionGroup(collectionGroup).where(field, '>=', from).where(field, '<=', to).get());
-        return snap.docs.map((d) => ({ path: d.ref.path, data: plain(d.data()) as Record<string, unknown> }));
-      } catch (err) {
-        if (err instanceof V1ErpUnavailableError) throw err;
-        throw new V1ErpUnavailableError(`v1 ERP group list of ${collectionGroup} by ${field} failed: ${(err as { code?: unknown } | null)?.code ?? 'error'}`, plainReason(err));
       }
     },
   };
