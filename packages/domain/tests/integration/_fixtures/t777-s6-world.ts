@@ -82,7 +82,7 @@ export const request = (w: World, id: string, over: Record<string, unknown> = {}
   },
 });
 
-const indexRows = (docs: V1Doc[], path: string) =>
+const indexRows = (docs: V1Doc[], path: string): V1Doc[] =>
   docs.filter((d) => d.path.includes('/payments/')).map((d) => ({ path: `${path}/${d.path.split('/').pop()}`, data: { supplierId: d.path.split('/')[3], dayKey: d.data['dayKey'] } }));
 export const lister = (docs: V1Doc[]) => ({
   list: async () => [],

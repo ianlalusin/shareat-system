@@ -19,7 +19,7 @@
  *
  * T-732 R1b S2: a record refused only because it is EARLY ("its invoice is not replayed yet", `waitingKindOf`) is not a v1 record of the cell either: it makes the cell amber "waiting for <kind>".
  * The R1a checks of the expense kind go live: once the kind has landed for the store and day, or a finished replay run covers it (`coveredRuns`), `less.cashierExpense` and
- * `less.onlineDeductionsByAccount` (per v2 money account, `accountOf`) turn green or red. Draft expenses are not in those sums: a difference while the day has drafts is amber, not red.
+ * `less.onlineDeductionsByAccount` (per v2 money account, `accountOf`; v1 sums what left the cashier's wallets as expenses, supplier payments, cash request releases and advances, so v2 does too) turn green or red. Draft expenses are not in those sums: a difference while the day has drafts is amber, not red.
  * T-732 S3: `less.apPaymentsCashier` goes live the same way against the `supplier_payment` kind's `cashFromCashier`; T-777 S7: `less.salaryAdvanceCashier` against the `advance` kind's.
  * An expense cell also compares, per store-day, the v1 group totals (`v1Group` on each landed link) with the v2 category-group totals.
  *
@@ -122,6 +122,9 @@ const FLOAT_SPENDERS: readonly string[] = ['expense', 'supplier_payment', 'advan
 /** v1 field of the sales day -> the cash request kind's figure it is compared with. */
 const CASH_REQUEST_COMPARE: Readonly<Record<string, string>> = { 'less.cashRequestReleasedCashier': 'releasedFromCashier', 'plus.cashRequestReturnToCashier': 'returnedToCashier' };
 
+/** What v1 adds to a sales day's online deductions besides expenses (WO-28). */
+const ONLINE_SPENDERS: readonly string[] = ['supplier_payment', 'cash_request', 'advance'];
+
 const keyOf = (kind: string, storeId: string | null, date: string | null) => `${kind}|${storeId ?? ''}|${date ?? ''}`;
 
 export function buildMatchRows(input: {
@@ -223,12 +226,21 @@ export function buildMatchRows(input: {
       }
       if (owner === 'expense') {
         const t = v2Of.get(ownerKey);
-        const found = expenseCheckMismatches(field, value, t, l.storeId, input.accountOf);
+        const online = (account: string): bigint =>
+          ['expense', ...ONLINE_SPENDERS].reduce((sum, kind) => sum + toCentavos(money(v2Of.get(keyOf(kind, l.storeId, l.businessDate))?.extra?.[`online.${account}`] ?? '0.00')), 0n);
+        const found = expenseCheckMismatches(field, value, t, online, l.storeId, input.accountOf);
+        // An online figure v2 is SHORT of may be a record not copied yet; one it is over is wrong.
+        const short = field === 'less.onlineDeductionsByAccount' && found.every((x) => x.v2 !== 'account not linked' && toCentavos(money(x.v1)) > toCentavos(money(x.v2)));
+        const uncopied = short
+          ? ONLINE_SPENDERS.filter((kind) => built.has(kind) && (cellWaits.has(keyOf(kind, l.storeId, l.businessDate)) || !(landedOf.has(keyOf(kind, l.storeId, l.businessDate)) || covered(kind, l.storeId!, l.businessDate!))))
+          : [];
         if (found.length > 0) {
           if (draftsOf(t) > 0) {
             const set = waiting.get(cellKey) ?? new Set<string>();
             set.add('invoice_verification');
             waiting.set(cellKey, set);
+          } else if (uncopied.length > 0) {
+            waiting.set(cellKey, new Set([...(waiting.get(cellKey) ?? []), ...uncopied]));
           } else {
             mismatches.set(cellKey, [...(mismatches.get(cellKey) ?? []), ...found]);
           }
@@ -309,7 +321,7 @@ export function buildMatchRows(input: {
       const refused = input.links.some((l) => l.kind === kind && l.storeId === c.storeId && l.businessDate === c.date && l.state === 'refused' && !isExpectedRefusal(l.reason));
       return (landedOf.has(key) || covered(kind, c.storeId!, c.date!)) && !refused && draftsOf(v2Of.get(key)) === 0;
     });
-    const notes = held.map(([, amount]) => (copied ? `v1 closed this with ₱${amount} left over; settle it on the Cash requests page` : `₱${amount} still to be explained by expenses not copied yet`));
+    const notes = held.map(([, amount]) => (copied ? `v1 closed this with ₱${amount} left over; settle it on the Cash requests page once the month is final` : `₱${amount} still to be explained by expenses not copied yet`));
     recordNotes.set(k, [...(recordNotes.get(k) ?? []), ...notes]);
   }
   for (const [k, set] of cellWaits) {
@@ -347,11 +359,12 @@ export function buildMatchRows(input: {
 }
 
 
-/** v1 against v2 for the expense-owned checks of a sales day. Cashier cash is one figure; online is compared per v2 money account (an account with no link is a mismatch, said plainly). */
+/** v1 against v2 for the expense-owned checks of a sales day. Cashier cash is one figure; online is compared per v2 money account over everything that left it (an account with no link is a mismatch, said plainly). */
 function expenseCheckMismatches(
   field: string,
   value: unknown,
   t: V2Totals | undefined,
+  online: (v2Account: string) => bigint,
   storeId: string,
   accountOf: ((storeId: string, v1AccountId: string) => string | undefined) | undefined,
 ): CheckMismatch[] {
@@ -365,7 +378,7 @@ function expenseCheckMismatches(
       const v1Text = pesoText(amount);
       if (v1Text === null || toCentavos(money(v1Text)) === 0n) continue;
       const v2Account = accountOf?.(storeId, v1Account);
-      const v2Text = v2Account ? (t?.extra?.[`online.${v2Account}`] ?? '0.00') : null;
+      const v2Text = v2Account ? fromCentavos(online(v2Account)) : null;
       if (v2Text === null) out.push({ field: `${field}.${v1Account}`, v1: v1Text, v2: 'account not linked' });
       else if (toCentavos(money(v1Text)) !== toCentavos(money(v2Text))) out.push({ field: `${field}.${v1Account}`, v1: v1Text, v2: v2Text });
     }

@@ -78,6 +78,15 @@ describe('T-777 S6: the askers of the cash requests', () => {
     expect(audits).toEqual([{ actor: w.adminId }]);
   });
 
+  it("a login that equals another store's staff id is not linked here, and can still be linked", async () => {
+    const w = await world();
+    await sql`insert into v1_master_links (org_id, entity, v1_store_id, v1_id, v2_id, created_by) values (${w.orgId}, 'person', ${uid('V1OTHER')}, 'loginAnna', ${w.adminId}, ${w.adminId})`;
+    const docs = [request(w, 'R1', {})];
+    expect((await askers(w, docs))[0]).toMatchObject({ uid: 'loginAnna', linkedTo: null });
+    await link(w, 'loginAnna', w.annaId);
+    expect((await askers(w, docs))[0]).toMatchObject({ linkedTo: { personId: w.annaId, name: 'Test Anna' } });
+  });
+
   it('a second link for one person does not count them twice in the advance balance check', async () => {
     const w = await world();
     await link(w, 'loginAnna', w.annaId);

@@ -96,7 +96,7 @@ const payment = (id: string, amount: number, allocations: { apId: string; amount
   path: `stores/V1LIPA/suppliers/SUP-A/payments/${id}`,
   data: { dayKey: '2026-12-06', amount, allocations, paymentSource: 'cashier', paymentMethodCode: 'cash', allocatedAmount: allocations.reduce((a, x) => a + x.amountApplied, 0), ...over },
 });
-const indexRows = (docs: V1Doc[], path: string) =>
+const indexRows = (docs: V1Doc[], path: string): V1Doc[] =>
   docs.filter((d) => d.path.includes('/payments/')).map((d) => ({ path: `${path}/${d.path.split('/').pop()}`, data: { supplierId: d.path.split('/')[3], dayKey: d.data['dayKey'] } }));
 const lister = (docs: V1Doc[]) => ({
   list: async () => [],

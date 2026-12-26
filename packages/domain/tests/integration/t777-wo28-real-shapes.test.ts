@@ -7,6 +7,8 @@ import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { livePorts, loadMatch, loadPreflight, replayRun, setVerifyOldBills, type V1Doc, type V1PhotoReader } from '../../src/replay';
 import { runFieldCheck } from '../../../../scripts/lib/replay-field-check';
+import { REPLAY_KINDS } from '../../src/replay/kinds';
+import type { ReplayKind } from '../../src/replay/types';
 import { v1TimeRange } from '../../src/pos/v1-erp-feed';
 import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
@@ -91,7 +93,7 @@ type Lister = ReturnType<typeof lister>;
 function lister(docs: V1Doc[]) {
   const under = (path: string) => docs.filter((d) => d.path.startsWith(`${path}/`) && !d.path.slice(path.length + 1).includes('/'));
   // v1's paymentsIndex is a summary of every supplier's payments.
-  const rowsOf = (path: string) =>
+  const rowsOf = (path: string): V1Doc[] =>
     path.endsWith('/paymentsIndex')
       ? docs.filter((d) => d.path.includes('/payments/')).map((d) => ({ path: `${path}/${d.path.split('/').pop()}`, data: { supplierId: d.path.split('/')[3], dayKey: d.data['dayKey'] } }))
       : under(path);
@@ -301,5 +303,35 @@ describe('WO-28 slice 5 - the field check writes nothing', () => {
       expect(Number((await sql.unsafe<{ n: string }[]>(`select count(*)::text as n from ${table} where org_id = '${w.orgId}'`))[0]!.n), table).toBe(0);
     }
     expect(await runFieldCheck(w.orgId, crypto.randomUUID(), lister([]), '2026-12-01', '2026-12-31')).toBeNull();
+  });
+});
+
+describe('WO-28 - what left a wallet is in each kind totals', () => {
+  it('a release, a supplier payment and an advance paid from the wallet give online.<account>', async () => {
+    const w = await openWorld();
+    await w.link('person', 'V1STAFF', w.managerId);
+    await sql`insert into employments (org_id, person_id, store_id, staff_code, started_on, employment_status, created_by) values (${w.orgId}, ${w.managerId}, ${w.storeId}, ${`SE-${Date.now()}`}, '2025-01-01', 'regular', ${w.adminId})`;
+    const advance: V1Doc = {
+      path: 'stores/V1LIPA/salaryAdvances/SA1',
+      data: { id: 'SA1', staffId: 'V1STAFF', staffName: 'Made Up', txType: 'salary_advance', dayKey: '2026-12-05', totalAmount: 30, payments: [{ method: 'online', amount: 30, accountId: 'WALLET-1' }], reason: 'Made-up medicine' },
+    };
+    await withOrgPrincipal(w.orgId, (tx) => setVerifyOldBills(tx, admin(w), true));
+    const r = await run(
+      w,
+      ['supplier_invoice', 'cash_request', 'expense', 'supplier_payment', 'advance'],
+      [
+        receipt('R1', { status: 'verified', totalAmount: 100000 }),
+        request('CR1', { releaseSource: 'online', releaseAccountId: 'WALLET-1', releasedAmount: 70, requestedAmount: 70 }),
+        owed('E1', 80),
+        payment('PW', 80, 'E1', { paymentSource: 'online', paymentMethodCode: 'e_wallet', accountId: 'WALLET-1' }),
+        advance,
+      ],
+      { read: async () => ({ ok: true, bytes: JPEG }) },
+    );
+    expect(r.counts).toMatchObject({ refused: 0, errors: 0 });
+    const of = async (kind: string) => (await withOrgPrincipal(w.orgId, (tx) => (REPLAY_KINDS[kind] as ReplayKind).v2Totals(tx, w.orgId, { from: '2026-12-01', to: '2026-12-31' })))[0]!.extra![`online.${w.walletId}`];
+    expect(await of('cash_request')).toBe('70.00');
+    expect(await of('supplier_payment')).toBe('80.00');
+    expect(await of('advance')).toBe('30.00');
   });
 });

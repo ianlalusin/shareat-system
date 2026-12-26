@@ -1,9 +1,11 @@
+import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import { describe, expect, it } from 'vitest';
 import { classifyExpense } from '../../../etl/src/replay/v1-expense-fields';
 import { classifyPayment } from '../../../etl/src/replay/v1-payment-fields';
 import { classifyReceipt } from '../../../etl/src/replay/v1-receipt-fields';
 import { classifySalesDay } from '../../../etl/src/replay/v1-sales-day-fields';
 import { v1TimeRange } from '../../src/pos/v1-erp-feed';
+import { buildMatchRows } from '../../src/replay/match-rows';
 import { countingLister } from '../../src/replay/drift';
 import { supplierInvoiceKind } from '../../src/replay/supplier-invoice';
 import { supplierPaymentKind } from '../../src/replay/supplier-payment';
@@ -161,5 +163,38 @@ describe('WO-28 slice 4 - the supplier payment', () => {
 
   it('refuses when the dates are not text', async () => {
     await expect(run({}, 'timestamp').out).rejects.toMatchObject({ userMessage: expect.stringMatching(/payment date as a timestamp/) });
+  });
+});
+
+describe('WO-28 - online releases from the wallet of the till: the comparison sums what v1 sums', () => {
+  const link = (o: Partial<V1ReplayLinkRow>): V1ReplayLinkRow =>
+    ({ id: 'l', orgId: 'o', runId: 'r', kind: 'sales_day', storeId: 's1', businessDate: '2026-12-01', v1Path: 'p', v1Hash: 'h', state: 'landed', v2Table: 't', v2Id: 'd', reason: null, v1Amount: '10.00', v1Checks: null, createdAt: new Date(), ...o }) as V1ReplayLinkRow;
+  const salesDay = (v1: number) => link({ v1Checks: { 'less.onlineDeductionsByAccount': { TILLWALLET: v1 } } });
+  const names = new Map([['s1', 'Lipa']]);
+  const accountOf = (_s: string, a: string) => (a === 'TILLWALLET' ? 'acc-1' : undefined);
+  const day = { kind: 'sales_day', storeId: 's1', businessDate: '2026-12-01', count: 1, amount: '10.00' };
+  const totals = (kind: string, extra: Record<string, string>) => ({ kind, storeId: 's1', businessDate: '2026-12-01', count: 1, amount: '10.00', extra });
+  const spenders = ['expense', 'supplier_payment', 'cash_request', 'advance'];
+  const BUILT = new Set(['sales_day', ...spenders]);
+  const covered = [{ kinds: spenders, storeIds: [], dateFrom: '2026-12-01', dateTo: '2026-12-31' }];
+  const cell = (links: V1ReplayLinkRow[], v2: Parameters<typeof buildMatchRows>[0]['v2'], coveredRuns = covered) =>
+    buildMatchRows({ links, v2, storeNames: names, builtKinds: BUILT, accountOf, coveredRuns }).find((r) => r.kind === 'sales_day')!;
+  const four = [day, totals('expense', { 'online.acc-1': '100.00' }), totals('supplier_payment', { 'online.acc-1': '80.00' }), totals('cash_request', { 'online.acc-1': '70.00' }), totals('advance', { 'online.acc-1': '50.00' })];
+
+  it('expenses, supplier payments, cash request releases and advances from the wallet add up to v1', () => {
+    expect(cell([salesDay(300)], four)).toMatchObject({ state: 'green', mismatches: [] });
+    expect(cell([salesDay(370)], four)).toMatchObject({ state: 'red', mismatches: [{ field: 'less.onlineDeductionsByAccount.TILLWALLET', v1: '370.00', v2: '300.00' }] });
+  });
+
+  it("a wallet that is not the cashier's is in no v1 figure, so what left it is not compared", () => {
+    expect(cell([salesDay(100)], [day, totals('expense', { 'online.acc-1': '100.00', 'online.office-wallet': '40.00' })])).toMatchObject({ state: 'green' });
+  });
+
+  it('short while a contributing kind has not run or still waits is amber; over is red', () => {
+    const onlyExpense = [{ kinds: ['expense'], storeIds: [], dateFrom: '2026-12-01', dateTo: '2026-12-31' }];
+    expect(cell([salesDay(170)], [day, totals('expense', { 'online.acc-1': '100.00' })], onlyExpense)).toMatchObject({ state: 'amber', waiting: ['advance', 'cash_request', 'supplier_payment'], mismatches: [] });
+    const waits = link({ kind: 'cash_request', state: 'refused', reason: 'cash request not replayed yet: later' });
+    expect(cell([salesDay(170), waits], [day, totals('expense', { 'online.acc-1': '100.00' })])).toMatchObject({ state: 'amber', waiting: ['cash_request'] });
+    expect(cell([salesDay(90)], [day, totals('expense', { 'online.acc-1': '100.00' })], onlyExpense)).toMatchObject({ state: 'red' });
   });
 });
