@@ -1,6 +1,6 @@
 # T-777 — Replay R1c: channel settlements, cash transfers, recurring records, AR charges and collections
 
-> **Status:** SCOPE CUT 23 Dec 2026 (BOSS) after the live count, section 9. **Build S1 (settlements, with the platform charge and refund action) and S2 (transfers) for Lipa only. S3, S4 and S5 are dropped:** nothing or almost nothing to replay. Ian verifies the January sales days (bible row 607).
+> **Status:** S1 DROPPED TOO, 26 Dec 2026 (section 11): January's payouts are uploaded in v2, not copied. SCOPE CUT 23 Dec 2026 (BOSS) after the live count, section 9. **Build S1 (settlements, with the platform charge and refund action) and S2 (transfers) for Lipa only. S3, S4 and S5 are dropped:** nothing or almost nothing to replay. Ian verifies the January sales days (bible row 607).
 
 Builds on T-725/726/732. All v2 facts read at `origin/main` ea9fb9fa. v1 facts read from `C:\shareat\v1-erp-src\src` (v1 paths below are relative to it; "act/" = `lib/actions/`). v2 "rep/" = `packages/domain/src/replay/`, "dom/" = `packages/domain/src/`. No live data was read; see "Needs a live count".
 
@@ -221,3 +221,17 @@ Lipa, 1 Nov to 23 Dec, read-only counts. Ian, 23 Dec: "you may decide to improve
 **S6 (built, `docs/tasks/777-wo-27-replay-cash-requests.md`).** Kind `cash_request` (order 35): release and return land as the screen makes them, the return on `returnedDayKey`. The expenses, supplier payments and advances that name one request land against it; the advances of S7 that waited now land (Cr 1120, party the request). Pending, approved and rejected requests are grey ("no money moved in v1"). The day's two till figures are compared; envelope releases are left out of the release figure, as v1's sales day does. A request v1 calls closed that still holds cash in v2 is amber on the match. v1 day coverage stays dropped.
 
 Build order: S7, S6, S2, S1, S9, S8.
+
+## 11. S1 dropped: January's payouts are uploaded in v2 (BOSS, 26 Dec 2026)
+Counted at Lipa, read only, 1 Oct to 26 Dec: 121 payouts (61 Foodpanda, 60 Grab; none voided; every one balances to the centavo; 59 dock the same one Grab loan) and 109 platform charges taken straight from the bank.
+
+- **Payouts are typed 1 to 7 weeks after their day** (104 of 121 about two weeks later or more). A copy made early in February would miss most of January, whatever we build.
+- v1 makes these records by reading the Grab and Foodpanda files. v2 reads the same files (Channel settlements, Upload files; T-511, live) and books the fees, the loan, late charges and differences, so the "platform charge and refund action" of section 9 is not needed either: v2 has it (`channel_charge`).
+- A copied charge would name a payout id that exists nowhere in v1 (109 of 109), and 17 of them fall on a day with no payout.
+
+**Ruling.** No replay kind for settlements, their charges, their mirror collections or their fee expenses. After Ian has verified the January days, the person who uploads the files in v1 today uploads the January files in v2, once, and from 1 February uploads every file in v2 only, January's late ones too. The replay's match shows January's platform receivable as open until then. That is right, not an error.
+
+**Needed first:** the January days verified; the payout account set on both channels; the Grab loan entered with its opening balance; both channels linked to their platform and store code. All four have a screen.
+**Proof owed at the rehearsal:** upload one real Foodpanda file and one real Grab file for January and compare each day with v1's payout.
+
+Build order now: S2 (WO-30), then S8.

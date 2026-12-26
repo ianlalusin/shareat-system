@@ -37,6 +37,7 @@ A failed test is fixed and run again. Write the result and date into `pos-go-no-
 | When | Step | Who |
 |---|---|---|
 | Mon 25 | Run the January replay and read the match page (`/replay`). Fix reds; repeat every day | BOSS + Ian |
+| From Mon 25 | Upload the January Grab and Foodpanda files in v2 (Channel settlements, Upload files), then approve the days. The replay does not copy payouts. Files that arrive after 1 Feb go in v2 only | Whoever uploads them in v1 today |
 | Wed 27 | **Go / no-go.** Go needs: 2.1 to 2.5 passed, pre-flight green, backup and restore proven, replay reds explained | Ian |
 | Thu 28 | Settings > Old POS (v1) link > Lipa > Edit: **Last day on v1 = 31 January 2027** | Admin |
 | Fri 29 | Staff briefing (`pos-staff-sheet.md`). Print the roll-back card (section 6) | Manager |
