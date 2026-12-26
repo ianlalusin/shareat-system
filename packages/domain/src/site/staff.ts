@@ -147,7 +147,8 @@ export async function confirmWalletPayment(
   const { pairingId, orderId } = await enter(tx, actor, input);
   if (input.checkedApp !== true) throw refuse('site order: wallet app not checked', 'Check in the wallet app that the money arrived, then confirm.');
   // The Pay screen's rule, so the same text goes on the sale. A control character is read as blank: the database cannot store a NUL.
-  const typed = typeof input.reference === 'string' && !/\p{Cc}/u.test(input.reference) ? input.reference : '';
+  const trimmed = typeof input.reference === 'string' ? input.reference.trim() : '';
+  const typed = /\p{Cc}/u.test(trimmed) ? '' : trimmed;
   const reference = assertFieldRules(POS_PAYMENT_REFERENCE_RULES, { referenceNo: typed }).referenceNo!;
   const tenderId = uuidInput(input.tenderId, 'The payment type');
   const [tender] = await posV2Repo.listTenders(tx, actor.orgId, [tenderId]);

@@ -23,7 +23,7 @@ const wallet = (status?: string) => order(s, { payMethod: 'wallet', status });
 describe('confirm', () => {
   it('records who, the reference and the tender, and moves the order to placed', async () => {
     const id = await wallet();
-    expect(await confirm(s, id, { reference: '  REF-1  ' })).toEqual({ wrote: true });
+    expect(await confirm(s, id, { reference: '  REF-1\t\n' })).toEqual({ wrote: true });
     expect(await orderRow(id)).toMatchObject({ status: 'placed', confirmed: true, wallet_reference: 'REF-1', tender_id: s.f.gcash, payment_confirmed_by: s.f.counterId });
     expect(await eventKinds(id)).toEqual(['payment_confirmed']);
     const [row] = (await siteAudit(s.f)).filter((a) => a.entity_id === id);
