@@ -28,16 +28,15 @@ export function splitDays<D extends DayLike>(days: readonly D[]): { notRemitted:
   return { notRemitted, remittedNewestFirst };
 }
 
-/** DEF-1102: the "Covers" choices for two or more owed days (oldest first), with the running total. The last posts '' = every owed day up to the date. */
+/** DEF-1102: the "Covers" choices, one per owed day (oldest first), with the running total. Each posts its own date, so a day verified while the form is open is not added unseen. */
 export function coverChoices(days: readonly { businessDate: string; owed: string }[]): { value: string; label: string }[] {
-  if (days.length < 2) return [];
   let total = ZERO;
   return days.map((d, i) => {
     total = add(total, money(d.owed));
     const at = new Date(`${d.businessDate}T00:00:00+08:00`);
     const part = (options: Intl.DateTimeFormatOptions) => formatBusinessDateTime(at, options);
     return {
-      value: i === days.length - 1 ? '' : d.businessDate,
+      value: d.businessDate,
       label: `Through ${part({ weekday: 'short' })}, ${part({ day: 'numeric' })} ${part({ month: 'short' })} (${i + 1} day${i === 0 ? '' : 's'}, ${peso(total)})`,
     };
   });

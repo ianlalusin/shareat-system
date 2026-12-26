@@ -196,11 +196,18 @@ async function runCreate(
 
   // DEF-1102: oldest first still holds; the choice only cuts the newer end off the list.
   const settleable = input.settleThrough ? daysThrough(owedDays, input.settleThrough, input.remittedOn) : owedDays;
-  const laterOwed = settleable.length < owedDays.length;
 
   // `owed` is Postgres numeric(14,2) text; `.toFixed(2)` normalises its form for `money()` (see the
   // measured note at T-324 check 2 below).
   const totalOwed = settleable.reduce((sum, r) => add(sum, money(Number(r.owed).toFixed(2))), money('0'));
+
+  // Cash above the chosen days while a later day waits is that day's cash: declared as an overage it could become income and then a shortage charged to staff.
+  if (settleable.length < owedDays.length && compare(handedOver, totalOwed) > 0) {
+    throw refuse(
+      `createRemittance: ${formatMoney(handedOver)} handed over exceeds the ${formatMoney(totalOwed)} the chosen days owe while later days are still owed.`,
+      `The chosen days owe ${formatMoney(totalOwed)}, and later days are still waiting. Hand over ${formatMoney(totalOwed)}, or choose a later day. Extra cash is declared with the last waiting day.`,
+    );
+  }
 
   // ⛔⛔ T-316 ✎S-1 — AT A FLOAT-CARRYING STORE A HANDOVER CARRIES WHAT THE VERIFIED DAYS OWE AND
   // NOTHING MORE. The float is a target on the cashier's drawer (1110), so the drawer is the
@@ -217,12 +224,11 @@ async function runCreate(
     const storeName = store?.name ?? 'This store';
     throw refuse(
       `createRemittance: ${formatMoney(handedOver)} handed over exceeds the ${formatMoney(totalOwed)} the ` +
-        `${laterOwed ? 'chosen' : 'verified'} days owe at float store ${input.storeId} (float ${floatAccount.floatTarget})`,
-      `This hands over ${formatMoney(handedOver)}, but the ${laterOwed ? 'chosen' : 'verified'} days owe ${formatMoney(totalOwed)}. ` +
+        `verified days owe at float store ${input.storeId} (float ${floatAccount.floatTarget})`,
+      `This hands over ${formatMoney(handedOver)}, but the verified days owe ${formatMoney(totalOwed)}. ` +
         `${storeName}'s till keeps a ${formatMoney(money(floatAccount.floatTarget))} float, so only what ` +
         "the verified days owe can be handed over. Cash from a day that isn't verified yet is handed " +
-        'over after that day is verified. Extra float goes back to the office as a transfer.' +
-        (laterOwed ? ' Or choose a later day.' : ''),
+        'over after that day is verified. Extra float goes back to the office as a transfer.',
     );
   }
 
@@ -305,7 +311,7 @@ async function runCreate(
             compare(declaredSum, money('0')) > 0
               ? ` (${formatMoney(declaredSum)} of that is already declared)`
               : ''
-          }.${laterOwed && compare(handedOver, totalOwed) > 0 ? ' Or choose a later day.' : ''}`,
+          }.`,
       );
     }
   }
@@ -342,11 +348,11 @@ async function runCreate(
     // exists, and an overshooting cashier is bounced to check 1, which names the account and its
     // own minimum.
     throw new Error(
-      `createRemittance: ${formatMoney(handedOver)} was handed over, but the ${laterOwed ? 'chosen' : 'settleable'} days owe ` +
+      `createRemittance: ${formatMoney(handedOver)} was handed over, but the settleable days owe ` +
         `only ${formatMoney(totalOwed)}${
           compare(totalDeclared, money('0')) > 0 ? ` plus ${formatMoney(totalDeclared)} declared` : ''
         } — declare at least ${formatMoney(subtract(handedOver, totalOwed))} total overage ` +
-        `across the lines to hand over that much${laterOwed ? ', or choose a later day' : ''}.`,
+        `across the lines to hand over that much.`,
     );
   }
 

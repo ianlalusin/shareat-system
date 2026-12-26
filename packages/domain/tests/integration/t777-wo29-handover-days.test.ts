@@ -85,13 +85,13 @@ async function day(f: F, date: string, amount: string) {
   });
 }
 
-const hand = (f: F, amount: string, settleThrough?: string | null, who: Actor = f.admin, remittedOn = HANDED_ON) =>
+const hand = (f: F, amount: string, settleThrough?: string | null, who: Actor = f.admin, remittedOn = HANDED_ON, declaredOverage?: string) =>
   asOrg(f.orgId, (tx) =>
     createRemittance(tx, who, {
       storeId: f.storeId,
       remittedOn,
       ...(settleThrough !== undefined ? { settleThrough } : {}),
-      lines: [{ fromMoneyAccountId: f.till, toMoneyAccountId: f.safe, amount }],
+      lines: [{ fromMoneyAccountId: f.till, toMoneyAccountId: f.safe, amount, ...(declaredOverage ? { declaredOverage } : {}) }],
     }),
   );
 
@@ -167,26 +167,34 @@ describe('settleThrough: the handover covers the chosen days only', () => {
     expect(await variances(f)).toEqual([{ business_date: D2, amount: '-5000.00', status: 'open' }]);
   });
 
-  it('refuses more than the chosen days owe and says a later day can be chosen (per-account cap)', async () => {
+  it('refuses more than the chosen days owe while a later day waits, declared as an overage or not', async () => {
     const f = await fixture('over');
     const before = await written(f);
-    await expect(hand(f, '10000.01', D1)).rejects.toThrow(/only moved .*Or choose a later day/);
+    const wording = says(/The chosen days owe ₱10,000\.00.*Hand over ₱10,000\.00, or choose a later day/);
+    await expect(hand(f, '10000.01', D1)).rejects.toMatchObject(wording);
+    await expect(hand(f, '15000.00', D1, f.admin, HANDED_ON, '5000.00')).rejects.toMatchObject(wording);
     expect(await written(f)).toEqual(before);
-    await expect(hand(f, '30000.01', D3)).rejects.toThrow(/only moved/);
-    await expect(hand(f, '30000.01', D3)).rejects.not.toThrow(/later day/);
   });
 
-  it('refuses more than a part-paid chosen day still owes and says a later day can be chosen (pooled cap)', async () => {
+  it('refuses more than a part-paid chosen day still owes', async () => {
     const f = await fixture('pooled');
     await hand(f, '4000.00', D1);
-    await expect(hand(f, '6000.01', D1)).rejects.toThrow(/chosen days owe only .*or choose a later day/);
+    await expect(hand(f, '6000.01', D1)).rejects.toMatchObject(says(/The chosen days owe ₱6,000\.00/));
+  });
+
+  it('through the last waiting day an overage is declared as before', async () => {
+    const f = await fixture('last');
+    await expect(hand(f, '30000.01', D3)).rejects.toThrow(/only moved/);
+    const r = await hand(f, '30050.00', D3, f.admin, HANDED_ON, '50.00');
+    expect(r.variance).toBe('50.00');
+    expect(await variances(f)).toEqual([{ business_date: D3, amount: '50.00', status: 'open' }]);
   });
 
   it('at a float store: day 1 figure through day 1 is allowed, one centavo more is refused', async () => {
     const f = await fixture('float');
     await asOrg(f.orgId, (tx) => setTillFloat(tx, f.admin, { storeId: f.storeId, target: '2000.00' }));
     const before = await written(f);
-    await expect(hand(f, '10000.01', D1)).rejects.toMatchObject(says(/the chosen days owe ₱10,000\.00.*Or choose a later day/));
+    await expect(hand(f, '10000.01', D1)).rejects.toMatchObject(says(/The chosen days owe ₱10,000\.00/));
     expect(await written(f)).toEqual(before);
     const r = await hand(f, '10000.00', D1);
     expect(settledText(r)).toEqual([`${D1}:10000.00`]);

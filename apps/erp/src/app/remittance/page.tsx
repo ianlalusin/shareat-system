@@ -37,7 +37,7 @@ import { CASH_POLICY_EDIT, HANDOVER_COVERS } from './typed-forms';
 import { coverChoices, isNegativeOwedDay, splitDays } from './split-days';
 import { CheckedForm, EditableRecord, FieldCheck, RecordSummary } from '@/components/forms';
 import { CASH_POLICY_RULES, REMITTANCE_RECORD_RULES, REMITTANCE_REVERSE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
-import { AttentionDisclosure, Badge, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions, type DataColumn, EmptyNote } from '@/components/ui';
+import { AttentionDisclosure, Badge, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Field as GridField, Input, Select, FormModal, DialogActions, type DataColumn, EmptyNote } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
 export const metadata = { title: 'Remittance — Shareat System' };
@@ -102,7 +102,7 @@ export default async function RemittancePage({
   const covers = coverChoices(remittable);
   const keptCovers = typedFor(sp, HANDOVER_COVERS, storeId, actor.personId);
   const keptThrough = keptCovers?.kind === 'typed' ? keptCovers.fields.settleThrough : undefined;
-  const coversValue = covers.find((c) => c.value === keptThrough)?.value ?? '';
+  const coversValue = (covers.find((c) => c.value === keptThrough) ?? covers.at(-1))?.value;
 
   // T-324: a declared overage writes a POSITIVE variance, same as any other — the heading below
   // has to speak to both signs, not just the short case it was written for.
@@ -203,21 +203,24 @@ export default async function RemittancePage({
       trigger="Record handover"
       title="Record a handover"
       size="lg"
-      description="It settles the oldest days first, up to the day chosen under Covers when that is offered, and a shortfall on those days is an open item on the last of them, charged to nobody until someone says who. If you hand over more than they owe, such as cash from a day still waiting to be verified, declare the excess beside that amount (the balance shown is what an account holds, not what it owes)."
+      description="It settles the oldest days first, up to the day chosen under Covers when that is offered, and a shortfall on those days is an open item on the last of them, charged to nobody until someone says who. If you hand over more than every waiting day owes, such as cash from a day still waiting to be verified, declare the excess beside that amount (the balance shown is what an account holds, not what it owes)."
     >
       <CheckedForm rules={REMITTANCE_RECORD_RULES} action={createRemittanceAction} className="space-y-4">
         <input type="hidden" name="storeId" value={storeId} />
 
-        {covers.length > 0 && (
-          <Field label="Covers">
-            <Select key={coversValue} name="settleThrough" defaultValue={coversValue} className="w-full sm:max-w-lg">
-              {covers.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
+        {covers.length === 1 && <input type="hidden" name="settleThrough" value={coversValue} />}
+        {covers.length > 1 && (
+          <FormGrid>
+            <GridField size="M" label={<span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Covers</span>}>
+              <Select key={coversValue} name="settleThrough" defaultValue={coversValue} className="w-full">
+                {covers.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+            </GridField>
+          </FormGrid>
         )}
 
         <div className="space-y-4">

@@ -78,10 +78,12 @@ async function submit(c: C, amount: string, settleThrough: string) {
 }
 
 describe('Record handover: Covers', () => {
-  it('has no select when only one verified day is owed', async () => {
+  it('has no select when only one verified day is owed, and posts that day', async () => {
     const c = await setup([D1]);
     const form = handoverForm(await render(c));
-    expect(form).not.toContain('name="settleThrough"');
+    expect(covers(form)).toEqual([]);
+    expect(form).not.toMatch(/<select[^>]*name="settleThrough"/);
+    expect(form).toContain(`<input type="hidden" name="settleThrough" value="${D1}"/>`);
   });
 
   it('lists the choices oldest first with running totals, above the amounts, with the last chosen', async () => {
@@ -90,7 +92,7 @@ describe('Record handover: Covers', () => {
     expect(covers(form)).toEqual([
       { value: D1, label: 'Through Mon, 5 Jan (1 day, ₱10,000.00)', selected: false },
       { value: D2, label: 'Through Tue, 6 Jan (2 days, ₱20,000.00)', selected: false },
-      { value: '', label: 'Through Wed, 7 Jan (3 days, ₱30,000.00)', selected: true },
+      { value: D3, label: 'Through Wed, 7 Jan (3 days, ₱30,000.00)', selected: true },
     ]);
     expect(form.indexOf('name="settleThrough"')).toBeLessThan(form.indexOf('name="lineAmount_0"'));
     expect((await render(c)).replace(/&#x27;/g, "'")).toContain('up to the day chosen under Covers when that is offered');
@@ -110,6 +112,6 @@ describe('Record handover: Covers', () => {
     const saved = await submit(c, '10000.00', D1);
     expect(saved.flash.error).toBeUndefined();
     expect(saved.flash.ok).toBe(`Handed over 10000.00. Settled 1 day: ${D1} 10000.00.`);
-    expect(covers(handoverForm(await render(c))).map((o) => o.value)).toEqual([D2, '']);
+    expect(covers(handoverForm(await render(c))).map((o) => o.value)).toEqual([D2, D3]);
   });
 });

@@ -31,3 +31,8 @@ DEF-1102 in the register (fixed). `docs/ask-erp-manual.md`: two lines under Remi
 
 ## Left out
 Choosing single days out of order (oldest first is Ian's rule). DEF-1103 (a day whose drawer is below zero): waits for Ian's answer. DEF-509.
+
+## Changed after the audit (BOSS, 26 Dec 2026)
+- While a later verified day is owed, more than the chosen days owe is refused, declared as an overage or not. Declared, the later day's cash could be booked as income and then charged to staff as a shortage.
+- Every "Covers" choice posts its own date, the last one too, and a single owed day posts its date in a hidden field. A day verified while the form is open is not added unseen. A handover date before the chosen day is refused in words.
+- WO-30: the one January day handed over for more than it owed needs its later days replayed after it, or lands refused with both figures.
