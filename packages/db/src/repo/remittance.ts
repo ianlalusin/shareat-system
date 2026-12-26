@@ -307,6 +307,7 @@ export async function tillFloorPosition(
     }
   }
 
+  // shortcut: pooled, so a WALLET below zero also reads as the drawer short of its float; split per account if wallets go below zero in practice (DEF-1106).
   return {
     floatTarget: target?.floatTarget ?? null,
     cashierBalance: fromCents(cashierBalance),

@@ -243,7 +243,7 @@ export default async function RemittancePage({
               </Field>
               <Field
                 label="Declared overage"
-                hint="Only the amount over what this account moved — not a copy of the figure above"
+                hint="Only the amount over what this account took in — not a copy of the figure above"
               >
                 <input
                   name={`lineOverage_${i}`}
