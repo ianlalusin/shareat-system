@@ -449,15 +449,15 @@ export async function recordOwnerSelfAgreement(
 
 /**
  * T-678 R1: a salary advance IS the employee's written consent ("I agree this is taken from my pay"). Called by `recordSalaryAdvance` in the SAME transaction as the
- * `salary_advance.disbursement` entry (the agreement's source entry), so payroll can recover it with no extra step. Notice and signing are today (no backdating);
+ * `salary_advance.disbursement` entry (the agreement's source entry), so payroll can recover it with no extra step. Notice and signing are today (`on`, the v1 replay's past day, aside);
  * the whole amount may be taken in one pay run (the manager's typed box decides how much each run takes, R7). Returns the agreement id.
  */
 export async function recordSalaryAdvanceAgreement(
   tx: Tx,
   actor: Actor,
-  input: { personId: string; storeId: string; sourceEntryId: string; amount: Money; reason: string },
+  input: { personId: string; storeId: string; sourceEntryId: string; amount: Money; reason: string; on?: string },
 ): Promise<{ id: string }> {
-  const today = toBusinessDate();
+  const today = input.on ?? toBusinessDate();
   const { id } = await deductionAgreementsRepo.insertAgreement(tx, {
     orgId: actor.orgId,
     personId: input.personId,
