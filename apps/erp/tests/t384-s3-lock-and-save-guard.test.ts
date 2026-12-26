@@ -58,6 +58,8 @@ const EXEMPT: Record<string, string> = {
   'inventory/deliveries/NewDeliveryForm.tsx': 'T-785: an add form with a hidden request id, not record-bound',
   // DEF-778: an add form whose only hidden *Id is the per-render request id; its date default is a prop, not a record.
   'money-transfers/RecordTransferForm.tsx': 'DEF-778: an add form with a hidden request id, not record-bound',
+  // T-785 WO-31 (approved by BOSS, 26 Dec 2026): the Return window records a NEW return; its hidden ids say which delivery line, and the Room default is a suggestion, not a stored value.
+  'inventory/returns/page.tsx': 'T-785 WO-31: an add form for a new return; the preselected room is a suggestion, not an edit-in-place record',
   // T-584 (NEEDS BOSS APPROVAL): the issue form. Its hidden template / employee / store ids say WHAT to draft; the textarea default is the server-filled draft (or what the issuer typed), not a stored record's value. The edit-in-place shape A0 outlaws is the revise form, which IS an EditableRecord.
   // T-632 (NEEDS BOSS APPROVAL, same precedent as TillsSection): the flavour rows and the price dialog on "What this store sells". Each row or dialog saves one price and is audited; the prefilled price is the live one, shown so it can be changed, not an edit-in-place record.
   'menu/stores/[storeId]/page.tsx': 'T-632: per-flavour and per-price saves, one at a time; not an edit-in-place record',

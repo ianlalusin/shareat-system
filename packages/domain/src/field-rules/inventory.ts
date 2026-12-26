@@ -73,6 +73,7 @@ export const INVENTORY_REFUND_RULES = defineFieldRules('inventory.refundSupplier
 
 /** Return goods to a supplier. */
 export const INVENTORY_RETURN_RULES = defineFieldRules('inventory.recordReturn', {
+  locationId: { label: 'The room', kind: 'text', requires: 'Choose the room the goods leave from.' },
   quantity: { label: 'The quantity', kind: 'number', min: 0 },
   reason: { label: 'The reason', kind: 'text', requires: 'A return needs a reason.' },
 });

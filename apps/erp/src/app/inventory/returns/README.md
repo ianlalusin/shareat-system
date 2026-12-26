@@ -11,6 +11,7 @@ Parent blueprint: [up one directory](../README.md).
 - Page route `/inventory/returns`; dynamic route segments are supplied through App Router params.
 - [actions.ts](./actions.ts) — `recordReturnAction`, `voidReturnAction`, `refundCreditAction`.
 - [page.tsx](./page.tsx) — `ReturnsPage`.
+- The Return dialog asks for the room the goods leave from: the active rooms of the store that hold the item now. A line whose item is in no room reads "None in stock".
 
 ## Invariants
 
