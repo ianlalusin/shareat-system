@@ -4,6 +4,12 @@
  */
 import { defineTypedForm } from '@/lib/keep-typing';
 
+/** Record handover: only the "Covers" choice is kept. The record is the store id. */
+export const HANDOVER_COVERS = defineTypedForm({
+  form: 'remittance.handover',
+  fields: ['settleThrough'],
+});
+
 /** A store's cash policy. The record is the store id. */
 export const CASH_POLICY_EDIT = defineTypedForm({
   form: 'remittance.cashPolicy',

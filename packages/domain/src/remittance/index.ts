@@ -452,13 +452,13 @@ function daysThrough<T extends { businessDate: string }>(owedDays: T[], through:
   } catch {
     throw refuse(`createRemittance: "${through}" is not a date to settle through.`, 'Choose which days this handover covers from the list.');
   }
-  if (through > remittedOn) {
+  if (through.localeCompare(remittedOn) > 0) {
     throw refuse(
       `createRemittance: settle-through ${through} is after the handover date ${remittedOn}.`,
       `The last day covered (${formatBusinessDayLong(through)}) is after the handover date. Choose an earlier day, or change the date.`,
     );
   }
-  const chosen = owedDays.filter((d) => d.businessDate <= through);
+  const chosen = owedDays.filter((d) => d.businessDate.localeCompare(through) <= 0);
   if (chosen.length === 0) {
     throw refuse(
       `createRemittance: nothing is owed at or before ${through}.`,
