@@ -15,7 +15,7 @@ describe('WO-28 slice 5 - the field check', () => {
 
   it('counts listed, voided and passing, and names every unknown field, gap and problem with a count, with no amount', async () => {
     const docs: Record<string, Record<string, unknown>[]> = {
-      'stores/V1S1/salesDays': [{ totalSales: 5, plus: { voidCashRetained: 987.65 } }, { status: 'voided' }],
+      'stores/V1S1/salesDays': [{ totalSales: 5, otherPayments: 987.65 }, { status: 'voided' }],
       'stores/V1S1/expenses': [{ dayKey: '2026-12-05', secretName: 'x' }, { dayKey: '2026-12-05', secretName: 'y' }, { dayKey: '2026-12-05' }, { dayKey: '2026-12-05', status: 'voided' }],
       'stores/V1S1/salaryAdvances': [{ dayKey: '2026-12-05', txType: 'salary_advance', totalAmount: 432.1, payments: [{ method: 'cash', amount: 100 }] }],
     };
@@ -27,7 +27,7 @@ describe('WO-28 slice 5 - the field check', () => {
     const results = await checkKinds(lister, store, '2026-12-01', '2026-12-31');
     const by = Object.fromEntries(results.map((r) => [r.kind, r]));
     expect(by['expense']).toMatchObject({ listed: 4, voided: 1, passing: 1, unknown: { secretName: 2 }, refusal: null });
-    expect(by['sales_day']).toMatchObject({ listed: 2, voided: 1, passing: 0, gaps: { 'plus.voidCashRetained': 1 } });
+    expect(by['sales_day']).toMatchObject({ listed: 2, voided: 1, passing: 0, gaps: { otherPayments: 1 } });
     expect(by['advance']!.problems).toEqual({ 'its payments add up to ₱… but the record says ₱…': 1 });
     expect(failed(results)).toBe(true);
     const out = reportLines(results).join('\n');
