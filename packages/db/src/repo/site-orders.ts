@@ -3,6 +3,7 @@
  * columns migration 0360 grants it: raw SQL, because a drizzle insert lists every column.
  */
 import { sql } from 'drizzle-orm';
+import type { Decimal, Money } from '@shareat/core/money';
 import type { SiteOrderFulfilment, SiteOrderLine, SiteOrderPayMethod, SiteOrderStatus } from '../../schema/site-orders';
 import type { Tx } from '../client';
 
@@ -36,14 +37,14 @@ export interface NewSiteOrder {
   readonly fulfilment: SiteOrderFulfilment;
   readonly address: string | null;
   readonly addressNotes: string | null;
-  readonly geoLat: string | null;
-  readonly geoLng: string | null;
+  readonly geoLat: Decimal<'9,6'> | null;
+  readonly geoLng: Decimal<'9,6'> | null;
   readonly notes: string | null;
   readonly payMethod: SiteOrderPayMethod;
   readonly lines: readonly SiteOrderLine[];
-  readonly subtotal: string;
-  readonly deliveryFee: string;
-  readonly total: string;
+  readonly subtotal: Money;
+  readonly deliveryFee: Money;
+  readonly total: Money;
   readonly tokenHash: string;
   readonly checkoutJti: string;
 }
@@ -105,18 +106,18 @@ export async function newestOrdersOfPhone(tx: Tx, orgId: string, storeId: string
   return rows.map(mapOrder);
 }
 
-export async function countUnpaidOrdersOfPhone(tx: Tx, orgId: string, phone: string): Promise<number> {
+export async function countUnpaidOrdersOfPhone(tx: Tx, orgId: string, phone: string): Promise<bigint> {
   const [r] = await rowsOf(
     tx,
     sql`select count(*)::int as n from site_orders
          where org_id = ${orgId}::uuid and contact_phone = ${phone} and status in ('awaiting_payment', 'placed')`,
   );
-  return Number(r?.n ?? 0);
+  return BigInt(String(r?.n ?? 0));
 }
 
-export async function countUnpaidWalletOrdersOfStore(tx: Tx, storeId: string): Promise<number> {
+export async function countUnpaidWalletOrdersOfStore(tx: Tx, storeId: string): Promise<bigint> {
   const [r] = await rowsOf(tx, sql`select unpaid_count from site_unpaid_order_counts where store_id = ${storeId}::uuid`);
-  return Number(r?.unpaid_count ?? 0);
+  return BigInt(String(r?.unpaid_count ?? 0));
 }
 
 export async function storeContact(tx: Tx, orgId: string, storeId: string): Promise<SiteStoreContact | null> {

@@ -160,8 +160,11 @@ describe('refusals, in order, each writing nothing', () => {
     expect((await refused(fx, {})).sentence).toBe('Minimum order is ₱500.00. Add more items to continue.');
     await sql`update site_store_settings set min_order = null where store_id = ${fx.storeId}`;
     expect((await refused(fx, { payMethod: 'wallet' })).sentence).toBe('Online payment is not available at this branch. Choose cash.');
-    await sql`insert into menu_sold_out (org_id, store_id, menu_item_id, business_date, set_by_person_id)
-              values (${fx.orgId}, ${fx.storeId}, ${fx.dish.itemId}, ${toBusinessDate(new Date())}, ${fx.personId})`;
+    // Before the business day starts, the store is still on yesterday.
+    for (const day of [toBusinessDate(new Date()), addDays(toBusinessDate(new Date()), -1)]) {
+      await sql`insert into menu_sold_out (org_id, store_id, menu_item_id, business_date, set_by_person_id)
+                values (${fx.orgId}, ${fx.storeId}, ${fx.dish.itemId}, ${day}, ${fx.personId})`;
+    }
     expect((await refused(fx, {})).sentence).toContain('is sold out today.');
     expect(await orderRows(fx)).toHaveLength(0);
   });

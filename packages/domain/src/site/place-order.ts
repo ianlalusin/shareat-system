@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { toBusinessDate } from '@shareat/core/datetime';
-import { compare, money } from '@shareat/core/money';
+import { compare, decimal, money } from '@shareat/core/money';
 import { siteOrdersRepo, siteRepo, withSitePrincipal, type SiteOrderRow, type Tx } from '@shareat/db';
 import { isUniqueViolation } from '@shareat/db/pg-error';
 import { loadRuleBook } from '../business-rules/rules';
@@ -124,13 +124,14 @@ export async function placeSiteOrder(input: PlaceSiteOrderInput): Promise<PlaceS
       const rules = await loadRuleBook(tx, orgId, keys);
       const today = toBusinessDate(new Date());
       const limit = (key: (typeof keys)[number]): number => rules.valueOn(key, today).count();
+      const cap = (key: (typeof keys)[number]): bigint => BigInt(limit(key));
 
-      if ((await siteOrdersRepo.countUnpaidOrdersOfPhone(tx, orgId, phone)) >= limit('online.order_limit_per_phone')) {
+      if ((await siteOrdersRepo.countUnpaidOrdersOfPhone(tx, orgId, phone)) >= cap('online.order_limit_per_phone')) {
         throw new SiteRefusal(429, 'placeSiteOrder: phone at its limit', 'You already have the most unpaid orders allowed. Please wait for one to finish.');
       }
       if (payMethod === 'wallet') {
         await siteOrdersRepo.lockForOrdering(tx, `site-order-store:${orgId}:${store.storeId}`);
-        if ((await siteOrdersRepo.countUnpaidWalletOrdersOfStore(tx, store.storeId)) >= limit('online.unpaid_cap_per_store')) {
+        if ((await siteOrdersRepo.countUnpaidWalletOrdersOfStore(tx, store.storeId)) >= cap('online.unpaid_cap_per_store')) {
           throw new SiteRefusal(429, 'placeSiteOrder: store at its unpaid cap', 'This branch has too many unpaid online orders right now. Choose cash or try again later.');
         }
       }
@@ -157,8 +158,8 @@ export async function placeSiteOrder(input: PlaceSiteOrderInput): Promise<PlaceS
         fulfilment: quote.fulfilment,
         address: delivery ? address : null,
         addressNotes: delivery ? addressNotes : null,
-        geoLat: pin ? input.geoLat!.toFixed(6) : null,
-        geoLng: pin ? input.geoLng!.toFixed(6) : null,
+        geoLat: pin ? decimal(input.geoLat!.toFixed(6), '9,6') : null,
+        geoLng: pin ? decimal(input.geoLng!.toFixed(6), '9,6') : null,
         notes,
         payMethod,
         lines: quote.lines.map((l) => ({
