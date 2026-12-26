@@ -83,30 +83,33 @@ export function FillForm({ draftKey, storeId, target, items }: { draftKey: strin
       <ul className="divide-y divide-surface-border rounded-[20px] border border-surface-border bg-surface">
         {items.map((item) => {
           const kept = draft.files[item.id] ?? item.fileId;
+          // The tick and its text are one tap target; the photo tile is its own.
+          const tick = (
+            <div className="flex [&>label]:w-full">
+              <Checkbox
+                label={<span className="min-w-0 break-words text-base">{item.text}</span>}
+                checked={isDone(item)}
+                onChange={(e) => update((d) => ({ ...d, done: { ...d.done, [item.id]: e.target.checked } }))}
+              />
+            </div>
+          );
           return (
             <li key={item.id} className="px-4 py-2">
-              {/* The whole row is the tap target. */}
-              <div className="flex [&>label]:w-full">
-                <Checkbox
-                  label={<span className="min-w-0 break-words text-base">{item.text}</span>}
-                  checked={isDone(item)}
-                  onChange={(e) => update((d) => ({ ...d, done: { ...d.done, [item.id]: e.target.checked } }))}
-                />
-              </div>
               {item.needsPhoto ? (
-                <div className="pb-2 pl-8">
-                  <PhotoUpload
-                    key={ready ? 'kept' : 'first'}
-                    name={`photo-${item.id}`}
-                    purpose="checklist_photo"
-                    label={`Photo of ${item.text}`}
-                    storeId={storeId}
-                    existing={kept ? { fileId: kept, kind: 'image' } : undefined}
-                    // Not before the kept copy is read, or an empty control would wipe it.
-                    onFile={ready ? (fileId, uploading) => onPhoto(item.id, fileId === item.fileId ? undefined : fileId, uploading) : undefined}
-                  />
-                </div>
-              ) : null}
+                <PhotoUpload
+                  key={ready ? 'kept' : 'first'}
+                  name={`photo-${item.id}`}
+                  purpose="checklist_photo"
+                  label={`Photo of ${item.text}`}
+                  storeId={storeId}
+                  existing={kept ? { fileId: kept, kind: 'image' } : undefined}
+                  // Not before the kept copy is read, or an empty control would wipe it.
+                  onFile={ready ? (fileId, uploading) => onPhoto(item.id, fileId === item.fileId ? undefined : fileId, uploading) : undefined}
+                  beside={tick}
+                />
+              ) : (
+                tick
+              )}
             </li>
           );
         })}

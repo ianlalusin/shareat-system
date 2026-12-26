@@ -17,6 +17,14 @@ Run: your tests, route and nav tests, t687, t691, action-link-sweep, button-labe
 2. Two submits at the same moment with the same report id: the second one gets the first one's result, like a retry does, not "already submitted".
 Tests first for both, the second on two connections.
 
+<<<<<<< HEAD
 ## Done, 26 Dec 2026
 Live in a1798b072 (PR #705). No migration. Also fixed DEF-1098. On one's own list a manager sees why Accept is not there.
 Not proven yet: a photo from a real phone camera into the live file storage. A store has no checklist until a manager makes one under Settings, Checklists.
+=======
+## S3, compact photos (Ian, 26 Dec 2026)
+A photo item is one row: a 64 px tile on the left; beside it the tick and text, then status words, then the small buttons.
+An empty tile carries "Add photo" itself. An item without a photo stays one line. Review and read-only rows use the same order.
+`PhotoUpload` takes an optional `beside`; without it every other screen draws as before (snapshot test). `PhotoThumb` gained size `tile`.
+Both 64 px buttons are `data-erp-size="free"`, or the compact desktop button rule shrinks them.
+>>>>>>> origin/main

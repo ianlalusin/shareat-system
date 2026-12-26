@@ -28,18 +28,20 @@ export function ReviewForm({ draftKey, storeId, reportId, items, ownWork }: { dr
     <div className="space-y-4">
       <ul className="divide-y divide-surface-border rounded-[20px] border border-surface-border bg-surface">
         {items.map((item) => (
-          <li key={item.id} className="flex items-center gap-4 px-4 py-2">
+          <li key={item.id} className="flex items-start gap-4 px-4 py-2">
+            {item.fileId ? <PhotoThumb purpose="checklist_photo" label={`Photo of ${item.text}`} existing={{ fileId: item.fileId, kind: 'image' }} size="tile" /> : null}
             <div className="min-w-0 flex-1">
               <p className="break-words text-sm text-ink">{item.text}</p>
-              <p className={`text-xs ${item.done ? 'text-muted' : 'font-semibold text-danger'}`}>{item.done ? 'Done' : 'Not done'}</p>
+              <div className="flex flex-wrap items-center gap-x-8">
+                <p className={`text-xs ${item.done ? 'text-muted' : 'font-semibold text-danger'}`}>{item.done ? 'Done' : 'Not done'}</p>
+                <Checkbox
+                  label="Redo"
+                  aria-label={`Redo ${item.text}`}
+                  checked={draft.redo[item.id] ?? false}
+                  onChange={(e) => update((d) => ({ ...d, redo: { ...d.redo, [item.id]: e.target.checked } }))}
+                />
+              </div>
             </div>
-            {item.fileId ? <PhotoThumb purpose="checklist_photo" label={`Photo of ${item.text}`} existing={{ fileId: item.fileId, kind: 'image' }} /> : null}
-            <Checkbox
-              label="Redo"
-              aria-label={`Redo ${item.text}`}
-              checked={draft.redo[item.id] ?? false}
-              onChange={(e) => update((d) => ({ ...d, redo: { ...d.redo, [item.id]: e.target.checked } }))}
-            />
           </li>
         ))}
       </ul>
