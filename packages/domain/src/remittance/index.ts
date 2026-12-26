@@ -558,7 +558,7 @@ export async function reverseRemittance(
  * beside the handover's own transfer — never merged into it — so the two together net to exactly
  * `POSTING-PATTERNS` `remittance.shortage`. It also writes `source 'charge'` settlement rows, so
  * "charge closes" (row 216(3)): the day reads remitted. And it is CAPPED at what is still owed
- * (R4): if a later cash remittance has covered part of the shortage, nobody is charged for money
+ * up to the variance's date (R4, DEF-1102): if a later cash remittance has covered part of the shortage, nobody is charged for money
  * that has since arrived.
  *
  * ## ⭐ What `recognise_income` does (T-366 S3, R1/R7)
@@ -769,11 +769,11 @@ export async function resolveRemittanceVariance(
       return;
     }
 
-    // R4 — CAP at what is still owed. The days are the ones the handover could have settled:
-    // verified and owing, on or before its date.
+    // R4 — CAP at what is still owed, on days up to the VARIANCE's own date (DEF-1102): a handover may have left later
+    // days out on purpose, and their cash is not part of this shortage.
     const reports = await remittanceRepo.endDayReports(trx, actor.orgId, {
       storeId: variance.storeId,
-      upTo: variance.remittedOn,
+      upTo: variance.businessDate,
     });
     const owedDays: DayOwed[] = reports
       .filter((r) => r.remittable && compare(money(r.owed), ZERO) > 0)

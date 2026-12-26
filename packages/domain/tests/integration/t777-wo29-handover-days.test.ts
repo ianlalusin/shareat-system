@@ -141,6 +141,25 @@ describe('settleThrough: the handover covers the chosen days only', () => {
     expect(await owed(f)).toEqual([`${D1}:0.00`, `${D2}:10000.00`, `${D3}:10000.00`]);
   });
 
+  it('a shortage since paid in cash cannot be charged against a later day', async () => {
+    const f = await fixture('paid');
+    const r = await hand(f, '9000.00', D1);
+    await hand(f, '1000.00', D1);
+    await expect(charge(f, r.varianceId!)).rejects.toMatchObject(says(/remitted in cash/));
+    expect(await owed(f)).toEqual([`${D1}:0.00`, `${D2}:10000.00`, `${D3}:10000.00`]);
+  });
+
+  it('a shortage partly paid in cash charges only what its own day still owes', async () => {
+    const f = await fixture('partpaid');
+    const r = await hand(f, '9000.00', D1);
+    await hand(f, '400.00', D1);
+    await charge(f, r.varianceId!);
+    const rows = await sql<{ business_date: string; amount: string }[]>`
+      select business_date::text, amount from remittance_allocations where remittance_id = ${r.id} and source = 'charge'`;
+    expect(rows).toEqual([{ business_date: D1, amount: '600.00' }]);
+    expect(await owed(f)).toEqual([`${D1}:0.00`, `${D2}:10000.00`, `${D3}:10000.00`]);
+  });
+
   it('an older owed day is always included', async () => {
     const f = await fixture('older');
     const r = await hand(f, '15000.00', D2);
