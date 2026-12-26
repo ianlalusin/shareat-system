@@ -34,6 +34,7 @@ const state = {
     salesDayId: string | null;
     salesDayStatus: string | null;
     remittable: boolean;
+    shortAccounts?: { name: string | null; amount: string }[];
     state: 'nothing_owed' | 'unremitted' | 'partially_remitted' | 'remitted';
   }>,
   floor: { floatTarget: '5000.00' as string | null, cashierBalance: '3500.00', floatPosition: '3500.00' },
@@ -247,6 +248,36 @@ describe('WO-12 — Remittance page: negative days and below-float Top up', () =
     expect(html).toContain('The drawer is ₱1,500.00 below its float.');
     expect(html).not.toContain('>Top up<');
     expect(html).not.toContain('Top up the drawer from the office');
+  });
+});
+
+describe('WO-32 — each account counts by itself', () => {
+  async function renderDay(day: { owed: string; movement: string; short: { name: string | null; amount: string }[]; state: 'nothing_owed' | 'unremitted' }): Promise<string> {
+    state.days = [
+      { businessDate: '2026-12-21', movement: day.movement, allocated: '0.00', owed: day.owed, shortAccounts: day.short, salesDayId: 'sd-1', salesDayStatus: 'verified', remittable: true, state: day.state },
+    ];
+    const mod = await import('../../src/app/remittance/page');
+    return renderToStaticMarkup((await mod.default({ searchParams: Promise.resolve({}) })) as never);
+  }
+
+  it('cash only, drawer below zero: the sentence stands alone, Nothing owed, closed list', async () => {
+    const html = await renderDay({ owed: '0.00', movement: '-5000.00', short: [{ name: null, amount: '5000.00' }], state: 'nothing_owed' });
+    expect(html).toContain('Drawer paid out ₱5,000.00 more than it took in');
+    expect(html).toContain('Nothing owed');
+    expect(html).toContain('Every day is remitted.');
+    expect(html).not.toContain('₱0.00</span><span class="block');
+  }, 30_000);
+
+  it('mixed day: the amount owed with the sentence under it, in Not yet remitted', async () => {
+    const html = await renderDay({ owed: '20000.00', movement: '15000.00', short: [{ name: null, amount: '5000.00' }], state: 'unremitted' });
+    expect(html).toMatch(/₱20,000\.00<\/span><span[^>]*>Drawer paid out ₱5,000\.00 more than it took in/);
+    expect(html).not.toContain('Every day is remitted.');
+  });
+
+  it('a wallet below zero is named in place of Drawer', async () => {
+    const html = await renderDay({ owed: '8000.00', movement: '5000.00', short: [{ name: 'Second wallet', amount: '3000.00' }], state: 'unremitted' });
+    expect(html).toContain('Second wallet paid out ₱3,000.00 more than it took in');
+    expect(html).not.toContain('Drawer paid out');
   });
 });
 
