@@ -184,7 +184,7 @@ describe('settleThrough: the handover covers the chosen days only', () => {
 
   it('through the last waiting day an overage is declared as before', async () => {
     const f = await fixture('last');
-    await expect(hand(f, '30000.01', D3)).rejects.toThrow(/only moved/);
+    await expect(hand(f, '30000.01', D3)).rejects.toThrow(/only took in/);
     const r = await hand(f, '30050.00', D3, f.admin, HANDED_ON, '50.00');
     expect(r.variance).toBe('50.00');
     expect(await variances(f)).toEqual([{ business_date: D3, amount: '50.00', status: 'open' }]);

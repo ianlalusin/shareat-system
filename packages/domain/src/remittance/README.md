@@ -1,6 +1,6 @@
 # Remittance
 ## Overview
-Pooled remittance (T-143): one cashier handover settling many end-day reports. What is remitted is the end-day report (the cashier's net movement for a date), not the sales report. A remittance posts nothing of its own; each line moves through `createMoneyTransfer`, and a charged shortage posts a separate entry.
+Pooled remittance (T-143): one cashier handover settling many end-day reports. What is remitted is the end-day report (what the cashier's accounts took in for a date), not the sales report. Each account stands alone: one below zero lowers no other (T-777 WO-32). A remittance posts nothing of its own; each line moves through `createMoneyTransfer`, and a charged shortage posts a separate entry.
 
 ## Interface
 - `index.ts`: `createRemittance`, `reverseRemittance`, `resolveRemittanceVariance`, `remittanceStateOf`, `setStoreCashPolicy`, types `RemittanceLineInput`, `CreateRemittanceInput`, `CreateRemittanceResult`; re-exports `allocateFifo` and types `DayOwed`, `Allocation`, `AllocationResult`.

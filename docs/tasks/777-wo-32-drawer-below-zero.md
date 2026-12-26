@@ -35,3 +35,6 @@ No migration, no new setting, no backfill. Days settled under the old rule can s
 
 ## Docs
 GLOSSARY `owed` (remittance); `docs/ask-erp-manual.md` "Remittance: days below zero and Top up"; the README of the page and the domain folder; DEF-1103 `fixed`. The headers of `repo/remittance.ts` and `remittance/index.ts` that say "net movement".
+
+Commits: spec; tests and the reads; the page; docs, then `npm.cmd run toc` and `node scripts/build-ask-knowledge.mjs`.
+When it works, take screenshots from your own scratch database with made-up names: C:/shareat/c28-remittance-1280.png and c28-remittance-390.png, showing a mixed day, a cash-only day below zero, an ordinary day and the Top up line. Look at each yourself first and fix what looks wrong. Port 9008; stop your server when done.

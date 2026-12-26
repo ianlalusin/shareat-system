@@ -7,16 +7,19 @@
  * > of that remittance / end-day report… the composition of all money movement of the day across
  * > transactions, on ERP."*
  *
- * So what a day is owed is **the cashier's net movement for that date**, read from the ledger —
+ * So what a day is owed is **what the cashier's accounts took in that date**, read from the ledger —
  * not its remittable sales, and not a sum over document types. Row 145 said the same thing about
  * the total; row 157 says it per date. **They are one figure.**
+ *
+ * T-777 WO-32 (row 628): each cashier account stands alone. A day owes the sum of the accounts that
+ * ended it up, less what posted handovers settled; a drawer below zero lowers no other account.
  *
  * ⛔ **No `expected` column exists, and none should.** A query that enumerated document types
  * would be wrong the day a new one appears — silently, and in the safe-looking direction. This one
  * asks the ledger what the cashier actually holds, so a document type nobody has invented yet is
  * already included.
  */
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { recordGone } from './record-gone';
 import { refuse } from '../refusal';
@@ -43,6 +46,7 @@ import type { SafeInsert } from './numeric-input';
  *   a trading day it would otherwise reduce what that day owes, and the next remittance would read
  *   as over by the same amount.
  */
+// shortcut: a transfer between the cashier's own accounts stays outside a day, so moving wallet money into a drawer below zero leaves the wallet short of what that day owes.
 export const CUSTODY_SOURCE_TYPES = ['transfer', 'remittance_variance'] as const;
 
 /** `and je.source_type not in ('transfer', …)` — a fragment, never an interpolated string. */
@@ -54,17 +58,78 @@ export const notCustodySourceType = sql`je.source_type not in (${sql.join(
 export interface EndDayReport {
   businessDate: string;
   /** ⭐ Everything the cashier touched that date, net. Sales, collections and returns in; expenses
-   *  paid from the till, cash requests released and advances out. */
+   *  paid from the till, cash requests released and advances out. `due − shortfall`. */
   movement: string;
+  /** Σ of the cashier accounts that ended the date above zero: what the date owes before handovers. */
+  due: string;
+  /** Σ of the accounts that ended the date below zero, as a positive figure. */
+  shortfall: string;
+  /** The accounts behind `shortfall`; `name` null is the drawer. */
+  shortAccounts: { name: string | null; amount: string }[];
   /** Already settled by earlier batches — remittance is ADDITIVE (row 146). */
   allocated: string;
-  /** `movement − allocated`. What FIFO will try to cover. */
+  /** `due − allocated`. What FIFO will try to cover. */
   owed: string;
   salesDayId: string | null;
   salesDayStatus: string | null;
   /** ⚠️ Only a VERIFIED day is remittable — an unverified one has no signed count behind it. */
   remittable: boolean;
 }
+
+/**
+ * The `account_movement` and `cashier_movement` CTEs behind every "what does a day owe" read: net per store, date and
+ * cashier account (the money account a line names, else the GL code), then per store and date. `filter` narrows stores and dates.
+ */
+export const cashierDayCtes = (orgId: string, filter: SQL = sql``) => sql`
+    account_movement as (
+      select jl.store_id,
+             je.entry_date,
+             max(ma.name)              as wallet,
+             sum(jl.debit - jl.credit) as net
+      from journal_lines jl
+      join journal_entries je on je.id = jl.entry_id
+      join accounts a        on a.id = jl.account_id
+      -- The wallet a 1140 line names, when it names one.
+      left join money_accounts ma
+        on ma.id::text = jl.party_id and jl.party_type = 'money_account'
+      -- Otherwise the custodian the cash code itself implies.
+      left join (values ('1110','cashier'), ('1120','staff'), ('1130','office'))
+        as ca(code, custodian) on ca.code = a.code
+      where je.org_id = ${orgId}
+        and je.status <> 'draft'
+        and a.code ~ '^11[0-9]{2}$'
+        and coalesce(ma.custodian, ca.custodian) = 'cashier'
+        -- ⚠️ Custody movement, not a transaction of the day.
+        and ${notCustodySourceType}
+        ${filter}
+      group by jl.store_id, je.entry_date, coalesce(ma.id::text, a.code)
+    ),
+    cashier_movement as (
+      select store_id,
+             entry_date,
+             sum(net)                  as movement,
+             sum(greatest(net, 0.00))  as due,
+             sum(greatest(-net, 0.00)) as shortfall,
+             coalesce(
+               json_agg(json_build_object('name', wallet, 'amount', (-net)::text) order by wallet nulls first) filter (where net < 0),
+               '[]'
+             )                         as short_accounts
+      from account_movement
+      group by store_id, entry_date
+    )`;
+
+const toEndDayReport = (r: Record<string, unknown>): EndDayReport => ({
+  businessDate: String(r.business_date ?? r.businessDate),
+  movement: String(r.movement),
+  due: String(r.due),
+  shortfall: String(r.shortfall),
+  shortAccounts: (r.short_accounts ?? r.shortAccounts) as EndDayReport['shortAccounts'],
+  allocated: String(r.allocated),
+  owed: String(r.owed),
+  salesDayId: (r.sales_day_id ?? r.salesDayId ?? null) as string | null,
+  salesDayStatus: (r.sales_day_status ?? r.salesDayStatus ?? null) as string | null,
+  remittable: Boolean(r.remittable),
+});
 
 /**
  * Every date with cashier movement for one store, oldest first.
@@ -84,28 +149,7 @@ export async function endDayReports(
   input: { storeId: string; upTo: string },
 ): Promise<EndDayReport[]> {
   const rows = await tx.execute(sql`
-    with cashier_movement as (
-      select je.entry_date::text                          as business_date,
-             coalesce(sum(jl.debit - jl.credit), 0)::text as movement
-      from journal_lines jl
-      join journal_entries je on je.id = jl.entry_id
-      join accounts a        on a.id = jl.account_id
-      -- The wallet a 1140 line names, when it names one.
-      left join money_accounts ma
-        on ma.id::text = jl.party_id and jl.party_type = 'money_account'
-      -- Otherwise the custodian the cash code itself implies.
-      left join (values ('1110','cashier'), ('1120','staff'), ('1130','office'))
-        as ca(code, custodian) on ca.code = a.code
-      where je.org_id = ${orgId}
-        and je.status <> 'draft'
-        and jl.store_id = ${input.storeId}
-        and a.code ~ '^11[0-9]{2}$'
-        and coalesce(ma.custodian, ca.custodian) = 'cashier'
-        -- ⚠️ See the note above: custody movement, not a transaction of the day.
-        and ${notCustodySourceType}
-        and je.entry_date <= ${input.upTo}
-      group by je.entry_date
-    ),
+    with ${cashierDayCtes(orgId, sql`and jl.store_id = ${input.storeId} and je.entry_date <= ${input.upTo}`)},
     settled as (
       select ra.business_date::text as business_date,
              coalesce(sum(ra.amount), 0)::text as allocated
@@ -114,35 +158,30 @@ export async function endDayReports(
       where r.org_id = ${orgId} and r.store_id = ${input.storeId} and r.status = 'posted'
       group by ra.business_date
     )
-    select m.business_date,
-           m.movement,
+    select m.entry_date::text                                  as business_date,
+           m.movement::text                                    as movement,
+           m.due::text                                         as due,
+           m.shortfall::text                                   as shortfall,
+           m.short_accounts,
            coalesce(s.allocated, '0')                          as allocated,
-           (m.movement::numeric - coalesce(s.allocated, '0')::numeric)::text as owed,
+           (m.due - coalesce(s.allocated, '0')::numeric)::text as owed,
            sd.id::text                                         as sales_day_id,
            sd.status                                           as sales_day_status,
            (sd.status = 'verified')                            as remittable
     from cashier_movement m
-    left join settled s   on s.business_date = m.business_date
+    left join settled s   on s.business_date = m.entry_date::text
     left join sales_days sd
       on sd.org_id = ${orgId} and sd.store_id = ${input.storeId}
-     and sd.business_date::text = m.business_date and sd.status <> 'voided'
-    where m.movement::numeric <> 0 or coalesce(s.allocated, '0')::numeric <> 0
-    order by m.business_date asc
+     and sd.business_date = m.entry_date and sd.status <> 'voided'
+    where m.due <> 0 or m.movement <> 0 or coalesce(s.allocated, '0')::numeric <> 0
+    order by m.entry_date asc
   `);
 
-  return (rows as unknown as Record<string, unknown>[]).map((r) => ({
-    businessDate: String(r.business_date ?? r.businessDate),
-    movement: String(r.movement),
-    allocated: String(r.allocated),
-    owed: String(r.owed),
-    salesDayId: (r.sales_day_id ?? r.salesDayId ?? null) as string | null,
-    salesDayStatus: (r.sales_day_status ?? r.salesDayStatus ?? null) as string | null,
-    remittable: Boolean(r.remittable),
-  }));
+  return (rows as unknown as Record<string, unknown>[]).map(toEndDayReport);
 }
 
 /**
- * ⭐ T-692: `endDayReports` for SEVERAL stores in ONE query (the dashboard's remittance tile held one call per store). Same three CTEs, same custody exclusion, same verified-only rule,
+ * ⭐ T-692: `endDayReports` for SEVERAL stores in ONE query (the dashboard's remittance tile held one call per store). Same movement CTEs, same custody exclusion, same verified-only rule,
  * each grouped by store as well as by date; a test pins that every store's rows equal what `endDayReports` returns for it alone. Oldest date first within a store.
  */
 export async function endDayReportsForStores(
@@ -153,58 +192,37 @@ export async function endDayReportsForStores(
   if (input.storeIds.length === 0) return [];
   const stores = sql.join(input.storeIds.map((s) => sql`${s}`), sql`, `);
   const rows = await tx.execute(sql`
-    with cashier_movement as (
-      select jl.store_id::text                            as store_id,
-             je.entry_date::text                          as business_date,
-             coalesce(sum(jl.debit - jl.credit), 0)::text as movement
-      from journal_lines jl
-      join journal_entries je on je.id = jl.entry_id
-      join accounts a        on a.id = jl.account_id
-      left join money_accounts ma
-        on ma.id::text = jl.party_id and jl.party_type = 'money_account'
-      left join (values ('1110','cashier'), ('1120','staff'), ('1130','office'))
-        as ca(code, custodian) on ca.code = a.code
-      where je.org_id = ${orgId}
-        and je.status <> 'draft'
-        and jl.store_id in (${stores})
-        and a.code ~ '^11[0-9]{2}$'
-        and coalesce(ma.custodian, ca.custodian) = 'cashier'
-        and ${notCustodySourceType}
-        and je.entry_date <= ${input.upTo}
-      group by jl.store_id, je.entry_date
-    ),
+    with ${cashierDayCtes(orgId, sql`and jl.store_id in (${stores}) and je.entry_date <= ${input.upTo}`)},
     settled as (
-      select r.store_id::text as store_id, ra.business_date::text as business_date,
+      select r.store_id, ra.business_date::text as business_date,
              coalesce(sum(ra.amount), 0)::text as allocated
       from remittance_allocations ra
       join remittances r on r.id = ra.remittance_id
       where r.org_id = ${orgId} and r.store_id in (${stores}) and r.status = 'posted'
       group by r.store_id, ra.business_date
     )
-    select m.store_id, m.business_date,
-           m.movement,
+    select m.store_id::text                                    as store_id,
+           m.entry_date::text                                  as business_date,
+           m.movement::text                                    as movement,
+           m.due::text                                         as due,
+           m.shortfall::text                                   as shortfall,
+           m.short_accounts,
            coalesce(s.allocated, '0')                          as allocated,
-           (m.movement::numeric - coalesce(s.allocated, '0')::numeric)::text as owed,
+           (m.due - coalesce(s.allocated, '0')::numeric)::text as owed,
            sd.id::text                                         as sales_day_id,
            sd.status                                           as sales_day_status,
            (sd.status = 'verified')                            as remittable
     from cashier_movement m
-    left join settled s   on s.store_id = m.store_id and s.business_date = m.business_date
+    left join settled s   on s.store_id = m.store_id and s.business_date = m.entry_date::text
     left join sales_days sd
-      on sd.org_id = ${orgId} and sd.store_id::text = m.store_id
-     and sd.business_date::text = m.business_date and sd.status <> 'voided'
-    where m.movement::numeric <> 0 or coalesce(s.allocated, '0')::numeric <> 0
-    order by m.store_id asc, m.business_date asc
+      on sd.org_id = ${orgId} and sd.store_id = m.store_id
+     and sd.business_date = m.entry_date and sd.status <> 'voided'
+    where m.due <> 0 or m.movement <> 0 or coalesce(s.allocated, '0')::numeric <> 0
+    order by m.store_id::text asc, m.entry_date asc
   `);
   return (rows as unknown as Record<string, unknown>[]).map((r) => ({
     storeId: String(r.store_id ?? r.storeId),
-    businessDate: String(r.business_date ?? r.businessDate),
-    movement: String(r.movement),
-    allocated: String(r.allocated),
-    owed: String(r.owed),
-    salesDayId: (r.sales_day_id ?? r.salesDayId ?? null) as string | null,
-    salesDayStatus: (r.sales_day_status ?? r.salesDayStatus ?? null) as string | null,
-    remittable: Boolean(r.remittable),
+    ...toEndDayReport(r),
   }));
 }
 
@@ -238,6 +256,7 @@ const fromCents = (n: bigint): string => {
  * ⭐ T-316 §2.1 — where the till float stands, pooled across the store's cashier accounts. It calls
  * `endDayReports` and `custodianPositions`; it never re-derives either.
  *
+ * Open rows count their net `movement`; closed rows their `owed`, so a drawer below zero shows as short until topped up.
  * on-loan row: sales day open/submitted, or (✎R-2) no sales day AND the date is after the store's
  * latest verified date (no verified day ⇒ every day-less date). Its spend is float on loan, repaid
  * by that day's sales at verify. closed row: every other row; `closedOwed` is Σ max(owed, 0) (a
@@ -288,6 +307,7 @@ export async function tillFloorPosition(
     }
   }
 
+  // shortcut: pooled, so a WALLET below zero also reads as the drawer short of its float; split per account if wallets go below zero in practice (DEF-1106).
   return {
     floatTarget: target?.floatTarget ?? null,
     cashierBalance: fromCents(cashierBalance),
@@ -296,7 +316,8 @@ export async function tillFloorPosition(
 }
 
 /**
- * Movement per cashier money account, restricted to the given (settleable) dates. T-324 §3.4.
+ * What each cashier money account took in over the given (settleable) dates. T-324 §3.4.
+ * WO-32: floored at zero per account PER DATE before the dates are summed, so one date's shortfall never lowers another's cash.
  *
  * Reuses `endDayReports`'s own resolution: a `party_type = 'money_account'` line names its
  * account directly (`ma.id` — how a 1140 wallet leg identifies itself, `sales-days/routing.ts
@@ -391,6 +412,7 @@ export async function cashierMovementByAccount(
     resolved as (
       select
         case when jl.party_type = 'money_account' then ma.id else fallback.id end as account_id,
+        je.entry_date,
         (jl.debit - jl.credit) as delta
       from journal_lines jl
       join journal_entries je on je.id = jl.entry_id
@@ -416,9 +438,13 @@ export async function cashierMovementByAccount(
         and je.entry_date in (${dateList})
         and coalesce(ma.custodian, ca.custodian) = 'cashier'
     )
-    select account_id, coalesce(sum(delta), 0)::text as movement
-    from resolved
-    where account_id is not null
+    select account_id, coalesce(sum(greatest(day_net, 0.00)), 0)::text as movement
+    from (
+      select account_id, entry_date, sum(delta) as day_net
+      from resolved
+      where account_id is not null
+      group by account_id, entry_date
+    ) per_date
     group by account_id
   `);
 
