@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { closeDb, withOrgPrincipal, type Tx } from '@shareat/db';
 import { RefusalError } from '../../src/shared/refusal';
-import { livePorts, loadMatch, replayRun, wipeReplay, type V1Doc } from '../../src/replay';
+import { compareAdvanceBalances, livePorts, loadMatch, replayRun, wipeReplay, type V1Doc } from '../../src/replay';
 import { advanceOwedAndSuggested } from '../../src/payroll/deduction-agreements';
 import { listSalaryAdvanceHistory, listStoreSalaryAdvances, recordSalaryAdvance, recordSalaryAdvanceRepayment, setSalaryAdvancePolicy } from '../../src/salary-advance';
 import { money } from '@shareat/core/money';
@@ -427,5 +427,29 @@ describe('T-777 S7: the advance_repayment kind', () => {
     const r = await wipe(w, docs, ['advance_repayment']);
     expect(r.counts).toMatchObject({ wiped: 0, errors: 1 });
     expect(r.counts.errorNotes[0]).toMatch(/already reversed/);
+  });
+});
+
+describe('T-777 S7: the balance check', () => {
+  const check = (w: World, docs: V1Doc[], on = '2026-01-31') => as(w, (tx) => compareAdvanceBalances(tx, w.orgId, { storeId: w.storeId, name: 'Lipa', v1StoreId: w.v1Store }, on, lister(docs)));
+
+  it('agrees after a replay, counting the opening balance on both sides; a record still waiting shows the person and its count', async () => {
+    const w = await world();
+    await openingBalance(w, w.annaId, '500.00');
+    const opened = advanceDoc(w, 'DEC', 500, { dayKey: '2025-12-15' });
+    const docs = [opened, advanceDoc(w, 'A1'), chargeDoc(w, 'C1', 120), repayDoc(w, 'R1', 600), advanceDoc(w, 'B1', 50, { staffId: 'V1BEN', staffName: 'Test Ben' })];
+    await replay(w, docs);
+    expect(await check(w, docs)).toEqual({ agree: 2, differ: [] });
+
+    const more = [...docs, advanceDoc(w, 'F1', 40, { cashRequestId: 'CR-1', payments: [{ method: 'cash', amount: 40, accountId: 'staff' }] })];
+    await replay(w, more);
+    expect(await check(w, more)).toEqual({ agree: 1, differ: [{ name: 'Test Anna', v1: '360.00', v2: '320.00', difference: '-40.00', open: 1 }] });
+  });
+
+  it('counts only up to the day, and names a v1 person who is not linked', async () => {
+    const w = await world();
+    const docs = [advanceDoc(w, 'N1', 70, { staffId: 'V1NOBODY', staffName: 'Test Nobody', dayKey: D7 })];
+    expect(await check(w, docs, D5)).toEqual({ agree: 0, differ: [] });
+    expect(await check(w, docs, D7)).toEqual({ agree: 0, differ: [{ name: 'Test Nobody', v1: '70.00', v2: '0.00', difference: '-70.00', open: 0 }] });
   });
 });

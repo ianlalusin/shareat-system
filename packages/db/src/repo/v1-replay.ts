@@ -451,6 +451,18 @@ export async function advanceRepaymentTotalsOfLinks(
   return rows.map((r) => ({ storeId: String(r['store_id']), businessDate: String(r['business_date']), count: Number(r['n']), amount: String(r['amount']) }));
 }
 
+/** T-777 S7: what each person owes on 1230 at one store up to a day (ledger, every non-draft entry). */
+export async function staffBalancesAtStore(tx: Tx, orgId: string, storeId: string, on: string): Promise<{ personId: string; name: string; balance: string }[]> {
+  return (await tx.execute(sql`
+    select jl.party_id::text as "personId", p.display_name as name, sum(jl.debit - jl.credit)::text as balance
+    from journal_lines jl
+    join journal_entries e on e.id = jl.entry_id
+    join accounts a on a.id = jl.account_id
+    join persons p on p.org_id = e.org_id and p.id::text = jl.party_id::text
+    where e.org_id = ${orgId} and e.status <> 'draft' and e.entry_date <= ${on} and a.code = '1230' and jl.party_type = 'employee' and jl.store_id = ${storeId}
+    group by jl.party_id, p.display_name`)) as unknown as { personId: string; name: string; balance: string }[];
+}
+
 /** T-777 S7 wipe guard: the facts of a journal entry the replay made on 1230 (a staff charge or a repayment). Undefined when the org has no such entry. */
 export async function staffEntryFacts(
   tx: Tx,

@@ -11,6 +11,7 @@ export { supplierInvoiceKind, verifyByReplay, RECEIPT_DATE_FIELD } from './suppl
 export { expenseKind, EXPENSE_DATE_FIELD } from './expense';
 export { supplierPaymentKind, replayPaymentId, PAYMENT_DATE_FIELD, PAYMENT_GROUP } from './supplier-payment';
 export { advanceKind, advanceRepaymentKind, ADVANCE_DATE_FIELD } from './staff-advance';
+export { compareAdvanceBalances, type AdvanceBalanceReport, type AdvanceBalanceDifference } from './advance-balances';
 export { setVerifyOldBills, readVerifyOldBills } from './settings';
 export { liveV1PhotoReader, liveV1PhotoProbe, probePhotoRead } from './photo-live';
 export { preparePhoto, shrinkJpegToFit, type V1PhotoReader, type V1PhotoRead, type PhotoOutcome } from './photo';
