@@ -342,7 +342,7 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
   // The picture inside the shape. A stored file of a guarded purpose is never fetched as a thumbnail.
   let inside: React.ReactNode;
   if (state.status === 'empty') {
-    inside = <UploadIcon className={shape === 'circle' ? 'h-5 w-5' : pdfOk ? 'h-6 w-6' : 'h-8 w-8'} />;
+    inside = <UploadIcon className={shape === 'circle' ? 'h-5 w-5' : 'h-6 w-6'} />;
   } else if (state.status === 'existing') {
     if (guarded) inside = <FileTile variant="locked" />;
     else if (state.kind === 'image') {
@@ -376,7 +376,7 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
         className="relative flex h-16 w-16 flex-col items-center justify-center overflow-hidden rounded-[inherit] text-sm text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
         {inside}
-        {emptyTile ? <span className={`text-center leading-tight ${shape === 'circle' ? 'text-[11px]' : 'text-xs'}`}>{pdfOk ? 'Add photo or PDF' : 'Add photo'}</span> : null}
+        {emptyTile ? <span className="px-2 text-center text-xs leading-tight">{pdfOk ? 'Photo or PDF' : 'Add photo'}</span> : null}
       </button>
       {state.status === 'compressing' || state.status === 'selected' ? (
         <div className="pointer-events-none absolute inset-0 bg-progress-soft/60 motion-safe:animate-pulse" aria-hidden="true" />

@@ -25,7 +25,7 @@ Both 64 px buttons are `data-erp-size="free"`, or the compact desktop button rul
 
 ## S4, a box for every item (Ian, 26 Dec 2026)
 Ian: "add a photo placeholder for all items on checklist; those which has no picture requirement show a whitebox with states icon (orange clock waiting, red X rejected, green check done)". He was shown a mock.
-1. Every row in all three lists (staff, manager, read-only) has a 64 px tile on the left, so all texts line up. A row with a photo shows the photo; a row that still needs one, on the staff's list, shows "Add photo" as today. Every other row shows a white box (`bg-surface`, thin border, same corners as the photo tile) with one icon: orange clock, red X or green check. Use the theme's warning, danger and success colours and the icon set the app already has.
+1. Every row in all three lists (staff, manager, read-only) has a 64 px tile on the left, so all texts line up. A row with a photo shows the photo; a row that still needs one, on the staff's list, shows "Add photo" as today. Every other row shows a white box (`bg-surface`, thin border, same corners as the photo tile) with one icon: orange clock, red X or green check. The clock uses `--signal-waiting` (the theme's warning text colour reads brown); use the theme's danger and success colours and the icon set the app already has.
 2. Staff's list: not ticked = clock, ticked = check, at once. On a list that was sent back: X until it is ticked again, then check. For this, a sent-back item WITHOUT a photo requirement starts unticked; one with a photo starts as it does today.
 3. Manager's list: Redo ticked = X; else done = check, not done = clock. The words Done / Not done stay.
 4. Read-only: sent back = X; done = check; not done or not filled in = clock.

@@ -65,7 +65,7 @@ describe('the tile', () => {
 
   it('a purpose that takes a PDF says so inside the tile', async () => {
     const host = await mount(upload({ purpose: 'receipt_photo' }));
-    expect(tile(host).textContent).toBe('Add photo or PDF');
+    expect(tile(host).textContent).toBe('Photo or PDF');
   });
 
   it('a person photo is a circle', async () => {

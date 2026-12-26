@@ -7,7 +7,7 @@
 All ten picture uploads already use `PhotoUpload`; `PhotoUpload.tsx` and `CsvFileInput.tsx` hold the only file inputs. What differs is the size, the words under the box, the Replace / Remove buttons beside it, and three pages where a button opens a window whose only job is one photo. The customer app and the website upload no pictures.
 
 ## Build
-1. **One look.** `PhotoUpload` always draws the 64 px tile of T-779 S3: empty = upload icon and "Add photo" ("Add photo or PDF" where a PDF is allowed: it must fit inside the tile) and nothing printed elsewhere. The 96 px stacked layout goes. `beside` stays for the checklist. The staff photo stays a circle.
+1. **One look.** `PhotoUpload` always draws the 64 px tile of T-779 S3: empty = upload icon and "Add photo" ("Photo or PDF" where a PDF is allowed: it must fit inside the tile) and nothing printed elsewhere. The 96 px stacked layout goes. `beside` stays for the checklist. The staff photo stays a circle.
 2. **No upload buttons.** The empty tile is the button. A filled tile opens the full-size view, and that view gets Replace and Remove next to Close (Replace opens the picker; both close the view first). The small Replace and Remove buttons beside the tile go. Retry, Choose another and Cancel stay beside the tile, only while uploading or after a failure: they are not upload buttons.
    `PhotoThumb` (read-only) never shows Replace or Remove. A guarded stored file keeps its lock tile, and opening it is still one audited view per open; Replace on it must not need a second view.
 3. **A photo that is the whole form saves by itself.** An optional prop on `PhotoUpload` submits its form once the upload is done, and its Remove runs the page's remove action when the stored photo is the one shown:
