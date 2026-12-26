@@ -19,7 +19,7 @@ import { cashierAccounts, withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
-import { CASH_POLICY_EDIT } from './typed-forms';
+import { CASH_POLICY_EDIT, HANDOVER_COVERS } from './typed-forms';
 import { pgMessageOf } from '@shareat/db/pg-error';
 import { errorMessage as sharedErrorMessage } from '@/lib/constraint-messages';
 import { add, compare, isZero, money, ZERO } from '@shareat/core/money';
@@ -149,6 +149,7 @@ export async function createRemittanceAction(formData: FormData): Promise<void> 
         storeId,
         remittedOn: str(formData, 'remittedOn'),
         lines,
+        settleThrough: str(formData, 'settleThrough') || null,
         reference: str(formData, 'reference') || null,
         notes: str(formData, 'notes') || null,
       }),
@@ -186,7 +187,7 @@ export async function createRemittanceAction(formData: FormData): Promise<void> 
         ? ` ${compare(money(result.variance ?? '0'), ZERO) < 0 ? 'Short' : 'Over'} by ${Math.abs(Number(result.variance)).toFixed(2)} — recorded as an open item.`
         : '');
   } catch (err) {
-    return await redirectWithFlash('/remittance', { store: storeId }, { error: errorMessage(err) });
+    return await redirectWithFlash('/remittance', { store: storeId }, { error: errorMessage(err), typed: keepTyping(formData, HANDOVER_COVERS, storeId, { actorId: actor.personId }) });
   }
   return await redirectWithFlash('/remittance', { store: storeId }, { ok: summary });
 }

@@ -12,7 +12,8 @@ Parent blueprint: [up one directory](../README.md).
 - [lib.ts](./lib.ts) — `DayRow`, `endDays`, `cashierAccounts`, `officeAccounts`, `recentRemittances`, `openVariances`, `openVarianceCountForOrg`, `STATE_LABEL`, `today`, `cashCustodyFindings`, `storeCashPolicy`, `CADENCE_LABEL`, `peso`, `listStores`, `withOrgPrincipal`, `StoreOption`.
 - [actions.ts](./actions.ts) — `createRemittanceAction`, `reverseRemittanceAction`, `resolveVarianceAction`, `setCashPolicyAction`.
 - [page.tsx](./page.tsx) — `RemittancePage`.
-- [typed-forms.ts](./typed-forms.ts) — `CASH_POLICY_EDIT`.
+- [typed-forms.ts](./typed-forms.ts) — `CASH_POLICY_EDIT`, `HANDOVER_COVERS`.
+- [split-days.ts](./split-days.ts) — `splitDays`, `isNegativeOwedDay`, `coverChoices` (the "Covers" choices in Record handover).
 
 ## Invariants
 
