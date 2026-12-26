@@ -97,6 +97,43 @@ describe('placing an order', () => {
     expect(await orderRows(fx)).toHaveLength(1);
   });
 
+  it('returns the first order only for the same order; another store, way, payment or cart is a used code', async () => {
+    const fx = await onlineShop('wo4-same');
+    await sql`insert into pos_stores (org_id, store_id, mode, live_from, changed_by)
+              values (${fx.orgId}, ${fx.store2Id}, 'live', ${toBusinessDate(new Date())}, ${fx.personId})`;
+    const checkoutToken = codeToken(phoneNo());
+    const line = (quantity: number, optionValueIds?: string[]) => ({ menuItemId: fx.dish.itemId, variantId: fx.dish.variantId, quantity, optionValueIds });
+    const first = await placed(fx, { checkoutToken, lines: [line(1), line(2)] });
+    const [a, b] = [randomUUID(), randomUUID()];
+    await sql`update site_orders set lines = jsonb_set(lines, '{1,optionValueIds}', ${sql.json([a, b])}) where id = ${first.orderId}`;
+    const same = [line(2, [b, a]), line(1, [])];
+    const again = await placed(fx, { checkoutToken, lines: same, store: fx.storeId.toUpperCase(), name: 'Other', address: 'x', notes: 'y', shownTotal: '1.00' });
+    expect(again.orderId).toBe(first.orderId);
+    for (const over of [
+      { store: fx.store2Id },
+      { fulfilment: 'delivery' },
+      { payMethod: 'wallet' },
+      { lines: [line(2, [b, a])] },
+      { lines: [line(2, [b, a]), line(2)] },
+      { lines: [line(2, [a]), line(1)] },
+      { lines: [line(2, [b, a]), { ...line(1), variantId: randomUUID() }] },
+      { lines: [line(3, [b, a])] },
+    ]) {
+      expect(await refused(fx, { checkoutToken, lines: same, ...over }), JSON.stringify(over)).toMatchObject({ status: 409, sentence: USED });
+    }
+    expect(await orderRows(fx)).toHaveLength(1);
+  });
+
+  it('refuses the second of two different carts posted at the same moment with one token', async () => {
+    const fx = await onlineShop('wo4-double-cart');
+    const checkoutToken = codeToken(phoneNo());
+    const post = (quantity: number) => refused(fx, { checkoutToken, lines: [{ menuItemId: fx.dish.itemId, variantId: fx.dish.variantId, quantity }] });
+    const two = await together(() => [post(1), post(2)]);
+    expect(two.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(two.find((r) => r.status === 409)!.sentence).toBe(USED);
+    expect(await orderRows(fx)).toHaveLength(1);
+  });
+
   it('refuses a used code with another phone', async () => {
     const fx = await onlineShop('wo4-used');
     const checkoutToken = codeToken('diner@example.com', { channel: 'email' });

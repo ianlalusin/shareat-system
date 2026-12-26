@@ -7,6 +7,8 @@ import { RefusalError } from '@shareat/db';
 import { normalizePhone } from '../loyalty/codes';
 
 const CODE_TOKEN_LIFE_MS = 15 * 60_000;
+// The sender reads the clock twice.
+const CLOCK_SLACK_MS = 1000;
 const SESSION_TOKEN_LIFE_MS = 30 * 24 * 60 * 60_000;
 
 export const EXPIRED_SENTENCE = 'Your verification expired. Please verify again.';
@@ -56,7 +58,7 @@ export function verifyCheckoutToken(token: unknown, secret: string, now: number 
 /** The phone this token proves, or null: it does not prove the phone. */
 export function provenPhoneOf(t: CheckoutToken): string | null {
   if (t.channel !== 'sms') return null;
-  if (!t.v2 && t.exp - t.iat > CODE_TOKEN_LIFE_MS) return null;
+  if (!t.v2 && t.exp - t.iat > CODE_TOKEN_LIFE_MS + CLOCK_SLACK_MS) return null;
   return normalizePhone(t.dest);
 }
 

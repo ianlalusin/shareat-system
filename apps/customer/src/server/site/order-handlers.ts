@@ -75,7 +75,7 @@ export async function handleSiteOrder(req: Request): Promise<Response> {
       geoLat,
       geoLng,
       lines,
-      shownTotal: total === null ? null : String(total),
+      shownTotal: typeof total === 'number' ? total.toFixed(2) : total,
       admitAddress: (limit) => siteOrderAllowed(req, limit),
     });
     if (out.kind === 'price_changed') return reply(req, METHODS, 409, { ok: false, error: PRICE_CHANGED, quote: out.quote });

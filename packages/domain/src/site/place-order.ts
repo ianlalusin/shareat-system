@@ -57,6 +57,10 @@ function textOf(raw: string, field: string, max: number, multiline = false): str
   return value === '' ? null : value;
 }
 
+/** A cart as a multiset of lines; equal lines stay apart, as the quote keeps them. */
+const cartOf = (lines: readonly { variantId: string; optionValueIds?: readonly string[]; qty: number }[]): string =>
+  JSON.stringify(lines.map((l) => JSON.stringify([l.variantId, [...(l.optionValueIds ?? [])].sort(), l.qty])).sort());
+
 export async function placeSiteOrder(input: PlaceSiteOrderInput): Promise<PlaceSiteOrderResult> {
   const { orgId, secret } = input;
   const token = verifyCheckoutToken(input.checkoutToken, secret);
@@ -75,11 +79,22 @@ export async function placeSiteOrder(input: PlaceSiteOrderInput): Promise<PlaceS
     sessionToken: proven ? signSessionToken(proven, secret) : null,
   });
   const prior = (tx: Tx): Promise<SiteOrderRow | null> => siteOrdersRepo.orderByTokenHash(tx, orgId, tokenHash);
+  const store = await withSitePrincipal(orgId, {}, (tx) => siteRepo.getLiveStoreByRef(tx, input.store));
+  const codeUsed = (): SiteRefusal => new SiteRefusal(409, 'placeSiteOrder: code already used', 'This code was already used. Please verify again.');
+  const replay = (order: SiteOrderRow): PlaceSiteOrderResult => {
+    const same =
+      (!store || store.storeId === order.storeId) &&
+      input.fulfilment === order.fulfilment &&
+      input.payMethod === order.payMethod &&
+      cartOf(input.lines.map((l) => ({ ...l, qty: l.quantity }))) === cartOf(order.lines);
+    if (!same) throw codeUsed();
+    return answer(order);
+  };
 
   // A repeated post gets its order back before any check that may have changed since.
   if (tokenHash) {
     const found = await withSitePrincipal(orgId, { tokenHash }, prior);
-    if (found) return answer(found);
+    if (found) return replay(found);
   }
 
   const name = textOf(input.name, 'name', 120);
@@ -92,7 +107,6 @@ export async function placeSiteOrder(input: PlaceSiteOrderInput): Promise<PlaceS
   const payMethod = input.payMethod;
   if (payMethod !== 'cod' && payMethod !== 'wallet') throw refuseInput('bad pay method', 'Choose cash or online payment.');
 
-  const store = await withSitePrincipal(orgId, {}, (tx) => siteRepo.getLiveStoreByRef(tx, input.store));
   if (!store) throw new SiteRefusal(404, 'placeSiteOrder: no live store', 'That branch is not available for online ordering.');
 
   try {
@@ -100,7 +114,7 @@ export async function placeSiteOrder(input: PlaceSiteOrderInput): Promise<PlaceS
       if (phone) {
         await siteOrdersRepo.lockForOrdering(tx, `site-order-phone:${orgId}:${phone}`);
         const found = await prior(tx);
-        if (found) return answer(found);
+        if (found) return replay(found);
       }
 
       const quote = await quoteSiteOrder(tx, orgId, store, {
@@ -181,7 +195,7 @@ export async function placeSiteOrder(input: PlaceSiteOrderInput): Promise<PlaceS
     });
   } catch (err) {
     // The same token and phone are caught above, so a clash here is this code used with another phone.
-    if (isUniqueViolation(err)) throw new SiteRefusal(409, 'placeSiteOrder: code already used', 'This code was already used. Please verify again.');
+    if (isUniqueViolation(err)) throw codeUsed();
     throw err;
   }
 }

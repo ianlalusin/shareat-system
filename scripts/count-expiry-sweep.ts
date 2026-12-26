@@ -51,7 +51,9 @@ async function main(): Promise<number> {
   return counts && orders ? 0 : 1;
 }
 
-main().then(async (code) => {
-  await closeDb();
-  process.exit(code);
-});
+main()
+  .then(async (code) => {
+    await closeDb();
+    process.exit(code);
+  })
+  .catch(() => process.exit(1));

@@ -110,10 +110,15 @@ describe('order', () => {
     const res = await read(await orderRoute.POST(post(BODY)));
     expect(res.body).toEqual({ ok: true, orderId: 'o-1', publicToken: 'pt', status: 'placed', total: '215.00', sessionToken: null });
     expect(mocks.placeSiteOrder.mock.calls[0]![0]).toMatchObject({
-      orgId: ORG_ID, secret: SECRET, checkoutToken: 'the-checkout-token', store: 'LIPA', shownTotal: '215', geoLat: null, notes: '',
+      orgId: ORG_ID, secret: SECRET, checkoutToken: 'the-checkout-token', store: 'LIPA', shownTotal: '215.00', geoLat: null, notes: '',
       lines: [{ menuItemId: 'm', variantId: 'v', quantity: 1 }],
     });
     expect(mocks.placeSiteOrder.mock.calls[0]![0].lines[0]).not.toHaveProperty('unitPrice');
+  });
+
+  it('sends a numeric total to two places and leaves text as it is', async () => {
+    for (const total of [99.30000000000001, '99.3']) await orderRoute.POST(post({ ...BODY, total }));
+    expect(mocks.placeSiteOrder.mock.calls.map((c) => c[0].shownTotal)).toEqual(['99.30', '99.3']);
   });
 
   it('answers 409 with the new quote when the price changed', async () => {

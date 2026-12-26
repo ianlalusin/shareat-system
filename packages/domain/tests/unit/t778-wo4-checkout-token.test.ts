@@ -50,8 +50,11 @@ describe('provenPhoneOf', () => {
   it('is the phone of an sms token made to live 15 minutes at most', () => {
     expect(proven({})).toBe('+639171234567');
   });
+  it('allows a second of slack, the sender reading the clock twice', () => {
+    expect(proven({ exp: NOW + 15 * 60_000 + 1000 })).toBe('+639171234567');
+  });
   it('is nothing for a longer-lived sms token without v2, or v2 that is not exactly true', () => {
-    expect(proven({ exp: NOW + 15 * 60_000 + 1 })).toBeNull();
+    expect(proven({ exp: NOW + 15 * 60_000 + 1001 })).toBeNull();
     expect(proven({ exp: NOW + 30 * 86_400_000 })).toBeNull();
     expect(proven({ exp: NOW + 30 * 86_400_000, v2: 'true' })).toBeNull();
   });
