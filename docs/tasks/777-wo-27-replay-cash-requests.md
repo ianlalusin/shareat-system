@@ -44,3 +44,7 @@ Runbook: the askers must be linked before the January replay (who runs it: Ian).
 
 ## Left out
 Charging a v1 shortage to a person; `cashRequestLabel` and coverage; a screen for linking askers (7 people, once).
+
+## Done (26 Dec 2026, PR #708, 78072040e)
+All four slices. BOSS read the whole diff; a second read by the auditor found nothing that blocks. Not proven: v1's real records on a real database (the January rehearsal), and `scripts/replay-requesters.ts` run for real.
+Rulings on the builder's questions: DEF-1101, expenses with several payments, and online releases in the day's check go to WO-28; a repayment that names a float keeps its sentence; two open floats after an old spend is voided is accepted; "not all copied" is judged by store and day.
