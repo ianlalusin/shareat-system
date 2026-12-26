@@ -86,6 +86,9 @@ export async function voidUnpaidSession(tx: Tx, actor: Actor, input: VoidInput):
   if (!offline) {
     const pending = pendingOrdersSentence(await readPendingOrders(tx, actor.orgId, input.storeId, session, { forUpdate: true }));
     if (pending) throw refuse('pos: orders pending', pending);
+    // T-778 WO-5: a website order's session ends only with the order (Online orders cancels both).
+    const online = session.priceChannel === 'online' ? await siteRepo.orderOfSession(tx, actor.orgId, input.storeId, session.id) : null;
+    if (online && online.status !== 'cancelled' && online.status !== 'rejected') throw refuse('pos: online order', 'This is an online order. Cancel it from Online orders.');
   }
 
   // Lines and discounts first: the database refuses to change them once the session is closed.
@@ -313,6 +316,13 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
     }
     return { tenderId: t.id, kind: t.kind, amount, referenceNo, toCheck: p.toCheck };
   });
+  // T-778 WO-5: what the diner already sent is money in, so the sale takes at least the order's total on that tender (offline too).
+  if (siteOrder?.payMethod === 'wallet') {
+    const onIt = rows.filter((r) => r.tenderId === siteOrder.tenderId).reduce((a, r) => add(a, r.amount), money('0'));
+    if (compare(onIt, money(siteOrder.total)) < 0) {
+      throw refuse('pos: diner payment not taken', `The diner already paid ${siteOrder.total} by ${siteOrder.tenderName}. Take that amount on it. If the bill is lower now, put it back first, then refund the difference after the sale.`);
+    }
+  }
   const paid = add(rows.reduce((a, r) => add(a, r.amount), money('0')), depositApplied);
   // T-627: what the customer owes is the goods plus the store charges (charges sit outside `total`, so the receipt's total identity is untouched).
   const total = money(priced.amountDue);
