@@ -84,7 +84,7 @@ function sentenceOf(e: unknown): string {
 }
 
 /** Wraps the reader so every document Firestore returns is counted at the source, before a kind filters it. Only the methods the real reader has are wrapped. */
-function countingLister(inner: V1Lister, add: (n: number) => void): V1Lister {
+export function countingLister(inner: V1Lister, add: (n: number) => void): V1Lister {
   const counted = <A extends unknown[]>(f: (...a: A) => Promise<V1Doc[]>) => async (...a: A): Promise<V1Doc[]> => {
     const docs = await f(...a);
     add(docs.length);
@@ -94,7 +94,7 @@ function countingLister(inner: V1Lister, add: (n: number) => void): V1Lister {
     ...inner,
     list: counted(inner.list.bind(inner)),
     ...(inner.listByField ? { listByField: counted(inner.listByField.bind(inner)) } : {}),
-    ...(inner.listGroup ? { listGroup: counted(inner.listGroup.bind(inner)) } : {}),
+    ...(inner.listByTime ? { listByTime: counted(inner.listByTime.bind(inner)) } : {}),
   };
 }
 

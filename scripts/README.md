@@ -10,6 +10,7 @@ Operator and scheduler command-line entry points.
 - The bounded scan covers apk-signing-gate.mjs, attendance-sweep.ts, audit.ts, backfill-canonical-positions.ts, backfill-file-links.ts, backfill-fiscal-periods.ts, backfill-store-attendance-config.ts and part of backtick-parity.mjs. Other script names are discoverable in package.json; their behavior is not certified by this scan.
 - Observed named exports include backfillOrgPositions and the file-link backfill parseArgs.
 - `replay-requesters.ts` lists who asked for v1's cash requests and, with `--as` and `--link`, writes one login-to-person link (T-777 S6).
+- `replay-field-check.ts --org= --store= --from= --to=` reads v1 and v2 only and counts, by name, every v1 field, gap or problem the replay would meet; exit 1 on an unknown field or a refused list (T-777 WO-28).
 - [lib](./lib/README.md) — child interface, invariants and side effects.
 
 ## Invariants

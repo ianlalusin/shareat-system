@@ -138,6 +138,17 @@ describe('T-777 S6: the cash_request kind', () => {
     expect((await match(w, KIND))[0]).toMatchObject({ state: 'red', refused: 3, expected: 3 });
   });
 
+  it('a v1 request with shortage charge fields lands, charges nobody, and keeps the fields', async () => {
+    const w = await world();
+    const shortage = { shortageChargeAmount: 50, shortageChargeStaffId: 'V1BEN', shortageChargeStaffName: 'Test Ben', shortageChargeReason: 'Made-up shortage', shortageChargedAt: 9, shortageChargedByUid: 'loginAnna' };
+    expect((await replay(w, [request(w, 'SC', { returnAmount: 450, ...shortage })], KIND)).counts).toMatchObject({ landed: 1, refused: 0 });
+    const id = (await linkOf(w, 'SC'))!.v2_id!;
+    expect(await floatOf(w, id)).toBe(50);
+    expect(Number((await sql<{ n: string }[]>`select count(*)::text as n from journal_lines l join journal_entries e on e.id = l.entry_id join accounts a on a.id = l.account_id where e.org_id = ${w.orgId} and a.code = '1230'`)[0]!.n)).toBe(0);
+    const [audit] = await sql<{ after: { v1Kept: Record<string, unknown> } }[]>`select after from audit_log where org_id = ${w.orgId} and action = 'replay.cash_request_landed'`;
+    expect(audit!.after.v1Kept).toMatchObject(shortage);
+  });
+
   it('a refusal at the last step leaves nothing: no request, no posting', async () => {
     const w = await world();
     const r = await replay(w, [request(w, 'R1', { returnAmount: 600 })], KIND);
@@ -155,7 +166,7 @@ describe('T-777 S6: the cash_request kind', () => {
     expect((await replay(w, docs, KIND)).counts).toMatchObject({ landed: 2, refused: 0 });
     await replay(w, docs, ['cash_request', 'expense', 'supplier_payment', 'advance']);
     const [row] = await match(w, KIND);
-    expect(row!.flags).toEqual(['v1 closed this with ₱0.40 left over; settle it on the Cash requests page']);
+    expect(row!.flags).toEqual(['v1 closed this with ₱0.40 left over; settle it on the Cash requests page once the month is final']);
     expect(row!.state).toBe('amber');
     const id = (await linkOf(w, 'AGAIN'))!.v2_id!;
     await as(w, (tx) => settleCashRequest(tx, admin(w), { settleId: crypto.randomUUID(), requestId: id, returnedAmount: '0.40', toMoneyAccountId: w.tillId, on: D6 }));

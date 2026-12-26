@@ -259,6 +259,7 @@ Never use `list-timers` as the check (DEF-332). `--now` is not optional.
 | Step | Owner | What | Checkpoint |
 |---|---|---|---|
 | **D1** | stores | keep trading on v1 as before | |
+| **D2a** | BOSS | before the replay: `tsx scripts/replay-field-check.ts --org= --store= --from=2027-01-01 --to=2027-01-31` on Lipa (WO-28). It reads only. It proves names, dates and lists, **not** that a record lands: categories, open months, account balances and photo reading are proven only by the January rehearsal on a production copy | 0 unknown fields in every kind, exit 0 |
 | **D2** | BOSS | run the January replay (`/replay`); its preflight card must show January open | the match page is read; reds are listed |
 | **D3** | BOSS | no 06:00 import has run: Sales Days shows no January day that the replay did not make | |
 | **D4** | Ian | sign off the clean start | |
