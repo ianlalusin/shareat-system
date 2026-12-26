@@ -50,7 +50,6 @@ interface Held extends Line {
 }
 
 const ENTITY = 'stock_movements';
-const ACTION = 'stock.taken_out';
 const DONE: Record<OutReason, TakeOutDone['done']> = { move: 'Done', used: 'Sent to the manager', waste: 'Sent to the manager', return: 'Done' };
 
 const plain = (q: string) => (q.includes('.') ? q.replace(/0+$/, '').replace(/\.$/, '') : q);
@@ -117,7 +116,7 @@ export async function takeOut(tx: Tx, actor: Actor, input: TakeOutInput): Promis
 
   await advisoryLocksRepo.lockPutAwayRequest(tx, actor.orgId, input.requestId);
   const sent = fingerprint(actor, input, lines);
-  const before = await auditLogRepo.latestForEntity(tx, actor.orgId, { entity: ENTITY, entityId: input.requestId, action: ACTION });
+  const before = await auditLogRepo.latestForEntity(tx, actor.orgId, { entity: ENTITY, entityId: input.requestId, action: 'stock.taken_out' });
   if (before) {
     if ((before.after as { sent?: string } | null)?.sent !== sent) {
       throw refuse('takeOut: request id reused with other figures', 'This was already sent with different figures. Reload and try again.');
@@ -145,7 +144,7 @@ export async function takeOut(tx: Tx, actor: Actor, input: TakeOutInput): Promis
   const recordId = await write(tx, actor, input, held);
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,
-    action: ACTION,
+    action: 'stock.taken_out',
     storeId: input.storeId,
     entityId: input.requestId,
     before: null,
