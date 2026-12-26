@@ -156,7 +156,7 @@ describe('T-732 S3 A - postings equal the named ap_payment patterns', () => {
       await releaseCashRequest(tx, manager, { requestId: id, amount: '1000.00', fromMoneyAccountId: w.safeId, on: '2026-12-02' });
       return id;
     });
-    const docs = [receipt('R1'), expense('E1', 600), payment('P1', 600, [{ apId: 'E1', amountApplied: 600 }], { cashRequestId: 'CR-1', method: 'cash' })];
+    const docs = [receipt('R1'), expense('E1', 600), payment('P1', 600, [{ apId: 'E1', amountApplied: 600 }], { cashRequestId: 'CR-1', paymentSource: 'staff' })];
     const early = await replayRun(input(w), ports(docs));
     expect((await payLink(w, 'P1'))!.reason).toMatch(/^cash request not replayed yet/);
     expect(early.counts).toMatchObject({ refused: 1 });
