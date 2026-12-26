@@ -40,7 +40,6 @@ import { flavourCardLevels, flavourPickChoices, inheritingVariants } from '../..
 import { listActiveRecipes, listActiveStockItems, loadItemPage, withOrgPrincipal, type AllowedFlavours, type ItemPageData, type OfferHistoryRow, type OptionGroupView } from '../../lib';
 import { NAV_LINK } from '@/components/action-link';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
-import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { getMenuItemPhoto } from '@shareat/domain';
 
 export const metadata = { title: 'Menu item - Shareat System' };
@@ -174,32 +173,15 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
             </FormGrid>
           </EditableRecord>
           <div className="flex items-center gap-2 text-sm">
-            {photo ? <PhotoThumb purpose="menu_item_photo" label={`Photo of ${item.name}`} existing={{ fileId: photo.fileId, kind: 'image' }} size="sm" /> : null}
+            <PhotoUpload
+              key={photo?.fileId ?? 'none'}
+              name="photo"
+              purpose="menu_item_photo"
+              label={`Photo of ${item.name}`}
+              existing={photo ? { fileId: photo.fileId, kind: 'image' } : undefined}
+              autoSave={{ action: setItemPhotoAction, remove: removeItemPhotoAction, values: { menuItemId: item.id } }}
+            />
             <span className="text-muted">{photo ? 'Photo on the diner menu.' : 'No photo: diners see a text card.'}</span>
-            <FormModal trigger={photo ? 'Change photo' : 'Add photo'} triggerVariant="ghost" title="Menu photo" size="md">
-              <div className="space-y-2">
-                <p className="text-sm text-muted">Shown to diners as a square picture on the phone menu.</p>
-                <form action={setItemPhotoAction} className="flex flex-wrap items-end gap-2">
-                  <input type="hidden" name="menuItemId" value={item.id} />
-                  <PhotoUpload name="photo" purpose="menu_item_photo" label="Menu photo" existing={photo ? { fileId: photo.fileId, kind: 'image' } : undefined} />
-                  <DialogActions>
-                    <SubmitButton variant="primary">
-                      Save photo
-                    </SubmitButton>
-                  </DialogActions>
-                </form>
-                {photo ? (
-                  <form action={removeItemPhotoAction}>
-                    <input type="hidden" name="menuItemId" value={item.id} />
-                    <DialogActions>
-                      <SubmitButton variant="secondary" icon={null}>
-                        Remove photo
-                      </SubmitButton>
-                    </DialogActions>
-                  </form>
-                ) : null}
-              </div>
-            </FormModal>
           </div>
         </section>
       )}

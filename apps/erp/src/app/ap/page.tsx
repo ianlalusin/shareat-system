@@ -169,12 +169,10 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
                   <Field
                     size="L"
                     label="Photo of the receipt"
-                    hint="Required before it can be verified. Upload the actual photo — a link or a typed reference is not evidence."
+                    hint="Required before it can be verified. A link or a typed reference is not evidence."
                   >
                     {/* T-441: one upload control. The photo is shrunk (T-296), sent on pick with real progress, and claimed when the invoice is saved. */}
-                    <div className="erp-photo-strip">
-                      <PhotoUpload name="receiptPhoto" purpose="receipt_photo" label="Receipt photo" storeField="storeId" />
-                    </div>
+                    <PhotoUpload name="receiptPhoto" purpose="receipt_photo" label="Receipt photo" storeField="storeId" />
                   </Field>
                 </FormSection>
               </FormGrid>

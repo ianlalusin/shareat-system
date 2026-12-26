@@ -119,6 +119,7 @@ describe('FillForm', () => {
   it('a sent-back report sends only the items that can change, and keeps a stored photo by leaving it out', async () => {
     resubmit.mockResolvedValue({ ok: true });
     const { host } = await mount(form({ target: { kind: 'fix', reportId: 'r1' }, items: [{ ...ITEMS[1]!, done: true }] }));
+    await click(boxes(host)[0]!);
     await click(button(host, 'Send again'));
     expect(resubmit.mock.calls[0]![0]).toEqual({ reportId: 'r1', storeId: 's1', items: [{ itemId: 'i2', done: true }] });
   });

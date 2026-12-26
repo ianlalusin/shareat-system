@@ -15,6 +15,7 @@ Parent blueprint: [up one directory](../README.md).
 - [error-shape.ts](./error-shape.ts) — `hasStringCode`, `looksLikeADump`, `UUID_SHAPE`, `containsIdentifier`, `isPresentable`.
 - [firebase-auth-admin.ts](./firebase-auth-admin.ts) — `VerifiedFirebaseIdentity`, `verifyFirebaseIdToken`.
 - [flash-toast.ts](./flash-toast.ts) — `readToastFlash`.
+- [photo-save.ts](./photo-save.ts) — `photoRefused`, `PhotoAction`, `PhotoRefusal`.
 - [flash.ts](./flash.ts) — `flashCookieName`, `FLASH_KEYS`, `FlashKey`, `STAMP_WORDS`, `StampWord`, `KEEP_KEYS`, `KeepKey`, `NavKey`, `Nav`, `TypedFlash`, `TypedDropped`, `Flash`, `FlashFields`, `FlashPayload`.
 - [money-lines](./money-lines/README.md) — Server preparation of wallet and open-float payloads for the shared money-lines control.
 - [terminal](./terminal/README.md) — Browser-only Firebase initialization and the attendance mirror/inbox lane.

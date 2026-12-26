@@ -62,7 +62,7 @@ beforeEach(() => {
 describe('action gates p4 - /staff/[employmentId]', () => {
   it('another person: the photo, signature and PIN controls are drawn', async () => {
     const html = await render();
-    expect(html).toContain('Change photo');
+    expect(html).toContain('aria-label="Staff photo: Add photo"');
     expect(html).toContain('Remove signature');
     expect(html).toContain('name="pin"');
   });
@@ -70,8 +70,8 @@ describe('action gates p4 - /staff/[employmentId]', () => {
   it('the viewer is the person: no photo control and no signature controls (the domain refuses self-edit)', async () => {
     H.isSelf = true;
     const html = await render();
-    expect(html).not.toContain('Change photo');
-    expect(html).not.toContain('Save photo');
+    expect(html).not.toContain('Staff photo');
+    expect(html).not.toContain('type="file"');
     expect(html).not.toContain('Remove signature');
   });
 

@@ -2,6 +2,7 @@ import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { PAYROLL_DEDUCTION_AGREEMENT_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
+import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { Badge, Banner, Field, FormGrid, FormModal, HelpTip, Input, Select, EmptyNote } from '@/components/ui';
 import { cancelDeductionAgreementAction, recordDeductionAgreementAction } from '../actions';
@@ -13,7 +14,7 @@ import { peso } from '../lib';
  * T-519 R7 - "Charges and repayment agreements". The caller passes `null` (nothing is drawn) to anyone without `run_payroll` at the store.
  * A charge stays owed; payroll takes it only under a signed agreement, at most the cap's share of that run's wages.
  */
-export function DeductionAgreementsSection({ view, employmentId, storeId }: { view: DeductionAgreementsView | null; employmentId: string; storeId: string }) {
+export function DeductionAgreementsSection({ view, employmentId, storeId, scanKinds = new Map() }: { view: DeductionAgreementsView | null; employmentId: string; storeId: string; scanKinds?: ReadonlyMap<string, 'image' | 'pdf'> }) {
   if (!view) return null;
   const active = view.agreements.filter((a) => a.status === 'active');
   const history = view.agreements.filter((a) => a.status !== 'active');
@@ -90,7 +91,7 @@ export function DeductionAgreementsSection({ view, employmentId, storeId }: { vi
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {active.map((a) => (
               <li key={a.id} className="space-y-1 py-2">
-                <AgreementSummary a={a} />
+                <AgreementSummary a={a} scanKinds={scanKinds} />
                 <div className="flex flex-wrap justify-between gap-2 font-mono tabular-nums">
                   <span>agreed {peso(Number(a.amount))} · repaid {peso(Number(a.recovered))} · {peso(Number(a.left))} left</span>
                   <span>max {peso(Number(a.perPayrollLimit))} per payroll</span>
@@ -123,7 +124,7 @@ export function DeductionAgreementsSection({ view, employmentId, storeId }: { vi
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {history.map((a) => (
               <li key={a.id} className="space-y-1 py-2">
-                <AgreementSummary a={a} />
+                <AgreementSummary a={a} scanKinds={scanKinds} />
                 <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
                   <span>agreed {peso(Number(a.amount))} · repaid {peso(Number(a.recovered))}</span>
                   <Badge status={a.status} />
@@ -140,14 +141,14 @@ export function DeductionAgreementsSection({ view, employmentId, storeId }: { vi
 type AgreementRow = DeductionAgreementsView['agreements'][number];
 
 /** Who and what an agreement is: charge, charge date, signed date, what the employee said (cut short, full text on hover) and the signed scan. */
-function AgreementSummary({ a }: { a: AgreementRow }) {
+function AgreementSummary({ a, scanKinds }: { a: AgreementRow; scanKinds: ReadonlyMap<string, 'image' | 'pdf'> }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
       <span className="font-medium">{chargeSourceLabel(a.sourceType)} · {formatBusinessDayLong(a.chargeDate)}</span>
       <span>signed {formatBusinessDayLong(a.signedOn)}</span>
       <span className="min-w-0 max-w-full truncate text-neutral-500 dark:text-neutral-400" title={a.explanation}>&ldquo;{a.explanation}&rdquo;</span>
       {a.evidenceFileId && (
-        <a href={`/files/${a.evidenceFileId}`} target="_blank" rel="noreferrer" className="inline-block py-1 text-sm underline underline-offset-4">View signed scan</a>
+        <PhotoThumb purpose="staff_deduction_agreement" label="Signed scan" existing={{ fileId: a.evidenceFileId, kind: scanKinds.get(a.evidenceFileId) ?? 'image' }} size="sm" />
       )}
     </div>
   );

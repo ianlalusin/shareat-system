@@ -580,13 +580,13 @@ function RequestCells({ group, kinds }: { group: RequestGroup; kinds: readonly {
 function Certificate({ group, storeId, proofFileId }: { group: RequestGroup; storeId: string; proofFileId: string | null }) {
   return (
     <div className="flex flex-wrap items-end gap-2">
-      <form action={attachLeaveDocumentAction} className="flex flex-wrap items-end gap-2">
-        <input type="hidden" name="requestId" value={group.requestId} />
-        <PhotoUpload name="certificate" purpose="leave_document" label="Medical certificate" storeId={storeId} />
-        <SubmitButton variant="secondary">
-          Attach certificate
-        </SubmitButton>
-      </form>
+      <PhotoUpload
+        name="certificate"
+        purpose="leave_document"
+        label="Medical certificate"
+        storeId={storeId}
+        autoSave={{ action: attachLeaveDocumentAction, values: { requestId: group.requestId } }}
+      />
       {group.hasProof && !proofFileId && <span className="text-xs text-neutral-500">Proof attached</span>}
       {proofFileId && <CertificateView fileId={proofFileId} />}
     </div>

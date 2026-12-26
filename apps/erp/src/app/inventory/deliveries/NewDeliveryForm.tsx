@@ -215,7 +215,7 @@ export function NewDeliveryForm({
         </Field>
       </FormSection>
       <p className="text-xs text-neutral-500 dark:text-neutral-500">
-        Required. Upload a photo of the delivery receipt or invoice. A link or a typed reference is not enough.
+        Required: the delivery receipt or invoice. A link or a typed reference is not enough.
       </p>
 
       <FormSection title="Goods (stocked items only)" className="erp-delivery-lines space-y-2">

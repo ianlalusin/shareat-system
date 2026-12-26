@@ -11,7 +11,7 @@ import type { ReactNode } from 'react';
 export type ActionIconName =
   | 'plus' | 'check' | 'edit' | 'close' | 'trash' | 'eye' | 'filter' | 'download' | 'upload'
   | 'search' | 'send' | 'star' | 'refresh' | 'print' | 'copy' | 'calculator' | 'save'
-  | 'lock' | 'thumbsUp' | 'book' | 'camera' | 'history' | 'receive';
+  | 'lock' | 'thumbsUp' | 'book' | 'camera' | 'history' | 'receive' | 'clock';
 
 const PATHS: Record<ActionIconName, ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -82,6 +82,12 @@ const PATHS: Record<ActionIconName, ReactNode> = {
   // T-767 S5: a clock with an arrow winding back (history); a tray with an arrow dropping in (receive). The arrow is part of the SVG, not a text glyph in a label.
   history: <path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5M4 4v4.5h4.5M12 8v4l3 2" />,
   receive: <path d="M12 3v9m-3.5-3.5L12 12l3.5-3.5M4 14h4l1 2h6l1-2h4v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5Z" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3.5 2" />
+    </>
+  ),
   calculator: (
     <>
       <rect x="5" y="3" width="14" height="18" rx="2" />

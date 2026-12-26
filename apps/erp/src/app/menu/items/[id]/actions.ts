@@ -30,6 +30,7 @@ import {
 import type { MenuDepletionMode, MenuSelectionMode, MenuStatus } from '@shareat/db/schema';
 import { requireActor } from '../../../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
+import { photoRefused, type PhotoRefusal } from '@/lib/photo-save';
 import { keepTyping } from '@/lib/keep-typing';
 import { resolveUploadedFile } from '@/lib/uploaded-file';
 import { isUuid, manilaInstant, menuErrorMessage, opt, requireId, str, wholeNumber, withOrgPrincipal } from '../../lib';
@@ -82,7 +83,7 @@ export async function editItemAction(fd: FormData): Promise<void> {
  * T-722 rule 6 - the item's photo (shown to a diner as a square thumbnail). Its own per-record action, as the staff photo's: the control uploaded the image on pick
  * (photoFileId), or with JavaScript off the file itself arrives under photo. setMenuItemPhoto authorizes manage_menu first, claims the file and writes one audit row.
  */
-export async function setItemPhotoAction(fd: FormData): Promise<void> {
+export async function setItemPhotoAction(fd: FormData): Promise<PhotoRefusal> {
   const { menuItemId, path, valid } = where(fd);
   const actor = await requireActor(path);
   if (!valid) return await redirectWithFlash(path, {}, { error: OPEN_FIRST });
@@ -94,19 +95,19 @@ export async function setItemPhotoAction(fd: FormData): Promise<void> {
       return setMenuItemPhoto(actor, { itemId: menuItemId, fileId }, tx);
     });
   } catch (err) {
-    return await redirectWithFlash(path, {}, { error: menuErrorMessage(err) });
+    return photoRefused(menuErrorMessage(err));
   }
   return await redirectWithFlash(path, {}, { ok: 'Photo saved. Diners see it on the menu within a minute.' });
 }
 
-export async function removeItemPhotoAction(fd: FormData): Promise<void> {
+export async function removeItemPhotoAction(fd: FormData): Promise<PhotoRefusal> {
   const { menuItemId, path, valid } = where(fd);
   const actor = await requireActor(path);
   if (!valid) return await redirectWithFlash(path, {}, { error: OPEN_FIRST });
   try {
     await withOrgPrincipal(actor.orgId, (tx) => removeMenuItemPhoto(actor, { itemId: menuItemId }, tx));
   } catch (err) {
-    return await redirectWithFlash(path, {}, { error: menuErrorMessage(err) });
+    return photoRefused(menuErrorMessage(err));
   }
   return await redirectWithFlash(path, {}, { ok: 'Photo removed.' });
 }
