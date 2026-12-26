@@ -64,7 +64,7 @@ export function ChecklistEditor({
       {lists.length === 0 ? (
         <EmptyNote>This store has no checklist yet.</EmptyNote>
       ) : (
-        <Table label="Checklist lists">
+        <Table label="Checklist lists" card={{ title: 'Checklist' }}>
           <thead>
             <tr>
               <Th>Checklist</Th>
@@ -156,7 +156,7 @@ function EditWindow({
       title={list ? 'Edit checklist' : 'New checklist'}
       size="lg"
       footer={
-        <div className="flex w-full flex-wrap items-center justify-end gap-2 px-4 py-2">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           {error ? (
             <p role="alert" className="mr-auto text-sm text-danger">
               {error}
@@ -171,7 +171,7 @@ function EditWindow({
         </div>
       }
     >
-      <div className="space-y-4 px-[var(--erp-dialog-pad)]">
+      <div className="space-y-4">
         <label className="block text-sm">
           Name
           <Input name="name" value={draft.name} className="mt-2 block w-full" onChange={(e) => update((d) => ({ ...d, name: e.target.value }))} />
