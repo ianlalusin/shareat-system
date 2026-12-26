@@ -2,17 +2,19 @@
 // busiest-first: the list of waiting items is the whole page; the room above it is chosen once. (T-683)
 
 /**
- * T-785 S3 (WO-24) — the stockroom phone's one screen: sign in, choose a room, type what was counted, Confirm.
+ * T-785 S3 and S4 (WO-24, WO-25) — the stockroom phone's one screen: sign in, choose a room, then In (count waiting goods) or Out (./Out.tsx).
  *
  * ⛔ No recorded number, cost or price ever reaches this component. What was typed lives in this state: it stays for the same person through a PIN lock or a lost
  * connection, is cleared when another person signs in, and is not in the page while the phone is locked.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Banner, Button, Combobox, Dialog, DialogActions, Field, FormGrid, Input, PageHeader, Select } from '@/components/ui';
+import { Banner, Button, Field, FormGrid, PageHeader, Select } from '@/components/ui';
 import { actionFailureSentence } from '@/lib/action-failure';
 import { waitFromNow } from '@/lib/pin-wait';
 import { IdPinPad } from '../clock/Keypad';
 import { stockroomPutAwayAction, stockroomSignInAction, stockroomSignOutAction, stockroomTouchAction, type PutAwayReply, type SignInReply } from './actions';
+import { EMPTY_OUT, Out, type OutDraft } from './Out';
+import { AddItem, BIG, ConfirmWindow, CountRow, useRequestId } from './parts';
 
 // From the actions' own answers: a browser file never names the domain package.
 type StockroomView = Extract<SignInReply, { ok: true }>['view'];
@@ -24,8 +26,6 @@ export const IDLE_MS = 5 * 60 * 1000;
 /** A tap tells the server at most this often. */
 const TOUCH_EVERY_MS = 30 * 1000;
 const ROOM_KEY = 'shareat.stockroom.room';
-/** One hand, a dim room: everything that is tapped is at least 48px. */
-const BIG = 'min-h-12 justify-center text-base';
 
 interface Answer extends PutAwayReplyLine {
   readonly name: string;
@@ -49,8 +49,11 @@ export function Stockroom({ storeName, initial }: { storeName: string; initial: 
   const [pending, setPending] = useState<Pending | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<'in' | 'out'>('in');
+  const [out, setOut] = useState<OutDraft>(EMPTY_OUT);
   const owner = useRef<string | null>(initial?.personId ?? null);
-  const request = useRef<{ key: string; id: string } | null>(null);
+  const request = useRequestId();
+  const outRequest = useRequestId();
 
   const clearTyped = () => {
     setValues({});
@@ -58,7 +61,10 @@ export function Stockroom({ storeName, initial }: { storeName: string; initial: 
     setAnswers({});
     setPending(null);
     setProblem(null);
-    request.current = null;
+    setMode('in');
+    setOut(EMPTY_OUT);
+    request.sent();
+    outRequest.sent();
   };
 
   useEffect(() => {
@@ -70,6 +76,7 @@ export function Stockroom({ storeName, initial }: { storeName: string; initial: 
   }, []);
   const chooseRoom = (id: string) => {
     setRoomId(id);
+    setOut((old) => ({ ...old, done: null }));
     try {
       window.localStorage.setItem(ROOM_KEY, id);
     } catch {
@@ -169,17 +176,16 @@ export function Stockroom({ storeName, initial }: { storeName: string; initial: 
     const lines = pending.lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity }));
     // The same count sent again keeps its id, so a lost reply moves the goods once.
     const key = JSON.stringify([view.personId, room.id, lines, pending.answer]);
-    if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
     const sent = pending;
     setBusy(true);
     setProblem(null);
     try {
-      const reply = await stockroomPutAwayAction({ requestId: request.current.id, roomId: room.id, lines, answer: sent.answer });
+      const reply = await stockroomPutAwayAction({ requestId: request.idFor(key), roomId: room.id, lines, answer: sent.answer });
       if (!reply.ok) {
         if (reply.locked) return setLocked(true);
         return setProblem(reply.message);
       }
-      request.current = null;
+      request.sent();
       setAnswers((old) => {
         const next = { ...old };
         for (const line of reply.lines) {
@@ -200,6 +206,8 @@ export function Stockroom({ storeName, initial }: { storeName: string; initial: 
     }
   };
 
+  const mayTakeOut = Object.values(view.out).some(Boolean);
+  const showOut = mode === 'out' && mayTakeOut;
   const addable = view.items.filter((i) => !shownIds.has(i.itemId)).map((i) => ({ id: i.itemId, label: i.name }));
 
   return (
@@ -224,35 +232,28 @@ export function Stockroom({ storeName, initial }: { storeName: string; initial: 
         </Field>
       </FormGrid>
 
-      <Button variant="primary" icon={null} aria-pressed="true" className={`w-full ${BIG}`}>
-        In
-      </Button>
+      <div className={mayTakeOut ? 'grid grid-cols-2 gap-2' : 'grid gap-2'}>
+        <Button variant={showOut ? 'secondary' : 'primary'} icon={null} aria-pressed={!showOut} className={BIG} onClick={() => setMode('in')}>
+          In
+        </Button>
+        {mayTakeOut ? (
+          <Button variant={showOut ? 'primary' : 'secondary'} icon={null} aria-pressed={showOut} className={BIG} onClick={() => setMode('out')}>
+            Out
+          </Button>
+        ) : null}
+      </div>
 
+      {showOut ? (
+        <Out view={view} room={room} draft={out} onDraft={setOut} request={outRequest} onView={setView} onLocked={() => setLocked(true)} />
+      ) : (
+      <>
       {rows.length === 0 ? <p className="text-base text-muted">Nothing is waiting.</p> : null}
       <ul className="space-y-2">
         {rows.map((r) => {
           const answer = answers[r.itemId];
           const typed = (values[r.itemId] ?? '').trim();
           return (
-            <li key={r.itemId} data-line={r.name} className="space-y-2 rounded-lg border border-surface-border p-2">
-              <label className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 text-base font-medium">{r.name}</span>
-                {r.recorded ? null : (
-                  <span className="flex shrink-0 basis-2/5 items-center gap-2">
-                    <Input
-                      id={`count-${r.itemId}`}
-                      aria-label={`${r.name}, ${r.unit}`}
-                      inputMode="decimal"
-                      autoComplete="off"
-                      enterKeyHint="next"
-                      className="min-h-12 min-w-0 text-right text-lg tabular-nums"
-                      value={values[r.itemId] ?? ''}
-                      onChange={(e) => setValues((old) => ({ ...old, [r.itemId]: e.target.value }))}
-                    />
-                  </span>
-                )}
-                <span className="shrink-0 text-sm text-muted">{r.unit}</span>
-              </label>
+            <CountRow key={r.itemId} itemId={r.itemId} name={r.name} unit={r.unit} value={r.recorded ? null : (values[r.itemId] ?? '')} onChange={(value) => setValues((old) => ({ ...old, [r.itemId]: value }))}>
               {r.recorded ? <p className="text-sm text-muted">You recorded this delivery. Another person must count it in.</p> : null}
               {answer ? (
                 <p role="status" className={`text-sm font-semibold ${mismatched(answer) ? 'text-warning-ink' : 'text-success-ink'}`}>
@@ -288,7 +289,7 @@ export function Stockroom({ storeName, initial }: { storeName: string; initial: 
                   ) : null}
                 </div>
               ) : null}
-            </li>
+            </CountRow>
           );
         })}
       </ul>
@@ -303,13 +304,7 @@ export function Stockroom({ storeName, initial }: { storeName: string; initial: 
         </ul>
       ) : null}
 
-      <div className="[&_[role=option]]:min-h-12 [&_input]:min-h-12 [&_input]:text-base">
-        <FormGrid>
-          <Field label="Add item" size="L">
-            <Combobox name="addItem" groups={[{ options: addable }]} value="" placeholder="Type a name" onChange={(id) => id && setAdded((old) => [...old, id])} />
-          </Field>
-        </FormGrid>
-      </div>
+      <AddItem options={addable} onAdd={(id) => setAdded((old) => [...old, id])} />
 
       {problem ? <Banner full tone="warning">{problem}</Banner> : null}
       <div className="sticky bottom-0 bg-canvas py-2">
@@ -318,26 +313,9 @@ export function Stockroom({ storeName, initial }: { storeName: string; initial: 
         </Button>
       </div>
 
-      <Dialog open={pending !== null} onClose={() => setPending(null)} title={room?.name ?? 'Room'} size="sm">
-        <ul className="space-y-2">
-          {pending?.lines.map((l) => (
-            <li key={l.itemId} className="flex justify-between gap-4 text-base">
-              <span className="min-w-0">{l.name}</span>
-              <span className="shrink-0 font-semibold tabular-nums">
-                {l.quantity} {l.unit}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <DialogActions>
-          <Button variant="secondary" icon={null} className={BIG} disabled={busy} onClick={() => setPending(null)}>
-            Cancel
-          </Button>
-          <Button variant="primary" icon={null} className={BIG} disabled={busy} onClick={() => void send()}>
-            Confirm
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmWindow open={pending !== null} title={room?.name ?? 'Room'} lines={pending?.lines ?? []} busy={busy} onCancel={() => setPending(null)} onConfirm={() => void send()} />
+      </>
+      )}
     </Shell>
   );
 }

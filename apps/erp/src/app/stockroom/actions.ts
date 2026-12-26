@@ -1,12 +1,13 @@
 'use server';
 
 /**
- * T-785 S3 (WO-24) — the stockroom phone's four actions. Each finds the person from the stockroom cookie and the phone's own cookie, never `requireActor`: the ERP session
+ * T-785 S3 and S4 (WO-24, WO-25) — the stockroom phone's actions. Each finds the person from the stockroom cookie and the phone's own cookie, never `requireActor`: the ERP session
  * cookie opens nothing here, and this session opens nothing else. They RETURN their answer, so what was typed stays on the screen.
  */
 import { PIN_SESSION_TTL_MS, signInOnStockroomPhone, signOut, touchStockroomSession, AuthenticationError } from '@shareat/auth';
-import { putAway, raiseItemOnTillCeiling, type PutAwayReplyLine, type StockroomView } from '@shareat/domain';
+import { putAway, raiseItemOnTillCeiling, takeOut, type PutAwayReplyLine, type StockroomView, type TakeOutInput } from '@shareat/domain';
 import { refuse } from '@shareat/db';
+import { pgMessageOf } from '@shareat/db/pg-error';
 import { errorMessage } from '../../lib/constraint-messages';
 import { preSessionMessage, SIGN_IN_POLICY } from '../../lib/pre-session-message';
 import { clearSessionCookie, clearStockroomCookie, readPosTabletToken, readSessionToken, readStockroomToken, setPosTabletCookie, setStockroomCookie } from '../../lib/session';
@@ -62,6 +63,56 @@ export async function stockroomPutAwayAction(input: { requestId: string; roomId:
     return { ok: true, lines: done.lines, view: await viewFor(session) };
   } catch (err) {
     return { ok: false, message: errorMessage(err) };
+  }
+}
+
+export type OutReply =
+  | { readonly ok: true; readonly done: string; readonly view: StockroomView }
+  | { readonly ok: false; readonly locked: true }
+  | { readonly ok: false; readonly locked?: false; readonly message: string };
+
+export interface OutAsk {
+  requestId: string;
+  roomId: string;
+  reason: 'move' | 'used' | 'waste' | 'return';
+  lines: { itemId: string; quantity: string }[];
+  toRoomId?: string;
+  wastageReason?: string;
+  supplierId?: string;
+  deliveryId?: string;
+  why?: string;
+}
+
+function outMessage(err: unknown): string {
+  return /storage room; only an operating room/.test(pgMessageOf(err)) ? 'Move it to the kitchen first.' : errorMessage(err);
+}
+
+export async function stockroomOutAction(input: OutAsk): Promise<OutReply> {
+  const session = await stockroomSession();
+  if (!session) return { ok: false, locked: true };
+  try {
+    const lines = Array.isArray(input.lines) ? input.lines.map((l) => ({ itemId: String(l.itemId), quantity: String(l.quantity) })) : [];
+    const base = { requestId: String(input.requestId), storeId: session.storeId, roomId: String(input.roomId), lines };
+    const ids = [base.requestId, base.roomId, ...lines.map((l) => l.itemId)];
+    let ask: TakeOutInput;
+    if (input.reason === 'move') {
+      ask = { ...base, reason: 'move', toRoomId: String(input.toRoomId ?? '') };
+      if (!UUID.test(ask.toRoomId)) throw refuse('stockroomOut: no destination', 'Pick a room to move them to.');
+    } else if (input.reason === 'waste') {
+      ask = { ...base, reason: 'waste', wastageReason: String(input.wastageReason ?? '') };
+    } else if (input.reason === 'return') {
+      ask = { ...base, reason: 'return', supplierId: String(input.supplierId ?? ''), deliveryId: String(input.deliveryId ?? ''), why: String(input.why ?? '') };
+      if (!UUID.test(ask.supplierId) || !UUID.test(ask.deliveryId)) throw refuse('stockroomOut: no delivery', 'Pick the supplier and the delivery.');
+    } else {
+      ask = { ...base, reason: 'used' };
+      if (input.reason !== 'used') throw refuse('stockroomOut: no reason', 'Pick what the goods are for.');
+    }
+    if (!ids.every((v) => UUID.test(v))) throw refuse('stockroomOut: an id is not an id', 'Pick a room and an item, then try again.');
+    const done = await withOrgPrincipal(session.actor.orgId, (tx) => takeOut(tx, session.actor, ask));
+    await stockroomTouchAction();
+    return { ok: true, done: done.done, view: await viewFor(session) };
+  } catch (err) {
+    return { ok: false, message: outMessage(err) };
   }
 }
 

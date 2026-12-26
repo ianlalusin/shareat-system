@@ -70,10 +70,10 @@ const ALLOWLIST: ReadonlySet<string> = new Set([
   'app/tablet-setup/actions.ts:49', // T-667 S3: the set-up action moved here from app/settings/pos-tablet/actions.ts (the same signOut(null, token) shape)
   // T-785 S3 - the stockroom phone, the till's two shapes again: signInOnStockroomPhone(null, ...) finds the phone from its cookie (that DISCOVERS the org), signOut(null, token)
   // ends a sign-in by its raw token (twice: the old one at sign-in, and Sign out), and touchStockroomSession(null, ...) reads two cookies before any org is known and writes under its principal.
-  'app/stockroom/actions.ts:31',
-  'app/stockroom/actions.ts:33',
-  'app/stockroom/actions.ts:48',
-  'app/stockroom/actions.ts:70',
+  'app/stockroom/actions.ts:32', // T-785 S4: was :31 (the pg-error import)
+  'app/stockroom/actions.ts:34', // was :33
+  'app/stockroom/actions.ts:49', // was :48
+  'app/stockroom/actions.ts:121', // was :70 (Out sits above Sign out)
   // runDepreciation(null, actor, { through }) — Amendment A1 (spec ruling): deliberate, NOT the
   // DEF-417 shape. `packages/domain/src/fixed-assets/depreciate.ts:251-253` — "One transaction PER
   // ASSET is deliberate… one bad asset must not roll back the assets that posted cleanly" — and
