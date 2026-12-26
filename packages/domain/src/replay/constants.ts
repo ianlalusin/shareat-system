@@ -24,7 +24,7 @@ export function isExpectedRefusal(reason: string | null): boolean {
 }
 
 /** The kinds the grey rule applies to (R1b). `sales_day` keeps its R1a behaviour: a voided v1 day stays a red refusal. */
-export const GREY_REFUSAL_KINDS: ReadonlySet<string> = new Set(['supplier_invoice', 'expense', 'supplier_payment', 'loyalty_member', 'advance']);
+export const GREY_REFUSAL_KINDS: ReadonlySet<string> = new Set(['supplier_invoice', 'expense', 'supplier_payment', 'loyalty_member', 'advance', 'advance_repayment']);
 
 /** T-732 S2: ordering waits. A record refused with one of these is not wrong, it is early: the match shows it amber ("waiting for ...") instead of red. */
 export const WAIT_INVOICE = 'its invoice is not replayed yet';
@@ -40,6 +40,7 @@ export const WAITING_REFUSALS: readonly { readonly prefix: string; readonly kind
   { prefix: WAIT_CASH_REQUEST, kind: 'cash_request' },
   { prefix: WAIT_EXPENSE, kind: 'expense' },
   { prefix: WAIT_EXPENSE_POSTED, kind: 'invoice_verification' },
+  { prefix: WAIT_ADVANCE, kind: 'advance' },
 ];
 
 export function waitingKindOf(reason: string | null): string | undefined {

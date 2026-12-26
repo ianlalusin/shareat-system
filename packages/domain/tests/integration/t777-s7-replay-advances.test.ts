@@ -11,6 +11,7 @@ import { livePorts, loadMatch, replayRun, wipeReplay, type V1Doc } from '../../s
 import { advanceOwedAndSuggested } from '../../src/payroll/deduction-agreements';
 import { listSalaryAdvanceHistory, listStoreSalaryAdvances, recordSalaryAdvance, recordSalaryAdvanceRepayment, setSalaryAdvancePolicy } from '../../src/salary-advance';
 import { money } from '@shareat/core/money';
+import { reverseEntry } from '../../src/ledger/reverse-entry';
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
@@ -302,5 +303,129 @@ describe('T-777 S7: the advance kind', () => {
     expect((await linkOf(w, 'A1'))!.reason).toMatch(/^changed in v1/);
     expect((await linkOf(w, 'C1'))!.reason).toMatch(/^changed in v1/);
     expect(await owed1230(w, w.annaId)).toBe(420);
+  });
+});
+
+describe('T-777 S7: the advance_repayment kind', () => {
+  it('a person who only has an opening balance repays: lands, no recovery row, the balance falls and the safe rises', async () => {
+    const w = await world();
+    await openingBalance(w, w.annaId, '500.00');
+    const before = await balanceOfAccount(w.safeId);
+    const r = await replay(w, [repayDoc(w, 'R1', 200)]);
+    expect(r.counts).toMatchObject({ landed: 1, refused: 0, errors: 0 });
+    const link = (await linkOf(w, 'R1'))!;
+    expect(link).toMatchObject({ kind: 'advance_repayment', v2_table: 'journal_entries' });
+    expect(await entryDate(link.v2_id!)).toBe(D7);
+    expect(await linesOf(link.v2_id!)).toEqual([['1130', 200, 0], ['1230', 0, 200]]);
+    expect(await recoveries(w)).toBe(0);
+    expect(await owed1230(w, w.annaId)).toBe(300);
+    expect(await balanceOfAccount(w.safeId)).toBe(before + 200);
+    expect((await matchOf(w, ['advance_repayment']))[0]).toMatchObject({ state: 'green', v2Count: 1, v2Amount: '200.00' });
+  });
+
+  it('opening 500, advance 300, repayment 600: 500 from the opening, 100 on the advance, 200 left and suggested', async () => {
+    const w = await world();
+    await openingBalance(w, w.annaId, '500.00');
+    await replay(w, [repayDoc(w, 'R1', 600), advanceDoc(w, 'A1')]);
+    const rows = await sql<{ amount: string }[]>`select amount::text from staff_deduction_recoveries where org_id = ${w.orgId}`;
+    expect(rows.map((x) => Number(x.amount))).toEqual([100]);
+    expect(await owed1230(w, w.annaId)).toBe(200);
+    expect((await owedSuggested(w, D7)).owed).toBe('200.00');
+  });
+
+  it('a charge, then a repayment that clears both: 1230 is exactly zero', async () => {
+    const w = await world();
+    const r = await replay(w, [advanceDoc(w, 'A1'), chargeDoc(w, 'C1', 120.5), repayDoc(w, 'R1', 420.5)]);
+    expect(r.counts).toMatchObject({ landed: 3, refused: 0, errors: 0 });
+    expect(await owed1230(w, w.annaId)).toBe(0);
+  });
+
+  it('a repayment above what is owed waits (amber), posts nothing, and lands once the advance is there', async () => {
+    const w = await world();
+    const docs = [advanceDoc(w, 'A1'), repayDoc(w, 'R1', 300)];
+    const early = await replay(w, docs, ['advance_repayment']);
+    expect(early.counts).toMatchObject({ landed: 0, refused: 1, errors: 0 });
+    expect((await linkOf(w, 'R1'))!.reason).toBe('salary advance not replayed yet: v1 took ₱300.00 back, but v2 shows only ₱0.00 owed');
+    expect(await count(w, 'salary_advances')).toBe(0);
+    expect(await owed1230(w, w.annaId)).toBe(0);
+    expect((await matchOf(w, ['advance_repayment']))[0]).toMatchObject({ state: 'amber', waiting: ['advance'], refused: 0, v1Count: 0 });
+    expect((await replay(w, docs)).counts).toMatchObject({ landed: 2, refused: 0, errors: 0 });
+    expect(await owed1230(w, w.annaId)).toBe(0);
+  });
+
+  it('an advance and its repayment on the same day', async () => {
+    const w = await world();
+    const r = await replay(w, [advanceDoc(w, 'A1'), repayDoc(w, 'R1', 300, { dayKey: D5 })]);
+    expect(r.counts).toMatchObject({ landed: 2, refused: 0, errors: 0 });
+    expect(await owed1230(w, w.annaId)).toBe(0);
+  });
+
+  it('voided, float, unknown field, unlinked person, two payments: the right state, nothing posted', async () => {
+    const w = await world();
+    await openingBalance(w, w.annaId, '900.00');
+    const entries = await count(w, 'journal_entries');
+    const r = await replay(
+      w,
+      [
+        repayDoc(w, 'VOID', 100, { voided: true }),
+        repayDoc(w, 'FLOAT', 100, { cashRequestId: 'CR-1' }),
+        repayDoc(w, 'ODD', 100, { mystery: 'x' }),
+        repayDoc(w, 'WHO', 100, { staffId: 'V1NOBODY' }),
+        repayDoc(w, 'TWO', 100, { payments: [{ method: 'cash', amount: 50 }, { method: 'cash', amount: 50 }] }),
+      ],
+      ['advance_repayment'],
+    );
+    expect(r.counts).toMatchObject({ landed: 0, refused: 5, errors: 0 });
+    expect((await linkOf(w, 'VOID'))!.reason).toMatch(/^voided in v1/);
+    expect((await linkOf(w, 'FLOAT'))!.reason).toMatch(/^cash request not replayed yet/);
+    expect((await linkOf(w, 'ODD'))!.reason).toBe('unknown v1 field mystery');
+    expect((await linkOf(w, 'WHO'))!.reason).toMatch(/V1NOBODY/);
+    expect((await linkOf(w, 'TWO'))!.reason).toMatch(/2 payments/);
+    expect(await count(w, 'journal_entries')).toBe(entries);
+  });
+
+  it('run twice nothing doubles; wiping both and running again gives the same totals under new ids', async () => {
+    const w = await world();
+    await openingBalance(w, w.annaId, '500.00');
+    const docs = [advanceDoc(w, 'A1'), repayDoc(w, 'R1', 600)];
+    await replay(w, docs);
+    const ids = async () => [(await linkOf(w, 'A1'))!.v2_id!, (await linkOf(w, 'R1'))!.v2_id!];
+    const first = await ids();
+    const totals = await matchOf(w);
+    expect((await replay(w, docs)).counts).toMatchObject({ landed: 0, alreadyLanded: 2 });
+    expect(await owed1230(w, w.annaId)).toBe(200);
+
+    expect((await wipe(w, docs)).counts).toMatchObject({ wiped: 2, errors: 0 });
+    expect(await owed1230(w, w.annaId)).toBe(500);
+    expect((await owedSuggested(w, D7)).owed).toBe('0.00');
+    expect((await replay(w, docs)).counts).toMatchObject({ landed: 2, refused: 0, errors: 0 });
+    const second = await ids();
+    expect(second[0]).not.toBe(first[0]);
+    expect(second[1]).not.toBe(first[1]);
+    expect(await matchOf(w)).toEqual(totals);
+    expect(await owed1230(w, w.annaId)).toBe(200);
+  });
+
+  it('wiping advances alone while a repayment stands is blocked, for the advance and for the charge', async () => {
+    const w = await world();
+    const docs = [advanceDoc(w, 'A1'), chargeDoc(w, 'C1', 120), repayDoc(w, 'R1', 420)];
+    await replay(w, docs);
+    const r = await wipe(w, docs, ['advance']);
+    expect(r.counts).toMatchObject({ wiped: 0, errors: 2 });
+    expect(r.counts.errorNotes.join(' | ')).toMatch(/already been taken back/);
+    expect(r.counts.errorNotes.join(' | ')).toMatch(/charge has already been paid back/);
+    expect(await count(w, 'v1_replay_links')).toBe(3);
+  });
+
+  it('a repayment a person reversed is left alone', async () => {
+    const w = await world();
+    await openingBalance(w, w.annaId, '500.00');
+    const docs = [repayDoc(w, 'R1', 200)];
+    await replay(w, docs);
+    const id = (await linkOf(w, 'R1'))!.v2_id!;
+    await as(w, (tx) => reverseEntry(tx, { entryId: id, reason: 'Entered by mistake', reversedBy: w.adminId }));
+    const r = await wipe(w, docs, ['advance_repayment']);
+    expect(r.counts).toMatchObject({ wiped: 0, errors: 1 });
+    expect(r.counts.errorNotes[0]).toMatch(/already reversed/);
   });
 });

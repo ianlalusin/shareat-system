@@ -1,6 +1,7 @@
 /**
  * T-777 S7 - the salary advance replay kinds: v1 `stores/{s}/salaryAdvances/{id}`. docs/tasks/777-wo-26-replay-salary-advances.md.
  *
+ * `advance_repayment` (order 58): `repayment` records land through `recordSalaryAdvanceRepayment`.
  * `advance` (order 55): `salary_advance` records land through `recordSalaryAdvance`, `charge` records as one entry Dr 1230 / Cr 7310. They are a kind of their own because a
  * wipe runs the highest order first, and an advance cannot be voided once something was paid back on it.
  */
@@ -12,7 +13,9 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { RefusalError } from '../shared/refusal';
 import { postEntryOnce } from '../ledger/replay';
 import { reverseEntry } from '../ledger/reverse-entry';
-import { recordSalaryAdvance, voidSalaryAdvance, SALARY_ADVANCE_ACCOUNT_CODE, SALARY_ADVANCE_REASON_MIN } from '../salary-advance';
+import { authorizeOtherStores, lockPairsOfEntries } from '../ledger/inter-store';
+import { reopenAfterVoid } from '../payroll/deduction-agreements';
+import { recordSalaryAdvance, recordSalaryAdvanceRepayment, voidSalaryAdvance, SALARY_ADVANCE_ACCOUNT_CODE, SALARY_ADVANCE_REASON_MIN } from '../salary-advance';
 import { normaliseBusinessDate } from '../../../etl/src/dual-run/week';
 import { classifyAdvance, type AdvanceVerdict } from '../../../etl/src/replay/v1-advance-fields';
 import { CHANGED_IN_V1, HELD_IN_OPENING, SUB_CENTAVO_FLAG, VOIDED_IN_V1, WAIT_CASH_REQUEST } from './constants';
@@ -28,6 +31,7 @@ const COLLECTION = 'salaryAdvances';
 const CHARGE_COUNTER_V1 = 'income__charge_recovery';
 const CHARGE_COUNTER_CODE = '7310';
 const CHARGE_SOURCE = 'salary_advance_charge';
+const REPAYMENT_SOURCE = 'salary_advance_repayment';
 /** Goes on the store-limit override, so its audit row says why an advance past a limit was accepted. */
 const OVERRIDE_REASON = 'Already paid in the old system';
 const DEFAULT_REASON = 'Salary advance (old system)';
@@ -227,5 +231,72 @@ export const advanceKind: ReplayKind = {
     if (link.v2Table === 'salary_advances' && link.v2Id) return wipeAdvance(tx, actor, link.v2Id, runId);
     if (link.v2Table === 'journal_entries' && link.v2Id) return wipeCharge(tx, actor, link, runId);
     return { blocked: 'the link does not name a salary advance or a charge' };
+  },
+};
+
+/** Reverses a repayment the replay posted: there is no void in the domain. */
+async function wipeRepayment(tx: Tx, actor: Actor, link: V1ReplayLinkRow, runId: string): Promise<'wiped' | WipeBlocked> {
+  const entry = await v1ReplayRepo.staffEntryFacts(tx, actor.orgId, link.v2Id!);
+  if (!entry) return 'wiped';
+  if (entry.status === 'reversed') return { blocked: 'a person already reversed that repayment in v2; the replay will not re-land it' };
+  if (entry.postedBy !== actor.personId || entry.sourceType !== REPAYMENT_SOURCE || !entry.personId || !link.storeId) return { blocked: 'that repayment was not posted by the replay, so it is left alone' };
+  await authorize(tx, actor, 'approve_expense', { storeId: link.storeId });
+  await authorizeOtherStores(tx, actor, { lines: await journalRepo.findLinesForEntryWithAccountCodes(tx, link.v2Id!), documentStoreId: link.storeId });
+  await lockPairsOfEntries(tx, [link.v2Id]);
+  await statutoryRepo.lockPersons(tx, actor.orgId, [entry.personId]);
+  await reverseEntry(tx, {
+    entryId: link.v2Id!,
+    reason: `Withdrawn by the v1 replay wipe (run ${runId})`,
+    reversedBy: actor.personId,
+    idempotencyKey: `salary-advance:${link.v2Id}:wipe`,
+    ...(entry.periodStatus !== 'open' ? { reversalDate: toBusinessDate() } : {}),
+  });
+  await reopenAfterVoid(tx, actor.orgId, [link.v2Id!]);
+  return 'wiped';
+}
+
+export const advanceRepaymentKind: ReplayKind = {
+  kind: 'advance_repayment',
+  label: 'Salary advance repayments',
+  order: 58,
+
+  listV1: (lister, store, from, to) => listRecords(lister, store, from, to, (t) => t === 'repayment'),
+
+  v1Amount: (doc) => advanceKind.v1Amount(doc),
+
+  v1BusinessDate: dateOf,
+
+  async land(tx: Tx, actor: Actor, store: ReplayStore, doc: V1Doc, _ctx: ReplayContext): Promise<Landed | Refused> {
+    void _ctx;
+    const judged = await judgeRecord(tx, actor, store, doc, 'repayment');
+    if ('refused' in judged) return judged;
+    if (judged.verdict.paidFromFloat) return { refused: `${WAIT_CASH_REQUEST}: this repayment names a cash request float, so it lands with the cash requests` };
+    const funding = await v1FundingAccount(tx, actor, store, { v1Account: judged.verdict.accountId, method: judged.verdict.method, direction: 'went into' });
+    if ('refused' in funding) return funding;
+    const requestId = await unspentReplayId(`${actor.orgId}|advance_repayment|${doc.path}`, entrySpent(tx, actor.orgId, 'repay'));
+    if (!requestId) return tooManyWipes;
+    let made: Awaited<ReturnType<typeof recordSalaryAdvanceRepayment>>;
+    try {
+      made = await recordSalaryAdvanceRepayment(
+        tx,
+        actor,
+        { storeId: store.storeId, personId: judged.personId, amount: String(judged.amount), moneyAccountId: funding.moneyAccountId, requestId },
+        { businessDate: judged.day, coverUnagreed: true },
+      );
+    } catch (e) {
+      if (e instanceof RefusalError && /different figures/.test(e.userMessage)) return { refused: `${CHANGED_IN_V1}: v2 already holds this repayment with other figures` };
+      throw e;
+    }
+    await auditLanded(tx, actor, store.storeId, made.entryId, doc, judged, 'replay.advance_repayment_landed');
+    return { v2Table: 'journal_entries', v2Id: made.entryId, v1Checks: landedChecks(judged) };
+  },
+
+  v2Totals(tx, orgId, input) {
+    return v1ReplayRepo.advanceRepaymentTotalsOfLinks(tx, orgId, input);
+  },
+
+  async wipe(tx: Tx, actor: Actor, link: V1ReplayLinkRow, runId: string) {
+    if (link.v2Table !== 'journal_entries' || !link.v2Id) return { blocked: 'the link does not name a repayment' };
+    return wipeRepayment(tx, actor, link, runId);
   },
 };

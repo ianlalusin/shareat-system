@@ -429,6 +429,28 @@ export async function advanceTotalsOfLinks(
   }));
 }
 
+/** T-777 S7: what v2 holds for the `advance_repayment` kind: the 1230 credit of each live repayment entry the replay posted, per store and v1 date. */
+export async function advanceRepaymentTotalsOfLinks(
+  tx: Tx,
+  orgId: string,
+  input: { readonly storeIds?: readonly string[]; readonly from: string; readonly to: string },
+): Promise<{ storeId: string; businessDate: string; count: number; amount: string }[]> {
+  const stores = input.storeIds && input.storeIds.length > 0 ? sql`and l.store_id in (${sql.join(input.storeIds.map((s) => sql`${s}::uuid`), sql`, `)})` : sql``;
+  const rows = (await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, count(*)::int as n, coalesce(sum(x.amount), 0)::text as amount
+    from v1_replay_links l
+    join lateral (
+      select sum(jl.credit) as amount from journal_lines jl join accounts ac on ac.id = jl.account_id
+      where jl.entry_id = l.v2_id and ac.code = '1230' and ${entryLive(sql`l.v2_id`)}
+      having count(*) > 0
+    ) x on true
+    where l.org_id = ${orgId} and l.kind = 'advance_repayment' and l.state = 'landed' and l.v2_table = 'journal_entries'
+      and l.business_date >= ${input.from} and l.business_date <= ${input.to} ${stores}
+    group by l.store_id, l.business_date
+    order by l.business_date, l.store_id`)) as unknown as Record<string, unknown>[];
+  return rows.map((r) => ({ storeId: String(r['store_id']), businessDate: String(r['business_date']), count: Number(r['n']), amount: String(r['amount']) }));
+}
+
 /** T-777 S7 wipe guard: the facts of a journal entry the replay made on 1230 (a staff charge or a repayment). Undefined when the org has no such entry. */
 export async function staffEntryFacts(
   tx: Tx,
