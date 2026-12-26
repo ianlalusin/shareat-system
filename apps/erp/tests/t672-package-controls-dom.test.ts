@@ -18,7 +18,7 @@ vi.mock('../src/app/menu/package-actions', () => {
 });
 vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown }) => h('a', { href: p.href }, p.children as never) }));
 
-import { PriceCell, RowSwitch, KitchenPick, RowMore } from '../src/app/menu/PackageControls';
+import { PriceCell, RowSwitch, KitchenPick, MoreActions } from '../src/app/menu/PackageControls';
 import { EditPackageWindow } from '../src/app/menu/EditPackageWindow';
 import type { PackageRow } from '../src/app/menu/one-page-data';
 
@@ -351,7 +351,7 @@ describe('EditPackageWindow - audit fixes', () => {
   });
 });
 
-describe('RowSwitch graphic and RowMore', () => {
+describe('RowSwitch graphic and MoreActions', () => {
   it('the switch is drawn as a track with a knob and still announces itself [kills: plain text button]', async () => {
     const host = await mount(h(RowSwitch, { storeId: S, name: 'Pork Unli', variantId: V, on: true, slots, lockedBecause: null }));
     const b = host.querySelector('button')!;
@@ -361,22 +361,22 @@ describe('RowSwitch graphic and RowMore', () => {
   const more = { storeId: S, itemId: V, name: 'Pork Unli', variantId: V, slots, otherStores: [{ id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', name: 'Malvar' }], canPrice: true, canManage: true };
   const click = async (host: HTMLElement, text: string) => act(async () => [...host.querySelectorAll('button')].find((b) => b.textContent === text)!.click());
   it('Copy price sends this package\'s price rows to the OTHER store [kills: wrong store / prices dropped]', async () => {
-    const host = await mount(h(RowMore, more));
+    const host = await mount(h(MoreActions, more));
     await click(host, 'Copy price to Malvar');
     expect(calls[0]!.name).toBe('copy');
     expect(calls[0]!.fd.get('storeId')).toBe('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee');
     expect(calls[0]!.fd.getAll('amount')).toEqual(['349.00', '379.00']);
   });
   it('Move up and Move down send the item and the direction [kills: direction ignored]', async () => {
-    const host = await mount(h(RowMore, more));
+    const host = await mount(h(MoreActions, more));
     await click(host, 'Move up');
     await click(host, 'Move down');
     expect(calls.map((c) => [c.name, c.fd.get('direction')])).toEqual([['move', 'up'], ['move', 'down']]);
   });
   it('Retire opens the item page for a manager; a person who may not use the menu gets no Copy, Move or Retire at all [kills: capability ignored]', async () => {
-    const mgr = await mount(h(RowMore, more));
+    const mgr = await mount(h(MoreActions, more));
     expect(mgr.querySelector(`a[href="/menu/items/${V}"]`)?.textContent).toContain('Retire');
-    const host = await mount(h(RowMore, { ...more, canPrice: false, canManage: false }));
+    const host = await mount(h(MoreActions, { ...more, canPrice: false, canManage: false }));
     expect(host.querySelector(`a[href="/menu/items/${V}"]`)).toBeNull();
     expect([...host.querySelectorAll('button')].filter((b) => /Copy|Move/.test(b.textContent ?? ''))).toHaveLength(0);
   });

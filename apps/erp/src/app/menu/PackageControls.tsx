@@ -196,7 +196,7 @@ export function KitchenPick({ storeId, itemId, stationId, stations, lockedBecaus
   );
 }
 
-export interface RowMoreProps {
+export interface MoreActionsProps {
   storeId: string;
   itemId: string;
   name: string;
@@ -207,22 +207,8 @@ export interface RowMoreProps {
   canManage: boolean;
 }
 
-/** The ⋯ menu of a package row: copy its price to another store, move it up or down, and (on the catalogue, where it belongs) retire it. */
-export function RowMore(props: RowMoreProps) {
-  return (
-    <details className="relative">
-      <summary className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-full text-muted hover:text-ink" aria-label={`More for ${props.name}`}>
-        ⋯
-      </summary>
-      <div className="absolute right-0 z-20 mt-1 flex w-60 flex-col rounded-[12px] border border-surface-border bg-surface p-2 text-sm shadow-lg">
-        <MoreActions {...props} />
-      </div>
-    </details>
-  );
-}
-
-/** The actions behind a package row's ⋯: the laptop menu and the phone sheet render this same list, so both call the same handlers. */
-export function MoreActions({ storeId, itemId, name, variantId, slots, otherStores, canPrice, canManage }: RowMoreProps) {
+/** The actions behind a package row's ⋯: copy its price to another store, move it up or down, and (on the catalogue, where it belongs) retire it. */
+export function MoreActions({ storeId, itemId, name, variantId, slots, otherStores, canPrice, canManage }: MoreActionsProps) {
   const { pending, error, run } = useAnswer();
   const [said, setSaid] = useState<string | null>(null);
   const call = (make: () => FormData, action: (fd: FormData) => Promise<RowResult>): void => {

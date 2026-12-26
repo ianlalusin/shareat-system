@@ -71,7 +71,7 @@ export type { SwitchProps } from './Switch';
 export { Segmented } from './Segmented';
 export type { SegmentedProps } from './Segmented';
 export { MenuRow, RowHead, Gap, cell, MENU_ROW_TAP } from './MenuRow';
-export { RowActions, RowNameLink, SheetEditButton, openRowEdit } from './RowActions';
+export { RowActions, RowNameLink, openRowEdit } from './RowActions';
 export type { RowControl, SheetItem } from './RowActions';
 export { Toolbar } from './Toolbar';
 export type { ToolbarProps } from './Toolbar';

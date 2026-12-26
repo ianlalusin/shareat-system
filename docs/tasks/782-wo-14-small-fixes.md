@@ -11,3 +11,7 @@ Delete `RowMore` and `SheetEditButton` only if nothing but their own tests uses 
 Not: no other file's layout, no wording changes elsewhere, no baseline raised.
 Tests first for 1, 2 and 5. For 3 and 4 give the measured widths before and after.
 Run: the menu, tablets and row-actions tests, t687, t691, action-link-sweep, tsc for apps/erp.
+
+
+## Done, 26 Dec 2026
+Items 1, 3 and 4 were already right (1 is now pinned by a test). Fixed: 2, 5, and DEF-1096. The Tablets card stacks its two halves, because the table with the Stockroom switch no longer fits half a card.

@@ -22,8 +22,8 @@ export interface ToolbarProps {
 
 export function Toolbar({ hidden, q, noun, show, chips, addHref, addLabel, param = 'show' }: ToolbarProps) {
   return (
-    <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
-      <form method="get" data-toolbar-form className="contents md:flex md:min-w-0 md:max-w-md md:flex-1 md:items-center md:gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      <form method="get" data-toolbar-form className="contents md:flex md:max-w-md md:flex-1 md:items-center md:gap-2">
         {Object.entries(hidden).map(([k, v]) => (
           <input key={k} type="hidden" name={k} value={v} />
         ))}

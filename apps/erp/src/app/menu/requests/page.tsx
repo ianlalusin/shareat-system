@@ -7,6 +7,7 @@ import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
+import { KeepSiblingForms } from '@/components/forms/KeepSiblingForms';
 import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { MENU_REQUEST_REJECT_RULES, MENU_REQUEST_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -184,7 +185,7 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                           defaultOpen={decided !== null}
                         >
                         {decided !== null && <FlashBanner flash={sp} />}
-                        <div className="space-y-8">
+                        <KeepSiblingForms className="space-y-8">
                   <form action={approveItemRequestAction} className="space-y-4">
                     {q.itemType === 'a_la_carte' && (
                       <Field label="Category for the new item" className="text-sm">
@@ -231,7 +232,7 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                       </SubmitButton>
                     </DialogActions>
                   </CheckedForm>
-                        </div>
+                        </KeepSiblingForms>
                         </FormModal>
                       </Td>
                     </tr>
