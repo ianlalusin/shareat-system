@@ -23,3 +23,6 @@ Branch `feat/t785-s4-stockroom-out`, after WO-24 is merged. No migration. If you
 Not: changing who posts usage or waste, prices, production.
 
 Tests first: each reason writes exactly what the big screen writes for the same input; a missing right hides the reason and is refused by the server; the warning shows for a menu item and not for a package-only item; too much is refused; a retry records once; another store refused.
+
+## Added 26 Dec 2026: DEF-1097
+On `/sign-in`, a linked phone with POS and Clock off and Stockroom on goes to `/stockroom` instead of "no job yet" (`tabletJobs`). Test first.
