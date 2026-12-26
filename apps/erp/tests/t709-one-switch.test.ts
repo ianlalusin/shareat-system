@@ -68,7 +68,8 @@ const CHECKBOX_ALLOWLIST: Record<string, string> = {
 /** Files that may still use aria-pressed: a choice among options, a filter chip, a tile, or a toolbar toggle, none of them an On/Off setting. */
 const PRESSED_ALLOWLIST: Record<string, string> = {
   'app/admin/permissions/PersonTable.tsx': 'All / Changed only filter chips',
-  'app/stockroom/Stockroom.tsx': 'pick the mode, In (Out arrives with T-785 S4)',
+  'app/stockroom/Stockroom.tsx': 'pick the mode, In or Out',
+  'app/stockroom/Out.tsx': 'pick what the goods are for',
   'app/inventory/locations/RoomPresets.tsx': 'pick one room preset',
   'app/pos/receipts/CorrectPayment.tsx': 'pick one payment / tender',
   'app/pos/receipts/RefundReceipt.tsx': 'pick which payment a refund comes out of',

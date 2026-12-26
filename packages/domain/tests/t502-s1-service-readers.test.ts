@@ -113,6 +113,8 @@ export const READERS: Readonly<Record<string, 'STOCK' | 'LABEL' | 'ACCOUNT'>> = 
   'packages/domain/src/production/validate.ts': 'STOCK',
   'packages/domain/src/stock/count-workflow.ts': 'STOCK',
   'packages/domain/src/stock/supplier-returns.ts': 'ACCOUNT',
+  'packages/db/src/repo/supplier-returns.ts': 'ACCOUNT',
+  'packages/domain/src/stock/stockroom-out.ts': 'ACCOUNT',
   'packages/domain/src/trade/returns.ts': 'ACCOUNT',
 };
 

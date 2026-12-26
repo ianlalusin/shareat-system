@@ -220,6 +220,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-785 S2: a try at counting waiting goods into a room (ids and the result, never a quantity), and a manager's choice about a difference.
   def('stock.put_away', 'stock', 'normal', 'store', 'stock_putaway_counts', 'T-785'),
   def('stock.put_away_decided', 'stock', 'high', 'store', 'stock_putaway_counts', 'T-785'),
+  def('stock.taken_out', 'stock', 'normal', 'store', 'stock_movements', 'T-785'),
   def('store.receiving_alert_set', 'settings', 'high', 'store', 'stores', 'T-785'),
   def('position_default.backfilled', 'settings', 'high', 'org', 'position_capability_defaults', 'T-678', { actor: 'system', reserved: true }),
   // T-508 S2a: kitchen stations and the item-to-station routes (dotted: new). Payloads are station settings and item/station ids, no personal data.

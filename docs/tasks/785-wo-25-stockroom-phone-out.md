@@ -23,3 +23,14 @@ Branch `feat/t785-s4-stockroom-out`, after WO-24 is merged. No migration. If you
 Not: changing who posts usage or waste, prices, production.
 
 Tests first: each reason writes exactly what the big screen writes for the same input; a missing right hides the reason and is refused by the server; the warning shows for a menu item and not for a package-only item; too much is refused; a retry records once; another store refused.
+
+## Added 26 Dec 2026: DEF-1097
+On `/sign-in`, a linked phone with POS and Clock off and Stockroom on goes to `/stockroom` instead of "no job yet" (`tabletJobs`). Test first.
+
+## Changed after the audit (26 Dec 2026)
+1. A delivery offered for a return reads its date plus the reference number, else the time it was recorded (Manila), newest first.
+2. A return keeps one line per item: it goes on the first delivery line with enough left, else it is refused naming the most one return can take, and the rest is returned after it.
+3. Used and Waste are dated with the store's business day; Return and Move keep today's date.
+4. The destination room is sent only with Move, and choosing another room clears the "Done" line.
+5. The phone offers the newest 20 deliveries per supplier; older ones go back on the Supplier returns page.
+6. The tests cover each guard, including a second store of the same organisation and two sends at the same moment; a delivery still waiting for its count is refused before any amount is named.
