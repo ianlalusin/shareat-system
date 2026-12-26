@@ -120,6 +120,7 @@ export default async function ChecklistRecordPage({
           draftKey={`${draftBase}:review:${report.id}:${report.submittedAt.getTime()}`}
           storeId={storeId}
           reportId={report.id}
+          ownWork={report.submittedBy === actor.personId || items.some((i) => i.answeredBy === actor.personId)}
           items={items.map((i) => ({ id: i.id, text: i.text, done: i.done, fileId: i.fileId }))}
         />
       ) : null}

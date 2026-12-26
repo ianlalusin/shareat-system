@@ -23,14 +23,14 @@ vi.stubGlobal('localStorage', {
   removeItem: (k: string) => void kept.delete(k),
 });
 const mounted: Array<() => void> = [];
-async function mount() {
+async function mount(ownWork = false) {
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
   await act(async () =>
     root.render(
       h(ReviewForm, {
-        draftKey: 'r', storeId: 's1', reportId: 'r1',
+        draftKey: 'r', storeId: 's1', reportId: 'r1', ownWork,
         items: [{ id: 'i1', text: 'Wipe', done: false, fileId: null }, { id: 'i2', text: 'Grill', done: true, fileId: null }],
       }),
     ),
@@ -59,6 +59,13 @@ const type = (el: HTMLTextAreaElement, value: string) =>
   });
 
 describe('ReviewForm', () => {
+  it('own work: no Accept, and why; Send back stays', async () => {
+    const { host } = await mount(true);
+    expect(button(host, 'Accept')).toBeUndefined();
+    expect(host.textContent).toContain('another manager must accept it');
+    expect(button(host, 'Send back')).toBeDefined();
+  });
+
   it('sends the ticked items and the note back', async () => {
     sendBack.mockResolvedValue({ ok: true });
     const { host } = await mount();

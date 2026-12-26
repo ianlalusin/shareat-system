@@ -20,7 +20,7 @@ interface Draft {
 
 const EMPTY: Draft = { note: '', redo: {} };
 
-export function ReviewForm({ draftKey, storeId, reportId, items }: { draftKey: string; storeId: string; reportId: string; items: readonly ReviewItem[] }) {
+export function ReviewForm({ draftKey, storeId, reportId, items, ownWork }: { draftKey: string; storeId: string; reportId: string; items: readonly ReviewItem[]; ownWork: boolean }) {
   const { value: draft, update, clear } = useDraft<Draft>(draftKey, EMPTY);
   const { run, pending, error } = useSend();
 
@@ -52,10 +52,13 @@ export function ReviewForm({ draftKey, storeId, reportId, items }: { draftKey: s
           {error}
         </p>
       ) : null}
+      {ownWork ? <p className="text-sm text-muted">You filled in this checklist, so another manager must accept it.</p> : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="primary" disabled={pending} onClick={() => run(() => acceptChecklistAction({ reportId, storeId }), clear)}>
-          Accept
-        </Button>
+        {ownWork ? null : (
+          <Button type="button" variant="primary" disabled={pending} onClick={() => run(() => acceptChecklistAction({ reportId, storeId }), clear)}>
+            Accept
+          </Button>
+        )}
         <Button
           type="button"
           icon={null}
