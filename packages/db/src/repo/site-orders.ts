@@ -2,8 +2,9 @@
  * T-778 WO-4 - SQL for website orders. Everything but `expireUnpaidOrders` runs under `withSitePrincipal` (`shareat_site`), which may name only the
  * columns migration 0360 grants it: raw SQL, because a drizzle insert lists every column.
  */
-import { sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Decimal, Money } from '@shareat/core/money';
+import { siteOrderEvents, siteOrders } from '../../schema/site-orders';
 import type { SiteOrderFulfilment, SiteOrderLine, SiteOrderPayMethod, SiteOrderStatus } from '../../schema/site-orders';
 import type { Tx } from '../client';
 
@@ -164,4 +165,128 @@ export async function expireUnpaidOrders(tx: Tx, orgId: string, minutes: number)
         returning order_id`,
   );
   return rows.length;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T-778 WO-5 - the till's actions on an order. Staff principal (`shareat_app`), one store.
+// ---------------------------------------------------------------------------------------------------------------------
+export interface StaffSiteOrder {
+  readonly id: string;
+  readonly status: SiteOrderStatus;
+  readonly fulfilment: SiteOrderFulfilment;
+  readonly payMethod: SiteOrderPayMethod;
+  readonly lines: readonly SiteOrderLine[];
+  readonly notes: string | null;
+  readonly deliveryFee: string;
+  readonly total: string;
+  readonly sessionId: string | null;
+  readonly paymentConfirmed: boolean;
+  readonly walletReference: string | null;
+  readonly tenderId: string | null;
+  readonly createdAtMs: number;
+}
+
+export async function staffOrder(tx: Tx, orgId: string, storeId: string, id: string, opts: { forUpdate?: boolean } = {}): Promise<StaffSiteOrder | null> {
+  const [r] = await rowsOf(
+    tx,
+    sql`select id::text as id, status, fulfilment, pay_method, lines, notes, delivery_fee::text as delivery_fee, total::text as total, session_id::text as session_id,
+               payment_confirmed_at is not null as confirmed, wallet_reference, tender_id::text as tender_id, (extract(epoch from created_at) * 1000)::bigint::text as created_ms
+          from site_orders
+         where org_id = ${orgId}::uuid and store_id = ${storeId}::uuid and id = ${id}::uuid ${opts.forUpdate ? sql`for update` : sql``}`,
+  );
+  return r
+    ? {
+        id: String(r.id),
+        status: String(r.status) as SiteOrderStatus,
+        fulfilment: String(r.fulfilment) as SiteOrderFulfilment,
+        payMethod: String(r.pay_method) as SiteOrderPayMethod,
+        lines: (typeof r.lines === 'string' ? JSON.parse(r.lines) : r.lines) as SiteOrderLine[],
+        notes: text(r.notes),
+        deliveryFee: String(r.delivery_fee),
+        total: String(r.total),
+        sessionId: text(r.session_id),
+        paymentConfirmed: Boolean(r.confirmed),
+        walletReference: text(r.wallet_reference),
+        tenderId: text(r.tender_id),
+        createdAtMs: Number(r.created_ms),
+      }
+    : null;
+}
+
+export interface SiteOrderChange {
+  readonly status?: SiteOrderStatus;
+  readonly sessionId?: string;
+  readonly cancelReason?: string;
+  /** A person confirms the money, or null takes the confirmation away. */
+  readonly payment?: { readonly personId: string; readonly reference: string; readonly tenderId: string } | null;
+}
+
+/** One UPDATE guarded by the status it moves from. False = the order was not in one of them. */
+export async function changeStaffOrder(tx: Tx, orgId: string, storeId: string, id: string, from: readonly SiteOrderStatus[], change: SiteOrderChange): Promise<boolean> {
+  const p = change.payment;
+  const rows = await tx
+    .update(siteOrders)
+    .set({
+      updatedAt: sql`now()`,
+      status: change.status,
+      sessionId: change.sessionId,
+      cancelReason: change.cancelReason,
+      ...(p === undefined
+        ? {}
+        : { paymentConfirmedAt: p ? sql`now()` : null, paymentConfirmedBy: p?.personId ?? null, walletReference: p?.reference ?? null, tenderId: p?.tenderId ?? null }),
+    })
+    .where(and(eq(siteOrders.orgId, orgId), eq(siteOrders.storeId, storeId), eq(siteOrders.id, id), inArray(siteOrders.status, [...from])))
+    .returning({ id: siteOrders.id });
+  return rows.length === 1;
+}
+
+/** Another order of the store already holds this wallet reference as a confirmed payment on the same tender. */
+export async function referenceHeld(tx: Tx, orgId: string, storeId: string, exceptOrderId: string, tenderId: string, reference: string): Promise<boolean> {
+  const rows = (await tx.execute(sql`
+    select 1 from site_orders
+     where org_id = ${orgId}::uuid and store_id = ${storeId}::uuid and id <> ${exceptOrderId}::uuid and tender_id = ${tenderId}::uuid
+       and payment_confirmed_at is not null and lower(btrim(wallet_reference)) = lower(${reference})
+     limit 1
+  `)) as unknown as unknown[];
+  return rows.length > 0;
+}
+
+export async function insertStaffEvent(tx: Tx, orgId: string, storeId: string, orderId: string, kind: string, personId: string): Promise<void> {
+  await tx.insert(siteOrderEvents).values({ orgId, storeId, orderId, kind, byPersonId: personId });
+}
+
+/** The orders the till still acts on, oldest first; an expired one stays for a day so a late payment can be confirmed. */
+export async function openStoreOrders(tx: Tx, orgId: string, storeId: string) {
+  const rows = await rowsOf(
+    tx,
+    sql`select o.id::text as id, o.status, o.fulfilment, o.pay_method, o.contact_name, o.contact_phone, o.address, o.address_notes, o.notes, o.lines,
+               o.subtotal::text as subtotal, o.delivery_fee::text as delivery_fee, o.total::text as total, o.session_id::text as session_id,
+               o.payment_confirmed_at is not null as confirmed, (extract(epoch from o.created_at) * 1000)::bigint::text as created_ms,
+               s.status as session_status
+          from site_orders o
+          left join table_sessions s on s.store_id = o.store_id and s.id = o.session_id
+         where o.org_id = ${orgId}::uuid and o.store_id = ${storeId}::uuid
+           and (o.status in ('awaiting_payment', 'placed', 'accepted', 'ready', 'out_for_delivery')
+                or (o.status = 'expired' and o.created_at > now() - interval '1 day'))
+         order by o.created_at, o.id`,
+  );
+  return rows.map((r) => ({
+    orderId: String(r.id),
+    status: String(r.status) as SiteOrderStatus,
+    fulfilment: String(r.fulfilment) as SiteOrderFulfilment,
+    payMethod: String(r.pay_method) as SiteOrderPayMethod,
+    name: text(r.contact_name),
+    phone: text(r.contact_phone),
+    address: text(r.address),
+    addressNotes: text(r.address_notes),
+    notes: text(r.notes),
+    lines: (typeof r.lines === 'string' ? JSON.parse(r.lines) : r.lines) as SiteOrderLine[],
+    subtotal: String(r.subtotal),
+    deliveryFee: String(r.delivery_fee),
+    total: String(r.total),
+    sessionId: text(r.session_id),
+    paymentConfirmed: Boolean(r.confirmed),
+    paid: r.session_status === 'paid',
+    createdAtMs: Number(r.created_ms),
+  }));
 }
