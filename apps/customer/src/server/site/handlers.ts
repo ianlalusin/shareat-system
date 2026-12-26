@@ -30,7 +30,7 @@ import { siteQuoteAllowed, siteReadAllowed } from './rate-limit';
 const GET_METHODS = 'GET, OPTIONS';
 const POST_METHODS = 'POST, OPTIONS';
 
-const SITE_SENTENCES = {
+export const SITE_SENTENCES = {
   unavailable: 'Online ordering is temporarily unavailable. Please try again later.',
   rateLimited: 'Too many requests. Please wait a minute and try again.',
   tooLarge: 'That request is too large.',
@@ -40,18 +40,18 @@ const SITE_SENTENCES = {
   unexpected: 'Something went wrong. Please try again in a moment.',
 } as const;
 
-function reply(req: Request, methods: string, status: number, body: Record<string, unknown>): Response {
+export function reply(req: Request, methods: string, status: number, body: Record<string, unknown>): Response {
   return json(status, body, siteCorsHeaders(req, methods));
 }
 
-function failReply(req: Request, methods: string, status: number, error: string): Response {
+export function failReply(req: Request, methods: string, status: number, error: string): Response {
   return reply(req, methods, status, { ok: false, error });
 }
 
 const CONTROL_CHARS = /\p{Cc}/u;
 
 /** The branch asked for, or the sentence to refuse it with. */
-function storeRefOf(raw: string): { ref: string } | { error: string } {
+export function storeRefOf(raw: string): { ref: string } | { error: string } {
   if (CONTROL_CHARS.test(raw)) return { error: SITE_SENTENCES.badInput };
   const ref = raw.trim();
   return ref.length > 0 && ref.length <= 64 ? { ref } : { error: SITE_SENTENCES.storeMissing };
@@ -130,7 +130,7 @@ export async function handleSitePackages(req: Request): Promise<Response> {
   });
 }
 
-function parseQuoteLines(raw: unknown): SiteQuoteLineInput[] | null {
+export function parseQuoteLines(raw: unknown): SiteQuoteLineInput[] | null {
   if (!Array.isArray(raw)) return null;
   const out: SiteQuoteLineInput[] = [];
   for (const item of raw) {

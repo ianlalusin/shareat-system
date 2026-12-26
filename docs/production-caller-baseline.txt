@@ -89,7 +89,6 @@ positionsBySupplier
 previewDrawingClose
 proxy
 purgeComplete
-quoteSiteOrder
 realSourceTypesForSpecName
 recentRuns
 reconcileSupplier

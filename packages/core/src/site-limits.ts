@@ -21,3 +21,6 @@ export const SITE_MENU_CACHE_MS = 10_000;
 /** Format: request-shape bounds on a single cart quote / order payload. */
 export const SITE_MAX_LINES = 50;
 export const SITE_MAX_LINE_QTY = 99;
+
+/** Security: the window `online.order_limit_per_address` counts in. */
+export const SITE_ORDER_WINDOW_MS = 10 * 60_000;
