@@ -71,6 +71,10 @@ On all 86 days computed = less, for cash and online. They differ from `actualRem
 ## Also in this branch (left over from WO-27)
 - **Online releases from the till's wallet.** `less.onlineDeductionsByAccount` on a sales day is compared with the replayed expenses only. If v1 adds a cash request released online to that figure, a day with one reads red though both sides are right. Read `src/lib` in the v1 copy (`C:\shareat\v1-erp-src`) to see what v1 adds, then make the comparison the sum of the same things. If v1 does not add it, change nothing and say so in the report.
   Real figures since October: 2 online releases; 2 days have an online deduction, and on one of them it does not equal that day's online expenses; on 13 days there are online expenses and v1 shows no deduction at all. Find out which wallets v1 counts (the cashier's only?) and prove both cases with a test.
+- From the audit of #708, both replay only:
+  - `requesters.ts` counts a `person` link of ANY store as linked; `cash-request.ts` accepts only this store's link or a `''` one (`accountLinkFor`). Use the same rule in both, with a test where a login equals another store's staff id.
+  - A request a person settled by hand (as the amber note tells them to) can no longer be wiped, nor can what was spent from it. That is right: a person built on it. Say so in the note: "settle it on the Cash requests page once the month is final".
+  - Add the missing test: a v1 request with `shortageCharge*` fields lands, charges nobody, and keeps the fields.
 - Move "T-777 S6: a v1 login uid linked to a person by hand" in `packages/db/src/audit/catalogue.ts` down one line, onto the entry it describes.
 
 ## Not in this work
