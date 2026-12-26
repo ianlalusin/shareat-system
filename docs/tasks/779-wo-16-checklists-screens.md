@@ -16,3 +16,7 @@ Run: your tests, route and nav tests, t687, t691, action-link-sweep, button-labe
 1. One rule decides whether a list is due on a day: created on or before that day, and not retired on or before it. `listDueChecklists` and the submit use the SAME function. So a list retired today can still be submitted for yesterday before the cutoff, and a list created today cannot be submitted for yesterday.
 2. Two submits at the same moment with the same report id: the second one gets the first one's result, like a retry does, not "already submitted".
 Tests first for both, the second on two connections.
+
+## Done, 26 Dec 2026
+Live in a1798b072 (PR #705). No migration. Also fixed DEF-1098. On one's own list a manager sees why Accept is not there.
+Not proven yet: a photo from a real phone camera into the live file storage. A store has no checklist until a manager makes one under Settings, Checklists.
