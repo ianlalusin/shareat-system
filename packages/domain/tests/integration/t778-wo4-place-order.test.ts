@@ -31,7 +31,7 @@ describe('placing an order', () => {
     const fx = await onlineShop('wo4-cod');
     const phone = phoneNo();
     const checkoutToken = codeToken(phone, { jti: 'jti-cod' });
-    const lines = [{ menuItemId: fx.dish.itemId, variantId: fx.dish.variantId, quantity: 2, unitPrice: '1.00' }] as PlaceSiteOrderInput['lines'];
+    const lines = [{ menuItemId: fx.dish.itemId, variantId: fx.dish.variantId, quantity: 2, unitPrice: '1.00' }] as unknown as PlaceSiteOrderInput['lines'];
     const out = await placed(fx, { checkoutToken, lines, fulfilment: 'delivery', address: '  1 Test Street  ', geoLat: 13.9, geoLng: 121.1, notes: 'no onions' });
     expect(out).toMatchObject({ status: 'placed', total: '450.00' });
 

@@ -1,6 +1,6 @@
 import 'server-only';
 import { createHmac, randomBytes } from 'node:crypto';
-import { SITE_QUOTE_LIMIT, SITE_QUOTE_WINDOW_MS, SITE_READ_LIMIT, SITE_READ_WINDOW_MS } from '@shareat/core/site-limits';
+import { SITE_ORDER_WINDOW_MS, SITE_QUOTE_LIMIT, SITE_QUOTE_WINDOW_MS, SITE_READ_LIMIT, SITE_READ_WINDOW_MS } from '@shareat/core/site-limits';
 import { addressBucket, createFixedWindowLimiter } from '../lobby/rate-limit';
 
 /**
@@ -33,8 +33,11 @@ export function siteQuoteAllowed(req: Request): boolean {
   return quoteLimiter.hit(requestKey(req, 'site-quote'));
 }
 
+let clock: () => number = Date.now;let orderLimiter: { readonly limit: number; readonly hits: ReturnType<typeof createFixedWindowLimiter> } | null = null;/** Counts one order about to be written; the limit is a business rule, so a changed value starts a new table. */export function siteOrderAllowed(req: Request, limit: number): boolean {  if (orderLimiter?.limit !== limit) {    orderLimiter = { limit, hits: createFixedWindowLimiter({ limit, windowMs: SITE_ORDER_WINDOW_MS, maxKeys: MAX_KEYS, now: () => clock() }) };  }  return orderLimiter.hits.hit(requestKey(req, 'site-order'));}
 /** Tests only: fresh tables and key (optional custom clock). */
 function resetSiteRateLimiters(now: () => number = Date.now): void {
+  clock = now;
+  orderLimiter = null;
   processKey = randomBytes(32);
   readLimiter = createFixedWindowLimiter({ limit: SITE_READ_LIMIT, windowMs: SITE_READ_WINDOW_MS, maxKeys: MAX_KEYS, now });
   quoteLimiter = createFixedWindowLimiter({ limit: SITE_QUOTE_LIMIT, windowMs: SITE_QUOTE_WINDOW_MS, maxKeys: MAX_KEYS, now });
