@@ -20,7 +20,8 @@ const view = (personId = 'p-ann', over: Record<string, unknown> = {}) => ({
   personId,
   personName: personId === 'p-ann' ? 'Ann' : 'Bea',
   storeName: 'Lipa',
-  rooms: [{ id: 'r-kitchen', name: 'Kitchen' }],
+  rooms: [{ id: 'r-kitchen', name: 'Kitchen', use: true, holds: [] }],
+  out: { move: false, used: false, waste: false, return: false },
   waiting: [PORK, RICE],
   items: [PORK, RICE, { itemId: 'i-oil', name: 'Oil', unit: 'l' }],
   ...over,
@@ -73,7 +74,7 @@ const signIn = async (who: ReturnType<typeof view>) => {
 };
 
 describe('what is on the screen', () => {
-  it('each waiting item has its name, unit and an EMPTY box; no Out button', async () => {
+  it('each waiting item has its name, unit and an EMPTY box; no Out button for a person with no right to take goods out', async () => {
     await render(view());
     expect(box('Pork, kg')!.value).toBe('');
     expect(box('Rice, sack')!.value).toBe('');

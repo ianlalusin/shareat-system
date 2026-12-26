@@ -1,9 +1,11 @@
 /**
- * T-785 S3 (WO-24) — what the stockroom phone is given: names and units. No recorded number, no cost, no price.
+ * T-785 S3 and S4 (WO-24, WO-25) — what the stockroom phone is given: names, units and what the person may do. No recorded number, amount, cost or price.
  */
-import { authorize, type Actor } from '@shareat/auth';
-import { itemsRepo, posV2Repo, stockLocationsRepo, storesRepo, type Tx } from '@shareat/db';
+import { authorize, can, type Actor } from '@shareat/auth';
+import { itemsRepo, posV2Repo, stockLedgerRepo, stockLocationsRepo, storesRepo, type Tx } from '@shareat/db';
 import { waitingForCount } from './put-away';
+import { compareQuantity, quantity, ZERO_QUANTITY } from './quantity';
+import { OUT_RIGHT, type OutReason } from './stockroom-out';
 
 export interface StockroomItem {
   readonly itemId: string;
@@ -13,11 +15,24 @@ export interface StockroomItem {
   readonly recorded?: true;
 }
 
+export interface StockroomRoom {
+  readonly id: string;
+  readonly name: string;
+  /** Stock is used from this room, so Used and Waste work there. */
+  readonly use: boolean;
+  /** The items that have stock here, by id. */
+  readonly holds: readonly string[];
+}
+
+/** A reason is true only for a person who holds its right at this store. */
+export type StockroomOut = Readonly<Record<OutReason, boolean>>;
+
 export interface StockroomView {
   readonly personId: string;
   readonly personName: string;
   readonly storeName: string;
-  readonly rooms: readonly { readonly id: string; readonly name: string }[];
+  readonly rooms: readonly StockroomRoom[];
+  readonly out: StockroomOut;
   /** Oldest first. */
   readonly waiting: readonly StockroomItem[];
   /** Everything that can be searched for and counted, each in its own unit. */
@@ -31,11 +46,17 @@ export async function stockroomView(tx: Tx, actor: Actor, input: { storeId: stri
   const rooms = await stockLocationsRepo.listActiveLocations(tx, input.storeId);
   const waiting = await waitingForCount(tx, actor, input);
   const items = await itemsRepo.listUsableItems(tx, actor.orgId, input.storeId);
+  const out = { move: false, used: false, waste: false, return: false } as Record<OutReason, boolean>;
+  for (const reason of Object.keys(OUT_RIGHT) as OutReason[]) out[reason] = await can(tx, actor, OUT_RIGHT[reason], { storeId: input.storeId });
+  const held = (await stockLedgerRepo.onHandByStore(tx, input.storeId)).filter((r) => compareQuantity(quantity(r.quantity), ZERO_QUANTITY) > 0);
   return {
     personId: actor.personId,
     personName: names.get(actor.personId) ?? '',
     storeName: store?.name ?? '',
-    rooms: rooms.filter((r) => r.purpose !== 'receiving').map((r) => ({ id: r.id, name: r.name })),
+    rooms: rooms
+      .filter((r) => r.purpose !== 'receiving')
+      .map((r) => ({ id: r.id, name: r.name, use: r.role === 'operating', holds: held.filter((h) => h.locationId === r.id).map((h) => h.itemId) })),
+    out,
     waiting: waiting.map((w) => ({ itemId: w.itemId, name: w.name, unit: w.unit, ...(w.recorded ? { recorded: true as const } : {}) })),
     items: items.map((i) => ({ itemId: i.id, name: i.name, unit: i.baseUnit })),
   };

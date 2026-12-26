@@ -1,0 +1,193 @@
+import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
+import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
+import { config } from 'dotenv';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import postgres from 'postgres';
+
+/**
+ * T-785 S4 (WO-25): Out on the stockroom phone. The phone action runs with a real stockroom sign-in; the big screen's own action runs on an identical second
+ * organisation; the NEW rows of both are compared with ids and clock times taken out.
+ */
+config({ path: '.env.local' });
+const url = process.env.TEST_DATABASE_URL;
+if (!url) throw new Error('TEST_DATABASE_URL is not set. See .env.example.');
+if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDbUrl(url)} - the database name must contain "_test".`);
+
+const h = vi.hoisted(() => ({ actor: null as null | { personId: string; orgId: string }, session: '', cookie: '' }));
+vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
+vi.mock('next/navigation', async () => (await import('../../../../tests/helpers/flash-jar-core')).nextNavigationMock());
+vi.mock('../../src/lib/session', () => ({
+  requireActor: vi.fn(async () => h.actor),
+  readStockroomToken: vi.fn(async () => h.session),
+  readPosTabletToken: vi.fn(async () => h.cookie),
+  readSessionToken: vi.fn(async () => null),
+  clearSessionCookie: vi.fn(),
+  clearStockroomCookie: vi.fn(),
+  setStockroomCookie: vi.fn(),
+  setPosTabletCookie: vi.fn(),
+}));
+
+import { closeDb } from '@shareat/db';
+import { newSessionToken, posTabletTokenHash, setPin, signInOnStockroomPhone, staffCodeToTabletEmployeeId, type Capability } from '@shareat/auth';
+import { putAway, recordGoodsPurchase, setTabletStockroomEnabled, stockroomView } from '@shareat/domain';
+import { captureRedirect, outcomeOf, resetJar } from '../../../../tests/helpers/flash-jar';
+import { actorOf, asOrg, uid } from '../../../../packages/domain/tests/integration/_fixtures/t475-ap';
+import { t785Fixture, TODAY } from '../../../../packages/domain/tests/integration/_fixtures/t785';
+import { stockroomOutAction } from '../../src/app/stockroom/actions';
+import { createTransferAction } from '../../src/app/inventory/transfers/actions';
+
+const sql = postgres(url, { max: 5 });
+afterAll(async () => {
+  await closeDb();
+  await sql.end({ timeout: 5 });
+});
+
+const ALL: Capability[] = ['put_away_stock', 'transfer_stock', 'record_stock_movement', 'record_wastage', 'record_supplier_return'];
+let pinSeq = 0;
+const nextPin = () => String(610_000 + ((process.pid * 89 + (pinSeq += 6151)) % 380_000));
+
+/** A store with 10 kg Pork and 5 kg Kimchi counted into the kitchen, and a signed-in stockroom phone. */
+async function world(hint: string, grants: Capability[] = ALL) {
+  const f = await t785Fixture(sql, hint);
+  await sql`update stores set stock_model = 'multi_room' where id = ${f.storeId}`;
+  const dryId = await f.room(f.storeId, 'Dry store', 'normal', 'storage', false);
+  const person = async (name: string, caps: Capability[]) => {
+    const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${f.orgId}, ${uid(name)}) returning id`;
+    await sql`insert into person_roles (person_id, org_id, role) values (${p!.id}, ${f.orgId}, 'staff')`;
+    await sql`insert into person_store_scope (person_id, store_id) values (${p!.id}, ${f.storeId})`;
+    for (const g of caps) await sql`insert into person_grants (person_id, grant_name, granted_by, grant_source) values (${p!.id}, ${g}, ${f.adminId}, 'grant')`;
+    return p!.id;
+  };
+  const staffId = await person('Stock', grants);
+  await sql`insert into employments (org_id, person_id, store_id, staff_code, employment_status, started_on) values (${f.orgId}, ${staffId}, ${f.storeId}, 'SE-007', 'regular', '2026-01-01')`;
+  const pin = nextPin();
+  await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: staffId, storeId: f.storeId, pin }));
+  const staff = actorOf(f.orgId, staffId);
+
+  const delivery = await asOrg(f.orgId, (tx) =>
+    recordGoodsPurchase(tx, f.admin, {
+      requestId: crypto.randomUUID(), storeId: f.storeId, kind: 'supplier', supplierId: f.supplierId, referenceNo: null, deliveredOn: TODAY, proofFileId: f.receiptId, bill: null,
+      lines: [f.porkId, f.sidesId].map((itemId, i) => ({ itemId, orderedQuantity: i ? '5' : '10', purchaseUnit: 'kg', conversionFactor: '1', unitCost: '100', locationId: null })),
+    }),
+  );
+  const counter = actorOf(f.orgId, await person('Counter', ['put_away_stock']));
+  await asOrg(f.orgId, (tx) =>
+    putAway(tx, counter, { requestId: crypto.randomUUID(), storeId: f.storeId, roomId: f.kitchenId, lines: [{ itemId: f.porkId, quantity: '10' }, { itemId: f.sidesId, quantity: '5' }] }),
+  );
+
+  const cookie = newSessionToken();
+  const [pairing] = await sql<{ id: string }[]>`insert into pos_tablet_pairings (org_id, store_id, label, cookie_digest, paired_by) values (${f.orgId}, ${f.storeId}, ${uid('Phone')}, ${posTabletTokenHash(cookie)}, ${f.adminId}) returning id`;
+  await asOrg(f.orgId, (tx) => setTabletStockroomEnabled(tx, f.admin, { pairingId: pairing!.id, enabled: true }));
+  const signedIn = await signInOnStockroomPhone(null, { cookieToken: cookie, staffCode: staffCodeToTabletEmployeeId('SE-007')!, pin });
+
+  const names = await sql<{ id: string; name: string }[]>`select id, name from items where org_id = ${f.orgId}`;
+  const porkName = names.find((n) => n.id === f.porkId)!.name;
+  const use = () => Object.assign(h, { actor: staff, session: signedIn.token, cookie });
+  return { ...f, dryId, staff, porkName, deliveryId: (delivery as { deliveryId: string }).deliveryId, use };
+}
+type World = Awaited<ReturnType<typeof world>>;
+
+const NEW_ROWS = {
+  stock_movements: 'select t.* from stock_movements t where t.org_id = $1',
+  stock_transfers: 'select t.* from stock_transfers t where t.org_id = $1',
+  stock_transfer_lines: 'select t.* from stock_transfer_lines t join stock_transfers p on p.id = t.transfer_id where p.org_id = $1',
+  stock_usage_records: 'select t.* from stock_usage_records t where t.org_id = $1',
+  stock_usage_lines: 'select t.* from stock_usage_lines t join stock_usage_records p on p.id = t.record_id where p.org_id = $1',
+  supplier_returns: 'select t.* from supplier_returns t where t.org_id = $1',
+  supplier_return_lines: 'select t.* from supplier_return_lines t join supplier_returns p on p.id = t.return_id where p.org_id = $1',
+  journal_entries: 'select t.* from journal_entries t where t.org_id = $1',
+  journal_lines: 'select t.* from journal_lines t join journal_entries p on p.id = t.entry_id where p.org_id = $1',
+} as const;
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+const SKIP = /^(id|hash|prev_hash|row_hash)$|_at$/;
+
+/** The rows `go` adds, comparable between two organisations. */
+async function written(f: World, go: () => Promise<unknown>): Promise<Record<string, string[]>> {
+  const read = async (q: string) => Array.from(await sql.unsafe<Record<string, unknown>[]>(q, [f.orgId]));
+  const before = new Map<string, Set<string>>();
+  for (const [name, q] of Object.entries(NEW_ROWS)) before.set(name, new Set((await read(q)).map((r) => String(r.id))));
+  await go();
+  const labels = new Map<string, string>();
+  for (const r of await sql<{ id: string; label: string }[]>`
+    select id, name as label from stock_locations where org_id = ${f.orgId}
+    union all select id, split_part(name, '-', 1) from items where org_id = ${f.orgId}
+    union all select id, code from accounts where org_id = ${f.orgId}`) labels.set(r.id, r.label);
+  labels.set(f.staff.personId, 'who');
+  labels.set(f.supplierId, 'supplier');
+  labels.set(f.deliveryId, 'delivery');
+  const [supplier] = await sql<{ name: string }[]>`select name from suppliers where id = ${f.supplierId}`;
+  const out: Record<string, string[]> = {};
+  for (const [name, q] of Object.entries(NEW_ROWS)) {
+    out[name] = (await read(q))
+      .filter((r) => !before.get(name)!.has(String(r.id)))
+      .map((r) =>
+        JSON.stringify(Object.fromEntries(Object.entries(r).filter(([k]) => !SKIP.test(k)).sort(([a], [b]) => a.localeCompare(b))))
+          .replace(UUID, (id) => labels.get(id) ?? '#')
+          .replaceAll(supplier!.name, 'SUPPLIER'),
+      )
+      .sort();
+  }
+  return out;
+}
+
+const pork = (f: World, quantity: string) => [{ itemId: f.porkId, quantity }];
+type Ask = Parameters<typeof stockroomOutAction>[0];
+const phone = (f: World, ask: Partial<Ask> & Pick<Ask, 'reason'>) => {
+  f.use();
+  return stockroomOutAction({ requestId: crypto.randomUUID(), roomId: f.kitchenId, lines: pork(f, '3'), ...ask } as Ask);
+};
+const message = async (p: ReturnType<typeof phone>) => {
+  const r = await p;
+  return r.ok ? r.done : r.locked ? 'locked' : r.message;
+};
+const view = (f: World) => asOrg(f.orgId, (tx) => stockroomView(tx, f.staff, { storeId: f.storeId }));
+const bigScreen = async (f: World, action: (fd: FormData) => Promise<void>, fields: Record<string, string>) => {
+  f.use();
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+  resetJar();
+  const redirected = await captureRedirect(() => action(fd)).catch(() => null);
+  if (redirected) expect(outcomeOf(redirected).flash.error).toBeUndefined();
+};
+const count = async (f: World, table: string) => Number((await sql.unsafe<{ n: number }[]>(`select count(*)::int as n from ${table} where org_id = $1`, [f.orgId]))[0]!.n);
+
+describe('Move', () => {
+  it('writes what the Transfers page writes', async () => {
+    const [a, b] = [await world('mvbig'), await world('mvphone')];
+    const big = await written(a, () => bigScreen(a, createTransferAction, { storeId: a.storeId, fromLocationId: a.kitchenId, toLocationId: a.dryId, itemId: a.porkId, quantity: '3', mode: 'immediate', note: '' }));
+    const mine = await written(b, async () => expect(await message(phone(b, { reason: 'move', toRoomId: b.dryId }))).toBe('Done'));
+    expect(big.stock_transfers).toHaveLength(1);
+    expect(mine).toEqual(big);
+  });
+
+  it('is shown and allowed only with Move stock between rooms', async () => {
+    const f = await world('mvright', ['put_away_stock']);
+    expect((await view(f)).out.move).toBe(false);
+    expect(await message(phone(f, { reason: 'move', toRoomId: f.dryId }))).toContain("can't move stock");
+    expect(await count(f, 'stock_transfers')).toBe(2); // the count into the kitchen made two
+  });
+
+  it('refuses more than the room holds, naming the amount', async () => {
+    const f = await world('mvmuch');
+    expect(await message(phone(f, { reason: 'move', toRoomId: f.dryId, lines: pork(f, '10.5') }))).toBe(`Only 10 kg of ${f.porkName} is in Kitchen.`);
+    expect(await count(f, 'stock_transfers')).toBe(2);
+  });
+
+  it('a retry after a lost reply moves once; the same id with other figures is refused', async () => {
+    const f = await world('mvretry');
+    const ask = { reason: 'move', toRoomId: f.dryId, requestId: crypto.randomUUID(), lines: pork(f, '8') } as const;
+    expect(await message(phone(f, ask))).toBe('Done');
+    expect(await message(phone(f, ask))).toBe('Done');
+    expect(await message(phone(f, { ...ask, lines: pork(f, '1') }))).toBe('This was already sent with different figures. Reload and try again.');
+    expect(await count(f, 'stock_transfers')).toBe(3);
+  });
+
+  it('refuses a room of another store, and Receiving', async () => {
+    const [f, other] = [await world('mvstore'), await world('mvother')];
+    expect(await message(phone(f, { reason: 'move', toRoomId: other.kitchenId }))).toBe('Pick a room to move them to.');
+    expect(await message(phone(f, { reason: 'move', roomId: other.kitchenId, toRoomId: f.dryId }))).toBe('Pick a room to take them from.');
+    expect(await message(phone(f, { reason: 'move', roomId: f.receivingId, toRoomId: f.dryId }))).toBe('Pick a room to take them from.');
+    expect(await count(f, 'stock_transfers')).toBe(2);
+  });
+});
