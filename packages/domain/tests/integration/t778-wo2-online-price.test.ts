@@ -17,6 +17,7 @@ import { redeemVoucher } from '../../src/vouchers/redeem';
 import { asOrg, auditRows, closeAll, ev, eventsOf, fixture, nowIso, RATES, signedIn, sql, uid, uuid, type Fx, type Item } from './_fixtures/t525-pos';
 
 const NOT_ONLINE = 'This item is not sold online.';
+const CONFIRM_FIRST = 'Confirm the wallet payment first.';
 
 let f: Fx;
 let bento: Item; // store 120, online 150, required group "Sauce"
@@ -209,3 +210,59 @@ describe('T-778 WO-2 online prices on lines', () => {
   });
 });
 
+describe('T-778 WO-2 the wallet guard of completeSale', () => {
+  it('refuses a wallet order whose payment is not confirmed and records nothing', async () => {
+    const { sessionId, lineId } = await ready();
+    await order(sessionId, 'wallet');
+    expect(await sentenceOf(pay(sale(sessionId, lineId, '150.00')))).toBe(CONFIRM_FIRST);
+    expect(await receiptsOf(sessionId)).toBe(0);
+    expect((await sql<{ status: string }[]>`select status from table_sessions where id = ${sessionId}`)[0]!.status).toBe('open');
+  });
+
+  it.each([
+    ['a confirmed wallet order', 'wallet', true],
+    ['a cash on delivery order', 'cod', false],
+  ] as const)('sells %s', async (_n, method, confirmed) => {
+    const { sessionId, lineId } = await ready();
+    await order(sessionId, method, confirmed);
+    await pay(sale(sessionId, lineId, '150.00'));
+    expect(await receiptsOf(sessionId)).toBe(1);
+  });
+
+  it('sells an online session with no linked order', async () => {
+    const { sessionId, lineId } = await ready();
+    await pay(sale(sessionId, lineId, '150.00'));
+    expect(await receiptsOf(sessionId)).toBe(1);
+  });
+
+  it('answers the replay of a recorded sale before the guard', async () => {
+    const { sessionId, lineId } = await ready();
+    await order(sessionId, 'wallet', true);
+    const input = sale(sessionId, lineId, '150.00');
+    await pay(input);
+    await sql`update site_orders set payment_confirmed_at = null, payment_confirmed_by = null where session_id = ${sessionId}`;
+    expect((await pay(input)).wrote).toBe(false);
+  });
+
+  it('a sale taken offline is refused the same way and the event is kept for a manager', async () => {
+    const { sessionId, lineId } = await ready();
+    await order(sessionId, 'wallet');
+    const payload = sale(sessionId, lineId, '150.00', { offline: true });
+    const r = await applyPosEvents({ pairing: { pairingId: f.pairingId, orgId: f.orgId, storeId: f.storeId }, events: [ev(1, 'sale.completed', f.counterId, payload)] }, RATES);
+    expect(r.results.map((x) => x.status)).toEqual(['quarantined']);
+    const kept = (await eventsOf(f)).find((x) => x.kind === 'sale.completed')!;
+    expect(kept.status).toBe('quarantined');
+    expect(kept.error).toContain(CONFIRM_FIRST);
+    expect(await receiptsOf(sessionId)).toBe(0);
+  });
+
+  it('a tablet that sends the store price for an online session is recorded at the server price, with a mismatch row', async () => {
+    const { sessionId, lineId } = await ready();
+    const before = (await auditRows(f, 'pos.sale_recompute_mismatch')).length;
+    const input = sale(sessionId, lineId, '120.00');
+    await pay(input);
+    expect((await sql<{ total: string; device_total: string }[]>`select total::text, device_total::text from pos_sales_receipts where id = ${input.receiptId}`)[0]).toEqual({ total: '150.00', device_total: '120.00' });
+    expect((await auditRows(f, 'pos.sale_recompute_mismatch')).length).toBe(before + 1);
+    expect((await auditRows(f, 'pos.sale_payment_shortfall')).at(-1)!.after).toMatchObject({ gap: '30.00' });
+  });
+});
