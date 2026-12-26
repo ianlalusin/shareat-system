@@ -37,7 +37,7 @@ import { CASH_POLICY_EDIT, HANDOVER_COVERS } from './typed-forms';
 import { coverChoices, isNegativeOwedDay, splitDays } from './split-days';
 import { CheckedForm, EditableRecord, FieldCheck, RecordSummary } from '@/components/forms';
 import { CASH_POLICY_RULES, REMITTANCE_RECORD_RULES, REMITTANCE_REVERSE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
-import { AttentionDisclosure, Badge, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Field as GridField, Input, Select, FormModal, DialogActions, type DataColumn, EmptyNote } from '@/components/ui';
+import { AttentionDisclosure, Badge, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions, type DataColumn, EmptyNote } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
 export const metadata = { title: 'Remittance — Shareat System' };
@@ -209,17 +209,15 @@ export default async function RemittancePage({
         <input type="hidden" name="storeId" value={storeId} />
 
         {covers.length > 0 && (
-          <FormGrid>
-            <GridField label="Covers">
-              <Select key={coversValue} name="settleThrough" defaultValue={coversValue} className="w-full">
-                {covers.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </Select>
-            </GridField>
-          </FormGrid>
+          <Field label="Covers">
+            <Select key={coversValue} name="settleThrough" defaultValue={coversValue} className="w-full sm:max-w-lg">
+              {covers.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
         )}
 
         <div className="space-y-4">
