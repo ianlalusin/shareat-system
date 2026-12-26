@@ -41,13 +41,13 @@ export async function loadPreflight(
   const v1Store = (await posV1Repo.listLiveLinks(tx, actor.orgId)).find((l) => l.v1ErpStoreId !== null)?.v1ErpStoreId ?? null;
   let dateItem: ReplayPreflightItem;
   if (!input.lister?.sampleFieldType || !v1Store) {
-    dateItem = { key: 'receiptDate', label: 'Old invoice dates readable', state: 'amber', detail: 'The way the old ERP stores the invoice date could not be checked here. Supplier invoices refuse to run if it is not text.' };
+    dateItem = { key: 'receiptDate', label: 'Old invoice dates readable', state: 'amber', detail: 'The way the old ERP stores the invoice date could not be checked here. Supplier invoices refuse to run if it is neither text nor a timestamp.' };
   } else {
     try {
       const problem = await receiptDateTypeProblem(input.lister, v1Store);
       dateItem = problem
         ? { key: 'receiptDate', label: 'Old invoice dates readable', state: 'red', detail: problem }
-        : { key: 'receiptDate', label: 'Old invoice dates readable', state: 'green', detail: 'The old ERP stores the invoice date as text, so a date range finds the invoices.' };
+        : { key: 'receiptDate', label: 'Old invoice dates readable', state: 'green', detail: 'The old ERP stores the invoice date as a timestamp or as text, so a date range finds the invoices.' };
     } catch {
       dateItem = { key: 'receiptDate', label: 'Old invoice dates readable', state: 'amber', detail: 'The old ERP could not be reached to check how it stores the invoice date.' };
     }
