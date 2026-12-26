@@ -84,11 +84,11 @@ describe('FillForm compact rows', () => {
     expect([...li.querySelectorAll('button')]).toHaveLength(1);
   });
 
-  it('a no-photo item has no tile and no photo controls', async () => {
+  it('a no-photo item has a state box and no photo controls', async () => {
     const li = rows(await mount(fill()))[0]!;
     expect(li.querySelector('button')).toBeNull();
     expect(li.querySelector('input[type="file"]')).toBeNull();
-    expect(li.querySelector('.w-16')).toBeNull();
+    expect(li.querySelector('[role="img"].w-16')).not.toBeNull();
   });
 
   it('after an upload the words, Replace and Remove are beside the tile', async () => {
