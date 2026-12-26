@@ -4,7 +4,7 @@
  * A caller className is appended on every part. No `'use client'`, no hooks.
  */
 import Link from 'next/link';
-import type { ComponentProps, HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, ComponentProps, HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react';
 
 const join = (base: string, extra?: string) => (extra ? `${base} ${extra}` : base);
 
@@ -18,6 +18,10 @@ export function LinkRow({ className, ...rest }: HTMLAttributes<HTMLTableRowEleme
 export function RowLink({ className, ...rest }: ComponentProps<typeof Link>) {
   // data-row-link lets the phone card code find the cell that opens the record (T-786).
   return <Link data-row-link="" className={join(`text-sm underline underline-offset-2 ${ROW_LINK_STRETCH}`, className)} {...rest} />;
+}
+/** The same stretch for a row that opens a window on this screen instead of a page. */
+export function RowButton(props: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'>) {
+  return <button type="button" data-row-link="" className={`min-h-11 text-left text-sm underline underline-offset-2 ${ROW_LINK_STRETCH}`} {...props} />;
 }
 /** Anything else in a linked row (a form, a second link, an input) sits ABOVE the stretched box. */
 export function RowAction({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {

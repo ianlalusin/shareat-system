@@ -46,6 +46,8 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
       // T-178. Beside Channel settlements on purpose: that screen clears 1220 for a channel-day
       // as a whole; this one disposes of one refunded or remade order within it.
       { href: '/wastage', label: 'Order wastage' },
+      // T-779: the shift duties ticked each day, accepted or sent back by a manager.
+      { href: '/checklists', label: 'Checklists' },
       { href: '/remittance', label: 'Remittance' },
       { href: '/till', label: 'Till custody' },
       // Moved here from Trade (Ian, 31 Oct): stores record new supplier invoices every day.

@@ -204,7 +204,7 @@ describe('M4 - the owner sees every tile, in list order', () => {
       'me-clock', 'me-week', 'me-leave', 'me-requests',
       'cash-sales', 'cash-day', 'cash-till', 'cash-tables', 'cash-mine', 'cash-receive',
       'mgr-waiting', 'mgr-shift', 'mgr-remit', 'mgr-added-vendors',
-      'floor-kitchen', 'floor-refills', 'floor-tables', 'floor-log',
+      'floor-kitchen', 'floor-refills', 'floor-tables', 'floor-log', 'floor-checklists',
     ]);
     expect(ids).toEqual(TILES.map((t) => t.id));
   });

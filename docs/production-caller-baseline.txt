@@ -3,7 +3,6 @@ GET
 MobileSections
 POST
 __setPhase5AvailableForTests
-acceptChecklist
 acknowledgementHistory
 addUsageLine
 adjudicateRange
@@ -57,7 +56,6 @@ listAdjustments
 listApPaymentsPage
 listAvailableCommissaries
 listCategoryLives
-listDueChecklists
 listLiveForStore
 listLobbyEntries
 listOrderMessages
@@ -108,7 +106,6 @@ resetStandInWarningForTests
 resetWrongTriesForTests
 resolveFingerprintMatchToken
 resolvePosTerminalLink
-resubmitChecklist
 retireMenuItem
 retireMenuVariant
 returnableQuantity
@@ -120,18 +117,15 @@ runAnalyze
 runCapture
 runLoad
 sampleCandidates
-saveChecklistTemplate
 saveKitchenRoutingAction
 saveStoreChannelSettlement
 seedCanonicalPositions
-sendBackChecklist
 setCostBasisItem
 setKitchenCategoryAction
 setSalesChannelBankHints
 setTillFloat
 signOffPack
 signatureForPrint
-submitChecklist
 sumTender
 summarizeConversions
 supplierCreditBalance

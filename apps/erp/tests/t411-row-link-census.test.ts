@@ -18,6 +18,7 @@ const TABLE_RULE_FILE = 'components/ui/Table.tsx';
 
 /** Files whose rows open a record. Paths relative to `apps/erp/src`. */
 const ROW_LINK: readonly string[] = [
+  'app/checklists/page.tsx',
   'app/prices/SetupsTab.tsx', // T-701 S3 (was customers/price-lists/page.tsx): a setup row opens the setup
   'app/documents/templates/page.tsx', // table batch 3: a template row opens its editor
   'app/admin/stores/page.tsx',
@@ -63,6 +64,8 @@ const ROW_LINK: readonly string[] = [
 
 /** Tables with no row destination: reports, editing grids, read-only detail lines. Untouched by T-411. */
 const NO_ROW_TARGET: readonly string[] = [
+  // T-779: a row opens its edit window on the same screen, not a page
+  'app/settings/checklists/ChecklistEditor.tsx',
   // T-731: the POS feedback alerts (a row acts with its own Acknowledge button) and the diner feedback report (read-only rows)
   'app/pos/_feedback/FeedbackAlerts.tsx',
   'app/settings/customer-app/feedback/page.tsx',
