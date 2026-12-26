@@ -118,7 +118,7 @@ export const remittanceKind: ReplayKind = {
     const candidates = verdicts.filter(mayBeHandover);
     if (candidates.length === 0 && compare(add(v1Cash, v1Online), ZERO) === 0) return { refused: NO_MONEY_IN_V1 };
 
-    const resolve = await storeAccountResolver(tx, actor, store);
+    const resolve = await storeAccountResolver(tx, actor.orgId, store);
     const cash: Handover[] = [];
     const online: Handover[] = [];
     for (const v of candidates) {
@@ -129,8 +129,9 @@ export const remittanceKind: ReplayKind = {
       if (!to) return { refused: unlinkedAccount(v.targetId) };
       if (isHandover(v, resolve, true)) (from.instrument === 'cash' ? cash : online).push({ v, from, to });
     }
-    for (const [what, figure, moves] of [['cash', v1Cash, cash], ['online', v1Online, online]] as const) {
-      const sum = pesosOf(moves);
+    const tracks: [string, Money, Handover[]][] = [['cash', v1Cash, cash], ['online', v1Online, online]];
+    for (const [what, figure, list] of tracks) {
+      const sum = pesosOf(list);
       if (compare(sum, figure) !== 0) return { refused: `v1 says ₱${figure} ${what} was handed over, but its ${what} transfers of the day add up to ₱${sum}` };
     }
     const moves = [...cash, ...online];

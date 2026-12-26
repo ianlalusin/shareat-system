@@ -3,7 +3,6 @@
  * a posted transfer out of the cashier's drawer or a cashier account, into an office account, on a day that has a v1 sales report. `viaRemit` and `reason` decide nothing.
  */
 import { masterLinksRepo, moneyAccountsRepo, type Tx } from '@shareat/db';
-import type { Actor } from '@shareat/auth';
 import { refuse } from '../shared/refusal';
 import type { TransferVerdict } from '../../../etl/src/replay/v1-transfer-fields';
 import { accountLinkFor } from './sales-day';
@@ -30,9 +29,9 @@ export interface HeldAccount {
 export type AccountResolver = (v1AccountId: string) => HeldAccount | undefined;
 
 /** The store's v2 account a v1 account id is linked to. Retired accounts resolve too, so the domain says why it refuses them. */
-export async function storeAccountResolver(tx: Tx, actor: Actor, store: ReplayStore): Promise<AccountResolver> {
-  const links = await masterLinksRepo.linksFor(tx, actor.orgId, 'money_account');
-  const accounts = await moneyAccountsRepo.listMoneyAccounts(tx, actor.orgId, { storeId: store.storeId, activeOnly: false });
+export async function storeAccountResolver(tx: Tx, orgId: string, store: ReplayStore): Promise<AccountResolver> {
+  const links = await masterLinksRepo.linksFor(tx, orgId, 'money_account');
+  const accounts = await moneyAccountsRepo.listMoneyAccounts(tx, orgId, { storeId: store.storeId, activeOnly: false });
   return (v1Id) => {
     const link = accountLinkFor(links, v1Id, store.v1StoreId);
     return link ? accounts.find((a) => a.id === link.v2Id) : undefined;

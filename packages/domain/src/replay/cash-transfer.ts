@@ -43,9 +43,9 @@ export const cashTransferKind: ReplayKind = {
     for (const d of docs) {
       const date = typeof d.data['businessDate'] === 'string' ? d.data['businessDate'] : '';
       const made = madeOn(d.data['createdAtMs']);
-      const carried = openingDate !== null && made !== null && date < openingDate && made >= openingDate;
-      const lookedBack = date < from;
-      if (lookedBack && !(made !== null && made >= from && (carried || openingDate === null))) continue;
+      const carried = openingDate !== null && made !== null && date.localeCompare(openingDate) < 0 && made.localeCompare(openingDate) >= 0;
+      const lookedBack = date.localeCompare(from) < 0;
+      if (lookedBack && !(made !== null && made.localeCompare(from) >= 0 && (carried || openingDate === null))) continue;
       out.push({ ...d, transfer: { landDate: made !== null && (carried || lookedBack) ? made : date, hasReport: reports.has(date), openingDate, lookedBack } });
     }
     const at = (d: V1Doc) => `${landDateOf(d)}|${String(d.data['createdAtMs']).padStart(15, '0')}|${d.path}`;
@@ -69,14 +69,14 @@ export const cashTransferKind: ReplayKind = {
     const facts = doc.transfer;
     const made = toBusinessDate(new Date(v.createdAtMs));
     const openingDate = facts?.openingDate ?? null;
-    const beforeBooks = openingDate !== null && v.businessDate < openingDate;
-    if (beforeBooks && made < openingDate) return { refused: HELD_IN_OPENING };
+    const beforeBooks = openingDate !== null && v.businessDate.localeCompare(openingDate) < 0;
+    if (beforeBooks && made.localeCompare(openingDate) < 0) return { refused: HELD_IN_OPENING };
     if (openingDate === null && facts?.lookedBack) {
       return { refused: `${store.name} has no posted opening balance, so the replay cannot tell whether the opening count already holds this transfer of ${v.businessDate}` };
     }
     const date = beforeBooks ? made : v.businessDate;
 
-    const resolve = await storeAccountResolver(tx, actor, store);
+    const resolve = await storeAccountResolver(tx, actor.orgId, store);
     if (!beforeBooks && isHandover(v, resolve, facts?.hasReport === true)) return { refused: BELONGS_TO_HANDOVER };
     const source = resolve(v.sourceId);
     if (!source) return { refused: unlinkedAccount(v.sourceId) };
@@ -88,9 +88,9 @@ export const cashTransferKind: ReplayKind = {
     const requestId = await unspentReplayId(`${actor.orgId}|cash_transfer|${doc.path}`, async (id) => (await moneyTransfersRepo.getById(tx, actor.orgId, id))?.status === 'voided');
     if (!requestId) return { refused: 'this transfer has been wiped too many times to be replayed again' };
 
-    let made2;
+    let created;
     try {
-      made2 = await createMoneyTransfer(tx, actor, {
+      created = await createMoneyTransfer(tx, actor, {
         requestId,
         fromMoneyAccountId: source.id,
         toMoneyAccountId: target.id,
@@ -108,12 +108,12 @@ export const cashTransferKind: ReplayKind = {
       actorPersonId: actor.personId,
       action: 'replay.cash_transfer_landed',
       storeId: store.storeId,
-      entityId: made2.id,
+      entityId: created.id,
       before: null,
-      after: { v1Path: doc.path, businessDate: v.businessDate, landedOn: date, amount: String(amountIn), fee: made2.fee },
+      after: { v1Path: doc.path, businessDate: v.businessDate, landedOn: date, amount: String(amountIn), fee: created.fee },
       source: 'manual',
     });
-    return { v2Table: 'money_transfers', v2Id: made2.id };
+    return { v2Table: 'money_transfers', v2Id: created.id };
   },
 
   v2Totals(tx, orgId, input) {
