@@ -47,3 +47,9 @@ These win over the text above.
 16. Ruling 5 stands as written: with 13 in place, 1 January owes only its own takings.
 
 Commit order: 13; then the order given above. DEF-1108 closes in this work order (its register row gets the test names).
+
+## BOSS, 27 Dec, after the audit
+- A day with a handover whose transfer has a fee is refused (a v2 handover cannot carry it) and recorded by hand; a fee on a plain transfer still lands.
+- A day with a handover already landed as a plain transfer is refused until Transfers is wiped for the day, so the money does not move twice.
+- The waiting sentence ends "run a later last day to copy it, or record it in v2 if it was made after the store left v1".
+- The runbook says a day recorded by hand stays red and is ticked off by hand, refused or waiting days hold back later ones, and opening-count cash leaves the drawer through Transfers.

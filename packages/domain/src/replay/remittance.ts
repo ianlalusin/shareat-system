@@ -74,6 +74,7 @@ export function liveShortageCharge(data: Readonly<Record<string, unknown>>): { s
 
 interface Handover {
   readonly v: TransferVerdict;
+  readonly path: string | undefined;
   readonly from: HeldAccount;
   readonly to: HeldAccount;
 }
@@ -90,9 +91,10 @@ export const remittanceKind: ReplayKind = {
     const transfers = (await listTransfers(lister, store, from, to)).sort((a, b) => a.path.localeCompare(b.path));
     const out: V1Doc[] = [];
     for (const day of days) {
-      const own = transfers.filter((t) => t.data['businessDate'] === dateOf(day)).map((t) => t.data);
+      const ownDocs = transfers.filter((t) => t.data['businessDate'] === dateOf(day));
+      const own = ownDocs.map((t) => t.data);
       if (!hasRemittance(day.data) && !own.some((t) => mayBeHandover(classifyTransfer(t)))) continue;
-      out.push({ path: day.path, data: { ...Object.fromEntries(DAY_FIELDS.filter((f) => day.data[f] !== undefined).map((f) => [f, day.data[f]])), transfers: own } });
+      out.push({ path: day.path, data: { ...Object.fromEntries(DAY_FIELDS.filter((f) => day.data[f] !== undefined).map((f) => [f, day.data[f]])), transfers: own }, transferPaths: ownDocs.map((t) => t.path) });
     }
     return out.sort((a, b) => dateOf(a).localeCompare(dateOf(b)));
   },
@@ -127,7 +129,7 @@ export const remittanceKind: ReplayKind = {
       if (!isFromCashier(v, resolve)) continue;
       const to = resolve(v.targetId);
       if (!to) return { refused: unlinkedAccount(v.targetId) };
-      if (isHandover(v, resolve, true)) (from.instrument === 'cash' ? cash : online).push({ v, from, to });
+      if (isHandover(v, resolve, true)) (from.instrument === 'cash' ? cash : online).push({ v, from, to, path: doc.transferPaths?.[verdicts.indexOf(v)] });
     }
     const tracks: [string, Money, Handover[]][] = [['cash', v1Cash, cash], ['online', v1Online, online]];
     for (const [what, figure, list] of tracks) {
@@ -136,13 +138,21 @@ export const remittanceKind: ReplayKind = {
     }
     const moves = [...cash, ...online];
     if (moves.length === 0) return { refused: NO_MONEY_IN_V1 };
+    const feed = moves.find((h) => h.v.fee > 0);
+    if (feed) {
+      return { refused: `a handover of this day has a transfer fee of ₱${moneyFromLegacyFloat(feed.v.fee).value}, which a v2 handover cannot carry: record this day by hand in v2` };
+    }
 
     const dayLink = await v1ReplayRepo.getLink(tx, actor.orgId, 'sales_day', doc.path);
     const day = dayLink?.state === 'landed' && dayLink.v2Id ? await salesDaysRepo.getById(tx, actor.orgId, dayLink.v2Id) : undefined;
     if (!day || day.status === 'voided') return { refused: 'sales day not replayed yet' };
+    for (const h of moves) {
+      const plain = h.path ? await v1ReplayRepo.getLink(tx, actor.orgId, 'cash_transfer', h.path) : undefined;
+      if (plain?.state === 'landed') return { refused: 'a handover of this day was already copied as a plain transfer: wipe Transfers for the day, then run Handovers again' };
+    }
 
     const remittedOn = toBusinessDate(new Date(Math.max(...moves.map((h) => h.v.createdAtMs))));
-    if (ctx.runTo && remittedOn.localeCompare(ctx.runTo) > 0) return { refused: `${WAIT_HANDOVER} (on ${remittedOn}): run a later last day to copy it` };
+    if (ctx.runTo && remittedOn.localeCompare(ctx.runTo) > 0) return { refused: `${WAIT_HANDOVER} (on ${remittedOn}): run a later last day to copy it, or record it in v2 if it was made after the store left v1` };
 
     const handed = add(v1Cash, v1Online);
     const v1Variance = pesoText(data['remittanceDiscrepancyCash']) ?? '0.00';

@@ -282,6 +282,28 @@ describe('WO-30: what a handover day refuses', () => {
     expect(await count(w, 'remittance_variances')).toBe(1);
   });
 
+  it('a handover with a transfer fee: nothing is written', async () => {
+    const { w, docs } = await oneDay('500.00', '0', remitted(500, 0), (x) => [transfer(x, 'h', D1, 'cash__cashier', 'cash__office', 500, D2, { feeAmount: 25 })]);
+    expect(await refusal(w, docs)).toBe('a handover of this day has a transfer fee of ₱25.00, which a v2 handover cannot carry: record this day by hand in v2');
+    expect(await count(w, 'remittances')).toBe(0);
+    expect(await count(w, 'money_transfers')).toBe(0);
+  });
+
+  it('a handover already copied as a plain transfer refuses the day until Transfers is wiped', async () => {
+    const { w, docs } = await oneDay('500.00', '0', remitted(500, 0), cashOver(500));
+    await replay(w, docs.slice(1), ['cash_transfer']);
+    expect(await transferLink(w, 'h')).toMatchObject({ state: 'landed' });
+    expect(await refusal(w, docs)).toBe('a handover of this day was already copied as a plain transfer: wipe Transfers for the day, then run Handovers again');
+    expect(await balance(w, w.till)).toBe('5000.00');
+    expect(await count(w, 'remittances')).toBe(0);
+
+    await wipeReplay(input(w, ['cash_transfer'], OPENED, '2026-01-31'), ports(docs));
+    await replay(w, docs, ['remittance']);
+    expect(await dayLink(w, D1)).toMatchObject({ state: 'landed' });
+    expect(await balance(w, w.till)).toBe('5000.00');
+    expect(await balance(w, w.safe)).toBe('50500.00');
+  });
+
   it('an unlinked account refuses in both kinds, naming the kind of account only', async () => {
     const { w, docs } = await oneDay('500.00', '0', remitted(500, 0), (x) => [
       transfer(x, 'h', D1, 'cash__cashier', 'online__ZZ', 500, D2),
@@ -321,7 +343,9 @@ describe('WO-30: what a handover day refuses', () => {
     const w = await world();
     await day(w, D1, '500.00', '0', { checks: { actualRemittanceCash: 500, remittedAt: 1 } });
     const docs = [report(w, D1, remitted(500, 0)), ...cashOver(500, '2026-01-12')(w)];
-    expect(await refusal(w, docs, '2026-01-10')).toContain('handed over after the run');
+    expect(await refusal(w, docs, '2026-01-10')).toBe(
+      "handed over after the run's last day (on 2026-01-12): run a later last day to copy it, or record it in v2 if it was made after the store left v1",
+    );
     expect(await cellOf(w, 'remittance', D1)).toMatchObject({ state: 'amber', waiting: ['remittance'] });
     expect(await cellOf(w, 'sales_day', D1)).toMatchObject({ state: 'amber', waiting: ['remittance'], mismatches: [] });
     await replay(w, docs, ['remittance']);

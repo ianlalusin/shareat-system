@@ -20,6 +20,8 @@ export interface V1Doc extends V1ErpDoc {
   readonly subject?: string;
   /** T-777 WO-30, the `cash_transfer` kind only: what its listing worked out; never part of the content hash. */
   readonly transfer?: { readonly landDate: string; readonly hasReport: boolean; readonly openingDate: string | null; readonly lookedBack: boolean };
+  /** T-777 WO-30, the `remittance` kind only: the v1 path of each of `data.transfers`, in order; never part of the content hash. */
+  readonly transferPaths?: readonly string[];
 }
 export type V1Lister = V1ErpDocLister;
 
