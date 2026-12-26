@@ -77,6 +77,7 @@ function whereItLeft(data: Readonly<Record<string, unknown>>, fromFloat: boolean
   const v1Account = text(data['accountId']);
   const source = text(data['paymentSource']);
   // v1 marks a float payment with the account "staff": the request is the account, so only the store's staff cash account is looked up.
+  if (fromFloat && source && source !== 'staff') return { refused: `v1 names a cash request on this payment but says it left the ${source}` };
   if (fromFloat) return { v1Account: v1Account === 'staff' || v1Account === 'cash__staff' ? null : v1Account, method: text(data['method']) ?? 'cash' };
   if (!source) return { v1Account, method: text(data['method']) };
   if (source !== 'cashier' && source !== 'office' && source !== 'online') return { refused: `unknown v1 paymentSource ${JSON.stringify(source)}` };
@@ -86,12 +87,14 @@ function whereItLeft(data: Readonly<Record<string, unknown>>, fromFloat: boolean
   return { v1Account: source === 'office' ? 'office' : null, method: 'cash' };
 }
 
+const idOf = (d: V1Doc): string => d.path.slice(d.path.lastIndexOf('/') + 1);
+
 export const supplierPaymentKind: ReplayKind = {
   kind: 'supplier_payment',
   label: 'Supplier payments',
   order: 50,
 
-  // The index is a summary with no allocations: it says which suppliers were paid, and their own records hold the payments.
+  // The suppliers' own records hold the payments. The index is a summary with no allocations, and v1 can fail to write a row of it: it only proves that nothing it names was missed.
   async listV1(lister: V1Lister, store: ReplayStore, from: string, to: string): Promise<V1Doc[]> {
     if (!lister.listByField) throw refuse('replay: the v1 reader cannot list documents by a field', 'The old ERP reader cannot list documents by a field, which supplier payments need.');
     const listByField = lister.listByField.bind(lister);
@@ -104,8 +107,11 @@ export const supplierPaymentKind: ReplayKind = {
     const unnamed = index.filter((d) => !text(d.data['supplierId'])).length;
     if (unnamed > 0) throw refuse('replay: payment index rows without a supplier', `${unnamed} of the ${index.length} payments in the old payment list name no supplier, so their records cannot be found. The supplier payments were not read.`);
     const docs: V1Doc[] = [];
-    for (const supplierId of [...new Set(index.map((d) => text(d.data['supplierId'])!))].sort()) docs.push(...(await read(`stores/${store.v1StoreId}/suppliers/${supplierId}/payments`)));
-    if (docs.length !== index.length) throw refuse('replay: payment index and records differ', `The old payment list holds ${index.length} payments for these days but the suppliers' own records hold ${docs.length}, so the supplier payments were not read.`);
+    const suppliers = await lister.list(`stores/${store.v1StoreId}/suppliers`, ' ', '\uf8ff');
+    for (const supplierId of [...new Set([...suppliers.map((d) => idOf(d)), ...index.map((d) => text(d.data['supplierId'])!)])].sort()) docs.push(...(await read(`stores/${store.v1StoreId}/suppliers/${supplierId}/payments`)));
+    const found = new Set(docs.map(idOf));
+    const missing = index.filter((d) => !found.has(idOf(d))).length;
+    if (missing > 0) throw refuse('replay: payment index rows without a record', `${missing} of the ${index.length} payments in the old payment list for these days have no record under their supplier, so the supplier payments were not read.`);
     return docs;
   },
 

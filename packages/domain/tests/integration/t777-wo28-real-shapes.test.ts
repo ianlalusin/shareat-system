@@ -196,10 +196,11 @@ describe('WO-28 slice 3 - which cash request, which account', () => {
     expect(audit!.after.v1PaymentNotes).toEqual([{ i: 0, reference: 'R-9', accountName: 'Cashier' }]);
   });
 
-  it('a float payment that names no request is refused by name, not taken from the till', async () => {
+  it('a float payment that names no request, and an account v2 does not know, are refused by name, not taken from the till', async () => {
     const w = await openWorld();
-    await run(w, EXPENSE_KINDS, [receipt('R1'), expense('S1', [cash(10, { accountId: 'staff' })])]);
+    await run(w, EXPENSE_KINDS, [receipt('R1'), expense('S1', [cash(10, { accountId: 'staff' })]), expense('S2', [cash(10, { accountId: 'some-other-drawer' })])]);
     expect((await linkOf(w, 'expense', 'expenses/S1')).reason).toBe('paid from a cash request float but names no request');
+    expect((await linkOf(w, 'expense', 'expenses/S2')).reason).toBe('money account not linked: v1 account some-other-drawer has no v2 money account');
   });
 
   it('two payments that each name the request on the document land; one payment with the document naming it twice is one request', async () => {
@@ -278,10 +279,11 @@ describe('WO-28 slice 4 - where a real payment left', () => {
     await run(
       w,
       ['supplier_invoice', 'cash_request', 'expense', 'supplier_payment'],
-      [receipt('R1', { status: 'verified', totalAmount: 100000 }), request('CR1'), owed('E1', 25), payment('PR', 25, 'E1', { accountId: 'staff', cashRequestId: 'CR1' })],
+      [receipt('R1', { status: 'verified', totalAmount: 100000 }), request('CR1'), owed('E1', 25), payment('PR', 25, 'E1', { paymentSource: 'staff', accountId: null, cashRequestId: 'CR1' }), owed('E2', 30), payment('PX', 30, 'E2', { cashRequestId: 'CR1' })],
       { read: async () => ({ ok: true, bytes: JPEG }) },
     );
     expect(await accountOf(w, 'PR')).toBe(await floatAccount(w));
+    expect(await reasonOfPayment(w, 'PX')).toBe('v1 names a cash request on this payment but says it left the cashier');
   });
 
   it('refuses by name: a method code that disagrees, an unknown source, online with no account, an allocatedAmount that differs, no allocations', async () => {

@@ -119,11 +119,11 @@ describe('WO-28 slice 3 - the expense', () => {
 describe('WO-28 slice 4 - the supplier payment', () => {
   const full = (sid: string, pid: string) => ({ path: `stores/V1S1/suppliers/${sid}/payments/${pid}`, data: { supplierId: sid, dayKey: '2026-12-05', amount: 10 } });
   const summary = (sid: string, pid: string) => ({ path: `stores/V1S1/paymentsIndex/${pid}`, data: { ...(sid ? { supplierId: sid } : {}), dayKey: '2026-12-05', amount: 10 } });
-  const run = (byPath: Record<string, unknown[]>, type: 'string' | 'timestamp' = 'string') => {
+  const run = (byPath: Record<string, unknown[]>, type: 'string' | 'timestamp' = 'string', suppliers: string[] = []) => {
     const asked: string[] = [];
     const sampled: string[] = [];
     const lister = {
-      list: async () => [],
+      list: async (p: string) => suppliers.map((id) => ({ path: `${p}/${id}`, data: {} })),
       sampleFieldType: async (p: string) => (sampled.push(p), type),
       listByField: async (p: string) => (asked.push(p), (byPath[p] ?? []) as never[]),
     };
@@ -151,9 +151,14 @@ describe('WO-28 slice 4 - the supplier payment', () => {
     expect(r.sampled).toEqual(r.asked);
   });
 
-  it('refuses the run when the two counts differ, saying both', async () => {
-    const r = run({ 'stores/V1S1/paymentsIndex': [summary('A', 'P1'), summary('A', 'P2')], 'stores/V1S1/suppliers/A/payments': [full('A', 'P1')] });
-    await expect(r.out).rejects.toMatchObject({ userMessage: expect.stringMatching(/holds 2 payments .* hold 1/) });
+  it('finds a payment the index has no row for, under a supplier the index does not name', async () => {
+    const r = run({ 'stores/V1S1/paymentsIndex': [summary('A', 'P1')], 'stores/V1S1/suppliers/A/payments': [full('A', 'P1')], 'stores/V1S1/suppliers/B/payments': [full('B', 'P2')] }, 'string', ['A', 'B']);
+    expect((await r.out).map((d) => d.path)).toEqual(['stores/V1S1/suppliers/A/payments/P1', 'stores/V1S1/suppliers/B/payments/P2']);
+  });
+
+  it('refuses the run when an index row has no record, even when the counts agree', async () => {
+    const r = run({ 'stores/V1S1/paymentsIndex': [summary('A', 'P1'), summary('A', 'P2')], 'stores/V1S1/suppliers/A/payments': [full('A', 'P1'), full('A', 'P9')] });
+    await expect(r.out).rejects.toMatchObject({ userMessage: expect.stringMatching(/1 of the 2 payments .* no record/) });
   });
 
   it('refuses the run when an index row names no supplier', async () => {

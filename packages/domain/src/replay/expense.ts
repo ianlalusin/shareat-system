@@ -197,8 +197,10 @@ export const expenseKind: ReplayKind = {
         const linked = p.accountId && p.accountId !== 'office' ? accountLinkFor(moneyLinks, p.accountId, store.v1StoreId) : undefined;
         if (linked) {
           mapped.push({ method: 'cash', amount, moneyAccountId: linked.v2Id });
+        } else if (p.accountId && !['cashier', 'cash__cashier', 'office', 'cash__office'].includes(p.accountId)) {
+          return { refused: `money account not linked: v1 account ${p.accountId} has no v2 money account` };
         } else {
-          const acct = oneAccount(p.accountId === 'office' ? 'office' : 'cashier', p.accountId === 'office' ? 'office' : 'cashier');
+          const acct = oneAccount(p.accountId?.endsWith('office') ? 'office' : 'cashier', p.accountId?.endsWith('office') ? 'office' : 'cashier');
           if (typeof acct === 'string') return { refused: acct };
           mapped.push({ method: 'cash', amount, moneyAccountId: acct.id });
         }
