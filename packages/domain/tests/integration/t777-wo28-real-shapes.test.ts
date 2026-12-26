@@ -6,6 +6,7 @@ import { closeDb, withOrgPrincipal } from '@shareat/db';
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { livePorts, loadMatch, loadPreflight, replayRun, setVerifyOldBills, type V1Doc, type V1PhotoReader } from '../../src/replay';
+import { runFieldCheck } from '../../../../scripts/lib/replay-field-check';
 import { v1TimeRange } from '../../src/pos/v1-erp-feed';
 import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
@@ -287,5 +288,18 @@ describe('WO-28 slice 4 - where a real payment left', () => {
     expect(await reasonOfPayment(w, 'AL')).toBe('v1 says ₱90.00 of this payment is allocated, but its allocations add up to ₱100.00');
     expect(await reasonOfPayment(w, 'NONE')).toMatch(/allocated this payment to no expense/);
     expect(Number((await sql<{ n: string }[]>`select count(*)::text as n from ap_payments where org_id = ${w.orgId}`)[0]!.n)).toBe(0);
+  });
+});
+
+describe('WO-28 slice 5 - the field check writes nothing', () => {
+  it('reads the store and v1, and leaves no link, no run row and no v2 record', async () => {
+    const w = await openWorld();
+    const results = await runFieldCheck(w.orgId, w.storeId, lister([receipt('R1'), payment('P1', 100, 'E1')]), '2026-12-01', '2026-12-31');
+    expect(results!.find((r) => r.kind === 'supplier_invoice')).toMatchObject({ listed: 1, passing: 1, refusal: null });
+    expect(results!.find((r) => r.kind === 'supplier_payment')).toMatchObject({ listed: 1, passing: 1 });
+    for (const table of ['v1_replay_links', 'v1_replay_runs', 'supplier_invoices', 'ap_payments']) {
+      expect(Number((await sql.unsafe<{ n: string }[]>(`select count(*)::text as n from ${table} where org_id = '${w.orgId}'`))[0]!.n), table).toBe(0);
+    }
+    expect(await runFieldCheck(w.orgId, crypto.randomUUID(), lister([]), '2026-12-01', '2026-12-31')).toBeNull();
   });
 });
