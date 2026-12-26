@@ -18,8 +18,15 @@ import type { V1PhotoReader } from './photo';
  */
 export interface V1Doc extends V1ErpDoc {
   readonly subject?: string;
+  /** T-777 WO-30, the `cash_transfer` kind only: what its listing worked out; never part of the content hash. */
+  readonly transfer?: { readonly landDate: string; readonly hasReport: boolean; readonly openingDate: string | null; readonly lookedBack: boolean };
 }
 export type V1Lister = V1ErpDocLister;
+
+/** What a listing may need from v2. `openingDate` is the date of the store's posted opening balance, or null. */
+export interface V1ListFacts {
+  readonly openingDate: string | null;
+}
 
 /** A v2 store the replay may read, with the v1 store it answers to. */
 export interface ReplayStore {
@@ -89,7 +96,7 @@ export interface ReplayKind {
   /** Lower first. A wipe runs the highest first, so a record is removed before what it depends on. */
   readonly order: number;
   /** The v1 documents of one store whose business date is in [from, to]. Read-only. */
-  listV1(lister: V1Lister, store: ReplayStore, from: string, to: string): Promise<V1Doc[]>;
+  listV1(lister: V1Lister, store: ReplayStore, from: string, to: string, facts?: V1ListFacts): Promise<V1Doc[]>;
   /** The record's money in v1 as pesos with two decimals, or null when the kind has none. */
   v1Amount(doc: V1Doc): Money | null;
   /** The record's Manila business date, `YYYY-MM-DD`. */

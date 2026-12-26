@@ -17,7 +17,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { authorize, type Actor } from '@shareat/auth';
-import { auditLogRepo, canonicalJson, posV1Repo, v1ReplayRepo, withOrgPrincipal, type Tx } from '@shareat/db';
+import { auditLogRepo, canonicalJson, cutoverRepo, posV1Repo, v1ReplayRepo, withOrgPrincipal, type Tx } from '@shareat/db';
 import { pgMessageOf } from '@shareat/db/pg-error';
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import { addDays, parseBusinessDate } from '@shareat/core/datetime';
@@ -43,6 +43,8 @@ export interface ReplayPorts {
   prepare(tx: Tx, input: { orgId: string; operatorId: string; storeIds?: readonly string[] }): Promise<{ actor: Actor; stores: ReplayStore[] }>;
   /** The store's "Last day on v1" (T-724), or null. */
   lastDay(tx: Tx, orgId: string, storeId: string): Promise<string | null>;
+  /** T-777 WO-30: the date of the store's posted opening balance, or null. */
+  openingDate?(tx: Tx, orgId: string, storeId: string): Promise<string | null>;
   repo: Repo;
   /** One org-level audit row for a wipe, by the operator. */
   auditWipe(tx: Tx, orgId: string, operatorId: string, runId: string, detail: Record<string, unknown>): Promise<void>;
@@ -91,6 +93,7 @@ export function livePorts(parts: { lister: V1Lister; ctx?: ReplayContext; lastDa
       return { actor, stores: linked.map((l) => ({ storeId: l.storeId, name: l.storeName, v1StoreId: l.v1ErpStoreId! })) };
     },
     lastDay: parts.lastDay ?? ((tx, orgId, storeId) => v1ReplayRepo.v1LastDayOfStore(tx, orgId, storeId)),
+    openingDate: (tx, orgId, storeId) => cutoverRepo.openingDateOfStore(tx, orgId, storeId),
     repo: v1ReplayRepo,
     async auditWipe(tx, orgId, operatorId, runId, detail) {
       await auditLogRepo.append(tx, orgId, {
@@ -162,8 +165,12 @@ export async function replayRun(input: ReplayInput, ports: ReplayPorts): Promise
       mode: 'replay',
     });
     const lastDays = new Map<string, string | null>();
-    for (const s of stores) lastDays.set(s.storeId, await ports.lastDay(tx, orgId, s.storeId));
-    return { actor, stores, runId: run.id, lastDays };
+    const openingDates = new Map<string, string | null>();
+    for (const s of stores) {
+      lastDays.set(s.storeId, await ports.lastDay(tx, orgId, s.storeId));
+      openingDates.set(s.storeId, (await ports.openingDate?.(tx, orgId, s.storeId)) ?? null);
+    }
+    return { actor, stores, runId: run.id, lastDays, openingDates };
   });
 
   const counts = emptyCounts();
@@ -180,7 +187,7 @@ export async function replayRun(input: ReplayInput, ports: ReplayPorts): Promise
       if (input.from.localeCompare(to) > 0) continue;
       let docs: V1Doc[];
       try {
-        docs = await kind.listV1(ports.lister, store, input.from, to);
+        docs = await kind.listV1(ports.lister, store, input.from, to, { openingDate: begun.openingDates.get(store.storeId) ?? null });
       } catch (e) {
         note(counts, `${store.name} ${kind.label}: ${sentenceOf(e)}`);
         continue;

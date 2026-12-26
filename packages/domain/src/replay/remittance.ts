@@ -1,43 +1,55 @@
 /**
- * T-726 R1a - the `remittance` replay kind. docs/tasks/726-replay-r1a-sales-day-complete.md ("The remittance kind").
+ * T-726 R1a / T-777 WO-30 - the `remittance` replay kind (label "Handovers"). docs/tasks/777-wo-30-replay-handovers-and-transfers.md.
  *
- * v1 has no separate remittance document for a normal day: the remittance facts live ON the sales day (`actualRemittanceCash`, `remittedAt`, `remittanceRefNo`, the cash destination,
- * `remittanceDiscrepancyCash`, `shortageCharges`). This kind reads the SAME `salesDays` documents as the sales_day kind and, for each day that carries a remittance, lands ONE v2 remittance
- * through the function the Remittance screen uses (`createRemittance`), as the replay actor, so every v2 rule applies (verified days only, the handover cap, the float rule, FIFO
- * allocation, the money transfer through the one transfer path, the audit row).
+ * v1 has no remittance document: the figures sit ON the sales day (`actualRemittanceCash`, `actualRemittanceOnline`, `remittedAt`) and the money, with where it went, sits on that day's
+ * transfers. Each v1 day becomes ONE v2 remittance, one line per handover, through the function the Remittance screen uses (`createRemittance`), so every v2 rule applies.
  *
- *  - It runs AFTER the sales_day kind (order 20): the day must already be landed ("sales day not replayed yet" otherwise).
- *  - v2 derives the variance itself (what the verified days owe against what was handed over). v1's `remittanceDiscrepancyCash` must equal it: a day where v2 cannot reproduce v1's
- *    variance is REFUSED and rolled back, naming both figures. When v1 was over, the overage is declared on the line so the domain's cap lets it through.
- *  - A non-voided v1 shortage charge charges the variance to the mapped person (`resolveRemittanceVariance`); otherwise it stays open.
- *  - Only a VERIFIED v2 day is remittable and the replay does not verify days (that posts revenue and needs a second person): until the day is verified the domain's own sentence is the refusal.
+ *  - It runs AFTER the sales_day kind: the day must already be landed. Days are listed oldest first, and a day settles only itself.
+ *  - The cash and online handovers must add up to v1's two figures.
+ *  - The replay never declares an overage. v2 derives the difference; it must equal v1's `remittanceDiscrepancyCash`, or the day is refused and rolled back with both figures.
+ *  - The handover is dated the day its last transfer was made; one made after the run's last day waits.
+ *  - A non-voided v1 shortage charge charges the difference to the mapped person (`resolveRemittanceVariance`); otherwise it stays open.
+ *  - The replay does not verify days: until a day is verified the domain's own sentence is the refusal.
  *  - A wipe reverses the remittance (`reverseRemittance`), only if the replay actor made it.
  */
-import { auditLogRepo, masterLinksRepo, moneyAccountsRepo, remittanceRepo, salesDaysRepo, v1ReplayRepo, type Tx } from '@shareat/db';
+import { auditLogRepo, masterLinksRepo, remittanceRepo, salesDaysRepo, v1ReplayRepo, type Tx } from '@shareat/db';
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import type { Actor } from '@shareat/auth';
 import { toBusinessDate } from '@shareat/core/datetime';
-import { compare, money, moneyFromLegacyFloat, type Money } from '@shareat/core/money';
+import { add, compare, fromCentavos, money, moneyFromLegacyFloat, negate, subtract, toCentavos, ZERO, type Money } from '@shareat/core/money';
 import { RefusalError } from '../shared/refusal';
 import { createRemittance, resolveRemittanceVariance, reverseRemittance } from '../remittance';
 import { isEmptyValue, pesoText } from '../../../etl/src/replay/v1-sales-day-fields';
-import { accountLinkFor, salesDayKind } from './sales-day';
+import { classifyTransfer, type TransferVerdict } from '../../../etl/src/replay/v1-transfer-fields';
+import { NO_MONEY_IN_V1, WAIT_HANDOVER } from './constants';
+import { isFromCashier, isHandover, listTransfers, mayBeHandover, storeAccountResolver, unlinkedAccount, type HeldAccount } from './handover';
+import { salesDayKind } from './sales-day';
 import type { Landed, Refused, ReplayContext, ReplayKind, ReplayStore, V1Doc, V1Lister } from './types';
+
+/** The day's fields the handover reads. The document handed to `land` carries only these and the day's transfers, so a changed transfer changes its hash. */
+const DAY_FIELDS: readonly string[] = [
+  'status', 'actualRemittanceCash', 'actualRemittanceOnline', 'remittedAt', 'remittedByUid', 'remittanceDiscrepancyCash', 'remittanceRefNo',
+  'shortageCharges', 'shortageChargeStatus', 'shortageChargedToStaffId', 'shortageChargedToStaffName', 'shortageChargeAmount', 'shortageChargeVoidedAt',
+];
 
 function dateOf(doc: V1Doc): string {
   return doc.path.slice(doc.path.lastIndexOf('/') + 1);
 }
 
-function cashOf(data: Readonly<Record<string, unknown>>): Money | null {
-  const v = data['actualRemittanceCash'];
-  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) return null;
-  return moneyFromLegacyFloat(v).value;
+/** A v1 figure in pesos: 0.00 when absent or not a number above zero. */
+function figureOf(data: Readonly<Record<string, unknown>>, field: string): Money {
+  const v = data[field];
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? moneyFromLegacyFloat(v).value : ZERO;
 }
 
-/** A day carries a remittance when v1 recorded cash handed over or a remitted time. A voided v1 day carries none (it is refused by the sales_day kind). */
+const handedIn = (data: Readonly<Record<string, unknown>>): Money => add(figureOf(data, 'actualRemittanceCash'), figureOf(data, 'actualRemittanceOnline'));
+
+const transfersOf = (data: Readonly<Record<string, unknown>>): Record<string, unknown>[] => (Array.isArray(data['transfers']) ? (data['transfers'] as Record<string, unknown>[]) : []);
+
+/** True when v1 says the day was remitted. A voided v1 day is not (the sales_day kind refuses it). */
 export function hasRemittance(data: Readonly<Record<string, unknown>>): boolean {
   if (data['status'] === 'voided') return false;
-  return cashOf(data) !== null || !isEmptyValue(data['remittedAt']);
+  return compare(handedIn(data), ZERO) > 0 || !isEmptyValue(data['remittedAt']);
 }
 
 /** The v1 staff id a non-voided shortage charge names, or null when v1 holds no live charge. Reads the charges array first, then the single legacy charge fields. */
@@ -60,55 +72,100 @@ export function liveShortageCharge(data: Readonly<Record<string, unknown>>): { s
   return null;
 }
 
+interface Handover {
+  readonly v: TransferVerdict;
+  readonly from: HeldAccount;
+  readonly to: HeldAccount;
+}
+
+const pesosOf = (ms: readonly Handover[]): Money => fromCentavos(ms.reduce((sum, h) => sum + toCentavos(moneyFromLegacyFloat(h.v.amount).value), 0n));
+
 export const remittanceKind: ReplayKind = {
   kind: 'remittance',
-  label: 'Remittances',
-  order: 20,
+  label: 'Handovers',
+  order: 65,
 
   async listV1(lister: V1Lister, store: ReplayStore, from: string, to: string): Promise<V1Doc[]> {
-    return (await salesDayKind.listV1(lister, store, from, to)).filter((d) => hasRemittance(d.data));
+    const days = (await salesDayKind.listV1(lister, store, from, to)).filter((d) => d.data['status'] !== 'voided');
+    const transfers = (await listTransfers(lister, store, from, to)).sort((a, b) => a.path.localeCompare(b.path));
+    const out: V1Doc[] = [];
+    for (const day of days) {
+      const own = transfers.filter((t) => t.data['businessDate'] === dateOf(day)).map((t) => t.data);
+      if (!hasRemittance(day.data) && !own.some((t) => mayBeHandover(classifyTransfer(t)))) continue;
+      out.push({ path: day.path, data: { ...Object.fromEntries(DAY_FIELDS.filter((f) => day.data[f] !== undefined).map((f) => [f, day.data[f]])), transfers: own } });
+    }
+    return out.sort((a, b) => dateOf(a).localeCompare(dateOf(b)));
   },
 
   v1Amount(doc) {
-    return cashOf(doc.data);
+    const amount = handedIn(doc.data);
+    return compare(amount, ZERO) > 0 ? amount : null;
   },
 
   v1BusinessDate: dateOf,
 
-  async land(tx: Tx, actor: Actor, store: ReplayStore, doc: V1Doc, _ctx: ReplayContext): Promise<Landed | Refused> {
-    void _ctx;
+  async land(tx: Tx, actor: Actor, store: ReplayStore, doc: V1Doc, ctx: ReplayContext): Promise<Landed | Refused> {
     const data = doc.data;
     const date = dateOf(doc);
-    const cash = cashOf(data);
-    if (!cash) return { refused: 'v1 records a remittance time but no cash amount, so there is nothing to hand over' };
+    const verdicts = transfersOf(data).map(classifyTransfer);
+    const unknown = [...new Set(verdicts.flatMap((v) => v.unknown))];
+    if (unknown.length > 0) return { refused: `v1 holds a field this replay does not know: ${unknown.join(', ')}` };
+    const broken = verdicts.find((v) => !v.voided && v.problem !== null);
+    if (broken) return { refused: broken.problem! };
+
+    const v1Cash = figureOf(data, 'actualRemittanceCash');
+    const v1Online = figureOf(data, 'actualRemittanceOnline');
+    const candidates = verdicts.filter(mayBeHandover);
+    if (candidates.length === 0 && compare(add(v1Cash, v1Online), ZERO) === 0) return { refused: NO_MONEY_IN_V1 };
+
+    const resolve = await storeAccountResolver(tx, actor, store);
+    const cash: Handover[] = [];
+    const online: Handover[] = [];
+    for (const v of candidates) {
+      const from = resolve(v.sourceId);
+      if (!from) return { refused: unlinkedAccount(v.sourceId) };
+      if (!isFromCashier(v, resolve)) continue;
+      const to = resolve(v.targetId);
+      if (!to) return { refused: unlinkedAccount(v.targetId) };
+      if (isHandover(v, resolve, true)) (from.instrument === 'cash' ? cash : online).push({ v, from, to });
+    }
+    for (const [what, figure, moves] of [['cash', v1Cash, cash], ['online', v1Online, online]] as const) {
+      const sum = pesosOf(moves);
+      if (compare(sum, figure) !== 0) return { refused: `v1 says ₱${figure} ${what} was handed over, but its ${what} transfers of the day add up to ₱${sum}` };
+    }
+    const moves = [...cash, ...online];
+    if (moves.length === 0) return { refused: NO_MONEY_IN_V1 };
 
     const dayLink = await v1ReplayRepo.getLink(tx, actor.orgId, 'sales_day', doc.path);
     const day = dayLink?.state === 'landed' && dayLink.v2Id ? await salesDaysRepo.getById(tx, actor.orgId, dayLink.v2Id) : undefined;
     if (!day || day.status === 'voided') return { refused: 'sales day not replayed yet' };
 
-    const destId = typeof data['cashDestAccountId'] === 'string' ? (data['cashDestAccountId'] as string).trim() : '';
-    if (!destId) return { refused: 'v1 names no destination account for the cash, so there is no v2 account to hand it to' };
-    const accountLinks = await masterLinksRepo.linksFor(tx, actor.orgId, 'money_account');
-    const dest = accountLinkFor(accountLinks, destId, store.v1StoreId);
-    if (!dest) return { refused: `v1 account ${destId} is not linked to a v2 money account, so the remittance has nowhere to go` };
+    const remittedOn = toBusinessDate(new Date(Math.max(...moves.map((h) => h.v.createdAtMs))));
+    if (ctx.runTo && remittedOn.localeCompare(ctx.runTo) > 0) return { refused: `${WAIT_HANDOVER} (on ${remittedOn}): run a later last day to copy it` };
 
-    const accounts = await moneyAccountsRepo.listMoneyAccounts(tx, actor.orgId, { storeId: store.storeId });
-    const tills = accounts.filter((a) => a.instrument === 'cash' && a.custodian === 'cashier');
-    if (tills.length === 0) return { refused: `${store.name} has no cashier cash account in v2 to hand the cash over from` };
-    if (tills.length > 1) return { refused: `${store.name} has ${tills.length} cashier cash accounts in v2, so the replay cannot tell which one the cash left from` };
-    const till = tills[0]!;
-
-    const remittedAt = data['remittedAt'];
-    const remittedOn = typeof remittedAt === 'number' && Number.isFinite(remittedAt) ? toBusinessDate(new Date(remittedAt)) : date;
+    const handed = add(v1Cash, v1Online);
     const v1Variance = pesoText(data['remittanceDiscrepancyCash']) ?? '0.00';
-    const reference = typeof data['remittanceRefNo'] === 'string' && data['remittanceRefNo'].trim() !== '' ? data['remittanceRefNo'].trim() : null;
+    if (day.status === 'verified') {
+      const reports = await remittanceRepo.endDayReports(tx, actor.orgId, { storeId: store.storeId, upTo: remittedOn });
+      const older = reports.find((r) => r.remittable && r.businessDate.localeCompare(date) < 0 && compare(money(r.owed), ZERO) > 0);
+      if (older) return { refused: `${older.businessDate} still owes money in v2 and the oldest day is handed over first: replay it before ${date}` };
+      const owed = money(reports.find((r) => r.businessDate === date)?.owed ?? '0');
+      const short = compare(handed, owed) < 0;
+      if (compare(handed, owed) > 0 || (short && compare(money(v1Variance), negate(subtract(owed, handed))) !== 0)) {
+        return {
+          refused: `v1 handed over ₱${handed} but v2 says this day owes ₱${owed}. Run the other kinds first (an expense or payment of the day may not be copied yet). If it stays, record this day by hand in v2`,
+        };
+      }
+    }
 
+    const reference = typeof data['remittanceRefNo'] === 'string' && data['remittanceRefNo'].trim() !== '' ? data['remittanceRefNo'].trim() : null;
     let made;
     try {
       made = await createRemittance(tx, actor, {
         storeId: store.storeId,
         remittedOn,
-        lines: [{ fromMoneyAccountId: till.id, toMoneyAccountId: dest.v2Id, amount: String(cash), declaredOverage: compare(money(v1Variance), money('0')) > 0 ? v1Variance : null }],
+        settleThrough: date,
+        lines: moves.map((h) => ({ fromMoneyAccountId: h.from.id, toMoneyAccountId: h.to.id, amount: String(moneyFromLegacyFloat(h.v.amount).value) })),
         reference,
         notes: `Replayed from v1 (${doc.path})`,
       });
@@ -118,10 +175,10 @@ export const remittanceKind: ReplayKind = {
       throw e;
     }
 
-    // createRemittance allocates FIFO over EVERY owed verified day up to the remitted date; the replay may only settle the day it is replaying (the refusal rolls the record back).
+    // createRemittance allocates FIFO over every owed verified day up to this one; the replay may only settle the day it is replaying (the refusal rolls the record back).
     if (made.settled.length !== 1 || made.settled[0]!.businessDate !== date) {
       const days = made.settled.map((s) => s.businessDate).join(', ') || 'no day';
-      return { refused: `v2 would settle ${days} with this handover, not only ${date}: an older day still owes cash, so the replay refuses it rather than settle the wrong days` };
+      return { refused: `v2 would settle ${days} with this handover, not only ${date}, so the replay refuses it rather than settle the wrong days` };
     }
 
     const v2Variance = made.variance === null ? '0.00' : pesoText(Number(made.variance)) ?? '0.00';
@@ -149,7 +206,8 @@ export const remittanceKind: ReplayKind = {
         businessDate: date,
         remittedOn,
         remittedByV1Uid: typeof data['remittedByUid'] === 'string' ? data['remittedByUid'] : null,
-        v1Cash: String(cash),
+        v1Cash: String(v1Cash),
+        v1Online: String(v1Online),
         v1Variance,
         v2Variance,
         chargedToPersonId: charged,

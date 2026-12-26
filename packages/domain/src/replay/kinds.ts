@@ -1,5 +1,6 @@
 /** T-725 R0 - the registry of replay kinds. R1-R5 add one line each. */
 import { cashRequestKind } from './cash-request';
+import { cashTransferKind } from './cash-transfer';
 import { expenseKind } from './expense';
 import { advanceKind, advanceRepaymentKind } from './staff-advance';
 import { remittanceKind } from './remittance';
@@ -19,6 +20,7 @@ export const REPLAY_KINDS: Readonly<Record<string, AnyReplayKind>> = {
   [supplierPaymentKind.kind]: supplierPaymentKind,
   [advanceKind.kind]: advanceKind,
   [advanceRepaymentKind.kind]: advanceRepaymentKind,
+  [cashTransferKind.kind]: cashTransferKind,
   ...LOYALTY_KINDS,
 };
 
