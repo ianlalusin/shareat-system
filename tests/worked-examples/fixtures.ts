@@ -573,6 +573,20 @@ export const WORKED_EXAMPLES: readonly WorkedExample[] = [
       "assume this sourceType is nominal by default; T-113's Class-A list said so and was wrong.",
   },
 
+  {
+    id: 'salary_advance.charge',
+    sourceType: 'salary_advance_charge',
+    title: 'Staff charge from the old system - the person owes it, income recovered',
+    narrative: 'A ₱120 wastage charge v1 made against a staff member. No money moves and no deduction agreement is made. Written by the v1 replay only (T-777 S7).',
+    frequency: 8,
+    input: { staffId: 'STAFF-0201', amount: '120.00', txType: 'charge' },
+    expect: [
+      D('1230', '120.00', { type: 'employee', id: 'employee:STAFF-0201' }, { lineMemo: 'staff charge' }),
+      C('7310', '120.00', null, { lineMemo: 'staff charge recovered' }),
+    ],
+    entryDate: '2026-01-20',
+  },
+
   // T-710 F1. `storeRef` here means two distinct stores, as in reimbursement.payout-cross-store: 'branch1' is the LENDING store (Lipa)
   // and 'commissary' is the COLLECTING store (Malvar), whose office safe takes the cash.
   {
