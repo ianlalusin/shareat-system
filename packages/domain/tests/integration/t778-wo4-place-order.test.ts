@@ -124,6 +124,15 @@ describe('placing an order', () => {
     expect(await orderRows(fx)).toHaveLength(1);
   });
 
+  it('keeps two equal lines apart from one line with their sum, as the quote does', async () => {
+    const fx = await onlineShop('wo4-equal');
+    const checkoutToken = codeToken(phoneNo());
+    const line = (quantity: number) => ({ menuItemId: fx.dish.itemId, variantId: fx.dish.variantId, quantity });
+    const first = await placed(fx, { checkoutToken, lines: [line(1), line(1)] });
+    expect((await placed(fx, { checkoutToken, lines: [line(1), line(1)] })).orderId).toBe(first.orderId);
+    expect(await refused(fx, { checkoutToken, lines: [line(2)] })).toMatchObject({ status: 409, sentence: USED });
+  });
+
   it('refuses the second of two different carts posted at the same moment with one token', async () => {
     const fx = await onlineShop('wo4-double-cart');
     const checkoutToken = codeToken(phoneNo());
