@@ -127,7 +127,8 @@ export function Out({
             aria-label={r.full}
             className={BIG}
             disabled={busy}
-            onClick={() => change({ reason: r.key })}
+            // Return lists other items, so a number typed on one side of it is not carried to the other.
+            onClick={() => change({ reason: r.key, ...((r.key === 'return') !== (reason === 'return') ? { values: {} } : {}) })}
           >
             {r.label}
           </Button>

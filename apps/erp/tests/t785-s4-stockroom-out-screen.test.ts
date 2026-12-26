@@ -184,6 +184,21 @@ describe('Used and Waste', () => {
 });
 
 describe('Return', () => {
+  it('a number typed for one side of Return never shows under the other', async () => {
+    await render(view());
+    await out();
+    await press('Used');
+    await add('Pork');
+    await type(box('Pork, kg')!, '2');
+    await press('Return');
+    await choose('supplierId', 's-meat');
+    await choose('deliveryId', 'd-1');
+    expect(box('Pork, kg')!.value).toBe('');
+    await type(box('Pork, kg')!, '1');
+    await press('Waste');
+    expect(box('Pork, kg')!.value).toBe('');
+  });
+
   it('asks the supplier and the delivery, then lists what that delivery has in this room', async () => {
     H.out.mockResolvedValue(done());
     await render(view());
