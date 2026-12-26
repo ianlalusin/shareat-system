@@ -182,12 +182,12 @@ export default async function RemittancePage({
         if (isNegativeOwedDay(d.owed)) return <span className="text-muted">Drawer paid out {peso(negate(money(d.owed)))} more than it took in</span>;
         const short = d.shortAccounts;
         return (
-          <>
+          <span className="inline-block">
             {(short.length === 0 || compare(money(d.owed), ZERO) !== 0) && <span className="font-mono">{peso(d.owed)}</span>}
             {short.map((a, i) => (
               <span key={i} className="block text-muted">{a.name ?? 'Drawer'} paid out {peso(a.amount)} more than it took in</span>
             ))}
-          </>
+          </span>
         );
       },
     },
