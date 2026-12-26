@@ -1,0 +1,166 @@
+/**
+ * T-778 WO-4 - SQL for website orders. Everything but `expireUnpaidOrders` runs under `withSitePrincipal` (`shareat_site`), which may name only the
+ * columns migration 0360 grants it: raw SQL, because a drizzle insert lists every column.
+ */
+import { sql } from 'drizzle-orm';
+import type { SiteOrderFulfilment, SiteOrderLine, SiteOrderPayMethod, SiteOrderStatus } from '../../schema/site-orders';
+import type { Tx } from '../client';
+
+export interface SiteOrderRow {
+  readonly id: string;
+  readonly storeId: string;
+  readonly status: SiteOrderStatus;
+  readonly fulfilment: SiteOrderFulfilment;
+  readonly payMethod: SiteOrderPayMethod;
+  readonly contactName: string | null;
+  readonly contactPhone: string | null;
+  readonly address: string | null;
+  readonly addressNotes: string | null;
+  readonly lines: readonly SiteOrderLine[];
+  readonly subtotal: string;
+  readonly deliveryFee: string;
+  readonly total: string;
+  readonly createdAtMs: number;
+  /** Age by the database clock. */
+  readonly ageSeconds: number;
+}
+
+export interface NewSiteOrder {
+  readonly id: string;
+  readonly orgId: string;
+  readonly storeId: string;
+  readonly status: 'placed' | 'awaiting_payment';
+  readonly contactName: string;
+  readonly contactPhone: string;
+  readonly contactEmail: string | null;
+  readonly fulfilment: SiteOrderFulfilment;
+  readonly address: string | null;
+  readonly addressNotes: string | null;
+  readonly geoLat: string | null;
+  readonly geoLng: string | null;
+  readonly notes: string | null;
+  readonly payMethod: SiteOrderPayMethod;
+  readonly lines: readonly SiteOrderLine[];
+  readonly subtotal: string;
+  readonly deliveryFee: string;
+  readonly total: string;
+  readonly tokenHash: string;
+  readonly checkoutJti: string;
+}
+
+export interface SiteStoreContact {
+  readonly walletName: string | null;
+  readonly walletNumber: string | null;
+  readonly contactPhone: string | null;
+  readonly prepMinutes: number;
+}
+
+const rowsOf = async (tx: Tx, query: ReturnType<typeof sql>): Promise<Record<string, unknown>[]> =>
+  (await tx.execute(query)) as unknown as Record<string, unknown>[];
+
+const text = (v: unknown): string | null => (v == null ? null : String(v));
+
+const COLUMNS = sql`id::text as id, store_id::text as store_id, status, fulfilment, pay_method, contact_name, contact_phone, address, address_notes,
+  lines, subtotal::text as subtotal, delivery_fee::text as delivery_fee, total::text as total,
+  (extract(epoch from created_at) * 1000)::bigint::text as created_ms, extract(epoch from (now() - created_at))::bigint::text as age_seconds`;
+
+function mapOrder(r: Record<string, unknown>): SiteOrderRow {
+  return {
+    id: String(r.id),
+    storeId: String(r.store_id),
+    status: String(r.status) as SiteOrderStatus,
+    fulfilment: String(r.fulfilment) as SiteOrderFulfilment,
+    payMethod: String(r.pay_method) as SiteOrderPayMethod,
+    contactName: text(r.contact_name),
+    contactPhone: text(r.contact_phone),
+    address: text(r.address),
+    addressNotes: text(r.address_notes),
+    lines: (typeof r.lines === 'string' ? JSON.parse(r.lines) : r.lines) as SiteOrderLine[],
+    subtotal: String(r.subtotal),
+    deliveryFee: String(r.delivery_fee),
+    total: String(r.total),
+    createdAtMs: Number(r.created_ms),
+    ageSeconds: Number(r.age_seconds),
+  };
+}
+
+export async function orderByTokenHash(tx: Tx, orgId: string, tokenHash: string): Promise<SiteOrderRow | null> {
+  const [r] = await rowsOf(tx, sql`select ${COLUMNS} from site_orders where org_id = ${orgId}::uuid and token_hash = ${tokenHash}`);
+  return r ? mapOrder(r) : null;
+}
+
+/** One order by id; the row-level policy shows it only to its own token hash or phone. */
+export async function orderById(tx: Tx, orgId: string, id: string): Promise<SiteOrderRow | null> {
+  const [r] = await rowsOf(tx, sql`select ${COLUMNS} from site_orders where org_id = ${orgId}::uuid and id = ${id}::uuid`);
+  return r ? mapOrder(r) : null;
+}
+
+export async function newestOrdersOfPhone(tx: Tx, orgId: string, storeId: string, phone: string, limit: number): Promise<SiteOrderRow[]> {
+  const rows = await rowsOf(
+    tx,
+    sql`select ${COLUMNS} from site_orders
+         where org_id = ${orgId}::uuid and store_id = ${storeId}::uuid and contact_phone = ${phone}
+         order by created_at desc, id desc limit ${limit}`,
+  );
+  return rows.map(mapOrder);
+}
+
+export async function countUnpaidOrdersOfPhone(tx: Tx, orgId: string, phone: string): Promise<number> {
+  const [r] = await rowsOf(
+    tx,
+    sql`select count(*)::int as n from site_orders
+         where org_id = ${orgId}::uuid and contact_phone = ${phone} and status in ('awaiting_payment', 'placed')`,
+  );
+  return Number(r?.n ?? 0);
+}
+
+export async function countUnpaidWalletOrdersOfStore(tx: Tx, storeId: string): Promise<number> {
+  const [r] = await rowsOf(tx, sql`select unpaid_count from site_unpaid_order_counts where store_id = ${storeId}::uuid`);
+  return Number(r?.unpaid_count ?? 0);
+}
+
+export async function storeContact(tx: Tx, orgId: string, storeId: string): Promise<SiteStoreContact | null> {
+  const [r] = await rowsOf(
+    tx,
+    sql`select wallet_name, wallet_number, contact_phone, prep_minutes from site_store_settings
+         where org_id = ${orgId}::uuid and store_id = ${storeId}::uuid`,
+  );
+  return r
+    ? { walletName: text(r.wallet_name), walletNumber: text(r.wallet_number), contactPhone: text(r.contact_phone), prepMinutes: Number(r.prep_minutes) }
+    : null;
+}
+
+/** Held to the end of the transaction, so two posts for one key run one after the other. */
+export async function lockForOrdering(tx: Tx, key: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+}
+
+/** The order and its one `placed` event. */
+export async function insertPlacedOrder(tx: Tx, o: NewSiteOrder): Promise<void> {
+  await tx.execute(sql`
+    insert into site_orders (id, org_id, store_id, status, contact_name, contact_phone, contact_email, fulfilment, address, address_notes,
+                             geo_lat, geo_lng, notes, pay_method, lines, subtotal, delivery_fee, total, token_hash, checkout_jti)
+    values (${o.id}::uuid, ${o.orgId}::uuid, ${o.storeId}::uuid, ${o.status}, ${o.contactName}, ${o.contactPhone}, ${o.contactEmail}, ${o.fulfilment},
+            ${o.address}, ${o.addressNotes}, ${o.geoLat}, ${o.geoLng}, ${o.notes}, ${o.payMethod}, ${JSON.stringify(o.lines)}::jsonb,
+            ${o.subtotal}, ${o.deliveryFee}, ${o.total}, ${o.tokenHash}, ${o.checkoutJti})`);
+  await tx.execute(sql`
+    insert into site_order_events (id, org_id, store_id, order_id, kind)
+    values (uuidv7(), ${o.orgId}::uuid, ${o.storeId}::uuid, ${o.id}::uuid, 'placed')`);
+}
+
+/** Staff/system principal. One statement by the database clock; a confirmed payment is left alone. Returns how many expired. */
+export async function expireUnpaidOrders(tx: Tx, orgId: string, minutes: number): Promise<number> {
+  const rows = await rowsOf(
+    tx,
+    sql`with gone as (
+          update site_orders set status = 'expired', updated_at = now()
+           where org_id = ${orgId}::uuid and status = 'awaiting_payment' and payment_confirmed_at is null
+             and created_at < now() - make_interval(mins => ${minutes}::int)
+          returning id, org_id, store_id
+        )
+        insert into site_order_events (org_id, store_id, order_id, kind)
+        select org_id, store_id, id, 'expired' from gone
+        returning order_id`,
+  );
+  return rows.length;
+}

@@ -39,3 +39,5 @@ export {
   type SiteQuoteResult,
   type StoreCoordinates,
 } from './quote';
+export { EXPIRED_SENTENCE, SiteRefusal } from './checkout-token';
+export { placeSiteOrder, type PlaceSiteOrderInput, type PlaceSiteOrderResult } from './place-order';
