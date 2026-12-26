@@ -138,3 +138,6 @@ PayMongo/cards (ruled out; code stays, off by a setting); rider app, rider assig
 | Backend choice: a POS-live store uses v2, others v1; flips with `live_from` and needs no deploy | hard-coded branch list |
 | Website: copy builds; no `.env`, key or `functions/` in the tree; PayMongo path unreachable with the setting off | secret file present |
 | Button labels 1-2 words, no arrows (existing guards) | long label |
+
+## Still without a work order
+- The nightly job that blanks the contact details of finished orders after `online.retention_days` days (name, phone, email, address, notes, map pin, wallet reference). Needed before the first real order; small; after WO-5.
