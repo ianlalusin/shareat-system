@@ -271,19 +271,53 @@ describe('Move', () => {
     expect(box('Pork, kg')!.value).toBe('3');
   });
 
+  it('a destination picked under Move is not sent with another reason', async () => {
+    H.out.mockResolvedValue(done('Sent to the manager'));
+    await render(view());
+    await out();
+    await press('Move');
+    await choose('toRoomId', 'r-dry');
+    await press('Used');
+    await add('Pork');
+    await type(box('Pork, kg')!, '2');
+    await confirm();
+    expect(sent().reason).toBe('used');
+    expect(sent().toRoomId).toBeUndefined();
+  });
+
+  it('choosing another room clears the Done line', async () => {
+    H.out.mockResolvedValue(done());
+    await render(view());
+    await out();
+    await press('Move');
+    await add('Pork');
+    await type(box('Pork, kg')!, '1');
+    await choose('toRoomId', 'r-dry');
+    await confirm();
+    expect(host.querySelector('[role="status"]')!.textContent).toBe('Done');
+    await choose('roomId', 'r-dry');
+    expect(host.querySelector('[role="status"]')).toBeNull();
+  });
+
   it('after the PIN lock the same person finds the lines, another person finds none', async () => {
+    const lockAndSignIn = async (who: Record<string, string>) => {
+      await act(async () => void (await vi.advanceTimersByTimeAsync(IDLE_MS + 5000)));
+      expect(box('Pork, kg')).toBeNull();
+      H.signIn.mockResolvedValue({ ok: true, view: view(who) });
+      await press('7');
+      await press('OK');
+      for (const d of ['1', '2', '3', '4', '5', '6']) await press(d);
+    };
     await render(view());
     await out();
     await press('Move');
     await add('Pork');
     await type(box('Pork, kg')!, '3');
-    await act(async () => void (await vi.advanceTimersByTimeAsync(IDLE_MS + 5000)));
+    await lockAndSignIn({});
+    expect(box('Pork, kg')!.value).toBe('3');
+    await lockAndSignIn({ personId: 'p-bea', personName: 'Bea' });
+    await press('Out');
     expect(box('Pork, kg')).toBeNull();
-    H.signIn.mockResolvedValue({ ok: true, view: view({ personId: 'p-bea', personName: 'Bea' }) });
-    await press('7');
-    await press('OK');
-    for (const d of ['1', '2', '3', '4', '5', '6']) await press(d);
-    expect(box('Pork, kg')).toBeNull();
-    expect(button('Move')).toBeUndefined();
+    expect(button('Move')!.getAttribute('aria-pressed')).toBe('false');
   });
 });

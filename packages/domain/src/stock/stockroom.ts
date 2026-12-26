@@ -4,7 +4,7 @@
 import { authorize, can, type Actor } from '@shareat/auth';
 import { itemsSalesTake } from '../pos/depletion-source';
 import { businessDateOf } from '../pos/shared';
-import { formatBusinessDayLong } from '@shareat/core/datetime';
+import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
 import { itemsRepo, posV2Repo, stockLedgerRepo, stockLocationsRepo, storesRepo, type Tx } from '@shareat/db';
 import { waitingForCount } from './put-away';
 import { returnableLines } from './returnable';
@@ -93,9 +93,17 @@ async function deliveriesToReturn(tx: Tx, actor: Actor, storeId: string): Promis
   const out = new Map<string, StockroomDelivery & { itemIds: string[] }>();
   for (const l of await returnableLines(tx, storeId)) {
     if (hidden.has(l.delivery_id)) continue;
-    const d = out.get(l.delivery_id) ?? { deliveryId: l.delivery_id, supplierId: l.supplier_id, supplierName: l.supplier_name, label: formatBusinessDayLong(l.delivered_on), itemIds: [] };
+    const d = out.get(l.delivery_id) ?? { deliveryId: l.delivery_id, supplierId: l.supplier_id, supplierName: l.supplier_name, label: deliveryLabel(l), itemIds: [] };
     if (!d.itemIds.includes(l.item_id)) d.itemIds.push(l.item_id);
     out.set(l.delivery_id, d);
   }
-  return [...out.values()];
+  const all = [...out.values()];
+  // shortcut: the newest 20 per supplier; older ones go back on the Supplier returns page.
+  return all.filter((d, i) => all.slice(0, i).filter((e) => e.supplierId === d.supplierId).length < 20);
+}
+
+/** Two deliveries of one supplier on one day are told apart by the reference, else by when each was recorded. */
+function deliveryLabel(l: { delivered_on: string; reference_no: string | null; recorded_at: string }): string {
+  const which = l.reference_no ? `ref ${l.reference_no}` : formatBusinessDateTime(new Date(l.recorded_at), { timeStyle: 'short' });
+  return `${formatBusinessDayLong(l.delivered_on)}, ${which}`;
 }

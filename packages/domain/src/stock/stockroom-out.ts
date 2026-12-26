@@ -15,6 +15,9 @@ import { transferNow } from './transfers';
 import { saveUsageDraft } from './usage-records';
 import { recordReturn } from './supplier-returns';
 import { returnableLines } from './returnable';
+import { waitingView } from './waiting';
+import { RECEIVING_SENTENCE } from './consume';
+import { businessDateOf } from '../pos/shared';
 
 export const OUT_RIGHT = {
   move: 'transfer_stock',
@@ -46,6 +49,7 @@ interface Line {
 }
 interface Held extends Line {
   readonly name: string;
+  readonly unit: string;
   readonly kind: string;
 }
 
@@ -82,7 +86,7 @@ async function write(tx: Tx, actor: Actor, input: TakeOutInput, lines: readonly 
     const waste = input.reason === 'waste';
     // A storage room is refused by the database (0067).
     const draft = await saveUsageDraft(tx, actor, {
-      orgId: actor.orgId, storeId: input.storeId, locationId: input.roomId, kind: waste ? 'wastage' : 'usage', usedOn: toBusinessDate(),
+      orgId: actor.orgId, storeId: input.storeId, locationId: input.roomId, kind: waste ? 'wastage' : 'usage', usedOn: await businessDateOf(tx, actor.orgId, input.storeId, undefined),
       reasonCode: waste ? input.wastageReason : null, departmentId: null, lines: bare,
     });
     return must(draft).recordId;
@@ -91,10 +95,19 @@ async function write(tx: Tx, actor: Actor, input: TakeOutInput, lines: readonly 
     if (!input.why.trim()) throw refuse('takeOut: a return without a reason', 'A return needs a reason.');
     const onDelivery = (await returnableLines(tx, input.storeId)).filter((l) => l.delivery_id === input.deliveryId);
     if (onDelivery.length === 0) throw refuse(`takeOut: nothing to return on delivery ${input.deliveryId}`, 'Pick the supplier and the delivery.');
+    // Before any amount is named: a delivery still waiting for its count shows its figures to nobody else (T-785).
+    if ((await waitingView(tx, actor, input.storeId)).hiddenDeliveries.has(input.deliveryId)) throw refuse('takeOut: a waiting delivery', RECEIVING_SENTENCE);
     const back = lines.map((l) => {
       const ofItem = onDelivery.filter((r) => r.item_id === l.itemId);
-      const line = ofItem.find((r) => compareQuantity(r.returnable, l.quantity) >= 0) ?? ofItem[0];
-      if (!line) throw refuse(`takeOut: item ${l.itemId} is not on the delivery`, `${l.name} is not on that delivery.`);
+      // One return line per item (`recordReturn` takes an item from a room once), so it must fit on one delivery line.
+      const line = ofItem.find((r) => compareQuantity(r.returnable, l.quantity) >= 0);
+      if (!line) {
+        if (ofItem.length === 0) throw refuse(`takeOut: item ${l.itemId} is not on the delivery`, `${l.name} is not on that delivery.`);
+        const most = ofItem.map((r) => r.returnable).reduce((a, b) => (compareQuantity(a, b) >= 0 ? a : b));
+        const amount = `Only ${plain(most)} ${l.unit} of ${l.name}`;
+        const sentence = ofItem.length === 1 ? `${amount} can still go back from this delivery.` : `${amount} can go back in one return from this delivery. Return the rest after it.`;
+        throw refuse(`takeOut: ${sentence}`, sentence);
+      }
       return { itemId: l.itemId, itemKind: l.kind, locationId: input.roomId, quantity: l.quantity, deliveryLineId: line.delivery_line_id };
     });
     return must(await recordReturn(tx, { storeId: input.storeId, supplierId: input.supplierId, deliveryId: input.deliveryId, returnedOn: toBusinessDate(), reason: input.why, lines: back, actor })).returnId;
@@ -138,7 +151,7 @@ export async function takeOut(tx: Tx, actor: Actor, input: TakeOutInput): Promis
       const sentence = `Only ${plain(onHand)} ${item.baseUnit} of ${item.name} is in ${room.name}.`;
       throw refuse(`takeOut: ${sentence}`, sentence);
     }
-    held.push({ ...line, name: item.name, kind: item.kind });
+    held.push({ ...line, name: item.name, unit: item.baseUnit, kind: item.kind });
   }
 
   const recordId = await write(tx, actor, input, held);

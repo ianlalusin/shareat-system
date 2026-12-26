@@ -76,6 +76,7 @@ export function Stockroom({ storeName, initial }: { storeName: string; initial: 
   }, []);
   const chooseRoom = (id: string) => {
     setRoomId(id);
+    setOut((old) => ({ ...old, done: null }));
     try {
       window.localStorage.setItem(ROOM_KEY, id);
     } catch {

@@ -17,6 +17,8 @@ export interface ReceivedLine {
   delivery_line_id: string;
   delivery_id: string;
   delivered_on: string;
+  reference_no: string | null;
+  recorded_at: string;
   supplier_id: string;
   supplier_name: string;
   item_id: string;
@@ -32,7 +34,7 @@ export interface ReceivedLine {
 /** A store's received supplier delivery lines, newest first, with what already went back (posted returns only). */
 export async function receivedSupplierLines(tx: Tx, storeId: string): Promise<ReceivedLine[]> {
   return (await tx.execute(sql`
-    select dl.id as delivery_line_id, d.id as delivery_id, d.delivered_on::text as delivered_on, d.supplier_id, s.name as supplier_name,
+    select dl.id as delivery_line_id, d.id as delivery_id, d.delivered_on::text as delivered_on, d.reference_no, d.created_at as recorded_at, d.supplier_id, s.name as supplier_name,
            i.id as item_id, i.name as item_name, i.kind as item_kind, i.base_unit,
            dl.received_quantity, dl.conversion_factor, dl.location_id,
            coalesce((
@@ -45,7 +47,7 @@ export async function receivedSupplierLines(tx: Tx, storeId: string): Promise<Re
     join suppliers s on s.id = d.supplier_id
     join items i on i.id = dl.item_id
     where d.store_id = ${storeId} and d.status = 'received' and d.kind = 'supplier'
-    order by d.delivered_on desc
+    order by d.delivered_on desc, d.created_at desc, d.id desc, length(dl.line_no), dl.line_no
   `)) as unknown as ReceivedLine[];
 }
 

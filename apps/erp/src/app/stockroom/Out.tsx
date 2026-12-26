@@ -94,7 +94,7 @@ export function Out({
 
   const send = async () => {
     if (!room || !reason) return;
-    const what = { reason, roomId: room.id, toRoomId: to?.id, wastageReason: reason === 'waste' ? draft.wastageReason : undefined, ...(reason === 'return' ? { supplierId: draft.supplierId, deliveryId: draft.deliveryId, why: draft.why.trim() } : {}), lines: lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity })) };
+    const what = { reason, roomId: room.id, toRoomId: reason === 'move' ? to?.id : undefined, wastageReason: reason === 'waste' ? draft.wastageReason : undefined, ...(reason === 'return' ? { supplierId: draft.supplierId, deliveryId: draft.deliveryId, why: draft.why.trim() } : {}), lines: lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity })) };
     setBusy(true);
     setProblem(null);
     try {
