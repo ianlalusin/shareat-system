@@ -78,6 +78,7 @@ export * from './stock/count-sessions';
 export * from './stock/transfer-rules';
 export * from './stock/transfers';
 export * from './stock/waiting';
+export * from './stock/returnable';
 export * from './stock/put-away';
 export * from './stock/put-away-decisions';
 export * from './stock/stockroom';

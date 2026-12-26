@@ -13,7 +13,7 @@ import { money } from '@shareat/core/money';
 import { posV2Repo, vouchersRepo, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
 import { loadStoreMenuWithVersions } from '../menu/load-store-menu';
-import { lockOpenSession, lineName, offerFor } from '../pos/order';
+import { lockOpenSession, lineName, notSoldOnline, offerFor } from '../pos/order';
 import { isSoldOut, soldOutToday } from '../pos/sold-out';
 import { audit, requireContext, uuidInput } from '../pos/shared';
 import { cleanVoucherCode, codeTail, VOUCHER_CODE_SHAPE } from './codes';
@@ -43,6 +43,7 @@ export async function redeemVoucher(tx: Tx, actor: Actor, input: RedeemVoucherIn
   if (!VOUCHER_CODE_SHAPE.test(code)) throw refuse('voucher: wrong shape', S.UNKNOWN);
 
   const session = await lockOpenSession(tx, actor.orgId, storeId, sessionId);
+  if (session.priceChannel === 'online') throw notSoldOnline();
   const v = await vouchersRepo.findByCodeForUpdate(tx, actor.orgId, code);
   if (!v) throw refuse('voucher: unknown code', S.UNKNOWN);
   if (v.status === 'cancelled') throw refuse('voucher: cancelled', S.CANCELLED);
