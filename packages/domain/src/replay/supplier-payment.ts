@@ -13,8 +13,7 @@
  *  5. One `replay.supplier_payment_landed` audit row keeps the v1 provenance as text.
  * A wipe voids a posted payment (`voidPayment`, a reversal), only if the replay actor made it and no person has touched the payment or any expense it settles.
  */
-import { createHash } from 'node:crypto';
-import { auditLogRepo, apRepo, expensesRepo, journalRepo, masterLinksRepo, moneyAccountsRepo, v1ReplayRepo, type Tx } from '@shareat/db';
+import { auditLogRepo, apRepo, expensesRepo, journalRepo, masterLinksRepo, v1ReplayRepo, type Tx } from '@shareat/db';
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import type { Actor } from '@shareat/auth';
 import { add, compare, moneyFromLegacyFloat, subtract, ZERO, type Money } from '@shareat/core/money';
@@ -24,6 +23,8 @@ import { recordPayment, voidPayment } from '../ap';
 import { normaliseBusinessDate } from '../../../etl/src/dual-run/week';
 import { classifyPayment } from '../../../etl/src/replay/v1-payment-fields';
 import { CHANGED_IN_V1, SUB_CENTAVO_FLAG, VOIDED_IN_V1, WAIT_CASH_REQUEST, WAIT_EXPENSE, WAIT_EXPENSE_POSTED } from './constants';
+import { v1FundingAccount } from './funding-account';
+import { MAX_WIPE_GENERATIONS, replayUuid } from './ids';
 import { accountLinkFor } from './sales-day';
 import { dateTypeProblem } from './supplier-invoice';
 import type { Landed, Refused, ReplayContext, ReplayKind, ReplayStore, V1Doc, V1Lister } from './types';
@@ -32,20 +33,9 @@ import type { Landed, Refused, ReplayContext, ReplayKind, ReplayStore, V1Doc, V1
 export const PAYMENT_DATE_FIELD = 'dayKey';
 export const PAYMENT_GROUP = 'paymentsIndex';
 
-/** A fixed namespace: the v2 payment id is uuid v5(namespace, org + v1 path), so the same v1 payment always has the same v2 id (and two organisations never collide on one id). */
-const REPLAY_PAYMENT_NAMESPACE = '7c0a5e3a-5b6e-4a43-9a52-1f3d2b8f6e11';
-
-/** The most wipes of one v1 payment the replay will step over (each wipe leaves a voided v2 payment behind, and the next run needs a fresh id). */
-const MAX_WIPE_GENERATIONS = 50;
-
-/** RFC 4122 uuid v5. Generation 0 is the first id; a wipe voids that payment (the row stays), so the next run lands under generation 1, and so on. */
+/** Generation 0 is the first id; a wipe voids that payment (the row stays), so the next run lands under generation 1, and so on. */
 export function replayPaymentId(orgId: string, v1Path: string, generation = 0): string {
-  const ns = Buffer.from(REPLAY_PAYMENT_NAMESPACE.replace(/-/g, ''), 'hex');
-  const h = createHash('sha1').update(ns).update(generation === 0 ? `${orgId}|${v1Path}` : `${orgId}|${v1Path}|g${generation}`, 'utf8').digest();
-  h[6] = (h[6]! & 0x0f) | 0x50;
-  h[8] = (h[8]! & 0x3f) | 0x80;
-  const hex = h.subarray(0, 16).toString('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+  return replayUuid(generation === 0 ? `${orgId}|${v1Path}` : `${orgId}|${v1Path}|g${generation}`);
 }
 
 function moneyOf(v: unknown): Money | null {
@@ -165,23 +155,9 @@ export const supplierPaymentKind: ReplayKind = {
       if (!reqLink || reqLink.state !== 'landed' || !reqLink.v2Id) return { refused: `${WAIT_CASH_REQUEST}: run the cash requests first` };
       cashRequestId = reqLink.v2Id;
     }
-    const v1Account = text(data['accountId']);
-    let moneyAccountId: string;
-    const linked = v1Account && v1Account !== 'office' ? accountLinkFor(await masterLinksRepo.linksFor(tx, actor.orgId, 'money_account'), v1Account, store.v1StoreId) : undefined;
-    if (linked) {
-      moneyAccountId = linked.v2Id;
-    } else if (v1Account && v1Account !== 'office') {
-      return { refused: `money account not linked: v1 account ${v1Account} has no v2 money account` };
-    } else {
-      // Only a cash payment may fall back to the till / office safe: online, bank, e-wallet, check or an unknown label needs its own linked account.
-      const method = text(data['method']);
-      if (!method) return { refused: 'the v1 payment has no method and no account' };
-      if (method.toLowerCase() !== 'cash') return { refused: `payment method ${method} has no linked v2 account` };
-      const custodian = cashRequestId ? 'staff' : v1Account === 'office' ? 'office' : 'cashier';
-      const accounts = (await moneyAccountsRepo.listMoneyAccounts(tx, actor.orgId, { storeId: store.storeId })).filter((x) => x.instrument === 'cash' && x.custodian === custodian);
-      if (accounts.length !== 1) return { refused: `money account not linked: ${store.name} has ${accounts.length} ${custodian} cash accounts in v2, so the replay cannot tell which one the money left from` };
-      moneyAccountId = accounts[0]!.id;
-    }
+    const funding = await v1FundingAccount(tx, actor, store, { v1Account: text(data['accountId']), method: text(data['method']), fromFloat: cashRequestId !== null });
+    if ('refused' in funding) return funding;
+    const { moneyAccountId } = funding;
 
     // A v1 figure with a part of a centavo is rounded here: say so on the match (amber), never silently.
     const rows = Array.isArray(data['allocations']) ? (data['allocations'] as unknown[]) : [];

@@ -31,6 +31,7 @@ import { assertPayrollMoneyAccount, payrollMoneyParty } from '../payroll';
 import { parseMoneyInput } from '../shared/money-input';
 import { refuse } from '../shared/refusal';
 import { capAuditText } from '../shared/audit-text';
+import { WAIT_ADVANCE } from '../replay/constants';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { SALARY_ADVANCE_POLICY_RULES, SALARY_ADVANCE_RECORD_RULES, SALARY_ADVANCE_REPAY_RULES, SALARY_ADVANCE_VOID_RULES } from '../field-rules/salary-advances';
 
@@ -152,8 +153,11 @@ export interface RecordSalaryAdvanceResult {
   overridden: string[];
 }
 
-/** R1/R2/R3: pay a colleague cash and record it. One transaction: the journal entry, the advance row and the deduction agreement. */
-export async function recordSalaryAdvance(tx: Tx, actor: Actor, input: RecordSalaryAdvanceInput): Promise<RecordSalaryAdvanceResult> {
+/**
+ * R1/R2/R3: pay a colleague cash and record it. One transaction: the journal entry, the advance row and the deduction agreement.
+ * `opts` is for the v1 replay ONLY (T-777 S7): the past day it happened, used everywhere today would be.
+ */
+export async function recordSalaryAdvance(tx: Tx, actor: Actor, input: RecordSalaryAdvanceInput, opts?: { readonly businessDate: string }): Promise<RecordSalaryAdvanceResult> {
   const fn = 'recordSalaryAdvance';
   const storeId = input.storeId;
   await authorize(tx, actor, 'record_salary_advance', { storeId });
@@ -182,7 +186,7 @@ export async function recordSalaryAdvance(tx: Tx, actor: Actor, input: RecordSal
 
   const store = await storesRepo.getById(tx, actor.orgId, storeId);
   if (!store) throw refuse(`${fn}: unknown store`, 'That store could not be found.');
-  if (!(await salaryAdvancesRepo.hasOpenEmployment(tx, actor.orgId, input.personId, storeId))) {
+  if (!(await salaryAdvancesRepo.hasOpenEmployment(tx, actor.orgId, input.personId, storeId, opts?.businessDate))) {
     throw refuse(`${fn}: not staff of this store`, 'That person does not work at this store, so a salary advance cannot be recorded for them here.');
   }
 
@@ -206,8 +210,8 @@ export async function recordSalaryAdvance(tx: Tx, actor: Actor, input: RecordSal
   // The person row lock: two advances for one person run one after the other, so the second reads a balance that includes the first.
   await statutoryRepo.lockPersons(tx, actor.orgId, [input.personId]);
 
-  // R3: the store's limits, judged on the server date. Blank = no limit.
-  const today = toBusinessDate();
+  // R3: the store's limits, judged on the server date (the replay: on the v1 day). Blank = no limit.
+  const today = opts?.businessDate ?? toBusinessDate();
   const policy = await getSalaryAdvancePolicy(tx, actor.orgId, storeId);
   const broken: string[] = [];
   if (policy.maxPerAdvance !== null && compare(amount, policy.maxPerAdvance) > 0) {
@@ -269,7 +273,7 @@ export async function recordSalaryAdvance(tx: Tx, actor: Actor, input: RecordSal
     overrideReason,
     recordedBy: actor.personId,
   });
-  const { id: agreementId } = await recordSalaryAdvanceAgreement(tx, actor, { personId: input.personId, storeId, sourceEntryId: posted.entryId, amount, reason });
+  const { id: agreementId } = await recordSalaryAdvanceAgreement(tx, actor, { personId: input.personId, storeId, sourceEntryId: posted.entryId, amount, reason, on: today });
 
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,
@@ -361,11 +365,13 @@ export async function advanceBalanceOf(tx: Tx, orgId: string, personId: string, 
 /**
  * R5: the colleague pays some or all of it back in cash (manager rights). Dr the receiving money account / Cr 1230, never above what they owe on advances.
  * There is deliberately NO "zero balance" button that fakes cash into the till (v1's weakness); a write-off is a different decision and is not here.
+ * `opts` is for the v1 replay ONLY (T-777 S7): the past day, and `coverUnagreed` = first pay what no agreement covers (the 31 December opening, wastage charges), then the advances.
  */
 export async function recordSalaryAdvanceRepayment(
   tx: Tx,
   actor: Actor,
   input: { storeId: string; personId: string; amount: string; moneyAccountId: string; requestId: string },
+  opts?: { readonly businessDate: string; readonly coverUnagreed?: true },
 ): Promise<{ entryId: string; replayed: boolean }> {
   const fn = 'recordSalaryAdvanceRepayment';
   await authorize(tx, actor, 'approve_expense', { storeId: input.storeId });
@@ -379,22 +385,30 @@ export async function recordSalaryAdvanceRepayment(
   assertActiveAccount(account, fn);
   assertPayrollMoneyAccount(account, fn);
 
-  const today = toBusinessDate();
+  const today = opts?.businessDate ?? toBusinessDate();
   // DEF-943: lock order is person, then store pair, then agreements (the order `postPayRun` takes them in, whose preview locks the people first); the credit goes to whichever store lent the advance.
   await statutoryRepo.lockPersons(tx, actor.orgId, [input.personId]);
   await lockLendingPairs(tx, actor.orgId, input.storeId, [input.personId], today);
-  const owed = await advanceBalanceOf(tx, actor.orgId, input.personId);
   const key = `salary-advance:${requestId}:repay`;
   // Judged BEFORE the post (a retry of an already-posted repayment is let through to the replay answer below).
   const earlier = await journalRepo.findEntryByIdempotencyKey(tx, actor.orgId, key);
+  const cover = opts?.coverUnagreed ? await coverOf(tx, actor.orgId, input.personId, input.storeId, today) : null;
+  if (cover && earlier) return sameAsPosted(tx, earlier, { entryDate: today, amount, personId: input.personId, account }, fn);
+  const owed = cover ? cover.available : await advanceBalanceOf(tx, actor.orgId, input.personId);
+  if (cover && compare(amount, owed) > 0) {
+    throw refuse(`${fn}: more than owed`, `${WAIT_ADVANCE}: v1 took ${formatMoney(amount)} back, but v2 shows only ${formatMoney(owed)} owed`);
+  }
   if (!earlier && compare(amount, owed) > 0) {
     throw refuse(`${fn}: more than owed on advances`, `That is more than the ${formatMoney(owed)} this person still owes on salary advances.`);
   }
   // ⭐ T-710 F1: the credit goes to the store that LENT it (oldest advance first), however many stores that is. The cash stays here; a pair of
   // 1250 (at the lender, due from this store) / 2150 (here, due to the lender) records whose money it now is. Same-store: the two lines as always.
   const memo = 'Salary advance paid back in cash';
-  const plan = earlier ? [] : await planDeductionRecovery(tx, actor.orgId, input.personId, amount, today, undefined, { advance: amount, other: ZERO });
-  const credits = earlier ? [{ accountCode: SALARY_ADVANCE_ACCOUNT_CODE, storeId: input.storeId, credit: amount, partyType: 'employee', partyId: input.personId }] : recoveryCreditLines(plan, input.personId);
+  const unagreed = !cover ? ZERO : compare(cover.uncovered, amount) < 0 ? cover.uncovered : amount;
+  const onAdvances = subtract(amount, unagreed);
+  const plan = earlier ? [] : await planDeductionRecovery(tx, actor.orgId, input.personId, onAdvances, today, undefined, { advance: onAdvances, other: ZERO });
+  const taken = compare(unagreed, ZERO) > 0 ? [{ agreementId: '', storeId: input.storeId, amount: unagreed }, ...plan] : plan;
+  const credits = earlier ? [{ accountCode: SALARY_ADVANCE_ACCOUNT_CODE, storeId: input.storeId, credit: amount, partyType: 'employee', partyId: input.personId }] : recoveryCreditLines(taken, input.personId);
   const already = await postEntryOnce(tx, {
     orgId: actor.orgId,
     entryDate: today,
@@ -411,7 +425,7 @@ export async function recordSalaryAdvanceRepayment(
   });
   if (!already.created) return { entryId: already.entryId, replayed: true };
   // H3: cash paid back on advances is spent on the salary_advance agreements only (never on an older shortage agreement).
-  await applyDeductionRecovery(tx, actor.orgId, input.personId, already.entryId, amount, today, undefined, { advance: amount, other: ZERO }, plan);
+  await applyDeductionRecovery(tx, actor.orgId, input.personId, already.entryId, onAdvances, today, undefined, { advance: onAdvances, other: ZERO }, plan);
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,
     action: 'salary_advance.repaid_cash',
@@ -422,6 +436,46 @@ export async function recordSalaryAdvanceRepayment(
     source: 'web',
   });
   return { entryId: already.entryId, replayed: false };
+}
+
+/**
+ * T-777 S7 ruling 3. `uncovered` = the person's 1230 at this store less what their live agreements here still hold (never below zero). `available` = that plus the advance
+ * agreements signed by `on`, never more than the whole 1230 balance.
+ */
+async function coverOf(tx: Tx, orgId: string, personId: string, storeId: string, on: string): Promise<{ uncovered: Money; available: Money }> {
+  const leftOf = (a: { amount: string; recovered: string }) => {
+    const left = subtract(money(a.amount), money(a.recovered));
+    return compare(left, ZERO) > 0 ? left : ZERO;
+  };
+  const here = (await deductionAgreementsRepo.listActiveForPerson(tx, orgId, personId))
+    .filter((a) => a.chargeLive && a.storeId === storeId)
+    .reduce<Money>((sum, a) => add(sum, leftOf(a)), ZERO);
+  const atStore = subtract(money(await deductionAgreementsRepo.balanceOn1230(tx, orgId, personId, storeId)), here);
+  const uncovered = compare(atStore, ZERO) > 0 ? atStore : ZERO;
+  const advances = (await deductionAgreementsRepo.listActiveForPerson(tx, orgId, personId, false, on))
+    .filter((a) => a.chargeLive && a.sourceType === 'salary_advance')
+    .reduce<Money>((sum, a) => add(sum, leftOf(a)), ZERO);
+  const total = add(uncovered, advances);
+  const room = await owedOn1230(tx, orgId, personId);
+  return { uncovered, available: compare(total, room) < 0 ? total : room };
+}
+
+/** A replayed repayment that is already posted: the same day, person, amount and receiving account is the answer; anything else was a different record. */
+async function sameAsPosted(
+  tx: Tx,
+  earlier: { id: string; entryDate: string },
+  wanted: { entryDate: string; amount: Money; personId: string; account: { id: string; glAccountCode: string } },
+  fn: string,
+): Promise<{ entryId: string; replayed: boolean }> {
+  const lines = await journalRepo.findLinesForEntryWithAccountCodes(tx, earlier.id);
+  const received = lines
+    .filter((l) => l.accountCode === wanted.account.glAccountCode && (l.partyId === null || l.partyId === wanted.account.id))
+    .reduce<Money>((sum, l) => add(sum, money(l.debit)), ZERO);
+  const samePerson = lines.every((l) => l.accountCode !== SALARY_ADVANCE_ACCOUNT_CODE || l.partyId === wanted.personId);
+  if (String(earlier.entryDate).slice(0, 10) !== wanted.entryDate || !samePerson || compare(received, wanted.amount) !== 0) {
+    throw refuse(`${fn}: request id already posted with different figures`, 'This was already recorded with different figures. Reload the page and try again.');
+  }
+  return { entryId: earlier.id, replayed: true };
 }
 
 // ---- history -----------------------------------------------------------------------------------------------------------------

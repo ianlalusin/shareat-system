@@ -79,15 +79,16 @@ export async function listForPerson(tx: Tx, orgId: string, personId: string): Pr
 }
 
 /** Advances recorded at a store, newest first (the store's own list; `limit` rows). */
-export async function listForStore(tx: Tx, orgId: string, storeId: string, limit: number): Promise<(AdvanceRow & { personName: string; recordedByName: string })[]> {
+export async function listForStore(tx: Tx, orgId: string, storeId: string, limit: number): Promise<(AdvanceRow & { personName: string; recordedByName: string; entryDate: string })[]> {
   return (await tx.execute(
-    sql`select ${COLUMNS}, p.display_name as "personName", r.display_name as "recordedByName"
+    sql`select ${COLUMNS}, p.display_name as "personName", r.display_name as "recordedByName",
+               (select je.entry_date::text from journal_entries je where je.org_id = a.org_id and je.id = a.journal_entry_id) as "entryDate"
         from salary_advances a
         join persons p on p.org_id = a.org_id and p.id = a.person_id
         join persons r on r.org_id = a.org_id and r.id = a.recorded_by
         where a.org_id = ${orgId} and a.store_id = ${storeId}
         order by a.recorded_at desc, a.id desc limit ${limit}`,
-  )) as unknown as (AdvanceRow & { personName: string; recordedByName: string })[];
+  )) as unknown as (AdvanceRow & { personName: string; recordedByName: string; entryDate: string })[];
 }
 
 export async function markVoided(tx: Tx, orgId: string, id: string, by: { voidedBy: string; reason: string; voidEntryId: string }): Promise<boolean> {
@@ -157,10 +158,11 @@ export async function historyLines(tx: Tx, orgId: string, personId: string): Pro
   )) as unknown as HistoryLine[];
 }
 
-/** True when the person has an open employment at the store (an advance is for a colleague of the store). */
-export async function hasOpenEmployment(tx: Tx, orgId: string, personId: string, storeId: string): Promise<boolean> {
+/** True when the person has an open employment at the store (an advance is for a colleague of the store). With `asOf`, one that ended on or after that day counts too. */
+export async function hasOpenEmployment(tx: Tx, orgId: string, personId: string, storeId: string, asOf?: string): Promise<boolean> {
+  const open = asOf ? sql`(e.ended_on is null or e.ended_on >= ${asOf})` : sql`e.ended_on is null`;
   const rows = (await tx.execute(
-    sql`select exists (select 1 from employments e where e.org_id = ${orgId} and e.person_id = ${personId} and e.store_id = ${storeId} and e.ended_on is null) as found`,
+    sql`select exists (select 1 from employments e where e.org_id = ${orgId} and e.person_id = ${personId} and e.store_id = ${storeId} and ${open}) as found`,
   )) as unknown as { found: boolean }[];
   return rows[0]?.found === true;
 }

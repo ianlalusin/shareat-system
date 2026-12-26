@@ -133,7 +133,7 @@ The actor is `manager` (rep/actor.ts:36). Capabilities in packages/auth/src/capa
 Not satisfied by R1c: cash request, advance, vendor refund checks.
 
 ## 5. Order, wipe, idempotency, totals, refusals
-- Order: sales_day 10, remittance 20, **cash_transfer 25**, invoice 30, expense 40, payment 50, **ar_charge 60, ar_collection 70, channel_settlement 80, recurring_record 90**. Wipe is descending (rep/run.ts).
+- Order: sales_day 10, remittance 20, **cash_transfer 25**, invoice 30, expense 40, payment 50, **advance 55, advance_repayment 58**, **ar_charge 60, ar_collection 70, channel_settlement 80, recurring_record 90**. Wipe is descending (rep/run.ts).
 - Kinds run one at a time over the whole range, so an outflow can be refused before its funding inflow has landed. Refused records are re-judged, so **run twice** and compare; do not bypass the draw rule.
 - All run only by `--kinds=` (rep/kinds.ts:66 unchanged).
 - Key: kind + v1 path + content hash; landed-then-changed = "changed in v1". Charge, collection and settlement have no request id: the link written in the same transaction is the guard.
@@ -211,11 +211,13 @@ Lipa, 1 Nov to 23 Dec, read-only counts. Ian, 23 Dec: "you may decide to improve
 | v1 day coverage (`coveredCash`) | 1 since 1 June | covered by the cash request | **DROPPED** |
 | Expenses, supplier invoices | 1,425 and 304 | built (732) | run and match |
 | Cash requests | 13 | home exists, no replay kind | **S6**, before the expenses that name one (732) |
-| Salary advances | 281 (33 people hold a balance) | home exists, no replay kind | **S7**. Each person's balance on 31 January must equal v1's |
+| Salary advances | 281 records, 24 people (33 balance records; about 20 people owe something at each month end) | replay kinds `advance`, `advance_repayment` (WO-26) | **S7**. Each person's balance on 31 January must equal v1's |
 | Attendance, overtime | 737 and 158 | home exists | **S8** from the clock's Excel file, not v1's sessions (Ian, 18 Dec). Needed only to check January pay |
 | Infractions | 7 (89 in all) | no home | A small staff record page, own task, after launch work. Not replayed: the paper stays in v1 |
 | Payroll | 0 records in these months | n/a | Nothing to replay |
 
 **Small screen fix (own slice, S9).** Remittance page: a day with negative cash shows "Drawer paid out ₱X more than it took in", never "still owed", and leaves the "Not yet remitted" list. When the drawer is below its float, one line says by how much, with a **Top up** button that opens the normal transfer form filled in: office to drawer, the amount, today. No new record, no new posting, no link between the transfer and a day.
+
+S7 leaves one thing to S6: the advances paid from a cash request float (6 records) wait as "cash request not replayed yet", and S6 decides how they land.
 
 Build order: S7, S6, S2, S1, S9, S8.
