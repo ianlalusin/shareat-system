@@ -29,6 +29,8 @@ export const WAIT_CASH_REQUEST = 'cash request not replayed yet';
 /** T-732 S3: a supplier payment waits for the expenses it settles. */
 export const WAIT_EXPENSE = 'expense(s) not replayed yet';
 export const WAIT_EXPENSE_POSTED = 'expense(s) not yet posted';
+/** T-777 S7: a v1 repayment waits for the advance it pays back. */
+export const WAIT_ADVANCE = 'salary advance not replayed yet';
 /** The kind each wait is for, by sentence prefix. */
 export const WAITING_REFUSALS: readonly { readonly prefix: string; readonly kind: string }[] = [
   { prefix: WAIT_INVOICE, kind: 'supplier_invoice' },

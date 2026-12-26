@@ -124,15 +124,16 @@ export async function listActiveForPerson(tx: Tx, orgId: string, personId: strin
   )) as unknown as AgreementRow[];
 }
 
-/** What the person owes on 1230 right now, from the ledger (every non-draft entry). Same figure as payroll's `outstandingAdvance`. */
-export async function balanceOn1230(tx: Tx, orgId: string, personId: string): Promise<string> {
+/** What the person owes on 1230 right now, from the ledger (every non-draft entry). Same figure as payroll's `outstandingAdvance`. With `storeId`, only that store's lines. */
+export async function balanceOn1230(tx: Tx, orgId: string, personId: string, storeId?: string): Promise<string> {
+  const atStore = storeId ? sql`and jl.store_id = ${storeId}` : sql``;
   const rows = (await tx.execute(
     sql`
       select coalesce(sum(jl.debit - jl.credit), 0)::text as total
       from journal_lines jl
       join journal_entries je on je.id = jl.entry_id
       join accounts a on a.id = jl.account_id
-      where je.org_id = ${orgId} and je.status <> 'draft' and a.code = '1230' and jl.party_type = 'employee' and jl.party_id = ${personId}
+      where je.org_id = ${orgId} and je.status <> 'draft' and a.code = '1230' and jl.party_type = 'employee' and jl.party_id = ${personId} ${atStore}
     `,
   )) as unknown as { total: string }[];
   return rows[0]?.total ?? '0';
