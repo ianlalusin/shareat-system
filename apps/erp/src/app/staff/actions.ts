@@ -10,6 +10,7 @@
  * way the items and commissary-catalogue actions do.
  */
 import { redirectWithFlash } from '@/lib/flash';
+import { photoRefused, type PhotoRefusal } from '@/lib/photo-save';
 import { keepTyping } from '@/lib/keep-typing';
 import { STAFF_POSITIONS, STAFF_RENAME } from './typed-forms';
 import {
@@ -524,7 +525,7 @@ async function filePart(fd: FormData, key: string): Promise<{ contentType: strin
   return { contentType: f.type, bytes: new Uint8Array(await f.arrayBuffer()) };
 }
 
-export async function setStaffPhotoAction(formData: FormData): Promise<void> {
+export async function setStaffPhotoAction(formData: FormData): Promise<PhotoRefusal> {
   const actor = await requireActor('/staff');
   const employmentId = str(formData, 'employmentId');
   try {
@@ -535,18 +536,18 @@ export async function setStaffPhotoAction(formData: FormData): Promise<void> {
     if (!posted && !part) throw new Error('Choose or take a photo first.');
     await withOrgPrincipal(actor.orgId, (tx) => setStaffPhoto(tx, actor, posted ? { employmentId, fileId: posted } : { employmentId, ...part! }));
   } catch (err) {
-    return await redirectWithFlash(`/staff/${employmentId}`, {}, { error: errorMessage(err) });
+    return photoRefused(errorMessage(err));
   }
   return await redirectWithFlash(`/staff/${employmentId}`, {}, { ok: 'Photo saved.' });
 }
 
-export async function removeStaffPhotoAction(formData: FormData): Promise<void> {
+export async function removeStaffPhotoAction(formData: FormData): Promise<PhotoRefusal> {
   const actor = await requireActor('/staff');
   const employmentId = str(formData, 'employmentId');
   try {
     await withOrgPrincipal(actor.orgId, (tx) => removeStaffPhoto(tx, actor, { employmentId }));
   } catch (err) {
-    return await redirectWithFlash(`/staff/${employmentId}`, {}, { error: errorMessage(err) });
+    return photoRefused(errorMessage(err));
   }
   return await redirectWithFlash(`/staff/${employmentId}`, {}, { ok: 'Photo removed.' });
 }

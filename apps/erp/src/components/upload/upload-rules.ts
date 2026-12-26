@@ -13,7 +13,7 @@ export function acceptFor(purpose: UploadPurpose): string {
   return PURPOSE_LIMITS[purpose].types.join(',');
 }
 
-/** Whether a PDF is allowed (decides the words "Add photo or PDF" and whether a document tile can appear). */
+/** Whether a PDF is allowed (decides the words "Photo or PDF" and whether a document tile can appear). */
 export function allowsPdf(purpose: UploadPurpose): boolean {
   return PURPOSE_LIMITS[purpose].types.some((t) => t.endsWith('/pdf'));
 }

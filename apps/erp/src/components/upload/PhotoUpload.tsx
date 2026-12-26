@@ -11,16 +11,22 @@
  * clears the file input (the bytes are not sent twice). The form's action claims that id on Save (`resolveUploadedFile` +
  * `claimUpload`). With JavaScript off the plain file input posts the file and the server path is unchanged.
  *
- * ## Side by side (T-779 S3)
- * With `beside`, the shape is a 64 px tile on the left and `beside`, the words and the buttons stack to its right. An empty
- * tile carries its own words, so nothing is printed beside it.
+ * ## One look (T-779 S3, T-791)
+ * Always a 64 px tile; the words and Retry / Choose another / Cancel sit to its right, under `beside` when a row gives one.
+ * An empty tile carries its own words. A filled tile opens the full-size view, which holds Replace and Remove.
+ *
+ * ## A photo that is the whole form (T-791)
+ * With `autoSave` the action runs once the upload is done; success redirects, a refusal comes back, shows beside the tile
+ * and puts the stored photo back. Remove runs the page's remove action when the stored photo is the one shown.
  *
  * ## Guarded files (bible row 353)
  * A stored file of a guarded purpose (a leave certificate, a signature) never gets a thumbnail: the shape shows a lock and
  * "On file". The full-size view fetches it only when opened, so one open is one audited view. A file the person has just
  * picked previews from its local object URL (their own bytes; nothing is fetched).
  */
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState, useTransition } from 'react';
+import { actionFailureSentence } from '@/lib/action-failure';
+import type { PhotoAction } from '@/lib/photo-save';
 import { formatBytes } from './photo-compression';
 import { FileTile } from './FileTile';
 import { Lightbox, useLightbox } from './Lightbox';
@@ -48,11 +54,13 @@ export interface PhotoUploadProps {
   existing?: ExistingFile;
   /** For a screen that holds the id itself rather than posting a form: the file now chosen (undefined = none) and whether one is still travelling. */
   onFile?: (fileId: string | undefined, uploading: boolean) => void;
-  /** Switches to the side-by-side layout: drawn to the right of a small tile, above the status words. */
+  /** A row's own content, drawn to the right of the tile, above the status words. */
   beside?: React.ReactNode;
+  /** The photo is the whole form: `action` gets `values` and `${name}FileId`; no `remove` means this viewer may not remove. */
+  autoSave?: { action: PhotoAction; remove?: PhotoAction | undefined; values: Readonly<Record<string, string>> };
 }
 
-export function PhotoUpload({ name, purpose, label, required, capture, storeId, storeField, existing, onFile, beside }: PhotoUploadProps) {
+export function PhotoUpload({ name, purpose, label, required, capture, storeId, storeField, existing, onFile, beside, autoSave }: PhotoUploadProps) {
   const [state, rawDispatch] = useReducer(reduce, existing, initialState);
   const stateRef = useRef(state);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -65,6 +73,12 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
   const [notice, setNotice] = useState<string | null>(null);
   const [storeVal, setStoreVal] = useState<string>(storeId ?? '');
   const lightbox = useLightbox();
+  const [saving, startSave] = useTransition();
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const savingRef = useRef(false);
+  const submittedRef = useRef<string | null>(null);
+  // The photo the record holds: what a cancelled or refused change goes back to.
+  const storedRef = useRef(existing);
 
   const guarded = GUARDED_PURPOSES.includes(purpose);
   const shape = shapeFor(purpose);
@@ -170,6 +184,7 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
       const run = runRef.current + 1;
       runRef.current = run;
       setNotice(null);
+      setRefusal(null);
       uploadedStoreRef.current = storeVal;
       send({ type: 'pick', file: original });
       setPicked({ kind: original.type.includes('pdf') ? 'pdf' : 'image', name: original.name });
@@ -230,16 +245,50 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
     void startUpload(file, run);
   }
 
-  function remove() {
+  const cancel = useCallback(() => {
     runRef.current += 1;
-    send({ type: 'remove' });
+    send({ type: 'reset', existing: storedRef.current });
     setLocalUrl(null);
     setPicked(null);
     setNotice(null);
+    setRefusal(null);
+  }, [send, setLocalUrl]);
+
+  function save(action: PhotoAction, extra: Record<string, string>, undo: () => void) {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setRefusal(null);
+    const fd = new FormData();
+    for (const [k, v] of Object.entries({ ...autoSave?.values, ...extra })) fd.set(k, v);
+    startSave(async () => {
+      try {
+        const result = await action(fd);
+        if (!result?.error) return;
+        undo();
+        setRefusal(result.error);
+      } catch (err) {
+        const sentence = actionFailureSentence(err); // re-throws the redirect of an accepted save
+        undo();
+        setRefusal(sentence);
+      } finally {
+        savingRef.current = false;
+      }
+    });
   }
 
+  useEffect(() => {
+    if (!autoSave || state.status !== 'done' || submittedRef.current === state.fileId) return;
+    submittedRef.current = state.fileId;
+    const before = storedRef.current;
+    storedRef.current = { fileId: state.fileId, kind: picked?.kind ?? 'image' };
+    save(autoSave.action, { [`${name}FileId`]: state.fileId }, () => {
+      storedRef.current = before;
+      cancel();
+    });
+  });
+
   function onShape() {
-    if (busy) return;
+    if (busy || saving) return;
     if (state.status === 'done' || state.status === 'existing') lightbox.show();
     else choose();
   }
@@ -279,10 +328,7 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
       break;
   }
 
-  const side = beside !== undefined;
-  const size = side ? 'h-16 w-16' : 'h-24 w-24';
-  const wordsCap = side ? 'break-words' : 'max-w-[12rem]';
-  const emptyTile = side && state.status === 'empty';
+  const emptyTile = state.status === 'empty';
   const shapeCls = shape === 'circle' ? 'rounded-full' : 'rounded-[10px]';
   const showsPicture = state.status === 'done' || state.status === 'existing';
   const borderCls =
@@ -296,7 +342,7 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
   // The picture inside the shape. A stored file of a guarded purpose is never fetched as a thumbnail.
   let inside: React.ReactNode;
   if (state.status === 'empty') {
-    inside = <UploadIcon />;
+    inside = <UploadIcon className={shape === 'circle' ? 'h-5 w-5' : 'h-6 w-6'} />;
   } else if (state.status === 'existing') {
     if (guarded) inside = <FileTile variant="locked" />;
     else if (state.kind === 'image') {
@@ -319,37 +365,35 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
   const ariaLabel = showsPicture ? `${label}: open full size` : `${label}: ${words}`;
 
   const tile = (
-    <>
-      {/* The wrapper carries the shape and border (and clips the water); the button inside is a plain static box. */}
-      <div className={`relative ${size} ${side ? 'shrink-0 ' : ''}overflow-hidden ${shapeCls} ${borderCls}`}>
-        <button
-          type="button"
-          onClick={onShape}
-          aria-label={ariaLabel}
-          aria-busy={busy}
-          data-erp-size={side ? 'free' : undefined}
-          className={`relative flex ${side ? 'h-16 w-16 flex-col' : 'h-24 w-24'} items-center justify-center overflow-hidden rounded-[inherit] text-sm text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}
+    // The wrapper carries the shape and border (and clips the water); the button inside is a plain static box.
+    <div className={`relative h-16 w-16 shrink-0 overflow-hidden ${shapeCls} ${borderCls}`}>
+      <button
+        type="button"
+        onClick={onShape}
+        aria-label={ariaLabel}
+        aria-busy={busy || saving}
+        data-erp-size="free"
+        className="relative flex h-16 w-16 flex-col items-center justify-center overflow-hidden rounded-[inherit] text-sm text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      >
+        {inside}
+        {emptyTile ? <span className="px-2 text-center text-xs leading-tight">{pdfOk ? 'Photo or PDF' : 'Add photo'}</span> : null}
+      </button>
+      {state.status === 'compressing' || state.status === 'selected' ? (
+        <div className="pointer-events-none absolute inset-0 bg-progress-soft/60 motion-safe:animate-pulse" aria-hidden="true" />
+      ) : null}
+      {state.status === 'uploading' ? (
+        <div
+          role="progressbar"
+          aria-label={`${label} upload`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          {...(p === null ? {} : { 'aria-valuenow': p })}
+          className="pointer-events-none absolute inset-0 overflow-hidden"
         >
-          {inside}
-          {emptyTile ? <span className="text-center text-xs leading-tight">{pdfOk ? 'Add photo or PDF' : 'Add photo'}</span> : null}
-        </button>
-        {state.status === 'compressing' || state.status === 'selected' ? (
-          <div className="pointer-events-none absolute inset-0 bg-progress-soft/60 motion-safe:animate-pulse" aria-hidden="true" />
-        ) : null}
-        {state.status === 'uploading' ? (
-          <div
-            role="progressbar"
-            aria-label={`${label} upload`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            {...(p === null ? {} : { 'aria-valuenow': p })}
-            className="pointer-events-none absolute inset-0 overflow-hidden"
-          >
-            <WaterFill percent={p} />
-          </div>
-        ) : null}
-      </div>
-    </>
+          <WaterFill percent={p} />
+        </div>
+      ) : null}
+    </div>
   );
 
   const picker = (
@@ -369,56 +413,53 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
     </>
   );
 
-  const status = (
-    <>
-      {emptyTile && !needsStore ? null : <p className={`${wordsCap} text-xs ${state.status === 'failed' ? 'text-danger' : 'text-muted'}`}>{words}</p>}
-      {notice ? <p className={`${wordsCap} text-xs text-warning-ink`}>{notice}</p> : null}
+  // A self-saving photo says something only while it travels or when it went wrong.
+  const showWords = saving || busy || state.status === 'failed' || (!autoSave && !emptyTile);
+  const stored = (state.status === 'done' || state.status === 'existing') && storedRef.current?.fileId === state.fileId;
+  let onRemove: (() => void) | undefined;
+  if (autoSave && stored) {
+    const remove = autoSave.remove;
+    if (remove) onRemove = () => save(remove, {}, () => {});
+  } else if (state.status === 'done') onRemove = cancel;
+  const hasColumn = beside !== undefined || showWords || notice !== null || refusal !== null;
+
+  return (
+    <div className={`flex items-start gap-4 ${hasColumn ? 'min-w-16' : 'shrink-0'}`}>
+      {tile}
+      {picker}
+      {hasColumn ? (
+        <div className={`flex min-h-16 min-w-0 flex-col justify-center gap-2${beside === undefined ? '' : ' flex-1'}`}>
+          {beside}
+          {showWords ? <p className={`break-words text-xs ${state.status === 'failed' ? 'text-danger' : 'text-muted'}`}>{saving ? 'Saving...' : words}</p> : null}
+          {refusal ? (
+            <p role="alert" className="break-words text-xs text-danger">
+              {refusal}
+            </p>
+          ) : null}
+          {notice ? <p className="break-words text-xs text-warning-ink">{notice}</p> : null}
+          {busy || state.status === 'failed' ? (
+            <div className="flex flex-wrap gap-2 text-xs">
+              {state.status === 'failed' && state.retryable ? <ActionButton onClick={retry}>Retry</ActionButton> : null}
+              {state.status === 'failed' ? <ActionButton onClick={choose}>Choose another</ActionButton> : null}
+              <ActionButton onClick={cancel}>Cancel</ActionButton>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       <p className="sr-only" aria-live="polite">
         {notice ? `${announce}. ${notice}` : announce}
       </p>
-
-      {emptyTile ? null : (
-        <div className="flex flex-wrap gap-2 text-xs">
-          {state.status === 'failed' && state.retryable ? (
-            <ActionButton onClick={retry}>Retry</ActionButton>
-          ) : null}
-          {state.status === 'failed' ? <ActionButton onClick={choose}>Choose another</ActionButton> : null}
-          {state.status === 'done' || state.status === 'existing' ? <ActionButton onClick={choose}>Replace</ActionButton> : null}
-          {state.status === 'done' || state.status === 'failed' ? <ActionButton onClick={remove}>Remove</ActionButton> : null}
-          {busy ? <ActionButton onClick={remove}>Cancel</ActionButton> : null}
-        </div>
-      )}
-    </>
-  );
-
-  const viewer = (
-    <Lightbox
-      open={lightbox.open}
-      count={lightbox.count}
-      onClose={lightbox.hide}
-      label={label}
-      kind={kind}
-      {...(state.status === 'existing' ? { fileId: state.fileId } : {})}
-      localSrc={state.status === 'done' ? localUrl : null}
-    />
-  );
-
-  return side ? (
-    <div className="flex items-start gap-4">
-      {tile}
-      {picker}
-      <div className="flex min-h-16 min-w-0 flex-1 flex-col justify-center gap-2">
-        {beside}
-        {status}
-      </div>
-      {viewer}
-    </div>
-  ) : (
-    <div className="space-y-2">
-      {tile}
-      {picker}
-      {status}
-      {viewer}
+      <Lightbox
+        open={lightbox.open}
+        count={lightbox.count}
+        onClose={lightbox.hide}
+        label={label}
+        kind={kind}
+        {...(state.status === 'existing' ? { fileId: state.fileId } : {})}
+        localSrc={state.status === 'done' ? localUrl : null}
+        onReplace={choose}
+        {...(onRemove ? { onRemove } : {})}
+      />
     </div>
   );
 }
@@ -431,9 +472,9 @@ function ActionButton({ onClick, children }: { onClick: () => void; children: Re
   );
 }
 
-function UploadIcon() {
+function UploadIcon({ className }: { className: string }) {
   return (
-    <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
       <path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19h14" />
     </svg>
   );

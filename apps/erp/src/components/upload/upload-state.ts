@@ -30,6 +30,7 @@ export type UploadAction =
   | { type: 'retry' }
   | { type: 'replace' }
   | { type: 'remove' }
+  | { type: 'reset'; existing?: ExistingFile }
   | { type: 'unmount' };
 
 export function initialState(existing?: ExistingFile): UploadState {
@@ -76,6 +77,8 @@ export function reduce(state: UploadState, action: UploadAction): UploadState {
     case 'replace':
     case 'remove':
       return EMPTY;
+    case 'reset':
+      return initialState(action.existing);
     case 'unmount':
       return state;
   }
@@ -84,7 +87,7 @@ export function reduce(state: UploadState, action: UploadAction): UploadState {
 /** True when this action makes work already in flight (compressing, or an XHR) stale, so the caller must abort it. */
 export function shouldAbort(state: UploadState, action: UploadAction): boolean {
   const inFlight = state.status === 'compressing' || state.status === 'uploading';
-  return inFlight && (action.type === 'replace' || action.type === 'remove' || action.type === 'unmount' || action.type === 'pick');
+  return inFlight && (action.type === 'replace' || action.type === 'remove' || action.type === 'reset' || action.type === 'unmount' || action.type === 'pick');
 }
 
 /**
