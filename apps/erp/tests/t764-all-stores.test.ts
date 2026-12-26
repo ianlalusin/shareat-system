@@ -113,6 +113,9 @@ const ALL_CAPABLE = [
   'app/statutory-discounts/page.tsx',
 ];
 const ONE_STORE = [
+  'app/checklists/page.tsx',
+  'app/checklists/[templateId]/page.tsx',
+  'app/settings/checklists/page.tsx',
   // T-771 S5: the pill choosers and the commissary catalogue follow the top bar.
   'app/admin/users/[personId]/page.tsx',
   'app/ap/suppliers/[id]/page.tsx',

@@ -192,8 +192,9 @@ const EXEMPT: Record<string, (typeof EXEMPT_REASONS)[number]> = {
   'packages/domain/src/fixed-assets/in-service.ts::resolveMode::openingDate > asset.acquiredOn!': 'not-a-column-value',
   // T-531: ISO 'YYYY-MM-DD' business-date ordering in the POS day close (which business day a sale or a Z belongs to; the last day the v1 bridge writes) and one whole-day count: string-vs-string / a day count, never a money value
   // T-779: ISO business-date ordering (the day a checklist template starts and stops being due): string-vs-string, never a numeric(p,s) column value
-  'packages/domain/src/checklists/index.ts::listDueChecklists::businessDate < toBusinessDate(t.createdAt)': 'not-a-column-value',
-  'packages/domain/src/checklists/index.ts::listDueChecklists::businessDate >= toBusinessDate(t.retiredAt)': 'not-a-column-value',
+  'packages/domain/src/checklists/index.ts::isDueOn::businessDate < toBusinessDate(template.createdAt)': 'not-a-column-value',
+  'packages/domain/src/checklists/index.ts::isDueOn::businessDate < toBusinessDate(template.retiredAt)': 'not-a-column-value',
+  'packages/domain/src/checklists/index.ts::submitChecklist::businessDate < toBusinessDate(template.createdAt)': 'not-a-column-value',
   'packages/domain/src/pos/shared.ts::businessDateOf::afterZ > byClock': 'not-a-column-value',
   'packages/domain/src/pos/day-close.ts::closeDay::afterLast > today': 'not-a-column-value',
   'packages/domain/src/pos/day-close.ts::closeDay::daysBetween(startHourDate(w.open[0]!.issuedAtDevice, w.hour), today) + 1 > 2': 'not-a-column-value',

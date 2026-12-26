@@ -1234,6 +1234,15 @@ const floorLog = tile<{ wastage: boolean; usage: boolean }>({
   ),
 });
 
+// T-779: the way to the shift checklists. No figure: the domain reads one store at a time, and a tile must not loop over stores.
+const floorChecklists = tile<Record<string, never>>({
+  id: 'floor-checklists', title: 'Checklists', needs: ['submit_checklist', 'review_checklist'], scope: 'store', href: '/checklists', band: 'floor',
+  async load(ctx) {
+    return (await ctx.storesFor(['submit_checklist', 'review_checklist'])).length > 0 ? {} : null;
+  },
+  Render: () => <TileCard id="floor-checklists" kicker="Checklists" line="The shift duties due today" href="/checklists" action="Open checklists" />,
+});
+
 // ---------------------------------------------------------------------------------------------------------------------
 // THE LIST. The order is the page order.
 
@@ -1246,14 +1255,14 @@ export const TILES: readonly AnyTile[] = [
   meClock, meWeek, meLeave, meRequests,
   cashSales, cashDay, cashTill, cashTables, cashMine, cashReceive,
   mgrWaiting, mgrShift, mgrRemit, mgrAddedVendors,
-  floorKitchen, floorRefills, floorTables, floorLog,
+  floorKitchen, floorRefills, floorTables, floorLog, floorChecklists,
 ];
 
 /**
  * UIUX S3: the tiles that have NO `summary` and so keep their own `Render` in every look. A new tile must either write a `summary` or be added here (guard test); none may be on both.
- * channels and stores: charts. usage: a per-store table. floor-log: buttons, not a figure.
+ * channels and stores: charts. usage: a per-store table. floor-log and floor-checklists: links, not a figure.
  */
-export const NO_SUMMARY_TILES: readonly string[] = ['channels', 'stores', 'usage', 'floor-log'];
+export const NO_SUMMARY_TILES: readonly string[] = ['channels', 'stores', 'usage', 'floor-log', 'floor-checklists'];
 
 /** Which heading a new band carries (the original bands keep the headings the page already had). */
 export const BAND_TITLE: Partial<Record<BandId, string>> = {
