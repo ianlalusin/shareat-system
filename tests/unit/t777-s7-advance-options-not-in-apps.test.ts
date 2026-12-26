@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-/** T-777 S7 ruling 2: the `opts` argument of the two salary advance writers is for the replay only. No screen may pass it. */
+/** T-777 S7 ruling 2 / S6 ruling 3: the `opts` argument of the salary advance writers and of the cash release is for the replay only. No screen may pass it. */
 const APPS = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'apps');
-const PLAIN_ARGS: Readonly<Record<string, number>> = { recordSalaryAdvance: 3, recordSalaryAdvanceRepayment: 3 };
+const PLAIN_ARGS: Readonly<Record<string, number>> = { recordSalaryAdvance: 3, recordSalaryAdvanceRepayment: 3, releaseCashRequest: 3 };
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -37,9 +37,9 @@ describe('T-777 S7: only the replay passes a date to the salary advance writers'
   it('every call under apps/ passes tx, actor and input only', () => {
     const calls = sources(APPS).flatMap((f) => {
       const code = readFileSync(f, 'utf8');
-      return code.includes('recordSalaryAdvance') ? callsOf(f, code).map((c) => ({ ...c, file: f })) : [];
+      return code.includes('recordSalaryAdvance') || code.includes('releaseCashRequest') ? callsOf(f, code).map((c) => ({ ...c, file: f })) : [];
     });
-    expect(calls.map((c) => c.name)).toEqual(expect.arrayContaining(['recordSalaryAdvance', 'recordSalaryAdvanceRepayment']));
+    expect(calls.map((c) => c.name)).toEqual(expect.arrayContaining(['recordSalaryAdvance', 'recordSalaryAdvanceRepayment', 'releaseCashRequest']));
     expect(calls.filter((c) => c.args !== PLAIN_ARGS[c.name])).toEqual([]);
   });
 });

@@ -587,6 +587,20 @@ export const WORKED_EXAMPLES: readonly WorkedExample[] = [
     entryDate: '2026-01-20',
   },
 
+  {
+    id: 'salary_advance.from-float',
+    sourceType: 'salary_advance',
+    title: 'Advance paid out of a cash request float - the person owes it, the float falls',
+    narrative: 'A person holding a float pays a colleague a ₱100 advance out of it. The 1120 leg names the cash request. Written by the v1 replay only (T-777 S6).',
+    frequency: 6,
+    input: { staffId: 'STAFF-0201', amount: '100.00', txType: 'salary_advance', cashRequestId: 'CR-0001' },
+    expect: [
+      D('1230', '100.00', { type: 'employee', id: 'employee:STAFF-0201' }, { lineMemo: 'advance paid' }),
+      C('1120', '100.00', { type: 'cash_request', id: 'cash_request:CR-0001' }, { lineMemo: 'from the float' }),
+    ],
+    entryDate: '2026-01-20',
+  },
+
   // T-710 F1. `storeRef` here means two distinct stores, as in reimbursement.payout-cross-store: 'branch1' is the LENDING store (Lipa)
   // and 'commissary' is the COLLECTING store (Malvar), whose office safe takes the cash.
   {

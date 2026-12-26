@@ -190,7 +190,7 @@ export async function replayRun(input: ReplayInput, ports: ReplayPorts): Promise
         if (date.localeCompare(input.from) < 0 || date.localeCompare(to) > 0) continue; // the reader's range is advisory; the rule is ours
         counts.seen += 1;
         try {
-          await judge(ports, begun.actor, begun.runId, kind, store, doc, counts);
+          await judge(ports, begun.actor, begun.runId, kind, store, doc, counts, to);
         } catch (e) {
           logger.warn({ path: doc.path, err: pgMessageOf(e) }, 'replay: a record stopped on an error');
           note(counts, `${doc.path}: ${sentenceOf(e)}`);
@@ -205,7 +205,7 @@ export async function replayRun(input: ReplayInput, ports: ReplayPorts): Promise
 }
 
 /** Judges ONE v1 record. Throws only for a non-refusal error (the record is left without a link). */
-async function judge(ports: ReplayPorts, actor: Actor, runId: string, kind: ReplayKind, store: ReplayStore, doc: V1Doc, counts: ReplayCounts): Promise<void> {
+async function judge(ports: ReplayPorts, actor: Actor, runId: string, kind: ReplayKind, store: ReplayStore, doc: V1Doc, counts: ReplayCounts, runTo: string): Promise<void> {
   const { orgId } = actor;
   const hash = v1ContentHash(doc.data);
   const date = kind.v1BusinessDate(doc);
@@ -227,7 +227,7 @@ async function judge(ports: ReplayPorts, actor: Actor, runId: string, kind: Repl
   let refusalChecks: Record<string, unknown> | undefined;
   try {
     await ports.inTx(orgId, async (tx) => {
-      const out = await kind.land(tx, actor, store, doc, ports.ctx);
+      const out = await kind.land(tx, actor, store, doc, { ...ports.ctx, runTo });
       if ('refused' in out) throw new RollBack(out.refused, out.v1Checks);
       const landed = { ...facts, state: 'landed' as const, v2Table: out.v2Table, v2Id: out.v2Id, reason: null, v1Checks: out.v1Checks ?? null };
       if (existing) await ports.repo.rewriteLink(tx, orgId, existing.id, landed);
