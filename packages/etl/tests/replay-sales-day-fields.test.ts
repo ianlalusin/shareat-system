@@ -39,14 +39,14 @@ describe('T-726 v1 salesDay field table: the four classes', () => {
       remittedAt: 'remittance', remittedByUid: 'remittance', actualRemittanceCash: 'remittance', remittanceRefNo: 'remittance', remittanceDiscrepancyCash: 'remittance',
       cashDestAccountId: 'remittance', shortageCharges: 'remittance', shortageChargeVoidReason: 'remittance', shortageChargeVoidedAt: 'remittance', shortageChargeVoidedByUid: 'remittance',
       expectedCash: 'remittance', actualCash: 'remittance', 'less.cashierExpense': 'expense', 'less.onlineDeductionsByAccount': 'expense', 'less.apPaymentsCashier': 'supplier_payment',
-      'less.cashRequestReleasedCashier': 'cash_request', 'plus.cashRequestReturnToCashier': 'cash_request', coverageEvents: 'cash_request', coveredCash: 'cash_request',
+      'less.cashRequestReleasedCashier': 'cash_request', 'plus.cashRequestReturnToCashier': 'cash_request',
       'plus.arPaymentsCashier': 'ar_collection', 'plus.vendorRefunds': 'supplier_return', 'less.salaryAdvanceCashier': 'advance',
     };
     for (const [f, by] of Object.entries(check)) {
       expect(cls(f), f).toBe('check');
       expect((ruleFor(f) ?? V1_NESTED_FIELDS[f])?.by, f).toBe(by);
     }
-    for (const f of ['hasAdjustments', 'adjustmentCount', 'lastAdjustedAt', 'preAdjustmentSnapshot', 'reportNotes', 'notes', 'flaggedAt', 'flaggedByUid', 'flagReason', 'openingBudget', 'plus.openingBudget', 'vatableSales', 'vatExemptSales', 'coveredOnline']) {
+    for (const f of ['hasAdjustments', 'adjustmentCount', 'lastAdjustedAt', 'preAdjustmentSnapshot', 'reportNotes', 'notes', 'flaggedAt', 'flaggedByUid', 'flagReason', 'openingBudget', 'plus.openingBudget', 'vatableSales', 'vatExemptSales', 'coveredOnline', 'coverageEvents', 'coveredCash']) {
       expect(cls(f), f).toBe('kept');
     }
     for (const f of ['plus.voidCashRetained', 'plus.otherCollections', 'otherPayments', 'otherPaymentSales', 'otherPaymentBreakdown', 'remittanceDiscrepancyOnline']) {
