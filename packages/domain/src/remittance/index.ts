@@ -306,7 +306,7 @@ async function runCreate(
       // so it is not misread as "on top of" whatever was already declared.
       throw new Error(
         `createRemittance: "${name}" hands over ${formatMoney(amountSum)} in this remittance, ` +
-          `but it only moved ${formatMoney(accountMovement)} over the settleable dates — declare ` +
+          `but it only took in ${formatMoney(accountMovement)} over the settleable dates — declare ` +
           `at least ${formatMoney(subtract(amountSum, accountMovement))} total overage for this ` +
           `account${
             compare(declaredSum, money('0')) > 0

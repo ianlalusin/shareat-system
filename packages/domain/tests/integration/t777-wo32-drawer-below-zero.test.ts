@@ -183,7 +183,7 @@ describe('WO-32: a drawer below zero does not lower what a wallet owes', () => {
     const f = await mixed('twodays');
     await verified(f, D2);
     await move(f, D2, '30000.00');
-    await expect(hand(f, [cash(f, '30000.01'), online(f, '19999.99')])).rejects.toThrow(/only moved ₱30,000\.00/);
+    await expect(hand(f, [cash(f, '30000.01'), online(f, '19999.99')])).rejects.toThrow(/only took in ₱30,000\.00/);
     expect(await written(f)).toBe('0');
     const r = await hand(f, [cash(f, '30000.00'), online(f, '20000.00')]);
     expect(r.variance).toBeNull();
