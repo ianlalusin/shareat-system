@@ -11,7 +11,7 @@ import { addCharge } from '../pos/charges';
 import { addLines, notSoldOnline, openStand, type LineInput } from '../pos/order';
 import { priceBill, voidUnpaidSession } from '../pos/sale';
 import { audit, loadLiveCharges, loadLiveLines, recordedDifferently, requireContext, uuidInput, uuidv5 } from '../pos/shared';
-import { POS_REASON_RULES } from '../field-rules/pos';
+import { POS_PAYMENT_REFERENCE_RULES, POS_REASON_RULES } from '../field-rules/pos';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { refuse } from '../shared/refusal';
 
@@ -25,6 +25,7 @@ type Order = siteOrdersRepo.StaffSiteOrder;
 type Status = Order['status'];
 
 const MONEY_RECEIVED = 'Money was received. Complete the sale, then refund it.';
+const MONEY_TO_SEND_BACK = 'Money was received. Send it back in the wallet app, take the payment back here, then reject.';
 const PRICE_CHANGED = 'The price of this order changed. Call the customer.';
 const ACCEPTED_ON: readonly Status[] = ['accepted', 'ready', 'out_for_delivery', 'completed'];
 const STATUS_SENTENCE: Record<Status, string> = {
@@ -145,8 +146,9 @@ export async function confirmWalletPayment(
 ): Promise<{ wrote: boolean }> {
   const { pairingId, orderId } = await enter(tx, actor, input);
   if (input.checkedApp !== true) throw refuse('site order: wallet app not checked', 'Check in the wallet app that the money arrived, then confirm.');
-  const reference = typeof input.reference === 'string' ? input.reference.trim() : '';
-  if (reference.length < 1 || reference.length > 60 || /\p{Cc}/u.test(reference)) throw refuse('site order: bad reference length', 'Type the payment reference, up to 60 characters.');
+  // The Pay screen's rule, so the same text goes on the sale. A control character is read as blank: the database cannot store a NUL.
+  const typed = typeof input.reference === 'string' && !/\p{Cc}/u.test(input.reference) ? input.reference : '';
+  const reference = assertFieldRules(POS_PAYMENT_REFERENCE_RULES, { referenceNo: typed }).referenceNo!;
   const tenderId = uuidInput(input.tenderId, 'The payment type');
   const [tender] = await posV2Repo.listTenders(tx, actor.orgId, [tenderId]);
   if (!tender || tender.storeId !== input.storeId || tender.kind !== 'wallet' || !tender.isActive) {
@@ -189,11 +191,12 @@ export async function rejectOrCancelSiteOrder(tx: Tx, actor: Actor, input: SiteO
   const reason = assertFieldRules(POS_REASON_RULES, { reason: typeof input.reason === 'string' ? input.reason : '' }).reason!;
   const { order, session } = await lockFresh(tx, actor.orgId, storeId, orderId);
   if (order.status === 'cancelled' || order.status === 'rejected') return { wrote: false };
-  if (order.paymentConfirmed || session?.status === 'paid') throw refuse('site order: money received', MONEY_RECEIVED);
+  if (order.paymentConfirmed || session?.status === 'paid') throw refuse('site order: money received', order.sessionId ? MONEY_RECEIVED : MONEY_TO_SEND_BACK);
   if (order.status === 'completed' || order.status === 'expired') throw wrongStatus(order);
   const status = order.status === 'placed' || order.status === 'awaiting_payment' ? 'rejected' : 'cancelled';
-  if (order.sessionId) await voidUnpaidSession(tx, actor, { storeId, pairingId, sessionId: order.sessionId, reason, voidedAtDevice: new Date(), offline: false });
+  // The order first: the void refuses a session whose order is still live.
   await change(tx, actor, { storeId, pairingId }, order, { status, cancelReason: reason }, { event: status, action: 'site_order.status_changed' });
+  if (order.sessionId) await voidUnpaidSession(tx, actor, { storeId, pairingId, sessionId: order.sessionId, reason, voidedAtDevice: new Date(), offline: false });
   return { wrote: true };
 }
 

@@ -292,7 +292,7 @@ describe('T-778 WO-2 the wallet guard of completeSale', () => {
   it('answers a voided session before the guard', async () => {
     const { sessionId, lineId } = await ready();
     await order(sessionId, 'wallet');
-    await asOrg(f.orgId, (tx) => voidUnpaidSession(tx, f.counter, { ...who(), sessionId, reason: 'Diner left', voidedAtDevice: nowIso(), offline: false }));
+    await asOrg(f.orgId, (tx) => voidUnpaidSession(tx, f.counter, { ...who(), sessionId, reason: 'Diner left', voidedAtDevice: nowIso(), offline: true }));
     expect(await sentenceOf(pay(sale(sessionId, lineId, '150.00')))).toBe('This table was voided.');
   });
 

@@ -44,16 +44,16 @@ describe('confirm', () => {
     expect(await sentenceOf(confirm(s, id, { reference: 'OTHER' }))).toMatch(/already confirmed/);
   });
 
-  it('needs the flag, a reference of 1 to 60 characters and an active wallet tender of this store', async () => {
+  it('needs the flag, a reference of 4 to 40 characters and an active wallet tender of this store', async () => {
     const id = await wallet();
     const [acct] = await sql<{ id: string }[]>`insert into money_accounts (org_id, store_id, name, instrument, gl_account_code, custodian) values (${s.f.orgId}, ${s.f.store2Id}, 'Wallet B', 'bank', '1140', 'office') returning id`;
     const elsewhere = await insertTenderRaw(sql, { orgId: s.f.orgId, storeId: s.f.store2Id, name: 'GCash', kind: 'wallet', moneyAccountId: acct!.id, isActive: true });
     for (const checkedApp of [false, undefined, 'true']) expect(await sentenceOf(confirm(s, id, { checkedApp }))).toMatch(/Check in the wallet app/);
-    for (const reference of ['', '   ', 'x'.repeat(61), 'a\u0000b', 7]) expect(await sentenceOf(confirm(s, id, { reference }))).toMatch(/payment reference/);
+    for (const reference of ['', '   ', 'abc', 'x'.repeat(41), 'ab\u0000cd', 7, undefined]) expect(await sentenceOf(confirm(s, id, { reference }))).toMatch(/^The reference number (is required|must be 4 to 40 characters)\.$/);
     for (const tenderId of [s.f.cash, s.f.mayaOff, elsewhere, uuid()]) expect(await sentenceOf(confirm(s, id, { tenderId }))).toMatch(/wallet payment types/);
     expect(await orderRow(id)).toMatchObject({ status: 'awaiting_payment', confirmed: false, wallet_reference: null });
     expect(await eventKinds(id)).toEqual([]);
-    expect(await confirm(s, id, { reference: 'x'.repeat(60) })).toEqual({ wrote: true });
+    expect(await confirm(s, id, { reference: 'x'.repeat(40) })).toEqual({ wrote: true });
   });
 
   it.each([

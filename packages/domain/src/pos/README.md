@@ -28,6 +28,7 @@ Bridge between the live POS v1 system and the ERP: store and terminal links, ten
 - T-778 WO-2: a line is priced on its session's `price_channel`. An `online` session sells à la carte items with an online offer only (no package, refill or free voucher line), and records no daypart version (that column is the store offer's).
 - T-778 WO-2: `completeSale` refuses a session whose linked website order is `wallet` with no confirmed payment. An `online` session with NO linked order is not refused: the staff Accept (WO-5) is what links them.
 - T-778 WO-5: `../site/staff.ts` is the only path that opens an `online` session (`openStand`'s `priceChannel`; the tablet's outbox refuses the key). It adds the order's lines at the time the order was placed, and refuses the whole Accept when the session total differs from the order total. Every writer of a linked order locks the session before the order, the order `completeSale` takes them in.
+- T-778 WO-5: `voidUnpaidSession` refuses a session whose website order is not cancelled or rejected, except for a void taken offline, which is recorded.
 ## Side Effects
 - Network: `v1-feed.ts` calls the POS bridge using `POS_API_URL`/`POS_API_KEY` read via `env()` at call time.
 - DB writes via `posV1Repo`, `posMappingRepo`, `salesDaysRepo`, `stockUsageRepo`, `auditLogRepo` and related repos on the caller's `Tx`; the recheck functions and the sweep open their own short transactions (`withOrgPrincipal`).

@@ -102,11 +102,11 @@ export async function getLiveStoreByRef(tx: Tx, ref: string): Promise<SiteLiveSt
 }
 
 /** The website order a till session was opened from, if any (`session_id` is unique). Staff principal. */
-export async function orderOfSession(tx: Tx, orgId: string, storeId: string, sessionId: string): Promise<{ payMethod: SiteOrderPayMethod; paymentConfirmed: boolean } | null> {
+export async function orderOfSession(tx: Tx, orgId: string, storeId: string, sessionId: string): Promise<{ payMethod: SiteOrderPayMethod; paymentConfirmed: boolean; status: string } | null> {
   const rows = (await tx.execute(sql`
-    select pay_method, payment_confirmed_at is not null as confirmed
+    select status, pay_method, payment_confirmed_at is not null as confirmed
       from site_orders
      where org_id = ${orgId}::uuid and store_id = ${storeId}::uuid and session_id = ${sessionId}::uuid
   `)) as unknown as Record<string, unknown>[];
-  return rows[0] ? { payMethod: String(rows[0].pay_method) as SiteOrderPayMethod, paymentConfirmed: Boolean(rows[0].confirmed) } : null;
+  return rows[0] ? { payMethod: String(rows[0].pay_method) as SiteOrderPayMethod, paymentConfirmed: Boolean(rows[0].confirmed), status: String(rows[0].status) } : null;
 }

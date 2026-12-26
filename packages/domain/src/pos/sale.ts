@@ -86,6 +86,9 @@ export async function voidUnpaidSession(tx: Tx, actor: Actor, input: VoidInput):
   if (!offline) {
     const pending = pendingOrdersSentence(await readPendingOrders(tx, actor.orgId, input.storeId, session, { forUpdate: true }));
     if (pending) throw refuse('pos: orders pending', pending);
+    // T-778 WO-5: a website order's session ends only with the order (Online orders cancels both).
+    const online = session.priceChannel === 'online' ? await siteRepo.orderOfSession(tx, actor.orgId, input.storeId, session.id) : null;
+    if (online && online.status !== 'cancelled' && online.status !== 'rejected') throw refuse('pos: online order', 'This is an online order. Cancel it from Online orders.');
   }
 
   // Lines and discounts first: the database refuses to change them once the session is closed.

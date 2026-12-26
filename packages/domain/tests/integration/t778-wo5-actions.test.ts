@@ -4,6 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { openStand } from '../../src/pos/order';
 import { voidUnpaidSession } from '../../src/pos/sale';
 import {
   confirmWalletPayment, listOpenSiteOrders, markHandedOver, markOutForDelivery, markReady, rejectOrCancelSiteOrder, unconfirmWalletPayment, type SiteOrderActionInput,
@@ -12,6 +13,8 @@ import { asOrg, closeAll, nowIso, sql, uuid } from './_fixtures/t525-pos';
 import { accept, at, chargesOf, confirm, eventKinds, NAME, order, orderRow, pay, PHONE, sentenceOf, sessionLines, sessionOf, shop, siteAudit, type Shop } from './_fixtures/site-staff';
 
 const MONEY = 'Money was received. Complete the sale, then refund it.';
+const TAKE_BACK = 'Money was received. Send it back in the wallet app, take the payment back here, then reject.';
+const ONLINE = 'This is an online order. Cancel it from Online orders.';
 let s: Shop;
 beforeAll(async () => {
   s = await shop();
@@ -20,6 +23,8 @@ afterAll(closeAll);
 
 type Act = typeof markReady;
 const run = (fn: Act, orderId: string, actor = s.f.counter) => asOrg(s.f.orgId, (tx) => fn(tx, actor, at(s, orderId)));
+const tillVoid = (sessionId: string, offline = false) =>
+  asOrg(s.f.orgId, (tx) => voidUnpaidSession(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, sessionId, reason: 'Wrong table', voidedAtDevice: nowIso(), offline }));
 const cancel = (orderId: string, reason = 'Diner called') => asOrg(s.f.orgId, (tx) => rejectOrCancelSiteOrder(tx, s.f.counter, { ...at(s, orderId), reason }));
 
 describe('reject and cancel', () => {
@@ -46,18 +51,37 @@ describe('reject and cancel', () => {
     expect(await sentenceOf(accept(s, id))).toBe('This order was cancelled.');
   });
 
-  it('cancels after the till already voided the table', async () => {
+  it.each(['cod', 'wallet'] as const)('the till cannot void an accepted %s order, and nothing changes', async (payMethod) => {
+    const id = await order(s, { payMethod, delivery: true });
+    if (payMethod === 'wallet') await confirm(s, id);
+    await accept(s, id);
+    expect(await sentenceOf(tillVoid(id))).toBe(ONLINE);
+    expect((await sessionOf(id))!.status).toBe('open');
+    expect((await sessionLines(id)).map((l) => l.kitchen_status)).toEqual(['queued', 'queued']);
+    expect((await chargesOf(id)).map((c) => c.status)).toEqual(['active']);
+    expect((await orderRow(id)).status).toBe('accepted');
+  });
+
+  it('records a void taken offline, and the order can then be cancelled', async () => {
     const id = await order(s);
     await accept(s, id);
-    await asOrg(s.f.orgId, (tx) => voidUnpaidSession(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, sessionId: id, reason: 'Wrong table', voidedAtDevice: nowIso(), offline: false }));
+    expect(await tillVoid(id, true)).toEqual({ wrote: true });
+    expect((await orderRow(id)).status).toBe('accepted');
     expect(await cancel(id)).toEqual({ wrote: true });
     expect((await orderRow(id)).status).toBe('cancelled');
+  });
+
+  it('still voids an ordinary take-out session at the till', async () => {
+    const id = uuid();
+    await asOrg(s.f.orgId, (tx) => openStand(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, sessionId: id, mode: 'take_out', headsCashier: 0, openedAtDevice: nowIso() }));
+    expect(await tillVoid(id)).toEqual({ wrote: true });
+    expect((await sessionOf(id))!.status).toBe('voided');
   });
 
   it('refuses once the wallet money is confirmed, before and after accept, and allows it when the confirmation is taken back', async () => {
     const id = await order(s, { payMethod: 'wallet' });
     await confirm(s, id);
-    expect(await sentenceOf(cancel(id))).toBe(MONEY);
+    expect(await sentenceOf(cancel(id))).toBe(TAKE_BACK);
     await accept(s, id);
     expect(await sentenceOf(cancel(id))).toBe(MONEY);
     expect((await sessionOf(id))!.status).toBe('open');

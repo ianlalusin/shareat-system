@@ -25,7 +25,7 @@ import { POST as accept } from '../../src/app/api/pos/online/accept/route';
 import { POST as confirmPayment } from '../../src/app/api/pos/online/confirm-payment/route';
 import { POST as handed } from '../../src/app/api/pos/online/handed/route';
 import { GET as list } from '../../src/app/api/pos/online/list/route';
-import { POST as out } from '../../src/app/api/pos/online/out/route';
+import { POST as out } from '../../src/app/api/pos/online/out-for-delivery/route';
 import { POST as ready } from '../../src/app/api/pos/online/ready/route';
 import { POST as reject } from '../../src/app/api/pos/online/reject/route';
 import { POST as unconfirmPayment } from '../../src/app/api/pos/online/unconfirm-payment/route';
@@ -52,6 +52,7 @@ describe('the online order doors', () => {
   it('confirm, take back, confirm, accept, ready, out, hand over and reject go through to the domain', async () => {
     const orderId = await order(s, { payMethod: 'wallet', delivery: true });
     const confirmBody = { orderId, reference: 'REF-9', tenderId: s.f.gcash, checkedApp: true };
+    expect((await confirmPayment(request({ ...confirmBody, reference: 7 }))).status).toBe(409);
     expect(await answer(await confirmPayment(request(confirmBody)))).toEqual({ status: 200, body: { ok: true, wrote: true } });
     expect((await answer(await unconfirmPayment(request({ orderId, reason: 'Wrong one' })))).status).toBe(200);
     expect((await answer(await accept(request({ orderId })))).body).toMatchObject({ ok: false, error: 'Confirm the wallet payment first.' });
