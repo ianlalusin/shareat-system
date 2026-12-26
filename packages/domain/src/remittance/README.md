@@ -9,6 +9,7 @@ Pooled remittance (T-143): one cashier handover settling many end-day reports. W
 
 ## Invariants
 - FIFO: pay the oldest owed day first; a shortage or overage is recorded on the last day the org OWED, not the last day touched (DEF-398/399).
+- `CreateRemittanceInput.settleThrough` cuts the newer end off the owed days before the caps, float rule, FIFO, variance and locks (DEF-1102). A shortage charge is capped at days up to the variance's own date.
 - `allocateFifo` is pure and compares with `@shareat/core/money` (`compare`/`isZero`), never float round-trips. It is deliberately not merged with `shared/allocate-oldest-first.ts`.
 - A day becomes remittable when its sales day is verified (the lock).
 - One posting path: remittance lines go through `createMoneyTransfer`; the only other posting is the charged shortage (Dr 1230 person / Cr cashier account) via `postStaffShortageCharge`, a separate entry with `source_type 'remittance_variance'`, excluded from what a day owes (`CUSTODY_SOURCE_TYPES`), and reversed with the remittance.

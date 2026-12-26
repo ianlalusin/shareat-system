@@ -103,6 +103,9 @@ The till and its counts are at /till. Cash kept at a store that must be handed o
 ## Remittance: days below zero and Top up
 On Remittance (/remittance), a day when the drawer paid out more than it took in shows "Drawer paid out (amount) more than it took in" instead of a debt. It reads as nothing owed and is not in "Not yet remitted". When the drawer holds less than its set float, a line says "The drawer is (amount) below its float." The "Top up" button beside it opens the ordinary money transfer form already filled in: from office cash to the cashier drawer, the missing amount, today. Check it and save; nothing moves until you do. The button shows only to someone who may transfer funds at that store, and only if the store has an office cash account.
 
+## Remittance: which days a handover covers
+When two or more verified days are owed, Record handover shows "Covers": choose the last day this cash is for, and the older days are always included. A shortage is recorded on that day and later days stay owed; leave the last choice to cover every owed day up to the handover date.
+
 ## Money accounts: Copy v1
 On Money accounts (/money-accounts, menu Money, Accounts), a store linked to the old system shows a "Copy v1" button to people who may change the chart of accounts. Pick the store in the top bar first. The table lists that store's accounts in the old system: name, owner, the last 4 digits only, and a suggested account here. Active ones are ticked; "Only ticked accounts are saved." Choose the matching account, or "Make new" for a wallet or bank account that is not here yet. Nothing is written until Save. Two old accounts cannot share one account here, a store keeps its one cashier cash and one office cash account, and an account already linked reads "Linked" and cannot be changed. Accounts already here are not changed. Saving again adds nothing twice.
 
