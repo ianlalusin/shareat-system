@@ -6,7 +6,6 @@ import type { Actor } from '@shareat/auth';
 import type { Tx } from '@shareat/db';
 import { withOrgPrincipal } from '@/app/expenses/lib';
 import { fail, guarded, json, POS_UNPAIRED, readCappedText, tabletPairing } from '@/lib/pos-api';
-import { isAllowedFetchSite } from '@/lib/same-origin';
 import { currentSession } from '@/lib/session';
 
 const MAX_BODY_BYTES = 4 * 1024;
@@ -33,14 +32,13 @@ export async function onlineRead(name: string, run: (tx: Tx, actor: Actor, base:
   });
 }
 
-/** Body `{ orderId, ...fields }`. 200 with the result; 409 with a refusal sentence; 401 / 403 as the other POS doors. */
+/** The route refuses another site first. Body `{ orderId, ...fields }`. 200 with the result; 409 with a refusal sentence; 401 / 403 as the other POS doors. */
 export async function onlineAction(
   name: string,
   req: Request,
   run: (tx: Tx, actor: Actor, input: OnlineBase & { orderId: string }, body: Record<string, unknown>) => Promise<object>,
 ): Promise<Response> {
   return guarded(name, async () => {
-    if (!isAllowedFetchSite(req.headers)) return fail(403, 'Cross-site request refused.');
     const door = await doorway();
     if (door instanceof Response) return door;
     if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return fail(415, 'Send the request as application/json.');

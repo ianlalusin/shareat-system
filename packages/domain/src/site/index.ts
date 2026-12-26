@@ -48,8 +48,8 @@ export {
   acceptSiteOrder,
   confirmWalletPayment,
   listOpenSiteOrders,
-  markHandedOver as markSiteOrderHandedOver,
-  markOutForDelivery as markSiteOrderOutForDelivery,
+  markHandedOver,
+  markOutForDelivery,
   // `markReady` is the commissary's name in the package barrel.
   markReady as markSiteOrderReady,
   rejectOrCancelSiteOrder,

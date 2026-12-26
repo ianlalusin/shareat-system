@@ -2,8 +2,9 @@
  * T-778 WO-4 - SQL for website orders. Everything but `expireUnpaidOrders` runs under `withSitePrincipal` (`shareat_site`), which may name only the
  * columns migration 0360 grants it: raw SQL, because a drizzle insert lists every column.
  */
-import { sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Decimal, Money } from '@shareat/core/money';
+import { siteOrderEvents, siteOrders } from '../../schema/site-orders';
 import type { SiteOrderFulfilment, SiteOrderLine, SiteOrderPayMethod, SiteOrderStatus } from '../../schema/site-orders';
 import type { Tx } from '../client';
 
@@ -222,30 +223,25 @@ export interface SiteOrderChange {
 
 /** One UPDATE guarded by the status it moves from. False = the order was not in one of them. */
 export async function changeStaffOrder(tx: Tx, orgId: string, storeId: string, id: string, from: readonly SiteOrderStatus[], change: SiteOrderChange): Promise<boolean> {
-  const sets = [sql`updated_at = now()`];
-  if (change.status !== undefined) sets.push(sql`status = ${change.status}`);
-  if (change.sessionId !== undefined) sets.push(sql`session_id = ${change.sessionId}::uuid`);
-  if (change.cancelReason !== undefined) sets.push(sql`cancel_reason = ${change.cancelReason}`);
-  if (change.payment !== undefined) {
-    const p = change.payment;
-    sets.push(
-      p === null ? sql`payment_confirmed_at = null, payment_confirmed_by = null, wallet_reference = null, tender_id = null`
-        : sql`payment_confirmed_at = now(), payment_confirmed_by = ${p.personId}::uuid, wallet_reference = ${p.reference}, tender_id = ${p.tenderId}::uuid`,
-    );
-  }
-  const rows = await rowsOf(
-    tx,
-    sql`update site_orders set ${sql.join(sets, sql`, `)}
-         where org_id = ${orgId}::uuid and store_id = ${storeId}::uuid and id = ${id}::uuid and status in (${sql.join(from.map((s) => sql`${s}`), sql`, `)})
-        returning id`,
-  );
+  const p = change.payment;
+  const rows = await tx
+    .update(siteOrders)
+    .set({
+      updatedAt: sql`now()`,
+      status: change.status,
+      sessionId: change.sessionId,
+      cancelReason: change.cancelReason,
+      ...(p === undefined
+        ? {}
+        : { paymentConfirmedAt: p ? sql`now()` : null, paymentConfirmedBy: p?.personId ?? null, walletReference: p?.reference ?? null, tenderId: p?.tenderId ?? null }),
+    })
+    .where(and(eq(siteOrders.orgId, orgId), eq(siteOrders.storeId, storeId), eq(siteOrders.id, id), inArray(siteOrders.status, [...from])))
+    .returning({ id: siteOrders.id });
   return rows.length === 1;
 }
 
 export async function insertStaffEvent(tx: Tx, orgId: string, storeId: string, orderId: string, kind: string, personId: string): Promise<void> {
-  await tx.execute(sql`
-    insert into site_order_events (id, org_id, store_id, order_id, kind, by_person_id)
-    values (uuidv7(), ${orgId}::uuid, ${storeId}::uuid, ${orderId}::uuid, ${kind}, ${personId}::uuid)`);
+  await tx.insert(siteOrderEvents).values({ orgId, storeId, orderId, kind, byPersonId: personId });
 }
 
 /** The orders the till still acts on, oldest first; an expired one stays for a day so a late payment can be confirmed. */
