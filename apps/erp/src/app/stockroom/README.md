@@ -13,7 +13,7 @@ Parent blueprint: [up one directory](../README.md).
 
 - The session lives in its own cookie and its `sessions.device_id` starts `stockroom:`. `resolveActor` refuses it, so it opens no other page or action; `proxy.ts` sends that browser back here. It is never counted as a cashier session.
 - Every read and write needs the stockroom cookie, the phone's own cookie with the Stockroom switch on, and `put_away_stock`.
-- The browser is given names, units, which items each room holds and what the person may do. No recorded number, cost or price. An amount is told only when more is asked for than the room holds.
+- The browser is given names, units, which items each room holds and what the person may do. No recorded number, cost or price. An amount is told only when more is asked for than the room holds or than a delivery can still take back.
 - Out calls what the big screen calls: Move `transferNow`, Used and Waste `saveUsageDraft` (a manager posts), Return `recordReturn`. A reason is offered and accepted only with its right.
 - 5 minutes without a tap ends it (the server slides `expires_at`, at most 12 hours). Typed numbers stay for the same person and are cleared for another.
 - The same Confirm sent again keeps its request id, so a lost reply records once. Out remembers the id in the audit log (`stock.taken_out`).
