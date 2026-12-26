@@ -5,7 +5,7 @@
  * What was typed is held by the page (`draft`), so it survives the PIN lock for the same person.
  */
 import { useState } from 'react';
-import { Banner, Button, Field, FormGrid, Select } from '@/components/ui';
+import { Banner, Button, Field, FormGrid, Input, Select } from '@/components/ui';
 import { actionFailureSentence } from '@/lib/action-failure';
 import { stockroomOutAction, type SignInReply } from './actions';
 import { AddItem, BIG, ConfirmWindow, CountRow, type TypedLine } from './parts';
@@ -18,17 +18,21 @@ export interface OutDraft {
   readonly reason: OutReason | null;
   readonly toRoomId: string;
   readonly wastageReason: string;
+  readonly supplierId: string;
+  readonly deliveryId: string;
+  readonly why: string;
   readonly added: readonly string[];
   readonly values: Readonly<Record<string, string>>;
   /** "Done" or "Sent to the manager", until something new is typed. */
   readonly done: string | null;
 }
-export const EMPTY_OUT: OutDraft = { reason: null, toRoomId: '', wastageReason: '', added: [], values: {}, done: null };
+export const EMPTY_OUT: OutDraft = { reason: null, toRoomId: '', wastageReason: '', supplierId: '', deliveryId: '', why: '', added: [], values: {}, done: null };
 
 const REASONS: readonly { key: OutReason; label: string; full: string }[] = [
   { key: 'move', label: 'Move', full: 'Move to another room' },
   { key: 'used', label: 'Used', full: 'Used up' },
   { key: 'waste', label: 'Waste', full: 'Waste or spoilage' },
+  { key: 'return', label: 'Return', full: 'Return to supplier' },
 ];
 /** Used and Waste are recorded only from a room where stock is used. */
 const NEEDS_USE_ROOM: ReadonlySet<OutReason> = new Set(['used', 'waste']);
@@ -60,7 +64,12 @@ export function Out({
   const reason = reasons.find((r) => r.key === draft.reason)?.key ?? null;
   const byId = new Map(view.items.map((i) => [i.itemId, i]));
   const holds = new Set(room?.holds ?? []);
-  const rows = draft.added.filter((id) => holds.has(id)).flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  const suppliers = [...new Map(view.deliveries.map((d) => [d.supplierId, d.supplierName]))];
+  const ofSupplier = view.deliveries.filter((d) => d.supplierId === draft.supplierId);
+  const delivery = ofSupplier.find((d) => d.deliveryId === draft.deliveryId);
+  // A return lists what that delivery brought and this room holds; the other reasons are searched for.
+  const picked = reason === 'return' ? (delivery?.itemIds ?? []) : draft.added;
+  const rows = picked.filter((id) => holds.has(id)).flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
   const lines: TypedLine[] = rows.flatMap((r) => {
     const quantity = (draft.values[r.itemId] ?? '').trim();
     return quantity ? [{ itemId: r.itemId, name: r.name, unit: r.unit, quantity }] : [];
@@ -78,13 +87,14 @@ export function Out({
     if (!room) return setProblem('Pick a room first.');
     if (reason === 'move' && !to) return setProblem('Pick a room to move them to.');
     if (reason === 'waste' && !draft.wastageReason) return setProblem('Pick why it is waste.');
+    if (reason === 'return' && !draft.why.trim()) return setProblem('Say why it goes back.');
     setProblem(null);
     setAsking(true);
   };
 
   const send = async () => {
     if (!room || !reason) return;
-    const what = { reason, roomId: room.id, toRoomId: to?.id, wastageReason: reason === 'waste' ? draft.wastageReason : undefined, lines: lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity })) };
+    const what = { reason, roomId: room.id, toRoomId: to?.id, wastageReason: reason === 'waste' ? draft.wastageReason : undefined, ...(reason === 'return' ? { supplierId: draft.supplierId, deliveryId: draft.deliveryId, why: draft.why.trim() } : {}), lines: lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity })) };
     setBusy(true);
     setProblem(null);
     try {
@@ -94,7 +104,7 @@ export function Out({
         return setProblem(reply.message);
       }
       request.sent();
-      onDraft((old) => ({ ...old, added: [], values: {}, done: reply.done }));
+      onDraft((old) => ({ ...old, added: [], values: {}, why: '', done: reply.done }));
       onView(reply.view);
     } catch (err) {
       setProblem(actionFailureSentence(err));
@@ -164,13 +174,42 @@ export function Out({
             </FormGrid>
           ) : null}
 
+          {reason === 'return' ? (
+            <FormGrid>
+              <Field label="Supplier" size="L">
+                <Select name="supplierId" className="min-h-12 text-base" value={draft.supplierId} onChange={(e) => change({ supplierId: e.target.value, deliveryId: '', values: {} })}>
+                  <option value="">Pick a supplier</option>
+                  {suppliers.map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Delivery" size="L">
+                <Select name="deliveryId" className="min-h-12 text-base" value={delivery?.deliveryId ?? ''} onChange={(e) => change({ deliveryId: e.target.value, values: {} })}>
+                  <option value="">Pick a delivery</option>
+                  {ofSupplier.map((d) => (
+                    <option key={d.deliveryId} value={d.deliveryId}>
+                      {d.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Why" size="L">
+                <Input name="why" className="min-h-12 text-base" autoComplete="off" value={draft.why} onChange={(e) => change({ why: e.target.value })} />
+              </Field>
+            </FormGrid>
+          ) : null}
+
           {!room ? <p className="text-base text-muted">Pick a room first.</p> : null}
           <ul className="space-y-2">
             {rows.map((r) => (
               <CountRow key={r.itemId} itemId={r.itemId} name={r.name} unit={r.unit} value={draft.values[r.itemId] ?? ''} onChange={(value) => change({ values: { ...draft.values, [r.itemId]: value } })} />
             ))}
           </ul>
-          {room ? <AddItem options={addable} onAdd={(id) => change({ added: [...draft.added, id] })} /> : null}
+          {reason === 'return' && delivery && rows.length === 0 ? <p className="text-base text-muted">Nothing from that delivery is in this room.</p> : null}
+          {room && reason !== 'return' ? <AddItem options={addable} onAdd={(id) => change({ added: [...draft.added, id] })} /> : null}
 
           {problem ? <Banner full tone="warning">{problem}</Banner> : null}
           <div className="sticky bottom-0 bg-canvas py-2">
@@ -179,7 +218,7 @@ export function Out({
             </Button>
           </div>
 
-          <ConfirmWindow open={asking} title={room?.name ?? 'Room'} note={reason === 'move' && to ? `Move to ${to.name}` : reason === 'waste' ? `Waste: ${view.wasteReasons.find((r) => r.value === draft.wastageReason)?.label ?? ''}` : reason === 'used' ? 'Used' : undefined} lines={lines} busy={busy} onCancel={() => setAsking(false)} onConfirm={() => void send()} />
+          <ConfirmWindow open={asking} title={room?.name ?? 'Room'} note={reason === 'move' && to ? `Move to ${to.name}` : reason === 'waste' ? `Waste: ${view.wasteReasons.find((r) => r.value === draft.wastageReason)?.label ?? ''}` : reason === 'used' ? 'Used' : reason === 'return' && delivery ? `Return to ${delivery.supplierName}` : undefined} lines={lines} busy={busy} onCancel={() => setAsking(false)} onConfirm={() => void send()} />
         </>
       )}
     </>

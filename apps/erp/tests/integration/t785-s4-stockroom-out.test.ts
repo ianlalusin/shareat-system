@@ -36,6 +36,7 @@ import { t785Fixture, TODAY } from '../../../../packages/domain/tests/integratio
 import { stockroomOutAction } from '../../src/app/stockroom/actions';
 import { createTransferAction } from '../../src/app/inventory/transfers/actions';
 import { saveUsageDraftAction } from '../../src/app/inventory/usage/actions';
+import { recordReturnAction } from '../../src/app/inventory/returns/actions';
 
 const sql = postgres(url, { max: 5 });
 afterAll(async () => {
@@ -200,6 +201,63 @@ for (const kind of ['used', 'waste'] as const) {
     });
   });
 }
+
+/** The delivery line of Pork on the fixture's delivery. */
+const porkLine = async (f: World) =>
+  (await sql<{ id: string; location_id: string }[]>`select id, location_id from delivery_lines where delivery_id = ${f.deliveryId} and item_id = ${f.porkId}`)[0]!;
+const back = (f: World, over: Record<string, unknown> = {}) => ({ reason: 'return' as const, supplierId: f.supplierId, deliveryId: f.deliveryId, why: 'Spoiled on arrival', ...over });
+
+describe('Return', () => {
+  it('writes what the Supplier returns page writes', async () => {
+    const [a, b] = [await world('rtbig'), await world('rtphone')];
+    const line = await porkLine(a);
+    const big = await written(a, () =>
+      bigScreen(a, recordReturnAction, { storeId: a.storeId, supplierId: a.supplierId, deliveryId: a.deliveryId, deliveryLineId: line.id, itemId: a.porkId, itemKind: 'raw_material', locationId: a.kitchenId, quantity: '3', reason: 'Spoiled on arrival' }),
+    );
+    const lineOfB = await porkLine(b);
+    const mine = await written(b, async () => expect(await message(phone(b, back(b)))).toBe('Done'));
+    expect(big.supplier_returns).toHaveLength(1);
+    expect(big.journal_lines).not.toEqual([]);
+    const same = (rows: Record<string, string[]>, lineId: string) => JSON.stringify(rows).replaceAll(lineId, 'LINE');
+    expect(mine.supplier_return_lines).toHaveLength(1);
+    expect((await sql`select delivery_line_id from supplier_return_lines l join supplier_returns r on r.id = l.return_id where r.org_id = ${b.orgId}`)[0]!.delivery_line_id).toBe(lineOfB.id);
+    expect(same(mine, lineOfB.id)).toBe(same(big, line.id));
+  });
+
+  it('offers the delivery with its items, only with Record a supplier return', async () => {
+    const f = await world('rtoffer');
+    const [d] = (await view(f)).deliveries;
+    expect(d).toMatchObject({ deliveryId: f.deliveryId, supplierId: f.supplierId });
+    expect([...d!.itemIds].sort()).toEqual([f.porkId, f.sidesId].sort());
+    const g = await world('rtright', ALL.filter((c) => c !== 'record_supplier_return'));
+    expect((await view(g)).out.return).toBe(false);
+    expect((await view(g)).deliveries).toEqual([]);
+    expect(await message(phone(g, back(g)))).toContain("can't");
+    expect(await count(g, 'supplier_returns')).toBe(0);
+  });
+
+  it('refuses more than the room holds, and no reason', async () => {
+    const f = await world('rtmuch');
+    expect(await message(phone(f, back(f, { lines: pork(f, '11') })))).toBe(`Only 10 kg of ${f.porkName} is in Kitchen.`);
+    expect(await message(phone(f, back(f, { why: '  ' })))).toBe('A return needs a reason.');
+    expect(await count(f, 'supplier_returns')).toBe(0);
+  });
+
+  it('a retry records one return', async () => {
+    const f = await world('rtretry');
+    const ask = back(f, { requestId: crypto.randomUUID() });
+    expect(await message(phone(f, ask))).toBe('Done');
+    expect(await message(phone(f, ask))).toBe('Done');
+    expect(await count(f, 'supplier_returns')).toBe(1);
+  });
+
+  it('refuses a delivery or a room of another store', async () => {
+    const [f, other] = [await world('rtstore'), await world('rtother')];
+    expect(await message(phone(f, back(f, { deliveryId: other.deliveryId })))).toBe('Pick the supplier and the delivery.');
+    expect(await message(phone(f, back(f, { roomId: other.kitchenId })))).toBe('Pick a room to take them from.');
+    expect(await count(f, 'supplier_returns')).toBe(0);
+  });
+});
 
 describe('Move', () => {
   it('writes what the Transfers page writes', async () => {

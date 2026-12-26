@@ -13,6 +13,42 @@ import { stockLocations } from '../../schema/stock-locations';
 import type { Tx } from '../client';
 import type { Decimal, Quantity } from '@shareat/core/money';
 
+export interface ReceivedLine {
+  delivery_line_id: string;
+  delivery_id: string;
+  delivered_on: string;
+  supplier_id: string;
+  supplier_name: string;
+  item_id: string;
+  item_name: string;
+  item_kind: string;
+  base_unit: string;
+  received_quantity: string | null;
+  conversion_factor: string;
+  location_id: string | null;
+  already_returned: string;
+}
+
+/** A store's received supplier delivery lines, newest first, with what already went back (posted returns only). */
+export async function receivedSupplierLines(tx: Tx, storeId: string): Promise<ReceivedLine[]> {
+  return (await tx.execute(sql`
+    select dl.id as delivery_line_id, d.id as delivery_id, d.delivered_on::text as delivered_on, d.supplier_id, s.name as supplier_name,
+           i.id as item_id, i.name as item_name, i.kind as item_kind, i.base_unit,
+           dl.received_quantity, dl.conversion_factor, dl.location_id,
+           coalesce((
+             select sum(srl.quantity) from supplier_return_lines srl
+             join supplier_returns sr on sr.id = srl.return_id
+             where srl.delivery_line_id = dl.id and sr.status = 'posted'
+           ), 0) as already_returned
+    from delivery_lines dl
+    join deliveries d on d.id = dl.delivery_id
+    join suppliers s on s.id = d.supplier_id
+    join items i on i.id = dl.item_id
+    where d.store_id = ${storeId} and d.status = 'received' and d.kind = 'supplier'
+    order by d.delivered_on desc
+  `)) as unknown as ReceivedLine[];
+}
+
 /**
  * ⭐ `stock_movements`/`stock_locations` carry no composite FK tying a location to a store (T-167's
  * `stock_transfers` added one for exactly this reason; this table did not need to until now) —

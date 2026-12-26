@@ -13,6 +13,8 @@ import { compareQuantity, quantity, ZERO_QUANTITY, type Quantity } from './quant
 import { parseRequiredQuantity } from './quantity-field';
 import { transferNow } from './transfers';
 import { saveUsageDraft } from './usage-records';
+import { recordReturn } from './supplier-returns';
+import { returnableLines } from './returnable';
 
 export const OUT_RIGHT = {
   move: 'transfer_stock',
@@ -86,7 +88,19 @@ async function write(tx: Tx, actor: Actor, input: TakeOutInput, lines: readonly 
     });
     return must(draft).recordId;
   }
-  throw refuse(`takeOut: no such reason ${input.reason}`, 'Pick what the goods are for.');
+  if (input.reason === 'return') {
+    if (!input.why.trim()) throw refuse('takeOut: a return without a reason', 'A return needs a reason.');
+    const onDelivery = (await returnableLines(tx, input.storeId)).filter((l) => l.delivery_id === input.deliveryId);
+    if (onDelivery.length === 0) throw refuse(`takeOut: nothing to return on delivery ${input.deliveryId}`, 'Pick the supplier and the delivery.');
+    const back = lines.map((l) => {
+      const ofItem = onDelivery.filter((r) => r.item_id === l.itemId);
+      const line = ofItem.find((r) => compareQuantity(r.returnable, l.quantity) >= 0) ?? ofItem[0];
+      if (!line) throw refuse(`takeOut: item ${l.itemId} is not on the delivery`, `${l.name} is not on that delivery.`);
+      return { itemId: l.itemId, itemKind: l.kind, locationId: input.roomId, quantity: l.quantity, deliveryLineId: line.delivery_line_id };
+    });
+    return must(await recordReturn(tx, { storeId: input.storeId, supplierId: input.supplierId, deliveryId: input.deliveryId, returnedOn: toBusinessDate(), reason: input.why, lines: back, actor })).returnId;
+  }
+  throw refuse(`takeOut: no such reason ${(input as { reason: string }).reason}`, 'Pick what the goods are for.');
 }
 
 export async function takeOut(tx: Tx, actor: Actor, input: TakeOutInput): Promise<TakeOutDone> {

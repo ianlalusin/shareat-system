@@ -29,6 +29,10 @@ const view = (over: Record<string, unknown> = {}) => ({
   rooms: ROOMS,
   out: ALL,
   wasteReasons: [{ value: 'spoilage', label: 'Spoilage' }],
+  deliveries: [
+    { deliveryId: 'd-1', supplierId: 's-meat', supplierName: 'Meat Co', label: 'Fri, 25 Dec', itemIds: ['i-pork', 'i-oil'] },
+    { deliveryId: 'd-2', supplierId: 's-dry', supplierName: 'Dry Co', label: 'Thu, 24 Dec', itemIds: ['i-rice'] },
+  ],
   waiting: [],
   items: [PORK, RICE, OIL],
   ...over,
@@ -156,6 +160,31 @@ describe('Used and Waste', () => {
     await choose('wastageReason', 'spoilage');
     await confirm();
     expect(sent()).toMatchObject({ reason: 'waste', wastageReason: 'spoilage' });
+  });
+});
+
+describe('Return', () => {
+  it('asks the supplier and the delivery, then lists what that delivery has in this room', async () => {
+    H.out.mockResolvedValue(done());
+    await render(view());
+    await out();
+    expect(button('Return')!.title).toBe('Return to supplier');
+    await press('Return');
+    expect(box('Pork, kg')).toBeNull();
+    expect(Array.from(select('supplierId')!.options).map((o) => o.textContent)).toEqual(['Pick a supplier', 'Meat Co', 'Dry Co']);
+    await choose('supplierId', 's-meat');
+    expect(Array.from(select('deliveryId')!.options).map((o) => o.textContent)).toEqual(['Pick a delivery', 'Fri, 25 Dec']);
+    await choose('deliveryId', 'd-1');
+    expect(box('Pork, kg')).not.toBeNull();
+    expect(box('Oil, l')).toBeNull(); // not in this room
+    expect(box('Rice, sack')).toBeNull(); // not on this delivery
+    await type(box('Pork, kg')!, '2');
+    await press('Confirm');
+    expect(host.textContent).toContain('Say why it goes back.');
+    await type(host.querySelector('input[name="why"]') as HTMLInputElement, 'Spoiled');
+    await confirm();
+    expect(sent()).toMatchObject({ reason: 'return', supplierId: 's-meat', deliveryId: 'd-1', why: 'Spoiled', lines: [{ itemId: 'i-pork', quantity: '2' }] });
+    expect(host.querySelector('[role="status"]')!.textContent).toBe('Done');
   });
 });
 
