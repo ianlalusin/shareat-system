@@ -187,7 +187,7 @@ describe('T-678 R1 - the payout posts exactly salary_advance.disbursement, in on
     const moved = await asOrgT519(f.orgId, (tx) => remittanceRepo.cashierMovementByAccount(tx, f.orgId, f.storeId, [TODAY]));
     // WO-32: the drawer ended below zero, so it took in nothing to hand over; the day's net still shows the payout.
     expect(Number(moved.get(f.tillId))).toBe(0);
-    const [day] = await asOrgT519(f.orgId, (tx) => remittanceRepo.endDayReports(tx, f.orgId, { storeId: f.storeId, upTo: TODAY }));
+    const day = (await asOrgT519(f.orgId, (tx) => remittanceRepo.endDayReports(tx, f.orgId, { storeId: f.storeId, upTo: TODAY }))).find((r) => r.businessDate === TODAY);
     expect(day).toMatchObject({ movement: '-1234.00', shortfall: '1234.00', owed: '0.00' });
   });
 });
