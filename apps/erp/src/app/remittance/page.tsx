@@ -178,12 +178,18 @@ export default async function RemittancePage({
       header: 'Still owed',
       numeric: true,
       sortValue: (d) => Number(d.owed),
-      cell: (d) =>
-        isNegativeOwedDay(d.owed) ? (
-          <span className="text-muted">Drawer paid out {peso(negate(money(d.owed)))} more than it took in</span>
-        ) : (
-          <span className="font-mono">{peso(d.owed)}</span>
-        ),
+      cell: (d) => {
+        if (isNegativeOwedDay(d.owed)) return <span className="text-muted">Drawer paid out {peso(negate(money(d.owed)))} more than it took in</span>;
+        const short = d.shortAccounts;
+        return (
+          <span className="inline-block">
+            {(short.length === 0 || compare(money(d.owed), ZERO) !== 0) && <span className="font-mono">{peso(d.owed)}</span>}
+            {short.map((a, i) => (
+              <span key={i} className="block text-muted">{a.name ?? 'Drawer'} paid out {peso(a.amount)} more than it took in</span>
+            ))}
+          </span>
+        );
+      },
     },
     {
       key: 'state',
@@ -237,7 +243,7 @@ export default async function RemittancePage({
               </Field>
               <Field
                 label="Declared overage"
-                hint="Only the amount over what this account moved — not a copy of the figure above"
+                hint="Only the amount over what this account took in — not a copy of the figure above"
               >
                 <input
                   name={`lineOverage_${i}`}
@@ -300,8 +306,9 @@ export default async function RemittancePage({
         <>
           What the cashier holds, day by day, and the handover that clears it. A day is owed{' '}
           <strong>everything the cashier touched</strong> — sales, collections and returns in;
-          expenses paid from the till, cash requests and advances out. One handover can settle
-          several days.
+          expenses paid from the till, cash requests and advances out. Each account counts by itself,
+          so a drawer below zero does not lower what a wallet owes. One handover can settle several
+          days.
         </>
       }
       actions={handoverAction}

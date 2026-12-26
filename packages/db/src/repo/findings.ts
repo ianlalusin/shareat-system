@@ -19,7 +19,7 @@ import { floatHoldsCash } from './cash-requests';
 // ⛔ T-218 — the ONE definition of "today" for the repo layer. Never bare `current_date`.
 import { MANILA_TODAY, daysBetweenDates, manilaToday } from './sql-time';
 import { isPreOpeningSql } from './stores';
-import { notCustodySourceType, tillFloorPosition } from './remittance';
+import { cashierDayCtes, tillFloorPosition } from './remittance';
 import { periodBounds } from './fiscal-periods';
 import * as posV1Repo from './pos-v1';
 import { STOP_AUTO_REOPEN_MINUTES } from './pin-attempts';
@@ -594,9 +594,8 @@ interface StorePositionRow {
 /**
  * The un-remitted position per store, and how old the oldest unsettled day is.
  *
- * ⭐ **This mirrors `remittance.endDayReports` deliberately and must stay in step with it** — same
- * custodian resolution, same `source_type <> 'transfer'` exclusion, same "movement less
- * allocations" arithmetic. The difference is only that this asks it of every store at once.
+ * ⭐ **This must stay in step with `remittance.endDayReports`** — it shares `cashierDayCtes` and the
+ * same "due less allocations" arithmetic. The difference is only that this asks it of every store at once.
  *
  * ⚠️ **It is ONE figure, not two tracks.** Bible row 144 split cash from online; **row 157
  * superseded it** (Ian: *"it must be END DAY REPORT"*), and T-143 §3 records the consequence —
@@ -605,25 +604,7 @@ interface StorePositionRow {
  */
 async function storePositions(tx: Tx, orgId: string): Promise<StorePositionRow[]> {
   return (await tx.execute(sql`
-    with cashier_movement as (
-      select jl.store_id,
-             je.entry_date,
-             coalesce(sum(jl.debit - jl.credit), 0) as movement
-      from journal_lines jl
-      join journal_entries je on je.id = jl.entry_id
-      join accounts a        on a.id = jl.account_id
-      left join money_accounts ma
-        on ma.id::text = jl.party_id and jl.party_type = 'money_account'
-      left join (values ('1110','cashier'), ('1120','staff'), ('1130','office'))
-        as ca(code, custodian) on ca.code = a.code
-      where je.org_id = ${orgId}
-        and je.status <> 'draft'
-        and a.code ~ '^11[0-9]{2}$'
-        and coalesce(ma.custodian, ca.custodian) = 'cashier'
-        -- Custody movement, not a transaction of the day. Same exclusion as endDayReports.
-        and ${notCustodySourceType}
-      group by jl.store_id, je.entry_date
-    ),
+    with ${cashierDayCtes(orgId)},
     settled as (
       select r.store_id, ra.business_date, coalesce(sum(ra.amount), 0) as allocated
       from remittance_allocations ra
@@ -634,7 +615,7 @@ async function storePositions(tx: Tx, orgId: string): Promise<StorePositionRow[]
     per_day as (
       select m.store_id,
              m.entry_date,
-             (m.movement - coalesce(s.allocated, 0)) as owed,
+             (m.due - coalesce(s.allocated, 0))      as owed,
              (sd.status = 'verified')                as is_verified
       from cashier_movement m
       left join settled s

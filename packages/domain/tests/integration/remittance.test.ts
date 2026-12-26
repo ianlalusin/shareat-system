@@ -770,7 +770,7 @@ describe('cash arriving by transfer is custody, and never becomes a day’s taki
       // by ANY refusal in this function — the negative-declaration guard, the float guard, the
       // custodian-direction check, all of them. Matched here to the per-account cap message's own
       // distinctive fragment, captured verbatim via a throwaway scratch check against the frozen
-      // source: `"Cashier cash" hands over ₱28,000.00 ..., but it only moved ₱8,000.00 over the
+      // source: `"Cashier cash" hands over ₱28,000.00 ..., but it only took in ₱8,000.00 over the
       // settleable dates — declare the overage to hand over more.`
     ).rejects.toThrow(/over the settleable dates/);
 

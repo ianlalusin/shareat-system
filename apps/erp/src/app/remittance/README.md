@@ -17,6 +17,7 @@ Parent blueprint: [up one directory](../README.md).
 
 ## Invariants
 
+- A day owes each cashier account's net for that date, never below zero per account, less posted handovers (`due`, `shortfall`, `shortAccounts` on the day; T-777 WO-32). The read is in `packages/db/src/repo/remittance.ts`.
 - Acting identity comes from `requireActor` / `requireSession`; callers do not obtain an Actor from submitted form fields.
 - Call sites using `withOrgPrincipal` or `runReport` retain their resolved organization principal; preserve that transaction context when changing those queries.
 - Server-action exports are request adapters; domain/auth functions retain their own business and capability checks.

@@ -8,7 +8,8 @@
  * > must be END DAY REPORT, not sales report. The sales report is PART of that remittance /
  * > end-day report… the composition of all money movement of the day across transactions, on ERP."*
  *
- * So a day is owed **the cashier's net movement for that date**, not its remittable sales. The
+ * So a day is owed **what the cashier's accounts took in that date**, not its remittable sales; each
+ * account stands alone, so one below zero lowers no other (WO-32, `repo/remittance.ts`). The
  * sales day stays the POS-sourced sales component and, critically, the **lock**: a date becomes
  * remittable when its sales day is verified.
  *
@@ -273,11 +274,11 @@ async function runCreate(
   // account must be summed before comparing, or the masking case (§3.1) is reachable THROUGH this
   // check instead of around it.
   //
-  // ⛔ Bounds against MOVEMENT, not owed, and deliberately so (spec §3.3): `owed = movement −
+  // ⛔ Bounds against what the account TOOK IN, not owed, and deliberately so (spec §3.3): `owed = due −
   // allocated`, and `remittance_allocations` has no account dimension, so a prior allocation
   // cannot be split per account without a schema change to the allocation key (out of scope).
-  // Movement is always >= that account's true owed, so this bound is LOOSER than truth — it can
-  // never refuse a legitimate handover, and check 2 below still bounds the total exactly. Do not
+  // The figure is floored per date (WO-32), so it is always >= that account's true owed: this bound is
+  // LOOSER than truth — it can never refuse a legitimate handover, and check 2 below still bounds the total exactly. Do not
   // "tighten" this to owed without giving `remittance_allocations` an account dimension — that
   // would start refusing correct remittances.
   const perAccount = new Map<string, { amountSum: Money; declaredSum: Money }>();
@@ -305,7 +306,7 @@ async function runCreate(
       // so it is not misread as "on top of" whatever was already declared.
       throw new Error(
         `createRemittance: "${name}" hands over ${formatMoney(amountSum)} in this remittance, ` +
-          `but it only moved ${formatMoney(accountMovement)} over the settleable dates — declare ` +
+          `but it only took in ${formatMoney(accountMovement)} over the settleable dates — declare ` +
           `at least ${formatMoney(subtract(amountSum, accountMovement))} total overage for this ` +
           `account${
             compare(declaredSum, money('0')) > 0
@@ -849,13 +850,13 @@ export async function resolveRemittanceVariance(
  * — `sales_days`' own header forbids one as *"precisely the shape that blocks pooling."*
  */
 export function remittanceStateOf(report: {
-  movement: string;
+  due: string;
   allocated: string;
 }): 'nothing_owed' | 'unremitted' | 'partially_remitted' | 'remitted' {
   // T-371 C4: re-minted, so a malformed figure throws instead of NaN falling through every branch.
-  const owed = money(report.movement);
+  const owed = money(report.due);
   const done = money(report.allocated);
-  // ⚠️ A day the cashier paid MORE out of than came in owes nothing — the office is out of pocket,
+  // ⚠️ A day no account ended above zero owes nothing — the office is out of pocket,
   // not the till. Calling that "not remitted" would put it on a list of things somebody has to
   // chase, which is the opposite of true.
   if (compare(owed, ZERO) <= 0 && compare(done, ZERO) <= 0) return 'nothing_owed';
