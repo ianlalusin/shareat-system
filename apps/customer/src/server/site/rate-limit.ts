@@ -33,7 +33,17 @@ export function siteQuoteAllowed(req: Request): boolean {
   return quoteLimiter.hit(requestKey(req, 'site-quote'));
 }
 
-let clock: () => number = Date.now;let orderLimiter: { readonly limit: number; readonly hits: ReturnType<typeof createFixedWindowLimiter> } | null = null;/** Counts one order about to be written; the limit is a business rule, so a changed value starts a new table. */export function siteOrderAllowed(req: Request, limit: number): boolean {  if (orderLimiter?.limit !== limit) {    orderLimiter = { limit, hits: createFixedWindowLimiter({ limit, windowMs: SITE_ORDER_WINDOW_MS, maxKeys: MAX_KEYS, now: () => clock() }) };  }  return orderLimiter.hits.hit(requestKey(req, 'site-order'));}
+let clock: () => number = Date.now;
+let orderLimiter: { readonly limit: number; readonly hits: ReturnType<typeof createFixedWindowLimiter> } | null = null;
+
+/** Counts one order about to be written; the limit is a business rule, so a changed value starts a new table. */
+export function siteOrderAllowed(req: Request, limit: number): boolean {
+  if (orderLimiter?.limit !== limit) {
+    orderLimiter = { limit, hits: createFixedWindowLimiter({ limit, windowMs: SITE_ORDER_WINDOW_MS, maxKeys: MAX_KEYS, now: () => clock() }) };
+  }
+  return orderLimiter.hits.hit(requestKey(req, 'site-order'));
+}
+
 /** Tests only: fresh tables and key (optional custom clock). */
 function resetSiteRateLimiters(now: () => number = Date.now): void {
   clock = now;
