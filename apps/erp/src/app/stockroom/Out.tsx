@@ -205,7 +205,11 @@ export function Out({
           {!room ? <p className="text-base text-muted">Pick a room first.</p> : null}
           <ul className="space-y-2">
             {rows.map((r) => (
-              <CountRow key={r.itemId} itemId={r.itemId} name={r.name} unit={r.unit} value={draft.values[r.itemId] ?? ''} onChange={(value) => change({ values: { ...draft.values, [r.itemId]: value } })} />
+              <CountRow key={r.itemId} itemId={r.itemId} name={r.name} unit={r.unit} value={draft.values[r.itemId] ?? ''} onChange={(value) => change({ values: { ...draft.values, [r.itemId]: value } })}>
+                {reason === 'used' && view.saleItems.includes(r.itemId) ? (
+                  <p className="text-sm font-semibold text-warning-ink">Sales already lower this. Enter only what packages and refills used.</p>
+                ) : null}
+              </CountRow>
             ))}
           </ul>
           {reason === 'return' && delivery && rows.length === 0 ? <p className="text-base text-muted">Nothing from that delivery is in this room.</p> : null}

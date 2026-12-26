@@ -1036,6 +1036,17 @@ export async function packageRefillVariantsNeedingNoStock(tx: Tx, orgId: string)
   return rows.filter((r) => inForce.get(r.variantId)?.mode !== 'no_stock');
 }
 
+/** Of these variants, the ones on an à la carte item (a package or refill line lowers no stock, bible row 514). */
+export async function aLaCarteVariantIds(tx: Tx, orgId: string, variantIds: readonly string[]): Promise<string[]> {
+  if (variantIds.length === 0) return [];
+  const rows = await tx
+    .select({ id: menuItemVariants.id })
+    .from(menuItemVariants)
+    .innerJoin(menuItems, eq(menuItems.id, menuItemVariants.menuItemId))
+    .where(and(eq(menuItemVariants.orgId, orgId), inArray(menuItemVariants.id, [...variantIds]), eq(menuItems.itemType, 'a_la_carte')));
+  return rows.map((r) => r.id);
+}
+
 /** The database's wall clock right now (not the transaction's start), rounded up to the millisecond: the instant a usage plan is built "as of". */
 export async function clockNow(tx: Tx): Promise<Date> {
   const rows = (await tx.execute(sql`select date_trunc('milliseconds', clock_timestamp() + interval '999 microseconds') as t`)) as unknown as { t: string | Date }[];

@@ -2,6 +2,8 @@
  * T-785 S3 and S4 (WO-24, WO-25) — what the stockroom phone is given: names, units and what the person may do. No recorded number, amount, cost or price.
  */
 import { authorize, can, type Actor } from '@shareat/auth';
+import { itemsSalesTake } from '../pos/depletion-source';
+import { businessDateOf } from '../pos/shared';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { itemsRepo, posV2Repo, stockLedgerRepo, stockLocationsRepo, storesRepo, type Tx } from '@shareat/db';
 import { waitingForCount } from './put-away';
@@ -48,6 +50,8 @@ export interface StockroomView {
   readonly out: StockroomOut;
   /** Newest first. Empty without the Return right. */
   readonly deliveries: readonly StockroomDelivery[];
+  /** Items a sale here already lowers, so Used warns on them. Empty without the Used right. */
+  readonly saleItems: readonly string[];
   readonly wasteReasons: readonly { readonly value: string; readonly label: string }[];
   /** Oldest first. */
   readonly waiting: readonly StockroomItem[];
@@ -66,6 +70,7 @@ export async function stockroomView(tx: Tx, actor: Actor, input: { storeId: stri
   for (const reason of Object.keys(OUT_RIGHT) as OutReason[]) out[reason] = await can(tx, actor, OUT_RIGHT[reason], { storeId: input.storeId });
   const held = (await stockLedgerRepo.onHandByStore(tx, input.storeId)).filter((r) => compareQuantity(quantity(r.quantity), ZERO_QUANTITY) > 0);
   const deliveries = out.return ? await deliveriesToReturn(tx, actor, input.storeId) : [];
+  const saleItems = out.used ? [...(await itemsSalesTake(tx, actor.orgId, input.storeId, await businessDateOf(tx, actor.orgId, input.storeId, undefined)))] : [];
   return {
     personId: actor.personId,
     personName: names.get(actor.personId) ?? '',
@@ -75,6 +80,7 @@ export async function stockroomView(tx: Tx, actor: Actor, input: { storeId: stri
       .map((r) => ({ id: r.id, name: r.name, use: r.role === 'operating', holds: held.filter((h) => h.locationId === r.id).map((h) => h.itemId) })),
     out,
     deliveries,
+    saleItems,
     wasteReasons: WASTAGE_REASONS.map((value) => ({ value, label: WASTAGE_REASON_LABEL[value] })),
     waiting: waiting.map((w) => ({ itemId: w.itemId, name: w.name, unit: w.unit, ...(w.recorded ? { recorded: true as const } : {}) })),
     items: items.map((i) => ({ itemId: i.id, name: i.name, unit: i.baseUnit })),

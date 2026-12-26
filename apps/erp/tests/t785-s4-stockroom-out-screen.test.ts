@@ -29,6 +29,7 @@ const view = (over: Record<string, unknown> = {}) => ({
   rooms: ROOMS,
   out: ALL,
   wasteReasons: [{ value: 'spoilage', label: 'Spoilage' }],
+  saleItems: ['i-pork'],
   deliveries: [
     { deliveryId: 'd-1', supplierId: 's-meat', supplierName: 'Meat Co', label: 'Fri, 25 Dec', itemIds: ['i-pork', 'i-oil'] },
     { deliveryId: 'd-2', supplierId: 's-dry', supplierName: 'Dry Co', label: 'Thu, 24 Dec', itemIds: ['i-rice'] },
@@ -144,6 +145,25 @@ describe('Used and Waste', () => {
     await confirm();
     expect(sent()).toMatchObject({ reason: 'used', roomId: 'r-kitchen', lines: [{ itemId: 'i-pork', quantity: '2' }] });
     expect(host.querySelector('[role="status"]')!.textContent).toBe('Sent to the manager');
+  });
+
+  it('warns on the line of an item sales already lower, only for Used, and does not refuse', async () => {
+    H.out.mockResolvedValue(done('Sent to the manager'));
+    await render(view());
+    await out();
+    await press('Used');
+    await add('Pork');
+    await add('Rice');
+    const line = (name: string) => host.querySelector(`[data-line="${name}"]`)!.textContent;
+    const WARNING = 'Sales already lower this. Enter only what packages and refills used.';
+    expect(line('Pork')).toContain(WARNING);
+    expect(line('Rice')).not.toContain(WARNING);
+    await type(box('Pork, kg')!, '2');
+    await confirm();
+    expect(H.out).toHaveBeenCalledTimes(1);
+    await press('Waste');
+    await add('Pork');
+    expect(line('Pork')).not.toContain(WARNING);
   });
 
   it('Waste asks why before Confirm, and sends it', async () => {

@@ -21,11 +21,25 @@ export async function ruleInForceAtSale(tx: Tx, orgId: string, variantIds: reado
  * can be made, a link already there still counts). A plain read: no lock, nothing written.
  */
 export async function menuRuleCoveredItemIds(tx: Tx, orgId: string, storeId: string, businessDate: string): Promise<Set<string>> {
-  const covered = new Set<string>();
-  if (!(await lowersStockAtEachSale(tx, orgId, storeId, businessDate))) return covered;
+  if (!(await lowersStockAtEachSale(tx, orgId, storeId, businessDate))) return new Set();
   const links = await menuRepo.listActiveLinks(tx, storeId);
-  if (links.length === 0) return covered;
-  const rules = await menuRepo.rulesInForce(tx, orgId, links.map((l) => l.variantId), await menuRepo.clockNow(tx));
+  return itemsOfRules(tx, orgId, links.map((l) => l.variantId), await menuRepo.clockNow(tx));
+}
+
+/**
+ * T-785 S4: the stock items a paid sale at this store lowers by itself: the rules of the à la carte variants the store offers now. Empty where sales do not
+ * lower stock. Read from the store's offers, not the v1 links above.
+ */
+export async function itemsSalesTake(tx: Tx, orgId: string, storeId: string, businessDate: string): Promise<Set<string>> {
+  if (!(await lowersStockAtEachSale(tx, orgId, storeId, businessDate))) return new Set();
+  const now = await menuRepo.clockNow(tx);
+  const offered = (await menuRepo.offersInForce(tx, storeId, now)).filter((o) => !o.withdrawn).map((o) => o.variantId);
+  return itemsOfRules(tx, orgId, await menuRepo.aLaCarteVariantIds(tx, orgId, [...new Set(offered)]), now);
+}
+
+async function itemsOfRules(tx: Tx, orgId: string, variantIds: readonly string[], at: Date): Promise<Set<string>> {
+  const covered = new Set<string>();
+  const rules = await menuRepo.rulesInForce(tx, orgId, variantIds, at);
   const recipeIds = new Set<string>();
   for (const rule of rules.values()) {
     if (rule.mode === 'direct' && rule.itemId) covered.add(rule.itemId);
