@@ -1,6 +1,6 @@
 # WO-30 (T-777 S2): January's handovers and transfers. Facts and rulings, not yet a build order
 
-Replaces the `cash_transfer` part of `777-replay-r1c.md` section 2: its "remittance rule" does not work. To be finished after WO-29 and Ian's answer on DEF-1103.
+Replaces the `cash_transfer` part of `777-replay-r1c.md` section 2: its "remittance rule" does not work. WO-29 is live. Ian answered DEF-1103 on 26 Dec 2026 (all the online money is handed over); WO-32 builds that and comes first.
 
 ## Counted on Lipa's real records (read-only, 1 Oct to 26 Dec, 86 sales days)
 - 168 transfers, none voided, no fee. 160 are handovers: 76 cash (75 to the office cash, 1 to an office online account) and 84 online (82 to an office online account, 2 to the office cash). The other 8: 6 from the office cash to the drawer, 2 from the office cash to an office online account.
