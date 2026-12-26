@@ -87,9 +87,9 @@ describe('accept', () => {
     const id = await order(later, { lines: [{ item: later.bento, qty: 1, unitPrice: '150.00' }] });
     await new Promise((r) => setTimeout(r, 50));
     await insOffer(later.f, later.bento.variantId, '999', null, 'online');
-    const [{ d }] = await sql<{ d: string }[]>`select (now() at time zone 'Asia/Manila' - interval '4 hours')::date::text as d`;
+    const [day] = await sql<{ d: string }[]>`select (now() at time zone 'Asia/Manila' - interval '4 hours')::date::text as d`;
     await sql`insert into menu_sold_out (org_id, store_id, menu_item_id, business_date, set_by_person_id, set_at)
-              values (${later.f.orgId}, ${later.f.storeId}, ${later.bento.itemId}, ${d}, ${later.f.counterId}, now())`;
+              values (${later.f.orgId}, ${later.f.storeId}, ${later.bento.itemId}, ${day!.d}, ${later.f.counterId}, now())`;
     await accept(later, id);
     expect((await sessionLines(id)).map((l) => l.unit_price)).toEqual(['150.00']);
   });
