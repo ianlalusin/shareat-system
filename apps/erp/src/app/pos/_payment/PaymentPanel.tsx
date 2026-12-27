@@ -530,11 +530,11 @@ export function PaymentPanel(p: PaymentPanelProps) {
       inert={busy} // T-787: no edits and no Back while Finish asks the server
       aria-label={`Payment · ${p.label}`}
       style={fitPx === null ? undefined : ({ '--pay-h': `${fitPx}px` } as CSSProperties)}
-      className="grid gap-4 lg:h-[var(--pay-h,calc(100dvh-8rem))] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden"
+      className="grid grid-cols-1 gap-4 lg:h-[var(--pay-h,calc(100dvh-8rem))] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden"
     >
       {/* Left: the bill. The lines scroll on their own; the totals stay in view under them. */}
       <div className="flex min-h-0 flex-col rounded-2xl border border-surface-border bg-surface">
-        <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-1 pt-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pb-1 pt-3">
           <h2 className="min-w-0 truncate font-display text-2xl font-bold">Bill · {p.label}</h2>
           <span className="flex shrink-0 gap-2">
             <button type="button" data-erp-size="free" className={SECONDARY} onClick={() => setSheet({ kind: 'all' })} disabled={p.bill.lines.length === 0}>
