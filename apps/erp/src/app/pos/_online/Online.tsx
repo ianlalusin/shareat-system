@@ -6,7 +6,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Badge, Banner, RowActions } from '@/components/ui';
+import { Badge, Banner, RowActions, Table } from '@/components/ui';
 import { peso } from '@/lib/format';
 import { usePos } from '../_shell/pos-context';
 import { sendOnline } from './actions';
@@ -122,8 +122,8 @@ export function Online() {
       {queue.loaded && shown.length === 0 ? <p className="text-base text-muted">No orders here.</p> : null}
 
       {shown.length > 0 ? (
-        <div className="rounded-2xl border border-surface-border bg-surface max-sm:border-0 max-sm:bg-transparent">
-          <table aria-label="Online orders" className="w-full border-collapse text-sm text-ink max-sm:block">
+        <div className="max-sm:[&>div]:border-0">
+          <Table label="Online orders" className="max-sm:block">
             <thead className="max-sm:sr-only">
               <tr className="text-left text-xs font-semibold uppercase tracking-wide text-muted">
                 <th scope="col" className="px-4 py-2">Order</th>
@@ -178,7 +178,7 @@ export function Online() {
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         </div>
       ) : null}
 

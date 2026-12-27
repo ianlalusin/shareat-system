@@ -7,7 +7,7 @@ import { Dialog } from '@/components/ui';
 
 const FIELD = 'min-h-12 w-full rounded-2xl border border-field-border bg-field px-4 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const CHOICE = 'min-h-12 min-w-12 inline-flex items-center justify-center rounded-full border px-4 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
-const SUBMIT = 'min-h-12 inline-flex w-full items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
+const SUBMIT = 'min-h-12 inline-flex w-full items-center justify-center rounded-full border border-transparent bg-brand px-4 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
 
 /** `onSubmit` answers the server's refusal, or null when it went through (the dialog then closes). */
 function useSubmit(onSubmit: () => Promise<string | null>, onClose: () => void) {
