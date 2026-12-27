@@ -11,23 +11,21 @@ export function ShopSection({ storeId, rows, q }: { storeId: string; rows: Onlin
   const on = rows.filter((r) => r.on).length;
   return (
     <section data-online-shop className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="font-medium">What customers see</h2>
-          <p className="text-sm text-muted" data-shop-count>{`${rows.length} ${rows.length === 1 ? 'item' : 'items'}: ${on} on, ${rows.length - on} off`}</p>
-        </div>
-        <FilterRow>
-          <input type="hidden" name="store" value={storeId} />
-          <SearchBox q={q} placeholder="Item…" />
-        </FilterRow>
+      <div>
+        <h2 className="font-medium">What customers see</h2>
+        <p className="text-sm text-muted" data-shop-count>{`${rows.length} ${rows.length === 1 ? 'item' : 'items'}: ${on} on, ${rows.length - on} off`}</p>
       </div>
+      <FilterRow>
+        <input type="hidden" name="store" value={storeId} />
+        <SearchBox q={q} placeholder="Item…" />
+      </FilterRow>
       <SearchCount q={q} shown={shown.length} total={rows.length} />
       {q && rows.length > 0 && shown.length === 0 && <NoMatches q={q} clearHref={clearSearchHref('/settings/online-ordering', { store: storeId })} />}
       {rows.length === 0 ? (
         <EmptyNote>There are no a la carte items on the menu yet.</EmptyNote>
       ) : (
         shown.length > 0 && (
-          <Table label="What customers see">
+          <Table label="What customers see" card={{ title: 'Item', keys: ['Online', 'Online price', 'Why'] }}>
             <thead>
               <tr>
                 <Th>Item</Th>

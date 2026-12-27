@@ -16,7 +16,7 @@ export function SettingsSection({ storeId, settings, canWallet, typed, errorText
         <h2 className="font-medium">Settings</h2>
         <EditableRecord action={setOnlineSettingsAction} label="online ordering" hidden={hidden} typed={typed} errorText={errorText} rules={RULES}>
           <FormGrid>
-            <Field size="M" label="Open mode" hint="Auto takes orders between the opening and closing times. Open and Closed ignore the times." rule={RULES.openMode}>
+            <Field size="S" label="Open mode" hint="Auto takes orders between the opening and closing times. Open and Closed ignore the times." rule={RULES.openMode}>
               <Select name="openMode" defaultValue={values.openMode} className="w-full">
                 {Object.entries(OPEN_MODE_LABEL).map(([value, label]) => (
                   <option key={value} value={value}>{label}</option>
@@ -29,8 +29,10 @@ export function SettingsSection({ storeId, settings, canWallet, typed, errorText
             <Field size="S" label="Closes at" hint="A closing time earlier than the opening time means after midnight." rule={RULES.closesAt}>
               <Input {...nativeAttrs(RULES.closesAt)} type="time" defaultValue={values.closesAt} className="w-full" />
             </Field>
-            <SwitchField name="pickupOn" defaultOn={values.pickupOn} label="Pickup" />
-            <SwitchField name="deliveryOn" defaultOn={values.deliveryOn} label="Delivery" />
+            <div className="erp-fs-L flex flex-wrap gap-x-6">
+              <SwitchField name="pickupOn" defaultOn={values.pickupOn} label="Pickup" />
+              <SwitchField name="deliveryOn" defaultOn={values.deliveryOn} label="Delivery" />
+            </div>
             <Field size="S" label="Preparation minutes" hint="From 5 to 240." rule={RULES.prepMinutes}>
               <Input {...nativeAttrs(RULES.prepMinutes)} defaultValue={values.prepMinutes} className="w-full text-right" />
             </Field>
@@ -49,14 +51,14 @@ export function SettingsSection({ storeId, settings, canWallet, typed, errorText
             <Field size="S" label="Longitude" rule={RULES.lng}>
               <Input {...nativeAttrs(RULES.lng)} defaultValue={values.lng} className="w-full text-right" />
             </Field>
-            <Field size="M" label="Wallet name" rule={RULES.walletName}>
+            <Field size="S" label="Contact phone" rule={RULES.contactPhone}>
+              <Input {...nativeAttrs(RULES.contactPhone)} defaultValue={values.contactPhone} className="w-full" />
+            </Field>
+            <Field size="S" label="Wallet name" rule={RULES.walletName}>
               <Input {...nativeAttrs(RULES.walletName)} defaultValue={values.walletName} disabled={!canWallet} autoComplete="off" className="w-full" />
             </Field>
-            <Field size="M" label="Wallet number" hint="Customers send their payment to this number." rule={RULES.walletNumber}>
+            <Field size="S" label="Wallet number" hint="Customers send their payment to this number." rule={RULES.walletNumber}>
               <Input {...nativeAttrs(RULES.walletNumber)} defaultValue={values.walletNumber} disabled={!canWallet} autoComplete="off" className="w-full" />
-            </Field>
-            <Field size="M" label="Contact phone" rule={RULES.contactPhone}>
-              <Input {...nativeAttrs(RULES.contactPhone)} defaultValue={values.contactPhone} className="w-full" />
             </Field>
             <Field size="L" label="Service note" hint="Shown to customers, for example the areas you deliver to." rule={RULES.serviceNote}>
               <Textarea {...nativeAttrs(RULES.serviceNote)} defaultValue={values.serviceNote} rows={3} className="w-full" />
