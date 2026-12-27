@@ -66,7 +66,8 @@ export async function getOnlineSettings(tx: Tx, actor: Actor, input: { storeId: 
 /** A posted form turns line breaks into CR LF; the stored text does not. */
 const lines = (v: unknown): string => String(v).replace(/\r\n/g, '\n');
 
-const stale = () => refuse('setOnlineSettings: the form is older than the row.', 'Someone changed this. Reload the page.');
+export const ONLINE_SETTINGS_STALE = 'Someone changed this. Reload the page.';
+const stale = () => refuse('setOnlineSettings: the form is older than the row.', ONLINE_SETTINGS_STALE);
 
 function switchInput(raw: unknown): boolean {
   if (typeof raw !== 'boolean') throw refuse('setOnlineSettings: a switch is not a boolean', 'Choose on or off.');

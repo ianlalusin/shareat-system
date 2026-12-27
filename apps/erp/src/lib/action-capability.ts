@@ -115,6 +115,7 @@ export const ACTION_CAPABILITY = {
   'checklists/actions.ts:sendBackChecklistAction': 'review_checklist',
   'checklists/actions.ts:acceptChecklistAction': 'review_checklist',
   'settings/checklists/actions.ts:saveChecklistAction': 'manage_checklists',
+  'settings/online-ordering/actions.ts:setOnlineSettingsAction': 'manage_online_ordering',
   'wastage/actions.ts:recordOrderWastageAction': 'record_order_wastage',
   'wastage/actions.ts:disputeOrderWastageAction': 'resolve_order_wastage',
   'wastage/actions.ts:resolveOrderWastageAction': 'resolve_order_wastage',

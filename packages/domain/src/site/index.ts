@@ -46,6 +46,7 @@ export {
   setOnlineSettings,
   ONLINE_SETTINGS_DEFAULTS,
   ONLINE_SETTINGS_KEYS,
+  ONLINE_SETTINGS_STALE,
   ONLINE_WALLET_KEYS,
   type OnlineSettings,
   type OnlineSettingsKey,

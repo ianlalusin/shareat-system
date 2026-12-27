@@ -2,7 +2,7 @@
 
 ## Overview
 
-Settings at `/settings`. The one door to every business setting: a role-aware list of rows (hidden when you may not open one, "View only" when you may open but not change). Nine screens live under it: organisation, expense categories, business rules, attendance and payroll, POS link, POS tablet, sales channels, usage tolerance and the Wastage Monitor.
+Settings at `/settings`. The one door to every business setting: a role-aware list of rows (hidden when you may not open one, "View only" when you may open but not change). Screens under it include online ordering, organisation, expense categories, business rules, attendance and payroll, POS link, POS tablet, sales channels, usage tolerance and the Wastage Monitor.
 
 Parent blueprint: [up one directory](../README.md).
 
@@ -14,6 +14,7 @@ Parent blueprint: [up one directory](../README.md).
 - business-rules — Business rules at `/settings/business-rules` (no README of its own yet). The figures the system checks money against: payout tolerance, loan rounding, withholding and VAT rates.
 - ai-hub — AI hub at `/settings/ai-hub` (super admin only, `manage_ai_hub`). Provider keys (typed here, stored encrypted, only the last 4 characters shown), tested models and their order, the monthly cap and daily limit, the AI switches and this month's spend. T-640.
 - [expense-categories](./expense-categories/README.md) — Expense categories at `/settings/expense-categories`. Which account each expense category and subcategory posts to; a category with no account blocks posting.
+- [online-ordering](./online-ordering/README.md) — Online ordering at `/settings/online-ordering`. A store's website shop: hours, pickup, delivery, fee and limits, and what customers see.
 - [organization](./organization/README.md) — Organisation at `/settings/organization`. The registered name, TIN and tax type the books are kept under; printed on documents.
 - [pos-link](./pos-link/README.md) — POS link at `/settings/pos-link`. Which POS store each store sells under; a linked store takes its sales days from POS instead of typing them.
 - [pos-tablet](./pos-tablet/README.md) — POS tablet at `/settings/pos-tablet`. Pair a store's counter tablet once (staff then sign in with Employee ID and PIN) and cut off a lost one.
