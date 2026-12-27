@@ -4,6 +4,7 @@ MobileSections
 POST
 __setPhase5AvailableForTests
 acknowledgementHistory
+addStoreOpeningFigure
 addUsageLine
 adjudicateRange
 allocationsFor
@@ -86,6 +87,7 @@ posV1SalesBody
 posV1SoldItemsBody
 positionProvenanceLine
 positionsBySupplier
+postStoreOpeningBalances
 previewDrawingClose
 proxy
 purgeComplete
@@ -96,6 +98,7 @@ recordClientEvents
 registerTabletAction
 remainingFor
 remainingOf
+removeStoreOpeningFigure
 removeUsageLine
 replayQuarantinedEvent
 resetLobbyReadLimiterForTests
@@ -140,5 +143,6 @@ updateMoneyAccount
 updateOwner
 upsertCategoryLife
 validateFingerprintTemplates
+valueStoreOpeningStock
 voidShift
 withPrincipal

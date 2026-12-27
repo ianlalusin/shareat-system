@@ -800,3 +800,120 @@ export async function postableOpeningAccounts(
   `)) as unknown as Record<string, unknown>[];
   return rows.map((r) => ({ code: String(r.code), name: String(r.name), requiresParty: Boolean(r.requires_party) }));
 }
+
+// -------------------------------------------------------------------------------------
+// DEF-1086: per-store opening helpers (for a store joining after the company books opened)
+// -------------------------------------------------------------------------------------
+
+/** Exclusive per-store opening lock (namespace 390003) so concurrent Post presses serialize. */
+export async function lockStoreOpening(tx: Tx, storeId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(390003, hashtext(${storeId}::text))`);
+}
+
+/** Has this store already had an opening_balance entry posted (even if reversed since)? */
+export async function storeOpeningPosted(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+): Promise<{ posted: boolean; entryDate: string | null }> {
+  const [row] = (await tx.execute(sql`
+    select min(je.entry_date)::text as entry_date
+    from journal_entries je
+    where je.org_id = ${orgId}
+      and je.source_type = 'opening_balance'
+      and je.status in ('posted', 'reversed')
+      and je.reversal_of_entry_id is null
+      and exists (select 1 from journal_lines jl where jl.entry_id = je.id and jl.store_id = ${storeId})
+  `)) as unknown as Record<string, string | null>[];
+  const entryDate = row?.entry_date ?? null;
+  return { posted: entryDate !== null, entryDate };
+}
+
+/** Draft opening_balance entries holding lines for this store (excluding 3900). */
+export async function storeOpeningDrafts(tx: Tx, orgId: string, storeId: string): Promise<OpeningDraft[]> {
+  const rows = (await tx.execute(sql`
+    select je.id, je.entry_date::text as entry_date, je.memo,
+           a.code as account_code, jl.store_id,
+           jl.debit::text as debit, jl.credit::text as credit,
+           jl.party_type, jl.party_id
+    from journal_entries je
+    join journal_lines jl on jl.entry_id = je.id
+    join accounts a on a.id = jl.account_id
+    where je.org_id = ${orgId}
+      and je.source_type = 'opening_balance'
+      and je.status = 'draft'
+      and jl.store_id = ${storeId}
+      and a.code <> '3900'
+    order by a.code
+  `)) as unknown as Record<string, string | null>[];
+  return rows.map((r) => ({
+    id: String(r.id),
+    entryDate: String(r.entry_date),
+    memo: r.memo ?? null,
+    accountCode: String(r.account_code),
+    storeId: r.store_id ?? null,
+    debit: String(r.debit),
+    credit: String(r.credit),
+    partyType: r.party_type ?? null,
+    partyId: r.party_id ?? null,
+  }));
+}
+
+/** Net 3900 across DRAFT opening_balance entries for this store (0.00 when balanced). */
+export async function storeOpeningEquityResidual(tx: Tx, orgId: string, storeId: string): Promise<string> {
+  const [row] = (await tx.execute(sql`
+    select coalesce(sum(jl.credit - jl.debit), 0)::numeric(14,2)::text as residual
+    from journal_lines jl
+    join journal_entries je on je.id = jl.entry_id
+    join accounts a on a.id = jl.account_id
+    where je.org_id = ${orgId}
+      and je.source_type = 'opening_balance'
+      and je.status = 'draft'
+      and jl.store_id = ${storeId}
+      and a.code = ${OPENING_EQUITY_CODE}
+  `)) as unknown as Record<string, string>[];
+  return row?.residual ?? '0.00';
+}
+
+/** True when this draft entry carries any line belonging to another store (or no store). */
+export async function storeDraftHasOtherStoreLine(
+  tx: Tx,
+  orgId: string,
+  entryId: string,
+  storeId: string,
+): Promise<boolean> {
+  const [row] = (await tx.execute(sql`
+    select 1 as found
+    from journal_lines jl
+    join journal_entries je on je.id = jl.entry_id
+    where je.org_id = ${orgId}
+      and je.id = ${entryId}
+      and (jl.store_id is null or jl.store_id <> ${storeId})
+    limit 1
+  `)) as unknown as Record<string, unknown>[];
+  return Boolean(row);
+}
+
+/** Has this store already had opening_count stock movements written? */
+export async function storeOpeningStockMovementsExist(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+): Promise<boolean> {
+  const [row] = (await tx.execute(sql`
+    select count(*)::int as n from stock_movements
+    where org_id = ${orgId} and store_id = ${storeId} and kind = 'opening' and source_type = 'opening_count'
+  `)) as unknown as { n: number }[];
+  return Number(row?.n ?? 0) > 0;
+}
+
+/** True when this store has opening_counts rows but no opening count lock. */
+export async function storeCountedButUnlocked(tx: Tx, orgId: string, storeId: string): Promise<boolean> {
+  const [row] = (await tx.execute(sql`
+    select 1 as found
+    where exists (select 1 from opening_counts oc where oc.org_id = ${orgId} and oc.store_id = ${storeId})
+      and not exists (select 1 from opening_count_locks l where l.org_id = ${orgId} and l.store_id = ${storeId})
+    limit 1
+  `)) as unknown as Record<string, unknown>[];
+  return Boolean(row);
+}
