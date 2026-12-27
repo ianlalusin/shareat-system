@@ -40,6 +40,7 @@ const namesOf = (menu: StoreMenuV2) => pickerCatalog(menu, { packageOpen: false,
 describe('the online price list', () => {
   it('offers only what is sold online, at the online price', () => {
     const m = onlineMenu(priced)!;
+    expect(m.items.map((i) => i.name).sort()).toEqual(['Plain rice', 'Pork belly']);
     expect(namesOf(m)).toEqual(['Pork belly', 'Plain rice']);
     const pork = m.items.find((i) => i.id === IDS.pork)!.variants[0]!;
     expect(pork.channels.store).toMatchObject({ amount: '275.00' });
