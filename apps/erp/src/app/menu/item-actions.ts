@@ -29,7 +29,7 @@ const needId = (v: string): string => {
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Online price (the Items tab, the Packages tab, and the batch bar)
+// Online price (a la carte rows and the batch bar)
 // ---------------------------------------------------------------------------------------------------------------------
 /**
  * Set the online price rule of one or many variants at one store: `variantId` repeats once per variant, `kind` is same | pesos | percent | not_online, `value` the

@@ -56,6 +56,8 @@ interface SearchParams {
 
 type Channel = 'store' | 'online';
 const CHANNELS: readonly Channel[] = ['store', 'online'];
+/** T-778: only an a la carte item (or a choice it uses) has an online price; an old one on a package or refill is not shown. */
+const channelsFor = (online: boolean): readonly Channel[] => (online ? CHANNELS : ['store']);
 const CHANNEL_LABEL: Record<Channel, string> = { store: 'Store (counter and tables)', online: 'Online' };
 const CHANNEL_SHORT: Record<Channel, string> = { store: 'Store', online: 'Online' };
 // T-647: a price in a table cell is a text-style button (24px target, no pill), so a long rule figure wraps like text.
@@ -268,7 +270,9 @@ function Grid({ data, costs, storeId, canPrice, canPair, q, clearHref }: { data:
     <>
       <SearchCount q={q} shown={shown} total={total} />
       {q && total > 0 && shown === 0 && <NoMatches q={q} clearHref={clearHref} />}
-      {byCategory.filter(({ items }) => items.some((i) => variantsOf(i).length > 0)).map(({ c, items }) => (
+      {byCategory.filter(({ items }) => items.some((i) => variantsOf(i).length > 0)).map(({ c, items }) => {
+        const columns = channelsFor(items.some((i) => i.itemType === 'a_la_carte'));
+        return (
         <section key={c.id} className="space-y-4">
           <h2 className="text-lg font-semibold">{c.name}</h2>
           {/* T-647 / T-701: a table from tablet up (each price is the button that opens its form); the cards only at phone width. */}
@@ -277,7 +281,7 @@ function Grid({ data, costs, storeId, canPrice, canPair, q, clearHref }: { data:
               <thead>
                 <tr>
                   <Th>Item / variant</Th>
-                  {CHANNELS.map((ch) => (
+                  {columns.map((ch) => (
                     <Th key={ch} numeric>
                       {CHANNEL_LABEL[ch]}
                     </Th>
@@ -291,16 +295,17 @@ function Grid({ data, costs, storeId, canPrice, canPair, q, clearHref }: { data:
                 {items.flatMap((i) =>
                   variantsOf(i).map((v) => {
                     const name = v.label && i.variants.length > 1 ? `${i.name} ${v.label}` : i.name;
-                    const parts = CHANNELS.map((ch) => panelParts({ cell: true, label: name, data, storeId, canPrice, canPair, variantId: v.id, channel: ch, itemType: i.itemType }));
+                    const offered = channelsFor(i.itemType === 'a_la_carte');
+                    const parts = offered.map((ch) => panelParts({ cell: true, label: name, data, storeId, canPrice, canPair, variantId: v.id, channel: ch, itemType: i.itemType }));
                     return (
                       <tr key={v.id}>
                         <Td className="align-top">
                           <span className="font-medium">{i.name}</span>
                           {i.variants.length > 1 && v.label ? <span className="block text-muted">{v.label}</span> : null}
                         </Td>
-                        {CHANNELS.map((ch, n) => (
+                        {columns.map((ch, n) => (
                           <Td key={ch} className="align-top text-right tabular-nums">
-                            {parts[n]?.node}
+                            {parts[n]?.node ?? <span className="text-muted">—</span>}
                           </Td>
                         ))}
                         <Td className="align-top text-right">
@@ -325,7 +330,8 @@ function Grid({ data, costs, storeId, canPrice, canPair, q, clearHref }: { data:
             {items.flatMap((i) =>
               variantsOf(i).map((v) => {
                 const name = v.label ? `${i.name} ${v.label}` : i.name;
-                const parts = CHANNELS.map((ch) => panelParts({ label: name, data, storeId, canPrice, canPair, variantId: v.id, channel: ch, itemType: i.itemType }));
+                const offered = channelsFor(i.itemType === 'a_la_carte');
+                const parts = offered.map((ch) => panelParts({ label: name, data, storeId, canPrice, canPair, variantId: v.id, channel: ch, itemType: i.itemType }));
                 return (
                   <div key={v.id} className="space-y-4 rounded-[14px] border border-surface-border p-4">
                     <div className="flex flex-wrap items-baseline gap-4">
@@ -339,7 +345,7 @@ function Grid({ data, costs, storeId, canPrice, canPair, q, clearHref }: { data:
                       <span><span className="font-medium">Margin </span><MarginCell cost={costs.get(v.id)} storePrice={storePriceOf(data, v.id)} /></span>
                     </div>
                     <div className="grid gap-4 md:grid-cols-2">
-                      {CHANNELS.map((ch, n) => (
+                      {offered.map((ch, n) => (
                         <div key={ch}>{parts[n]?.node}</div>
                       ))}
                     </div>
@@ -350,7 +356,8 @@ function Grid({ data, costs, storeId, canPrice, canPair, q, clearHref }: { data:
             )}
           </div>
         </section>
-      ))}
+        );
+      })}
       {byCategory.length === 0 && (
         <EmptyNote>
           There are no items to price yet. Add items on the{' '}
@@ -864,7 +871,8 @@ function optionMoreItems(data: PricesPageData, o: PricesPageData['optionValues']
       {extra}
     </>
   );
-  const clears: SheetItem[] = CHANNELS.flatMap((ch) =>
+  const offered = channelsFor(o.online);
+  const clears: SheetItem[] = offered.flatMap((ch) =>
     data.optionScheduled
       .filter((r) => r.optionValueId === o.id && r.channel === ch)
       .map((s) => ({
@@ -882,7 +890,7 @@ function optionMoreItems(data: PricesPageData, o: PricesPageData['optionValues']
         ),
       })),
   );
-  const withdraws: SheetItem[] = CHANNELS.flatMap((ch) =>
+  const withdraws: SheetItem[] = offered.flatMap((ch) =>
     data.optionInForce.some((r) => r.optionValueId === o.id && r.channel === ch)
       ? [
           {
@@ -909,6 +917,7 @@ function optionMoreItems(data: PricesPageData, o: PricesPageData['optionValues']
 
 function OptionPrices({ data, storeId, canPrice }: { data: PricesPageData; storeId: string; canPrice: boolean }) {
   if (data.optionValues.length === 0) return null;
+  const columns = channelsFor(data.optionValues.some((o) => o.online));
   return (
     <section className="space-y-4">
       <h2 className="flex items-center text-lg font-semibold">Option prices
@@ -922,7 +931,7 @@ function OptionPrices({ data, storeId, canPrice }: { data: PricesPageData; store
         <thead>
           <tr>
             <Th>Option</Th>
-            {CHANNELS.map((ch) => (
+            {columns.map((ch) => (
               <Th key={ch} numeric>
                 {CHANNEL_LABEL[ch]}
               </Th>
@@ -934,7 +943,8 @@ function OptionPrices({ data, storeId, canPrice }: { data: PricesPageData; store
           {data.optionValues.map((o) => (
             <tr key={o.id}>
               <Td className="align-top font-medium">{o.label}</Td>
-              {CHANNELS.map((ch) => {
+              {columns.map((ch) => {
+                if (ch === 'online' && !o.online) return <Td key={ch} className="align-top text-right text-muted">—</Td>;
                 const row = data.optionInForce.find((r) => r.optionValueId === o.id && r.channel === ch);
                 const later = data.optionScheduled.filter((r) => r.optionValueId === o.id && r.channel === ch);
                 const figure = row ? row.priceDelta : 'Not offered';

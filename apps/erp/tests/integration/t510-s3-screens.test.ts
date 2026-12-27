@@ -47,8 +47,8 @@ async function world(hint: string) {
   const dinner = (await asOrg(c.orgId, (tx) => createDaypart(c.admin, { storeId: c.storeA, name: 'Dinner', days: ALL_DAYS, ...DINNER }, tx))).id;
   return { c, lunch, dinner };
 }
-async function pkg(c: Cast, name: string) {
-  const it = await rawItem(c, 'package', `${name} ${Math.random().toString(36).slice(2, 7)}`);
+async function pkg(c: Cast, name: string, type: 'package' | 'a_la_carte' = 'package') {
+  const it = await rawItem(c, type, `${name} ${Math.random().toString(36).slice(2, 7)}`);
   await rawRule(c, it.variantId);
   await ensureRoute(c, c.storeA, it.itemId); // T-702: a first store price needs a kitchen
   return it.variantId;
@@ -271,7 +271,7 @@ describe("the Hours tab of /menu: a store manager's door to the hours (T-672 S5;
 describe('T-510 S3 audit fixes', () => {
   it('an online rule on a Lunch/Dinner slot follows the store all-day price live now, in the open window and the closed one; with no store price the closed slot shows no line', async () => {
     const w = await world('online');
-    const v = await pkg(w.c, 'Pork and Beef');
+    const v = await pkg(w.c, 'Pork and Beef', 'a_la_carte'); // T-778: only a la carte has an online price
     await price(w.c, v, null, '300.00'); // store, all day
     for (const d of [w.lunch, w.dinner]) {
       await asOrg(w.c.orgId, (tx) => setMenuOffer(w.c.superAdmin, { storeId: w.c.storeA, variantId: v, channel: 'online', pricingMode: 'percent_markup', markupPercent: '10', daypartId: d }, tx));
@@ -282,7 +282,7 @@ describe('T-510 S3 audit fixes', () => {
     expect((t.match(/Online price: 330\.00/g) ?? []).length, 'both online slots resolve to store price + 10 percent, in both layouts').toBe(4);
 
     const w2 = await world('online-nostore');
-    const v2 = await pkg(w2.c, 'Triple Feast');
+    const v2 = await pkg(w2.c, 'Triple Feast', 'a_la_carte');
     for (const d of [w2.lunch, w2.dinner]) {
       await asOrg(w2.c.orgId, (tx) => setMenuOffer(w2.c.superAdmin, { storeId: w2.c.storeA, variantId: v2, channel: 'online', pricingMode: 'percent_markup', markupPercent: '10', daypartId: d }, tx));
     }
