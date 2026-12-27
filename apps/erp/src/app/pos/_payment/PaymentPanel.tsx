@@ -780,7 +780,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
           {rewardExcess > 0n ? <p role="status" className="rounded-2xl bg-warning-soft px-4 py-2 text-base font-semibold text-warning-ink">This reward is worth {peso(fromCentavos(rewardExcess))} more than the bill. The rest is not kept.</p> : null}
           <div data-region="pay-reason-slot" className="min-h-12">
             {/* T-778: the new state's own reason would hide why Finish just stopped */}
-            {blocker && problem === PAYMENT_CHANGED ? <p role="alert" className="py-1 text-base font-semibold text-danger">{problem}</p> : null}
+            {blocker && problem === PAYMENT_CHANGED ? <p role="alert" className="py-2 text-base font-semibold text-danger">{problem}</p> : null}
             {notLoaded ? (
               <div role="alert" className="flex min-h-12 items-center justify-between gap-4 rounded-2xl bg-warning-soft px-4 py-2 text-base font-semibold text-warning-ink">
                 <span>{BILL_LOAD_FAILED}</span>
