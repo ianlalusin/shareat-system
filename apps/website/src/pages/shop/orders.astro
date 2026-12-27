@@ -1,8 +1,11 @@
 ---
+import { getCollection } from "astro:content";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import PageHeader from "../../components/PageHeader.astro";
+import { branchesForScript, safeJsonForScript } from "../../lib/site-branches";
 
 const shopEnabled = import.meta.env.PUBLIC_SHOP_ENABLED === "true";
+const branchesJson = safeJsonForScript(branchesForScript(await getCollection("branches")));
 ---
 
 <BaseLayout title="My Orders - SharEat" description="Your saved SharEat order history." noIndex={true}>
@@ -46,8 +49,11 @@ const shopEnabled = import.meta.env.PUBLIC_SHOP_ENABLED === "true";
   </section>
 
   {shopEnabled && (
-    <script>
-      import "../../scripts/shop-orders.ts";
-    </script>
+    <>
+      <script type="application/json" id="site-branches" is:inline set:html={branchesJson}></script>
+      <script>
+        import "../../scripts/shop-orders.ts";
+      </script>
+    </>
   )}
 </BaseLayout>

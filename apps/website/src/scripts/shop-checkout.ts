@@ -2,8 +2,22 @@
 // order placement. The server recomputes all money — values here are display only.
 
 import { appCheckedFetch, getAppCheckInstance, publicFetch } from "../lib/firebase-client";
-import { cartSubtotal, clearCart, getCart, peso } from "./shop-cart";
-import { getSelectedStoreId } from "./shop-store";
+import {
+  buildV2OrderPayload,
+  cartTotalCentavos,
+  formatPesoCentavos,
+  isCrossBackendStale,
+  toCentavos,
+} from "../lib/shop-data";
+import { isV2StoreId, readEmbeddedBranches, siteApiBase } from "../lib/site-branches";
+import { clearCart, getCart, cartSubtotalCents } from "./shop-cart";
+import {
+  clearSelectedStoreId,
+  fetchV2StoresRaw,
+  getSelectedStoreBackend,
+  getSelectedStoreCode,
+  getSelectedStoreId,
+} from "./shop-store";
 import { decodeTokenExp, getCustomerSession, saveCustomerSession, clearCustomerSession } from "./shop-customer";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -12,31 +26,44 @@ type Config = {
   pickupEnabled: boolean;
   deliveryEnabled: boolean;
   deliveryFee: number;
+  deliveryFeeText: string;
   minOrder: number;
   serviceAreaNote: string;
   prepEtaMinutes: number;
+  walletEnabled: boolean;
 };
 
-let config: Config = { pickupEnabled: true, deliveryEnabled: false, deliveryFee: 0, minOrder: 0, serviceAreaNote: "", prepEtaMinutes: 0 };
-// SMS is the default OTP channel (it also doubles as the rider contact
-// number — see placeOrder, which resolves the verified phone straight from
-// an SMS-channel checkoutToken). Email is a fallback for anyone who'd rather
-// not receive an SMS; verifying by email still requires a separate mobile
-// number below, since a phone is always mandatory server-side.
+type QuoteSnapshot = {
+  lines: { itemName: string; variantLabel: string | null; quantity: number; lineTotal: string; options?: { optionValueName: string }[] }[];
+  subtotal: string;
+  deliveryFee: string;
+  total: string;
+};
+
+let config: Config = {
+  pickupEnabled: true,
+  deliveryEnabled: false,
+  deliveryFee: 0,
+  deliveryFeeText: "0.00",
+  minOrder: 0,
+  serviceAreaNote: "",
+  prepEtaMinutes: 0,
+  walletEnabled: true,
+};
+let isV2 = false;
+let v2StoreCode = "";
+let quotedSnapshot: QuoteSnapshot | null = null;
 let channel: "sms" | "email" = "sms";
 let otpId: string | null = null;
 let checkoutToken: string | null = null;
 let verifiedDest = "";
 let geo: { lat: number; lng: number; accuracy?: number } | null = null;
 
-// The cart itself already survives a refresh (shop-cart.ts, localStorage).
-// What didn't was everything on THIS page: typed name/address/notes and the
-// OTP-verification state, both plain in-memory vars — a refresh mid-checkout
-// silently wiped them and forced the customer to start over. Draft is kept in
-// sessionStorage (cleared when the tab closes, unlike localStorage) since it
-// holds a short-lived verification token that already expires server-side in
-// 15 minutes — see CHECKOUT_TOKEN's `exp` in functions/index.js.
 const DRAFT_KEY = "shareat_checkout_draft_v1";
+
+function customerBackend(): "v1" | "v2" {
+  return isV2 ? "v2" : "v1";
+}
 
 function saveDraft() {
   try {
@@ -56,9 +83,7 @@ function saveDraft() {
         notes: ($("checkout-notes") as HTMLTextAreaElement | null)?.value || "",
       })
     );
-  } catch {
-    /* storage full / disabled — draft just won't survive a refresh */
-  }
+  } catch {}
 }
 
 function restoreDraft() {
@@ -91,9 +116,6 @@ function restoreDraft() {
     if (r) r.checked = true;
   }
 
-  // Only restore the verified state if the token isn't already expired —
-  // otherwise leave the customer to verify fresh instead of showing a
-  // "✓ Verified" that placeOrder would just reject a moment later.
   const exp = typeof draft.checkoutToken === "string" ? decodeTokenExp(draft.checkoutToken) : null;
   if (exp && Date.now() < exp) {
     checkoutToken = draft.checkoutToken;
@@ -109,13 +131,8 @@ function restoreDraft() {
   }
 }
 
-// "Save my info" restore: a saved session grants exactly what a normal
-// checkoutToken grants (placeOrder can't tell the two apart, by design — see
-// functions/index.js placeOrder), so restoring it just feeds the same
-// "already verified" UI path a fresh OTP verify would. Storage lives in
-// shop-customer.ts, shared with shop-orders.ts.
 function restoreCustomerSession(): boolean {
-  const saved = getCustomerSession();
+  const saved = getCustomerSession(customerBackend());
   if (!saved) return false;
   channel = "sms";
   checkoutToken = saved.sessionToken;
@@ -140,7 +157,7 @@ function restoreCustomerSession(): boolean {
 }
 
 function notYou() {
-  clearCustomerSession();
+  clearCustomerSession(customerBackend());
   const nameInput = $("checkout-name") as HTMLInputElement | null;
   if (nameInput) nameInput.value = "";
   $("checkout-returning")?.classList.add("hidden");
@@ -188,43 +205,101 @@ function fulfillmentType(): "pickup" | "delivery" {
     : "pickup";
 }
 function paymentMethod(): "wallet" | "cod" {
-  return (document.querySelector('input[name="payment"]:checked') as HTMLInputElement)?.value === "wallet"
-    ? "wallet"
-    : "cod";
+  const val = (document.querySelector('input[name="payment"]:checked') as HTMLInputElement)?.value;
+  if (val === "wallet" && (!isV2 || config.walletEnabled)) return "wallet";
+  return "cod";
 }
 
-function deliveryFee(): number {
-  return fulfillmentType() === "delivery" ? config.deliveryFee : 0;
+function deliveryFeeCents(): bigint {
+  return fulfillmentType() === "delivery" ? toCentavos(config.deliveryFeeText || config.deliveryFee) : 0n;
+}
+
+function shownTotalCentavos(): bigint {
+  if (quotedSnapshot) return toCentavos(quotedSnapshot.total);
+  return cartTotalCentavos(getCart().items, fulfillmentType() === "delivery" ? (config.deliveryFeeText || config.deliveryFee) : "0.00");
 }
 
 function renderSummary() {
   const list = $("checkout-summary");
   if (!list) return;
-  const cart = getCart();
   list.innerHTML = "";
+
+  if (quotedSnapshot) {
+    for (const line of quotedSnapshot.lines) {
+      const d = document.createElement("div");
+      d.className = "flex justify-between gap-3 border-b border-line py-2.5 text-sm";
+      const left = document.createElement("div");
+      left.className = "min-w-0";
+      const title = document.createElement("div");
+      title.className = "font-medium text-ink";
+      title.textContent = `${line.quantity}× ${line.variantLabel ? `${line.itemName} (${line.variantLabel})` : line.itemName}`;
+      left.appendChild(title);
+      const opts = (line.options || []).map((o) => o.optionValueName).join(", ");
+      if (opts) {
+        const sub = document.createElement("div");
+        sub.className = "text-xs text-ink-soft";
+        sub.textContent = opts;
+        left.appendChild(sub);
+      }
+      const price = document.createElement("div");
+      price.className = "price whitespace-nowrap text-brand";
+      price.textContent = formatPesoCentavos(toCentavos(line.lineTotal));
+      d.appendChild(left);
+      d.appendChild(price);
+      list.appendChild(d);
+    }
+    const subCents = toCentavos(quotedSnapshot.subtotal);
+    const feeCents = toCentavos(quotedSnapshot.deliveryFee);
+    const totalCents = toCentavos(quotedSnapshot.total);
+    const subEl = $("checkout-subtotal");
+    const feeRow = $("checkout-fee-row");
+    const feeEl = $("checkout-fee");
+    const totalEl = $("checkout-total");
+    if (subEl) subEl.textContent = formatPesoCentavos(subCents);
+    if (feeRow) feeRow.classList.toggle("hidden", feeCents <= 0n);
+    if (feeEl) feeEl.textContent = formatPesoCentavos(feeCents);
+    if (totalEl) totalEl.textContent = formatPesoCentavos(totalCents);
+    return;
+  }
+
+  const cart = getCart();
   for (const it of cart.items) {
     const mods = it.modifiers.map((m) => m.valueName).join(", ");
-    list.appendChild(
-      (() => {
-        const d = document.createElement("div");
-        d.className = "flex justify-between gap-3 border-b border-line py-2.5 text-sm";
-        d.innerHTML = `<div class="min-w-0"><div class="font-medium text-ink">${it.qty}× ${it.name}</div>${
-          mods ? `<div class="text-xs text-ink-soft">${mods}</div>` : ""
-        }</div><div class="price whitespace-nowrap text-brand">${peso((it.unitPrice + it.modifiersTotal) * it.qty)}</div>`;
-        return d;
-      })()
-    );
+    let lineCents = toCentavos(it.unitPriceText ?? it.unitPrice);
+    for (const m of it.modifiers) lineCents += toCentavos(m.priceDeltaText ?? m.priceDelta);
+    lineCents *= BigInt(Math.max(0, Math.trunc(it.qty)));
+
+    const d = document.createElement("div");
+    d.className = "flex justify-between gap-3 border-b border-line py-2.5 text-sm";
+    const left = document.createElement("div");
+    left.className = "min-w-0";
+    const nameEl = document.createElement("div");
+    nameEl.className = "font-medium text-ink";
+    nameEl.textContent = `${it.qty}× ${it.name}`;
+    left.appendChild(nameEl);
+    if (mods) {
+      const modsEl = document.createElement("div");
+      modsEl.className = "text-xs text-ink-soft";
+      modsEl.textContent = mods;
+      left.appendChild(modsEl);
+    }
+    const priceEl = document.createElement("div");
+    priceEl.className = "price whitespace-nowrap text-brand";
+    priceEl.textContent = formatPesoCentavos(lineCents);
+    d.appendChild(left);
+    d.appendChild(priceEl);
+    list.appendChild(d);
   }
-  const sub = cartSubtotal();
-  const fee = deliveryFee();
+  const subCents = cartSubtotalCents();
+  const feeCents = deliveryFeeCents();
   const subEl = $("checkout-subtotal");
   const feeRow = $("checkout-fee-row");
   const feeEl = $("checkout-fee");
   const totalEl = $("checkout-total");
-  if (subEl) subEl.textContent = peso(sub);
-  if (feeRow) feeRow.classList.toggle("hidden", fee <= 0);
-  if (feeEl) feeEl.textContent = peso(fee);
-  if (totalEl) totalEl.textContent = peso(sub + fee);
+  if (subEl) subEl.textContent = formatPesoCentavos(subCents);
+  if (feeRow) feeRow.classList.toggle("hidden", feeCents <= 0n);
+  if (feeEl) feeEl.textContent = formatPesoCentavos(feeCents);
+  if (totalEl) totalEl.textContent = formatPesoCentavos(subCents + feeCents);
 }
 
 function resetVerification() {
@@ -252,10 +327,6 @@ function normalizePhForDisplay(raw: string): string {
   return raw.replace(/[^\d+]/g, "");
 }
 
-// Same canonical form the server settles on (+63XXXXXXXXXX for phone, a
-// trimmed lowercase string for email) — lets us tell "still the same
-// destination, just re-typed/re-pasted" apart from "actually a different
-// number/email", independent of formatting (spaces, casing, 0-vs-+63…).
 function canonicalDest(raw: string): string {
   if (channel === "sms") {
     let d = raw.replace(/\D/g, "");
@@ -266,25 +337,12 @@ function canonicalDest(raw: string): string {
   return raw.trim().toLowerCase();
 }
 
-// A returning customer whose contact was auto-filled and auto-verified
-// (restoreCustomerSession) will often reflexively re-type or re-paste their
-// own already-correct number — that shouldn't cost them their free pass.
-// Only drop verification when the edit actually resolves to a DIFFERENT
-// destination than the one that's verified, not on every keystroke. (A slow
-// character-by-character retype from scratch will still show as briefly
-// unverified mid-edit — only a paste/autofill of the complete, unchanged
-// value is guaranteed to survive untouched.)
 function handleContactInput() {
   const input = $("checkout-contact") as HTMLInputElement | null;
   if (checkoutToken && canonicalDest(input?.value || "") === verifiedDest) return;
   resetVerification();
 }
 
-// TEMPORARY — mirrors GLOBE_DITO_PREFIXES in functions/index.js exactly (keep
-// both in sync if that list ever changes). Client-side copy is purely to
-// skip a round trip for an obviously-blocked number; the server check is the
-// real enforcement. See the comment there for why (UniSMS doesn't support
-// Smart/TNT/Sun right now) and the number-portability caveat.
 const GLOBE_DITO_PREFIXES = new Set([
   "904", "905", "906", "915", "916", "917", "926", "927", "935", "936", "937",
   "945", "955", "956", "957", "958", "959", "965", "966", "967", "975", "976",
@@ -299,11 +357,6 @@ function isGlobeOrDitoNumber(digits: string): boolean {
   return GLOBE_DITO_PREFIXES.has(d.slice(0, 3));
 }
 
-// Resend cooldown countdown on the "Resend code" button. The server is the
-// real enforcement (sendOtp's 2-minute-per-destination check) — this is
-// purely cosmetic, seeded from resendCooldownMs on a successful send or
-// retryAfterMs on a 429, so it can't drift far from what the server actually
-// enforces.
 const DEFAULT_RESEND_COOLDOWN_MS = 120000;
 let resendCooldownTimer: number | null = null;
 
@@ -335,6 +388,7 @@ function startResendCooldown(ms: number) {
   resendCooldownTimer = window.setInterval(tick, 1000);
 }
 
+// OTP always stays on v1 storefront-otp-send / storefront-otp-verify (WO-9b #8).
 async function sendCode() {
   const contact = ($("checkout-contact") as HTMLInputElement | null)?.value?.trim() || "";
   const name = ($("checkout-name") as HTMLInputElement | null)?.value?.trim() || "";
@@ -350,8 +404,6 @@ async function sendCode() {
       return;
     }
     payload.phone = contact;
-    // Personalizes the SMS ("Hello Juan, your OTP is..."); server falls
-    // back to a generic greeting when this is blank.
     if (name) payload.name = name;
   } else {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact)) {
@@ -369,9 +421,6 @@ async function sendCode() {
     });
     const data = await res.json().catch(() => ({}));
     if (res.status === 429 && typeof data.retryAfterMs === "number") {
-      // Sync the countdown to the server's real answer even though this
-      // particular attempt failed — most likely to happen via the resend
-      // button if the client's own countdown drifted.
       startResendCooldown(data.retryAfterMs);
     }
     if (!res.ok || !data.ok) throw new Error(data.error || `Failed (${res.status})`);
@@ -444,8 +493,14 @@ function captureLocation() {
     (pos) => {
       geo = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: Math.round(pos.coords.accuracy) };
       if (out) {
-        const link = `https://www.google.com/maps?q=${geo.lat},${geo.lng}`;
-        out.innerHTML = `✓ Location pinned (±${geo.accuracy}m) · <a href="${link}" target="_blank" rel="noopener" class="underline underline-offset-2">view on map</a>`;
+        out.textContent = `✓ Location pinned (±${geo.accuracy}m) · `;
+        const link = document.createElement("a");
+        link.href = `https://www.google.com/maps?q=${geo.lat},${geo.lng}`;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.className = "underline underline-offset-2";
+        link.textContent = "view on map";
+        out.appendChild(link);
         out.className = "mt-2 text-sm font-semibold text-open";
         out.classList.remove("hidden");
       }
@@ -484,39 +539,94 @@ async function placeOrder() {
     setStatus("Please enter your delivery address.", "error");
     return;
   }
-  // When verified via SMS, the contact number itself is the verified phone
-  // (resolved server-side from the checkout token) — no separate field
-  // needed. Only the email-verification path requires the extra mobile
-  // number input, since a phone is always mandatory server-side.
   const phone = channel === "email" ? ($("checkout-phone") as HTMLInputElement | null)?.value?.trim() || "" : "";
   if (channel === "email" && !phone) {
     setStatus("Please enter your mobile number.", "error");
     return;
   }
-  // The phone a saved session gets keyed by, regardless of which channel
-  // verified this checkout — see functions/index.js placeOrder.
   const phoneForSession = channel === "sms" ? verifiedDest : phone;
   const saveInfo = ($("checkout-save-info") as HTMLInputElement | null)?.checked ?? false;
-
-  const items = getCart().items.map((it) => ({
-    productId: it.productId,
-    variantId: it.variantId,
-    qty: it.qty,
-    modifiers: it.modifiers.map((m) => ({ groupId: m.groupId, valueId: m.valueId })),
-    note: it.note || "",
-  }));
+  const notes = ($("checkout-notes") as HTMLTextAreaElement | null)?.value?.trim() || "";
+  const storeId = getSelectedStoreId();
+  if (!storeId) {
+    setStatus("Please choose a branch first.", "error");
+    window.location.href = "/shop";
+    return;
+  }
 
   btn.disabled = true;
   setStatus("Placing your order…");
+
   try {
-    const notes = ($("checkout-notes") as HTMLTextAreaElement | null)?.value?.trim() || "";
-    const storeId = getSelectedStoreId();
-    if (!storeId) {
-      setStatus("Please choose a branch first.", "error");
-      btn.disabled = false;
-      window.location.href = "/shop";
+    if (isV2) {
+      const base = siteApiBase();
+      const cart = getCart();
+      // Guard: never post a v1 cart to v2.
+      if (cart.backend === "v1" || (cart.storeId && cart.storeId !== storeId)) {
+        clearCart();
+        clearSelectedStoreId();
+        window.location.href = "/shop";
+        return;
+      }
+      const payload = buildV2OrderPayload({
+        storeCode: v2StoreCode || storeId,
+        checkoutToken: checkoutToken || "",
+        name,
+        phone: channel === "email" ? phone : "",
+        email: channel === "email" ? verifiedDest : "",
+        fulfilment: ftype,
+        address,
+        addressNotes,
+        notes,
+        geoLat: ftype === "delivery" ? (geo?.lat ?? null) : null,
+        geoLng: ftype === "delivery" ? (geo?.lng ?? null) : null,
+        payMethod: paymentMethod(),
+        items: cart.items,
+        totalCentavos: shownTotalCentavos(),
+      });
+      const res = await fetch(`${base}/api/site/order`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "omit",
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data?.quote) {
+        // Show the new quote and require a second press. Nothing is placed without it.
+        quotedSnapshot = data.quote as QuoteSnapshot;
+        renderSummary();
+        setStatus(data.error || "Prices changed. Please check your new total.", "error");
+        btn.disabled = false;
+        return;
+      }
+      if (!res.ok) {
+        if (res.status === 401) resetVerification();
+        throw new Error(data.error || `Failed (${res.status})`);
+      }
+      if (!data.ok) throw new Error(data.error || "Could not place your order.");
+
+      clearCart();
+      quotedSnapshot = null;
+      try {
+        sessionStorage.removeItem(DRAFT_KEY);
+      } catch {}
+      if (data.sessionToken && phoneForSession && saveInfo) {
+        saveCustomerSession(data.sessionToken, name, phoneForSession, "v2");
+      } else if (!saveInfo) {
+        clearCustomerSession("v2");
+      }
+      // Never follow redirectUrl on a v2 order.
+      window.location.href = `/shop/order?orderId=${encodeURIComponent(data.orderId)}&token=${encodeURIComponent(data.publicToken)}&storeId=${encodeURIComponent(storeId)}`;
       return;
     }
+
+    const items = getCart().items.map((it) => ({
+      productId: it.productId,
+      variantId: it.variantId,
+      qty: it.qty,
+      modifiers: it.modifiers.map((m) => ({ groupId: m.groupId, valueId: m.valueId })),
+      note: it.note || "",
+    }));
     const body: any = {
       storeId,
       checkoutToken,
@@ -527,9 +637,6 @@ async function placeOrder() {
       items,
       saveInfo,
     };
-    // The verified destination (phone or email) comes from the checkout
-    // token server-side. When verified by email we also pass the separate
-    // required mobile number so we (or the rider) can reach the customer.
     if (channel === "email") {
       body.email = verifiedDest;
       if (phone) body.phone = phone;
@@ -542,10 +649,6 @@ async function placeOrder() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      // A stale-but-not-yet-client-expired token (server clock, a `jti`
-      // already consumed, etc.) reads as verified here but placeOrder
-      // rejects it — drop back to unverified instead of leaving a dead
-      // "✓ Verified" on screen that would just fail again.
       if (res.status === 401) resetVerification();
       throw new Error(data.error || `Failed (${res.status})`);
     }
@@ -553,32 +656,65 @@ async function placeOrder() {
     clearCart();
     try {
       sessionStorage.removeItem(DRAFT_KEY);
-    } catch {
-      /* ignore */
-    }
-    if (data.sessionToken && phoneForSession) saveCustomerSession(data.sessionToken, name, phoneForSession);
-    else if (!saveInfo) clearCustomerSession(); // explicit "don't remember me" this time cancels a prior save too
+    } catch {}
+    if (data.sessionToken && phoneForSession) saveCustomerSession(data.sessionToken, name, phoneForSession, "v1");
+    else if (!saveInfo) clearCustomerSession("v1");
     if (data.redirectUrl) {
       window.location.href = data.redirectUrl;
     } else {
       window.location.href = `/shop/order?orderId=${encodeURIComponent(data.orderId)}&token=${encodeURIComponent(data.publicToken)}&storeId=${encodeURIComponent(storeId)}`;
     }
   } catch (e: any) {
+    // Dropped connection or refusal: keep cart AND keep the same checkoutToken so retrying finds the order already placed.
     setStatus(e?.message || "Could not place your order.", "error");
     btn.disabled = false;
   }
 }
 
 function applyConfigToUI() {
-  // Fulfillment options.
   const pickupRadio = document.querySelector('input[name="fulfillment"][value="pickup"]') as HTMLInputElement | null;
   const deliveryRadio = document.querySelector('input[name="fulfillment"][value="delivery"]') as HTMLInputElement | null;
   const deliveryLabel = $("fulfillment-delivery-label");
   if (deliveryLabel) deliveryLabel.classList.toggle("hidden", !config.deliveryEnabled);
-  if (!config.deliveryEnabled && deliveryRadio) deliveryRadio.disabled = true;
+  if (!config.deliveryEnabled && deliveryRadio) {
+    deliveryRadio.disabled = true;
+    if (deliveryRadio.checked && pickupRadio) pickupRadio.checked = true;
+  }
   if (!config.pickupEnabled && pickupRadio && deliveryRadio && config.deliveryEnabled) {
     deliveryRadio.checked = true;
   }
+  const walletLabel = $("payment-wallet-label");
+  const walletRadio = document.querySelector('input[name="payment"][value="wallet"]') as HTMLInputElement | null;
+  const codRadio = document.querySelector('input[name="payment"][value="cod"]') as HTMLInputElement | null;
+  if (isV2 && !config.walletEnabled) {
+    walletLabel?.classList.add("hidden");
+    if (walletRadio) {
+      walletRadio.disabled = true;
+      if (walletRadio.checked && codRadio) codRadio.checked = true;
+    }
+  } else {
+    walletLabel?.classList.remove("hidden");
+    if (walletRadio) walletRadio.disabled = false;
+  }
+
+  if (isV2) {
+    const notesLabel = $("checkout-notes-label");
+    if (notesLabel) {
+      notesLabel.textContent = "Notes for the kitchen ";
+      const opt = document.createElement("span");
+      opt.className = "font-normal text-ink-soft";
+      opt.textContent = "(optional)";
+      notesLabel.appendChild(opt);
+    }
+    const notesHint = $("checkout-notes-hint");
+    if (notesHint) {
+      notesHint.textContent = "Food only. Address and phone have their own boxes.";
+      notesHint.classList.remove("hidden");
+    }
+    const notesArea = $("checkout-notes") as HTMLTextAreaElement | null;
+    if (notesArea) notesArea.placeholder = "Food only. Address and phone have their own boxes.";
+  }
+
   const note = $("checkout-service-note");
   if (note && config.serviceAreaNote) {
     note.textContent = config.serviceAreaNote;
@@ -597,6 +733,7 @@ function applyConfigToUI() {
 }
 
 function toggleAddress() {
+  quotedSnapshot = null;
   $("checkout-address")?.classList.toggle("hidden", fulfillmentType() !== "delivery");
   renderSummary();
 }
@@ -604,27 +741,45 @@ function toggleAddress() {
 async function init() {
   try {
     getAppCheckInstance();
-  } catch {
-    /* env not set */
-  }
+  } catch {}
 
-  if (getCart().items.length === 0) {
+  const cart = getCart();
+  if (cart.items.length === 0) {
     $("checkout-empty")?.classList.remove("hidden");
     $("checkout-main")?.classList.add("hidden");
     return;
   }
 
-  // A branch must be chosen (it drives pricing + delivery area). If somehow
-  // missing, send them back to the shop to pick one.
-  if (!getSelectedStoreId()) {
+  const storeId = getSelectedStoreId();
+  if (!storeId) {
     window.location.href = "/shop";
     return;
   }
 
+  // Re-check cross-backend staleness when opening checkout directly.
+  const branches = readEmbeddedBranches();
+  const v2Res = await fetchV2StoresRaw(false);
+  const stale = isCrossBackendStale({
+    selectedStoreId: storeId,
+    storedBackend: getSelectedStoreBackend(),
+    cartBackend: cart.backend ?? null,
+    cartHasItems: cart.items.length > 0,
+    cartStoreId: cart.storeId ?? null,
+    v2Stores: v2Res.stores,
+    v2Failed: v2Res.failed,
+    branches,
+  });
+  if (stale) {
+    clearCart();
+    clearSelectedStoreId();
+    window.location.href = "/shop";
+    return;
+  }
+
+  isV2 = isV2StoreId(storeId);
+  v2StoreCode = getSelectedStoreCode() || v2Res.stores.find((s) => s.storeId === storeId)?.code || "";
+
   restoreDraft();
-  // A this-tab draft (just verified, mid-checkout) always wins over a saved
-  // cross-visit session — only fall back to the saved session when nothing
-  // in this tab is already verified.
   if (!checkoutToken) restoreCustomerSession();
   applyChannelToUI();
   $("checkout-channel-toggle")?.addEventListener("click", toggleChannel);
@@ -647,16 +802,43 @@ async function init() {
   renderSummary();
   updatePlaceEnabled();
 
-  // Load config (fee, modes) + revalidate the store is open.
   try {
-    const sid = getSelectedStoreId();
-    const res = await publicFetch(`/api/storefront-catalog${sid ? `?storeId=${encodeURIComponent(sid)}` : ""}`);
-    const data = await res.json().catch(() => ({}));
-    if (res.ok && data.ok && data.open && data.config) {
-      config = { ...config, ...data.config };
-      applyConfigToUI();
-    } else if (data && data.open === false) {
-      setStatus("Online ordering is currently closed.", "error");
+    if (isV2) {
+      const base = siteApiBase();
+      const ref = v2StoreCode || storeId;
+      const res = await fetch(`${base}/api/site/menu?store=${encodeURIComponent(ref)}`, { credentials: "omit" });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok && data.open && data.config) {
+        if (typeof data.storeCode === "string" && data.storeCode) v2StoreCode = data.storeCode;
+        config = {
+          ...config,
+          pickupEnabled: data.config.pickupEnabled === true,
+          deliveryEnabled: data.config.deliveryEnabled === true,
+          deliveryFeeText: String(data.config.deliveryFee ?? "0.00"),
+          deliveryFee: Number(data.config.deliveryFee ?? 0) || 0,
+          minOrder: Number(data.config.minOrder ?? 0) || 0,
+          serviceAreaNote: String(data.config.serviceAreaNote ?? ""),
+          prepEtaMinutes: Number(data.config.prepEtaMinutes ?? 0) || 0,
+          walletEnabled: data.config.walletEnabled === true,
+        };
+        applyConfigToUI();
+      } else if (data && data.open === false) {
+        setStatus("Online ordering is currently closed.", "error");
+      }
+    } else {
+      const res = await publicFetch(`/api/storefront-catalog?storeId=${encodeURIComponent(storeId)}`);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok && data.open && data.config) {
+        config = {
+          ...config,
+          ...data.config,
+          deliveryFeeText: String(data.config.deliveryFee ?? "0.00"),
+          walletEnabled: true,
+        };
+        applyConfigToUI();
+      } else if (data && data.open === false) {
+        setStatus("Online ordering is currently closed.", "error");
+      }
     }
   } catch {
     /* keep defaults */

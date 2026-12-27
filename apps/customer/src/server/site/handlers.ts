@@ -7,6 +7,7 @@ import {
   listSiteStores,
   priceQuoteFromShopMenu,
   RefusalError,
+  signSiteMenuPhoto,
   sitePackagesFeedOf,
   siteShopMenuAt,
   siteStoreCoords,
@@ -17,7 +18,7 @@ import { BodyTooLarge, json, readJsonObject } from '../lobby/http';
 import { readSiteOrgId } from './config';
 import { siteCorsHeaders } from './cors';
 import { cachedMenuSource } from './menu-cache';
-import { siteQuoteAllowed, siteReadAllowed } from './rate-limit';
+import { sitePhotoAllowed, siteQuoteAllowed, siteReadAllowed } from './rate-limit';
 
 /**
  * T-778 WO-3 — thin, cookie-free, read-only public HTTP handlers for `/api/site/*`.
@@ -109,6 +110,35 @@ export async function handleSiteMenu(req: Request): Promise<Response> {
 
     const menu = await siteShopMenuAt(store, new Date(), () => cachedMenuSource(orgId, store.storeId));
     return reply(req, GET_METHODS, 200, { ...menu });
+  });
+}
+
+/** T-778 WO-9b: dish photo redirect signed for 120s. Anything short of a full yes is one uniform 404. */
+export async function handleSiteMenuPhoto(req: Request): Promise<Response> {
+  return guarded(req, GET_METHODS, 'site.menu-photo', async () => {
+    if (!sitePhotoAllowed(req)) return failReply(req, GET_METHODS, 429, SITE_SENTENCES.rateLimited);
+    const orgId = readSiteOrgId();
+    if (!orgId) return failReply(req, GET_METHODS, 503, SITE_SENTENCES.unavailable);
+
+    const notFound = () => new Response('', { status: 404, headers: { ...siteCorsHeaders(req, GET_METHODS), 'cache-control': 'no-store' } });
+    const asked = storeParamOf(req);
+    if ('error' in asked) return notFound();
+    const itemId = new URL(req.url).searchParams.get('item') ?? '';
+    if (!itemId) return notFound();
+
+    const store = await resolveLiveStore(orgId, asked.ref);
+    if (!store) return notFound();
+
+    const signed = await signSiteMenuPhoto(orgId, store, itemId, () => cachedMenuSource(orgId, store.storeId));
+    if (!signed) return notFound();
+    return new Response('', {
+      status: 302,
+      headers: {
+        ...siteCorsHeaders(req, GET_METHODS),
+        location: signed.url,
+        'cache-control': `private, max-age=${Math.max(0, signed.expiresInSeconds - 10)}`,
+      },
+    });
   });
 }
 

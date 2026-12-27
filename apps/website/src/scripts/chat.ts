@@ -4,6 +4,7 @@
 
 import { appCheckedFetch, getAppCheckInstance, publicFetch } from "../lib/firebase-lazy";
 import { friendlyError, showFallbackContact } from "../lib/friendly-error";
+import { isV2StoreId } from "../lib/site-branches";
 
 type Location = {
   storeId: string;
@@ -864,6 +865,12 @@ function initOrderChat() {
   const orderId = params.get("orderId") || "";
   const token = params.get("token") || "";
   const storeIdParam = params.get("storeId") || "";
+  // v2 orders have no order chat yet: hide the box and start none of its calls.
+  if (isV2StoreId(storeIdParam)) {
+    root.classList.add("hidden");
+    document.getElementById("order-chat-v2-note")?.classList.remove("hidden");
+    return;
+  }
   // Without an order reference there is nothing to bind to — hide rather than
   // show a chat that cannot send.
   if (!orderId || !token) {

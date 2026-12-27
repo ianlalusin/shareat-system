@@ -1,8 +1,11 @@
 ---
+import { getCollection } from "astro:content";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import PageHeader from "../../components/PageHeader.astro";
+import { branchesForScript, safeJsonForScript } from "../../lib/site-branches";
 
 const shopEnabled = import.meta.env.PUBLIC_SHOP_ENABLED === "true";
+const branchesJson = safeJsonForScript(branchesForScript(await getCollection("branches")));
 const inputCls =
   "w-full min-w-0 rounded-xl border border-line bg-white px-4 py-3 text-base text-ink placeholder:text-ink-soft focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25";
 const optionCls =
@@ -119,7 +122,7 @@ const optionalCls = "font-normal text-ink-soft";
                       <span class="block text-xs font-normal text-ink-soft">Cash, paid when you get your order.</span>
                     </span>
                   </label>
-                  <label class={optionCls}>
+                  <label id="payment-wallet-label" class={optionCls}>
                     <input type="radio" name="payment" value="wallet" class={radioCls} />
                     <span class="font-medium text-ink">
                       GCash / Maya, pay now
@@ -131,7 +134,8 @@ const optionalCls = "font-normal text-ink-soft";
 
               <!-- Order-level note -->
               <div class="card p-5">
-                <label for="checkout-notes" class={labelCls}>Special instructions <span class={optionalCls}>(optional)</span></label>
+                <label id="checkout-notes-label" for="checkout-notes" class={labelCls}>Special instructions <span class={optionalCls}>(optional)</span></label>
+                <p id="checkout-notes-hint" class="mb-1.5 hidden text-xs text-ink-soft"></p>
                 <textarea id="checkout-notes" rows="2" maxlength="300" class={inputCls} placeholder="e.g. leave at the guardhouse, call on arrival, extra utensils…"></textarea>
               </div>
             </div>
@@ -171,8 +175,11 @@ const optionalCls = "font-normal text-ink-soft";
   </section>
 
   {shopEnabled && (
-    <script>
-      import "../../scripts/shop-checkout.ts";
-    </script>
+    <>
+      <script type="application/json" id="site-branches" is:inline set:html={branchesJson}></script>
+      <script>
+        import "../../scripts/shop-checkout.ts";
+      </script>
+    </>
   )}
 </BaseLayout>

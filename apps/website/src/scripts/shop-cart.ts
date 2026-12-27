@@ -1,12 +1,15 @@
 // Client-side cart for the SharEat storefront. Lives in localStorage only — the
 // server (placeOrder) is the price authority, so stored prices are display-only.
 
+import { cartSubtotalCentavos, formatPesoCentavos } from "../lib/shop-data";
+
 export type CartModifier = {
   groupId: string;
   groupName: string;
   valueId: string;
   valueName: string;
   priceDelta: number;
+  priceDeltaText?: string;
 };
 
 export type CartItem = {
@@ -15,6 +18,7 @@ export type CartItem = {
   variantId: string | null;
   name: string;
   unitPrice: number; // base + variant; display only
+  unitPriceText?: string;
   qty: number;
   modifiers: CartModifier[];
   modifiersTotal: number;
@@ -22,7 +26,11 @@ export type CartItem = {
   imageUrl?: string | null;
 };
 
-export type Cart = { items: CartItem[] };
+export type Cart = {
+  items: CartItem[];
+  backend?: "v1" | "v2";
+  storeId?: string;
+};
 
 const KEY = "shareat_cart_v1";
 const listeners = new Set<() => void>();
@@ -61,8 +69,16 @@ export function onCartChange(fn: () => void): () => void {
   return () => listeners.delete(fn);
 }
 
-export function addItem(item: Omit<CartItem, "key">, qty = 1) {
+export function addItem(
+  item: Omit<CartItem, "key">,
+  qty = 1,
+  owner?: { backend: "v1" | "v2"; storeId: string },
+) {
   const cart = getCart();
+  if (owner) {
+    cart.backend = owner.backend;
+    cart.storeId = owner.storeId;
+  }
   const key = lineKey(item.productId, item.variantId, item.modifiers);
   const existing = cart.items.find((i) => i.key === key);
   if (existing) existing.qty = Math.min(99, existing.qty + qty);
@@ -92,9 +108,17 @@ export function cartCount(): number {
 }
 
 export function cartSubtotal(): number {
-  return getCart().items.reduce((n, i) => n + (i.unitPrice + i.modifiersTotal) * i.qty, 0);
+  return Number(cartSubtotalCentavos(getCart().items)) / 100;
+}
+
+export function cartSubtotalCents(): bigint {
+  return cartSubtotalCentavos(getCart().items);
 }
 
 export function peso(n: number): string {
   return `₱${Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+export function pesoCents(c: bigint): string {
+  return formatPesoCentavos(c);
 }

@@ -1,6 +1,14 @@
 import 'server-only';
 import { createHmac, randomBytes } from 'node:crypto';
-import { SITE_ORDER_WINDOW_MS, SITE_QUOTE_LIMIT, SITE_QUOTE_WINDOW_MS, SITE_READ_LIMIT, SITE_READ_WINDOW_MS } from '@shareat/core/site-limits';
+import {
+  SITE_ORDER_WINDOW_MS,
+  SITE_PHOTO_LIMIT,
+  SITE_PHOTO_WINDOW_MS,
+  SITE_QUOTE_LIMIT,
+  SITE_QUOTE_WINDOW_MS,
+  SITE_READ_LIMIT,
+  SITE_READ_WINDOW_MS,
+} from '@shareat/core/site-limits';
 import { addressBucket, createFixedWindowLimiter } from '../lobby/rate-limit';
 
 /**
@@ -17,6 +25,7 @@ const MAX_KEYS = 10_000;
 
 let processKey = randomBytes(32);
 let readLimiter = createFixedWindowLimiter({ limit: SITE_READ_LIMIT, windowMs: SITE_READ_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
+let photoLimiter = createFixedWindowLimiter({ limit: SITE_PHOTO_LIMIT, windowMs: SITE_PHOTO_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
 let quoteLimiter = createFixedWindowLimiter({ limit: SITE_QUOTE_LIMIT, windowMs: SITE_QUOTE_WINDOW_MS, maxKeys: MAX_KEYS, now: Date.now });
 
 function requestKey(req: Request, prefix: string): string {
@@ -27,6 +36,10 @@ function requestKey(req: Request, prefix: string): string {
 
 export function siteReadAllowed(req: Request): boolean {
   return readLimiter.hit(requestKey(req, 'site-read'));
+}
+
+export function sitePhotoAllowed(req: Request): boolean {
+  return photoLimiter.hit(requestKey(req, 'site-photo'));
 }
 
 export function siteQuoteAllowed(req: Request): boolean {
@@ -50,6 +63,7 @@ function resetSiteRateLimiters(now: () => number = Date.now): void {
   orderLimiter = null;
   processKey = randomBytes(32);
   readLimiter = createFixedWindowLimiter({ limit: SITE_READ_LIMIT, windowMs: SITE_READ_WINDOW_MS, maxKeys: MAX_KEYS, now });
+  photoLimiter = createFixedWindowLimiter({ limit: SITE_PHOTO_LIMIT, windowMs: SITE_PHOTO_WINDOW_MS, maxKeys: MAX_KEYS, now });
   quoteLimiter = createFixedWindowLimiter({ limit: SITE_QUOTE_LIMIT, windowMs: SITE_QUOTE_WINDOW_MS, maxKeys: MAX_KEYS, now });
 }
 
