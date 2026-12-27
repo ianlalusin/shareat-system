@@ -1,6 +1,6 @@
 import { EditableRecord } from '@/components/forms';
 import { Field, FormGrid, Input, Select, SwitchField, Textarea } from '@/components/ui';
-import { SETTINGS_ONLINE_ORDERING_RULES as RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SETTINGS_ONLINE_ORDERING_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import type { OnlineSettingsView } from '@shareat/domain';
 import type { typedFor } from '@/lib/keep-typing';
 import { setOnlineSettingsAction } from './actions';
@@ -14,54 +14,54 @@ export function SettingsSection({ storeId, settings, canWallet, typed, errorText
     <section data-online-settings className="space-y-4 rounded-lg border border-surface-border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-medium">Settings</h2>
-        <EditableRecord action={setOnlineSettingsAction} label="online ordering" hidden={hidden} typed={typed} errorText={errorText} rules={RULES}>
+        <EditableRecord action={setOnlineSettingsAction} label="online ordering" hidden={hidden} typed={typed} errorText={errorText} rules={SETTINGS_ONLINE_ORDERING_RULES}>
           <FormGrid>
-            <Field size="S" label="Open mode" hint="Auto takes orders between the opening and closing times. Open and Closed ignore the times." rule={RULES.openMode}>
+            <Field size="S" label="Open mode" hint="Auto takes orders between the opening and closing times. Open and Closed ignore the times." rule={SETTINGS_ONLINE_ORDERING_RULES.openMode}>
               <Select name="openMode" defaultValue={values.openMode} className="w-full">
                 {Object.entries(OPEN_MODE_LABEL).map(([value, label]) => (
                   <option key={value} value={value}>{label}</option>
                 ))}
               </Select>
             </Field>
-            <Field size="S" label="Opens at" rule={RULES.opensAt}>
-              <Input {...nativeAttrs(RULES.opensAt)} type="time" defaultValue={values.opensAt} className="w-full" />
+            <Field size="S" label="Opens at" rule={SETTINGS_ONLINE_ORDERING_RULES.opensAt}>
+              <Input {...nativeAttrs(SETTINGS_ONLINE_ORDERING_RULES.opensAt)} type="time" defaultValue={values.opensAt} className="w-full" />
             </Field>
-            <Field size="S" label="Closes at" hint="A closing time earlier than the opening time means after midnight." rule={RULES.closesAt}>
-              <Input {...nativeAttrs(RULES.closesAt)} type="time" defaultValue={values.closesAt} className="w-full" />
+            <Field size="S" label="Closes at" hint="A closing time earlier than the opening time means after midnight." rule={SETTINGS_ONLINE_ORDERING_RULES.closesAt}>
+              <Input {...nativeAttrs(SETTINGS_ONLINE_ORDERING_RULES.closesAt)} type="time" defaultValue={values.closesAt} className="w-full" />
             </Field>
             <div className="erp-fs-L flex flex-wrap gap-x-6">
               <SwitchField name="pickupOn" defaultOn={values.pickupOn} label="Pickup" />
               <SwitchField name="deliveryOn" defaultOn={values.deliveryOn} label="Delivery" />
             </div>
-            <Field size="S" label="Preparation minutes" hint="From 5 to 240." rule={RULES.prepMinutes}>
-              <Input {...nativeAttrs(RULES.prepMinutes)} defaultValue={values.prepMinutes} className="w-full text-right" />
+            <Field size="S" label="Preparation minutes" hint="From 5 to 240." rule={SETTINGS_ONLINE_ORDERING_RULES.prepMinutes}>
+              <Input {...nativeAttrs(SETTINGS_ONLINE_ORDERING_RULES.prepMinutes)} defaultValue={values.prepMinutes} className="w-full text-right" />
             </Field>
-            <Field size="S" label="Delivery fee" hint="Needed before delivery can be on." rule={RULES.deliveryFee}>
-              <Input {...nativeAttrs(RULES.deliveryFee)} defaultValue={values.deliveryFee} className="w-full text-right" />
+            <Field size="S" label="Delivery fee" hint="Needed before delivery can be on." rule={SETTINGS_ONLINE_ORDERING_RULES.deliveryFee}>
+              <Input {...nativeAttrs(SETTINGS_ONLINE_ORDERING_RULES.deliveryFee)} defaultValue={values.deliveryFee} className="w-full text-right" />
             </Field>
-            <Field size="S" label="Delivery radius (km)" hint="Empty means no limit. A radius needs the map position." rule={RULES.deliveryRadiusKm}>
-              <Input {...nativeAttrs(RULES.deliveryRadiusKm)} inputMode="decimal" defaultValue={values.deliveryRadiusKm} className="w-full text-right" />
+            <Field size="S" label="Delivery radius (km)" hint="Empty means no limit. A radius needs the map position." rule={SETTINGS_ONLINE_ORDERING_RULES.deliveryRadiusKm}>
+              <Input {...nativeAttrs(SETTINGS_ONLINE_ORDERING_RULES.deliveryRadiusKm)} inputMode="decimal" defaultValue={values.deliveryRadiusKm} className="w-full text-right" />
             </Field>
-            <Field size="S" label="Minimum order" hint="Empty means no minimum." rule={RULES.minOrder}>
-              <Input {...nativeAttrs(RULES.minOrder)} defaultValue={values.minOrder} className="w-full text-right" />
+            <Field size="S" label="Minimum order" hint="Empty means no minimum." rule={SETTINGS_ONLINE_ORDERING_RULES.minOrder}>
+              <Input {...nativeAttrs(SETTINGS_ONLINE_ORDERING_RULES.minOrder)} defaultValue={values.minOrder} className="w-full text-right" />
             </Field>
-            <Field size="S" label="Latitude" hint="The store's map position, for the delivery radius." rule={RULES.lat}>
-              <Input {...nativeAttrs(RULES.lat)} defaultValue={values.lat} className="w-full text-right" />
+            <Field size="S" label="Latitude" hint="The store's map position, for the delivery radius." rule={SETTINGS_ONLINE_ORDERING_RULES.lat}>
+              <Input {...nativeAttrs(SETTINGS_ONLINE_ORDERING_RULES.lat)} defaultValue={values.lat} className="w-full text-right" />
             </Field>
-            <Field size="S" label="Longitude" rule={RULES.lng}>
-              <Input {...nativeAttrs(RULES.lng)} defaultValue={values.lng} className="w-full text-right" />
+            <Field size="S" label="Longitude" rule={SETTINGS_ONLINE_ORDERING_RULES.lng}>
+              <Input {...nativeAttrs(SETTINGS_ONLINE_ORDERING_RULES.lng)} defaultValue={values.lng} className="w-full text-right" />
             </Field>
-            <Field size="S" label="Contact phone" rule={RULES.contactPhone}>
-              <Input {...nativeAttrs(RULES.contactPhone)} defaultValue={values.contactPhone} className="w-full" />
+            <Field size="S" label="Contact phone" rule={SETTINGS_ONLINE_ORDERING_RULES.contactPhone}>
+              <Input {...nativeAttrs(SETTINGS_ONLINE_ORDERING_RULES.contactPhone)} defaultValue={values.contactPhone} className="w-full" />
             </Field>
-            <Field size="S" label="Wallet name" rule={RULES.walletName}>
-              <Input {...nativeAttrs(RULES.walletName)} defaultValue={values.walletName} disabled={!canWallet} autoComplete="off" className="w-full" />
+            <Field size="S" label="Wallet name" rule={SETTINGS_ONLINE_ORDERING_RULES.walletName}>
+              <Input {...nativeAttrs(SETTINGS_ONLINE_ORDERING_RULES.walletName)} defaultValue={values.walletName} disabled={!canWallet} autoComplete="off" className="w-full" />
             </Field>
-            <Field size="S" label="Wallet number" hint="Customers send their payment to this number." rule={RULES.walletNumber}>
-              <Input {...nativeAttrs(RULES.walletNumber)} defaultValue={values.walletNumber} disabled={!canWallet} autoComplete="off" className="w-full" />
+            <Field size="S" label="Wallet number" hint="Customers send their payment to this number." rule={SETTINGS_ONLINE_ORDERING_RULES.walletNumber}>
+              <Input {...nativeAttrs(SETTINGS_ONLINE_ORDERING_RULES.walletNumber)} defaultValue={values.walletNumber} disabled={!canWallet} autoComplete="off" className="w-full" />
             </Field>
-            <Field size="L" label="Service note" hint="Shown to customers, for example the areas you deliver to." rule={RULES.serviceNote}>
-              <Textarea {...nativeAttrs(RULES.serviceNote)} defaultValue={values.serviceNote} rows={3} className="w-full" />
+            <Field size="L" label="Service note" hint="Shown to customers, for example the areas you deliver to." rule={SETTINGS_ONLINE_ORDERING_RULES.serviceNote}>
+              <Textarea {...nativeAttrs(SETTINGS_ONLINE_ORDERING_RULES.serviceNote)} defaultValue={values.serviceNote} rows={3} className="w-full" />
             </Field>
           </FormGrid>
           {!canWallet && <p className="mt-2 text-sm text-muted">Only an admin can change the wallet name and number.</p>}

@@ -352,6 +352,8 @@ traced; "grep only" = not traced further than the pattern match.
 | `billingDay: Number(str(fd, 'billingDay'))` | apps/erp/src/app/partners/setup/actions.ts | OUT | not money - a day of the month (1 to 28) from a select, with a default of 5; the domain judges it (T-694) |
 | `creditTermsDays: Number(str(fd, 'creditTermsDays'))` | apps/erp/src/app/partners/setup/actions.ts | OUT | not money - whole days to pay; the franchise onboarding path judges it as a whole number (T-694) |
 | `str(fd, `orig_${k}`)` | apps/erp/src/app/settings/customer-app/actions.ts | OUT | not money - orig_* hidden fields: lobby switch and count originals (T-741 C1); the domain judges the count as a whole number in range |
+| `str(fd, `orig_${k}`)` | apps/erp/src/app/settings/online-ordering/actions.ts | OUT | not money typed by a person - orig_* hidden fields: what the form loaded, compared as text with the stored row (T-778 WO-6a); the typed values go through the field rules |
+| `str(fd, `orig_${k}`)` | apps/erp/src/app/settings/online-ordering/actions.ts | OUT | not money typed by a person - orig_* hidden fields: what the form loaded, compared as text with the stored row (T-778 WO-6a); the typed values go through the field rules |
 
 ## Tally
 

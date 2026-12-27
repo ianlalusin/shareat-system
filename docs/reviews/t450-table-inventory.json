@@ -594,6 +594,12 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/app/settings/online-ordering/ShopSection.tsx",
+    "headerless": 0,
+    "sharedTables": 1,
+    "tables": 0
+  },
+  {
     "file": "apps/erp/src/app/settings/pos-link/page.tsx",
     "tables": 1,
     "sharedTables": 3,

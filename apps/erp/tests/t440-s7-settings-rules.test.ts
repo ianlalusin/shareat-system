@@ -23,6 +23,11 @@ import { checkField, rulesOf, type FieldRule, type FieldRuleSetLike } from '../.
 import { assertFieldRules } from '../../../packages/domain/src/shared/field-rules-assert';
 import { RefusalError } from '../../../packages/domain/src/shared/refusal';
 
+const RADIUS = 'The delivery radius is a distance above 0 km with at most two decimals. Leave it empty for no limit.';
+const PREP = 'Preparation minutes must be a whole number from 5 to 240.';
+const LAT = 'The latitude is a number of degrees, for example 14.5995, from -90 to 90.';
+const LNG = 'The longitude is a number of degrees, for example 14.5995, from -180 to 180.';
+
 type Row = {
   /** A passing value, and what the server stores for it (default: the same). */
   ok: string;
@@ -102,6 +107,20 @@ const ROWS: Record<string, Row> = {
   // T-741 S3 (18 Dec 2026): the company reason lists. The words (1-80) and the place in the list (0-999).
   'settings.reasonOption.label': { ok: 'Customer changed their mind', bad: [['q'.repeat(81), 'A reason needs words, up to 80 characters.']], blank: 'A reason needs words, up to 80 characters.' },
   'settings.reasonOption.sortOrder': { ok: '10', bad: [['-1', 'Order must be a whole number from 0 to 999.'], ['1000', 'Order must be a whole number from 0 to 999.'], ['2.5', 'Order must be a whole number from 0 to 999.'], ['abc', 'Order must be a whole number from 0 to 999.']], blank: 'Order must be a whole number from 0 to 999.' },
+  // T-778 WO-6a: the online ordering record.
+  'settings.onlineOrdering.openMode': { ok: 'auto', bad: [['maybe', 'Choose Auto, Open or Closed.']], blank: 'Choose Auto, Open or Closed.' },
+  'settings.onlineOrdering.opensAt': { ok: '10:00', bad: [['25:00', 'The opening time must be a time such as 10:00.'], ['7pm', 'The opening time must be a time such as 10:00.']] },
+  'settings.onlineOrdering.closesAt': { ok: '02:00', bad: [['24:00', 'The closing time must be a time such as 21:00.'], ['9', 'The closing time must be a time such as 21:00.']] },
+  'settings.onlineOrdering.deliveryFee': { ok: '50', stored: '50.00', bad: [['abc', 'The delivery fee — "abc" is not a valid amount. Use at most two decimal places.'], ['-1', 'The delivery fee must be an amount of 0 or more.']] },
+  'settings.onlineOrdering.deliveryRadiusKm': { ok: '4.5', bad: [['abc', RADIUS], ['-3', RADIUS], ['1.234', RADIUS]] },
+  'settings.onlineOrdering.minOrder': { ok: '200', stored: '200.00', bad: [['abc', 'The minimum order — "abc" is not a valid amount. Use at most two decimal places.'], ['0.00', 'The minimum order must be above 0. Leave it empty for no minimum.']] },
+  'settings.onlineOrdering.prepMinutes': { ok: '30', bad: [['300', PREP], ['1.5', PREP], ['abc', PREP]], blank: PREP },
+  'settings.onlineOrdering.lat': { ok: '14.5', bad: [['91', LAT], ['abc', LAT]] },
+  'settings.onlineOrdering.lng': { ok: '121', bad: [['181', LNG], ['abc', LNG]] },
+  'settings.onlineOrdering.walletName': { ok: 'Demo Wallet', bad: [['q'.repeat(121), 'The wallet name can be at most 120 characters.']] },
+  'settings.onlineOrdering.walletNumber': { ok: '0900-000-0000', bad: [['9'.repeat(61), 'The wallet number can be at most 60 characters.']] },
+  'settings.onlineOrdering.contactPhone': { ok: '0900-111-1111', bad: [['9'.repeat(41), 'The contact phone can be at most 40 characters.']] },
+  'settings.onlineOrdering.serviceNote': { ok: 'Near the market', bad: [['q'.repeat(501), 'The service note can be at most 500 characters.']] },
   'licensees.voidFee.reason': { ok: 'Wrong month', bad: [['  ', 'The reason is required.']] },
   'findings.createMissingClosedPeriod.reason': { ok: 'Books were never opened', bad: [[BLANK, 'Say why this month is being created now.']], blank: 'Say why this month is being created now.' },
   'findings.bookMissedMonth.reason': { ok: 'Charge was missed', bad: [[BLANK, 'Say why this month is being booked now.']], blank: 'Say why this month is being booked now.' },

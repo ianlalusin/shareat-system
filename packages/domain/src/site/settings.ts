@@ -3,7 +3,7 @@
  * `manage_online_ordering` at the store comes first. The wallet name and number also need `manage_chart_of_accounts`: they decide where customers send money.
  */
 import { authorize, type Actor } from '@shareat/auth';
-import { money } from '@shareat/core/money';
+import { decimal, money } from '@shareat/core/money';
 import { auditLogRepo, menuRepo, siteSettingsRepo, type SiteOpenMode, type SiteStoreSettingsRow, type Tx } from '@shareat/db';
 import { SETTINGS_ONLINE_ORDERING_RULES } from '../field-rules/settings';
 import { uuidInput } from '../pos/shared';
@@ -110,6 +110,7 @@ function assertTogether(n: OnlineSettings): void {
 }
 
 const orNull = (v: string): string | null => (v === '' ? null : v);
+const num = <S extends `${number},${number}`>(v: string, shape: S) => (v === '' ? null : decimal(v, shape));
 
 function toColumns(n: OnlineSettings, keys: readonly OnlineSettingsKey[]): siteSettingsRepo.SiteSettingsPatch {
   const all: Required<Pick<siteSettingsRepo.SiteSettingsPatch, OnlineSettingsKey>> = {
@@ -118,12 +119,12 @@ function toColumns(n: OnlineSettings, keys: readonly OnlineSettingsKey[]): siteS
     closesAt: orNull(n.closesAt),
     pickupOn: n.pickupOn,
     deliveryOn: n.deliveryOn,
-    deliveryFee: orNull(n.deliveryFee),
-    deliveryRadiusKm: orNull(n.deliveryRadiusKm),
-    minOrder: orNull(n.minOrder),
+    deliveryFee: num(n.deliveryFee, '14,2'),
+    deliveryRadiusKm: num(n.deliveryRadiusKm, '6,2'),
+    minOrder: num(n.minOrder, '14,2'),
     prepMinutes: Number(n.prepMinutes),
-    lat: orNull(n.lat),
-    lng: orNull(n.lng),
+    lat: num(n.lat, '9,6'),
+    lng: num(n.lng, '9,6'),
     walletName: orNull(n.walletName),
     walletNumber: orNull(n.walletNumber),
     contactPhone: orNull(n.contactPhone),

@@ -38,7 +38,7 @@ export default async function OnlineOrderingPage({ searchParams }: { searchParam
       <FlashBanner flash={sp} />
       <SettingsSection storeId={storeId} settings={view.settings} canWallet={view.canWallet} typed={typedFor(sp, ONLINE_ORDERING_EDIT, storeId, actor.personId)} errorText={sp.error} />
       <p className="text-sm text-muted">
-        How long an unpaid order waits, how long orders are kept and the order limits are the same for every store
+        Unpaid orders, order keeping and order limits are company-wide
         {view.canBusinessRules ? (
           <>
             {': '}
@@ -47,7 +47,7 @@ export default async function OnlineOrderingPage({ searchParams }: { searchParam
             </Link>
           </>
         ) : (
-          ', set on Business rules by an admin.'
+          ' (admin only).'
         )}
       </p>
       <ShopSection storeId={storeId} rows={view.shop} q={readQ(sp.q)} />
