@@ -70,7 +70,7 @@ export function SettingsSection({ storeId, settings, canWallet, typed, errorText
                 Wallet QR
                 <HelpTip label="Wallet QR">Customers scan it instead of typing the number.</HelpTip>
               </span>
-              <div className="erp-field-control mt-1 min-w-0">
+              <div className="erp-field-control mt-1 min-w-0"> {/* spacing-ok: the label gap Field itself uses, so the boxes line up */}
                 <PhotoUpload key={values.walletQrFileId || 'none'} name="walletQr" purpose="site_wallet_qr" label="Wallet QR picture" storeId={storeId} existing={qr} formField locked={!canWallet} />
               </div>
             </div>

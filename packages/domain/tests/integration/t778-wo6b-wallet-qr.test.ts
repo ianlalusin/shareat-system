@@ -144,7 +144,7 @@ describe('T-778 WO-6b - the wallet QR: upload, read and save', () => {
     expect(await linkedTo(first)).toBeNull();
     await sql`update stored_files set linked_to = null where id = ${second}`;
     await age(f.orgId);
-    await sweepOrphanedFiles(f.orgId);
+    expect(await sweepOrphanedFiles(f.orgId)).toMatchObject({ candidates: 1, removed: 1, referencedUnlinked: 1, failed: [] });
     expect(await fileExists(first)).toBe(false);
     expect(await fileExists(second)).toBe(true);
 

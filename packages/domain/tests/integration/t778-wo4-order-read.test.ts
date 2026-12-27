@@ -43,7 +43,7 @@ describe('order status', () => {
       ok: true, status: 'awaiting_payment', fulfillmentType: 'delivery', paymentMethod: 'wallet', paid: false,
       lines: [{ name: expect.stringContaining('Bento'), qty: 2, unitPrice: '200.00', lineTotal: '400.00', modifiers: [] }],
       subtotal: '400.00', deliveryFee: '50.00', grandTotal: '450.00', name: 'Test Diner', phone, address: '1 Test Street', addressNotes: 'blue gate',
-      prepEtaMinutes: 25, contactPhone: '09000000001', paymentWallet: { name: 'Test Wallet', number: '09000000000' },
+      prepEtaMinutes: 25, contactPhone: '09000000001', paymentWallet: { name: 'Test Wallet', number: '09000000000', qrUrl: null },
     });
     for (const [stored, paid] of [['placed', true], ['accepted', true], ['completed', true], ['cancelled', false], ['rejected', false], ['expired', false]] as const) {
       await sql`update site_orders set status = ${stored} where id = ${out.orderId}`;
