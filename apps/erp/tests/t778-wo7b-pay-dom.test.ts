@@ -108,6 +108,42 @@ describe('a confirmed wallet order', () => {
     ]);
   });
 
+  it('Exact fills what is left beside the diner money', async () => {
+    await render('500.00', { onlineOrder: order() });
+    await tap(tender('Cash'));
+    await tap(host.querySelector('[data-bill="100"]'));
+    expect(amountOf(rows()[1]!)).toBe('₱100');
+    await tap([...host.querySelectorAll('button')].find((b) => b.textContent === 'Exact'));
+    expect(amountOf(rows()[1]!)).toBe('₱140.00');
+    await pay();
+    expect(sent[0]!.payload.payments).toEqual([
+      { tenderId: GCASH, amount: '360.00', referenceNo: '123456', toCheck: false },
+      { tenderId: CASH, amount: '140.00', toCheck: false },
+    ]);
+  });
+
+  it('Split puts the new row second, and the pad edits that row', async () => {
+    await render('500.00', { onlineOrder: order() });
+    await tap([...host.querySelectorAll('button')].find((b) => /Split/.test(b.textContent ?? '')));
+    expect(rows()).toHaveLength(2);
+    expect(amountOf(rows()[1]!)).toBe('₱140.00');
+    await tap([...host.querySelectorAll('[data-region="amount-pad"] button')].find((b) => b.textContent === '5'));
+    expect(amountOf(rows()[0]!)).toBe('₱360.00');
+    expect(amountOf(rows()[1]!)).toMatch(/^₱5(\.00)?$/);
+  });
+
+  it('taken back and confirmed again: the cash row stays once, under the diner row', async () => {
+    await render('500.00', { onlineOrder: order() });
+    await tap(tender('Cash'));
+    await render('500.00', { onlineOrder: UNCONFIRMED });
+    expect(rows()).toHaveLength(1);
+    expect(finish().disabled).toBe(true);
+    expect(reason()).toContain(CONFIRM_FIRST);
+    await render('500.00', { onlineOrder: order() });
+    expect(rows().map(amountOf)).toEqual(['₱360.00', '₱140.00']);
+    expect(finish().disabled).toBe(false);
+  });
+
   it('a second row can be removed; the filled one stays', async () => {
     await render('500.00', { onlineOrder: order() });
     await tap(tender('Cash'));

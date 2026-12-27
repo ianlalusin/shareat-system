@@ -293,9 +293,16 @@ export function Orders() {
 
   // T-787: false while offline, while sales are not going through, or under an offline sign-in: the server's list of this table cannot be trusted or read.
   const kitchenAskable = pos.online && !pos.stuck && !pos.offlineActorPersonId;
-  // T-787: asks the server for a dine-in table's pending orders. Undefined = nothing to ask (the kitchen cannot be asked, or take-out).
-  const pendingCheck = (sessionId: string) =>
-    storeId && kitchenAskable && tileOf(sessionId)?.mode === 'dine_in' ? () => checkPendingOrders({ storeId, sessionId, fetch: (...x) => fetch(...x) }) : undefined;
+  // T-787: asks the server for a dine-in table's pending orders, and (T-778) whether a website order's table still stands as shown. Undefined = nothing to ask.
+  const pendingCheck = (sessionId: string) => {
+    const tile = tileOf(sessionId);
+    if (!storeId || !kitchenAskable || !(tile?.mode === 'dine_in' || tile?.online)) return undefined;
+    return async () => {
+      const checked = await checkPendingOrders({ storeId, sessionId, fetch: (...x) => fetch(...x), online: tile.online ? (bodies[sessionId]?.online ?? null) : null });
+      if (checked.kind === 'stopped' && checked.reread) setReload((n) => n + 1);
+      return checked;
+    };
+  };
   // T-671 S2: any cashier voids a whole table with a reason only, online or offline (saved to the outbox like any action).
   const confirmVoid = async (v: { sessionId: string }, reason: string): Promise<string | null> => {
     const checked = await pendingCheck(v.sessionId)?.();

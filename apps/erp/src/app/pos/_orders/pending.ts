@@ -3,6 +3,7 @@
  * the sale is saved and its receipt printed on the tablet BEFORE the server sees it, so the stop has to come first.
  */
 import { pendingOrdersSentence, type PendingOrders } from '@shareat/domain/pos/rules-leaf';
+import type { OnlinePayment } from '../_payment/online-pay';
 import type { ProjectedSession } from './project';
 
 export const PENDING_UNCHECKED_NOTE = "The kitchen can't be checked right now. Make sure everything was served.";
@@ -18,10 +19,13 @@ export function pendingOnTill(session: ProjectedSession): PendingOrders {
   return { lines: [...lines.values()], phoneOrders: session.waiting?.phoneOrders ?? 0 };
 }
 
-export type PendingCheck = { kind: 'clear' } | { kind: 'stopped'; sentence: string } | { kind: 'unreachable' };
+export const PAYMENT_CHANGED = 'The payment changed on the Online tab. Look at it again.';
 
-/** Only a list of pending orders stops. Anything else (no answer in time, a refusal, a fault, a broken body) is `unreachable`: the till goes on as if offline. */
-export async function checkPendingOrders(o: { storeId: string; sessionId: string; fetch: typeof fetch; timeoutMs?: number }): Promise<PendingCheck> {
+/** `reread`: what the Pay screen shows is old, so the table is read again. */
+export type PendingCheck = { kind: 'clear' } | { kind: 'stopped'; sentence: string; reread?: true } | { kind: 'unreachable' };
+
+/** Only pending orders, or an online table that changed, stop. Anything else (no answer in time, a refusal, a fault, a broken body) is `unreachable`: the till goes on as if offline. */
+export async function checkPendingOrders(o: { storeId: string; sessionId: string; fetch: typeof fetch; timeoutMs?: number; online?: OnlinePayment | null }): Promise<PendingCheck> {
   const abort = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<PendingCheck>((resolve) => {
@@ -33,9 +37,16 @@ export async function checkPendingOrders(o: { storeId: string; sessionId: string
   const ask = async (): Promise<PendingCheck> => {
     const res = await o.fetch(`/api/pos/session/${o.sessionId}?storeId=${encodeURIComponent(o.storeId)}`, { credentials: 'same-origin', cache: 'no-store', signal: abort.signal });
     if (!res.ok) return { kind: 'unreachable' };
-    const body = (await res.json()) as { pending?: PendingOrders };
+    const body = (await res.json()) as { pending?: PendingOrders; session?: { status?: string }; online?: OnlinePayment };
     const sentence = body.pending ? pendingOrdersSentence(body.pending) : null;
-    return sentence ? { kind: 'stopped', sentence } : { kind: 'clear' };
+    if (sentence) return { kind: 'stopped', sentence };
+    const shown = o.online;
+    if (!shown) return { kind: 'clear' };
+    const status = body.session?.status;
+    if (status && status !== 'open') return { kind: 'stopped', sentence: status === 'voided' ? 'This table was voided.' : 'This table is already paid.' };
+    const now = body.online;
+    const same = now && (['payMethod', 'total', 'tenderId', 'reference'] as const).every((k) => now[k] === shown[k]);
+    return same ? { kind: 'clear' } : { kind: 'stopped', sentence: PAYMENT_CHANGED, reread: true };
   };
   try {
     return await Promise.race([

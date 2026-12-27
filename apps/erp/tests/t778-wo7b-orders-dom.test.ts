@@ -9,10 +9,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoreMenuV2 } from '@shareat/domain';
 import { IDS, MENU, SNAPSHOT, id, PERSON } from './helpers/t527-menu';
 import { Orders } from '@/app/pos/_orders/Orders';
+import { checkPendingOrders, PAYMENT_CHANGED } from '@/app/pos/_orders/pending';
 import { onlineMenu } from '@/app/pos/_orders/online-menu';
 import { pickerCatalog } from '@/app/pos/_orders/menu-filter';
 import { projectOrders } from '@/app/pos/_orders/project';
 import { PosContext, type PosContextValue } from '@/app/pos/_shell/pos-context';
+
+const h = vi.hoisted(() => ({ enqueued: [] as unknown[] }));
+vi.mock('@/lib/pos-device', async (orig) => ({ ...(await orig<Record<string, unknown>>()), reserveTerminalSeq: async () => 7, enqueue: async (e: object) => (h.enqueued.push(e), { seq: h.enqueued.length, ...e }) }));
+vi.mock('@/lib/pos-print/adapter', () => ({ printLines: async () => 'printed', printerMode: () => 'browser', lastPrintFailure: () => null, printFailedNotice: (b: string) => b }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -77,9 +82,9 @@ const LINE = { id: id(700), kind: 'item', name: 'Plain rice', qty: 1, unitPrice:
 let host: HTMLDivElement;
 let root: Root;
 
-function till(menu: StoreMenuV2) {
+function till(menu: StoreMenuV2, takeOutOnline = true) {
   const value = {
-    storeId: 's1', paired: true, personId: PERSON, offlineActorPersonId: null, online: true, openStands: [stand(WEB, 1, true), stand(TILL, 5, false)], stateVersion: 1, pendingEvents: [],
+    storeId: 's1', paired: true, personId: PERSON, offlineActorPersonId: null, online: true, openStands: [stand(WEB, 1, takeOutOnline), stand(TILL, 5, false)], stateVersion: 1, pendingEvents: [],
     ordersSnapshot: { stands: SNAPSHOT.stands, menu, payment: { discountPresets: [], chargePresets: [], tenders: [{ id: GCASH, name: 'GCash', kind: 'wallet' }], rules: { vatPercentBasisPoints: 1200, scPwdPercentBasisPoints: 2000 }, staff: [], store: { vatRegistered: true, terminalNo: 1, code: 'TST', name: 'Test Store', receiptCopies: 1 } } },
     bodiesRef: { current: {} }, requestDrain: () => undefined, setResultsHandler: () => undefined, payRequest: null, requestPay: () => undefined,
   } as unknown as PosContextValue;
@@ -87,8 +92,8 @@ function till(menu: StoreMenuV2) {
 }
 
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-const show = async (menu: StoreMenuV2 = priced) => {
-  await act(async () => root.render(till(menu)));
+const show = async (menu: StoreMenuV2 = priced, takeOutOnline = true) => {
+  await act(async () => root.render(till(menu, takeOutOnline)));
   await flush();
 };
 const tap = async (el: Element | undefined | null) => {
@@ -99,11 +104,20 @@ const tap = async (el: Element | undefined | null) => {
 const tile = (label: RegExp) => [...host.querySelectorAll('button[aria-pressed]')].find((b) => label.test(b.textContent ?? ''));
 const panelControl = (text: string) => [...host.querySelectorAll('aside button, aside a')].find((b) => (b.textContent ?? '').trim() === text) as HTMLButtonElement | undefined;
 
+/** The website order as the server holds it, and every table read asked. */
+const PAID = { orderId: WEB, status: 'accepted', payMethod: 'wallet', total: '45.00', tenderId: GCASH, tenderName: 'GCash', reference: '123456' };
+const TAKEN_BACK = { orderId: WEB, status: 'accepted', payMethod: 'wallet', total: '45.00' };
+let serverOrder: object;
+let asked: number;
 beforeEach(() => {
+  serverOrder = PAID;
+  asked = 0;
+  h.enqueued = [];
   vi.stubGlobal('fetch', async (url: string) => {
     if (!url.startsWith('/api/pos/session/')) throw new Error('offline');
     const web = url.includes(WEB);
-    return new Response(JSON.stringify({ session: { headsCashier: web ? 0 : 2, headsServer: web ? null : 2 }, lines: [LINE], ...(web ? { online: { orderId: WEB, status: 'accepted', payMethod: 'wallet', total: '45.00', tenderId: GCASH, tenderName: 'GCash', reference: '123456' } } : {}) }), { status: 200 });
+    asked++;
+    return new Response(JSON.stringify({ session: { headsCashier: web ? 0 : 2, headsServer: web ? null : 2 }, lines: [LINE], ...(web ? { online: serverOrder } : {}) }), { status: 200 });
   });
   (Element.prototype as unknown as { scrollIntoView: unknown }).scrollIntoView = vi.fn();
   host = document.createElement('div');
@@ -137,7 +151,8 @@ describe('an online table', () => {
     await tap(tile(/Take-out/));
     await tap(panelControl('Add items'));
     expect(host.textContent).toContain('Pork belly');
-    expect(host.textContent).toContain('₱45.00');
+    expect(host.textContent).toContain('₱275.00');
+    expect(host.textContent).not.toContain('₱250.00');
     for (const not of ['Unli Grill', 'Extra rice', 'Samgyup set', 'Soda']) expect(host.textContent).not.toContain(not);
   });
   it('cannot add items with a price list that has no online prices', async () => {
@@ -153,5 +168,64 @@ describe('an online table', () => {
     await tap(tile(/Take-out/));
     await tap(panelControl('Pay'));
     expect(host.textContent).toContain('Paid by GCash. Reference 123456.');
+  });
+  const finish = () => [...host.querySelectorAll('button')].find((b) => /^Finish/.test(b.textContent ?? ''));
+  it('Finish asks first: money taken back on another tablet queues nothing, and the screen is read again', async () => {
+    await show();
+    await tap(tile(/Take-out/));
+    await tap(panelControl('Pay'));
+    serverOrder = TAKEN_BACK;
+    await tap(finish());
+    await flush();
+    expect(h.enqueued).toHaveLength(0);
+    expect(host.textContent).toContain(PAYMENT_CHANGED);
+    expect(host.textContent).toContain('Confirm the wallet payment on the Online tab first.');
+  });
+  it('an ordinary take-out table asks nothing before Finish', async () => {
+    await show(priced, false);
+    await tap(tile(/Take-out/));
+    await tap(panelControl('Pay'));
+    await tap([...host.querySelectorAll('[aria-label="Pay with"] button')].find((b) => b.textContent!.startsWith('GCash')));
+    const ref = host.querySelector<HTMLInputElement>('input[aria-label="GCash Reference no."]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(ref, '123456');
+      ref.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const before = asked;
+    await tap(finish());
+    await flush();
+    expect(h.enqueued).toHaveLength(1);
+    expect(asked).toBe(before);
+  });
+});
+
+describe('the question at Finish for a website order', () => {
+  const read = (over: { status?: string; online?: object | null } = {}) =>
+    (async () => new Response(JSON.stringify({ session: { status: over.status ?? 'open' }, pending: { lines: [], phoneOrders: 0 }, ...(over.online === null ? {} : { online: over.online ?? PAID }) }), { status: 200 })) as unknown as typeof fetch;
+  const ask = (fetch: typeof globalThis.fetch, online: typeof PAID | null = PAID) => checkPendingOrders({ storeId: 's1', sessionId: WEB, fetch, online });
+  const changed = { kind: 'stopped', sentence: PAYMENT_CHANGED, reread: true };
+
+  it('the same payment is clear', async () => {
+    expect(await ask(read())).toEqual({ kind: 'clear' });
+  });
+  it.each([
+    ['taken back', TAKEN_BACK],
+    ['another tender', { ...PAID, tenderId: id(903) }],
+    ['another reference', { ...PAID, reference: '999999' }],
+    ['another total', { ...PAID, total: '46.00' }],
+    ['another way of paying', { ...PAID, payMethod: 'cod' }],
+    ['no order in the answer', null],
+  ])('%s stops', async (_name, online) => {
+    expect(await ask(read({ online }))).toEqual(changed);
+  });
+  it.each([['voided', 'This table was voided.'], ['paid', 'This table is already paid.']])('a %s table stops', async (status, sentence) => {
+    expect(await ask(read({ status }))).toEqual({ kind: 'stopped', sentence });
+  });
+  it('no server is unreachable', async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => undefined);
+    expect(await ask((async () => { throw new TypeError('offline'); }) as unknown as typeof fetch)).toEqual({ kind: 'unreachable' });
+  });
+  it('a call without an order looks at pending orders only', async () => {
+    expect(await ask(read({ status: 'paid', online: null }), null)).toEqual({ kind: 'clear' });
   });
 });
