@@ -8,7 +8,7 @@
  * Tokens only. Every control is 3rem or taller (`min-h-12`) and opts out of the compact-control rule (`data-erp-size="free"`).
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import type { PendingCheck } from '../_orders/pending';
+import { PAYMENT_CHANGED, type PendingCheck } from '../_orders/pending';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { fromCentavos, money, toCentavos } from '@shareat/core/money';
 import { nativeAttrs, POS_STATUTORY_HOLDER_RULES, rulesOf } from '@shareat/domain/field-rules';
@@ -22,6 +22,7 @@ import { printAmount } from '@/lib/pos-print/layout';
 import type { PrintLayout, ReceiptView } from '@/lib/pos-print/types';
 import { claimHint, type ApprovedClaimView } from '../_lobby/claims';
 import { AmountPad } from './AmountPad';
+import { onlinePay, type OnlinePayment } from './online-pay';
 import { lookupSeniorRepeat, repeatWarning, SENIOR_CHECK_FAILED } from './senior-repeat';
 import { receiptLinesOf, statutoryDiners, toPriceCharges, toPriceLines, toPriceLoyalty, type BillLineRow, type ChargePresetLike, type PresetLike, type ProjectedBill } from './bill';
 import { ChargeSheet, type ChargeAdd } from './ChargeSheet';
@@ -63,6 +64,8 @@ export interface PaymentPanelProps {
   /** The billed heads: the larger of the cashier's and the server's count. */
   heads: number;
   isTakeOut: boolean;
+  /** T-778: set only for a website order's table; null = this tablet never read the order. */
+  onlineOrder?: OnlinePayment | null;
   /** T-738 S3: when this table's diner asked for the bill (ISO); the banner "Bill requested HH:MM" shows while it is set. */
   billRequestedAt?: string | null;
   /** T-775: the table's business customer, printed on the receipt. */
@@ -322,18 +325,23 @@ export function PaymentPanel(p: PaymentPanelProps) {
   const depositCents = useDeposit && p.deposit ? (amountCents(p.deposit.held) < amountCents(fullDue) ? amountCents(p.deposit.held) : amountCents(fullDue)) : 0n;
   const deposit = p.deposit && depositCents > 0n ? { reservationId: p.deposit.reservationId, amount: fromCentavos(depositCents) } : undefined;
   const total = fromCentavos(amountCents(fullDue) - depositCents);
-  const summary = paymentSummary({ total, rows, tenders: p.tenders });
+  // `rows` are the cashier's; `allRows` puts the diner's locked row in front of them
+  const diner = onlinePay(p.onlineOrder, total, p.tenders);
+  const locked = diner.row ? 1 : 0;
+  const allRows = diner.row ? [diner.row, ...rows] : rows;
+  const summary = paymentSummary({ total, rows: allRows, tenders: p.tenders });
   const notLoaded = p.loadFailed === true && p.bill.lines.length === 0;
   const billProblem = notLoaded ? BILL_LOAD_FAILED : p.bill.problem ?? (priced === null ? 'This bill could not be priced. Check the lines and try again.' : p.bill.lines.length === 0 ? 'There is nothing on this table to pay for.' : null);
-  const detail = billProblem ? null : payBlockerDetail({ total, rows, tenders: p.tenders, diners, holders });
-  const blocker = billProblem ?? detail?.message ?? null;
+  const stop = billProblem ?? diner.problem;
+  const detail = stop ? null : payBlockerDetail({ total, rows: allRows, tenders: p.tenders, diners, holders });
+  const blocker = stop ?? detail?.message ?? null;
   const scLabel = rateLabel(p.rules.scPwdPercentBasisPoints);
   // Only cash and wallet tenders take a payment here (those are the tender kinds there are, T-524 ruling 5); both work offline, so `online` never switches one off.
   const cashEnabled = (t: Tender) => t.kind === 'cash' || t.kind === 'wallet';
   const hasOpenRow = rows.some((r) => r.tenderId === '');
 
   const addRow = (tender: Tender) => {
-    if (!hasOpenRow && !canAddPayment(rows)) return;
+    if (!hasOpenRow && !canAddPayment(allRows)) return;
     const out = chooseTender(rows, tender, summary.balance);
     setRows(out.rows);
     setActive(out.index);
@@ -341,12 +349,12 @@ export function PaymentPanel(p: PaymentPanelProps) {
     markFilled(out.index);
   };
   const split = () => {
-    if (!canAddPayment(rows) || hasOpenRow) return;
+    if (!canAddPayment(allRows) || hasOpenRow) return;
     setRows((r) => addSplitRow(r, summary.balance));
     setActive(rows.length);
     setFresh(true);
     markFilled(rows.length);
-    setFocusNew(rows.length);
+    setFocusNew(rows.length + locked);
   };
   const setRow = (i: number, patch: Partial<PayRow>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const removeRow = (i: number) => {
@@ -384,7 +392,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
   const cashActive = active !== null && p.tenders.find((t) => t.id === rows[active]?.tenderId)?.kind === 'cash';
   const exact = () => {
     if (active === null) return;
-    const others = rows.reduce((a, r, j) => (j === active ? a : a + amountCents(r.amount)), 0n);
+    const others = allRows.reduce((a, r, j) => (j === active + locked ? a : a + amountCents(r.amount)), 0n);
     const due = toCentavos(money(total));
     setRow(active, { amount: fromCentavos(due > others ? due - others : 0n) });
     setFresh(false);
@@ -396,10 +404,11 @@ export function PaymentPanel(p: PaymentPanelProps) {
     const t = detail?.target;
     const root = sectionRef.current;
     if (!t || !root) return;
-    const sel = t.kind === 'holder' ? FOCUS_SELECTORS.holder(t) : t.kind === 'row' ? FOCUS_SELECTORS.row(t) : FOCUS_SELECTORS.tenders();
+    // the diner's row has nothing to fix: go to the tender buttons instead
+    const sel = t.kind === 'holder' ? FOCUS_SELECTORS.holder(t) : t.kind === 'row' && t.index >= locked ? FOCUS_SELECTORS.row(t) : FOCUS_SELECTORS.tenders();
     const el = root.querySelector<HTMLElement>(sel);
-    if (t.kind === 'row' && t.field === 'amount') {
-      setActive(t.index);
+    if (t.kind === 'row' && t.field === 'amount' && t.index >= locked) {
+      setActive(t.index - locked);
       setFresh(true);
     }
     if (!el) return;
@@ -471,7 +480,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
       terminalNo: p.terminalNo,
       now,
       priced,
-      rows,
+      rows: allRows,
       tenders: p.tenders,
       ...(deposit ? { deposit } : {}),
       seniors: diners.map((d) => ({ dinerNo: d.dinerNo, kind: d.kind, holderName: holders[d.dinerNo]!.holderName, idNumber: holders[d.dinerNo]!.idNumber })),
@@ -521,11 +530,11 @@ export function PaymentPanel(p: PaymentPanelProps) {
       inert={busy} // T-787: no edits and no Back while Finish asks the server
       aria-label={`Payment · ${p.label}`}
       style={fitPx === null ? undefined : ({ '--pay-h': `${fitPx}px` } as CSSProperties)}
-      className="grid gap-4 lg:h-[var(--pay-h,calc(100dvh-8rem))] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden"
+      className="grid grid-cols-1 gap-4 lg:h-[var(--pay-h,calc(100dvh-8rem))] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden"
     >
       {/* Left: the bill. The lines scroll on their own; the totals stay in view under them. */}
       <div className="flex min-h-0 flex-col rounded-2xl border border-surface-border bg-surface">
-        <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-1 pt-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pb-1 pt-3">
           <h2 className="min-w-0 truncate font-display text-2xl font-bold">Bill · {p.label}</h2>
           <span className="flex shrink-0 gap-2">
             <button type="button" data-erp-size="free" className={SECONDARY} onClick={() => setSheet({ kind: 'all' })} disabled={p.bill.lines.length === 0}>
@@ -658,7 +667,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
       <div className="flex min-h-0 flex-col gap-3">
         <div className="flex shrink-0 flex-wrap gap-2" role="group" aria-label="Pay with">
           {p.tenders.map((t) => (
-            <button key={t.id} type="button" data-erp-size="free" data-tender className={`${TENDER} ${rows[active ?? -1]?.tenderId === t.id ? chosen : idle}`} disabled={(!canAddPayment(rows) && !hasOpenRow) || !cashEnabled(t) || billProblem !== null} onClick={() => addRow(t)}>
+            <button key={t.id} type="button" data-erp-size="free" data-tender className={`${TENDER} ${rows[active ?? -1]?.tenderId === t.id ? chosen : idle}`} disabled={(!canAddPayment(allRows) && !hasOpenRow) || !cashEnabled(t) || stop !== null} onClick={() => addRow(t)}>
               <span className="text-base font-semibold">{t.name}</span>
               <span className="text-xs text-muted">{t.kind === 'cash' ? 'gives change' : p.online ? 'ref no.' : '"to check"'}</span>
             </button>
@@ -674,7 +683,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
                   {useDeposit ? `Deposit −₱${printAmount(fromCentavos(depositCents))} · remove` : `Use deposit ₱${printAmount(p.deposit.held)}`}
                 </button>
               ) : null}
-              <button type="button" data-erp-size="free" className={SECONDARY} disabled={!canAddPayment(rows) || hasOpenRow || balanceCents === 0n || p.tenders.length === 0 || billProblem !== null} onClick={split}>
+              <button type="button" data-erp-size="free" className={SECONDARY} disabled={!canAddPayment(allRows) || hasOpenRow || balanceCents === 0n || p.tenders.length === 0 || stop !== null} onClick={split}>
                 + Split: add another payment
               </button>
               <button type="button" data-erp-size="free" className={SECONDARY} disabled={active === null} onClick={exact}>
@@ -683,14 +692,21 @@ export function PaymentPanel(p: PaymentPanelProps) {
             </span>
           </div>
           <div data-region="payments-scroll" className="mt-2 min-h-0 flex-1 scroll-pt-2 pt-1 lg:overflow-y-auto">
-            {rows.length === 0 ? <p className="text-sm text-muted">Tap a way to pay.</p> : null}
+            {allRows.length === 0 ? <p className="text-sm text-muted">Tap a way to pay.</p> : null}
+            {diner.line ? <p className="mb-2 break-words text-base font-semibold">{diner.line}</p> : null}
             <ul className="space-y-1" aria-label="Payments">
+              {diner.row ? (
+                <li data-row={0} className="flex min-h-12 items-center justify-between gap-4 rounded-2xl border border-surface-border bg-canvas px-4">
+                  <span className="text-base font-semibold">{p.onlineOrder?.tenderName}</span>
+                  <span data-amount className="font-display text-2xl font-bold tabular-nums">{peso(diner.row.amount)}</span>
+                </li>
+              ) : null}
               {rows.map((r, i) => {
                 const tender = p.tenders.find((t) => t.id === r.tenderId);
                 const wallet = tender?.kind === 'wallet';
                 const refId = `${uid}-ref-${i}`;
                 return (
-                  <li key={i} data-row={i} className="space-y-1 border-b border-dashed border-surface-border pb-2">
+                  <li key={i} data-row={i + locked} className="space-y-1 border-b border-dashed border-surface-border pb-2">
                     <div className="flex items-center gap-2">
                       <button type="button" data-erp-size="free" data-focus="amount" aria-pressed={i === active} aria-label={`${tender?.name ?? 'Payment'} amount`} className={`${ROW} flex-1 ${i === active ? chosen : idle}`} onClick={() => (setActive(i), setFresh(true), setPadOpen(true))}>
                         <span className="text-base font-semibold">
@@ -763,6 +779,8 @@ export function PaymentPanel(p: PaymentPanelProps) {
           ) : null}
           {rewardExcess > 0n ? <p role="status" className="rounded-2xl bg-warning-soft px-4 py-2 text-base font-semibold text-warning-ink">This reward is worth {peso(fromCentavos(rewardExcess))} more than the bill. The rest is not kept.</p> : null}
           <div data-region="pay-reason-slot" className="min-h-12">
+            {/* T-778: the new state's own reason would hide why Finish just stopped */}
+            {blocker && problem === PAYMENT_CHANGED ? <p role="alert" className="py-2 text-base font-semibold text-danger">{problem}</p> : null}
             {notLoaded ? (
               <div role="alert" className="flex min-h-12 items-center justify-between gap-4 rounded-2xl bg-warning-soft px-4 py-2 text-base font-semibold text-warning-ink">
                 <span>{BILL_LOAD_FAILED}</span>
@@ -772,7 +790,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
                   </button>
                 ) : null}
               </div>
-            ) : blocker && rows.length + diners.length + p.bill.lines.length > 0 ? (
+            ) : blocker && allRows.length + diners.length + p.bill.lines.length > 0 ? (
               detail ? (
                 <button type="button" data-erp-size="free" className={REASON} onClick={goToBlocker}>
                   {blocker}
@@ -785,7 +803,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
             ) : null}
           </div>
           <button type="button" data-erp-size="free" className={FINISH} disabled={blocker !== null || busy || sent} aria-disabled={blocker !== null || busy || sent} onClick={finish}>
-            {busy ? 'Saving…' : hasOpenRow ? 'Pick a way to pay' : `Finish${rows.length > 0 ? ` · ${finishLabel(rows, p.tenders)}` : ''} · print`}
+            {busy ? 'Saving…' : hasOpenRow ? 'Pick a way to pay' : `Finish${allRows.length > 0 ? ` · ${finishLabel(allRows, p.tenders)}` : ''} · print`}
           </button>
         </div>
       </div>

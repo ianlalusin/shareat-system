@@ -102,14 +102,15 @@ export async function getLiveStoreByRef(tx: Tx, ref: string): Promise<SiteLiveSt
 }
 
 /** The website order a till session was opened from, if any (`session_id` is unique). Staff principal. */
-export async function orderOfSession(tx: Tx, orgId: string, storeId: string, sessionId: string): Promise<{ payMethod: SiteOrderPayMethod; paymentConfirmed: boolean; status: string; tenderId: string | null; tenderName: string | null; total: string } | null> {
+export async function orderOfSession(tx: Tx, orgId: string, storeId: string, sessionId: string): Promise<{ orderId: string; payMethod: SiteOrderPayMethod; paymentConfirmed: boolean; status: string; tenderId: string | null; tenderName: string | null; reference: string | null; total: string } | null> {
   const rows = (await tx.execute(sql`
-    select o.status, o.pay_method, o.payment_confirmed_at is not null as confirmed, o.tender_id::text as tender_id, t.name as tender_name, o.total::text as total
+    select o.id::text as id, o.status, o.pay_method, o.payment_confirmed_at is not null as confirmed, o.tender_id::text as tender_id, t.name as tender_name, o.wallet_reference, o.total::text as total
       from site_orders o
       left join tenders t on t.id = o.tender_id and t.org_id = o.org_id
      where o.org_id = ${orgId}::uuid and o.store_id = ${storeId}::uuid and o.session_id = ${sessionId}::uuid
   `)) as unknown as Record<string, unknown>[];
   return rows[0] ? {
+    orderId: String(rows[0].id), reference: rows[0].wallet_reference === null ? null : String(rows[0].wallet_reference),
     payMethod: String(rows[0].pay_method) as SiteOrderPayMethod, paymentConfirmed: Boolean(rows[0].confirmed), status: String(rows[0].status),
     tenderId: rows[0].tender_id === null ? null : String(rows[0].tender_id), tenderName: rows[0].tender_name === null ? null : String(rows[0].tender_name), total: String(rows[0].total),
   } : null;

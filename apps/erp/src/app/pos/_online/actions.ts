@@ -8,7 +8,7 @@ import { ONLINE_NOT_LOADED, type OnlineActionName, type OnlineOrder } from './on
 
 export const ONLINE_DROPPED = 'The connection dropped. Check the order before trying again.';
 
-const DOORS: Record<Exclude<OnlineActionName, 'handOver'> | 'handed', string> = {
+const DOORS: Record<Exclude<OnlineActionName, 'handOver' | 'pay'> | 'handed', string> = {
   accept: 'accept', reject: 'reject', cancel: 'reject', confirm: 'confirm-payment', takeBack: 'unconfirm-payment', ready: 'ready', out: 'out-for-delivery', handed: 'handed',
 };
 

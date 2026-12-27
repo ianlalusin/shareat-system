@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * T-778 WO-7a - the Orders tab answering the Online tab's Hand over. The Payment panel is a stand-in that names its table.
+ * T-778 WO-7a - the Orders tab answering the Online tab's Pay. The Payment panel is a stand-in that names its table.
  * MUTANT INDEX: remove `key={paying}`; drop the paid check; drop the "something is open" check.
  */
 import { createElement, act, useState } from 'react';
@@ -76,7 +76,7 @@ const load = async () => {
   await flush();
 };
 
-describe('Hand over opens Pay', () => {
+describe('the Online tab asks for Pay', () => {
   it('for the asked table, once its lines are loaded', async () => {
     await show();
     await want(B);
