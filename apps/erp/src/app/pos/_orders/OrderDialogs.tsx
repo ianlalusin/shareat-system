@@ -34,7 +34,7 @@ const FIELD = 'min-h-12 w-full rounded-2xl border border-field-border bg-field p
 const chosen = 'border-ink bg-warning-soft text-ink';
 const idle = 'border-surface-border bg-surface text-ink hover:bg-canvas';
 
-export type OrderDialogMode = { kind: 'seat' } | { kind: 'take_out' } | { kind: 'add'; sessionId: string; label: string; heads: number; packageOpen: boolean; takeOut: boolean };
+export type OrderDialogMode = { kind: 'seat' } | { kind: 'take_out' } | { kind: 'add'; sessionId: string; label: string; heads: number; packageOpen: boolean; takeOut: boolean; /** T-778: a website order's table. */ online?: boolean };
 export interface OrderSend {
   standId: string | null;
   heads: number;

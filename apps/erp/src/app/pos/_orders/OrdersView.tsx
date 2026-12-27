@@ -6,6 +6,7 @@
  * `readOnly` (a phone or a kitchen browser, row 447) draws the tiles and the panel with NO Seat, Take-out, Add, heads or cancel control.
  * Money is shown only as qty x unit price for the eye: the bill and its total are the Payment screen's (T-528). Tokens only; every control is 3rem or taller and opts out of the compact rule.
  */
+import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { standLabel as standLabelOf } from '@shareat/domain/pos/stand-label';
 import { Badge } from '@/components/ui';
@@ -30,6 +31,8 @@ export interface OrdersViewProps {
   onSelect: (sessionId: string) => void;
   onHeads: (sessionId: string, delta: 1 | -1) => void;
   onAddItems: (sessionId: string) => void;
+  /** T-778: false = the price list here has no online prices, so nothing is added to a website order's table. */
+  onlinePrices?: boolean;
   /** T-775: the table's note and customer. Absent: no button. */
   onDetails?: (sessionId: string) => void;
   onCancelLine: (lineId: string, name?: string) => void;
@@ -180,6 +183,7 @@ interface PanelProps {
   nowMs: number;
   onHeads: (delta: 1 | -1) => void;
   onAddItems: () => void;
+  onlinePrices: boolean;
   onCancelLine: (lineId: string, name?: string) => void;
   onServe?: (lineId: string) => void;
   servingLineId?: string | null;
@@ -199,12 +203,13 @@ interface PanelProps {
   loyaltyNote?: string | null;
 }
 
-function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems, onCancelLine, onServe, servingLineId, offline, onPay, onVoid, voidBlockedNote, onUnlockHeads, unlockNote, onCorrectHeads, correctNote, onTableCode, tableCodeNote, onVoucher, voucherNote, onLoyalty, loyaltyNote }: PanelProps) {
+function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems, onlinePrices, onCancelLine, onServe, servingLineId, offline, onPay, onVoid, voidBlockedNote, onUnlockHeads, unlockNote, onCorrectHeads, correctNote, onTableCode, tableCodeNote, onVoucher, voucherNote, onLoyalty, loyaltyNote }: PanelProps) {
   const lines = session?.lines.filter((l) => !l.cancelled) ?? [];
   // T-671 S1 (v1 pending_verification): a dine-in package table is not billed until a server has counted the heads.
   const headsLock = tile.needsHeads && tile.paid !== true;
   // T-787: a dine-in table with a pending order is neither paid nor voided; when the kitchen cannot be asked the till only reminds.
   const checked = !readOnly && tile.mode === 'dine_in' && tile.paid !== true && session !== undefined;
+  const noAdding = tile.online === true && !onlinePrices;
   const held = checked && !offline ? pendingOrdersSentence(pendingOnTill(session)) : null;
   // Refills are never on the bill, so they are not among the lines: they get their own rows here, or the cashier could not clear them.
   const offBill = checked ? (session.waiting?.lines ?? []).filter((w) => !session.lines.some((l) => l.id === w.id)) : [];
@@ -276,9 +281,10 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems,
       ) : null}
       {readOnly ? null : (
         <div className="mt-4 flex flex-col gap-3">
-          <button type="button" data-erp-size="free" className={SECONDARY} onClick={onAddItems}>
+          <button type="button" data-erp-size="free" className={`${SECONDARY} disabled:cursor-not-allowed disabled:opacity-60`} disabled={noAdding} aria-disabled={noAdding} onClick={onAddItems}>
             Add items
           </button>
+          {noAdding ? <p className="text-xs text-muted">Needs internet.</p> : null}
           {onDetails && tile.paid !== true ? (
             <button type="button" data-erp-size="free" className={SECONDARY} onClick={onDetails}>
               Details
@@ -314,7 +320,12 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems,
               {unlockNote ? <p className="text-xs text-muted">{unlockNote}</p> : null}
             </div>
           ) : null}
-          {onVoid && tile.paid !== true ? (
+          {/* T-778: a website order's table is cancelled with its order, never voided here. */}
+          {tile.online && tile.paid !== true ? (
+            <Link href="/pos/online" data-erp-size="free" className={VOID} title="Cancel it from Online orders">
+              Online
+            </Link>
+          ) : onVoid && tile.paid !== true ? (
             <>
               <button type="button" data-erp-size="free" className={VOID} disabled={!!voidBlockedNote || held !== null} aria-disabled={!!voidBlockedNote || held !== null} onClick={onVoid}>
                 Void table
@@ -390,6 +401,7 @@ export function OrdersView(p: OrdersViewProps) {
             nowMs={p.nowMs}
             onHeads={(d) => p.onHeads(selected.sessionId, d)}
             onAddItems={() => p.onAddItems(selected.sessionId)}
+            onlinePrices={p.onlinePrices !== false}
             onDetails={p.onDetails ? () => p.onDetails!(selected.sessionId) : undefined}
             onCancelLine={p.onCancelLine}
             {...(p.onServe ? { onServe: p.onServe } : {})}

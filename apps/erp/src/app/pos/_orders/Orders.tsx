@@ -27,6 +27,7 @@ import { useOutagePrint } from '../_kitchen/use-outage-print';
 import { newDeviceId } from './ids';
 import { OrderDialog, CancelLineDialog, VoidStandDialog, UnlockHeadsDialog, CorrectHeadsDialog, VoucherDialog, VOUCHER_OFFLINE, LoyaltyDialog, LOYALTY_OFFLINE, DetailsDialog, type OrderDialogMode, type OrderSend } from './OrderDialogs';
 import type { MenuLike } from './menu-filter';
+import { onlineMenu } from './online-menu';
 import { OrdersView } from './OrdersView';
 import { TableCodeDialog, TABLE_CODE_OFFLINE } from './TableCodeDialog';
 import { redeemVoucherAction } from '../vouchers/actions';
@@ -98,6 +99,7 @@ export function Orders() {
   const storeId = pos?.storeId ?? null;
   const snapshot = pos?.ordersSnapshot ?? null;
   const menu = (snapshot?.menu ?? null) as MenuLike | null;
+  const webMenu = useMemo(() => (menu ? onlineMenu(menu) : null), [menu]); // T-778: what a website order's table is priced from
   // T-576: the store's rule for a manager PIN on a line cancel / line discount; offline the till goes ahead and flags it.
   const approvalMode = lineApprovalMode(snapshot?.requirePinLineActions, pos?.online ?? false);
   const clockAt = pos?.clockAt;
@@ -220,9 +222,10 @@ export function Orders() {
 
   // The bill of the table being paid. A pending bundle with extra heads needs the server's derived line id first (async), so the bill is built here, in
   // front of the early return, and an effect fills the ids in.
+  const payingOnline = view.tiles.some((t) => t.sessionId === paying && t.online);
   const draftBill = useMemo(
-    () => (paying && snapshot?.payment ? projectBill({ sessionId: paying, view: view.sessions[paying], body: bodies[paying], pending: applied, menu, presets: snapshot.payment.discountPresets, chargePresets: snapshot.payment.chargePresets, extraIds }) : null),
-    [paying, snapshot, view, bodies, applied, menu, extraIds],
+    () => (paying && snapshot?.payment ? projectBill({ sessionId: paying, view: view.sessions[paying], body: bodies[paying], pending: applied, menu: payingOnline ? (webMenu ?? menu) : menu, presets: snapshot.payment.discountPresets, chargePresets: snapshot.payment.chargePresets, extraIds }) : null),
+    [paying, snapshot, view, bodies, applied, menu, webMenu, payingOnline, extraIds],
   );
   const missingExtra = draftBill?.needsExtraFor.join(',') ?? '';
   useEffect(() => {
@@ -280,8 +283,9 @@ export function Orders() {
     return standLabel({ number: t?.standNumber, name: t?.standName });
   };
   const send = (o: OrderSend): Promise<string | null> => {
-    if (!menu || !dialog) return Promise.resolve('The menu is not on this tablet yet.');
-    const base = { personId, menu, now: new Date(), newId: newDeviceId, cart: o.cart };
+    const priceList = dialog?.kind === 'add' && dialog.online ? webMenu : menu;
+    if (!priceList || !dialog) return Promise.resolve('The menu is not on this tablet yet.');
+    const base = { personId, menu: priceList, now: new Date(), newId: newDeviceId, cart: o.cart };
     if (dialog.kind === 'seat') return build(() => seatEvent({ ...base, standId: o.standId!, heads: o.heads, seating: o.seating }));
     if (dialog.kind === 'take_out') return build(() => takeOutEvent({ ...base, name: o.name }));
     return build(() => addLinesEvent({ ...base, sessionId: dialog.sessionId, heads: o.heads }));
@@ -338,6 +342,7 @@ export function Orders() {
             label={labelOf(paying)}
             heads={Math.max(session?.headsCashier ?? 0, session?.headsServer ?? 0)}
             isTakeOut={payingTile.mode === 'take_out'}
+            {...(payingTile.online ? { onlineOrder: bodies[paying]?.online ?? null } : {})}
             billRequestedAt={payingTile.billRequestedAt ?? null}
             customer={{ name: payingTile.customerName ?? null, tin: payingTile.customerTin ?? null, address: payingTile.customerAddress ?? null }}
             bill={draftBill}
@@ -405,7 +410,7 @@ export function Orders() {
       {access.canWrite && stands === null ? <p className="text-sm text-muted">Waiting for the open tables…</p> : null}
       {storeId && (pos.held?.has('record_sale') || pos.held?.has('request_pos_refill')) ? <PhoneRequests storeId={storeId} online={pos.online} version={version} /> : null}
       {pos.held?.has('record_sale') && Array.isArray(pos.changeRequests) ? <ApprovalQueue storeId={storeId ?? ''} rows={pos.changeRequests as ChangeRequestRow[]} online={pos.online} /> : null}
-      {dialog ? <OrderDialog mode={dialog} menu={menu} stands={snapshot?.stands ?? []} tiles={view.tiles} onClose={() => setDialog(null)} onSend={send} at={menuAt} headsMax={headsMaxOf(snapshot?.partySizeMax)} countLabels={seatingCountLabels(snapshot)} /> : null}
+      {dialog ? <OrderDialog mode={dialog} menu={dialog.kind === 'add' && dialog.online ? webMenu : menu} stands={snapshot?.stands ?? []} tiles={view.tiles} onClose={() => setDialog(null)} onSend={send} at={menuAt} headsMax={headsMaxOf(snapshot?.partySizeMax)} countLabels={seatingCountLabels(snapshot)} /> : null}
       <div hidden={dialog !== null}>
         <OrdersView
           readOnly={!access.canWrite}
@@ -421,7 +426,8 @@ export function Orders() {
             const next = (view.sessions[id]?.headsCashier ?? 0) + delta;
             if (next >= HEADS_MIN && next <= headsMaxOf(snapshot?.partySizeMax)) void build(() => setHeadsEvent({ personId, sessionId: id, heads: next, now: new Date() }));
           }}
-          onAddItems={(id) => open({ kind: 'add', sessionId: id, label: labelOf(id), heads: view.sessions[id]?.headsCashier ?? 0, packageOpen: tileOf(id)?.packageName != null, takeOut: tileOf(id)?.mode === 'take_out' })}
+          onAddItems={(id) => open({ kind: 'add', sessionId: id, label: labelOf(id), heads: view.sessions[id]?.headsCashier ?? 0, packageOpen: tileOf(id)?.packageName != null, takeOut: tileOf(id)?.mode === 'take_out', online: tileOf(id)?.online === true })}
+          onlinePrices={webMenu !== null}
           onPay={(id) => setPaying(id)}
           onDetails={pos.held?.has('record_sale') ? (id) => setDetailing(id) : undefined}
           canReprint={lastReceipt !== null}
