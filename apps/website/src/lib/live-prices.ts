@@ -1,8 +1,8 @@
 // Lays the POS price feed (src/data/.generated/store-packages.json, written by
-// scripts/fetch-store-packages.mjs on every build) over the hand-written menu in
-// src/data/menu.ts. The menu keeps the structure and copy; the POS owns the numbers.
+// scripts/fetch-site-packages.mjs on every build) over the hand-written menu in
+// src/data/menu.ts. The menu keeps the structure and copy; the till system owns the numbers.
 // If the feed is missing or a package can't be matched, the snapshot price stays,
-// so a build without the POS key still ships a complete page.
+// so a build without the price address still ships a complete page.
 import type { BranchMenu } from "../data/menu";
 
 export interface FeedPackage {

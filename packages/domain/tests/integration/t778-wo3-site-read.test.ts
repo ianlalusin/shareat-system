@@ -306,7 +306,7 @@ describe('T-778 WO-3 — migration 0362 constraints, shareat_site RLS, and site 
     expect(feed.packages.find((p) => p.id === pkg.itemId)!.variants[0]!.price).toBe('599.00');
     expect(feed.packages.find((p) => p.id === lunchPkg.itemId)!.variants[0]).toMatchObject({
       price: '499.00',
-      hours: [{ days: [0, 1, 2, 3, 4, 5, 6], start: '08:00', end: '11:00', price: '499.00' }],
+      hours: [{ name: 'Lunch', days: [0, 1, 2, 3, 4, 5, 6], start: '08:00', end: '11:00', price: '499.00' }],
     });
 
     // 4. quoteSiteOrder: prices online + fee, enforces radius+pin & minOrder, refuses closed/sold-out/package.

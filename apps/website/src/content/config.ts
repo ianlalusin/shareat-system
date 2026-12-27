@@ -24,6 +24,7 @@ const branches = defineCollection({
     phone: z.string().optional().nullable(),
     order: z.number(),
     storeId: z.string().optional(),
+    storeCode: z.string().optional().nullable(), // v2 store code; empty = the branch is on v1
     note: z.string().optional(),
     social: z
       .object({

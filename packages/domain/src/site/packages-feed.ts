@@ -10,6 +10,8 @@ import type { SiteLiveStoreRow } from '@shareat/db';
 import type { ChannelOffer, ProjectedItem, ProjectedStoreMenu, ProjectedVariant } from '../menu/project';
 
 export interface SitePackageHours {
+  /** The window's name ('Lunch'), or '' when the caller gave none. */
+  readonly name: string;
   /** 0 = Sunday. */
   readonly days: readonly number[];
   /** Store-local 'HH:MM'. */
@@ -50,6 +52,9 @@ export interface SitePackagesFeed {
   readonly packages: readonly SitePackageEntry[];
 }
 
+/** The projection carries no window names (the till's menu does not need them), so the site loader adds them here. */
+export type SiteProjectedMenu = ProjectedStoreMenu & { readonly daypartNames?: ReadonlyMap<string, string> };
+
 type PricedOffer = Extract<ChannelOffer, { orderable: true }> & { amount: string };
 const isPriced = (o: ChannelOffer): o is PricedOffer => o.orderable && o.amount !== null;
 
@@ -57,22 +62,23 @@ const isPriced = (o: ChannelOffer): o is PricedOffer => o.orderable && o.amount 
 function publicPriceOf(
   v: ProjectedVariant,
   dayparts: ReadonlyMap<string, { days: number[]; start: string; end: string }>,
+  names: ReadonlyMap<string, string> | undefined,
 ): { offer: PricedOffer; hours: SitePackageHours[] } | null {
   const now = v.channels.store;
   if (!now.orderable && now.notOffered !== 'outside_hours') return null;
   const windows = (v.slots ?? [])
     .flatMap((s) => {
       const d = dayparts.get(s.daypartId);
-      return d && isPriced(s.store) ? [{ offer: s.store, days: d.days, start: d.start, end: d.end }] : [];
+      return d && isPriced(s.store) ? [{ name: names?.get(s.daypartId) ?? '', offer: s.store, days: d.days, start: d.start, end: d.end }] : [];
     })
     .sort((a, b) => a.start.localeCompare(b.start));
   const offer = isPriced(now) ? now : windows[0]?.offer;
   if (!offer) return null;
-  return { offer, hours: windows.map((w) => ({ days: w.days, start: w.start, end: w.end, price: w.offer.amount })) };
+  return { offer, hours: windows.map((w) => ({ name: w.name, days: w.days, start: w.start, end: w.end, price: w.offer.amount })) };
 }
 
 /** Pure: extract store-channel package prices from a projected store menu. */
-export function buildPackagesFeedFromProjection(projected: ProjectedStoreMenu): SitePackageEntry[] {
+export function buildPackagesFeedFromProjection(projected: SiteProjectedMenu): SitePackageEntry[] {
   const catNameById = new Map(projected.menu.categories.map((c) => [c.id, c.name]));
   const dayparts = new Map((projected.menu.hours?.dayparts ?? []).map((d) => [d.id, d]));
   const out: SitePackageEntry[] = [];
@@ -80,7 +86,7 @@ export function buildPackagesFeedFromProjection(projected: ProjectedStoreMenu): 
     if (item.itemType !== 'package') continue;
     const variants: SitePackageVariant[] = [];
     for (const v of item.variants) {
-      const priced = publicPriceOf(v, dayparts);
+      const priced = publicPriceOf(v, dayparts, projected.daypartNames);
       if (!priced) continue;
       const { offer, hours } = priced;
       variants.push({
@@ -106,7 +112,7 @@ export function buildPackagesFeedFromProjection(projected: ProjectedStoreMenu): 
   return out;
 }
 
-export function sitePackagesFeedOf(store: SiteLiveStoreRow, projected: ProjectedStoreMenu): SitePackagesFeed {
+export function sitePackagesFeedOf(store: SiteLiveStoreRow, projected: SiteProjectedMenu): SitePackagesFeed {
   return {
     ok: true,
     storeId: store.storeId,

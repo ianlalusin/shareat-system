@@ -408,11 +408,13 @@ describe('T-778 WO-3 — shop menu & packages feed projection', () => {
       ],
     };
 
-    const head = buildPackagesFeedFromProjection(projected)[0]!.variants[0]!;
+    const daypartNames = new Map([['dp-lunch', 'Lunch'], ['dp-dinner', 'Dinner']]);
+    const head = buildPackagesFeedFromProjection({ ...projected, daypartNames })[0]!.variants[0]!;
+    expect(buildPackagesFeedFromProjection(projected)[0]!.variants[0]!.hours.map((h) => h.name)).toEqual(["", ""]);
     expect(head.price).toBe('499.00');
     expect(head.hours).toEqual([
-      { days: [1, 2], start: '11:00', end: '14:00', price: '499.00' },
-      { days: [5, 6], start: '17:00', end: '22:00', price: '699.00' },
+      { name: 'Lunch', days: [1, 2], start: '11:00', end: '14:00', price: '499.00' },
+      { name: 'Dinner', days: [5, 6], start: '17:00', end: '22:00', price: '699.00' },
     ]);
   });
 

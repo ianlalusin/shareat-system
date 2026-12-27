@@ -25,6 +25,7 @@ social:
   instagram:
 order: 2
 storeId: epiOh1uLetFaK4wI6XmO
+storeCode:
 ---
 
 The literal sharelebration. Book the VIP karaoke room, fire up the grill, and turn dinner into a full-on sharelebration. Birthdays, barkadas, anniversaries — Malvar is the branch built for it.
