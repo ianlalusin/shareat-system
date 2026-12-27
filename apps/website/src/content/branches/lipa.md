@@ -24,6 +24,7 @@ social:
   instagram: https://www.instagram.com/shareatlipa
 order: 1
 storeId: L5MExycvUOfQ96Y10FqF
+storeCode:
 ---
 
 The Lipa flagship — open the longest of any branch and the only one that delivers from breakfast hours. Pull up, fire up the grill, and stay as long as the night will let you.
