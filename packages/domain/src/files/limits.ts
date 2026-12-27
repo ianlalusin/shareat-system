@@ -32,6 +32,7 @@ export const LIMIT_PURPOSES = [
   'diner_banner',
   // T-779 (migration 0361): a photo attached to a completed shift checklist item.
   'checklist_photo',
+  'site_wallet_qr',
 ] as const;
 export type LimitPurpose = (typeof LIMIT_PURPOSES)[number];
 
@@ -67,6 +68,7 @@ export const PURPOSE_LIMITS: Record<LimitPurpose, { readonly types: readonly str
   diner_banner: { types: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 1024 * 1024 },
   // T-779. A shift checklist photo (images only; the app-wide 1 MB image ceiling applies on top).
   checklist_photo: { types: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 8 * 1024 * 1024 },
+  site_wallet_qr: { types: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 8 * 1024 * 1024 },
 };
 
 /**

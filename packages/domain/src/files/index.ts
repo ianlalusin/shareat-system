@@ -77,7 +77,12 @@ const PURPOSE_CAPABILITY: Record<FilePurpose, Parameters<typeof authorize>[2]> =
   diner_banner: 'manage_customer_app',
   // T-779 (WO-15). Governs UPLOAD (`submit_checklist`); reading allows `submit_checklist` OR `review_checklist` at the file's store (see `assertCanRead` and `canReadFiles`).
   checklist_photo: 'submit_checklist',
+  // T-778. Governs the staff READ at the file's store. UPLOAD also needs `manage_chart_of_accounts` (it decides where customers send money): see `runUpload`.
+  site_wallet_qr: 'manage_online_ordering',
 };
+
+/** The second capability an upload needs, asked org-wide. */
+const UPLOAD_ALSO_NEEDS: Partial<Record<FilePurpose, Parameters<typeof authorize>[2]>> = { site_wallet_qr: 'manage_chart_of_accounts' };
 
 const EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -121,7 +126,10 @@ export async function uploadFile(
  */
 export async function canUploadFile(tx: Tx, actor: Actor, purpose: FilePurpose, storeId: string | null): Promise<boolean> {
   if (purpose === 'punch_photo') return false; // T-659 S4 (L9): never through the generic upload path
-  return can(tx, actor, PURPOSE_CAPABILITY[purpose], { ...(storeId ? { storeId } : {}) });
+  if (purpose === 'site_wallet_qr' && !storeId) return false;
+  if (!(await can(tx, actor, PURPOSE_CAPABILITY[purpose], { ...(storeId ? { storeId } : {}) }))) return false;
+  const also = UPLOAD_ALSO_NEEDS[purpose];
+  return also ? can(tx, actor, also) : true;
 }
 
 async function runUpload(tx: Tx, actor: Actor, input: UploadInput): Promise<UploadResult> {
@@ -134,9 +142,12 @@ async function runUpload(tx: Tx, actor: Actor, input: UploadInput): Promise<Uplo
   // ⭐ Gated on the capability that governs the THING. Attaching a receipt is part of recording an
   // expense, so it needs `create_expense` — not a generic upload permission that would let anyone
   // who can upload anything upload everything.
+  if (input.purpose === 'site_wallet_qr' && !input.storeId) throw refuse('uploadFile: a wallet QR belongs to a store', 'Choose a store first.');
   await authorize(tx, actor, PURPOSE_CAPABILITY[input.purpose], {
     ...(input.storeId ? { storeId: input.storeId } : {}),
   });
+  const also = UPLOAD_ALSO_NEEDS[input.purpose];
+  if (also) await authorize(tx, actor, also);
 
   if (!limits.types.includes(input.contentType)) {
     throw new Error(

@@ -2248,6 +2248,13 @@
       "when": 1817695907084,
       "tag": "0366_t778_manage_online_ordering",
       "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1817782307084,
+      "tag": "0367_t778_wallet_qr",
+      "breakpoints": true
     }
   ]
 }

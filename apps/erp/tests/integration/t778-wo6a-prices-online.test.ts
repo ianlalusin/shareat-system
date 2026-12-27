@@ -3,7 +3,7 @@
  * MUTANT: the channels not narrowed by item type, or the choice column not narrowed by the items that use it.
  */
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { cast, ensureRoute, rawItem, rawRule, render, sql, type Cast } from './t401-s4-common';
+import { cast, ensureRoute, rawItem, rawOption, rawRule,render, sql, type Cast } from './t401-s4-common';
 
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('next/navigation', async () => (await import('../helpers/flash-jar-core')).nextNavigationMock());
@@ -45,5 +45,21 @@ describe('/prices online prices', () => {
     const html = await render(PAGE, c.admin, { search: { tab: 'menu', store: c.storeA } });
     expect(html).toContain('Sell online');
     expect(html).toContain('117.00');
+  });
+
+  it("an a la carte item's choice has an online price; a flavour used only by a package has none [kills: the choice column not narrowed by the items that use it]", async () => {
+    const c = await cast('t778-ch');
+    const dish = await offered(c, 'a_la_carte', 'Iced Tea');
+    const feast = await offered(c, 'package', 'Unli Feast');
+    const choice = await rawOption(c);
+    const flavour = await rawOption(c);
+    for (const [option, item, delta] of [[choice, dish, '13.00'], [flavour, feast, '19.00']] as const) {
+      await sql`insert into menu_option_group_links (org_id, option_group_id, menu_item_id, created_by) values (${c.orgId}, ${option.groupId}, ${item.itemId}, ${c.admin.personId})`;
+      await sql`insert into menu_option_offers (org_id, store_id, option_value_id, channel, price_delta, withdrawn, created_by)
+                values (${c.orgId}, ${c.storeA}, ${option.valueId}, 'online', ${delta}, false, ${c.admin.personId})`;
+    }
+    const html = await render(PAGE, c.admin, { search: { tab: 'menu', store: c.storeA } });
+    expect(html).toContain('13.00');
+    expect(html).not.toContain('19.00');
   });
 });
