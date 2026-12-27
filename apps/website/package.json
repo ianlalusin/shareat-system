@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "astro dev --port 9007",
+    "prebuild": "node scripts/fetch-site-packages.mjs",
     "build": "astro build",
     "preview": "astro preview --port 9007",
     "astro": "astro",
