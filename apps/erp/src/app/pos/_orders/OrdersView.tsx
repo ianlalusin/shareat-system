@@ -72,7 +72,7 @@ const TILE = 'flex min-h-24 w-full flex-col gap-1 rounded-2xl border bg-surface 
 
 const standLabel = (t: Tile): string => standLabelOf({ number: t.standNumber, name: t.standName });
 const headsText = (t: Tile): string =>
-  t.mode === 'take_out' ? 'Take-out' : `${t.headsCashier} heads${t.headsServer !== null && t.headsServer !== t.headsCashier ? ` (server counted ${t.headsServer})` : ''}`;
+  t.online ? 'Online order' : t.mode === 'take_out' ? 'Take-out' : `${t.headsCashier} heads${t.headsServer !== null && t.headsServer !== t.headsCashier ? ` (server counted ${t.headsServer})` : ''}`;
 
 function TimeBar({ openedAtDevice, nowMs, warnMinutes }: { openedAtDevice: string; nowMs: number; warnMinutes: number | null }) {
   const clock = tileClock(openedAtDevice, nowMs, warnMinutes);
@@ -290,7 +290,8 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems,
               Details
             </button>
           ) : null}
-          {onVoucher && tile.paid !== true ? (
+          {/* T-778: the server takes no voucher on a website order. */}
+          {onVoucher && tile.paid !== true && !tile.online ? (
             <div className="space-y-2">
               <button type="button" data-erp-size="free" className={SECONDARY} disabled={!!voucherNote} aria-disabled={!!voucherNote} onClick={onVoucher}>
                 Voucher

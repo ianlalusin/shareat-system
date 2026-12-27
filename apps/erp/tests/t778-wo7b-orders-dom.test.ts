@@ -124,8 +124,12 @@ describe('an online table', () => {
     expect(link.getAttribute('href')).toBe('/pos/online');
     expect(link.getAttribute('title')).toBe('Cancel it from Online orders');
     expect(panelControl('Void table')).toBeUndefined();
+    expect(panelControl('Voucher')).toBeUndefined();
+    expect(tile(/Take-out/)!.textContent).toContain('Online order');
     await tap(tile(/Stand 5/));
     expect(panelControl('Void table')).toBeDefined();
+    expect(panelControl('Voucher')).toBeDefined();
+    expect(tile(/Stand 5/)!.textContent).not.toContain('Online order');
     expect(panelControl('Online')).toBeUndefined();
   });
   it('adds items from the online price list', async () => {
