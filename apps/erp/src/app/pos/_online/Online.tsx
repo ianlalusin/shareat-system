@@ -17,11 +17,10 @@ import {
 } from './online-state';
 
 // Plain literals: the touch-target census reads them.
-const BASE = 'min-h-12 min-w-12 inline-flex items-center justify-center whitespace-nowrap rounded-full border px-4 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50 disabled:cursor-not-allowed';
-const FILLED = `${BASE} border-transparent bg-brand text-white hover:bg-brand-hover`;
-const OUTLINE = `${BASE} border-field-border bg-surface text-ink hover:bg-canvas`;
-const DANGER = `${BASE} border-danger bg-surface text-danger hover:bg-danger-surface`;
-
+const FILLED = 'min-h-12 min-w-12 inline-flex items-center justify-center whitespace-nowrap rounded-full border px-4 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50 disabled:cursor-not-allowed border-transparent bg-brand text-white hover:bg-brand-hover';
+const OUTLINE = 'min-h-12 min-w-12 inline-flex items-center justify-center whitespace-nowrap rounded-full border px-4 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50 disabled:cursor-not-allowed border-field-border bg-surface text-ink hover:bg-canvas';
+const DANGER = 'min-h-12 min-w-12 inline-flex items-center justify-center whitespace-nowrap rounded-full border px-4 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50 disabled:cursor-not-allowed border-danger bg-surface text-danger hover:bg-danger-surface';
+const CHOSEN = 'min-h-12 min-w-12 inline-flex items-center justify-center whitespace-nowrap rounded-full border px-4 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50 disabled:cursor-not-allowed border-transparent bg-ink text-canvas';
 
 const DIALOG_OF = { reject: ['Reject the order?', 'Reject'], cancel: ['Cancel the order?', 'Cancel order'], takeBack: ['Take back the payment?', 'Take back'] } as const;
 type ReasonKind = keyof typeof DIALOG_OF;
@@ -107,7 +106,7 @@ export function Online() {
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Order stage">
           {GROUPS.map((g) => (
-            <button key={g.key} type="button" data-erp-size="free" aria-pressed={group === g.key} className={`${BASE} ${group === g.key ? 'border-transparent bg-ink text-canvas' : 'border-field-border bg-surface text-ink'}`} onClick={() => setGroup(g.key)}>
+            <button key={g.key} type="button" data-erp-size="free" aria-pressed={group === g.key} className={group === g.key ? CHOSEN : OUTLINE} onClick={() => setGroup(g.key)}>
               {g.label} {ordersIn(orders, g.key).length}
             </button>
           ))}
@@ -122,7 +121,7 @@ export function Online() {
       {queue.loaded && shown.length === 0 ? <p className="text-base text-muted">No orders here.</p> : null}
 
       {shown.length > 0 ? (
-        <div className="md:overflow-hidden md:rounded-2xl md:border md:border-surface-border">
+        <div className="overflow-x-auto md:rounded-2xl md:border md:border-surface-border">
           <table aria-label="Online orders" data-phone-own className="w-full border-collapse text-sm text-ink max-md:block">
             <thead className="max-md:sr-only">
               <tr className="text-left text-xs font-semibold uppercase tracking-wide text-muted">

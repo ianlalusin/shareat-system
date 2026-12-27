@@ -3,11 +3,14 @@
 /** T-778 WO-7a - the two dialogs of the Online tab: the wallet confirmation and the reason for Reject, Cancel or Take back. */
 import { useState } from 'react';
 import { nativeAttrs, POS_PAYMENT_REFERENCE_RULES, POS_REASON_RULES, checkAll } from '@shareat/domain/field-rules';
-import { Dialog } from '@/components/ui';
+import { Checkbox, Dialog } from '@/components/ui';
 
 const FIELD = 'min-h-12 w-full rounded-2xl border border-field-border bg-field px-4 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const CHOICE = 'min-h-12 min-w-12 inline-flex items-center justify-center rounded-full border px-4 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const SUBMIT = 'min-h-12 inline-flex w-full items-center justify-center rounded-full border border-transparent bg-brand px-4 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
+
+const REFERENCE_ATTRS = nativeAttrs(POS_PAYMENT_REFERENCE_RULES.referenceNo);
+const REASON_ATTRS = nativeAttrs(POS_REASON_RULES.reason);
 
 /** `onSubmit` answers the server's refusal, or null when it went through (the dialog then closes). */
 function useSubmit(onSubmit: () => Promise<string | null>, onClose: () => void) {
@@ -62,12 +65,9 @@ export function ConfirmPaymentDialog({ total, tenders, onClose, onConfirm }: {
         </div>
         <label className="block space-y-2 text-sm font-semibold text-muted">
           <span className="block">Reference number</span>
-          <input className={FIELD} {...nativeAttrs(POS_PAYMENT_REFERENCE_RULES.referenceNo)} autoComplete="off" value={reference} onChange={(e) => setReference(e.target.value)} />
+          <input className={FIELD} {...REFERENCE_ATTRS} autoComplete="off" value={reference} onChange={(e) => setReference(e.target.value)} />
         </label>
-        <label className="flex min-h-12 items-center gap-2 text-base text-ink">
-          <input type="checkbox" className="h-6 w-6" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
-          I checked the wallet app
-        </label>
+        <Checkbox label="I checked the wallet app" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
       </div>
     </Dialog>
   );
@@ -94,7 +94,7 @@ export function ReasonDialog({ title, confirmLabel, onClose, onConfirm }: { titl
     >
       <label className="block space-y-2 text-sm font-semibold text-muted">
         <span className="block">Reason</span>
-        <input className={FIELD} {...nativeAttrs(POS_REASON_RULES.reason)} autoComplete="off" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
+        <input className={FIELD} {...REASON_ATTRS} autoComplete="off" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
     </Dialog>
   );
