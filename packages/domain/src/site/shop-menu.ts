@@ -13,7 +13,7 @@
  *   - Prices are ALWAYS the `online` channel resolved price, never `store`.
  */
 import { createHash } from 'node:crypto';
-import { dinerMenuRepo, menuRepo, soldOutRepo, type SiteLiveStoreRow, type Tx } from '@shareat/db';
+import { daypartsRepo, dinerMenuRepo, menuRepo, soldOutRepo, type SiteLiveStoreRow, type Tx } from '@shareat/db';
 import { loadStoreMenu } from '../menu/load-store-menu';
 import {
   canonicalJson,
@@ -24,6 +24,7 @@ import {
 } from '../menu/project';
 import { businessDateOf } from '../pos/shared';
 import { isStoreOpenNow } from './hours';
+import type { SiteProjectedMenu } from './packages-feed';
 
 export interface SiteShopOption {
   readonly id: string;
@@ -194,7 +195,7 @@ export function shopConfigFromStore(store: SiteLiveStoreRow): SiteShopConfig {
 
 /** What one store's public pages are built from. The customer app may reuse it for a few seconds; an order never does. */
 export interface SiteMenuSource {
-  readonly projected: ProjectedStoreMenu;
+  readonly projected: SiteProjectedMenu;
   readonly marks: readonly { readonly menuItemId: string; readonly variantId: string | null }[];
   readonly photos: ReadonlyMap<string, Date>;
 }
@@ -204,11 +205,13 @@ export async function loadSiteMenuSource(tx: Tx, orgId: string, storeId: string,
   const when = at ?? (await menuRepo.dbNow(tx));
   const projected = await loadStoreMenu(tx, orgId, storeId, when, { forDiner: true });
   const businessDate = await businessDateOf(tx, orgId, storeId, undefined, when);
-  const [marks, photos] = await Promise.all([
+  const [marks, photos, windows] = await Promise.all([
     soldOutRepo.activeMarks(tx, orgId, storeId, businessDate),
     dinerMenuRepo.photoVersions(tx, orgId),
+    daypartsRepo.listDaypartWindowsAsOf(tx, orgId, storeId, when),
   ]);
-  return { projected, marks, photos };
+  const daypartNames = new Map(windows.map((w) => [w.daypartId, w.name]));
+  return { projected: { ...projected, daypartNames }, marks, photos };
 }
 
 /** The shop menu at `at`. A closed store is answered empty and `load` is never called. */
