@@ -68,6 +68,8 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/settings/checklists/ChecklistEditor.tsx',
   // T-731: the POS feedback alerts (a row acts with its own Acknowledge button) and the diner feedback report (read-only rows)
   'app/pos/_feedback/FeedbackAlerts.tsx',
+  // T-778: a website order acts with its own buttons on the till; there is no order page to open
+  'app/pos/_online/Online.tsx',
   'app/settings/customer-app/feedback/page.tsx',
   // table batch 3: leave decisions, cap lines and recurring templates each carry their own forms; no row has one destination
   'app/budgets/page.tsx',

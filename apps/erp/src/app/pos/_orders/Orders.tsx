@@ -42,6 +42,7 @@ import { droppedEvents, SETTLE_MAX_MS, stillSettling, type Settling } from './se
 import { depositForSession, type ReservationRow } from '../_reservations/logic';
 import { correctHeadsAction, unlockHeadsAction } from '../refills/actions';
 import { queueOf } from '../_shell/offline-flag';
+import { payRequestStep } from '../_online/online-state';
 
 /** How many table reads run at once when the list changes. */
 const FETCH_AT_ONCE = 4;
@@ -235,6 +236,23 @@ export function Orders() {
     };
   }, [missingExtra]);
 
+  // T-778: the Online tab's Hand over asks for one table's Pay screen; it opens once that table's lines are here.
+  const payRequest = pos?.payRequest ?? null;
+  const requestPay = pos?.requestPay;
+  const payTile = view.tiles.find((t) => t.sessionId === payRequest);
+  const payStep =
+    payRequest === null
+      ? 'wait'
+      : payRequestStep({ loaded: view.sessions[payRequest]?.loaded === true, listed: payTile !== undefined, paid: payTile?.paid === true, busy: paying !== null || dialog !== null || selected !== null });
+  useEffect(() => {
+    if (payStep === 'wait') return;
+    if (payStep === 'open') {
+      setSelected(payRequest);
+      setPaying(payRequest);
+    }
+    requestPay?.(null);
+  }, [payStep, payRequest, requestPay]);
+
   if (!pos) return null;
   const access = ordersAccess({ paired: pos.paired });
   const personId = actingPersonId(pos.offlineActorPersonId ? { personId: pos.offlineActorPersonId } : null, pos.personId);
@@ -315,6 +333,7 @@ export function Orders() {
       <div className="space-y-3">
         {payment && draftBill ? (
           <PaymentPanel
+            key={paying}
             sessionId={paying}
             label={labelOf(paying)}
             heads={Math.max(session?.headsCashier ?? 0, session?.headsServer ?? 0)}
@@ -369,7 +388,8 @@ export function Orders() {
   }
 
   return (
-    <div className="space-y-3">
+    // T-778: any tap here drops a waiting Pay request, including in the phone-request and approval boxes, whose open state lives inside them.
+    <div className="space-y-3" onClickCapture={() => payRequest !== null && requestPay?.(null)}>
       {receipt ? <ReceiptScreen printed={receipt.printed} lines={receipt.lines} receiptNo={receipt.receiptNo} notice={receipt.notice} onReprint={() => void reprintFromScreen()} onDone={() => setReceipt(null)} /> : null}
       {problem ? <Banner full tone="error">{problem}</Banner> : null}
       {Object.keys(loadFailed).length > 0 && pos?.online ? (

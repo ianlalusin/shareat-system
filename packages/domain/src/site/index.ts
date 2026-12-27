@@ -51,6 +51,7 @@ export {
   listOpenSiteOrders,
   markHandedOver,
   markOutForDelivery,
+  onlineTillFacts,
   // `markReady` is the commissary's name in the package barrel.
   markReady as markSiteOrderReady,
   rejectOrCancelSiteOrder,

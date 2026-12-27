@@ -278,7 +278,7 @@ export async function openStoreOrders(tx: Tx, orgId: string, storeId: string) {
     tx,
     sql`select o.id::text as id, o.status, o.fulfilment, o.pay_method, o.contact_name, o.contact_phone, o.address, o.address_notes, o.notes, o.lines,
                o.subtotal::text as subtotal, o.delivery_fee::text as delivery_fee, o.total::text as total, o.session_id::text as session_id,
-               o.payment_confirmed_at is not null as confirmed, (extract(epoch from o.created_at) * 1000)::bigint::text as created_ms,
+               o.payment_confirmed_at is not null as confirmed, o.tender_id::text as tender_id, (extract(epoch from o.created_at) * 1000)::bigint::text as created_ms,
                s.status as session_status
           from site_orders o
           left join table_sessions s on s.store_id = o.store_id and s.id = o.session_id
@@ -304,6 +304,8 @@ export async function openStoreOrders(tx: Tx, orgId: string, storeId: string) {
     sessionId: text(r.session_id),
     paymentConfirmed: Boolean(r.confirmed),
     paid: r.session_status === 'paid',
+    tableVoided: r.session_status === 'voided',
+    tenderId: text(r.tender_id),
     createdAtMs: Number(r.created_ms),
   }));
 }

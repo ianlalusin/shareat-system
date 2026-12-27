@@ -10,6 +10,7 @@ import type { SessionBody } from '../_orders/project';
 import type { SnapshotOrdersPart } from './use-device-sync';
 import type { LobbyPoll } from '../_lobby/use-lobby-poll';
 import type { PosPollSignals } from './pos-state';
+import type { OnlinePoll } from '../_online/use-online-poll';
 
 export interface PosContextValue {
   storeId: string | null;
@@ -44,6 +45,11 @@ export interface PosContextValue {
   bodiesRef: MutableRefObject<Record<string, SessionBody | undefined>>;
   /** T-644: the waiting line the shell polls on every tab (the poll is what keeps diner check-in open); idle until the first answer, and always idle off the store tablet. */
   lobby?: LobbyPoll;
+  /** T-778: the website orders the shell polls, for the Online tab and its badge. */
+  siteOrders?: OnlinePoll;
+  /** T-778: a table whose Pay screen the Orders tab should open, asked for by the Online tab's Hand over. */
+  payRequest?: string | null;
+  requestPay?: (sessionId: string | null) => void;
   /** Lightweight change fingerprints from `/api/pos/state` so PhoneRequests and BirthdayPrompt skip idle polls. */
   pollSignals?: PosPollSignals | null;
   /** T-755 S2: queues a till event, marking it `offlineActor` when it is made under an offline sign-in. Every screen queues through `queueOf(pos)`, never `enqueue` directly; only a test context may leave it out. */
