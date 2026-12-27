@@ -255,6 +255,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
 // T-725: the v1 replay. A sales day the replay landed (entity = the sales_days row; the after-image keeps the v1 path and provenance), and a wipe (entity = the replay run).
   def('replay.sales_day_landed', 'money', 'normal', 'store', 'sales_days', 'T-725'),
   def('replay.remittance_landed', 'money', 'normal', 'store', 'remittances', 'T-726'),
+  def('replay.cash_transfer_landed', 'money', 'normal', 'store', 'money_transfers', 'T-777'),
   // T-732: a supplier invoice the replay landed (entity = the supplier_invoices row; the after-image keeps the v1 path, status, photo outcome and provenance).
   def('replay.supplier_invoice_landed', 'money', 'normal', 'store', 'supplier_invoices', 'T-732'),
   // T-732 S2: an expense the replay landed; a bill the replay actor verified because v1 shows it verified (no checklist ticks claimed); Ian's Verify-old-bills switch changed.

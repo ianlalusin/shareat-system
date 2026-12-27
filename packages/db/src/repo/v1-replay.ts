@@ -169,7 +169,9 @@ export async function remittanceTotalsOfLinks(
   const rows = await tx.execute(sql`
     select l.store_id::text as store_id, l.business_date::text as business_date, count(*)::int as n,
            coalesce(sum((select coalesce(sum(rl.amount), 0) from remittance_lines rl where rl.remittance_id = r.id)), 0)::text as amount,
-           coalesce(sum((select coalesce(sum(v.amount), 0) from remittance_variances v where v.remittance_id = r.id)), 0)::text as variance
+           coalesce(sum((select coalesce(sum(v.amount), 0) from remittance_variances v where v.remittance_id = r.id)), 0)::text as variance,
+           coalesce(sum((select coalesce(sum(rl.amount), 0) from remittance_lines rl join money_accounts m on m.id = rl.from_money_account_id where rl.remittance_id = r.id and m.instrument = 'cash')), 0)::text as cash,
+           coalesce(sum((select coalesce(sum(rl.amount), 0) from remittance_lines rl join money_accounts m on m.id = rl.from_money_account_id where rl.remittance_id = r.id and m.instrument <> 'cash')), 0)::text as online
     from v1_replay_links l
     join remittances r on r.id = l.v2_id and r.org_id = l.org_id and r.status = 'posted'
     where l.org_id = ${orgId} and l.kind = 'remittance' and l.state = 'landed' and l.v2_table = 'remittances'
@@ -181,7 +183,30 @@ export async function remittanceTotalsOfLinks(
     businessDate: String(r['business_date']),
     count: Number(r['n']),
     amount: String(r['amount']),
-    extra: { variance: String(r['variance']) },
+    extra: { variance: String(r['variance']), cash: String(r['cash']), online: String(r['online']) },
+  }));
+}
+
+/** T-777 WO-30: the money transfers the replay landed, per store and the date they landed on. */
+export async function cashTransferTotalsOfLinks(
+  tx: Tx,
+  orgId: string,
+  input: { readonly storeIds?: readonly string[]; readonly from: string; readonly to: string },
+): Promise<{ storeId: string; businessDate: string; count: number; amount: string }[]> {
+  const stores = input.storeIds && input.storeIds.length > 0 ? sql`and l.store_id in (${sql.join(input.storeIds.map((s) => sql`${s}::uuid`), sql`, `)})` : sql``;
+  const rows = await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, count(*)::int as n, coalesce(sum(t.amount_in), 0)::text as amount
+    from v1_replay_links l
+    join money_transfers t on t.id = l.v2_id and t.org_id = l.org_id and t.status = 'posted'
+    where l.org_id = ${orgId} and l.kind = 'cash_transfer' and l.state = 'landed' and l.v2_table = 'money_transfers'
+      and l.business_date >= ${input.from} and l.business_date <= ${input.to} ${stores}
+    group by l.store_id, l.business_date
+    order by l.business_date, l.store_id`);
+  return (rows as unknown as Record<string, unknown>[]).map((r) => ({
+    storeId: String(r['store_id']),
+    businessDate: String(r['business_date']),
+    count: Number(r['n']),
+    amount: String(r['amount']),
   }));
 }
 

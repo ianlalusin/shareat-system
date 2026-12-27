@@ -45,9 +45,10 @@ import type { SafeInsert } from './numeric-input';
  * - `remittance_variance`: a charged shortage / recognised overage posted AFTER the handover. Dated
  *   a trading day it would otherwise reduce what that day owes, and the next remittance would read
  *   as over by the same amount.
+ * - `opening_balance`: what the store already held when the books opened, never a day's takings (DEF-1108). Its reversal keeps the type.
  */
 // shortcut: a transfer between the cashier's own accounts stays outside a day, so moving wallet money into a drawer below zero leaves the wallet short of what that day owes.
-export const CUSTODY_SOURCE_TYPES = ['transfer', 'remittance_variance'] as const;
+export const CUSTODY_SOURCE_TYPES = ['transfer', 'remittance_variance', 'opening_balance'] as const;
 
 /** `and je.source_type not in ('transfer', …)` — a fragment, never an interpolated string. */
 export const notCustodySourceType = sql`je.source_type not in (${sql.join(

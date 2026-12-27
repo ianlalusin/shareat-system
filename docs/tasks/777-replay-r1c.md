@@ -53,6 +53,8 @@ Land only `applied` collections and posted settlements/transfers. `voided`/`reje
 Note on gross: v2 clears `min(channel outstanding, gross)` pooled over all unsettled days (index.ts:453). Passing v1's `gross` would lose v1's shortfall or gain. Passing `recordedGross` makes v2's difference equal v1's. If outstanding < `recordedGross`, refuse.
 
 ### `cash_transfer` (transfer.actions.ts:132-153)
+
+> **REPLACED 27 Dec 2026** by `777-wo-30-replay-handovers-and-transfers.md`: the "remittance rule" below does not work (no v1 day names a destination account). Kept for the field table only.
 | v1 field | class | v2 |
 |---|---|---|
 | `id`, `storeId` | KEPT | link path |
@@ -159,7 +161,7 @@ Not satisfied by R1c: cash request, advance, vendor refund checks.
 |---|---|---|---|
 | S0 | read-only counts (below); account-link writer if Q9 is empty | a linked `online__` id resolves per store, org link as fallback | store-level link ignored |
 | S1 settlement | kind, fields, waits, match cell | verified day lands with v1 variance reproduced while two other days are unsettled; unverified day waits; adjustment refused to Gaps; mirror collection never posts; wipe only replay rows | pass `gross` for `recordedGross`; drop the variance compare; `vat`/`wht` swapped; drop verified check |
-| S2 transfer | kind + remittance rule | cashier→office equal to the day's remittance = grey, no entry; unequal = all refused; online remit transfer lands; fee gives 6870; wipe and re-run posts once | classify by `viaRemit` only; `amountOut` = amount; fixed generation 0; skip wipe author check |
+| S2 transfer (replaced by WO-30) | kind + remittance rule | cashier→office equal to the day's remittance = grey, no entry; unequal = all refused; online remit transfer lands; fee gives 6870; wipe and re-run posts once | classify by `viaRemit` only; `amountOut` = amount; fixed generation 0; skip wipe author check |
 | S3 recurring | record kind; recurring bill rule if Needs Ian 3 yes | paid record links the expense and adds no journal entry; skipped grey; prepaid on Gaps; wipe leaves the expense | record creating an expense; wipe voiding the expense; `pending` treated as paid |
 | S4 charges | after Needs Ian 2: posting pattern, day verification change, kind | manual charge + verified day posts revenue once; channel and commissary rows post nothing; over-limit refused | land `channel_sales`; `totalBillAmount` for `creditAmount`; pass an override reason |
 | S5 collections | kind, proof copy, expense-kind change, `arPaymentsCashier` check | fee collection equals `.with-platform-fee`; verified-not-applied lands nothing; surplus on 2140; fee expense doc grey | drop fee from gross; post a `verified` one; post a settlement mirror |

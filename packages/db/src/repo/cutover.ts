@@ -256,6 +256,17 @@ export async function openingPosted(tx: Tx, orgId: string): Promise<{ posted: bo
   return { posted: entryDate !== null, entryDate };
 }
 
+/** T-777 WO-30: the date of the earliest posted opening balance entry with a line at this store, or null. */
+export async function openingDateOfStore(tx: Tx, orgId: string, storeId: string): Promise<string | null> {
+  const [row] = (await tx.execute(sql`
+    select min(je.entry_date)::text as entry_date
+    from journal_entries je
+    where je.org_id = ${orgId} and je.source_type = 'opening_balance' and je.status = 'posted' and je.reversal_of_entry_id is null
+      and exists (select 1 from journal_lines jl where jl.entry_id = je.id and jl.store_id = ${storeId})
+  `)) as unknown as Record<string, string | null>[];
+  return row?.entry_date ?? null;
+}
+
 /** A room's store and status, or null when there is no such room in this org. */
 export async function roomOf(
   tx: Tx,
