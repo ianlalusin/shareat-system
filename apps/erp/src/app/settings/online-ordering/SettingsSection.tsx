@@ -29,7 +29,7 @@ export function SettingsSection({ storeId, settings, canWallet, typed, errorText
             <Field size="S" label="Closes at" hint="A closing time earlier than the opening time means after midnight." rule={SETTINGS_ONLINE_ORDERING_RULES.closesAt}>
               <Input {...nativeAttrs(SETTINGS_ONLINE_ORDERING_RULES.closesAt)} type="time" defaultValue={values.closesAt} className="w-full" />
             </Field>
-            <div className="erp-fs-L flex flex-wrap gap-x-6">
+            <div className="erp-fs-L flex flex-wrap gap-x-4">
               <SwitchField name="pickupOn" defaultOn={values.pickupOn} label="Pickup" />
               <SwitchField name="deliveryOn" defaultOn={values.deliveryOn} label="Delivery" />
             </div>
