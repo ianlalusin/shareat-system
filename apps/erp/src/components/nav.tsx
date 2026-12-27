@@ -222,6 +222,7 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
     label: 'Setup',
     icon: 'setup',
     links: [
+      { href: '/admin', label: 'Super admin' },
       // DEF-181 / DEF-192 / T-227: `/settings` is the door to every other business setting; `nav-route-reachability` resolves its children transitively through it.
       // T-587 S3: Setup is three links on purpose. Position access defaults, Clock terminals, POS tablets, Kitchen stations, Menu hours,
       // Failed clock punches and Payroll rates left this group and are reached from the Settings page (each has a literal row there).
