@@ -74,11 +74,11 @@ const SITE_COLUMN_SELECT: Readonly<Record<string, readonly string[]>> = {
     'total',
     'updated_at',
   ],
-  // 0362 (T-778 WO-3): every column except updated_by.
+  // 0362 (T-778 WO-3): every column except updated_by. 0367 (WO-6b): + wallet_qr_file_id.
   site_store_settings: [
     'closes_at', 'contact_phone', 'delivery_fee', 'delivery_on', 'delivery_radius_km', 'lat', 'lng',
     'min_order', 'open_mode', 'opens_at', 'org_id', 'pickup_on', 'prep_minutes', 'service_note',
-    'store_id', 'updated_at', 'wallet_name', 'wallet_number',
+    'store_id', 'updated_at', 'wallet_name', 'wallet_number', 'wallet_qr_file_id',
   ],
   stores: ['code', 'id', 'name', 'org_id', 'timezone'],
 };

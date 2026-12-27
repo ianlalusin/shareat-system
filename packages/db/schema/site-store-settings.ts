@@ -7,7 +7,7 @@
  *
  * `shareat_site` reads this table through a RESTRICTIVE one-store policy (`app.site_store`) with
  * no `updated_by` grant, and lists live stores via the `security_barrier` view `site_live_stores`
- * (which never exposes wallet_name, wallet_number, or updated_by).
+ * (which never exposes wallet_name, wallet_number, or updated_by). `wallet_qr_file_id` (0367) points at the wallet's QR picture; the site role reads the id only, never the file.
  */
 import { sql } from 'drizzle-orm';
 import {
@@ -26,6 +26,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { organizations } from './organizations';
 import { persons } from './persons';
+import { storedFiles } from './stored-files';
 import { stores } from './stores';
 
 export const SITE_OPEN_MODES = ['auto', 'open', 'closed'] as const;
@@ -54,6 +55,7 @@ export const siteStoreSettings = pgTable(
     lng: numeric('lng', { precision: 9, scale: 6 }),
     walletName: text('wallet_name'),
     walletNumber: text('wallet_number'),
+    walletQrFileId: uuid('wallet_qr_file_id').references(() => storedFiles.id, { onDelete: 'restrict' }),
     contactPhone: text('contact_phone'),
     serviceNote: text('service_note'),
     updatedBy: uuid('updated_by').references(() => persons.id, { onDelete: 'restrict' }),
@@ -71,6 +73,11 @@ export const siteStoreSettings = pgTable(
       columns: [t.orgId, t.updatedBy],
       foreignColumns: [persons.orgId, persons.id],
       name: 'site_store_settings_updated_by_same_org_fk',
+    }).onDelete('restrict'),
+    foreignKey({
+      columns: [t.orgId, t.walletQrFileId],
+      foreignColumns: [storedFiles.orgId, storedFiles.id],
+      name: 'site_store_settings_wallet_qr_file_same_org_fk',
     }).onDelete('restrict'),
     check('site_store_settings_open_mode_check', sql`${t.openMode} in ('auto','open','closed')`),
     check(

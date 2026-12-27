@@ -1,11 +1,12 @@
 /**
  * T-778 WO-6a - the ERP's door to one store's online ordering settings, and the read-only "what customers see" list.
- * `manage_online_ordering` at the store comes first. The wallet name and number also need `manage_chart_of_accounts`: they decide where customers send money.
+ * `manage_online_ordering` at the store comes first. The wallet name, number and QR picture also need `manage_chart_of_accounts`: they decide where customers send money.
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { decimal, money } from '@shareat/core/money';
-import { auditLogRepo, menuRepo, siteSettingsRepo, type SiteOpenMode, type SiteStoreSettingsRow, type Tx } from '@shareat/db';
+import { auditLogRepo, filesRepo, menuRepo, siteSettingsRepo, type SiteOpenMode, type SiteStoreSettingsRow, type Tx } from '@shareat/db';
 import { SETTINGS_ONLINE_ORDERING_RULES } from '../field-rules/settings';
+import { claimUpload } from '../files';
 import { uuidInput } from '../pos/shared';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { refuse } from '../shared/refusal';
@@ -16,13 +17,13 @@ const WALLET_CAPABILITY = 'manage_chart_of_accounts' as const;
 
 const TEXT_KEYS = ['openMode', 'opensAt', 'closesAt', 'deliveryFee', 'deliveryRadiusKm', 'minOrder', 'prepMinutes', 'lat', 'lng', 'walletName', 'walletNumber', 'contactPhone', 'serviceNote'] as const;
 const SWITCH_KEYS = ['pickupOn', 'deliveryOn'] as const;
-export const ONLINE_SETTINGS_KEYS = [...TEXT_KEYS, ...SWITCH_KEYS] as const;
-export const ONLINE_WALLET_KEYS = ['walletName', 'walletNumber'] as const;
+export const ONLINE_SETTINGS_KEYS = [...TEXT_KEYS, ...SWITCH_KEYS, 'walletQrFileId'] as const;
+export const ONLINE_WALLET_KEYS = ['walletName', 'walletNumber', 'walletQrFileId'] as const;
 
 type TextKey = (typeof TEXT_KEYS)[number];
 export type OnlineSettingsKey = (typeof ONLINE_SETTINGS_KEYS)[number];
 /** Every value as the form shows it: '' is "not set", times are HH:MM. */
-export type OnlineSettings = Record<TextKey, string> & { pickupOn: boolean; deliveryOn: boolean };
+export type OnlineSettings = Record<TextKey, string> & { pickupOn: boolean; deliveryOn: boolean; walletQrFileId: string };
 
 export interface OnlineSettingsView extends OnlineSettings {
   /** False when the store has no row yet: the values are the defaults. */
@@ -31,7 +32,7 @@ export interface OnlineSettingsView extends OnlineSettings {
 
 export const ONLINE_SETTINGS_DEFAULTS: OnlineSettings = {
   openMode: 'auto', opensAt: '', closesAt: '', pickupOn: true, deliveryOn: false, deliveryFee: '', deliveryRadiusKm: '', minOrder: '',
-  prepMinutes: '30', lat: '', lng: '', walletName: '', walletNumber: '', contactPhone: '', serviceNote: '',
+  prepMinutes: '30', lat: '', lng: '', walletName: '', walletNumber: '', contactPhone: '', serviceNote: '', walletQrFileId: '',
 };
 
 const isWallet = (k: OnlineSettingsKey): boolean => (ONLINE_WALLET_KEYS as readonly string[]).includes(k);
@@ -53,6 +54,7 @@ function fromRow(r: SiteStoreSettingsRow): OnlineSettings {
     walletNumber: r.walletNumber ?? '',
     contactPhone: r.contactPhone ?? '',
     serviceNote: r.serviceNote ?? '',
+    walletQrFileId: r.walletQrFileId ?? '',
   };
 }
 
@@ -96,6 +98,7 @@ function parse(values: Partial<Record<OnlineSettingsKey, unknown>>): OnlineSetti
     walletNumber: s('walletNumber'),
     contactPhone: s('contactPhone'),
     serviceNote: s('serviceNote'),
+    walletQrFileId: String(values.walletQrFileId ?? ''),
   };
 }
 
@@ -129,12 +132,13 @@ function toColumns(n: OnlineSettings, keys: readonly OnlineSettingsKey[]): siteS
     walletNumber: orNull(n.walletNumber),
     contactPhone: orNull(n.contactPhone),
     serviceNote: orNull(n.serviceNote),
+    walletQrFileId: orNull(n.walletQrFileId),
   };
   return Object.fromEntries(keys.map((k) => [k, all[k]]));
 }
 
-/** The wallet name and number never reach the log. */
-const forAudit = (n: OnlineSettings, keys: readonly OnlineSettingsKey[]): Record<string, unknown> => Object.fromEntries(keys.map((k) => [k, isWallet(k) ? 'changed' : n[k]]));
+/** The wallet name and number never reach the log. The QR's row holds file ids, which say nothing about the wallet. */
+const forAudit = (n: OnlineSettings, keys: readonly OnlineSettingsKey[]): Record<string, unknown> => Object.fromEntries(keys.map((k) => [k, isWallet(k) && k !== 'walletQrFileId' ? 'changed' : n[k]]));
 
 /**
  * `original` is what the form loaded; if the locked row no longer matches it, nothing is written. A wallet key left out of `values` keeps the stored value
@@ -157,6 +161,10 @@ export async function setOnlineSettings(
   if (changed.length === 0) return { outcome: 'unchanged' };
   if (changed.some(isWallet)) await authorize(tx, actor, WALLET_CAPABILITY);
   assertTogether(next);
+  if (changed.includes('walletQrFileId')) {
+    if (next.walletQrFileId) await claimUpload(tx, actor, { fileId: next.walletQrFileId, purpose: 'site_wallet_qr', storeId, linkTo: storeId });
+    if (current.walletQrFileId) await filesRepo.releaseFile(tx, actor.orgId, current.walletQrFileId);
+  }
   const patch = toColumns(next, changed);
   if (row) await siteSettingsRepo.updateSettings(tx, actor.orgId, storeId, actor.personId, patch);
   else if (!(await siteSettingsRepo.insertSettings(tx, actor.orgId, storeId, actor.personId, patch))) throw stale();

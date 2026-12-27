@@ -207,15 +207,18 @@ export const GUARDED_PURPOSES: readonly FilePurpose[] = ['staff_signature', 'sta
 export interface FileReference {
   table: string;
   column: string;
+  /** The column a linked file's `linked_to` holds: `id`, unless the table has none. */
+  ownerColumn: string;
   /** `table.column` - the key the reports use. */
   label: string;
   /** The purposes a file may have to be linked to a row of this source (T-442 audit A3). Fail closed: list them. */
   allowedPurposes: readonly FilePurpose[];
 }
 
-const ref = (table: string, column: string, allowedPurposes: readonly FilePurpose[]): FileReference => ({
+const ref = (table: string, column: string, allowedPurposes: readonly FilePurpose[], ownerColumn = 'id'): FileReference => ({
   table,
   column,
+  ownerColumn,
   label: `${table}.${column}`,
   allowedPurposes,
 });
@@ -251,6 +254,8 @@ export const FILE_REFERENCES: readonly FileReference[] = [
   ref('loyalty_rewards', 'image_file_id', []),
   // T-779 WO-15 (migration 0361): a photo attached to a shift checklist report item. Only its own purpose.
   ref('checklist_report_items', 'file_id', ['checklist_photo']),
+  // T-778 WO-6b (migration 0367): the wallet's QR picture. One settings row per store, keyed by the store.
+  ref('site_store_settings', 'wallet_qr_file_id', ['site_wallet_qr'], 'store_id'),
 ];
 
 export interface ReferenceRow {
@@ -278,7 +283,7 @@ export interface UnreferencedRow {
 function referencesCte(orgId: string) {
   const branches = FILE_REFERENCES.map(
     (r) =>
-      sql`select ${r.label}::text as source, t.id as owner_id, t.${sql.identifier(r.column)} as file_id
+      sql`select ${r.label}::text as source, t.${sql.identifier(r.ownerColumn)} as owner_id, t.${sql.identifier(r.column)} as file_id
             from ${sql.identifier(r.table)} t where t.org_id = ${orgId} and t.${sql.identifier(r.column)} is not null`,
   );
   return sql`refs as (${sql.join(branches, sql` union all `)})`;

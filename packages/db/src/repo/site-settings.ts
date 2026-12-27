@@ -1,7 +1,8 @@
-/** T-778 WO-6a: staff reads and writes of `site_store_settings` (the public reads are in `site.ts`). */
+/** T-778 WO-6a: staff reads and writes of `site_store_settings` (the public reads are in `site.ts`), and the system principal's path to the wallet QR (WO-6b). */
 import type { Decimal } from '@shareat/core/money';
 import { and, eq } from 'drizzle-orm';
 import { siteStoreSettings, type SiteStoreSettingsRow } from '../../schema/site-store-settings';
+import { storedFiles } from '../../schema/stored-files';
 import type { Tx } from '../client';
 
 type Insert = typeof siteStoreSettings.$inferInsert;
@@ -29,4 +30,17 @@ export async function insertSettings(tx: Tx, orgId: string, storeId: string, per
 
 export async function updateSettings(tx: Tx, orgId: string, storeId: string, personId: string, patch: SiteSettingsPatch): Promise<void> {
   await tx.update(siteStoreSettings).set({ ...patch, updatedBy: personId, updatedAt: new Date() }).where(at(orgId, storeId));
+}
+
+/** The store's QR file path, for signing. Joins only through the settings row, so no other stored file is reachable from here. */
+export async function walletQrPath(tx: Tx, orgId: string, storeId: string): Promise<string | null> {
+  const [row] = await tx
+    .select({ storagePath: storedFiles.storagePath })
+    .from(siteStoreSettings)
+    .innerJoin(
+      storedFiles,
+      and(eq(storedFiles.id, siteStoreSettings.walletQrFileId), eq(storedFiles.orgId, siteStoreSettings.orgId), eq(storedFiles.storeId, siteStoreSettings.storeId), eq(storedFiles.purpose, 'site_wallet_qr')),
+    )
+    .where(at(orgId, storeId));
+  return row?.storagePath ?? null;
 }
