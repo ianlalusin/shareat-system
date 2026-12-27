@@ -35,7 +35,7 @@ export function settingRows(s: OnlineSettings): { label: string; value: string }
   const pesos = (v: string, empty: string) => (v === '' ? empty : `₱${v}`);
   return [
     { label: 'Open mode', value: OPEN_MODE_LABEL[s.openMode] ?? s.openMode },
-    { label: 'Hours', value: s.opensAt === '' ? 'Not set' : `${s.opensAt} to ${s.closesAt}` },
+    { label: 'Hours', value: s.opensAt === '' ? (s.openMode === 'auto' ? 'Not set, so the shop stays closed' : 'Not set') : `${s.opensAt} to ${s.closesAt}` },
     { label: 'Preparation', value: `${s.prepMinutes} minutes` },
     { label: 'Pickup', value: onOff(s.pickupOn) },
     { label: 'Delivery', value: onOff(s.deliveryOn) },
