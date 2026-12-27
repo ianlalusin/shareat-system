@@ -498,6 +498,7 @@ export type {
 
 // T-778 WO-3 — public website read-only queries (runs under shareat_site).
 export * as siteRepo from './repo/site';
+export * as siteSettingsRepo from './repo/site-settings';
 export type { SiteLiveStoreRow } from './repo/site';
 // T-778 WO-4 — website orders.
 export * as siteOrdersRepo from './repo/site-orders';

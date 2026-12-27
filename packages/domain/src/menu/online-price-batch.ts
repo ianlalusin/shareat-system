@@ -1,7 +1,7 @@
 /**
  * T-672 S4b - set the ONLINE price of many menu variants at one store in one go ("mark items, then Store price + ₱5").
  *
- * Nothing new is stored: each variant gets the online row `setMenuOffer` already writes (a `fixed_markup` / `percent_markup` rule that follows the store price), one
+ * A la carte items only (T-778): a package, refill or flavour has no online price. Nothing new is stored: each variant gets the online row `setMenuOffer` already writes (a `fixed_markup` / `percent_markup` rule that follows the store price), one
  * per menu hour the store sells it in, and "not online" is the existing `withdrawMenuOffer`. All in ONE transaction: a refusal on any variant undoes every other,
  * and the sentence names the first item that failed. `set_menu_price` at the store is checked first (`setMenuOffer` checks it again per row), and each row keeps its
  * own audit entry exactly as when set one at a time.
@@ -49,6 +49,7 @@ export async function setOnlinePriceRuleBatch(actor: Actor, input: OnlinePriceBa
       const item = variant ? await menuRepo.getItem(trx, actor.orgId, variant.menuItemId) : undefined;
       if (!variant || !item) throw refuse('setOnlinePriceRuleBatch: variant not found.', 'An item in the list is gone. Reload the page and try again.');
       const name = variant.label ? `${item.name} (${variant.label})` : item.name;
+      if (item.itemType !== 'a_la_carte') throw refuse('setOnlinePriceRuleBatch: not an a la carte item.', `${name}: Only a la carte items have an online price. Nothing was changed.`);
       const mine = live.filter((r) => r.variantId === variantId && !r.withdrawn);
       const storeRows = mine.filter((r) => r.channel === 'store');
       const onlineRows = mine.filter((r) => r.channel === 'online');
