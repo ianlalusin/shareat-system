@@ -2,8 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   actionsFor, ageText, filledAcceptId, groupOf, headline, newToAct, ONLINE_NEEDS_INTERNET, ONLINE_NOT_PAIRED, ordersIn, onlineShown, shouldPoll, toActCount,
-  walletOffNote, type ActionContext, type OnlineButton, type OnlineOrder,
-} from './online-state';
+  walletOffNote, type ActionContext, type OnlineButton, type OnlineOrder, payRequestStep } from './online-state';
 
 const order = (over: Partial<OnlineOrder> = {}): OnlineOrder => ({
   orderId: 'a', status: 'placed', fulfilment: 'pickup', payMethod: 'cod', name: 'Sample Diner', phone: '0900 000 0000', address: null, addressNotes: null, notes: null,
@@ -133,4 +132,18 @@ describe('when to show and poll', () => {
     expect(shouldPoll(yes)).toBe(true);
     expect(shouldPoll({ ...yes, [key]: key === 'offlineActor' })).toBe(false);
   });
+});
+
+describe('the Pay request from Hand over', () => {
+  const at = { loaded: true, listed: true, paid: false, busy: false };
+  it('waits until the table is listed and its lines are loaded', () => {
+    expect(payRequestStep({ ...at, loaded: false })).toBe('wait');
+    expect(payRequestStep({ ...at, listed: false })).toBe('wait');
+  });
+  it('opens Pay', () => expect(payRequestStep(at)).toBe('open'));
+  it('is dropped once something is open, loaded or not', () => {
+    expect(payRequestStep({ ...at, busy: true })).toBe('drop');
+    expect(payRequestStep({ ...at, loaded: false, busy: true })).toBe('drop');
+  });
+  it('is dropped for a table already paid', () => expect(payRequestStep({ ...at, paid: true })).toBe('drop'));
 });

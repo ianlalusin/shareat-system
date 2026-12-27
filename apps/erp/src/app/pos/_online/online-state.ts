@@ -129,6 +129,10 @@ export function ageText(createdAtMs: number, nowMs: number): string {
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
 }
 
+/** Hand over's Pay request. Dropped, not kept, once the cashier has something open or the table is already paid: a late load must never flip their screen. */
+export const payRequestStep = (a: { loaded: boolean; listed: boolean; paid: boolean; busy: boolean }): 'wait' | 'open' | 'drop' =>
+  a.busy || a.paid ? 'drop' : a.loaded && a.listed ? 'open' : 'wait';
+
 /** What the server's layout says about this store. */
 export interface OnlineFacts {
   /** Website ordering is switched on at this store. */

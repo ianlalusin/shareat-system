@@ -7,9 +7,9 @@ import { createElement, act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ online: true, push: vi.fn() }));
+const h = vi.hoisted(() => ({ online: true, push: vi.fn(), path: '/pos/online' }));
 vi.mock('next/link', () => ({ default: ({ href, children, ...r }: { href: string; children: ReactNode }) => createElement('a', { href, ...r }, children) }));
-vi.mock('next/navigation', () => ({ usePathname: () => '/pos/online', useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: h.push }) }));
+vi.mock('next/navigation', () => ({ usePathname: () => h.path, useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: h.push }) }));
 vi.mock('@/app/sign-in/actions', () => ({ signOutAction: vi.fn() }));
 vi.mock('@/app/pos/_shell/use-pos-state', () => ({ usePosState: () => ({ body: null, failures: 0, online: h.online }) }));
 vi.mock('@/app/pos/_shell/use-device-sync', () => ({
@@ -36,6 +36,7 @@ let orders: OnlineOrder[] = [];
 let refusal: string | null = null;
 let calls: string[] = [];
 let asked: string | null = null;
+let listed: number[] = [];
 const fetchStub = vi.fn(async (url: string) => {
   calls.push(url);
   if (url === '/api/pos/online/list') return new Response(JSON.stringify({ ok: true, orders }), { status: 200 });
@@ -43,7 +44,9 @@ const fetchStub = vi.fn(async (url: string) => {
 });
 
 function Spy({ children }: { children?: ReactNode }) {
-  asked = usePos()?.payRequest ?? null;
+  const pos = usePos();
+  asked = pos?.payRequest ?? null;
+  listed.push(pos?.siteOrders?.orders.length ?? 0);
   return children;
 }
 
@@ -72,11 +75,13 @@ const click = async (b: HTMLElement) => {
 
 beforeEach(() => {
   h.online = true;
+  h.path = '/pos/online';
   h.push.mockClear();
   orders = [order()];
   refusal = null;
   calls = [];
   asked = null;
+  listed = [];
   vi.stubGlobal('fetch', fetchStub);
   host = document.createElement('div');
   document.body.appendChild(host);
@@ -110,6 +115,30 @@ describe('the tab', () => {
     orders = [order(), order({ orderId: 'o2', status: 'accepted' }), order({ orderId: 'o3', status: 'ready' })];
     await show();
     expect(tab()!.textContent).toBe('Online1');
+  });
+});
+
+describe('what the shell holds', () => {
+  it('hands out no order once the cashier holds no record_sale', async () => {
+    await show();
+    expect(listed.at(-1)).toBe(1);
+    listed = [];
+    await show({ heldPos: ['serve_pos_ticket'] });
+    expect(listed.length).toBeGreaterThan(0);
+    expect(listed.every((n) => n === 0)).toBe(true);
+    expect(host.textContent).not.toContain('Sample Diner');
+  });
+  it('keeps a Pay request on /pos and drops it on any other tab', async () => {
+    orders = [order({ status: 'accepted', sessionId: 'session-1' })];
+    await show();
+    await click(button('Preparing 1')!);
+    await click(button('Hand over')!);
+    h.path = '/pos';
+    await show();
+    expect(asked).toBe('session-1');
+    h.path = '/pos/kitchen';
+    await show();
+    expect(asked).toBeNull();
   });
 });
 

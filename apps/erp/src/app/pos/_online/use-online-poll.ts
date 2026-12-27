@@ -66,5 +66,5 @@ export function useOnlinePoll(input: { facts: OnlineFacts | undefined; paired: b
   }, [live, poller]);
 
   const refresh = useCallback(() => poller.poll(), [poller]);
-  return { ...state, shown, refresh };
+  return { ...state, orders: input.recordSale ? state.orders : NONE, shown, refresh };
 }
