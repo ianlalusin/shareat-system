@@ -3,12 +3,13 @@
  *
  * 1. Cancels every count that is past its time limit and still open/counting/reviewing (the rooms are then free; nothing is posted), one audit row per count.
  * 2. T-778 WO-4: expires unpaid online wallet orders, one order event each.
- * Each runs even when the other fails. Exit code is load-bearing: non-zero when any org failed in either. Counts only are printed. Re-running changes nothing.
+ * 3. T-778 WO-33: blanks the contact details of online orders untouched past `online.retention_days` (cannot be undone), one audit row per org.
+ * Each runs even when another fails. Exit code is load-bearing: non-zero when any org failed in any. Counts only are printed. Re-running changes nothing.
  * ⛔ Registering this job is not the finish line. Arming its timer is, and only Ian can do that.
  */
 import { config } from 'dotenv';
 import { closeDb } from '@shareat/db';
-import { runCountExpirySweepJob, runSiteOrderExpiryJob, storageFaultReason } from '@shareat/domain';
+import { runCountExpirySweepJob, runSiteOrderContactClearJob, runSiteOrderExpiryJob, storageFaultReason } from '@shareat/domain';
 
 config({ path: '.env.local' });
 
@@ -48,7 +49,8 @@ async function main(): Promise<number> {
 
   const counts = await sweep('count-expiry-sweep', () => runCountExpirySweepJob(), (o) => (o.cancelled ? `cancelled ${o.cancelled} expired count(s)` : null));
   const orders = await sweep('site-order-expiry', () => runSiteOrderExpiryJob(), (o) => (o.expired ? `expired ${o.expired} unpaid online order(s)` : null));
-  return counts && orders ? 0 : 1;
+  const contacts = await sweep('site-order-contacts', () => runSiteOrderContactClearJob(), (o) => (o.cleared ? `blanked contact details on ${o.cleared} old online order(s)` : null));
+  return counts && orders && contacts ? 0 : 1;
 }
 
 main()
