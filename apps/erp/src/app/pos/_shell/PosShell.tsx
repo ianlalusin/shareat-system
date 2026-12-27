@@ -62,7 +62,7 @@ export interface PosShellProps {
 
 // Phone (below sm): the tabs are a fixed bottom bar, every tab the same width, label always visible, 3rem tall. From sm up it is the strip under the top bar.
 const NAV = 'fixed inset-x-0 bottom-0 z-30 flex gap-0.5 border-t border-surface-border bg-canvas px-2 pt-1 pb-[env(safe-area-inset-bottom)] sm:static sm:z-auto sm:gap-1 sm:overflow-x-auto sm:border-b sm:border-t-0 sm:bg-transparent sm:px-3 sm:py-1';
-const TAB = 'min-h-12 min-w-0 flex-1 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-full px-0.5 text-xs font-semibold sm:flex-none sm:gap-2 sm:px-4 sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
+const TAB = 'relative min-h-12 min-w-0 flex-1 inline-flex items-center justify-center gap-1 hyphens-auto rounded-full px-0.5 text-center text-xs font-semibold leading-tight sm:whitespace-nowrap sm:flex-none sm:gap-2 sm:px-4 sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const MENU_ITEM = 'min-h-12 flex w-full items-center rounded-xl px-3 text-left text-sm font-semibold hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 // T-532 S4: the saved offline page belongs to whoever is signed in; it goes before they do.
 const signOut = () =>
@@ -346,8 +346,8 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
               const count = tabCount(t.key, state.body, lobby.list?.entries.length ?? null, feedbackWaiting, toActCount(siteOrders.orders));
               return (
                 <Link key={t.key} href={`${t.href}${query}`} aria-current={active ? 'page' : undefined} className={`${TAB} ${active ? 'bg-ink text-canvas' : 'text-muted hover:text-ink'}`}>
-                  {t.label}
-                  {count ? <span className="rounded-full bg-brand px-2 text-xs font-bold text-white">{count}</span> : null}
+                  {t.key === 'reservations' ? 'Reser\u00advations' : t.label}
+                  {count ? <span className="rounded-full bg-brand px-2 text-xs font-bold text-white max-sm:absolute max-sm:right-0 max-sm:top-0">{count}</span> : null}
                 </Link>
               );
             })}

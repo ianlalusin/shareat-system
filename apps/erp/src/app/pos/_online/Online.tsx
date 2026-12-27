@@ -6,7 +6,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Badge, Banner, RowActions, Table } from '@/components/ui';
+import { Badge, Banner, RowActions } from '@/components/ui';
 import { peso } from '@/lib/format';
 import { usePos } from '../_shell/pos-context';
 import { sendOnline } from './actions';
@@ -32,7 +32,7 @@ const itemText = (l: OnlineOrder['lines'][number]) => `${l.qty} × ${[l.name, l.
 function PayBadge({ o }: { o: OnlineOrder }) {
   if (o.paid) return <Badge tone="success" label="Paid" />;
   if (o.payMethod === 'cod') return <Badge tone="closed" label="Cash" />;
-  return o.paymentConfirmed ? <Badge tone="success" label="Wallet: confirmed" /> : <Badge tone="warning" label="Wallet: not confirmed" />;
+  return o.paymentConfirmed ? <Badge tone="success" label="Wallet: confirmed" /> : <Badge tone="warning" label="Wallet: not confirmed" className="whitespace-nowrap" />;
 }
 
 export function Online() {
@@ -122,46 +122,45 @@ export function Online() {
       {queue.loaded && shown.length === 0 ? <p className="text-base text-muted">No orders here.</p> : null}
 
       {shown.length > 0 ? (
-        <div className="max-sm:[&>div]:border-0">
-          <Table label="Online orders" className="max-sm:block">
-            <thead className="max-sm:sr-only">
+        <div className="md:overflow-hidden md:rounded-2xl md:border md:border-surface-border">
+          <table aria-label="Online orders" data-phone-own className="w-full border-collapse text-sm text-ink max-md:block">
+            <thead className="max-md:sr-only">
               <tr className="text-left text-xs font-semibold uppercase tracking-wide text-muted">
                 <th scope="col" className="px-4 py-2">Order</th>
-                <th scope="col" className="px-4 py-2">Items</th>
-                <th scope="col" className="px-4 py-2">Total</th>
+                <th scope="col" className="px-4 py-2">Items and total</th>
                 <th scope="col" className="px-4 py-2"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
-            <tbody className="max-sm:flex max-sm:flex-col max-sm:gap-2">
+            <tbody className="max-md:flex max-md:flex-col max-md:gap-2">
               {shown.map((o) => {
                 const { row, more } = actionsFor(o, { online, paired: pos.paired, filledId });
                 const why = [...new Set([...row, ...more].map((b) => b.blocked).filter((w): w is string => w !== null && w !== ONLINE_NEEDS_INTERNET && w !== ONLINE_NOT_PAIRED))];
                 const note = walletOffNote(o, wallets?.map((t) => t.id) ?? null);
                 const expired = o.status === 'expired';
                 return (
-                  <tr key={o.orderId} data-online-order={o.orderId} className={`border-t border-surface-border align-top max-sm:block max-sm:rounded-2xl max-sm:border max-sm:bg-surface max-sm:p-4 ${expired ? 'text-muted' : ''}`}>
-                    <td className="px-4 py-2 max-sm:block max-sm:p-0">
+                  <tr key={o.orderId} data-online-order={o.orderId} className={`border-t border-surface-border align-top max-md:block max-md:!h-auto max-md:rounded-2xl max-md:border max-md:bg-surface max-md:p-4 ${expired ? 'text-muted' : ''}`}>
+                    <td className="px-4 py-2 max-md:block max-md:p-0">
                       <p className="text-base font-semibold">{headline(o)}</p>
                       {o.phone ? <p className="text-muted">{o.phone}</p> : null}
                       <p>{[o.fulfilment === 'delivery' ? 'Delivery' : 'Pickup', o.address, o.addressNotes].filter(Boolean).join(' · ')}</p>
                       <p className="text-muted">{ageText(o.createdAtMs, now || o.createdAtMs)}</p>
                     </td>
-                    <td className="px-4 py-2 max-sm:block max-sm:px-0">
+                    <td className="px-4 py-2 max-md:block max-md:px-0">
                       <ul>
                         {o.lines.map((l, i) => (
                           <li key={i}>{itemText(l)}</li>
                         ))}
                       </ul>
                       {o.notes ? <p className="text-muted">Note: {o.notes}</p> : null}
+                      <p className="mt-2 flex flex-wrap items-center gap-2">
+                        <span className="text-base font-semibold tabular-nums">{peso(o.total)}</span>
+                        <PayBadge o={o} />
+                                              {expired ? <Badge tone="closed" label="Expired" /> : null}
+                        {o.status === 'out_for_delivery' ? <Badge tone="info" label="Out for delivery" /> : null}
+                      </p>
                     </td>
-                    <td className="px-4 py-2 max-sm:block max-sm:p-0">
-                      <p className="text-base font-semibold tabular-nums">{peso(o.total)}</p>
-                      <PayBadge o={o} />
-                      {expired ? <Badge tone="closed" label="Expired" className="ml-2" /> : null}
-                      {o.status === 'out_for_delivery' ? <Badge tone="info" label="Out for delivery" className="ml-2" /> : null}
-                    </td>
-                    <td className="px-4 py-2 max-sm:block max-sm:px-0 max-sm:pb-0">
-                      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                    <td className="px-4 py-2 max-md:block max-md:px-0 max-md:pb-0 md:min-w-72">
+                      <div className="flex flex-wrap items-center gap-2 md:justify-end">
                         <RowActions
                           controls={row.map((b) => ({ key: b.action, node: button(o, b) }))}
                           max={4}
@@ -171,14 +170,14 @@ export function Online() {
                       {o.tableVoided && !o.paid ? <p className="mt-2 text-sm font-semibold text-warning-ink">The table was voided.</p> : null}
                       {note ? <p className="mt-2 text-sm font-semibold text-warning-ink">{note}</p> : null}
                       {why.map((w) => (
-                        <p key={w} className="mt-2 text-sm text-muted sm:text-right">{w}</p>
+                        <p key={w} className="mt-2 text-sm text-muted md:text-right">{w}</p>
                       ))}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
-          </Table>
+          </table>
         </div>
       ) : null}
 

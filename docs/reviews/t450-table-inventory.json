@@ -469,8 +469,8 @@
   },
   {
     "file": "apps/erp/src/app/pos/_online/Online.tsx",
-    "tables": 0,
-    "sharedTables": 1,
+    "tables": 1,
+    "sharedTables": 0,
     "headerless": 0
   },
   {

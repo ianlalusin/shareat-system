@@ -13,7 +13,7 @@ export default async function PosOnlinePage({ searchParams }: { searchParams: Pr
   const { storeId } = await searchParams;
   if (await storeRefused(actor, storeId, 'record_sale')) return <StoreNotAvailable />;
   return (
-    <Page density="table">
+    <Page density="table" className="space-y-4 sm:px-0">
       <Online />
     </Page>
   );
