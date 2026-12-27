@@ -206,13 +206,17 @@ export async function createStore(
  * store back and it is invisible to them — §C.2's failure a third time, in a third costume.
  */
 async function fanStoreScopeToAdmins(tx: Tx, actor: Actor, storeId: string): Promise<string[]> {
-  const adminIds = await accessRepo.activeAdminPersonIds(tx, actor.orgId);
-  for (const personId of adminIds) {
+  const [adminIds, superAdminIds] = await Promise.all([
+    accessRepo.activeAdminPersonIds(tx, actor.orgId),
+    accessRepo.activeSuperAdminPersonIds(tx, actor.orgId),
+  ]);
+  const recipients = [...new Set([...adminIds, ...superAdminIds])];
+  for (const personId of recipients) {
     // T-336 SCOPE LIFECYCLE fix, migration 0156 — 'fan_out', never 'manual' or 'employment': this
     // row exists because a new store appeared, not because anyone hired or explicitly granted.
     await accessRepo.grantStoreScope(tx, { personId, storeId, grantedBy: actor.personId, source: 'fan_out' });
   }
-  return adminIds;
+  return recipients;
 }
 
 async function createDefaultRoom(
