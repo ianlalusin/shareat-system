@@ -52,6 +52,7 @@ import {
   type LoadedLine,
   type PosDeps,
 } from './shared';
+import { walletUnconfirmed } from './rules-leaf';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // R8 voidUnpaidSession
@@ -239,7 +240,7 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   if (session.status !== 'open') throw refuse(`pos: session is ${session.status}`, session.status === 'voided' ? 'This table was voided.' : 'This table is already paid.');
   // T-778 WO-2: a website wallet order is sold only after staff confirmed the money.
   const siteOrder = await siteRepo.orderOfSession(tx, actor.orgId, storeId, sessionId);
-  if (siteOrder?.payMethod === 'wallet' && !siteOrder.paymentConfirmed) throw refuse('pos: wallet payment not confirmed', 'Confirm the wallet payment first.');
+  if (siteOrder && walletUnconfirmed(siteOrder)) throw refuse('pos: wallet payment not confirmed', 'Confirm the wallet payment first.');
   const lines = await loadLiveLines(tx, actor.orgId, storeId, sessionId);
   if (lines.length === 0) throw refuse('pos: nothing to pay', 'There is nothing on this table to pay for.');
   // T-671 S1: the bill is locked until a server has counted the heads (v1). A sale taken OFFLINE is already paid in the till's hand and was judged by the tablet's own lock, so it is recorded, never refused.
@@ -522,7 +523,9 @@ export async function getSessionBill(tx: Tx, actor: Actor, input: { storeId: str
   const loyalty = await loadLiveLoyalty(tx, actor.orgId, session.id);
   const { priced } = await priceFromDb(tx, actor, input.storeId, lines, charges, deps, undefined, loyalty);
   const store = await posV2Repo.getPosStore(tx, actor.orgId, input.storeId);
+  const online = session.priceChannel === 'online' ? await onlineOrderOfTable(tx, actor.orgId, input.storeId, session.id) : undefined;
   return {
+    ...(online ? { online } : {}),
     stateVersion: store?.stateVersion ?? 0,
     session: { id: session.id, mode: session.mode, standId: session.standId, status: session.status, headsCashier: session.headsCashier, headsServer: session.headsServer },
     lines: lines.map((l) => ({
@@ -538,6 +541,14 @@ export async function getSessionBill(tx: Tx, actor: Actor, input: { storeId: str
   };
 }
 
+/** T-778 WO-7b: what the till may know of an online table's order. No name, phone or address. */
+async function onlineOrderOfTable(tx: Tx, orgId: string, storeId: string, sessionId: string) {
+  const o = await siteRepo.orderOfSession(tx, orgId, storeId, sessionId);
+  if (!o) return undefined;
+  const paid = o.paymentConfirmed && o.tenderId ? { tenderId: o.tenderId, tenderName: o.tenderName ?? '', reference: o.reference ?? '' } : {};
+  return { orderId: o.orderId, status: o.status, payMethod: o.payMethod, total: money(o.total), ...paid };
+}
+
 async function stateVersionOf(tx: Tx, actor: Actor, storeId: string): Promise<number> {
   return (await posV2Repo.getPosStore(tx, actor.orgId, storeId))?.stateVersion ?? 0;
 }
@@ -550,7 +561,7 @@ export async function listOpenStands(tx: Tx, actor: Actor, input: { storeId: str
   const billAsked = await dinerServiceRepo.openBillRequestsBySession(tx, actor.orgId, input.storeId);
   return {
     stateVersion: await stateVersionOf(tx, actor, input.storeId),
-    stands: rows.map((r) => ({ sessionId: r.session.id, standId: r.session.standId, standNumber: r.standNumber, standName: r.standName, mode: r.session.mode, headsCashier: r.session.headsCashier, headsServer: r.session.headsServer, openedAtDevice: r.session.openedAtDevice, billRequestedAt: billAsked.get(r.session.id)?.toISOString() ?? null, seatingNote: r.session.seatingNote, seatingCounts: r.session.seatingCounts, customerName: seesCustomer ? r.session.customerName : null, customerTin: seesCustomer ? r.session.customerTin : null, customerAddress: seesCustomer ? r.session.customerAddress : null })),
+    stands: rows.map((r) => ({ sessionId: r.session.id, standId: r.session.standId, standNumber: r.standNumber, standName: r.standName, mode: r.session.mode, headsCashier: r.session.headsCashier, headsServer: r.session.headsServer, openedAtDevice: r.session.openedAtDevice, billRequestedAt: billAsked.get(r.session.id)?.toISOString() ?? null, seatingNote: r.session.seatingNote, seatingCounts: r.session.seatingCounts, customerName: seesCustomer ? r.session.customerName : null, customerTin: seesCustomer ? r.session.customerTin : null, customerAddress: seesCustomer ? r.session.customerAddress : null, ...(r.session.priceChannel === 'online' ? { online: true as const } : {}) })),
   };
 }
 
