@@ -990,7 +990,7 @@ export async function markUnverifiedVoided(
   }
 }
 
-/** Whether a POSTED remittance has an allocation on this store's business date - cash handed over and
+/** Whether a POSTED remittance has an allocation on this store's business date (any account, or legacy NULL — DEF-1107) — cash handed over and
  *  counted against that date. Re-entering a withdrawn date while one stands would let a second day claim
  *  money the first was already settled with (T-369 S7 audit). */
 export async function hasPostedHandoverOn(tx: Tx, orgId: string, storeId: string, businessDate: string): Promise<boolean> {

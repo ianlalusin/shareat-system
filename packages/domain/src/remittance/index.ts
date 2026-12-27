@@ -44,10 +44,10 @@ import { lockLiveSalesDay } from '../sales-days/live-day';
 import { parseDecimalInput } from '../shared/money-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { CASH_POLICY_RULES } from '../field-rules/remittance';
-import { allocateFifo, type DayOwed } from './allocate';
+import { allocateFifo, allocatePerAccount, type AccountHandoverInput, type DayOwed } from './allocate';
 
-export { allocateFifo } from './allocate';
-export type { DayOwed, Allocation, AllocationResult } from './allocate';
+export { allocateFifo, allocatePerAccount } from './allocate';
+export type { DayOwed, Allocation, AllocationResult, AccountHandoverInput, AccountAllocation, AccountAllocationResult } from './allocate';
 
 export interface RemittanceLineInput {
   fromMoneyAccountId: string;
@@ -274,13 +274,8 @@ async function runCreate(
   // account must be summed before comparing, or the masking case (§3.1) is reachable THROUGH this
   // check instead of around it.
   //
-  // ⛔ Bounds against what the account TOOK IN, not owed, and deliberately so (spec §3.3): `owed = due −
-  // allocated`, and `remittance_allocations` has no account dimension, so a prior allocation
-  // cannot be split per account without a schema change to the allocation key (out of scope).
-  // The figure is floored per date (WO-32), so it is always >= that account's true owed: this bound is
-  // LOOSER than truth — it can never refuse a legitimate handover, and check 2 below still bounds the total exactly. Do not
-  // "tighten" this to owed without giving `remittance_allocations` an account dimension — that
-  // would start refusing correct remittances.
+  // DEF-1107: Check 1 still bounds against what the account TOOK IN (floored per date, WO-32) so
+  // legacy NULL-account allocations never cause a false refusal; Check 2 bounds the total owed exactly.
   const perAccount = new Map<string, { amountSum: Money; declaredSum: Money }>();
   for (const { line, amount, declaredForCompare } of linesWithOverage) {
     const entry = perAccount.get(line.fromMoneyAccountId) ?? {
@@ -357,18 +352,39 @@ async function runCreate(
     );
   }
 
-  const days: DayOwed[] = settleable.map((r) => ({
-    salesDayId: r.businessDate, // ⚠️ keyed by DATE (row 157), not by sales-day id
-    businessDate: r.businessDate,
-    // ⛔ Audit round (S6) — `r.owed` is already Postgres `numeric(14,2)` text; `money()` accepts 0,
-    // 1 or 2 decimals natively (its own regex), so the `Number(...).toFixed(2)` round-trip through
-    // a float was never load-bearing here, unlike check 2's own figure below (a different value,
-    // with its own measured exemption comment) — this one is a plain exact parse.
-    owed: money(r.owed),
-  }));
-
-  const result = allocateFifo(days, handedOver);
+  // DEF-1107: allocate FIFO per cashier money account so cash handed over today without the wallet
+  // leaves zero drawer variance and keeps the wallet owed (Case a), and a late drawer expense never
+  // hides online money still owed (Case b). Legacy NULL-account rows stay pooled (never guessed).
+  const accountRows = await remittanceRepo.endDayAccountOwed(tx, actor.orgId, {
+    storeId: input.storeId,
+    upTo: input.remittedOn,
+  });
   const byDate = new Map(settleable.map((r) => [r.businessDate, r]));
+  const unscopedLeft = new Map<string, Money>();
+  for (const r of accountRows) {
+    if (byDate.has(r.businessDate) && compare(money(r.unscopedAllocated), ZERO) > 0 && !unscopedLeft.has(r.businessDate)) {
+      unscopedLeft.set(r.businessDate, money(r.unscopedAllocated));
+    }
+  }
+  const accountInputs: AccountHandoverInput[] = [];
+  for (const [accountId, { amountSum }] of perAccount) {
+    const days: DayOwed[] = [];
+    for (const d of settleableDates) {
+      const row = accountRows.find((r) => r.businessDate === d && r.accountId === accountId);
+      if (!row) continue;
+      let owed = money(row.owed);
+      const legacy = unscopedLeft.get(d);
+      if (legacy && compare(legacy, ZERO) > 0 && compare(owed, ZERO) > 0) {
+        const take = compare(legacy, owed) < 0 ? legacy : owed;
+        owed = subtract(owed, take);
+        unscopedLeft.set(d, subtract(legacy, take));
+      }
+      if (compare(owed, ZERO) > 0) days.push({ salesDayId: d, businessDate: d, owed });
+    }
+    accountInputs.push({ accountId, handedOver: amountSum, days });
+  }
+
+  const result = allocatePerAccount(accountInputs);
   // T-594 DEF-904: the days this handover counts against are locked (and re-checked live) before anything is written, so a
   // void of one of them that is in flight is waited out and refused, instead of this committing against a voided day.
   await lockHandoverDays(tx, actor.orgId, input.storeId, [
@@ -420,6 +436,7 @@ async function runCreate(
       salesDayId: byDate.get(a.salesDayId)?.salesDayId ?? null,
       amount: a.amount,
       source: 'cash',
+      fromMoneyAccountId: a.accountId,
     });
   }
 
@@ -776,15 +793,26 @@ export async function resolveRemittanceVariance(
       return;
     }
 
-    // R4 — CAP at what is still owed, on days up to the VARIANCE's own date (DEF-1102): a handover may have left later
-    // days out on purpose, and their cash is not part of this shortage.
+    // R4 — CAP at what is still owed on the NAMED account (DEF-1107), on days up to the VARIANCE's own date (DEF-1102):
+    // a handover may have left later days out on purpose, and their cash is not part of this shortage.
     const reports = await remittanceRepo.endDayReports(trx, actor.orgId, {
       storeId: variance.storeId,
       upTo: variance.businessDate,
     });
-    const owedDays: DayOwed[] = reports
-      .filter((r) => r.remittable && compare(money(r.owed), ZERO) > 0)
-      .map((r) => ({ salesDayId: r.businessDate, businessDate: r.businessDate, owed: money(r.owed) }));
+    const accountRows = await remittanceRepo.endDayAccountOwed(trx, actor.orgId, {
+      storeId: variance.storeId,
+      upTo: variance.businessDate,
+    });
+    const dayByDate = new Map(reports.map((r) => [r.businessDate, r]));
+    const owedDays: DayOwed[] = accountRows
+      .filter((r) => r.accountId === account.id && r.remittable && compare(money(r.owed), ZERO) > 0)
+      .map((r) => {
+        const dayOwed = money(dayByDate.get(r.businessDate)?.owed ?? '0');
+        const acctOwed = money(r.owed);
+        const cap = compare(dayOwed, ZERO) > 0 && compare(dayOwed, acctOwed) < 0 ? dayOwed : acctOwed;
+        return { salesDayId: r.businessDate, businessDate: r.businessDate, owed: cap };
+      })
+      .filter((d) => compare(d.owed, ZERO) > 0);
     const stillOwed = owedDays.reduce((sum, d) => add(sum, d.owed), ZERO);
     const shortBy = negate(money(variance.amount));
     const chargeable = compare(shortBy, stillOwed) <= 0 ? shortBy : stillOwed;
@@ -795,17 +823,17 @@ export async function resolveRemittanceVariance(
       );
     }
 
-    // "Charge closes": settle the days the shortage left owing, oldest first.
+    // "Charge closes": settle the days the shortage left owing, oldest first, for this account.
     const settled = allocateFifo(owedDays, chargeable);
-    const byDate = new Map(reports.map((r) => [r.businessDate, r]));
-    await lockHandoverDays(trx, actor.orgId, variance.storeId, settled.allocations.map((a) => byDate.get(a.salesDayId)?.salesDayId));
+    await lockHandoverDays(trx, actor.orgId, variance.storeId, settled.allocations.map((a) => dayByDate.get(a.salesDayId)?.salesDayId));
     for (const a of settled.allocations) {
       await remittanceRepo.insertAllocation(trx, {
         remittanceId: variance.remittanceId,
         businessDate: a.salesDayId,
-        salesDayId: byDate.get(a.salesDayId)?.salesDayId ?? null,
+        salesDayId: dayByDate.get(a.salesDayId)?.salesDayId ?? null,
         amount: a.amount,
         source: 'charge',
+        fromMoneyAccountId: account.id,
       });
     }
 
