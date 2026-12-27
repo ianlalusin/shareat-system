@@ -696,7 +696,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
             {diner.line ? <p className="mb-2 break-words text-base font-semibold">{diner.line}</p> : null}
             <ul className="space-y-1" aria-label="Payments">
               {diner.row ? (
-                <li data-row={0} className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-surface-border bg-canvas px-4">
+                <li data-row={0} className="flex min-h-12 items-center justify-between gap-4 rounded-2xl border border-surface-border bg-canvas px-4">
                   <span className="text-base font-semibold">{p.onlineOrder?.tenderName}</span>
                   <span data-amount className="font-display text-2xl font-bold tabular-nums">{peso(diner.row.amount)}</span>
                 </li>
