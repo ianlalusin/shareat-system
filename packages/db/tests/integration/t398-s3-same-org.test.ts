@@ -246,7 +246,9 @@ async function leg(e: ScopeFk, target: 'foreign' | 'own' | 'null', asApp: boolea
       const value = target === 'foreign' ? ids.parentB : target === 'own' ? ids.parentA : null;
       try {
         await tx.savepoint(async (sp) => {
-          const r = await sp.unsafe(`update "${e.child}" set "${e.col}" = $1 where id = $2 returning id`, [value, ids.childId]);
+          // A child keyed by something else than `id` (site_store_settings): the new org holds this one row only.
+          const [key, at] = ids.childId ? ['id', ids.childId] : ['org_id', ids.a];
+          const r = await sp.unsafe(`update "${e.child}" set "${e.col}" = $1 where ${key} = $2 returning ${key}`, [value, at]);
           out.rows = r.length;
         });
       } catch (err) {
