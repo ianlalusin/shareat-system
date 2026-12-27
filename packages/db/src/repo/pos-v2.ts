@@ -1039,6 +1039,7 @@ export async function getChargePreset(tx: Tx, orgId: string, storeId: string, pr
 export interface NewSessionCharge {
   valueType: 'amount' | 'percent';
   percent: Decimal<'5,2'> | null;
+  isServiceCharge?: boolean;
   id: string;
   orgId: string;
   storeId: string;
@@ -1051,7 +1052,7 @@ export interface NewSessionCharge {
   addedAtDevice: Date;
 }
 export async function insertSessionCharge(tx: Tx, r: NewSessionCharge): Promise<void> {
-  await tx.insert(tableSessionCharges).values({ id: r.id, orgId: r.orgId, storeId: r.storeId, sessionId: r.sessionId, presetId: r.presetId, name: r.name, unitAmount: r.unitAmount, qty: r.qty, valueType: r.valueType, percent: r.percent, addedBy: r.addedBy, addedAtDevice: r.addedAtDevice });
+  await tx.insert(tableSessionCharges).values({ id: r.id, orgId: r.orgId, storeId: r.storeId, sessionId: r.sessionId, presetId: r.presetId, name: r.name, unitAmount: r.unitAmount, qty: r.qty, valueType: r.valueType, percent: r.percent, isServiceCharge: r.isServiceCharge ?? false, addedBy: r.addedBy, addedAtDevice: r.addedAtDevice });
 }
 
 export async function getSessionCharge(tx: Tx, orgId: string, storeId: string, chargeId: string): Promise<TableSessionChargeRow | undefined> {
@@ -1081,6 +1082,7 @@ export async function removeSessionCharges(tx: Tx, orgId: string, storeId: strin
 
 export interface NewReceiptCharge {
   percent: Decimal<'5,2'> | null;
+  isServiceCharge?: boolean;
   orgId: string;
   receiptId: string;
   chargeNo: number;
@@ -1721,6 +1723,8 @@ export interface NewRefund {
   total: Money;
   /** T-627: the part of `total` that gives store charges back. Absent = 0. */
   chargesAmount?: Money;
+  /** DEF-1085: the part of `chargesAmount` that refunds service charges held for staff (2160). Absent = 0. */
+  serviceChargeRefunded?: Money;
   reason: string;
   approvedBy: string;
   recordedBy: string;

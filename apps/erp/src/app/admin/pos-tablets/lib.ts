@@ -90,6 +90,8 @@ export interface ChargeOptionView {
   readonly storesOn: number;
   /** T-727: this is the org's griller charge (staff confirm it before it is added; the diner app's Add griller uses its price). */
   readonly isGriller: boolean;
+  /** DEF-1085: true = RA 11360 service charge held for staff (2160 float), not other income (4500). */
+  readonly isServiceCharge: boolean;
 }
 
 /**
@@ -101,7 +103,7 @@ export async function loadChargeOptions(actor: Actor): Promise<{ options: Charge
     const rows = await posStoreSetupRepo.listChargeOptions(tx, actor.orgId);
     const options: ChargeOptionView[] = [];
     for (const o of rows) {
-      options.push({ id: o.id, name: o.name, amount: o.amount, perUnit: o.perUnit, valueType: o.valueType, percent: o.percent, status: o.status, isGriller: o.isGriller, storesOn: (await posStoreSetupRepo.storesWithChargeOn(tx, actor.orgId, o.id)).length });
+      options.push({ id: o.id, name: o.name, amount: o.amount, perUnit: o.perUnit, valueType: o.valueType, percent: o.percent, status: o.status, isGriller: o.isGriller, isServiceCharge: o.isServiceCharge, storesOn: (await posStoreSetupRepo.storesWithChargeOn(tx, actor.orgId, o.id)).length });
     }
     return { canManage: await can(tx, actor, 'manage_menu', {}), options };
   });
@@ -113,7 +115,7 @@ export async function loadStoreCharges(actor: Actor, storeId: string): Promise<{
     const on = new Set(await posStoreSetupRepo.chargeOptionsOnAt(tx, actor.orgId, storeId));
     const rows = (await posStoreSetupRepo.listChargeOptions(tx, actor.orgId))
       .filter((o) => o.status === 'active' || on.has(o.id))
-      .map((o) => ({ option: { id: o.id, name: o.name, amount: o.amount, perUnit: o.perUnit, valueType: o.valueType, percent: o.percent, status: o.status, isGriller: o.isGriller, storesOn: 0 }, on: on.has(o.id) }));
+      .map((o) => ({ option: { id: o.id, name: o.name, amount: o.amount, perUnit: o.perUnit, valueType: o.valueType, percent: o.percent, status: o.status, isGriller: o.isGriller, isServiceCharge: o.isServiceCharge, storesOn: 0 }, on: on.has(o.id) }));
     return { canManage: await can(tx, actor, 'manage_store_settings', { storeId }), rows };
   });
 }

@@ -59,6 +59,7 @@ export function ChargeOptionsSection({
               </FormGrid>
               <p className="text-xs text-muted">{VALUE_HELP}</p>
               <SwitchField name="perUnit" label="The cashier enters how many" text="The cashier enters how many (for example per 100 g or per tray)" />
+              <SwitchField name="isServiceCharge" label="Service charge for staff" text="Held for staff in 2160, not other income (4500)" />
               <SignalTip kind="help" label="Charge per unit">Leave it off for a charge taken once per bill. The charge starts switched off at every store.</SignalTip>
               <DialogActions>
                 <SubmitButton variant="primary">
@@ -91,6 +92,7 @@ export function ChargeOptionsSection({
                 <Td className="font-medium">
                   {o.name}
                   {o.isGriller ? <Badge tone="closed" label="Griller" /> : null}
+                  {o.isServiceCharge ? <Badge tone="closed" label="Service charge" /> : null}
                 </Td>
                 <Td className="tabular-nums">{chargeText(o, peso)}</Td>
                 <NumTd className={o.storesOn > 0 ? undefined : 'text-muted'}>{o.storesOn > 0 ? o.storesOn : 'Not used yet'}</NumTd>
@@ -130,6 +132,7 @@ export function ChargeOptionsSection({
                         <p className="text-xs text-muted">{`Kind: ${o.valueType === 'percent' ? 'Percent' : 'Peso'}. ${VALUE_HELP}`}</p>
                         <SwitchField name="perUnit" defaultOn={o.perUnit} label="The cashier enters how many" />
                         <SwitchField name="isGriller" defaultOn={o.isGriller} label="This is the griller charge" />
+                        <SwitchField name="isServiceCharge" defaultOn={o.isServiceCharge} label="Service charge for staff" text="Held for staff in 2160, not other income (4500)" />
                         <SignalTip kind="help" label="Griller charge">Staff confirm a griller is free and set up before it is added to a bill. The diner app&apos;s Add griller button uses this price. Only one charge can be the griller charge.</SignalTip>
                         <SignalTip kind="help" label="Changing a charge">Applies to every store from the next charge added. A charge already on a table keeps its amount. The name stays: to rename it, retire it and add a new one.</SignalTip>
                       </EditableRecord>

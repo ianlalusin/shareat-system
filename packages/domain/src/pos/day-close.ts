@@ -89,8 +89,12 @@ export interface Reading {
   receiptCount: number;
   /** Σ of what the receipts billed: their totals (AFTER discounts) plus their store charges (T-627). This is what `pos_day_closes.gross_total` takes, and what the tenders, short payments and refunds add up to. */
   grossTotal: Money;
-  /** T-627: Σ of the receipts' store charges (leftover, an extra griller). Inside `grossTotal`, outside the VAT base; it becomes the sales day's `other_charges` (posts to 4500). */
+  /** T-627: Σ of the receipts' store charges (leftover, an extra griller, service charge). Inside `grossTotal`, outside the VAT base. `serviceCharge + otherCharges === chargeTotal`. */
   chargeTotal: Money;
+  /** DEF-1085: Σ of the receipts' charges marked "Service charge for staff" (posts to 2160 float). */
+  serviceCharge: Money;
+  /** DEF-1085: Σ of the receipts' other charges (leftover, packaging, custom; posts to 4500 income). */
+  otherCharges: Money;
   /** Σ before discounts: the sales day's total_sales. */
   subtotal: Money;
   discountTotal: Money;
@@ -211,6 +215,11 @@ async function figuresOf(
   const discountTotal = sumCentavos(receipts.map((r) => r.discountTotal));
   const loyaltyDiscount = sumCentavos(receipts.map((r) => r.loyaltyDiscount));
   const chargeTotal = sumCentavos(receipts.map((r) => r.chargeTotal));
+  // DEF-1085: split store charges using the snapshot flag frozen onto each receipt charge row.
+  const receiptCharges = await posV2Repo.listReceiptCharges(tx, orgId, receipts.map((r) => r.id));
+  const serviceChargeCents = receiptCharges.filter((c) => c.isServiceCharge).reduce((a, c) => a + toCentavos(money(c.amount)), 0n);
+  if (serviceChargeCents > chargeTotal) throw internalFault(`day close: service charges ${serviceChargeCents} > charge total ${chargeTotal} centavos`);
+  const otherChargesCents = chargeTotal - serviceChargeCents;
   const gross = sumCentavos(receipts.map((r) => r.total)) + chargeTotal;
   const depositApplied = sumCentavos(receipts.map((r) => r.depositApplied));
   const unli = sumCentavos([f.packageGross]);
@@ -262,6 +271,8 @@ async function figuresOf(
     receiptCount: receipts.length,
     grossTotal: fromCentavos(gross),
     chargeTotal: fromCentavos(chargeTotal),
+    serviceCharge: fromCentavos(serviceChargeCents),
+    otherCharges: fromCentavos(otherChargesCents),
     subtotal: fromCentavos(subtotal),
     discountTotal: fromCentavos(discountTotal),
     discounts: { senior: fromCentavos(senior), pwd: fromCentavos(pwd), other: fromCentavos(other) },
@@ -622,8 +633,30 @@ function excessOf(t: { cash: Money; wallets: ReadonlyMap<string, Money> }): { ca
 }
 
 /**
+ * DEF-1085: splits a Z's refunds (and any excess beyond takings) between 4950 (food + other charges) and 2160 (service charges held for staff).
+ * The sales day absorbs the service-charge refund up to `refundTotal - excessTotal`; anything beyond moves into the excess entries.
+ * Invariant: `dayRefunds + dayServiceChargeRefund + excessServiceChargeRefund + (excessTotal - excessServiceChargeRefund) === refundTotal`.
+ */
+export function splitServiceChargeRefund(
+  refundTotal: Money,
+  serviceChargeRefunded: Money,
+  excessTotal: Money,
+): { dayRefunds: Money; dayServiceChargeRefund: Money; excessServiceChargeRefund: Money } {
+  const total = toCentavos(refundTotal);
+  const sc = toCentavos(serviceChargeRefunded);
+  const excess = toCentavos(excessTotal);
+  const dayTotal = total - excess;
+  const daySc = sc < dayTotal ? sc : dayTotal;
+  return {
+    dayRefunds: fromCentavos(dayTotal - daySc),
+    dayServiceChargeRefund: fromCentavos(daySc),
+    excessServiceChargeRefund: fromCentavos(sc - daySc),
+  };
+}
+
+/**
  * T-614 S1 (DEF-940), POSTING-PATTERNS `sale.pos-refund-excess`: for each method whose refunds are more than its takings in the Z's window, the EXCESS posts as its own entry,
- * dated the Z business date: Dr 4950 sales returns and voids (this store) / Cr the money place the refund came out of (cash = the cashier drawer 1110 at the store; a
+ * dated the Z business date: Dr 4950 sales returns and voids (this store) / Dr 2160 service charge float when refunding staff service charges (DEF-1085) / Cr the money place the refund came out of (cash = the cashier drawer 1110 at the store; a
  * wallet = 1140 with its money account as party). Key `pos_refund_excess:<closeId>:<cash|moneyAccountId>`: a replay writes nothing twice. Called for a LIVE store only, in the
  * close's transaction (a refusal rolls the close back). Like the Converts of a Z, the entry is PERMANENT: a sales day built from a Z can never be voided (T-531), so no day
  * void reverses it; a later refund or correction is the way to change it.
@@ -648,8 +681,18 @@ async function postRefundExcessForZ(
     }
     parts.push({ key: accountId, name, amount, credit: { accountCode: '1140', partyType: 'money_account', partyId: accountId } });
   }
+  const split = splitServiceChargeRefund(input.reading.refunds.total, input.reading.refunds.serviceCharge, excess.total);
+  let scLeft = toCentavos(split.excessServiceChargeRefund);
   const entries: string[] = [];
   for (const p of parts) {
+    const partCents = toCentavos(p.amount);
+    const scHere = scLeft < partCents ? scLeft : partCents;
+    const revHere = partCents - scHere;
+    scLeft -= scHere;
+    const lines: PostEntryLine[] = [];
+    if (scHere > 0n) lines.push({ accountCode: '2160', storeId: input.storeId, debit: String(fromCentavos(scHere)), lineMemo: 'service charge refunded (POS)' });
+    if (revHere > 0n) lines.push({ accountCode: '4950', storeId: input.storeId, debit: String(fromCentavos(revHere)) });
+    lines.push({ ...p.credit, storeId: input.storeId, credit: String(p.amount) });
     const posted = await postEntry(tx, {
       orgId,
       entryDate: input.businessDate,
@@ -658,10 +701,7 @@ async function postRefundExcessForZ(
       idempotencyKey: `pos_refund_excess:${input.closeId}:${p.key}`,
       memo: `Refund of ${p.name} beyond what it took - ${input.businessDate}`,
       postedBy: actor.personId,
-      lines: [
-        { accountCode: '4950', storeId: input.storeId, debit: String(p.amount) },
-        { ...p.credit, storeId: input.storeId, credit: String(p.amount) },
-      ],
+      lines,
     });
     entries.push(posted.entryId);
   }
@@ -697,9 +737,11 @@ export async function deriveSalesDayFromZ(
   const excess = excessOf(raw);
   const cash = compare(raw.cash, ZERO) < 0 ? ZERO : raw.cash;
   const wallets = new Map([...raw.wallets].filter(([, v]) => compare(v, ZERO) >= 0));
-  const dayRefunds = subtract(reading.refunds.total, excess.total);
+  const refundSplit = splitServiceChargeRefund(reading.refunds.total, reading.refunds.serviceCharge, excess.total);
+  const dayRefunds = refundSplit.dayRefunds;
+  const dayServiceChargeRefund = refundSplit.dayServiceChargeRefund;
   // A Z whose only movement is refunds of earlier days, all of them excess, has no sales to book: the excess entry is the whole of it.
-  if (reading.receiptCount === 0 && compare(dayRefunds, ZERO) === 0) return null;
+  if (reading.receiptCount === 0 && compare(dayRefunds, ZERO) === 0 && compare(dayServiceChargeRefund, ZERO) === 0) return null;
   const existing = await salesDaysRepo.findByBusinessDate(tx, orgId, storeId, close.businessDate);
   if (existing) throw refuse(`pos: a ${existing.source} sales day already holds ${date}`, `A sales day for ${date} already exists (${existing.source}). Ask an accountant.`);
 
@@ -716,7 +758,7 @@ export async function deriveSalesDayFromZ(
   const routed = routeSalesDay({
     totalSales: reading.subtotal, unliSales: reading.unliSales, alaCarteSales: reading.alaCarteSales,
     seniorDiscount: reading.discounts.senior, pwdDiscount: reading.discounts.pwd, otherDiscount: reading.discounts.other, loyaltyDiscount: reading.loyaltyDiscount,
-    comps: ZERO, serviceCharge: ZERO, otherCharges: reading.chargeTotal, cashCollected: cash, onlineCollected: online, creditSales: ZERO, refunds: dayRefunds, depositsApplied: reading.deposits.applied,
+    comps: ZERO, serviceCharge: reading.serviceCharge, otherCharges: reading.otherCharges, cashCollected: cash, onlineCollected: online, creditSales: ZERO, refunds: dayRefunds, serviceChargeRefunded: dayServiceChargeRefund, depositsApplied: reading.deposits.applied,
     allowShortPayment: true, channels: [], tenders: [...wallets.entries()].map(([moneyAccountId, amount]) => ({ moneyAccountId, amount })),
   });
   if (!routed.ok) throw refuse(`pos: the day ${date} cannot post: ${routed.reason}`, `The day ${date} cannot be booked as it stands: ${routed.reason}. Nothing was closed.`);
@@ -726,7 +768,7 @@ export async function deriveSalesDayFromZ(
       orgId, storeId, businessDate: close.businessDate, posDayCloseId: close.id, createdBy: actor.personId, posSourcedAt: input.at,
       totalSales: reading.subtotal, unliSales: reading.unliSales, alaCarteSales: reading.alaCarteSales,
       seniorDiscount: reading.discounts.senior, pwdDiscount: reading.discounts.pwd, otherDiscount: reading.discounts.other, loyaltyDiscount: reading.loyaltyDiscount,
-      cashCollected: cash, onlineCollected: online, refunds: dayRefunds, otherCharges: reading.chargeTotal, depositsApplied: reading.deposits.applied,
+      cashCollected: cash, onlineCollected: online, refunds: dayRefunds, serviceChargeRefunded: dayServiceChargeRefund, serviceCharge: reading.serviceCharge, otherCharges: reading.otherCharges, depositsApplied: reading.deposits.applied,
     });
     await salesDaysRepo.replaceTenders(tx, id, [...wallets.entries()].map(([moneyAccountId, amount]) => ({ moneyAccountId, amount })));
     return id;
@@ -735,7 +777,7 @@ export async function deriveSalesDayFromZ(
   await salesDaysRepo.markSubmitted(tx, orgId, salesDayId, actor.personId);
   await audit(tx, actor, 'sales_day.derived_from_z', {
     storeId, entityId: salesDayId, pairingId: input.pairingId, at: input.at, before: null,
-    after: { businessDate: close.businessDate, posDayCloseId: close.id, totalSales: reading.subtotal, otherCharges: reading.chargeTotal, depositsApplied: reading.deposits.applied, loyaltyDiscount: reading.loyaltyDiscount, cashCollected: cash, onlineCollected: online, refunds: dayRefunds },
+    after: { businessDate: close.businessDate, posDayCloseId: close.id, totalSales: reading.subtotal, serviceCharge: reading.serviceCharge, otherCharges: reading.otherCharges, serviceChargeRefunded: dayServiceChargeRefund, depositsApplied: reading.deposits.applied, loyaltyDiscount: reading.loyaltyDiscount, cashCollected: cash, onlineCollected: online, refunds: dayRefunds },
   });
   await audit(tx, actor, 'sales_day.submitted', { storeId, entityId: salesDayId, pairingId: input.pairingId, at: input.at, before: { status: 'open' }, after: { status: 'submitted' } });
   return salesDayId;

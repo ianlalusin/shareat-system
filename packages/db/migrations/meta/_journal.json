@@ -2255,6 +2255,13 @@
       "when": 1817782307084,
       "tag": "0367_t778_wallet_qr",
       "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1817868707084,
+      "tag": "0368_def1085_service_charge_flag",
+      "breakpoints": true
     }
   ]
 }

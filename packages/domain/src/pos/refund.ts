@@ -134,10 +134,11 @@ export function refundRoutes(
   return routes;
 }
 
-/** What a Z, an X or a handover shows for refunds: the total, the part paid out of the drawer, and how many. */
+/** What a Z, an X or a handover shows for refunds: the total, the part paid out of the drawer, the part refunding staff service charges (DEF-1085), and how many. */
 export interface RefundBlock {
   total: Money;
   cash: Money;
+  serviceCharge: Money;
   count: number;
 }
 
@@ -148,10 +149,11 @@ export function refundCentsByTender(payments: readonly { tenderId: string; amoun
   return out;
 }
 
-export function refundBlockOf(refunds: readonly { total: string }[], payments: readonly { tenderId: string; amount: string }[], kind: ReadonlyMap<string, 'cash' | 'wallet'>): RefundBlock {
+export function refundBlockOf(refunds: readonly { total: string; serviceChargeRefunded?: string }[], payments: readonly { tenderId: string; amount: string }[], kind: ReadonlyMap<string, 'cash' | 'wallet'>): RefundBlock {
   let cash = 0n;
   for (const p of payments) if (kind.get(p.tenderId) === 'cash') cash += toCentavos(money(p.amount));
-  return { total: fromCentavos(refunds.reduce((a, r) => a + toCentavos(money(r.total)), 0n)), cash: fromCentavos(cash), count: refunds.length };
+  const serviceCharge = refunds.reduce((a, r) => a + toCentavos(money(r.serviceChargeRefunded ?? '0')), 0n);
+  return { total: fromCentavos(refunds.reduce((a, r) => a + toCentavos(money(r.total)), 0n)), cash: fromCentavos(cash), serviceCharge: fromCentavos(serviceCharge), count: refunds.length };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -324,10 +326,15 @@ export async function recordRefund(tx: Tx, actor: Actor, input: RecordRefundInpu
   }
   // T-627: the receipt's store charges come back only when the cashier ticked them, once, and with at least one item (the lines above are always at least one).
   let chargesCents = 0n;
+  let serviceChargeRefundedCents = 0n;
   if (wantCharges) {
     const given = (await posV2Repo.listRefundsOfReceipts(tx, orgId, [receiptId])).reduce((a, r) => a + toCentavos(money(r.chargesAmount)), 0n);
     chargesCents = toCentavos(money(receipt.chargeTotal)) - given;
     if (chargesCents <= 0n) throw refuse(`pos: receipt ${receiptId} has no charges left to refund`, REFUND_NO_CHARGES);
+    // DEF-1085: snapshot the service-charge share from the receipt's frozen charge lines (capped at chargesCents).
+    const rc = await posV2Repo.listReceiptCharges(tx, orgId, [receiptId]);
+    const scSum = rc.filter((c) => c.isServiceCharge).reduce((a, c) => a + toCentavos(money(c.amount)), 0n);
+    serviceChargeRefundedCents = scSum < chargesCents ? scSum : chargesCents;
     total += chargesCents;
   }
   const payments = await posV2Repo.listPaymentRowsOfReceipts(tx, orgId, [receiptId]);
@@ -354,7 +361,7 @@ export async function recordRefund(tx: Tx, actor: Actor, input: RecordRefundInpu
   // Written in the TOP-LEVEL transaction, parent first: the append guard refuses a child under another transaction's refund (and under a savepoint).
   const seq = await posV2Repo.nextRefundSeq(tx, orgId, storeId);
   const row = await posV2Repo.insertRefund(tx, {
-    orgId, storeId, terminalId: terminal.id, parentReceiptId: receiptId, refundSeq: seq, total: fromCentavos(total), chargesAmount: fromCentavos(chargesCents), reason, approvedBy: approverId, recordedBy: actor.personId, requestId,
+    orgId, storeId, terminalId: terminal.id, parentReceiptId: receiptId, refundSeq: seq, total: fromCentavos(total), chargesAmount: fromCentavos(chargesCents), serviceChargeRefunded: fromCentavos(serviceChargeRefundedCents), reason, approvedBy: approverId, recordedBy: actor.personId, requestId,
   });
   await posV2Repo.insertRefundLines(tx, refundLines.map((l) => ({ ...l, refundId: row.id })));
   await posV2Repo.insertRefundPayments(tx, refundPayments.map((p) => ({ ...p, refundId: row.id })));

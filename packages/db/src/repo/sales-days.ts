@@ -59,6 +59,8 @@ export interface SalesDayRow {
   comps: string;
   serviceCharge: string;
   otherCharges: string;
+  /** DEF-1085: refunded service charges (Dr 2160, not Dr 4950); 0.00 except on POS-receipt days with refunded service charges. */
+  serviceChargeRefunded: string;
   cashCollected: string;
   onlineCollected: string;
   creditSales: string;
@@ -98,6 +100,7 @@ const COLUMNS = {
   comps: salesDays.comps,
   serviceCharge: salesDays.serviceCharge,
   otherCharges: salesDays.otherCharges,
+  serviceChargeRefunded: salesDays.serviceChargeRefunded,
   cashCollected: salesDays.cashCollected,
   onlineCollected: salesDays.onlineCollected,
   creditSales: salesDays.creditSales,
@@ -474,8 +477,12 @@ export interface InsertPosReceiptsDayInput {
   onlineCollected: Money;
   /** T-534 S4: the refunds the Z collected (posts as Dr 4950; cash and wallets above are net of them). Absent = 0. */
   refunds?: Money;
+  /** DEF-1085: the Z's service charges held for staff, posted to 2160 by the router. Absent = 0. */
+  serviceCharge?: Money;
   /** T-627: the Z's store charges (leftover, an extra griller), posted to 4500 by the router. Absent = 0. */
   otherCharges?: Money;
+  /** DEF-1085: the Z's refunded service charges, posted as Dr 2160 by the router. Absent = 0. */
+  serviceChargeRefunded?: Money;
   /** T-628: the reservation deposits the Z applied to bills (posts as Dr 2170, a tender of the sale). Absent = 0. */
   depositsApplied?: Money;
   /** T-734: the Z's loyalty rewards (posts as Dr 4910). Absent = 0. */
