@@ -26,6 +26,7 @@ type Status = Order['status'];
 
 const MONEY_RECEIVED = 'Money was received. Complete the sale, then refund it.';
 const MONEY_TO_SEND_BACK = 'Money was received. Send it back in the wallet app, take the payment back here, then reject.';
+const MONEY_TABLE_VOIDED = 'Send the money back in the wallet app, take the payment back here, then cancel.';
 const PRICE_CHANGED = 'The price of this order changed. Call the customer.';
 const ACCEPTED_ON: readonly Status[] = ['accepted', 'ready', 'out_for_delivery', 'completed'];
 const STATUS_SENTENCE: Record<Status, string> = {
@@ -196,7 +197,10 @@ export async function rejectOrCancelSiteOrder(tx: Tx, actor: Actor, input: SiteO
   const reason = assertFieldRules(POS_REASON_RULES, { reason: typeof input.reason === 'string' ? input.reason : '' }).reason!;
   const { order, session } = await lockFresh(tx, actor.orgId, storeId, orderId);
   if (order.status === 'cancelled' || order.status === 'rejected') return { wrote: false };
-  if (order.paymentConfirmed || session?.status === 'paid') throw refuse('site order: money received', order.sessionId ? MONEY_RECEIVED : MONEY_TO_SEND_BACK);
+  if (order.paymentConfirmed || session?.status === 'paid') {
+    const sentence = session?.status === 'voided' ? MONEY_TABLE_VOIDED : order.sessionId ? MONEY_RECEIVED : MONEY_TO_SEND_BACK;
+    throw refuse('site order: money received', sentence);
+  }
   if (order.status === 'completed' || order.status === 'expired') throw wrongStatus(order);
   const status = order.status === 'placed' || order.status === 'awaiting_payment' ? 'rejected' : 'cancelled';
   // The order first: the void refuses a session whose order is still live.
