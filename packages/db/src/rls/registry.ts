@@ -1642,7 +1642,7 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
   site_store_settings: {
     scope: 'org_column',
     reason:
-      'T-778 WO-3 (migration 0362): per-store online ordering settings. Org-scoped for staff (`shareat_app`); `shareat_site` has SELECT without `updated_by` gated by a RESTRICTIVE one-store policy (`app.site_store`), and reads public store summaries through the `security_barrier` view `site_live_stores` (never exposing wallet fields).',
+      'T-778 WO-3 (migration 0362): per-store online ordering settings. Org-scoped for staff (`shareat_app`); `shareat_site` has SELECT without `updated_by` gated by a RESTRICTIVE one-store policy (`app.site_store`), and reads public store summaries through the `security_barrier` view `site_live_stores` (never exposing wallet fields). `wallet_qr_file_id` (0367) is an id the site role may read to learn a QR exists; it has no grant on stored_files, so never the path.',
   },
 };
 

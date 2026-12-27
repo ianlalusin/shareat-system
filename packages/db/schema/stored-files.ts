@@ -62,6 +62,8 @@ export const FILE_PURPOSES = [
   'diner_banner',
   // T-779 / WO-15 (migration 0361): a photo attached to a completed shift checklist item. Uploaded with submit_checklist; read with submit_checklist OR review_checklist at that store.
   'checklist_photo',
+  // T-778 WO-6b (migration 0367): the QR picture of a store's wallet, shown to a customer paying online. Upload needs manage_online_ordering and manage_chart_of_accounts.
+  'site_wallet_qr',
 ] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
 
