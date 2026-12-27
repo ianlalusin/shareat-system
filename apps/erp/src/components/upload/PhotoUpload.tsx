@@ -19,6 +19,10 @@
  * With `autoSave` the action runs once the upload is done; success redirects, a refusal comes back, shows beside the tile
  * and puts the stored photo back. Remove runs the page's remove action when the stored photo is the one shown.
  *
+ * ## A photo that is one field of an edit form (T-778)
+ * With `formField` a stored picture can be removed too (the form then posts `<name>Removed`), and closing the dialog without saving puts the stored one back.
+ * With `locked` the picture shows and nothing can be picked, replaced or removed.
+ *
  * ## Guarded files (bible row 353)
  * A stored file of a guarded purpose (a leave certificate, a signature) never gets a thumbnail: the shape shows a lock and
  * "On file". The full-size view fetches it only when opened, so one open is one audited view. A file the person has just
@@ -58,9 +62,12 @@ export interface PhotoUploadProps {
   beside?: React.ReactNode;
   /** The photo is the whole form: `action` gets `values` and `${name}FileId`; no `remove` means this viewer may not remove. */
   autoSave?: { action: PhotoAction; remove?: PhotoAction | undefined; values: Readonly<Record<string, string>> };
+  /** A field of an edit form inside a dialog. */
+  formField?: boolean;
+  locked?: boolean;
 }
 
-export function PhotoUpload({ name, purpose, label, required, capture, storeId, storeField, existing, onFile, beside, autoSave }: PhotoUploadProps) {
+export function PhotoUpload({ name, purpose, label, required, capture, storeId, storeField, existing, onFile, beside, autoSave, formField, locked }: PhotoUploadProps) {
   const [state, rawDispatch] = useReducer(reduce, existing, initialState);
   const stateRef = useRef(state);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -79,6 +86,7 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
   const submittedRef = useRef<string | null>(null);
   // The photo the record holds: what a cancelled or refused change goes back to.
   const storedRef = useRef(existing);
+  const [removed, setRemoved] = useState(false);
 
   const guarded = GUARDED_PURPOSES.includes(purpose);
   const shape = shapeFor(purpose);
@@ -252,7 +260,23 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
     setPicked(null);
     setNotice(null);
     setRefusal(null);
+    setRemoved(false);
   }, [send, setLocalUrl]);
+
+  function takeAway() {
+    runRef.current += 1;
+    send({ type: 'remove' });
+    setLocalUrl(null);
+    setPicked(null);
+    setRemoved(storedRef.current !== undefined);
+  }
+
+  useEffect(() => {
+    const dialog = formField ? inputRef.current?.closest('dialog') : null;
+    if (!dialog) return;
+    dialog.addEventListener('close', cancel);
+    return () => dialog.removeEventListener('close', cancel);
+  }, [formField, cancel]);
 
   function save(action: PhotoAction, extra: Record<string, string>, undo: () => void) {
     if (savingRef.current) return;
@@ -290,7 +314,7 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
   function onShape() {
     if (busy || saving) return;
     if (state.status === 'done' || state.status === 'existing') lightbox.show();
-    else choose();
+    else if (!locked) choose();
   }
 
   // ------------------------------------------------------------------ what to show
@@ -299,7 +323,7 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
   let announce: string;
   switch (state.status) {
     case 'empty':
-      words = needsStore ? 'Choose a store first' : pdfOk ? 'Add photo or PDF' : 'Add photo';
+      words = locked ? 'No photo' : needsStore ? 'Choose a store first' : pdfOk ? 'Add photo or PDF' : 'Add photo';
       announce = words;
       break;
     case 'selected':
@@ -342,7 +366,7 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
   // The picture inside the shape. A stored file of a guarded purpose is never fetched as a thumbnail.
   let inside: React.ReactNode;
   if (state.status === 'empty') {
-    inside = <UploadIcon className={shape === 'circle' ? 'h-5 w-5' : 'h-6 w-6'} />;
+    inside = locked ? null : <UploadIcon className={shape === 'circle' ? 'h-5 w-5' : 'h-6 w-6'} />;
   } else if (state.status === 'existing') {
     if (guarded) inside = <FileTile variant="locked" />;
     else if (state.kind === 'image') {
@@ -372,11 +396,12 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
         onClick={onShape}
         aria-label={ariaLabel}
         aria-busy={busy || saving}
+        disabled={locked && !showsPicture}
         data-erp-size="free"
         className="relative flex h-16 w-16 flex-col items-center justify-center overflow-hidden rounded-[inherit] text-sm text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
         {inside}
-        {emptyTile ? <span className="px-2 text-center text-xs leading-tight">{pdfOk ? 'Photo or PDF' : 'Add photo'}</span> : null}
+        {emptyTile ? <span className="px-2 text-center text-xs leading-tight">{locked ? 'No photo' : pdfOk ? 'Photo or PDF' : 'Add photo'}</span> : null}
       </button>
       {state.status === 'compressing' || state.status === 'selected' ? (
         <div className="pointer-events-none absolute inset-0 bg-progress-soft/60 motion-safe:animate-pulse" aria-hidden="true" />
@@ -396,7 +421,7 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
     </div>
   );
 
-  const picker = (
+  const picker = locked ? null : (
     <>
       <input
         ref={inputRef}
@@ -410,16 +435,19 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
         className="sr-only py-2 text-sm"
       />
       {state.status === 'done' ? <input type="hidden" name={`${name}FileId`} value={state.fileId} /> : null}
+      {removed && state.status === 'empty' ? <input type="hidden" name={`${name}Removed`} value="1" /> : null}
     </>
   );
 
   // A self-saving photo says something only while it travels or when it went wrong.
-  const showWords = saving || busy || state.status === 'failed' || (!autoSave && !emptyTile);
+  const showWords = saving || busy || state.status === 'failed' || (!autoSave && !locked && !emptyTile);
   const stored = (state.status === 'done' || state.status === 'existing') && storedRef.current?.fileId === state.fileId;
   let onRemove: (() => void) | undefined;
   if (autoSave && stored) {
     const remove = autoSave.remove;
     if (remove) onRemove = () => save(remove, {}, () => {});
+  } else if (formField) {
+    if (!locked && showsPicture) onRemove = takeAway;
   } else if (state.status === 'done') onRemove = cancel;
   const hasColumn = beside !== undefined || showWords || notice !== null || refusal !== null;
 
@@ -457,7 +485,7 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
         kind={kind}
         {...(state.status === 'existing' ? { fileId: state.fileId } : {})}
         localSrc={state.status === 'done' ? localUrl : null}
-        onReplace={choose}
+        {...(locked ? {} : { onReplace: choose })}
         {...(onRemove ? { onRemove } : {})}
       />
     </div>

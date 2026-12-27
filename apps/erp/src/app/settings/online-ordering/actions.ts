@@ -6,6 +6,7 @@ import { ONLINE_SETTINGS_KEYS, ONLINE_SETTINGS_STALE, ONLINE_WALLET_KEYS, setOnl
 import { errorMessage } from '@/lib/constraint-messages';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
+import { resolveUploadedFile } from '@/lib/uploaded-file';
 import { requireActor } from '../../../lib/session';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { ONLINE_ORDERING_EDIT } from './typed-forms';
@@ -27,9 +28,15 @@ export async function setOnlineSettingsAction(fd: FormData): Promise<void> {
     else if (fd.has(k) || !(ONLINE_WALLET_KEYS as readonly string[]).includes(k)) values[k] = str(fd, k);
     if (fd.has(`orig_${k}`)) original[k] = isSwitch ? str(fd, `orig_${k}`) === 'true' : str(fd, `orig_${k}`);
   }
+  if (fd.get('walletQrRemoved') === '1') values.walletQrFileId = '';
   let outcome: 'changed' | 'unchanged';
   try {
-    ({ outcome } = await withOrgPrincipal(actor.orgId, (tx) => setOnlineSettings(tx, actor, { storeId, values, original })));
+    ({ outcome } = await withOrgPrincipal(actor.orgId, async (tx) => {
+      // Without JavaScript the picture arrives as a file in the same post.
+      const picked = await resolveUploadedFile(tx, actor, fd, 'walletQr', { purpose: 'site_wallet_qr', storeId });
+      if (picked) values.walletQrFileId = picked;
+      return setOnlineSettings(tx, actor, { storeId, values, original });
+    }));
   } catch (err) {
     const error = errorMessage(err);
     return await redirectWithFlash(PAGE, { store: storeId }, { error, typed: keepTyping(fd, ONLINE_ORDERING_EDIT, storeId, { actorId: actor.personId, stale: error === ONLINE_SETTINGS_STALE }) });
