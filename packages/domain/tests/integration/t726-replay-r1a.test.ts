@@ -61,7 +61,16 @@ async function world() {
 type World = Awaited<ReturnType<typeof world>>;
 
 const doc = (date: string, data: Record<string, unknown>): V1Doc => ({ path: `stores/V1LIPA/salesDays/${date}`, data });
-const lister = (docs: V1Doc[]) => ({ list: async (_p: string, from: string, to: string) => docs.filter((d) => d.path.slice(-10) >= from && d.path.slice(-10) <= to) });
+/** T-777 WO-30: a handover is a v1 transfer out of the drawer. */
+const handover = (date: string, amount: number, to = 'SAFE1'): V1Doc => ({
+  path: `stores/V1LIPA/transfers/h-${date}`,
+  data: { businessDate: date, sourceAccountId: 'cash__cashier', targetAccountId: to, amount, status: 'posted', createdAtMs: Date.UTC(2026, 11, 6, 4, 0, 0) },
+});
+const lister = (docs: V1Doc[]) => ({
+  list: async (_p: string, from: string, to: string) => docs.filter((d) => d.path.includes('/salesDays/') && d.path.slice(-10) >= from && d.path.slice(-10) <= to),
+  sampleFieldType: async () => 'string' as const,
+  listByField: async (_p: string, field: string, from: string, to: string) => docs.filter((d) => d.path.includes('/transfers/') && String(d.data[field]) >= from && String(d.data[field]) <= to),
+});
 const ctx = { fetchers: { ...stubFetchers().fetchers, v1Erp: null } };
 const input = (w: World, kinds: string[], over: Partial<{ from: string; to: string }> = {}) => ({ orgId: w.orgId, operatorId: w.adminId, kinds, from: over.from ?? '2026-12-01', to: over.to ?? '2026-12-31' });
 const portsOf = (docs: V1Doc[]) => livePorts({ lister: lister(docs), lastDay: async () => null, ctx });
@@ -219,13 +228,21 @@ describe('T-726 B the day note is edited through editSalesDay', () => {
   });
 });
 
+const linkTill = async (w: World) => {
+  const [till] = await sql<{ id: string }[]>`select id from money_accounts where store_id = ${w.storeId} and instrument = 'cash' and custodian = 'cashier' and is_foundation`;
+  await linkAccount(w, 'cash__cashier', till!.id);
+};
+
 /** A world with one replayed, verified day that owes `owed` in the till, the safe linked as v1 account SAFE1. */
 async function remittable(owed = '900.00') {
   const w = await world();
   await linkAccount(w, 'SAFE1', w.safeId);
-  const remitDoc = (data: Record<string, unknown>) => doc('2026-12-05', { status: 'remitted', totalSales: 1100, actualRemittanceCash: 900, cashDestAccountId: 'SAFE1', remittedAt: Date.UTC(2026, 11, 6, 4, 0, 0), remittanceRefNo: 'R-5', ...data });
-  const daysOnly = [remitDoc({})];
-  await replayRun(input(w, ['sales_day']), portsOf(daysOnly));
+  await linkTill(w);
+  const remitDoc = (data: Record<string, unknown>, to = 'SAFE1'): V1Doc[] => [
+    doc('2026-12-05', { status: 'remitted', totalSales: 1100, actualRemittanceCash: 900, remittedAt: Date.UTC(2026, 11, 6, 4, 0, 0), remittanceRefNo: 'R-5', ...data }),
+    handover('2026-12-05', (data['actualRemittanceCash'] as number | undefined) ?? 900, to),
+  ];
+  await replayRun(input(w, ['sales_day']), portsOf(remitDoc({})));
   const id = await dayId(w, '2026-12-05');
   await verify(id);
   await tillMovement(w, '2026-12-05', owed);
@@ -236,7 +253,8 @@ describe('T-726 C the remittance kind', () => {
   it('refuses "sales day not replayed yet" when the sales_day link is not landed, and makes nothing', async () => {
     const w = await world();
     await linkAccount(w, 'SAFE1', w.safeId);
-    const r = await replayRun(input(w, ['remittance']), portsOf([doc('2026-12-05', { status: 'remitted', totalSales: 1100, actualRemittanceCash: 900, cashDestAccountId: 'SAFE1' })]));
+    await linkTill(w);
+    const r = await replayRun(input(w, ['remittance']), portsOf([doc('2026-12-05', { status: 'remitted', totalSales: 1100, actualRemittanceCash: 900 }), handover('2026-12-05', 900)]));
     expect(r.counts).toMatchObject({ refused: 1, landed: 0, errors: 0 });
     expect((await linkOf(w, 'remittance', '2026-12-05'))!.reason).toBe('sales day not replayed yet');
     expect(await sql`select 1 from remittances where org_id = ${w.orgId}`).toHaveLength(0);
@@ -245,25 +263,24 @@ describe('T-726 C the remittance kind', () => {
   it('a day that is not verified yet is refused with the remittance domain sentence', async () => {
     const w = await world();
     await linkAccount(w, 'SAFE1', w.safeId);
-    const d = doc('2026-12-05', { status: 'remitted', totalSales: 1100, actualRemittanceCash: 900, cashDestAccountId: 'SAFE1' });
-    await replayRun(input(w, ['sales_day']), portsOf([d]));
+    await linkTill(w);
+    const docs = [doc('2026-12-05', { status: 'remitted', totalSales: 1100, actualRemittanceCash: 900 }), handover('2026-12-05', 900)];
+    await replayRun(input(w, ['sales_day']), portsOf(docs));
     await tillMovement(w, '2026-12-05', '900.00');
-    await replayRun(input(w, ['remittance']), portsOf([d]));
+    await replayRun(input(w, ['remittance']), portsOf(docs));
     expect((await linkOf(w, 'remittance', '2026-12-05'))!.reason).toContain('has been verified yet');
     expect(await sql`select 1 from remittances where org_id = ${w.orgId}`).toHaveLength(0);
   });
 
-  it('an unmapped destination account is refused, naming the v1 account', async () => {
+  it('an unlinked destination account is refused by its kind, never its id', async () => {
     const { w, remitDoc } = await remittable();
-    await replayRun(input(w, ['remittance']), portsOf([remitDoc({ cashDestAccountId: 'NOPE' })]));
-    expect((await linkOf(w, 'remittance', '2026-12-05'))!.reason).toContain('v1 account NOPE is not linked to a v2 money account');
-    await replayRun(input(w, ['remittance']), portsOf([remitDoc({ cashDestAccountId: '' })]));
-    expect((await linkOf(w, 'remittance', '2026-12-05'))!.reason).toContain('no destination account');
+    await replayRun(input(w, ['remittance']), portsOf(remitDoc({}, 'NOPE')));
+    expect((await linkOf(w, 'remittance', '2026-12-05'))!.reason).toBe('the online account of a v1 transfer is not linked to a v2 money account');
   });
 
   it('lands through createRemittance as the replay actor: date of remittedAt, reference, allocation to the replayed day, a transfer; the day and the remittance cells go green; a re-run adds nothing', async () => {
     const { w, id, remitDoc } = await remittable();
-    const docs = [remitDoc({})];
+    const docs = remitDoc({});
     const r = await replayRun(input(w, ['remittance']), portsOf(docs));
     expect(r.counts).toMatchObject({ landed: 1, refused: 0, errors: 0 });
     const [actor] = await sql<{ id: string }[]>`select id from persons where org_id = ${w.orgId} and display_name = ${REPLAY_ACTOR_NAME}`;
@@ -292,12 +309,12 @@ describe('T-726 C the remittance kind', () => {
 
   it('the day cell turns green once the remittance has landed and the v1 cash equals v2; red when it does not', async () => {
     const { w, remitDoc } = await remittable();
-    const docs = [remitDoc({})];
+    const docs = remitDoc({});
     await replayRun(input(w, ['sales_day', 'remittance']), portsOf(docs)); // sales_day already landed (alreadyLanded), remittance lands
     const m = await matchOf(w);
     expect(m.find((x) => x.kind === 'sales_day')).toMatchObject({ state: 'green', waiting: [], mismatches: [] });
     // a v1 edit after landing is "changed in v1": red, never re-landed
-    docs[0] = remitDoc({ actualRemittanceCash: 901 });
+    docs[0] = remitDoc({ actualRemittanceCash: 901 })[0]!;
     await replayRun(input(w, ['remittance']), portsOf(docs));
     expect((await matchOf(w)).find((x) => x.kind === 'remittance')).toMatchObject({ state: 'red', changed: 1 });
   });
@@ -306,7 +323,7 @@ describe('T-726 C the remittance kind', () => {
 describe('T-726 C2 the variance', () => {
   it('a v1 shortage that v2 reproduces stays OPEN without a live charge', async () => {
     const { w, remitDoc } = await remittable('1000.00');
-    const r = await replayRun(input(w, ['remittance']), portsOf([remitDoc({ actualRemittanceCash: 980, remittanceDiscrepancyCash: -20 })]));
+    const r = await replayRun(input(w, ['remittance']), portsOf(remitDoc({ actualRemittanceCash: 980, remittanceDiscrepancyCash: -20 })));
     expect(r.counts).toMatchObject({ landed: 1, refused: 0 });
     const v = await sql<{ amount: string; status: string; charged_to_person_id: string | null }[]>`select amount, status, charged_to_person_id from remittance_variances where org_id = ${w.orgId}`;
     expect(v).toEqual([{ amount: '-20.00', status: 'open', charged_to_person_id: null }]);
@@ -315,45 +332,46 @@ describe('T-726 C2 the variance', () => {
   it('a live v1 shortage charge charges the variance to the mapped person; a voided one does not', async () => {
     const { w, remitDoc } = await remittable('1000.00');
     await linkPerson(w, 'STAFF1', w.staffId);
-    const r = await replayRun(input(w, ['remittance']), portsOf([remitDoc({ actualRemittanceCash: 980, remittanceDiscrepancyCash: -20, shortageCharges: [{ staffId: 'STAFF1', staffName: 'Sam', amount: 20 }] })]));
+    const r = await replayRun(input(w, ['remittance']), portsOf(remitDoc({ actualRemittanceCash: 980, remittanceDiscrepancyCash: -20, shortageCharges: [{ staffId: 'STAFF1', staffName: 'Sam', amount: 20 }] })));
     expect(r.counts).toMatchObject({ landed: 1, refused: 0, errors: 0 });
     const v = await sql<{ status: string; charged_to_person_id: string | null }[]>`select status, charged_to_person_id from remittance_variances where org_id = ${w.orgId}`;
     expect(v).toEqual([{ status: 'charged', charged_to_person_id: w.staffId }]);
 
     const b = await remittable('1000.00');
     await linkPerson(b.w, 'STAFF1', b.w.staffId);
-    await replayRun(input(b.w, ['remittance']), portsOf([b.remitDoc({ actualRemittanceCash: 980, remittanceDiscrepancyCash: -20, shortageCharges: [{ staffId: 'STAFF1', voidedAt: 1765000000000 }] })]));
+    await replayRun(input(b.w, ['remittance']), portsOf(b.remitDoc({ actualRemittanceCash: 980, remittanceDiscrepancyCash: -20, shortageCharges: [{ staffId: 'STAFF1', voidedAt: 1765000000000 }] })));
     expect((await sql<{ status: string }[]>`select status from remittance_variances where org_id = ${b.w.orgId}`)[0]!.status).toBe('open');
   });
 
   it('a charge to a person with no v2 link is refused and leaves no remittance behind (rolled back)', async () => {
     const { w, remitDoc } = await remittable('1000.00');
-    await replayRun(input(w, ['remittance']), portsOf([remitDoc({ actualRemittanceCash: 980, remittanceDiscrepancyCash: -20, shortageCharges: [{ staffId: 'GHOST', staffName: 'Ghost' }] })]));
+    await replayRun(input(w, ['remittance']), portsOf(remitDoc({ actualRemittanceCash: 980, remittanceDiscrepancyCash: -20, shortageCharges: [{ staffId: 'GHOST', staffName: 'Ghost' }] })));
     expect((await linkOf(w, 'remittance', '2026-12-05'))!.reason).toContain('not linked to a v2 person');
     expect(await sql`select 1 from remittances where org_id = ${w.orgId}`).toHaveLength(0);
     expect(await sql`select 1 from remittance_variances where org_id = ${w.orgId}`).toHaveLength(0);
   });
 
-  it('v2 working out a different variance than v1 recorded refuses the day and rolls the remittance back', async () => {
+  it('a different difference than v1 recorded refuses the day with both figures and writes nothing', async () => {
     const { w, remitDoc } = await remittable('1000.00');
-    await replayRun(input(w, ['remittance']), portsOf([remitDoc({ actualRemittanceCash: 980, remittanceDiscrepancyCash: -5 })]));
-    expect((await linkOf(w, 'remittance', '2026-12-05'))!.reason).toBe('v2 works out a variance of ₱-20.00 for this handover but v1 recorded ₱-5.00');
+    await replayRun(input(w, ['remittance']), portsOf(remitDoc({ actualRemittanceCash: 980, remittanceDiscrepancyCash: -5 })));
+    expect((await linkOf(w, 'remittance', '2026-12-05'))!.reason).toContain('v1 handed over ₱980.00 but v2 says this day owes ₱1000.00');
     expect(await sql`select 1 from remittances where org_id = ${w.orgId}`).toHaveLength(0);
     expect(await sql`select 1 from money_transfers where org_id = ${w.orgId}`).toHaveLength(0);
   });
 
-  it('an overage v1 recorded is declared on the line so the cap lets it through, and the variance is positive', async () => {
+  it('the replay never declares an overage, even one v1 recorded', async () => {
     const { w, remitDoc } = await remittable('900.00');
-    const r = await replayRun(input(w, ['remittance']), portsOf([remitDoc({ actualRemittanceCash: 920, remittanceDiscrepancyCash: 20 })]));
-    expect(r.counts).toMatchObject({ landed: 1, refused: 0 });
-    expect((await sql<{ amount: string }[]>`select amount from remittance_variances where org_id = ${w.orgId}`)[0]!.amount).toBe('20.00');
+    const r = await replayRun(input(w, ['remittance']), portsOf(remitDoc({ actualRemittanceCash: 920, remittanceDiscrepancyCash: 20 })));
+    expect(r.counts).toMatchObject({ landed: 0, refused: 1 });
+    expect((await linkOf(w, 'remittance', '2026-12-05'))!.reason).toContain('v1 handed over ₱920.00 but v2 says this day owes ₱900.00');
+    expect(await sql`select 1 from remittances where org_id = ${w.orgId}`).toHaveLength(0);
   });
 });
 
 describe('T-726 D wipe takes back only replay remittances', () => {
   it('reverses the replay remittance, clears its link, and a re-run lands it again (one live remittance)', async () => {
     const { w, remitDoc } = await remittable();
-    const docs = [remitDoc({})];
+    const docs = remitDoc({});
     await replayRun(input(w, ['remittance']), portsOf(docs));
     const wiped = await wipeReplay(input(w, ['remittance']), portsOf(docs));
     expect(wiped.counts).toMatchObject({ wiped: 1, errors: 0 });
@@ -387,33 +405,26 @@ describe('T-726 review fixes', () => {
     await replayRun(input(w, ['sales_day']), portsOf([doc('2026-12-04', { status: 'open', totalSales: 1100 })]));
     await verify(await dayId(w, '2026-12-04'));
     await tillMovement(w, '2026-12-04', '100.00');
-    const r = await replayRun(input(w, ['remittance']), portsOf([remitDoc({})]));
+    const r = await replayRun(input(w, ['remittance']), portsOf(remitDoc({})));
     expect(r.counts).toMatchObject({ landed: 0, refused: 1, errors: 0 });
     const reason = (await linkOf(w, 'remittance', '2026-12-05'))!.reason;
     expect(reason).toContain('2026-12-04');
-    expect(reason).toContain('an older day still owes cash');
+    expect(reason).toContain('the oldest day is handed over first');
     expect(await sql`select 1 from remittances where org_id = ${w.orgId}`).toHaveLength(0);
     expect(await sql`select 1 from remittance_allocations a join remittances r on r.id = a.remittance_id where r.org_id = ${w.orgId}`).toHaveLength(0);
     expect(await sql`select 1 from money_transfers where org_id = ${w.orgId}`).toHaveLength(0);
   });
 
-  it('two cashier cash accounts in the store are refused (the replay cannot tell which one the cash left)', async () => {
-    const { w, remitDoc } = await remittable();
-    await sql`insert into money_accounts (org_id, store_id, name, instrument, gl_account_code, custodian) values (${w.orgId}, ${w.storeId}, 'Second till', 'cash', '1110', 'cashier')`;
-    await replayRun(input(w, ['remittance']), portsOf([remitDoc({})]));
-    expect((await linkOf(w, 'remittance', '2026-12-05'))!.reason).toContain('2 cashier cash accounts');
-    expect(await sql`select 1 from remittances where org_id = ${w.orgId}`).toHaveLength(0);
-  });
-
   it("a destination account linked for ANOTHER v1 store does not match; an org-level link ('') still does", async () => {
     const w = await world();
     await sql`insert into v1_master_links (org_id, entity, v1_store_id, v1_id, v2_id, created_by) values (${w.orgId}, 'money_account', 'V1OTHER', 'SAFE1', ${w.safeId}, ${w.adminId})`;
-    const d = doc('2026-12-05', { status: 'remitted', totalSales: 1100, actualRemittanceCash: 900, cashDestAccountId: 'SAFE1', remittedAt: Date.UTC(2026, 11, 6, 4, 0, 0) });
-    await replayRun(input(w, ['sales_day']), portsOf([d]));
+    await linkTill(w);
+    const docs = [doc('2026-12-05', { status: 'remitted', totalSales: 1100, actualRemittanceCash: 900 }), handover('2026-12-05', 900)];
+    await replayRun(input(w, ['sales_day']), portsOf(docs));
     await verify(await dayId(w, '2026-12-05'));
     await tillMovement(w, '2026-12-05', '900.00');
-    await replayRun(input(w, ['remittance']), portsOf([d]));
-    expect((await linkOf(w, 'remittance', '2026-12-05'))!.reason).toContain('v1 account SAFE1 is not linked to a v2 money account');
+    await replayRun(input(w, ['remittance']), portsOf(docs));
+    expect((await linkOf(w, 'remittance', '2026-12-05'))!.reason).toContain('is not linked to a v2 money account');
   });
 });
 

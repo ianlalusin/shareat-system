@@ -23,23 +23,28 @@ describe('T-726 remittance kind: reading v1', () => {
     expect(hasRemittance({ status: 'voided', actualRemittanceCash: 900 })).toBe(false);
   });
 
-  it('lists only the days that carry a remittance, from the same salesDays collection, read-only', async () => {
+  it('lists the days v1 remitted or moved money out of the drawer, with only the day fields and that day transfers, read-only', async () => {
     const calls: unknown[][] = [];
-    const lister = { list: async (...a: unknown[]) => (calls.push(a), [doc('2026-12-01', { actualRemittanceCash: 500 }), doc('2026-12-02', { totalSales: 9 })]) };
+    const move = { businessDate: '2026-12-02', sourceAccountId: 'cash__cashier', status: 'posted' };
+    const lister = {
+      list: async (...a: unknown[]) => (calls.push(a), [doc('2026-12-01', { actualRemittanceCash: 500, totalSales: 9 }), doc('2026-12-02', { totalSales: 9 }), doc('2026-12-03', { totalSales: 9 })]),
+      sampleFieldType: async () => 'string',
+      listByField: async (...a: unknown[]) => (calls.push(a), [{ path: 'stores/V1S1/transfers/t1', data: move }]),
+    };
     const out = await remittanceKind.listV1(lister as never, store, '2026-12-01', '2026-12-31');
-    expect(out.map((d) => d.path)).toEqual(['stores/V1S1/salesDays/2026-12-01']);
-    expect(calls).toEqual([['stores/V1S1/salesDays', '2026-12-01', '2026-12-31']]);
+    expect(out.map((d) => d.data)).toEqual([{ actualRemittanceCash: 500, transfers: [] }, { transfers: [move] }]);
+    expect(calls).toEqual([['stores/V1S1/salesDays', '2026-12-01', '2026-12-31'], ['stores/V1S1/transfers', 'businessDate', '2026-12-01', '2026-12-31']]);
   });
 
-  it('the v1 amount is the cash handed over (legacy-float rule); none when there is no cash', () => {
-    expect(remittanceKind.v1Amount(doc('2026-12-01', { actualRemittanceCash: 81912.31999999999 }))).toBe('81912.32');
+  it('the v1 amount is cash plus online handed over (legacy-float rule); none when both are zero', () => {
+    expect(remittanceKind.v1Amount(doc('2026-12-01', { actualRemittanceCash: 81912.31999999999, actualRemittanceOnline: 100 }))).toBe('82012.32');
     expect(remittanceKind.v1Amount(doc('2026-12-01', { remittedAt: 1 }))).toBeNull();
     expect(remittanceKind.v1BusinessDate(doc('2026-12-01', {}))).toBe('2026-12-01');
   });
 
-  it('a remitted time with no cash is refused before anything is read', async () => {
+  it('a day with no transfer and no figure is skipped before anything is read', async () => {
     const out = await remittanceKind.land({} as Tx, { personId: 'p', orgId: 'o' }, store, doc('2026-12-01', { remittedAt: 1 }), {});
-    expect(out).toEqual({ refused: expect.stringContaining('no cash amount') });
+    expect(out).toEqual({ refused: 'no money moved in v1' });
   });
 });
 

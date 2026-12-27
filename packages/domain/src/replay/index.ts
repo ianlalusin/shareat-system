@@ -7,6 +7,8 @@ export { ensureReplayActor, REPLAY_ACTOR_NAME } from './actor';
 export { replayRun, wipeReplay, livePorts, v1ContentHash, MAX_REPLAY_DAYS, type ReplayInput, type ReplayResult, type ReplayPorts } from './run';
 export { salesDayKind } from './sales-day';
 export { remittanceKind, hasRemittance, liveShortageCharge } from './remittance';
+export { cashTransferKind, LOOK_BACK_DAYS } from './cash-transfer';
+export { isHandover, TRANSFER_DATE_FIELD } from './handover';
 export { supplierInvoiceKind, verifyByReplay, RECEIPT_DATE_FIELD } from './supplier-invoice';
 export { expenseKind, EXPENSE_DATE_FIELD } from './expense';
 export { supplierPaymentKind, replayPaymentId, PAYMENT_DATE_FIELD, PAYMENT_INDEX } from './supplier-payment';

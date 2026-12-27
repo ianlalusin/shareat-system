@@ -261,6 +261,11 @@ Never use `list-timers` as the check (DEF-332). `--now` is not optional.
 | **D1** | stores | keep trading on v1 as before | |
 | **D2a** | BOSS | before the replay: `tsx scripts/replay-field-check.ts --org= --store= --from=2027-01-01 --to=2027-01-31` on Lipa (WO-28). It reads only. It proves names, dates and lists, **not** that a record lands: categories, open months, account balances and photo reading are proven only by the January rehearsal on a production copy | 0 unknown fields in every kind, exit 0 |
 | **D2** | BOSS | run the January replay (`/replay`); its preflight card must show January open | the match page is read; reds are listed |
+| **D2b** | BOSS | the kinds in order: sales days, then (verified days) supplier invoices, cash requests, expenses, supplier payments, advances, repayments, **Handovers** (`remittance`), **Transfers** (`cash_transfer`). **Run all of them again until nothing new lands** (a record refused for money that had not arrived yet lands on a later pass) | a pass that lands 0 |
+| **D2c** | Lipa manager / BOSS | set the drawer float (Till float) only **after** the replay: a float caps a handover at what the days owe | set after the last pass |
+| **D2d** | BOSS | a handover of the last January days made **after 31 January** is not replayed: record it in v2 only. A day refused "v1 handed over more (or less) than v2 says is owed" that stays refused after every kind has run is recorded by hand in v2: what is owed as a handover, the rest as a transfer. A day recorded by hand stays red on the match page and is ticked off by hand. A refused or waiting day also holds back the later days, so clear the oldest first | the match page's amber and red handover cells are each accounted for |
+| **D2e** | all | ⛔ **Make no v1 transfer between midnight on 31 December and the end of the opening count.** A December transfer made after midnight but before the count is finished would be taken out twice | said to the stores on count day |
+| **D2f** | Lipa manager / BOSS | cash in the opening count leaves the drawer through **Transfers**, not Remittance (Remittance only takes what the days since the opening owe) | |
 | **D3** | BOSS | no 06:00 import has run: Sales Days shows no January day that the replay did not make | |
 | **D4** | Ian | sign off the clean start | |
 
