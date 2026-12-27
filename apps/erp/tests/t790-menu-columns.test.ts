@@ -24,7 +24,7 @@ const online = { text: 'Store + ₱5', amount: '155.00', kind: 'pesos', figure: 
 const common = { itemId: 'i', variantId: 'v', on: true, stationId: 'st', mayFlip: true, problems: [], status: 'ready' };
 
 const item = { ...common, key: 'v', name: 'Cola', categoryId: 'c', categoryName: 'Drinks', slots, storePrice: '150.00', online, onHand: '24.000000', onHandUnit: 'pcs', soldOut: false, soldOutWhy: null, soldOutVariantId: null, notSoldHere: false, virtual: null };
-const pack = { ...common, name: 'Feast', variantIds: ['v'], slots, isBundle: false, willSee: { meats: ['Pork'], sides: [] }, hidden: [], online, hoursText: 'Lunch only', refillItemIds: ['r'], flavourIds: ['f', 'g'] };
+const pack = { ...common, name: 'Feast', variantIds: ['v'], slots, isBundle: false, willSee: { meats: ['Pork'], sides: [] }, hidden: [], hoursText: 'Lunch only', refillItemIds: ['r'], flavourIds: ['f', 'g'] };
 const refill = { ...common, name: 'Pork', isSide: true, flavourIds: [], packageCount: 2 };
 
 /** The ⋯ list and the sub-line, the two places a narrow row still says things. */
@@ -41,7 +41,7 @@ describe('a viewer with no rights loses nothing on a narrow list', () => {
   });
   it('packages [kills: hours only in its column]', () => {
     const t = kept(renderToStaticMarkup(h(PackagesTab, { data: viewer, rows: [pack as never], openEdit: null })));
-    for (const words of ['Hours: Lunch only', 'Online price: Store + ₱5 · ₱155', 'Kitchen station: Grill station', '₱150', '1 refill · 2 flavours']) expect(t).toContain(words);
+    for (const words of ['Hours: Lunch only', 'Kitchen station: Grill station', '₱150', '1 refill · 2 flavours']) expect(t).toContain(words);
   });
   it('refills [kills: kitchen only in its column]', () => {
     const t = kept(renderToStaticMarkup(h(RefillsTab, { data: viewer, rows: [refill as never], openEdit: null })));

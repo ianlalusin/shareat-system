@@ -2241,6 +2241,13 @@
       "when": 1817609507084,
       "tag": "0365_t785_s3_stockroom_phone",
       "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1817695907084,
+      "tag": "0366_t778_manage_online_ordering",
+      "breakpoints": true
     }
   ]
 }

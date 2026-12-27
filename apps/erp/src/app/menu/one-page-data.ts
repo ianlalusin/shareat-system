@@ -10,7 +10,6 @@ import { compareMenuOrder } from '@shareat/domain/menu/order';
 import { routingOrder } from './hours-kitchen-helpers';
 import { listOverviewItems } from './lib';
 import { loadFlavours, loadItems, type FlavourRow, type ItemRow } from './items-data';
-import { onlineViewOf, type OnlineView } from './online-data';
 import { customersWillSee, needsSetup, needsSetupCount, rowStatus, type HiddenRefill, type RefillHere, type RowStatus, type SetupProblem, type SetupRow, type WillSee } from './setup-helpers';
 
 export const TABS = ['packages', 'refills', 'flavours', 'items', 'hours', 'kitchen', 'categories'] as const;
@@ -110,8 +109,6 @@ export interface PackageRow {
   willSee: WillSee;
   /** Active refills the package lists that the tablet hides here, with why. */
   hidden: HiddenRefill[];
-  /** The online price: its rule in words and the peso amount (T-672 S4: two prices on every screen). */
-  online: OnlineView;
 }
 
 /** One refill item at this store (Refills tab). A refill is free: it has no price, so "no price here" cannot apply to it. */
@@ -301,7 +298,6 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
       status: rowStatus(i.on, problems),
       willSee: customersWillSee({ refillItemIds: servable }, willSeeItems),
       hidden,
-      online: onlineViewOf(offers, main.variantId, slots),
     });
   }
 

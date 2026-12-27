@@ -140,7 +140,6 @@ const pkgRow: PackageRow = {
   status: 'ready',
   willSee: { meats: [], sides: [], flavours: [] },
   hidden: [],
-  online: onlineView,
 } as unknown as PackageRow;
 
 const refillRow: RefillRow = {

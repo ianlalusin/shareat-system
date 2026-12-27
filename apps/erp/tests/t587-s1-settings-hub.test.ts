@@ -45,6 +45,7 @@ const ROWS: Row[] = [
   { section: 'This store', label: 'Wastage Monitor', href: '/settings/wastage-monitor' },
   { section: 'This store', label: 'Checklists', href: '/settings/checklists' },
   { section: 'This store', label: 'Waiting goods', href: '/settings/waiting-goods' },
+  { section: 'This store', label: 'Online ordering', href: '/settings/online-ordering' },
   { section: 'This store', label: 'Face clock-in', href: '/settings/face-clock', also: 'Camera clock-in, Face trial' }, // T-659 S3
   { section: 'This store', label: 'Attendance &amp; payroll', href: '/settings/attendance' },
   { section: 'Company', label: 'Organisation', href: '/settings/organization' },
