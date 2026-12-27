@@ -121,7 +121,7 @@ export function Online() {
       {queue.loaded && shown.length === 0 ? <p className="text-base text-muted">No orders here.</p> : null}
 
       {shown.length > 0 ? (
-        <div className="overflow-x-auto md:rounded-2xl md:border md:border-surface-border">
+        <div className="relative overflow-x-auto md:rounded-2xl md:border md:border-surface-border">
           <table aria-label="Online orders" data-phone-own className="w-full border-collapse text-sm text-ink max-md:block">
             <thead className="max-md:sr-only">
               <tr className="text-left text-xs font-semibold uppercase tracking-wide text-muted">
