@@ -39,6 +39,9 @@ export async function setOnlineSettingsAction(fd: FormData): Promise<void> {
     }));
   } catch (err) {
     const error = errorMessage(err);
+    // The photo box posts hidden inputs, which the form's list of changed boxes leaves out: add them so a refusal keeps the picked picture.
+    const changed = fd.get('__changed');
+    if (typeof changed === 'string') fd.set('__changed', [changed, ...['walletQrFileId', 'walletQrRemoved'].filter((k) => fd.has(k))].join(','));
     return await redirectWithFlash(PAGE, { store: storeId }, { error, typed: keepTyping(fd, ONLINE_ORDERING_EDIT, storeId, { actorId: actor.personId, stale: error === ONLINE_SETTINGS_STALE }) });
   }
   revalidatePath(PAGE);

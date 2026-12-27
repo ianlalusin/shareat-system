@@ -35,7 +35,7 @@ import { formatBytes } from './photo-compression';
 import { FileTile } from './FileTile';
 import { Lightbox, useLightbox } from './Lightbox';
 import { acceptFor, allowsPdf, GUARDED_PURPOSES, shapeFor, type UploadPurpose } from './upload-rules';
-import { initialState, percent, reduce, shouldAbort, type ExistingFile, type UploadAction } from './upload-state';
+import { initialState, percent, reduce, shouldAbort, type ExistingFile, type UploadAction, type UploadState } from './upload-state';
 import { CompressionRefused, needsCompression, shrinkPhoto } from './upload-compress';
 import { sendFile, UploadSendError } from './upload-xhr';
 import { WaterFill } from './WaterFill';
@@ -65,16 +65,20 @@ export interface PhotoUploadProps {
   /** A field of an edit form inside a dialog. */
   formField?: boolean;
   locked?: boolean;
+  /** A refused save's picture (or its removal), for a form that was drawn again. */
+  kept?: { fileId?: string | undefined; removed?: boolean } | undefined;
 }
 
-export function PhotoUpload({ name, purpose, label, required, capture, storeId, storeField, existing, onFile, beside, autoSave, formField, locked }: PhotoUploadProps) {
-  const [state, rawDispatch] = useReducer(reduce, existing, initialState);
+export function PhotoUpload({ name, purpose, label, required, capture, storeId, storeField, existing, onFile, beside, autoSave, formField, locked, kept }: PhotoUploadProps) {
+  const [state, rawDispatch] = useReducer(reduce, existing, (stored): UploadState =>
+    kept?.fileId ? { status: 'done', fileId: kept.fileId, preview: null } : kept?.removed ? initialState() : initialState(stored),
+  );
   const stateRef = useRef(state);
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const runRef = useRef(0);
   const localUrlRef = useRef<string | null>(null);
-  const uploadedStoreRef = useRef<string>('');
+  const uploadedStoreRef = useRef<string>(kept?.fileId ? (storeId ?? '') : '');
   const [localUrl, setLocalUrlState] = useState<string | null>(null);
   const [picked, setPicked] = useState<{ kind: 'image' | 'pdf'; name: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -86,7 +90,7 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
   const submittedRef = useRef<string | null>(null);
   // The photo the record holds: what a cancelled or refused change goes back to.
   const storedRef = useRef(existing);
-  const [removed, setRemoved] = useState(false);
+  const [removed, setRemoved] = useState(kept?.removed === true && existing !== undefined);
 
   const guarded = GUARDED_PURPOSES.includes(purpose);
   const shape = shapeFor(purpose);
@@ -377,6 +381,11 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
     } else inside = <FileTile variant="document" />;
   } else if (state.status === 'failed' && !localUrl) {
     inside = <WarningIcon />;
+  } else if (state.status === 'done' && !localUrl && !picked) {
+    inside = (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={`/files/${state.fileId}`} alt={`${label} preview`} className="h-full w-full object-cover" />
+    );
   } else if (localUrl && picked?.kind === 'image') {
     inside = (
       // eslint-disable-next-line @next/next/no-img-element
@@ -483,7 +492,7 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
         onClose={lightbox.hide}
         label={label}
         kind={kind}
-        {...(state.status === 'existing' ? { fileId: state.fileId } : {})}
+        {...(state.status === 'existing' || (state.status === 'done' && !localUrl) ? { fileId: state.fileId } : {})}
         localSrc={state.status === 'done' ? localUrl : null}
         {...(locked ? {} : { onReplace: choose })}
         {...(onRemove ? { onRemove } : {})}

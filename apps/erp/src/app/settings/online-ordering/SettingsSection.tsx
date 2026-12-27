@@ -13,6 +13,8 @@ import { NOT_SET_UP_NOTE, OPEN_MODE_LABEL, WALLET_MISSING_NOTE, settingRows } fr
 export function SettingsSection({ storeId, settings, canWallet, typed, errorText }: { storeId: string; settings: OnlineSettingsView; canWallet: boolean; typed: ReturnType<typeof typedFor>; errorText?: string | undefined }) {
   const { hasRow, ...values } = settings;
   const qr = values.walletQrFileId ? ({ fileId: values.walletQrFileId, kind: 'image' } as const) : undefined;
+  const fields = typed?.kind === 'typed' ? typed.fields : {};
+  const kept = { fileId: typeof fields.walletQrFileId === 'string' ? fields.walletQrFileId : undefined, removed: fields.walletQrRemoved === '1' };
   const hidden = { storeId, ...Object.fromEntries(Object.entries(values).map(([k, v]) => [`orig_${k}`, String(v)])) };
   return (
     <section data-online-settings className="space-y-4 rounded-lg border border-surface-border p-4">
@@ -71,7 +73,7 @@ export function SettingsSection({ storeId, settings, canWallet, typed, errorText
                 <HelpTip label="Wallet QR">Customers scan it instead of typing the number.</HelpTip>
               </span>
               <div className="erp-field-control mt-1 min-w-0"> {/* spacing-ok: the label gap Field itself uses, so the boxes line up */}
-                <PhotoUpload key={values.walletQrFileId || 'none'} name="walletQr" purpose="site_wallet_qr" label="Wallet QR picture" storeId={storeId} existing={qr} formField locked={!canWallet} />
+                <PhotoUpload key={values.walletQrFileId || 'none'} name="walletQr" purpose="site_wallet_qr" label="Wallet QR picture" storeId={storeId} existing={qr} kept={canWallet ? kept : undefined} formField locked={!canWallet} />
               </div>
             </div>
             <Field size="L" label="Service note" hint="Shown to customers, for example the areas you deliver to." rule={SETTINGS_ONLINE_ORDERING_RULES.serviceNote}>

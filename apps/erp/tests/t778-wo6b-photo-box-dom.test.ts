@@ -63,6 +63,18 @@ describe('a photo field of an edit form', () => {
     expect(posted(host)).toEqual({});
   });
 
+  it('after a refused save the picked picture, or the removal, is still posted; closing puts the stored one back', async () => {
+    const picked = await mount({ existing: STORED, kept: { fileId: 'new' } });
+    expect(posted(picked)).toEqual({ walletQrFileId: 'new' });
+    expect(picked.querySelector('img')?.getAttribute('src')).toBe('/files/new');
+    await closeDialog(picked);
+    expect(posted(picked)).toEqual({});
+    expect(picked.querySelector('img')?.getAttribute('src')).toBe('/files/old');
+
+    const removed = await mount({ existing: STORED, kept: { removed: true } });
+    expect(posted(removed)).toEqual({ walletQrRemoved: '1' });
+  });
+
   it('locked: a stored picture opens with only Close, and there is nothing to pick', async () => {
     const host = await mount({ existing: STORED, locked: true });
     expect(host.querySelector('input[type="file"]')).toBeNull();

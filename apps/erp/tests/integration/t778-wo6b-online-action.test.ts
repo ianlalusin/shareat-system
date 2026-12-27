@@ -19,7 +19,8 @@ vi.mock('../../src/lib/session', () => ({ requireActor: vi.fn(async () => h.acto
 
 import { closeDb } from '@shareat/db';
 import { getOnlineSettings, inMemoryDriver, setStorageDriver, type OnlineSettings } from '@shareat/domain';
-import { captureRedirect, outcomeOf, resetJar } from '../helpers/flash-jar';
+import { captureRedirect, currentJar, outcomeOf, resetJar } from '../helpers/flash-jar';
+import { decodeFlash } from '../../src/lib/flash';
 import { asOrg, fixture, sql, type Fx } from '../../../../packages/domain/tests/integration/_fixtures/t525-pos';
 import { setOnlineSettingsAction } from '../../src/app/settings/online-ordering/actions';
 
@@ -90,6 +91,15 @@ describe('setOnlineSettingsAction', () => {
     expect(out.flash.error).toBe('Type a delivery fee before you turn delivery on.');
     expect(out.flash.ok).toBeUndefined();
     expect(await row(f)).toBeUndefined();
+  });
+
+  it('a refused save keeps the picked QR for the form to post again', async () => {
+    const f = await fixture();
+    const id = '0190a000-0000-7000-8000-000000000001';
+    const out = await post(f, f.admin, { deliveryOn: true }, { extra: { __changed: 'deliveryOn', walletQrFileId: id } });
+    expect(out.flash.error).toBeTruthy();
+    const payload = decodeFlash(currentJar().get('shareat_flash')!.value);
+    expect(JSON.stringify(payload)).toContain(id);
   });
 
   it('a note of several lines with a map position and radius is not called stale on the next save', async () => {
