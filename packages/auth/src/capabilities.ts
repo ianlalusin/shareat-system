@@ -393,7 +393,9 @@ export type Capability =
   /** T-779 (WO-15). Review a store's shift checklists, view their photos, send back, or accept (never one's own). */
   | 'review_checklist'
   /** T-779 (WO-15). Create, edit, and retire a store's shift checklist templates and items. */
-  | 'manage_checklists';
+  | 'manage_checklists'
+  /** T-778 WO-6. Edit a store's online ordering settings (`/settings/online-ordering`). Super admin, admin and manager by role. The wallet name and number also need `manage_chart_of_accounts`. */
+  | 'manage_online_ordering';
 
 export const CAPABILITIES: readonly Capability[] = [
   'record_sale',
@@ -547,6 +549,7 @@ export const CAPABILITIES: readonly Capability[] = [
   'submit_checklist',
   'review_checklist',
   'manage_checklists',
+  'manage_online_ordering',
 ];
 
 // -----------------------------------------------------------------------------------------
@@ -789,6 +792,7 @@ export const CAPABILITY_SCOPE: Readonly<Record<Capability, CapabilityScope>> = {
   submit_checklist: 'store',
   review_checklist: 'store',
   manage_checklists: 'store',
+  manage_online_ordering: 'store', // T-778
 };
 
 // -----------------------------------------------------------------------------------------
@@ -941,6 +945,7 @@ export const CAPABILITY_AREA: Readonly<Record<Capability, CapabilityArea>> = {
   submit_checklist: 'staff', // T-779
   review_checklist: 'staff', // T-779
   manage_checklists: 'staff', // T-779
+  manage_online_ordering: 'admin', // T-778
 
   run_cutover: 'books',
   view_financial_reports: 'books',
@@ -1336,6 +1341,8 @@ export const CAPABILITY_MATRIX: Readonly<Record<Capability, Readonly<Record<Role
   submit_checklist: { super_admin: true, admin: true, manager: true, staff: false },
   review_checklist: { super_admin: true, admin: true, manager: true, staff: false },
   manage_checklists: { super_admin: true, admin: true, manager: true, staff: false },
+  // T-778 WO-6: the online shop's hours, fees and limits. The wallet fields additionally need `manage_chart_of_accounts`.
+  manage_online_ordering: { super_admin: true, admin: true, manager: true, staff: false },
 };
 
 /** `close_period` is the one capability with an extra, data-dependent condition beyond the
@@ -1588,6 +1595,7 @@ export const CAPABILITY_LABEL: Readonly<Record<Capability, string>> = {
   submit_checklist: 'submit a shift checklist',
   review_checklist: 'review and accept shift checklists',
   manage_checklists: 'manage shift checklist templates',
+  manage_online_ordering: "change a store's online ordering settings",
 };
 
 function humanise(value: string): string {

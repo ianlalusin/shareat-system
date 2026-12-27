@@ -219,6 +219,7 @@ they need weekly, the boundary is wrong.
 | `submit_checklist` | store | ✅ | ✅ | ✅ | ✗ | T-779 (WO-15). Submit and resubmit a store's shift checklist and upload/view its `checklist_photo` files. All store positions receive it by default (`CANONICAL_POSITION_DEFAULTS`, backfilled in migration 0361 B0361), switchable in Roles & Access. Denial: `t779-checklists.test.ts` |
 | `review_checklist` | store | ✅ | ✅ | ✅ | ✗ | T-779 (WO-15). Review a store's shift checklists, read their `checklist_photo` files, send a report back with a note, or accept it (never one's own). Manager and admin by role. Denial: `t779-checklists.test.ts` |
 | `manage_checklists` | store | ✅ | ✅ | ✅ | ✗ | T-779 (WO-15). Create, edit, and retire a store's shift checklist templates and their items. Manager and admin by role. Denial: `t779-checklists.test.ts` |
+| `manage_online_ordering` | store | ✅ | ✅ | ✅ | ✗ | T-778 WO-6. Edit a store's online ordering settings (`/settings/online-ordering`): open mode and hours, pickup, delivery, fee, radius, minimum order, preparation minutes, map position, contact phone, service note; see what customers see. Grantable per store (T-318). The wallet name and number also need `manage_chart_of_accounts`, because they decide where customers send money. Denial: `t778-wo6a-online-settings.test.ts` |
 
 ---
 

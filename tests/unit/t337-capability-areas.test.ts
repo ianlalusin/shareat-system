@@ -61,10 +61,10 @@ describe('U1 — CAPABILITY_AREA is keyed on exactly the 112 capabilities; every
     // ⭐ 100 -> 101 (T-385 S3): `verify_own_sales_day` joins CAPABILITY_AREA.
     // ⭐ T-511 S2a (2026-11-03): 120 -> 123 (+ upload_settlement_files in sales, edit_platform_store_code and edit_loan_repayment_amount in admin). RED until built.
     // T-512 (T-511 S5c), 7 Nov 2026, re-measured after rebase on main (T-523 0238 present), BOSS approved: 124 -> 125 (manage_business_rules in admin).
-    expect(Object.keys(_control).length, 'positive control: unmutated form has all 151 keys').toBe(151); // T-785 WO-23: +put_away_stock. Before: T-779 WO-15: 147 -> 150 (+submit_checklist, review_checklist, manage_checklists, area staff, store). T-734: 142 -> 145 (+manage_loyalty, view_loyalty_members, adjust_loyalty_points, area customers, org). Before: T-729: 140 -> 141 (+manage_vouchers, area sales, org). Before: T-727: 139 -> 140 (+manage_customer_app, area admin, store).
+    expect(Object.keys(_control).length, 'positive control: unmutated form has all 152 keys').toBe(152); // T-778 WO-6: +manage_online_ordering. Before: T-785 WO-23: +put_away_stock. Before: T-779 WO-15: 147 -> 150 (+submit_checklist, review_checklist, manage_checklists, area staff, store). T-734: 142 -> 145 (+manage_loyalty, view_loyalty_members, adjust_loyalty_points, area customers, org). Before: T-729: 140 -> 141 (+manage_vouchers, area sales, org). Before: T-727: 139 -> 140 (+manage_customer_app, area admin, store).
     // T-725: 138 -> 139 (+run_legacy_replay, area admin). T-717: 137 -> 138 (+view_daily_review). // T-693: 136 -> 137 (+manage_licensee_agreements, org, super/admin yes, manager/staff no; ROLE ONLY). Before: T-654: 133 -> 135 (+manage_social_channels, area admin; +reply_social_messages, area customers). T-641: 132 -> 133 (+use_ask_erp). T-640: 131 -> 132 (+manage_ai_hub)
-    expect(Object.keys(_missingOne).length, 'exactly one key removed').toBe(150);
-    expect(Object.keys(_bogusKey).length, 'one excess key added').toBe(152);
+    expect(Object.keys(_missingOne).length, 'exactly one key removed').toBe(151);
+    expect(Object.keys(_bogusKey).length, 'one excess key added').toBe(153);
     // T-524: 125 -> 128 (+request_pos_refill, serve_pos_ticket, confirm_pos_heads), re-measured after rebase on main (0238+0239 present), 7 Nov 2026, BOSS approved.
   });
 });
@@ -169,6 +169,8 @@ const ORACLE: Readonly<Record<CapabilityArea, readonly string[]>> = {
     'run_legacy_replay',
     // T-727: the diner app controls (admin).
     'manage_customer_app',
+    // T-778 WO-6: the online ordering settings (admin).
+    'manage_online_ordering',
     // ⭐ T-402 S1b: the two activity-log capabilities (area admin, packages/auth/src/capabilities.ts).
     'view_activity_log', 'view_activity_log_restricted',
     // ⭐ T-350/DEF-477: `set_channel_payout` — same area as `set_cash_policy` directly above
@@ -201,7 +203,7 @@ describe('U2 — the literal per-area table matches CAPABILITY_AREA exactly', ()
     // ⭐ 101 -> 108 (T-401 S2): the seven menu capabilities, area sales.
     // T-193 S3: `remit_statutory` joins staff. Merge of main + T-193: re-measured.
     // ⭐ T-511 S2a (2026-11-03): 120 -> 123. T-510 S2: 123 -> 124. T-512 (T-511 S5c), 7 Nov 2026, re-measured after rebase on main (T-523 0238 present), BOSS approved: 124 -> 125 (manage_business_rules in admin).
-    expect(total).toBe(151); // T-785 WO-23: +put_away_stock (inventory, store). Before: T-779 WO-15: +submit_checklist, +review_checklist, +manage_checklists (staff). 22 Dec 2026: +create_customer (customers), +create_supplier (suppliers). T-734: 142 -> 145 (+manage_loyalty, view_loyalty_members, adjust_loyalty_points, customers, org). Before: T-729: 140 -> 141 (+manage_vouchers, sales, org). Before: T-727: 139 -> 140 (+manage_customer_app, admin, store).
+    expect(total).toBe(152); // T-778 WO-6: +manage_online_ordering (admin, store). Before: T-785 WO-23: +put_away_stock (inventory, store). Before: T-779 WO-15: +submit_checklist, +review_checklist, +manage_checklists (staff). 22 Dec 2026: +create_customer (customers), +create_supplier (suppliers). T-734: 142 -> 145 (+manage_loyalty, view_loyalty_members, adjust_loyalty_points, customers, org). Before: T-729: 140 -> 141 (+manage_vouchers, sales, org). Before: T-727: 139 -> 140 (+manage_customer_app, admin, store).
     // T-725: 138 -> 139 (+run_legacy_replay, admin, org). T-717: 137 -> 138 (+view_daily_review, books, store). Before: T-693: 136 -> 137 (+manage_licensee_agreements, org, super/admin yes, manager/staff no; ROLE ONLY). Before: T-654: 133 -> 135 (+manage_social_channels admin, +reply_social_messages customers). T-641: 132 -> 133 (+use_ask_erp, area books). T-640: 131 -> 132 (+manage_ai_hub, area admin). Before: T-584: 128 -> 131 (+3 document capabilities, area staff)
     // T-524: 125 -> 128 (+request_pos_refill, serve_pos_ticket, confirm_pos_heads), re-measured after rebase on main (0238+0239 present), 7 Nov 2026, BOSS approved.
     // ⭐ 108 -> 109 (T-403): `manage_recipes` joins production.

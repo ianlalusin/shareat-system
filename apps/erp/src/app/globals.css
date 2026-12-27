@@ -187,20 +187,16 @@
       .menu-list-items li.menu-grid :is([class*='md:order-'], [data-row-more]):not([data-col='name'], [data-col='status'], dialog *) { grid-row: 1 / span 2; }
     }
 
-    .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 4.25rem 3.25rem 8.4rem 3.5rem 4.5rem 4.25rem 4.25rem 2.75rem; }
+    .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 3.25rem 8.4rem 3.5rem 4.5rem 4.25rem 4.25rem 2.75rem; }
     @container menulist (min-width: 66rem) {
       .menu-list-packages .menu-grid { column-gap: 1rem; }
     }
     @container menulist (max-width: 65.98rem) {
       .menu-list-packages [data-col='kitchen'] { display: none; }
-      .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 4.25rem 3.25rem 3.5rem 4.5rem 4.25rem 4.25rem 2.75rem; }
+      .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 3.25rem 3.5rem 4.5rem 4.25rem 4.25rem 2.75rem; }
     }
     @container menulist (max-width: 55.98rem) {
       .menu-list-packages [data-col='hours'] { display: none; }
-      .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 4.25rem 3.5rem 4.5rem 4.25rem 4.25rem 2.75rem; }
-    }
-    @container menulist (max-width: 51.98rem) {
-      .menu-list-packages [data-col='online'] { display: none; }
       .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 3.5rem 4.5rem 4.25rem 4.25rem 2.75rem; }
     }
     @container menulist (max-width: 37.98rem) {

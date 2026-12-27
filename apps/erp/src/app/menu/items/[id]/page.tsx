@@ -90,6 +90,8 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
   const canAddItem = held.has('add_menu_item');
   const canRule = held.has('set_menu_depletion');
   const { item } = data;
+  // T-778: a package or refill has no online price; an old one stays in the database and is not listed.
+  const offers = item.itemType === 'a_la_carte' ? data.offers : data.offers.filter((r) => r.channel !== 'online');
   const variantName = (variantId: string) => data.variants.find((v) => v.id === variantId)?.label ?? 'Default';
   const storeName = (storeId: string) => data.stores.find((s) => s.id === storeId)?.name ?? '';
 
@@ -189,7 +191,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         <div className="min-w-0 mb-4 lg:float-right lg:clear-right lg:w-[calc((100%-1rem)*2/3-1px)]">
       <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
         <h2 className="text-lg font-semibold">Prices by store</h2>
-        {data.offers.length === 0 ? (
+        {offers.length === 0 ? (
           <EmptyNote>No price has been set for this item at your stores yet.</EmptyNote>
         ) : (
           <Table dense>
@@ -204,7 +206,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
               </tr>
             </thead>
             <tbody>
-              {data.offers.map((r) => (
+              {offers.map((r) => (
                 <tr key={`${r.storeId}|${r.variantId}|${r.channel}|${r.effectiveFrom.toISOString()}`}>
                   <Td>{storeName(r.storeId)}</Td>
                   <Td>{variantName(r.variantId)}</Td>

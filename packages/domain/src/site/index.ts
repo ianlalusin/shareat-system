@@ -40,6 +40,19 @@ export {
   type StoreCoordinates,
 } from './quote';
 export { EXPIRED_SENTENCE, SiteRefusal } from './checkout-token';
+export {
+  getOnlineSettings,
+  listOnlineShopRows,
+  setOnlineSettings,
+  ONLINE_SETTINGS_DEFAULTS,
+  ONLINE_SETTINGS_KEYS,
+  ONLINE_SETTINGS_STALE,
+  ONLINE_WALLET_KEYS,
+  type OnlineSettings,
+  type OnlineSettingsKey,
+  type OnlineSettingsView,
+  type OnlineShopRow,
+} from './settings';
 export { placeSiteOrder, type PlaceSiteOrderInput, type PlaceSiteOrderResult } from './place-order';
 export { getSiteOrderStatus, type SiteOrderStatusInput } from './status';
 export { listMySiteOrders, type MySiteOrdersInput } from './my-orders';

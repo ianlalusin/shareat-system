@@ -19,6 +19,7 @@ const TABLE_RULE_FILE = 'components/ui/Table.tsx';
 /** Files whose rows open a record. Paths relative to `apps/erp/src`. */
 const ROW_LINK: readonly string[] = [
   'app/checklists/page.tsx',
+  'app/settings/online-ordering/ShopSection.tsx', // T-778: a row opens the menu item
   'app/prices/SetupsTab.tsx', // T-701 S3 (was customers/price-lists/page.tsx): a setup row opens the setup
   'app/documents/templates/page.tsx', // table batch 3: a template row opens its editor
   'app/admin/stores/page.tsx',

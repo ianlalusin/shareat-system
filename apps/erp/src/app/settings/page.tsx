@@ -80,6 +80,7 @@ export default async function SettingsPage() {
             writeCap="manage_store_settings"
           />
           <SettingsRow href="/settings/customer-app" title="Customer app" also="Diner app, Lobby, Banners, Table codes" hint="Switch the diner phone app on for a store, set its lobby check-in, promo banners and end a table code." writeCap="manage_customer_app" />
+          <SettingsRow href="/settings/online-ordering" title="Online ordering" also="Website shop, Delivery, Pickup" hint="When the website shop takes orders for a store, its delivery fee and limits, and what customers see." writeCap="manage_online_ordering" />
           <SettingsRow href="/settings/wastage-monitor" title="Wastage Monitor" hint="Who answers for a wasted or refunded order at each store." writeCap="manage_store_settings" />
           <SettingsRow href="/settings/checklists" title="Checklists" hint="The duties each shift ticks off every day, and which need a photo." writeCap="manage_checklists" />
           <SettingsRow href="/settings/waiting-goods" title="Waiting goods" hint="How long goods may wait in Receiving before the manager is told." writeCap="manage_store_settings" />

@@ -183,3 +183,23 @@ export const SETTINGS_LOBBY_RULES = defineFieldRules('settings.setLobbySettings'
   entryTtlHours: { label: 'Hours a waiting party is kept', kind: 'number', integer: true, min: 1, max: 12, requires: 'A waiting party is kept from 1 to 12 hours.' },
   partyMax: { label: 'Largest party', kind: 'number', integer: true, min: 1, max: 30, requires: 'The largest party must be a whole number from 1 to 30.' }, // 30 is the DB ceiling of lobby_entries.party_size (a format constant)
 });
+
+const MAP_SAYS = 'a number of degrees, for example 14.5995';
+const TIME_PATTERN = '^([01][0-9]|2[0-3]):[0-5][0-9]$';
+
+/** /settings/online-ordering (T-778 WO-6a): one store's online shop. */
+export const SETTINGS_ONLINE_ORDERING_RULES = defineFieldRules('settings.onlineOrdering', {
+  openMode: { label: 'The open mode', kind: 'pattern', pattern: '^(auto|open|closed)$', patternSays: 'Auto, Open or Closed', requires: 'Choose Auto, Open or Closed.' },
+  opensAt: { label: 'The opening time', optional: true, kind: 'pattern', pattern: TIME_PATTERN, patternSays: 'a time such as 10:00' },
+  closesAt: { label: 'The closing time', optional: true, kind: 'pattern', pattern: TIME_PATTERN, patternSays: 'a time such as 21:00' },
+  deliveryFee: { label: 'The delivery fee', optional: true, kind: 'money', min: 0 },
+  deliveryRadiusKm: { label: 'The delivery radius', optional: true, kind: 'pattern', pattern: '^(?=.*[1-9])[0-9]{1,4}([.][0-9]{1,2})?$', patternSays: 'a distance above 0 with at most two decimals', requires: 'The delivery radius is a distance above 0 km with at most two decimals. Leave it empty for no limit.' },
+  minOrder: { label: 'The minimum order', optional: true, kind: 'money', min: 0.01, rangeSays: 'The minimum order must be above 0. Leave it empty for no minimum.' },
+  prepMinutes: { label: 'Preparation minutes', kind: 'number', integer: true, min: 5, max: 240, requires: 'Preparation minutes must be a whole number from 5 to 240.' },
+  lat: { label: 'The latitude', optional: true, kind: 'number', min: -90, max: 90, requires: `The latitude is ${MAP_SAYS}, from -90 to 90.` },
+  lng: { label: 'The longitude', optional: true, kind: 'number', min: -180, max: 180, requires: `The longitude is ${MAP_SAYS}, from -180 to 180.` },
+  walletName: { label: 'The wallet name', optional: true, kind: 'text', plainText: true, max: 120, requires: 'The wallet name can be at most 120 characters.' },
+  walletNumber: { label: 'The wallet number', optional: true, kind: 'text', plainText: true, max: 60, requires: 'The wallet number can be at most 60 characters.' },
+  contactPhone: { label: 'The contact phone', optional: true, kind: 'text', plainText: true, max: 40, requires: 'The contact phone can be at most 40 characters.' },
+  serviceNote: { label: 'The service note', optional: true, kind: 'text', plainText: true, max: 500, requires: 'The service note can be at most 500 characters.' },
+});
