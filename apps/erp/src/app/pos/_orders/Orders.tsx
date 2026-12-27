@@ -235,6 +235,17 @@ export function Orders() {
     };
   }, [missingExtra]);
 
+  // T-778: the Online tab's Hand over asks for one table's Pay screen; it opens once that table's lines are here.
+  const payRequest = pos?.payRequest ?? null;
+  const requestPay = pos?.requestPay;
+  const payable = payRequest !== null && view.sessions[payRequest]?.loaded === true && view.tiles.some((t) => t.sessionId === payRequest);
+  useEffect(() => {
+    if (!payable) return;
+    setSelected(payRequest);
+    setPaying(payRequest);
+    requestPay?.(null);
+  }, [payable, payRequest, requestPay]);
+
   if (!pos) return null;
   const access = ordersAccess({ paired: pos.paired });
   const personId = actingPersonId(pos.offlineActorPersonId ? { personId: pos.offlineActorPersonId } : null, pos.personId);

@@ -5,8 +5,9 @@
  * UPDATE, event, audit and state version, all in the caller's transaction.
  */
 import { authorize, type Actor } from '@shareat/auth';
+import { toBusinessDate } from '@shareat/core/datetime';
 import { compare, money, ZERO } from '@shareat/core/money';
-import { menuRepo, posV2Repo, siteOrdersRepo, type Tx } from '@shareat/db';
+import { menuRepo, posV2Repo, siteOrdersRepo, siteRepo, type Tx } from '@shareat/db';
 import { addCharge } from '../pos/charges';
 import { addLines, notSoldOnline, openStand, type LineInput } from '../pos/order';
 import { priceBill, voidUnpaidSession } from '../pos/sale';
@@ -14,6 +15,7 @@ import { audit, loadLiveCharges, loadLiveLines, recordedDifferently, requireCont
 import { POS_PAYMENT_REFERENCE_RULES, POS_REASON_RULES } from '../field-rules/pos';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { refuse } from '../shared/refusal';
+import { isStoreLiveOnDate } from './stores';
 
 export interface SiteOrderActionInput {
   storeId: string;
@@ -231,4 +233,11 @@ export async function listOpenSiteOrders(tx: Tx, actor: Actor, input: { storeId:
   await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   await requireContext(tx, actor, input.storeId, input.pairingId, false);
   return { orders: await siteOrdersRepo.openStoreOrders(tx, actor.orgId, input.storeId) };
+}
+
+/** What the till's frame needs to offer the Online tab: website ordering on at this store, or an order still open. The list and every write check `record_sale` themselves. */
+export async function onlineTillFacts(tx: Tx, orgId: string, storeId: string): Promise<{ on: boolean; open: boolean }> {
+  const store = (await siteRepo.listLiveStores(tx)).find((s) => s.storeId === storeId);
+  const on = !!store && isStoreLiveOnDate(store.liveFrom, toBusinessDate(new Date())) && store.hasSettings && (store.pickupOn || store.deliveryOn);
+  return { on, open: (await siteOrdersRepo.openStoreOrders(tx, orgId, storeId)).length > 0 };
 }

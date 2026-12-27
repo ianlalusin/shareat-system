@@ -41,6 +41,8 @@ import { reasonRowsOf } from '../_orders/payloads';
 import { songGutterClass } from '../_lobby/song-gutter';
 import { useLobbyPoll } from '../_lobby/use-lobby-poll';
 import { useFeedbackCount } from '../_feedback/use-feedback-count';
+import { toActCount, type OnlineFacts } from '../_online/online-state';
+import { useOnlinePoll } from '../_online/use-online-poll';
 
 
 /** One stable empty list, so the memo below does not recompute on every render. */
@@ -50,7 +52,7 @@ export interface PosShellProps {
   /** The POS capabilities the signed-in person holds (from the server). Offline, the offline actor's own list replaces them. */
   heldPos: string[];
   /** The stores this person may work at. */
-  stores: { id: string; name: string; mode?: 'off' | 'test' | 'live' }[];
+  stores: { id: string; name: string; mode?: 'off' | 'test' | 'live'; online?: OnlineFacts }[];
   /** The store of this tablet's live pairing; null on a phone or a kitchen browser. */
   pairedStoreId: string | null;
   /** Where the ERP button goes (the person's normal landing); null when they hold no ERP screen. */
@@ -112,12 +114,18 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
   const shellEnqueue = useMemo(() => makeShellEnqueue(() => actorRef.current), []);
   const caps = new Set(actor ? actor.posCapabilities : heldPos);
   const songShown = pairedStoreId !== null && caps.has('record_sale'); // T-644: the music button exists here; POS-FIX: the page leaves it a gutter
-  const tabs = visibleTabs(caps);
   // T-644: the waiting-line poll runs on EVERY tab of the store tablet (online, signed in as a person who holds record_sale, not an offline sign-in): each answer stamps
   // `pos_seen_at`, which is the only thing that lets diners check in. A phone or a kitchen browser never polls, so it can never make the lobby look open.
   const lobby = useLobbyPoll({ enabled: pairedStoreId !== null && state.online && !actor && caps.has('record_sale'), storeId, signal: state.signals?.l ?? null });
   // T-731: the Feedback tab's badge (a manager only; online, not an offline sign-in).
   const feedbackWaiting = useFeedbackCount({ enabled: state.online && !actor && caps.has('manage_diner_feedback'), storeId, signalCount: state.signals?.f ?? null });
+  // T-778: a new website order does not move the state version, so the list has its own poller, on every tab of the store tablet.
+  const siteOrders = useOnlinePoll({ facts: store?.online, paired: pairedStoreId !== null, online: state.online, offlineActor: actor !== null, recordSale: caps.has('record_sale') });
+  const tabs = visibleTabs(caps, siteOrders.shown);
+  const [payRequest, setPayRequest] = useState<string | null>(null);
+  useEffect(() => {
+    if (pathname !== '/pos' && pathname !== '/pos/online') setPayRequest(null);
+  }, [pathname]);
   const query = !pairedStoreId && stores.length > 1 && storeId ? `?storeId=${storeId}` : '';
 
   // How long the pill says we have been offline; re-read every 30 s so the minutes move.
@@ -217,6 +225,9 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
     setResultsHandler: sync.setResultsHandler,
     lobby,
     pollSignals: state.signals ?? null,
+    siteOrders,
+    payRequest,
+    requestPay: setPayRequest,
   };
 
   return (
@@ -332,7 +343,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
           <nav aria-label="POS sections" className={NAV}>
             {tabs.map((t) => {
               const active = t.href === '/pos' ? pathname === '/pos' : pathname.startsWith(t.href);
-              const count = tabCount(t.key, state.body, lobby.list?.entries.length ?? null, feedbackWaiting);
+              const count = tabCount(t.key, state.body, lobby.list?.entries.length ?? null, feedbackWaiting, toActCount(siteOrders.orders));
               return (
                 <Link key={t.key} href={`${t.href}${query}`} aria-current={active ? 'page' : undefined} className={`${TAB} ${active ? 'bg-ink text-canvas' : 'text-muted hover:text-ink'}`}>
                   {t.label}

@@ -3,6 +3,7 @@
  */
 import { heldCapabilities, isBlockedFor, resolvePosTablet, type Actor, type Capability, type PosTabletIdentity } from '@shareat/auth';
 import { personsRepo, posV2Repo, type Tx } from '@shareat/db';
+import { onlineTillFacts } from '@shareat/domain';
 // ⛔ From the CHOKEPOINT, not from `@shareat/db` (T-261 B6): the org-principalled transaction.
 import { withOrgPrincipal } from '../expenses/lib';
 import { heldStoresFor } from '@/lib/held-stores';
@@ -15,10 +16,12 @@ export const POS_CAPABILITIES: readonly Capability[] = ['record_sale', 'serve_po
 export const POS_SHELL_CAPABILITIES: readonly Capability[] = [...POS_CAPABILITIES, 'confirm_pos_heads', 'approve_pos_correction', 'manage_diner_feedback'];
 
 /** What the shell shows beside the tabs: the stores this person works at, and their own name (names, never ids: bible row 229). */
-export async function posShellFacts(tx: Tx, actor: Actor): Promise<{ stores: { id: string; name: string; mode: 'off' | 'test' | 'live' }[]; displayName: string }> {
+export async function posShellFacts(tx: Tx, actor: Actor): Promise<{ stores: { id: string; name: string; mode: 'off' | 'test' | 'live'; online: { on: boolean; open: boolean } }[]; displayName: string }> {
   // T-601 S3: each store's POS mode from the SERVER (not the snapshot), so the kitchen and refills phones, which have no snapshot, show the TEST band too.
   const stores = await Promise.all(
-    (await heldStoresFor(tx, actor, POS_CAPABILITIES)).map(async (s) => ({ id: s.id, name: s.name, mode: (await posV2Repo.getPosStore(tx, actor.orgId, s.id))?.mode ?? ('off' as const) })),
+    (await heldStoresFor(tx, actor, POS_CAPABILITIES)).map(async (s) => ({
+      id: s.id, name: s.name, mode: (await posV2Repo.getPosStore(tx, actor.orgId, s.id))?.mode ?? ('off' as const), online: await onlineTillFacts(tx, actor.orgId, s.id),
+    })),
   );
   const me = await personsRepo.getPersonById(tx, actor.orgId, actor.personId);
   return { stores, displayName: me?.displayName?.trim() || 'Signed in' };
