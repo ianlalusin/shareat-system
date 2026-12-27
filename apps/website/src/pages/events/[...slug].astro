@@ -1,6 +1,6 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { getCollection, type CollectionEntry } from "astro:content";
+import { getCollection, render, type CollectionEntry } from "astro:content";
 import { join } from "node:path";
 import sharp from "sharp";
 import { absoluteUrl, breadcrumbJsonLd } from "../../lib/seo";
@@ -18,7 +18,7 @@ interface Props {
 }
 
 const { event } = Astro.props;
-const { Content } = await event.render();
+const { Content } = await render(event);
 
 // Real intrinsic size of each event image (read from public/ at build time) so
 // width/height match the file's aspect ratio.
