@@ -55,6 +55,7 @@ export interface SiteStoreContact {
   readonly walletNumber: string | null;
   readonly contactPhone: string | null;
   readonly prepMinutes: number;
+  readonly hasWalletQr: boolean;
 }
 
 const rowsOf = async (tx: Tx, query: ReturnType<typeof sql>): Promise<Record<string, unknown>[]> =>
@@ -124,11 +125,11 @@ export async function countUnpaidWalletOrdersOfStore(tx: Tx, storeId: string): P
 export async function storeContact(tx: Tx, orgId: string, storeId: string): Promise<SiteStoreContact | null> {
   const [r] = await rowsOf(
     tx,
-    sql`select wallet_name, wallet_number, contact_phone, prep_minutes from site_store_settings
+    sql`select wallet_name, wallet_number, contact_phone, prep_minutes, wallet_qr_file_id is not null as has_wallet_qr from site_store_settings
          where org_id = ${orgId}::uuid and store_id = ${storeId}::uuid`,
   );
   return r
-    ? { walletName: text(r.wallet_name), walletNumber: text(r.wallet_number), contactPhone: text(r.contact_phone), prepMinutes: Number(r.prep_minutes) }
+    ? { walletName: text(r.wallet_name), walletNumber: text(r.wallet_number), contactPhone: text(r.contact_phone), prepMinutes: Number(r.prep_minutes), hasWalletQr: r.has_wallet_qr === true }
     : null;
 }
 
