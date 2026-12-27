@@ -154,7 +154,7 @@ export function Online() {
                       <p className="mt-2 flex flex-wrap items-center gap-2">
                         <span className="text-base font-semibold tabular-nums">{peso(o.total)}</span>
                         <PayBadge o={o} />
-                                              {expired ? <Badge tone="closed" label="Expired" /> : null}
+                        {expired ? <Badge tone="closed" label="Expired" /> : null}
                         {o.status === 'out_for_delivery' ? <Badge tone="info" label="Out for delivery" /> : null}
                       </p>
                     </td>
