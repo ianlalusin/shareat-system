@@ -4,6 +4,8 @@
 
 import { appCheckedFetch, getAppCheckInstance, publicFetch } from "../lib/firebase-client";
 import { friendlyError, showFallbackContact } from "../lib/friendly-error";
+import { isWired } from "../lib/site-api";
+import { findBranchByV1Id, readEmbeddedBranches, renderUnwiredNotice } from "../lib/site-branches";
 
 type ReservationSchedule = { days: number[]; fromTime: string; toTime: string };
 type Location = { storeId: string; displayName: string; fbPageLink: string | null; schedule: ReservationSchedule | null };
@@ -72,6 +74,34 @@ async function init() {
   form.addEventListener("pointerdown", warmAppCheck, { once: true, passive: true });
 
   const locations = new Map<string, Location>();
+  const branches = readEmbeddedBranches();
+  const v2Notice = $("reserve-v2-notice");
+  const reserveFields = Array.from(form.querySelectorAll<HTMLElement>("[data-reserve-field]"));
+  let branchCheckSeq = 0;
+
+  function setFormWired(wired: boolean, storeId: string) {
+    for (const el of reserveFields) el.classList.toggle("hidden", !wired);
+    if (wired) {
+      v2Notice?.classList.add("hidden");
+      submitBtn!.disabled = false;
+    } else {
+      const loc = locations.get(storeId);
+      const branch = findBranchByV1Id(branches, storeId);
+      renderUnwiredNotice(v2Notice, "Call the branch to book", branch, loc?.fbPageLink);
+      v2Notice?.classList.remove("hidden");
+      submitBtn!.disabled = true;
+    }
+  }
+
+  async function syncBranchState() {
+    const seq = ++branchCheckSeq;
+    const storeId = locationSelect!.value;
+    const branch = findBranchByV1Id(branches, storeId);
+    const wired = await isWired(branch ?? {}, "reserve");
+    if (seq !== branchCheckSeq) return;
+    setFormWired(wired, storeId);
+    if (wired) updateScheduleHint();
+  }
 
   function updateScheduleHint() {
     if (!whenHint) return;
@@ -80,7 +110,7 @@ async function init() {
     whenHint.textContent = text;
     whenHint.classList.toggle("hidden", !text);
   }
-  locationSelect.addEventListener("change", updateScheduleHint);
+  locationSelect.addEventListener("change", () => void syncBranchState());
 
   setStatus("Loading branches…");
   try {
@@ -103,7 +133,7 @@ async function init() {
         opt.textContent = loc.displayName;
         locationSelect.appendChild(opt);
       }
-      updateScheduleHint();
+      await syncBranchState();
     }
     setStatus("");
   } catch (e: any) {
@@ -127,6 +157,12 @@ async function init() {
     const reservedForMs = whenLocal ? new Date(whenLocal).getTime() : NaN;
 
     if (!storeId) return setStatus("Please choose a branch.", "error"), void (submitBtn.disabled = false);
+    const branch = findBranchByV1Id(branches, storeId);
+    if (!(await isWired(branch ?? {}, "reserve"))) {
+      setFormWired(false, storeId);
+      setStatus("");
+      return;
+    }
     if (customerName.length < 1) return setStatus("Please enter your name.", "error"), void (submitBtn.disabled = false);
     if (!Number.isInteger(partySize) || partySize < 1) return setStatus("Enter a valid party size.", "error"), void (submitBtn.disabled = false);
     if (phone && !isCompletePhone(phone)) return setStatus("Please enter a complete mobile number (e.g. 09xx xxx xxxx), or leave it blank.", "error"), void (submitBtn.disabled = false);

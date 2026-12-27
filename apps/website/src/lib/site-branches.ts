@@ -2,11 +2,13 @@
 // Pages serialize `branchesForScript(entries)` into `<script type="application/json" id="site-branches">`.
 
 export type SiteBranchInfo = {
+  slug?: string | null;
   storeId: string | null; // v1 id
   storeCode: string | null; // v2 code
   name: string;
   address: string;
   phone: string | null;
+  facebook?: string | null;
   geo: { lat: number; lng: number } | null;
 };
 
@@ -40,6 +42,11 @@ export function findBranchByV1Id(branches: readonly SiteBranchInfo[], storeId: s
   return branches.find((b) => b.storeId === storeId) ?? null;
 }
 
+export function findBranchBySlug(branches: readonly SiteBranchInfo[], slug: string | null | undefined): SiteBranchInfo | null {
+  if (!slug) return null;
+  return branches.find((b) => b.slug === slug) ?? null;
+}
+
 export function findBranchForStore(
   branches: readonly SiteBranchInfo[],
   storeId: string | null | undefined,
@@ -56,22 +63,27 @@ export function findBranchForStore(
 /** Build-time helper for Astro pages using `getCollection("branches")`. */
 export function branchesForScript(
   entries: readonly {
+    slug?: string;
     data: {
+      slug?: string;
       storeId?: string | null;
       storeCode?: string | null;
       name: string;
       address: string;
       phone?: string | null;
       geo?: { lat: number; lng: number } | null;
+      social?: { facebook?: string | null; facebookPage?: string | null } | null;
     };
   }[],
 ): SiteBranchInfo[] {
   return entries.map((e) => ({
+    slug: e.slug || e.data.slug || null,
     storeId: e.data.storeId?.trim() || null,
     storeCode: e.data.storeCode?.trim() || null,
     name: e.data.name,
     address: e.data.address,
     phone: e.data.phone?.trim() || null,
+    facebook: e.data.social?.facebook?.trim() || e.data.social?.facebookPage?.trim() || null,
     geo: e.data.geo ? { lat: e.data.geo.lat, lng: e.data.geo.lng } : null,
   }));
 }
@@ -82,7 +94,10 @@ export function safeJsonForScript(data: unknown): string {
 }
 
 export function readEmbeddedBranches(doc: Document | null = typeof document === "undefined" ? null : document): SiteBranchInfo[] {
-  const el = doc?.getElementById("site-branches");
+  const el =
+    doc?.getElementById("site-branches") ||
+    doc?.getElementById("sr-site-branches") ||
+    doc?.getElementById("chat-site-branches");
   if (!el?.textContent) return [];
   try {
     const parsed = JSON.parse(el.textContent);
@@ -97,4 +112,45 @@ export function telHref(phone: string | null | undefined): string | null {
   if (!phone) return null;
   const cleaned = phone.replace(/[^\d+]/g, "");
   return cleaned.length >= 7 ? `tel:${cleaned}` : null;
+}
+
+export type UnwiredContact = { kind: "phone" | "facebook"; label: string; href: string };
+
+/** Phone tap-to-call link if set, else the branch's Facebook link (WO-9c). */
+export function unwiredContactFor(
+  branch: Pick<SiteBranchInfo, "phone" | "facebook"> | null | undefined,
+  fallbackFb?: string | null,
+): UnwiredContact | null {
+  const phone = branch?.phone?.trim() || null;
+  const tel = telHref(phone);
+  if (phone && tel) return { kind: "phone", label: phone, href: tel };
+  const fb = branch?.facebook?.trim() || fallbackFb?.trim() || null;
+  if (fb && /^https?:\/\//i.test(fb)) return { kind: "facebook", label: "Message on Facebook", href: fb };
+  return null;
+}
+
+export function renderUnwiredNotice(
+  container: HTMLElement | null,
+  heading: string,
+  branch: Pick<SiteBranchInfo, "phone" | "facebook"> | null | undefined,
+  fallbackFb?: string | null,
+): void {
+  if (!container) return;
+  container.textContent = "";
+  const title = document.createElement("p");
+  title.className = "font-semibold text-ink";
+  title.textContent = heading;
+  container.appendChild(title);
+  const contact = unwiredContactFor(branch, fallbackFb);
+  if (contact) {
+    const a = document.createElement("a");
+    a.href = contact.href;
+    a.className = "btn btn-brand mt-3 min-h-11 inline-flex items-center justify-center";
+    if (contact.kind === "facebook") {
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+    }
+    a.textContent = contact.label;
+    container.appendChild(a);
+  }
 }

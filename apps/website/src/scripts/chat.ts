@@ -4,7 +4,8 @@
 
 import { appCheckedFetch, getAppCheckInstance, publicFetch } from "../lib/firebase-lazy";
 import { friendlyError, showFallbackContact } from "../lib/friendly-error";
-import { isV2StoreId } from "../lib/site-branches";
+import { isWired } from "../lib/site-api";
+import { findBranchByV1Id, isV2StoreId, readEmbeddedBranches, renderUnwiredNotice } from "../lib/site-branches";
 
 type Location = {
   storeId: string;
@@ -263,6 +264,60 @@ function init() {
   const noticeEl = $("chat-notice");
 
   const locations = new Map<string, Location>();
+  const siteBranches = readEmbeddedBranches();
+  const v2IntroNotice = $("chat-v2-notice");
+  const v2ThreadNotice = $("chat-thread-v2-notice");
+  const chatFields = Array.from(intro.querySelectorAll<HTMLElement>("[data-chat-field]"));
+  let branchWired = true;
+  let threadUnwired = false;
+  let branchCheckSeq = 0;
+
+  async function syncBranchWired() {
+    const seq = ++branchCheckSeq;
+    const storeId = branchSel!.value;
+    if (!storeId) {
+      branchWired = true;
+      for (const el of chatFields) el.classList.remove("hidden");
+      v2IntroNotice?.classList.add("hidden");
+      syncAiIntro();
+      return;
+    }
+    const branch = findBranchByV1Id(siteBranches, storeId);
+    const wired = await isWired(branch ?? {}, "chat");
+    if (seq !== branchCheckSeq) return;
+    branchWired = wired;
+    for (const el of chatFields) el.classList.toggle("hidden", !wired);
+    if (wired) {
+      v2IntroNotice?.classList.add("hidden");
+      syncAiIntro();
+    } else {
+      aiIntro?.classList.add("hidden");
+      renderUnwiredNotice(v2IntroNotice, "Call the branch", branch, locations.get(storeId)?.fbPageLink);
+      v2IntroNotice?.classList.remove("hidden");
+    }
+  }
+
+  async function checkThreadWired() {
+    if (!current) {
+      threadUnwired = false;
+      v2ThreadNotice?.classList.add("hidden");
+      return true;
+    }
+    const branch = findBranchByV1Id(siteBranches, current.storeId);
+    const wired = await isWired(branch ?? {}, "chat");
+    threadUnwired = !wired;
+    if (!wired) {
+      stopPolling();
+      talkBtn?.classList.add("hidden");
+      composerEl?.classList.add("hidden");
+      closedEl?.classList.remove("hidden");
+      renderUnwiredNotice(v2ThreadNotice, "Call the branch", branch, locations.get(current.storeId)?.fbPageLink);
+      v2ThreadNotice?.classList.remove("hidden");
+      return false;
+    }
+    v2ThreadNotice?.classList.add("hidden");
+    return true;
+  }
   let current: Saved | null = load();
   let cursor = 0;
   const seen = new Set<string>();
@@ -481,7 +536,7 @@ function init() {
   }
 
   async function poll() {
-    if (!current) return;
+    if (!current || threadUnwired) return;
     try {
       const res = await appCheckedFetch("/api/chat-poll", {
         method: "POST",
@@ -606,12 +661,17 @@ function init() {
 
   // `override` is the "Talk to a person" text; otherwise this sends the composer.
   async function send(override?: string) {
-    if (sending) return;
+    if (sending || !branchWired || threadUnwired) return;
     const fromComposer = override === undefined;
     const text = (fromComposer ? input!.value : override).trim();
     if (!text) return;
     const storeId = current?.storeId || branchSel!.value;
     if (!storeId) return showError("Please choose a branch.");
+    if (!(await isWired(findBranchByV1Id(siteBranches, storeId) ?? {}, "chat"))) {
+      if (current) await checkThreadWired();
+      else await syncBranchWired();
+      return;
+    }
     setBusy(true);
     showThreadError("");
     setNoReply(null);
@@ -760,8 +820,12 @@ ${text}` : text;
     if (sending) runTyping();
     if (current) {
       goThread();
-      startPolling();
-      void refreshLocations();
+      void checkThreadWired().then((wired) => {
+        if (wired) {
+          startPolling();
+          void refreshLocations();
+        }
+      });
     } else {
       goIntro();
       void loadLocations();
@@ -790,6 +854,7 @@ ${text}` : text;
   });
 
   startBtn?.addEventListener("click", () => {
+    if (!branchWired) return;
     const storeId = branchSel!.value;
     const name = nameInput?.value.trim() || "";
     if (!storeId) return showIntroError("Please choose a branch.");
@@ -799,7 +864,7 @@ ${text}` : text;
     renderExtras();
     input!.focus();
   });
-  branchSel.addEventListener("change", syncAiIntro);
+  branchSel.addEventListener("change", () => void syncBranchWired());
 
   sendBtn.addEventListener("click", () => void send());
   input.addEventListener("keydown", (e) => {
@@ -824,6 +889,8 @@ ${text}` : text;
     clearPending();
     bubblesEl!.innerHTML = "";
     setClosed(false);
+    threadUnwired = false;
+    v2ThreadNotice?.classList.add("hidden");
     renderExtras();
     goIntro();
     void loadLocations();

@@ -1,5 +1,9 @@
 ---
+import { getCollection } from "astro:content";
 import BranchContactFallback from "./BranchContactFallback.astro";
+import { branchesForScript, safeJsonForScript } from "../lib/site-branches";
+
+const branchesJson = safeJsonForScript(branchesForScript(await getCollection("branches")));
 // Floating live-chat widget. Visitor picks a branch + name, messages go to that
 // branch's POS cashier inbox (via App-Check Cloud Functions → hub). Replies are
 // polled back. Mounted site-wide from BaseLayout when PUBLIC_CHAT_ENABLED=true.
@@ -93,15 +97,16 @@ import BranchContactFallback from "./BranchContactFallback.astro";
           <option value="">Loading branches…</option>
         </select>
       </div>
-      <div>
+      <div id="chat-v2-notice" class="hidden rounded-xl border border-line bg-sand p-3 text-center text-sm"></div>
+      <div data-chat-field>
         <label for="chat-name" class="mb-1 block text-xs font-semibold text-ink">Your name</label>
         <input id="chat-name" type="text" maxlength="60" autocomplete="name" class="min-h-11 w-full rounded-xl border border-line bg-white px-3 py-2 text-base text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30" />
       </div>
-      <div>
+      <div data-chat-field>
         <label for="chat-phone" class="mb-1 block text-xs font-semibold text-ink">Phone <span class="font-normal text-ink-soft">(optional)</span></label>
         <input id="chat-phone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="09xx xxx xxxx" class="min-h-11 w-full rounded-xl border border-line bg-white px-3 py-2 text-base text-ink placeholder:text-ink-soft focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30" />
       </div>
-      <label class="flex cursor-pointer items-start gap-2.5 rounded-xl bg-sand px-3 py-2.5 text-xs leading-snug text-ink-soft">
+      <label data-chat-field class="flex cursor-pointer items-start gap-2.5 rounded-xl bg-sand px-3 py-2.5 text-xs leading-snug text-ink-soft">
         <input id="chat-consent" type="checkbox" class="mt-0.5 h-5 w-5 shrink-0 rounded border-line accent-brand" />
         <span>
           OK to chat with us about my visit. <a href="/privacy" target="_blank" rel="noopener" class="link">Privacy</a>
@@ -109,7 +114,7 @@ import BranchContactFallback from "./BranchContactFallback.astro";
       </label>
       <BranchContactFallback id="chat-fallback" heading="Chat isn't loading. Call or message a branch instead:" />
       <p id="chat-intro-status" role="alert" class="hidden rounded-lg border border-brand/25 bg-brand-wash px-3 py-2 text-xs font-medium text-brand-deep"></p>
-      <button id="chat-start" type="button" disabled class="btn btn-brand min-h-11 w-full disabled:cursor-not-allowed disabled:opacity-50">Start chat</button>
+      <button data-chat-field id="chat-start" type="button" disabled class="btn btn-brand min-h-11 w-full disabled:cursor-not-allowed disabled:opacity-50">Start chat</button>
     </div>
 
     <!-- Step 2: conversation -->
@@ -156,6 +161,7 @@ import BranchContactFallback from "./BranchContactFallback.astro";
         <p id="chat-contact-thanks" class="hidden rounded-xl bg-sand px-3 py-2 text-xs text-ink-soft">Thanks, we'll get back to you.</p>
         <p id="chat-closed-note" class="hidden px-1 text-center text-xs text-ink-soft">We're closed right now. A team member will reply when we open.</p>
       </div>
+      <div id="chat-thread-v2-notice" class="hidden border-t border-line bg-sand p-3 text-center text-sm"></div>
       <div id="chat-closed" class="hidden border-t border-line bg-sand px-3 py-2 text-center text-xs text-ink-soft">
         This chat was closed by our team.
         <button id="chat-restart" type="button" class="link ml-1 inline-flex min-h-11 items-center">Start a new chat</button>
@@ -197,6 +203,7 @@ import BranchContactFallback from "./BranchContactFallback.astro";
   }
 </style>
 
+<script type="application/json" id="chat-site-branches" is:inline set:html={branchesJson}></script>
 <script>
   import "../scripts/chat.ts";
 </script>
