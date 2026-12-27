@@ -239,7 +239,7 @@ export function Orders() {
     };
   }, [missingExtra]);
 
-  // T-778: the Online tab's Hand over asks for one table's Pay screen; it opens once that table's lines are here.
+  // T-778: the Online tab's Pay asks for one table's Pay screen; it opens once that table's lines are here.
   const payRequest = pos?.payRequest ?? null;
   const requestPay = pos?.requestPay;
   const payTile = view.tiles.find((t) => t.sessionId === payRequest);

@@ -57,7 +57,7 @@ export const toActCount = (orders: readonly OnlineOrder[]): number => toAct(orde
 export const newToAct = (seen: ReadonlySet<string> | null, orders: readonly OnlineOrder[]): string[] =>
   seen === null ? [] : toAct(orders).map((o) => o.orderId).filter((id) => !seen.has(id));
 
-export type OnlineActionName = 'accept' | 'reject' | 'cancel' | 'confirm' | 'takeBack' | 'ready' | 'out' | 'handOver';
+export type OnlineActionName = 'accept' | 'reject' | 'cancel' | 'confirm' | 'takeBack' | 'ready' | 'out' | 'pay' | 'handOver';
 export interface OnlineButton {
   action: OnlineActionName;
   label: string;
@@ -80,6 +80,7 @@ const WORDS: Record<OnlineActionName, [label: string, title: string]> = {
   takeBack: ['Take back', 'Take back the payment'],
   ready: ['Ready', 'Mark it ready'],
   out: ['Send out', 'Out for delivery'],
+  pay: ['Pay', 'Open the Pay screen'],
   handOver: ['Hand over', 'Hand over the order'],
 };
 
@@ -106,7 +107,7 @@ export function actionsFor(o: OnlineOrder, c: ActionContext): { row: OnlineButto
     row.push(make('cancel'));
     return { row, more };
   }
-  row.push(make('handOver', wallet && !o.paymentConfirmed ? 'Confirm the wallet payment first.' : null));
+  row.push(o.paid ? make('handOver') : make('pay', wallet && !o.paymentConfirmed ? 'Confirm the wallet payment first.' : null));
   if (wallet && !o.paymentConfirmed) row.push(make('confirm'));
   if (o.status === 'accepted') row.push(make('ready'));
   if (o.status === 'ready' && o.fulfilment === 'delivery') row.push(make('out'));
@@ -129,7 +130,7 @@ export function ageText(createdAtMs: number, nowMs: number): string {
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
 }
 
-/** Hand over's Pay request. Dropped, not kept, once the cashier has something open or the table is already paid: a late load must never flip their screen. */
+/** The Online tab's Pay request. Dropped, not kept, once the cashier has something open or the table is already paid: a late load must never flip their screen. */
 export const payRequestStep = (a: { loaded: boolean; listed: boolean; paid: boolean; busy: boolean }): 'wait' | 'open' | 'drop' =>
   a.busy || a.paid ? 'drop' : a.loaded && a.listed ? 'open' : 'wait';
 

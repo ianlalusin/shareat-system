@@ -1,4 +1,4 @@
-/** T-778 WO-7a - the pure rules of the till's Online tab. MUTANT INDEX: filled Accept on every row; Hand over on an unconfirmed wallet order; badge counting accepted orders; poll while offline. */
+/** T-778 WO-7a - the pure rules of the till's Online tab. MUTANT INDEX: filled Accept on every row; Pay on an unconfirmed wallet order; badge counting accepted orders; poll while offline. */
 import { describe, expect, it } from 'vitest';
 import {
   actionsFor, ageText, filledAcceptId, groupOf, headline, newToAct, ONLINE_NEEDS_INTERNET, ONLINE_NOT_PAIRED, ordersIn, onlineShown, shouldPoll, toActCount,
@@ -56,21 +56,21 @@ describe('what a row offers', () => {
   it('an expired order: Confirm only', () => {
     expect(names(all(order({ status: 'expired', payMethod: 'wallet' })))).toEqual(['confirm']);
   });
-  it('accepted pickup: Hand over, Ready, Cancel; delivery also goes out', () => {
-    expect(names(all(order({ status: 'accepted', sessionId: 's' })))).toEqual(['handOver', 'ready', 'cancel']);
-    expect(names(all(order({ status: 'accepted', sessionId: 's', fulfilment: 'delivery' })))).toEqual(['handOver', 'ready', 'cancel', 'out']);
+  it('accepted pickup: Pay, Ready, Cancel; delivery also goes out', () => {
+    expect(names(all(order({ status: 'accepted', sessionId: 's' })))).toEqual(['pay', 'ready', 'cancel']);
+    expect(names(all(order({ status: 'accepted', sessionId: 's', fulfilment: 'delivery' })))).toEqual(['pay', 'ready', 'cancel', 'out']);
   });
-  it('ready delivery: Hand over, Send out, Cancel; out for delivery: Hand over, Cancel', () => {
-    expect(names(all(order({ status: 'ready', fulfilment: 'delivery' })))).toEqual(['handOver', 'out', 'cancel']);
-    expect(names(all(order({ status: 'out_for_delivery', fulfilment: 'delivery' })))).toEqual(['handOver', 'cancel']);
+  it('ready delivery: Pay, Send out, Cancel; out for delivery: Pay, Cancel', () => {
+    expect(names(all(order({ status: 'ready', fulfilment: 'delivery' })))).toEqual(['pay', 'out', 'cancel']);
+    expect(names(all(order({ status: 'out_for_delivery', fulfilment: 'delivery' })))).toEqual(['pay', 'cancel']);
   });
-  it('Hand over is blocked on an unconfirmed wallet order, with the reason', () => {
+  it('Pay is blocked on an unconfirmed wallet order, with the reason', () => {
     const o = order({ status: 'accepted', payMethod: 'wallet' });
-    expect(find(o, 'handOver')!.blocked).toBe('Confirm the wallet payment first.');
+    expect(find(o, 'pay')!.blocked).toBe('Confirm the wallet payment first.');
     expect(names(all(o))).toContain('confirm');
-    expect(find(order({ status: 'accepted', payMethod: 'wallet', paymentConfirmed: true }), 'handOver')!.blocked).toBeNull();
+    expect(find(order({ status: 'accepted', payMethod: 'wallet', paymentConfirmed: true }), 'pay')!.blocked).toBeNull();
   });
-  it('a sold order: Hand over stays, Cancel and Take back are gone', () => {
+  it('a sold order: Hand over replaces Pay, Cancel and Take back are gone', () => {
     expect(names(all(order({ status: 'accepted', payMethod: 'wallet', paymentConfirmed: true, paid: true })))).toEqual(['handOver', 'ready']);
   });
   it('a voided table: only Take back and Cancel', () => {
@@ -134,7 +134,7 @@ describe('when to show and poll', () => {
   });
 });
 
-describe('the Pay request from Hand over', () => {
+describe('the Pay request', () => {
   const at = { loaded: true, listed: true, paid: false, busy: false };
   it('waits until the table is listed and its lines are loaded', () => {
     expect(payRequestStep({ ...at, loaded: false })).toBe('wait');

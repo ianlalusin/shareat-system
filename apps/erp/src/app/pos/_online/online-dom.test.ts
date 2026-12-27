@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * T-778 WO-7a - the Online tab in the real shell: who sees the tab, when the list is polled, the badge, the server's refusal word for word, blanked old orders,
- * offline, and Hand over asking for the Pay screen. MUTANT INDEX: poll while offline; badge counting accepted orders.
+ * offline, and Pay asking for the Pay screen. MUTANT INDEX: poll while offline; badge counting accepted orders.
  */
 import { createElement, act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -132,7 +132,7 @@ describe('what the shell holds', () => {
     orders = [order({ status: 'accepted', sessionId: 'session-1' })];
     await show();
     await click(button('Preparing 1')!);
-    await click(button('Hand over')!);
+    await click(button('Pay')!);
     h.path = '/pos';
     await show();
     expect(asked).toBe('session-1');
@@ -200,27 +200,30 @@ describe('the rows', () => {
     expect(host.textContent).not.toContain('null');
     expect(button('Accept')!.disabled).toBe(false);
   });
-  it('turns off Hand over for an unconfirmed wallet order and says why', async () => {
+  it('turns off Pay for an unconfirmed wallet order and says why', async () => {
     orders = [order({ status: 'accepted', payMethod: 'wallet', sessionId: 'o1' })];
     await show();
     await click(button('Preparing 1')!);
-    expect(button('Hand over')!.disabled).toBe(true);
+    expect(button('Pay')!.disabled).toBe(true);
     expect(host.textContent).toContain('Confirm the wallet payment first.');
   });
-  it('Hand over asks for the Pay screen of the session and goes to Orders, posting nothing', async () => {
+  it('Pay asks for the Pay screen of the session and goes to Orders, posting nothing', async () => {
     orders = [order({ status: 'accepted', sessionId: 'session-1' })];
     await show();
     await click(button('Preparing 1')!);
     calls = [];
-    await click(button('Hand over')!);
+    expect(button('Hand over')).toBeUndefined();
+    expect(button('Pay')!.title).toBe('Open the Pay screen');
+    await click(button('Pay')!);
     expect(h.push).toHaveBeenCalledWith('/pos');
     expect(asked).toBe('session-1');
     expect(calls.filter((u) => !u.endsWith('/list'))).toEqual([]);
   });
-  it('Hand over on a paid order records it without opening Pay', async () => {
+  it('once paid, the button is Hand over, which records it without opening Pay', async () => {
     orders = [order({ status: 'accepted', sessionId: 'session-1', paid: true })];
     await show();
     await click(button('Preparing 1')!);
+    expect(button('Pay')).toBeUndefined();
     calls = [];
     await click(button('Hand over')!);
     expect(calls[0]).toBe('/api/pos/online/handed');

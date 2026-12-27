@@ -2,7 +2,7 @@
 
 /**
  * T-778 WO-7a - the Online tab: the website's orders under Waiting / Preparing / Ready, oldest first. Rows on tablet and desktop, cards on a phone.
- * The list comes from the shell's one poller; every tap calls a `/api/pos/online/*` door and re-reads the list. The sale is rung on the Orders tab's Pay screen.
+ * The list comes from the shell's one poller; every tap calls a `/api/pos/online/*` door and re-reads the list. The sale is rung on the Orders tab's Pay screen, by Pay; a paid order has Hand over.
  */
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -75,7 +75,7 @@ export function Online() {
   };
   const tap = async (o: OnlineOrder, b: OnlineButton) => {
     if (b.action === 'confirm' || b.action === 'reject' || b.action === 'cancel' || b.action === 'takeBack') return setOpen({ kind: b.action, order: o });
-    if (b.action === 'handOver' && !o.paid) {
+    if (b.action === 'pay') {
       if (!o.sessionId) return;
       pos.requestPay?.(o.sessionId);
       return router.push('/pos');

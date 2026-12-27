@@ -47,7 +47,7 @@ export interface PosContextValue {
   lobby?: LobbyPoll;
   /** T-778: the website orders the shell polls, for the Online tab and its badge. */
   siteOrders?: OnlinePoll;
-  /** T-778: a table whose Pay screen the Orders tab should open, asked for by the Online tab's Hand over. */
+  /** T-778: a table whose Pay screen the Orders tab should open, asked for by the Online tab's Pay. */
   payRequest?: string | null;
   requestPay?: (sessionId: string | null) => void;
   /** Lightweight change fingerprints from `/api/pos/state` so PhoneRequests and BirthdayPrompt skip idle polls. */
