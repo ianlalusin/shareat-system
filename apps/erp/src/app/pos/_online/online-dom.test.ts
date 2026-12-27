@@ -125,6 +125,11 @@ describe('the poll', () => {
     expect(button('Accept')!.disabled).toBe(true);
     expect(button('Reject')!.disabled).toBe(true);
   });
+  it('never asks when the till starts offline', async () => {
+    h.online = false;
+    await show();
+    expect(listCalls()).toBe(0);
+  });
   it('asks nothing while the page is hidden', async () => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     await show();
