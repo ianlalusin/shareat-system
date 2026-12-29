@@ -129,8 +129,10 @@ describe('DEF-1086 per-store opening balances', () => {
       asOrg(f.orgId, (tx) => postStoreOpeningBalances(tx, f.admin, { storeId: f.storeB, entryDate: '2026-02-01' })),
       asOrg(f.orgId, (tx) => postStoreOpeningBalances(tx, f.admin, { storeId: f.storeB, entryDate: '2026-02-01' })),
     ]);
-    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+    expect(fulfilled, `rejections: ${rejected.map((r) => String(r.reason)).join(' | ')}`).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
 
     const [aud] = await sql<{ action: string; store_id: string | null; entity_id: string | null }[]>`
       select action, store_id, entity_id from audit_log where org_id = ${f.orgId} and action = 'cutover.opening_entry' and entity_id = ${f.storeB}`;

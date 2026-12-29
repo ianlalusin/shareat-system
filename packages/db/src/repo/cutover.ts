@@ -907,12 +907,15 @@ export async function storeOpeningStockMovementsExist(
   return Number(row?.n ?? 0) > 0;
 }
 
-/** True when this store has opening_counts rows but no opening count lock. */
+/** True when this store has opening_counts rows but no B3 performed lock in cutover_steps (T-783). */
 export async function storeCountedButUnlocked(tx: Tx, orgId: string, storeId: string): Promise<boolean> {
   const [row] = (await tx.execute(sql`
     select 1 as found
     where exists (select 1 from opening_counts oc where oc.org_id = ${orgId} and oc.store_id = ${storeId})
-      and not exists (select 1 from opening_count_locks l where l.org_id = ${orgId} and l.store_id = ${storeId})
+      and not exists (
+        select 1 from cutover_steps cs
+        where cs.org_id = ${orgId} and cs.store_id = ${storeId} and cs.step_code = 'B3' and cs.completion = 'performed'
+      )
     limit 1
   `)) as unknown as Record<string, unknown>[];
   return Boolean(row);
