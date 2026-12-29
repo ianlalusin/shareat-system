@@ -222,7 +222,6 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
     label: 'Setup',
     icon: 'setup',
     links: [
-      { href: '/admin', label: 'Super admin' },
       // DEF-181 / DEF-192 / T-227: `/settings` is the door to every other business setting; `nav-route-reachability` resolves its children transitively through it.
       // T-587 S3: Setup is three links on purpose. Position access defaults, Clock terminals, POS tablets, Kitchen stations, Menu hours,
       // Failed clock punches and Payroll rates left this group and are reached from the Settings page (each has a literal row there).
@@ -242,6 +241,14 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
       // were inserted by hand. ⚠️ Linked here on purpose: DEF-181 was precisely a screen that
       // shipped linked from nowhere, and this is the task that cites it.
       { href: '/admin/stores', label: 'Stores' },
+    ],
+  },
+  {
+    label: 'Super admin',
+    icon: 'setup',
+    links: [
+      // T-781 WO-13: visible only to super_admin (EXACT_ROUTE_CAPABILITY['/admin'] = 'cross_org_access'); label 'Admin' keeps /admin/* breadcrumb prefix unchanged.
+      { href: '/admin', label: 'Admin' },
     ],
   },
 ];

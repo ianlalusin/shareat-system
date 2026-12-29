@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   listWithAccessPage: vi.fn(),
   anyDefaultAtStore: vi.fn(),
   attendanceFindLive: vi.fn(),
-  listQuarantinedEvents: vi.fn(),
+  listPendingOfStore: vi.fn(),
   listForOrg: vi.fn(),
   getPosStore: vi.fn(),
   listLinks: vi.fn(),
@@ -21,8 +21,8 @@ vi.mock('@shareat/db', () => ({
   personsRepo: { listWithAccessPage: mocks.listWithAccessPage },
   positionDefaultsRepo: { anyDefaultAtStore: mocks.anyDefaultAtStore },
   attendanceConfigRepo: { findLive: mocks.attendanceFindLive },
+  posApprovalRequestsRepo: { listPendingOfStore: mocks.listPendingOfStore },
   posV2Repo: {
-    listQuarantinedEvents: mocks.listQuarantinedEvents,
     getPosStore: mocks.getPosStore,
   },
   posV1Repo: { listLinks: mocks.listLinks },
@@ -63,7 +63,7 @@ describe('T-781 WO-13 — super admin page access and data', () => {
     mocks.listWithAccessPage.mockResolvedValue({ rolelessTotal: 3, rows: [], total: 10, page: 1, pageSize: 50 });
     mocks.anyDefaultAtStore.mockImplementation(async (_tx: unknown, id: string) => id === S1.id);
     mocks.attendanceFindLive.mockImplementation(async (_tx: unknown, id: string) => (id === S2.id ? { id: 'p1' } : undefined));
-    mocks.listQuarantinedEvents.mockImplementation(async (_tx: unknown, _org: string, id: string) => (id === S1.id ? [{ id: 'e1' }, { id: 'e2' }] : []));
+    mocks.listPendingOfStore.mockImplementation(async (_tx: unknown, _org: string, id: string) => (id === S1.id ? [{ id: 'e1' }, { id: 'e2' }] : []));
     mocks.getPosStore.mockImplementation(async (_tx: unknown, _org: string, id: string) => (id === S1.id ? { mode: 'live' } : { mode: 'test' }));
     mocks.listLinks.mockResolvedValue([{ storeId: S1.id, unlinkedAt: null, v1LastDay: '2027-01-31' }]);
     mocks.healthGet.mockResolvedValue(
@@ -75,7 +75,7 @@ describe('T-781 WO-13 — super admin page access and data', () => {
       peopleWithNoRole: 3,
       storesNoAccessDefaults: 1,
       storesNoAttendancePolicy: 1,
-      salesSetAside: 2,
+      approvalsWaiting: 2,
     });
     expect(out.system).toEqual({
       database: 'reachable',
@@ -93,7 +93,7 @@ describe('T-781 WO-13 — super admin page access and data', () => {
     mocks.listWithAccessPage.mockRejectedValue(new Error('db boom'));
     mocks.anyDefaultAtStore.mockResolvedValue(true);
     mocks.attendanceFindLive.mockRejectedValue(new Error('policy boom'));
-    mocks.listQuarantinedEvents.mockResolvedValue([{ id: 'e1' }]);
+    mocks.listPendingOfStore.mockResolvedValue([{ id: 'e1' }]);
     mocks.getPosStore.mockResolvedValue(undefined);
     mocks.listLinks.mockResolvedValue([]);
     mocks.healthGet.mockRejectedValue(new Error('health boom'));
@@ -102,7 +102,7 @@ describe('T-781 WO-13 — super admin page access and data', () => {
     expect(out.attention.peopleWithNoRole).toBeNull();
     expect(out.attention.storesNoAccessDefaults).toBe(0);
     expect(out.attention.storesNoAttendancePolicy).toBeNull();
-    expect(out.attention.salesSetAside).toBe(1);
+    expect(out.attention.approvalsWaiting).toBe(1);
     expect(out.system).toBeNull();
     expect(out.stores).toEqual([{ storeId: S1.id, code: 'LIPA', name: 'Lipa', mode: 'off', v1LastDay: null }]);
   });

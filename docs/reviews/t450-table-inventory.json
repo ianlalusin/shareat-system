@@ -6,6 +6,12 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/app/admin/page.tsx",
+    "tables": 0,
+    "sharedTables": 4,
+    "headerless": 0
+  },
+  {
     "file": "apps/erp/src/app/admin/pos-tablets/ChargeOptionsSection.tsx",
     "tables": 0,
     "sharedTables": 1,

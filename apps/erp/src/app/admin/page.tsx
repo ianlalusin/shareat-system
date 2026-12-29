@@ -1,6 +1,6 @@
 import { requirePageAccess } from '../../lib/page-access';
 import { Page } from '@/components/shell/Page';
-import { Badge, Table, Td, Th } from '@/components/ui';
+import { Badge, LinkRow, RowLink, Table, Td, Th } from '@/components/ui';
 import { loadSuperAdminOverview } from './lib';
 
 export const metadata = { title: 'Super admin — Shareat System' };
@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * T-781 WO-13 — one read-only super admin overview page (`/admin`).
- * Gated by `ROUTE_CAPABILITY['/admin'] = 'cross_org_access'` (super admin only).
+ * Gated by `EXACT_ROUTE_CAPABILITY['/admin'] = 'cross_org_access'` (super admin only).
  * Every tool link stays a literal `href="..."` so `nav-route-reachability.test.ts` sees it.
  */
 function countCell(value: number | null) {
@@ -51,42 +51,34 @@ export default async function SuperAdminPage() {
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <Td>People with no role</Td>
+              <LinkRow>
+                <Td>
+                  <RowLink href="/admin/users">People with no role</RowLink>
+                </Td>
                 <Td align="right">{countCell(attention.peopleWithNoRole)}</Td>
+                <Td>Users</Td>
+              </LinkRow>
+              <LinkRow>
                 <Td>
-                  <a href="/admin/users" className="underline underline-offset-2">
-                    Users
-                  </a>
+                  <RowLink href="/admin/access-defaults">Stores with no access defaults</RowLink>
                 </Td>
-              </tr>
-              <tr>
-                <Td>Stores with no access defaults</Td>
                 <Td align="right">{countCell(attention.storesNoAccessDefaults)}</Td>
+                <Td>Access defaults</Td>
+              </LinkRow>
+              <LinkRow>
                 <Td>
-                  <a href="/admin/access-defaults" className="underline underline-offset-2">
-                    Access defaults
-                  </a>
+                  <RowLink href="/settings/attendance">Stores with no attendance policy</RowLink>
                 </Td>
-              </tr>
-              <tr>
-                <Td>Stores with no attendance policy</Td>
                 <Td align="right">{countCell(attention.storesNoAttendancePolicy)}</Td>
+                <Td>Attendance policy</Td>
+              </LinkRow>
+              <LinkRow>
                 <Td>
-                  <a href="/settings/attendance" className="underline underline-offset-2">
-                    Attendance policy
-                  </a>
+                  <RowLink href="/pos-fixes">POS approvals waiting for a manager</RowLink>
                 </Td>
-              </tr>
-              <tr>
-                <Td>Sales set aside for a manager</Td>
-                <Td align="right">{countCell(attention.salesSetAside)}</Td>
-                <Td>
-                  <a href="/pos-fixes" className="underline underline-offset-2">
-                    POS fixes
-                  </a>
-                </Td>
-              </tr>
+                <Td align="right">{countCell(attention.approvalsWaiting)}</Td>
+                <Td>POS fixes</Td>
+              </LinkRow>
             </tbody>
           </Table>
         </section>
@@ -142,15 +134,13 @@ export default async function SuperAdminPage() {
                   </tr>
                 ) : (
                   stores.map((s) => (
-                    <tr key={s.storeId}>
+                    <LinkRow key={s.storeId}>
                       <Td>
-                        <a href={`/admin/stores/${s.storeId}`} className="underline underline-offset-2">
-                          {s.name}
-                        </a>
+                        <RowLink href={`/admin/stores/${s.storeId}`}>{s.name}</RowLink>
                       </Td>
                       <Td>{modeBadge(s.mode)}</Td>
                       <Td>{s.v1LastDay ?? '—'}</Td>
-                    </tr>
+                    </LinkRow>
                   ))
                 )}
               </tbody>
@@ -170,46 +160,46 @@ export default async function SuperAdminPage() {
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <Td><a href="/admin/users" className="underline underline-offset-2">Users</a></Td>
+              <LinkRow>
+                <Td><RowLink href="/admin/users">Users</RowLink></Td>
                 <Td>Roles, store scope and extra rights.</Td>
-              </tr>
-              <tr>
-                <Td><a href="/admin/access-defaults" className="underline underline-offset-2">Access defaults</a></Td>
+              </LinkRow>
+              <LinkRow>
+                <Td><RowLink href="/admin/access-defaults">Access defaults</RowLink></Td>
                 <Td>Default permissions per position and store.</Td>
-              </tr>
-              <tr>
-                <Td><a href="/admin/stores" className="underline underline-offset-2">Stores</a></Td>
+              </LinkRow>
+              <LinkRow>
+                <Td><RowLink href="/admin/stores">Stores</RowLink></Td>
                 <Td>Store setup, POS mode and readiness checks.</Td>
-              </tr>
-              <tr>
-                <Td><a href="/admin/pos-tablets" className="underline underline-offset-2">POS tablets</a></Td>
+              </LinkRow>
+              <LinkRow>
+                <Td><RowLink href="/admin/pos-tablets">POS tablets</RowLink></Td>
                 <Td>POS terminal links, tills, discounts and charges.</Td>
-              </tr>
-              <tr>
-                <Td><a href="/settings/tablets" className="underline underline-offset-2">Tablets</a></Td>
+              </LinkRow>
+              <LinkRow>
+                <Td><RowLink href="/settings/tablets">Tablets</RowLink></Td>
                 <Td>Paired tablets and PIN sign-in status.</Td>
-              </tr>
-              <tr>
-                <Td><a href="/settings/business-rules" className="underline underline-offset-2">Business rules</a></Td>
+              </LinkRow>
+              <LinkRow>
+                <Td><RowLink href="/settings/business-rules">Business rules</RowLink></Td>
                 <Td>Org-wide numeric rules and tolerances.</Td>
-              </tr>
-              <tr>
-                <Td><a href="/settings/organization" className="underline underline-offset-2">Organization</a></Td>
+              </LinkRow>
+              <LinkRow>
+                <Td><RowLink href="/settings/organization">Organization</RowLink></Td>
                 <Td>Registered name, TIN and tax type.</Td>
-              </tr>
-              <tr>
-                <Td><a href="/settings/pages" className="underline underline-offset-2">Staff pages</a></Td>
+              </LinkRow>
+              <LinkRow>
+                <Td><RowLink href="/settings/pages">Staff pages</RowLink></Td>
                 <Td>Turn specific pages on or off for non-admin staff.</Td>
-              </tr>
-              <tr>
-                <Td><a href="/settings/ai-hub" className="underline underline-offset-2">AI hub</a></Td>
+              </LinkRow>
+              <LinkRow>
+                <Td><RowLink href="/settings/ai-hub">AI hub</RowLink></Td>
                 <Td>Provider keys, models, spending cap and switches.</Td>
-              </tr>
-              <tr>
-                <Td><a href="/replay" className="underline underline-offset-2">Replay</a></Td>
+              </LinkRow>
+              <LinkRow>
+                <Td><RowLink href="/replay">Replay</RowLink></Td>
                 <Td>Compare v1 days against v2 calculations.</Td>
-              </tr>
+              </LinkRow>
             </tbody>
           </Table>
         </section>

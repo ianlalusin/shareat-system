@@ -60,7 +60,9 @@ describe('crumbSteps: the path -> steps function', () => {
   it('a middle [id] step shows a title remembered from this tab, and links to the record', () => {
     const steps = crumbSteps('/admin/stores/7f3e/pos-preflight', { titleOf: (p) => (p === '/admin/stores/7f3e' ? 'Lipa' : undefined) });
     expect(labels(steps)).toEqual(['Admin', 'Stores', 'Lipa', 'POS pre-flight']);
-    expect(hrefs(steps)).toEqual([null, '/admin/stores', '/admin/stores/7f3e', null]);
+    // T-781 WO-13: /admin now has a super-admin page; viewers with access get a link, others get plain text.
+    expect(hrefs(steps)).toEqual(['/admin', '/admin/stores', '/admin/stores/7f3e', null]);
+    expect(hrefs(crumbSteps('/admin/stores/7f3e/pos-preflight', { canOpen: (p) => p !== '/admin' }))).toEqual([null, '/admin/stores', '/admin/stores/7f3e', null]);
   });
 
   it('a segment with no page of its own is plain text, never a dead link', () => {
