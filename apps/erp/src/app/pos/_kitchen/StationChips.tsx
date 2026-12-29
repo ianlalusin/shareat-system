@@ -60,12 +60,12 @@ export function StationChips({
             >
               <span>{c.label}</span>
               {stat && stat.count > 0 ? (
-                <span data-station-count className="rounded-full bg-brand px-2 py-0.5 text-xs font-bold tabular-nums text-white">
+                <span data-station-count className="rounded-full bg-brand px-2 py-0.5 text-xs font-bold tabular-nums text-white">{/* spacing-ok: badge interior */}
                   {stat.count}
                 </span>
               ) : null}
               {stat && stat.late > 0 ? (
-                <span data-station-late className="rounded-full border border-danger bg-danger-surface px-2 py-0.5 text-xs font-semibold tabular-nums text-danger">
+                <span data-station-late className="rounded-full border border-danger bg-danger-surface px-2 py-0.5 text-xs font-semibold tabular-nums text-danger">{/* spacing-ok: badge interior */}
                   {stat.late} late
                 </span>
               ) : null}
