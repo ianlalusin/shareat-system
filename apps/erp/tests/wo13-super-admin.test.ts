@@ -21,7 +21,7 @@ vi.mock('@shareat/db', () => ({
   personsRepo: { listWithAccessPage: mocks.listWithAccessPage },
   positionDefaultsRepo: { anyDefaultAtStore: mocks.anyDefaultAtStore },
   attendanceConfigRepo: { findLive: mocks.attendanceFindLive },
-  posApprovalRequestsRepo: { listPendingOfStore: mocks.listPendingOfStore },
+  posApprovalRequestRepo: { listPendingOfStore: mocks.listPendingOfStore },
   posV2Repo: {
     getPosStore: mocks.getPosStore,
   },
