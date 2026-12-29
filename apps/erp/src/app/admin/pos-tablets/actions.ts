@@ -217,7 +217,7 @@ export async function createChargeOptionAction(fd: FormData): Promise<void> {
   try {
     await withOrgPrincipal(actor.orgId, (tx) => authorize(tx, actor, 'manage_menu', {}));
     const checked = assertFieldRules(POS_CHARGE_RULES, fd);
-    await withOrgPrincipal(actor.orgId, (tx) => createChargeOption(tx, actor, { name: checked.name, ...chargeValue(fd, checked.amount), perUnit: str(fd, 'perUnit') === 'on' }));
+    await withOrgPrincipal(actor.orgId, (tx) => createChargeOption(tx, actor, { name: checked.name, ...chargeValue(fd, checked.amount), perUnit: str(fd, 'perUnit') === 'on', isServiceCharge: str(fd, 'isServiceCharge') === 'on' }));
     ok = `Added the charge ${checked.name} for all stores. Switch it on at each store that uses it.`;
   } catch (err) {
     return await redirectWithFlash(storePage(storeId), {}, { error: errorMessage(err) });
@@ -235,7 +235,7 @@ export async function updateChargeOptionAction(fd: FormData): Promise<void> {
     await withOrgPrincipal(actor.orgId, (tx) => authorize(tx, actor, 'manage_menu', {}));
     const checked = assertFieldRules(POS_CHARGE_AMOUNT_RULES, fd);
     const r = await withOrgPrincipal(actor.orgId, (tx) =>
-      updateChargeOption(tx, actor, { chargeOptionId: str(fd, 'chargeOptionId'), ...chargeValue(fd, checked.amount), perUnit: str(fd, 'perUnit') === 'on', isGriller: str(fd, 'isGriller') === 'on' }),
+      updateChargeOption(tx, actor, { chargeOptionId: str(fd, 'chargeOptionId'), ...chargeValue(fd, checked.amount), perUnit: str(fd, 'perUnit') === 'on', isGriller: str(fd, 'isGriller') === 'on', isServiceCharge: str(fd, 'isServiceCharge') === 'on' }),
     );
     ok =
       r.outcome === 'unchanged'

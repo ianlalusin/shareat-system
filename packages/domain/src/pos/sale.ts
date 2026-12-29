@@ -424,7 +424,7 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   await posV2Repo.insertReceiptLineDiscounts(tx, discountRows);
   await posV2Repo.insertReceiptCharges(
     tx,
-    charges.map((c, i) => ({ orgId: actor.orgId, receiptId, chargeNo: i + 1, sessionChargeId: c.id, presetId: c.presetId, name: c.name, unitAmount: c.percent === null ? money(c.unitAmount) : priced.charges[i]!.amount, qty: c.qty, amount: priced.charges[i]!.amount, percent: c.percent === null ? null : decimal(c.percent, '5,2') })),
+    charges.map((c, i) => ({ orgId: actor.orgId, receiptId, chargeNo: i + 1, sessionChargeId: c.id, presetId: c.presetId, name: c.name, unitAmount: c.percent === null ? money(c.unitAmount) : priced.charges[i]!.amount, qty: c.qty, amount: priced.charges[i]!.amount, percent: c.percent === null ? null : decimal(c.percent, '5,2'), isServiceCharge: c.isServiceCharge })),
   );
   await posV2Repo.insertReceiptPayments(
     tx,

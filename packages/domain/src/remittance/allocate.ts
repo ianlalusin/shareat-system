@@ -106,3 +106,57 @@ export function allocateFifo(days: readonly DayOwed[], handedOver: Money): Alloc
     varianceDayId: isZero(variance) ? null : (lastOwedDayId ?? days.at(-1)?.salesDayId ?? null),
   };
 }
+
+export interface AccountHandoverInput {
+  accountId: string;
+  handedOver: Money;
+  /** That account's owed days, sorted oldest first. */
+  days: readonly DayOwed[];
+}
+
+export interface AccountAllocation extends Allocation {
+  accountId: string;
+}
+
+export interface AccountAllocationResult {
+  allocations: AccountAllocation[];
+  /** Sum of per-account variances (negative short, positive over). */
+  variance: Money;
+  /** Latest business date among accounts carrying a non-zero variance (or null when exact). */
+  varianceDayId: string | null;
+}
+
+/**
+ * DEF-1107: runs `allocateFifo` independently per cashier money account.
+ * Handing over drawer cash today without the wallet leaves zero drawer variance and keeps the
+ * wallet owed (Case a); an over-settled account clamped to zero never hides another account's debt (Case b).
+ */
+export function allocatePerAccount(accounts: readonly AccountHandoverInput[]): AccountAllocationResult {
+  const allocations: AccountAllocation[] = [];
+  let variance: Money = ZERO;
+  let varianceDayId: string | null = null;
+  let varianceDate: string | null = null;
+
+  for (const a of accounts) {
+    const res = allocateFifo(a.days, a.handedOver);
+    for (const al of res.allocations) {
+      allocations.push({ accountId: a.accountId, salesDayId: al.salesDayId, amount: al.amount });
+    }
+    if (!isZero(res.variance)) {
+      variance = add(variance, res.variance);
+      if (res.varianceDayId !== null) {
+        const d = a.days.find((x) => x.salesDayId === res.varianceDayId)?.businessDate ?? res.varianceDayId;
+        if (varianceDate === null || d.localeCompare(varianceDate) > 0) {
+          varianceDate = d;
+          varianceDayId = res.varianceDayId;
+        }
+      }
+    }
+  }
+
+  return {
+    allocations,
+    variance,
+    varianceDayId: isZero(variance) ? null : varianceDayId,
+  };
+}

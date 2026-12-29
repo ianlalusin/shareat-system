@@ -39,6 +39,7 @@ export * from './opening';
 export * from './tie-out';
 export * from './opening-assets';
 export * from './opening-stock';
+export * from './store-opening';
 
 export interface StepState {
   def: StepDef;

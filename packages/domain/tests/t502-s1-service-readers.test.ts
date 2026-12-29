@@ -78,6 +78,7 @@ export const READERS: Readonly<Record<string, 'STOCK' | 'LABEL' | 'ACCOUNT'>> = 
   'packages/domain/src/commissary/transfer.ts': 'ACCOUNT',
   'packages/domain/src/commissary/discrepancy.ts': 'ACCOUNT',
   'packages/domain/src/cutover/opening-stock.ts': 'ACCOUNT',
+  'packages/domain/src/cutover/store-opening.ts': 'ACCOUNT', // DEF-1086: per-store opening stock maps stocked item kinds to inventory accounts and refuses kind 'service'
   'packages/domain/src/items/index.ts': 'LABEL',
   'packages/domain/src/items/ticks.ts': 'LABEL', // T-696: refuses the buy tick on a service; writes flags only, never stock or ledger
   'packages/domain/src/menu/add-from-stock.ts': 'STOCK', // T-696: a service item is refused on the add-to-menu path (no stock to take off)

@@ -37,20 +37,27 @@ async function bump(tx: Tx, orgId: string, storeId: string): Promise<void> {
 /** The percent in an audit row, only on a percent charge (an amount charge's rows read as before). */
 const pct = (percent: string | null | undefined): { percent?: string } => (percent ? { percent } : {});
 
+/** DEF-1085: the service-charge flag in an audit row when true (false keeps unmarked rows readable as before). */
+const svc = (isServiceCharge: boolean): { isServiceCharge?: true } => (isServiceCharge ? { isServiceCharge: true } : {});
+
 function constraintOf(err: unknown): string | undefined {
   return uniqueConstraintOf(err);
 }
 
-export async function createChargeOption(tx: Tx, actor: Actor, input: { name: unknown; amount?: unknown; perUnit?: unknown; valueType?: unknown; percent?: unknown }): Promise<{ id: string }> {
+export async function createChargeOption(tx: Tx, actor: Actor, input: { name: unknown; amount?: unknown; perUnit?: unknown; valueType?: unknown; percent?: unknown; isServiceCharge?: unknown }): Promise<{ id: string }> {
   await authorize(tx, actor, MASTER, {});
   const c = checkChargePreset(input);
+  if (input.isServiceCharge !== undefined && typeof input.isServiceCharge !== 'boolean') {
+    throw refuse('charge options: service charge flag is not a boolean', 'Choose whether this is a service charge for staff: on or off.');
+  }
+  const isServiceCharge = input.isServiceCharge === true;
   const same = await posStoreSetupRepo.findChargeOptionByKey(tx, actor.orgId, chargeKey(c.name));
   if (same) throw refuse(`charge options: "${c.name}" matches option ${same.id}`, `There is already a charge called "${same.name}".`);
   const all = await posStoreSetupRepo.listChargeOptions(tx, actor.orgId);
   const sortOrder = all.reduce((m, o) => Math.max(m, o.sortOrder), 0) + 10;
   let id: string;
   try {
-    ({ id } = await posStoreSetupRepo.insertChargeOption(tx, { orgId: actor.orgId, name: c.name, amount: c.amount, perUnit: c.perUnit, valueType: c.valueType, percent: c.percent, sortOrder }));
+    ({ id } = await posStoreSetupRepo.insertChargeOption(tx, { orgId: actor.orgId, name: c.name, amount: c.amount, perUnit: c.perUnit, valueType: c.valueType, percent: c.percent, isServiceCharge, sortOrder }));
   } catch (err) {
     if (constraintOf(err) === 'charge_options_org_name_unique') throw refuse('charge options: charge_options_org_name_unique', `There is already a charge called "${c.name}".`);
     throw err;
@@ -61,7 +68,7 @@ export async function createChargeOption(tx: Tx, actor: Actor, input: { name: un
     storeId: null,
     entityId: id,
     before: null,
-    after: { name: c.name, amount: c.amount, perUnit: c.perUnit, ...pct(c.percent) },
+    after: { name: c.name, amount: c.amount, perUnit: c.perUnit, ...pct(c.percent), ...svc(isServiceCharge) },
     source: 'web',
   });
   return { id };
@@ -89,7 +96,7 @@ function anotherGriller(name: string): RefusalError {
 export async function updateChargeOption(
   tx: Tx,
   actor: Actor,
-  input: { chargeOptionId: unknown; amount?: unknown; perUnit?: unknown; valueType?: unknown; percent?: unknown; isGriller?: unknown },
+  input: { chargeOptionId: unknown; amount?: unknown; perUnit?: unknown; valueType?: unknown; percent?: unknown; isGriller?: unknown; isServiceCharge?: unknown },
 ): Promise<{ outcome: 'updated' | 'unchanged'; storesOn: number }> {
   await authorize(tx, actor, MASTER, {});
   const before = await loadLocked(tx, actor, input.chargeOptionId);
@@ -99,17 +106,21 @@ export async function updateChargeOption(
   }
   const c = checkChargePreset({ name: before.name, amount: input.amount, percent: input.percent, valueType: input.valueType ?? before.valueType, perUnit: input.perUnit === undefined ? before.perUnit : input.perUnit });
   if (input.isGriller !== undefined && typeof input.isGriller !== 'boolean') throw refuse('charge options: griller flag is not a boolean', 'Choose whether this is the griller charge: on or off.');
+  if (input.isServiceCharge !== undefined && typeof input.isServiceCharge !== 'boolean') {
+    throw refuse('charge options: service charge flag is not a boolean', 'Choose whether this is a service charge for staff: on or off.');
+  }
   const isGriller = input.isGriller === undefined ? before.isGriller : input.isGriller;
+  const isServiceCharge = input.isServiceCharge === undefined ? before.isServiceCharge : input.isServiceCharge;
   const stores = await posStoreSetupRepo.storesWithChargeOn(tx, actor.orgId, before.id);
   const percentChanged = c.percent !== (before.percent ?? null);
   if (isGriller && c.valueType === 'percent') throw refuse('charge options: percent griller', 'The griller charge must be a peso amount, not a percent.');
-  if (c.amount === before.amount && c.perUnit === before.perUnit && !percentChanged && isGriller === before.isGriller) return { outcome: 'unchanged', storesOn: stores.length };
+  if (c.amount === before.amount && c.perUnit === before.perUnit && !percentChanged && isGriller === before.isGriller && isServiceCharge === before.isServiceCharge) return { outcome: 'unchanged', storesOn: stores.length };
   if (isGriller && !before.isGriller && before.status === 'active') {
     const other = await posStoreSetupRepo.findActiveGriller(tx, actor.orgId);
     if (other && other.id !== before.id) throw anotherGriller(other.name);
   }
   try {
-    await posStoreSetupRepo.updateChargeOptionRow(tx, actor.orgId, before.id, { amount: c.amount, perUnit: c.perUnit, ...(percentChanged ? { percent: c.percent } : {}), isGriller });
+    await posStoreSetupRepo.updateChargeOptionRow(tx, actor.orgId, before.id, { amount: c.amount, perUnit: c.perUnit, ...(percentChanged ? { percent: c.percent } : {}), isGriller, isServiceCharge });
   } catch (err) {
     if (constraintOf(err) === 'charge_options_one_griller_key') throw anotherGriller('Another charge');
     throw err;
@@ -119,8 +130,8 @@ export async function updateChargeOption(
     action: 'charge_option.updated',
     storeId: null,
     entityId: before.id,
-    before: { name: before.name, amount: before.amount, perUnit: before.perUnit, ...pct(before.percent), isGriller: before.isGriller },
-    after: { name: before.name, amount: c.amount, perUnit: c.perUnit, ...pct(c.percent), isGriller, storesOn: stores.length },
+    before: { name: before.name, amount: before.amount, perUnit: before.perUnit, ...pct(before.percent), isGriller: before.isGriller, ...svc(before.isServiceCharge) },
+    after: { name: before.name, amount: c.amount, perUnit: c.perUnit, ...pct(c.percent), isGriller, ...svc(isServiceCharge), storesOn: stores.length },
     source: 'web',
   });
   for (const storeId of stores) await bump(tx, actor.orgId, storeId);
@@ -193,6 +204,7 @@ export async function setStoreCharge(tx: Tx, actor: Actor, input: { storeId: unk
         perUnit: option.perUnit,
         valueType: option.valueType,
         percent: option.percent ? decimal(option.percent, '5,2') : null,
+        isServiceCharge: option.isServiceCharge,
         createdBy: actor.personId,
       })
     ).id;

@@ -458,6 +458,14 @@ issueLoyaltyCardCode:    'INTERNAL — T-758 (audit S-09): `issueCardCodeAtTill`
     'UNWIRED — T-734 S1 (spec docs/tasks/734-loyalty-c8.md, slice S4): spends the applied code and earns points when the bill is paid. The domain half is built and tested (packages/domain/tests/integration/t734-loyalty-s1.test.ts); the other half is the POS /pos module and its offline inbox, which slice S4 adds. Until then no screen calls it, on purpose: nothing may sell with it before the POS refusal rules (offline, store switch) exist.',
   releaseLoyaltyForVoidedSession:
     'UNWIRED — T-734 S1 (spec docs/tasks/734-loyalty-c8.md, slice S4): gives the held points back when an unpaid table is voided. The domain half is built and tested (packages/domain/tests/integration/t734-loyalty-s1.test.ts); the other half is the POS /pos module and its offline inbox, which slice S4 adds. Until then no screen calls it, on purpose: nothing may sell with it before the POS refusal rules (offline, store switch) exist.',
+  addStoreOpeningFigure:
+    'UNWIRED — DEF-1086: domain half for entering a store-scoped opening figure after the company books are already open; the other half is the per-store opening UI on the opening-balances screen before the second store moves.',
+  removeStoreOpeningFigure:
+    'UNWIRED — DEF-1086: domain half for removing a draft store-scoped opening figure after the company books are already open; the other half is the per-store opening UI on the opening-balances screen before the second store moves.',
+  valueStoreOpeningStock:
+    'UNWIRED — DEF-1086: domain half for valuing a joining store\'s counted stock after the company books are already open; the other half is the per-store opening UI on the opening-balances screen before the second store moves.',
+  postStoreOpeningBalances:
+    'UNWIRED — DEF-1086: domain half for posting a joining store\'s balanced opening entries after the company books are already open; the other half is the per-store opening UI on the opening-balances screen before the second store moves.',
   reverseLoyaltyForRefund:
     'UNWIRED — T-734 S1 (spec docs/tasks/734-loyalty-c8.md, slice S4): takes back earned points (pro rata) and returns redeemed points after a refund. The domain half is built and tested (packages/domain/tests/integration/t734-loyalty-s1.test.ts); the other half is the POS /pos module and its offline inbox, which slice S4 adds. Until then no screen calls it, on purpose: nothing may sell with it before the POS refusal rules (offline, store switch) exist.',
   deriveSalesDayFromZ:
