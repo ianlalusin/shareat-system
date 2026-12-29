@@ -50,7 +50,7 @@ async function setupCompanyWithOpenBooks() {
   const staffId = staffRow!.id;
   await sql`insert into person_roles (person_id, org_id, role) values (${adminId}, ${orgId}, 'admin'), (${staffId}, ${orgId}, 'staff')`;
   await sql`insert into person_store_scope (person_id, store_id, source) values (${adminId}, ${sA!.id}, 'manual'), (${adminId}, ${sB!.id}, 'manual'), (${staffId}, ${sB!.id}, 'manual')`;
-  const [sup] = await sql<{ id: string }[]>`insert into suppliers (org_id, name) values (${orgId}, 'Test Supplier') returning id`;
+  const [sup] = await sql<{ id: string }[]>`insert into suppliers (org_id, name, created_by) values (${orgId}, 'Test Supplier', ${adminId}) returning id`;
 
   // Store A already has a posted company opening on 2026-01-01.
   const [jan] = await sql<{ id: string }[]>`select id from fiscal_periods where org_id = ${orgId} and starts_on = '2026-01-01'`;
@@ -62,13 +62,13 @@ async function setupCompanyWithOpenBooks() {
       insert into journal_entries (org_id, entry_date, period_id, source_type, source_id, status)
       values (${orgId}, '2026-01-01', ${jan!.id}, 'opening_balance', ${uid('oa1')}, 'draft') returning id`;
     await tx`insert into journal_lines (entry_id, line_no, account_id, store_id, debit, credit) values (${e1!.id}, 1, ${cashAcct!.id}, ${sA!.id}, '10000.00', '0'), (${e1!.id}, 2, ${eqAcct!.id}, ${sA!.id}, '0', '10000.00')`;
-    await tx`update journal_entries set status = 'posted' where id = ${e1!.id}`;
+    await tx`update journal_entries set status = 'posted', posted_at = now(), posted_by = ${adminId} where id = ${e1!.id}`;
 
     const [e2] = await tx<{ id: string }[]>`
       insert into journal_entries (org_id, entry_date, period_id, source_type, source_id, status)
       values (${orgId}, '2026-01-01', ${jan!.id}, 'opening_balance', ${uid('oa2')}, 'draft') returning id`;
     await tx`insert into journal_lines (entry_id, line_no, account_id, store_id, debit, credit, party_type, party_id) values (${e2!.id}, 1, ${eqAcct!.id}, ${sA!.id}, '10000.00', '0', null, null), (${e2!.id}, 2, ${apAcct!.id}, ${sA!.id}, '0', '10000.00', 'supplier', ${sup!.id})`;
-    await tx`update journal_entries set status = 'posted' where id = ${e2!.id}`;
+    await tx`update journal_entries set status = 'posted', posted_at = now(), posted_by = ${adminId} where id = ${e2!.id}`;
   });
 
   return { orgId, storeA: sA!.id, storeB: sB!.id, supplierId: sup!.id, admin: { orgId, personId: adminId }, staff: { orgId, personId: staffId } };
