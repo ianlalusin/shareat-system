@@ -9,12 +9,14 @@ import { CLICK_LABEL, type BannerRow } from './lib';
 
 type Banner = BannerRow;
 
-function BannerFields({ b, storeId }: { b?: Banner; storeId: string }) {
+function BannerFields({ b, storeId, typed }: { b?: Banner; storeId: string; typed?: ReturnType<typeof typedFor> }) {
+  const fields = typed?.kind === 'typed' ? typed.fields : {};
+  const kept = { fileId: typeof fields.imageFileId === 'string' ? fields.imageFileId : undefined, removed: fields.imageRemoved === '1' };
   return (
     <>
       <FormGrid>
         <Field size="L" label="Image">
-          <PhotoUpload name="image" purpose="diner_banner" label="Banner image" storeId={storeId} />
+          <PhotoUpload name="image" purpose="diner_banner" label="Banner image" storeId={storeId} kept={kept} />
         </Field>
         <Field size="M" label="When a diner taps it">
           <Select name="clickBehavior" defaultValue={b?.clickBehavior ?? 'close'} className="w-full" aria-label="When a diner taps it">
@@ -96,7 +98,7 @@ export function BannersSection({ storeId, banners, typedOf }: { storeId: string;
                         ) : null
                       }
                     >
-                      <BannerFields b={b} storeId={storeId} />
+                      <BannerFields b={b} storeId={storeId} typed={typedOf[b.id] ?? null} />
                     </EditableRecord>
                   </div>
                 </Td>
