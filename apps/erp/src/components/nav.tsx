@@ -243,4 +243,12 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
       { href: '/admin/stores', label: 'Stores' },
     ],
   },
+  {
+    label: 'Super admin',
+    icon: 'setup',
+    links: [
+      // T-781 WO-13: visible only to super_admin (EXACT_ROUTE_CAPABILITY['/admin'] = 'cross_org_access'); label 'Admin' keeps /admin/* breadcrumb prefix unchanged.
+      { href: '/admin', label: 'Admin' },
+    ],
+  },
 ];

@@ -22,6 +22,7 @@ const ROW_LINK: readonly string[] = [
   'app/settings/online-ordering/ShopSection.tsx', // T-778: a row opens the menu item
   'app/prices/SetupsTab.tsx', // T-701 S3 (was customers/price-lists/page.tsx): a setup row opens the setup
   'app/documents/templates/page.tsx', // table batch 3: a template row opens its editor
+  'app/admin/page.tsx', // T-781 WO-13: Needs attention, Stores status, and Tools rows each open their destination via LinkRow/RowLink
   'app/admin/stores/page.tsx',
   'app/commissary/discrepancies/page.tsx', // view order link; the decide forms sit in a second full-width row
   'app/admin/users/page.tsx',

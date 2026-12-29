@@ -34,6 +34,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | route | file | last reviewed | status | findings ref | fixed in PR | re-capture eba6b0b |
 |---|---|---|---|---|---|---|
 | / | apps/erp/src/app/page.tsx | 2026-11-15 | fix | G3 | T-589 B3a, T-589 B3d, #289, #288, #283 | could improve: Dense dashboard with empty charts; phone shows a no-sales tooltip over the chart. |
+| /admin | apps/erp/src/app/admin/page.tsx | 2026-12-27 | not reviewed |  | T-781 WO-13 | New super admin overview page; not captured in a browser yet. |
 | /admin/access-defaults | apps/erp/src/app/admin/access-defaults/page.tsx | 2026-11-15 | fix | G1 | T-589 B3b, #286 | could improve: Dense capability grids; phone intro text is cut off and the lists run very long. |
 | /admin/pos-tablets | apps/erp/src/app/admin/pos-tablets/page.tsx | 2026-11-15 | fix | G1 | T-589 B3b, #289, #286, T-589 B6, #298, T-655 | T-655: now a permanent redirect (T-667 S5: to /settings/tablets; approval logins are gone; Tables, Discounts and Charges moved to the store page). Not re-reviewed in a browser. |
 | /admin/prerequisite-refusals | apps/erp/src/app/admin/prerequisite-refusals/page.tsx | 2026-11-15 | minor | G1 | T-589 B3b, #286 | good: Clean empty state saying nobody has been stopped yet; fine at both widths. |

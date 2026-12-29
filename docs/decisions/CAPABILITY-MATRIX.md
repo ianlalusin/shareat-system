@@ -445,9 +445,12 @@ authorised for **nothing store-scoped** until someone grants them store rows. Th
 > `select` — and the admin has genuine org-wide control from the moment they are appointed.
 
 **The consequence that is easy to miss:** a store created *later* appears in nobody's scope. So
-**creating a store must add scope rows for that org's existing admins** — otherwise a new branch is
-invisible to the person who just opened it, and the failure looks like a permissions bug rather
-than a missing row.
+**creating (or reactivating) a store must add `fan_out` scope rows for that org's existing active
+admins and super admins** — otherwise a new branch is invisible to the person who just opened it,
+and the failure looks like a permissions bug rather than a missing row. `authorize()` keeps no
+bypass for either role (DEF-1084: `fanStoreScopeToAdmins` reads both `activeAdminPersonIds` and
+`activeSuperAdminPersonIds`, keeping `activeAdminPersonIds` itself `admin`-only for
+`storeReadiness`).
 
 *This is the same shape as row 115 and for the same reason: decide once, at the moment a human is
 present, and store the answer — rather than inferring it on every check.*

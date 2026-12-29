@@ -3,7 +3,7 @@
  * `requirePageAccess` (runtime) and `tests/unit/route-capability-coverage.test.ts` (CI) both read them, so the two cannot drift.
  * Any other page with no map entry is refused at runtime (bible section 7 rule 11, deny-by-default).
  */
-import { ROUTE_CAPABILITY } from './route-capability';
+import { EXACT_ROUTE_CAPABILITY, ROUTE_CAPABILITY } from './route-capability';
 
 /**
  * Routes open to any signed-in person (or to nobody signed in) BY RECORDED DECISION. Each entry cites the decision.
@@ -29,7 +29,10 @@ const under = (route: string, key: string): boolean => route === key || (key !==
 
 /** Has the permission map an entry (any value, `null` included - an explicit open entry is still an entry) for this route? */
 export function hasMapEntry(route: string): boolean {
-  return Object.keys(ROUTE_CAPABILITY).some((k) => under(route, k));
+  return (
+    Object.prototype.hasOwnProperty.call(EXACT_ROUTE_CAPABILITY, route) ||
+    Object.keys(ROUTE_CAPABILITY).some((k) => under(route, k))
+  );
 }
 
 /** True when `route` has no map entry AND is on neither list: it must be refused at runtime. */

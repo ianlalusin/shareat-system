@@ -40,6 +40,14 @@ import type { Capability } from '@shareat/auth';
 /** T-435: a single capability, a LIST meaning ANY-OF, or `null` meaning OPEN (a longer `null` key re-opens a sub-route). */
 export type RouteRequirement = Capability | readonly Capability[] | null;
 
+/**
+ * Exact-match-only route requirements (children do NOT inherit). Used for `/admin` so a new
+ * unmapped `/admin/<child>` page stays denied-by-default and caught by `route-capability-coverage.test.ts`.
+ */
+export const EXACT_ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
+  '/admin': 'cross_org_access', // T-781 WO-13: super admin overview only
+};
+
 export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   // T-526 R1: the full-screen POS. Receipts and Till inherit '/pos' (record_sale) by prefix; Kitchen and Refills each need their own word,
   // so holding another POS word never opens them. The shell's tabs read this same map (`navHrefAllowed`), so a tab and its page cannot disagree.
@@ -281,6 +289,9 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
  * matches only at a `/` boundary or on an exact match.
  */
 export function capabilityForRoute(pathname: string): RouteRequirement {
+  if (Object.prototype.hasOwnProperty.call(EXACT_ROUTE_CAPABILITY, pathname)) {
+    return EXACT_ROUTE_CAPABILITY[pathname]!;
+  }
   let best: { route: string; requirement: RouteRequirement } | null = null;
   for (const [route, requirement] of Object.entries(ROUTE_CAPABILITY)) {
     const matches = pathname === route || pathname.startsWith(`${route}/`);

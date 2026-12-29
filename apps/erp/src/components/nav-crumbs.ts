@@ -37,6 +37,7 @@ export interface CrumbStep {
  * shell there at all).
  */
 export const CRUMB_PAGES: readonly string[] = [
+  '/admin',
   '/admin/access-defaults',
   '/admin/pos-tablets',
   '/admin/prerequisite-refusals',
