@@ -98,3 +98,26 @@ test("unwiredContactFor returns tel: link when phone is set, else Facebook link"
   );
   assert.equal(siteBranches.unwiredContactFor({ phone: null, facebook: null }), null);
 });
+
+test("branchesForScript derives slug from Astro 7 glob entry id when slug is absent", () => {
+  const out = siteBranches.branchesForScript([
+    {
+      id: "lipa.md",
+      data: { name: "Shareat Lipa", address: "Lipa City", storeCode: "LIPA", storeId: "v1-lipa", phone: "0917 000 0000" },
+    },
+  ]);
+  assert.equal(out[0].slug, "lipa");
+  assert.equal(siteBranches.findBranchBySlug(out, "lipa")?.storeCode, "LIPA");
+});
+
+test("isWired makes zero v2 fetches when PUBLIC_SITE_API_BASE is unset", async () => {
+  const unsetSrc = await bundleSiteApi(undefined);
+  const api = await import("data:text/javascript;base64," + Buffer.from(`${unsetSrc}\n// unset`, "utf8").toString("base64"));
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(url);
+    return json({ ok: true, stores: [{ code: "LIPA" }] });
+  };
+  assert.equal(await api.isWired({ storeCode: "LIPA" }, "reserve"), true);
+  assert.equal(calls.length, 0);
+});

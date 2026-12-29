@@ -10,7 +10,8 @@ export interface SiteBranch {
 export const SITE_API_TIMING = { listTimeoutMs: 8000 };
 export const SITE_UNAVAILABLE = "The shop is unavailable for now.";
 
-const BASE = String((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.PUBLIC_SITE_API_BASE ?? "").trim().replace(/\/+$/, "");
+const RAW_SITE_API_BASE = typeof import.meta !== "undefined" && import.meta.env ? import.meta.env.PUBLIC_SITE_API_BASE : undefined;
+const BASE = String(RAW_SITE_API_BASE ?? "").trim().replace(/\/+$/, "");
 
 // v2 route name -> today's v1 path, where the two differ. Null: v1 has no such call.
 const V1_PATHS: Record<string, string | null> = {

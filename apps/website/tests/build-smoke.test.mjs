@@ -49,10 +49,14 @@ function findMissingRoutes(distDir) {
 test("astro build outputs the home page and all required public routes", () => {
   const outDir = mkdtempSync(path.join(os.tmpdir(), "shareat-website-dist-"));
   try {
-    const astroCli = path.join(WEBSITE_ROOT, "node_modules", "astro", "astro.js");
-    const rootAstroCli = path.resolve(WEBSITE_ROOT, "..", "..", "node_modules", "astro", "astro.js");
-    const cli = existsSync(astroCli) ? astroCli : rootAstroCli;
-    assert.ok(existsSync(cli), `astro CLI not found at ${astroCli} or ${rootAstroCli}`);
+    const candidates = [
+      path.join(WEBSITE_ROOT, "node_modules", "astro", "bin", "astro.mjs"),
+      path.resolve(WEBSITE_ROOT, "..", "..", "node_modules", "astro", "bin", "astro.mjs"),
+      path.join(WEBSITE_ROOT, "node_modules", "astro", "astro.js"),
+      path.resolve(WEBSITE_ROOT, "..", "..", "node_modules", "astro", "astro.js"),
+    ];
+    const cli = candidates.find((p) => existsSync(p));
+    assert.ok(cli, `astro CLI not found in: ${candidates.join(", ")}`);
 
     execFileSync(process.execPath, [cli, "build", "--outDir", outDir], {
       cwd: WEBSITE_ROOT,

@@ -23,8 +23,8 @@ export function normalizeCode(code: string | null | undefined): string {
 }
 
 export function siteApiBase(): string {
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-  return String(env?.PUBLIC_SITE_API_BASE ?? "").trim().replace(/\/+$/, "");
+  const raw = typeof import.meta !== "undefined" && import.meta.env ? import.meta.env.PUBLIC_SITE_API_BASE : undefined;
+  return String(raw ?? "").trim().replace(/\/+$/, "");
 }
 
 export function hasCodedBranch(branches: readonly SiteBranchInfo[]): boolean {
@@ -63,6 +63,7 @@ export function findBranchForStore(
 /** Build-time helper for Astro pages using `getCollection("branches")`. */
 export function branchesForScript(
   entries: readonly {
+    id?: string;
     slug?: string;
     data: {
       slug?: string;
@@ -77,7 +78,7 @@ export function branchesForScript(
   }[],
 ): SiteBranchInfo[] {
   return entries.map((e) => ({
-    slug: e.slug || e.data.slug || null,
+    slug: e.slug || e.data.slug || (typeof e.id === "string" ? e.id.replace(/\.md$/, "") : null),
     storeId: e.data.storeId?.trim() || null,
     storeCode: e.data.storeCode?.trim() || null,
     name: e.data.name,

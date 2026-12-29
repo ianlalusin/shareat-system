@@ -13,5 +13,6 @@
  * @returns {boolean}
  */
 export function hasMenuPage(branch, storePackagesData) {
-  return !!branch.data.storeId && !!(storePackagesData && storePackagesData[branch.slug]);
+  const slug = branch.slug ?? (typeof branch.id === 'string' ? branch.id.replace(/\.md$/, '') : undefined);
+  return !!branch.data.storeId && !!(storePackagesData && slug && storePackagesData[slug]);
 }
