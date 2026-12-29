@@ -23,7 +23,7 @@ export function normalizeCode(code: string | null | undefined): string {
 }
 
 export function siteApiBase(): string {
-  const env = typeof import.meta !== "undefined" ? (import.meta.env as Record<string, string | undefined> | undefined) : undefined;
+  const env = typeof import.meta !== "undefined" ? (import.meta.env as unknown as Record<string, string | undefined> | undefined) : undefined;
   const raw = env?.PUBLIC_SITE_API_BASE;
   return String(raw ?? "").trim().replace(/\/+$/, "");
 }
