@@ -16,6 +16,7 @@
  */
 import { formatBusinessDateTime, toBusinessDate } from '@shareat/core/datetime';
 import { errorFields, logger } from '@shareat/core/logger';
+import { activateTerminal } from '../attendance/terminals';
 import { humanDate } from '../shared/refusal';
 import { isDeterministicDbFault, isTransientDbFault, realReasonOf } from '../shared/pg-fault';
 import { sql } from 'drizzle-orm';
@@ -539,6 +540,10 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
     faceVerdict = outcome.verdict;
   }
 
+  // DEF-1077: a pasted-token tablet never goes through exchangeClockToken, so activate it on its first verified punch.
+  if (!terminal.activatedAt) {
+    await activateTerminal(tx, { terminalId: terminal.id });
+  }
   await clockTerminalsRepo.touchLastSeen(tx, terminal.id, new Date());
 
   // ⭐ If this event was previously stuck, it just healed — with no human action. That is the
