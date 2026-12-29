@@ -16,7 +16,7 @@ export const DINER_REVIEW_LINK_EDIT = defineTypedForm({
 
 export const DINER_BANNER_EDIT = defineTypedForm({
   form: 'dinerBanner.edit',
-  fields: ['clickBehavior', 'linkUrl', 'sortOrder', 'active'],
+  fields: ['imageFileId', 'imageRemoved', 'clickBehavior', 'linkUrl', 'sortOrder', 'active'],
 });
 
 /** T-741 S1: the store's lobby check-in record. The record is the store id. */
