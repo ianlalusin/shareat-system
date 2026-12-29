@@ -149,7 +149,7 @@ describe('audit fixes: the station chip, cancelled lines, keyboard unlock', () =
   const GRILL2 = ticket({ sessionId: id(8003), standNumber: 4, name: 'Chicken', stationId: ST.grill, addedAtDevice: minutesAgo(1) });
   const DRINK2 = ticket({ sessionId: id(8003), standNumber: 4, name: 'Iced tea', stationId: ST.drinks, addedAtDevice: minutesAgo(1) });
   const withMenu = (o: Partial<PosContextValue>) => ctx({ held, ordersSnapshot: { stands: [], menu: MENU as never }, ...o });
-  const chip = (label: string) => [...host.querySelectorAll('[aria-label="Station"] button')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement;
+  const chip = (label: string) => [...host.querySelectorAll('[aria-label="Station"] button')].find((b) => b.querySelector('span')?.textContent?.trim() === label) as HTMLButtonElement;
 
   it('the beep is for the SELECTED station only: a new drinks ticket is silent on Grill, a new grill ticket beeps, switching chips never beeps for what was already on the board', async () => {
     await show(withMenu({ kitchenQueue: [GRILL1, DRINK1] }));

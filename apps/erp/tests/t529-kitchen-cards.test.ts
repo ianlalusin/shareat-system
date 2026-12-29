@@ -226,6 +226,27 @@ describe('the chips across the top', () => {
   });
 });
 
+describe('per-station active and late counts', () => {
+  it('counts active and over-SLA lines for All and each station, skipping hidden lines', async () => {
+    const { stationCounts } = await load('cards');
+    const hidden = ticket({ sessionId: B, stationId: ST.grill, addedAtDevice: minutesAgo(20) });
+    const out = stationCounts(
+      [
+        ticket({ sessionId: A, stationId: ST.grill, addedAtDevice: minutesAgo(13) }), // late (grill SLA 12)
+        ticket({ sessionId: A, stationId: ST.grill, addedAtDevice: minutesAgo(5) }), // on time
+        ticket({ sessionId: B, stationId: ST.drinks, addedAtDevice: minutesAgo(6) }), // late (drinks SLA 5)
+        ticket({ sessionId: C, stationId: null, addedAtDevice: minutesAgo(99) }), // no station, never late
+        hidden,
+      ],
+      { stations: STATIONS, nowMs: NOW, hiddenLineIds: new Set([hidden.lineId]) },
+    );
+    expect(out.get(null)).toEqual({ count: 4, late: 2 });
+    expect(out.get(ST.grill)).toEqual({ count: 2, late: 1 });
+    expect(out.get(ST.drinks)).toEqual({ count: 1, late: 1 });
+    expect(out.get(ST.hot)).toEqual({ count: 0, late: 0 });
+  });
+});
+
 describe('optimistic serve (R1 Writes)', () => {
   const t = () => [
     ticket({ sessionId: A, standNumber: 12, name: 'Pork belly', addedAtDevice: minutesAgo(9) }),
