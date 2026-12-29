@@ -49,11 +49,16 @@ async function setSwitch(w: World, o: { flag?: boolean; mode?: 'off' | 'test' | 
   await sql`insert into pos_stores (org_id, store_id, mode, live_from, changed_by) values (${w.orgId}, ${w.a.storeId}, ${mode}, ${liveFrom}, ${w.manager.personId})
             on conflict (store_id) do update set mode = excluded.mode, live_from = excluded.live_from`;
 }
-/** Store A has an ACTIVE menu link to a direct-cheese rule (the old v1 link table, as it stays after T-685). */
+/** Store A has an ACTIVE menu offer to a direct-cheese rule (no v1 link needed after DEF-1105). */
+async function rawOffer(w: World, storeId: string, variantId: string, withdrawn = false) {
+  await sql`
+    insert into menu_offers (org_id, store_id, variant_id, channel, effective_from, pricing_mode, amount, withdrawn, created_by)
+    values (${w.orgId}, ${storeId}, ${variantId}, 'store', now(), 'fixed', ${withdrawn ? null : '100.00'}, ${withdrawn}, ${w.admin.personId})`;
+}
 async function linkedCheeseRule(w: World) {
   const v = await rawVariant(w, 'Cheese plate');
   await rawRule(w, v, { mode: 'direct', itemId: w.cheese, quantityPerSale: '1' });
-  await rawLink(w, w.a.storeId, uid('k'), v);
+  await rawOffer(w, w.a.storeId, v);
 }
 async function draft(w: World, itemId: string, qty: string, over: { storeId?: string; locationId?: string; day?: string; kind?: 'usage' | 'wastage' } = {}): Promise<string> {
   const kind = over.kind ?? 'usage';
@@ -121,10 +126,16 @@ describe('M2 - covered means the store really lowers stock at each sale on that 
     await setSwitch(w);
     const v1 = await rawVariant(w, 'Box');
     await rawRule(w, v1, { mode: 'recipe', recipeId: w.recipeId });
-    await rawLink(w, w.a.storeId, uid('k'), v1);
+    await rawOffer(w, w.a.storeId, v1);
     const v2 = await rawVariant(w, 'Water');
     await rawRule(w, v2, { mode: 'no_stock' });
-    await rawLink(w, w.a.storeId, uid('k'), v2);
+    await rawOffer(w, w.a.storeId, v2);
+    const v3 = await rawVariant(w, 'Linked-only Pork');
+    await rawRule(w, v3, { mode: 'direct', itemId: w.pork, quantityPerSale: '1' });
+    await rawLink(w, w.a.storeId, uid('k'), v3);
+    const v4 = await rawVariant(w, 'Withdrawn Sauce');
+    await rawRule(w, v4, { mode: 'direct', itemId: w.sauce, quantityPerSale: '1' });
+    await rawOffer(w, w.a.storeId, v4, true);
     await stockUp(w, w.a.storeId, w.a.kitchen, w.coke, '100');
     await draft(w, w.coke, '3');
     const ids = (await variances(w)).map((r) => r.itemId).sort();
