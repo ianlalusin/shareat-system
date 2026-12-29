@@ -432,7 +432,7 @@ async function writeZ(
       zNo: z.zNo, businessDate: z.businessDate, windowStart: z.windowStart.toISOString(), windowEnd: z.windowEnd.toISOString(), receiptCount: z.reading.receiptCount,
       grossTotal: z.reading.grossTotal, byTender: z.reading.byTender.map((t) => ({ tenderId: t.tenderId, amount: t.amount })), approvedBy: c.approverId, salesDayId,
       chargeTotal: z.reading.chargeTotal, convert: { cashIn: z.reading.convert.cashIn, cashOut: z.reading.convert.cashOut, count: z.reading.convert.count, entries: convertEntries },
-      refunds: { total: z.reading.refunds.total, cash: z.reading.refunds.cash, count: z.reading.refunds.count, excessEntries },
+      refunds: { total: z.reading.refunds.total, cash: z.reading.refunds.cash, serviceCharge: z.reading.refunds.serviceCharge, count: z.reading.refunds.count, excessEntries },
       deposits: { taken: z.reading.deposits.taken, voided: z.reading.deposits.voided, refunded: z.reading.deposits.refunded, kept: z.reading.deposits.kept, applied: z.reading.deposits.applied, count: z.reading.deposits.count, entries: depositEntries },
     },
   });

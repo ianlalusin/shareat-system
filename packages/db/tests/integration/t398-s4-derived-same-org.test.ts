@@ -67,9 +67,9 @@ const sha = (lines: readonly string[]) => createHash('sha256').update([...lines]
 // =================================================================================================
 
 const VIA_PIN = { count: 27, sha256: '7bd75be8bb9c1b360306e18a96af8ebca287ebaf21ab722ee6710c7759c7a56a' } as const;
-/** sha of the 82 keys OPEN_DEF_491 holds after S3 (the S1 census file pins the same value): 55 triggered + 27 via. */
-const PRE_S4_OPEN = { count: 82, sha256: '2df148cd2e5e0757ca384cb3c9cc5522cf138f67179f5c30787ba40f584782cf' } as const;
-const TRIGGERED_COUNT = 55;
+/** DEF-1107 (0369): +1 derived-scope FK (`remittance_allocations.from_money_account_id->money_accounts`), guarded by `assert_same_org_via_parent`. 82 -> 83 (56 triggered + 27 via). */
+const PRE_S4_OPEN = { count: 83, sha256: '6cc24e10420ab751aea1c6f2796381bd6144be2a772415c34b7670afbf6a8222' } as const;
+const TRIGGERED_COUNT = 56;
 /** TRIGGER_REGISTRY had 100 entries (69 origin, 57 validator) at 0213; S4 adds exactly 55 validator/origin entries. */
 const REGISTRY_BEFORE_S4 = 100;
 /** Triggers classified AFTER S4 by later tasks (each lane bumps this): T-455 S1 (0215) adds 4 lobby validators; T-479 adds lobby_entries_party_size_cap. */
@@ -213,8 +213,8 @@ const triggerFor = (r: { child: string; col: string }) => triggers.filter((t) =>
 // =================================================================================================
 
 describe('D1 -- 55 triggers, 27 pinned-by-construction, nothing else', () => {
-  it('sanity: the catalog holds 82 derived-scope FKs; 27 are their table\'s RLS via header, 55 are not; the 82 equal the pre-S4 open set', () => {
-    expect(derivedFks.length).toBe(82);
+  it('sanity: the catalog holds 83 derived-scope FKs; 27 are their table\'s RLS via header, 56 are not; the 83 equal the pinned set', () => {
+    expect(derivedFks.length).toBe(83);
     expect(viaKeys.length, 'via headers parsed from rls/registry.ts').toBe(27);
     expect(viaKeys.filter((k) => !derivedFks.some((r) => keyOf(r) === k)), 'a via header that is not a catalog FK').toEqual([]);
     expect(triggered.length).toBe(TRIGGERED_COUNT);

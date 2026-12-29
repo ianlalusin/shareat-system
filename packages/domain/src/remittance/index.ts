@@ -809,7 +809,12 @@ export async function resolveRemittanceVariance(
       .map((r) => {
         const dayOwed = money(dayByDate.get(r.businessDate)?.owed ?? '0');
         const acctOwed = money(r.owed);
-        const cap = compare(dayOwed, ZERO) > 0 && compare(dayOwed, acctOwed) < 0 ? dayOwed : acctOwed;
+        const cap =
+          compare(dayOwed, ZERO) <= 0
+            ? ZERO
+            : compare(dayOwed, acctOwed) < 0
+              ? dayOwed
+              : acctOwed;
         return { salesDayId: r.businessDate, businessDate: r.businessDate, owed: cap };
       })
       .filter((d) => compare(d.owed, ZERO) > 0);

@@ -20,7 +20,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { AuthorizationError } from '@shareat/auth';
 import { closeDb, remittanceRepo, withOrgPrincipal, type Tx } from '@shareat/db';
-import { createRemittance, reverseRemittance } from '../../src/remittance';
+import { createRemittance, resolveRemittanceVariance, reverseRemittance } from '../../src/remittance';
 import { setTillFloat } from '../../src/money-accounts';
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
@@ -182,6 +182,42 @@ describe('DEF-1107 per-account handover settlement', () => {
       values (${legacyRem!.id}, ${D1}, '400.00', 'cash', null)`;
     const withLegacy = (await asOrg(f.orgId, (tx) => remittanceRepo.endDayReports(tx, f.orgId, { storeId: f.storeId, upTo: D1 }))).find((r) => r.businessDate === D1)!;
     expect(withLegacy.owed).toBe('1100.00');
+  });
+
+  it('resolveRemittanceVariance refuses to double-settle a day already covered by a legacy NULL allocation', async () => {
+    const f = await makeStore();
+    await verifyDay(f.orgId, f.storeId, f.admin.personId, D1);
+    await postJournal(f.orgId, f.storeId, D1, 'sale', [['1110', '1000.00', '0'], ['4100', '0', '1000.00']]);
+
+    // Hand over 800 -> open shortage -200 on till.
+    const h = await asOrg(f.orgId, (tx) =>
+      createRemittance(tx, f.admin, {
+        storeId: f.storeId,
+        remittedOn: D1,
+        lines: [{ fromMoneyAccountId: f.till, toMoneyAccountId: f.safe, amount: '800.00' }],
+      }),
+    );
+    expect(h.variance).toBe('-200.00');
+    expect(h.varianceId).toBeTruthy();
+
+    // Legacy NULL allocation covers the remaining 200 -> dayOwed becomes 0.00.
+    const [legacyRem] = await sql<{ id: string }[]>`
+      insert into remittances (org_id, store_id, remitted_on, status, created_by)
+      values (${f.orgId}, ${f.storeId}, ${D1}, 'posted', ${f.admin.personId}) returning id`;
+    await sql`
+      insert into remittance_allocations (remittance_id, business_date, amount, source, from_money_account_id)
+      values (${legacyRem!.id}, ${D1}, '200.00', 'cash', null)`;
+
+    await expect(
+      asOrg(f.orgId, (tx) =>
+        resolveRemittanceVariance(tx, f.admin, {
+          varianceId: h.varianceId!,
+          action: 'charge',
+          personId: f.staff.personId,
+          on: D1,
+        }),
+      ),
+    ).rejects.toThrow(/nothing is left to charge|covered/i);
   });
 });
 

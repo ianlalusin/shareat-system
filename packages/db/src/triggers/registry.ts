@@ -1036,6 +1036,13 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     reason:
       'Same-org guard (0214, T-398 S4, DEF-491): sales_day_id must point at a sales_days row of the organisation of the header remittances. Decides from another row organisation.',
   },
+  remittance_allocations_from_money_account_id_same_org_trg: {
+    table: 'remittance_allocations',
+    mode: 'origin',
+    kind: 'validator',
+    reason:
+      'Same-org guard (0369, DEF-1107, DEF-491): from_money_account_id must point at a money_accounts row of the organisation of the header remittances. Decides from another row organisation.',
+  },
   remittance_lines_from_money_account_id_same_org_trg: {
     table: 'remittance_lines',
     mode: 'origin',

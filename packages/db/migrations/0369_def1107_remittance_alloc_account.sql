@@ -34,4 +34,9 @@ CREATE INDEX "remittance_allocations_from_account_idx"
 	ON "remittance_allocations" ("business_date", "from_money_account_id");
 --> statement-breakpoint
 
+CREATE TRIGGER "remittance_allocations_from_money_account_id_same_org_trg"
+	BEFORE INSERT OR UPDATE OF "from_money_account_id", "remittance_id" ON "remittance_allocations"
+	FOR EACH ROW EXECUTE FUNCTION "assert_same_org_via_parent"('from_money_account_id', 'remittances', 'remittance_id', 'money_accounts');
+--> statement-breakpoint
+
 RESET lock_timeout;
