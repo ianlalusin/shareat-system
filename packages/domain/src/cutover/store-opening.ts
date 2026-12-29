@@ -420,10 +420,10 @@ export async function postStoreOpeningBalances(
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,
     action: 'cutover.opening_entry',
-    storeId: input.storeId,
+    storeId: null,
     entityId: input.storeId,
     before: null,
-    after: { storeId: input.storeId, entryDate: input.entryDate, entriesPosted: entryIds.length, entryIds, scope: 'store' },
+    after: { openedStoreId: input.storeId, entryDate: input.entryDate, entriesPosted: entryIds.length, entryIds, scope: 'store' },
     source: 'web',
   });
 

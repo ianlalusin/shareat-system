@@ -134,11 +134,10 @@ export function refundRoutes(
   return routes;
 }
 
-/** What a Z, an X or a handover shows for refunds: the total, the part paid out of the drawer, the part refunding staff service charges (DEF-1085), and how many. */
+/** What a Z, an X or a handover shows for refunds: the total, the part paid out of the drawer, and how many. */
 export interface RefundBlock {
   total: Money;
   cash: Money;
-  serviceCharge: Money;
   count: number;
 }
 
@@ -149,11 +148,15 @@ export function refundCentsByTender(payments: readonly { tenderId: string; amoun
   return out;
 }
 
-export function refundBlockOf(refunds: readonly { total: string; serviceChargeRefunded?: string }[], payments: readonly { tenderId: string; amount: string }[], kind: ReadonlyMap<string, 'cash' | 'wallet'>): RefundBlock {
+export function refundBlockOf(refunds: readonly { total: string }[], payments: readonly { tenderId: string; amount: string }[], kind: ReadonlyMap<string, 'cash' | 'wallet'>): RefundBlock {
   let cash = 0n;
   for (const p of payments) if (kind.get(p.tenderId) === 'cash') cash += toCentavos(money(p.amount));
-  const serviceCharge = refunds.reduce((a, r) => a + toCentavos(money(r.serviceChargeRefunded ?? '0')), 0n);
-  return { total: fromCentavos(refunds.reduce((a, r) => a + toCentavos(money(r.total)), 0n)), cash: fromCentavos(cash), serviceCharge: fromCentavos(serviceCharge), count: refunds.length };
+  return { total: fromCentavos(refunds.reduce((a, r) => a + toCentavos(money(r.total)), 0n)), cash: fromCentavos(cash), count: refunds.length };
+}
+
+/** DEF-1085: total refunded staff service charges across a set of refunds (kept separate from RefundBlock so existing Z/X refund shapes stay unchanged). */
+export function refundServiceChargeOf(refunds: readonly { serviceChargeRefunded?: string }[]): Money {
+  return fromCentavos(refunds.reduce((a, r) => a + toCentavos(money(r.serviceChargeRefunded ?? '0')), 0n));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

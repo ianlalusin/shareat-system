@@ -119,7 +119,7 @@ describe('DEF-1085 service charge flag, snapshot, posting, refund, and void', ()
     expect(lines.find((l) => l.code === '2160')).toMatchObject({ debit: '0.00', credit: '100.00' });
     expect(lines.find((l) => l.code === '4500')).toMatchObject({ debit: '0.00', credit: '50.00' });
     expect(lines.find((l) => l.code === '1110')).toMatchObject({ debit: '1150.00', credit: '0.00' });
-    expect(lines.find((l) => l.code === '4100')).toMatchObject({ debit: '0.00', credit: '1000.00' });
+    expect(lines.find((l) => l.code === '4150')).toMatchObject({ debit: '0.00', credit: '1000.00' });
     // Repeating verify posts once.
     const again = await asOrg(w.orgId, (tx) => verifySalesDay(tx, w.admin, c.salesDayId!));
     expect(again.created).toBe(false);

@@ -41,7 +41,7 @@ async function setupCompanyWithOpenBooks() {
   await seedChartOfAccounts(sql, orgId);
   await sql`
     insert into fiscal_periods (org_id, starts_on, ends_on, status)
-    values (${orgId}, '2026-01-01', '2026-01-31', 'open'), (${orgId}, '2026-02-01', '2026-02-28', 'open'), (${orgId}, '2026-03-01', '2026-03-31', 'closed')`;
+    values (${orgId}, '2025-12-01', '2025-12-31', 'closed'), (${orgId}, '2026-01-01', '2026-01-31', 'open'), (${orgId}, '2026-02-01', '2026-02-28', 'open')`;
   const [sA] = await sql<{ id: string }[]>`insert into stores (org_id, code, name, opening_date) values (${orgId}, ${uid('A')}, 'Store A', '2026-01-01') returning id`;
   const [sB] = await sql<{ id: string }[]>`insert into stores (org_id, code, name, opening_date) values (${orgId}, ${uid('B')}, 'Store B', '2026-02-01') returning id`;
   const [adminRow] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${orgId}, 'Admin') returning id`;
@@ -98,7 +98,7 @@ describe('DEF-1086 per-store opening balances', () => {
 
     await expect(
       asOrg(f.orgId, (tx) =>
-        addStoreOpeningFigure(tx, f.admin, { storeId: f.storeB, accountCode: '1110', direction: 'debit', amount: '5000.00', entryDate: '2026-03-01' }),
+        addStoreOpeningFigure(tx, f.admin, { storeId: f.storeB, accountCode: '1110', direction: 'debit', amount: '5000.00', entryDate: '2025-12-15' }),
       ),
     ).rejects.toThrow(/closed|open/i);
   });
@@ -132,8 +132,8 @@ describe('DEF-1086 per-store opening balances', () => {
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
 
-    const [aud] = await sql<{ action: string; store_id: string | null }[]>`
-      select action, store_id from audit_log where org_id = ${f.orgId} and action = 'cutover.opening_entry' and store_id = ${f.storeB}`;
-    expect(aud).toEqual({ action: 'cutover.opening_entry', store_id: f.storeB });
+    const [aud] = await sql<{ action: string; store_id: string | null; entity_id: string | null }[]>`
+      select action, store_id, entity_id from audit_log where org_id = ${f.orgId} and action = 'cutover.opening_entry' and entity_id = ${f.storeB}`;
+    expect(aud).toEqual({ action: 'cutover.opening_entry', store_id: null, entity_id: f.storeB });
   });
 });

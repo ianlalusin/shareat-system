@@ -44,7 +44,7 @@ import { lockLiveSalesDay } from '../sales-days/live-day';
 import { parseDecimalInput } from '../shared/money-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { CASH_POLICY_RULES } from '../field-rules/remittance';
-import { allocateFifo, allocatePerAccount, type AccountHandoverInput, type DayOwed } from './allocate';
+import { allocatePerAccount, type AccountHandoverInput, type DayOwed } from './allocate';
 
 export { allocateFifo, allocatePerAccount } from './allocate';
 export type { DayOwed, Allocation, AllocationResult, AccountHandoverInput, AccountAllocation, AccountAllocationResult } from './allocate';
@@ -457,13 +457,19 @@ async function runCreate(
   // T-402 S3 (C4): the step's event, same transaction, after its own writes. Posted on create: no separate confirm verb.
   await recordRemittanceEvent(tx, actor, { id, storeId: input.storeId, amount: String(handedOver), remittedOn: input.remittedOn });
 
+  const settledByDate = new Map<string, Money>();
+  for (const a of result.allocations) {
+    const prev = settledByDate.get(a.salesDayId);
+    settledByDate.set(a.salesDayId, prev ? add(prev, a.amount) : a.amount);
+  }
+  const settled = [...settledByDate.entries()]
+    .sort(([d1], [d2]) => d1.localeCompare(d2))
+    .map(([businessDate, amount]) => ({ businessDate, amount: String(amount) }));
+
   return {
     id,
     handedOver: String(handedOver),
-    settled: result.allocations.map((a) => ({
-      businessDate: a.salesDayId,
-      amount: String(a.amount),
-    })),
+    settled,
     variance: isZero(result.variance) ? null : String(result.variance),
     varianceId,
   };
@@ -793,8 +799,10 @@ export async function resolveRemittanceVariance(
       return;
     }
 
-    // R4 — CAP at what is still owed on the NAMED account (DEF-1107), on days up to the VARIANCE's own date (DEF-1102):
-    // a handover may have left later days out on purpose, and their cash is not part of this shortage.
+    // R4 — CAP at what is still owed across the accounts ON THIS REMITTANCE (DEF-1107), on days up to
+    // the VARIANCE's own date (DEF-1102): a single-account handover only touches its own account (never
+    // a sibling wallet/drawer that wasn't on the handover), while a multi-account handover (C4c) can
+    // close the combined shortage across its own accounts, prioritizing the named credit account first.
     const reports = await remittanceRepo.endDayReports(trx, actor.orgId, {
       storeId: variance.storeId,
       upTo: variance.businessDate,
@@ -804,21 +812,32 @@ export async function resolveRemittanceVariance(
       upTo: variance.businessDate,
     });
     const dayByDate = new Map(reports.map((r) => [r.businessDate, r]));
-    const owedDays: DayOwed[] = accountRows
-      .filter((r) => r.accountId === account.id && r.remittable && compare(money(r.owed), ZERO) > 0)
-      .map((r) => {
-        const dayOwed = money(dayByDate.get(r.businessDate)?.owed ?? '0');
-        const acctOwed = money(r.owed);
-        const cap =
-          compare(dayOwed, ZERO) <= 0
-            ? ZERO
-            : compare(dayOwed, acctOwed) < 0
-              ? dayOwed
-              : acctOwed;
-        return { salesDayId: r.businessDate, businessDate: r.businessDate, owed: cap };
-      })
-      .filter((d) => compare(d.owed, ZERO) > 0);
-    const stillOwed = owedDays.reduce((sum, d) => add(sum, d.owed), ZERO);
+    const fromAccountIds = new Set(fromAccounts.map((a) => a.id));
+    const dayLeft = new Map<string, Money>();
+    for (const r of reports) {
+      if (r.remittable && compare(money(r.owed), ZERO) > 0) dayLeft.set(r.businessDate, money(r.owed));
+    }
+    // Order rows oldest businessDate first, with the named credit account first on each day.
+    const candidateRows = accountRows
+      .filter((r) => r.accountId !== null && fromAccountIds.has(r.accountId) && r.remittable && compare(money(r.owed), ZERO) > 0)
+      .sort((a, b) => {
+        const byDay = a.businessDate.localeCompare(b.businessDate);
+        if (byDay !== 0) return byDay;
+        if (a.accountId === account.id && b.accountId !== account.id) return -1;
+        if (b.accountId === account.id && a.accountId !== account.id) return 1;
+        return a.accountId!.localeCompare(b.accountId!);
+      });
+    const owedSlices: Array<{ businessDate: string; accountId: string; owed: Money }> = [];
+    for (const r of candidateRows) {
+      const remDay = dayLeft.get(r.businessDate) ?? ZERO;
+      if (compare(remDay, ZERO) <= 0) continue;
+      const acctOwed = money(r.owed);
+      const cap = compare(remDay, acctOwed) < 0 ? remDay : acctOwed;
+      if (compare(cap, ZERO) <= 0) continue;
+      dayLeft.set(r.businessDate, subtract(remDay, cap));
+      owedSlices.push({ businessDate: r.businessDate, accountId: r.accountId!, owed: cap });
+    }
+    const stillOwed = owedSlices.reduce((sum, s) => add(sum, s.owed), ZERO);
     const shortBy = negate(money(variance.amount));
     const chargeable = compare(shortBy, stillOwed) <= 0 ? shortBy : stillOwed;
     if (compare(chargeable, ZERO) <= 0) {
@@ -828,17 +847,25 @@ export async function resolveRemittanceVariance(
       );
     }
 
-    // "Charge closes": settle the days the shortage left owing, oldest first, for this account.
-    const settled = allocateFifo(owedDays, chargeable);
-    await lockHandoverDays(trx, actor.orgId, variance.storeId, settled.allocations.map((a) => dayByDate.get(a.salesDayId)?.salesDayId));
-    for (const a of settled.allocations) {
+    // "Charge closes": settle the days the shortage left owing, oldest first, per account on the remittance.
+    let leftToSettle = chargeable;
+    const chargeAllocs: Array<{ businessDate: string; accountId: string; amount: Money }> = [];
+    for (const s of owedSlices) {
+      if (compare(leftToSettle, ZERO) <= 0) break;
+      const take = compare(leftToSettle, s.owed) < 0 ? leftToSettle : s.owed;
+      if (compare(take, ZERO) <= 0) continue;
+      chargeAllocs.push({ businessDate: s.businessDate, accountId: s.accountId, amount: take });
+      leftToSettle = subtract(leftToSettle, take);
+    }
+    await lockHandoverDays(trx, actor.orgId, variance.storeId, chargeAllocs.map((a) => dayByDate.get(a.businessDate)?.salesDayId));
+    for (const a of chargeAllocs) {
       await remittanceRepo.insertAllocation(trx, {
         remittanceId: variance.remittanceId,
-        businessDate: a.salesDayId,
-        salesDayId: dayByDate.get(a.salesDayId)?.salesDayId ?? null,
+        businessDate: a.businessDate,
+        salesDayId: dayByDate.get(a.businessDate)?.salesDayId ?? null,
         amount: a.amount,
         source: 'charge',
-        fromMoneyAccountId: account.id,
+        fromMoneyAccountId: a.accountId,
       });
     }
 

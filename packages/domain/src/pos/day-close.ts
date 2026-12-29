@@ -42,7 +42,7 @@ import { audit, NOT_ON, readRules, requireContext, startHourDate, uuidInput, uui
 import { convertBlockOf, kindsOf, postConversionsForZ, type ConvertBlock } from './convert';
 import { tenderNetsAfterCorrections } from './tender-correction';
 import { groupByPaymentOption } from './payment-options';
-import { refundBlockOf, refundCentsByTender, type RefundBlock } from './refund';
+import { refundBlockOf, refundCentsByTender, refundServiceChargeOf, type RefundBlock } from './refund';
 import { allocateDepositToTenders, depositBlockOf, postDepositsForZ, type DepositBlock } from './reservations';
 import { buildV1BridgePayload, v1BridgeDateAllowed, type V1BridgeClose } from './v1-bridge-payload';
 import { v1LastDaySentence } from './v1-last-day';
@@ -95,6 +95,8 @@ export interface Reading {
   serviceCharge: Money;
   /** DEF-1085: Σ of the receipts' other charges (leftover, packaging, custom; posts to 4500 income). */
   otherCharges: Money;
+  /** DEF-1085: Σ of refunded staff service charges in the window (Dr 2160, not 4950). */
+  serviceChargeRefunded: Money;
   /** Σ before discounts: the sales day's total_sales. */
   subtotal: Money;
   discountTotal: Money;
@@ -273,6 +275,7 @@ async function figuresOf(
     chargeTotal: fromCentavos(chargeTotal),
     serviceCharge: fromCentavos(serviceChargeCents),
     otherCharges: fromCentavos(otherChargesCents),
+    serviceChargeRefunded: refundServiceChargeOf(refunds),
     subtotal: fromCentavos(subtotal),
     discountTotal: fromCentavos(discountTotal),
     discounts: { senior: fromCentavos(senior), pwd: fromCentavos(pwd), other: fromCentavos(other) },
@@ -432,7 +435,7 @@ async function writeZ(
       zNo: z.zNo, businessDate: z.businessDate, windowStart: z.windowStart.toISOString(), windowEnd: z.windowEnd.toISOString(), receiptCount: z.reading.receiptCount,
       grossTotal: z.reading.grossTotal, byTender: z.reading.byTender.map((t) => ({ tenderId: t.tenderId, amount: t.amount })), approvedBy: c.approverId, salesDayId,
       chargeTotal: z.reading.chargeTotal, convert: { cashIn: z.reading.convert.cashIn, cashOut: z.reading.convert.cashOut, count: z.reading.convert.count, entries: convertEntries },
-      refunds: { total: z.reading.refunds.total, cash: z.reading.refunds.cash, serviceCharge: z.reading.refunds.serviceCharge, count: z.reading.refunds.count, excessEntries },
+      refunds: { total: z.reading.refunds.total, cash: z.reading.refunds.cash, serviceCharge: z.reading.serviceChargeRefunded, count: z.reading.refunds.count, excessEntries },
       deposits: { taken: z.reading.deposits.taken, voided: z.reading.deposits.voided, refunded: z.reading.deposits.refunded, kept: z.reading.deposits.kept, applied: z.reading.deposits.applied, count: z.reading.deposits.count, entries: depositEntries },
     },
   });
@@ -681,7 +684,7 @@ async function postRefundExcessForZ(
     }
     parts.push({ key: accountId, name, amount, credit: { accountCode: '1140', partyType: 'money_account', partyId: accountId } });
   }
-  const split = splitServiceChargeRefund(input.reading.refunds.total, input.reading.refunds.serviceCharge, excess.total);
+  const split = splitServiceChargeRefund(input.reading.refunds.total, input.reading.serviceChargeRefunded, excess.total);
   let scLeft = toCentavos(split.excessServiceChargeRefund);
   const entries: string[] = [];
   for (const p of parts) {
@@ -737,7 +740,7 @@ export async function deriveSalesDayFromZ(
   const excess = excessOf(raw);
   const cash = compare(raw.cash, ZERO) < 0 ? ZERO : raw.cash;
   const wallets = new Map([...raw.wallets].filter(([, v]) => compare(v, ZERO) >= 0));
-  const refundSplit = splitServiceChargeRefund(reading.refunds.total, reading.refunds.serviceCharge, excess.total);
+  const refundSplit = splitServiceChargeRefund(reading.refunds.total, reading.serviceChargeRefunded, excess.total);
   const dayRefunds = refundSplit.dayRefunds;
   const dayServiceChargeRefund = refundSplit.dayServiceChargeRefund;
   // A Z whose only movement is refunds of earlier days, all of them excess, has no sales to book: the excess entry is the whole of it.
