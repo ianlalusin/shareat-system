@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   },
   listSiteStores: vi.fn(),
   loadSiteMenuSource: vi.fn(),
+  signSiteMenuPhoto: vi.fn(),
   siteShopMenuAt: vi.fn(),
   sitePackagesFeedOf: vi.fn(),
   priceQuoteFromShopMenu: vi.fn(),
@@ -29,14 +30,15 @@ vi.mock('@shareat/domain', () => ({
   siteStoreCoords: () => null,
   listSiteStores: mocks.listSiteStores,
   loadSiteMenuSource: mocks.loadSiteMenuSource,
+  signSiteMenuPhoto: mocks.signSiteMenuPhoto,
   siteShopMenuAt: mocks.siteShopMenuAt,
   sitePackagesFeedOf: mocks.sitePackagesFeedOf,
   priceQuoteFromShopMenu: mocks.priceQuoteFromShopMenu,
 }));
 
-import { SITE_QUOTE_LIMIT, SITE_READ_LIMIT } from '@shareat/core/site-limits';
+import { SITE_PHOTO_LIMIT, SITE_QUOTE_LIMIT, SITE_READ_LIMIT } from '@shareat/core/site-limits';
 import { handleSitePreflight, siteCorsHeaders } from './cors';
-import { handleSiteMenu, handleSitePackages, handleSiteQuote, handleSiteStores } from './handlers';
+import { handleSiteMenu, handleSiteMenuPhoto, handleSitePackages, handleSiteQuote, handleSiteStores } from './handlers';
 import { siteMenuCacheTestControl } from './menu-cache';
 import { siteRateLimitTestControl } from './rate-limit';
 
@@ -84,7 +86,8 @@ beforeEach(() => {
   process.env.SITE_ALLOWED_ORIGINS = 'https://shareat.net, https://www.shareat.net';
   mocks.listSiteStores.mockResolvedValue([{ storeId: STORE_ID, code: 'LIPA', name: 'Lipa', openNow: true }]);
   mocks.getLiveStoreByRef.mockResolvedValue(LIVE_STORE);
-  mocks.loadSiteMenuSource.mockResolvedValue({ projected: {}, marks: [], photos: new Map() });
+  mocks.loadSiteMenuSource.mockResolvedValue({ projected: {}, marks: [], photos: new Map(), walletEnabled: false });
+  mocks.signSiteMenuPhoto.mockResolvedValue({ url: 'https://files.example/signed-photo', expiresInSeconds: 120 });
   mocks.siteShopMenuAt.mockImplementation(async (_store: unknown, _at: Date, load: () => Promise<unknown>) => {
     await load();
     return {
@@ -223,6 +226,37 @@ describe('T-778 WO-3 — rate limits (per address bucket, independent across add
     const pkgRes = await handleSitePackages(mkReq('https://order.shareat.net/api/site/packages?store=LIPA', { ip: '203.0.113.70' }));
     expect(pkgRes.status).toBe(200);
     expect(pkgRes.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('menu-photo redirects on hit, answers plain 404 on miss, and uses its own photo rate limit', async () => {
+    const ok = await handleSiteMenuPhoto(mkReq(`https://order.shareat.net/api/site/menu-photo?store=LIPA&item=${STORE_ID}`, { ip: '203.0.113.80' }));
+    expect(ok.status).toBe(302);
+    expect(ok.headers.get('location')).toBe('https://files.example/signed-photo');
+    expect(ok.headers.get('cache-control')).toBe('private, max-age=110');
+
+    mocks.signSiteMenuPhoto.mockResolvedValueOnce(null);
+    const miss = await handleSiteMenuPhoto(mkReq(`https://order.shareat.net/api/site/menu-photo?store=LIPA&item=${STORE_ID}`, { ip: '203.0.113.80' }));
+    expect(miss.status).toBe(404);
+    expect(await miss.text()).toBe('');
+
+    const bad = await handleSiteMenuPhoto(mkReq('https://order.shareat.net/api/site/menu-photo?store=LIPA', { ip: '203.0.113.80' }));
+    expect(bad.status).toBe(404);
+
+    // Exhaust SITE_READ_LIMIT on the same IP — photo route is unaffected because it has its own higher limit.
+    for (let i = 0; i < SITE_READ_LIMIT + 1; i++) {
+      await handleSiteStores(mkReq('https://order.shareat.net/api/site/stores', { ip: '203.0.113.81' }));
+    }
+    const stillOk = await handleSiteMenuPhoto(mkReq(`https://order.shareat.net/api/site/menu-photo?store=LIPA&item=${STORE_ID}`, { ip: '203.0.113.81' }));
+    expect(stillOk.status).toBe(302);
+
+    // Photo limit itself triggers 429 after SITE_PHOTO_LIMIT.
+    expect(SITE_PHOTO_LIMIT).toBeGreaterThan(SITE_READ_LIMIT);
+    for (let i = 0; i < SITE_PHOTO_LIMIT; i++) {
+      const r = await handleSiteMenuPhoto(mkReq(`https://order.shareat.net/api/site/menu-photo?store=LIPA&item=${STORE_ID}`, { ip: '203.0.113.82' }));
+      expect(r.status).toBe(302);
+    }
+    const blocked = await handleSiteMenuPhoto(mkReq(`https://order.shareat.net/api/site/menu-photo?store=LIPA&item=${STORE_ID}`, { ip: '203.0.113.82' }));
+    expect(blocked.status).toBe(429);
   });
 });
 

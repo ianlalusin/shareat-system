@@ -4,43 +4,34 @@
 
 import { publicFetch } from "../lib/firebase-client";
 import {
+  convertV2MenuToCatalog,
+  type ShopCategory,
+  type ShopItem,
+  type ShopOptionGroup,
+  type ShopVariant,
+  type V2ShopMenu,
+} from "../lib/shop-data";
+import { isV2StoreId, siteApiBase } from "../lib/site-branches";
+import {
   addItem,
   cartCount,
-  cartSubtotal,
+  cartSubtotalCents,
   clearCart,
   getCart,
   onCartChange,
   peso,
+  pesoCents,
   removeItem,
   setQty,
   type CartModifier,
 } from "./shop-cart";
-import { mountStorePicker, refreshStorePicker, getSelectedStoreId } from "./shop-store";
-
-type ModValue = { id: string; name: string; priceDelta: number };
-type OptionGroup = {
-  id: string;
-  name: string;
-  selectionMode: "single" | "multi";
-  required: boolean;
-  minSelections?: number;
-  maxSelections?: number;
-  values: ModValue[];
-};
-type Variant = { productId: string; variantLabel: string; displayName: string; price: number; imageUrl: string | null };
-type Item = {
-  productId: string;
-  name: string;
-  displayName: string;
-  description?: string;
-  subCategory: string;
-  imageUrl: string | null;
-  kind: "single" | "group";
-  price: number;
-  variants?: Variant[];
-  optionGroups?: OptionGroup[];
-};
-type Category = { name: string; items: Item[] };
+import {
+  getSelectedStoreBackend,
+  getSelectedStoreCode,
+  getSelectedStoreId,
+  mountStorePicker,
+  refreshStorePicker,
+} from "./shop-store";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 const el = (html: string): HTMLElement => {
@@ -52,7 +43,7 @@ const esc = (s: string) =>
   String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
 const slug = (s: string) => "cat-" + s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-let CATALOG: Category[] = [];
+let CATALOG: ShopCategory[] = [];
 
 function setStatus(msg: string, kind: "info" | "error" = "info") {
   const s = $("shop-status");
@@ -63,28 +54,41 @@ function setStatus(msg: string, kind: "info" | "error" = "info") {
 }
 
 // ---- Catalog rendering ----
-function imgBox(url: string | null, sizeClass: string): string {
+function imgBox(url: string | null): string {
   return url
     ? `<img src="${esc(url)}" alt="" loading="lazy" class="h-full w-full object-cover" />`
     : `<div class="flex h-full w-full items-center justify-center bg-sand text-ink-soft/50"><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v8a2 2 0 0 0 2 2v8"/><path d="M5 3v6"/><path d="M9 3v6"/><path d="M17 21V3c-2 1.5-3 4-3 7 0 1.7 1 3 3 3"/></svg></div>`;
 }
 
-function row(item: Item): HTMLElement {
+function variantIdOf(item: ShopItem, variant: ShopVariant | null): string | null {
+  if (variant) return variant.variantId ?? variant.productId;
+  return item.variantId ?? null;
+}
+
+function row(item: ShopItem): HTMLElement {
+  const soldOut = item.soldOut === true;
   const priceLabel = item.kind === "group" ? `from ${peso(item.price)}` : peso(item.price);
   const node = el(`
-    <button type="button" class="card card-link group flex w-full items-stretch gap-3 p-3 text-left" data-product="${esc(item.productId)}">
+    <button type="button" ${soldOut ? "disabled" : ""} class="card ${soldOut ? "cursor-not-allowed opacity-50" : "card-link group"} flex w-full items-stretch gap-3 p-3 text-left" data-product="${esc(item.productId)}">
       <div class="flex min-w-0 flex-1 flex-col">
-        <div class="font-semibold leading-snug text-ink">${esc(item.displayName)}</div>
-        ${item.description ? `<div class="mt-0.5 line-clamp-2 text-sm leading-snug text-ink-soft">${esc(item.description)}</div>` : ""}
-        <div class="price mt-auto pt-1.5 text-brand">${esc(priceLabel)}</div>
+        <div class="font-semibold leading-snug text-ink" data-name></div>
+        ${item.description ? `<div class="mt-0.5 line-clamp-2 text-sm leading-snug text-ink-soft" data-desc></div>` : ""}
+        <div class="mt-auto flex flex-wrap items-center gap-2 pt-1.5">
+          <span class="price text-brand">${esc(priceLabel)}</span>
+          ${soldOut ? `<span class="pill pill-sand">Sold out</span>` : ""}
+        </div>
       </div>
       <div class="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-line">
-        ${imgBox(item.imageUrl, "")}
-        <span class="absolute bottom-1 right-1 inline-flex h-8 w-8 items-center justify-center rounded-full bg-brand text-xl font-bold leading-none text-white group-hover:bg-brand-deep" aria-hidden="true">+</span>
+        ${imgBox(item.imageUrl)}
+        ${soldOut ? "" : `<span class="absolute bottom-1 right-1 inline-flex h-8 w-8 items-center justify-center rounded-full bg-brand text-xl font-bold leading-none text-white group-hover:bg-brand-deep" aria-hidden="true">+</span>`}
       </div>
     </button>
   `);
-  node.addEventListener("click", () => onTileClick(item));
+  const nameEl = node.querySelector("[data-name]");
+  if (nameEl) nameEl.textContent = item.displayName;
+  const descEl = node.querySelector("[data-desc]");
+  if (descEl && item.description) descEl.textContent = item.description;
+  if (!soldOut) node.addEventListener("click", () => onTileClick(item));
   return node;
 }
 
@@ -102,8 +106,9 @@ function renderNav() {
     nav.innerHTML = "";
     for (const cat of CATALOG) {
       const chip = el(
-        `<button type="button" data-cat="${esc(slug(cat.name))}" class="mr-2 inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 text-sm font-semibold text-ink-soft transition-colors hover:border-[#cdbfa8] data-[active]:border-brand data-[active]:bg-white data-[active]:text-brand data-[active]:ring-1 data-[active]:ring-brand">${esc(cat.name)}</button>`
+        `<button type="button" data-cat="${esc(slug(cat.name))}" class="mr-2 inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 text-sm font-semibold text-ink-soft transition-colors hover:border-[#cdbfa8] data-[active]:border-brand data-[active]:bg-white data-[active]:text-brand data-[active]:ring-1 data-[active]:ring-brand"></button>`
       );
+      chip.textContent = cat.name;
       chip.addEventListener("click", () => {
         const target = document.getElementById(slug(cat.name));
         if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -115,9 +120,6 @@ function renderNav() {
   watchWideNav();
 }
 
-// On laptops and up the category chips sit in the page header. Once they scroll out of view
-// (past the sticky site header) mark the sticky bar as "stuck" so CSS shows it under the
-// site header; scrolled back up, it hides again. Phones/tablets always show the sticky bar.
 let wideNavWatched = false;
 function watchWideNav() {
   const wide = $("shop-category-nav-wide");
@@ -156,13 +158,18 @@ function render() {
     return;
   }
   for (const cat of CATALOG) {
-    const section = el(`<section id="${esc(slug(cat.name))}" class="mb-8 scroll-mt-[140px] lg:scroll-mt-36"><h2 class="mb-3 text-2xl md:text-[1.75rem]">${esc(cat.name)}</h2></section>`);
+    const section = document.createElement("section");
+    section.id = slug(cat.name);
+    section.className = "mb-8 scroll-mt-[140px] lg:scroll-mt-36";
+    const h2 = document.createElement("h2");
+    h2.className = "mb-3 text-2xl md:text-[1.75rem]";
+    h2.textContent = cat.name;
+    section.appendChild(h2);
     const grid = el(`<div class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>`);
     for (const it of cat.items) grid.appendChild(row(it));
     section.appendChild(grid);
     root.appendChild(section);
   }
-  // Scroll-spy: highlight the category nav chip for the section in view.
   const observer = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
@@ -177,13 +184,31 @@ function render() {
   });
 }
 
-function onTileClick(item: Item) {
+function currentOwner(): { backend: "v1" | "v2"; storeId: string } | undefined {
+  const id = getSelectedStoreId();
+  if (!id) return undefined;
+  const backend = getSelectedStoreBackend() ?? (isV2StoreId(id) ? "v2" : "v1");
+  return { backend, storeId: id };
+}
+
+function onTileClick(item: ShopItem) {
+  if (item.soldOut) return;
   const hasVariants = item.kind === "group" && (item.variants?.length || 0) > 0;
   const hasModifiers = (item.optionGroups?.length || 0) > 0;
   if (!hasVariants && !hasModifiers) {
     addItem(
-      { productId: item.productId, variantId: null, name: item.displayName, unitPrice: item.price, modifiers: [], modifiersTotal: 0, imageUrl: item.imageUrl },
-      1
+      {
+        productId: item.productId,
+        variantId: variantIdOf(item, null),
+        name: item.displayName,
+        unitPrice: item.price,
+        unitPriceText: item.priceText,
+        modifiers: [],
+        modifiersTotal: 0,
+        imageUrl: item.imageUrl,
+      },
+      1,
+      currentOwner(),
     );
     openDrawer();
     return;
@@ -192,22 +217,32 @@ function onTileClick(item: Item) {
 }
 
 // ---- Item customization sheet ----
-function openItemSheet(item: Item) {
+function openItemSheet(item: ShopItem) {
   const modal = $("shop-item-modal");
   const body = $("shop-item-modal-body");
   const footer = $("shop-item-modal-footer");
   if (!modal || !body || !footer) return;
 
   const variants = item.variants || [];
-  const groups = item.optionGroups || [];
-  let selectedVariant: Variant | null = variants[0] || null;
+  let selectedVariant: ShopVariant | null =
+    variants.find((v) => !v.soldOut) || variants[0] || null;
   const selected = new Map<string, Set<string>>();
   let qty = 1;
 
+  // Choices belong to the picked size when it defines its own optionGroups (v2),
+  // falling back to the dish-level groups for v1 items.
+  const currentGroups = (): ShopOptionGroup[] => {
+    if (selectedVariant && Array.isArray(selectedVariant.optionGroups)) {
+      return selectedVariant.optionGroups;
+    }
+    return item.optionGroups || [];
+  };
+
   const basePrice = () => (selectedVariant ? selectedVariant.price : item.price);
+  const basePriceText = () => (selectedVariant ? selectedVariant.priceText : item.priceText);
   const modsTotal = () => {
     let t = 0;
-    for (const g of groups) {
+    for (const g of currentGroups()) {
       const set = selected.get(g.id);
       if (!set) continue;
       for (const v of g.values) if (set.has(v.id)) t += v.priceDelta;
@@ -216,102 +251,178 @@ function openItemSheet(item: Item) {
   };
   const unit = () => basePrice() + modsTotal();
 
-  function groupRule(g: OptionGroup): string {
+  function groupRule(g: ShopOptionGroup): string {
     if (g.selectionMode === "single") return g.required ? "Required · Pick 1" : "Optional";
     const max = g.maxSelections ? `up to ${g.maxSelections}` : "any";
     return g.required ? `Required · Pick ${max}` : `Optional · Pick ${max}`;
   }
 
+  function variantKey(v: ShopVariant): string {
+    return v.variantId ?? v.productId;
+  }
+
   function renderBody() {
-    const hero = `<div class="aspect-[16/10] w-full bg-sand">${imgBox(item.imageUrl, "")}</div>`;
-    const head = `<div class="px-5 pt-4 pr-16"><h3 class="text-2xl leading-tight">${esc(item.name)}</h3>${
-      item.description ? `<p class="mt-1 text-sm text-ink-soft">${esc(item.description)}</p>` : ""
-    }</div>`;
+    const groups = currentGroups();
+    body!.innerHTML = "";
+    body!.appendChild(el(`<div class="aspect-[16/10] w-full bg-sand">${imgBox(item.imageUrl)}</div>`));
 
-    const variantHtml = variants.length
-      ? `<div class="px-5 mt-5">
-           <div class="mb-2 flex items-center justify-between gap-3"><span class="text-sm font-bold text-ink">Choose an option</span><span class="pill pill-brand">Required · Pick 1</span></div>
-           <div class="space-y-2">
-             ${variants
-               .map(
-                 (v) => `<button type="button" data-variant="${esc(v.productId)}" class="flex min-h-12 w-full items-center justify-between rounded-xl border px-4 py-3 text-left ${
-                   selectedVariant?.productId === v.productId ? "border-ink bg-sand" : "border-line bg-white hover:border-[#cdbfa8]"
-                 }">
-                   <span class="font-medium text-ink">${esc(v.variantLabel || v.displayName)}</span>
-                   <span class="flex items-center gap-2 text-sm"><span class="price text-ink">${esc(peso(v.price))}</span><span class="inline-flex h-5 w-5 items-center justify-center rounded-full border text-xs ${selectedVariant?.productId === v.productId ? "border-ink bg-ink text-white" : "border-[#cdbfa8] bg-white"}">${selectedVariant?.productId === v.productId ? "✓" : ""}</span></span>
-                 </button>`
-               )
-               .join("")}
-           </div>
-         </div>`
-      : "";
+    const head = document.createElement("div");
+    head.className = "px-5 pt-4 pr-16";
+    const h3 = document.createElement("h3");
+    h3.className = "text-2xl leading-tight";
+    h3.textContent = item.name;
+    head.appendChild(h3);
+    if (item.description) {
+      const p = document.createElement("p");
+      p.className = "mt-1 text-sm text-ink-soft";
+      p.textContent = item.description;
+      head.appendChild(p);
+    }
+    body!.appendChild(head);
 
-    const groupsHtml = groups
-      .map((g) => {
-        const set = selected.get(g.id) || new Set<string>();
-        const opts = g.values
-          .map((v) => {
-            const on = set.has(v.id);
-            const delta = v.priceDelta ? `+${peso(v.priceDelta)}` : "";
-            const control =
-              g.selectionMode === "single"
-                ? `<span class="inline-flex h-5 w-5 items-center justify-center rounded-full border text-xs ${on ? "border-ink bg-ink text-white" : "border-[#cdbfa8] bg-white"}">${on ? "•" : ""}</span>`
-                : `<span class="inline-flex h-5 w-5 items-center justify-center rounded border text-xs ${on ? "border-ink bg-ink text-white" : "border-[#cdbfa8] bg-white"}">${on ? "✓" : ""}</span>`;
-            return `<button type="button" data-group="${esc(g.id)}" data-value="${esc(v.id)}" class="flex min-h-12 w-full items-center justify-between rounded-xl border px-4 py-3 text-left ${
-              on ? "border-ink bg-sand" : "border-line bg-white hover:border-[#cdbfa8]"
-            }">
-              <span class="font-medium text-ink">${esc(v.name)}</span>
-              <span class="flex items-center gap-2 text-sm text-ink-soft">${delta ? `<span class="price text-ink">${esc(delta)}</span>` : ""}${control}</span>
-            </button>`;
-          })
-          .join("");
-        return `<div class="px-5 mt-5">
-          <div class="mb-2 flex items-center justify-between gap-3"><span class="text-sm font-bold text-ink">${esc(g.name)}</span><span class="pill ${g.required ? "pill-brand" : "pill-sand"}">${esc(groupRule(g))}</span></div>
-          <div class="space-y-2">${opts}</div>
-        </div>`;
-      })
-      .join("");
-
-    body!.innerHTML = `${hero}${head}${variantHtml}${groupsHtml}<p data-sheet-err class="hidden mt-3 px-5 text-sm font-semibold text-brand-deep" role="alert"></p><div class="h-2"></div>`;
-
-    body!.querySelectorAll<HTMLButtonElement>("[data-variant]").forEach((b) =>
-      b.addEventListener("click", () => {
-        selectedVariant = variants.find((v) => v.productId === b.dataset.variant) || selectedVariant;
-        renderBody();
-        renderFooter();
-      })
-    );
-    body!.querySelectorAll<HTMLButtonElement>("[data-group]").forEach((b) =>
-      b.addEventListener("click", () => {
-        const gid = b.dataset.group!;
-        const vid = b.dataset.value!;
-        const g = groups.find((x) => x.id === gid)!;
-        let set = selected.get(gid);
-        if (!set) {
-          set = new Set();
-          selected.set(gid, set);
-        }
-        if (g.selectionMode === "single") {
-          if (set.has(vid) && !g.required) {
-            set.delete(vid); // optional single-select can be toggled off
-          } else {
-            set.clear();
-            set.add(vid);
-          }
+    if (variants.length) {
+      const wrap = document.createElement("div");
+      wrap.className = "px-5 mt-5";
+      wrap.appendChild(
+        el(`<div class="mb-2 flex items-center justify-between gap-3"><span class="text-sm font-bold text-ink">Choose an option</span><span class="pill pill-brand">Required · Pick 1</span></div>`),
+      );
+      const list = document.createElement("div");
+      list.className = "space-y-2";
+      for (const v of variants) {
+        const key = variantKey(v);
+        const on = !!selectedVariant && variantKey(selectedVariant) === key;
+        const vSoldOut = v.soldOut === true;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.disabled = vSoldOut;
+        btn.dataset.variant = key;
+        btn.className = `flex min-h-12 w-full items-center justify-between rounded-xl border px-4 py-3 text-left ${
+          vSoldOut
+            ? "cursor-not-allowed border-line bg-white opacity-50"
+            : on
+              ? "border-ink bg-sand"
+              : "border-line bg-white hover:border-[#cdbfa8]"
+        }`;
+        const label = document.createElement("span");
+        label.className = "font-medium text-ink";
+        label.textContent = v.variantLabel || v.displayName;
+        const right = document.createElement("span");
+        right.className = "flex items-center gap-2 text-sm";
+        const priceSpan = document.createElement("span");
+        priceSpan.className = "price text-ink";
+        priceSpan.textContent = peso(v.price);
+        right.appendChild(priceSpan);
+        if (vSoldOut) {
+          const pill = document.createElement("span");
+          pill.className = "pill pill-sand";
+          pill.textContent = "Sold out";
+          right.appendChild(pill);
         } else {
-          if (set.has(vid)) set.delete(vid);
-          else {
-            if (g.maxSelections && set.size >= g.maxSelections) return; // respect max
-            set.add(vid);
-          }
+          const radio = document.createElement("span");
+          radio.className = `inline-flex h-5 w-5 items-center justify-center rounded-full border text-xs ${
+            on ? "border-ink bg-ink text-white" : "border-[#cdbfa8] bg-white"
+          }`;
+          radio.textContent = on ? "✓" : "";
+          right.appendChild(radio);
         }
-        renderBody();
-        renderFooter();
-      })
-    );
+        btn.appendChild(label);
+        btn.appendChild(right);
+        if (!vSoldOut) {
+          btn.addEventListener("click", () => {
+            selectedVariant = v;
+            selected.clear(); // choices belong to the picked size
+            renderBody();
+            renderFooter();
+          });
+        }
+        list.appendChild(btn);
+      }
+      wrap.appendChild(list);
+      body!.appendChild(wrap);
+    }
+
+    for (const g of groups) {
+      const set = selected.get(g.id) || new Set<string>();
+      const wrap = document.createElement("div");
+      wrap.className = "px-5 mt-5";
+      const header = document.createElement("div");
+      header.className = "mb-2 flex items-center justify-between gap-3";
+      const gTitle = document.createElement("span");
+      gTitle.className = "text-sm font-bold text-ink";
+      gTitle.textContent = g.name;
+      const gPill = document.createElement("span");
+      gPill.className = `pill ${g.required ? "pill-brand" : "pill-sand"}`;
+      gPill.textContent = groupRule(g);
+      header.appendChild(gTitle);
+      header.appendChild(gPill);
+      wrap.appendChild(header);
+
+      const opts = document.createElement("div");
+      opts.className = "space-y-2";
+      for (const v of g.values) {
+        const on = set.has(v.id);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `flex min-h-12 w-full items-center justify-between rounded-xl border px-4 py-3 text-left ${
+          on ? "border-ink bg-sand" : "border-line bg-white hover:border-[#cdbfa8]"
+        }`;
+        const vName = document.createElement("span");
+        vName.className = "font-medium text-ink";
+        vName.textContent = v.name;
+        const right = document.createElement("span");
+        right.className = "flex items-center gap-2 text-sm text-ink-soft";
+        if (v.priceDelta) {
+          const delta = document.createElement("span");
+          delta.className = "price text-ink";
+          delta.textContent = `+${peso(v.priceDelta)}`;
+          right.appendChild(delta);
+        }
+        const ctrl = document.createElement("span");
+        ctrl.className = `inline-flex h-5 w-5 items-center justify-center ${
+          g.selectionMode === "single" ? "rounded-full" : "rounded"
+        } border text-xs ${on ? "border-ink bg-ink text-white" : "border-[#cdbfa8] bg-white"}`;
+        ctrl.textContent = on ? (g.selectionMode === "single" ? "•" : "✓") : "";
+        right.appendChild(ctrl);
+        btn.appendChild(vName);
+        btn.appendChild(right);
+        btn.addEventListener("click", () => {
+          let cur = selected.get(g.id);
+          if (!cur) {
+            cur = new Set();
+            selected.set(g.id, cur);
+          }
+          if (g.selectionMode === "single") {
+            if (cur.has(v.id) && !g.required) cur.delete(v.id);
+            else {
+              cur.clear();
+              cur.add(v.id);
+            }
+          } else {
+            if (cur.has(v.id)) cur.delete(v.id);
+            else {
+              if (g.maxSelections && cur.size >= g.maxSelections) return;
+              cur.add(v.id);
+            }
+          }
+          renderBody();
+          renderFooter();
+        });
+        opts.appendChild(btn);
+      }
+      wrap.appendChild(opts);
+      body!.appendChild(wrap);
+    }
+
+    const errP = document.createElement("p");
+    errP.dataset.sheetErr = "";
+    errP.className = "hidden mt-3 px-5 text-sm font-semibold text-brand-deep";
+    errP.setAttribute("role", "alert");
+    body!.appendChild(errP);
+    body!.appendChild(el(`<div class="h-2"></div>`));
   }
 
   function renderFooter() {
+    const blocked = selectedVariant?.soldOut === true;
     footer!.innerHTML = `
       <div class="flex items-center gap-3">
         <div class="inline-flex items-center rounded-full border border-line bg-white">
@@ -319,7 +430,7 @@ function openItemSheet(item: Item) {
           <span class="w-8 text-center font-semibold text-ink" data-qty-val>${qty}</span>
           <button type="button" data-qty="1" class="h-11 w-11 rounded-full text-xl text-ink hover:bg-sand" aria-label="Increase">+</button>
         </div>
-        <button type="button" data-add class="btn btn-brand min-h-12 flex-1 text-base">Add · ${esc(peso(unit() * qty))}</button>
+        <button type="button" data-add ${blocked ? "disabled" : ""} class="btn btn-brand min-h-12 flex-1 text-base disabled:opacity-50">${blocked ? "Sold out" : `Add · ${esc(peso(unit() * qty))}`}</button>
       </div>`;
     footer!.querySelector<HTMLButtonElement>('[data-qty="-1"]')?.addEventListener("click", () => {
       qty = Math.max(1, qty - 1);
@@ -333,8 +444,10 @@ function openItemSheet(item: Item) {
   }
 
   function onAdd() {
+    if (selectedVariant?.soldOut) return;
+    const groups = currentGroups();
     for (const g of groups) {
-      if (g.required && !(selected.get(g.id)?.size)) {
+      if (g.required && !selected.get(g.id)?.size) {
         const err = body!.querySelector<HTMLElement>("[data-sheet-err]");
         if (err) {
           err.textContent = `Please choose ${g.name}.`;
@@ -347,19 +460,32 @@ function openItemSheet(item: Item) {
     for (const g of groups) {
       const set = selected.get(g.id);
       if (!set) continue;
-      for (const v of g.values) if (set.has(v.id)) mods.push({ groupId: g.id, groupName: g.name, valueId: v.id, valueName: v.name, priceDelta: v.priceDelta });
+      for (const v of g.values) {
+        if (set.has(v.id)) {
+          mods.push({
+            groupId: g.id,
+            groupName: g.name,
+            valueId: v.id,
+            valueName: v.name,
+            priceDelta: v.priceDelta,
+            priceDeltaText: v.priceDeltaText,
+          });
+        }
+      }
     }
     addItem(
       {
         productId: item.productId,
-        variantId: selectedVariant ? selectedVariant.productId : null,
+        variantId: variantIdOf(item, selectedVariant),
         name: selectedVariant ? selectedVariant.displayName : item.displayName,
         unitPrice: basePrice(),
+        unitPriceText: basePriceText(),
         modifiers: mods,
         modifiersTotal: modsTotal(),
         imageUrl: item.imageUrl,
       },
-      qty
+      qty,
+      currentOwner(),
     );
     closeItemSheet();
     openDrawer();
@@ -402,8 +528,8 @@ function renderCart() {
       const r = el(`
         <div class="flex gap-3 border-b border-line py-3">
           <div class="min-w-0 flex-1">
-            <div class="font-semibold text-ink">${esc(it.name)}</div>
-            ${mods ? `<div class="text-xs text-ink-soft">${esc(mods)}</div>` : ""}
+            <div class="font-semibold text-ink" data-name></div>
+            ${mods ? `<div class="text-xs text-ink-soft" data-mods></div>` : ""}
             <div class="price mt-0.5 text-sm text-brand">${esc(peso((it.unitPrice + it.modifiersTotal) * it.qty))}</div>
           </div>
           <div class="flex shrink-0 items-center gap-1">
@@ -416,13 +542,17 @@ function renderCart() {
           </div>
         </div>
       `);
+      const nameEl = r.querySelector("[data-name]");
+      if (nameEl) nameEl.textContent = it.name;
+      const modsEl = r.querySelector("[data-mods]");
+      if (modsEl) modsEl.textContent = mods;
       r.querySelector("[data-dec]")?.addEventListener("click", () => setQty(it.key, it.qty - 1));
       r.querySelector("[data-inc]")?.addEventListener("click", () => setQty(it.key, it.qty + 1));
       r.querySelector("[data-rm]")?.addEventListener("click", () => removeItem(it.key));
       list.appendChild(r);
     }
   }
-  if (sub) sub.textContent = peso(cartSubtotal());
+  if (sub) sub.textContent = pesoCents(cartSubtotalCents());
   if (checkout) {
     const empty = cart.items.length === 0;
     checkout.classList.toggle("pointer-events-none", empty);
@@ -440,12 +570,6 @@ function updateBadge() {
 }
 
 async function init() {
-  // WP-S2c: no App Check on /shop — the catalog and store list are public reads.
-  // App Check (reCAPTCHA) starts on /shop/checkout, the first page that writes.
-
-  // The cart trigger now lives in the sitewide Header (an <a href="/shop">
-  // so it works from any page); on /shop itself, intercept the click to open
-  // the in-page drawer instead of reloading.
   $("shop-cart-button")?.addEventListener("click", (e) => {
     e.preventDefault();
     openDrawer();
@@ -460,13 +584,6 @@ async function init() {
   });
   updateBadge();
 
-  // Location-based branch selection gates the menu: a store must be chosen
-  // before the catalog loads. mountStorePicker() is the single source of
-  // truth for "is a store currently selected" — it already validated the
-  // cached id against the live open-branch list and cleared it if stale, so
-  // we load the catalog only for what it just confirmed, never by
-  // independently re-reading localStorage (that race is what used to leave
-  // the "closed" message and the picker showing at the same time).
   const confirmedStoreId = await mountStorePicker();
   document.addEventListener("shareat:store-changed", () => {
     clearCart();
@@ -479,21 +596,39 @@ async function loadCatalog() {
   setStatus("Loading the menu…");
   try {
     const sid = getSelectedStoreId();
+    const isV2 = !!sid && isV2StoreId(sid);
+    if (isV2) {
+      const base = siteApiBase();
+      const ref = getSelectedStoreCode() || sid;
+      const res = await fetch(`${base}/api/site/menu?store=${encodeURIComponent(ref)}`, { credentials: "omit" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || `Failed (${res.status})`);
+      if (!data.open) {
+        setStatus("");
+        $("shop-catalog")?.classList.add("hidden");
+        const stillSelected = await refreshStorePicker();
+        if (stillSelected) await loadCatalog();
+        return;
+      }
+      CATALOG = convertV2MenuToCatalog(data as V2ShopMenu, base);
+      setStatus("");
+      $("shop-catalog")?.classList.remove("hidden");
+      renderNav();
+      render();
+      return;
+    }
+
     const res = await publicFetch(`/api/storefront-catalog${sid ? `?storeId=${encodeURIComponent(sid)}` : ""}`);
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) throw new Error(data.error || `Failed (${res.status})`);
     if (!data.open) {
-      // The selected branch closed between selection and this fetch (e.g. an
-      // admin paused it mid-session). Don't dead-end on a stale catalog view —
-      // re-derive the gate from the live branch list, which will show either
-      // another open branch to pick or the real "nobody's open" message.
       setStatus("");
       $("shop-catalog")?.classList.add("hidden");
       const stillSelected = await refreshStorePicker();
       if (stillSelected) await loadCatalog();
       return;
     }
-    CATALOG = (data.categories || []) as Category[];
+    CATALOG = (data.categories || []) as ShopCategory[];
     setStatus("");
     $("shop-catalog")?.classList.remove("hidden");
     renderNav();

@@ -1,11 +1,14 @@
 ---
+import { getCollection } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import BranchContactFallback from "../components/BranchContactFallback.astro";
+import { branchesForScript, safeJsonForScript } from "../lib/site-branches";
 
 // Reservations launch switch. When false, the booking form is rendered behind a
 // translucent "Coming soon" overlay (teaser) and the live script is NOT loaded.
 // Set PUBLIC_RESERVATIONS_ENABLED=true in .env (and rebuild) to go live.
 const reservationsEnabled = import.meta.env.PUBLIC_RESERVATIONS_ENABLED === "true";
+const branchesJson = safeJsonForScript(branchesForScript(await getCollection("branches")));
 
 const steps = [
   {
@@ -97,38 +100,40 @@ const field =
               </select>
             </div>
 
-            <div>
+            <div id="reserve-v2-notice" class="hidden rounded-xl border border-line bg-sand p-4 text-center sm:col-span-2"></div>
+
+            <div data-reserve-field>
               <label for="reserve-name" class="mb-1.5 block text-sm font-semibold text-ink">Your name</label>
               <input id="reserve-name" type="text" required maxlength="60" autocomplete="name" class={field} />
             </div>
-            <div>
+            <div data-reserve-field>
               <label for="reserve-phone" class="mb-1.5 block text-sm font-semibold text-ink">Phone <span class="font-normal text-ink-soft">(optional)</span></label>
               <input id="reserve-phone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="09xx xxx xxxx" class={`${field} placeholder:text-ink-soft`} />
             </div>
 
-            <div>
+            <div data-reserve-field>
               <label for="reserve-when" class="mb-1.5 block text-sm font-semibold text-ink">Date &amp; time</label>
               <input id="reserve-when" type="datetime-local" required class={field} />
               <p id="reserve-when-hint" class="mt-1.5 hidden text-xs text-ink-soft"></p>
             </div>
-            <div>
+            <div data-reserve-field>
               <label for="reserve-party" class="mb-1.5 block text-sm font-semibold text-ink">Party size</label>
               <input id="reserve-party" type="number" required min="1" max="50" value="2" class={field} />
             </div>
 
-            <div class="sm:col-span-2">
+            <div data-reserve-field class="sm:col-span-2">
               <label for="reserve-notes" class="mb-1.5 block text-sm font-semibold text-ink">Notes <span class="font-normal text-ink-soft">(optional)</span></label>
               <textarea id="reserve-notes" rows="2" maxlength="200" placeholder="Birthday, seating preference, etc." class="w-full resize-y rounded-xl border border-line bg-white px-4 py-2.5 text-base text-ink placeholder:text-ink-soft focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
             </div>
 
-            <label class="flex cursor-pointer items-start gap-3 rounded-xl bg-sand px-4 py-3 text-sm text-ink-soft sm:col-span-2">
+            <label data-reserve-field class="flex cursor-pointer items-start gap-3 rounded-xl bg-sand px-4 py-3 text-sm text-ink-soft sm:col-span-2">
               <input id="reserve-consent" type="checkbox" required class="mt-0.5 h-5 w-5 shrink-0 rounded border-line accent-brand" />
               <span>
                 OK to use my name and contact to handle this reservation. <a href="/privacy" target="_blank" rel="noopener" class="link">Privacy</a>
               </span>
             </label>
 
-            <div class="sm:col-span-2">
+            <div data-reserve-field class="sm:col-span-2">
               <button id="reserve-submit" type="submit" class="btn btn-brand min-h-12 w-full text-base disabled:cursor-not-allowed disabled:opacity-50">
                 Request reservation
               </button>
@@ -196,8 +201,11 @@ const field =
   </section>
 
   {reservationsEnabled && (
-    <script>
-      import "../scripts/reserve.ts";
-    </script>
+    <>
+      <script type="application/json" id="site-branches" is:inline set:html={branchesJson}></script>
+      <script>
+        import "../scripts/reserve.ts";
+      </script>
+    </>
   )}
 </BaseLayout>

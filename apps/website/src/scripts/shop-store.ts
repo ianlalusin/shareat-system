@@ -1,11 +1,12 @@
 // Storefront store picker: prompts for the buyer's location, lists the branch(es)
-// that serve them — delivery and pickup are each gated by their own per-store
-// radius (pickup defaults to unlimited until a manager sets one) — persists the
-// choice, and drives the catalog + checkout. Distance is computed client-side
-// (haversine) — no Maps/geocoding cost.
+// that serve them (merging v2 live branches and v1 branches without duplicates),
+// persists the choice + backend, and drives the catalog + checkout. Distance is
+// computed client-side (haversine) — no Maps/geocoding cost.
 
 import { publicFetch } from "../lib/firebase-client";
 import { fallbackContactHtml } from "../lib/friendly-error";
+import { isCrossBackendStale, mergeBranchLists, type V2StoreRow } from "../lib/shop-data";
+import { hasCodedBranch, isV2StoreId, readEmbeddedBranches, siteApiBase } from "../lib/site-branches";
 import {
   deliverableStores,
   pickupableStores,
@@ -13,32 +14,114 @@ import {
   type RankedStore,
   type LatLng,
 } from "../lib/store-eligibility";
+import { clearCart, getCart } from "./shop-cart";
 
 const LS_STORE = "shareat_store_id";
+const LS_BACKEND = "shareat_store_backend";
+const LS_CODE = "shareat_store_code";
 const LS_MODE = "shareat_fulfillment_mode";
+const V2_LIST_TIMEOUT_MS = 8000;
+
 let cache: StorefrontStore[] | null = null;
+let v2Cache: { stores: V2StoreRow[]; failed: boolean } | null = null;
 
 export function getSelectedStoreId(): string | null {
   try { return localStorage.getItem(LS_STORE); } catch { return null; }
 }
+export function getSelectedStoreBackend(): "v1" | "v2" | null {
+  try {
+    const raw = localStorage.getItem(LS_BACKEND);
+    if (raw === "v1" || raw === "v2") return raw;
+    const id = localStorage.getItem(LS_STORE);
+    return id ? (isV2StoreId(id) ? "v2" : "v1") : null;
+  } catch {
+    return null;
+  }
+}
+export function getSelectedStoreCode(): string | null {
+  try { return localStorage.getItem(LS_CODE); } catch { return null; }
+}
 export function getFulfillmentMode(): "delivery" | "pickup" {
   try { return localStorage.getItem(LS_MODE) === "pickup" ? "pickup" : "delivery"; } catch { return "delivery"; }
 }
-export function setSelectedStoreId(id: string) {
-  try { localStorage.setItem(LS_STORE, id); } catch {}
-  document.dispatchEvent(new CustomEvent("shareat:store-changed", { detail: { id } }));
+export function setSelectedStoreId(id: string, meta?: { backend?: "v1" | "v2"; storeCode?: string | null }) {
+  const backend = meta?.backend ?? (isV2StoreId(id) ? "v2" : "v1");
+  try {
+    localStorage.setItem(LS_STORE, id);
+    localStorage.setItem(LS_BACKEND, backend);
+    if (meta?.storeCode) localStorage.setItem(LS_CODE, meta.storeCode);
+    else localStorage.removeItem(LS_CODE);
+  } catch {}
+  document.dispatchEvent(new CustomEvent("shareat:store-changed", { detail: { id, backend, storeCode: meta?.storeCode ?? null } }));
 }
-function clearSelectedStoreId() {
-  try { localStorage.removeItem(LS_STORE); } catch {}
+export function clearSelectedStoreId() {
+  try {
+    localStorage.removeItem(LS_STORE);
+    localStorage.removeItem(LS_BACKEND);
+    localStorage.removeItem(LS_CODE);
+  } catch {}
+}
+
+export async function fetchV2StoresRaw(force = false): Promise<{ stores: V2StoreRow[]; failed: boolean }> {
+  const base = siteApiBase();
+  const branches = readEmbeddedBranches();
+  if (!base || !hasCodedBranch(branches)) return { stores: [], failed: false };
+  if (v2Cache && !force) return v2Cache;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), V2_LIST_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${base}/api/site/stores`, { credentials: "omit", signal: controller.signal });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || json?.ok !== true || !Array.isArray(json.stores)) {
+      v2Cache = { stores: [], failed: true };
+      return v2Cache;
+    }
+    v2Cache = { stores: json.stores as V2StoreRow[], failed: false };
+    return v2Cache;
+  } catch {
+    v2Cache = { stores: [], failed: true };
+    return v2Cache;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function loadStores(force = false): Promise<StorefrontStore[]> {
   if (cache && !force) return cache;
-  const res = await publicFetch("/api/storefront-stores");
-  const json = await res.json().catch(() => ({}));
-  // A failed request is not "no branch is open": let the caller show the can't-load screen.
-  if (!res.ok || !Array.isArray(json.stores)) throw new Error("stores_unavailable");
-  cache = Array.isArray(json.stores) ? (json.stores as StorefrontStore[]) : [];
+  const base = siteApiBase();
+  const branches = readEmbeddedBranches();
+
+  // No PUBLIC_SITE_API_BASE or no coded branch -> today's single v1 call and nothing else.
+  if (!base || !hasCodedBranch(branches)) {
+    const res = await publicFetch("/api/storefront-stores");
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !Array.isArray(json.stores)) throw new Error("stores_unavailable");
+    cache = json.stores as StorefrontStore[];
+    v2Cache = { stores: [], failed: false };
+    return cache;
+  }
+
+  const [v1Res, v2Res] = await Promise.all([
+    publicFetch("/api/storefront-stores")
+      .then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !Array.isArray(json.stores)) return { stores: [] as StorefrontStore[], failed: true };
+        return { stores: json.stores as StorefrontStore[], failed: false };
+      })
+      .catch(() => ({ stores: [] as StorefrontStore[], failed: true })),
+    fetchV2StoresRaw(force),
+  ]);
+
+  const merged = mergeBranchLists({
+    v1Stores: v1Res.stores,
+    v2Stores: v2Res.stores,
+    v1Failed: v1Res.failed,
+    v2Failed: v2Res.failed,
+    branches,
+  });
+  if (merged.failed) throw new Error("stores_unavailable");
+  cache = merged.stores;
   return cache;
 }
 
@@ -70,15 +153,6 @@ function esc(s: string): string {
   return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 }
 
-/**
- * Mounts the storefront gate and returns the currently-confirmed store id,
- * or null when the gate is showing something else instead (no branch open
- * anywhere, or the picker waiting on a choice). Callers must treat this
- * return value as the single source of truth for "is a store selected" —
- * a stale localStorage id that no longer matches an open branch is cleared
- * here, not left for the caller to independently re-read and act on, which
- * was the root cause of the closed-message and picker rendering at once.
- */
 export async function mountStorePicker(force = false): Promise<string | null> {
   const gate = document.getElementById("shop-gate");
   const chip = document.getElementById("shop-store-chip");
@@ -103,10 +177,6 @@ export async function mountStorePicker(force = false): Promise<string | null> {
   }
 
   if (stores.length === 0) {
-    // /api/storefront-stores already filters to branches open right now, so
-    // an empty list is the ONLY condition that means "nobody is taking
-    // online orders" — a single closed branch with others still open must
-    // never reach this state, it falls through to the picker below instead.
     clearSelectedStoreId();
     gate.innerHTML = `
       <div class="card mx-auto max-w-md p-6 text-center">
@@ -123,9 +193,22 @@ export async function mountStorePicker(force = false): Promise<string | null> {
 
   const setChip = (name: string) => {
     if (!chip) return;
-    chip.innerHTML =
-      `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>` +
-      `<span>${esc(name)} · Change</span>`;
+    chip.textContent = "";
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("width", "16");
+    svg.setAttribute("height", "16");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = `<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>`;
+    const span = document.createElement("span");
+    span.textContent = `${name} · Change`;
+    chip.appendChild(svg);
+    chip.appendChild(span);
     chip.classList.remove("hidden");
   };
 
@@ -161,7 +244,7 @@ export async function mountStorePicker(force = false): Promise<string | null> {
       </div>`;
 
     gate.querySelectorAll<HTMLElement>("[data-mode]").forEach((b) =>
-      b.addEventListener("click", () => { try { localStorage.setItem(LS_MODE, b.dataset.mode!); } catch {} render(buyer, b.dataset.mode as any, ""); }));
+      b.addEventListener("click", () => { try { localStorage.setItem(LS_MODE, b.dataset.mode!); } catch {} render(buyer, b.dataset.mode as "delivery" | "pickup", ""); }));
 
     gate.querySelector("#store-locate")?.addEventListener("click", async () => {
       const btn = gate.querySelector("#store-locate") as HTMLButtonElement | null;
@@ -173,11 +256,11 @@ export async function mountStorePicker(force = false): Promise<string | null> {
     gate.querySelectorAll<HTMLElement>("[data-store]").forEach((b) =>
       b.addEventListener("click", () => {
         const id = b.dataset.store!;
+        const chosen = stores.find((s) => s.id === id);
         try { localStorage.setItem(LS_MODE, mode); } catch {}
-        setSelectedStoreId(id);
+        setSelectedStoreId(id, { backend: chosen?.backend ?? (isV2StoreId(id) ? "v2" : "v1"), storeCode: chosen?.storeCode ?? null });
         gate.classList.add("hidden");
         catalog?.classList.remove("hidden");
-        const chosen = stores.find((s) => s.id === id);
         if (chosen) setChip(chosen.name);
       }));
   };
@@ -192,23 +275,52 @@ export async function mountStorePicker(force = false): Promise<string | null> {
   chip?.addEventListener("click", open);
 
   const selected = getSelectedStoreId();
+  const cart = getCart();
+  const branches = readEmbeddedBranches();
+  const stale = isCrossBackendStale({
+    selectedStoreId: selected,
+    storedBackend: (() => {
+      try {
+        const raw = localStorage.getItem(LS_BACKEND);
+        return raw === "v1" || raw === "v2" ? raw : null;
+      } catch {
+        return null;
+      }
+    })(),
+    cartBackend: cart.backend ?? null,
+    cartHasItems: cart.items.length > 0,
+    cartStoreId: cart.storeId ?? null,
+    v2Stores: v2Cache?.stores ?? [],
+    v2Failed: v2Cache?.failed ?? false,
+    branches,
+  });
+
+  if (stale) {
+    clearCart();
+    clearSelectedStoreId();
+    open();
+    return null;
+  }
+
   if (selected && stores.some((s) => s.id === selected)) {
-    setChip(stores.find((s) => s.id === selected)!.name);
+    const chosen = stores.find((s) => s.id === selected)!;
+    // Keep backend/code persisted cleanly if migrating from an older session.
+    try {
+      localStorage.setItem(LS_BACKEND, chosen.backend ?? (isV2StoreId(selected) ? "v2" : "v1"));
+      if (chosen.storeCode) localStorage.setItem(LS_CODE, chosen.storeCode);
+      else localStorage.removeItem(LS_CODE);
+    } catch {}
+    setChip(chosen.name);
     gate.classList.add("hidden");
     catalog?.classList.remove("hidden");
     return selected;
   }
-  // Cached selection (if any) no longer matches a currently-open branch —
-  // clear it rather than leave it for another code path to trust later, and
-  // show the real list of open branches instead of a dead "closed" state.
+
   clearSelectedStoreId();
   open();
   return null;
 }
 
-/** Re-fetches the open-branch list (bypassing the cache) and re-renders the
- * gate. Used when a previously-confirmed store turns out to have closed
- * between selection and catalog load. */
 export function refreshStorePicker(): Promise<string | null> {
   return mountStorePicker(true);
 }

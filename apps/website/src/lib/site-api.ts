@@ -10,7 +10,8 @@ export interface SiteBranch {
 export const SITE_API_TIMING = { listTimeoutMs: 8000 };
 export const SITE_UNAVAILABLE = "The shop is unavailable for now.";
 
-const BASE = String(import.meta.env.PUBLIC_SITE_API_BASE ?? "").trim().replace(/\/+$/, "");
+const RAW_SITE_API_BASE = typeof import.meta !== "undefined" && import.meta.env ? import.meta.env.PUBLIC_SITE_API_BASE : undefined;
+const BASE = String(RAW_SITE_API_BASE ?? "").trim().replace(/\/+$/, "");
 
 // v2 route name -> today's v1 path, where the two differ. Null: v1 has no such call.
 const V1_PATHS: Record<string, string | null> = {
@@ -65,6 +66,11 @@ export async function backendFor(branch: SiteBranch): Promise<Backend> {
   } catch {
     return "unavailable";
   }
+}
+
+/** True only when `branch` is still served by v1. "unavailable" counts as not wired (WO-9c). */
+export async function isWired(branch: SiteBranch, _area: "reserve" | "chat"): Promise<boolean> {
+  return (await backendFor(branch)) === "v1";
 }
 
 /** `name` is the v2 route ("menu", "order-status", ...), with its query if any. */

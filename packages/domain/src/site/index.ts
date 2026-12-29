@@ -54,6 +54,7 @@ export {
   type OnlineShopRow,
 } from './settings';
 export { placeSiteOrder, type PlaceSiteOrderInput, type PlaceSiteOrderResult } from './place-order';
+export { signSiteMenuPhoto } from './menu-photo';
 export { getSiteOrderStatus, type SiteOrderStatusInput } from './status';
 export { listMySiteOrders, type MySiteOrdersInput } from './my-orders';
 export { runSiteOrderExpiryJob, type SiteOrderExpiryResult } from './expire';

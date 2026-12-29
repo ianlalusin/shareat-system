@@ -3,11 +3,15 @@ export type StorefrontStore = {
   id: string;
   name: string;
   address?: string;
-  geo: LatLng;
+  geo: LatLng | null;
   deliveryRadiusKm?: number;
   pickupRadiusKm?: number;
   deliveryEnabled?: boolean;
   pickupEnabled?: boolean;
+  /** v2 branch with no deliveryRadiusKm delivers at any distance (v1 treats empty as delivery off). */
+  unlimitedDeliveryRadius?: boolean;
+  backend?: "v1" | "v2";
+  storeCode?: string | null;
 };
 export type RankedStore = StorefrontStore & { distanceKm: number; deliverable: boolean; pickupable: boolean };
 
@@ -25,22 +29,35 @@ export function haversineKm(a: LatLng, b: LatLng): number {
 
 /**
  * All stores with distance from the buyer, nearest first; flags delivery and
- * pickup eligibility. Delivery requires an explicit, positive deliveryRadiusKm
- * (0/absent = delivery off). Pickup radius is opt-in the other way — 0/absent
- * means unlimited distance, so stores that haven't set one keep today's
- * unfiltered pickup behavior.
+ * pickup eligibility. Delivery on v1 requires an explicit, positive deliveryRadiusKm
+ * (0/absent = delivery off). A v2 branch with no delivery limit sets `unlimitedDeliveryRadius`
+ * so it delivers at any distance, and a v2 branch without coordinates (`geo: null`) is listed
+ * without a distance and is not blocked by one. Pickup radius is opt-in the other way — 0/absent
+ * means unlimited distance.
  */
 export function rankStores(stores: StorefrontStore[], buyer: LatLng): RankedStore[] {
   return stores
     .map((s) => {
-      const distanceKm = haversineKm(buyer, s.geo);
+      const hasGeo = !!s.geo && Number.isFinite(s.geo.lat) && Number.isFinite(s.geo.lng);
+      const distanceKm = hasGeo ? haversineKm(buyer, s.geo!) : NaN;
       const deliveryRadius = Number(s.deliveryRadiusKm) || 0;
       const pickupRadius = Number(s.pickupRadiusKm) || 0;
-      const deliverable = s.deliveryEnabled !== false && deliveryRadius > 0 && distanceKm <= deliveryRadius;
-      const pickupable = s.pickupEnabled !== false && (pickupRadius <= 0 || distanceKm <= pickupRadius);
+      const deliverable =
+        s.deliveryEnabled !== false &&
+        (s.unlimitedDeliveryRadius === true || (hasGeo && deliveryRadius > 0 && distanceKm <= deliveryRadius));
+      const pickupable =
+        s.pickupEnabled !== false &&
+        (!hasGeo || pickupRadius <= 0 || distanceKm <= pickupRadius);
       return { ...s, distanceKm, deliverable, pickupable };
     })
-    .sort((a, b) => a.distanceKm - b.distanceKm);
+    .sort((a, b) => {
+      const aFin = Number.isFinite(a.distanceKm);
+      const bFin = Number.isFinite(b.distanceKm);
+      if (aFin && bFin) return a.distanceKm - b.distanceKm;
+      if (aFin) return -1;
+      if (bFin) return 1;
+      return 0;
+    });
 }
 
 /** Stores that can deliver to the buyer (radius covers them), nearest first. */
