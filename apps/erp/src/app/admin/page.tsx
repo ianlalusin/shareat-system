@@ -1,6 +1,6 @@
 import { requirePageAccess } from '../../lib/page-access';
 import { Page } from '@/components/shell/Page';
-import { Badge, LinkRow, RowLink, Table, Td, Th } from '@/components/ui';
+import { Badge, EmptyRow, LinkRow, RowLink, Table, Td, Th } from '@/components/ui';
 import { loadSuperAdminOverview } from './lib';
 
 export const metadata = { title: 'Super admin — Shareat System' };
@@ -121,17 +121,9 @@ export default async function SuperAdminPage() {
               </thead>
               <tbody>
                 {stores === null ? (
-                  <tr>
-                    <Td colSpan={3} className="text-neutral-500 dark:text-neutral-400">
-                      not available
-                    </Td>
-                  </tr>
+                  <EmptyRow colSpan={3}>not available</EmptyRow>
                 ) : stores.length === 0 ? (
-                  <tr>
-                    <Td colSpan={3} className="text-neutral-500 dark:text-neutral-400">
-                      No active stores
-                    </Td>
-                  </tr>
+                  <EmptyRow colSpan={3}>No active stores</EmptyRow>
                 ) : (
                   stores.map((s) => (
                     <LinkRow key={s.storeId}>

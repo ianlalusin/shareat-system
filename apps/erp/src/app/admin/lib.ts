@@ -3,7 +3,7 @@
  * Reuses existing readers only; a failing reader returns `null` (shown as "not available"), never 0.
  * Never returns keys, server commands, logs, or addresses.
  */
-import { attendanceConfigRepo, personsRepo, posApprovalRequestsRepo, positionDefaultsRepo, posV1Repo, posV2Repo, storesRepo } from '@shareat/db';
+import { attendanceConfigRepo, personsRepo, posApprovalRequestRepo, positionDefaultsRepo, posV1Repo, posV2Repo, storesRepo } from '@shareat/db';
 import { withOrgPrincipal } from '../expenses/lib';
 import { GET as healthGet } from '../api/health/route';
 
@@ -11,7 +11,7 @@ export interface SuperAdminAttention {
   readonly peopleWithNoRole: number | null;
   readonly storesNoAccessDefaults: number | null;
   readonly storesNoAttendancePolicy: number | null;
-  /** Matches WaitingApprovals on /pos-fixes (posApprovalRequestsRepo.listPendingOfStore across active stores). */
+  /** Matches WaitingApprovals on /pos-fixes (posApprovalRequestRepo.listPendingOfStore across active stores). */
   readonly approvalsWaiting: number | null;
 }
 
@@ -75,7 +75,7 @@ export async function loadSuperAdminOverview(orgId: string): Promise<SuperAdminO
       return withOrgPrincipal(orgId, async (tx) => {
         let count = 0;
         for (const s of activeStores) {
-          count += (await posApprovalRequestsRepo.listPendingOfStore(tx, orgId, s.id)).length;
+          count += (await posApprovalRequestRepo.listPendingOfStore(tx, orgId, s.id)).length;
         }
         return count;
       });
