@@ -298,7 +298,7 @@ export function PagedTable({ label, columns, items, prefix, noun = 'records', to
                   key={c.key}
                   scope="col"
                   aria-sort={c.sortable ? (sortIdx === i ? (dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
-                  className={`sticky top-0 z-10 bg-canvas px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted md:top-14 ${c.numeric ? 'text-right' : 'text-left'}`}
+                  className={`sticky top-0 z-10 bg-canvas px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted md:top-28 ${c.numeric ? 'text-right' : 'text-left'}`}
                 >
                   {c.sortable ? (
                     <>
