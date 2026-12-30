@@ -30,9 +30,11 @@ export {
   resolveEffectiveCost,
   computePriceFromCost,
   ceilToPeso,
-  planInheritedVariationPrices,
+  counterPriceOf,
+  sizeFollowsMain,
 } from './cost-pricing';
 export type {
+  CounterPrice,
   CostRule,
   CostRuleMode,
   EffectiveCost,
@@ -40,5 +42,5 @@ export type {
   ResolvedItemPricing,
   SaveVariantCostPricingInput,
   SaveVariantCostPricingResult,
-  VariationLink,
+  SizeLink,
 } from './cost-pricing';
