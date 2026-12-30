@@ -321,7 +321,7 @@ describe('menu gates: manager, admin and mutants', () => {
     for (const w of ['Copy price to Batangas', 'Move up', 'Move down', 'Retire', 'Kitchen station']) expect(p.textContent).toContain(w);
     const r = await mount(h(RefillsTab, { data: ADMIN(), rows: [refillRow], openEdit: null }));
     expect(r.querySelector('[data-edit-for="ref-1"]')).not.toBeNull();
-    expect(r.querySelectorAll('[role="switch"]')).toHaveLength(2); // On + the "Other refill" switch in ⋯
+    expect(r.querySelectorAll('[role="switch"]')).toHaveLength(2); // On + the inline "Other refill" switch
     expect(r.querySelector('select[aria-label="Kitchen station"]')).not.toBeNull();
     expect(r.textContent).toContain('Other refill');
     const f = await mount(h(FlavoursTab, { data: ADMIN(), rows: [flavourRow], hasAny: true }));
