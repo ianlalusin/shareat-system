@@ -79,6 +79,13 @@ export default async function SuperAdminPage() {
                 <Td align="right">{countCell(attention.approvalsWaiting)}</Td>
                 <Td>POS fixes</Td>
               </LinkRow>
+              <LinkRow>
+                <Td>
+                  <RowLink href="/pos-fixes">POS sales set aside for a manager</RowLink>
+                </Td>
+                <Td align="right">{countCell(attention.salesSetAside)}</Td>
+                <Td>POS fixes</Td>
+              </LinkRow>
             </tbody>
           </Table>
         </section>
