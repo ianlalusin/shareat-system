@@ -17,7 +17,7 @@ import { RefillsTab } from '../src/app/menu/RefillsTab';
 
 const viewer = {
   storeId: 's', storeName: 'Lipa', canPrice: false, canManage: false, canKitchen: false, canSell: false,
-  stations: [{ id: 'st', name: 'Grill station' }], itemCategories: [{ id: 'c', name: 'Drinks' }], itemsLeftOut: 0, otherStores: [], refillChoices: [], flavourChoices: [],
+  stations: [{ id: 'st', name: 'Grill station' }], itemCategories: [{ id: 'c', name: 'Drinks' }], itemsLeftOut: 0, otherStores: [], refillChoices: [], flavourChoices: [], hourRows: [],
 } as never;
 const slots = [{ daypartId: null, daypartName: null, amount: '150.00', bundleHeads: null, extraHeadAmount: null }];
 const online = { text: 'Store + ₱5', amount: '155.00', kind: 'pesos', figure: '5' };
