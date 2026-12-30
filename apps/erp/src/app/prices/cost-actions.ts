@@ -34,7 +34,9 @@ export async function saveCostPricingAction(fd: FormData): Promise<void> {
       rawMode === 'fixed_markup' || rawMode === 'percent_markup' ? rawMode : null;
     const costRuleValue = opt(fd, 'costRuleValue') ?? null;
     const activeSource = str(fd, 'activeSource') === 'cost_rule' ? 'cost_rule' : 'manual';
-    const manualPrice = opt(fd, 'manualPrice') ?? null;
+    // The window fills in the live price. Sent back as it was filled in, it is not a typed price (DEF-1111): null = leave the price alone.
+    const typedPrice = opt(fd, 'manualPrice') ?? null;
+    const manualPrice = typedPrice === (opt(fd, 'filledPrice') ?? null) ? null : typedPrice;
     const inheritMainPrice = fd.get('inheritMainPrice') === 'on' || fd.get('inheritMainPrice') === 'true';
     await withOrgPrincipal(actor.orgId, async (tx) => {
       if (await can(tx, actor, 'set_menu_price', { storeId })) assertFieldRules(MENU_COST_PRICING_RULES, fd);
