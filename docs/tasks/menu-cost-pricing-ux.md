@@ -26,7 +26,16 @@ Make `/menu` item pricing faster and clearer with one clean table:
    - Never use JS floating-point `Math.ceil` on `Number(price)`.
    - Exact `bigint` centavo ceiling (`ceilToPeso`, `computePriceFromCost` in `cost-pricing.ts`).
 4. **Explicit price source + audit.** Reuse the existing `fixed` / `fixed_markup` / `percent_markup` pattern from `packages/domain/src/menu/pricing.ts:150-158`, and record every price change with actor and before/after values.
-5. **Variations inheriting main price:** Changing a main item's active price updates all variations with `inheritMainPrice = true` in the same save (with a confirmation count: `"Updates N variations"`).
+5. **Variations inheriting main price:** Changing a main item's active price updates, in the same save, only the variations that follow it by the rule in section 5, and the window names them (`"Updates N variations: Regular, Party"`).
 
 ## 3. Permissions (Phase 2)
 - Viewing cost & margin/markup setup, changing `manualCost`, editing `costRule`, or clicking **Apply** requires `canPrice` (server-side `authorize(...)`, never UI-only). Plain `staff` never see item/supplier costs.
+
+## 5. Which sizes copy the main price (DEF-1111, 30 Dec 2026)
+
+As first built, any save of a main item wrote its price to every size without a saved rule, so a size with its own price lost it. The rule now lives in one pure function, `sizeFollowsMain` (`cost-pricing.ts`), used by the save, by Apply, and by the screen (badge, named sizes, starting position of the switch).
+
+1. A size follows the main item only if its saved rule says so (or it has none) **and** it has no counter price yet, or its price equals the main item's price from before the save. A size whose price differs is never overwritten, whatever its saved rule says.
+2. A size priced by bundle or by menu hour, or taken off sale, never follows: a main-price change must not replace those prices or put a size back on sale.
+3. A save that does not change the main item's live price writes no offer and changes no size. The window sends the filled-in price back as "leave it alone".
+4. Saving a size with **Copy main item price** on and the price typed as the main price, or left as filled in, copies the main price. A typed price that differs, or a computed price, is the size's own and is stored with inherit off. "Copies the main price" is never stored beside a different price.

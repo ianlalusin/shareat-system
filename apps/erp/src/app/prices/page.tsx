@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import { can, type Actor } from '@shareat/auth';
 import { listPricingRulesForStore, variantCostsFor, type Tx, type VariantCost, type VariantPricingRuleRow } from '@shareat/db';
 import type { LiveOfferFault } from '@shareat/domain';
-import { planInheritedVariationPrices, resolveItemPricing, resolveOfferPrice } from '@shareat/domain';
+import { resolveItemPricing, resolveOfferPrice } from '@shareat/domain';
 import type { OfferInForce } from '@shareat/db';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { requirePageAccess, StoreNotOpenableHere } from '@/lib/page-access';
@@ -34,6 +34,7 @@ import {
 } from './actions';
 import { applyFlaggedCostPriceAction } from './cost-actions';
 import { CostPricingModal } from './CostPricingModal';
+import { sizeLinkOf, type SizeLinkView } from './size-link';
 import { loadPricesPage, storesInScope, withOrgPrincipal, type DaypartView, type PricesPageData, type ScheduledOffer } from '../menu/lib';
 import { dayName, time12, windowText } from '../menu/daypart-text';
 import { NAV_LINK } from '@/components/action-link';
@@ -249,7 +250,7 @@ function CostCell({
   variantId,
   label,
   isDefault,
-  inheritingVariationCount,
+  link,
   livePrice,
   resolved,
   canPrice,
@@ -260,7 +261,7 @@ function CostCell({
   variantId: string;
   label: string;
   isDefault: boolean;
-  inheritingVariationCount: number;
+  link: SizeLinkView;
   livePrice: string | null;
   resolved: ReturnType<typeof resolveItemPricing>;
   canPrice: boolean;
@@ -289,14 +290,14 @@ function CostCell({
       variantId={variantId}
       label={label}
       isDefault={isDefault}
-      inheritingVariationCount={inheritingVariationCount}
+      followingSizes={link.followingSizes}
       lastDeliveryCost={cost && cost.cost !== null ? cost.cost : null}
       initialManualCost={rule?.manualCost ?? null}
       initialCostRuleMode={rule?.costRuleMode ?? null}
       initialCostRuleValue={rule?.costRuleValue ?? null}
       initialActiveSource={rule?.activeSource ?? 'manual'}
       initialLivePrice={livePrice}
-      initialInheritMainPrice={rule?.inheritMainPrice ?? true}
+      initialInheritMainPrice={link.followsMain}
       computedPrice={resolved.computedPrice}
       costRuleEnabled={resolved.costRuleEnabled}
       trigger={display}
@@ -393,19 +394,8 @@ function Grid({ data, costs, pricingRules, storeId, canPrice, canPair, q, clearH
       livePrice,
       manualPrice: (rule?.activeSource ?? 'manual') === 'manual' ? livePrice : null,
     });
-    const siblings = v.isDefault ? i.variants.filter((s) => !s.isDefault && s.id !== v.id) : [];
-    const inheritingVariationCount =
-      v.isDefault && siblings.length > 0
-        ? planInheritedVariationPrices(
-            livePrice ?? '0.00',
-            siblings.map((s) => ({
-              variantId: s.id,
-              inheritMainPrice: pricingRules.get(s.id)?.inheritMainPrice ?? true,
-            })),
-          ).length
-        : 0;
-    const inheritMainPrice = !v.isDefault && (rule?.inheritMainPrice ?? true);
-    return { cost, rule, livePrice, resolved, inheritingVariationCount, inheritMainPrice };
+    const link = sizeLinkOf(data.slots, pricingRules, i, v);
+    return { cost, rule, livePrice, resolved, link, inheritMainPrice: link.followsMain };
   };
   const total = byCategory.reduce((n, x) => n + x.items.reduce((m, i) => m + i.variants.length, 0), 0);
   const shown = byCategory.reduce((n, x) => n + x.items.reduce((m, i) => m + variantsOf(i).length, 0), 0);
@@ -467,7 +457,7 @@ function Grid({ data, costs, pricingRules, storeId, canPrice, canPair, q, clearH
                             variantId={v.id}
                             label={name}
                             isDefault={v.isDefault}
-                            inheritingVariationCount={rp.inheritingVariationCount}
+                            link={rp.link}
                             livePrice={rp.livePrice}
                             resolved={rp.resolved}
                             canPrice={canPrice}
@@ -525,7 +515,7 @@ function Grid({ data, costs, pricingRules, storeId, canPrice, canPair, q, clearH
                           variantId={v.id}
                           label={name}
                           isDefault={v.isDefault}
-                          inheritingVariationCount={rp.inheritingVariationCount}
+                          link={rp.link}
                           livePrice={rp.livePrice}
                           resolved={rp.resolved}
                           canPrice={canPrice}

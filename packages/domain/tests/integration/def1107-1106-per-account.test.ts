@@ -7,6 +7,7 @@ import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
  * matches the table CHECK constraints and uses real domain calls.
  */
 import { config } from 'dotenv';
+import { sql as dsql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -218,6 +219,215 @@ describe('DEF-1107 per-account handover settlement', () => {
         }),
       ),
     ).rejects.toThrow(/nothing is left to charge|covered/i);
+  });
+});
+
+describe('DEF-1110 an account that owes nothing cannot settle another account', () => {
+  type F = Awaited<ReturnType<typeof makeStore>>;
+  type HandoverLine = { from: 'till' | 'wallet'; amount: string; declaredOverage?: string };
+  const TABLES = ['remittances', 'remittance_lines', 'money_transfers', 'remittance_allocations', 'remittance_variances', 'journal_entries'] as const;
+
+  const handOverIn = (tx: Tx, f: F, lines: HandoverLine[], remittedOn: string, settleThrough?: string) =>
+    createRemittance(tx, f.admin, {
+      storeId: f.storeId,
+      remittedOn,
+      lines: lines.map((l) => ({
+        fromMoneyAccountId: f[l.from],
+        toMoneyAccountId: l.from === 'till' ? f.safe : f.officeWallet,
+        amount: l.amount,
+        declaredOverage: l.declaredOverage ?? null,
+      })),
+      settleThrough: settleThrough ?? null,
+    });
+  const handOver = (f: F, lines: HandoverLine[], remittedOn = D2) => asOrg(f.orgId, (tx) => handOverIn(tx, f, lines, remittedOn));
+
+  /** The refusal, and proof nothing was written: counted INSIDE the transaction, because a rollback would hide a write made before the throw. */
+  async function refusal(f: F, lines: HandoverLine[], remittedOn = D2, settleThrough?: string): Promise<{ message: string; userMessage?: string }> {
+    return asOrg(f.orgId, async (tx) => {
+      const counts = async () =>
+        Promise.all(TABLES.map(async (t) => Number(((await tx.execute(dsql.raw(`select count(*)::int n from ${t}`))) as unknown as { n: number }[])[0]!.n)));
+      const before = await counts();
+      const err = await handOverIn(tx, f, lines, remittedOn, settleThrough).then(
+        () => null,
+        (e: unknown) => e as { message: string; userMessage?: string },
+      );
+      expect(await counts()).toEqual(before);
+      if (!err) throw new Error('expected a refusal, but the handover landed');
+      return err;
+    });
+  }
+
+  const drawerTook = (f: F, date: string, amount: string) => postJournal(f.orgId, f.storeId, date, 'sale', [['1110', amount, '0'], ['4100', '0', amount]]);
+  const walletTook = (f: F, date: string, amount: string) => postJournal(f.orgId, f.storeId, date, 'sale', [['1140', amount, '0', f.wallet], ['4100', '0', amount]]);
+  const owedOn = async (f: F, date: string) =>
+    (await asOrg(f.orgId, (tx) => remittanceRepo.endDayReports(tx, f.orgId, { storeId: f.storeId, upTo: D2 }))).find((r) => r.businessDate === date)!.owed;
+  const variancesOf = (remittanceId: string) => sql<{ business_date: string; amount: string; status: string; has_day: boolean }[]>`
+    select business_date::text, amount::text, status, sales_day_id is not null as has_day from remittance_variances where remittance_id = ${remittanceId}`;
+  const allocationsOf = (remittanceId: string) => sql<{ business_date: string; account: string | null; amount: string }[]>`
+    select business_date::text, from_money_account_id::text as account, amount::text from remittance_allocations where remittance_id = ${remittanceId} order by remittance_allocations.amount desc`;
+  const nameOf = async (id: string) => (await sql<{ name: string }[]>`select name from money_accounts where id = ${id}`)[0]!.name;
+
+  /** The drawer took 1,000 and handed over 1,000 on D1; the wallet still owes D1's 500. */
+  async function drawerSettledWalletOwes() {
+    const f = await makeStore();
+    await verifyDay(f.orgId, f.storeId, f.admin.personId, D1);
+    await drawerTook(f, D1, '1000.00');
+    await walletTook(f, D1, '500.00');
+    await handOver(f, [{ from: 'till', amount: '1000.00' }], D1);
+    return f;
+  }
+
+  /** A posted handover from before migration 0369: its allocation names no account. */
+  async function oldRow(f: F, date: string, amount: string) {
+    const [r] = await sql<{ id: string }[]>`
+      insert into remittances (org_id, store_id, remitted_on, status, created_by)
+      values (${f.orgId}, ${f.storeId}, ${date}, 'posted', ${f.admin.personId}) returning id`;
+    await sql`
+      insert into remittance_allocations (remittance_id, business_date, amount, source, from_money_account_id)
+      values (${r!.id}, ${date}, ${amount}, 'cash', null)`;
+  }
+
+  it('refuses 400 from the drawer that owes nothing while the wallet owes 500, before anything is written', async () => {
+    const f = await drawerSettledWalletOwes();
+    const err = await refusal(f, [{ from: 'till', amount: '400.00' }]);
+    expect(err.message).toMatch(/^createRemittance: /);
+    for (const text of [err.message, err.userMessage ?? '']) {
+      expect(text).toContain(`"${await nameOf(f.till)}" still owes ₱0.00`);
+      expect(text).toContain(`"${await nameOf(f.wallet)}" ₱500.00`);
+    }
+    expect(await owedOn(f, D1)).toBe('500.00');
+  });
+
+  it('adds up the lines of one account, and names the account even when the total also passes what the store owes', async () => {
+    const f = await drawerSettledWalletOwes();
+    const split = await refusal(f, [{ from: 'till', amount: '200.00' }, { from: 'till', amount: '200.00' }]);
+    expect(split.message).toContain('₱400.00');
+    // 600 > the 500 owed in all: "declare at least 100.00 total overage" would not be enough for this account.
+    const over = await refusal(f, [{ from: 'till', amount: '600.00' }]);
+    expect(over.message).toContain(`"${await nameOf(f.till)}" still owes ₱0.00`);
+    expect(over.message).not.toContain('₱100.00');
+  });
+
+  it('a declared overage covers only its own account, and too little of it is still refused', async () => {
+    const f = await drawerSettledWalletOwes();
+    const err = await refusal(f, [{ from: 'till', amount: '400.00', declaredOverage: '399.99' }]);
+    expect(err.message).toContain('₱399.99 declared');
+
+    // The drawer is the only account that owes (400), and the wallet declares more than it hands over.
+    const g = await makeStore();
+    await verifyDay(g.orgId, g.storeId, g.admin.personId, D1);
+    await drawerTook(g, D1, '1000.00');
+    const first = await handOver(g, [{ from: 'till', amount: '600.00' }], D1);
+    expect(first.variance).toBe('-400.00');
+    const masked = await refusal(g, [{ from: 'till', amount: '450.00' }, { from: 'wallet', amount: '10.00', declaredOverage: '100.00' }]);
+    expect(masked.message).toContain(`"${await nameOf(g.till)}" still owes ₱400.00`);
+  });
+
+  it('the same 400 declared as overage lands with one open +400.00 variance on a real date, and the wallet still settles exactly', async () => {
+    const f = await drawerSettledWalletOwes();
+    const h = await handOver(f, [{ from: 'till', amount: '400.00', declaredOverage: '400.00' }]);
+    expect(h.variance).toBe('400.00');
+    expect(h.varianceId).toBeTruthy();
+    expect(h.settled).toEqual([]);
+    expect([...(await variancesOf(h.id))]).toEqual([{ business_date: D1, amount: '400.00', status: 'open', has_day: true }]);
+    expect([...(await allocationsOf(h.id))]).toEqual([]);
+    expect(await owedOn(f, D1)).toBe('500.00');
+
+    const w = await handOver(f, [{ from: 'wallet', amount: '500.00' }]);
+    expect(w.variance).toBeNull();
+    expect([...(await variancesOf(w.id))]).toEqual([]);
+    expect(await owedOn(f, D1)).toBe('0.00');
+  });
+
+  it('an overage on an account with no owed day goes on the last day the handover covers', async () => {
+    const f = await drawerSettledWalletOwes();
+    await verifyDay(f.orgId, f.storeId, f.admin.personId, D2);
+    await walletTook(f, D2, '300.00');
+    const h = await handOver(f, [{ from: 'till', amount: '50.00', declaredOverage: '50.00' }]);
+    expect([...(await variancesOf(h.id))]).toEqual([{ business_date: D2, amount: '50.00', status: 'open', has_day: true }]);
+  });
+
+  it('an overage on an account with no owed day does not move another account\'s shortage to a later day', async () => {
+    const f = await makeStore();
+    await verifyDay(f.orgId, f.storeId, f.admin.personId, D1);
+    await verifyDay(f.orgId, f.storeId, f.admin.personId, D2);
+    const [b] = await sql<{ id: string }[]>`
+      insert into money_accounts (org_id, store_id, name, instrument, custodian, gl_account_code)
+      values (${f.orgId}, ${f.storeId}, 'Second wallet', 'ewallet', 'cashier', '1140') returning id`;
+    await walletTook(f, D1, '500.00');
+    await postJournal(f.orgId, f.storeId, D2, 'sale', [['1140', '300.00', '0', b!.id], ['4100', '0', '300.00']]);
+    const h = await handOver(f, [{ from: 'wallet', amount: '400.00' }, { from: 'till', amount: '30.00', declaredOverage: '30.00' }]);
+    expect([...(await variancesOf(h.id))]).toEqual([{ business_date: D1, amount: '-70.00', status: 'open', has_day: true }]);
+  });
+
+  it('at a float store an overage does not count: the drawer that owes nothing keeps its float', async () => {
+    const f = await drawerSettledWalletOwes();
+    expect((await refusal(f, [{ from: 'till', amount: '400.00' }])).userMessage).toMatch(/overage/);
+    await asOrg(f.orgId, (tx) => setTillFloat(tx, f.admin, { storeId: f.storeId, target: '2000.00' }));
+    for (const declaredOverage of [undefined, '400.00']) {
+      const err = await refusal(f, [{ from: 'till', amount: '400.00', declaredOverage }]);
+      expect(err.userMessage).toContain(`"${await nameOf(f.till)}" still owes ₱0.00`);
+      expect(err.userMessage).not.toMatch(/overage|declare/i);
+    }
+    // More than the drawer ever took in (1,000): never told to declare an overage that would then be refused.
+    await walletTook(f, D1, '900.00');
+    expect((await refusal(f, [{ from: 'till', amount: '1200.00' }])).message).not.toMatch(/overage|declare/i);
+    const w = await handOver(f, [{ from: 'wallet', amount: '1400.00' }]);
+    expect(w.variance).toBeNull();
+  });
+
+  it('while a later day waits an overage does not count: the drawer cannot hand over day 2 cash through day 1', async () => {
+    const f = await drawerSettledWalletOwes();
+    await verifyDay(f.orgId, f.storeId, f.admin.personId, D2);
+    await drawerTook(f, D2, '400.00');
+    for (const declaredOverage of [undefined, '400.00']) {
+      const err = await refusal(f, [{ from: 'till', amount: '400.00', declaredOverage }], D2, D1);
+      expect(err.userMessage).toContain(`"${await nameOf(f.till)}" still owes ₱0.00`);
+      expect(err.userMessage).toMatch(/later days are still waiting.*choose a later day/i);
+      expect(err.userMessage).not.toMatch(/overage|declare/i);
+    }
+    // The way out the sentence names: through day 2 the drawer's 400 settles its own day.
+    const h = await asOrg(f.orgId, (tx) => handOverIn(tx, f, [{ from: 'till', amount: '400.00' }], D2, D2));
+    expect(h.settled).toEqual([{ businessDate: D2, amount: '400.00' }]);
+    expect(h.variance).toBeNull();
+  });
+
+  it('an old row with no account comes off the drawer first, so the wallet settles its own 300 exactly', async () => {
+    const f = await makeStore();
+    await verifyDay(f.orgId, f.storeId, f.admin.personId, D1);
+    await drawerTook(f, D1, '1000.00');
+    await walletTook(f, D1, '300.00');
+    await oldRow(f, D1, '1000.00');
+    expect(await owedOn(f, D1)).toBe('300.00');
+
+    const err = await refusal(f, [{ from: 'till', amount: '300.00' }]);
+    expect(err.message).toContain(`"${await nameOf(f.till)}" still owes ₱0.00`);
+
+    const h = await handOver(f, [{ from: 'wallet', amount: '300.00' }]);
+    expect(h.variance).toBeNull();
+    expect([...(await variancesOf(h.id))]).toEqual([]);
+    expect([...(await allocationsOf(h.id))]).toEqual([{ business_date: D1, account: f.wallet, amount: '300.00' }]);
+    expect(await owedOn(f, D1)).toBe('0.00');
+  });
+
+  it('as before: both accounts in one handover settle exactly, and a short one leaves one open shortage', async () => {
+    const f = await makeStore();
+    await verifyDay(f.orgId, f.storeId, f.admin.personId, D1);
+    await verifyDay(f.orgId, f.storeId, f.admin.personId, D2);
+    await drawerTook(f, D1, '1000.00');
+    await walletTook(f, D1, '500.00');
+    await drawerTook(f, D2, '700.00');
+    const both = await handOver(f, [{ from: 'till', amount: '1000.00' }, { from: 'wallet', amount: '500.00' }], D1);
+    expect(both.variance).toBeNull();
+    expect(both.settled).toEqual([{ businessDate: D1, amount: '1500.00' }]);
+    expect([...(await allocationsOf(both.id))]).toEqual([
+      { business_date: D1, account: f.till, amount: '1000.00' },
+      { business_date: D1, account: f.wallet, amount: '500.00' },
+    ]);
+
+    const short = await handOver(f, [{ from: 'till', amount: '650.00' }]);
+    expect(short.variance).toBe('-50.00');
+    expect([...(await variancesOf(short.id))]).toEqual([{ business_date: D2, amount: '-50.00', status: 'open', has_day: true }]);
   });
 });
 
