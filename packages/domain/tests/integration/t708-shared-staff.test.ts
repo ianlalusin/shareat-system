@@ -15,7 +15,7 @@
  *   P2 Pia Two   - Lipa only        P3 Paolo Three - Malvar only      (the controls)
  * The tests run IN ORDER and share the one world.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 
 import { AuthorizationError, can, type Actor } from '@shareat/auth';
@@ -57,10 +57,15 @@ import { fundAccount } from './_fixtures/fund-account';
 import { seedStatutoryRates } from './_fixtures/statutory-rates';
 
 afterAll(async () => {
+  vi.useRealTimers();
   await sql.end({ timeout: 5 });
   await closeDb();
 });
 
+// The story is told on ONE fixed day, 15 December 2026, 10:00 Manila (only `Date` is faked; Postgres keeps the real clock, which is always later).
+// On the real clock this file failed by the calendar, not by a fault: on days 1 to 4 of a month its punches lie in the future
+// (attendance_punches_not_future_check), and on 31 December the pay period also plans the year-end SIL payout.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T10:00:00+08:00') });
 const TODAY = toBusinessDate();
 const MONTH_START = `${TODAY.slice(0, 8)}01`;
 const MONTH_END = (() => {

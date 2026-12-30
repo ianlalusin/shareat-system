@@ -13,7 +13,7 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/menu', useSearchParams:
 import { PackagesTab } from '../src/app/menu/PackagesTab';
 
 const data = (may: boolean) =>
-  ({ storeId: 's', storeName: 'Lipa', canPrice: may, canManage: may, canKitchen: may, canSell: may, stations: [{ id: 'st', name: 'Grill station' }], itemCategories: [], itemsLeftOut: 0, otherStores: [], refillChoices: [], flavourChoices: [] }) as never;
+  ({ storeId: 's', storeName: 'Lipa', canPrice: may, canManage: may, canKitchen: may, canSell: may, stations: [{ id: 'st', name: 'Grill station' }], itemCategories: [], itemsLeftOut: 0, otherStores: [], refillChoices: [], flavourChoices: [], hourRows: [] }) as never;
 const pack = {
   itemId: 'i', variantId: 'v', variantIds: ['v'], name: 'Feast', on: true, stationId: 'st', mayFlip: true, problems: [], status: 'ready', isBundle: false, hidden: [], hoursText: 'All day',
   slots: [{ daypartId: null, daypartName: null, amount: '150.00', bundleHeads: null, extraHeadAmount: null }], willSee: { meats: ['Pork'], sides: [] }, refillItemIds: [], flavourIds: [],

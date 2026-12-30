@@ -34,8 +34,9 @@ vi.mock('../src/app/menu/item-actions', () => ({
   renameFlavourTabAction: make('renameFlavour'),
   flavourSwitchAction: make('flavourSwitch'),
   moveFlavourAction: make('moveFlavour'),
+  reorderFlavoursListAction: make('reorderFlavours'),
 }));
-vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k: string]: unknown }) => h('a', { href: p.href, 'aria-label': p['aria-label'], className: p.className }, p.children as never) }));
+vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k: string]: unknown }) => h('a', { href: p.href, 'aria-label': p['aria-label'], 'data-edit-for': p['data-edit-for'], className: p.className }, p.children as never) }));
 
 import { ItemsTab } from '../src/app/menu/ItemsTab';
 import { FlavoursTab } from '../src/app/menu/FlavoursTab';
@@ -200,22 +201,25 @@ describe('Items tab - T-696 "Not on the menu yet" rows', () => {
   });
 });
 
-describe('Items tab - two prices on every row', () => {
-  it('shows Store price and the Online price as its rule WITH the peso amount, grouped by category [kills: online price missing / amount missing / no grouping]', async () => {
+describe('Items tab - operational columns (prices & stock moved out)', () => {
+  it('shows Kitchen, Category, Status dot, Online switch, On switch, Sold out switch, and Edit link — NO Store price, Online price, or Stock columns', async () => {
     const host = await mount(h(ItemsTab, { data, rows }));
     expect(host.querySelectorAll('section[aria-label="Drinks"] li[id]').length).toBe(2);
     expect(host.querySelectorAll('section[aria-label="Sides"] li[id]').length).toBe(1);
-    const cell = host.querySelector('#row-' + V1 + ' [data-online-cell]');
-    expect(text(cell)).toContain('Same as store');
-    expect(text(cell)).toContain('₱150');
-    const store = host.querySelector<HTMLInputElement>(`#row-${V1} input[aria-label="Store price"]`);
-    expect(store?.value).toBe('150.00');
+    expect(host.querySelector('#row-' + V1 + ' [data-online-cell]')).toBeNull();
+    expect(host.querySelector(`#row-${V1} input[aria-label="Store price"]`)).toBeNull();
+    expect(text(host)).not.toContain('Stock (base unit)');
+    expect(host.querySelector(`#row-${V1} [role="switch"][aria-label="Online for Coke"]`)).not.toBeNull();
+    expect(host.querySelector(`#row-${V1} [role="switch"][aria-label="Coke at this store"]`)).not.toBeNull();
+    expect(host.querySelector(`#row-${V1} [role="img"][aria-label="Ready"]`)).not.toBeNull();
+    expect(host.querySelector(`#row-${V1} a[data-edit-for="item-${V1}"]`)).not.toBeNull();
   });
-  it('stock on hand is shown, and a dash when untracked [kills: stock column missing / 0 for untracked]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
-    expect(text(host.querySelector(`#row-${V1} [title^="On hand"]`))).toBe('24 pcs');
-    expect(text(host)).toContain('Stock (base unit)');
-    expect(text(host.querySelector(`#row-${V2} [title^="On hand"]`))).toBe('—');
+  it('Status dot reflects Ready, Off, and Needs setup with accessible problem labels', async () => {
+    const offRow = item({ variantId: V1, name: 'Coke', on: false, status: 'off' });
+    const badRow = item({ variantId: V2, name: 'Sprite', status: 'needs_setup', problems: [{ code: 'no_price_here', words: 'No store price yet.', fixHref: null, info: false }] });
+    const host = await mount(h(ItemsTab, { data, rows: [offRow, badRow] }));
+    expect(host.querySelector(`#row-${V1} [role="img"][aria-label="Off"]`)).not.toBeNull();
+    expect(host.querySelector(`#row-${V2} [role="img"][aria-label="No store price yet."]`)).not.toBeNull();
   });
   it('the Sold out today badge and switch reflect the row, and there is NO Add-on switch or badge any more (T-730) [kills: flags read from the wrong row / add-on switch left]', async () => {
     const host = await mount(h(ItemsTab, { data, rows }));
@@ -232,15 +236,15 @@ describe('Items tab - two prices on every row', () => {
     expect(text(host)).toContain('2 items are left out');
     expect(host.querySelector(`a[href="/menu/stores/${S}"]`)).not.toBeNull();
   });
-  it('T-767 S2, every width: a row shows exactly On, Edit and Sold out, then the ⋯; store price, online price, kitchen and category are in the ⋯ list [kills: more than 3 controls / an editor left in the row / store price no longer editable anywhere]', async () => {
+  it('narrow-screen ⋯ holds dropped columns (Kitchen station, Category), with no Store price, Online price, or Stock entries', async () => {
     const host = await mount(h(ItemsTab, { data, rows }));
     const li = host.querySelector(`#row-${V1}`)!;
-    expect([...li.querySelectorAll('[data-row-control]')].map((n) => n.getAttribute('data-row-control'))).toEqual(['on', 'edit', 'soldout']);
     expect(li.querySelector('[data-row-more]')).not.toBeNull();
-    expect([...li.querySelectorAll('[data-row-sheet-closed] > ul > li')].map((n) => n.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('Store price'), expect.stringContaining('Online price'), expect.stringContaining('Kitchen station'), expect.stringContaining('Category')]));
-    // exactly three controls in the row itself (outside the closed ⋯ holder): the two switches and Edit
-    const own = [...li.querySelectorAll('button, a, select, input:not([type="checkbox"])')].filter((n) => !n.closest('[data-row-sheet-closed]') && !n.hasAttribute('data-row-more') && (n.tagName !== 'A' || n.textContent === 'Edit'));
-    expect(own.length).toBe(3);
+    const sheetLabels = [...li.querySelectorAll('[data-row-sheet-closed] > ul > li')].map((n) => n.textContent ?? '');
+    expect(sheetLabels).toEqual(expect.arrayContaining([expect.stringContaining('Kitchen station'), expect.stringContaining('Category')]));
+    expect(sheetLabels.join(' ')).not.toContain('Store price');
+    expect(sheetLabels.join(' ')).not.toContain('Online price');
+    expect(sheetLabels.join(' ')).not.toContain('Stock (base unit)');
   });
 });
 
@@ -491,11 +495,37 @@ describe('Flavours tab', () => {
     await click([...document.body.querySelectorAll('button')].find((b) => b.textContent === 'Save name') ?? null);
     expect(Object.fromEntries(calls[0]!.fd.entries())).toEqual({ id: 'f1', name: 'Roasted garlic' });
   });
-  it('Move up and Move down send the list and the direction [kills: direction swapped]', async () => {
+  it('rename modal includes the Retire link for managers [kills: Retire unreachable after hiding ⋯]', async () => {
     const host = await mount(h(FlavoursTab, { data: fdata, rows: flavours, hasAny: true }));
-    await click(host.querySelector('#row-f2 [data-row-more]'));
-    await click([...document.querySelectorAll('dialog [data-row-sheet] button')].find((b) => b.textContent === 'Move up') ?? null);
-    expect(Object.fromEntries(calls[0]!.fd.entries())).toEqual({ optionGroupId: 'grp1', id: 'f2', direction: 'up' });
+    await click(byLabel(host.querySelector('#row-f1')!, 'Rename Garlic'));
+    const link = [...document.body.querySelectorAll('dialog a')].find((a) => a.textContent?.includes('Retire'));
+    expect(link?.getAttribute('href')).toBe('/menu/flavours');
+  });
+  it('dragging a flavour row saves the new order through reorderFlavoursListAction [kills: drag ignored / wrong payload]', async () => {
+    const host = await mount(h(FlavoursTab, { data: fdata, rows: flavours, hasAny: true }));
+    const f1 = host.querySelector<HTMLLIElement>('#row-f1')!;
+    const f2 = host.querySelector<HTMLLIElement>('#row-f2')!;
+    expect(f1.getAttribute('draggable')).toBe('true');
+    const dt = {
+      data: new Map<string, string>(),
+      effectAllowed: '',
+      dropEffect: '',
+      setData(k: string, v: string) { this.data.set(k, v); },
+      getData(k: string) { return this.data.get(k) ?? ''; },
+    };
+    const fire = (el: Element, type: string) => {
+      const ev = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'dataTransfer', { value: dt });
+      el.dispatchEvent(ev);
+    };
+    await act(async () => {
+      fire(f2, 'dragstart');
+      fire(f1, 'dragover');
+      fire(f1, 'drop');
+    });
+    expect(calls.map((c) => c.name)).toEqual(['reorderFlavours']);
+    expect(calls[0]!.fd.get('optionGroupId')).toBe('grp1');
+    expect(JSON.parse(String(calls[0]!.fd.get('ids')))).toEqual(['f2', 'f1']);
   });
   it('with no flavour list yet it offers to start one (a manager) or says who can (everyone else) [kills: a blank tab]', async () => {
     const host = await mount(h(FlavoursTab, { data: { ...fdata, flavourGroupId: null } as unknown as OnePageData, rows: [], hasAny: false }));

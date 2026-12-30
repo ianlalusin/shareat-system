@@ -1,8 +1,11 @@
 DesktopGrid
+FlavourMore
 GET
 MobileSections
 MoreActions
+OnlinePriceCell
 POST
+PriceCell
 __setPhase5AvailableForTests
 acknowledgementHistory
 addStoreOpeningFigure
@@ -54,7 +57,6 @@ isConvertibleUnit
 isHeaderCode
 isStartDecisionMaterial
 jobResult
-listActiveLinks
 listAdjustments
 listApPaymentsPage
 listAvailableCommissaries
@@ -130,6 +132,7 @@ setSalesChannelBankHints
 setTillFloat
 signOffPack
 signatureForPrint
+stockWords
 sumTender
 summarizeConversions
 supplierCreditBalance

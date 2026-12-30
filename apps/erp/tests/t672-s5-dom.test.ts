@@ -117,7 +117,7 @@ describe('HoursTab', () => {
     expect([...viewer.querySelectorAll('button')].some((b) => b.textContent === 'Add hours')).toBe(false);
     expect(viewer.textContent).toContain('Only an admin or this store');
   });
-  it('on every width keeps Edit as the one control and puts Retire under the three dots [kills: max ignored / sheet missing / Retire loose in the row]', async () => {
+  it('keeps Edit as the one control and puts Retire inside the Edit modal (not under the three dots) [kills: max ignored / Retire loose in the row]', async () => {
     const host = await mount(h(HoursTab, { data: data(), copyStores: null }));
     const row = host.querySelector('li#row-dp1')!;
     const shown = [...row.querySelectorAll('[data-row-control]')].map((c) => c.getAttribute('data-row-control'));
@@ -125,7 +125,10 @@ describe('HoursTab', () => {
     const more = row.querySelector('[data-row-more]') as HTMLButtonElement;
     expect(more).not.toBeNull();
     await act(async () => more.click());
-    expect(document.querySelector('[data-row-sheet]')?.textContent).toContain('Retire hours');
+    expect(document.querySelector('[data-row-sheet]')?.textContent).not.toContain('Retire hours');
+    const edit = row.querySelector('button[aria-label="Edit Lunch hours"]') as HTMLButtonElement;
+    await act(async () => edit.click());
+    expect(row.querySelector('dialog[open]')?.textContent).toContain('Retire hours');
   });
 });
 

@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   ceilToPeso,
   computePriceFromCost,
-  planInheritedVariationPrices,
+  counterPriceOf,
   resolveEffectiveCost,
   resolveItemPricing,
+  sizeFollowsMain,
 } from '../../src/menu/cost-pricing';
 
 describe('ceilToPeso', () => {
@@ -52,6 +53,10 @@ describe('computePriceFromCost', () => {
     expect(computePriceFromCost('33.33', { mode: 'percent_markup', value: '50' })).toBe('50.00');
     // 100.01 * 1.10 = 110.011 -> 111.00
     expect(computePriceFromCost('100.01', { mode: 'percent_markup', value: '10' })).toBe('111.00');
+    // A stored markup reads back from numeric(14,4) with four decimals (DEF-1111: this threw, so a saved +₱ rule could not be shown or applied).
+    expect(computePriceFromCost('100.00', { mode: 'fixed_markup', value: '25.0000' })).toBe('125.00');
+    expect(computePriceFromCost('100.00', { mode: 'fixed_markup', value: '25.0100' })).toBe('126.00');
+    expect(computePriceFromCost('100.00', { mode: 'percent_markup', value: '40.0000' })).toBe('140.00');
     // Missing or zero cost returns null
     expect(computePriceFromCost(null, { mode: 'percent_markup', value: '50' })).toBeNull();
     expect(computePriceFromCost('0.00', { mode: 'fixed_markup', value: '50.00' })).toBeNull();
@@ -103,16 +108,53 @@ describe('resolveItemPricing', () => {
   });
 });
 
-describe('planInheritedVariationPrices', () => {
-  it('updates only variations that still inherit the main item price', () => {
-    const plan = planInheritedVariationPrices('150.00', [
-      { variantId: 'v1', inheritMainPrice: true },
-      { variantId: 'v2', inheritMainPrice: false },
-      { variantId: 'v3', inheritMainPrice: true },
-    ]);
-    expect(plan).toEqual([
-      { variantId: 'v1', price: '150.00' },
-      { variantId: 'v3', price: '150.00' },
-    ]);
+describe('sizeFollowsMain (DEF-1111)', () => {
+  const at = (amount: string | null, inheritRule?: boolean) => ({ inheritRule, price: { amount, special: false } });
+
+  it('a size with no saved rule, or a rule that says so, follows when its price equals the main price or it has none', () => {
+    for (const rule of [undefined, true]) {
+      expect(sizeFollowsMain(at('199.00', rule), '199.00')).toBe(true);
+      expect(sizeFollowsMain(at('199', rule), '199.00')).toBe(true); // the same money, written differently
+      expect(sizeFollowsMain(at(null, rule), '199.00')).toBe(true);
+      expect(sizeFollowsMain(at(null, rule), null)).toBe(true);
+    }
+  });
+
+  it('a size whose price differs never follows, whatever its saved rule says', () => {
+    for (const rule of [undefined, true, false]) {
+      expect(sizeFollowsMain(at('299.00', rule), '199.00')).toBe(false);
+      expect(sizeFollowsMain(at('199.01', rule), '199.00')).toBe(false);
+      expect(sizeFollowsMain(at('299.00', rule), null)).toBe(false);
+    }
+  });
+
+  it('a rule with inherit off never follows, even at the same price or with none', () => {
+    expect(sizeFollowsMain(at('199.00', false), '199.00')).toBe(false);
+    expect(sizeFollowsMain(at(null, false), '199.00')).toBe(false);
+  });
+
+  it('a size with a bundle, menu-hour or off-sale row never follows', () => {
+    expect(sizeFollowsMain({ inheritRule: true, price: { amount: null, special: true } }, '199.00')).toBe(false);
+    expect(sizeFollowsMain({ inheritRule: undefined, price: { amount: null, special: true } }, null)).toBe(false);
+  });
+});
+
+describe('counterPriceOf', () => {
+  type Row = Parameters<typeof counterPriceOf>[0][number];
+  const row = (over: Partial<Row>): Row => ({ variantId: 'v1', channel: 'store', daypartId: null, withdrawn: false, pricingMode: 'fixed', amount: '199.00', bundleHeads: null, ...over });
+
+  it('reads the plain all-day counter price of that variant only', () => {
+    expect(counterPriceOf([row({ variantId: 'v2', amount: '299.00' }), row({})], 'v1')).toEqual({ amount: '199.00', special: false });
+  });
+
+  it('no counter row (an online price does not count) = no price, not special', () => {
+    expect(counterPriceOf([], 'v1')).toEqual({ amount: null, special: false });
+    expect(counterPriceOf([row({ channel: 'online' })], 'v1')).toEqual({ amount: null, special: false });
+  });
+
+  it('a bundle, a menu-hour price, a refill with no amount and a withdrawn row are special', () => {
+    for (const over of [{ bundleHeads: 4 }, { daypartId: 'lunch' }, { amount: null }, { withdrawn: true, amount: null }]) {
+      expect(counterPriceOf([row(over)], 'v1')).toEqual({ amount: null, special: true });
+    }
   });
 });

@@ -19,7 +19,6 @@ const CHECKLIST: { control: string; terms: string[] }[] = [
   { control: 'future-dated price (effectiveFrom, Manila time)', terms: ["'effectiveFrom'", 'manilaInstant'] },
   { control: 'cancel a scheduled price', terms: ['cancelScheduledPriceAction', 'cancelScheduledOffer'] },
   { control: 'withdraw a channel', terms: ['withdrawPriceAction', 'withdrawMenuOffer'] },
-  { control: 'Sell online switch', terms: ['Sell online', 'SwitchTrack'] },
   { control: '+/- percent over the store price', terms: ['percent_markup', 'over the store price'] },
   { control: '+/- pesos over the store price', terms: ['fixed_markup', 'fixedMarkupAmount'] },
   { control: 'bundles (guests and extra head)', terms: ['bundleHeads', 'extraHeadAmount'] },

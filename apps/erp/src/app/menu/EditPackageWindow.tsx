@@ -1,9 +1,11 @@
 'use client';
 
 /**
- * T-672 S2 - the Edit package window (v1's "Edit Store Package", same field order): what still needs fixing, Bundle, price per head per menu hour, kitchen
- * station, sort order, Allowed refills, Allowed flavours, and "Customers will see" redrawn as the refills are ticked. ONE Save sends only the sections that
- * changed to `savePackageSetupAction`, which writes them in one transaction.
+ * T-672 S2 - the Edit package window organized into 3 tabs:
+ * 1. Store setup: what needs fixing, menu-hour schedule picker, Bundle toggle, prices, kitchen station, copy price.
+ * 2. Refills & flavours (all stores): "Customers will see" preview pinned at top, quick Select all / Clear, allowed refills & flavours + limits.
+ * 3. Details (all stores): package name and Retire link.
+ * ONE Save sends only the sections that changed to `savePackageSetupAction`, which writes them in one transaction.
  */
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
@@ -21,12 +23,16 @@ export interface EditPackageWindowProps {
   stations: StationChoice[];
   refillChoices: RefillChoice[];
   flavourChoices: FlavourChoice[];
+  hourChoices?: { id: string; name: string }[];
   canPrice: boolean;
   canKitchen: boolean;
   canManage: boolean;
   defaultOpen: boolean;
   otherStores?: { id: string; name: string }[];
 }
+
+type ModalTab = 'store' | 'refills' | 'details';
+type ScheduleMode = 'all' | 'hours';
 
 interface SlotDraft {
   daypartId: string | null;
@@ -38,8 +44,15 @@ interface SlotDraft {
 
 const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && [...a].sort().join('|') === [...b].sort().join('|');
 const plain = (v: string): string => v.replace(/,/g, '').trim();
+const slotKey = (daypartId: string | null): string => daypartId ?? 'all';
 
-export function EditPackageWindow({ storeId, storeName, pkg, stations, refillChoices, flavourChoices, canPrice, canKitchen, canManage, defaultOpen, otherStores = [] }: EditPackageWindowProps) {
+const TAB_ITEMS: { id: ModalTab; label: string }[] = [
+  { id: 'store', label: 'Store setup' },
+  { id: 'refills', label: 'Refills & flavours' },
+  { id: 'details', label: 'Details' },
+];
+
+export function EditPackageWindow({ storeId, storeName, pkg, stations, refillChoices, flavourChoices, hourChoices = [], canPrice, canKitchen, canManage, defaultOpen, otherStores = [] }: EditPackageWindowProps) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <>
@@ -47,18 +60,57 @@ export function EditPackageWindow({ storeId, storeName, pkg, stations, refillCho
         Edit
       </Button>
       {/* Mounted only while open, so every opening starts from what the page now holds. */}
-      {open && <Window storeId={storeId} storeName={storeName} pkg={pkg} stations={stations} refillChoices={refillChoices} flavourChoices={flavourChoices} canPrice={canPrice} canKitchen={canKitchen} canManage={canManage} otherStores={otherStores} onClose={() => setOpen(false)} />}
+      {open && (
+        <Window
+          storeId={storeId}
+          storeName={storeName}
+          pkg={pkg}
+          stations={stations}
+          refillChoices={refillChoices}
+          flavourChoices={flavourChoices}
+          hourChoices={hourChoices}
+          canPrice={canPrice}
+          canKitchen={canKitchen}
+          canManage={canManage}
+          otherStores={otherStores}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }
 
-function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoices, canPrice, canKitchen, canManage, otherStores = [], onClose }: Omit<EditPackageWindowProps, 'defaultOpen'> & { onClose: () => void }) {
+function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoices, hourChoices = [], canPrice, canKitchen, canManage, otherStores = [], onClose }: Omit<EditPackageWindowProps, 'defaultOpen'> & { onClose: () => void }) {
+  const [tab, setTab] = useState<ModalTab>('store');
   const [bundle, setBundle] = useState(pkg.isBundle);
-  const [slots, setSlots] = useState<SlotDraft[]>(() =>
-    pkg.slots.map((s) => ({ daypartId: s.daypartId, name: s.daypartName ?? 'All day', amount: s.amount ?? '', heads: s.bundleHeads === null ? '' : String(s.bundleHeads), extra: s.extraHeadAmount ?? '' })),
-  );
+  const [name, setName] = useState(pkg.name);
+
+  const hasDaypartSlots = pkg.slots.some((s) => s.daypartId !== null);
+  const [scheduleMode, setScheduleMode] = useState<ScheduleMode>(() => (hasDaypartSlots ? 'hours' : 'all'));
+  const [selectedHourIds, setSelectedHourIds] = useState<string[]>(() => pkg.slots.filter((s) => s.daypartId !== null).map((s) => s.daypartId!));
+  const [slotDrafts, setSlotDrafts] = useState<Record<string, SlotDraft>>(() => {
+    const map: Record<string, SlotDraft> = {};
+    for (const s of pkg.slots) {
+      map[slotKey(s.daypartId)] = {
+        daypartId: s.daypartId,
+        name: s.daypartName ?? 'All day',
+        amount: s.amount ?? '',
+        heads: s.bundleHeads === null ? '' : String(s.bundleHeads),
+        extra: s.extraHeadAmount ?? '',
+      };
+    }
+    if (!map.all) {
+      map.all = { daypartId: null, name: 'All day', amount: '', heads: '', extra: '' };
+    }
+    for (const h of hourChoices) {
+      if (!map[h.id]) {
+        map[h.id] = { daypartId: h.id, name: h.name, amount: '', heads: '', extra: '' };
+      }
+    }
+    return map;
+  });
+
   const [station, setStation] = useState(pkg.stationId ?? '');
-  const [sort, setSort] = useState(String(pkg.sortOrder));
   const [refills, setRefills] = useState<string[]>(pkg.refillItemIds);
   const [flavours, setFlavours] = useState<string[]>(pkg.flavourIds);
   // Guests must pick this few to this many: a package that had no limits starts at the domain's 1 to 3, kept inside the number ticked.
@@ -66,6 +118,33 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [pending, start] = useTransition();
+
+  const slots: SlotDraft[] = useMemo(() => {
+    if (hourChoices.length === 0) {
+      return pkg.slots.map((s) => slotDrafts[slotKey(s.daypartId)] ?? { daypartId: s.daypartId, name: s.daypartName ?? 'All day', amount: s.amount ?? '', heads: s.bundleHeads === null ? '' : String(s.bundleHeads), extra: s.extraHeadAmount ?? '' });
+    }
+    if (scheduleMode === 'all') {
+      return [slotDrafts.all ?? { daypartId: null, name: 'All day', amount: '', heads: '', extra: '' }];
+    }
+    return hourChoices
+      .filter((h) => selectedHourIds.includes(h.id))
+      .map((h) => slotDrafts[h.id] ?? { daypartId: h.id, name: h.name, amount: '', heads: '', extra: '' });
+  }, [hourChoices, pkg.slots, scheduleMode, selectedHourIds, slotDrafts]);
+
+  const updateSlot = (daypartId: string | null, patch: Partial<SlotDraft>): void => {
+    const key = slotKey(daypartId);
+    setSlotDrafts((prev) => ({
+      ...prev,
+      [key]: {
+        ...(prev[key] ?? { daypartId, name: daypartId === null ? 'All day' : hourChoices.find((h) => h.id === daypartId)?.name ?? 'Hour', amount: '', heads: '', extra: '' }),
+        ...patch,
+      },
+    }));
+  };
+
+  const toggleHour = (hourId: string): void => {
+    setSelectedHourIds((prev) => (prev.includes(hourId) ? prev.filter((x) => x !== hourId) : [...prev, hourId]));
+  };
 
   // What the TABLET shows: ticked refills that are on and have a station here. The rest are named under the preview.
   const servable = refills.filter((id) => refillChoices.find((r) => r.id === id)?.blockedKind === null);
@@ -82,22 +161,27 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
 
   const mayPrice = canPrice && pkg.mayFlip;
   const money = (v: string): boolean => /^\d+(\.\d{1,2})?$/.test(plain(v));
+  const scheduleValid = slots.length > 0;
   const bundleValid = !bundle || slots.every((d) => money(d.amount) && /^[1-9]\d*$/.test(d.heads.trim()) && (plain(d.extra) === '' || money(d.extra)));
-  // Turning Bundle on or off is itself a change; Save waits only until the bundle's own fields are valid.
+
+  const origByKey = useMemo(() => new Map(pkg.slots.map((s) => [slotKey(s.daypartId), s])), [pkg.slots]);
+  // Turning Bundle on/off or changing menu hours is itself a change; Save waits until the schedule and bundle fields are valid.
   const priceChanged =
     bundle !== pkg.isBundle ||
-    slots.some((d, i) => {
-      const was = pkg.slots[i];
-      if (!was) return false;
+    slots.length !== pkg.slots.length ||
+    slots.some((d) => {
+      const was = origByKey.get(slotKey(d.daypartId));
+      if (!was) return true;
       return plain(d.amount) !== plain(was.amount ?? '') || (bundle ? d.heads !== String(was.bundleHeads ?? '') || plain(d.extra) !== plain(was.extraHeadAmount ?? '') : was.bundleHeads !== null);
     });
   const shown = clampLimits(limits.min, limits.max, Math.max(flavours.length, 1));
   const wasLimits = clampLimits(pkg.flavourMin, pkg.flavourMax, Math.max(pkg.flavourIds.length, 1));
   const limitsChanged = flavours.length > 0 && pkg.flavourIds.length > 0 && (shown.min !== wasLimits.min || shown.max !== wasLimits.max);
+  const trimmedName = name.trim();
   const sections = {
-    price: mayPrice && priceChanged && bundleValid,
+    price: mayPrice && priceChanged && scheduleValid && bundleValid,
     kitchen: canKitchen && station !== '' && station !== (pkg.stationId ?? ''),
-    sort: canManage && sort.trim() !== String(pkg.sortOrder),
+    name: canManage && trimmedName !== '' && trimmedName !== pkg.name,
     refills: canManage && !same(refills, pkg.refillItemIds),
     // Ticking flavours on a package that had none is a change (it writes a link with limits); so is moving a limit.
     flavours: canManage && (!same(flavours, pkg.flavourIds) || limitsChanged),
@@ -105,9 +189,18 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
   const dirty = Object.values(sections).some(Boolean);
 
   const focusTarget = (id: string): void => {
-    const el = document.getElementById(id);
-    el?.scrollIntoView?.({ block: 'center' });
-    el?.focus?.();
+    const targetTab: ModalTab = id === 'pkg-refills' || id === 'pkg-flavours' ? 'refills' : id === 'pkg-name' ? 'details' : 'store';
+    const focusEl = () => {
+      const el = document.getElementById(id);
+      el?.scrollIntoView?.({ block: 'center' });
+      el?.focus?.();
+    };
+    if (tab === targetTab) {
+      focusEl();
+    } else {
+      setTab(targetTab);
+      setTimeout(focusEl, 0);
+    }
   };
   const toggle = (list: string[], set: (v: string[]) => void, id: string): void => set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
@@ -117,7 +210,7 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
     fd.set('itemId', pkg.itemId);
     fd.set('mainVariantId', pkg.variantId);
     for (const v of pkg.variantIds) fd.append('variantId', v);
-    for (const [name, on] of Object.entries(sections)) if (on) fd.append('section', name);
+    for (const [secName, on] of Object.entries(sections)) if (on) fd.append('section', secName);
     if (sections.price) {
       for (const d of slots) {
         fd.append('slot', d.daypartId ?? 'all');
@@ -127,7 +220,7 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
       }
     }
     if (sections.kitchen) fd.set('stationId', station);
-    if (sections.sort) fd.set('sortOrder', sort.trim());
+    if (sections.name) fd.set('name', trimmedName);
     if (sections.refills) for (const id of refills) fd.append('refillItemIds', id);
     if (sections.flavours) {
       for (const id of flavours) fd.append('flavourIds', id);
@@ -199,136 +292,259 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
       }
     >
       <div className="space-y-4">
-        <NeedsSetupBox problems={pkg.problems} onFix={focusTarget} />
-
-        <div className="flex items-center justify-between gap-2 rounded-[12px] border border-surface-border px-4 py-2">
-          <div>
-            <p className="text-sm font-semibold">Bundle package</p>
-            <p className="text-xs text-muted">Bills as one flat price covering the first few guests.</p>
-          </div>
-          <Switch on={bundle} label="Bundle" busy={!mayPrice} onToggle={() => setBundle(!bundle)} />
+        <div role="tablist" aria-label="Package sections" className="flex flex-wrap gap-2 border-b border-surface-border pb-2">
+          {TAB_ITEMS.map((t) => {
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                id={`pkg-tab-${t.id}`}
+                aria-selected={active}
+                aria-controls={`pkg-panel-${t.id}`}
+                onClick={() => setTab(t.id)}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-[12px] px-4 py-2 text-sm font-semibold transition-colors ${
+                  active ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-canvas hover:text-ink'
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
         </div>
 
-        <fieldset className="space-y-1" disabled={!mayPrice}>
-          <legend className="text-sm font-semibold">{`Price per head at ${storeName}`}</legend>
-          {canPrice && !pkg.mayFlip && <p className="text-xs text-warning-ink">{PAIR_WORDS}</p>}
-          {bundle && !bundleValid && <p className="text-xs text-muted">A bundle needs a price, the number of guests it covers (1 or more), and a price for each extra guest as a number.</p>}
-          {!pkg.on && <p className="text-xs text-muted">This package is off here. Changing a price and saving switches it on.</p>}
-          <FormGrid>
-            {slots.map((d, i) => (
-              <div key={d.daypartId ?? 'all'} className={`erp-form-field min-w-0 space-y-1 ${bundle ? 'erp-fs-L' : 'erp-fs-S'}`}>
-                {/* T-682: one price = the menu-hour name in a FIXED slot left of the box, so boxes share a left and right edge whatever the label says. */}
-                <label className={bundle ? 'block text-xs text-muted' : 'flex items-center gap-2 text-xs text-muted'}>
-                  {bundle ? `${d.name}: bundle price` : <span className="w-16 shrink-0 truncate" data-testid="edit-price-label-slot">{d.name}</span>}
-                  <Input
-                    inputMode="decimal"
-                    value={d.amount}
-                    disabled={!mayPrice}
-                    id={i === 0 ? 'pkg-price' : undefined}
-                    aria-label={`${d.name} price`}
-                    className={bundle ? 'w-full text-right tabular-nums' : 'w-full max-w-40 text-right tabular-nums'}
-                    onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))}
-                  />
-                </label>
-                {bundle && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="block text-xs text-muted">
-                      Guests covered
-                      <Input inputMode="numeric" disabled={!mayPrice} value={d.heads} aria-label={`${d.name} guests covered`} onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, heads: e.target.value } : x)))} />
+        <div role="tabpanel" id="pkg-panel-store" aria-labelledby="pkg-tab-store" hidden={tab !== 'store'} className={tab === 'store' ? 'space-y-4' : 'hidden'}>
+          <NeedsSetupBox problems={pkg.problems} onFix={focusTarget} />
+
+          {hourChoices.length > 0 && (
+            <fieldset className="space-y-2 rounded-[12px] border border-surface-border p-4" disabled={!mayPrice}>
+              <legend className="px-2 text-sm font-semibold">Schedule</legend>
+              {canPrice && !pkg.mayFlip && <p className="text-xs text-warning-ink">{PAIR_WORDS}</p>}
+              <div role="radiogroup" aria-label="Schedule mode" className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={scheduleMode === 'all'}
+                  disabled={!mayPrice}
+                  onClick={() => setScheduleMode('all')}
+                  className={`inline-flex min-h-11 items-center rounded-[12px] border px-4 py-2 text-sm font-semibold ${
+                    scheduleMode === 'all' ? 'border-brand bg-brand-soft text-brand' : 'border-surface-border text-ink hover:bg-canvas'
+                  } disabled:opacity-50`}
+                >
+                  All day
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={scheduleMode === 'hours'}
+                  disabled={!mayPrice}
+                  onClick={() => setScheduleMode('hours')}
+                  className={`inline-flex min-h-11 items-center rounded-[12px] border px-4 py-2 text-sm font-semibold ${
+                    scheduleMode === 'hours' ? 'border-brand bg-brand-soft text-brand' : 'border-surface-border text-ink hover:bg-canvas'
+                  } disabled:opacity-50`}
+                >
+                  Specific hours
+                </button>
+              </div>
+              {scheduleMode === 'hours' && (
+                <div className="flex flex-wrap gap-2 pt-2">
+                  {hourChoices.map((h) => (
+                    <Checkbox
+                      key={h.id}
+                      label={h.name}
+                      checked={selectedHourIds.includes(h.id)}
+                      disabled={!mayPrice}
+                      onChange={() => toggleHour(h.id)}
+                    />
+                  ))}
+                  {!scheduleValid && <p className="w-full text-xs text-warning-ink">Pick at least one menu hour.</p>}
+                </div>
+              )}
+            </fieldset>
+          )}
+
+            <div className="flex items-center justify-between gap-2 rounded-[12px] border border-surface-border px-4 py-2">
+              <div>
+                <p className="text-sm font-semibold">Bundle package</p>
+                <p className="text-xs text-muted">Bills as one flat price covering the first few guests.</p>
+              </div>
+              <Switch on={bundle} label="Bundle" busy={!mayPrice} onToggle={() => setBundle(!bundle)} />
+            </div>
+
+            <fieldset className="space-y-1" disabled={!mayPrice}>
+              <legend className="text-sm font-semibold">{`Price per head at ${storeName}`}</legend>
+              {hourChoices.length === 0 && canPrice && !pkg.mayFlip && <p className="text-xs text-warning-ink">{PAIR_WORDS}</p>}
+              {bundle && !bundleValid && <p className="text-xs text-muted">A bundle needs a price, the number of guests it covers (1 or more), and a price for each extra guest as a number.</p>}
+              {!pkg.on && <p className="text-xs text-muted">This package is off here. Changing a price and saving switches it on.</p>}
+              <FormGrid>
+                {slots.map((d, i) => (
+                  <div key={d.daypartId ?? 'all'} className={`erp-form-field min-w-0 space-y-1 ${bundle ? 'erp-fs-L' : 'erp-fs-S'}`}>
+                    {/* T-682: one price = the menu-hour name in a FIXED slot left of the box, so boxes share a left and right edge whatever the label says. */}
+                    <label className={bundle ? 'block text-xs text-muted' : 'flex items-center gap-2 text-xs text-muted'}>
+                      {bundle ? `${d.name}: bundle price` : <span className="w-16 shrink-0 truncate" data-testid="edit-price-label-slot">{d.name}</span>}
+                      <Input
+                        inputMode="decimal"
+                        value={d.amount}
+                        disabled={!mayPrice}
+                        id={i === 0 ? 'pkg-price' : undefined}
+                        aria-label={`${d.name} price`}
+                        className={bundle ? 'w-full text-right tabular-nums' : 'w-full max-w-40 text-right tabular-nums'}
+                        onChange={(e) => updateSlot(d.daypartId, { amount: e.target.value })}
+                      />
                     </label>
-                    <label className="block text-xs text-muted">
-                      Each extra guest
-                      <Input inputMode="decimal" disabled={!mayPrice} value={d.extra} aria-label={`${d.name} extra guest price`} className="text-right tabular-nums" onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, extra: e.target.value } : x)))} />
-                    </label>
+                    {bundle && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="block text-xs text-muted">
+                          Guests covered
+                          <Input inputMode="numeric" disabled={!mayPrice} value={d.heads} aria-label={`${d.name} guests covered`} onChange={(e) => updateSlot(d.daypartId, { heads: e.target.value })} />
+                        </label>
+                        <label className="block text-xs text-muted">
+                          Each extra guest
+                          <Input inputMode="decimal" disabled={!mayPrice} value={d.extra} aria-label={`${d.name} extra guest price`} className="text-right tabular-nums" onChange={(e) => updateSlot(d.daypartId, { extra: e.target.value })} />
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </FormGrid>
+              <p className="text-xs text-muted">One price for each menu hour this store uses. Change hours on the Hours tab.</p>
+            </fieldset>
+
+            <FormGrid>
+              <Field label="Kitchen station" size="M">
+                <Select id="pkg-station" value={station} disabled={!canKitchen} onChange={(e) => setStation(e.target.value)} invalid={station === ''} className="w-full">
+                  {station === '' && <option value="">Pick a station</option>}
+                  {stations.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </FormGrid>
+
+            {canCopy && (
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-surface-border pt-4">
+                {otherStores.map((s) => (
+                  <div key={s.id} className="flex items-center gap-2">
+                    <span className="text-sm">{`Copy price to ${s.name}`}</span>
+                    <Button type="button" variant="secondary" aria-label={`Copy price to ${s.name}`} disabled={pending} onClick={() => copyTo(s.id)}>
+                      Copy
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+        <div role="tabpanel" id="pkg-panel-refills" aria-labelledby="pkg-tab-refills" hidden={tab !== 'refills'} className={tab === 'refills' ? 'space-y-4' : 'hidden'}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold">Refills &amp; flavours</p>
+              <AllStoresBadge />
+            </div>
+
+            <section aria-label="Customers will see" className="rounded-[12px] border border-surface-border px-4 py-2">
+              <p className="text-xs font-semibold text-muted">Customers will see</p>
+              <p className="text-lg font-semibold">{willSee.headline}</p>
+              {willSee.other && <p className="text-sm text-muted">{willSee.other}</p>}
+              {hiddenWords && <p className="text-xs text-muted">{hiddenWords}</p>}
+            </section>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <fieldset id="pkg-refills" tabIndex={-1} className="rounded-[12px] border border-surface-border p-4">
+                <legend className="flex w-full items-center justify-between gap-2 px-1 text-sm font-semibold">
+                  Allowed refills <SameEverywhere />
+                </legend>
+                {canManage && refillChoices.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pb-2">
+                    <Button type="button" variant="secondary" aria-label="Select all refills" onClick={() => setRefills(refillChoices.map((r) => r.id))}>
+                      Select all
+                    </Button>
+                    <Button type="button" variant="secondary" aria-label="Clear refills" onClick={() => setRefills([])}>
+                      Clear
+                    </Button>
                   </div>
                 )}
-              </div>
-            ))}
-          </FormGrid>
-          <p className="text-xs text-muted">One price for each menu hour this store uses. Change hours on the Hours tab.</p>
-        </fieldset>
+                <p className="text-xs font-semibold uppercase text-muted">Meats</p>
+                <ul>{meats.map(refillBox)}</ul>
+                {sides.length > 0 && <p className="mt-1 text-xs font-semibold uppercase text-muted">Other refills</p>}
+                <ul>{sides.map(refillBox)}</ul>
+                {refillChoices.length === 0 && <p className="text-sm text-muted">There are no refill items yet. Add them on the Refills tab.</p>}
+              </fieldset>
+              <fieldset id="pkg-flavours" tabIndex={-1} className="rounded-[12px] border border-surface-border p-4">
+                <legend className="flex w-full items-center justify-between gap-2 px-1 text-sm font-semibold">
+                  Allowed flavours <SameEverywhere />
+                </legend>
+                {canManage && flavourChoices.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pb-2">
+                    <Button type="button" variant="secondary" aria-label="Select all flavours" onClick={() => setFlavours(flavourChoices.map((f) => f.id))}>
+                      Select all
+                    </Button>
+                    <Button type="button" variant="secondary" aria-label="Clear flavours" onClick={() => setFlavours([])}>
+                      Clear
+                    </Button>
+                  </div>
+                )}
+                <ul>
+                  {flavourChoices.map((f) => (
+                    <li key={f.id}>
+                      <Checkbox label={f.name} checked={flavours.includes(f.id)} disabled={!canManage} onChange={() => toggle(flavours, setFlavours, f.id)} />
+                    </li>
+                  ))}
+                </ul>
+                {flavourChoices.length === 0 && <p className="text-sm text-muted">There are no flavours yet. Add them on the Flavours tab.</p>}
+                {flavours.length === 0 ? (
+                  <SignalTip kind="help" label="No flavours ticked">{NO_FLAVOURS_HINT}</SignalTip>
+                ) : (
+                  <div className="mt-2 space-y-1 border-t border-surface-border pt-2">
+                    <p className="text-sm font-semibold">{`Guests must pick ${shown.min} to ${shown.max}`}</p>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+                      <Stepper label="Fewest" value={shown.min} lo={0} hi={shown.max} disabled={!canManage} onChange={(v) => setLimits({ min: v, max: shown.max })} />
+                      <Stepper label="Most" value={shown.max} lo={Math.max(shown.min, 1)} hi={flavours.length} disabled={!canManage} onChange={(v) => setLimits({ min: shown.min, max: v })} />
+                    </div>
+                    <p className="text-xs text-muted">Ticked flavours also limit what refills offer.</p>
+                  </div>
+                )}
+              </fieldset>
+            </div>
+          </div>
 
-        <FormGrid>
-          <Field label="Kitchen station" size="M">
-            <Select id="pkg-station" value={station} disabled={!canKitchen} onChange={(e) => setStation(e.target.value)} invalid={station === ''} className="w-full">
-              {station === '' && <option value="">Pick a station</option>}
-              {stations.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Sort order" size="S" hint="Lower shows first on the tablet, at every store.">
-            <Input inputMode="numeric" value={sort} disabled={!canManage} onChange={(e) => setSort(e.target.value)} className="w-full" />
-          </Field>
-        </FormGrid>
+        <div role="tabpanel" id="pkg-panel-details" aria-labelledby="pkg-tab-details" hidden={tab !== 'details'} className={tab === 'details' ? 'space-y-4' : 'hidden'}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold">Details</p>
+              <AllStoresBadge />
+            </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <fieldset id="pkg-refills" tabIndex={-1} className="rounded-[12px] border border-surface-border p-4">
-            <legend className="flex w-full items-center justify-between gap-2 px-1 text-sm font-semibold">
-              Allowed refills <SameEverywhere />
-            </legend>
-            <p className="text-xs font-semibold uppercase text-muted">Meats</p>
-            <ul>{meats.map(refillBox)}</ul>
-            {sides.length > 0 && <p className="mt-1 text-xs font-semibold uppercase text-muted">Other refills</p>}
-            <ul>{sides.map(refillBox)}</ul>
-            {refillChoices.length === 0 && <p className="text-sm text-muted">There are no refill items yet. Add them on the Refills tab.</p>}
-          </fieldset>
-          <fieldset id="pkg-flavours" tabIndex={-1} className="rounded-[12px] border border-surface-border p-4">
-            <legend className="flex w-full items-center justify-between gap-2 px-1 text-sm font-semibold">
-              Allowed flavours <SameEverywhere />
-            </legend>
-            <ul>
-              {flavourChoices.map((f) => (
-                <li key={f.id}>
-                  <Checkbox label={f.name} checked={flavours.includes(f.id)} disabled={!canManage} onChange={() => toggle(flavours, setFlavours, f.id)} />
-                </li>
-              ))}
-            </ul>
-            {flavourChoices.length === 0 && <p className="text-sm text-muted">There are no flavours yet. Add them on the Flavours tab.</p>}
-            {flavours.length === 0 ? (
-              <SignalTip kind="help" label="No flavours ticked">{NO_FLAVOURS_HINT}</SignalTip>
-            ) : (
-              <div className="mt-2 space-y-1 border-t border-surface-border pt-2">
-                <p className="text-sm font-semibold">{`Guests must pick ${shown.min} to ${shown.max}`}</p>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-                  <Stepper label="Fewest" value={shown.min} lo={0} hi={shown.max} disabled={!canManage} onChange={(v) => setLimits({ min: v, max: shown.max })} />
-                  <Stepper label="Most" value={shown.max} lo={Math.max(shown.min, 1)} hi={flavours.length} disabled={!canManage} onChange={(v) => setLimits({ min: shown.min, max: v })} />
-                </div>
-                <p className="text-xs text-muted">Ticked flavours also limit what refills offer.</p>
-              </div>
-            )}
-          </fieldset>
-        </div>
+            <FormGrid>
+              <Field label="Package name" size="L" hint="Shown on the tablet and receipts at every store.">
+                <Input
+                  id="pkg-name"
+                  value={name}
+                  disabled={!canManage}
+                  aria-label="Package name"
+                  onChange={(e) => setName(e.target.value)}
+                  invalid={canManage && trimmedName === ''}
+                  className="w-full"
+                />
+              </Field>
+            </FormGrid>
 
-        <section aria-label="Customers will see" className="rounded-[12px] border border-surface-border px-4 py-2">
-          <p className="text-xs font-semibold text-muted">Customers will see</p>
-          <p className="text-lg font-semibold">{willSee.headline}</p>
-          {willSee.other && <p className="text-sm text-muted">{willSee.other}</p>}
-          {hiddenWords && <p className="text-xs text-muted">{hiddenWords}</p>}
-        </section>
-
-        {(canCopy || canManage) && (
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-surface-border pt-4">
-            {canCopy && otherStores.map((s) => (
-              <div key={s.id} className="flex items-center gap-2">
-                <span className="text-sm">{`Copy price to ${s.name}`}</span>
-                <Button type="button" variant="secondary" aria-label={`Copy price to ${s.name}`} disabled={pending} onClick={() => copyTo(s.id)}>
-                  Copy
-                </Button>
-              </div>
-            ))}
             {canManage && (
-              <Link href={`/menu/items/${pkg.itemId}`} className={NAV_LINK}>
-                Retire (on the item page)
-              </Link>
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-surface-border pt-4">
+                <Link href={`/menu/items/${pkg.itemId}`} className={NAV_LINK}>
+                  Retire (on the item page)
+                </Link>
+              </div>
             )}
           </div>
-        )}
       </div>
     </Dialog>
   );
+}
+
+function AllStoresBadge() {
+  return <span className="rounded-full bg-info-soft px-2 text-xs font-semibold text-info">All stores</span>;
 }
 
 function SameEverywhere() {

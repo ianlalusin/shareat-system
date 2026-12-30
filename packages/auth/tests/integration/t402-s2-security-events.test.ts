@@ -4,6 +4,7 @@ import { config } from 'dotenv';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
+import { toBusinessDate } from '@shareat/core/datetime';
 
 /**
  * T-402 S2 - security events. docs/tasks/402-activity-log.md: Slice S2, R9, R11, Invariants 15, 16, 17 (the live half),
@@ -942,6 +943,8 @@ describe('S2 audit rulings T1-T11 - the outbox, the probes, the guards', () => {
 
   it('T11: EXPLAIN of the first-of-day query touches the current year\'s partitions only - mutant: the recorded_at bound removed', async () => {
     const f = await fixture('t11');
+    // Mid-year of the current year: the two-day recorded_at window of a 31 December denial rightly reaches 1 January, which is the next year's partition.
+    const at = new Date(`${toBusinessDate().slice(0, 4)}-07-01T12:00:00+08:00`);
     const captured: unknown[] = [];
     await withOrgPrincipal(f.orgId, async (tx) => {
       const spy = new Proxy(tx as object, {
@@ -956,7 +959,7 @@ describe('S2 audit rulings T1-T11 - the outbox, the probes, the guards', () => {
           return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
         },
       }) as Tx;
-      await authzDenialCountsRepo.registerDenial(spy, { orgId: f.orgId, actorPersonId: f.staffId, capability: ORG_CAP, storeId: null, at: new Date(), count: 1 });
+      await authzDenialCountsRepo.registerDenial(spy, { orgId: f.orgId, actorPersonId: f.staffId, capability: ORG_CAP, storeId: null, at, count: 1 });
     });
     const dialect = new PgDialect();
     const queries = captured.map((q) => dialect.sqlToQuery(q as never)).filter((q) => /from audit_log/i.test(q.sql));

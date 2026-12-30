@@ -15,16 +15,17 @@ export async function ruleInForceAtSale(tx: Tx, orgId: string, variantIds: reado
 }
 
 /**
- * T-401 S6 / DEF-1105: the stock items a store's MENU RULES cover right now, for the usage tolerance check. A direct rule covers its item, a recipe rule the
+ * T-401 S6: the stock items a store's MENU RULES cover right now, for the usage tolerance check. A direct rule covers its item, a recipe rule the
  * items of the recipe's active lines, `no_stock` nothing. COVERED means the store really lowers stock at each sale ON THAT DATE (`lowersStockAtEachSale`:
- * org flag on + POS v2 live from a date on or before it); a store not switched over has nothing covered. Read from the store's live offered variants
- * (`offersInForce`, excluding withdrawn), not retired `menu_pos_v1_links` (no new link can be made since T-685). A plain read: no lock, nothing written.
+ * org flag on + POS v2 live from a date on or before it); a store not switched over has nothing covered, links or no links. Read through the store's active v1 links (T-685 left the links table as it was: no new link
+ * can be made, a link already there still counts). A plain read: no lock, nothing written.
+ * DEF-1105 (BOSS, 26 Dec 2026): never widen this to every offered variant. A meat sold on its own is also used by packages, whose use staff record by
+ * hand; covering it would refuse each such record until a manager types a reason.
  */
 export async function menuRuleCoveredItemIds(tx: Tx, orgId: string, storeId: string, businessDate: string): Promise<Set<string>> {
   if (!(await lowersStockAtEachSale(tx, orgId, storeId, businessDate))) return new Set();
-  const now = await menuRepo.clockNow(tx);
-  const offered = (await menuRepo.offersInForce(tx, storeId, now)).filter((o) => !o.withdrawn).map((o) => o.variantId);
-  return itemsOfRules(tx, orgId, [...new Set(offered)], now);
+  const links = await menuRepo.listActiveLinks(tx, storeId);
+  return itemsOfRules(tx, orgId, links.map((l) => l.variantId), await menuRepo.clockNow(tx));
 }
 
 /**
