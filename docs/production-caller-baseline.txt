@@ -17,13 +17,11 @@ canRevokeHere
 cancelScheduledDepletionRule
 capitalizeFromExpense
 catalogueProblems
-ceilToPeso
 checkValuesMatch
 childLogger
 closeAsLateReceipt
 closeYear
 codeHint
-computePriceFromCost
 confirmTradeOrder
 convertSpecimen
 countedVariances
@@ -110,7 +108,6 @@ resetMemberLimitersForTests
 resetSignUpLimiterForTests
 resetStandInWarningForTests
 resetWrongTriesForTests
-resolveEffectiveCost
 resolveFingerprintMatchToken
 resolveItemPricing
 resolvePosTerminalLink

@@ -1,7 +1,7 @@
 # Spec: Menu Cost-Based Pricing Table (`/menu`)
 
 > **Status:** Approved by Ian (30 Dec 2026) — **migration number not yet reserved** (next free on `origin/main` is `0370` after `0369_def1107_remittance_alloc_account.sql`).
-> **Phase 1 (this PR):** Approved spec + pure `bigint` math module (`packages/domain/src/menu/cost-pricing.ts`) + unit tests. Exported functions (`ceilToPeso`, `computePriceFromCost`, `planInheritedVariationPrices`, `resolveEffectiveCost`, `resolveItemPricing`) are temporarily listed in `docs/production-caller-baseline.txt` until Phase 2 wires `/menu`.
+> **Phase 1 (this PR):** Approved spec + pure `bigint` math module (`packages/domain/src/menu/cost-pricing.ts`) + unit tests. Exported functions (`planInheritedVariationPrices`, `resolveItemPricing`) are temporarily listed in `docs/production-caller-baseline.txt` until Phase 2 wires `/menu`.
 > **Phase 2 (next PR, after migration number reserved):** SQL migration, latest-delivery-cost repo read, manual cost override action, apply flagged prices action, updated `ItemsTab` table, integration & capability-gate tests, smoketest.
 > **Risk class:** High for Phase 2 (touches selling prices, money math, and inventory→menu cost linkage).
 
