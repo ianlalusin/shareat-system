@@ -23,7 +23,7 @@ export const TAB_LABEL: Record<MenuTab, string> = {
   kitchen: 'Kitchen stations',
   categories: 'Categories',
 };
-export const readTab = (v: string | undefined): MenuTab => TABS.find((t) => t === v) ?? 'packages';
+export const readTab = (v: string | undefined): MenuTab => (v === 'setup' ? 'hours' : (TABS.find((t) => t === v) ?? 'packages'));
 
 /** One menu hour of this store for the Hours tab (the store's own clock, 'HH:MM'; days 0 = Sunday). */
 export interface HourRow {

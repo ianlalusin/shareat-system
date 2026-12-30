@@ -21,7 +21,7 @@ import { AddItemFields } from './AddItemFields';
 import { CAT_SHOWS, CAT_SHOW_LABEL, CategoriesTab, itemsForShow, type CatShow } from './CategoriesTab';
 
 const BAR_CLEARANCE = 'max-sm:pb-20'; // spacing-ok: clearance above the phone bottom bar
-import { loadOnePage, readTab, TABS, TAB_LABEL, type MenuTab } from './one-page-data';
+import { loadOnePage, readTab, TAB_LABEL, type MenuTab } from './one-page-data';
 import { FlavoursTab } from './FlavoursTab';
 import { HoursTab } from './HoursTab';
 import { KitchenTab } from './KitchenTab';
@@ -97,7 +97,28 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const showLinks = navHrefAllowed('/prices', extra.held) || data.canManage || navHrefAllowed('/menu/requests', extra.held);
   const addType = sp.add === 'package' || sp.add === 'refill' ? sp.add : null;
   const here = (t: MenuTab, extra = ''): string => `/menu?store=${data.storeId}&tab=${t}${extra}`;
-  const tabItems = TABS.map((t) => ({ key: t, label: TAB_LABEL[t], count: data.counts[t], attention: data.setupCounts[t] }));
+  const topTab: 'packages' | 'items' | 'hours' = tab === 'packages' || tab === 'refills' ? 'packages' : tab === 'items' ? 'items' : 'hours';
+  const topTabItems = [
+    {
+      key: 'packages',
+      label: 'Packages',
+      count: (data.counts.packages ?? 0) + (data.counts.refills ?? 0),
+      attention: data.setupCounts.packages + data.setupCounts.refills,
+    },
+    {
+      key: 'items',
+      label: 'À la carte',
+      count: data.counts.items,
+      attention: data.setupCounts.items,
+    },
+    {
+      key: 'hours',
+      label: 'Setup',
+      count: (data.counts.hours ?? 0) + (data.counts.kitchen ?? 0) + (data.counts.flavours ?? 0) + (data.counts.categories ?? 0),
+      attention: data.setupCounts.hours + data.setupCounts.kitchen + data.setupCounts.flavours + data.setupCounts.categories,
+    },
+  ];
+  const subTabsFor = (keys: readonly MenuTab[]) => keys.map((t) => ({ key: t, label: TAB_LABEL[t], count: data.counts[t], attention: data.setupCounts[t] }));
 
   const beforeSearch = data.packages.filter((p) => show === 'all' || (show === 'on' && p.on) || (show === 'off' && !p.on) || (show === 'needs' && p.status === 'needs_setup'));
   const rows = beforeSearch.filter((p) => matchesQuery(q, p.name));
@@ -245,7 +266,13 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
       )}
       <SaleStockNotice status={data.saleStock} storeId={data.storeId} storeName={data.storeName} canManageStores={data.canManageStores} />
 
-      <Tabs basePath="/menu" params={{ store: data.storeId }} items={tabItems} current={tab} label="Menu sections" />
+      <Tabs basePath="/menu" params={{ store: data.storeId }} items={topTabItems} current={topTab} label="Menu sections" />
+      {topTab === 'packages' && (
+        <Tabs basePath="/menu" params={{ store: data.storeId }} items={subTabsFor(['packages', 'refills'])} current={tab} label="Packages sections" />
+      )}
+      {topTab === 'hours' && (
+        <Tabs basePath="/menu" params={{ store: data.storeId }} items={subTabsFor(['hours', 'kitchen', 'flavours', 'categories'])} current={tab} label="Setup sections" />
+      )}
 
       {tab === 'hours' ? (
         <section className="space-y-2" aria-label={TAB_LABEL[tab]}>
@@ -302,7 +329,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
             ) : (
               <ItemsTab data={data} rows={itemRows} moveTo={extra.categories.filter((c) => c.status === 'active').map((c) => ({ id: c.id, name: c.name }))} />
             )}
-            {(tab === 'packages' || tab === 'items') && <p className="text-xs text-muted">Price edits save on Enter and show on the tablets within a minute.</p>}
+            {tab === 'packages' && <p className="text-xs text-muted">Price edits save on Enter and show on the tablets within a minute.</p>}
           </section>
         </>
       )}
