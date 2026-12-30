@@ -498,7 +498,7 @@ export interface PricesPageData {
   /** T-510: variants whose rows cannot be resolved (shown as a flag, never a price). */
   faults: LiveOfferFault[];
   categories: CategoryRow[];
-  items: { id: string; categoryId: string; name: string; itemType: 'a_la_carte' | 'package' | 'refill'; variants: { id: string; label: string | null }[] }[];
+  items: { id: string; categoryId: string; name: string; itemType: 'a_la_carte' | 'package' | 'refill'; variants: { id: string; label: string | null; isDefault: boolean }[] }[];
   inForce: menuRepo.OfferInForce[];
   scheduled: ScheduledOffer[];
   /** `online`: an a la carte item uses the choice. A package, refill or flavour choice has no online price (T-778). */
@@ -517,11 +517,11 @@ export async function loadPricesPage(tx: Tx, orgId: string, storeId: string): Pr
     .where(and(eq(schema.menuItems.orgId, orgId), eq(schema.menuItems.status, 'active')))
     .orderBy(asc(schema.menuItems.sortOrder), asc(sql`lower(${schema.menuItems.name})`), asc(schema.menuItems.id));
   const variantRows = await tx
-    .select({ id: schema.menuItemVariants.id, menuItemId: schema.menuItemVariants.menuItemId, label: schema.menuItemVariants.label })
+    .select({ id: schema.menuItemVariants.id, menuItemId: schema.menuItemVariants.menuItemId, label: schema.menuItemVariants.label, isDefault: schema.menuItemVariants.isDefault })
     .from(schema.menuItemVariants)
     .where(and(eq(schema.menuItemVariants.orgId, orgId), eq(schema.menuItemVariants.status, 'active')))
     .orderBy(desc(schema.menuItemVariants.isDefault), asc(schema.menuItemVariants.sortOrder), asc(sql`lower(coalesce(${schema.menuItemVariants.label}, ''))`), asc(schema.menuItemVariants.id));
-  const items = itemRows.map((i) => ({ ...i, variants: variantRows.filter((v) => v.menuItemId === i.id).map((v) => ({ id: v.id, label: v.label })) }));
+  const items = itemRows.map((i) => ({ ...i, variants: variantRows.filter((v) => v.menuItemId === i.id).map((v) => ({ id: v.id, label: v.label, isDefault: v.isDefault })) }));
   // T-510: the offer live RIGHT NOW per variant and channel (a variant may hold one live offer per daypart); the grid also shows every slot (below).
   const { offers: inForce, notOfferedNow, faults } = await loadLiveStoreOffers(tx, orgId, storeId, now);
   const slots = await menuRepo.offersInForce(tx, storeId, now);

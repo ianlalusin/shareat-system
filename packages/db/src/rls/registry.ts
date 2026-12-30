@@ -1339,6 +1339,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'T-401 R10: an org’s own menu master data; Padre Garcia has its own menu in its own org, never a shared one.',
   },
+  menu_variant_pricing_rules: {
+    scope: 'org_column',
+    reason: 'Per-store menu cost-based pricing rules: org-scoped menu master data isolated by org_id.',
+  },
   menu_option_offers: {
     scope: 'org_column',
     reason: 'T-401 R10: an org’s own menu master data; Padre Garcia has its own menu in its own org, never a shared one.',

@@ -5,8 +5,13 @@
  *   - A new delivery updates lastDeliveryCost and flags costChanged instead of silently overwriting live till prices.
  *   - Variations inherit the main item's active price until explicitly overridden.
  */
+import { authorize, type Actor } from '@shareat/auth';
+import { listPricingRulesForStore, menuRepo, upsertPricingRule, variantCostsFor, type Tx } from '@shareat/db';
 import { decimal } from '@shareat/core/money';
 import { pow10, textOf } from '../shared/exact-decimal';
+import { gone, refuse } from '../shared/refusal';
+import { setMenuOffer } from './pricing';
+import { audit, inTx, parseMarkupPercent, parseMenuAmount } from './shared';
 
 export type CostRuleMode = 'fixed_markup' | 'percent_markup';
 
@@ -185,4 +190,289 @@ export function planInheritedVariationPrices(
 ): { variantId: string; price: string }[] {
   const price = textOf(centavos(mainActivePrice), 2);
   return variations.filter((v) => v.inheritMainPrice).map((v) => ({ variantId: v.variantId, price }));
+}
+
+export interface SaveVariantCostPricingInput {
+  storeId: string;
+  variantId: string;
+  manualCost: string | null;
+  costRuleMode: CostRuleMode | null;
+  costRuleValue: string | null;
+  activeSource: 'cost_rule' | 'manual';
+  manualPrice: string | null;
+  inheritMainPrice?: boolean;
+}
+
+export interface SaveVariantCostPricingResult {
+  writtenPrice: string | null;
+  updatedVariationIds: string[];
+}
+
+function parseWholePesoPrice(raw: string, rawLabel: string, humanLabel: string): string {
+  const parsed = parseMenuAmount(raw, rawLabel, humanLabel, false);
+  const c = centavos(parsed);
+  if (c <= 0n) {
+    throw refuse(`${rawLabel}: price must be greater than zero.`, `${humanLabel} must be greater than ₱0.`);
+  }
+  if (c % 100n !== 0n) {
+    throw refuse(`${rawLabel}: price must be a whole peso.`, `${humanLabel} must be a whole peso amount (no centavos).`);
+  }
+  return textOf(c, 2);
+}
+
+async function liveStorePriceOf(trx: Tx, storeId: string, variantId: string): Promise<string | null> {
+  const now = await menuRepo.dbNow(trx);
+  const offers = await menuRepo.offersInForce(trx, storeId, now);
+  const row = offers.find(
+    (o) =>
+      o.variantId === variantId &&
+      o.channel === 'store' &&
+      o.daypartId === null &&
+      !o.withdrawn &&
+      o.pricingMode === 'fixed' &&
+      o.bundleHeads == null,
+  );
+  return row?.amount ?? null;
+}
+
+async function cascadeInheritedPrices(
+  trx: Tx,
+  actor: Actor,
+  storeId: string,
+  mainVariant: { id: string; menuItemId: string; isDefault: boolean },
+  writtenPrice: string,
+): Promise<string[]> {
+  if (!mainVariant.isDefault) return [];
+  const allVariants = await menuRepo.variantsOfItem(trx, actor.orgId, mainVariant.menuItemId);
+  const siblings = allVariants.filter((v) => v.status === 'active' && !v.isDefault && v.id !== mainVariant.id);
+  if (siblings.length === 0) return [];
+  const siblingRules = await listPricingRulesForStore(
+    trx,
+    actor.orgId,
+    storeId,
+    siblings.map((v) => v.id),
+  );
+  const links: VariationLink[] = siblings.map((v) => ({
+    variantId: v.id,
+    inheritMainPrice: siblingRules.get(v.id)?.inheritMainPrice ?? true,
+  }));
+  const planned = planInheritedVariationPrices(writtenPrice, links);
+  const updatedIds: string[] = [];
+  for (const p of planned) {
+    await setMenuOffer(actor, { storeId, variantId: p.variantId, channel: 'store', pricingMode: 'fixed', amount: p.price }, trx);
+    updatedIds.push(p.variantId);
+  }
+  return updatedIds;
+}
+
+/**
+ * Saves per-store, per-variant cost-based pricing rules and, when appropriate, updates the live store offer
+ * and any inheriting sibling variations in the same transaction.
+ */
+export async function saveVariantCostPricing(
+  actor: Actor,
+  input: SaveVariantCostPricingInput,
+  tx?: Tx,
+): Promise<SaveVariantCostPricingResult> {
+  return inTx(tx, actor.orgId, async (trx) => {
+    await authorize(trx, actor, 'set_menu_price', { storeId: input.storeId });
+    const variant = await menuRepo.getVariant(trx, actor.orgId, input.variantId);
+    if (!variant) throw gone(`saveVariantCostPricing: variant ${input.variantId} does not exist.`, 'variant');
+
+    const existingRule = (await listPricingRulesForStore(trx, actor.orgId, input.storeId, [input.variantId])).get(input.variantId);
+    const manualCostRaw = input.manualCost !== null && input.manualCost.trim() !== '' ? input.manualCost.trim() : null;
+    const manualCost =
+      manualCostRaw === null
+        ? null
+        : parseMenuAmount(manualCostRaw, 'saveVariantCostPricing: manualCost', 'Manual cost', false);
+
+    const hasMode = input.costRuleMode !== null;
+    const hasValue = input.costRuleValue !== null && input.costRuleValue.trim() !== '';
+    if (hasMode !== hasValue) {
+      throw refuse(
+        'saveVariantCostPricing: costRuleMode and costRuleValue must be set together.',
+        'Choose a markup type and enter a markup value, or clear both.',
+      );
+    }
+
+    let costRuleMode: CostRuleMode | null = null;
+    let costRuleValue: string | null = null;
+    if (hasMode && hasValue) {
+      costRuleMode = input.costRuleMode;
+      if (costRuleMode === 'fixed_markup') {
+        costRuleValue = parseMenuAmount(
+          input.costRuleValue!.trim(),
+          'saveVariantCostPricing: costRuleValue',
+          'Markup amount',
+          false,
+        );
+      } else if (costRuleMode === 'percent_markup') {
+        costRuleValue = parseMarkupPercent(
+          input.costRuleValue!.trim(),
+          'saveVariantCostPricing: costRuleValue',
+          'Markup percent',
+        );
+      } else {
+        throw refuse(
+          'saveVariantCostPricing: invalid costRuleMode.',
+          'Choose either +₱ (fixed markup) or +% (percent markup).',
+        );
+      }
+    }
+
+    const costs = await variantCostsFor(trx, actor.orgId, [input.variantId]);
+    const costEntry = costs.get(input.variantId);
+    const lastDeliveryCost = costEntry && costEntry.cost !== null ? costEntry.cost : null;
+    const effectiveCost = resolveEffectiveCost(lastDeliveryCost, manualCost);
+    const livePrice = await liveStorePriceOf(trx, input.storeId, input.variantId);
+
+    let writtenPrice: string | null = null;
+    if (input.activeSource === 'cost_rule') {
+      if (!effectiveCost.canUseCostRule) {
+        throw refuse(
+          'saveVariantCostPricing: cost_rule requires positive effective cost.',
+          'No cost yet. Enter a manual cost or use a manual price instead.',
+        );
+      }
+      if (!costRuleMode || !costRuleValue) {
+        throw refuse(
+          'saveVariantCostPricing: cost_rule requires mode and value.',
+          'Enter a markup rule (+₱ or +%) before using the computed price.',
+        );
+      }
+      const computedPrice = computePriceFromCost(effectiveCost.amount, { mode: costRuleMode, value: costRuleValue });
+      if (computedPrice === null) {
+        throw refuse(
+          'saveVariantCostPricing: computed price must be positive.',
+          'The cost rule produces a price of ₱0 or less. Adjust the markup rule.',
+        );
+      }
+      await setMenuOffer(
+        actor,
+        { storeId: input.storeId, variantId: input.variantId, channel: 'store', pricingMode: 'fixed', amount: computedPrice },
+        trx,
+      );
+      writtenPrice = computedPrice;
+    } else if (input.activeSource === 'manual') {
+      const manualPriceRaw = input.manualPrice !== null && input.manualPrice.trim() !== '' ? input.manualPrice.trim() : null;
+      if (manualPriceRaw !== null) {
+        const normalizedManualPrice = parseWholePesoPrice(
+          manualPriceRaw,
+          'saveVariantCostPricing: manualPrice',
+          'Manual price',
+        );
+        await setMenuOffer(
+          actor,
+          { storeId: input.storeId, variantId: input.variantId, channel: 'store', pricingMode: 'fixed', amount: normalizedManualPrice },
+          trx,
+        );
+        writtenPrice = normalizedManualPrice;
+      }
+    } else {
+      throw refuse('saveVariantCostPricing: invalid activeSource.', 'Choose either cost rule or manual price.');
+    }
+
+    const inheritMainPrice = variant.isDefault ? true : (input.inheritMainPrice ?? existingRule?.inheritMainPrice ?? true);
+    await upsertPricingRule(trx, actor.orgId, {
+      storeId: input.storeId,
+      variantId: input.variantId,
+      manualCost: manualCost === null ? null : decimal(manualCost, '14,2'),
+      costRuleMode,
+      costRuleValue: costRuleValue === null ? null : decimal(costRuleValue, '14,4'),
+      activeSource: input.activeSource,
+      inheritMainPrice,
+      updatedBy: actor.personId,
+    });
+
+    const updatedVariationIds =
+      writtenPrice !== null ? await cascadeInheritedPrices(trx, actor, input.storeId, variant, writtenPrice) : [];
+
+    await audit(
+      trx,
+      actor,
+      'menu_offer_set',
+      input.storeId,
+      input.variantId,
+      existingRule ? { ...existingRule, livePrice } : { livePrice },
+      {
+        manualCost,
+        costRuleMode,
+        costRuleValue,
+        activeSource: input.activeSource,
+        inheritMainPrice,
+        writtenPrice,
+        updatedVariationIds,
+      },
+    );
+
+    return { writtenPrice, updatedVariationIds };
+  });
+}
+
+/**
+ * Applies a flagged cost-based price change to the live store offer (and inheriting variations).
+ * Refuses if the variant is not currently flagged (`costChanged === false`).
+ */
+export async function applyFlaggedCostPrice(
+  actor: Actor,
+  input: { storeId: string; variantId: string },
+  tx?: Tx,
+): Promise<SaveVariantCostPricingResult> {
+  return inTx(tx, actor.orgId, async (trx) => {
+    await authorize(trx, actor, 'set_menu_price', { storeId: input.storeId });
+    const variant = await menuRepo.getVariant(trx, actor.orgId, input.variantId);
+    if (!variant) throw gone(`applyFlaggedCostPrice: variant ${input.variantId} does not exist.`, 'variant');
+
+    const rule = (await listPricingRulesForStore(trx, actor.orgId, input.storeId, [input.variantId])).get(input.variantId);
+    if (!rule) {
+      throw refuse('applyFlaggedCostPrice: no pricing rule for variant.', 'This item has no cost-based price rule to apply.');
+    }
+
+    const costs = await variantCostsFor(trx, actor.orgId, [input.variantId]);
+    const costEntry = costs.get(input.variantId);
+    const lastDeliveryCost = costEntry && costEntry.cost !== null ? costEntry.cost : null;
+    const livePrice = await liveStorePriceOf(trx, input.storeId, input.variantId);
+
+    const resolved = resolveItemPricing({
+      lastDeliveryCost,
+      manualCost: rule.manualCost,
+      costRule:
+        rule.costRuleMode && rule.costRuleValue
+          ? { mode: rule.costRuleMode, value: rule.costRuleValue }
+          : null,
+      activeSource: rule.activeSource,
+      livePrice,
+      manualPrice: null,
+    });
+
+    if (!resolved.costChanged || !resolved.computedPrice) {
+      throw refuse(
+        'applyFlaggedCostPrice: variant price is not flagged as changed.',
+        'The live price already matches the computed price.',
+      );
+    }
+
+    await setMenuOffer(
+      actor,
+      { storeId: input.storeId, variantId: input.variantId, channel: 'store', pricingMode: 'fixed', amount: resolved.computedPrice },
+      trx,
+    );
+    const updatedVariationIds = await cascadeInheritedPrices(trx, actor, input.storeId, variant, resolved.computedPrice);
+
+    await audit(
+      trx,
+      actor,
+      'menu_offer_set',
+      input.storeId,
+      input.variantId,
+      { livePrice, rule },
+      {
+        appliedFromCostFlag: true,
+        writtenPrice: resolved.computedPrice,
+        updatedVariationIds,
+      },
+    );
+
+    return { writtenPrice: resolved.computedPrice, updatedVariationIds };
+  });
 }

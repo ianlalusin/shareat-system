@@ -7,9 +7,9 @@ import { topBarStoreIdFromJar } from '@/lib/active-store';
 import { headerStoresFor } from '@/lib/header-stores';
 import type { ReactNode } from 'react';
 import { can, type Actor } from '@shareat/auth';
-import { variantCostsFor, type Tx, type VariantCost } from '@shareat/db';
+import { listPricingRulesForStore, variantCostsFor, type Tx, type VariantCost, type VariantPricingRuleRow } from '@shareat/db';
 import type { LiveOfferFault } from '@shareat/domain';
-import { resolveOfferPrice } from '@shareat/domain';
+import { planInheritedVariationPrices, resolveItemPricing, resolveOfferPrice } from '@shareat/domain';
 import type { OfferInForce } from '@shareat/db';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { requirePageAccess, StoreNotOpenableHere } from '@/lib/page-access';
@@ -32,6 +32,8 @@ import {
   setPriceAction,
   withdrawPriceAction,
 } from './actions';
+import { applyFlaggedCostPriceAction } from './cost-actions';
+import { CostPricingModal } from './CostPricingModal';
 import { loadPricesPage, storesInScope, withOrgPrincipal, type DaypartView, type PricesPageData, type ScheduledOffer } from '../menu/lib';
 import { dayName, time12, windowText } from '../menu/daypart-text';
 import { NAV_LINK } from '@/components/action-link';
@@ -138,12 +140,12 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
     // T-701 S2: the Branch tab is org-wide (no store); it reads its own rows and never the Menu tab's.
     if (pickPriceTab(sp.tab, allowedTabs) === 'branch') {
       const b = await loadBranchLines(tx, actor);
-      return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), canPrice: false, canPair: false, canHours: false, copyStores: null, branch: b, setups: null as SetupsData | null };
+      return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), pricingRules: new Map<string, VariantPricingRuleRow>(), canPrice: false, canPair: false, canHours: false, copyStores: null, branch: b, setups: null as SetupsData | null };
     }
     // T-701 S3: the Price setups tab is org-wide too: wholesale customers and the franchise, one setup open at a time (?setup=<id>).
     if (pickPriceTab(sp.tab, allowedTabs) === 'setups') {
       const setups = await loadSetups(tx, actor, sp.setup);
-      return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), canPrice: false, canPair: false, canHours: false, copyStores: null, branch: null as { lines: BranchLine[]; mayEdit: boolean } | null, setups: setups as SetupsData | null };
+      return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), pricingRules: new Map<string, VariantPricingRuleRow>(), canPrice: false, canPair: false, canHours: false, copyStores: null, branch: null as { lines: BranchLine[]; mayEdit: boolean } | null, setups: setups as SetupsData | null };
     }
     // T-771 S1: the top bar's store; when it is not one of this viewer's stores the Menu tab says so by name instead of showing another store.
     const headerStores = await headerStoresFor(tx, actor);
@@ -154,19 +156,21 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
       if (topName) notOpenable.v = { storeName: topName, canPickAnother: headerStores.length >= 2 };
     }
     const store = stores.find((s) => s.id === viewing) ?? null;
-    if (!store) return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), canPrice: false, canPair: false, canHours: false, copyStores: null, branch: null as { lines: BranchLine[]; mayEdit: boolean } | null, setups: null as SetupsData | null };
+    if (!store) return { allowedTabs, stores, store: null, data: null, costs: new Map<string, VariantCost>(), pricingRules: new Map<string, VariantPricingRuleRow>(), canPrice: false, canPair: false, canHours: false, copyStores: null, branch: null as { lines: BranchLine[]; mayEdit: boolean } | null, setups: null as SetupsData | null };
     const data = await loadPricesPage(tx, actor.orgId, store.id);
     const canPrice = await mayPrice(tx, actor, store.id);
     // T-701 S1: the cost of one sale of each variant (from costBasisFor), for the Cost and Margin columns.
-    const costs = await variantCostsFor(tx, actor.orgId, data.items.flatMap((i) => i.variants.map((v) => v.id)));
+    const allVariantIds = data.items.flatMap((i) => i.variants.map((v) => v.id));
+    const costs = await variantCostsFor(tx, actor.orgId, allVariantIds);
+    const pricingRules = await listPricingRulesForStore(tx, actor.orgId, store.id, allVariantIds);
     // T-510 R8, presentation only: the pairing controls (which price belongs to lunch, dinner or all day). The domain gates every write.
     const canPair = canPrice && (await can(tx, actor, 'pair_menu_dayparts', {}));
     const canHours = await can(tx, actor, 'manage_store_settings', { storeId: store.id });
     // T-611 S1: the copy button, for an administrator who can price this store (presentation only; the domain and a PIN gate the write).
     const copyStores = canPrice ? await copyChoicesFor(tx, actor, store.id) : null;
-    return { allowedTabs, stores, store, data, costs, canPrice, canPair, canHours, copyStores, branch: null as { lines: BranchLine[]; mayEdit: boolean } | null, setups: null as SetupsData | null };
+    return { allowedTabs, stores, store, data, costs, pricingRules, canPrice, canPair, canHours, copyStores, branch: null as { lines: BranchLine[]; mayEdit: boolean } | null, setups: null as SetupsData | null };
   });
-  const { allowedTabs, store, data, costs, canPrice, canPair, canHours, copyStores, branch, setups } = loaded;
+  const { allowedTabs, store, data, costs, pricingRules, canPrice, canPair, canHours, copyStores, branch, setups } = loaded;
   const tab = pickPriceTab(sp.tab, allowedTabs);
   const q = readQ(sp.q); // T-645
 
@@ -224,7 +228,7 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
             )}
             {copyStores && <CopyFromStoreDialog key={store.id} kind="prices" currentStoreId={store.id} stores={copyStores} />}
           </div>
-          <Grid data={data} costs={costs} storeId={store.id} canPrice={canPrice} canPair={canPair} q={q} clearHref={clearSearchHref('/prices', { tab: 'menu', store: store.id })} />
+          <Grid data={data} costs={costs} pricingRules={pricingRules} storeId={store.id} canPrice={canPrice} canPair={canPair} q={q} clearHref={clearSearchHref('/prices', { tab: 'menu', store: store.id })} />
           <OptionPrices data={data} storeId={store.id} canPrice={canPrice} />
         </>
       )}
@@ -232,16 +236,125 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
   );
 }
 
-/** The Cost cell (T-701 R2): one sale's cost from costBasisFor, or "No cost yet". */
-function CostCell({ cost }: { cost: VariantCost | undefined }) {
-  if (!cost || cost.cost === null) return <span className="text-muted">{cost && cost.why === 'no_stock' ? 'Not stock-tracked' : 'No cost yet'}</span>;
-  return <span className="tabular-nums">{cost.cost}</span>;
+/** Helper to format a cost rule (`+₱X` / `+X%`) cleanly. */
+function costRuleLabel(rule: VariantPricingRuleRow | undefined): string | null {
+  if (!rule || !rule.costRuleMode || !rule.costRuleValue) return null;
+  if (rule.costRuleMode === 'fixed_markup') return `+₱${rule.costRuleValue}`;
+  return `+${plainPercent(rule.costRuleValue)}%`;
 }
 
-/** The Margin cell: the store price now minus the cost, in pesos and as a percent of the price. */
-function MarginCell({ cost, storePrice }: { cost: VariantCost | undefined; storePrice: string | null }) {
-  if (!cost || cost.cost === null) return <span className="text-muted">-</span>;
-  const m = marginOf(storePrice, cost.cost);
+/** The Cost cell (T-701 R2 + cost-pricing P2): effective cost with (Manual)/(Delivery) tag, clickable for canPrice. */
+function CostCell({
+  cost,
+  rule,
+  storeId,
+  variantId,
+  label,
+  isDefault,
+  inheritingVariationCount,
+  livePrice,
+  resolved,
+  canPrice,
+}: {
+  cost: VariantCost | undefined;
+  rule: VariantPricingRuleRow | undefined;
+  storeId: string;
+  variantId: string;
+  label: string;
+  isDefault: boolean;
+  inheritingVariationCount: number;
+  livePrice: string | null;
+  resolved: ReturnType<typeof resolveItemPricing>;
+  canPrice: boolean;
+}) {
+  const sourceTag =
+    resolved.effectiveCost.source === 'manual'
+      ? ' (Manual)'
+      : resolved.effectiveCost.source === 'delivery'
+        ? ' (Delivery)'
+        : '';
+  const display =
+    resolved.effectiveCost.amount !== null ? (
+      <span className="tabular-nums">
+        {`₱${resolved.effectiveCost.amount}`}
+        <span className="text-xs text-muted">{sourceTag}</span>
+      </span>
+    ) : (
+      <span className="text-muted">{cost && cost.cost === null && cost.why === 'no_stock' ? 'Not stock-tracked' : 'No cost yet'}</span>
+    );
+
+  if (!canPrice) return display;
+
+  return (
+    <CostPricingModal
+      storeId={storeId}
+      variantId={variantId}
+      label={label}
+      isDefault={isDefault}
+      inheritingVariationCount={inheritingVariationCount}
+      lastDeliveryCost={cost && cost.cost !== null ? cost.cost : null}
+      initialManualCost={rule?.manualCost ?? null}
+      initialCostRuleMode={rule?.costRuleMode ?? null}
+      initialCostRuleValue={rule?.costRuleValue ?? null}
+      initialActiveSource={rule?.activeSource ?? 'manual'}
+      initialLivePrice={livePrice}
+      initialInheritMainPrice={rule?.inheritMainPrice ?? true}
+      computedPrice={resolved.computedPrice}
+      costRuleEnabled={resolved.costRuleEnabled}
+      trigger={display}
+      triggerLabel={`Edit cost and price setup for ${label}`}
+      triggerClassName={FIGURE_TRIGGER}
+    />
+  );
+}
+
+/** The Price setup cell (cost-pricing P2): shows rule -> computed whole-peso price, grayed when superseded, and Apply button when costChanged. */
+function PriceSetupCell({
+  rule,
+  resolved,
+  storeId,
+  variantId,
+  label,
+  canPrice,
+}: {
+  rule: VariantPricingRuleRow | undefined;
+  resolved: ReturnType<typeof resolveItemPricing>;
+  storeId: string;
+  variantId: string;
+  label: string;
+  canPrice: boolean;
+}) {
+  if (!resolved.costRuleEnabled) {
+    return <span className="text-sm text-muted">No cost yet</span>;
+  }
+  const ruleText = costRuleLabel(rule);
+  if (!ruleText || !resolved.computedPrice) {
+    return <span className="text-sm text-muted">—</span>;
+  }
+  return (
+    <div className="flex flex-col items-end gap-2">
+      <span
+        className={`text-sm tabular-nums ${resolved.computedSuperseded ? 'opacity-50 line-through' : ''}`}
+      >
+        {`${ruleText} → ₱${resolved.computedPrice}`}
+      </span>
+      {resolved.costChanged && canPrice && (
+        <form action={applyFlaggedCostPriceAction}>
+          <input type="hidden" name="storeId" value={storeId} />
+          <input type="hidden" name="variantId" value={variantId} />
+          <SubmitButton variant="secondary" aria-label={`Apply ₱${resolved.computedPrice} for ${label}`}>
+            Save
+          </SubmitButton>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/** The Margin cell: the store price now minus the effective cost, in pesos and as a percent of the price. */
+function MarginCell({ cost, storePrice }: { cost: string | null; storePrice: string | null }) {
+  if (cost === null) return <span className="text-muted">-</span>;
+  const m = marginOf(storePrice, cost);
   if (!m) return <span className="text-muted">No store price</span>;
   return <span className={`tabular-nums ${m.negative ? 'text-danger' : ''}`}>{`${m.amount} (${m.percent}%)`}</span>;
 }
@@ -257,13 +370,45 @@ function moreOf(parts: readonly PanelParts[]): SheetItem[] {
   return [...parts.flatMap((p) => p.more), ...parts.flatMap((p) => p.danger)];
 }
 
-function Grid({ data, costs, storeId, canPrice, canPair, q, clearHref }: { data: PricesPageData; costs: Map<string, VariantCost>; storeId: string; canPrice: boolean; canPair: boolean; q: string; clearHref: string }) {
+function Grid({ data, costs, pricingRules, storeId, canPrice, canPair, q, clearHref }: { data: PricesPageData; costs: Map<string, VariantCost>; pricingRules: Map<string, VariantPricingRuleRow>; storeId: string; canPrice: boolean; canPair: boolean; q: string; clearHref: string }) {
   const byCategory = data.categories
     .map((c) => ({ c, items: data.items.filter((i) => i.categoryId === c.id && i.variants.length > 0) }))
     .filter((x) => x.items.length > 0);
-  // T-645: search by item name or variant label; a variant row shows only if it matches.
+  // T-645: search by item name or variant label; default (main) variant always comes first, followed by variations.
   const variantsOf = (i: { name: string; variants: PricesPageData['items'][number]['variants'] }) =>
-    i.variants.filter((v) => matchesQuery(q, i.name, v.label));
+    [...i.variants]
+      .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
+      .filter((v) => matchesQuery(q, i.name, v.label));
+  const rowPricing = (i: PricesPageData['items'][number], v: PricesPageData['items'][number]['variants'][number]) => {
+    const cost = costs.get(v.id);
+    const rule = pricingRules.get(v.id);
+    const livePrice = storePriceOf(data, v.id);
+    const lastDeliveryCost = cost && cost.cost !== null ? cost.cost : null;
+    const resolved = resolveItemPricing({
+      lastDeliveryCost,
+      manualCost: rule?.manualCost ?? null,
+      costRule:
+        rule?.costRuleMode && rule.costRuleValue
+          ? { mode: rule.costRuleMode, value: rule.costRuleValue }
+          : null,
+      activeSource: rule?.activeSource ?? 'manual',
+      livePrice,
+      manualPrice: (rule?.activeSource ?? 'manual') === 'manual' ? livePrice : null,
+    });
+    const siblings = v.isDefault ? i.variants.filter((s) => !s.isDefault && s.id !== v.id) : [];
+    const inheritingVariationCount =
+      v.isDefault && siblings.length > 0
+        ? planInheritedVariationPrices(
+            livePrice ?? '0.00',
+            siblings.map((s) => ({
+              variantId: s.id,
+              inheritMainPrice: pricingRules.get(s.id)?.inheritMainPrice ?? true,
+            })),
+          ).length
+        : 0;
+    const inheritMainPrice = !v.isDefault && (rule?.inheritMainPrice ?? true);
+    return { cost, rule, livePrice, resolved, inheritingVariationCount, inheritMainPrice };
+  };
   const total = byCategory.reduce((n, x) => n + x.items.reduce((m, i) => m + i.variants.length, 0), 0);
   const shown = byCategory.reduce((n, x) => n + x.items.reduce((m, i) => m + variantsOf(i).length, 0), 0);
   return (
@@ -287,6 +432,7 @@ function Grid({ data, costs, storeId, canPrice, canPair, q, clearHref }: { data:
                     </Th>
                   ))}
                   <Th numeric>Cost</Th>
+                  <Th numeric>Price setup</Th>
                   <Th numeric>Margin</Th>
                   {canPrice && <Th className="w-0" data-card-heading="More actions"><span className="sr-only">More actions</span></Th>}
                 </tr>
@@ -297,11 +443,18 @@ function Grid({ data, costs, storeId, canPrice, canPair, q, clearHref }: { data:
                     const name = v.label && i.variants.length > 1 ? `${i.name} ${v.label}` : i.name;
                     const offered = channelsFor(i.itemType === 'a_la_carte');
                     const parts = offered.map((ch) => panelParts({ cell: true, label: name, data, storeId, canPrice, canPair, variantId: v.id, channel: ch, itemType: i.itemType }));
+                    const rp = rowPricing(i, v);
+                    const isVariation = !v.isDefault && i.variants.length > 1;
                     return (
                       <tr key={v.id}>
-                        <Td className="align-top">
-                          <span className="font-medium">{i.name}</span>
-                          {i.variants.length > 1 && v.label ? <span className="block text-muted">{v.label}</span> : null}
+                        <Td className={`align-top ${isVariation ? 'pl-8' : ''}`}>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={isVariation ? 'text-muted' : 'font-medium'}>
+                              {isVariation ? (v.label ?? i.name) : i.name}
+                            </span>
+                            {!isVariation && i.variants.length > 1 && v.label ? <span className="text-muted">{v.label}</span> : null}
+                            {isVariation && rp.inheritMainPrice && <Badge tone="info" label="Inherits main" />}
+                          </div>
                         </Td>
                         {columns.map((ch, n) => (
                           <Td key={ch} className="align-top text-right tabular-nums">
@@ -309,10 +462,31 @@ function Grid({ data, costs, storeId, canPrice, canPair, q, clearHref }: { data:
                           </Td>
                         ))}
                         <Td className="align-top text-right">
-                          <CostCell cost={costs.get(v.id)} />
+                          <CostCell
+                            cost={rp.cost}
+                            rule={rp.rule}
+                            storeId={storeId}
+                            variantId={v.id}
+                            label={name}
+                            isDefault={v.isDefault}
+                            inheritingVariationCount={rp.inheritingVariationCount}
+                            livePrice={rp.livePrice}
+                            resolved={rp.resolved}
+                            canPrice={canPrice}
+                          />
                         </Td>
                         <Td className="align-top text-right">
-                          <MarginCell cost={costs.get(v.id)} storePrice={storePriceOf(data, v.id)} />
+                          <PriceSetupCell
+                            rule={rp.rule}
+                            resolved={rp.resolved}
+                            storeId={storeId}
+                            variantId={v.id}
+                            label={name}
+                            canPrice={canPrice}
+                          />
+                        </Td>
+                        <Td className="align-top text-right">
+                          <MarginCell cost={rp.resolved.effectiveCost.amount} storePrice={rp.livePrice} />
                         </Td>
                         {canPrice && (
                           <Td className="align-top text-right">
@@ -332,17 +506,45 @@ function Grid({ data, costs, storeId, canPrice, canPair, q, clearHref }: { data:
                 const name = v.label ? `${i.name} ${v.label}` : i.name;
                 const offered = channelsFor(i.itemType === 'a_la_carte');
                 const parts = offered.map((ch) => panelParts({ label: name, data, storeId, canPrice, canPair, variantId: v.id, channel: ch, itemType: i.itemType }));
+                const rp = rowPricing(i, v);
+                const isVariation = !v.isDefault && i.variants.length > 1;
                 return (
-                  <div key={v.id} className="space-y-4 rounded-[14px] border border-surface-border p-4">
-                    <div className="flex flex-wrap items-baseline gap-4">
+                  <div key={v.id} className={`space-y-4 rounded-[14px] border border-surface-border p-4 ${isVariation ? 'ml-4' : ''}`}>
+                    <div className="flex flex-wrap items-baseline gap-2">
                       <Link href={`/menu/items/${i.id}`} className="inline-flex min-h-6 items-center font-medium underline underline-offset-4">
                         {i.name}
                       </Link>
                       {v.label ? <span className="text-muted">{v.label}</span> : null}
+                      {isVariation && rp.inheritMainPrice && <Badge tone="info" label="Inherits main" />}
                     </div>
                     <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-                      <span><span className="font-medium">Cost </span><CostCell cost={costs.get(v.id)} /></span>
-                      <span><span className="font-medium">Margin </span><MarginCell cost={costs.get(v.id)} storePrice={storePriceOf(data, v.id)} /></span>
+                      <span>
+                        <span className="font-medium">Cost </span>
+                        <CostCell
+                          cost={rp.cost}
+                          rule={rp.rule}
+                          storeId={storeId}
+                          variantId={v.id}
+                          label={name}
+                          isDefault={v.isDefault}
+                          inheritingVariationCount={rp.inheritingVariationCount}
+                          livePrice={rp.livePrice}
+                          resolved={rp.resolved}
+                          canPrice={canPrice}
+                        />
+                      </span>
+                      <span>
+                        <span className="font-medium">Setup </span>
+                        <PriceSetupCell
+                          rule={rp.rule}
+                          resolved={rp.resolved}
+                          storeId={storeId}
+                          variantId={v.id}
+                          label={name}
+                          canPrice={canPrice}
+                        />
+                      </span>
+                      <span><span className="font-medium">Margin </span><MarginCell cost={rp.resolved.effectiveCost.amount} storePrice={rp.livePrice} /></span>
                     </div>
                     <div className="grid gap-4 md:grid-cols-2">
                       {offered.map((ch, n) => (
