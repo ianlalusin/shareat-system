@@ -116,6 +116,7 @@ describe('T-417 ci.yml: change detection and app jobs (case 9)', () => {
     expect(changes).toMatch(/docs_only:\s*\$\{\{\s*steps\.check\.outputs\.docs_only\s*\}\}/);
     expect(changes).not.toMatch(/^\s+pos:/m); // T-588: apps/pos is retired
     expect(changes).toMatch(/^\s+customer:\s*\$\{\{\s*steps\.\w+\.outputs\.customer\s*\}\}/m);
+    expect(changes).toMatch(/^\s+website:\s*\$\{\{\s*steps\.apps\.outputs\.website\s*\}\}/m);
   });
 
   it('ONE new step AFTER "Determine docs-only" pipes the diff into scripts/ci-affected-apps.mjs and repeats the BEFORE/AFTER logic', () => {
@@ -140,6 +141,13 @@ describe('T-417 ci.yml: change detection and app jobs (case 9)', () => {
     expect(block).toMatch(/uses:\s*\.\/\.github\/workflows\/app-build\.yml/);
     expect(block).toMatch(new RegExp(`^\\s+app:\\s*${app}\\s*$`, 'm'));
     expect(block).not.toMatch(/secrets:/);
+  });
+
+  it('website: needs changes and is gated on its own website output', () => {
+    const block = jobBlock(ci(), 'website');
+    expect(block, 'job website missing').toBeDefined();
+    expect(block).toMatch(/needs:\s*changes\b/);
+    expect(block).toMatch(/if:\s*needs\.changes\.outputs\.website\s*==\s*'true'/);
   });
 
   it('there is no app-pos job and no job reads a pos output. Mutant: app-pos job back in ci.yml', () => {
