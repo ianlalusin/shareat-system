@@ -1,11 +1,12 @@
 /**
  * T-672 S2 + T-767 S2 - the Packages tab: one line per package. EVERY control on a row counts toward Ian's 3 (board 5 = B): a row shows the On switch and Edit; Edit opens the
- * whole package in one window and holds the price per head. ⋯ holds Kitchen station, and the rarer actions (copy price, move, retire). Price,
- * Kitchen and Hours are read-only text in the row. The status says Ready, Off, or "Needs setup" with a hover list that links to each fix.
+ * whole package in one window and holds the price per head, copy price, and retire link. Price, Kitchen and Hours are read-only text in the row. On narrow widths ⋯ holds
+ * Hours and Kitchen station as read-only lines. Menu managers can drag rows to reorder. The status says Ready, Off, or "Needs setup" with a hover list that links to each fix.
  */
-import { Badge, cell, Gap, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
+import { Badge, cell, Gap, StatusBadge, RowActions, RowHead, RowNameLink, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
 import { EditPackageWindow } from './EditPackageWindow';
-import { KitchenPick, MoreActions, RowSwitch } from './PackageControls';
+import { RowSwitch } from './PackageControls';
+import { PackageOrderList } from './PackageOrderList';
 import { hiddenLine, PAIR_WORDS, willSeeLines } from './setup-helpers';
 import type { OnePageData, PackageRow } from './one-page-data';
 
@@ -64,6 +65,7 @@ function controls(data: OnePageData, p: PackageRow, flipLock: string | null, def
             canPrice={data.canPrice}
             canKitchen={data.canKitchen}
             canManage={data.canManage}
+            otherStores={data.otherStores}
             defaultOpen={defaultOpen}
           />
         </div>
@@ -85,60 +87,60 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
         <span>Status</span>
         <span>{`On at ${data.storeName}`}</span>
         <span />
-        <span />
+        <span className="menu-narrow" />
       </div>
-      <ul className="divide-y divide-surface-border">
-        {rows.map((p) => {
+      <PackageOrderList
+        canManage={data.canManage}
+        grid={GRID}
+        items={rows.map((p) => {
           const see = willSeeLines(p.willSee);
           const flipLock = p.mayFlip ? null : data.canPrice ? 'This store prices by menu hours, so only a super admin can switch a package on or off.' : 'You can see this but not change it.';
           const more: SheetItem[] = [];
           const read = (key: string, label: string, value: string): void => void more.push({ key, label, value, node: null });
           read('hours', 'Hours', p.hoursText);
-          if (!data.canKitchen) read('kitchen', 'Kitchen station', data.stations.find((x) => x.id === p.stationId)?.name ?? 'No station');
-          if (data.canKitchen) {
-            more.push({ key: 'kitchen', label: 'Kitchen station', value: data.stations.find((x) => x.id === p.stationId)?.name ?? 'Pick a station', node: <KitchenPick storeId={data.storeId} itemId={p.itemId} stationId={p.stationId} stations={data.stations} lockedBecause={null} /> });
-          }
-          if (data.canPrice || data.canManage) {
-            more.push({ key: 'more', node: <div className="flex flex-col"><MoreActions storeId={data.storeId} itemId={p.itemId} name={p.name} variantId={p.variantId} slots={p.slots} otherStores={data.otherStores} canPrice={data.canPrice} canManage={data.canManage} /></div> });
-          }
-          return (
-            <MenuRow key={p.itemId} id={`row-${p.itemId}`} grid={GRID} muted={!p.on}>
-              <RowHead>
-                <div className={`min-w-0 ${cell(1)}`}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {data.canManage || data.canPrice ? (
-                      <RowNameLink id={p.itemId} href={`/menu/items/${p.itemId}`}>
-                        {p.name}
-                      </RowNameLink>
-                    ) : (
-                      <span className="inline-flex min-h-11 items-center font-semibold md:min-h-6">{p.name}</span>
-                    )}
-                    {p.isBundle && <Badge tone="info" label="Bundle" />}
+          read('kitchen', 'Kitchen station', data.stations.find((x) => x.id === p.stationId)?.name ?? 'No station');
+          return {
+            id: p.itemId,
+            muted: !p.on,
+            node: (
+              <>
+                <RowHead>
+                  <div className={`min-w-0 ${cell(1)}`}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {data.canManage || data.canPrice ? (
+                        <RowNameLink id={p.itemId} href={`/menu/items/${p.itemId}`}>
+                          {p.name}
+                        </RowNameLink>
+                      ) : (
+                        <span className="inline-flex min-h-11 items-center font-semibold md:min-h-6">{p.name}</span>
+                      )}
+                      {p.isBundle && <Badge tone="info" label="Bundle" />}
+                    </div>
+                    <p className="truncate text-xs text-muted">{see.other ? `${see.headline} + ${see.other.replace('Other refills: ', '')}` : see.headline}</p>
+                    <p className="menu-sub truncate text-xs text-muted md:hidden">{`${priceText(p)} · ${p.hoursText} · ${countsWords(p)}`}</p>
+                    {hiddenLine(data.storeName, p.hidden) && <p className="truncate text-xs text-muted">{hiddenLine(data.storeName, p.hidden)}</p>}
                   </div>
-                  <p className="truncate text-xs text-muted">{see.other ? `${see.headline} + ${see.other.replace('Other refills: ', '')}` : see.headline}</p>
-                  <p className="menu-sub truncate text-xs text-muted md:hidden">{`${priceText(p)} · ${p.hoursText} · ${countsWords(p)}`}</p>
-                  {hiddenLine(data.storeName, p.hidden) && <p className="truncate text-xs text-muted">{hiddenLine(data.storeName, p.hidden)}</p>}
-                </div>
-                <span className={`shrink-0 ${cell(6)}`}>
-                  <Status row={p} />
-                </span>
-              </RowHead>
-              <RowActions
-                controls={controls(data, p, flipLock, openEdit === p.itemId)}
-                moreOrder={9}
-                more={more.length > 0 ? { name: p.name, items: more } : undefined}
-              >
-                <span data-col="price" className={`text-xs tabular-nums max-md:hidden ${cell(2)}`}>{priceText(p)}</span>
-                <span data-col="hours" className={`text-xs max-md:hidden ${cell(3)}`}>{p.hoursText}</span>
-                <span data-col="kitchen" className={`truncate text-xs max-md:hidden ${cell(4)}`}>{data.stations.find((x) => x.id === p.stationId)?.name ?? 'No station'}</span>
-                <span data-col="counts" className={`text-xs tabular-nums max-md:hidden ${cell(5)}`}>{countsWords(p)}</span>
-                {!data.canPrice && <Gap n={7} />}
-                {!(data.canManage || data.canPrice || data.canKitchen) && <Gap n={8} />}
-              </RowActions>
-            </MenuRow>
-          );
+                  <span className={`shrink-0 ${cell(6)}`}>
+                    <Status row={p} />
+                  </span>
+                </RowHead>
+                <RowActions
+                  controls={controls(data, p, flipLock, openEdit === p.itemId)}
+                  moreOrder={9}
+                  more={{ name: p.name, items: more }}
+                >
+                  <span data-col="price" className={`text-xs tabular-nums max-md:hidden ${cell(2)}`}>{priceText(p)}</span>
+                  <span data-col="hours" className={`text-xs max-md:hidden ${cell(3)}`}>{p.hoursText}</span>
+                  <span data-col="kitchen" className={`truncate text-xs max-md:hidden ${cell(4)}`}>{data.stations.find((x) => x.id === p.stationId)?.name ?? 'No station'}</span>
+                  <span data-col="counts" className={`text-xs tabular-nums max-md:hidden ${cell(5)}`}>{countsWords(p)}</span>
+                  {!data.canPrice && <Gap n={7} />}
+                  {!(data.canManage || data.canPrice || data.canKitchen) && <Gap n={8} />}
+                </RowActions>
+              </>
+            ),
+          };
         })}
-      </ul>
+      />
       {rows.length === 0 && <EmptyNote className="py-4">No packages match.</EmptyNote>}
     </div>
   );

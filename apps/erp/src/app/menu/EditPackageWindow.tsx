@@ -9,7 +9,8 @@ import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { Button, Checkbox, Dialog, Field, FormGrid, Input, Select, SignalTip, Switch } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
-import { savePackageSetupAction } from './package-actions';
+import { copyPriceToStoreAction, savePackageSetupAction } from './package-actions';
+import { priceRows } from './PackageControls';
 import { clampLimits, customersWillSee, hiddenLine, NO_FLAVOURS_HINT, PAIR_WORDS, willSeeLines, type HiddenRefill, type SetupProblem } from './setup-helpers';
 import type { FlavourChoice, PackageRow, RefillChoice, StationChoice } from './one-page-data';
 
@@ -24,6 +25,7 @@ export interface EditPackageWindowProps {
   canKitchen: boolean;
   canManage: boolean;
   defaultOpen: boolean;
+  otherStores?: { id: string; name: string }[];
 }
 
 interface SlotDraft {
@@ -37,7 +39,7 @@ interface SlotDraft {
 const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && [...a].sort().join('|') === [...b].sort().join('|');
 const plain = (v: string): string => v.replace(/,/g, '').trim();
 
-export function EditPackageWindow({ storeId, storeName, pkg, stations, refillChoices, flavourChoices, canPrice, canKitchen, canManage, defaultOpen }: EditPackageWindowProps) {
+export function EditPackageWindow({ storeId, storeName, pkg, stations, refillChoices, flavourChoices, canPrice, canKitchen, canManage, defaultOpen, otherStores = [] }: EditPackageWindowProps) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <>
@@ -45,12 +47,12 @@ export function EditPackageWindow({ storeId, storeName, pkg, stations, refillCho
         Edit
       </Button>
       {/* Mounted only while open, so every opening starts from what the page now holds. */}
-      {open && <Window storeId={storeId} storeName={storeName} pkg={pkg} stations={stations} refillChoices={refillChoices} flavourChoices={flavourChoices} canPrice={canPrice} canKitchen={canKitchen} canManage={canManage} onClose={() => setOpen(false)} />}
+      {open && <Window storeId={storeId} storeName={storeName} pkg={pkg} stations={stations} refillChoices={refillChoices} flavourChoices={flavourChoices} canPrice={canPrice} canKitchen={canKitchen} canManage={canManage} otherStores={otherStores} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoices, canPrice, canKitchen, canManage, onClose }: Omit<EditPackageWindowProps, 'defaultOpen'> & { onClose: () => void }) {
+function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoices, canPrice, canKitchen, canManage, otherStores = [], onClose }: Omit<EditPackageWindowProps, 'defaultOpen'> & { onClose: () => void }) {
   const [bundle, setBundle] = useState(pkg.isBundle);
   const [slots, setSlots] = useState<SlotDraft[]>(() =>
     pkg.slots.map((s) => ({ daypartId: s.daypartId, name: s.daypartName ?? 'All day', amount: s.amount ?? '', heads: s.bundleHeads === null ? '' : String(s.bundleHeads), extra: s.extraHeadAmount ?? '' })),
@@ -140,6 +142,21 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
       if (!r.ok) setError(r.error);
       else if (r.note) setNote(r.message);
       else onClose();
+    });
+  };
+
+  const canCopy = canPrice && otherStores.length > 0 && pkg.slots.some((s) => s.amount !== null);
+  const copyTo = (toStoreId: string): void => {
+    const fd = new FormData();
+    fd.set('storeId', toStoreId);
+    fd.set('variantId', pkg.variantId);
+    priceRows(fd, pkg.slots);
+    setError(null);
+    setNote(null);
+    start(async () => {
+      const r = await copyPriceToStoreAction(fd);
+      if (!r.ok) setError(r.error);
+      else setNote(r.message);
     });
   };
 
@@ -291,6 +308,24 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
           {willSee.other && <p className="text-sm text-muted">{willSee.other}</p>}
           {hiddenWords && <p className="text-xs text-muted">{hiddenWords}</p>}
         </section>
+
+        {(canCopy || canManage) && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-surface-border pt-4">
+            {canCopy && otherStores.map((s) => (
+              <div key={s.id} className="flex items-center gap-2">
+                <span className="text-sm">{`Copy price to ${s.name}`}</span>
+                <Button type="button" variant="secondary" aria-label={`Copy price to ${s.name}`} disabled={pending} onClick={() => copyTo(s.id)}>
+                  Copy
+                </Button>
+              </div>
+            ))}
+            {canManage && (
+              <Link href={`/menu/items/${pkg.itemId}`} className={NAV_LINK}>
+                Retire (on the item page)
+              </Link>
+            )}
+          </div>
+        )}
       </div>
     </Dialog>
   );
