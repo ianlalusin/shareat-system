@@ -35,7 +35,7 @@ vi.mock('../src/app/menu/item-actions', () => ({
   flavourSwitchAction: make('flavourSwitch'),
   moveFlavourAction: make('moveFlavour'),
 }));
-vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k: string]: unknown }) => h('a', { href: p.href, 'aria-label': p['aria-label'], className: p.className }, p.children as never) }));
+vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k: string]: unknown }) => h('a', { href: p.href, 'aria-label': p['aria-label'], 'data-edit-for': p['data-edit-for'], className: p.className }, p.children as never) }));
 
 import { ItemsTab, SoldOutBadge } from '../src/app/menu/ItemsTab';
 import { SaleStockNotice } from '../src/app/menu/SaleStockNotice';
@@ -155,15 +155,18 @@ describe('sold-out badge says why', () => {
     await act(async () => sw.click());
     expect(calls.filter((c) => c.name === 'soldout').map((c) => c.fd.get('soldOut'))).toContain('0');
   });
-  it('stock shows live on hand: "0 pcs" for a counted zero and a dash when untracked [kills: zero shown as a dash / dash shown as 0]', async () => {
+  it('stock column is removed from ItemsTab (lives on /items & /inventory)', async () => {
     const host = await mount(h(ItemsTab, { data, rows }));
-    expect(text(host.querySelector(`#row-${VA} [title^="On hand"]`))).toBe('0 pcs');
-    expect(text(host.querySelector(`#row-${VN} [title^="On hand"]`))).toBe('—');
+    expect(host.querySelector(`#row-${VA} [title^="On hand"]`)).toBeNull();
+    expect(host.querySelector(`#row-${VN} [title^="On hand"]`)).toBeNull();
   });
-  it('every width: still at most three controls (On, Edit, Sold out) and the ⋯ [kills: a fourth control added]', async () => {
+  it('row shows Online, On, Sold out switches, circular Edit link, and narrow-screen ⋯', async () => {
     const host = await mount(h(ItemsTab, { data, rows }));
     const li = host.querySelector(`#row-${VA}`)!;
-    expect([...li.querySelectorAll('[data-row-control]')].map((n) => n.getAttribute('data-row-control'))).toEqual(['on', 'edit', 'soldout']);
+    expect(li.querySelector('[role="switch"][aria-label="Online for Coke"]')).not.toBeNull();
+    expect(li.querySelector('[role="switch"][aria-label="Coke at this store"]')).not.toBeNull();
+    expect(li.querySelector('[role="switch"][aria-label="Coke sold out today"]')).not.toBeNull();
+    expect(li.querySelector('[data-edit-for]')).not.toBeNull();
     expect(li.querySelector('[data-row-more]')).not.toBeNull();
   });
 });
