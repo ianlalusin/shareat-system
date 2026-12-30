@@ -223,9 +223,12 @@
       .menu-list-refills .menu-grid { grid-template-columns: minmax(0, 1fr) 6rem 4rem 4.5rem 2.75rem; }
     }
 
-    .menu-list-flavours .menu-grid { grid-template-columns: minmax(7rem, 1.4fr) minmax(9rem, 1.6fr) 7.5rem 6.5rem 5rem 6rem 2.75rem; }
+    .menu-list-flavours .menu-grid { grid-template-columns: minmax(7rem, 1.4fr) minmax(9rem, 1.6fr) 7.5rem 6.5rem 5rem 6rem; }
+    .menu-list-flavours [data-row-more] { display: none; }
     @container menulist (max-width: 47.98rem) {
       .menu-list-flavours [data-col='used'] { display: none; }
+      .menu-list-flavours .menu-narrow { display: flex; }
+      .menu-list-flavours [data-row-more] { display: inline-flex; }
       .menu-list-flavours .menu-sub { display: block; white-space: normal; }
       .menu-list-flavours .menu-grid { grid-template-columns: minmax(7rem, 1fr) 7.5rem 6.5rem 5rem 6rem 2.75rem; }
     }
@@ -237,9 +240,12 @@
       .menu-list-flavours li.menu-grid :is([class*='md:order-'], [data-row-more]):not([data-col='name'], [data-col='status'], dialog *) { grid-row: 1 / span 2; }
     }
 
-    .menu-list-hours .menu-grid { grid-template-columns: minmax(7rem, 1.2fr) 9.5rem minmax(8rem, 1.4fr) 9rem 6.5rem 4.5rem 2.75rem; }
+    .menu-list-hours .menu-grid { grid-template-columns: minmax(7rem, 1.2fr) 9.5rem minmax(8rem, 1.4fr) 9rem 6.5rem 4.5rem; }
+    .menu-list-hours [data-row-more] { display: none; }
     @container menulist (max-width: 51.98rem) {
       .menu-list-hours [data-col='priced'] { display: none; }
+      .menu-list-hours .menu-narrow { display: flex; }
+      .menu-list-hours [data-row-more] { display: inline-flex; }
       .menu-list-hours .menu-grid { grid-template-columns: minmax(7rem, 1.2fr) 9.5rem minmax(8rem, 1.4fr) 6.5rem 4.5rem 2.75rem; }
     }
     @container menulist (max-width: 39.98rem) {
@@ -248,7 +254,7 @@
       .menu-list-hours .menu-grid { grid-template-columns: minmax(0, 1fr) 6.5rem 4.5rem 2.75rem; }
     }
 
-    .menu-list-kitchen .menu-grid-stations { grid-template-columns: minmax(8rem, 1.4fr) minmax(0, 3fr) 5rem 2.75rem; }
+    .menu-list-kitchen .menu-grid-stations { grid-template-columns: minmax(8rem, 1.4fr) minmax(0, 3fr) 5rem; }
     .menu-list-kitchen .menu-grid { grid-template-columns: 1.75rem minmax(8rem, 1.6fr) minmax(7rem, 1fr) minmax(9rem, 1.2fr) 6.5rem; }
     @container menulist (max-width: 35.98rem) {
       .menu-list-kitchen [data-col='category'] { display: none; }

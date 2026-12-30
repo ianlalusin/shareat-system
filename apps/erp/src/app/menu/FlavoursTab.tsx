@@ -1,12 +1,14 @@
 /**
  * T-672 S4 - the Flavours tab: the ONE flavour list (T-653). One compact row per flavour: name, who uses it ("Used by 3 refills · 2 packages"), the price change at this
- * store (inline), status (Ready / Off / "Needs setup" when a package that is on here ticks a flavour that is off here), the on-at-this-store switch, Rename (3 controls, the most a row may show), and a ⋯ with
- * Move up / Move down / Retire (the same ⋯ list on every width). Which flavours a package or refill allows is ticked in its own Edit window; this tab is where a flavour exists and where a store offers it.
+ * store (inline), status (Ready / Off / "Needs setup" when a package that is on here ticks a flavour that is off here), the on-at-this-store switch, and Rename (with Retire
+ * inside the Rename modal). Managers drag rows to reorder. Which flavours a package or refill allows is ticked in its own Edit window; this tab is where a flavour exists and where a store offers it.
+ * Read-only `Used by` stays in ⋯ for narrow screens only.
  */
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, cell, Gap, MenuRow, StatusBadge, RowActions, RowHead, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
-import { AddFlavour, FlavourDeltaCell, FlavourMore, FlavourSwitch, RenameFlavour, StartFlavourList } from './FlavourControls';
+import { Badge, cell, Gap, StatusBadge, RowActions, RowHead, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
+import { AddFlavour, FlavourDeltaCell, FlavourSwitch, RenameFlavour, StartFlavourList } from './FlavourControls';
+import { FlavourOrderList } from './FlavourOrderList';
 import { deltaWords, flavourUsedWords } from './items-helpers';
 import type { FlavourRow } from './items-data';
 import type { OnePageData } from './one-page-data';
@@ -48,7 +50,7 @@ function controls(data: OnePageData, f: FlavourRow): RowControl[] {
       key: 'rename',
       node: (
         <div className={cell(6)}>
-          <RenameFlavour id={f.id} name={f.name} lockedBecause={null} />
+          <RenameFlavour id={f.id} name={f.name} lockedBecause={null} canManage={data.canManage} />
         </div>
       ),
     });
@@ -78,39 +80,43 @@ export function FlavoursTab({ data, rows, hasAny }: { data: OnePageData; rows: F
           <span data-col="status">Status</span>
           <span>{`On at ${data.storeName}`}</span>
           <span />
-          <span />
+          <span className="menu-narrow" />
         </div>
-        <ul className="divide-y divide-surface-border">
-          {rows.map((f) => (
-            <MenuRow key={f.id} id={`row-${f.id}`} grid={GRID} muted={!f.on}>
-              <RowHead>
-                <div data-col="name" className={`min-w-0 ${cell(1)}`}>
-                  <p className="font-semibold">{f.name}</p>
-                  <p className="menu-sub truncate text-xs text-muted md:hidden">{`${flavourUsedWords(f.refills, f.packages)} · ${deltaWords(f.priceDelta)}`}</p>
-                </div>
-                <span data-col="status" className={`shrink-0 ${cell(4)}`}>
-                  <Status row={f} storeId={data.storeId} />
-                </span>
-              </RowHead>
-              <RowActions
-                controls={controls(data, f)}
-                moreOrder={7}
-                more={{
-                  name: f.name,
-                  items: [
-                    { key: 'used', label: 'Used by', value: flavourUsedWords(f.refills, f.packages), node: null },
-                    ...(data.canManage ? [{ key: 'more', node: <FlavourMore groupId={groupId} id={f.id} name={f.name} canManage={data.canManage} /> }] : []),
-                  ] satisfies SheetItem[],
-                }}
-              >
-                <span data-col="used" className={`hidden text-xs md:inline ${cell(2)}`}>{flavourUsedWords(f.refills, f.packages)}</span>
-                {!data.canPrice && <span className={`hidden text-xs md:inline ${cell(3)}`}>{deltaWords(f.priceDelta)}</span>}
-                {!data.canPrice && <Gap n={5} />}
-                {!data.canManage && <Gap n={6} />}
-              </RowActions>
-            </MenuRow>
-          ))}
-        </ul>
+        <FlavourOrderList
+          groupId={groupId}
+          canManage={data.canManage}
+          grid={GRID}
+          items={rows.map((f) => ({
+            id: f.id,
+            muted: !f.on,
+            node: (
+              <>
+                <RowHead>
+                  <div data-col="name" className={`min-w-0 ${cell(1)}`}>
+                    <p className="font-semibold">{f.name}</p>
+                    <p className="menu-sub truncate text-xs text-muted md:hidden">{`${flavourUsedWords(f.refills, f.packages)} · ${deltaWords(f.priceDelta)}`}</p>
+                  </div>
+                  <span data-col="status" className={`shrink-0 ${cell(4)}`}>
+                    <Status row={f} storeId={data.storeId} />
+                  </span>
+                </RowHead>
+                <RowActions
+                  controls={controls(data, f)}
+                  moreOrder={7}
+                  more={{
+                    name: f.name,
+                    items: [{ key: 'used', label: 'Used by', value: flavourUsedWords(f.refills, f.packages), node: null }] satisfies SheetItem[],
+                  }}
+                >
+                  <span data-col="used" className={`hidden text-xs md:inline ${cell(2)}`}>{flavourUsedWords(f.refills, f.packages)}</span>
+                  {!data.canPrice && <span className={`hidden text-xs md:inline ${cell(3)}`}>{deltaWords(f.priceDelta)}</span>}
+                  {!data.canPrice && <Gap n={5} />}
+                  {!data.canManage && <Gap n={6} />}
+                </RowActions>
+              </>
+            ),
+          }))}
+        />
         {rows.length === 0 && <EmptyNote className="py-4">{hasAny ? 'No flavours match.' : 'No flavours yet. Add the first one above.'}</EmptyNote>}
       </div>
       <SignalTip kind="help" label="Flavours">

@@ -33,6 +33,7 @@ vi.mock('../src/app/menu/item-actions', () => {
     renameFlavourTabAction: ok,
     flavourSwitchAction: ok,
     moveFlavourAction: ok,
+    reorderFlavoursListAction: ok,
   };
 });
 vi.mock('next/link', () => ({

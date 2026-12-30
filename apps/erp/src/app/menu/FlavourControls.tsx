@@ -104,7 +104,7 @@ export function FlavourSwitch({ storeId, id, name, on, lockedBecause }: { storeI
   );
 }
 
-export function RenameFlavour({ id, name, lockedBecause }: { id: string; name: string; lockedBecause: string | null }) {
+export function RenameFlavour({ id, name, lockedBecause, canManage = false }: { id: string; name: string; lockedBecause: string | null; canManage?: boolean }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(name);
   const { pending, error, run } = useAnswer();
@@ -151,6 +151,13 @@ export function RenameFlavour({ id, name, lockedBecause }: { id: string; name: s
             data-erp-control="single"
             className="min-h-11 w-full rounded-[12px] border border-field-border bg-field px-4 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
           />
+          {canManage && (
+            <div className="mt-4 border-t border-surface-border pt-4">
+              <Link href="/menu/flavours" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
+                Retire (on the flavours page)
+              </Link>
+            </div>
+          )}
         </Dialog>
       )}
     </>
