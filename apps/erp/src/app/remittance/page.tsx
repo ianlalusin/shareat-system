@@ -209,7 +209,7 @@ export default async function RemittancePage({
       trigger="Record handover"
       title="Record a handover"
       size="lg"
-      description="It settles the oldest days first, up to the day chosen under Covers when that is offered, and a shortfall on those days is an open item on the last of them, charged to nobody until someone says who. If you hand over more than every waiting day owes, such as cash from a day still waiting to be verified, declare the excess beside that amount (the balance shown is what an account holds, not what it owes)."
+      description="It settles the oldest days first, up to the day chosen under Covers when that is offered, and a shortfall on those days is an open item on the last of them, charged to nobody until someone says who. If an account hands over more than it still owes for every waiting day, such as cash from a day still waiting to be verified, declare the excess beside that amount (the balance shown is what an account holds, not what it owes)."
     >
       <CheckedForm rules={REMITTANCE_RECORD_RULES} action={createRemittanceAction} className="space-y-4">
         <input type="hidden" name="storeId" value={storeId} />
@@ -243,7 +243,7 @@ export default async function RemittancePage({
               </Field>
               <Field
                 label="Declared overage"
-                hint="Only the amount over what this account took in — not a copy of the figure above"
+                hint="Only the amount over what this account still owes — not a copy of the figure above"
               >
                 <input
                   name={`lineOverage_${i}`}
