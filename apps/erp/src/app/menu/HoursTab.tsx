@@ -1,7 +1,7 @@
 /**
  * T-672 S5 - the Hours tab: this store's menu hours (dayparts) as compact rows - name, from-to, days, items priced in the slot, status - with Add and Edit windows
  * (the same fields and the same actions as the old /menu/hours page: createDaypartAction / updateDaypartAction / retireDaypartAction). The domain gates every write
- * (`manage_store_settings` at the store); the controls are hidden for anyone else, with a sentence. On a phone a row is two lines: Edit, then ⋯ (Retire).
+ * (`manage_store_settings` at the store); the controls are hidden for anyone else, with a sentence. On a phone a row is two lines: Edit (with Retire inside the modal), and ⋯ only when columns drop.
  */
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Badge, cell, DialogActions, FormModal, MenuRow, RowActions, RowHead, SignalTip, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
@@ -38,6 +38,9 @@ function EditHours({ storeId, d }: { storeId: string; d: HourRow }) {
           </SubmitButton>
         </DialogActions>
       </form>
+      <div className="mt-4 border-t border-surface-border pt-4">
+        <RetireHours storeId={storeId} d={d} />
+      </div>
     </FormModal>
   );
 }
@@ -76,6 +79,7 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
         <span data-col="priced">Priced in this slot</span>
         <span>Status</span>
         <span />
+        <span className="menu-narrow" />
       </div>
       {data.hourRows.length === 0 ? (
         <EmptyNote className="py-4">No hours yet. Every price here applies all day.</EmptyNote>
@@ -95,7 +99,6 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
                 ]
               : [];
             const more: SheetItem[] = [{ key: 'priced', label: 'Priced in this slot', value: pricedWords(d.pricedItems), node: null }];
-            if (can) more.push({ key: 'retire', node: <RetireHours storeId={data.storeId} d={d} /> });
             return (
               <MenuRow key={d.id} id={`row-${d.id}`} grid={GRID}>
                 <RowHead>
