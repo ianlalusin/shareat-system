@@ -130,7 +130,7 @@ export interface PageHeaderProps {
  * Title and actions in one row; the description under it.
  *
  * ⭐ T-652 (Ian, 28 Nov 2026: "on every page that has buttons on header or top stick these buttons on top"): **when `actions` is set, the title and the
- * buttons stay on screen while the page scrolls.** The row is `sticky` (`top-14` on a phone, under the 56 px TopBar; `md:top-0` where the TopBar is gone),
+ * buttons stay on screen while the page scrolls.** The row is `sticky` (`top-14` clears the 56 px `TopBar` on both phone and desktop),
  * `z-20` (under the TopBar's z-30 and under every dialog and toast, which are z-50), on the workspace's own background with a hairline under it so
  * content does not show through. The crumb and the description scroll away. A header WITHOUT actions has nothing to keep on screen and is unchanged.
  *
@@ -140,11 +140,11 @@ export interface PageHeaderProps {
  * ⚠️ **Ian 16 Dec: a phone wraps too.** Below md the title and the description take the FULL width and the buttons wrap in their own row under the title; they never sit beside the title squeezing it (this replaced the T-652 swipe strip). md+: one row, the buttons wrap if they must.
  */
 export const STICKY_HEADER_ROW =
-  'sticky top-14 z-20 -mx-4 flex flex-nowrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--workspace-border)] bg-[var(--workspace)] px-4 py-2 md:top-0 md:flex-wrap';
+  'sticky top-14 z-20 -mx-4 flex flex-nowrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--workspace-border)] bg-[var(--workspace)] px-4 py-2 md:flex-wrap';
 
 /** T-674 S0: the same sticky row, but it wraps on a phone, so the buttons sit in their own row under the title. */
 export const STICKY_HEADER_ROW_WRAP =
-  'sticky top-14 z-20 -mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--workspace-border)] bg-[var(--workspace)] px-4 py-2 md:top-0';
+  'sticky top-14 z-20 -mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--workspace-border)] bg-[var(--workspace)] px-4 py-2';
 
 export function PageHeader({ title, description, crumb, actions, search }: PageHeaderProps) {
   if (!actions) {

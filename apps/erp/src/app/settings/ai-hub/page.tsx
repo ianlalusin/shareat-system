@@ -57,7 +57,7 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
       {/* T-642: below lg one column in the order spend, fallback order, providers, caps, stores. From lg two columns: a sticky left column (spend, fallback order, caps) and providers and stores on the right.
           busiest-first: Usage first on both layouts (T-683). `contents` makes the two wrappers vanish below lg, so the `order-*` classes can reorder the sections inside one flex column. */}
       <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
-        <div className="contents lg:sticky lg:top-20 lg:-m-1 lg:flex lg:max-h-[calc(100dvh-6rem)] lg:min-w-0 lg:flex-col lg:gap-8 lg:overflow-y-auto lg:p-1">
+        <div className="contents lg:sticky lg:top-32 lg:-m-1 lg:flex lg:max-h-[calc(100dvh-6rem)] lg:min-w-0 lg:flex-col lg:gap-8 lg:overflow-y-auto lg:p-1">
           <div className="order-1 lg:order-none">
             <Usage view={view} />
           </div>
