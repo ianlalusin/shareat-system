@@ -175,6 +175,41 @@ describe('assignRole — appointing an admin materialises their store scope (§C
   });
 });
 
+describe('DEF-1084 — a person made super admin gets the stores too', () => {
+  it('a super admin gets a scope row for every ACTIVE store and none for an inactive one', async () => {
+    const org = await insertOrg('sa');
+    const s1 = await insertStore(org, 's1');
+    const s2 = await insertStore(org, 's2');
+    await insertStore(org, 'closed', false);
+    const person = await insertPerson(org, 'New Super');
+
+    const result = await asPerson(org, (tx) => assignRole(tx, { personId: person, orgId: org, role: 'super_admin', grantedBy: null }));
+
+    expect(result.materialisedStoreIds.slice().sort()).toEqual([s1, s2].sort());
+    expect(await scopeRowsFor(person)).toEqual([s1, s2].sort());
+    const sources = await sql<{ source: string }[]>`select distinct source from person_store_scope where person_id = ${person}`;
+    expect(sources.map((r) => r.source)).toEqual(['fan_out']);
+  });
+
+  it('an admin promoted to super admin keeps a hand-given row as manual, and the audit counts the active stores', async () => {
+    const org = await insertOrg('sa-promote');
+    const s1 = await insertStore(org, 's1');
+    const boss = await insertPerson(org, 'Boss');
+    await insertRoleRaw(boss, org, 'super_admin');
+    const person = await insertPerson(org, 'Admin');
+    await insertRoleRaw(person, org, 'admin');
+    await sql`insert into person_store_scope (person_id, store_id, source) values (${person}, ${s1}, 'manual')`;
+    const s2 = await insertStore(org, 's2');
+
+    await asPerson(org, (tx) => assignRoleAsActor(tx, actorOf(boss, org), { personId: person, orgId: org, role: 'super_admin' }));
+
+    const rows = await sql<{ store_id: string; source: string }[]>`select store_id, source from person_store_scope where person_id = ${person}`;
+    expect(Object.fromEntries(rows.map((r) => [r.store_id, r.source]))).toEqual({ [s1]: 'manual', [s2]: 'fan_out' });
+    const [audit] = await sql<{ n: number }[]>`select (after->>'materialisedStores')::int as n from audit_log where org_id = ${org} and action = 'role.assigned' and entity_id = ${person}`;
+    expect(audit?.n).toBe(2);
+  });
+});
+
 // -----------------------------------------------------------------------------------------
 // CAPABILITY-MATRIX.md §C.1 — the authority chain
 // -----------------------------------------------------------------------------------------

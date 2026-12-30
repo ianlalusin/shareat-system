@@ -440,7 +440,7 @@ authorised for **nothing store-scoped** until someone grants them store rows. Th
 
 **Both halves are right; the resolution is the one already used for grants (row 115):**
 
-> **Assigning the admin role materialises a `person_store_scope` row for every store in that org,
+> **Assigning the admin or super admin role materialises a `person_store_scope` row for every store in that org,
 > at assignment time.** It stays **rows, never a bypass** — so *"who can see Davao?"* is still a
 > `select` — and the admin has genuine org-wide control from the moment they are appointed.
 
