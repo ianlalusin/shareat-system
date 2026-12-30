@@ -201,7 +201,7 @@ describe('DEF-1084 — a person made super admin gets the stores too', () => {
     await sql`insert into person_store_scope (person_id, store_id, source) values (${person}, ${s1}, 'manual')`;
     const s2 = await insertStore(org, 's2');
 
-    await asPerson(org, (tx) => assignRoleAsActor(tx, actorOf(boss, org), { personId: person, orgId: org, role: 'super_admin' }));
+    await asPerson(org, (tx) => assignRoleAsActor(tx, actorOf(boss, org), { personId: person, role: 'super_admin' }));
 
     const rows = await sql<{ store_id: string; source: string }[]>`select store_id, source from person_store_scope where person_id = ${person}`;
     expect(Object.fromEntries(rows.map((r) => [r.store_id, r.source]))).toEqual({ [s1]: 'manual', [s2]: 'fan_out' });
