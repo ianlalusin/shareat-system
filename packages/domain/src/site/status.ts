@@ -7,6 +7,7 @@ import { fromCentavos, money, toCentavos } from '@shareat/core/money';
 import { siteOrdersRepo, withSitePrincipal, type SiteOrderRow, type Tx } from '@shareat/db';
 import { ruleValue } from '../business-rules/rules';
 import { orderTokenHash, provenPhoneOf, SiteRefusal, verifyCheckoutToken } from './checkout-token';
+import { signSiteWalletQr } from './wallet-qr';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -51,6 +52,9 @@ export async function getSiteOrderStatus(input: SiteOrderStatusInput) {
     status: shownStatus(order, await unpaidExpiryMinutes(tx, orgId)),
   }));
 
+  const wallet = status === 'awaiting_payment' && contact?.walletName && contact.walletNumber ? { name: contact.walletName, number: contact.walletNumber } : null;
+  const qrUrl = wallet && contact?.hasWalletQr ? await signSiteWalletQr(orgId, order.storeId) : null;
+
   return {
     ok: true as const,
     status,
@@ -73,9 +77,6 @@ export async function getSiteOrderStatus(input: SiteOrderStatusInput) {
     addressNotes: order.addressNotes,
     prepEtaMinutes: contact?.prepMinutes ?? null,
     contactPhone: contact?.contactPhone ?? null,
-    paymentWallet:
-      status === 'awaiting_payment' && contact?.walletName && contact.walletNumber
-        ? { name: contact.walletName, number: contact.walletNumber }
-        : null,
+    paymentWallet: wallet ? { ...wallet, qrUrl } : null,
   };
 }

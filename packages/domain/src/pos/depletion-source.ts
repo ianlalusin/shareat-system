@@ -19,6 +19,8 @@ export async function ruleInForceAtSale(tx: Tx, orgId: string, variantIds: reado
  * items of the recipe's active lines, `no_stock` nothing. COVERED means the store really lowers stock at each sale ON THAT DATE (`lowersStockAtEachSale`:
  * org flag on + POS v2 live from a date on or before it); a store not switched over has nothing covered, links or no links. Read through the store's active v1 links (T-685 left the links table as it was: no new link
  * can be made, a link already there still counts). A plain read: no lock, nothing written.
+ * DEF-1105 (BOSS, 26 Dec 2026): never widen this to every offered variant. A meat sold on its own is also used by packages, whose use staff record by
+ * hand; covering it would refuse each such record until a manager types a reason.
  */
 export async function menuRuleCoveredItemIds(tx: Tx, orgId: string, storeId: string, businessDate: string): Promise<Set<string>> {
   if (!(await lowersStockAtEachSale(tx, orgId, storeId, businessDate))) return new Set();

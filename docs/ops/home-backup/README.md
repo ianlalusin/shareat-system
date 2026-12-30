@@ -44,6 +44,7 @@ DigitalOcean's own 7-day daily backups keep running too; this is the off-cloud c
 ## Checking it
 - Log: `C:\Backups\shareat-system-db\backup.log` (one `OK` / `FAIL` line per run).
 - Every dump is verified with `pg_restore --list` before it is kept, and failed runs leave no file.
+- **Alerts (DEF-1087 / DEF-632):** set the `JOB_ALERT_URL` environment variable on the home PC (never paste it into `backup.ps1`) or pass `-AlertUrl`. On success the script pings `$JOB_ALERT_URL` (so a missed run alerts too); on failure it POSTs one short timestamped line to `$JOB_ALERT_URL/fail` and re-arms after 5 s. It never sends log text, passwords, or the URL itself.
 
 ## Restoring (into a fresh/local Postgres 18)
 ```powershell

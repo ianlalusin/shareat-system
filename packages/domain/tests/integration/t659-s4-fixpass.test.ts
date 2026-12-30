@@ -262,7 +262,7 @@ describe('T-659 S4 fix 2 - a face event may be deferred for 24 hours at most', (
     expect(marks.find((m) => m.docId === 'normal')?.punchId).toBeTruthy();
     expect((await punchesOf(ok.orgId)).length).toBe(1);
     expect((await quarantineOf(stuck.orgId)).filter((q) => q.reason_code === 'face_deferred_too_long')).toHaveLength(LIMIT + 4);
-  });
+  }, 90_000); // PIN hashing for 13 sealed events: 2 to 14 s in CI, over 30 s once on a busy runner
 });
 
 describe('T-659 S4 fix 3 - the intake photo is deleted only after the transaction commits', () => {

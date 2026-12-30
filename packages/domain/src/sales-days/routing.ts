@@ -154,6 +154,11 @@ export interface RouteSalesDayInput {
    */
   refunds?: Money;
   /**
+   * DEF-1085: POS refunds of service charges held for staff (`is_service_charge = true`). On the collected side of check 3
+   * and posted as `Dr 2160` (reducing the float, never `4950`). Absent = 0.
+   */
+  serviceChargeRefunded?: Money;
+  /**
    * T-628: reservation deposits the Z applied to the day's bills: a TENDER of the sale (the money was taken earlier, on the day the deposit was taken, and posted then as
    * Dr cash / Cr 2170). On the collected side of check 3 and posted as a `Dr 2170` line. Absent = 0: a typed or feed day never has any.
    */
@@ -267,6 +272,7 @@ export function routeSalesDay(input: RouteSalesDayInput): RouteSalesDayResult {
   // service charge on behalf of the staff, the other charges on the business's own account.
   const discountsTotal = add(input.seniorDiscount, input.pwdDiscount, input.otherDiscount);
   const refunds = input.refunds ?? money('0');
+  const serviceChargeRefunded = input.serviceChargeRefunded ?? money('0');
   const depositsApplied = input.depositsApplied ?? money('0');
   const loyaltyDiscount = input.loyaltyDiscount ?? money('0');
   let collectedSide = add(
@@ -278,6 +284,7 @@ export function routeSalesDay(input: RouteSalesDayInput): RouteSalesDayResult {
     loyaltyDiscount,
     input.comps,
     refunds,
+    serviceChargeRefunded,
     depositsApplied,
   );
   const earnedSide = add(input.totalSales, input.serviceCharge, input.otherCharges);
@@ -362,6 +369,14 @@ export function routeSalesDay(input: RouteSalesDayInput): RouteSalesDayResult {
   }
   if (!isZero(refunds)) {
     lines.push({ accountCode: SALES_DAY_ACCOUNTS.REFUNDS, side: 'debit', amount: refunds, lineMemo: 'refunds (POS)' });
+  }
+  if (!isZero(serviceChargeRefunded)) {
+    lines.push({
+      accountCode: SALES_DAY_ACCOUNTS.SERVICE_CHARGE_FLOAT,
+      side: 'debit',
+      amount: serviceChargeRefunded,
+      lineMemo: 'service charge refunded (POS)',
+    });
   }
   if (!isZero(depositsApplied)) {
     lines.push({ accountCode: SALES_DAY_ACCOUNTS.CUSTOMER_DEPOSITS, side: 'debit', amount: depositsApplied, lineMemo: 'reservation deposits applied (POS)' });

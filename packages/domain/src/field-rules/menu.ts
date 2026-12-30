@@ -67,3 +67,10 @@ export const MENU_REQUEST_RULES = defineFieldRules('menu.requestMenuItem', {
 export const MENU_REQUEST_REJECT_RULES = defineFieldRules('menu.rejectMenuItemRequest', {
   note: { label: 'The reason', kind: 'text', requires: 'Say why the request is rejected, so the requester knows.' },
 });
+
+/** Cost & price setup modal on /prices?tab=menu (Phase 2). All figures are optional here; mode-dependent rules are checked in the domain. */
+export const MENU_COST_PRICING_RULES = defineFieldRules('menu.costPricing', {
+  manualCost: { label: 'Manual cost override', optional: true, kind: 'money', min: 0 },
+  costRuleValue: { label: 'Markup value', optional: true, kind: 'number' },
+  manualPrice: { label: 'Manual selling price', optional: true, kind: 'number', integer: true, min: 1 },
+});

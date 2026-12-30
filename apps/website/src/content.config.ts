@@ -1,7 +1,9 @@
-import { defineCollection, z } from "astro:content";
+import { defineCollection } from "astro:content";
+import { glob } from "astro/loaders";
+import { z } from "astro/zod";
 
 const branches = defineCollection({
-  type: "content",
+  loader: glob({ pattern: "**/*.md", base: "./src/content/branches" }),
   schema: z.object({
     name: z.string(),
     tagline: z.string(),
@@ -24,6 +26,7 @@ const branches = defineCollection({
     phone: z.string().optional().nullable(),
     order: z.number(),
     storeId: z.string().optional(),
+    storeCode: z.string().optional().nullable(), // v2 store code; empty = the branch is on v1
     note: z.string().optional(),
     social: z
       .object({
@@ -36,7 +39,7 @@ const branches = defineCollection({
 });
 
 const events = defineCollection({
-  type: "content",
+  loader: glob({ pattern: "**/*.md", base: "./src/content/events" }),
   schema: z.object({
     title: z.string(),
     date: z.coerce.date(),
@@ -53,7 +56,7 @@ const events = defineCollection({
 });
 
 const packageCopy = defineCollection({
-  type: "content",
+  loader: glob({ pattern: "**/*.md", base: "./src/content/packageCopy" }),
   schema: z.object({
     baseName: z.string(),
     description: z.string().optional(),

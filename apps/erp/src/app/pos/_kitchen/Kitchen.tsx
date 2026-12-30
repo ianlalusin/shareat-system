@@ -14,7 +14,7 @@ import { Banner } from '@/components/ui';
 import { usePos } from '../_shell/pos-context';
 import { cancelLineAction, serveAllAction, serveLineAction } from '../kitchen/actions';
 import { kitchenAccess } from './access';
-import { applyPartlyServed, buildKitchenCards, stationChips, type KitchenTicket, type PartlyServed } from './cards';
+import { applyPartlyServed, buildKitchenCards, stationChips, stationCounts, type KitchenTicket, type PartlyServed } from './cards';
 import { KitchenBoard } from './KitchenBoard';
 import { RecentlyServed } from './RecentlyServed';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
@@ -97,6 +97,7 @@ export function Kitchen() {
   }, [tickets]);
 
   const shown = useMemo(() => applyPartlyServed(tickets ?? [], partly), [tickets, partly]);
+  const counts = useMemo(() => stationCounts(shown, { stations, nowMs: now, hiddenLineIds: hidden }), [shown, stations, now, hidden]);
   const cards = useMemo(() => buildKitchenCards(shown, { stations, nowMs: now, stationId, hiddenLineIds: hidden }), [shown, stations, now, stationId, hidden]);
   if (!pos) return null;
   const storeId = pos.storeId;
@@ -191,7 +192,7 @@ export function Kitchen() {
       {problem ? <Banner full tone="error">{problem}</Banner> : null}
       {access.note ? <Banner full tone="info">{access.note}</Banner> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <StationChips chips={stationChips(stations)} selected={stationId} onSelect={choose} />
+        <StationChips chips={stationChips(stations)} selected={stationId} onSelect={choose} counts={counts} />
         <div className="flex flex-wrap items-center gap-2">
           {!soundOn ? (
             <button type="button" data-erp-size="free" data-kitchen-sound="hint" className={HEADER_BTN} onClick={() => void sound.turnOn().then((on) => on && setSoundOn(true))}>

@@ -23,6 +23,7 @@ Parent blueprint: [up one directory](../README.md).
 
 - `PhotoUpload` is the one photo box: a 64 px tile, with words and Retry / Choose another / Cancel to its right (`beside` adds a row's own content there). An empty tile is the only upload button; a filled one opens the view, which alone holds Replace and Remove.
 - `autoSave` is for a photo that is the whole form: the action runs when the upload is done, and a refusal is returned to the tile, which shows the stored photo again.
+- `formField` is for a photo that is one field of an edit form: a stored picture can be removed (`<name>Removed` is posted) and closing the dialog puts it back. `locked` shows the picture with no way to change it.
 - Only `Lightbox` links to a file; no page opens one in a new tab.
 - Files declaring `use client` execute browser state/effects; props and callbacks form their component boundary.
 - Guarded files use authenticated viewing rather than public permanent URLs. Upload progress measures bytes; completed uploads return file ids for a later record save.

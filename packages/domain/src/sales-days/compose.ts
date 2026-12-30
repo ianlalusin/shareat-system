@@ -51,6 +51,8 @@ export function routeInputForDay(day: DayRow, channels: ChannelRow[], tenders: T
     creditSales: money(day.creditSales),
     // T-375 (W11): a feed day's refunds post to 4950 beside its cash net of them; a typed day has none.
     refunds: money(day.refunds),
+    // DEF-1085: refunded service charges post as Dr 2160, reducing the float rather than 4950.
+    serviceChargeRefunded: money(day.serviceChargeRefunded),
     // T-628: reservation deposits the Z applied to bills (a POS-derived day only; every other day has none).
     depositsApplied: money(day.depositsApplied),
     // T-734: loyalty rewards the Z took off the bills (posts to 4910; a POS-derived day only).

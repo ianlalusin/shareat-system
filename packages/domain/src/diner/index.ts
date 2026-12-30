@@ -9,7 +9,7 @@ export { joinTableByCode, joinTableByQr, checkDinerParticipant, cleanCode } from
 export type { JoinedTable, JoinWho } from './join';
 export { loadDinerMenu, loadDinerMenuHash } from './menu';
 export type { DinerMenu, DinerMenuItem, DinerMenuVariant, DinerMenuOptionGroup, DinerMenuOption } from './menu';
-export { signDinerMenuPhoto, DINER_PHOTO_LINK_SECONDS } from './menu-photo';
+export { signDinerMenuPhoto, signItemPhotoFile, DINER_PHOTO_LINK_SECONDS } from './menu-photo';
 export { setStoreDinerApp, listDinerCodes, endDinerJoinCode } from './admin';
 export { orgDinerAppOn } from './switches';
 export type { DinerCodeView } from './admin';

@@ -221,6 +221,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('stock.put_away', 'stock', 'normal', 'store', 'stock_putaway_counts', 'T-785'),
   def('stock.put_away_decided', 'stock', 'high', 'store', 'stock_putaway_counts', 'T-785'),
   def('stock.taken_out', 'stock', 'normal', 'store', 'stock_movements', 'T-785'),
+  def('online_ordering.settings_set', 'settings', 'normal', 'store', 'site_store_settings', 'T-778'),
   def('store.receiving_alert_set', 'settings', 'high', 'store', 'stores', 'T-785'),
   def('position_default.backfilled', 'settings', 'high', 'org', 'position_capability_defaults', 'T-678', { actor: 'system', reserved: true }),
   // T-508 S2a: kitchen stations and the item-to-station routes (dotted: new). Payloads are station settings and item/station ids, no personal data.
@@ -255,6 +256,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
 // T-725: the v1 replay. A sales day the replay landed (entity = the sales_days row; the after-image keeps the v1 path and provenance), and a wipe (entity = the replay run).
   def('replay.sales_day_landed', 'money', 'normal', 'store', 'sales_days', 'T-725'),
   def('replay.remittance_landed', 'money', 'normal', 'store', 'remittances', 'T-726'),
+  def('replay.cash_transfer_landed', 'money', 'normal', 'store', 'money_transfers', 'T-777'),
   // T-732: a supplier invoice the replay landed (entity = the supplier_invoices row; the after-image keeps the v1 path, status, photo outcome and provenance).
   def('replay.supplier_invoice_landed', 'money', 'normal', 'store', 'supplier_invoices', 'T-732'),
   // T-732 S2: an expense the replay landed; a bill the replay actor verified because v1 shows it verified (no checklist ticks claimed); Ian's Verify-old-bills switch changed.
@@ -384,6 +386,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('site_order.status_changed', 'order', 'low', 'store', 'site_orders', 'T-778'),
   def('site_order.payment_confirmed', 'money', 'normal', 'store', 'site_orders', 'T-778'),
   def('site_order.payment_unconfirmed', 'money', 'high', 'store', 'site_orders', 'T-778'),
+  // T-778 WO-33: the retention sweep blanked old orders' contact details (one row per org and run; a count and the limit, never a value).
+  def('site_order.contacts_cleared', 'data', 'normal', 'org', 'site_orders', 'T-778', { actor: 'system', viewers: 'admin' }),
   def('pos.line_served', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   // T-671 S4: the kitchen put a served line back on the board (who = the audit actor, when = `at`).
   def('pos.discount_added', 'money', 'normal', 'store', 'table_session_line_discounts', 'T-524'),

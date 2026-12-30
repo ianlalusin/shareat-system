@@ -1,9 +1,14 @@
 DesktopGrid
+FlavourMore
 GET
 MobileSections
+MoreActions
+OnlinePriceCell
 POST
+PriceCell
 __setPhase5AvailableForTests
 acknowledgementHistory
+addStoreOpeningFigure
 addUsageLine
 adjudicateRange
 allocationsFor
@@ -86,6 +91,7 @@ posV1SalesBody
 posV1SoldItemsBody
 positionProvenanceLine
 positionsBySupplier
+postStoreOpeningBalances
 previewDrawingClose
 proxy
 purgeComplete
@@ -96,6 +102,7 @@ recordClientEvents
 registerTabletAction
 remainingFor
 remainingOf
+removeStoreOpeningFigure
 removeUsageLine
 replayQuarantinedEvent
 resetLobbyReadLimiterForTests
@@ -125,6 +132,7 @@ setSalesChannelBankHints
 setTillFloat
 signOffPack
 signatureForPrint
+stockWords
 sumTender
 summarizeConversions
 supplierCreditBalance
@@ -140,5 +148,6 @@ updateMoneyAccount
 updateOwner
 upsertCategoryLife
 validateFingerprintTemplates
+valueStoreOpeningStock
 voidShift
 withPrincipal

@@ -82,10 +82,12 @@ describe('T-732 supplier_invoice: reading v1', () => {
     expect(supplierInvoiceKind.v1Amount(doc({}))).toBeNull();
   });
 
-  it('is registered after sales_day and remittance, so a wipe removes it before them, and is NOT a default kind', () => {
+  it('is registered after sales_day and before the handovers (order 65, T-777 WO-30), and is NOT a default kind', () => {
     expect(REPLAY_KINDS['supplier_invoice']).toBe(supplierInvoiceKind);
     expect(supplierInvoiceKind.order).toBe(30);
-    expect(supplierInvoiceKind.order).toBeGreaterThan(REPLAY_KINDS['remittance']!.order);
+    expect(supplierInvoiceKind.order).toBeGreaterThan(REPLAY_KINDS['sales_day']!.order);
+    expect(REPLAY_KINDS['remittance']!.order).toBe(65);
+    expect(REPLAY_KINDS['cash_transfer']!.order).toBe(70);
     expect(DEFAULT_REPLAY_KINDS).toEqual(['sales_day']);
   });
 

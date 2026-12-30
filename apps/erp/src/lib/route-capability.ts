@@ -40,6 +40,14 @@ import type { Capability } from '@shareat/auth';
 /** T-435: a single capability, a LIST meaning ANY-OF, or `null` meaning OPEN (a longer `null` key re-opens a sub-route). */
 export type RouteRequirement = Capability | readonly Capability[] | null;
 
+/**
+ * Exact-match-only route requirements (children do NOT inherit). Used for `/admin` so a new
+ * unmapped `/admin/<child>` page stays denied-by-default and caught by `route-capability-coverage.test.ts`.
+ */
+export const EXACT_ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
+  '/admin': 'cross_org_access', // T-781 WO-13: super admin overview only
+};
+
 export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   // T-526 R1: the full-screen POS. Receipts and Till inherit '/pos' (record_sale) by prefix; Kitchen and Refills each need their own word,
   // so holding another POS word never opens them. The shell's tabs read this same map (`navHrefAllowed`), so a tab and its page cannot disagree.
@@ -94,6 +102,7 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/loyalty': 'manage_loyalty', // T-734: the rewards, the per-store switch and the programme numbers (admin by default)
   '/loyalty/members': 'view_loyalty_members', // T-734: find a member, read the points history (reset a password and delete need manage_loyalty, adjusting points needs adjust_loyalty_points, owner only)
   '/vouchers': 'manage_vouchers', // T-729: issue, print, cancel and report one-time promo and complaint vouchers (owner by default)
+  '/settings/online-ordering': 'manage_online_ordering', // T-778 WO-6a: a store's website shop
   '/settings/customer-app': 'manage_customer_app', // T-727: the diner app's store switch, banners and table codes
   // T-640 (Ian, 25 Nov 2026): the AI hub holds provider keys and the AI spending cap: super admin only. Every hub function checks the same word (and an admin-or-above role) on the write.
   '/settings/ai-hub': 'manage_ai_hub',
@@ -121,6 +130,7 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/reports/store-comparison': 'view_financial_reports',
   '/reports/expense-items': 'view_financial_reports',
   '/reports/sales-rollup': 'view_financial_reports',
+  '/reports/service-speed': 'view_financial_reports',
   '/reports/pos-data': 'view_financial_reports',
   '/reports/pos-reconciliation': 'view_financial_reports',
   // T-589 B3a: these routes had no key, so a refused person hit the error boundary (`reportScope`'s data gate throws). Each key is the word the page's own
@@ -280,6 +290,9 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
  * matches only at a `/` boundary or on an exact match.
  */
 export function capabilityForRoute(pathname: string): RouteRequirement {
+  if (Object.prototype.hasOwnProperty.call(EXACT_ROUTE_CAPABILITY, pathname)) {
+    return EXACT_ROUTE_CAPABILITY[pathname]!;
+  }
   let best: { route: string; requirement: RouteRequirement } | null = null;
   for (const [route, requirement] of Object.entries(ROUTE_CAPABILITY)) {
     const matches = pathname === route || pathname.startsWith(`${route}/`);

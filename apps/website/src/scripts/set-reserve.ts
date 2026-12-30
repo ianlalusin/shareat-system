@@ -3,6 +3,8 @@
 
 import { appCheckedFetch } from "../lib/firebase-client";
 import { friendlyError } from "../lib/friendly-error";
+import { isWired } from "../lib/site-api";
+import { findBranchBySlug, readEmbeddedBranches, renderUnwiredNotice } from "../lib/site-branches";
 import { peso } from "../lib/ui";
 import {
   EARLY_BIRD_TEXT,
@@ -26,6 +28,42 @@ const form = $("sr-form") as HTMLFormElement | null;
 
 if (form) {
   const setInfos: SetInfo[] = JSON.parse(form.dataset.sets || "[]");
+  const branches = readEmbeddedBranches();
+  const v2Notice = $("sr-v2-notice");
+  const srFields = Array.from(form.querySelectorAll<HTMLElement>("[data-sr-field]"));
+  let branchWired = true;
+  let branchCheckSeq = 0;
+
+  async function syncBranchWired() {
+    const seq = ++branchCheckSeq;
+    const slug = branchSlug();
+    if (!slug) {
+      branchWired = true;
+      for (const el of srFields) {
+        if (el.id === "sr-delivery-fields") el.classList.toggle("hidden", fulfillment() !== "delivery");
+        else el.classList.remove("hidden");
+      }
+      v2Notice?.classList.add("hidden");
+      updateSubmit();
+      return;
+    }
+    const branch = findBranchBySlug(branches, slug);
+    const wired = await isWired(branch ?? {}, "reserve");
+    if (seq !== branchCheckSeq) return;
+    branchWired = wired;
+    for (const el of srFields) {
+      if (!wired) el.classList.add("hidden");
+      else if (el.id === "sr-delivery-fields") el.classList.toggle("hidden", fulfillment() !== "delivery");
+      else el.classList.remove("hidden");
+    }
+    if (wired) {
+      v2Notice?.classList.add("hidden");
+    } else {
+      renderUnwiredNotice(v2Notice, "Call the branch to book", branch);
+      v2Notice?.classList.remove("hidden");
+    }
+    updateSubmit();
+  }
   const qty: Record<number, number> = {};
   let channel: "sms" | "email" = "sms";
   let otpId = "";
@@ -104,7 +142,7 @@ if (form) {
   }
 
   function updateSubmit() {
-    const ok = !!checkoutToken && isCompletePhone(val("sr-phone")) && items().length > 0 && !!branchSlug() && !!val("sr-date") && !!val("sr-hour") && !!val("sr-name").trim() && ($("sr-consent") as HTMLInputElement).checked && !submitting;
+    const ok = branchWired && !!checkoutToken && isCompletePhone(val("sr-phone")) && items().length > 0 && !!branchSlug() && !!val("sr-date") && !!val("sr-hour") && !!val("sr-name").trim() && ($("sr-consent") as HTMLInputElement).checked && !submitting;
     ($("sr-submit") as HTMLButtonElement).disabled = !ok;
   }
 
@@ -155,6 +193,7 @@ if (form) {
   }
 
   async function sendCode() {
+    if (!branchWired) return;
     const payload: Record<string, string> = { channel };
     if (channel === "sms") {
       if (!isCompletePhone(val("sr-phone"))) return setVerifyStatus("Enter a valid mobile number (e.g. 09xx xxx xxxx).", "error");
@@ -185,6 +224,7 @@ if (form) {
   }
 
   async function verifyCode() {
+    if (!branchWired) return;
     const code = val("sr-otp").trim();
     if (!code) return setVerifyStatus("Enter the 6-digit code.", "error");
     setVerifyStatus("Verifying…");
@@ -229,6 +269,11 @@ if (form) {
   async function submit(e: Event) {
     e.preventDefault();
     if (submitting) return;
+    const slug = branchSlug();
+    if (slug && !(await isWired(findBranchBySlug(branches, slug) ?? {}, "reserve"))) {
+      await syncBranchWired();
+      return;
+    }
     if (!reservationsOpen(Date.now())) return setStatus("Early-bird reservations closed on 15 December.", "error");
     submitting = true;
     updateSubmit();
@@ -274,7 +319,7 @@ if (form) {
     row.querySelector("[data-qty]")!.textContent = String(qty[set]);
     refresh();
   });
-  $("sr-branch")!.addEventListener("change", () => { renderSets(); updateTown(); refresh(); });
+  $("sr-branch")!.addEventListener("change", () => { renderSets(); updateTown(); refresh(); void syncBranchWired(); });
   form.querySelectorAll('input[name="sr-fulfillment"]').forEach((r) =>
     r.addEventListener("change", () => { $("sr-delivery-fields")!.classList.toggle("hidden", fulfillment() !== "delivery"); refresh(); }),
   );

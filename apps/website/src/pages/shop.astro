@@ -1,11 +1,14 @@
 ---
+import { getCollection } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import BranchContactFallback from "../components/BranchContactFallback.astro";
+import { branchesForScript, safeJsonForScript } from "../lib/site-branches";
 
 // Storefront launch switch. When false, the page shows a "coming soon" teaser
 // and the live script is NOT loaded. Set PUBLIC_SHOP_ENABLED=true (and rebuild)
 // once the storefront backend + a flagged store are live.
 const shopEnabled = import.meta.env.PUBLIC_SHOP_ENABLED === "true";
+const branchesJson = safeJsonForScript(branchesForScript(await getCollection("branches")));
 ---
 
 <BaseLayout
@@ -141,8 +144,11 @@ const shopEnabled = import.meta.env.PUBLIC_SHOP_ENABLED === "true";
   </section>
 
   {shopEnabled && (
-    <script>
-      import "../scripts/shop-catalog.ts";
-    </script>
+    <>
+      <script type="application/json" id="site-branches" is:inline set:html={branchesJson}></script>
+      <script>
+        import "../scripts/shop-catalog.ts";
+      </script>
+    </>
   )}
 </BaseLayout>

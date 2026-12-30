@@ -15,6 +15,7 @@ region: Batangas
 postalCode: "4224"
 mapUrl: https://www.google.com/maps/search/?api=1&query=Poblacion%2C+Padre+Garcia%2C+Batangas
 order: 3
+storeCode:
 note: "The same full unli format as Lipa and Malvar, with the whole menu and our own-recipe dips. Follow the branch on Facebook for the opening update."
 ---
 

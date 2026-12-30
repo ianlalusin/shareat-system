@@ -1,5 +1,5 @@
 /**
- * T-778 WO-4 - SQL for website orders. Everything but `expireUnpaidOrders` runs under `withSitePrincipal` (`shareat_site`), which may name only the
+ * T-778 WO-4 - SQL for website orders. Everything but `expireUnpaidOrders` and `clearOldOrderContacts` runs under `withSitePrincipal` (`shareat_site`), which may name only the
  * columns migration 0360 grants it: raw SQL, because a drizzle insert lists every column.
  */
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -55,6 +55,7 @@ export interface SiteStoreContact {
   readonly walletNumber: string | null;
   readonly contactPhone: string | null;
   readonly prepMinutes: number;
+  readonly hasWalletQr: boolean;
 }
 
 const rowsOf = async (tx: Tx, query: ReturnType<typeof sql>): Promise<Record<string, unknown>[]> =>
@@ -124,11 +125,11 @@ export async function countUnpaidWalletOrdersOfStore(tx: Tx, storeId: string): P
 export async function storeContact(tx: Tx, orgId: string, storeId: string): Promise<SiteStoreContact | null> {
   const [r] = await rowsOf(
     tx,
-    sql`select wallet_name, wallet_number, contact_phone, prep_minutes from site_store_settings
+    sql`select wallet_name, wallet_number, contact_phone, prep_minutes, wallet_qr_file_id is not null as has_wallet_qr from site_store_settings
          where org_id = ${orgId}::uuid and store_id = ${storeId}::uuid`,
   );
   return r
-    ? { walletName: text(r.wallet_name), walletNumber: text(r.wallet_number), contactPhone: text(r.contact_phone), prepMinutes: Number(r.prep_minutes) }
+    ? { walletName: text(r.wallet_name), walletNumber: text(r.wallet_number), contactPhone: text(r.contact_phone), prepMinutes: Number(r.prep_minutes), hasWalletQr: r.has_wallet_qr === true }
     : null;
 }
 
@@ -163,6 +164,23 @@ export async function expireUnpaidOrders(tx: Tx, orgId: string, minutes: number)
         insert into site_order_events (org_id, store_id, order_id, kind)
         select org_id, store_id, id, 'expired' from gone
         returning order_id`,
+  );
+  return rows.length;
+}
+
+/**
+ * T-778 WO-33 - system principal. One statement by the database clock over every status; `updated_at` is not moved. Irreversible.
+ * Returns how many orders were blanked.
+ */
+export async function clearOldOrderContacts(tx: Tx, orgId: string, days: number): Promise<number> {
+  const rows = await rowsOf(
+    tx,
+    sql`update site_orders
+           set contact_name = null, contact_phone = null, contact_email = null, address = null, address_notes = null,
+               geo_lat = null, geo_lng = null, notes = null, wallet_reference = null, cancel_reason = null, personal_cleared_at = now()
+         where org_id = ${orgId}::uuid and personal_cleared_at is null
+           and updated_at < now() - make_interval(days => ${days}::int)
+        returning id`,
   );
   return rows.length;
 }
@@ -261,7 +279,7 @@ export async function openStoreOrders(tx: Tx, orgId: string, storeId: string) {
     tx,
     sql`select o.id::text as id, o.status, o.fulfilment, o.pay_method, o.contact_name, o.contact_phone, o.address, o.address_notes, o.notes, o.lines,
                o.subtotal::text as subtotal, o.delivery_fee::text as delivery_fee, o.total::text as total, o.session_id::text as session_id,
-               o.payment_confirmed_at is not null as confirmed, (extract(epoch from o.created_at) * 1000)::bigint::text as created_ms,
+               o.payment_confirmed_at is not null as confirmed, o.tender_id::text as tender_id, (extract(epoch from o.created_at) * 1000)::bigint::text as created_ms,
                s.status as session_status
           from site_orders o
           left join table_sessions s on s.store_id = o.store_id and s.id = o.session_id
@@ -287,6 +305,8 @@ export async function openStoreOrders(tx: Tx, orgId: string, storeId: string) {
     sessionId: text(r.session_id),
     paymentConfirmed: Boolean(r.confirmed),
     paid: r.session_status === 'paid',
+    tableVoided: r.session_status === 'voided',
+    tenderId: text(r.tender_id),
     createdAtMs: Number(r.created_ms),
   }));
 }

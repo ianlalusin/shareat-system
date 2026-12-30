@@ -1662,6 +1662,10 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     class: 'keep',
     reason: 'A store’s price history: an offer history is the price record, not pilot activity, so it is kept (T-401 spec section 3).',
   },
+  menu_variant_pricing_rules: {
+    class: 'keep',
+    reason: 'Per-store cost-based pricing setup and manual cost overrides: standing configuration kept with the menu.',
+  },
   menu_option_offers: {
     class: 'keep',
     reason: 'A store’s option-price history: the price record, kept like menu_offers.',
@@ -1965,7 +1969,7 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
   site_store_settings: {
     class: 'keep',
     reason:
-      'T-778 WO-3 (migration 0362): per-store online ordering configuration (open mode, hours, pickup/delivery switches, delivery fee, optional radius and minimum, coordinates, wallet details, branch contact phone, service note). Configuration kept across cutover like lobby_stores.',
+      'T-778 WO-3 (migration 0362): per-store online ordering configuration (open mode, hours, pickup/delivery switches, delivery fee, optional radius and minimum, coordinates, wallet details, branch contact phone, service note, and from 0367 the pointer to the wallet QR picture in stored_files, which the file cutover keeps as a shell). Configuration kept across cutover like lobby_stores.',
   },
   site_order_events: {
     class: 'purge',

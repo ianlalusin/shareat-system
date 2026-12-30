@@ -50,6 +50,7 @@ const data = {
   storeId: S,
   storeName: 'Lipa',
   hasDayparts: false,
+  hourRows: [],
   stations: [{ id: 'st1', name: 'Grill' }],
   canPrice: true,
   canPair: true,

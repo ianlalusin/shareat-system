@@ -149,8 +149,8 @@ export function CountList({ scope, roomId, roomName, rows, readAt, withCost, mod
 
   return (
     <div>
-      {/* Stays in view while the list scrolls. A phone has its own sticky top bar (h-14); from md the page owns the top edge. */}
-      <div className="sticky top-14 z-20 -mx-4 border-b border-surface-border bg-canvas px-4 py-2 md:top-0">
+      {/* Stays in view while the list scrolls, directly under the h-14 sticky top bar on both phone and desktop. */}
+      <div className="sticky top-14 z-20 -mx-4 border-b border-surface-border bg-canvas px-4 py-2">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Input type="search" aria-label="Search items" placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} className="min-w-40 flex-1" />
           <SwitchField

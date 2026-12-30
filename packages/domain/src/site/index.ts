@@ -40,16 +40,32 @@ export {
   type StoreCoordinates,
 } from './quote';
 export { EXPIRED_SENTENCE, SiteRefusal } from './checkout-token';
+export {
+  getOnlineSettings,
+  listOnlineShopRows,
+  setOnlineSettings,
+  ONLINE_SETTINGS_DEFAULTS,
+  ONLINE_SETTINGS_KEYS,
+  ONLINE_SETTINGS_STALE,
+  ONLINE_WALLET_KEYS,
+  type OnlineSettings,
+  type OnlineSettingsKey,
+  type OnlineSettingsView,
+  type OnlineShopRow,
+} from './settings';
 export { placeSiteOrder, type PlaceSiteOrderInput, type PlaceSiteOrderResult } from './place-order';
+export { signSiteMenuPhoto } from './menu-photo';
 export { getSiteOrderStatus, type SiteOrderStatusInput } from './status';
 export { listMySiteOrders, type MySiteOrdersInput } from './my-orders';
 export { runSiteOrderExpiryJob, type SiteOrderExpiryResult } from './expire';
+export { runSiteOrderContactClearJob, type SiteOrderContactClearResult } from './clear-contacts';
 export {
   acceptSiteOrder,
   confirmWalletPayment,
   listOpenSiteOrders,
   markHandedOver,
   markOutForDelivery,
+  onlineTillFacts,
   // `markReady` is the commissary's name in the package barrel.
   markReady as markSiteOrderReady,
   rejectOrCancelSiteOrder,

@@ -668,6 +668,27 @@ export async function activeAdminPersonIds(tx: Tx, orgId: string): Promise<strin
 }
 
 /**
+ * DEF-1084. Every person holding an active `super_admin` role in this org, with an active account.
+ * Kept separate from `activeAdminPersonIds` so `storeReadiness`'s `adminScope` check stays `admin`-only;
+ * `fanStoreScopeToAdmins` (`createStore`, `reactivateStore`) calls both.
+ */
+export async function activeSuperAdminPersonIds(tx: Tx, orgId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ personId: personRoles.personId })
+    .from(personRoles)
+    .innerJoin(persons, eq(persons.id, personRoles.personId))
+    .where(
+      and(
+        eq(personRoles.orgId, orgId),
+        eq(personRoles.role, 'super_admin'),
+        isNull(personRoles.revokedAt),
+        eq(persons.accountStatus, 'active'),
+      ),
+    );
+  return [...new Set(rows.map((r) => r.personId))];
+}
+
+/**
  * T-338. Display names of the people who manage a store: an active `manager` role in this org, an
  * existing `person_store_scope` row for this store (any source), and an active person. Distinct,
  * in name order.

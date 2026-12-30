@@ -2,8 +2,12 @@
 // Christmas early-bird: reserve take-out sets (delivery or pickup 20–24 Dec 2026).
 // Rendered only when PUBLIC_SET_RESERVATIONS_ENABLED is "true" (see menu.astro).
 // Behaviour: src/scripts/set-reserve.ts. Rules: docs/superpowers/specs/2026-11-19-set-reservations-design.md
+import { getCollection } from "astro:content";
 import { TAKEOUT_SETS } from "../data/menu";
 import { SET_BRANCHES, SERVICE_DATES, HOUR_MIN, HOUR_MAX, hourLabel } from "../lib/set-reserve";
+import { branchesForScript, safeJsonForScript } from "../lib/site-branches";
+
+const branchesJson = safeJsonForScript(branchesForScript(await getCollection("branches")));
 
 const sets = TAKEOUT_SETS.map((s, i) => ({ set: i + 1, name: s.name, pax: s.pax, price: s.price }));
 const dayName = (iso: string) =>
@@ -52,12 +56,14 @@ const label = "mb-1.5 block text-sm font-semibold text-ink";
             </select>
           </div>
 
-          <fieldset class="sm:col-span-2">
+          <div id="sr-v2-notice" class="hidden rounded-xl border border-line bg-white p-4 text-center sm:col-span-2"></div>
+
+          <fieldset data-sr-field class="sm:col-span-2">
             <legend class={label}>Sets</legend>
             <div id="sr-sets" class="space-y-2"><p class="text-sm text-ink-soft">Choose a branch to see its sets.</p></div>
           </fieldset>
 
-          <fieldset class="sm:col-span-2">
+          <fieldset data-sr-field class="sm:col-span-2">
             <legend class={label}>How do you want it?</legend>
             <div class="flex flex-wrap gap-3">
               <label class="flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold"><input type="radio" name="sr-fulfillment" value="pickup" checked class="accent-brand" /> Pickup</label>
@@ -65,7 +71,7 @@ const label = "mb-1.5 block text-sm font-semibold text-ink";
             </div>
           </fieldset>
 
-          <div id="sr-delivery-fields" class="hidden space-y-3 sm:col-span-2">
+          <div data-sr-field id="sr-delivery-fields" class="hidden space-y-3 sm:col-span-2">
             <fieldset>
               <legend class={label}>Delivery area</legend>
               <div class="flex flex-wrap gap-3">
@@ -79,14 +85,14 @@ const label = "mb-1.5 block text-sm font-semibold text-ink";
             </div>
           </div>
 
-          <div>
+          <div data-sr-field>
             <label for="sr-date" class={label}>Date</label>
             <select id="sr-date" required class={field}>
               <option value="">Select a date</option>
               {SERVICE_DATES.map((d) => <option value={d}>{dayName(d)}</option>)}
             </select>
           </div>
-          <div>
+          <div data-sr-field>
             <label for="sr-hour" class={label}>Time</label>
             <select id="sr-hour" required class={field}>
               <option value="">Select a time</option>
@@ -94,22 +100,22 @@ const label = "mb-1.5 block text-sm font-semibold text-ink";
             </select>
           </div>
 
-          <div>
+          <div data-sr-field>
             <label for="sr-name" class={label}>Your name</label>
             <input id="sr-name" type="text" required maxlength="80" autocomplete="name" class={field} />
           </div>
-          <div>
+          <div data-sr-field>
             <label for="sr-phone" class={label}>Mobile number</label>
             <input id="sr-phone" type="tel" inputmode="tel" required maxlength="20" autocomplete="tel" placeholder="09xx xxx xxxx" class={`${field} placeholder:text-ink-soft`} />
             <p class="mt-1.5 text-xs leading-relaxed text-ink-soft">We always need your mobile number so our staff can confirm your order and the delivery rider can reach you.</p>
           </div>
 
-          <div class="sm:col-span-2">
+          <div data-sr-field class="sm:col-span-2">
             <label for="sr-notes" class={label}>Notes <span class="font-normal text-ink-soft">(optional)</span></label>
             <textarea id="sr-notes" rows="2" maxlength="300" placeholder="Landmarks, gate color, anything we should know" class={`${field} resize-y placeholder:text-ink-soft`}></textarea>
           </div>
 
-          <div class="space-y-3 rounded-xl bg-sand p-4 sm:col-span-2">
+          <div data-sr-field class="space-y-3 rounded-xl bg-sand p-4 sm:col-span-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <p id="sr-verify-label" class="text-sm font-semibold text-ink">Verify your mobile number</p>
               <button id="sr-channel-toggle" type="button" class="link min-h-11 text-sm">Not Globe or DITO? Verify by email</button>
@@ -139,14 +145,14 @@ const label = "mb-1.5 block text-sm font-semibold text-ink";
             <p id="sr-verified" class="hidden text-sm font-semibold text-open"></p>
           </div>
 
-          <div id="sr-summary" class="space-y-1.5 rounded-xl border border-line bg-white p-4 text-sm sm:col-span-2" aria-live="polite"></div>
+          <div data-sr-field id="sr-summary" class="space-y-1.5 rounded-xl border border-line bg-white p-4 text-sm sm:col-span-2" aria-live="polite"></div>
 
-          <label class="flex cursor-pointer items-start gap-3 rounded-xl bg-sand px-4 py-3 text-sm text-ink-soft sm:col-span-2">
+          <label data-sr-field class="flex cursor-pointer items-start gap-3 rounded-xl bg-sand px-4 py-3 text-sm text-ink-soft sm:col-span-2">
             <input id="sr-consent" type="checkbox" required class="mt-0.5 h-5 w-5 shrink-0 rounded border-line accent-brand" />
             <span>OK to use my name and contact to handle this reservation. <a href="/privacy" target="_blank" rel="noopener" class="link">Privacy</a></span>
           </label>
 
-          <div class="sm:col-span-2">
+          <div data-sr-field class="sm:col-span-2">
             <button id="sr-submit" type="submit" disabled class="btn btn-brand min-h-12 w-full text-base disabled:cursor-not-allowed disabled:opacity-50">Reserve my set</button>
             <p class="mt-3 text-center text-xs text-ink-soft">This sends a reservation. It is confirmed once our team calls you and you pay at least 50%.</p>
           </div>
@@ -156,6 +162,7 @@ const label = "mb-1.5 block text-sm font-semibold text-ink";
   </div>
 </section>
 
+<script type="application/json" id="sr-site-branches" is:inline set:html={branchesJson}></script>
 <script>
   import "../scripts/set-reserve.ts";
 </script>

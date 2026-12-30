@@ -24,6 +24,7 @@ social:
   instagram:
 order: 4
 storeId: aH3kgLDVjVnW5VtObMEx
+storeCode:
 ---
 
 Davao's go-to for unli samgyupsal. Twelve hours of grilling daily, plus delivery across the city through Grab and Foodpanda. The southern flagship of the SharEat family.

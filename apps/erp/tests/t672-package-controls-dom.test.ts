@@ -199,7 +199,6 @@ const pkg: PackageRow = {
   status: 'needs_setup',
   willSee: { meats: ['Pork'], sides: [] },
   hidden: [],
-  online: { text: 'Same as store', amount: '299.00', kind: 'same', figure: '' },
 };
 const refillChoices = [
   { id: 'r-pork', name: 'Pork', isSide: false, sortOrder: 20, blockedHere: null, blockedKind: null },
@@ -209,20 +208,26 @@ const refillChoices = [
 ];
 const windowProps = { storeId: S, storeName: 'Lipa', pkg, stations: [{ id: S, name: 'Meat' }], refillChoices, flavourChoices: [{ id: 'f1', name: 'Plain' }, { id: 'f2', name: 'Bulgogi' }, { id: 'f3', name: 'Galbi' }, { id: 'f4', name: 'Garlic' }], canPrice: true, canKitchen: true, canManage: true, defaultOpen: true };
 const saveBtn = () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Save changes')!;
+const openTab = async (id: 'store' | 'refills' | 'details') => {
+  const btn = document.querySelector(`#pkg-tab-${id}`) as HTMLButtonElement;
+  await act(async () => btn.click());
+};
 
 describe('EditPackageWindow', () => {
   it('names the non-meat refills "Other refills" and never "Side"; the price label has its own fixed slot [kills: old Sides heading / label glued to the box]', async () => {
     await mount(h(EditPackageWindow, windowProps));
-    expect(document.querySelector('#pkg-refills')!.textContent).toContain('Other refills');
-    expect(document.body.textContent).not.toMatch(/(^|[^A-Za-z])Sides?([^A-Za-z]|$)/);
     const slot = document.querySelector('[data-testid="edit-price-label-slot"]') as HTMLElement;
     expect(slot.className).toContain('w-16');
     expect(slot.className).toContain('shrink-0');
+    await openTab('refills');
+    expect(document.querySelector('#pkg-refills')!.textContent).toContain('Other refills');
+    expect(document.body.textContent).not.toMatch(/(^|[^A-Za-z])Sides?([^A-Za-z]|$)/);
   });
   it('lists what needs fixing, and "Customers will see" follows the ticks in arranged order [kills: static preview / id order]', async () => {
     await mount(h(EditPackageWindow, windowProps));
     expect(document.body.textContent).toContain('1 thing to fix');
     expect(document.body.textContent).toContain('Chicken has no kitchen station');
+    await openTab('refills');
     const preview = () => document.querySelector('[aria-label="Customers will see"]')!.textContent;
     expect(preview()).toContain('Pork');
     const beef = [...document.querySelectorAll('input[type="checkbox"]')].find((i) => i.closest('label')?.textContent === 'Beef') as HTMLInputElement;
@@ -234,6 +239,7 @@ describe('EditPackageWindow', () => {
   });
   it('marks a ticked refill that cannot be served here [kills: blocked mark dropped]', async () => {
     await mount(h(EditPackageWindow, windowProps));
+    await openTab('refills');
     expect(document.body.textContent).not.toContain('No station at Lipa');
     const chicken = [...document.querySelectorAll('input[type="checkbox"]')].find((i) => i.closest('label')?.textContent === 'Chicken') as HTMLInputElement;
     await act(async () => chicken.click());
@@ -242,6 +248,7 @@ describe('EditPackageWindow', () => {
   it('Save is off until something changes, then sends ONLY the changed sections [kills: all sections always sent / Save always on]', async () => {
     await mount(h(EditPackageWindow, windowProps));
     expect(saveBtn().disabled).toBe(true);
+    await openTab('refills');
     const rice = [...document.querySelectorAll('input[type="checkbox"]')].find((i) => i.closest('label')?.textContent === 'Rice') as HTMLInputElement;
     await act(async () => rice.click());
     expect(saveBtn().disabled).toBe(false);
@@ -262,20 +269,72 @@ describe('EditPackageWindow', () => {
   it('a refused save stays open and says why in words [kills: error swallowed / window closing on failure]', async () => {
     answer = { ok: false, error: 'Give each time of day a price.' };
     await mount(h(EditPackageWindow, windowProps));
-    const sort = [...document.querySelectorAll('input')].find((i) => i.value === '30') as HTMLInputElement;
-    await typeInto(sort, '35');
+    await openTab('details');
+    const nameInput = document.querySelector('#pkg-name') as HTMLInputElement;
+    await typeInto(nameInput, 'Pork & Chicken Deluxe');
     await act(async () => saveBtn().click());
     expect(document.querySelector('[role="alert"]')?.textContent).toBe('Give each time of day a price.');
     expect(saveBtn()).toBeTruthy();
   });
   it('both lists say "Same at every store" [kills: label dropped]', async () => {
     await mount(h(EditPackageWindow, windowProps));
+    await openTab('refills');
     expect((document.body.textContent ?? '').split('Same at every store').length - 1).toBe(2);
   });
   it('a person who may not edit refills sees them disabled [kills: capability ignored]', async () => {
     await mount(h(EditPackageWindow, { ...windowProps, canManage: false }));
+    await openTab('refills');
     const boxes = ([...document.querySelectorAll('input[type="checkbox"]')] as HTMLInputElement[]).filter((b) => b.closest('label')?.textContent !== 'Bundle');
     expect(boxes.every((b) => b.disabled)).toBe(true);
+  });
+  it('Select all / Clear buttons configure refills and flavours quickly [kills: missing quick select]', async () => {
+    await mount(h(EditPackageWindow, windowProps));
+    await openTab('refills');
+    await act(async () => (document.querySelector('button[aria-label="Select all refills"]') as HTMLButtonElement).click());
+    expect([...document.querySelectorAll('#pkg-refills input[type="checkbox"]')].every((c) => (c as HTMLInputElement).checked)).toBe(true);
+    await act(async () => (document.querySelector('button[aria-label="Clear refills"]') as HTMLButtonElement).click());
+    expect([...document.querySelectorAll('#pkg-refills input[type="checkbox"]')].every((c) => !(c as HTMLInputElement).checked)).toBe(true);
+    await act(async () => (document.querySelector('button[aria-label="Select all flavours"]') as HTMLButtonElement).click());
+    expect([...document.querySelectorAll('#pkg-flavours input[type="checkbox"]')].every((c) => (c as HTMLInputElement).checked)).toBe(true);
+    await act(async () => (document.querySelector('button[aria-label="Clear flavours"]') as HTMLButtonElement).click());
+    expect([...document.querySelectorAll('#pkg-flavours input[type="checkbox"]')].every((c) => !(c as HTMLInputElement).checked)).toBe(true);
+  });
+  it('Schedule picker toggles between All day and Specific hours and preserves typed amounts [kills: lost typed amounts / inactive slot sent]', async () => {
+    const hourChoices = [
+      { id: slots[0]!.daypartId!, name: 'Lunch' },
+      { id: slots[1]!.daypartId!, name: 'Dinner' },
+    ];
+    await mount(h(EditPackageWindow, { ...windowProps, hourChoices }));
+    const lunchInput = document.querySelector('input[aria-label="Lunch price"]') as HTMLInputElement;
+    await typeInto(lunchInput, '360.00');
+    // Toggle Dinner off -> only Lunch active
+    const dinnerBox = [...document.querySelectorAll('input[type="checkbox"]')].find((i) => i.closest('label')?.textContent === 'Dinner') as HTMLInputElement;
+    await act(async () => dinnerBox.click());
+    expect(document.querySelector('input[aria-label="Dinner price"]')).toBeNull();
+    // Toggle Dinner back on -> previously typed 379.00 preserved
+    await act(async () => dinnerBox.click());
+    expect((document.querySelector('input[aria-label="Dinner price"]') as HTMLInputElement).value).toBe('379.00');
+    // Switch to All day -> sends only 'all' slot
+    const allDayBtn = [...document.querySelectorAll('button')].find((b) => b.textContent === 'All day')!;
+    await act(async () => allDayBtn.click());
+    const allPrice = document.querySelector('input[aria-label="All day price"]') as HTMLInputElement;
+    await typeInto(allPrice, '350.00');
+    await act(async () => saveBtn().click());
+    expect(calls[0]!.fd.getAll('section')).toEqual(['price']);
+    expect(calls[0]!.fd.getAll('slot')).toEqual(['all']);
+    expect(calls[0]!.fd.getAll('amount')).toEqual(['350.00']);
+  });
+  it('Details tab edits package name and disables Save when empty [kills: name section dropped]', async () => {
+    await mount(h(EditPackageWindow, windowProps));
+    await openTab('details');
+    const nameInput = document.querySelector('#pkg-name') as HTMLInputElement;
+    await typeInto(nameInput, '');
+    expect(saveBtn().disabled).toBe(true);
+    await typeInto(nameInput, 'Pork Deluxe');
+    expect(saveBtn().disabled).toBe(false);
+    await act(async () => saveBtn().click());
+    expect(calls[0]!.fd.getAll('section')).toEqual(['name']);
+    expect(calls[0]!.fd.get('name')).toBe('Pork Deluxe');
   });
 });
 
@@ -288,6 +347,7 @@ const box = (name: string) =>
 describe('EditPackageWindow - audit fixes', () => {
   it('"Customers will see" leaves out a refill the tablet hides here, and names it under the preview [kills: blocked refill shown as served / hidden line dropped]', async () => {
     await mount(h(EditPackageWindow, windowProps));
+    await openTab('refills');
     await act(async () => box('Chicken').click());
     const see = document.querySelector('[aria-label="Customers will see"]')!.textContent!;
     expect(see).not.toContain('Chicken, Pork');
@@ -295,12 +355,14 @@ describe('EditPackageWindow - audit fixes', () => {
   });
   it('the flavours hint says what really happens with none ticked [kills: the old wrong wording]', async () => {
     await mount(h(EditPackageWindow, windowProps));
+    await openTab('refills');
     const t = document.body.textContent!;
     expect(t).toContain("None ticked: the package asks for no flavour, and refills offer each meat's own flavours. Ticked flavours also limit what refills offer.");
     expect(t).not.toContain('guests are not asked to pick a flavour');
   });
   it('ticking flavours on a package that had none says guests are now required to pick, with steppers, and sends the limits [kills: silent required / limits not sent]', async () => {
     await mount(h(EditPackageWindow, windowProps));
+    await openTab('refills');
     await act(async () => box('Plain').click());
     await act(async () => box('Bulgogi').click());
     await act(async () => box('Galbi').click());
@@ -315,6 +377,7 @@ describe('EditPackageWindow - audit fixes', () => {
   });
   it('one flavour ticked is clamped to 1 to 1, as the domain does [kills: a limit above the number ticked]', async () => {
     await mount(h(EditPackageWindow, windowProps));
+    await openTab('refills');
     await act(async () => box('Plain').click());
     expect(document.body.textContent).toContain('Guests must pick 1 to 1');
   });
@@ -345,6 +408,7 @@ describe('EditPackageWindow - audit fixes', () => {
   it('a save that dropped a retired refill says so and stays open to be read [kills: note lost]', async () => {
     answer = { ok: true, message: 'Saved. Retired refill Seafood removed.', note: 'Retired refill Seafood removed' };
     await mount(h(EditPackageWindow, windowProps));
+    await openTab('refills');
     await act(async () => box('Rice').click());
     await act(async () => saveBtn().click());
     expect(document.querySelector('[role="status"]:not(.border-warning)')?.textContent ?? document.body.textContent).toContain('Retired refill Seafood removed');

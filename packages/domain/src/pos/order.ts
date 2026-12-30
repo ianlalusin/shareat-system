@@ -12,6 +12,7 @@ import { authorize, can, type Actor } from '@shareat/auth';
 import { dinerOrdersRepo, menuRepo, posV2Repo, type Tx } from '@shareat/db';
 import { isUniqueViolation as pgIsUniqueViolation } from '@shareat/db/pg-error';
 import { standLabel } from './stand-label';
+import { onlineChoicesSuffice, soldOnlineItem, soldOnlineOffer } from './rules-leaf';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { readRefillSideMax } from '../business-rules/pos-rules';
 import { refillLineName } from './refill-text';
@@ -110,10 +111,10 @@ export function offerFor(menu: ProjectedStoreMenu, itemId: string, variantId: st
     throw refuse('pos: item not on the store menu', 'That item is not on this store\'s menu.');
   }
   const variant: ProjectedVariant | undefined = variantId ? item.variants.find((v) => v.id === variantId) : item.variants.find((v) => v.isDefault) ?? item.variants[0];
-  if (channel === 'online' && (item.itemType !== 'a_la_carte' || !item.soldALaCarte || !variant)) throw notSoldOnline();
+  if (channel === 'online' && (!soldOnlineItem(item) || !variant)) throw notSoldOnline();
   if (!variant) throw refuse('pos: variant not on the menu', `${item.name} does not come in that size.`);
   const offer = variant.channels[channel];
-  if (channel === 'online' && (offer.orderable ? offer.amount === null : offer.notOffered !== 'outside_hours')) throw notSoldOnline();
+  if (channel === 'online' && !soldOnlineOffer(offer)) throw notSoldOnline();
   if (!offer.orderable) {
     if (offer.notOffered === 'outside_hours') {
       throw refuse('pos: outside hours', `${item.name} is not served at this hour${offer.availableFrom ? `. It opens at ${offer.availableFrom}` : ''}.`);
@@ -126,7 +127,7 @@ export function offerFor(menu: ProjectedStoreMenu, itemId: string, variantId: st
 
 function optionDelta(item: ProjectedItem, variant: ProjectedVariant, chosen: readonly string[] | undefined, channel: PriceChannel = 'store'): { delta: Money; names: string[] } {
   // As the shop menu: a required group without enough choices sold online means the item is not sold online.
-  if (channel === 'online' && variant.optionGroups.some((g) => g.values.filter((v) => v.channels.online.orderable).length < g.minSelections)) throw notSoldOnline();
+  if (channel === 'online' && !onlineChoicesSuffice(variant.optionGroups)) throw notSoldOnline();
   let delta = money('0');
   const names: string[] = [];
   const perGroup = new Map<string, number>();
@@ -508,7 +509,7 @@ async function changeHeads(
   actor: Actor,
   input: { storeId: string; pairingId: string | null; sessionId: string; atDevice?: string | Date },
   pairingId: string | null,
-  change: { headsCashier?: number; headsServer?: number },
+  change: { headsCashier?: number; headsServer?: number; headsConfirmedAt?: Date; headsConfirmedBy?: string },
   extraAfter: Record<string, unknown> = {},
 ): Promise<{ wrote: boolean }> {
   const sessionId = uuidInput(input.sessionId, 'The table id');
@@ -544,7 +545,10 @@ export async function confirmHeads(tx: Tx, actor: Actor, input: { storeId: strin
   if (session.headsServer !== null) {
     throw refuse('confirmHeads: the count is already confirmed.', 'This table has already been counted. Ask the cashier to change it.');
   }
-  return changeHeads(tx, actor, input, pairingId, { headsServer });
+  return changeHeads(tx, actor, input, pairingId, {
+    headsServer,
+    ...(session.headsConfirmedAt === null ? { headsConfirmedAt: new Date(), headsConfirmedBy: actor.personId } : {}),
+  });
 }
 
 /**

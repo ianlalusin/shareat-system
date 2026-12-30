@@ -9,7 +9,9 @@ import { standLabel } from '@shareat/domain/pos/stand-label';
 import { stripUppercaseCode } from '@/lib/refusal-text';
 import { offlineFor } from '../_shell/status-pill';
 import type { PendingOrders, SeatingCount } from '@shareat/domain/pos/rules-leaf';
+import type { OnlinePayment } from '../_payment/online-pay';
 import { asStoreMenu, pendingPrice, storeAnswer, whenOf } from './menu-filter';
+import { onlineMenu } from './online-menu';
 
 /** T-775: a table's seating details. An older server list has none; the customer is null for a person who may not see it. */
 export interface SeatingDetails {
@@ -32,6 +34,8 @@ export interface ServerStand extends SeatingDetails {
   openedAtDevice: string;
   /** T-738 S3: when this table's diner asked for the bill (an older server list lacks it): the "Settling" tag and the payment banner. */
   billRequestedAt?: string | null;
+  /** T-778: a website order's table. */
+  online?: true;
 }
 export interface ServerLine {
   id: string;
@@ -85,6 +89,8 @@ export interface SessionBody {
   charges?: ServerCharge[];
   /** T-734: loyalty on the table. An older body has none. */
   loyalty?: ServerLoyalty;
+  /** T-778: only a website order's table has it. */
+  online?: OnlinePayment;
 }
 export interface OrdersServer {
   openStands: ServerStand[] | null;
@@ -114,6 +120,7 @@ export interface Tile extends SeatingDetails {
   pending: boolean;
   /** T-738 S3: set while the table's diner has asked for the bill (from the server list). */
   billRequestedAt?: string | null;
+  online?: true;
   /** T-528: a sale.completed for this table is still in the outbox: "Paid, sending". Present only then. */
   paid?: true;
 }
@@ -180,6 +187,7 @@ export interface GhostLine {
  */
 export function projectOrders(server: OrdersServer, pending: readonly PosEvent[], snapshot: OrdersSnapshot | null, ghosts: readonly GhostLine[] = []): OrdersView {
   const menu = snapshot ? asStoreMenu(snapshot.menu) : null;
+  const webMenu = menu && server.openStands?.some((s) => s.online) ? onlineMenu(menu) : null;
   const tiles = new Map<string, Tile>();
   const work = new Map<string, Work>();
 
@@ -218,7 +226,7 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
     });
   }
 
-  const pendingLine = (raw: unknown): { line: ProjectedLine; kind: string; bundle: boolean } | null => {
+  const pendingLine = (raw: unknown, menu: StoreMenuV2 | null): { line: ProjectedLine; kind: string; bundle: boolean } | null => {
     const l = raw as Payload | null;
     const id = str(l?.lineId);
     if (!l || !id) return null;
@@ -247,9 +255,10 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
       },
     };
   };
-  const addPending = (w: Work, raws: unknown) => {
+  const addPending = (w: Work, raws: unknown, sessionId: string) => {
+    const priceList = tiles.get(sessionId)?.online ? (webMenu ?? menu) : menu;
     for (const raw of Array.isArray(raws) ? raws : []) {
-      const made = pendingLine(raw);
+      const made = pendingLine(raw, priceList);
       if (!made || w.lines.some((x) => x.id === made.line.id)) continue; // the server already holds it: shown once, not marked pending
       w.lines.push(made.line);
       w.kinds.set(made.line.id, made.kind);
@@ -286,11 +295,11 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
         });
         work.set(sessionId, { headsCashier: heads, headsServer: null, loaded: true, kinds: new Map(), bundles: new Set(), headsPending: false, headsAt: null, lines: [] });
       }
-      addPending(work.get(sessionId)!, p.lines);
+      addPending(work.get(sessionId)!, p.lines, sessionId);
     } else if (e.kind === 'session.details_set' && sessionId && tiles.has(sessionId)) {
       tiles.set(sessionId, { ...tiles.get(sessionId)!, ...Object.fromEntries(DETAIL_TEXTS.flatMap((k) => (str(p[k]) === null ? [] : [[k, str(p[k])!.trim() || null]]))) });
     } else if (e.kind === 'lines.added' && sessionId && work.has(sessionId)) {
-      addPending(work.get(sessionId)!, p.lines);
+      addPending(work.get(sessionId)!, p.lines, sessionId);
     } else if (e.kind === 'heads.set' && sessionId && work.has(sessionId) && typeof p.headsCashier === 'number') {
       work.get(sessionId)!.headsCashier = p.headsCashier;
       work.get(sessionId)!.headsPending = true;

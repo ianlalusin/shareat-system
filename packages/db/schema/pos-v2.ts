@@ -242,6 +242,9 @@ export const tableSessions = pgTable(
     customerAddress: text('customer_address'),
     /** T-778 WO-1 (migration 0360): price channel for this session (`store` default; `online` allowed only when mode = `take_out`). Frozen from insert by table_sessions_forward_only. */
     priceChannel: text('price_channel', { enum: TABLE_SESSION_PRICE_CHANNELS }).notNull().default('store'),
+    /** Migration 0370 (POS Service Speed Scorecard): first server guest-count confirmation timestamp & actor; frozen once set. */
+    headsConfirmedAt: timestamp('heads_confirmed_at', { withTimezone: true }),
+    headsConfirmedBy: personCol('heads_confirmed_by'),
   },
   (t) => [
     // NOTE: the CHECKs table_sessions_seating_note_check, _seating_counts_check and _customer_{name,tin,address}_check are hand-added in migration 0358.
@@ -254,7 +257,11 @@ export const tableSessions = pgTable(
     index('table_sessions_store_open_idx')
       .on(t.storeId, t.openedAt)
       .where(sql`${t.status} = 'open'`),
-    // NOTE: the forward-only trigger table_sessions_forward_only (open -> paid | voided, 23514; opened_* and price_channel frozen always and heads / void columns frozen once not open, 23001) is hand-added in migration 0238, ENABLE ALWAYS, updated in 0358 and 0360.
+    index('table_sessions_dine_in_opened_idx')
+      .on(t.orgId, t.storeId, t.openedAtDevice)
+      .where(sql`${t.mode} = 'dine_in'`),
+    // NOTE: the forward-only trigger table_sessions_forward_only (open -> paid | voided, 23514; opened_* and price_channel frozen always, heads_confirmed_* frozen once set, and heads / void columns frozen once not open, 23001) is hand-added in migration 0238, ENABLE ALWAYS, updated in 0358, 0360 and 0370.
+    check('table_sessions_heads_confirmed_pair_check', sql`(${t.headsConfirmedAt} is null) = (${t.headsConfirmedBy} is null)`),
     check('table_sessions_mode_check', sql`${t.mode} in ('dine_in','take_out')`),
     check('table_sessions_price_channel_check', sql`${t.priceChannel} in ('store','online')`),
     check('table_sessions_online_take_out_check', sql`${t.priceChannel} = 'store' or ${t.mode} = 'take_out'`),
@@ -272,6 +279,7 @@ export const tableSessions = pgTable(
     foreignKey({ columns: [t.storeId, t.standId], foreignColumns: [posStands.storeId, posStands.id], name: 'table_sessions_stand_same_store_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.openedBy], foreignColumns: [persons.orgId, persons.id], name: 'table_sessions_opened_by_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.voidedBy], foreignColumns: [persons.orgId, persons.id], name: 'table_sessions_voided_by_same_org_fk' }).onDelete('restrict'),
+    foreignKey({ columns: [t.orgId, t.headsConfirmedBy], foreignColumns: [persons.orgId, persons.id], name: 'table_sessions_heads_confirmed_by_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.storeId, t.openedOnPairingId], foreignColumns: [posTabletPairings.storeId, posTabletPairings.id], name: 'table_sessions_opened_on_pairing_same_store_fk' }).onDelete('restrict'),
   ],
 );
@@ -322,6 +330,8 @@ export const tableSessionLines = pgTable(
     paidClearedQty: integer('paid_cleared_qty').notNull().default(0),
     /** T-729 (migration 0327): the voucher a free (zero-price) line was redeemed with; NULL for every other line. Set at insert and frozen after. The FK to vouchers(id) and its index are hand-added in migration 0327. Declared last because 0327 added it last. */
     voucherId: uuid('voucher_id'),
+    /** Migration 0370 (POS Service Speed Scorecard): timestamp of the first non-payment serve; frozen once set. Declared last because 0370 added it last. */
+    firstServedAtDevice: timestamp('first_served_at_device', { withTimezone: true }),
   },
   (t) => [
     check('table_session_lines_unit_price_finite_check', sql`${t.unitPrice} > '-Infinity'::numeric and ${t.unitPrice} < 'Infinity'::numeric`),
@@ -475,6 +485,8 @@ export const chargeOptions = pgTable(
     status: text('status', { enum: CHARGE_OPTION_STATUSES }).notNull().default('active'),
     /** T-727 (migration 0324): this is THE griller charge: staff confirm a griller is free and set up before it is added, and the diner app's Add griller uses its price. One ACTIVE one per org. */
     isGriller: boolean('is_griller').notNull().default(false),
+    /** DEF-1085 (migration 0368): true = RA 11360 service charge held for staff (2160 float), not other income (4500). Default false (row 612). */
+    isServiceCharge: boolean('is_service_charge').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
   },
@@ -515,6 +527,8 @@ export const posChargePresets = pgTable(
     /** T-776: mirrors of the option's, as amount is. */
     valueType: text('value_type', { enum: CHARGE_VALUE_TYPES }).notNull().default('amount'),
     percent: numeric('percent', { precision: 5, scale: 2 }),
+    /** DEF-1085 (0368): mirror of charge_options.is_service_charge. */
+    isServiceCharge: boolean('is_service_charge').notNull().default(false),
     /** T-634: active = switched on at this store. */
     status: text('status', { enum: POS_PRESET_STATUSES }).notNull().default('active'),
     createdBy: personCol('created_by').notNull(),
@@ -566,6 +580,8 @@ export const tableSessionCharges = pgTable(
     /** T-776: copied from the preset when added. A percent row has unit_amount 0; its pesos are worked out when the bill is priced. */
     valueType: text('value_type', { enum: CHARGE_VALUE_TYPES }).notNull().default('amount'),
     percent: numeric('percent', { precision: 5, scale: 2 }),
+    /** DEF-1085 (0368): snapshotted from the preset when added (custom charges = false), so a later setting change never alters an old bill. */
+    isServiceCharge: boolean('is_service_charge').notNull().default(false),
     addedBy: personCol('added_by').notNull(),
     addedAtDevice: timestamp('added_at_device', { withTimezone: true }).notNull(),
     status: text('status', { enum: SESSION_CHARGE_STATUSES }).notNull().default('active'),
@@ -813,6 +829,8 @@ export const posSalesReceiptCharges = pgTable(
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
     /** T-776: set on a percent charge, which is frozen as qty 1 with unit_amount = the final pesos. */
     percent: numeric('percent', { precision: 5, scale: 2 }),
+    /** DEF-1085 (0368): snapshotted from table_session_charges when the receipt is frozen; append-only. */
+    isServiceCharge: boolean('is_service_charge').notNull().default(false),
   },
   (t) => [
     unique('pos_sales_receipt_charges_org_id_id_unique').on(t.orgId, t.id),
@@ -1118,6 +1136,8 @@ export const posRefunds = pgTable(
     dayCloseId: uuid('day_close_id'),
     /** T-627 (migration 0275): the part of `total` that gives the receipt's store charges back (the cashier ticks it; default none). 0 <= charges_amount <= total. */
     chargesAmount: numeric('charges_amount', { precision: 14, scale: 2 }).notNull().default('0'),
+    /** DEF-1085 (migration 0368): the part of `charges_amount` that refunds charges marked is_service_charge (posts as Dr 2160, not Dr 4950). */
+    serviceChargeRefunded: numeric('service_charge_refunded', { precision: 14, scale: 2 }).notNull().default('0'),
   },
   (t) => [
     check('pos_refunds_total_finite_check', sql`${t.total} > '-Infinity'::numeric and ${t.total} < 'Infinity'::numeric`),
@@ -1137,6 +1157,9 @@ export const posRefunds = pgTable(
     // NOTE: pos_refunds_charges_amount_check / _finite_check - hand-added in migration 0275 (T-627).
     check('pos_refunds_charges_amount_check', sql`${t.chargesAmount} >= 0 and ${t.chargesAmount} <= ${t.total}`),
     check('pos_refunds_charges_amount_finite_check', sql`${t.chargesAmount} > '-Infinity'::numeric and ${t.chargesAmount} < 'Infinity'::numeric`),
+    // NOTE: pos_refunds_service_charge_refunded_check / _finite_check - hand-added in migration 0368 (DEF-1085).
+    check('pos_refunds_service_charge_refunded_check', sql`${t.serviceChargeRefunded} >= 0 and ${t.serviceChargeRefunded} <= ${t.chargesAmount}`),
+    check('pos_refunds_service_charge_refunded_finite_check', sql`${t.serviceChargeRefunded} > '-Infinity'::numeric and ${t.serviceChargeRefunded} < 'Infinity'::numeric`),
     check('pos_refunds_reason_check', sql`length(btrim(${t.reason})) > 0`),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'pos_refunds_store_id_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.storeId, t.terminalId], foreignColumns: [posTerminals.storeId, posTerminals.id], name: 'pos_refunds_terminal_same_store_fk' }).onDelete('restrict'),

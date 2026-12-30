@@ -634,8 +634,8 @@ export const RULE_REGISTRY = {
     namespace: 'online',
   },
   'online.retention_days': {
-    label: 'Days to keep customer contact details on finished online orders',
-    help: 'After an online order finishes, the nightly retention job blanks the customer’s name, phone, email, address and map pin once this many days have passed while keeping the order totals.',
+    label: 'Days to keep customer contact details on old online orders',
+    help: 'Once an online order, whatever its status, has not changed for this many days, a five-minute sweep permanently blanks the customer’s name, phone, email, delivery address and address notes, map location, order notes, wallet reference and cancel reason. Items, totals and status stay, and so does the kitchen note already copied onto the order’s bill.',
     unit: 'days',
     default: '90',
     min: '7',

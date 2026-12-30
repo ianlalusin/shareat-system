@@ -180,7 +180,7 @@ describe('M2 -- positive control: the same two FKs with same-org data', () => {
     await dropDb(url!, BASE_DB);
   }, 120_000);
 
-  it('0214 applies cleanly and creates the function and exactly 55 triggers; seeds intact', async () => {
+  it('0214 applies cleanly and creates the function and all 56 same-org triggers through HEAD; seeds intact', async () => {
     s = await cloneBase(dbName);
     const rows = await seed(s, 'same');
     const before = await state(s);
@@ -188,7 +188,7 @@ describe('M2 -- positive control: the same two FKs with same-org data', () => {
     const after = await state(s);
     expect(after.applied, 'RED today: no migration after the base exists').toBeGreaterThan(before.applied);
     expect(after.fns).toBe(1);
-    expect(after.trgs, 'exactly 55 triggers (D3)').toBe(55);
+    expect(after.trgs, '55 from 0214 + 1 from 0369 (DEF-1107)').toBe(56);
     for (const [i, x] of SEEDS.entries()) {
       const [r] = await s.unsafe<{ v: string }[]>(`select "${x.col}"::text as v from "${x.child}" where id = $1`, [rows[i]!.id]);
       expect(r!.v).toBe(rows[i]!.value);

@@ -156,6 +156,7 @@ const KNOWN_JOB_NAMES = [
   'runTabletNightlyJob', // T-766 S2: the 05:45 Manila tablet clean-up (scripts/tablet-nightly.ts)
   'runCountExpirySweepJob', // 22 Dec 2026: the every-5-minutes physical-count expiry sweep (scripts/count-expiry-sweep.ts)
   'runSiteOrderExpiryJob', // T-778 WO-4: unpaid online order expiry, run by the same five-minute script
+  'runSiteOrderContactClearJob', // T-778 WO-33: old online orders' contact details, same script
   'runMonthEnd',
   'runOrderWastageBackstopSweep',
   'runOrphanFileSweep',

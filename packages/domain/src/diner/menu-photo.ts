@@ -15,6 +15,14 @@ import { loadDinerMenu } from './menu';
 /** A photo link lives this long: long enough to load one image, too short to share. */
 export const DINER_PHOTO_LINK_SECONDS = 120;
 
+/** Shared signing half for menu item photos: system principal reads `menu_item_photos` alone and signs for 120s. */
+export async function signItemPhotoFile(orgId: string, itemId: string): Promise<{ url: string; expiresInSeconds: number } | null> {
+  const file = await withSystemOrgPrincipal(orgId, (tx) => dinerMenuRepo.photoFileOfItem(tx, orgId, itemId));
+  if (!file) return null;
+  const url = await resolveStorageDriver().signedUrl(file.storagePath, DINER_PHOTO_LINK_SECONDS);
+  return { url, expiresInSeconds: DINER_PHOTO_LINK_SECONDS };
+}
+
 export async function signDinerMenuPhoto(
   a: { orgId: string; sessionId: string; participantId: string; version: number },
   itemId: string,
@@ -25,8 +33,5 @@ export async function signDinerMenuPhoto(
     return [...menu.items, ...menu.refills].some((i) => i.id === itemId && i.photoVersion !== null);
   });
   if (!hasPhoto) return null;
-  const file = await withSystemOrgPrincipal(a.orgId, (tx) => dinerMenuRepo.photoFileOfItem(tx, a.orgId, itemId));
-  if (!file) return null;
-  const url = await resolveStorageDriver().signedUrl(file.storagePath, DINER_PHOTO_LINK_SECONDS);
-  return { url, expiresInSeconds: DINER_PHOTO_LINK_SECONDS };
+  return signItemPhotoFile(a.orgId, itemId);
 }

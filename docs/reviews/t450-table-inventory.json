@@ -6,6 +6,12 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/app/admin/page.tsx",
+    "tables": 0,
+    "sharedTables": 4,
+    "headerless": 0
+  },
+  {
     "file": "apps/erp/src/app/admin/pos-tablets/ChargeOptionsSection.tsx",
     "tables": 0,
     "sharedTables": 1,
@@ -468,6 +474,12 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/app/pos/_online/Online.tsx",
+    "tables": 1,
+    "sharedTables": 0,
+    "headerless": 0
+  },
+  {
     "file": "apps/erp/src/app/pos/receipts/ReceiptTable.tsx",
     "tables": 0,
     "sharedTables": 1,
@@ -534,6 +546,12 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/app/reports/service-speed/page.tsx",
+    "tables": 0,
+    "sharedTables": 3,
+    "headerless": 0
+  },
+  {
     "file": "apps/erp/src/app/sales-days/[id]/page.tsx",
     "tables": 0,
     "sharedTables": 3,
@@ -592,6 +610,12 @@
     "tables": 0,
     "sharedTables": 2,
     "headerless": 0
+  },
+  {
+    "file": "apps/erp/src/app/settings/online-ordering/ShopSection.tsx",
+    "headerless": 0,
+    "sharedTables": 1,
+    "tables": 0
   },
   {
     "file": "apps/erp/src/app/settings/pos-link/page.tsx",

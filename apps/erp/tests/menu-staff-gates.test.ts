@@ -19,6 +19,7 @@ vi.mock('../src/app/menu/package-actions', () => {
     saveRefillFlavoursAction: ok,
     copyPriceToStoreAction: ok,
     movePackageAction: ok,
+    reorderPackagesAction: ok,
   };
 });
 vi.mock('../src/app/menu/item-actions', () => {
@@ -33,6 +34,7 @@ vi.mock('../src/app/menu/item-actions', () => {
     renameFlavourTabAction: ok,
     flavourSwitchAction: ok,
     moveFlavourAction: ok,
+    reorderFlavoursListAction: ok,
   };
 });
 vi.mock('next/link', () => ({
@@ -84,6 +86,7 @@ const baseData = (overrides: Partial<OnePageData> = {}): OnePageData =>
     canManage: false,
     canSell: true,
     hasDayparts: false,
+    hourRows: [],
     stations: [{ id: 'st-1', name: 'Kitchen' }],
     otherStores: [],
     refillChoices: [],
@@ -140,7 +143,6 @@ const pkgRow: PackageRow = {
   status: 'ready',
   willSee: { meats: [], sides: [], flavours: [] },
   hidden: [],
-  online: onlineView,
 } as unknown as PackageRow;
 
 const refillRow: RefillRow = {
@@ -210,7 +212,7 @@ describe('menu edit gates by role capability', () => {
 
     const items = await mount(h(ItemsTab, { data: mgr, rows: [itemRow], moveTo: MOVE_TO }));
     expect(items.querySelector('a[data-edit-for]')).toBeNull();
-    expect(items.querySelectorAll('[role="switch"]')).toHaveLength(2); // On + Sold out
+    expect(items.querySelectorAll('[role="switch"]')).toHaveLength(3); // Online + On + Sold out
     expect(items.querySelector('[data-row-more]')).not.toBeNull();
 
     const pkgs = await mount(h(PackagesTab, { data: mgr, rows: [pkgRow], openEdit: null }));
@@ -223,11 +225,11 @@ describe('menu edit gates by role capability', () => {
     expect(refs.querySelector('select')).not.toBeNull();
   });
 
-  it('admin (all capabilities) sees Edit, On, Sold out, Category, and ⋯ controls', async () => {
+  it('admin (all capabilities) sees Edit, Online, On, Sold out, Category, and ⋯ controls', async () => {
     const admin = baseData({ canPrice: true, canKitchen: true, canManage: true, canSell: true });
     const items = await mount(h(ItemsTab, { data: admin, rows: [itemRow], moveTo: MOVE_TO }));
     expect(items.querySelector('a[data-edit-for="item-1"]')).not.toBeNull();
-    expect(items.querySelectorAll('[role="switch"]')).toHaveLength(2);
+    expect(items.querySelectorAll('[role="switch"]')).toHaveLength(3); // Online + On + Sold out
     expect(items.querySelector('[data-row-more]')).not.toBeNull();
   });
 });
@@ -296,16 +298,19 @@ describe('menu gates: manager, admin and mutants', () => {
     expect(kitchenOnly.querySelectorAll('[role="switch"]')).toHaveLength(0);
   });
 
-  it('Packages ⋯: price-only manager sees no Move up, Move down or Retire; a manager-only sees no Copy price', async () => {
+  it('Packages Edit: price-only manager sees Copy price and no Retire; manager-only sees Retire and no Copy price', async () => {
     const stores = [{ id: 's2', name: 'Batangas' }];
-    const price = await mount(h(PackagesTab, { data: baseData({ canPrice: true, otherStores: stores }), rows: [pkgRow], openEdit: null }));
+    const price = await mount(h(PackagesTab, { data: baseData({ canPrice: true, otherStores: stores }), rows: [pkgRow], openEdit: 'pkg-1' }));
     expect(price.textContent).toContain('Copy price to Batangas');
-    for (const w of ['Move up', 'Move down', 'Retire']) expect(price.textContent).not.toContain(w);
-    const mgr = await mount(h(PackagesTab, { data: baseData({ canManage: true, otherStores: stores }), rows: [pkgRow], openEdit: null }));
-    for (const w of ['Move up', 'Move down', 'Retire']) expect(mgr.textContent).toContain(w);
+    expect(price.textContent).not.toContain('Retire');
+    const mgr = await mount(h(PackagesTab, { data: baseData({ canManage: true, otherStores: stores }), rows: [pkgRow], openEdit: 'pkg-1' }));
+    await act(async () => (mgr.querySelector('#pkg-tab-details') as HTMLButtonElement).click());
+    expect(mgr.textContent).toContain('Retire');
     expect(mgr.textContent).not.toContain('Copy price');
-    const none = await mount(h(PackagesTab, { data: baseData({ canKitchen: true }), rows: [pkgRow], openEdit: null }));
-    expect(none.textContent).not.toContain('Move up');
+    const none = await mount(h(PackagesTab, { data: baseData({ canKitchen: true }), rows: [pkgRow], openEdit: 'pkg-1' }));
+    expect(none.textContent).not.toContain('Copy price');
+    await act(async () => (none.querySelector('#pkg-tab-details') as HTMLButtonElement).click());
+    expect(none.textContent).not.toContain('Retire');
   });
 
   it('manager has no Category control on Items; admin has it', async () => {
@@ -316,13 +321,17 @@ describe('menu gates: manager, admin and mutants', () => {
   });
 
   it('admin sees everything on Packages, Refills and Flavours', async () => {
-    const p = await mount(h(PackagesTab, { data: { ...ADMIN(), otherStores: [{ id: 's2', name: 'Batangas' }] } as OnePageData, rows: [pkgRow], openEdit: null }));
+    const p = await mount(h(PackagesTab, { data: { ...ADMIN(), otherStores: [{ id: 's2', name: 'Batangas' }] } as OnePageData, rows: [pkgRow], openEdit: 'pkg-1' }));
     expect(p.querySelector('[data-edit-for="pkg-1"]')).not.toBeNull();
-    expect(p.querySelectorAll('[role="switch"]')).toHaveLength(1);
-    for (const w of ['Copy price to Batangas', 'Move up', 'Move down', 'Retire', 'Kitchen station']) expect(p.textContent).toContain(w);
+    expect(p.querySelectorAll('[role="switch"]')).toHaveLength(2); // row On + Bundle switch in Edit dialog
+    for (const w of ['Copy price to Batangas', 'Kitchen station', 'Edit']) expect(p.textContent).toContain(w);
+    await act(async () => (p.querySelector('#pkg-tab-details') as HTMLButtonElement).click());
+    expect(p.textContent).toContain('Retire');
+    const pClosed = await mount(h(PackagesTab, { data: { ...ADMIN(), otherStores: [{ id: 's2', name: 'Batangas' }] } as OnePageData, rows: [pkgRow], openEdit: null }));
+    expect(pClosed.querySelectorAll('[role="switch"]')).toHaveLength(1);
     const r = await mount(h(RefillsTab, { data: ADMIN(), rows: [refillRow], openEdit: null }));
     expect(r.querySelector('[data-edit-for="ref-1"]')).not.toBeNull();
-    expect(r.querySelectorAll('[role="switch"]')).toHaveLength(2); // On + the "Other refill" switch in ⋯
+    expect(r.querySelectorAll('[role="switch"]')).toHaveLength(2); // On + the inline "Other refill" switch
     expect(r.querySelector('select[aria-label="Kitchen station"]')).not.toBeNull();
     expect(r.textContent).toContain('Other refill');
     const f = await mount(h(FlavoursTab, { data: ADMIN(), rows: [flavourRow], hasAny: true }));

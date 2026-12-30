@@ -1,7 +1,7 @@
 /**
  * T-672 S3 + T-767 S2 - the Refills tab: MEAT REFILLS · 1 per order, then OTHER REFILLS · keep a quantity. One compact row per refill (two lines on a phone): name, flavours,
- * "in N packages", status, and three controls (board 5 = B, 3 at most): the On switch, Edit (the flavours this refill offers) and the kitchen station (red "Pick a station" when
- * missing). ⋯ holds "Other refill" (meat or other); the row shows it as plain text. Everything shared with Packages (row layout, switch, status badge) is the same component.
+ * "in N packages", status, the inline "Other refill" switch (for menu managers; plain text otherwise), the On switch, Edit (the flavours this refill offers) and the kitchen station
+ * (red "Pick a station" when missing). Everything shared with Packages (row layout, switch, status badge) is the same component.
  */
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
@@ -23,7 +23,7 @@ function Status({ row }: { row: RefillRow }) {
   return <Badge tone="success" label="Ready" />;
 }
 
-/** The row's controls, filtered to what this viewer may act on. "Other refill" (kind) is reached through ⋯ for menu managers. */
+/** The row's controls, filtered to what this viewer may act on. "Other refill" (kind) renders inline in the Other refill column for menu managers. */
 function controls(data: OnePageData, r: RefillRow, defaultOpen: boolean): RowControl[] {
   const out: RowControl[] = [];
   if (data.canPrice) {
@@ -74,7 +74,7 @@ function moreItems(data: OnePageData, r: RefillRow): SheetItem[] {
       ),
     });
   } else items.push({ key: 'kitchen', label: 'Kitchen station', value: data.stations.find((x) => x.id === r.stationId)?.name ?? 'No station', node: null });
-  items.push({ key: 'kind', label: 'Other refill', value: r.isSide ? 'Yes' : 'No (meat)', node: data.canManage ? <KindPick itemId={r.itemId} name={r.name} isSide={r.isSide} lockedBecause={null} /> : null });
+  if (!data.canManage) items.push({ key: 'kind', label: 'Other refill', value: r.isSide ? 'Yes' : 'No (meat)', node: null });
   return items;
 }
 
@@ -95,7 +95,7 @@ function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow
                 ) : (
                   <span className="inline-flex min-h-11 items-center font-semibold md:min-h-6">{r.name}</span>
                 )}
-                <p className="menu-sub truncate text-xs text-muted md:hidden">{`${flavoursWords(r)} · ${packagesWords(r.packageCount)}`}</p>
+                <p className="menu-sub truncate text-xs text-muted">{`${flavoursWords(r)} · ${packagesWords(r.packageCount)}`}</p>
               </div>
               <span className={`shrink-0 ${cell(6)}`}>
                 <Status row={r} />
@@ -109,7 +109,13 @@ function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow
               {!data.canKitchen && <span data-col="kitchen" className={`truncate text-xs max-md:hidden ${cell(2)}`}>{data.stations.find((x) => x.id === r.stationId)?.name ?? 'No station'}</span>}
               {!data.canPrice && <Gap n={7} />}
               {!data.canManage && <Gap n={8} />}
-              <span data-col="other" className={`text-xs max-md:hidden ${cell(3)}`}>{r.isSide ? 'Yes' : 'No (meat)'}</span>
+              {data.canManage ? (
+                <div data-col="other" data-inline-kind className={`max-md:basis-full ${cell(3)}`}>
+                  <KindPick itemId={r.itemId} name={r.name} isSide={r.isSide} lockedBecause={null} />
+                </div>
+              ) : (
+                <span data-col="other" className={`text-xs max-md:hidden ${cell(3)}`}>{r.isSide ? 'Yes' : 'No (meat)'}</span>
+              )}
               <span data-col="flavours" className={`hidden text-xs tabular-nums md:inline ${cell(4)}`}>{flavoursWords(r)}</span>
               <span data-col="packages" className={`hidden text-xs tabular-nums md:inline ${cell(5)}`}>{packagesWords(r.packageCount)}</span>
             </RowActions>
@@ -132,7 +138,7 @@ export function RefillsTab({ data, rows, openEdit }: { data: OnePageData; rows: 
         <span>Status</span>
         <span>{`On at ${data.storeName}`}</span>
         <span />
-        <span />
+        <span className="menu-narrow" />
       </div>
       <Group title="MEAT REFILLS · 1 per order" rows={rows.filter((r) => !r.isSide)} data={data} openEdit={openEdit} />
       <Group title="OTHER REFILLS · keep a quantity" rows={rows.filter((r) => r.isSide)} data={data} openEdit={openEdit} />

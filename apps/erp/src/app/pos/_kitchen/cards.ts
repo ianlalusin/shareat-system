@@ -105,6 +105,36 @@ export function stationChips(stations: readonly Pick<MenuMetaStation, 'id' | 'na
   return [{ id: null, label: 'All' }, ...stations.map((s) => ({ id: s.id, label: s.name }))];
 }
 
+export interface StationCounts {
+  count: number;
+  late: number;
+}
+
+/** Active line count and over-SLA line count for All (key `null`) and each station id, skipping optimistically hidden lines. */
+export function stationCounts(
+  tickets: readonly KitchenTicket[],
+  o: { stations: readonly Pick<MenuMetaStation, 'id' | 'slaMinutes'>[]; nowMs: number; hiddenLineIds?: ReadonlySet<string> },
+): Map<string | null, StationCounts> {
+  const sla = new Map(o.stations.map((s) => [s.id, s.slaMinutes]));
+  const all: StationCounts = { count: 0, late: 0 };
+  const map = new Map<string | null, StationCounts>([[null, all]]);
+  for (const s of o.stations) map.set(s.id, { count: 0, late: 0 });
+  for (const t of tickets) {
+    if (o.hiddenLineIds?.has(t.lineId)) continue;
+    const limit = t.stationId ? sla.get(t.stationId) : undefined;
+    const isLate = limit !== undefined && (o.nowMs - Date.parse(t.addedAtDevice)) / 60_000 > limit;
+    all.count += 1;
+    if (isLate) all.late += 1;
+    if (t.stationId) {
+      const st = map.get(t.stationId) ?? { count: 0, late: 0 };
+      st.count += 1;
+      if (isLate) st.late += 1;
+      map.set(t.stationId, st);
+    }
+  }
+  return map;
+}
+
 /** T-668: the quantity dialog's number, kept whole and between 1 and what is left. A typed or stepped value outside that is pulled back in; garbage becomes 1. */
 export const clampServeQty = (n: number, left: number): number => Math.max(1, Math.min(Math.max(1, Math.floor(left)), Number.isFinite(n) ? Math.floor(n) : 1));
 

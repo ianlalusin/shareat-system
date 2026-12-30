@@ -2241,6 +2241,48 @@
       "when": 1817609507084,
       "tag": "0365_t785_s3_stockroom_phone",
       "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1817695907084,
+      "tag": "0366_t778_manage_online_ordering",
+      "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1817782307084,
+      "tag": "0367_t778_wallet_qr",
+      "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1817868707084,
+      "tag": "0368_def1085_service_charge_flag",
+      "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1817955107084,
+      "tag": "0369_def1107_remittance_alloc_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1818041507084,
+      "tag": "0370_pos_service_speed_timestamps",
+      "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1818127907084,
+      "tag": "0371_menu_variant_pricing_rules",
+      "breakpoints": true
     }
   ]
 }

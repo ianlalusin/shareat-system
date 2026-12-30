@@ -29,6 +29,7 @@ const ALL = files(SRC).map((f) => ({ rel: relative(SRC, f).split(sep).join('/'),
 
 /** Files that may still draw a checkbox: each is a selection or a confirmation, not an on/off setting. */
 const CHECKBOX_ALLOWLIST: Record<string, string> = {
+  'app/pos/_online/OnlineDialogs.tsx': 'T-778: the cashier confirms the wallet app was checked (a confirmation, not a setting)',
   'components/ui/Checkbox.tsx': 'the kit checkbox itself',
   'app/settings/customer-app/feedback/page.tsx': 'report filter: which star ratings to list (a selection, T-731)',
   'app/loyalty/RewardForm.tsx': 'T-734: tick the stores that offer a reward, and the stores that do not (a selection of stores, not a setting)',
@@ -67,6 +68,8 @@ const CHECKBOX_ALLOWLIST: Record<string, string> = {
 
 /** Files that may still use aria-pressed: a choice among options, a filter chip, a tile, or a toolbar toggle, none of them an On/Off setting. */
 const PRESSED_ALLOWLIST: Record<string, string> = {
+  'app/pos/_online/Online.tsx': 'Waiting / Preparing / Ready filter chips',
+  'app/pos/_online/OnlineDialogs.tsx': 'pick the wallet the money arrived on',
   'app/admin/permissions/PersonTable.tsx': 'All / Changed only filter chips',
   'app/stockroom/Stockroom.tsx': 'pick the mode, In or Out',
   'app/stockroom/Out.tsx': 'pick what the goods are for',
@@ -154,7 +157,7 @@ describe('T-709: one switch, red on, gray off', () => {
     expect(read('app/admin/pos-tablets/ChargeOptionsSection.tsx')).toContain('<SwitchField name="perUnit"');
     expect(read('components/shell/FreezeHeaderToggle.tsx')).toContain('<Switch');
     expect(read('app/copy-from-store/CopyFromStoreDialog.tsx')).toContain('<SwitchField');
-    expect(read('app/prices/page.tsx')).toContain('<SwitchTrack on={on} />');
+    expect(read('app/menu/ItemControls.tsx')).toContain('<Switch ');
     expect(read('app/menu/KitchenTab.tsx')).toContain('<SwitchField name="printOnOutage"');
     expect(read('app/settings/tablets/StoreCard.tsx')).toContain('<SwitchField name="autoPrintReceipt"');
     expect(read('app/admin/pos-tablets/TillsSection.tsx')).toContain('<SwitchField name="autoPrintReceipt"');

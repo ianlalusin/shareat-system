@@ -13,7 +13,7 @@ describe('T-652 rule 1 - the header row sticks only when the page has actions', 
   it('has sticky classes under the TopBar, below it in z-order', () => {
     expect(withActions).toMatch(/class="[^"]*\bsticky\b/);
     expect(withActions).toContain('top-14');
-    expect(withActions).toContain('md:top-0');
+    expect(withActions).not.toContain('md:top-0');
     expect(withActions).toContain('z-20');
     // TopBar is z-30; dialogs and toasts are z-50
     expect(read('components/shell/TopBar.tsx')).toContain('z-30');
@@ -54,7 +54,7 @@ describe('T-652 rule 1 - the header row sticks only when the page has actions', 
     expect(without).not.toContain('sticky');
   });
   it('the rail and sticky panels sit under the header', () => {
-    expect(read('components/shell/DetailLayout.tsx')).toContain('min-[1440px]:top-20');
+    expect(read('components/shell/DetailLayout.tsx')).toContain('min-[1440px]:top-32');
   });
 });
 

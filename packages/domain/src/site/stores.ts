@@ -23,6 +23,14 @@ export interface PublicSiteStore {
   readonly prepEtaMinutes: number;
   readonly contactPhone: string | null;
   readonly serviceAreaNote: string;
+  readonly lat: number | null;
+  readonly lng: number | null;
+}
+
+function coordOrNull(v: string | null): number | null {
+  if (v === null) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
 }
 
 /** True when `liveFrom` (YYYY-MM-DD) is on or before `today` (Manila calendar date). */
@@ -38,6 +46,9 @@ export function isStoreLiveOnDate(liveFrom: string, today: BusinessDate): boolea
 
 /** Pure projection from one `site_live_stores` row into the public website store shape. */
 export function toPublicSiteStore(row: SiteLiveStoreRow, now: Date): PublicSiteStore {
+  const lat = coordOrNull(row.lat);
+  const lng = coordOrNull(row.lng);
+  const validPair = lat !== null && lng !== null;
   return {
     storeId: row.storeId,
     code: row.code,
@@ -51,6 +62,8 @@ export function toPublicSiteStore(row: SiteLiveStoreRow, now: Date): PublicSiteS
     prepEtaMinutes: row.prepMinutes,
     contactPhone: row.contactPhone,
     serviceAreaNote: row.serviceNote ?? '',
+    lat: validPair ? lat : null,
+    lng: validPair ? lng : null,
   };
 }
 

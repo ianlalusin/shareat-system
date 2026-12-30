@@ -34,6 +34,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | route | file | last reviewed | status | findings ref | fixed in PR | re-capture eba6b0b |
 |---|---|---|---|---|---|---|
 | / | apps/erp/src/app/page.tsx | 2026-11-15 | fix | G3 | T-589 B3a, T-589 B3d, #289, #288, #283 | could improve: Dense dashboard with empty charts; phone shows a no-sales tooltip over the chart. |
+| /admin | apps/erp/src/app/admin/page.tsx | 2026-12-27 | not reviewed |  | T-781 WO-13 | New super admin overview page; not captured in a browser yet. |
 | /admin/access-defaults | apps/erp/src/app/admin/access-defaults/page.tsx | 2026-11-15 | fix | G1 | T-589 B3b, #286 | could improve: Dense capability grids; phone intro text is cut off and the lists run very long. |
 | /admin/pos-tablets | apps/erp/src/app/admin/pos-tablets/page.tsx | 2026-11-15 | fix | G1 | T-589 B3b, #289, #286, T-589 B6, #298, T-655 | T-655: now a permanent redirect (T-667 S5: to /settings/tablets; approval logins are gone; Tables, Discounts and Charges moved to the store page). Not re-reviewed in a browser. |
 | /admin/prerequisite-refusals | apps/erp/src/app/admin/prerequisite-refusals/page.tsx | 2026-11-15 | minor | G1 | T-589 B3b, #286 | good: Clean empty state saying nobody has been stopped yet; fine at both widths. |
@@ -165,6 +166,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /reports/pos-data | apps/erp/src/app/reports/pos-data/page.tsx | 2026-11-15 | fix | G1 | T-589 B3b, #286 | good: Download chips wrap cleanly into a grid on phone. |
 | /reports/pos-reconciliation | apps/erp/src/app/reports/pos-reconciliation/page.tsx | 2026-11-15 | fix | G1 | T-589 B3b, #286 | good: "Not comparable" panel is readable at both widths; labels are plain enough. |
 | /reports/sales-rollup | apps/erp/src/app/reports/sales-rollup/page.tsx | 2026-11-15 | minor | G1 | T-589 B3b, #286 | good: Clear empty state and filters; stacks cleanly on phone. |
+| /reports/service-speed | apps/erp/src/app/reports/service-speed/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /reports/store-comparison | apps/erp/src/app/reports/store-comparison/page.tsx | 2026-11-15 | fix | G1 | T-589 B3b, #289, #286, T-589 B5, #296 | needs fixing: Phone: each card shows one store, and its name and opened date run into the figure. |
 | /salary-advances | apps/erp/src/app/salary-advances/page.tsx | 2026-12-05 | minor | - | T-678 | not yet reviewed: new page (record form, store list, person history, store limits). |
 | /reports/trial-balance | apps/erp/src/app/reports/trial-balance/page.tsx | 2026-11-15 | fix | G1 | #277, T-589 B3b, #286 | good: Clear empty state and filters; stacks cleanly on phone. |
@@ -185,6 +187,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /settings/face-clock | apps/erp/src/app/settings/face-clock/page.tsx | 2026-12-07 | not reviewed | - | T-659 S3, S4 | The clock-mode switch per store, the camera trial report by week, and (S4) the privacy-notice editor (text + version; each consent records the version). Checked in a browser at 1280 and 390 px with synthetic data (screenshots in C:/shareat/t659-s3-*.png and t659s4-notice-editor-*.png); not yet reviewed by the page reviewers. |
 | /settings/organization | apps/erp/src/app/settings/organization/page.tsx | 2026-11-15 | fix | G3 | #278, #279 | good: Warning banner and fields clear at both widths; Edit easy to find. |
 | /settings/pos-link | apps/erp/src/app/settings/pos-link/page.tsx | 2026-11-15 | minor | G3 | T-589 B3d, #288, T-589 B4b, #294 | good: Clear status badges and warning at both widths. |
+| /settings/online-ordering | apps/erp/src/app/settings/online-ordering/page.tsx | 2026-12-27 | OK | - | T-778 WO-6a | checked at 1280 and 390 px, light and dark |
 | /settings/pos-tablet | apps/erp/src/app/settings/pos-tablet/page.tsx | 2026-11-15 | minor | G3 | T-589 B3d, #288, T-589 B4b, #294, T-667 S5 | T-667 S5: now a permanent redirect to /settings/tablets. Not re-reviewed in a browser. |
 | /settings/sales-channels | apps/erp/src/app/settings/sales-channels/page.tsx | 2026-11-17 | fix | G3 | #278, #289, #279, T-589 B4b, #294, T-592 | T-592 rebuilt it as full-width channel bands (store code only on settle-later channels; the settlement wiring panel and bank-names forms removed, T-592 R4, Ian 17 Nov 2026); screenshots at 1280 and 375 px still to be checked. |
 | /settings/tablets | apps/erp/src/app/settings/tablets/page.tsx | 2026-12-01 | not reviewed | - | T-667 S5 | New page (tablets, who can sign in, Add a tablet). Not yet checked in a browser at phone and desktop widths; do that before the S5 PR is merged. |
@@ -212,6 +215,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /documents/templates/new | apps/erp/src/app/documents/templates/new/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /documents/templates/[id] | apps/erp/src/app/documents/templates/[id]/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /pos/lobby | apps/erp/src/app/pos/lobby/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /pos/online | apps/erp/src/app/pos/online/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /menu/arrange | apps/erp/src/app/menu/arrange/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /inventory/cookbook/new | apps/erp/src/app/inventory/cookbook/new/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /inventory/cookbook | apps/erp/src/app/inventory/cookbook/page.tsx | - | not reviewed | - | - | new page, not reviewed |

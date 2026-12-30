@@ -17,14 +17,14 @@ import { RefillsTab } from '../src/app/menu/RefillsTab';
 
 const viewer = {
   storeId: 's', storeName: 'Lipa', canPrice: false, canManage: false, canKitchen: false, canSell: false,
-  stations: [{ id: 'st', name: 'Grill station' }], itemCategories: [{ id: 'c', name: 'Drinks' }], itemsLeftOut: 0, otherStores: [], refillChoices: [], flavourChoices: [],
+  stations: [{ id: 'st', name: 'Grill station' }], itemCategories: [{ id: 'c', name: 'Drinks' }], itemsLeftOut: 0, otherStores: [], refillChoices: [], flavourChoices: [], hourRows: [],
 } as never;
 const slots = [{ daypartId: null, daypartName: null, amount: '150.00', bundleHeads: null, extraHeadAmount: null }];
 const online = { text: 'Store + ₱5', amount: '155.00', kind: 'pesos', figure: '5' };
 const common = { itemId: 'i', variantId: 'v', on: true, stationId: 'st', mayFlip: true, problems: [], status: 'ready' };
 
 const item = { ...common, key: 'v', name: 'Cola', categoryId: 'c', categoryName: 'Drinks', slots, storePrice: '150.00', online, onHand: '24.000000', onHandUnit: 'pcs', soldOut: false, soldOutWhy: null, soldOutVariantId: null, notSoldHere: false, virtual: null };
-const pack = { ...common, name: 'Feast', variantIds: ['v'], slots, isBundle: false, willSee: { meats: ['Pork'], sides: [] }, hidden: [], online, hoursText: 'Lunch only', refillItemIds: ['r'], flavourIds: ['f', 'g'] };
+const pack = { ...common, name: 'Feast', variantIds: ['v'], slots, isBundle: false, willSee: { meats: ['Pork'], sides: [] }, hidden: [], hoursText: 'Lunch only', refillItemIds: ['r'], flavourIds: ['f', 'g'] };
 const refill = { ...common, name: 'Pork', isSide: true, flavourIds: [], packageCount: 2 };
 
 /** The ⋯ list and the sub-line, the two places a narrow row still says things. */
@@ -37,11 +37,13 @@ function kept(html: string): string {
 describe('a viewer with no rights loses nothing on a narrow list', () => {
   it('items [kills: no read line]', () => {
     const t = kept(renderToStaticMarkup(h(ItemsTab, { data: viewer, rows: [item as never] })));
-    for (const words of ['Online price: Store + ₱5 · ₱155', 'Kitchen station: Grill station', 'Category: Drinks', 'Stock (base unit): 24', 'Store ₱150']) expect(t).toContain(words);
+    for (const words of ['Kitchen station: Grill station', 'Category: Drinks', 'Online: On']) expect(t).toContain(words);
+    expect(t).not.toContain('Stock (base unit)');
+    expect(t).not.toContain('Online price:');
   });
   it('packages [kills: hours only in its column]', () => {
     const t = kept(renderToStaticMarkup(h(PackagesTab, { data: viewer, rows: [pack as never], openEdit: null })));
-    for (const words of ['Hours: Lunch only', 'Online price: Store + ₱5 · ₱155', 'Kitchen station: Grill station', '₱150', '1 refill · 2 flavours']) expect(t).toContain(words);
+    for (const words of ['Hours: Lunch only', 'Kitchen station: Grill station', '₱150', '1 refill · 2 flavours']) expect(t).toContain(words);
   });
   it('refills [kills: kitchen only in its column]', () => {
     const t = kept(renderToStaticMarkup(h(RefillsTab, { data: viewer, rows: [refill as never], openEdit: null })));

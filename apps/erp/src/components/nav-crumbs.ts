@@ -37,6 +37,7 @@ export interface CrumbStep {
  * shell there at all).
  */
 export const CRUMB_PAGES: readonly string[] = [
+  '/admin',
   '/admin/access-defaults',
   '/admin/pos-tablets',
   '/admin/prerequisite-refusals',
@@ -186,6 +187,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/reports/pos-data',
   '/reports/pos-reconciliation',
   '/reports/sales-rollup',
+  '/reports/service-speed',
   '/reports/store-comparison',
   '/reports/trial-balance',
   '/salary-advances',
@@ -206,6 +208,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/settings/customer-app/feedback', // T-731
   '/settings/expense-categories',
   '/settings/face-clock',
+  '/settings/online-ordering', // T-778
   '/settings/organization',
   '/settings/pages',
   '/settings/pos-link',

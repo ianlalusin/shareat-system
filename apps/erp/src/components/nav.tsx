@@ -204,6 +204,7 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
       { href: '/reports/store-comparison', label: 'Store comparison' },
       { href: '/reports/expense-items', label: 'Spending by item' },
       { href: '/reports/sales-rollup', label: 'Sales rollup' },
+      { href: '/reports/service-speed', label: 'Service speed' },
       { href: '/reports/pos-reconciliation', label: 'POS reconciliation' },
       // T-628: reservations and the deposits held, read-only (the POS tablet owns them).
       { href: '/pos-reservations', label: 'POS reservations' },
@@ -241,6 +242,14 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
       // were inserted by hand. ⚠️ Linked here on purpose: DEF-181 was precisely a screen that
       // shipped linked from nowhere, and this is the task that cites it.
       { href: '/admin/stores', label: 'Stores' },
+    ],
+  },
+  {
+    label: 'Super admin',
+    icon: 'setup',
+    links: [
+      // T-781 WO-13: visible only to super_admin (EXACT_ROUTE_CAPABILITY['/admin'] = 'cross_org_access'); label 'Admin' keeps /admin/* breadcrumb prefix unchanged.
+      { href: '/admin', label: 'Admin' },
     ],
   },
 ];

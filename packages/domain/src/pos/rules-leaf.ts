@@ -82,3 +82,13 @@ export function pendingOrdersSentence({ lines, phoneOrders }: PendingOrders): st
   if (phoneOrders > 0) out.push('A phone order is waiting. Confirm or decline it first.');
   return out.length > 0 ? out.join(' ') : null;
 }
+
+/** T-778: a website wallet order is sold only after staff confirmed the money. */
+export const walletUnconfirmed = (o: { payMethod: string; paymentConfirmed: boolean }): boolean => o.payMethod === 'wallet' && !o.paymentConfirmed;
+
+/** T-778: what the online channel sells. The server's line rule and the till's picker both read these. */
+export const soldOnlineItem = (item: { itemType: string; soldALaCarte: boolean }): boolean => item.itemType === 'a_la_carte' && item.soldALaCarte;
+export const soldOnlineOffer = (offer: { orderable: boolean; amount?: string | null; notOffered?: string }): boolean =>
+  offer.orderable ? offer.amount !== null : offer.notOffered === 'outside_hours';
+export const onlineChoicesSuffice = (groups: readonly { minSelections: number; values: readonly { channels: { online: { orderable: boolean } } }[] }[]): boolean =>
+  groups.every((g) => g.values.filter((v) => v.channels.online.orderable).length >= g.minSelections);

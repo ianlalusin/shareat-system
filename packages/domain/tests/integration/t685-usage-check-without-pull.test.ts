@@ -130,6 +130,19 @@ describe('M2 - covered means the store really lowers stock at each sale on that 
     const ids = (await variances(w)).map((r) => r.itemId).sort();
     expect(ids).toEqual([w.cheese, w.rice].sort());
   });
+
+  it('DEF-1105: a meat sold on its own with no v1 link is not checked, so package usage of it needs no reason', async () => {
+    const w = await world('m2e');
+    await setSwitch(w);
+    const v = await rawVariant(w, 'Pork plate');
+    await rawRule(w, v, { mode: 'direct', itemId: w.pork, quantityPerSale: '1' });
+    await sql`
+      insert into menu_offers (org_id, store_id, variant_id, channel, effective_from, pricing_mode, amount, withdrawn, created_by)
+      values (${w.orgId}, ${w.a.storeId}, ${v}, 'store', now(), 'fixed', '100.00', false, ${w.admin.personId})`;
+    await stockUp(w, w.a.storeId, w.a.kitchen, w.pork, '100');
+    await draft(w, w.pork, '3');
+    expect(await variances(w)).toEqual([]);
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------------------------

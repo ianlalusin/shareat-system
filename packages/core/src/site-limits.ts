@@ -11,6 +11,10 @@
 export const SITE_READ_LIMIT = 60;
 export const SITE_READ_WINDOW_MS = 60_000;
 
+/** Security (in-memory anti-abuse): public site `GET /api/site/menu-photo` per client address bucket per window (a menu page loads many photos at once). */
+export const SITE_PHOTO_LIMIT = 600;
+export const SITE_PHOTO_WINDOW_MS = 60_000;
+
 /** Security (in-memory anti-abuse): public site `POST /api/site/quote` requests per client address bucket per window. */
 export const SITE_QUOTE_LIMIT = 30;
 export const SITE_QUOTE_WINDOW_MS = 60_000;

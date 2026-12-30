@@ -275,6 +275,25 @@ export function AddToMenuButton({ storeId, stockItemId, name, stations }: { stor
   );
 }
 
+export function OnlineSwitch({ storeId, name, variantId, on, hasStorePrice, lockedBecause }: { storeId: string; name: string; variantId: string; on: boolean; hasStorePrice: boolean; lockedBecause: string | null }) {
+  const { pending, error, run } = useAnswer();
+  const blocked = lockedBecause ?? (!on && !hasStorePrice ? 'Set a store price on /prices first.' : null);
+  const flip = (): void => {
+    if (!on && !hasStorePrice) return;
+    run(() => onlinePriceAction(ruleForm(storeId, [variantId], on ? { kind: 'not_online' } : { kind: 'same' })));
+  };
+  return (
+    <div className="flex flex-col items-start">
+      <Switch on={on} label={`Online for ${name}`} blockedBecause={blocked} busy={pending} onToggle={flip} />
+      {error && (
+        <p role="alert" className="max-w-56 text-xs text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** T-673 rule 7: pressing "Available again" on a row the system sold out is the staff override, and the next sale sells it out again if stock is still 0. Ian should know. */
 export const AUTO_CLEAR_NOTE = 'It goes sold out again at the next sale if stock is still 0.';
 

@@ -121,3 +121,19 @@ export { chargeKey, createChargeOption, updateChargeOption, setChargeOptionStatu
 export type { StandOutcome, AddTablesResult, PresetOutcome, PresetInput, CheckedPreset } from './store-setup';
 export { standLabel, standShortLabel, standLabelFromShort, TAKE_OUT_LABEL, STAND_NAME_MAX } from './stand-label';
 export { pendingOrdersSentence, type PendingOrders } from './rules-leaf';
+export {
+  DEFAULT_GUEST_COUNT_TARGET_SECONDS,
+  DEFAULT_MIN_SAMPLE_SIZE,
+  scoreGuestConfirmations,
+  scoreKitchenPrep,
+  getServiceSpeedReport,
+} from './service-speed';
+export type {
+  GuestConfirmFact,
+  GuestConfirmGroupStats,
+  GuestConfirmScore,
+  KitchenPrepFact,
+  KitchenPrepGroupStats,
+  KitchenPrepScore,
+  ServiceSpeedReport,
+} from './service-speed';

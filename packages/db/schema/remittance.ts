@@ -190,13 +190,17 @@ export const remittanceAllocations = pgTable(
     /** T-366 S2 (0172): 'cash' = FIFO over a handover; 'charge' = a shortage charged to a person,
      *  which completes the day without any cash arriving. Both count as settled. */
     source: text('source', { enum: REMITTANCE_ALLOCATION_SOURCES }).notNull().default('cash'),
+    /** DEF-1107 (0369): which cashier money account this allocation settled. NULL on rows saved
+     *  before 0369 — those stay pooled at day level and are never guessed. */
+    fromMoneyAccountId: uuid('from_money_account_id').references(() => moneyAccounts.id, { onDelete: 'restrict' }),
   },
   (t) => [
     index('remittance_allocations_sales_day_idx').on(t.salesDayId),
     index('remittance_allocations_date_idx').on(t.businessDate),
-    /** ⚠️ One batch settles a given DATE once. Two rows for the same pair would double-count the
-     *  day's settlement and quietly mark it fully remitted. */
-    uniqueIndex('remittance_allocations_unique').on(t.remittanceId, t.businessDate, t.source),
+    index('remittance_allocations_from_account_idx').on(t.businessDate, t.fromMoneyAccountId),
+    /** One batch settles a given (DATE, source, account) once; NULLS NOT DISTINCT keeps legacy NULL rows unique (hand-authored in 0369). */
+    // NOTE: trigger remittance_allocations_from_money_account_id_same_org_trg (assert_same_org_via_parent) is hand-added in migration 0369.
+    uniqueIndex('remittance_allocations_unique').on(t.remittanceId, t.businessDate, t.source, t.fromMoneyAccountId),
     check('remittance_allocations_source_check', sql`${t.source} in ('cash', 'charge')`),
     check('remittance_allocations_amount_positive_check', sql`${t.amount} > 0`),
     check('remittance_allocations_amount_finite_check', sql`${t.amount} > '-Infinity'::numeric and ${t.amount} < 'Infinity'::numeric`),

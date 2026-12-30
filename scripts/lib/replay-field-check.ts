@@ -12,6 +12,7 @@ import { classifyExpense } from '../../packages/etl/src/replay/v1-expense-fields
 import { classifyPayment } from '../../packages/etl/src/replay/v1-payment-fields';
 import { classifyReceipt } from '../../packages/etl/src/replay/v1-receipt-fields';
 import { classifySalesDay } from '../../packages/etl/src/replay/v1-sales-day-fields';
+import { classifyTransfer } from '../../packages/etl/src/replay/v1-transfer-fields';
 
 interface Judged {
   readonly voided: boolean;
@@ -34,7 +35,12 @@ const advance: Classifier = (data) => {
 /** One classifier for every replay kind that reads v1 store documents. */
 export const FIELD_CHECKS: Readonly<Record<string, Classifier>> = {
   sales_day: salesDay,
-  remittance: salesDay,
+  // The day's own fields are judged by sales_day; this kind adds the day's transfers.
+  remittance: (data) => {
+    const verdicts = (data['transfers'] as Record<string, unknown>[]).map(classifyTransfer);
+    return { voided: false, unknown: [...new Set(verdicts.flatMap((v) => v.unknown))], problems: verdicts.filter((v) => !v.voided).flatMap((v) => v.problems) };
+  },
+  cash_transfer: classifyTransfer,
   supplier_invoice: (data) => classifyReceipt(data),
   cash_request: (data) => {
     const v = classifyCashRequest(data);

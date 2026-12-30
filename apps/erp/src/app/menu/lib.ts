@@ -498,10 +498,11 @@ export interface PricesPageData {
   /** T-510: variants whose rows cannot be resolved (shown as a flag, never a price). */
   faults: LiveOfferFault[];
   categories: CategoryRow[];
-  items: { id: string; categoryId: string; name: string; itemType: 'a_la_carte' | 'package' | 'refill'; variants: { id: string; label: string | null }[] }[];
+  items: { id: string; categoryId: string; name: string; itemType: 'a_la_carte' | 'package' | 'refill'; variants: { id: string; label: string | null; isDefault: boolean }[] }[];
   inForce: menuRepo.OfferInForce[];
   scheduled: ScheduledOffer[];
-  optionValues: { id: string; label: string }[];
+  /** `online`: an a la carte item uses the choice. A package, refill or flavour choice has no online price (T-778). */
+  optionValues: { id: string; label: string; online: boolean }[];
   optionInForce: menuRepo.OptionOfferInForce[];
   optionScheduled: ScheduledOptionOffer[];
 }
@@ -516,11 +517,11 @@ export async function loadPricesPage(tx: Tx, orgId: string, storeId: string): Pr
     .where(and(eq(schema.menuItems.orgId, orgId), eq(schema.menuItems.status, 'active')))
     .orderBy(asc(schema.menuItems.sortOrder), asc(sql`lower(${schema.menuItems.name})`), asc(schema.menuItems.id));
   const variantRows = await tx
-    .select({ id: schema.menuItemVariants.id, menuItemId: schema.menuItemVariants.menuItemId, label: schema.menuItemVariants.label })
+    .select({ id: schema.menuItemVariants.id, menuItemId: schema.menuItemVariants.menuItemId, label: schema.menuItemVariants.label, isDefault: schema.menuItemVariants.isDefault })
     .from(schema.menuItemVariants)
     .where(and(eq(schema.menuItemVariants.orgId, orgId), eq(schema.menuItemVariants.status, 'active')))
     .orderBy(desc(schema.menuItemVariants.isDefault), asc(schema.menuItemVariants.sortOrder), asc(sql`lower(coalesce(${schema.menuItemVariants.label}, ''))`), asc(schema.menuItemVariants.id));
-  const items = itemRows.map((i) => ({ ...i, variants: variantRows.filter((v) => v.menuItemId === i.id).map((v) => ({ id: v.id, label: v.label })) }));
+  const items = itemRows.map((i) => ({ ...i, variants: variantRows.filter((v) => v.menuItemId === i.id).map((v) => ({ id: v.id, label: v.label, isDefault: v.isDefault })) }));
   // T-510: the offer live RIGHT NOW per variant and channel (a variant may hold one live offer per daypart); the grid also shows every slot (below).
   const { offers: inForce, notOfferedNow, faults } = await loadLiveStoreOffers(tx, orgId, storeId, now);
   const slots = await menuRepo.offersInForce(tx, storeId, now);
@@ -550,11 +551,17 @@ export async function loadPricesPage(tx: Tx, orgId: string, storeId: string): Pr
     .where(and(eq(schema.menuOffers.orgId, orgId), eq(schema.menuOffers.storeId, storeId), gt(schema.menuOffers.effectiveFrom, now)))
     .orderBy(asc(schema.menuOffers.effectiveFrom), asc(schema.menuOffers.id));
   const valueRows = await tx
-    .select({ id: schema.menuOptionValues.id, name: schema.menuOptionValues.name, groupName: schema.menuOptionGroups.name })
+    .select({ id: schema.menuOptionValues.id, groupId: schema.menuOptionValues.optionGroupId, name: schema.menuOptionValues.name, groupName: schema.menuOptionGroups.name })
     .from(schema.menuOptionValues)
     .innerJoin(schema.menuOptionGroups, eq(schema.menuOptionGroups.id, schema.menuOptionValues.optionGroupId))
     .where(and(eq(schema.menuOptionValues.orgId, orgId), eq(schema.menuOptionValues.status, 'active'), eq(schema.menuOptionGroups.status, 'active')))
     .orderBy(asc(schema.menuOptionGroups.name), asc(schema.menuOptionValues.sortOrder), asc(sql`lower(${schema.menuOptionValues.name})`), asc(schema.menuOptionValues.id));
+  const catalog = await menuRepo.catalogOfOrg(tx, orgId);
+  const alaCarte = new Set(items.filter((i) => i.itemType === 'a_la_carte').map((i) => i.id));
+  const itemOfVariant = new Map(catalog.variants.map((v) => [v.id, v.menuItemId]));
+  const onlineGroups = new Set(
+    catalog.optionGroupLinks.filter((l) => l.status === 'active' && alaCarte.has(l.menuItemId ?? itemOfVariant.get(l.variantId ?? '') ?? '')).map((l) => l.optionGroupId),
+  );
   const optionInForce = await menuRepo.optionOffersInForce(tx, storeId, now);
   const optionScheduled = await tx
     .select({
@@ -578,7 +585,7 @@ export async function loadPricesPage(tx: Tx, orgId: string, storeId: string): Pr
     items,
     inForce,
     scheduled,
-    optionValues: valueRows.map((v) => ({ id: v.id, label: `${v.groupName}: ${v.name}` })),
+    optionValues: valueRows.map((v) => ({ id: v.id, label: `${v.groupName}: ${v.name}`, online: onlineGroups.has(v.groupId) })),
     optionInForce,
     optionScheduled,
   };

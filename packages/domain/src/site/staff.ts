@@ -5,8 +5,9 @@
  * UPDATE, event, audit and state version, all in the caller's transaction.
  */
 import { authorize, type Actor } from '@shareat/auth';
+import { toBusinessDate } from '@shareat/core/datetime';
 import { compare, money, ZERO } from '@shareat/core/money';
-import { menuRepo, posV2Repo, siteOrdersRepo, type Tx } from '@shareat/db';
+import { menuRepo, posV2Repo, siteOrdersRepo, siteRepo, type Tx } from '@shareat/db';
 import { addCharge } from '../pos/charges';
 import { addLines, notSoldOnline, openStand, type LineInput } from '../pos/order';
 import { priceBill, voidUnpaidSession } from '../pos/sale';
@@ -14,6 +15,7 @@ import { audit, loadLiveCharges, loadLiveLines, recordedDifferently, requireCont
 import { POS_PAYMENT_REFERENCE_RULES, POS_REASON_RULES } from '../field-rules/pos';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { refuse } from '../shared/refusal';
+import { isStoreLiveOnDate } from './stores';
 
 export interface SiteOrderActionInput {
   storeId: string;
@@ -26,6 +28,7 @@ type Status = Order['status'];
 
 const MONEY_RECEIVED = 'Money was received. Complete the sale, then refund it.';
 const MONEY_TO_SEND_BACK = 'Money was received. Send it back in the wallet app, take the payment back here, then reject.';
+const MONEY_TABLE_VOIDED = 'Send the money back in the wallet app, take the payment back here, then cancel.';
 const PRICE_CHANGED = 'The price of this order changed. Call the customer.';
 const ACCEPTED_ON: readonly Status[] = ['accepted', 'ready', 'out_for_delivery', 'completed'];
 const STATUS_SENTENCE: Record<Status, string> = {
@@ -196,7 +199,10 @@ export async function rejectOrCancelSiteOrder(tx: Tx, actor: Actor, input: SiteO
   const reason = assertFieldRules(POS_REASON_RULES, { reason: typeof input.reason === 'string' ? input.reason : '' }).reason!;
   const { order, session } = await lockFresh(tx, actor.orgId, storeId, orderId);
   if (order.status === 'cancelled' || order.status === 'rejected') return { wrote: false };
-  if (order.paymentConfirmed || session?.status === 'paid') throw refuse('site order: money received', order.sessionId ? MONEY_RECEIVED : MONEY_TO_SEND_BACK);
+  if (order.paymentConfirmed || session?.status === 'paid') {
+    const sentence = session?.status === 'voided' ? MONEY_TABLE_VOIDED : order.sessionId ? MONEY_RECEIVED : MONEY_TO_SEND_BACK;
+    throw refuse('site order: money received', sentence);
+  }
   if (order.status === 'completed' || order.status === 'expired') throw wrongStatus(order);
   const status = order.status === 'placed' || order.status === 'awaiting_payment' ? 'rejected' : 'cancelled';
   // The order first: the void refuses a session whose order is still live.
@@ -227,4 +233,11 @@ export async function listOpenSiteOrders(tx: Tx, actor: Actor, input: { storeId:
   await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   await requireContext(tx, actor, input.storeId, input.pairingId, false);
   return { orders: await siteOrdersRepo.openStoreOrders(tx, actor.orgId, input.storeId) };
+}
+
+/** What the till's frame needs to offer the Online tab: website ordering on at this store, or an order still open. The list and every write check `record_sale` themselves. */
+export async function onlineTillFacts(tx: Tx, orgId: string, storeId: string): Promise<{ on: boolean; open: boolean }> {
+  const store = (await siteRepo.listLiveStores(tx)).find((s) => s.storeId === storeId);
+  const on = !!store && isStoreLiveOnDate(store.liveFrom, toBusinessDate(new Date())) && store.hasSettings && (store.pickupOn || store.deliveryOn);
+  return { on, open: (await siteOrdersRepo.openStoreOrders(tx, orgId, storeId)).length > 0 };
 }

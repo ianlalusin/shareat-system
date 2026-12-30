@@ -8,7 +8,7 @@ const link = (o: Partial<V1ReplayLinkRow>): V1ReplayLinkRow =>
   ({ id: 'l', orgId: 'o', runId: 'r', kind: 'sales_day', storeId: 's1', businessDate: '2026-12-01', v1Path: 'stores/V1/salesDays/2026-12-01', v1Hash: 'h', state: 'landed', v2Table: 'sales_days', v2Id: 'd', reason: null, v1Amount: '1000.00', v1Checks: null, createdAt: new Date(), ...o }) as V1ReplayLinkRow;
 const names = new Map([['s1', 'Lipa']]);
 const day = { kind: 'sales_day', storeId: 's1', businessDate: '2026-12-01', count: 1, amount: '1000.00' };
-const remitTotals = (amount: string, variance = '0.00') => ({ kind: 'remittance', storeId: 's1', businessDate: '2026-12-01', count: 1, amount, extra: { variance } });
+const remitTotals = (amount: string, variance = '0.00') => ({ kind: 'remittance', storeId: 's1', businessDate: '2026-12-01', count: 1, amount, extra: { variance, cash: amount } });
 const remitLink = (o: Partial<V1ReplayLinkRow> = {}) => link({ kind: 'remittance', v2Table: 'remittances', v1Amount: '900.00', ...o });
 const cell = (rows: ReturnType<typeof buildMatchRows>, kind: string) => rows.find((r) => r.kind === kind)!;
 

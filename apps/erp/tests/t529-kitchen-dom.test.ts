@@ -168,5 +168,28 @@ describe('StationChips', () => {
     await click(btn('All'));
     expect(onSelect).toHaveBeenLastCalledWith(null);
   });
+
+  it('shows active and late badges on desktop buttons and formatted labels in the mobile select', async () => {
+    const { StationChips } = await load('_kitchen/StationChips');
+    const counts = new Map<string | null, { count: number; late: number }>([
+      [null, { count: 3, late: 1 }],
+      [id(900), { count: 2, late: 1 }],
+      [id(902), { count: 0, late: 0 }],
+    ]);
+    const onSelect = vi.fn();
+    await render(createElement(StationChips, { chips: CHIPS, selected: id(900), onSelect, counts }));
+    const grill = buttonsIn(host).find((b) => b.getAttribute('aria-label') === 'Grill (2) · 1 late');
+    const drinks = buttonsIn(host).find((b) => b.getAttribute('aria-label') === 'Drinks');
+    expect(grill?.querySelector('[data-station-count]')?.textContent).toBe('2');
+    expect(grill?.querySelector('[data-station-late]')?.textContent).toBe('1 late');
+    expect(drinks?.querySelector('[data-station-count]')).toBeNull();
+    const select = host.querySelector('select[aria-label="Station"]') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.text)).toEqual(['All (3) · 1 late', 'Grill (2) · 1 late', 'Drinks']);
+    await act(async () => {
+      select.value = id(902);
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(onSelect).toHaveBeenLastCalledWith(id(902));
+  });
 });
 

@@ -89,7 +89,7 @@ export function checkedByOf(field: string): string | undefined {
 }
 
 /** Which of the remittance kind's figures a v1 field is compared with (the rest of that kind's fields are carried, not compared). */
-const REMITTANCE_COMPARE: Readonly<Record<string, 'amount' | 'variance'>> = { actualRemittanceCash: 'amount', actualCash: 'amount', remittanceDiscrepancyCash: 'variance' };
+const REMITTANCE_COMPARE: Readonly<Record<string, 'cash' | 'variance'>> = { actualRemittanceCash: 'cash', actualCash: 'cash', remittanceDiscrepancyCash: 'variance' };
 
 /** Short notes a kind's v2 figures call for. Never change a cell's colour. */
 function flagsOf(kind: string, t: V2Totals | undefined, waits: ReadonlySet<string> | undefined): string[] {
@@ -218,7 +218,9 @@ export function buildMatchRows(input: {
       const owner = checkedByOf(field);
       if (!owner) continue;
       const ownerKey = keyOf(owner, l.storeId, l.businessDate);
-      if (!built.has(owner) || !(landedOf.has(ownerKey) || covered(owner, l.storeId, l.businessDate))) {
+      // A handover that waits, or a day v1 has not handed over, is not a difference.
+      const notHandedOver = owner === 'remittance' && !landedOf.has(ownerKey) && (cellWaits.has(ownerKey) || (l.v1Checks['remittedAt'] === undefined && l.v1Checks['actualRemittanceCash'] === undefined));
+      if (!built.has(owner) || notHandedOver || !(landedOf.has(ownerKey) || covered(owner, l.storeId, l.businessDate))) {
         const set = waiting.get(cellKey) ?? new Set<string>();
         set.add(owner);
         waiting.set(cellKey, set);
@@ -284,7 +286,7 @@ export function buildMatchRows(input: {
       const v1Text = pesoText(value);
       if (!compareWith || v1Text === null) continue;
       const total = v2Of.get(ownerKey);
-      const v2Text = compareWith === 'amount' ? (total?.amount ?? '0.00') : (total?.extra?.['variance'] ?? '0.00');
+      const v2Text = total?.extra?.[compareWith] ?? '0.00';
       if (toCentavos(money(v1Text)) !== toCentavos(money(v2Text))) {
         const list = mismatches.get(cellKey) ?? [];
         list.push({ field, v1: v1Text, v2: v2Text });

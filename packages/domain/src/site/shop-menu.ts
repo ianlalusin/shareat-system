@@ -13,7 +13,7 @@
  *   - Prices are ALWAYS the `online` channel resolved price, never `store`.
  */
 import { createHash } from 'node:crypto';
-import { dinerMenuRepo, menuRepo, soldOutRepo, type SiteLiveStoreRow, type Tx } from '@shareat/db';
+import { daypartsRepo, dinerMenuRepo, menuRepo, siteOrdersRepo, soldOutRepo, type SiteLiveStoreRow, type Tx } from '@shareat/db';
 import { loadStoreMenu } from '../menu/load-store-menu';
 import {
   canonicalJson,
@@ -24,6 +24,7 @@ import {
 } from '../menu/project';
 import { businessDateOf } from '../pos/shared';
 import { isStoreOpenNow } from './hours';
+import type { SiteProjectedMenu } from './packages-feed';
 
 export interface SiteShopOption {
   readonly id: string;
@@ -78,6 +79,7 @@ export interface SiteShopConfig {
   readonly prepEtaMinutes: number;
   readonly contactPhone: string | null;
   readonly serviceAreaNote: string;
+  readonly walletEnabled: boolean;
 }
 
 export interface SiteShopMenu {
@@ -179,7 +181,7 @@ export function buildShopMenuFromProjection(
   return { categories, items };
 }
 
-export function shopConfigFromStore(store: SiteLiveStoreRow): SiteShopConfig {
+export function shopConfigFromStore(store: SiteLiveStoreRow, walletEnabled = false): SiteShopConfig {
   return {
     pickupEnabled: store.pickupOn,
     deliveryEnabled: store.deliveryOn && store.deliveryFee !== null,
@@ -189,14 +191,16 @@ export function shopConfigFromStore(store: SiteLiveStoreRow): SiteShopConfig {
     prepEtaMinutes: store.prepMinutes,
     contactPhone: store.contactPhone,
     serviceAreaNote: store.serviceNote ?? '',
+    walletEnabled,
   };
 }
 
 /** What one store's public pages are built from. The customer app may reuse it for a few seconds; an order never does. */
 export interface SiteMenuSource {
-  readonly projected: ProjectedStoreMenu;
+  readonly projected: SiteProjectedMenu;
   readonly marks: readonly { readonly menuItemId: string; readonly variantId: string | null }[];
   readonly photos: ReadonlyMap<string, Date>;
+  readonly walletEnabled?: boolean;
 }
 
 /** Must run inside `withSitePrincipal(orgId, { storeId })`. */
@@ -204,11 +208,15 @@ export async function loadSiteMenuSource(tx: Tx, orgId: string, storeId: string,
   const when = at ?? (await menuRepo.dbNow(tx));
   const projected = await loadStoreMenu(tx, orgId, storeId, when, { forDiner: true });
   const businessDate = await businessDateOf(tx, orgId, storeId, undefined, when);
-  const [marks, photos] = await Promise.all([
+  const [marks, photos, windows, contact] = await Promise.all([
     soldOutRepo.activeMarks(tx, orgId, storeId, businessDate),
     dinerMenuRepo.photoVersions(tx, orgId),
+    daypartsRepo.listDaypartWindowsAsOf(tx, orgId, storeId, when),
+    siteOrdersRepo.storeContact(tx, orgId, storeId),
   ]);
-  return { projected, marks, photos };
+  const daypartNames = new Map(windows.map((w) => [w.daypartId, w.name]));
+  const walletEnabled = Boolean(contact?.walletName?.trim() && contact.walletNumber?.trim());
+  return { projected: { ...projected, daypartNames }, marks, photos, walletEnabled };
 }
 
 /** The shop menu at `at`. A closed store is answered empty and `load` is never called. */
@@ -218,8 +226,8 @@ export async function siteShopMenuAt(
   load: () => Promise<SiteMenuSource>,
 ): Promise<SiteShopMenu> {
   const open = isStoreOpenNow(store, at);
-  const config = shopConfigFromStore(store);
   const source = open ? await load() : null;
+  const config = shopConfigFromStore(store, source?.walletEnabled ?? false);
   const { categories, items } = source
     ? buildShopMenuFromProjection(source.projected, source.marks, source.photos)
     : { categories: [], items: [] };

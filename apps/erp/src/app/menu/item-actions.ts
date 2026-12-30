@@ -29,7 +29,7 @@ const needId = (v: string): string => {
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Online price (the Items tab, the Packages tab, and the batch bar)
+// Online price (a la carte rows and the batch bar)
 // ---------------------------------------------------------------------------------------------------------------------
 /**
  * Set the online price rule of one or many variants at one store: `variantId` repeats once per variant, `kind` is same | pesos | percent | not_online, `value` the
@@ -191,4 +191,27 @@ export async function moveFlavourAction(fd: FormData): Promise<RowResult> {
     return fail(err);
   }
   return done(dir < 0 ? 'Moved up.' : 'Moved down.');
+}
+
+/** Save a drag-reordered flavour list order in one call through `reorderMenuOptionValues`. */
+export async function reorderFlavoursListAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  try {
+    const optionGroupId = needId(field(fd, 'optionGroupId'));
+    const raw = field(fd, 'ids');
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw refuse('menuOnePage: invalid flavour order payload.', 'Reload the page and try again.');
+    }
+    if (!Array.isArray(parsed) || !parsed.every((v): v is string => typeof v === 'string')) {
+      throw refuse('menuOnePage: invalid flavour order payload.', 'Reload the page and try again.');
+    }
+    const ids = parsed.map(needId);
+    await withOrgPrincipal(actor.orgId, (tx) => reorderMenuOptionValues(actor, { optionGroupId, ids }, tx));
+  } catch (err) {
+    return fail(err);
+  }
+  return done('Flavour order saved.');
 }

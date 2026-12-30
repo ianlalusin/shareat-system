@@ -605,20 +605,13 @@ interface StorePositionRow {
 async function storePositions(tx: Tx, orgId: string): Promise<StorePositionRow[]> {
   return (await tx.execute(sql`
     with ${cashierDayCtes(orgId)},
-    settled as (
-      select r.store_id, ra.business_date, coalesce(sum(ra.amount), 0) as allocated
-      from remittance_allocations ra
-      join remittances r on r.id = ra.remittance_id
-      where r.org_id = ${orgId} and r.status = 'posted'
-      group by r.store_id, ra.business_date
-    ),
     per_day as (
       select m.store_id,
              m.entry_date,
-             (m.due - coalesce(s.allocated, 0))      as owed,
-             (sd.status = 'verified')                as is_verified
+             (m.per_account_owed - coalesce(s.unscoped_allocated, 0)) as owed,
+             (sd.status = 'verified')                                 as is_verified
       from cashier_movement m
-      left join settled s
+      left join settled_totals s
         on s.store_id = m.store_id and s.business_date = m.entry_date
       left join sales_days sd
         on sd.org_id = ${orgId} and sd.store_id = m.store_id

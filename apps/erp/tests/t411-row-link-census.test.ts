@@ -19,8 +19,10 @@ const TABLE_RULE_FILE = 'components/ui/Table.tsx';
 /** Files whose rows open a record. Paths relative to `apps/erp/src`. */
 const ROW_LINK: readonly string[] = [
   'app/checklists/page.tsx',
+  'app/settings/online-ordering/ShopSection.tsx', // T-778: a row opens the menu item
   'app/prices/SetupsTab.tsx', // T-701 S3 (was customers/price-lists/page.tsx): a setup row opens the setup
   'app/documents/templates/page.tsx', // table batch 3: a template row opens its editor
+  'app/admin/page.tsx', // T-781 WO-13: Needs attention, Stores status, and Tools rows each open their destination via LinkRow/RowLink
   'app/admin/stores/page.tsx',
   'app/commissary/discrepancies/page.tsx', // view order link; the decide forms sit in a second full-width row
   'app/admin/users/page.tsx',
@@ -68,6 +70,8 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/settings/checklists/ChecklistEditor.tsx',
   // T-731: the POS feedback alerts (a row acts with its own Acknowledge button) and the diner feedback report (read-only rows)
   'app/pos/_feedback/FeedbackAlerts.tsx',
+  // T-778: a website order acts with its own buttons on the till; there is no order page to open
+  'app/pos/_online/Online.tsx',
   'app/settings/customer-app/feedback/page.tsx',
   // table batch 3: leave decisions, cap lines and recurring templates each carry their own forms; no row has one destination
   'app/budgets/page.tsx',
@@ -114,6 +118,7 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/admin/pos-tablets/ChargesSection.tsx', // T-634: the store's on/off switch per charge, no row destination
   'app/attendance/lane/page.tsx',
   'app/reports/dual-run/[store]/[week]/page.tsx', // comparison lines, no row destination
+  'app/reports/service-speed/page.tsx', // service speed summary tables (by server, station, marked served by), no row destination
   'app/attendance/terminals/page.tsx',
   'app/franchise/access-log/page.tsx', // T-398 S6d: the owner's log, no per-row record page
   'app/franchise/views.tsx', // T-398 S6d: franchisor sales/stock result tables, no per-row record page
@@ -450,7 +455,6 @@ describe('T-786 census — every DataTable file is classified', () => {
 const MENU_ROW_LINK: readonly string[] = [
   'app/menu/CategoriesTab.tsx',
   'app/menu/ItemsTab.tsx',
-  'app/menu/PackagesTab.tsx',
   'app/menu/RefillsTab.tsx',
   'app/menu/stores/[storeId]/page.tsx',
 ];
@@ -458,9 +462,10 @@ const MENU_ROW_LINK: readonly string[] = [
 /** T-788: menu lists whose rows have no page of their own. */
 const MENU_NO_ROW_TARGET: Readonly<Record<string, string>> = {
   'app/dev/kit/KitDemo.tsx': 'the kit demo page',
-  'app/menu/FlavoursTab.tsx': 'a flavour is edited in its row',
+  'app/menu/FlavourOrderList.tsx': 'a flavour is edited in its row',
   'app/menu/HoursTab.tsx': 'a menu hour is edited in its row',
   'app/menu/KitchenTab.tsx': 'stations and routes are edited in their rows',
+  'app/menu/PackageOrderList.tsx': 'drag wrapper rendering data-menu-row items for PackagesTab (which holds RowNameLink)',
 };
 
 const STRETCHED_RE = /<RowNameLink(?![A-Za-z])|data-row-link=""[^>]*\$\{ROW_LINK_STRETCH\}/;
