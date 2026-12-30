@@ -138,7 +138,7 @@ export function RefillsTab({ data, rows, openEdit }: { data: OnePageData; rows: 
         <span>Status</span>
         <span>{`On at ${data.storeName}`}</span>
         <span />
-        <span />
+        <span className="menu-narrow" />
       </div>
       <Group title="MEAT REFILLS · 1 per order" rows={rows.filter((r) => !r.isSide)} data={data} openEdit={openEdit} />
       <Group title="OTHER REFILLS · keep a quantity" rows={rows.filter((r) => r.isSide)} data={data} openEdit={openEdit} />

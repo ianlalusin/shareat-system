@@ -205,10 +205,12 @@
       .menu-list-packages .menu-grid { grid-template-columns: minmax(0, 1fr) 6rem 4.5rem 4.25rem 2.75rem; }
     }
 
-    .menu-list-refills .menu-grid { grid-template-columns: minmax(7.5rem, 1.6fr) minmax(8.5rem, 1.4fr) 9rem 6rem 6.5rem 7.5rem 6.5rem 5.5rem 2.75rem; }
+    .menu-list-refills .menu-grid { grid-template-columns: minmax(7.5rem, 1.6fr) minmax(8.5rem, 1.4fr) 9rem 6rem 6.5rem 7.5rem 6.5rem 5.5rem; }
+    .menu-list-refills [data-row-more] { display: none; }
     @container menulist (max-width: 65.98rem) {
       .menu-list-refills [data-col='kitchen'] { display: none; }
       .menu-list-refills .menu-narrow { display: flex; }
+      .menu-list-refills [data-row-more] { display: inline-flex; }
       .menu-list-refills .menu-grid { grid-template-columns: minmax(7.5rem, 1fr) 9rem 6rem 6.5rem 7.5rem 6.5rem 5.5rem 2.75rem; }
     }
     @container menulist (max-width: 55.98rem) {
