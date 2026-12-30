@@ -312,9 +312,12 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
         {(canCopy || canManage) && (
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-surface-border pt-4">
             {canCopy && otherStores.map((s) => (
-              <Button key={s.id} type="button" variant="secondary" disabled={pending} onClick={() => copyTo(s.id)}>
-                {`Copy price to ${s.name}`}
-              </Button>
+              <div key={s.id} className="flex items-center gap-2">
+                <span className="text-sm">{`Copy price to ${s.name}`}</span>
+                <Button type="button" variant="secondary" aria-label={`Copy price to ${s.name}`} disabled={pending} onClick={() => copyTo(s.id)}>
+                  Copy
+                </Button>
+              </div>
             ))}
             {canManage && (
               <Link href={`/menu/items/${pkg.itemId}`} className={NAV_LINK}>

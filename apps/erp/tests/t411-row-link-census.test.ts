@@ -455,7 +455,6 @@ describe('T-786 census — every DataTable file is classified', () => {
 const MENU_ROW_LINK: readonly string[] = [
   'app/menu/CategoriesTab.tsx',
   'app/menu/ItemsTab.tsx',
-  'app/menu/PackagesTab.tsx',
   'app/menu/RefillsTab.tsx',
   'app/menu/stores/[storeId]/page.tsx',
 ];
@@ -466,6 +465,7 @@ const MENU_NO_ROW_TARGET: Readonly<Record<string, string>> = {
   'app/menu/FlavoursTab.tsx': 'a flavour is edited in its row',
   'app/menu/HoursTab.tsx': 'a menu hour is edited in its row',
   'app/menu/KitchenTab.tsx': 'stations and routes are edited in their rows',
+  'app/menu/PackageOrderList.tsx': 'drag wrapper rendering data-menu-row items for PackagesTab (which holds RowNameLink)',
 };
 
 const STRETCHED_RE = /<RowNameLink(?![A-Za-z])|data-row-link=""[^>]*\$\{ROW_LINK_STRETCH\}/;

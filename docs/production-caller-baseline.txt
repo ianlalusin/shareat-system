@@ -1,6 +1,7 @@
 DesktopGrid
 GET
 MobileSections
+MoreActions
 POST
 __setPhase5AvailableForTests
 acknowledgementHistory
