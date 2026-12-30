@@ -1,4 +1,5 @@
 DesktopGrid
+FlavourMore
 GET
 MobileSections
 MoreActions

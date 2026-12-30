@@ -4,11 +4,11 @@
  *      (refused while an item still cooks there), plus "Add station" (createKitchenStationAction / updateKitchenStationAction / retireKitchenStationAction).
  *   2. Routing: every item with a price here and its station. Items with NO station come FIRST as "Needs a station" (they stay off the POS); the rest are grouped by category.
  *      A row's select saves at once; ticking rows and "Move N items to ..." moves many in one go (bulkKitchenAction).
- * On a phone a row is two lines (name + status, then the controls). A station row keeps Edit; Retire is under ⋯ on every width.
+ * On a phone a row is two lines (name + status, then the controls). A station row keeps Edit (with Retire inside the Edit dialog footer); no ⋯ menu is needed on any width.
  */
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { EditableRecord } from '@/components/forms';
-import { Badge, cell, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, MenuRow, RowActions, RowHead, SignalTip, SwitchField, type RowControl, type SheetItem, EmptyNote } from '@/components/ui';
+import { Badge, cell, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, MenuRow, RowActions, RowHead, SignalTip, SwitchField, type RowControl, EmptyNote } from '@/components/ui';
 import type { TypedView } from '@/lib/keep-typing';
 import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';
 import type { CopyStoreChoice } from '../copy-from-store/lib';
@@ -104,20 +104,12 @@ function Stations({ data, typedStations }: { data: OnePageData; typedStations: R
                   },
                 ]
               : [];
-            const more: SheetItem[] = can
-              ? [
-                  {
-                    key: 'retire',
-                    node: <RetireStation storeId={data.storeId} s={s} />,
-                  },
-                ]
-              : [];
             return (
               <MenuRow key={s.id} id={`station-${s.id}`} grid={STATION_GRID}>
                 <RowHead>
                   <span className={`font-semibold ${cell(1)}`}>{s.name}</span>
                 </RowHead>
-                <RowActions controls={controls} moreOrder={4} more={{ name: s.name, items: more }}>
+                <RowActions controls={controls}>
                   <span className={`text-xs text-muted ${cell(2)}`}>{stationWords(s)}</span>
                 </RowActions>
               </MenuRow>
