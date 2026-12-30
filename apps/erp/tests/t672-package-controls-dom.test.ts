@@ -308,11 +308,11 @@ describe('EditPackageWindow', () => {
     const lunchInput = document.querySelector('input[aria-label="Lunch price"]') as HTMLInputElement;
     await typeInto(lunchInput, '360.00');
     // Toggle Dinner off -> only Lunch active
-    const dinnerPill = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Dinner')!;
-    await act(async () => dinnerPill.click());
+    const dinnerBox = [...document.querySelectorAll('input[type="checkbox"]')].find((i) => i.closest('label')?.textContent === 'Dinner') as HTMLInputElement;
+    await act(async () => dinnerBox.click());
     expect(document.querySelector('input[aria-label="Dinner price"]')).toBeNull();
     // Toggle Dinner back on -> previously typed 379.00 preserved
-    await act(async () => dinnerPill.click());
+    await act(async () => dinnerBox.click());
     expect((document.querySelector('input[aria-label="Dinner price"]') as HTMLInputElement).value).toBe('379.00');
     // Switch to All day -> sends only 'all' slot
     const allDayBtn = [...document.querySelectorAll('button')].find((b) => b.textContent === 'All day')!;

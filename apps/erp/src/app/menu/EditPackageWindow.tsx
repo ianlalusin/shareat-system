@@ -314,62 +314,55 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
           })}
         </div>
 
-        {tab === 'store' && (
-          <div role="tabpanel" id="pkg-panel-store" aria-labelledby="pkg-tab-store" className="space-y-4">
-            <NeedsSetupBox problems={pkg.problems} onFix={focusTarget} />
+        <div role="tabpanel" id="pkg-panel-store" aria-labelledby="pkg-tab-store" hidden={tab !== 'store'} className={tab === 'store' ? 'space-y-4' : 'hidden'}>
+          <NeedsSetupBox problems={pkg.problems} onFix={focusTarget} />
 
-            {hourChoices.length > 0 && (
-              <fieldset className="space-y-2 rounded-[12px] border border-surface-border p-4" disabled={!mayPrice}>
-                <legend className="px-2 text-sm font-semibold">Schedule</legend>
-                {canPrice && !pkg.mayFlip && <p className="text-xs text-warning-ink">{PAIR_WORDS}</p>}
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    aria-pressed={scheduleMode === 'all'}
-                    disabled={!mayPrice}
-                    onClick={() => setScheduleMode('all')}
-                    className={`inline-flex min-h-11 items-center rounded-[12px] border px-4 py-2 text-sm font-semibold ${
-                      scheduleMode === 'all' ? 'border-brand bg-brand-soft text-brand' : 'border-surface-border text-ink hover:bg-canvas'
-                    } disabled:opacity-50`}
-                  >
-                    All day
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={scheduleMode === 'hours'}
-                    disabled={!mayPrice}
-                    onClick={() => setScheduleMode('hours')}
-                    className={`inline-flex min-h-11 items-center rounded-[12px] border px-4 py-2 text-sm font-semibold ${
-                      scheduleMode === 'hours' ? 'border-brand bg-brand-soft text-brand' : 'border-surface-border text-ink hover:bg-canvas'
-                    } disabled:opacity-50`}
-                  >
-                    Specific hours
-                  </button>
+          {hourChoices.length > 0 && (
+            <fieldset className="space-y-2 rounded-[12px] border border-surface-border p-4" disabled={!mayPrice}>
+              <legend className="px-2 text-sm font-semibold">Schedule</legend>
+              {canPrice && !pkg.mayFlip && <p className="text-xs text-warning-ink">{PAIR_WORDS}</p>}
+              <div role="radiogroup" aria-label="Schedule mode" className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={scheduleMode === 'all'}
+                  disabled={!mayPrice}
+                  onClick={() => setScheduleMode('all')}
+                  className={`inline-flex min-h-11 items-center rounded-[12px] border px-4 py-2 text-sm font-semibold ${
+                    scheduleMode === 'all' ? 'border-brand bg-brand-soft text-brand' : 'border-surface-border text-ink hover:bg-canvas'
+                  } disabled:opacity-50`}
+                >
+                  All day
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={scheduleMode === 'hours'}
+                  disabled={!mayPrice}
+                  onClick={() => setScheduleMode('hours')}
+                  className={`inline-flex min-h-11 items-center rounded-[12px] border px-4 py-2 text-sm font-semibold ${
+                    scheduleMode === 'hours' ? 'border-brand bg-brand-soft text-brand' : 'border-surface-border text-ink hover:bg-canvas'
+                  } disabled:opacity-50`}
+                >
+                  Specific hours
+                </button>
+              </div>
+              {scheduleMode === 'hours' && (
+                <div className="flex flex-wrap gap-2 pt-2">
+                  {hourChoices.map((h) => (
+                    <Checkbox
+                      key={h.id}
+                      label={h.name}
+                      checked={selectedHourIds.includes(h.id)}
+                      disabled={!mayPrice}
+                      onChange={() => toggleHour(h.id)}
+                    />
+                  ))}
+                  {!scheduleValid && <p className="w-full text-xs text-warning-ink">Pick at least one menu hour.</p>}
                 </div>
-                {scheduleMode === 'hours' && (
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    {hourChoices.map((h) => {
-                      const picked = selectedHourIds.includes(h.id);
-                      return (
-                        <button
-                          key={h.id}
-                          type="button"
-                          aria-pressed={picked}
-                          disabled={!mayPrice}
-                          onClick={() => toggleHour(h.id)}
-                          className={`inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm font-semibold ${
-                            picked ? 'border-brand bg-brand-soft text-brand' : 'border-surface-border text-ink hover:bg-canvas'
-                          } disabled:opacity-50`}
-                        >
-                          {h.name}
-                        </button>
-                      );
-                    })}
-                    {!scheduleValid && <p className="w-full text-xs text-warning-ink">Pick at least one menu hour.</p>}
-                  </div>
-                )}
-              </fieldset>
-            )}
+              )}
+            </fieldset>
+          )}
 
             <div className="flex items-center justify-between gap-2 rounded-[12px] border border-surface-border px-4 py-2">
               <div>
@@ -444,10 +437,8 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
               </div>
             )}
           </div>
-        )}
 
-        {tab === 'refills' && (
-          <div role="tabpanel" id="pkg-panel-refills" aria-labelledby="pkg-tab-refills" className="space-y-4">
+        <div role="tabpanel" id="pkg-panel-refills" aria-labelledby="pkg-tab-refills" hidden={tab !== 'refills'} className={tab === 'refills' ? 'space-y-4' : 'hidden'}>
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-semibold">Refills &amp; flavours</p>
               <AllStoresBadge />
@@ -518,10 +509,8 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
               </fieldset>
             </div>
           </div>
-        )}
 
-        {tab === 'details' && (
-          <div role="tabpanel" id="pkg-panel-details" aria-labelledby="pkg-tab-details" className="space-y-4">
+        <div role="tabpanel" id="pkg-panel-details" aria-labelledby="pkg-tab-details" hidden={tab !== 'details'} className={tab === 'details' ? 'space-y-4' : 'hidden'}>
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-semibold">Details</p>
               <AllStoresBadge />
@@ -549,7 +538,6 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
               </div>
             )}
           </div>
-        )}
       </div>
     </Dialog>
   );
