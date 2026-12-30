@@ -34,6 +34,7 @@ vi.mock('../src/app/menu/item-actions', () => ({
   renameFlavourTabAction: make('renameFlavour'),
   flavourSwitchAction: make('flavourSwitch'),
   moveFlavourAction: make('moveFlavour'),
+  reorderFlavoursListAction: make('reorderFlavours'),
 }));
 vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k: string]: unknown }) => h('a', { href: p.href, 'aria-label': p['aria-label'], className: p.className }, p.children as never) }));
 
@@ -491,11 +492,37 @@ describe('Flavours tab', () => {
     await click([...document.body.querySelectorAll('button')].find((b) => b.textContent === 'Save name') ?? null);
     expect(Object.fromEntries(calls[0]!.fd.entries())).toEqual({ id: 'f1', name: 'Roasted garlic' });
   });
-  it('Move up and Move down send the list and the direction [kills: direction swapped]', async () => {
+  it('rename modal includes the Retire link for managers [kills: Retire unreachable after hiding ⋯]', async () => {
     const host = await mount(h(FlavoursTab, { data: fdata, rows: flavours, hasAny: true }));
-    await click(host.querySelector('#row-f2 [data-row-more]'));
-    await click([...document.querySelectorAll('dialog [data-row-sheet] button')].find((b) => b.textContent === 'Move up') ?? null);
-    expect(Object.fromEntries(calls[0]!.fd.entries())).toEqual({ optionGroupId: 'grp1', id: 'f2', direction: 'up' });
+    await click(byLabel(host.querySelector('#row-f1')!, 'Rename Garlic'));
+    const link = [...document.body.querySelectorAll('dialog a')].find((a) => a.textContent?.includes('Retire'));
+    expect(link?.getAttribute('href')).toBe('/menu/flavours');
+  });
+  it('dragging a flavour row saves the new order through reorderFlavoursListAction [kills: drag ignored / wrong payload]', async () => {
+    const host = await mount(h(FlavoursTab, { data: fdata, rows: flavours, hasAny: true }));
+    const f1 = host.querySelector<HTMLLIElement>('#row-f1')!;
+    const f2 = host.querySelector<HTMLLIElement>('#row-f2')!;
+    expect(f1.getAttribute('draggable')).toBe('true');
+    const dt = {
+      data: new Map<string, string>(),
+      effectAllowed: '',
+      dropEffect: '',
+      setData(k: string, v: string) { this.data.set(k, v); },
+      getData(k: string) { return this.data.get(k) ?? ''; },
+    };
+    const fire = (el: Element, type: string) => {
+      const ev = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'dataTransfer', { value: dt });
+      el.dispatchEvent(ev);
+    };
+    await act(async () => {
+      fire(f2, 'dragstart');
+      fire(f1, 'dragover');
+      fire(f1, 'drop');
+    });
+    expect(calls.map((c) => c.name)).toEqual(['reorderFlavours']);
+    expect(calls[0]!.fd.get('optionGroupId')).toBe('grp1');
+    expect(JSON.parse(String(calls[0]!.fd.get('ids')))).toEqual(['f2', 'f1']);
   });
   it('with no flavour list yet it offers to start one (a manager) or says who can (everyone else) [kills: a blank tab]', async () => {
     const host = await mount(h(FlavoursTab, { data: { ...fdata, flavourGroupId: null } as unknown as OnePageData, rows: [], hasAny: false }));
