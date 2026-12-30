@@ -212,12 +212,12 @@
       .menu-list-refills .menu-grid { grid-template-columns: minmax(7.5rem, 1fr) 9rem 6rem 6.5rem 7.5rem 6.5rem 5.5rem 2.75rem; }
     }
     @container menulist (max-width: 55.98rem) {
-      .menu-list-refills [data-col='other'] { display: none; }
-      .menu-list-refills .menu-grid { grid-template-columns: minmax(6rem, 1fr) 6rem 6.5rem 6rem 5rem 4.5rem 2.75rem; }
-    }
-    @container menulist (max-width: 39.98rem) {
       .menu-list-refills :is([data-col='flavours'], [data-col='packages']) { display: none; }
       .menu-list-refills .menu-sub { display: block; white-space: normal; }
+      .menu-list-refills .menu-grid { grid-template-columns: minmax(6rem, 1fr) 9rem 6rem 5rem 4.5rem 2.75rem; }
+    }
+    @container menulist (max-width: 39.98rem) {
+      .menu-list-refills [data-col='other']:not([data-inline-kind]) { display: none; }
       .menu-list-refills .menu-grid { grid-template-columns: minmax(0, 1fr) 6rem 4rem 4.5rem 2.75rem; }
     }
 
