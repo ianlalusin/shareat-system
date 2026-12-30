@@ -122,6 +122,8 @@ runLoad
 sampleCandidates
 saveKitchenRoutingAction
 saveStoreChannelSettlement
+scoreGuestConfirmations
+scoreKitchenPrep
 seedCanonicalPositions
 setCostBasisItem
 setKitchenCategoryAction

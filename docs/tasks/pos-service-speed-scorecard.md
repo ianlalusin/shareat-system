@@ -1,7 +1,7 @@
 # Spec: POS Service Speed Scorecard (Guest-Count Confirmation & Kitchen Prep)
 
 > **Status:** Approved by Ian (30 Dec 2026) — **migration number not yet reserved** (next free on `origin/main` is `0370` after `0369_def1107_remittance_alloc_account.sql`).
-> **Phase 1 (this PR):** Approved spec + pure scoring module (`packages/domain/src/pos/service-speed.ts`) + unit tests.
+> **Phase 1 (this PR):** Approved spec + pure scoring module (`packages/domain/src/pos/service-speed.ts`) + unit tests. `scoreGuestConfirmations` and `scoreKitchenPrep` are temporarily added to `docs/production-caller-baseline.txt` until Phase 2 wires `/reports/service-speed`.
 > **Phase 2 (next PR, after migration number reserved):** SQL migration, `confirmHeads` / `markLineServed` writes, repo queries, `/reports/service-speed` page, integration & capability-gate tests.
 > **Risk class:** Medium–High for Phase 2 (touches `table_sessions` / `table_session_lines` schema, immutability triggers, and staff-visible metrics).
 
