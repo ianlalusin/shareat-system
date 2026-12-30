@@ -25,7 +25,7 @@ function saleAmount(kind: string, payload: unknown): string | null {
 }
 
 /**
- * W-01 S1: the office's doors for the post-sale fixes a manager used to make only on the POS tablet - check a wallet payment, settle a sale that was set aside, resend a day to v1, fix a wrong payment method.
+ * W-01 S1: the office's doors for the post-sale fixes a manager used to make only on the POS tablet - check a wallet payment, settle a set-aside sale, resend a day to v1, fix a wrong payment method.
  * `approve_pos_correction` at the store; the store is the top bar's (or `?store=`). Every judgement is the domain's; this page only lists and asks.
  */
 export default async function PosFixesPage({ searchParams }: { searchParams: Promise<{ store?: string; find?: string }> }) {
@@ -77,7 +77,7 @@ export default async function PosFixesPage({ searchParams }: { searchParams: Pro
         .map((r) => ({ receiptId: r.receiptId, receiptNo: r.receiptNo, when: formatBusinessDateTime(r.issuedAtDevice, { dateStyle: 'medium', timeStyle: 'short' }), total: r.total, paidBy: r.tenders, payments: r.payments }))
     : null;
   return (
-    <Page density="table" title="POS fixes" description="What a manager can put right from the office: check a wallet payment, resend a closed day to v1, fix a payment method. Each fix is recorded under your name.">
+    <Page density="table" title="POS fixes" description="What a manager can put right from the office: check a wallet payment, settle a set-aside sale, resend a closed day to v1, fix a payment method. Each fix is recorded under your name.">
       {!store || !data ? (
         <Banner tone="info">Choose a store in the top bar.</Banner>
       ) : (

@@ -111,5 +111,6 @@ describe('T-792 - Set aside', () => {
     const page = readFileSync(join(__dirname, '../src/app/pos-fixes/page.tsx'), 'utf8');
     expect(page.indexOf('<SetAside')).toBeGreaterThan(page.indexOf('<WaitingApprovals'));
     expect(page.indexOf('<SetAside')).toBeLessThan(page.indexOf('<WalletChecks'));
+    expect(page).toMatch(/description="[^"]*set-aside sale[^"]*"/);
   });
 });
