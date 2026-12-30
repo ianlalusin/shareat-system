@@ -5,6 +5,7 @@ MobileSections
 MoreActions
 OnlinePriceCell
 POST
+PriceCell
 __setPhase5AvailableForTests
 acknowledgementHistory
 addStoreOpeningFigure
@@ -132,6 +133,7 @@ setSalesChannelBankHints
 setTillFloat
 signOffPack
 signatureForPrint
+stockWords
 sumTender
 summarizeConversions
 supplierCreditBalance
