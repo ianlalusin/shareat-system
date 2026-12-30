@@ -120,7 +120,7 @@ describe('DEF-1110 a variance always has a day (unit)', () => {
     expect(r).toEqual({ allocations: [], variance: '400.00', varianceDayId: D2 });
   });
 
-  it('nets across accounts as before, on the later of the two dates', () => {
+  it('an account with no owed day does not move the date another account placed', () => {
     const r = allocatePerAccount(
       [
         { accountId: 'wallet', handedOver: money('400.00'), days: [{ salesDayId: D1, businessDate: D1, owed: money('500.00') }] },
@@ -129,7 +129,7 @@ describe('DEF-1110 a variance always has a day (unit)', () => {
       D2,
     );
     expect(r.variance).toBe('-70.00');
-    expect(r.varianceDayId).toBe(D2);
+    expect(r.varianceDayId).toBe(D1);
   });
 
   it('throws rather than return a variance with no day', () => {

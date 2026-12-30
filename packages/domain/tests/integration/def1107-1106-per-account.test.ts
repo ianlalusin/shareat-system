@@ -227,7 +227,7 @@ describe('DEF-1110 an account that owes nothing cannot settle another account', 
   type HandoverLine = { from: 'till' | 'wallet'; amount: string; declaredOverage?: string };
   const TABLES = ['remittances', 'remittance_lines', 'money_transfers', 'remittance_allocations', 'remittance_variances', 'journal_entries'] as const;
 
-  const handOverIn = (tx: Tx, f: F, lines: HandoverLine[], remittedOn: string) =>
+  const handOverIn = (tx: Tx, f: F, lines: HandoverLine[], remittedOn: string, settleThrough?: string) =>
     createRemittance(tx, f.admin, {
       storeId: f.storeId,
       remittedOn,
@@ -237,16 +237,17 @@ describe('DEF-1110 an account that owes nothing cannot settle another account', 
         amount: l.amount,
         declaredOverage: l.declaredOverage ?? null,
       })),
+      settleThrough: settleThrough ?? null,
     });
   const handOver = (f: F, lines: HandoverLine[], remittedOn = D2) => asOrg(f.orgId, (tx) => handOverIn(tx, f, lines, remittedOn));
 
   /** The refusal, and proof nothing was written: counted INSIDE the transaction, because a rollback would hide a write made before the throw. */
-  async function refusal(f: F, lines: HandoverLine[], remittedOn = D2): Promise<{ message: string; userMessage?: string }> {
+  async function refusal(f: F, lines: HandoverLine[], remittedOn = D2, settleThrough?: string): Promise<{ message: string; userMessage?: string }> {
     return asOrg(f.orgId, async (tx) => {
       const counts = async () =>
         Promise.all(TABLES.map(async (t) => Number(((await tx.execute(dsql.raw(`select count(*)::int n from ${t}`))) as unknown as { n: number }[])[0]!.n)));
       const before = await counts();
-      const err = await handOverIn(tx, f, lines, remittedOn).then(
+      const err = await handOverIn(tx, f, lines, remittedOn, settleThrough).then(
         () => null,
         (e: unknown) => e as { message: string; userMessage?: string },
       );
@@ -346,11 +347,49 @@ describe('DEF-1110 an account that owes nothing cannot settle another account', 
     expect([...(await variancesOf(h.id))]).toEqual([{ business_date: D2, amount: '50.00', status: 'open', has_day: true }]);
   });
 
-  it('at a float store the sentence does not offer an overage, which would take the float out of the drawer', async () => {
+  it('an overage on an account with no owed day does not move another account\'s shortage to a later day', async () => {
+    const f = await makeStore();
+    await verifyDay(f.orgId, f.storeId, f.admin.personId, D1);
+    await verifyDay(f.orgId, f.storeId, f.admin.personId, D2);
+    const [b] = await sql<{ id: string }[]>`
+      insert into money_accounts (org_id, store_id, name, instrument, custodian, gl_account_code)
+      values (${f.orgId}, ${f.storeId}, 'Second wallet', 'ewallet', 'cashier', '1140') returning id`;
+    await walletTook(f, D1, '500.00');
+    await postJournal(f.orgId, f.storeId, D2, 'sale', [['1140', '300.00', '0', b!.id], ['4100', '0', '300.00']]);
+    const h = await handOver(f, [{ from: 'wallet', amount: '400.00' }, { from: 'till', amount: '30.00', declaredOverage: '30.00' }]);
+    expect([...(await variancesOf(h.id))]).toEqual([{ business_date: D1, amount: '-70.00', status: 'open', has_day: true }]);
+  });
+
+  it('at a float store an overage does not count: the drawer that owes nothing keeps its float', async () => {
     const f = await drawerSettledWalletOwes();
     expect((await refusal(f, [{ from: 'till', amount: '400.00' }])).userMessage).toMatch(/overage/);
     await asOrg(f.orgId, (tx) => setTillFloat(tx, f.admin, { storeId: f.storeId, target: '2000.00' }));
-    expect((await refusal(f, [{ from: 'till', amount: '400.00' }])).userMessage).not.toMatch(/overage/);
+    for (const declaredOverage of [undefined, '400.00']) {
+      const err = await refusal(f, [{ from: 'till', amount: '400.00', declaredOverage }]);
+      expect(err.userMessage).toContain(`"${await nameOf(f.till)}" still owes ₱0.00`);
+      expect(err.userMessage).not.toMatch(/overage|declare/i);
+    }
+    // More than the drawer ever took in (1,000): never told to declare an overage that would then be refused.
+    await walletTook(f, D1, '900.00');
+    expect((await refusal(f, [{ from: 'till', amount: '1200.00' }])).message).not.toMatch(/overage|declare/i);
+    const w = await handOver(f, [{ from: 'wallet', amount: '1400.00' }]);
+    expect(w.variance).toBeNull();
+  });
+
+  it('while a later day waits an overage does not count: the drawer cannot hand over day 2 cash through day 1', async () => {
+    const f = await drawerSettledWalletOwes();
+    await verifyDay(f.orgId, f.storeId, f.admin.personId, D2);
+    await drawerTook(f, D2, '400.00');
+    for (const declaredOverage of [undefined, '400.00']) {
+      const err = await refusal(f, [{ from: 'till', amount: '400.00', declaredOverage }], D2, D1);
+      expect(err.userMessage).toContain(`"${await nameOf(f.till)}" still owes ₱0.00`);
+      expect(err.userMessage).toMatch(/later days are still waiting.*choose a later day/i);
+      expect(err.userMessage).not.toMatch(/overage|declare/i);
+    }
+    // The way out the sentence names: through day 2 the drawer's 400 settles its own day.
+    const h = await asOrg(f.orgId, (tx) => handOverIn(tx, f, [{ from: 'till', amount: '400.00' }], D2, D2));
+    expect(h.settled).toEqual([{ businessDate: D2, amount: '400.00' }]);
+    expect(h.variance).toBeNull();
   });
 
   it('an old row with no account comes off the drawer first, so the wallet settles its own 300 exactly', async () => {

@@ -203,7 +203,8 @@ async function runCreate(
   const totalOwed = settleable.reduce((sum, r) => add(sum, money(Number(r.owed).toFixed(2))), money('0'));
 
   // Cash above the chosen days while a later day waits is that day's cash: declared as an overage it could become income and then a shortage charged to staff.
-  if (settleable.length < owedDays.length && compare(handedOver, totalOwed) > 0) {
+  const laterDaysWait = settleable.length < owedDays.length;
+  if (laterDaysWait && compare(handedOver, totalOwed) > 0) {
     throw refuse(
       `createRemittance: ${formatMoney(handedOver)} handed over exceeds the ${formatMoney(totalOwed)} the chosen days owe while later days are still owed.`,
       `The chosen days owe ${formatMoney(totalOwed)}, and later days are still waiting. Hand over ${formatMoney(totalOwed)}, or choose a later day. Extra cash is declared with the last waiting day.`,
@@ -286,10 +287,14 @@ async function runCreate(
     entry.declaredSum = add(entry.declaredSum, declaredForCompare);
     perAccount.set(line.fromMoneyAccountId, entry);
   }
+  // DEF-1110: the two store-wide rules above, held per account: while later days wait, or where the store keeps a
+  // float, no declared overage counts. Check 1 is then left to the stricter check below, because its "declare at
+  // least" advice would be refused.
+  const overageCounts = !laterDaysWait && !floatAccount;
   for (const [accountId, { amountSum, declaredSum }] of perAccount) {
     const accountMovement = money(movementByAccount.get(accountId) ?? '0');
     const allowance = add(accountMovement, declaredSum);
-    if (compare(amountSum, allowance) > 0) {
+    if (overageCounts && compare(amountSum, allowance) > 0) {
       const name = fromAccountNames.get(accountId) ?? accountId;
       // ⭐ Names which account, what it handed over, what it can account for, and what declaring
       // would take FOR THIS CHECK. ⛔ It does NOT claim to clear the handover — `amountSum -
@@ -319,6 +324,7 @@ async function runCreate(
   // already handed its money over passes it, and check 2 passes while ANOTHER account owes: the transfer would post,
   // settle nothing and leave the other account owing. Left to check 2 only when the store's one owing account is the
   // one over, where check 2's figure is exact; with a second account owing, that figure would not clear this check.
+  // (Where no overage counts, the store-wide rules above already refused any total over `totalOwed`: never `overPooled`.)
   const byDate = new Map(settleable.map((r) => [r.businessDate, r]));
   const accountDays = takeOffUnscoped(
     await remittanceRepo.endDayAccountOwed(tx, actor.orgId, { storeId: input.storeId, upTo: input.remittedOn }),
@@ -327,7 +333,8 @@ async function runCreate(
   for (const r of accountDays) owedByAccount.set(r.accountId, add(owedByAccount.get(r.accountId) ?? ZERO, r.owed));
   for (const [accountId, { amountSum, declaredSum }] of perAccount) {
     const stillOwes = owedByAccount.get(accountId) ?? ZERO;
-    if (compare(amountSum, add(stillOwes, declaredSum)) <= 0) continue;
+    const declared = overageCounts ? declaredSum : ZERO;
+    if (compare(amountSum, add(stillOwes, declared)) <= 0) continue;
     const others = [...owedByAccount].filter(([id]) => id !== accountId);
     if (others.length === 0 && overPooled) continue;
     const names = new Map(
@@ -336,10 +343,10 @@ async function runCreate(
     const owing = others.map(([id, owed]) => `"${id === null ? 'Drawer' : (names.get(id) ?? id)}" ${formatMoney(owed)}`).join(', ');
     const sentence =
       `"${fromAccountNames.get(accountId) ?? accountId}" still owes ${formatMoney(stillOwes)} for the days this handover covers` +
-      `${compare(declaredSum, ZERO) > 0 ? `, plus ${formatMoney(declaredSum)} declared` : ''}, so it cannot hand over ${formatMoney(amountSum)}.` +
+      `${compare(declared, ZERO) > 0 ? `, plus ${formatMoney(declared)} declared` : ''}, so it cannot hand over ${formatMoney(amountSum)}.` +
       `${owing ? ` Still owed by: ${owing}. Hand over from the account the money is in.` : ''}` +
-      // At a float store the extra is usually the float, which stays in the drawer (T-316).
-      `${floatAccount ? '' : ' Declare it as an overage only if it is extra money.'}`;
+      `${laterDaysWait ? ' Later days are still waiting: if the money is from one of them, choose a later day.' : ''}` +
+      `${overageCounts ? ' Declare it as an overage only if it is extra money.' : ''}`;
     throw refuse(`createRemittance: ${sentence}`, sentence);
   }
 

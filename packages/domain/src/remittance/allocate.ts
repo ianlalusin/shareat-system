@@ -123,7 +123,7 @@ export interface AccountAllocationResult {
   allocations: AccountAllocation[];
   /** Sum of per-account variances (negative short, positive over). */
   variance: Money;
-  /** Latest business date among accounts carrying a non-zero variance. Null ONLY when `variance` is zero (DEF-1110). */
+  /** Latest owed date among accounts carrying a non-zero variance, else the last settleable date. Null ONLY when `variance` is zero (DEF-1110). */
   varianceDayId: string | null;
 }
 
@@ -166,8 +166,9 @@ export function takeOffUnscoped(rows: readonly AccountDayRow[]): AccountDayOwed[
  * Handing over drawer cash today without the wallet leaves zero drawer variance and keeps the
  * wallet owed (Case a); an over-settled account clamped to zero never hides another account's debt (Case b).
  *
- * DEF-1110: a variance on an account with no owed day (a declared overage) goes on `lastSettleableDate`. A variance
- * left with no day throws: the caller has nowhere to write it, and skipping it would lose the money.
+ * DEF-1110: an account with no owed day (a declared overage) places no date, so it never moves one another account
+ * placed; `lastSettleableDate` is used only when no account placed any. A variance still left with no day throws: the
+ * caller has nowhere to write it, and skipping it would lose the money.
  */
 export function allocatePerAccount(accounts: readonly AccountHandoverInput[], lastSettleableDate?: string): AccountAllocationResult {
   const allocations: AccountAllocation[] = [];
@@ -182,19 +183,18 @@ export function allocatePerAccount(accounts: readonly AccountHandoverInput[], la
     }
     if (!isZero(res.variance)) {
       variance = add(variance, res.variance);
-      const dayId = res.varianceDayId ?? lastSettleableDate;
-      if (dayId === undefined) throw internalFault(`allocatePerAccount: a variance of ${res.variance} has no day to be written on.`);
-      const d = a.days.find((x) => x.salesDayId === dayId)?.businessDate ?? dayId;
-      if (varianceDate === null || d.localeCompare(varianceDate) > 0) {
-        varianceDate = d;
-        varianceDayId = dayId;
+      if (res.varianceDayId !== null) {
+        const d = a.days.find((x) => x.salesDayId === res.varianceDayId)?.businessDate ?? res.varianceDayId;
+        if (varianceDate === null || d.localeCompare(varianceDate) > 0) {
+          varianceDate = d;
+          varianceDayId = res.varianceDayId;
+        }
       }
     }
   }
 
-  return {
-    allocations,
-    variance,
-    varianceDayId: isZero(variance) ? null : varianceDayId,
-  };
+  if (isZero(variance)) return { allocations, variance, varianceDayId: null };
+  const dayId = varianceDayId ?? lastSettleableDate;
+  if (dayId === undefined) throw internalFault(`allocatePerAccount: a variance of ${variance} has no day to be written on.`);
+  return { allocations, variance, varianceDayId: dayId };
 }
