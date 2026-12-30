@@ -45,6 +45,7 @@ describe('/menu/catalogue redirects to /menu', () => {
       expect(tabRe.test(t), t).toBe(true);
       expect(readTab(t)).toBe(t);
     }
+    expect(readTab('setup')).toBe('hours');
     for (const sh of ['norule', 'notoffered', 'retired']) expect(showRe.test(sh), sh).toBe(true);
     expect(TABS).toContain('categories');
   });
