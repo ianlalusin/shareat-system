@@ -44,7 +44,7 @@ import { lockLiveSalesDay } from '../sales-days/live-day';
 import { parseDecimalInput } from '../shared/money-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { CASH_POLICY_RULES } from '../field-rules/remittance';
-import { allocatePerAccount, type AccountHandoverInput, type DayOwed } from './allocate';
+import { allocatePerAccount, takeOffUnscoped, type AccountHandoverInput } from './allocate';
 
 export { allocateFifo, allocatePerAccount } from './allocate';
 export type { DayOwed, Allocation, AllocationResult, AccountHandoverInput, AccountAllocation, AccountAllocationResult } from './allocate';
@@ -176,8 +176,8 @@ async function runCreate(
   // write real rows, and a refusal placed after either of them would leave that damage done for a
   // call that then throws. Without this, an empty `settleable` reaches `allocateFifo` with `days:
   // []`, which returns a non-zero `variance` and a null `varianceDayId` (nothing to attribute it
-  // to) — and the guard at this file's variance write below treats a null `varianceDayId` as "skip
-  // the row", so the cash moves through the transfer loop and NOTHING records the gap. That is
+  // to) — and the variance write below used to treat a null `varianceDayId` as "skip the row" (it
+  // now throws first, DEF-1110), so the cash moved through the transfer loop and NOTHING recorded the gap. That is
   // DEF-358, reproduced with a real red control in `remittance.test.ts` before this existed.
   //
   // Two distinct refusals, not one: the remedy differs, and a single message would send someone to
@@ -312,6 +312,37 @@ async function runCreate(
     }
   }
 
+  const totalDeclared = linesWithOverage.reduce((sum, l) => add(sum, l.declaredForCompare), money('0'));
+  const overPooled = compare(handedOver, add(totalOwed, totalDeclared)) > 0;
+
+  // ⛔ DEF-1110 — per ACCOUNT again, against what it still OWES. Check 1 bounds on takings, so an account that has
+  // already handed its money over passes it, and check 2 passes while ANOTHER account owes: the transfer would post,
+  // settle nothing and leave the other account owing. Left to check 2 only when the store's one owing account is the
+  // one over, where check 2's figure is exact; with a second account owing, that figure would not clear this check.
+  const byDate = new Map(settleable.map((r) => [r.businessDate, r]));
+  const accountDays = takeOffUnscoped(
+    await remittanceRepo.endDayAccountOwed(tx, actor.orgId, { storeId: input.storeId, upTo: input.remittedOn }),
+  ).filter((r) => byDate.has(r.businessDate) && compare(r.owed, ZERO) > 0);
+  const owedByAccount = new Map<string | null, Money>();
+  for (const r of accountDays) owedByAccount.set(r.accountId, add(owedByAccount.get(r.accountId) ?? ZERO, r.owed));
+  for (const [accountId, { amountSum, declaredSum }] of perAccount) {
+    const stillOwes = owedByAccount.get(accountId) ?? ZERO;
+    if (compare(amountSum, add(stillOwes, declaredSum)) <= 0) continue;
+    const others = [...owedByAccount].filter(([id]) => id !== accountId);
+    if (others.length === 0 && overPooled) continue;
+    const names = new Map(
+      (await moneyAccountsRepo.listMoneyAccounts(tx, actor.orgId, { storeId: input.storeId, activeOnly: false })).map((a) => [a.id, a.name]),
+    );
+    const owing = others.map(([id, owed]) => `"${id === null ? 'Drawer' : (names.get(id) ?? id)}" ${formatMoney(owed)}`).join(', ');
+    const sentence =
+      `"${fromAccountNames.get(accountId) ?? accountId}" still owes ${formatMoney(stillOwes)} for the days this handover covers` +
+      `${compare(declaredSum, ZERO) > 0 ? `, plus ${formatMoney(declaredSum)} declared` : ''}, so it cannot hand over ${formatMoney(amountSum)}.` +
+      `${owing ? ` Still owed by: ${owing}. Hand over from the account the money is in.` : ''}` +
+      // At a float store the extra is usually the float, which stays in the drawer (T-316).
+      `${floatAccount ? '' : ' Declare it as an overage only if it is extra money.'}`;
+    throw refuse(`createRemittance: ${sentence}`, sentence);
+  }
+
   // Check 2 — pooled, retained: bounds the total exactly, independent of how it is split by line.
   // ⚠️ `Number(r.owed).toFixed(2)` — kept by DECISION, not caught by the DEF-272 census (its regex
   // only matches `Number(x) <op> 0`, never a bare re-stringify like this one). `r.owed` is already
@@ -323,8 +354,7 @@ async function runCreate(
   // 0.00–2,999.99, 200k near 10^9, plus its maximum 999999999999.99 — with ZERO lossy results.
   // This is a normalisation of a database `::text` value, not a comparison against a raw human
   // input, so DEF-272's guard does not apply to it.
-  const totalDeclared = linesWithOverage.reduce((sum, l) => add(sum, l.declaredForCompare), money('0'));
-  if (compare(handedOver, add(totalOwed, totalDeclared)) > 0) {
+  if (overPooled) {
     // ⭐ Unlike check 1's account-scoped figure, this total DOES clear the handover: check 1 has
     // already passed for every account at the current `declaredSum` values, and more declared
     // overage on any line only widens check 1's allowance for that account, never narrows it — so
@@ -332,6 +362,9 @@ async function runCreate(
     // existing figure — satisfies both checks. Always positive here: the guard above requires
     // `handedOver > totalOwed + totalDeclared`, and `totalDeclared >= 0` forces
     // `handedOver > totalOwed`.
+    //
+    // ⚠️ DEF-1110: "however you like" holds for the one account that still owes. Added to another account instead, the
+    // per-account refusal above names the right one on the next try.
     //
     // ⛔ NOT "any split of the TOTAL". The field holds an absolute value the cashier OVERWRITES,
     // so someone who REDISTRIBUTES to reach this figure rather than adding to it can drop a line
@@ -354,37 +387,18 @@ async function runCreate(
 
   // DEF-1107: allocate FIFO per cashier money account so cash handed over today without the wallet
   // leaves zero drawer variance and keeps the wallet owed (Case a), and a late drawer expense never
-  // hides online money still owed (Case b). Legacy NULL-account rows stay pooled (never guessed).
-  const accountRows = await remittanceRepo.endDayAccountOwed(tx, actor.orgId, {
-    storeId: input.storeId,
-    upTo: input.remittedOn,
-  });
-  const byDate = new Map(settleable.map((r) => [r.businessDate, r]));
-  const unscopedLeft = new Map<string, Money>();
-  for (const r of accountRows) {
-    if (byDate.has(r.businessDate) && compare(money(r.unscopedAllocated), ZERO) > 0 && !unscopedLeft.has(r.businessDate)) {
-      unscopedLeft.set(r.businessDate, money(r.unscopedAllocated));
-    }
-  }
-  const accountInputs: AccountHandoverInput[] = [];
-  for (const [accountId, { amountSum }] of perAccount) {
-    const days: DayOwed[] = [];
-    for (const d of settleableDates) {
-      const row = accountRows.find((r) => r.businessDate === d && r.accountId === accountId);
-      if (!row) continue;
-      let owed = money(row.owed);
-      const legacy = unscopedLeft.get(d);
-      if (legacy && compare(legacy, ZERO) > 0 && compare(owed, ZERO) > 0) {
-        const take = compare(legacy, owed) < 0 ? legacy : owed;
-        owed = subtract(owed, take);
-        unscopedLeft.set(d, subtract(legacy, take));
-      }
-      if (compare(owed, ZERO) > 0) days.push({ salesDayId: d, businessDate: d, owed });
-    }
-    accountInputs.push({ accountId, handedOver: amountSum, days });
-  }
+  // hides online money still owed (Case b).
+  const accountInputs: AccountHandoverInput[] = [...perAccount].map(([accountId, { amountSum }]) => ({
+    accountId,
+    handedOver: amountSum,
+    days: settleableDates.flatMap((d) =>
+      accountDays
+        .filter((r) => r.businessDate === d && r.accountId === accountId)
+        .map((r) => ({ salesDayId: d, businessDate: d, owed: r.owed })),
+    ),
+  }));
 
-  const result = allocatePerAccount(accountInputs);
+  const result = allocatePerAccount(accountInputs, settleableDates.at(-1));
   // T-594 DEF-904: the days this handover counts against are locked (and re-checked live) before anything is written, so a
   // void of one of them that is in flight is waited out and refused, instead of this committing against a voided day.
   await lockHandoverDays(tx, actor.orgId, input.storeId, [
@@ -441,7 +455,8 @@ async function runCreate(
   }
 
   let varianceId: string | null = null;
-  if (!isZero(result.variance) && result.varianceDayId) {
+  // Null only when the variance is zero: `allocatePerAccount` throws before any write rather than return one with no day (DEF-1110).
+  if (result.varianceDayId !== null) {
     // ⛔ Recorded OPEN, with nobody attached. FIFO put the residual on this date; that says nothing
     // about who was holding the money. Charging it requires a person, named by a human (row 144).
     const row = await remittanceRepo.insertVariance(tx, {

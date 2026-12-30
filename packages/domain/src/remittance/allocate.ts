@@ -26,7 +26,8 @@
  * allocations already made. Every comparison is `@shareat/core/money`'s `compare`/`isZero`, never a
  * bare float re-stringify (DEF-398 — money strings are exact at 2dp; a float round-trip is not).
  */
-import { add, compare, isZero, subtract, ZERO, type Money } from '@shareat/core/money';
+import { add, compare, isZero, money, subtract, ZERO, type Money } from '@shareat/core/money';
+import { internalFault } from '../shared/refusal-leaf';
 
 export interface DayOwed {
   salesDayId: string;
@@ -122,16 +123,53 @@ export interface AccountAllocationResult {
   allocations: AccountAllocation[];
   /** Sum of per-account variances (negative short, positive over). */
   variance: Money;
-  /** Latest business date among accounts carrying a non-zero variance (or null when exact). */
+  /** Latest business date among accounts carrying a non-zero variance. Null ONLY when `variance` is zero (DEF-1110). */
   varianceDayId: string | null;
+}
+
+export interface AccountDayRow {
+  businessDate: string;
+  accountId: string | null;
+  glCode: string;
+  /** What the account still owes that date before the no-account rows are taken off. Never negative. */
+  owed: string;
+  /** The date's allocations that name no account, repeated on each of the date's rows. */
+  unscopedAllocated: string;
+}
+
+export interface AccountDayOwed {
+  businessDate: string;
+  accountId: string | null;
+  owed: Money;
+}
+
+/**
+ * DEF-1110: allocations written before migration 0369 name no account. They come off each date's accounts in one
+ * fixed order (the 1110 drawer first, then the others by id), so what an account owes never depends on which
+ * accounts are on the handover. The rows come back in that order, not by date.
+ */
+export function takeOffUnscoped(rows: readonly AccountDayRow[]): AccountDayOwed[] {
+  const rank = (r: AccountDayRow) => (r.glCode === '1110' ? 0 : 1);
+  const inOrder = [...rows].sort((a, b) => rank(a) - rank(b) || (a.accountId ?? '').localeCompare(b.accountId ?? ''));
+  const left = new Map<string, Money>();
+  return inOrder.map((r) => {
+    const unscoped = left.get(r.businessDate) ?? money(r.unscopedAllocated);
+    const owed = money(r.owed);
+    const take = compare(unscoped, owed) < 0 ? unscoped : owed;
+    left.set(r.businessDate, subtract(unscoped, take));
+    return { businessDate: r.businessDate, accountId: r.accountId, owed: subtract(owed, take) };
+  });
 }
 
 /**
  * DEF-1107: runs `allocateFifo` independently per cashier money account.
  * Handing over drawer cash today without the wallet leaves zero drawer variance and keeps the
  * wallet owed (Case a); an over-settled account clamped to zero never hides another account's debt (Case b).
+ *
+ * DEF-1110: a variance on an account with no owed day (a declared overage) goes on `lastSettleableDate`. A variance
+ * left with no day throws: the caller has nowhere to write it, and skipping it would lose the money.
  */
-export function allocatePerAccount(accounts: readonly AccountHandoverInput[]): AccountAllocationResult {
+export function allocatePerAccount(accounts: readonly AccountHandoverInput[], lastSettleableDate?: string): AccountAllocationResult {
   const allocations: AccountAllocation[] = [];
   let variance: Money = ZERO;
   let varianceDayId: string | null = null;
@@ -144,12 +182,12 @@ export function allocatePerAccount(accounts: readonly AccountHandoverInput[]): A
     }
     if (!isZero(res.variance)) {
       variance = add(variance, res.variance);
-      if (res.varianceDayId !== null) {
-        const d = a.days.find((x) => x.salesDayId === res.varianceDayId)?.businessDate ?? res.varianceDayId;
-        if (varianceDate === null || d.localeCompare(varianceDate) > 0) {
-          varianceDate = d;
-          varianceDayId = res.varianceDayId;
-        }
+      const dayId = res.varianceDayId ?? lastSettleableDate;
+      if (dayId === undefined) throw internalFault(`allocatePerAccount: a variance of ${res.variance} has no day to be written on.`);
+      const d = a.days.find((x) => x.salesDayId === dayId)?.businessDate ?? dayId;
+      if (varianceDate === null || d.localeCompare(varianceDate) > 0) {
+        varianceDate = d;
+        varianceDayId = dayId;
       }
     }
   }
