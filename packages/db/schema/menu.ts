@@ -962,8 +962,12 @@ export const menuVariantPricingRules = pgTable(
     unique('menu_variant_pricing_rules_store_variant_unique').on(t.storeId, t.variantId),
     index('menu_variant_pricing_rules_org_store_idx').on(t.orgId, t.storeId),
     check(
-      'menu_variant_pricing_rules_manual_cost_check',
-      sql`${t.manualCost} IS NULL OR (${t.manualCost} >= 0 AND ${t.manualCost} > '-Infinity'::numeric AND ${t.manualCost} < 'Infinity'::numeric)`,
+      'menu_variant_pricing_rules_manual_cost_non_negative_check',
+      sql`${t.manualCost} IS NULL OR ${t.manualCost} >= 0`,
+    ),
+    check(
+      'menu_variant_pricing_rules_manual_cost_finite_check',
+      sql`${t.manualCost} IS NULL OR (${t.manualCost} > '-Infinity'::numeric AND ${t.manualCost} < 'Infinity'::numeric)`,
     ),
     check(
       'menu_variant_pricing_rules_mode_check',
@@ -974,7 +978,7 @@ export const menuVariantPricingRules = pgTable(
       sql`(${t.costRuleMode} IS NULL) = (${t.costRuleValue} IS NULL)`,
     ),
     check(
-      'menu_variant_pricing_rules_value_finite_check',
+      'menu_variant_pricing_rules_cost_rule_value_finite_check',
       sql`${t.costRuleValue} IS NULL OR (${t.costRuleValue} > '-Infinity'::numeric AND ${t.costRuleValue} < 'Infinity'::numeric)`,
     ),
     check(

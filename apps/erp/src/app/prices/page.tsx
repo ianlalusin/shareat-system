@@ -26,13 +26,13 @@ import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, F
 import { CheckedForm } from '@/components/forms';
 import { MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import {
-  applyFlaggedCostPriceAction,
   cancelScheduledOptionPriceAction,
   cancelScheduledPriceAction,
   setOptionPriceAction,
   setPriceAction,
   withdrawPriceAction,
 } from './actions';
+import { applyFlaggedCostPriceAction } from './cost-actions';
 import { CostPricingModal } from './CostPricingModal';
 import { loadPricesPage, storesInScope, withOrgPrincipal, type DaypartView, type PricesPageData, type ScheduledOffer } from '../menu/lib';
 import { dayName, time12, windowText } from '../menu/daypart-text';
@@ -280,7 +280,7 @@ function CostCell({
         <span className="text-xs text-muted">{sourceTag}</span>
       </span>
     ) : (
-      <span className="text-muted">{cost && cost.why === 'no_stock' ? 'Not stock-tracked' : 'No cost yet'}</span>
+      <span className="text-muted">{cost && cost.cost === null && cost.why === 'no_stock' ? 'Not stock-tracked' : 'No cost yet'}</span>
     );
 
   if (!canPrice) return display;
@@ -342,8 +342,8 @@ function PriceSetupCell({
         <form action={applyFlaggedCostPriceAction}>
           <input type="hidden" name="storeId" value={storeId} />
           <input type="hidden" name="variantId" value={variantId} />
-          <SubmitButton variant="secondary" aria-label={`Apply new cost-based price ₱${resolved.computedPrice} for ${label}`}>
-            {`Apply ₱${resolved.computedPrice}`}
+          <SubmitButton variant="secondary" aria-label={`Apply ₱${resolved.computedPrice} for ${label}`}>
+            Apply
           </SubmitButton>
         </form>
       )}

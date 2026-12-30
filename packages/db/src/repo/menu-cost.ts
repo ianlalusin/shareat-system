@@ -9,7 +9,7 @@
  * Display arithmetic only (JS numbers, rounded to centavos at the end); nothing here posts or stores a figure.
  */
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { compareDecimal, decimal } from '@shareat/core/money';
+import { compareDecimal, decimal, type Decimal } from '@shareat/core/money';
 import type { Tx } from '../client';
 import { menuVariantPricingRules, type MenuActivePriceSource, type MenuCostRuleMode } from '../../schema/menu';
 import { productionRecipeLines, productionRecipes } from '../../schema/production';
@@ -35,9 +35,9 @@ export interface VariantPricingRuleRow {
 export interface UpsertPricingRuleInput {
   storeId: string;
   variantId: string;
-  manualCost: string | null;
+  manualCost: Decimal<'14,2'> | null;
   costRuleMode: MenuCostRuleMode | null;
-  costRuleValue: string | null;
+  costRuleValue: Decimal<'14,4'> | null;
   activeSource: MenuActivePriceSource;
   inheritMainPrice: boolean;
   updatedBy: string;

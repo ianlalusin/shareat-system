@@ -1,9 +1,11 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Button, DialogActions, Field, FormGrid, FormModal, Input, Select } from '@/components/ui';
+import { MENU_COST_PRICING_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { Button, DialogActions, Field, FormGrid, FormModal, Input, Select, SwitchField } from '@/components/ui';
+import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { saveCostPricingAction } from './actions';
+import { saveCostPricingAction } from './cost-actions';
 
 export interface CostPricingModalProps {
   storeId: string;
@@ -73,7 +75,7 @@ export function CostPricingModal({
       title={`Cost & price setup — ${label}`}
       size="md"
     >
-      <form action={saveCostPricingAction} className="space-y-4">
+      <CheckedForm rules={MENU_COST_PRICING_RULES} action={saveCostPricingAction} className="space-y-4">
         <input type="hidden" name="storeId" value={storeId} />
         <input type="hidden" name="variantId" value={variantId} />
         <input type="hidden" name="activeSource" value={activeSource} />
@@ -81,6 +83,7 @@ export function CostPricingModal({
         <FormGrid>
           <Field
             label="Manual cost override (optional)"
+            rule={MENU_COST_PRICING_RULES.manualCost}
             hint={
               lastDeliveryCost !== null
                 ? `Leave blank to use latest delivery cost (₱${lastDeliveryCost}).`
@@ -88,8 +91,7 @@ export function CostPricingModal({
             }
           >
             <Input
-              name="manualCost"
-              inputMode="decimal"
+              {...nativeAttrs(MENU_COST_PRICING_RULES.manualCost)}
               placeholder={lastDeliveryCost ?? '0.00'}
               value={manualCost}
               onChange={(e) => setManualCost(e.target.value)}
@@ -99,6 +101,7 @@ export function CostPricingModal({
 
           <Field
             label="Cost-based markup rule"
+            rule={MENU_COST_PRICING_RULES.costRuleValue}
             hint={ruleAllowed ? 'Always rounded UP to a whole peso.' : 'No cost yet — enter a manual cost or use manual price.'}
           >
             <div className="flex gap-2">
@@ -117,8 +120,7 @@ export function CostPricingModal({
                 <option value="percent_markup">+%</option>
               </Select>
               <Input
-                name="costRuleValue"
-                inputMode="decimal"
+                {...nativeAttrs(MENU_COST_PRICING_RULES.costRuleValue)}
                 placeholder={costRuleMode === 'percent_markup' ? '40' : '25.00'}
                 disabled={!ruleAllowed}
                 value={costRuleValue}
@@ -130,6 +132,7 @@ export function CostPricingModal({
 
           <Field
             label="Manual selling price (₱)"
+            rule={MENU_COST_PRICING_RULES.manualPrice}
             hint={
               activeSource === 'manual'
                 ? 'Active source: manual price (always allowed, even without cost).'
@@ -138,8 +141,7 @@ export function CostPricingModal({
           >
             <div className="flex items-center gap-2">
               <Input
-                name="manualPrice"
-                inputMode="numeric"
+                {...nativeAttrs(MENU_COST_PRICING_RULES.manualPrice)}
                 placeholder="Whole pesos"
                 value={manualPrice}
                 onChange={(e) => {
@@ -164,15 +166,12 @@ export function CostPricingModal({
           </Field>
 
           {!isDefault && (
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                name="inheritMainPrice"
-                checked={inheritMainPrice}
-                onChange={(e) => setInheritMainPrice(e.target.checked)}
-              />
-              <span>Copy main item price</span>
-            </label>
+            <SwitchField
+              name="inheritMainPrice"
+              label="Copy main item price"
+              defaultOn={inheritMainPrice}
+              onChange={setInheritMainPrice}
+            />
           )}
         </FormGrid>
 
@@ -185,7 +184,7 @@ export function CostPricingModal({
         <DialogActions>
           <SubmitButton variant="primary">Save</SubmitButton>
         </DialogActions>
-      </form>
+      </CheckedForm>
     </FormModal>
   );
 }

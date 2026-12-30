@@ -376,9 +376,9 @@ export async function saveVariantCostPricing(
     await upsertPricingRule(trx, actor.orgId, {
       storeId: input.storeId,
       variantId: input.variantId,
-      manualCost,
+      manualCost: manualCost === null ? null : decimal(manualCost, '14,2'),
       costRuleMode,
-      costRuleValue,
+      costRuleValue: costRuleValue === null ? null : decimal(costRuleValue, '14,4'),
       activeSource: input.activeSource,
       inheritMainPrice,
       updatedBy: actor.personId,
@@ -390,7 +390,7 @@ export async function saveVariantCostPricing(
     await audit(
       trx,
       actor,
-      'menu.cost_pricing_saved',
+      'menu_offer_set',
       input.storeId,
       input.variantId,
       existingRule ? { ...existingRule, livePrice } : { livePrice },
@@ -462,7 +462,7 @@ export async function applyFlaggedCostPrice(
     await audit(
       trx,
       actor,
-      'menu.cost_pricing_saved',
+      'menu_offer_set',
       input.storeId,
       input.variantId,
       { livePrice, rule },

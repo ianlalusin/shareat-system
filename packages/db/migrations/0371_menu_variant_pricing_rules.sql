@@ -20,13 +20,15 @@ CREATE TABLE "menu_variant_pricing_rules" (
 	"updated_by" uuid NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL DEFAULT now(),
 	CONSTRAINT "menu_variant_pricing_rules_store_variant_unique" UNIQUE ("store_id", "variant_id"),
-	CONSTRAINT "menu_variant_pricing_rules_manual_cost_check"
-		CHECK ("manual_cost" IS NULL OR ("manual_cost" >= 0 AND "manual_cost" > '-Infinity'::numeric AND "manual_cost" < 'Infinity'::numeric)),
+	CONSTRAINT "menu_variant_pricing_rules_manual_cost_non_negative_check"
+		CHECK ("manual_cost" IS NULL OR "manual_cost" >= 0),
+	CONSTRAINT "menu_variant_pricing_rules_manual_cost_finite_check"
+		CHECK ("manual_cost" IS NULL OR ("manual_cost" > '-Infinity'::numeric AND "manual_cost" < 'Infinity'::numeric)),
 	CONSTRAINT "menu_variant_pricing_rules_mode_check"
 		CHECK ("cost_rule_mode" IS NULL OR "cost_rule_mode" IN ('fixed_markup', 'percent_markup')),
 	CONSTRAINT "menu_variant_pricing_rules_rule_pair_check"
 		CHECK (("cost_rule_mode" IS NULL) = ("cost_rule_value" IS NULL)),
-	CONSTRAINT "menu_variant_pricing_rules_value_finite_check"
+	CONSTRAINT "menu_variant_pricing_rules_cost_rule_value_finite_check"
 		CHECK ("cost_rule_value" IS NULL OR ("cost_rule_value" > '-Infinity'::numeric AND "cost_rule_value" < 'Infinity'::numeric)),
 	CONSTRAINT "menu_variant_pricing_rules_active_source_check"
 		CHECK ("active_source" IN ('cost_rule', 'manual')),

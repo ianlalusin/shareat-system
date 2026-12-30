@@ -11,17 +11,14 @@
  * (guard G1b: no wrapper redirects).
  */
 import {
-  applyFlaggedCostPrice,
   assertFieldRules,
   assertVariantHasKitchenToSwitchOn,
   cancelScheduledOffer,
   cancelScheduledOptionOffer,
-  saveVariantCostPricing,
   setItemPricing,
   setMenuOffer,
   setOptionOffer,
   withdrawMenuOffer,
-  type CostRuleMode,
 } from '@shareat/domain';
 import { AuthorizationError, authorize, can } from '@shareat/auth';
 import { ITEMS_PRICING_RULES, MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES } from '@shareat/domain/field-rules';
@@ -190,57 +187,4 @@ export async function setBranchPriceAction(fd: FormData): Promise<void> {
     return await redirectWithFlash(PATH, BRANCH, { error: menuErrorMessage(err), typed });
   }
   return await redirectWithFlash(PATH, BRANCH, { ok: 'Saved. Commissary orders to your stores now use this price.' });
-}
-
-export async function saveCostPricingAction(fd: FormData): Promise<void> {
-  const actor = await requireActor(PATH);
-  const storeId = str(fd, 'storeId');
-  if (!isUuid(storeId)) return await redirectWithFlash(PATH, TAB, { error: CHOOSE_STORE });
-  try {
-    await withOrgPrincipal(actor.orgId, (tx) => authorize(tx, actor, 'set_menu_price', { storeId }));
-    const variantId = requireId(fd, 'variantId', 'Choose a variant.');
-    const manualCost = opt(fd, 'manualCost') ?? null;
-    const rawMode = opt(fd, 'costRuleMode');
-    const costRuleMode: CostRuleMode | null =
-      rawMode === 'fixed_markup' || rawMode === 'percent_markup' ? rawMode : null;
-    const costRuleValue = opt(fd, 'costRuleValue') ?? null;
-    const activeSource = str(fd, 'activeSource') === 'cost_rule' ? 'cost_rule' : 'manual';
-    const manualPrice = opt(fd, 'manualPrice') ?? null;
-    const inheritMainPrice = fd.get('inheritMainPrice') === 'on' || fd.get('inheritMainPrice') === 'true';
-    await withOrgPrincipal(actor.orgId, async (tx) => {
-      if (activeSource === 'cost_rule' || manualPrice !== null) {
-        await assertVariantHasKitchenToSwitchOn(tx, actor.orgId, { storeId, variantId });
-      }
-      return saveVariantCostPricing(
-        actor,
-        {
-          storeId,
-          variantId,
-          manualCost,
-          costRuleMode,
-          costRuleValue,
-          activeSource,
-          manualPrice,
-          inheritMainPrice,
-        },
-        tx,
-      );
-    });
-  } catch (err) {
-    return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { error: menuErrorMessage(err) });
-  }
-  return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { ok: 'Cost and price setup saved.' });
-}
-
-export async function applyFlaggedCostPriceAction(fd: FormData): Promise<void> {
-  const actor = await requireActor(PATH);
-  const storeId = str(fd, 'storeId');
-  if (!isUuid(storeId)) return await redirectWithFlash(PATH, TAB, { error: CHOOSE_STORE });
-  try {
-    const variantId = requireId(fd, 'variantId', 'Choose a variant.');
-    await withOrgPrincipal(actor.orgId, (tx) => applyFlaggedCostPrice(actor, { storeId, variantId }, tx));
-  } catch (err) {
-    return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { error: menuErrorMessage(err) });
-  }
-  return await redirectWithFlash(PATH, { ...TAB, store: storeId }, { ok: 'Flagged cost-based price applied.' });
 }
