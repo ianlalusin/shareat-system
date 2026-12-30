@@ -13,7 +13,7 @@ import { menuRepo, refuse, type Tx } from '@shareat/db';
 import { isUuid } from './lib';
 import { clampLimits } from './setup-helpers';
 
-export const SETUP_SECTIONS = ['price', 'kitchen', 'sort', 'refills', 'flavours'] as const;
+export const SETUP_SECTIONS = ['price', 'kitchen', 'sort', 'refills', 'flavours', 'name'] as const;
 export type SetupSection = (typeof SETUP_SECTIONS)[number];
 
 export interface PackageSetupInput {
@@ -27,6 +27,7 @@ export interface PackageSetupInput {
   prices?: SwitchPrice[];
   stationId?: string;
   sortOrder?: number;
+  name?: string;
   refillItemIds?: string[];
   flavourIds?: string[];
   /** Guests must pick this few / this many flavours (a package that had none starts at 1 to 3). */
@@ -87,6 +88,11 @@ export function packageSetupFromForm(fd: FormData): PackageSetupInput {
     if (!/^\d{1,6}$/.test(sort)) throw refuse('savePackageSetup: sort order is not a whole number.', 'The sort order must be a whole number, like 30.');
     input.sortOrder = Number(sort);
   }
+  if (sections.includes('name')) {
+    const name = field(fd, 'name');
+    if (name === '') throw refuse('savePackageSetup: empty package name.', 'Enter a package name.');
+    input.name = name;
+  }
   if (sections.includes('refills')) input.refillItemIds = ids('refillItemIds');
   if (sections.includes('flavours')) {
     input.flavourIds = ids('flavourIds');
@@ -129,6 +135,10 @@ export async function savePackageSetup(tx: Tx, actor: Actor, input: PackageSetup
   if (has('sort')) {
     await editMenuItem(actor, { id: item.id, sortOrder: input.sortOrder ?? item.sortOrder }, tx);
     done.push('sort');
+  }
+  if (has('name')) {
+    await editMenuItem(actor, { id: item.id, name: input.name! }, tx);
+    done.push('name');
   }
   if (has('refills')) {
     for (const vid of input.variantIds) {

@@ -62,6 +62,7 @@ function controls(data: OnePageData, p: PackageRow, flipLock: string | null, def
             stations={data.stations}
             refillChoices={data.refillChoices}
             flavourChoices={data.flavourChoices}
+            hourChoices={data.hourRows.map((h) => ({ id: h.id, name: h.name }))}
             canPrice={data.canPrice}
             canKitchen={data.canKitchen}
             canManage={data.canManage}

@@ -22,7 +22,7 @@ import { ChevronIcon } from '@/components/shell/icons';
 import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
-import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Tabs, Td, Th, EmptyNote, RowActions, type SheetItem, SignalTip } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Tabs, Td, Th, EmptyNote, RowActions, type SheetItem, SignalTip } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import {
@@ -65,8 +65,6 @@ const CHANNEL_LABEL: Record<Channel, string> = { store: 'Store (counter and tabl
 const CHANNEL_SHORT: Record<Channel, string> = { store: 'Store', online: 'Online' };
 // T-647: a price in a table cell is a text-style button (24px target, no pill), so a long rule figure wraps like text.
 const FIGURE_TRIGGER = '!min-h-6 !gap-0 !rounded-md !px-1 !py-0.5 text-right font-medium tabular-nums underline-offset-4 hover:underline';
-// The "Sell online" switch is the trigger of a modal: on = a price is live, off = none. Its track and knob are drawn, the words stay real text.
-const SWITCH_TRIGGER = '!min-h-6 !gap-2 !rounded-md !px-1 !py-0.5 text-sm font-medium';
 const SET_PRICE_TRIGGER = '!min-h-6 !gap-0 !rounded-md !px-1 !py-0.5 text-sm font-medium underline underline-offset-4';
 
 /** A percent figure without its trailing zeros: 7.5000 reads 7.5. */
@@ -597,16 +595,6 @@ function WhenSelect({ choices, initial }: { choices: DaypartView[]; initial: str
   );
 }
 
-/** The drawn switch (track and knob) and its words. Decoration only: the button around it carries role=switch and the name. */
-function SwitchFace({ on, text }: { on: boolean; text: string }) {
-  return (
-    <>
-      <SwitchTrack on={on} />
-      <span>{text}</span>
-    </>
-  );
-}
-
 /** The price form. `fixedDaypartId` (a slot's own "Change price") posts that daypart; `whenChoices` (super admin only) draws the When select. */
 function PriceForm({
   channel,
@@ -713,9 +701,8 @@ interface PanelParts {
 }
 
 /**
- * T-767 S2b: a price panel keeps only what the row can show within 3 controls: the Sell online switch and the price figure (or "Set price"). Everything else is built
- * into `more` / `danger` and shown in the row's ⋯ by the caller: a scheduled price's Clear, a time-of-day price's Change price, Add price, and every Withdraw (last).
- * Same actions and field names as before; Withdraw still asks first.
+ * T-767 S2b + menu/prices split: `/prices?tab=menu` manages price figures/rules only (online on/off lives on `/menu`).
+ * A price panel keeps only the price figure (or "Not online" / "Set price") in the row; everything else is built into `more` / `danger` and shown in the row's ⋯.
  */
 function panelParts({
   data,
@@ -773,44 +760,9 @@ function panelParts({
     </>
   );
   const figure = row ? figureText(row) : 'Not set';
-  // T-647 "Sell online": there is no separate flag. Online is ON while a price row is live and not withdrawn (all-day or by time of day).
+  // Online availability on/off is managed on /menu; /prices sets and edits the online price figure / markup rule.
   const sellOnline = channel === 'online';
   const isOn = !sellOnline || (row !== undefined && !row.withdrawn) || data.slots.some((r) => r.variantId === variantId && r.channel === 'online' && !r.withdrawn);
-  const soldText = isOn ? 'Sold online' : 'Not sold online';
-  const sellName = `Sell online: ${label}`;
-  // Turning ON = the ordinary Set price form for Online, opened by the switch itself (saving it is the ON; closing it leaves OFF).
-  const switchOn = sellOnline && !isOn && canAdd && (
-    <PriceForm
-      channel="online"
-      itemType={itemType}
-      hidden={hidden}
-      trigger={<SwitchFace on={false} text="Sell online" />}
-      triggerLabel={sellName}
-      triggerAttrs={{ role: 'switch', 'aria-checked': false }}
-      triggerVariant="ghost"
-      triggerClassName={SWITCH_TRIGGER}
-      title={`Set price — ${CHANNEL_LABEL.online}`}
-      {...(whenChoices.length > 0 ? { whenChoices } : {})}
-      {...(dayparted ? { defaultWhen: freeWindows[0]?.id ?? '' } : {})}
-    />
-  );
-  // Turning OFF = the existing Withdraw form for the all-day online price, behind a confirm. With time-of-day prices each one is withdrawn below.
-  const switchOff = sellOnline && isOn && canPrice && !dayparted && (
-    <form action={withdrawPriceAction} className="w-full min-w-0 text-sm">
-      {hidden}
-      <ConfirmDestructive
-        tier="confirm"
-        label="Stop selling online"
-        shortLabel="Stop selling"
-        consequence={`Stop selling ${label} online? Its online price is not kept; you will type it again to turn it back on.`}
-        toggle={{ name: sellName, face: <SwitchFace on text="Sell online" />, className: SWITCH_TRIGGER }}
-      />
-    </form>
-  );
-  // Who cannot flip it (or whose ON state is by time of day) sees the state as words, never a dead switch.
-  const soldLine = sellOnline && !switchOn && !switchOff && (
-    <span className="inline-flex min-h-6 items-center text-sm font-medium">{soldText}</span>
-  );
   const laterLines = later.map((s) => {
     if (canPrice && (s.daypartId === null ? !dayparted || canPair : canPair)) {
       more.push({
@@ -866,22 +818,6 @@ function panelParts({
         </div>
   );
   const frame = cell ? 'flex flex-col items-end gap-2' : 'space-y-4 rounded-[10px] bg-canvas p-4';
-  // OFF: only the switch, plus any future-dated price (so nothing is hidden). No "Not set", no Withdraw.
-  if (!isOn) {
-    return {
-      node: (
-        <div className={frame}>
-          {!cell && <h3 className="text-sm font-semibold">{CHANNEL_LABEL[channel]}</h3>}
-          {switchOn || soldLine}
-          {fault && faultBlock}
-          {laterLines}
-        </div>
-      ),
-      more,
-      danger,
-    };
-  }
-  const isStatus = row !== undefined && (row.withdrawn || (row.pricingMode === 'fixed' && row.amount === null));
   const cellForm = (trigger: string, triggerLabel: string, triggerClassName: string) => (
     <PriceForm
       channel={channel}
@@ -895,6 +831,39 @@ function panelParts({
       {...(whenChoices.length > 0 ? { whenChoices } : {})}
     />
   );
+  // OFF online: show "Not online" (clickable to set an online price rule when permitted), plus any fault or future-dated price.
+  if (!isOn) {
+    return {
+      node: (
+        <div className={frame}>
+          {!cell && <h3 className="text-sm font-semibold">{CHANNEL_LABEL[channel]}</h3>}
+          {cell && canAdd ? (
+            cellForm('Not online', `Not online — set the ${CHANNEL_SHORT[channel]} price for ${label}`, SET_PRICE_TRIGGER)
+          ) : (
+            <span className="inline-flex min-h-6 items-center text-sm text-muted">Not online</span>
+          )}
+          {!cell && canAdd && (
+            <div className="flex flex-wrap items-center gap-2">
+              <PriceForm
+                channel={channel}
+                itemType={itemType}
+                hidden={hidden}
+                trigger="Set price"
+                title={`Set price — ${CHANNEL_LABEL[channel]}`}
+                {...(whenChoices.length > 0 ? { whenChoices } : {})}
+                {...(dayparted ? { defaultWhen: freeWindows[0]?.id ?? '' } : {})}
+              />
+            </div>
+          )}
+          {fault && faultBlock}
+          {laterLines}
+        </div>
+      ),
+      more,
+      danger,
+    };
+  }
+  const isStatus = row !== undefined && (row.withdrawn || (row.pricingMode === 'fixed' && row.amount === null));
   if (!fault && canPrice) {
     for (const slot of slots) {
       const info = dayOf.get(slot.daypartId as string)?.d;
@@ -954,7 +923,7 @@ function panelParts({
       ),
     });
   }
-  if (canPrice && !dayparted && row && !row.withdrawn && !switchOff) {
+  if (canPrice && !dayparted && row && !row.withdrawn) {
     danger.push({
       key: `withdraw-${channel}`,
       label: `${where} price`,
@@ -975,7 +944,6 @@ function panelParts({
   const node = (
     <div className={frame}>
       {!cell && <h3 className="text-sm font-semibold">{CHANNEL_LABEL[channel]}</h3>}
-      {switchOff || soldLine}
       {fault ? (
         faultBlock
       ) : dayparted ? (

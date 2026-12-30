@@ -322,14 +322,13 @@ describe('T-767 S2b: the prices item grid keeps 3 controls in the row and the re
     expect(panel).toMatch(/danger\.push\(/);
   });
 
-  it('what a cell draws in the row is at most the switch and the price button; no Withdraw, Clear, Change price or Add price is left in it', () => {
-    for (const gone of ['cancelScheduledPriceAction', 'label="Withdraw"', '>Clear<', 'Change price', 'Add price']) expect(visible.includes(gone), gone).toBe(false);
-    expect(visible.match(/withdrawPriceAction/g)).toHaveLength(1); // only the Sell online switch's own form (its toggle says "Stop selling online")
-    // the controls that remain: the switch (on: a Sell online PriceForm; off: its ConfirmDestructive), the price button (cellForm) and the card's "Set price"
+  it('what a cell draws in the row is at most the price button; no Withdraw, Clear, Change price or Add price is left in it', () => {
+    for (const gone of ['cancelScheduledPriceAction', 'label="Withdraw"', '>Clear<', 'Change price', 'Add price', 'withdrawPriceAction']) expect(visible.includes(gone), gone).toBe(false);
+    // the controls that remain: the price button (cellForm), the OFF card "Set price" button, and the ON card's "Set price" button
     expect([...visible.matchAll(/<PriceForm\b/g)]).toHaveLength(3);
-    expect([...visible.matchAll(/<ConfirmDestructive\b/g)]).toHaveLength(1);
+    expect([...visible.matchAll(/<ConfirmDestructive\b/g)]).toHaveLength(0);
     for (const raw of ['SubmitButton', 'button', 'Select', 'Input', 'Switch', 'Textarea']) expect(new RegExp(`<${raw}\\b`).test(visible), raw).toBe(false);
-    expect(visible.match(/\bcellForm\(/g)).toHaveLength(2); // a figure, or a status with a small "Set price": one of them per channel
+    expect(visible.match(/\bcellForm\(/g)).toHaveLength(3); // Not online, figure, or status with a small "Set price"
   });
 
   it('every Withdraw is built into `danger`, and the ⋯ list puts `danger` after everything else', () => {
