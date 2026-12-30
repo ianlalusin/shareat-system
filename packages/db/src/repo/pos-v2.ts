@@ -2505,11 +2505,12 @@ export async function listServiceSpeedFacts(
     .from(tableSessionLines)
     .where(and(eq(tableSessionLines.orgId, orgId), inArray(tableSessionLines.storeId, stores), isNotNull(tableSessionLines.firstServedAtDevice)));
 
-  const candidates = [firstSession?.earliest, firstLine?.earliest]
+  const raw: (Date | string | null | undefined)[] = [firstSession?.earliest, firstLine?.earliest];
+  const times = raw
     .filter((d): d is Date | string => d !== null && d !== undefined)
-    .map((d) => (d instanceof Date ? d : new Date(d)))
-    .filter((d) => Number.isFinite(d.getTime()));
-  const recordBeganAt = candidates.length === 0 ? null : new Date(Math.min(...candidates.map((d) => d.getTime())));
+    .map((d) => (d instanceof Date ? d.getTime() : Date.parse(d)))
+    .filter((t) => Number.isFinite(t));
+  const recordBeganAt = times.length === 0 ? null : new Date(Math.min(...times));
 
   return { guestSessions, kitchenLines, personNames, stationMeta, recordBeganAt };
 }

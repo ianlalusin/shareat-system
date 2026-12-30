@@ -2,9 +2,8 @@ import { getServiceSpeedReport } from '@shareat/domain';
 import { addDays, formatBusinessDayLong, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { reportScope, runReport } from '../lib';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
 import { FilterRow } from '@/components/FilterRow';
-import { EmptyNote, Input, NumTd, Table, Td, Th } from '@/components/ui';
+import { Banner, EmptyNote, Input, NumTd, Table, Td, Th } from '@/components/ui';
 
 export const metadata = { title: 'Service Speed — Shareat System' };
 
@@ -31,7 +30,7 @@ function safeDateRange(rawFrom: string | undefined, rawTo: string | undefined) {
   } catch {
     from = fallbackFrom;
   }
-  if (from > to) {
+  if (from.localeCompare(to) > 0) {
     const tmp = from;
     from = to;
     to = tmp;
@@ -107,14 +106,11 @@ export default async function ServiceSpeedPage({ searchParams }: { searchParams:
   const targetMinutes = Math.round(report.targetSeconds / 60);
 
   return (
-    <Page density="wide">
-      <div>
-        <h1 className="text-2xl font-semibold">Service Speed</h1>
-        <PageDescription>
-          Dine-in guest-count confirmation speed and kitchen prep speed relative to each station&apos;s SLA.
-        </PageDescription>
-      </div>
-
+    <Page
+      density="wide"
+      title="Service Speed"
+      description="Dine-in guest-count confirmation speed and kitchen prep speed relative to each station's SLA."
+    >
       <FilterRow action="/reports/service-speed" submitLabel="Apply">
         <label className="flex flex-col gap-2 text-sm">
           <span className="text-xs font-medium text-muted">From</span>
@@ -135,16 +131,18 @@ export default async function ServiceSpeedPage({ searchParams }: { searchParams:
       </p>
 
       {report.recordBeganAt ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+        <Banner tone="warning">
           Service speed timestamps began recording on{' '}
-          <span className="font-medium">{formatBusinessDayLong(toBusinessDate(report.recordBeganAt))}</span>. Earlier
-          tables and lines are excluded rather than backfilled.
-        </div>
+          <strong>{formatBusinessDayLong(toBusinessDate(report.recordBeganAt))}</strong>. Earlier tables and lines are
+          excluded rather than backfilled.
+        </Banner>
       ) : (
-        <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-300">
-          No service speed timestamps have been recorded yet for the selected store(s). Data will appear once servers
-          confirm head counts and kitchen lines are marked served.
-        </div>
+        <Banner
+          tone="warning"
+          detail="Data will appear once servers confirm head counts and kitchen lines are marked served."
+        >
+          <strong>No service speed timestamps have been recorded yet</strong> for the selected store(s).
+        </Banner>
       )}
 
       {/* Section 1: Guest-count confirmation */}
@@ -156,22 +154,22 @@ export default async function ServiceSpeedPage({ searchParams }: { searchParams:
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
             <div className="text-xs font-medium text-neutral-500">Confirmed tables</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{report.guest.confirmedCount}</div>
+            <div className="mt-2 text-2xl font-semibold tabular-nums">{report.guest.confirmedCount}</div>
           </div>
           <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
             <div className="text-xs font-medium text-neutral-500">Median confirmation</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{fmtSeconds(report.guest.medianSeconds)}</div>
+            <div className="mt-2 text-2xl font-semibold tabular-nums">{fmtSeconds(report.guest.medianSeconds)}</div>
           </div>
           <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
             <div className="text-xs font-medium text-neutral-500">Within {targetMinutes} min</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{fmtPct(report.guest.withinTargetPct)}</div>
+            <div className="mt-2 text-2xl font-semibold tabular-nums">{fmtPct(report.guest.withinTargetPct)}</div>
           </div>
           <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
             <div className="text-xs font-medium text-neutral-500">Open unconfirmed</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{report.guest.unconfirmedOpenCount}</div>
+            <div className="mt-2 text-2xl font-semibold tabular-nums">{report.guest.unconfirmedOpenCount}</div>
           </div>
         </div>
 
@@ -214,26 +212,26 @@ export default async function ServiceSpeedPage({ searchParams }: { searchParams:
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
           <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
             <div className="text-xs font-medium text-neutral-500">Served lines</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{report.kitchen.servedLineCount}</div>
+            <div className="mt-2 text-2xl font-semibold tabular-nums">{report.kitchen.servedLineCount}</div>
           </div>
           <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
             <div className="text-xs font-medium text-neutral-500">Median prep</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{fmtMinutes(report.kitchen.medianMinutes)}</div>
+            <div className="mt-2 text-2xl font-semibold tabular-nums">{fmtMinutes(report.kitchen.medianMinutes)}</div>
           </div>
           <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
             <div className="text-xs font-medium text-neutral-500">P90 prep</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{fmtMinutes(report.kitchen.p90Minutes)}</div>
+            <div className="mt-2 text-2xl font-semibold tabular-nums">{fmtMinutes(report.kitchen.p90Minutes)}</div>
           </div>
           <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
             <div className="text-xs font-medium text-neutral-500">First serve median</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{fmtMinutes(report.kitchen.firstServeMedianMinutes)}</div>
+            <div className="mt-2 text-2xl font-semibold tabular-nums">{fmtMinutes(report.kitchen.firstServeMedianMinutes)}</div>
           </div>
           <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
             <div className="text-xs font-medium text-neutral-500">On time</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{fmtPct(report.kitchen.onTimePct)}</div>
+            <div className="mt-2 text-2xl font-semibold tabular-nums">{fmtPct(report.kitchen.onTimePct)}</div>
           </div>
         </div>
 
@@ -276,7 +274,7 @@ export default async function ServiceSpeedPage({ searchParams }: { searchParams:
         </div>
 
         <div>
-          <h3 className="mb-1 text-base font-medium">Marked served by</h3>
+          <h3 className="mb-2 text-base font-medium">Marked served by</h3>
           <p className="mb-2 text-xs text-neutral-500">
             Tracks who tapped Serve on the kitchen screen, not necessarily who cooked the item.
           </p>
@@ -313,7 +311,7 @@ export default async function ServiceSpeedPage({ searchParams }: { searchParams:
         </div>
       </section>
 
-      <footer className="border-t border-neutral-200 pt-3 text-xs text-neutral-500 dark:border-neutral-800">
+      <footer className="border-t border-neutral-200 pt-4 text-xs text-neutral-500 dark:border-neutral-800">
         Exclusions — guest confirmation: {report.guest.voidedExcluded} voided, {report.guest.clockSkewExcluded} clock skew.
         Kitchen prep: {report.kitchen.paidClearedExcluded} payment-cleared, {report.kitchen.cancelledExcluded} cancelled,{' '}
         {report.kitchen.clockSkewExcluded} clock skew.
