@@ -35,7 +35,7 @@ vi.mock('../src/app/menu/item-actions', () => ({
   flavourSwitchAction: make('flavourSwitch'),
   moveFlavourAction: make('moveFlavour'),
 }));
-vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k: string]: unknown }) => h('a', { href: p.href, 'aria-label': p['aria-label'], className: p.className }, p.children as never) }));
+vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k: string]: unknown }) => h('a', { href: p.href, 'aria-label': p['aria-label'], 'data-edit-for': p['data-edit-for'], className: p.className }, p.children as never) }));
 
 import { ItemsTab } from '../src/app/menu/ItemsTab';
 import { FlavoursTab } from '../src/app/menu/FlavoursTab';
@@ -200,22 +200,25 @@ describe('Items tab - T-696 "Not on the menu yet" rows', () => {
   });
 });
 
-describe('Items tab - two prices on every row', () => {
-  it('shows Store price and the Online price as its rule WITH the peso amount, grouped by category [kills: online price missing / amount missing / no grouping]', async () => {
+describe('Items tab - operational columns (prices & stock moved out)', () => {
+  it('shows Kitchen, Category, Status dot, Online switch, On switch, Sold out switch, and Edit link — NO Store price, Online price, or Stock columns', async () => {
     const host = await mount(h(ItemsTab, { data, rows }));
     expect(host.querySelectorAll('section[aria-label="Drinks"] li[id]').length).toBe(2);
     expect(host.querySelectorAll('section[aria-label="Sides"] li[id]').length).toBe(1);
-    const cell = host.querySelector('#row-' + V1 + ' [data-online-cell]');
-    expect(text(cell)).toContain('Same as store');
-    expect(text(cell)).toContain('₱150');
-    const store = host.querySelector<HTMLInputElement>(`#row-${V1} input[aria-label="Store price"]`);
-    expect(store?.value).toBe('150.00');
+    expect(host.querySelector('#row-' + V1 + ' [data-online-cell]')).toBeNull();
+    expect(host.querySelector(`#row-${V1} input[aria-label="Store price"]`)).toBeNull();
+    expect(text(host)).not.toContain('Stock (base unit)');
+    expect(host.querySelector(`#row-${V1} [role="switch"][aria-label="Online for Coke"]`)).not.toBeNull();
+    expect(host.querySelector(`#row-${V1} [role="switch"][aria-label="Coke at this store"]`)).not.toBeNull();
+    expect(host.querySelector(`#row-${V1} [role="img"][aria-label="Ready"]`)).not.toBeNull();
+    expect(host.querySelector(`#row-${V1} a[data-edit-for="item-${V1}"]`)).not.toBeNull();
   });
-  it('stock on hand is shown, and a dash when untracked [kills: stock column missing / 0 for untracked]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
-    expect(text(host.querySelector(`#row-${V1} [title^="On hand"]`))).toBe('24 pcs');
-    expect(text(host)).toContain('Stock (base unit)');
-    expect(text(host.querySelector(`#row-${V2} [title^="On hand"]`))).toBe('—');
+  it('Status dot reflects Ready, Off, and Needs setup with accessible problem labels', async () => {
+    const offRow = item({ variantId: V1, name: 'Coke', on: false, status: 'off' });
+    const badRow = item({ variantId: V2, name: 'Sprite', status: 'needs_setup', problems: [{ code: 'no_price_here', words: 'No store price yet.', fixHref: null, info: false }] });
+    const host = await mount(h(ItemsTab, { data, rows: [offRow, badRow] }));
+    expect(host.querySelector(`#row-${V1} [role="img"][aria-label="Off"]`)).not.toBeNull();
+    expect(host.querySelector(`#row-${V2} [role="img"][aria-label="No store price yet."]`)).not.toBeNull();
   });
   it('the Sold out today badge and switch reflect the row, and there is NO Add-on switch or badge any more (T-730) [kills: flags read from the wrong row / add-on switch left]', async () => {
     const host = await mount(h(ItemsTab, { data, rows }));
@@ -232,15 +235,15 @@ describe('Items tab - two prices on every row', () => {
     expect(text(host)).toContain('2 items are left out');
     expect(host.querySelector(`a[href="/menu/stores/${S}"]`)).not.toBeNull();
   });
-  it('T-767 S2, every width: a row shows exactly On, Edit and Sold out, then the ⋯; store price, online price, kitchen and category are in the ⋯ list [kills: more than 3 controls / an editor left in the row / store price no longer editable anywhere]', async () => {
+  it('narrow-screen ⋯ holds dropped columns (Kitchen station, Category), with no Store price, Online price, or Stock entries', async () => {
     const host = await mount(h(ItemsTab, { data, rows }));
     const li = host.querySelector(`#row-${V1}`)!;
-    expect([...li.querySelectorAll('[data-row-control]')].map((n) => n.getAttribute('data-row-control'))).toEqual(['on', 'edit', 'soldout']);
     expect(li.querySelector('[data-row-more]')).not.toBeNull();
-    expect([...li.querySelectorAll('[data-row-sheet-closed] > ul > li')].map((n) => n.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('Store price'), expect.stringContaining('Online price'), expect.stringContaining('Kitchen station'), expect.stringContaining('Category')]));
-    // exactly three controls in the row itself (outside the closed ⋯ holder): the two switches and Edit
-    const own = [...li.querySelectorAll('button, a, select, input:not([type="checkbox"])')].filter((n) => !n.closest('[data-row-sheet-closed]') && !n.hasAttribute('data-row-more') && (n.tagName !== 'A' || n.textContent === 'Edit'));
-    expect(own.length).toBe(3);
+    const sheetLabels = [...li.querySelectorAll('[data-row-sheet-closed] > ul > li')].map((n) => n.textContent ?? '');
+    expect(sheetLabels).toEqual(expect.arrayContaining([expect.stringContaining('Kitchen station'), expect.stringContaining('Category')]));
+    expect(sheetLabels.join(' ')).not.toContain('Store price');
+    expect(sheetLabels.join(' ')).not.toContain('Online price');
+    expect(sheetLabels.join(' ')).not.toContain('Stock (base unit)');
   });
 });
 

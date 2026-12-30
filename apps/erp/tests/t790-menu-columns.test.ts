@@ -37,7 +37,9 @@ function kept(html: string): string {
 describe('a viewer with no rights loses nothing on a narrow list', () => {
   it('items [kills: no read line]', () => {
     const t = kept(renderToStaticMarkup(h(ItemsTab, { data: viewer, rows: [item as never] })));
-    for (const words of ['Online price: Store + ₱5 · ₱155', 'Kitchen station: Grill station', 'Category: Drinks', 'Stock (base unit): 24', 'Store ₱150']) expect(t).toContain(words);
+    for (const words of ['Kitchen station: Grill station', 'Category: Drinks', 'Online: On']) expect(t).toContain(words);
+    expect(t).not.toContain('Stock (base unit)');
+    expect(t).not.toContain('Online price:');
   });
   it('packages [kills: hours only in its column]', () => {
     const t = kept(renderToStaticMarkup(h(PackagesTab, { data: viewer, rows: [pack as never], openEdit: null })));

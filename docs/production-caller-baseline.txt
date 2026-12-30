@@ -2,6 +2,7 @@ DesktopGrid
 GET
 MobileSections
 MoreActions
+OnlinePriceCell
 POST
 __setPhase5AvailableForTests
 acknowledgementHistory

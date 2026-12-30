@@ -39,11 +39,11 @@ describe('/prices online prices', () => {
     expect(html).not.toContain('117.00');
   });
 
-  it('an a la carte item keeps both', async () => {
+  it('an a la carte item keeps its online column and figure (on/off switch moved to /menu)', async () => {
     const c = await cast('t778-al');
     await offered(c, 'a_la_carte', 'Iced Tea');
     const html = await render(PAGE, c.admin, { search: { tab: 'menu', store: c.storeA } });
-    expect(html).toContain('Sell online');
+    expect(html).not.toContain('Sell online');
     expect(html).toContain('117.00');
   });
 
