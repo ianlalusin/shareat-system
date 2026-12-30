@@ -6,7 +6,7 @@
 import type { ProjectedStoreMenu, StoreMenuV2 } from '@shareat/domain';
 import type { PosEvent, PosEventResult } from '@/lib/pos-device';
 import { standLabel } from '@shareat/domain/pos/stand-label';
-import { stripUppercaseCode } from '@/lib/refusal-text';
+import { plainRefusalReason, REFUSED_KIND_NOUN } from '@/lib/refusal-text';
 import { offlineFor } from '../_shell/status-pill';
 import type { PendingOrders, SeatingCount } from '@shareat/domain/pos/rules-leaf';
 import type { OnlinePayment } from '../_payment/online-pay';
@@ -383,35 +383,6 @@ export function tileClock(openedAtDevice: string, nowMs: number, warnMinutes: nu
   const ms = Math.max(0, nowMs - Date.parse(openedAtDevice));
   const minutes = Math.floor(ms / 60_000);
   return { minutes, label: offlineFor(ms), warn: warnMinutes !== null && minutes > warnMinutes };
-}
-
-/** C-04: what a refused event was, in a word, so the notice says WHAT was refused and not just "a change". */
-const REFUSED_KIND_NOUN: Record<string, string> = {
-  'sale.completed': 'sale',
-  'stand.opened': 'table opening',
-  'session.details_set': 'table details change',
-  'lines.added': 'order',
-  'heads.set': 'head count',
-  'refill.requested': 'refill',
-  'line.cancelled': 'cancelled item',
-  'discount.added': 'discount',
-  'discount.removed': 'discount removal',
-  'discount.applied_to_all': 'discount',
-  'charge.added': 'charge',
-  'charge.removed': 'charge removal',
-  'reservation.created': 'reservation',
-  'deposit.taken': 'deposit',
-  'reservation.seated': 'reservation seating',
-  'reservation.status_set': 'reservation change',
-  'session.voided': 'void',
-};
-
-/** The stored refusal text is "CODE: sentence" (+ " (stored without its payload: database error 22...)"); a cashier reads only the sentence. Display only: the stored text is unchanged. */
-export function plainRefusalReason(stored: string): string {
-  return stripUppercaseCode(stored.trim())
-    .replace(/\s*\(stored without[^)]*\)\s*$/, '')
-    .trim()
-    .replace(/[.\s]+$/, '');
 }
 
 /** One sentence per QUARANTINED result, naming the kind and the stand: "A sale on Stand 5 was refused: <reason>. A manager will see it." `view` is the one computed while the events were still in the outbox. */
