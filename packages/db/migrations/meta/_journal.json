@@ -2276,6 +2276,13 @@
       "when": 1818041507084,
       "tag": "0370_pos_service_speed_timestamps",
       "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1818127907084,
+      "tag": "0371_menu_variant_pricing_rules",
+      "breakpoints": true
     }
   ]
 }

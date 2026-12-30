@@ -566,6 +566,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // Written by T-401's setOptionOffer (price / withdraw) but absent from 0197's copy list (a ternary the S1a scan missed). Dotted on purpose: never in 0197's list, so no row can carry the underscore form.
   def('menu.option_offer_set', 'menu_price', 'high', 'store', 'menu_option_offers', 'T-401'),
   def('menu.option_offer_withdraw', 'menu_price', 'high', 'store', 'menu_option_offers', 'T-401'),
+  def('menu.cost_pricing_saved', 'menu_price', 'high', 'store', 'menu_variant_pricing_rules', 'menu-cost-pricing'),
 
   // ---- S2 (security events): live (T-402 S2 flipped them); the S3/S5 ones stay reserved ----
   def('auth.signin_succeeded', 'security', 'low', 'org', 'persons', 'T-402'),

@@ -930,3 +930,71 @@ export const menuUsageSourceSwitches = pgTable(
     // NOTE: triggers menu_usage_source_switches_insert_guard and _update_guard (ENABLE ALWAYS), hand-added in migration 0196.
   ],
 );
+
+export const MENU_COST_RULE_MODES = ['fixed_markup', 'percent_markup'] as const;
+export type MenuCostRuleMode = (typeof MENU_COST_RULE_MODES)[number];
+
+export const MENU_ACTIVE_PRICE_SOURCES = ['cost_rule', 'manual'] as const;
+export type MenuActivePriceSource = (typeof MENU_ACTIVE_PRICE_SOURCES)[number];
+
+/**
+ * Migration 0371: per-store, per-variant cost-based pricing rules (manual cost override, cost markup rule,
+ * active price source, and variation main-price inheritance). RLS and grants are hand-added in 0371.
+ */
+export const menuVariantPricingRules = pgTable(
+  'menu_variant_pricing_rules',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    storeId: uuid('store_id').notNull(),
+    variantId: uuid('variant_id').notNull(),
+    manualCost: numeric('manual_cost', { precision: 14, scale: 2 }),
+    costRuleMode: text('cost_rule_mode', { enum: MENU_COST_RULE_MODES }),
+    costRuleValue: numeric('cost_rule_value', { precision: 14, scale: 4 }),
+    activeSource: text('active_source', { enum: MENU_ACTIVE_PRICE_SOURCES }).notNull().default('manual'),
+    inheritMainPrice: boolean('inherit_main_price').notNull().default(true),
+    updatedBy: uuid('updated_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('menu_variant_pricing_rules_store_variant_unique').on(t.storeId, t.variantId),
+    index('menu_variant_pricing_rules_org_store_idx').on(t.orgId, t.storeId),
+    check(
+      'menu_variant_pricing_rules_manual_cost_check',
+      sql`${t.manualCost} IS NULL OR (${t.manualCost} >= 0 AND ${t.manualCost} > '-Infinity'::numeric AND ${t.manualCost} < 'Infinity'::numeric)`,
+    ),
+    check(
+      'menu_variant_pricing_rules_mode_check',
+      sql`${t.costRuleMode} IS NULL OR ${t.costRuleMode} IN ('fixed_markup', 'percent_markup')`,
+    ),
+    check(
+      'menu_variant_pricing_rules_rule_pair_check',
+      sql`(${t.costRuleMode} IS NULL) = (${t.costRuleValue} IS NULL)`,
+    ),
+    check(
+      'menu_variant_pricing_rules_value_finite_check',
+      sql`${t.costRuleValue} IS NULL OR (${t.costRuleValue} > '-Infinity'::numeric AND ${t.costRuleValue} < 'Infinity'::numeric)`,
+    ),
+    check(
+      'menu_variant_pricing_rules_active_source_check',
+      sql`${t.activeSource} IN ('cost_rule', 'manual')`,
+    ),
+    foreignKey({
+      columns: [t.orgId, t.storeId],
+      foreignColumns: [stores.orgId, stores.id],
+      name: 'menu_variant_pricing_rules_store_same_org_fk',
+    }).onDelete('restrict'),
+    foreignKey({
+      columns: [t.orgId, t.variantId],
+      foreignColumns: [menuItemVariants.orgId, menuItemVariants.id],
+      name: 'menu_variant_pricing_rules_variant_same_org_fk',
+    }).onDelete('restrict'),
+    foreignKey({
+      columns: [t.orgId, t.updatedBy],
+      foreignColumns: [persons.orgId, persons.id],
+      name: 'menu_variant_pricing_rules_updated_by_same_org_fk',
+    }).onDelete('restrict'),
+  ],
+);

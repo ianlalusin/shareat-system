@@ -8,14 +8,91 @@
  *   no_stock / no rule -> no cost.
  * Display arithmetic only (JS numbers, rounded to centavos at the end); nothing here posts or stores a figure.
  */
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { compareDecimal, decimal } from '@shareat/core/money';
 import type { Tx } from '../client';
+import { menuVariantPricingRules, type MenuActivePriceSource, type MenuCostRuleMode } from '../../schema/menu';
 import { productionRecipeLines, productionRecipes } from '../../schema/production';
 import { costBasisFor } from './items';
 import { rulesInForce } from './menu';
 
 export type VariantCost = { cost: string } | { cost: null; why: 'no_rule' | 'no_stock' | 'no_cost' };
+
+export interface VariantPricingRuleRow {
+  id: string;
+  orgId: string;
+  storeId: string;
+  variantId: string;
+  manualCost: string | null;
+  costRuleMode: MenuCostRuleMode | null;
+  costRuleValue: string | null;
+  activeSource: MenuActivePriceSource;
+  inheritMainPrice: boolean;
+  updatedBy: string;
+  updatedAt: Date;
+}
+
+export interface UpsertPricingRuleInput {
+  storeId: string;
+  variantId: string;
+  manualCost: string | null;
+  costRuleMode: MenuCostRuleMode | null;
+  costRuleValue: string | null;
+  activeSource: MenuActivePriceSource;
+  inheritMainPrice: boolean;
+  updatedBy: string;
+}
+
+export async function listPricingRulesForStore(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+  variantIds: readonly string[],
+): Promise<Map<string, VariantPricingRuleRow>> {
+  const out = new Map<string, VariantPricingRuleRow>();
+  if (variantIds.length === 0) return out;
+  const rows = await tx
+    .select()
+    .from(menuVariantPricingRules)
+    .where(
+      and(
+        eq(menuVariantPricingRules.orgId, orgId),
+        eq(menuVariantPricingRules.storeId, storeId),
+        inArray(menuVariantPricingRules.variantId, [...variantIds]),
+      ),
+    );
+  for (const r of rows) out.set(r.variantId, r);
+  return out;
+}
+
+export async function upsertPricingRule(tx: Tx, orgId: string, input: UpsertPricingRuleInput): Promise<void> {
+  await tx
+    .insert(menuVariantPricingRules)
+    .values({
+      orgId,
+      storeId: input.storeId,
+      variantId: input.variantId,
+      manualCost: input.manualCost,
+      costRuleMode: input.costRuleMode,
+      costRuleValue: input.costRuleValue,
+      activeSource: input.activeSource,
+      inheritMainPrice: input.inheritMainPrice,
+      updatedBy: input.updatedBy,
+      updatedAt: sql`now()`,
+    })
+    .onConflictDoUpdate({
+      target: [menuVariantPricingRules.storeId, menuVariantPricingRules.variantId],
+      set: {
+        manualCost: input.manualCost,
+        costRuleMode: input.costRuleMode,
+        costRuleValue: input.costRuleValue,
+        activeSource: input.activeSource,
+        inheritMainPrice: input.inheritMainPrice,
+        updatedBy: input.updatedBy,
+        updatedAt: sql`now()`,
+      },
+    });
+}
 
 const centavos = (n: number): string => (Math.round(n * 100) / 100).toFixed(2);
 

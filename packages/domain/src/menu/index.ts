@@ -23,3 +23,22 @@ export { loadLiveStoreOffers, resolveStoreOffers } from './live-offers';
 export type { LiveOfferFault, LiveStoreOffers, NotOfferedNow } from './live-offers';
 export type { ProjectedStoreMenu, StoreMenuV2 } from './project';
 export * from './order';
+export {
+  saveVariantCostPricing,
+  applyFlaggedCostPrice,
+  resolveItemPricing,
+  resolveEffectiveCost,
+  computePriceFromCost,
+  ceilToPeso,
+  planInheritedVariationPrices,
+} from './cost-pricing';
+export type {
+  CostRule,
+  CostRuleMode,
+  EffectiveCost,
+  ItemPricingInput,
+  ResolvedItemPricing,
+  SaveVariantCostPricingInput,
+  SaveVariantCostPricingResult,
+  VariationLink,
+} from './cost-pricing';
