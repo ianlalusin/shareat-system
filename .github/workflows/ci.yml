@@ -34,6 +34,7 @@ jobs:
     outputs:
       docs_only: ${{ steps.check.outputs.docs_only }}
       customer: ${{ steps.apps.outputs.customer }}
+      website: ${{ steps.apps.outputs.website }}
     steps:
       # fetch-depth: 0 — a shallow clone would not contain `before`'s commit object, and the diff
       # below needs to read it. This job is the only one that needs full history.
@@ -130,7 +131,7 @@ jobs:
           fi
 
           if ! RESULT="$(echo "$CHANGED" | node scripts/ci-affected-apps.mjs)"; then
-            RESULT="$(echo customer=true)"
+            RESULT="$(printf 'customer=true\nwebsite=true\n')"
           fi
           echo "$RESULT" >> "$GITHUB_OUTPUT"
           echo "::notice::T-417: $(echo $RESULT)"
@@ -399,7 +400,7 @@ jobs:
   website:
     name: apps/website
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.website == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
