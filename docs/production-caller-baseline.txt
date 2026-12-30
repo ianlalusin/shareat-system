@@ -54,7 +54,6 @@ isConvertibleUnit
 isHeaderCode
 isStartDecisionMaterial
 jobResult
-listActiveLinks
 listAdjustments
 listApPaymentsPage
 listAvailableCommissaries
