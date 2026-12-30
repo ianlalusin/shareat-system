@@ -118,6 +118,7 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/admin/pos-tablets/ChargesSection.tsx', // T-634: the store's on/off switch per charge, no row destination
   'app/attendance/lane/page.tsx',
   'app/reports/dual-run/[store]/[week]/page.tsx', // comparison lines, no row destination
+  'app/reports/service-speed/page.tsx', // service speed summary tables (by server, station, marked served by), no row destination
   'app/attendance/terminals/page.tsx',
   'app/franchise/access-log/page.tsx', // T-398 S6d: the owner's log, no per-row record page
   'app/franchise/views.tsx', // T-398 S6d: franchisor sales/stock result tables, no per-row record page

@@ -166,6 +166,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /reports/pos-data | apps/erp/src/app/reports/pos-data/page.tsx | 2026-11-15 | fix | G1 | T-589 B3b, #286 | good: Download chips wrap cleanly into a grid on phone. |
 | /reports/pos-reconciliation | apps/erp/src/app/reports/pos-reconciliation/page.tsx | 2026-11-15 | fix | G1 | T-589 B3b, #286 | good: "Not comparable" panel is readable at both widths; labels are plain enough. |
 | /reports/sales-rollup | apps/erp/src/app/reports/sales-rollup/page.tsx | 2026-11-15 | minor | G1 | T-589 B3b, #286 | good: Clear empty state and filters; stacks cleanly on phone. |
+| /reports/service-speed | apps/erp/src/app/reports/service-speed/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /reports/store-comparison | apps/erp/src/app/reports/store-comparison/page.tsx | 2026-11-15 | fix | G1 | T-589 B3b, #289, #286, T-589 B5, #296 | needs fixing: Phone: each card shows one store, and its name and opened date run into the figure. |
 | /salary-advances | apps/erp/src/app/salary-advances/page.tsx | 2026-12-05 | minor | - | T-678 | not yet reviewed: new page (record form, store list, person history, store limits). |
 | /reports/trial-balance | apps/erp/src/app/reports/trial-balance/page.tsx | 2026-11-15 | fix | G1 | #277, T-589 B3b, #286 | good: Clear empty state and filters; stacks cleanly on phone. |

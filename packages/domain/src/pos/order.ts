@@ -509,7 +509,7 @@ async function changeHeads(
   actor: Actor,
   input: { storeId: string; pairingId: string | null; sessionId: string; atDevice?: string | Date },
   pairingId: string | null,
-  change: { headsCashier?: number; headsServer?: number },
+  change: { headsCashier?: number; headsServer?: number; headsConfirmedAt?: Date; headsConfirmedBy?: string },
   extraAfter: Record<string, unknown> = {},
 ): Promise<{ wrote: boolean }> {
   const sessionId = uuidInput(input.sessionId, 'The table id');
@@ -545,7 +545,10 @@ export async function confirmHeads(tx: Tx, actor: Actor, input: { storeId: strin
   if (session.headsServer !== null) {
     throw refuse('confirmHeads: the count is already confirmed.', 'This table has already been counted. Ask the cashier to change it.');
   }
-  return changeHeads(tx, actor, input, pairingId, { headsServer });
+  return changeHeads(tx, actor, input, pairingId, {
+    headsServer,
+    ...(session.headsConfirmedAt === null ? { headsConfirmedAt: new Date(), headsConfirmedBy: actor.personId } : {}),
+  });
 }
 
 /**

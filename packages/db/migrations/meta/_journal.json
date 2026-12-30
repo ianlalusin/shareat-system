@@ -2269,6 +2269,13 @@
       "when": 1817955107084,
       "tag": "0369_def1107_remittance_alloc_account",
       "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1818041507084,
+      "tag": "0370_pos_service_speed_timestamps",
+      "breakpoints": true
     }
   ]
 }
