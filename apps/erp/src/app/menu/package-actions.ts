@@ -156,6 +156,55 @@ export async function movePackageAction(fd: FormData): Promise<RowResult> {
   return done(dir < 0 ? 'Moved up. The tablets show it within a minute.' : 'Moved down. The tablets show it within a minute.');
 }
 
+/** Reorder active packages via drag-and-drop, preserving any non-package items in each category at their existing positions. */
+export async function reorderPackagesAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  try {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(field(fd, 'ids'));
+    } catch {
+      throw refuse('menuOnePage: ids is not valid JSON.', 'Reload the page and try again.');
+    }
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      throw refuse('menuOnePage: ids must be a non-empty array.', 'Reload the page and try again.');
+    }
+    const ids = parsed.map((v) => {
+      if (typeof v !== 'string') throw refuse('menuOnePage: an id is not a string.', 'Reload the page and try again.');
+      return needId(v);
+    });
+    if (new Set(ids).size !== ids.length) {
+      throw refuse('menuOnePage: duplicate ids.', 'Reload the page and try again.');
+    }
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      await authorize(tx, actor, 'manage_menu', {});
+      const catalog = await menuRepo.catalogOfOrg(tx, actor.orgId);
+      const activeById = new Map(catalog.items.filter((i) => i.status === 'active').map((i) => [i.id, i]));
+      const categoryIds = new Set<string>();
+      for (const id of ids) {
+        const item = activeById.get(id);
+        if (item) categoryIds.add(item.categoryId);
+      }
+      for (const categoryId of categoryIds) {
+        const peers = catalog.items.filter((i) => i.categoryId === categoryId && i.status === 'active').sort(compareMenuOrder);
+        const wantedOrder = ids.filter((id) => activeById.get(id)?.categoryId === categoryId);
+        const wantedSet = new Set(wantedOrder);
+        let cursor = 0;
+        const mergedIds = peers.map((peer) => {
+          if (!wantedSet.has(peer.id)) return peer.id;
+          const next = wantedOrder[cursor]!;
+          cursor += 1;
+          return next;
+        });
+        await reorderMenuItems(actor, { categoryId, ids: mergedIds }, tx);
+      }
+    });
+  } catch (err) {
+    return fail(err);
+  }
+  return done('Order saved. The tablets show it within a minute.');
+}
+
 /** A refill's Other refill tick (isSide in the data): the same `editMenuItem` (manage_menu) the item page's box calls, with only that flag. */
 export async function quickRefillKindAction(fd: FormData): Promise<RowResult> {
   const actor = await requireActor(PATH);
