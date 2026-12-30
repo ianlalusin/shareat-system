@@ -4,8 +4,6 @@ export type { PriceDiscountInput, PriceLineInput, PriceSnapshot, PricedDiscount,
 export type { PosDeps, PosRules } from './shared';
 export { openStand, addLines, confirmHeads, correctHeads, unlockHeads, setHeadsCashier, setSessionDetails, requestRefill, serveLine, serveLeftoverLines, pendingOrdersOf, RECENTLY_SERVED_HOURS, cancelLine, cancelLineRemaining } from './order';
 export type { LineInput, OpenStandInput } from './order';
-export { DEFAULT_GUEST_COUNT_TARGET_SECONDS, DEFAULT_MIN_SAMPLE_SIZE, scoreGuestConfirmations, scoreKitchenPrep } from './service-speed';
-export type { GuestConfirmFact, GuestConfirmGroupStats, GuestConfirmScore, KitchenPrepFact, KitchenPrepGroupStats, KitchenPrepScore } from './service-speed';
 export { requestChange, decideChange, listChangePackages, listPendingChangeRequests, listPendingChangeKinds, previewChange, CHANGE_REASON_LABELS } from './change-requests';
 export type { RequestChangeInput, DecideChangeInput, ChangeReasonKey, ChangeKind } from './change-requests';
 export { addLineDiscount, removeLineDiscount, applyPresetToAllLines } from './discounts';
