@@ -204,6 +204,7 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
       { href: '/reports/store-comparison', label: 'Store comparison' },
       { href: '/reports/expense-items', label: 'Spending by item' },
       { href: '/reports/sales-rollup', label: 'Sales rollup' },
+      { href: '/reports/service-speed', label: 'Service speed' },
       { href: '/reports/pos-reconciliation', label: 'POS reconciliation' },
       // T-628: reservations and the deposits held, read-only (the POS tablet owns them).
       { href: '/pos-reservations', label: 'POS reservations' },

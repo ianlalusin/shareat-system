@@ -242,6 +242,9 @@ export const tableSessions = pgTable(
     customerAddress: text('customer_address'),
     /** T-778 WO-1 (migration 0360): price channel for this session (`store` default; `online` allowed only when mode = `take_out`). Frozen from insert by table_sessions_forward_only. */
     priceChannel: text('price_channel', { enum: TABLE_SESSION_PRICE_CHANNELS }).notNull().default('store'),
+    /** Migration 0370 (POS Service Speed Scorecard): first server guest-count confirmation timestamp & actor; frozen once set. */
+    headsConfirmedAt: timestamp('heads_confirmed_at', { withTimezone: true }),
+    headsConfirmedBy: personCol('heads_confirmed_by'),
   },
   (t) => [
     // NOTE: the CHECKs table_sessions_seating_note_check, _seating_counts_check and _customer_{name,tin,address}_check are hand-added in migration 0358.
@@ -254,7 +257,11 @@ export const tableSessions = pgTable(
     index('table_sessions_store_open_idx')
       .on(t.storeId, t.openedAt)
       .where(sql`${t.status} = 'open'`),
-    // NOTE: the forward-only trigger table_sessions_forward_only (open -> paid | voided, 23514; opened_* and price_channel frozen always and heads / void columns frozen once not open, 23001) is hand-added in migration 0238, ENABLE ALWAYS, updated in 0358 and 0360.
+    index('table_sessions_dine_in_opened_idx')
+      .on(t.orgId, t.storeId, t.openedAtDevice)
+      .where(sql`${t.mode} = 'dine_in'`),
+    // NOTE: the forward-only trigger table_sessions_forward_only (open -> paid | voided, 23514; opened_* and price_channel frozen always, heads_confirmed_* frozen once set, and heads / void columns frozen once not open, 23001) is hand-added in migration 0238, ENABLE ALWAYS, updated in 0358, 0360 and 0370.
+    check('table_sessions_heads_confirmed_pair_check', sql`(${t.headsConfirmedAt} is null) = (${t.headsConfirmedBy} is null)`),
     check('table_sessions_mode_check', sql`${t.mode} in ('dine_in','take_out')`),
     check('table_sessions_price_channel_check', sql`${t.priceChannel} in ('store','online')`),
     check('table_sessions_online_take_out_check', sql`${t.priceChannel} = 'store' or ${t.mode} = 'take_out'`),
@@ -272,6 +279,7 @@ export const tableSessions = pgTable(
     foreignKey({ columns: [t.storeId, t.standId], foreignColumns: [posStands.storeId, posStands.id], name: 'table_sessions_stand_same_store_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.openedBy], foreignColumns: [persons.orgId, persons.id], name: 'table_sessions_opened_by_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.voidedBy], foreignColumns: [persons.orgId, persons.id], name: 'table_sessions_voided_by_same_org_fk' }).onDelete('restrict'),
+    foreignKey({ columns: [t.orgId, t.headsConfirmedBy], foreignColumns: [persons.orgId, persons.id], name: 'table_sessions_heads_confirmed_by_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.storeId, t.openedOnPairingId], foreignColumns: [posTabletPairings.storeId, posTabletPairings.id], name: 'table_sessions_opened_on_pairing_same_store_fk' }).onDelete('restrict'),
   ],
 );
@@ -322,6 +330,8 @@ export const tableSessionLines = pgTable(
     paidClearedQty: integer('paid_cleared_qty').notNull().default(0),
     /** T-729 (migration 0327): the voucher a free (zero-price) line was redeemed with; NULL for every other line. Set at insert and frozen after. The FK to vouchers(id) and its index are hand-added in migration 0327. Declared last because 0327 added it last. */
     voucherId: uuid('voucher_id'),
+    /** Migration 0370 (POS Service Speed Scorecard): timestamp of the first non-payment serve; frozen once set. Declared last because 0370 added it last. */
+    firstServedAtDevice: timestamp('first_served_at_device', { withTimezone: true }),
   },
   (t) => [
     check('table_session_lines_unit_price_finite_check', sql`${t.unitPrice} > '-Infinity'::numeric and ${t.unitPrice} < 'Infinity'::numeric`),

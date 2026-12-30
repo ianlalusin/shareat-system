@@ -4,6 +4,9 @@
  *   2. Kitchen order prep speed (added -> last serve, vs each station's own SLA).
  * Negative durations (tablet clock skew) and payment-cleared lines are excluded and COUNTED separately so nothing vanishes silently.
  */
+import { authorize, type Actor } from '@shareat/auth';
+import { businessDayRange, parseBusinessDate, type BusinessDate } from '@shareat/core/datetime';
+import { posV2Repo, type Tx } from '@shareat/db';
 
 export const DEFAULT_GUEST_COUNT_TARGET_SECONDS = 300;
 export const DEFAULT_MIN_SAMPLE_SIZE = 5;
@@ -235,5 +238,63 @@ export function scoreKitchenPrep(rows: readonly KitchenPrepFact[]): KitchenPrepS
     clockSkewExcluded,
     byStation,
     byMarkedServedBy,
+  };
+}
+
+export interface ServiceSpeedReport {
+  readonly fromDate: BusinessDate;
+  readonly toDate: BusinessDate;
+  readonly targetSeconds: number;
+  readonly minSample: number;
+  readonly recordBeganAt: Date | null;
+  readonly guest: GuestConfirmScore;
+  readonly kitchen: KitchenPrepScore;
+  readonly personNames: Readonly<Record<string, string>>;
+  readonly stationMeta: Readonly<Record<string, { readonly name: string; readonly slaMinutes: number; readonly storeId: string }>>;
+}
+
+export async function getServiceSpeedReport(
+  tx: Tx,
+  actor: Actor,
+  input: {
+    storeIds: readonly string[];
+    fromDate: string;
+    toDate: string;
+    targetSeconds?: number;
+    minSample?: number;
+  },
+): Promise<ServiceSpeedReport> {
+  if (input.storeIds.length === 0) {
+    await authorize(tx, actor, 'view_financial_reports', {});
+  } else {
+    for (const storeId of input.storeIds) {
+      await authorize(tx, actor, 'view_financial_reports', { storeId });
+    }
+  }
+
+  const fromDate = parseBusinessDate(input.fromDate);
+  const toDate = parseBusinessDate(input.toDate);
+  const { start: from } = businessDayRange(fromDate);
+  const { end: to } = businessDayRange(toDate);
+
+  const targetSeconds = input.targetSeconds ?? DEFAULT_GUEST_COUNT_TARGET_SECONDS;
+  const minSample = input.minSample ?? DEFAULT_MIN_SAMPLE_SIZE;
+
+  const facts = await posV2Repo.listServiceSpeedFacts(tx, actor.orgId, {
+    storeIds: input.storeIds,
+    from,
+    to,
+  });
+
+  return {
+    fromDate,
+    toDate,
+    targetSeconds,
+    minSample,
+    recordBeganAt: facts.recordBeganAt,
+    guest: scoreGuestConfirmations(facts.guestSessions, { targetSeconds, minSample }),
+    kitchen: scoreKitchenPrep(facts.kitchenLines),
+    personNames: facts.personNames,
+    stationMeta: facts.stationMeta,
   };
 }

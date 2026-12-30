@@ -130,6 +130,7 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/reports/store-comparison': 'view_financial_reports',
   '/reports/expense-items': 'view_financial_reports',
   '/reports/sales-rollup': 'view_financial_reports',
+  '/reports/service-speed': 'view_financial_reports',
   '/reports/pos-data': 'view_financial_reports',
   '/reports/pos-reconciliation': 'view_financial_reports',
   // T-589 B3a: these routes had no key, so a refused person hit the error boundary (`reportScope`'s data gate throws). Each key is the word the page's own

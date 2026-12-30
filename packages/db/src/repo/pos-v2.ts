@@ -6,7 +6,7 @@
  * Every function takes the caller's transaction first and filters by org AND store; RLS is the backstop. The domain bumps
  * `pos_stores.state_version` (`bumpStateVersion`) once per call that changes anything a screen shows.
  */
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lt, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lt, ne, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import {
   posDayCloseTenders,
@@ -56,6 +56,7 @@ import {
 } from '../../schema/pos-v2';
 import { auditLog } from '../../schema/audit-log';
 import { employments } from '../../schema/employment';
+import { kitchenStations } from '../../schema/kitchen';
 import { menuItems, menuOptionGroups, menuOptionValues } from '../../schema/menu';
 import { persons } from '../../schema/persons';
 import { posTabletPairings } from '../../schema/pos-tablet-pairings';
@@ -270,7 +271,7 @@ export async function setSessionHeads(
   orgId: string,
   storeId: string,
   sessionId: string,
-  heads: { headsCashier?: number; headsServer?: number },
+  heads: { headsCashier?: number; headsServer?: number; headsConfirmedAt?: Date; headsConfirmedBy?: string },
 ): Promise<void> {
   await tx
     .update(tableSessions)
@@ -390,7 +391,9 @@ export async function markLineServed(tx: Tx, orgId: string, storeId: string, lin
       servedBy: by,
       servedAtDevice: at,
       // T-671 S4: a serve made by a payment is remembered, so the refill report does not count food nobody brought.
-      ...(o.byPayment ? { paidClearedQty: sql`${tableSessionLines.paidClearedQty} + ${qty}` } : {}),
+      ...(o.byPayment
+        ? { paidClearedQty: sql`${tableSessionLines.paidClearedQty} + ${qty}` }
+        : { firstServedAtDevice: sql`coalesce(${tableSessionLines.firstServedAtDevice}, ${at.toISOString()}::timestamptz)` }),
     })
     .where(
       and(
@@ -2374,4 +2377,139 @@ export async function listReceiptsPage(tx: Tx, orgId: string, input: ListReceipt
     .limit(LIST_PAGE_SIZE)
     .offset((page - 1) * LIST_PAGE_SIZE);
   return { rows, total, page, pageSize: LIST_PAGE_SIZE };
+}
+
+export interface ServiceSpeedFacts {
+  guestSessions: {
+    mode: 'dine_in' | 'take_out';
+    status: 'open' | 'paid' | 'voided';
+    openedAtDevice: Date;
+    headsConfirmedAt: Date | null;
+    headsConfirmedBy: string | null;
+  }[];
+  kitchenLines: {
+    kitchenStationId: string | null;
+    qty: number;
+    servedQty: number;
+    cancelledQty: number;
+    paidClearedQty: number;
+    addedAtDevice: Date;
+    firstServedAtDevice: Date | null;
+    servedAtDevice: Date | null;
+    servedBy: string | null;
+    slaMinutes: number;
+  }[];
+  personNames: Record<string, string>;
+  stationMeta: Record<string, { name: string; slaMinutes: number; storeId: string }>;
+  recordBeganAt: Date | null;
+}
+
+/**
+ * Facts for the POS Service Speed Scorecard over `[from, to)` for the authorized `storeIds`.
+ * Always scoped by `orgId` and `storeId`. Excludes nothing silently — the domain scorer counts exclusions.
+ */
+export async function listServiceSpeedFacts(
+  tx: Tx,
+  orgId: string,
+  input: { storeIds: readonly string[]; from: Date; to: Date },
+): Promise<ServiceSpeedFacts> {
+  if (input.storeIds.length === 0) {
+    return { guestSessions: [], kitchenLines: [], personNames: {}, stationMeta: {}, recordBeganAt: null };
+  }
+  const stores = [...input.storeIds];
+
+  const guestSessions = await tx
+    .select({
+      mode: tableSessions.mode,
+      status: tableSessions.status,
+      openedAtDevice: tableSessions.openedAtDevice,
+      headsConfirmedAt: tableSessions.headsConfirmedAt,
+      headsConfirmedBy: tableSessions.headsConfirmedBy,
+    })
+    .from(tableSessions)
+    .where(
+      and(
+        eq(tableSessions.orgId, orgId),
+        inArray(tableSessions.storeId, stores),
+        eq(tableSessions.mode, 'dine_in'),
+        gte(tableSessions.openedAtDevice, input.from),
+        lt(tableSessions.openedAtDevice, input.to),
+      ),
+    );
+
+  const kitchenLines = await tx
+    .select({
+      kitchenStationId: tableSessionLines.kitchenStationId,
+      qty: tableSessionLines.qty,
+      servedQty: tableSessionLines.servedQty,
+      cancelledQty: tableSessionLines.cancelledQty,
+      paidClearedQty: tableSessionLines.paidClearedQty,
+      addedAtDevice: tableSessionLines.addedAtDevice,
+      firstServedAtDevice: tableSessionLines.firstServedAtDevice,
+      servedAtDevice: tableSessionLines.servedAtDevice,
+      servedBy: tableSessionLines.servedBy,
+      slaMinutes: kitchenStations.slaMinutes,
+    })
+    .from(tableSessionLines)
+    .innerJoin(
+      kitchenStations,
+      and(eq(kitchenStations.storeId, tableSessionLines.storeId), eq(kitchenStations.id, tableSessionLines.kitchenStationId)),
+    )
+    .where(
+      and(
+        eq(tableSessionLines.orgId, orgId),
+        inArray(tableSessionLines.storeId, stores),
+        isNotNull(tableSessionLines.kitchenStationId),
+        gte(tableSessionLines.addedAtDevice, input.from),
+        lt(tableSessionLines.addedAtDevice, input.to),
+      ),
+    );
+
+  const stations = await tx
+    .select({
+      id: kitchenStations.id,
+      storeId: kitchenStations.storeId,
+      name: kitchenStations.name,
+      slaMinutes: kitchenStations.slaMinutes,
+    })
+    .from(kitchenStations)
+    .where(and(eq(kitchenStations.orgId, orgId), inArray(kitchenStations.storeId, stores)));
+
+  const stationMeta: Record<string, { name: string; slaMinutes: number; storeId: string }> = {};
+  for (const s of stations) {
+    stationMeta[s.id] = { name: s.name, slaMinutes: s.slaMinutes, storeId: s.storeId };
+  }
+
+  const personIdSet = new Set<string>();
+  for (const g of guestSessions) if (g.headsConfirmedBy) personIdSet.add(g.headsConfirmedBy);
+  for (const k of kitchenLines) if (k.servedBy) personIdSet.add(k.servedBy);
+  const personIds = [...personIdSet];
+
+  const personNames: Record<string, string> = {};
+  if (personIds.length > 0) {
+    const people = await tx
+      .select({ id: persons.id, displayName: persons.displayName })
+      .from(persons)
+      .where(and(eq(persons.orgId, orgId), inArray(persons.id, personIds)));
+    for (const p of people) personNames[p.id] = p.displayName;
+  }
+
+  // Earliest timestamp ever recorded under this migration for the authorized stores (disclosed in banner; no backfill fiction).
+  const [firstSession] = await tx
+    .select({ earliest: sql<Date | null>`min(${tableSessions.headsConfirmedAt})` })
+    .from(tableSessions)
+    .where(and(eq(tableSessions.orgId, orgId), inArray(tableSessions.storeId, stores), isNotNull(tableSessions.headsConfirmedAt)));
+
+  const [firstLine] = await tx
+    .select({ earliest: sql<Date | null>`min(${tableSessionLines.firstServedAtDevice})` })
+    .from(tableSessionLines)
+    .where(and(eq(tableSessionLines.orgId, orgId), inArray(tableSessionLines.storeId, stores), isNotNull(tableSessionLines.firstServedAtDevice)));
+
+  const candidates = [firstSession?.earliest, firstLine?.earliest]
+    .filter((d): d is Date | string => d !== null && d !== undefined)
+    .map((d) => (d instanceof Date ? d : new Date(d)))
+    .filter((d) => Number.isFinite(d.getTime()));
+  const recordBeganAt = candidates.length === 0 ? null : new Date(Math.min(...candidates.map((d) => d.getTime())));
+
+  return { guestSessions, kitchenLines, personNames, stationMeta, recordBeganAt };
 }
