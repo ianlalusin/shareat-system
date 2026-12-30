@@ -129,7 +129,7 @@ export function SetAside({ storeId, items, tryAgain, discard }: { storeId: strin
         <div className="space-y-4 p-4">
           <label className="grid gap-2">
             <span className="text-sm font-semibold">Reason</span>
-            <Input type="text" autoComplete="off" maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value.slice(0, REASON_MAX))} />
+            <Input type="text" autoComplete="off" value={reason} onChange={(e) => setReason(e.target.value.slice(0, REASON_MAX))} />
           </label>
           {problem ? (
             <Banner tone="error" full>
