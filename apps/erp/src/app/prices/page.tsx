@@ -343,7 +343,7 @@ function PriceSetupCell({
           <input type="hidden" name="storeId" value={storeId} />
           <input type="hidden" name="variantId" value={variantId} />
           <SubmitButton variant="secondary" aria-label={`Apply ₱${resolved.computedPrice} for ${label}`}>
-            Apply
+            Save
           </SubmitButton>
         </form>
       )}
