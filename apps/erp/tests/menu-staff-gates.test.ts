@@ -86,6 +86,7 @@ const baseData = (overrides: Partial<OnePageData> = {}): OnePageData =>
     canManage: false,
     canSell: true,
     hasDayparts: false,
+    hourRows: [],
     stations: [{ id: 'st-1', name: 'Kitchen' }],
     otherStores: [],
     refillChoices: [],
@@ -303,10 +304,12 @@ describe('menu gates: manager, admin and mutants', () => {
     expect(price.textContent).toContain('Copy price to Batangas');
     expect(price.textContent).not.toContain('Retire');
     const mgr = await mount(h(PackagesTab, { data: baseData({ canManage: true, otherStores: stores }), rows: [pkgRow], openEdit: 'pkg-1' }));
+    await act(async () => (mgr.querySelector('#pkg-tab-details') as HTMLButtonElement).click());
     expect(mgr.textContent).toContain('Retire');
     expect(mgr.textContent).not.toContain('Copy price');
     const none = await mount(h(PackagesTab, { data: baseData({ canKitchen: true }), rows: [pkgRow], openEdit: 'pkg-1' }));
     expect(none.textContent).not.toContain('Copy price');
+    await act(async () => (none.querySelector('#pkg-tab-details') as HTMLButtonElement).click());
     expect(none.textContent).not.toContain('Retire');
   });
 
@@ -321,7 +324,9 @@ describe('menu gates: manager, admin and mutants', () => {
     const p = await mount(h(PackagesTab, { data: { ...ADMIN(), otherStores: [{ id: 's2', name: 'Batangas' }] } as OnePageData, rows: [pkgRow], openEdit: 'pkg-1' }));
     expect(p.querySelector('[data-edit-for="pkg-1"]')).not.toBeNull();
     expect(p.querySelectorAll('[role="switch"]')).toHaveLength(2); // row On + Bundle switch in Edit dialog
-    for (const w of ['Copy price to Batangas', 'Retire', 'Kitchen station', 'Edit']) expect(p.textContent).toContain(w);
+    for (const w of ['Copy price to Batangas', 'Kitchen station', 'Edit']) expect(p.textContent).toContain(w);
+    await act(async () => (p.querySelector('#pkg-tab-details') as HTMLButtonElement).click());
+    expect(p.textContent).toContain('Retire');
     const pClosed = await mount(h(PackagesTab, { data: { ...ADMIN(), otherStores: [{ id: 's2', name: 'Batangas' }] } as OnePageData, rows: [pkgRow], openEdit: null }));
     expect(pClosed.querySelectorAll('[role="switch"]')).toHaveLength(1);
     const r = await mount(h(RefillsTab, { data: ADMIN(), rows: [refillRow], openEdit: null }));
