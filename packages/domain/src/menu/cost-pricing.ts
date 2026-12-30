@@ -3,13 +3,14 @@
  *   - Effective cost = manualCost ?? lastDeliveryCost.
  *   - Cost-based price setup is disabled when effective cost is null or <= 0; manual price is always allowed.
  *   - A new delivery updates lastDeliveryCost and flags costChanged instead of silently overwriting live till prices.
- *   - Variations inherit the main item's active price until explicitly overridden.
+ *   - A size follows the main item's price only by `sizeFollowsMain` (DEF-1111): one rule for the save, the apply and the screen.
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { listPricingRulesForStore, menuRepo, upsertPricingRule, variantCostsFor, type Tx } from '@shareat/db';
 import { decimal } from '@shareat/core/money';
 import { pow10, textOf } from '../shared/exact-decimal';
 import { gone, refuse } from '../shared/refusal';
+import { assertVariantHasKitchenToSwitchOn } from './kitchen-route';
 import { setMenuOffer } from './pricing';
 import { audit, inTx, parseMarkupPercent, parseMenuAmount } from './shared';
 
@@ -56,12 +57,23 @@ export interface ResolvedItemPricing {
   readonly costChanged: boolean;
 }
 
-export interface VariationLink {
-  readonly variantId: string;
-  readonly inheritMainPrice: boolean;
+/** The all-day counter price of one variant. `special` = its counter row is not one plain price (a bundle, prices by menu hour, a refill, or taken off sale). */
+export interface CounterPrice {
+  /** 2-decimal text, or null when there is no plain all-day price. */
+  readonly amount: string | null;
+  readonly special: boolean;
 }
 
+export interface SizeLink {
+  /** The saved rule's switch; undefined when the size has no saved rule. */
+  readonly inheritRule: boolean | undefined;
+  readonly price: CounterPrice;
+}
+
+type OfferRow = Pick<menuRepo.OfferInForce, 'variantId' | 'channel' | 'daypartId' | 'withdrawn' | 'pricingMode' | 'amount' | 'bundleHeads'>;
+
 const centavos = (v: string): bigint => BigInt(decimal(v, '14,2').replace('.', ''));
+const markupUnits = (v: string): bigint => BigInt(decimal(v, '14,4').replace('.', ''));
 const percentUnits = (v: string): bigint => BigInt(decimal(v, '8,4').replace('.', ''));
 
 /** Ceiling division for positive numerator and denominator. */
@@ -115,7 +127,8 @@ export function computePriceFromCost(costAmount: string | null, rule: CostRule |
 
   let rawCentavos: bigint;
   if (rule.mode === 'fixed_markup') {
-    rawCentavos = cost + centavos(rule.value);
+    // The stored value is numeric(14,4), so it reads back as '25.0000'.
+    rawCentavos = divCeil(cost * 100n + markupUnits(rule.value), 100n);
   } else {
     // cost * (100 + pct) / 100 with pct in ten-thousandths of a percent => denominator 1_000_000.
     // Ceiling division guarantees any fraction of a centavo rounds UP before rounding up to the whole peso.
@@ -183,13 +196,33 @@ export function resolveItemPricing(input: ItemPricingInput): ResolvedItemPricing
   };
 }
 
-/** Returns which variations should receive `mainActivePrice` when the main item is saved. */
-export function planInheritedVariationPrices(
-  mainActivePrice: string,
-  variations: readonly VariationLink[],
-): { variantId: string; price: string }[] {
-  const price = textOf(centavos(mainActivePrice), 2);
-  return variations.filter((v) => v.inheritMainPrice).map((v) => ({ variantId: v.variantId, price }));
+/** The variant's all-day counter price, from the store's offer rows in force (`menuRepo.offersInForce`). */
+export function counterPriceOf(offers: readonly OfferRow[], variantId: string): CounterPrice {
+  const rows = offers.filter((o) => o.variantId === variantId && o.channel === 'store');
+  if (rows.length === 0) return { amount: null, special: false };
+  const plain = rows.find((o) => o.daypartId === null && !o.withdrawn && o.pricingMode === 'fixed' && o.bundleHeads == null && o.amount !== null);
+  return plain ? { amount: textOf(centavos(plain.amount!), 2), special: false } : { amount: null, special: true };
+}
+
+/**
+ * DEF-1111, THE rule for "this size copies the main item's price": its saved rule says so (or it has none) AND it has no counter
+ * price yet, or its price equals the main item's. A size whose price differs is never overwritten, whatever its saved rule says;
+ * neither is one priced by bundle or menu hour, or taken off sale. On a save, `mainPrice` is the main price from BEFORE the save.
+ */
+export function sizeFollowsMain(size: SizeLink, mainPrice: string | null): boolean {
+  if (size.inheritRule === false || size.price.special) return false;
+  if (size.price.amount === null) return true;
+  return mainPrice !== null && centavos(size.price.amount) === centavos(mainPrice);
+}
+
+/** What saving a size's typed price does. `price` null = write no offer. */
+function planSizeSave(copyMain: boolean, typed: string | null, size: CounterPrice, mainPrice: string | null): { price: string | null; inheritMainPrice: boolean } {
+  const asFilledIn = typed === null || typed === size.amount;
+  if (!copyMain || (!asFilledIn && typed !== mainPrice)) return { price: asFilledIn ? null : typed, inheritMainPrice: false };
+  if (asFilledIn && size.special) return { price: null, inheritMainPrice: true };
+  // Nothing to copy yet: a size with a price of its own keeps it, and is not stored as a copy.
+  if (mainPrice === null) return { price: null, inheritMainPrice: size.amount === null };
+  return { price: mainPrice === size.amount ? null : mainPrice, inheritMainPrice: true };
 }
 
 export interface SaveVariantCostPricingInput {
@@ -199,17 +232,24 @@ export interface SaveVariantCostPricingInput {
   costRuleMode: CostRuleMode | null;
   costRuleValue: string | null;
   activeSource: 'cost_rule' | 'manual';
+  /** The typed price; null = left as it is. */
   manualPrice: string | null;
+  /** Sizes only: the "Copy main item price" switch. Omitted = `sizeFollowsMain` as things stand. */
   inheritMainPrice?: boolean;
 }
 
 export interface SaveVariantCostPricingResult {
+  /** The new counter price, or null when the save changed no price. */
   writtenPrice: string | null;
   updatedVariationIds: string[];
 }
 
-function parseWholePesoPrice(raw: string, rawLabel: string, humanLabel: string): string {
+/** The live price sent back unchanged is always accepted (it may predate the whole-peso rule); a new price is whole pesos above zero. */
+function parseTypedPrice(raw: string, livePrice: string | null): string {
+  const rawLabel = 'saveVariantCostPricing: manualPrice';
+  const humanLabel = 'Manual price';
   const parsed = parseMenuAmount(raw, rawLabel, humanLabel, false);
+  if (parsed === livePrice) return parsed;
   const c = centavos(parsed);
   if (c <= 0n) {
     throw refuse(`${rawLabel}: price must be greater than zero.`, `${humanLabel} must be greater than ₱0.`);
@@ -220,47 +260,29 @@ function parseWholePesoPrice(raw: string, rawLabel: string, humanLabel: string):
   return textOf(c, 2);
 }
 
-async function liveStorePriceOf(trx: Tx, storeId: string, variantId: string): Promise<string | null> {
-  const now = await menuRepo.dbNow(trx);
-  const offers = await menuRepo.offersInForce(trx, storeId, now);
-  const row = offers.find(
-    (o) =>
-      o.variantId === variantId &&
-      o.channel === 'store' &&
-      o.daypartId === null &&
-      !o.withdrawn &&
-      o.pricingMode === 'fixed' &&
-      o.bundleHeads == null,
-  );
-  return row?.amount ?? null;
-}
+const offersNow = async (trx: Tx, storeId: string) => menuRepo.offersInForce(trx, storeId, await menuRepo.dbNow(trx));
 
+const writeCounterPrice = (trx: Tx, actor: Actor, storeId: string, variantId: string, amount: string) =>
+  setMenuOffer(actor, { storeId, variantId, channel: 'store', pricingMode: 'fixed', amount }, trx);
+
+/** Writes the main item's new price to the sizes that follow it. `before` = the offers in force before the main price was written. */
 async function cascadeInheritedPrices(
   trx: Tx,
   actor: Actor,
   storeId: string,
   mainVariant: { id: string; menuItemId: string; isDefault: boolean },
+  before: readonly OfferRow[],
   writtenPrice: string,
 ): Promise<string[]> {
   if (!mainVariant.isDefault) return [];
-  const allVariants = await menuRepo.variantsOfItem(trx, actor.orgId, mainVariant.menuItemId);
-  const siblings = allVariants.filter((v) => v.status === 'active' && !v.isDefault && v.id !== mainVariant.id);
-  if (siblings.length === 0) return [];
-  const siblingRules = await listPricingRulesForStore(
-    trx,
-    actor.orgId,
-    storeId,
-    siblings.map((v) => v.id),
-  );
-  const links: VariationLink[] = siblings.map((v) => ({
-    variantId: v.id,
-    inheritMainPrice: siblingRules.get(v.id)?.inheritMainPrice ?? true,
-  }));
-  const planned = planInheritedVariationPrices(writtenPrice, links);
+  const sizes = (await menuRepo.variantsOfItem(trx, actor.orgId, mainVariant.menuItemId)).filter((v) => v.status === 'active' && !v.isDefault);
+  const rules = await listPricingRulesForStore(trx, actor.orgId, storeId, sizes.map((v) => v.id));
+  const mainPrice = counterPriceOf(before, mainVariant.id).amount;
   const updatedIds: string[] = [];
-  for (const p of planned) {
-    await setMenuOffer(actor, { storeId, variantId: p.variantId, channel: 'store', pricingMode: 'fixed', amount: p.price }, trx);
-    updatedIds.push(p.variantId);
+  for (const v of sizes) {
+    if (!sizeFollowsMain({ inheritRule: rules.get(v.id)?.inheritMainPrice, price: counterPriceOf(before, v.id) }, mainPrice)) continue;
+    await writeCounterPrice(trx, actor, storeId, v.id, writtenPrice);
+    updatedIds.push(v.id);
   }
   return updatedIds;
 }
@@ -324,9 +346,13 @@ export async function saveVariantCostPricing(
     const costEntry = costs.get(input.variantId);
     const lastDeliveryCost = costEntry && costEntry.cost !== null ? costEntry.cost : null;
     const effectiveCost = resolveEffectiveCost(lastDeliveryCost, manualCost);
-    const livePrice = await liveStorePriceOf(trx, input.storeId, input.variantId);
+    const offers = await offersNow(trx, input.storeId);
+    const current = counterPriceOf(offers, input.variantId);
+    const livePrice = current.amount;
 
     let writtenPrice: string | null = null;
+    // A main item copies nothing, a computed price is a size's own: both keep these values.
+    let inheritMainPrice = variant.isDefault;
     if (input.activeSource === 'cost_rule') {
       if (!effectiveCost.canUseCostRule) {
         throw refuse(
@@ -347,32 +373,29 @@ export async function saveVariantCostPricing(
           'The cost rule produces a price of ₱0 or less. Adjust the markup rule.',
         );
       }
-      await setMenuOffer(
-        actor,
-        { storeId: input.storeId, variantId: input.variantId, channel: 'store', pricingMode: 'fixed', amount: computedPrice },
-        trx,
-      );
-      writtenPrice = computedPrice;
+      if (computedPrice !== livePrice) writtenPrice = computedPrice;
     } else if (input.activeSource === 'manual') {
       const manualPriceRaw = input.manualPrice !== null && input.manualPrice.trim() !== '' ? input.manualPrice.trim() : null;
-      if (manualPriceRaw !== null) {
-        const normalizedManualPrice = parseWholePesoPrice(
-          manualPriceRaw,
-          'saveVariantCostPricing: manualPrice',
-          'Manual price',
-        );
-        await setMenuOffer(
-          actor,
-          { storeId: input.storeId, variantId: input.variantId, channel: 'store', pricingMode: 'fixed', amount: normalizedManualPrice },
-          trx,
-        );
-        writtenPrice = normalizedManualPrice;
+      const typed = manualPriceRaw === null ? null : parseTypedPrice(manualPriceRaw, livePrice);
+      if (variant.isDefault) {
+        if (typed !== livePrice) writtenPrice = typed;
+      } else {
+        const main = (await menuRepo.variantsOfItem(trx, actor.orgId, variant.menuItemId)).find((v) => v.isDefault);
+        const mainPrice = main ? counterPriceOf(offers, main.id).amount : null;
+        const copyMain = input.inheritMainPrice ?? sizeFollowsMain({ inheritRule: existingRule?.inheritMainPrice, price: current }, mainPrice);
+        const plan = planSizeSave(copyMain, typed, current, mainPrice);
+        writtenPrice = plan.price;
+        inheritMainPrice = plan.inheritMainPrice;
+        // The screen checks the kitchen for a typed price; a size switched on by copying the main price needs one too.
+        if (typed === null && writtenPrice !== null) {
+          await assertVariantHasKitchenToSwitchOn(trx, actor.orgId, { storeId: input.storeId, variantId: input.variantId });
+        }
       }
     } else {
       throw refuse('saveVariantCostPricing: invalid activeSource.', 'Choose either cost rule or manual price.');
     }
 
-    const inheritMainPrice = variant.isDefault ? true : (input.inheritMainPrice ?? existingRule?.inheritMainPrice ?? true);
+    if (writtenPrice !== null) await writeCounterPrice(trx, actor, input.storeId, input.variantId, writtenPrice);
     await upsertPricingRule(trx, actor.orgId, {
       storeId: input.storeId,
       variantId: input.variantId,
@@ -385,7 +408,7 @@ export async function saveVariantCostPricing(
     });
 
     const updatedVariationIds =
-      writtenPrice !== null ? await cascadeInheritedPrices(trx, actor, input.storeId, variant, writtenPrice) : [];
+      writtenPrice !== null ? await cascadeInheritedPrices(trx, actor, input.storeId, variant, offers, writtenPrice) : [];
 
     await audit(
       trx,
@@ -431,7 +454,8 @@ export async function applyFlaggedCostPrice(
     const costs = await variantCostsFor(trx, actor.orgId, [input.variantId]);
     const costEntry = costs.get(input.variantId);
     const lastDeliveryCost = costEntry && costEntry.cost !== null ? costEntry.cost : null;
-    const livePrice = await liveStorePriceOf(trx, input.storeId, input.variantId);
+    const offers = await offersNow(trx, input.storeId);
+    const livePrice = counterPriceOf(offers, input.variantId).amount;
 
     const resolved = resolveItemPricing({
       lastDeliveryCost,
@@ -452,12 +476,21 @@ export async function applyFlaggedCostPrice(
       );
     }
 
-    await setMenuOffer(
-      actor,
-      { storeId: input.storeId, variantId: input.variantId, channel: 'store', pricingMode: 'fixed', amount: resolved.computedPrice },
-      trx,
-    );
-    const updatedVariationIds = await cascadeInheritedPrices(trx, actor, input.storeId, variant, resolved.computedPrice);
+    await writeCounterPrice(trx, actor, input.storeId, input.variantId, resolved.computedPrice);
+    // A size's computed price is its own: never leave "copies the main price" stored beside it.
+    if (!variant.isDefault && rule.inheritMainPrice) {
+      await upsertPricingRule(trx, actor.orgId, {
+        storeId: input.storeId,
+        variantId: input.variantId,
+        manualCost: rule.manualCost === null ? null : decimal(rule.manualCost, '14,2'),
+        costRuleMode: rule.costRuleMode,
+        costRuleValue: rule.costRuleValue === null ? null : decimal(rule.costRuleValue, '14,4'),
+        activeSource: rule.activeSource,
+        inheritMainPrice: false,
+        updatedBy: actor.personId,
+      });
+    }
+    const updatedVariationIds = await cascadeInheritedPrices(trx, actor, input.storeId, variant, offers, resolved.computedPrice);
 
     await audit(
       trx,
