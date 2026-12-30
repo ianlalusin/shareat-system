@@ -41,8 +41,8 @@ const triggerOk = (source: string): boolean =>
   /<FormModal trigger=\{trigger\} [^>]*triggerLabel: accessibleName/.test(source);
 const withdrawOk = (source: string): boolean =>
   source.includes('const showAdd = canAdd && !(cell && !dayparted);') &&
-  // the plain all-day Withdraw stays (the Store channel's), is built into the row's ⋯ list (`danger`, so it sits last), and is dropped only where the Sell online switch shows
-  source.includes('if (canPrice && !dayparted && row && !row.withdrawn && !switchOff) {\n    danger.push({') &&
+  // the plain all-day Withdraw stays (for both Store and Online channels), built into the row's ⋯ list (`danger`, so it sits last)
+  source.includes('if (canPrice && !dayparted && row && !row.withdrawn) {\n    danger.push({') &&
   // each row (and phone card) has the ⋯ that lists them, Withdraw after everything else
   source.includes('<RowActions more={{ name, items: moreOf(parts) }} />') &&
   source.includes('[...parts.flatMap((p) => p.more), ...parts.flatMap((p) => p.danger)]') &&
@@ -58,51 +58,13 @@ const statusOk = (source: string): boolean =>
   source.includes('const isStatus = row !== undefined && (row.withdrawn ||') &&
   source.includes("cellForm('Set price',") &&
   /<span className="text-muted">\{figure\}<\/span>/.test(source);
-/** The text of `source` from `from` up to (not including) `to`, or '' when either marker is missing. */
-const between = (source: string, from: string, to: string): string => {
-  const a = source.indexOf(from);
-  const b = a === -1 ? -1 : source.indexOf(to, a);
-  return b === -1 ? '' : source.slice(a, b);
-};
 const offBlock = (source: string): string => source.match(/if \(!isOn\) \{[\s\S]*?\n  \}\n/)?.[0] ?? '';
 const isOnOk = (source: string): boolean =>
   source.includes("const isOn = !sellOnline || (row !== undefined && !row.withdrawn) || data.slots.some((r) => r.variantId === variantId && r.channel === 'online' && !r.withdrawn);");
-/** OFF draws only the switch (or, without permission, the words) and any future-dated price: no price, no "Not set", no Withdraw. */
-const offOnlySwitchOk = (source: string): boolean => {
+/** OFF online shows "Not online" (clickable to set an online price rule when permitted), fault, and any future-dated price: no Withdraw. */
+const offOnlyNotOnlineOk = (source: string): boolean => {
   const off = offBlock(source);
-  return off.includes('{switchOn || soldLine}') && off.includes('{laterLines}') && !/Withdraw|Not set|cellForm\(|\{figure\}|<Panel/.test(off);
-};
-/** The switch is the FormModal trigger (via PriceForm) of the ordinary Online Set price form; saving it is the ON. */
-const switchTriggerOk = (source: string): boolean => {
-  const on = between(source, 'const switchOn =', 'const switchOff =');
-  return (
-    on.includes('canAdd &&') &&
-    on.includes('channel="online"') &&
-    on.includes('trigger={<SwitchFace on={false} text="Sell online" />}') &&
-    on.includes("triggerAttrs={{ role: 'switch', 'aria-checked': false }}") &&
-    on.includes('triggerLabel={sellName}') &&
-    // WCAG 2.5.3: the accessible name contains the visible words "Sell online"
-    source.includes('const sellName = `Sell online: ${label}`;') &&
-    /<FormModal trigger=\{trigger\} [^>]*\{\.\.\.\(triggerAttrs \? \{ triggerAttrs \} : \{\}\)\}/.test(source)
-  );
-};
-/** Turning OFF: the ON switch is the confirm's own first button, inside the existing Withdraw form, for the online all-day price only. */
-const switchOffOk = (source: string): boolean => {
-  const off = between(source, 'const switchOff =', 'const soldLine =');
-  return (
-    off.includes('sellOnline && isOn && canPrice && !dayparted &&') &&
-    off.includes('<form action={withdrawPriceAction}') &&
-    // the hidden fields (store, variant, channel) are the panel's own, and the channel there is "online"
-    off.includes('{hidden}') &&
-    source.includes('<input type="hidden" name="channel" value={channel} />') &&
-    off.includes('<ConfirmDestructive') &&
-    off.includes('tier="confirm"') &&
-    off.includes('toggle={{ name: sellName, face: <SwitchFace on text="Sell online" />') &&
-    off.includes('Its online price is not kept; you will type it again to turn it back on.') &&
-    // two taps, no modal and no extra button in between
-    !off.includes('<FormModal') &&
-    !off.includes('<Button')
-  );
+  return off.includes("Not online") && off.includes('{laterLines}') && !/Withdraw|\{figure\}|<Panel/.test(off);
 };
 /** A fault is drawn before the OFF early return as well, so it is never hidden. */
 const faultOk = (source: string): boolean => {
@@ -140,7 +102,7 @@ describe('T-647 menu prices table', () => {
   it('a table cell is a panel in cell mode, and the price figure is the FormModal trigger', () => {
     expect(triggerOk(s)).toBe(true);
     // mutant: the cell falls back to plain text -> the price is no longer the way in
-    expect(triggerOk(s.replace('{cell && canAdd ? (', '{false ? ('))).toBe(false);
+    expect(triggerOk(s.replaceAll('{cell && canAdd ? (', '{false ? ('))).toBe(false);
     // mutant: the accessible name no longer carries the visible figure
     expect(triggerOk(s.replace('`${figure} — set the ', '`Set the '))).toBe(false);
     // mutant: the table draws plain Panels, not cells
@@ -150,11 +112,9 @@ describe('T-647 menu prices table', () => {
   it('Withdraw is still reachable from the table path (all-day and time-of-day cells)', () => {
     expect(withdrawOk(s)).toBe(true);
     // mutant: the all-day Withdraw gated on showAdd alone would lose it (the Store channel's)
-    expect(withdrawOk(s.replace('if (canPrice && !dayparted && row && !row.withdrawn && !switchOff) {', 'if (canPrice && showAdd) {'))).toBe(false);
-    // mutant: the plain Withdraw is gone altogether (the Store channel would lose it)
-    expect(withdrawOk(s.replace('if (canPrice && !dayparted && row && !row.withdrawn && !switchOff) {', 'if (false) {'))).toBe(false);
-    // mutant: the plain online Withdraw is drawn beside the switch again
-    expect(withdrawOk(s.replace('if (canPrice && !dayparted && row && !row.withdrawn && !switchOff) {', 'if (canPrice && !dayparted && row && !row.withdrawn) {'))).toBe(false);
+    expect(withdrawOk(s.replace('if (canPrice && !dayparted && row && !row.withdrawn) {', 'if (canPrice && showAdd) {'))).toBe(false);
+    // mutant: the plain Withdraw is gone altogether
+    expect(withdrawOk(s.replace('if (canPrice && !dayparted && row && !row.withdrawn) {', 'if (false) {'))).toBe(false);
     // mutant: the row loses its ⋯, so nothing lists the Withdraw
     expect(withdrawOk(s.replaceAll('<RowActions more={{ name, items: moreOf(parts) }} />', ''))).toBe(false);
     // mutant: Withdraw is listed before the other items
@@ -172,15 +132,15 @@ describe('T-647 menu prices table', () => {
     expect(statusOk(s.replace('<span className="text-muted">{figure}</span>', '{figure}'))).toBe(false);
   });
 
-  it('Sell online: OFF shows only the switch (and any scheduled price)', () => {
-    expect(offOnlySwitchOk(s)).toBe(true);
-    // mutant: the OFF cell also draws the price figure ("Not set")
-    expect(offOnlySwitchOk(s.replace('{switchOn || soldLine}\n          {fault && faultBlock}', '{figure}{switchOn || soldLine}\n          {fault && faultBlock}'))).toBe(false);
+  it('OFF online shows "Not online" and any scheduled price, with no Withdraw', () => {
+    expect(offOnlyNotOnlineOk(s)).toBe(true);
+    // mutant: the OFF cell also draws the price figure
+    expect(offOnlyNotOnlineOk(s.replace('{laterLines}', '{figure}{laterLines}'))).toBe(false);
     // mutant: the scheduled line is hidden when OFF
-    expect(offOnlySwitchOk(s.replace('          {laterLines}\n        </div>\n      ),', '        </div>\n      ),'))).toBe(false);
+    expect(offOnlyNotOnlineOk(s.replace('          {laterLines}\n        </div>\n      ),', '        </div>\n      ),'))).toBe(false);
   });
 
-  it('Sell online: ON/OFF is "a live online price that is not withdrawn", by the day or by time of day', () => {
+  it('online ON/OFF is "a live online price that is not withdrawn", by the day or by time of day', () => {
     expect(isOnOk(s)).toBe(true);
     // mutant: a withdrawn row counts as ON
     expect(isOnOk(s.replace('(row !== undefined && !row.withdrawn)', '(row !== undefined)'))).toBe(false);
@@ -188,34 +148,7 @@ describe('T-647 menu prices table', () => {
     expect(isOnOk(s.replace(' || data.slots.some(', ' || [].some('))).toBe(false);
   });
 
-  it('Sell online: the switch is the Set price modal trigger for the Online channel, only where a price can be added', () => {
-    expect(switchTriggerOk(s)).toBe(true);
-    // mutant: the switch opens the Store form
-    expect(switchTriggerOk(s.replace('      channel="online"\n      itemType', '      channel="store"\n      itemType'))).toBe(false);
-    // mutant: no switch role
-    expect(switchTriggerOk(s.replace("triggerAttrs={{ role: 'switch', 'aria-checked': false }}", ''))).toBe(false);
-    // mutant: shown without the permission gate
-    expect(switchTriggerOk(s.replace('sellOnline && !isOn && canAdd && (', 'sellOnline && !isOn && ('))).toBe(false);
-  });
-
-  it('Sell online: turning OFF is the existing Withdraw form behind a confirm', () => {
-    expect(switchOffOk(s)).toBe(true);
-    // mutant: no confirm
-    expect(switchOffOk(s.replace('<ConfirmDestructive', '<Button'))).toBe(false);
-    // mutant: the form loses the panel's hidden fields (store, variant, channel)
-    expect(switchOffOk(s.replace('      {hidden}\n      <ConfirmDestructive', '      <ConfirmDestructive'))).toBe(false);
-    // mutant: offered when the price is by time of day, or when nothing is on, or for anyone
-    expect(switchOffOk(s.replace('sellOnline && isOn && canPrice && !dayparted &&', 'sellOnline && isOn && canPrice &&'))).toBe(false);
-    expect(switchOffOk(s.replace('sellOnline && isOn && canPrice && !dayparted &&', 'sellOnline && canPrice && !dayparted &&'))).toBe(false);
-    // mutant: a modal and an extra button between the switch and the confirm
-    expect(switchOffOk(s.replace('    <form action={withdrawPriceAction} className="w-full min-w-0 text-sm">', '    <FormModal><form action={withdrawPriceAction} className="w-full min-w-0 text-sm">'))).toBe(false);
-    // mutant: the form posts to another action
-    expect(switchOffOk(s.replace('<form action={withdrawPriceAction} className="w-full min-w-0 text-sm">', '<form action={cancelScheduledPriceAction} className="w-full min-w-0 text-sm">'))).toBe(false);
-    // mutant: the confirm no longer says the price is lost
-    expect(switchOffOk(s.replace('Its online price is not kept; ', ''))).toBe(false);
-  });
-
-  it('Sell online: a fault is drawn even when the switch is OFF', () => {
+  it('a fault is drawn even when OFF online', () => {
     expect(faultOk(s)).toBe(true);
     // mutant: the OFF return forgets the fault
     expect(faultOk(s.replace('          {fault && faultBlock}\n', ''))).toBe(false);

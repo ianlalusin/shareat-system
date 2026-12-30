@@ -160,30 +160,27 @@
   .menu-list { container: menulist / inline-size; }
   .menu-list .menu-narrow { display: none; }
   @media (min-width: 768px) {
-    .menu-list-items .menu-grid { grid-template-columns: 1.75rem minmax(6rem, 1.5fr) 6.5rem 6.5rem 3.5rem minmax(6rem, 1fr) 8rem 4.5rem 6rem 5rem 4rem 2.75rem; }
-    @container menulist (max-width: 71.98rem) {
+    .menu-list-items .menu-grid { grid-template-columns: minmax(8rem, 1.8fr) minmax(7rem, 1fr) minmax(7.5rem, 1fr) 2rem 5rem 5rem 5rem 3.25rem; }
+    .menu-list-items [data-row-more] { display: none; }
+    @container menulist (max-width: 65.98rem) {
       .menu-list-items [data-col='category'] { display: none; }
-      .menu-list-items .menu-grid { grid-template-columns: 1.75rem minmax(6rem, 1.5fr) 6.5rem 6.5rem 3.5rem minmax(6rem, 1fr) 4.5rem 6rem 5rem 4rem 2.75rem; }
+      .menu-list-items .menu-narrow { display: flex; }
+      .menu-list-items [data-row-more] { display: inline-flex; }
+      .menu-list-items .menu-grid { grid-template-columns: minmax(8rem, 1.8fr) minmax(7rem, 1fr) 2rem 5rem 5rem 5rem 3.25rem 2.75rem; }
     }
-    @container menulist (max-width: 61.98rem) {
+    @container menulist (max-width: 55.98rem) {
       .menu-list-items [data-col='kitchen'] { display: none; }
-      .menu-list-items .menu-grid { grid-template-columns: 1.75rem minmax(6rem, 1fr) 6.5rem 6.5rem 3.5rem 4.5rem 6rem 5rem 4rem 2.75rem; }
-    }
-    @container menulist (max-width: 51.98rem) {
-      .menu-list-items [data-col='online'] { display: none; }
-      .menu-list-items .menu-grid { grid-template-columns: 1.75rem minmax(6rem, 1fr) 6.5rem 3.5rem 4.5rem 6rem 5rem 4rem 2.75rem; }
+      .menu-list-items .menu-grid { grid-template-columns: minmax(8rem, 1fr) 2rem 5rem 5rem 5rem 3.25rem 2.75rem; }
     }
     @container menulist (max-width: 45.98rem) {
-      .menu-list-items [data-col='stock'] { display: none; }
-      .menu-list-items .menu-grid { grid-template-columns: 1.75rem minmax(6rem, 1fr) 6.5rem 4.5rem 6rem 5rem 4rem 2.75rem; }
+      .menu-list-items [data-col='online'] { display: none; }
+      .menu-list-items .menu-grid { grid-template-columns: minmax(6rem, 1fr) 2rem 5rem 5rem 3.25rem 2.75rem; }
     }
-    @container menulist (max-width: 39.98rem) {
-      .menu-list-items [data-col='price'] { display: none; }
-      .menu-list-items .menu-sub { display: block; white-space: normal; }
-      .menu-list-items .menu-grid { grid-template-columns: 1.75rem minmax(0, 1fr) 4.5rem 4.5rem 4.25rem 2.75rem; }
+    @container menulist (max-width: 37.98rem) {
+      .menu-list-items .menu-grid { grid-template-columns: minmax(0, 1fr) 5rem 5rem 3.25rem 2.75rem; }
       .menu-list-items [role='row'] [data-col='status'] { display: none; }
-      .menu-list-items li.menu-grid [data-col='name'] { grid-area: 1 / 2; }
-      .menu-list-items li.menu-grid [data-col='status'] { grid-area: 2 / 2; }
+      .menu-list-items li.menu-grid [data-col='name'] { grid-area: 1 / 1; }
+      .menu-list-items li.menu-grid [data-col='status'] { grid-area: 2 / 1; }
       .menu-list-items li.menu-grid :is([class*='md:order-'], [data-row-more]):not([data-col='name'], [data-col='status'], dialog *) { grid-row: 1 / span 2; }
     }
 

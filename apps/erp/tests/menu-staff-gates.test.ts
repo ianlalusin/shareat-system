@@ -212,7 +212,7 @@ describe('menu edit gates by role capability', () => {
 
     const items = await mount(h(ItemsTab, { data: mgr, rows: [itemRow], moveTo: MOVE_TO }));
     expect(items.querySelector('a[data-edit-for]')).toBeNull();
-    expect(items.querySelectorAll('[role="switch"]')).toHaveLength(2); // On + Sold out
+    expect(items.querySelectorAll('[role="switch"]')).toHaveLength(3); // Online + On + Sold out
     expect(items.querySelector('[data-row-more]')).not.toBeNull();
 
     const pkgs = await mount(h(PackagesTab, { data: mgr, rows: [pkgRow], openEdit: null }));
@@ -225,11 +225,11 @@ describe('menu edit gates by role capability', () => {
     expect(refs.querySelector('select')).not.toBeNull();
   });
 
-  it('admin (all capabilities) sees Edit, On, Sold out, Category, and ⋯ controls', async () => {
+  it('admin (all capabilities) sees Edit, Online, On, Sold out, Category, and ⋯ controls', async () => {
     const admin = baseData({ canPrice: true, canKitchen: true, canManage: true, canSell: true });
     const items = await mount(h(ItemsTab, { data: admin, rows: [itemRow], moveTo: MOVE_TO }));
     expect(items.querySelector('a[data-edit-for="item-1"]')).not.toBeNull();
-    expect(items.querySelectorAll('[role="switch"]')).toHaveLength(2);
+    expect(items.querySelectorAll('[role="switch"]')).toHaveLength(3); // Online + On + Sold out
     expect(items.querySelector('[data-row-more]')).not.toBeNull();
   });
 });
