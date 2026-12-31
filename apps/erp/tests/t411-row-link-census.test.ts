@@ -161,6 +161,7 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/till/page.tsx',
   'app/pos-reservations/page.tsx', // T-628: a read-only list of reservations and held deposits; the POS tablet owns them, there is no detail page
   'app/pos-fixes/DaysNotSent.tsx', // W-01 S1: a closed day's only action is its Resend button
+  'app/pos-fixes/SetAside.tsx', // T-792: a set-aside event's only actions are its Try again and Discard buttons
   'app/pos-fixes/WaitingApprovals.tsx', // T-742: a waiting request's only actions are its Approve and Decline buttons
   'app/pos-fixes/WrongPaymentMethod.tsx', // W-01 S1: a found receipt's only action is its Fix button (the POS dialog)
   'app/sales-days/receipts/PosReceiptsTable.tsx', // a row opens the receipt in a dialog (a button stretched with ROW_LINK_STRETCH), not a page; same as pos/receipts/ReceiptTable

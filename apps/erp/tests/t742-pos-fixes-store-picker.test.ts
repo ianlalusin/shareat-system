@@ -10,7 +10,7 @@ vi.mock('../src/lib/held-stores', () => ({ heldStoresFor }));
 vi.mock('../src/lib/viewing-store-page', () => ({ viewingStoreFor }));
 vi.mock('../src/app/expenses/lib', () => ({ withOrgPrincipal: (_org: string, fn: (tx: unknown) => unknown) => fn({}), listStores: () => { throw new Error('the page must not list every store'); } }));
 vi.mock('../src/lib/page-access', () => ({ requirePageAccess: async () => ({ actor: { orgId: 'org', personId: 'p' }, refusal: null }), StoreNotAvailable: () => null }));
-vi.mock('@shareat/domain', () => ({ findSalesReceiptByNo: vi.fn(), listDayCloses: async () => ({ closes: [] }), listPendingApprovals, listWalletPaymentsToCheck: async () => ({ payments: [] }) }));
+vi.mock('@shareat/domain', () => ({ findSalesReceiptByNo: vi.fn(), listDayCloses: async () => ({ closes: [] }), listPendingApprovals, listPosQuarantine: async () => [], listWalletPaymentsToCheck: async () => ({ payments: [] }) }));
 vi.mock('../src/app/pos-fixes/actions', () => ({ resendV1FixAction: vi.fn(), recordTenderCorrectionFixAction: vi.fn(), checkWalletPaymentFixAction: vi.fn(), decideApprovalFixAction: vi.fn() }));
 
 import PosFixesPage from '../src/app/pos-fixes/page';

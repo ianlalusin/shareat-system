@@ -13,6 +13,8 @@ export interface SuperAdminAttention {
   readonly storesNoAttendancePolicy: number | null;
   /** Matches WaitingApprovals on /pos-fixes (posApprovalRequestRepo.listPendingOfStore across active stores). */
   readonly approvalsWaiting: number | null;
+  /** Matches SetAside on /pos-fixes (posV2Repo.listQuarantinedEvents across active stores). */
+  readonly salesSetAside: number | null;
 }
 
 export interface SuperAdminSystem {
@@ -48,7 +50,7 @@ export async function loadSuperAdminOverview(orgId: string): Promise<SuperAdminO
     withOrgPrincipal(orgId, async (tx) => (await storesRepo.listForOrg(tx, orgId)).filter((s) => s.isActive)),
   );
 
-  const [peopleWithNoRole, storesNoAccessDefaults, storesNoAttendancePolicy, approvalsWaiting, system, stores] = await Promise.all([
+  const [peopleWithNoRole, storesNoAccessDefaults, storesNoAttendancePolicy, approvalsWaiting, salesSetAside, system, stores] = await Promise.all([
     safe(() => withOrgPrincipal(orgId, async (tx) => (await personsRepo.listWithAccessPage(tx, orgId, { page: 1 })).rolelessTotal)),
     safe(async () => {
       if (!activeStores) throw new Error('stores unavailable');
@@ -76,6 +78,16 @@ export async function loadSuperAdminOverview(orgId: string): Promise<SuperAdminO
         let count = 0;
         for (const s of activeStores) {
           count += (await posApprovalRequestRepo.listPendingOfStore(tx, orgId, s.id)).length;
+        }
+        return count;
+      });
+    }),
+    safe(async () => {
+      if (!activeStores) throw new Error('stores unavailable');
+      return withOrgPrincipal(orgId, async (tx) => {
+        let count = 0;
+        for (const s of activeStores) {
+          count += (await posV2Repo.listQuarantinedEvents(tx, orgId, s.id)).length;
         }
         return count;
       });
@@ -122,6 +134,7 @@ export async function loadSuperAdminOverview(orgId: string): Promise<SuperAdminO
       storesNoAccessDefaults,
       storesNoAttendancePolicy,
       approvalsWaiting,
+      salesSetAside,
     },
     system,
     stores,
