@@ -26,6 +26,9 @@ Who sees what is unchanged: staff get Sold out only and read the prices as plain
 ## 3. The price boxes
 Both: Enter saves, leaving the box saves, Escape puts the old value back and must NOT save (Escape blurs the box: the blur must see the reverted value). An unchanged value writes nothing. One save at a time: Enter followed by the blur is one call. A refusal stays under the box in words with the typed text kept. While a box is idle it follows new values from the server (saving a store price must refresh an online price that follows it); a refresh never overwrites typing in progress. Saving on leave is for this list only; other users of PriceCell keep Enter only.
 
+- The live online box never puts an item online: on a stale page it is refused ("This item is not online now. Reload the page.").
+- A typed price is above zero, and a typed store price is a whole peso (online may have centavos; an unchanged old figure may be saved again). A typed, unsaved store price that is not a whole peso blocks On.
+
 Store price
 - The Prices page owns a second record per item and store: the pricing rule (`activeSource` cost_rule or manual, manual cost, markup, and whether a size copies the main item's price). `quickPriceAction` writes around it, so this box does NOT use it. Packages keep `quickPriceAction` unchanged.
 - Item ON, one plain price, priced by hand: a new domain function `saveQuickStorePrice(actor, { storeId, variantId, amount })` in cost-pricing.ts, called by a new small action. It authorizes set_menu_price first, reads the saved rule, and calls `saveVariantCostPricing` with activeSource 'manual', the typed price, and the rule's own manualCost, costRuleMode and costRuleValue passed back unchanged (that save overwrites the whole rule, so leaving them out would erase them). So sizes that copy the main price move with it, a size given a different price stops copying, and prices are whole pesos, exactly as on /prices. The toast says how many sizes moved: "Price saved. 2 sizes updated too."
@@ -44,7 +47,7 @@ Online price
 - Emptying the box = same as store: the SCREEN sends `{ kind: 'same' }`, never an empty `own`. An amount equal to the store price stays an own price: only an emptied box follows the store. The domain refuses `own` with a blank amount.
 - A channel that is off but has a price scheduled: no box, the scheduled price and its date as text linking to /prices (`keepMenuPrice` refuses there). The same for an off item that last sold by hour or as a bundle.
 - By hour, bundle: no online box. Show the online price as text linking to /prices, like the store price. The domain refuses `own` for a variant whose store price is by hour or a bundle, so one amount is never written to every menu hour. An item priced from cost, with one plain price, does get the online box.
-- Switching Online off and on again brings back an own price or the "same as store" rule; another followed rule ("Store + 5") comes back as "same as store", and the switch's tip on such a row says so before it is used.
+- Switching Online off and on again brings back an own price or the "same as store" rule; another followed rule ("Store + 5") comes back as "same as store", and the switch's tip on such a row says so before it is used. If the store price was saved while it was offline, the copied price (T-797) comes back as its own price: the owner ruled that the two prices stay separate.
 - Every switch on `OnlineRule` or on `ruleToOffer`'s result must handle `own` (the preview, the "already the same" check, ruleToFields / ruleFromForm). The Online window on /prices still keeps an own price untouched when nothing is chosen, and the batch bar does not offer `own`.
 - "Set a store price on /prices first." becomes "Set a store price first."
 

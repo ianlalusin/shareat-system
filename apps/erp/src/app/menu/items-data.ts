@@ -11,7 +11,7 @@ import { describeOnlineRule } from '@shareat/domain/menu/online-price-rule';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
 import { flavourSetupWords, listScope, type StockSellability } from './items-helpers';
 import { onlineViewOf, type OfferRow, type OnlineView } from './online-data';
-import { byHourOrBundle, costWords, onlineView, peso, storeView, type PriceView } from './row-price';
+import { byHourOrBundle, costWords, isBundle, onlineView, peso, storeView, type PriceView } from './row-price';
 import { needsSetup, noMenuRowProblems, rowStatus, type RowStatus, type SetupContext, type SetupProblem, type SetupRow } from './setup-helpers';
 
 type Catalog = Awaited<ReturnType<typeof menuRepo.catalogOfOrg>>;
@@ -160,6 +160,7 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
         offPrice: off?.online ?? null,
         scheduled: scheduledWords(id, 'online'),
         counterByHour: byHourOrBundle({ live, slots: v.formSlots, lastByHour }),
+        bundle: isBundle(live.length > 0 ? live : v.formSlots),
       }),
     };
   };

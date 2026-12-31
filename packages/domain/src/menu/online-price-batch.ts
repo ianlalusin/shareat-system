@@ -19,6 +19,8 @@ export interface OnlinePriceBatchInput {
   storeId: string;
   variantIds: string[];
   rule: OnlineRule;
+  /** The caller edits a price it saw as live: refuse, rather than put the item online, when it no longer is. Ignored for not_online. */
+  onlyIfOnline?: boolean;
 }
 
 const slotKey = (d: string | null): string => d ?? '';
@@ -37,6 +39,8 @@ export async function setOnlinePriceRuleBatch(actor: Actor, input: OnlinePriceBa
     if (new Set(input.variantIds).size !== input.variantIds.length) throw refuse('setOnlinePriceRuleBatch: an item is listed twice.', 'An item is listed twice. Reload the page and try again.');
     const typed: OnlineRule =
       input.rule.kind === 'own' ? { kind: 'own', amount: parseMenuAmount(input.rule.amount, 'setOnlinePriceRuleBatch: the online price', 'The online price', false) } : input.rule;
+    // Zero would sell it for nothing online.
+    if (typed.kind === 'own' && Number(typed.amount) <= 0) throw refuse('setOnlinePriceRuleBatch: the own price is zero.', 'The price must be greater than ₱0.');
     const offer = ruleToOffer(typed);
     // The figure is checked once, up front, in plain words (setMenuOffer parses it again per row).
     if (input.rule.kind === 'pesos') parseMenuAmount(input.rule.amount, 'setOnlinePriceRuleBatch: the peso figure', 'The peso figure', true);
@@ -55,6 +59,9 @@ export async function setOnlinePriceRuleBatch(actor: Actor, input: OnlinePriceBa
       const mine = live.filter((r) => r.variantId === variantId && !r.withdrawn);
       const storeRows = mine.filter((r) => r.channel === 'store');
       const onlineRows = mine.filter((r) => r.channel === 'online');
+      if (input.onlyIfOnline && offer !== null && onlineRows.length === 0) {
+        throw refuse('setOnlinePriceRuleBatch: not online any more.', 'This item is not online now. Reload the page.');
+      }
       try {
         if (offer === null) {
           if (onlineRows.length === 0) unchanged += 1;

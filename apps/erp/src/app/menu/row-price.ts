@@ -28,7 +28,7 @@ export interface Priced {
 
 export const peso = (v: string): string => `₱${v.replace(/\.00$/, '')}`;
 
-const isBundle = (rows: readonly Priced[]): boolean => rows.some((r) => r.bundleHeads !== null);
+export const isBundle = (rows: readonly Priced[]): boolean => rows.some((r) => r.bundleHeads !== null);
 const text = (t: string, title: string | null = null, badge: PriceText['badge'] = null): PriceText => ({ kind: 'text', text: t, title, badge });
 const everyPrice = (rows: readonly Priced[]): string => rows.map((r) => `${r.daypartName ?? 'All day'} ${r.amount === null ? 'not set' : peso(r.amount)}`).join(', ');
 
@@ -77,13 +77,15 @@ export interface OnlineViewInput {
   offPrice: string | null;
   scheduled: string | null;
   counterByHour: boolean;
+  /** The counter price with no single figure is a bundle, not by menu hour. */
+  bundle?: boolean;
 }
 
 export const NOT_ONLINE_TIP = 'Not online yet. Switch Online on to sell it.';
 
 export function onlineView(i: OnlineViewInput): PriceView {
   if (i.on) {
-    if (i.counterByHour) return text(i.amount === null ? 'By hour' : peso(i.amount), i.rule.words);
+    if (i.counterByHour) return text(i.bundle ? 'Bundle' : 'By hour', i.rule.words);
     return { kind: 'box', value: i.amount ?? '', live: true, tip: i.rule.own ? null : i.rule.words, suggestion: null };
   }
   if (i.scheduled !== null) return text(i.scheduled);

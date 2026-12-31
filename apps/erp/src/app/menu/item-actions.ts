@@ -44,7 +44,8 @@ export async function onlinePriceAction(fd: FormData): Promise<RowResult> {
     const variantIds = fd.getAll('variantId').filter((v): v is string => typeof v === 'string' && v !== '').map(needId);
     const rule = ruleFromForm(field(fd, 'kind'), field(fd, 'value'));
     if (!rule) throw refuse('menuOnePage: unknown online rule.', 'Choose how the online price follows the store price.');
-    const r = await withOrgPrincipal(actor.orgId, (tx) => setOnlinePriceRuleBatch(actor, { storeId, variantIds, rule }, tx));
+    const onlyIfOnline = field(fd, 'onlyIfOnline') === '1';
+    const r = await withOrgPrincipal(actor.orgId, (tx) => setOnlinePriceRuleBatch(actor, { storeId, variantIds, rule, onlyIfOnline }, tx));
     count = variantIds.length;
     wording = r.changed === 0 ? 'It was already set that way.' : 'The website and the app show it within a minute.';
   } catch (err) {

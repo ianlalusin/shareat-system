@@ -369,6 +369,21 @@ describe('the store price box', () => {
     expect(calls[1]!.name).toBe('switch');
     expect([calls[1]!.fd.get('mode'), calls[1]!.fd.get('amount'), calls[1]!.fd.get('slot')]).toEqual(['on', '120', 'all']);
   });
+  it('a typed price that is not saved and is not a whole peso blocks On; a stored one with centavos does not [kills: sold at 0 or with centavos]', async () => {
+    const off = one({ on: false, status: 'off', storeLive: false, online: notOnline, price: { store: boxView('99.50', false), online: boxView('', false) } });
+    const { host } = await mount(off);
+    expect(onSwitch(host, 'Pork at this store').disabled).toBe(false);
+    state.answer = { ok: false, error: 'no' };
+    for (const typed of ['0', '12.50', 'abc']) {
+      await type(box(host, 'Store'), typed);
+      expect(onSwitch(host, 'Pork at this store').disabled, typed).toBe(true);
+      expect(words(inRow(host, '[data-switch-reason]')[0])).toBe('Type a whole peso price.');
+    }
+    await type(box(host, 'Store'), '');
+    expect(words(inRow(host, '[data-switch-reason]')[0])).toBe('Type a price first.');
+    await type(box(host, 'Store'), '1,200');
+    expect(onSwitch(host, 'Pork at this store').disabled).toBe(false);
+  });
   it('another store\'s price is the placeholder, not a value, and On stays blocked [kills: a suggestion sent as the price]', async () => {
     const off = one({ on: false, storeLive: false, online: notOnline, price: { store: { kind: 'box', value: '', live: false, tip: null, suggestion: { amount: '90.00', store: 'Batangas' } }, online: boxView('', false) } });
     const { host } = await mount(off);
@@ -391,13 +406,13 @@ describe('the online price box and switch', () => {
     const { host } = await mount(one());
     await type(box(host, 'Online'), '165');
     await key(box(host, 'Online'), 'Enter');
-    expect(sent()).toEqual({ name: 'online', storeId: S, variantId: 'v1', kind: 'own', value: '165' });
+    expect(sent()).toEqual({ name: 'online', storeId: S, variantId: 'v1', kind: 'own', value: '165', onlyIfOnline: '1' });
     document.body.replaceChildren();
     calls.length = 0;
     const again = await mount(one());
     await type(box(again.host, 'Online'), '');
     await leave(box(again.host, 'Online'));
-    expect(sent()).toEqual({ name: 'online', storeId: S, variantId: 'v1', kind: 'same', value: '' });
+    expect(sent()).toEqual({ name: 'online', storeId: S, variantId: 'v1', kind: 'same', value: '', onlyIfOnline: '1' });
   });
   it('the rule it follows is part of the box name and tip [kills: an unexplained number]', async () => {
     const { host } = await mount(one({ price: { store: boxView('150.00'), online: { kind: 'box', value: '155.00', live: true, tip: 'Store + ₱5', suggestion: null } }, online: { text: 'Store + ₱5', amount: '155.00', kind: 'pesos', figure: '5' } }));
@@ -415,6 +430,7 @@ describe('the online price box and switch', () => {
     await type(box(host, 'Online'), '175');
     await click(onSwitch(host, 'Online for Pork'));
     expect(sent(1)).toMatchObject({ name: 'online', kind: 'own', value: '175' });
+    expect(calls[1]!.fd.has('onlyIfOnline'), 'the switch is how it goes online').toBe(false);
   });
   it('with no kept price, switching on is Same as store [kills: blank own price]', async () => {
     const { host } = await mount(one({ online: notOnline, price: { store: boxView('150.00'), online: boxView('', false) } }));
@@ -461,7 +477,8 @@ describe('which price columns are a box', () => {
     expect(storeView(storeIn({ live: [], slots: slot(null), scheduled: '₱90 from Jan 5' }))).toEqual({ kind: 'text', text: '₱90 from Jan 5', title: null, badge: null });
   });
   it('online: by hour and scheduled are words; off shows the kept price with the tip; own has no rule tip', () => {
-    expect(onlineView(onlineIn({ counterByHour: true }))).toMatchObject({ kind: 'text', text: '₱100' });
+    expect(onlineView(onlineIn({ counterByHour: true }))).toMatchObject({ kind: 'text', text: 'By hour', title: 'Same as store' });
+    expect(onlineView(onlineIn({ counterByHour: true, bundle: true }))).toMatchObject({ kind: 'text', text: 'Bundle' });
     expect(onlineView(onlineIn({ on: false, counterByHour: true }))).toMatchObject({ kind: 'text', text: 'By hour' });
     expect(onlineView(onlineIn({ on: false, scheduled: '₱90 from Jan 5' }))).toMatchObject({ kind: 'text' });
     expect(onlineView(onlineIn({ on: false, offPrice: '130.00' }))).toMatchObject({ kind: 'box', value: '130.00', live: false, tip: 'Not online yet. Switch Online on to sell it.' });

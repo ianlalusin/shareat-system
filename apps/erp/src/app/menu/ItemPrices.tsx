@@ -103,7 +103,9 @@ export function OnlinePriceBox({ storeId, variantId, name, view, lockedBecause }
         onDraft={drafts.setOnline}
         onSave={(next) => {
           if (!view.live) return keepPriceAction(form({ storeId, variantId, channel: 'online', amount: next }));
-          return onlinePriceAction(ruleForm(storeId, [variantId], next === '' ? { kind: 'same' } : { kind: 'own', amount: next }));
+          const fd = ruleForm(storeId, [variantId], next === '' ? { kind: 'same' } : { kind: 'own', amount: next });
+          fd.set('onlyIfOnline', '1');
+          return onlinePriceAction(fd);
         }}
         className={view.live ? BOX : `${BOX} text-muted`}
       />
@@ -133,10 +135,13 @@ export function PriceWords({ view, href, label }: { view: PriceText; href: strin
 export function ItemOnSwitch({ storeId, variantId, name, on, slots, store, lockedBecause, noKitchen }: { storeId: string; variantId: string; name: string; on: boolean; slots: Slots; store: PriceView; lockedBecause: string | null; noKitchen: boolean }) {
   const drafts = useDrafts();
   let sent = slots;
+  let badTyped = false;
   // An item that is off and has a box goes on sale at the price in it.
   if (!on && store.kind === 'box') {
     const amount = plainMoney(drafts.store ?? store.value);
-    sent = [{ daypartId: null, daypartName: null, amount: amount === '' ? null : amount, bundleHeads: null, extraHeadAmount: null }];
+    // Typed and not saved yet: only a whole peso above zero may go on sale. A stored figure with centavos still does.
+    badTyped = drafts.store !== null && amount !== '' && !(/^\d+(\.0{1,2})?$/.test(amount) && Number(amount) > 0);
+    sent = [{ daypartId: null, daypartName: null, amount: amount === '' || badTyped ? null : amount, bundleHeads: null, extraHeadAmount: null }];
   }
   return (
     <RowSwitch
@@ -147,7 +152,7 @@ export function ItemOnSwitch({ storeId, variantId, name, on, slots, store, locke
       slots={sent}
       lockedBecause={lockedBecause}
       noKitchen={noKitchen}
-      unpricedWords={store.kind === 'box' ? 'Type a price first.' : 'Set a price on Prices first.'}
+      unpricedWords={badTyped ? 'Type a whole peso price.' : store.kind === 'box' ? 'Type a price first.' : 'Set a price on Prices first.'}
     />
   );
 }

@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import {
   createDaypart,
+  keepMenuPrice,
   saveQuickStorePrice,
   saveVariantCostPricing,
   setMenuOffer,
@@ -50,8 +51,13 @@ const rulePrice = (w: World, over: Partial<SaveVariantCostPricingInput>) =>
   );
 const quick = (w: World, amount: string, variantId = w.v, who: Cast['admin'] = w.admin) =>
   asOrg(w.orgId, (tx) => saveQuickStorePrice(who, { storeId: w.storeA, variantId, amount }, tx));
-const batch = (w: World, variantIds: string[], rule: OnlineRule, who: Cast['admin'] = w.admin) =>
-  asOrg(w.orgId, (tx) => setOnlinePriceRuleBatch(who, { storeId: w.storeA, variantIds, rule }, tx));
+const batch = (w: World, variantIds: string[], rule: OnlineRule, who: Cast['admin'] = w.admin, onlyIfOnline = false) =>
+  asOrg(w.orgId, (tx) => setOnlinePriceRuleBatch(who, { storeId: w.storeA, variantIds, rule, onlyIfOnline }, tx));
+const keep = (w: World, channel: 'store' | 'online', amount: string) =>
+  asOrg(w.orgId, (tx) => keepMenuPrice(w.admin, { storeId: w.storeA, variantId: w.v, channel, amount }, tx));
+const kept = async (w: World) =>
+  (await sql<{ store: string | null; online: string | null }[]>`
+    select kept_store_price::text as store, kept_online_price::text as online from menu_variant_pricing_rules where store_id = ${w.storeA} and variant_id = ${w.v}`)[0];
 
 const live = (w: World, channel: 'store' | 'online', variantId = w.v, storeId = w.storeA) =>
   asOrg(w.orgId, async (tx) => {
@@ -135,11 +141,12 @@ describe('saveQuickStorePrice', () => {
     await refused(w, () => quick(w, ''), 'price');
   });
 
-  it('refused without set_menu_price, writing nothing [kills: gate dropped]', async () => {
+  // An OFF item: the inner save is never reached, so only this function's own authorize() can give the permission refusal.
+  it('refused without set_menu_price before it says anything about the item [kills: the outer gate dropped]', async () => {
     const w = await world('auth');
-    await offer(w, '100.00');
     const before = await written(w);
-    expect((await attempt(() => quick(w, '120', w.v, w.staff))).failed).toBe(true);
+    const r = await attempt(() => quick(w, '120', w.v, w.staff));
+    expect((r.error as Error).constructor.name).toBe('AuthorizationError');
     expect(await written(w)).toEqual(before);
   });
 
@@ -235,5 +242,50 @@ describe('the own online rule', () => {
     await ensureRoute(w, w.storeA, plain.itemId);
     await offer(w, '40.00', { variantId: plain.variantId });
     await refused(w, () => batch(w, [plain.variantId, w.v], { kind: 'own', amount: '160' }, w.superAdmin), 'menu hour');
+  });
+});
+
+describe('the live online box on a page gone stale', () => {
+  const words = 'This item is not online now. Reload the page.';
+  it('refused when the item is offline, for own and for same, writing nothing [kills: the item put back online]', async () => {
+    const w = await world('stale');
+    await offer(w, '100.00');
+    await refused(w, () => batch(w, [w.v], { kind: 'own', amount: '160' }, w.admin, true), words);
+    await refused(w, () => batch(w, [w.v], { kind: 'same' }, w.admin, true), words);
+  });
+  it('switching off is not held back [kills: not_online refused]', async () => {
+    const w = await world('stale-off');
+    await offer(w, '100.00');
+    expect(await batch(w, [w.v], { kind: 'not_online' }, w.admin, true)).toEqual({ changed: 0, unchanged: 1 });
+  });
+  it('allowed when the item is online [kills: every live edit refused]', async () => {
+    const w = await world('stale-on');
+    await offer(w, '100.00');
+    await batch(w, [w.v], { kind: 'same' });
+    expect(await batch(w, [w.v], { kind: 'own', amount: '160' }, w.admin, true)).toEqual({ changed: 1, unchanged: 0 });
+    expect(await batch(w, [w.v], { kind: 'same' }, w.admin, true)).toEqual({ changed: 1, unchanged: 0 });
+  });
+});
+
+describe('no price of zero', () => {
+  const zero = 'The price must be greater than ₱0.';
+  it('a kept price of zero is refused on both channels; a store price with centavos too [kills: an off item sold at 0 or with centavos]', async () => {
+    const w = await world('kept-zero');
+    await refused(w, () => keep(w, 'store', '0'), zero);
+    await refused(w, () => keep(w, 'online', '0.00'), zero);
+    await refused(w, () => keep(w, 'store', '99.50'), 'The price must be a whole peso amount (no centavos).');
+  });
+  it('online keeps centavos, the store price it filled may be saved again, blank clears [kills: old figures locked]', async () => {
+    const w = await world('kept-centavos');
+    await keep(w, 'online', '99.50');
+    expect(await kept(w)).toEqual({ store: '99.50', online: '99.50' });
+    await keep(w, 'store', '99.50');
+    await keep(w, 'store', '');
+    expect((await kept(w))!.store).toBeNull();
+  });
+  it('an own online price of zero is refused [kills: given away online]', async () => {
+    const w = await world('own-zero');
+    await offer(w, '100.00');
+    await refused(w, () => batch(w, [w.v], { kind: 'own', amount: '0' }), zero);
   });
 });
