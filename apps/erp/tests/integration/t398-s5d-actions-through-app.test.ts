@@ -63,11 +63,21 @@ async function agree(franchisorOrgId: string, franchiseeOrgId: string, franchiso
     values (${franchiseeOrgId}, ${franchisorOrgId}, ${franchisorPersonId}, '2026-01-01') on conflict do nothing`;
 }
 
+/** The shared fixture opens the months of 2026 only; receiving and crediting post on today, so every later month up to the end of this year is opened too. */
+async function openMonthsAfter2026(orgId: string): Promise<void> {
+  await sql`
+    insert into fiscal_periods (org_id, starts_on, ends_on, status)
+    select ${orgId}::uuid, d::date, (d + interval '1 month' - interval '1 day')::date, 'open'
+    from generate_series('2027-01-01'::timestamp, date_trunc('year', now() at time zone 'Asia/Manila') + interval '11 months', interval '1 month') d`;
+}
+
 interface World { f: Fx; g: Fx; orderId: string; pork: string; supplierId: string }
 /** f sells 10.000 kg pork at 310.00 (cost 250.0000) to g; g has a supplier row for f and the pork item mapped. */
 async function world(hint: string): Promise<World> {
   const f = await fixture(sql, `${hint}f`);
   const g = await fixture(sql, `${hint}g`);
+  await openMonthsAfter2026(f.orgId);
+  await openMonthsAfter2026(g.orgId);
   const sellerPork = await wholesaleItem(f, 'Pork');
   await stock(sql, f, sellerPork, '20');
   await agree(f.orgId, g.orgId, g.manager.personId);

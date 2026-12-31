@@ -222,7 +222,7 @@ export default async function UserAccessPage({
                 </tbody>
               </Table>
             )}
-            {person.role !== 'admin' && scopedCount === stores.length && stores.length > 0 && (
+            {person.role !== 'admin' && person.role !== 'super_admin' && scopedCount === stores.length && stores.length > 0 && (
               <p className="text-xs text-warning-ink">
                 This person still holds scope for every store. If they were recently demoted from admin,
                 those rows were deliberately left in place rather than cut silently — remove any they

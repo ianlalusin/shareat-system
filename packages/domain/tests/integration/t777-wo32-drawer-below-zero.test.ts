@@ -298,3 +298,28 @@ describe('WO-32: a drawer below zero does not lower what a wallet owes', () => {
     expect(detail(overdue, f.storeId)).toContain('₱50,000.00 is un-remitted');
   });
 });
+
+describe('DEF-1112: Remitted only when no account still owes', () => {
+  it('a drawer expense typed after the handover does not hide what a wallet still owes', async () => {
+    const f = await fixture('def1112');
+    await verified(f, D1);
+    await move(f, D1, '10000.00');
+    await move(f, D1, '20000.00', f.wallet);
+    await hand(f, [cash(f, '10000.00'), online(f, '15000.00')]);
+    await move(f, D1, '-6000.00');
+    const d = await day(f, D1);
+    expect(d).toMatchObject({ due: '24000.00', allocated: '25000.00', owed: '5000.00' });
+    expect(remittanceStateOf(d)).toBe('partially_remitted');
+  });
+
+  it('an old allocation with no account that covers the whole day still reads Remitted', async () => {
+    const f = await mixed('legacy');
+    const [r] = await sql<{ id: string }[]>`
+      insert into remittances (org_id, store_id, remitted_on, status, created_by)
+      values (${f.orgId}, ${f.storeId}, ${D1}, 'posted', ${f.adminId}) returning id`;
+    await sql`
+      insert into remittance_allocations (remittance_id, business_date, amount, source, from_money_account_id)
+      values (${r!.id}, ${D1}, '20000.00', 'cash', null)`;
+    expect(await stateOn(f, D1)).toBe('remitted');
+  });
+});

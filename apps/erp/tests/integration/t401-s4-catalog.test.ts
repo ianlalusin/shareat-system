@@ -106,15 +106,16 @@ describe('/menu - items by category, filters, who sees which controls', () => {
     expect(mg).toContain('Request an item');
   });
 
-  it('the page warns "Holds N active items" beside a category that still holds active items, and not for an empty one', async () => {
+  it('each category says how many ACTIVE items it holds, "No items" for an empty one', async () => {
     const w = await menuWorld('warn');
     const t = plain(await render(MENU_PAGE, w.c.admin, CAT));
-    expect(t).toContain('Holds 3 active items'); // Meat
-    expect(t).toContain('Holds 1 active item'); // Drinks (singular)
+    expect(t).toContain('Meat 3 active items');
+    expect(t).toContain('Drinks 1 active item '); // singular
     await category(w.c, 'Empty shelf');
+    await itemIn(w.c, w.drinks, 'Gone Juice', 'a_la_carte', 'retired');
     const t2 = plain(await render(MENU_PAGE, w.c.admin, CAT));
-    const after = t2.slice(t2.indexOf('Empty shelf'));
-    expect(after.slice(0, 80), 'no warning on an empty category').not.toMatch(/Holds/);
+    expect(t2).toContain('Empty shelf No items');
+    expect(t2, 'a retired item is not counted').toContain('Drinks 1 active item ');
   });
 });
 
@@ -145,6 +146,17 @@ describe('inline category edits', () => {
     const clash = await run(MENU_ACTIONS, 'editCategoryAction', c.admin, fd({ id, name: 'drinks' }));
     expectSentenceError(clash.flash.error, 'rename onto another');
     expect((await sql<{ name: string }[]>`select name from menu_categories where id = ${id}`)[0]!.name).toBe('Desserts');
+  });
+
+  it('a refused rename reopens that category\'s Edit window: the reason on the page and in the window', async () => {
+    const c = await cast('s4cat-reopen');
+    const id = await category(c, 'Sides');
+    await category(c, 'Drinks');
+    const out = await run(MENU_ACTIONS, 'editCategoryAction', c.admin, fd({ id, name: 'drinks' }));
+    const reason = plain(out.flash.error!);
+    const html = await render(MENU_PAGE, c.admin, { search: { tab: 'categories' }, flashFrom: out.url });
+    expect(plain(html).split(reason).length - 1).toBe(2);
+    expect(plain(html).split('Retire category').length - 1, 'one window is open').toBe(1);
   });
 
   it('retireCategoryAction retires an empty category ("Category retired.")', async () => {
@@ -396,14 +408,17 @@ describe('package refills', () => {
 // =====================================================================================================================
 // T-680: the catalogue page is gone; each function it had is pinned here on /menu (Categories tab). Each case says [kills: ...] its mutant.
 describe('T-680 /menu Categories tab carries what the catalogue did', () => {
-  it('Position n of N and Arrange order show for who manages the menu, and not for a manager [kills: position/arrange dropped; ungated]', async () => {
+  it('"n of N" linking to Arrange order shows for who manages the menu, and not for a manager [kills: position/arrange dropped; ungated]', async () => {
     const w = await menuWorld('t680pos');
     const html = await render(MENU_PAGE, w.c.admin, CAT);
     const t = plain(html);
-    expect(t).toMatch(/Position 1 of 3/);
-    expect(t).toMatch(/Position 3 of 3/);
+    expect(t).toMatch(/\b1 of 3\b/);
+    expect(t).toMatch(/\b3 of 3\b/);
     expect(html).toContain(`href="/menu/arrange?category=${w.meat}"`);
-    expect(plain(await render(MENU_PAGE, w.c.manager, CAT))).not.toContain('Position 1 of');
+    expect(html).toContain('aria-label="Arrange order: Meat"');
+    const manager = await render(MENU_PAGE, w.c.manager, CAT);
+    expect(plain(manager)).not.toMatch(/\b1 of 3\b/);
+    expect(manager).not.toContain('/menu/arrange?category=');
   });
 
   it('a retired category stays on the page with its badge; a retired item shows only under the Retired chip [kills: retired hidden; status ignored]', async () => {

@@ -161,6 +161,7 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/till/page.tsx',
   'app/pos-reservations/page.tsx', // T-628: a read-only list of reservations and held deposits; the POS tablet owns them, there is no detail page
   'app/pos-fixes/DaysNotSent.tsx', // W-01 S1: a closed day's only action is its Resend button
+  'app/pos-fixes/SetAside.tsx', // T-792: a set-aside event's only actions are its Try again and Discard buttons
   'app/pos-fixes/WaitingApprovals.tsx', // T-742: a waiting request's only actions are its Approve and Decline buttons
   'app/pos-fixes/WrongPaymentMethod.tsx', // W-01 S1: a found receipt's only action is its Fix button (the POS dialog)
   'app/sales-days/receipts/PosReceiptsTable.tsx', // a row opens the receipt in a dialog (a button stretched with ROW_LINK_STRETCH), not a page; same as pos/receipts/ReceiptTable
@@ -453,7 +454,6 @@ describe('T-786 census — every DataTable file is classified', () => {
 
 /** T-788: menu lists (`<MenuRow` or a `data-menu-row` <li>) whose rows open a record. */
 const MENU_ROW_LINK: readonly string[] = [
-  'app/menu/CategoriesTab.tsx',
   'app/menu/ItemsTab.tsx',
   'app/menu/RefillsTab.tsx',
   'app/menu/stores/[storeId]/page.tsx',
@@ -462,6 +462,7 @@ const MENU_ROW_LINK: readonly string[] = [
 /** T-788: menu lists whose rows have no page of their own. */
 const MENU_NO_ROW_TARGET: Readonly<Record<string, string>> = {
   'app/dev/kit/KitDemo.tsx': 'the kit demo page',
+  'app/menu/CategoriesTab.tsx': 'a category row holds many item links; each name is its own target',
   'app/menu/FlavourOrderList.tsx': 'a flavour is edited in its row',
   'app/menu/HoursTab.tsx': 'a menu hour is edited in its row',
   'app/menu/KitchenTab.tsx': 'stations and routes are edited in their rows',
