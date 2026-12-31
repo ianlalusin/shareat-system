@@ -53,6 +53,7 @@ describe('T-792 - Try again and Discard', () => {
     state.actor = f.managerOther;
     await send(f, plainDay(f).events);
     const eventId = (await open({ ...f }))[0]!.id;
+    await signedIn(f, f.counterId); // the event itself would now replay: only the store check refuses it
     for (const out of [await replaySetAsideFixAction({ storeId: f.storeId, eventId }), await discardSetAsideFixAction({ storeId: f.storeId, eventId, reason: 'x' })]) {
       expect(out.ok).toBe(false);
     }
