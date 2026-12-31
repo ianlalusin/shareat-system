@@ -6,17 +6,16 @@
  * the server path for every plain `type="submit"` caller inside a server-action form.
  */
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { ActionIcon, actionIconFor, actionName, iconOnlyAllowed, isDestructiveWords, type ActionIconName } from './action-icons';
+import { ActionIcon, actionIconFor, actionName, isDestructiveWords, type ActionIconName } from './action-icons';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly variant?: ButtonVariant;
   /**
-   * T-448: the icon. Left out, it is read from the button's own words ("Save" -> save, "+ Add supplier" -> plus);
-   * `null` keeps the words. With an icon a secondary/ghost/danger button is a round icon button: the words become its
-   * accessible name and the name shown on hover (`data-tip`, drawn by `TooltipLayer`). T-589 B4a (Ian R1): a PRIMARY
-   * button keeps its icon AND shows its words beside it, so the main action of a view is never a bare glyph.
+   * The icon in front of the button's words. Left out, it is read from the button's own words ("Save" -> save,
+   * "+ Add supplier" -> plus); `null` omits the icon (danger buttons still show their warning triangle).
+   * WO-34: every button always shows its word with its icon in front when it has one.
    */
   readonly icon?: ActionIconName | null;
   /** Drawn instead of the icon while busy (SubmitButton's spinner). */
@@ -95,16 +94,6 @@ function WarningTriangleIcon() {
   );
 }
 
-// T-448 (Ian: "white icon on red or black button", "edges more curved"): round, one size, white glyph. Red for
-// primary and danger, the ink fill (black in light mode) otherwise. A single literal for the census.
-const ICON_BASE = 'erp-icon-btn motion-safe:transition-transform motion-safe:active:scale-[0.98] inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full p-0 text-sm disabled:pointer-events-none disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
-const ICON_VARIANT: Record<ButtonVariant, string> = {
-  primary: 'border border-transparent bg-brand text-white hover:bg-brand-hover',
-  danger: 'border border-transparent bg-brand text-white hover:bg-brand-hover',
-  secondary: 'border border-transparent bg-ink text-canvas hover:opacity-85',
-  ghost: 'border border-transparent bg-ink text-canvas hover:opacity-85',
-};
-
 /** The plain words of a button whose children are text (a string, or strings and numbers side by side). */
 function textOf(children: ReactNode): string | null {
   if (typeof children === 'string' || typeof children === 'number') return String(children);
@@ -127,42 +116,31 @@ export function Button({
   // T-690 R1: "Discard" / "Cancel agreement" keep their words and wear the danger style, never a bare close X.
   const variant: ButtonVariant = words && variantProp !== 'primary' && isDestructiveWords(words) ? 'danger' : variantProp;
   const resolved = icon === null ? null : (icon ?? (words ? actionIconFor(words) : null));
-  // Ian 16 Dec: a red (danger) button is never icon-only either - a lone red glyph tells staff nothing, its words stay visible.
-  // T-589 B4a: a primary button with an icon is a pill, icon + word (the visible words are its name; a caller's explicit aria-label still wins).
-  // T-690 R1: so is any button whose words run past two or carry a variable part (children given in several parts = a template) - its words stay visible (tablets have no hover).
-  const pill = resolved !== null && words !== null && (variant === 'primary' || variant === 'danger' || Array.isArray(children) || !iconOnlyAllowed(words));
-  if (resolved && words && !pill) {
-    const name = actionName(words);
-    // T-767 render fix: a disabled icon-only button stays focusable (aria-disabled, not `disabled`) so its tip, with the reason when the
-    // caller gave one as `title`, shows on hover and on keyboard focus. TooltipLayer refuses its clicks (data-soft-disabled), so it still never acts.
-    const { disabled, title, onClick, ...live } = rest;
-    const why = disabled && typeof title === 'string' && title !== '' ? title : undefined;
-    const soft = disabled
-      ? { 'aria-disabled': 'true' as const, 'data-soft-disabled': '', 'data-tip': why ? `${name}: ${why}` : name, 'aria-description': why }
-      : { disabled, title, onClick };
-    return (
-      <button
-        data-erp-control="single"
-        type={type}
-        className={`${ICON_BASE} ${ICON_VARIANT[variant]}${className ? ` ${className}` : ''}`}
-        data-tip={name}
-        {...live}
-        {...soft}
-        aria-label={rest['aria-label'] ?? name}
-      >
-        {busyIcon ?? <ActionIcon name={resolved} />}
-      </button>
-    );
-  }
+  const name = words ? actionName(words) : undefined;
+  // T-767 render fix: a disabled secondary/ghost button with a reason (`title`) stays focusable (aria-disabled, not `disabled`) so its tip
+  // shows on hover and on keyboard focus. TooltipLayer refuses its clicks (data-soft-disabled), so it still never acts.
+  const { disabled, title, onClick, ...live } = rest;
+  const softDisabled = Boolean(disabled && typeof title === 'string' && title !== '' && variant !== 'primary' && variant !== 'danger');
+  const soft = softDisabled
+    ? {
+        'aria-disabled': 'true' as const,
+        'data-soft-disabled': '',
+        'data-tip': name ? `${name}: ${title}` : title,
+        'aria-description': title,
+        'aria-label': rest['aria-label'] ?? name,
+      }
+    : { disabled, title, onClick };
+
   return (
     <button
       data-erp-control="single"
       type={type}
-      className={`${BASE_CLASSES} ${VARIANT_CLASSES[variant]}${pill ? ' whitespace-nowrap' : ''}${className ? ` ${className}` : ''}`}
-      {...rest}
+      className={`${BASE_CLASSES} ${VARIANT_CLASSES[variant]}${softDisabled ? ' aria-disabled:cursor-not-allowed aria-disabled:opacity-50' : ''}${className ? ` ${className}` : ''}`}
+      {...live}
+      {...soft}
     >
-      {variant === 'danger' ? <WarningTriangleIcon /> : null}
-      {pill ? <>{busyIcon ?? (variant === 'danger' ? null : <ActionIcon name={resolved} />)}{actionName(words)}</> : children}
+      {busyIcon ?? (variant === 'danger' ? <WarningTriangleIcon /> : resolved !== null ? <ActionIcon name={resolved} /> : null)}
+      {resolved !== null && words !== null ? actionName(words) : children}
     </button>
   );
 }

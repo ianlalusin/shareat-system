@@ -205,7 +205,7 @@ describe('T-784 - the item box of a new delivery', () => {
   it('refuses a half-filled line with no item, and lets a completely empty extra line through', async () => {
     const host = await mount();
     const form = host.querySelector('form')!;
-    const addLine = host.querySelector<HTMLButtonElement>('button[aria-label="Add line"]')!;
+    const addLine = [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Add line')!;
     await click(addLine);
     const [first, second] = boxes(host);
     await focus(first!);

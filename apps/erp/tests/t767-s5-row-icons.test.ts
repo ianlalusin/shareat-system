@@ -1,7 +1,6 @@
 /**
- * T-767 S5 (Ian, 20 Dec 2026): the common row actions are icon buttons with their name on hover, focus and long-press: view, edit, approve, receive, print, copy, history
- * (and ⋯, which RowActions draws). Button's word-to-icon map does the work; this holds the eight words and the two new glyphs (history, receive).
- * Rules kept (T-690): only 1-2 fixed words become a bare icon, danger words keep their words, a primary button keeps its words beside the icon.
+ * T-767 S5 / WO-34: the common row actions show their icon in front of their word (no round bare-icon buttons):
+ * view, edit, approve, receive, print, copy, history (and ⋯, which RowActions draws).
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -30,15 +29,18 @@ const EIGHT: readonly (readonly [string, string])[] = [
 describe('T-767 S5: the common row words map to an icon', () => {
   it.each(EIGHT)('%s -> %s', (word, icon) => expect(actionIconFor(word)).toBe(icon));
 
-  it.each(EIGHT)('%s renders as a bare icon button named by its words (aria-label + data-tip)', (word) => {
+  it.each(EIGHT)('%s renders as a secondary button with its icon AND visible word (no erp-icon-btn, no bg-ink)', (word) => {
     const html = render(word);
-    expect(html).toContain('erp-icon-btn');
-    expect(html).toContain(`aria-label="${word}"`);
-    expect(html).toContain(`data-tip="${word}"`);
-    expect(html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '').trim()).toBe('');
+    expect(html).not.toContain('erp-icon-btn');
+    expect(html).not.toContain('bg-ink');
+    expect(html).toContain('border-surface-border');
+    expect(html).toContain('bg-surface');
+    expect(html).toContain('<svg');
+    expect(html).not.toContain('data-tip');
+    expect(html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '').trim()).toBe(word);
   });
 
-  it('keeps T-690: a long label, a number or a primary button keep their words; a danger word is never a bare icon', () => {
+  it('keeps visible words for every length and variant, never a bare icon', () => {
     for (const w of ['Receive all the goods', 'Receive 3', 'History of the item today']) expect(render(w), w).not.toContain('erp-icon-btn');
     expect(render('Receive', { variant: 'primary' })).not.toContain('erp-icon-btn');
     expect(render('Receive', { variant: 'danger' })).not.toContain('erp-icon-btn');

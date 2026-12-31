@@ -34,7 +34,7 @@ export function markActionRow(band: HTMLElement): void {
     const cls = String(el.className);
     const act = el.matches('[type="submit"]') || /\bbg-brand\b/.test(cls) ? 'primary' : /\bborder-danger\b/.test(cls) ? 'danger' : 'secondary';
     if (el.dataset.act !== act) el.dataset.act = act;
-    if (!el.classList.contains('erp-icon-btn')) longest = Math.max(longest, (el.textContent ?? '').trim().length);
+    longest = Math.max(longest, (el.textContent ?? '').trim().length);
   }
   const n = String(Math.min(kids.length, 4));
   if (band.dataset.n !== n) band.dataset.n = n;

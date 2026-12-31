@@ -43,7 +43,7 @@ export interface SubmitButtonProps {
   readonly title?: string | undefined;
   /** A second action on the same form (`formAction`): this button posts there instead. Pending reads the same form status. */
   readonly formAction?: (formData: FormData) => void | Promise<void>;
-  /** `null` keeps the words instead of the round icon the words would pick (T-511 S6d: "Post settlement" stays text). */
+  /** `null` omits the icon drawn from the words (T-511 S6d: "Post settlement" stays text). */
   readonly icon?: null;
 }
 
@@ -90,21 +90,16 @@ export function SubmitButton({ children, pendingLabel, className, disabled, vari
       value={value}
       formAction={formAction}
       aria-label={ariaLabel}
-      // A blocked checked form says why on the button's own tip (an icon-only Save stays focusable, see Button).
+      // A blocked checked form says why on the button's own tip (a secondary/ghost button stays focusable, see Button).
       title={title ?? (blocked ? (check?.summary ?? undefined) : undefined)}
       disabled={state.disabled || disabled || blocked}
       data-check-aware="true"
       aria-busy={state.ariaBusy ? 'true' : undefined}
-      // T-448: the icon comes from the resting words ("Save"), so "Saving…" keeps the same round button, spinning.
+      // The icon comes from the resting words ("Save"), so "Saving…" keeps the spinner in its slot.
       icon={resolvedIcon}
       busyIcon={pending ? <Spinner /> : undefined}
     >
-      {resolvedIcon ? shown : (
-        <>
-          {pending ? <Spinner /> : null}
-          {shown}
-        </>
-      )}
+      {shown}
     </Button>
   );
 }

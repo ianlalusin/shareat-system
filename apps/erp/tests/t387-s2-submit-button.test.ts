@@ -66,7 +66,7 @@ describe('<SubmitButton> SSR (outside any form, not pending)', () => {
     expect(html).not.toContain('Saving…');
   });
 
-  // T-589 B4a (Ian R1): the primary "Save" is the icon AND the word (a pill); a secondary Save stays a round icon.
+  // WO-34: primary "Save" is a red pill with icon + visible word; secondary "Save" is white-bordered with icon + visible word.
   it('is a submit button rendered through the kit Button: primary icon + word pill, rounded-full, min-h-11, visible "Save", no rounded-[12px]', () => {
     expect(html).toMatch(/type="submit"/);
     const t = classTokens(html);
@@ -122,16 +122,30 @@ describe('<SubmitButton variant> — a repeated Save is secondary, not a second 
     const t = classTokens(renderToStaticMarkup(createElement(SubmitButton, { children: 'Save' })));
     expect(t.has('bg-brand')).toBe(true);
   });
-  it('variant="secondary" renders the kit secondary and keeps the pending behaviour', () => {
-    const idle = classTokens(renderToStaticMarkup(createElement(SubmitButton, { children: 'Save', variant: 'secondary' })));
+  it('variant="secondary" renders the white-bordered kit secondary with visible word and keeps the pending behaviour', () => {
+    const idleHtml = renderToStaticMarkup(createElement(SubmitButton, { children: 'Save', variant: 'secondary' }));
+    const idle = classTokens(idleHtml);
     expect(idle.has('bg-brand')).toBe(false);
-    // T-448: a secondary icon button is white-on-ink (bg-ink), not the old bordered surface.
-    expect(idle.has('bg-ink')).toBe(true);
+    expect(idle.has('bg-ink')).toBe(false);
+    expect(idle.has('erp-icon-btn')).toBe(false);
+    expect(idle.has('bg-surface')).toBe(true);
+    expect(idle.has('border-surface-border')).toBe(true);
+    expect(idle.has('text-ink')).toBe(true);
+    expect(idleHtml).toMatch(/<\/svg>Save<\/button>/);
     formStatus.pending = true;
     try {
       const busy = renderToStaticMarkup(createElement(SubmitButton, { children: 'Save', variant: 'secondary' }));
       expect(busy).toContain('aria-busy="true"');
       expect(busy).toContain('Saving…');
+      expect(busy.match(/<svg/g)?.length).toBe(1);
+      const busyDanger = renderToStaticMarkup(createElement(SubmitButton, { children: 'Void', variant: 'danger', pendingLabel: 'Working…' }));
+      expect(busyDanger.match(/<svg/g)?.length).toBe(1);
+      expect(busyDanger).toContain('animate-spin');
+      expect(busyDanger).toContain('Working…');
+      const busyNoIcon = renderToStaticMarkup(createElement(SubmitButton, { children: 'Post', icon: null, pendingLabel: 'Posting…' }));
+      expect(busyNoIcon.match(/<svg/g)?.length).toBe(1);
+      expect(busyNoIcon).toContain('animate-spin');
+      expect(busyNoIcon).toContain('Posting…');
     } finally {
       formStatus.pending = false;
     }
