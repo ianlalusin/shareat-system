@@ -327,6 +327,8 @@ export interface NewSessionLine {
   addedAtFromLineId?: string;
   /** T-729: the voucher this free line was redeemed with; absent for every other line. */
   voucherId?: string;
+  /** T-800: set = written already served by this person, not by the kitchen (served at its own added time, counted in paid_cleared_qty). */
+  servedBy?: string;
 }
 
 export async function insertLines(tx: Tx, rows: NewSessionLine[]): Promise<void> {
@@ -356,6 +358,7 @@ export async function insertLines(tx: Tx, rows: NewSessionLine[]): Promise<void>
         ? sql`(select added_at from table_session_lines where id = ${r.addedAtFromLineId} and org_id = ${r.orgId})`
         : (r.addedAt ?? sql`clock_timestamp()`),
       ...(r.voucherId ? { voucherId: r.voucherId } : {}),
+      ...(r.servedBy ? { kitchenStatus: 'served' as const, servedQty: r.qty, paidClearedQty: r.qty, servedBy: r.servedBy, servedAtDevice: r.addedAtDevice } : {}),
     })),
   );
 }
@@ -376,6 +379,31 @@ export async function getLinesByIds(tx: Tx, orgId: string, storeId: string, ids:
     .select()
     .from(tableSessionLines)
     .where(and(inArray(tableSessionLines.id, ids), eq(tableSessionLines.orgId, orgId), eq(tableSessionLines.storeId, storeId)));
+}
+
+/**
+ * T-800: raises taken_off_qty. The rows are locked FOR UPDATE and each write names what the line charged when it was chosen: a row that changed since answers `false` and the caller refuses.
+ */
+export async function takeOffLines(tx: Tx, orgId: string, storeId: string, takes: readonly { lineId: string; qty: number; charged: number }[]): Promise<boolean> {
+  if (takes.length === 0) return true;
+  const mine = and(eq(tableSessionLines.orgId, orgId), eq(tableSessionLines.storeId, storeId));
+  await tx.select({ id: tableSessionLines.id }).from(tableSessionLines).where(and(mine, inArray(tableSessionLines.id, takes.map((t) => t.lineId)))).orderBy(asc(tableSessionLines.id)).for('update');
+  for (const t of takes) {
+    const rows = await tx
+      .update(tableSessionLines)
+      .set({ takenOffQty: sql`${tableSessionLines.takenOffQty} + ${t.qty}` })
+      .where(
+        and(
+          mine,
+          eq(tableSessionLines.id, t.lineId),
+          sql`${tableSessionLines.qty} - ${tableSessionLines.cancelledQty} - ${tableSessionLines.takenOffQty} = ${t.charged}`,
+          sql`${tableSessionLines.servedQty} - ${tableSessionLines.takenOffQty} >= ${t.qty}`,
+        ),
+      )
+      .returning({ id: tableSessionLines.id });
+    if (rows.length !== 1) return false;
+  }
+  return true;
 }
 
 /**
@@ -440,6 +468,8 @@ export async function listRecentlyServedLines(tx: Tx, orgId: string, storeId: st
         eq(tableSessionLines.storeId, storeId),
         eq(tableSessionLines.kitchenStatus, 'served'),
         gte(tableSessionLines.servedAtDevice, since),
+        // T-800: a guest added after the package was served changes the bill only; that line was never a ticket.
+        sql`not (${tableSessionLines.kind} = 'package' and ${tableSessionLines.servedAtDevice} = ${tableSessionLines.addedAtDevice} and ${tableSessionLines.paidClearedQty} = ${tableSessionLines.qty})`,
         ne(tableSessions.status, 'voided'),
       ),
     )
@@ -866,6 +896,7 @@ export async function listQueuedLines(tx: Tx, orgId: string, storeId: string, o:
     .select({
       line: tableSessionLines, standNumber: posStands.number, standName: posStands.name, sessionMode: tableSessions.mode, askedBy: persons.displayName, refillIsSide: menuItems.refillIsSide,
       seatingNote: tableSessions.seatingNote, seatingCounts: tableSessions.seatingCounts,
+      headsCashier: tableSessions.headsCashier, headsServer: tableSessions.headsServer,
       // T-775: the table's first ticket = the lines of its earliest order not cancelled whole (a refill is never an order).
       firstOrder: sql<boolean>`${tableSessionLines.kind} <> 'refill' and ${tableSessionLines.addedAtDevice} = (select min(x.added_at_device) from table_session_lines x where x.store_id = ${tableSessionLines.storeId} and x.session_id = ${tableSessionLines.sessionId} and x.kind <> 'refill' and x.kitchen_status <> 'cancelled')`,
     })

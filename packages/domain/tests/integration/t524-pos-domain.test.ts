@@ -832,6 +832,7 @@ describe('R5 / test 5 - heads, and the package line that follows them', () => {
     const live = pk.filter((l) => l.kitchen_status !== 'cancelled');
     expect(live.reduce((a, l) => a + l.qty, 0)).toBe(6);
     expect(live).toHaveLength(2);
+    expect(live.map((l) => l.kitchen_status)).toEqual(['served', 'served']); // T-800: a guest added after serving changes the bill only
   });
 
   it('discounts on the cancelled package line are removed with it; the new line starts with none', async () => {
