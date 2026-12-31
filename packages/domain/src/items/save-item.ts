@@ -19,21 +19,25 @@
  *   2 remove names     - before the rename, because a name an other-name still holds is refused ("chili" removed, item renamed "chili");
  *   3 rename           - name and code;
  *   4 add names        - after the rename, so the old name can be kept as an other name;
- *   5 category, 6 variation, 7 unit.
+ *   5 category, 6 variation, 7 pack, 8 unit (the pack first, so "no pack" and a new unit save together).
  * Each step is tagged with its control: the RULE OWNER names the field on its refusal (`field`, L5); the step is only the fallback.
  * Audit rows are the rule owners' own, written in the same transaction, so a refused save writes none.
  */
 import { can, type Actor } from '@shareat/auth';
 import { itemsRepo, type Tx } from '@shareat/db';
-import type { BaseUnit } from '@shareat/db/schema';
+import type { BaseUnit, PurchaseUnit } from '@shareat/db/schema';
 import { ITEMS_RENAME_RULES, ITEMS_UNIT_RULES } from '../field-rules/items';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { fieldOfError, refuseAtField } from '../shared/field-refusal';
-import { gone } from '../shared/refusal';
+import { gone, refuse } from '../shared/refusal';
+import { plainNumber } from './pack';
 import { judge, staleRefusal, type Verdict } from '../shared/stale-edit';
-import { addItemAlias, changeItemBaseUnit, normaliseItemBarcode, normaliseItemName, removeItemAlias, renameItem, setItemBarcode, setItemExpenseCategory, setItemVariantOf, updateItem } from './index';
+import { addItemAlias, changeItemBaseUnit, normaliseItemBarcode, normaliseItemName, removeItemAlias, renameItem, setItemBarcode, setItemExpenseCategory, setItemPurchaseUnit, setItemVariantOf, updateItem } from './index';
 
 type Flags = { isPurchasable: boolean; sellableRetail: boolean; sellableWholesale: boolean };
+
+/** What the "Pack" boxes hold: a kind of pack (null = "No pack") and how many base units are in one. */
+export type PackInput = { unit: string | null; size: string | null };
 
 /** A field left out (`undefined`) was not on the form: it is not looked at. */
 export interface SaveItemInput {
@@ -53,6 +57,7 @@ export interface SaveItemInput {
   /** `null` = a top-level item. */
   parentId?: string | null;
   baseUnit?: BaseUnit;
+  pack?: PackInput;
   /** What the form showed when it was opened. A part left out means "the current value". */
   opened?: {
     flags?: Flags;
@@ -65,11 +70,12 @@ export interface SaveItemInput {
     barcode?: string | null;
     parentId?: string | null;
     baseUnit?: BaseUnit;
+    pack?: PackInput;
   };
 }
 
 /** The control keys a refusal can name, in the order the steps run. */
-export type SaveItemField = 'flags' | 'name' | 'code' | 'aliases' | 'barcode' | 'category' | 'subcategory' | 'variant' | 'unit';
+export type SaveItemField = 'flags' | 'name' | 'code' | 'aliases' | 'barcode' | 'category' | 'subcategory' | 'variant' | 'pack' | 'unit';
 
 const FLAG_LABELS = { isPurchasable: 'Bought from suppliers', sellableRetail: 'Sold à la carte', sellableWholesale: 'Sold wholesale' } as const;
 
@@ -141,6 +147,18 @@ export async function saveItem(tx: Tx, actor: Actor, input: SaveItemInput): Prom
   if (variantV === 'stale') throw stale('variant');
   const unitV: Verdict = input.baseUnit === undefined ? 'skip' : judge(o.baseUnit ?? item.baseUnit, input.baseUnit, item.baseUnit);
   if (unitV === 'stale') throw stale('unit');
+  const packText = (p: PackInput) => (p.unit ? `${p.unit}|${plainNumber((p.size ?? '').trim())}` : '');
+  const storedPack: PackInput = { unit: item.purchaseUnit, size: item.purchaseFactor };
+  const openedPack = o.pack ?? storedPack;
+  const packV: Verdict = input.pack === undefined ? 'skip' : judge(packText(openedPack), packText(input.pack), packText(storedPack));
+  if (packV === 'stale') throw stale('pack');
+  // "No pack" keeps the old size in its box; a NEW size with no kind of pack would be dropped silently, so it is refused.
+  if (input.pack && !input.pack.unit) {
+    const size = plainNumber((input.pack.size ?? '').trim());
+    if (size !== '' && size !== plainNumber(openedPack.size ?? '')) {
+      throw refuseAtField('pack', refuse('saveItem: a pack size with no kind of pack', 'Choose what the pack is (box, pack, case...), or clear its size.'));
+    }
+  }
 
   // Other names: only a name the person SAW and took off the list is removed. A name added since the page loaded was never theirs to remove.
   const stored = input.aliasKeepIds || input.aliasAdd ? await itemsRepo.listAliasesForItem(tx, actor.orgId, input.itemId) : [];
@@ -231,7 +249,19 @@ export async function saveItem(tx: Tx, actor: Actor, input: SaveItemInput): Prom
     changed.push('Variation of');
   }
 
-  // 7. Measured in (approve_item; the database trigger decides "has history").
+  // 7. Pack (approve_item, enforced by setItemPurchaseUnit).
+  if (packV === 'apply') {
+    const { unit, size } = input.pack!;
+    try {
+      if (unit && !(size ?? '').trim()) throw refuse('saveItem: a pack with no size', 'Give the size of one pack.');
+      await setItemPurchaseUnit(tx, actor, { itemId: input.itemId, purchaseUnit: (unit || null) as PurchaseUnit | null, purchaseFactor: unit ? size!.trim() : null });
+    } catch (err) {
+      throw refuseAtField(fieldFor(err, 'pack'), err);
+    }
+    changed.push('Pack');
+  }
+
+  // 8. Measured in (approve_item; the database trigger decides "has history").
   if (unitV === 'apply') {
     try {
       await changeItemBaseUnit(tx, actor, { itemId: input.itemId, baseUnit: input.baseUnit as BaseUnit });
