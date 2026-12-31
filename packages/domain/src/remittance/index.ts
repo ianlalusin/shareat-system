@@ -413,7 +413,7 @@ async function runCreate(
     const sentence =
       `"${fromAccountNames.get(short.accountId) ?? short.accountId}" is ${formatMoney(negate(short.variance))} short and ` +
       `"${fromAccountNames.get(over.accountId) ?? over.accountId}" has ${formatMoney(over.variance)} extra. ` +
-      'Record them as two separate handovers, so each difference is kept.';
+      'Record them as two separate handovers, the one with extra first, so each difference is kept.';
     throw refuse(`createRemittance: ${sentence}`, sentence);
   }
   // T-594 DEF-904: the days this handover counts against are locked (and re-checked live) before anything is written, so a

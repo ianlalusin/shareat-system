@@ -348,7 +348,7 @@ describe('DEF-1110 an account that owes nothing cannot settle another account', 
   });
 
   const mixedSentence = async (short: string, shortBy: string, over: string, overBy: string) =>
-    `"${await nameOf(short)}" is ${shortBy} short and "${await nameOf(over)}" has ${overBy} extra. Record them as two separate handovers, so each difference is kept.`;
+    `"${await nameOf(short)}" is ${shortBy} short and "${await nameOf(over)}" has ${overBy} extra. Record them as two separate handovers, the one with extra first, so each difference is kept.`;
 
   /** The drawer owes D1's 1,000 and the wallet owes nothing. */
   async function drawerOwes() {
