@@ -2304,6 +2304,13 @@
       "when": 1818387107084,
       "tag": "0374_t795_order_line_pack",
       "breakpoints": true
+    },
+    {
+      "idx": 375,
+      "version": "7",
+      "when": 1818473507084,
+      "tag": "0375_t801_voucher_kinds_terms",
+      "breakpoints": true
     }
   ]
 }

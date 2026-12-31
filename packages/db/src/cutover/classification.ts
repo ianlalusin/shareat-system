@@ -1798,6 +1798,14 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     class: 'purge',
     reason: 'T-729: the codes of the pilot vouchers and where each was used. Born in v2; purged with the pilot sessions and receipts they point at.',
   },
+  voucher_batch_items: {
+    class: 'purge',
+    reason: 'T-801: the free items of each pilot voucher batch; born in v2 and purged with the batches they hang off.',
+  },
+  voucher_terms_templates: {
+    class: 'keep',
+    reason: 'T-801: the organisation’s reusable voucher terms. A setting, not pilot activity; born in v2 (v1 has none).',
+  },
   loyalty_members: {
     class: 'keep',
     reason: 'T-734 ruling 17: loyalty members are real data in the live v2 (replayed after the 1 Jan clean start), so they are kept; only the replay\'s own wipe removes them before the switch.',
