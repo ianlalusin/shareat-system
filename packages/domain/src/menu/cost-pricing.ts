@@ -215,6 +215,12 @@ export function sizeFollowsMain(size: SizeLink, mainPrice: string | null): boole
   return mainPrice !== null && centavos(size.price.amount) === centavos(mainPrice);
 }
 
+/** What `sizeFollowsMain` reads for one size. A kept store price makes a size that is not on sale one with a price of its own (T-797). */
+export function sizeLinkInput(rule: { inheritMainPrice: boolean; keptStorePrice?: string | null } | undefined, price: CounterPrice): SizeLink {
+  const keptOnly = price.amount === null && rule?.keptStorePrice != null;
+  return { inheritRule: rule?.inheritMainPrice, price: keptOnly ? { amount: null, special: true } : price };
+}
+
 /** What saving a size's typed price does. `price` null = write no offer. */
 function planSizeSave(copyMain: boolean, typed: string | null, size: CounterPrice, mainPrice: string | null): { price: string | null; inheritMainPrice: boolean } {
   const asFilledIn = typed === null || typed === size.amount;
@@ -280,7 +286,7 @@ async function cascadeInheritedPrices(
   const mainPrice = counterPriceOf(before, mainVariant.id).amount;
   const updatedIds: string[] = [];
   for (const v of sizes) {
-    if (!sizeFollowsMain({ inheritRule: rules.get(v.id)?.inheritMainPrice, price: counterPriceOf(before, v.id) }, mainPrice)) continue;
+    if (!sizeFollowsMain(sizeLinkInput(rules.get(v.id), counterPriceOf(before, v.id)), mainPrice)) continue;
     await writeCounterPrice(trx, actor, storeId, v.id, writtenPrice);
     updatedIds.push(v.id);
   }
@@ -382,7 +388,7 @@ export async function saveVariantCostPricing(
       } else {
         const main = (await menuRepo.variantsOfItem(trx, actor.orgId, variant.menuItemId)).find((v) => v.isDefault);
         const mainPrice = main ? counterPriceOf(offers, main.id).amount : null;
-        const copyMain = input.inheritMainPrice ?? sizeFollowsMain({ inheritRule: existingRule?.inheritMainPrice, price: current }, mainPrice);
+        const copyMain = input.inheritMainPrice ?? sizeFollowsMain(sizeLinkInput(existingRule, current), mainPrice);
         const plan = planSizeSave(copyMain, typed, current, mainPrice);
         writtenPrice = plan.price;
         inheritMainPrice = plan.inheritMainPrice;

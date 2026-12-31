@@ -66,7 +66,8 @@ export async function setPriceAction(fd: FormData): Promise<void> {
           channel: str(fd, 'channel') as MenuChannel,
           ...(daypartId !== undefined ? { daypartId } : {}),
           ...(pricingMode !== undefined ? { pricingMode: pricingMode as MenuPricingMode } : {}),
-          ...(amount !== undefined ? { amount } : {}),
+          // T-797: the fixed price box starts filled for an off channel, so a rule choice drops it.
+          ...(amount !== undefined && (pricingMode ?? 'fixed') === 'fixed' ? { amount } : {}),
           ...(markupPercent !== undefined ? { markupPercent } : {}),
           ...(fixedMarkupAmount !== undefined ? { fixedMarkupAmount } : {}),
           ...(bundleHeads !== undefined ? { bundleHeads } : {}),

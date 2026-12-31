@@ -8,10 +8,10 @@
  *   no_stock / no rule -> no cost.
  * Display arithmetic only (JS numbers, rounded to centavos at the end); nothing here posts or stores a figure.
  */
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { compareDecimal, decimal, type Decimal } from '@shareat/core/money';
 import type { Tx } from '../client';
-import { menuVariantPricingRules, type MenuActivePriceSource, type MenuCostRuleMode } from '../../schema/menu';
+import { menuVariantPricingRules, type MenuActivePriceSource, type MenuChannel, type MenuCostRuleMode } from '../../schema/menu';
 import { productionRecipeLines, productionRecipes } from '../../schema/production';
 import { costBasisFor } from './items';
 import { rulesInForce } from './menu';
@@ -28,6 +28,8 @@ export interface VariantPricingRuleRow {
   costRuleValue: string | null;
   activeSource: MenuActivePriceSource;
   inheritMainPrice: boolean;
+  keptStorePrice: string | null;
+  keptOnlinePrice: string | null;
   updatedBy: string;
   updatedAt: Date;
 }
@@ -92,6 +94,31 @@ export async function upsertPricingRule(tx: Tx, orgId: string, input: UpsertPric
         updatedAt: sql`now()`,
       },
     });
+}
+
+/** T-797: writes the two kept prices and nothing else (`upsertPricingRule` never does). A null amount clears, and never creates a row. */
+export async function setKeptPrice(
+  tx: Tx,
+  orgId: string,
+  input: { storeId: string; variantId: string; channel: MenuChannel; amount: Decimal<'14,2'> | null; updatedBy: string },
+): Promise<void> {
+  const stamp = { updatedBy: input.updatedBy, updatedAt: sql`now()` };
+  const mine = and(eq(menuVariantPricingRules.orgId, orgId), eq(menuVariantPricingRules.storeId, input.storeId), eq(menuVariantPricingRules.variantId, input.variantId));
+  if (input.amount === null) {
+    if (input.channel === 'store') {
+      await tx.update(menuVariantPricingRules).set({ keptStorePrice: sql`NULL`, ...stamp }).where(and(mine, isNotNull(menuVariantPricingRules.keptStorePrice)));
+    } else {
+      await tx.update(menuVariantPricingRules).set({ keptOnlinePrice: sql`NULL`, ...stamp }).where(and(mine, isNotNull(menuVariantPricingRules.keptOnlinePrice)));
+    }
+    return;
+  }
+  const target = [menuVariantPricingRules.storeId, menuVariantPricingRules.variantId];
+  const row = { orgId, storeId: input.storeId, variantId: input.variantId, updatedBy: input.updatedBy };
+  if (input.channel === 'store') {
+    await tx.insert(menuVariantPricingRules).values({ ...row, keptStorePrice: input.amount }).onConflictDoUpdate({ target, set: { keptStorePrice: input.amount, ...stamp } });
+  } else {
+    await tx.insert(menuVariantPricingRules).values({ ...row, keptOnlinePrice: input.amount }).onConflictDoUpdate({ target, set: { keptOnlinePrice: input.amount, ...stamp } });
+  }
 }
 
 const centavos = (n: number): string => (Math.round(n * 100) / 100).toFixed(2);

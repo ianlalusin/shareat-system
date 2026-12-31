@@ -9,10 +9,11 @@
  * option offers. Money is text, at most two decimals (I13b); an offer amount is never negative, an option delta may be.
  */
 import { authorize, type Actor } from '@shareat/auth';
-import { daypartsRepo, menuRepo, type Tx } from '@shareat/db';
+import { daypartsRepo, menuRepo, setKeptPrice, type Tx } from '@shareat/db';
 import { MENU_CHANNELS, MENU_DEPLETION_MODES, MENU_PRICING_MODES, type MenuChannel, type MenuDepletionMode, type MenuPricingMode } from '@shareat/db/schema';
 import type { Decimal } from '@shareat/core/money';
 import { gone, refuse } from '../shared/refusal';
+import { fillOtherChannel } from './kept-price';
 import { daypartGuardRefusal, requireNoSlotConflict, requireOfferDaypart, requirePairingAuthority } from './dayparts';
 import { audit, inTx, inTxRetry, parseMarkupPercent, requireUsableRuleTarget, requireHistorySlot, parseMenuAmount, parseMenuQuantity, requireNotBackdated, requireScheduled } from './shared';
 import { assertFieldRules } from '../shared/field-rules-assert';
@@ -253,7 +254,12 @@ export async function setMenuOffer(actor: Actor, input: SetMenuOfferInput, tx?: 
     } catch (err) {
       throw daypartGuardRefusal(err) ?? err;
     }
-    await audit(trx, actor, 'menu_offer_set', input.storeId, row.id, null, row);
+    // T-797: a price saved for a channel replaces what was kept for it; a first plain all-day amount is copied to the other channel.
+    const target = { storeId: input.storeId, variantId: input.variantId, channel };
+    await setKeptPrice(trx, actor.orgId, { ...target, amount: null, updatedBy: actor.personId });
+    const keptFilled =
+      item?.itemType === 'a_la_carte' && daypartId === null && !hasHeads && amount !== null ? await fillOtherChannel(trx, actor, { ...target, amount }) : null;
+    await audit(trx, actor, 'menu_offer_set', input.storeId, row.id, null, keptFilled ? { ...row, keptFilled } : row);
     return { id: row.id };
   });
 }

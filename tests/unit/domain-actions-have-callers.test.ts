@@ -313,6 +313,10 @@ const EXEMPT: Record<string, string> = {
     'would be scope creep this task was told not to take. The first real year-close is Dec 2027 ' +
     '(ADR-006 intro), so nothing is on fire; delete this row when the screen lands.',
 
+  fillOtherChannel:
+    'INTERNAL — T-797: `setMenuOffer` (packages/domain/src/menu/pricing.ts) and `keepMenuPrice` (menu/kept-price.ts) call it in their own ' +
+    'transaction after their own authorize(); it copies a first price to the other channel and is not a screen action.',
+
   // ---- T-289 — position access defaults: the spine ------------------------------------------
   reconcilePositionGrants:
     'INTERNAL — never reachable from a screen BY DESIGN. `createEmployment`, `endEmployment` and ' +

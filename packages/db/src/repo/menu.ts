@@ -11,7 +11,7 @@
  *
  * Money is `numeric(14,2)` and travels as a string (bible section 6).
  */
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql, isNull, isNotNull } from 'drizzle-orm';
 import {
   menuCategories,
   menuDepletionRules,
@@ -596,6 +596,75 @@ export async function offerSlotConflict(
         null::uuid, null::smallint[], null::time, null::time, null::uuid) as c`,
   )) as unknown as { c: OfferSlotConflict | null }[];
   return rows[0]!.c;
+}
+
+export interface ChannelState {
+  /** A row in force right now is not withdrawn. */
+  live: boolean;
+  /** A later, not withdrawn row is waiting. */
+  scheduled: boolean;
+  /** A live or waiting row is priced by menu hour or as a bundle. */
+  byHourOrBundle: boolean;
+}
+
+/**
+ * T-797: one variant's channel at one store, read by the clock at this statement and not the transaction's start, so a writer that waited on
+ * the variant's lock sees the price the one before it saved. Call under `lockKey` of the variant.
+ */
+export async function channelState(tx: Tx, storeId: string, variantId: string, channel: MenuChannel): Promise<ChannelState> {
+  const rows = (await tx.execute(sql`
+    with t as materialized (select date_trunc('milliseconds', clock_timestamp() + interval '999 microseconds') as at),
+    mine as (
+      select daypart_id, effective_from, created_at, withdrawn, bundle_heads from menu_offers
+       where store_id = ${storeId}::uuid and variant_id = ${variantId}::uuid and channel = ${channel}),
+    in_force as (
+      select distinct on (m.daypart_id) m.daypart_id, m.withdrawn, m.bundle_heads from mine m, t
+       where m.effective_from <= t.at order by m.daypart_id, m.effective_from desc, m.created_at desc),
+    waiting as (select m.daypart_id, m.bundle_heads from mine m, t where m.effective_from > t.at and not m.withdrawn),
+    sold as (select daypart_id, bundle_heads from in_force where not withdrawn union all select daypart_id, bundle_heads from waiting)
+    select exists (select 1 from in_force where not withdrawn) as "live",
+           exists (select 1 from waiting) as "scheduled",
+           exists (select 1 from sold where daypart_id is not null or bundle_heads is not null) as "byHourOrBundle"`)) as unknown as ChannelState[];
+  return rows[0]!;
+}
+
+export interface LastLiveOffer {
+  variantId: string;
+  channel: MenuChannel;
+  daypartId: string | null;
+  pricingMode: MenuPricingMode;
+  amount: string | null;
+  bundleHeads: number | null;
+}
+
+/** T-797: per variant and channel, the newest row of any menu hour that was ever live at the store (withdrawals and waiting rows skipped). */
+export async function lastLiveOffers(tx: Tx, storeId: string, variantIds: readonly string[]): Promise<LastLiveOffer[]> {
+  if (variantIds.length === 0) return [];
+  return tx
+    .selectDistinctOn([menuOffers.variantId, menuOffers.channel], {
+      variantId: menuOffers.variantId,
+      channel: menuOffers.channel,
+      daypartId: menuOffers.daypartId,
+      pricingMode: menuOffers.pricingMode,
+      amount: menuOffers.amount,
+      bundleHeads: menuOffers.bundleHeads,
+    })
+    .from(menuOffers)
+    .where(
+      and(
+        eq(menuOffers.storeId, storeId),
+        inArray(menuOffers.variantId, [...variantIds]),
+        eq(menuOffers.withdrawn, false),
+        sql`${menuOffers.effectiveFrom} <= date_trunc('milliseconds', clock_timestamp() + interval '999 microseconds')`,
+      ),
+    )
+    .orderBy(menuOffers.variantId, menuOffers.channel, desc(menuOffers.effectiveFrom), desc(menuOffers.createdAt));
+}
+
+/** T-797: the variants that have ever had a price by menu hour at the store. */
+export async function variantsPricedByHour(tx: Tx, storeId: string): Promise<Set<string>> {
+  const rows = await tx.selectDistinct({ variantId: menuOffers.variantId }).from(menuOffers).where(and(eq(menuOffers.storeId, storeId), isNotNull(menuOffers.daypartId)));
+  return new Set(rows.map((r) => r.variantId));
 }
 
 export async function getOffer(tx: Tx, orgId: string, id: string): Promise<MenuOfferRow | undefined> {

@@ -63,6 +63,8 @@ const EXEMPT: Record<string, string> = {
   // T-584 (NEEDS BOSS APPROVAL): the issue form. Its hidden template / employee / store ids say WHAT to draft; the textarea default is the server-filled draft (or what the issuer typed), not a stored record's value. The edit-in-place shape A0 outlaws is the revise form, which IS an EditableRecord.
   // T-632 (NEEDS BOSS APPROVAL, same precedent as TillsSection): the flavour rows and the price dialog on "What this store sells". Each row or dialog saves one price and is audited; the prefilled price is the live one, shown so it can be changed, not an edit-in-place record.
   'menu/stores/[storeId]/page.tsx': 'T-632: per-flavour and per-price saves, one at a time; not an edit-in-place record',
+  // T-797 (same precedent as the T-632 price dialog): the new-price window of a channel that is not on sale starts from the price it has; Save appends a new price.
+  'prices/page.tsx': 'T-797: a new-price window that starts from a suggestion; it appends a price, not an edit-in-place record',
 };
 
 /**
