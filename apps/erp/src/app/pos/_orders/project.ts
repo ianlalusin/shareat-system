@@ -133,12 +133,12 @@ export interface ProjectedLine {
   servedQty?: number;
   note: string | null;
   optionNames: string[];
-  /** A pending event touches this line (added, cancelled, or a package line re-made by a heads change): the sending dot. */
+  /** A pending event touches this line (added or cancelled): the sending dot. */
   pending: boolean;
   cancelled: boolean;
   addedAtDevice: string | null;
-  /** Only on the line the screen adds for the difference when a served package gets more heads: it is not a server line, so it cannot be cancelled. */
-  extraHeads?: true;
+  /** A package line, extra guests included: the till has no Cancel on it, and a void does not wait for it. */
+  isPackage?: true;
 }
 export interface ProjectedSession {
   headsCashier: number;
@@ -167,10 +167,6 @@ interface Work extends ProjectedSession {
   kinds: Map<string, string>;
   /** Lines that are a bundle's flat line (its qty is not the heads). */
   bundles: Set<string>;
-  /** A pending heads.set touches this table: its package line is being re-made by the server. */
-  headsPending: boolean;
-  /** Device time of the last pending heads.set: where a pending extra-heads line sits in the list. */
-  headsAt: string | null;
 }
 type Payload = Record<string, unknown>;
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
@@ -215,8 +211,6 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
       loaded: body !== undefined,
       kinds,
       bundles,
-      headsPending: false,
-      headsAt: null,
       // T-670 S2: a refill is never on the bill; a body cached before the server dropped them is filtered here too, or the sale would not match the server's.
       lines: (body?.lines ?? []).filter((l) => l.kind !== 'refill').map((l) => {
         kinds.set(l.id, l.kind);
@@ -293,17 +287,13 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
           ...Object.fromEntries(DETAIL_TEXTS.flatMap((k) => (str(p[k]) === null ? [] : [[k, str(p[k])]]))),
           ...(Array.isArray(p.seatingCounts) ? { seatingCounts: p.seatingCounts as SeatingCount[] } : {}),
         });
-        work.set(sessionId, { headsCashier: heads, headsServer: null, loaded: true, kinds: new Map(), bundles: new Set(), headsPending: false, headsAt: null, lines: [] });
+        work.set(sessionId, { headsCashier: heads, headsServer: null, loaded: true, kinds: new Map(), bundles: new Set(), lines: [] });
       }
       addPending(work.get(sessionId)!, p.lines, sessionId);
     } else if (e.kind === 'session.details_set' && sessionId && tiles.has(sessionId)) {
       tiles.set(sessionId, { ...tiles.get(sessionId)!, ...Object.fromEntries(DETAIL_TEXTS.flatMap((k) => (str(p[k]) === null ? [] : [[k, str(p[k])!.trim() || null]]))) });
     } else if (e.kind === 'lines.added' && sessionId && work.has(sessionId)) {
       addPending(work.get(sessionId)!, p.lines, sessionId);
-    } else if (e.kind === 'heads.set' && sessionId && work.has(sessionId) && typeof p.headsCashier === 'number') {
-      work.get(sessionId)!.headsCashier = p.headsCashier;
-      work.get(sessionId)!.headsPending = true;
-      work.get(sessionId)!.headsAt = e.occurredAtDevice;
     } else if (e.kind === 'line.cancelled') {
       const lineId = str(p.lineId);
       let line = [...work.values()].flatMap((w) => w.lines).find((l) => l.id === lineId);
@@ -339,21 +329,10 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
     const w = work.get(id)!;
     w.lines.sort(byPlace);
     const packages = w.lines.filter((l) => w.kinds.get(l.id) === 'package' && !l.cancelled);
-    // A heads change, as the server will do it (followHeads): billed heads = the larger of the two counts. An UNSERVED per-head package line is re-made whole
-    // (same place in the list); a SERVED one is kept and only the difference is added as a new line. A bundle's flat line is never rewritten.
+    // A package line still being sent is shown at the billed guests (the larger of the two counts); a bundle's flat line and a served package are left alone.
     const billed = Math.max(w.headsCashier, w.headsServer ?? 0);
-    if (w.bundles.size === 0 && packages.length > 0 && (w.headsPending || packages.some((l) => l.pending))) {
-      if (packages.some((l) => l.kitchenStatus === 'served' || (l.servedQty ?? 0) > 0)) {
-        const covered = packages.reduce((n, l) => n + l.qty, 0);
-        if (w.headsPending && billed > covered) {
-          const first = packages[0]!;
-          w.lines.push({ ...first, id: `pending-extra-heads-${id}`, qty: billed - covered, kitchenStatus: 'queued', note: null, pending: true, cancelled: false, addedAtDevice: w.headsAt, extraHeads: true });
-        }
-      } else if (packages.length === 1) {
-        packages[0]!.qty = billed;
-        packages[0]!.pending = true;
-      }
-    } else if (w.headsPending) for (const l of packages) l.pending = true;
+    const only = packages.length === 1 ? packages[0]! : null;
+    if (w.bundles.size === 0 && only?.pending && only.kitchenStatus !== 'served' && (only.servedQty ?? 0) === 0) only.qty = billed;
     w.lines.sort(byPlace);
     const pkg = w.lines.find((l) => w.kinds.get(l.id) === 'package' && !l.cancelled);
     const packageName = pkg ? pkg.name.replace(BUNDLE_SUFFIX, '') : null;
@@ -367,16 +346,25 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
       ...(paidSessions.has(id) ? { paid: true as const } : {}),
     });
     const waiting = server.sessions[id]?.pending;
-    sessions[id] = { headsCashier: w.headsCashier, headsServer: w.headsServer, loaded: w.loaded, lines: w.lines, ...(waiting ? { waiting: { ...waiting, lines: waiting.lines.filter((l) => !cancellingIds.has(l.id)) } } : {}) };
+    sessions[id] = { headsCashier: w.headsCashier, headsServer: w.headsServer, loaded: w.loaded, lines: w.lines.map((l) => (w.kinds.get(l.id) === 'package' ? { ...l, isPackage: true as const } : l)), ...(waiting ? { waiting: { ...waiting, lines: waiting.lines.filter((l) => !cancellingIds.has(l.id)) } } : {}) };
   }
   out.sort((a, b) => Date.parse(a.openedAtDevice) - Date.parse(b.openedAtDevice) || a.sessionId.localeCompare(b.sessionId));
   return { tiles: out, sessions };
 }
 
-/** The seat dialog's stand grid: every snapshot stand in number order; one with a tile on it (a pending one too) cannot be tapped. */
-export function seatStandChoices(stands: readonly { id: string; number: number; name?: string | null }[], tiles: readonly Tile[]): { id: string; number: number; name: string | null; inUse: boolean }[] {
-  return [...stands].sort((a, b) => a.number - b.number).map((s) => ({ id: s.id, number: s.number, name: s.name ?? null, inUse: tiles.some((t) => t.standId === s.id) }));
+/** The tables a picker offers: every snapshot table in number order that no tile holds (a pending or paid-and-still-sending one holds its table too). */
+export function seatStandChoices(stands: readonly { id: string; number: number; name?: string | null }[], tiles: readonly Tile[]): { id: string; number: number; name: string | null }[] {
+  const taken = new Set(tiles.map((t) => t.standId));
+  return [...stands].sort((a, b) => a.number - b.number).filter((s) => !taken.has(s.id)).map((s) => ({ id: s.id, number: s.number, name: s.name ?? null }));
 }
+
+/** How far a picker can trust its list of free tables. Offline, or when the server answered without one, it is what this tablet knows; while the first read is under way it offers nothing. */
+export type OpenTables = 'read' | 'waiting' | 'offline' | 'unread';
+export const openTablesOf = (online: boolean, openStands: readonly unknown[] | null, failed = false): OpenTables => (!online ? 'offline' : openStands !== null ? 'read' : failed ? 'unread' : 'waiting');
+export const WAITING_TABLES = 'Waiting for the open tables…';
+export const ALL_TABLES_TAKEN = 'All tables are taken.';
+export const OFFLINE_TABLES = 'Offline: check the table is free.';
+export const UNREAD_TABLES = "The open tables can't be read. Check the table is free.";
 
 /** `warnMinutes` is the snapshot's `rules.tableWarnMinutes` (T-539 S3); null (a cached snapshot older than the rule) means no warning. Display only: it blocks nothing. */
 export function tileClock(openedAtDevice: string, nowMs: number, warnMinutes: number | null): { minutes: number; label: string; warn: boolean } {

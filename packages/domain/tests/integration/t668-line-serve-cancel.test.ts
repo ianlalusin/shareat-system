@@ -190,7 +190,7 @@ describe('T-668 kitchen cancel: who, why, and after the table is paid', () => {
     expect(await row(t.lineId)).toMatchObject({ cancelled_qty: 0 });
   });
 
-  it('a package is cancelled at the till, not in the kitchen', async () => {
+  it('a package is not cancelled in the kitchen: a server asks for the change', async () => {
     const f = await fixture();
     const st = await newStand(f);
     const sessionId = uuid();
@@ -200,7 +200,7 @@ describe('T-668 kitchen cancel: who, why, and after the table is paid', () => {
       await P.openStand(tx, f.counter, { ...base, sessionId, mode: 'dine_in', standId: st.id, headsCashier: 2, openedAtDevice: nowIso() });
       await P.addLines(tx, f.counter, { ...base, sessionId, lines: [{ lineId, menuItemId: f.menu.unli.itemId, variantId: f.menu.unli.variantId, qty: 2, addedAtDevice: nowIso() }] });
     });
-    expect(await refusal(kitchenCancel(f, lineId))).toContain('cancelled at the till');
+    expect(await refusal(kitchenCancel(f, lineId))).toContain('package change on the Server tab');
     expect(await row(lineId)).toMatchObject({ cancelled_qty: 0 });
   });
 

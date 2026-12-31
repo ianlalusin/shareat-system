@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HEADS_CHANGED_NOTICE, projectBill, receiptLinesOf, statutoryDiners, toPriceLines } from '@/app/pos/_payment/bill';
+import { projectBill, receiptLinesOf, statutoryDiners, toPriceLines } from '@/app/pos/_payment/bill';
 import { amountCents, appendAmountKey, priceBill, rateLabel } from '@/app/pos/_payment/logic';
 import type { PosEvent } from '@/lib/pos-device';
 
@@ -90,42 +90,3 @@ describe('amount typing (T-528)', () => {
   });
 });
 
-describe('a head-count change still in the outbox (T-528 audit): the bill mirrors the server\'s followHeads', () => {
-  const heads = (n: number) => ev(9, 'heads.set', { sessionId: id(1), headsCashier: n });
-  const viewWith = (lines: ReturnType<typeof view>['lines'], cashier: number) => ({ ...view(), headsCashier: cashier, lines });
-
-  it('an unserved per-head package: re-made at the new heads, its discounts dropped with a notice, and no discount can be put on it until the change has sent', () => {
-    const lines = view().lines.map((l) => (l.id === id(11) ? { ...l, qty: 5 } : l));
-    const b = projectBill({ sessionId: id(1), view: viewWith(lines, 5), body: BODY as never, pending: [heads(5)], menu: null, presets: [PRESET] });
-    const pkg = b.lines.find((l) => l.lineId === id(11))!;
-    expect([pkg.qty, pkg.discounts, pkg.discountsBlocked]).toEqual([5, [], true]);
-    expect(b.notices).toEqual([HEADS_CHANGED_NOTICE]);
-    expect(b.lines.find((l) => l.lineId === id(13))!.discounts).toHaveLength(1); // other lines keep theirs
-    const blockedAdd = ev(10, 'discount.added', { discountId: id(30), lineId: id(11), kind: 'preset', presetId: PRESET.id, qty: 1, appliedAtDevice: 'x' });
-    const again = projectBill({ sessionId: id(1), view: viewWith(lines, 5), body: BODY as never, pending: [heads(5), blockedAdd], menu: null, presets: [PRESET] });
-    expect(again.lines.find((l) => l.lineId === id(11))!.discounts).toEqual([]);
-  });
-
-  it('a heads.set that leaves the BILLED heads the same (server counted 5, cashier 4 to 3) changes nothing', () => {
-    const body = { ...BODY, session: { ...BODY.session, headsCashier: 4, headsServer: 5 } };
-    const b = projectBill({ sessionId: id(1), view: { ...view(), headsCashier: 3, headsServer: 5 }, body: body as never, pending: [heads(3)], menu: null, presets: [PRESET] });
-    expect(b.notices).toEqual([]);
-    expect(b.lines.find((l) => l.lineId === id(11))!.discounts).toHaveLength(1);
-  });
-
-  it('a bundle (1,200.00 for 6) with an extra-heads line: the extra line is rebuilt from the new heads at the same extra price (9 heads -> 3 extra), the bundle line keeps its discounts', () => {
-    const bundleBody = {
-      session: { ...BODY.session, headsCashier: 8, headsServer: null },
-      lines: [
-        sl(41, { kind: 'package', name: 'Family Pack (up to 6)', qty: 1, unitPrice: '1200.00', bundleHeads: 6, discounts: [{ id: id(51), kind: 'senior', valueType: 'percent', value: '20.00', qty: 1, dinerNo: 1, presetId: null }] }),
-        sl(42, { kind: 'package', name: 'Family Pack - extra head', qty: 2, unitPrice: '199.00' }),
-      ],
-    };
-    const v = { ...view(bundleBody.lines), headsCashier: 9, headsServer: null };
-    const b = projectBill({ sessionId: id(1), view: v, body: bundleBody as never, pending: [heads(9)], menu: null, presets: [PRESET] });
-    expect(b.lines.map((l) => [l.qty, l.unitPrice, l.bundleHeads, l.lineId.startsWith('pending-extra-heads-')])).toEqual([[1, '1200.00', 6, false], [3, '199.00', null, true]]);
-    expect(b.lines[0]!.discounts).toHaveLength(1);
-    expect(b.notices).toEqual([]);
-    expect(total(b)).toBe(priceBill({ lines: toPriceLines(b.lines), rules: RULES, vatRegistered: true }).total);
-  });
-});

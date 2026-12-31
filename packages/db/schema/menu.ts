@@ -955,6 +955,9 @@ export const menuVariantPricingRules = pgTable(
     costRuleValue: numeric('cost_rule_value', { precision: 14, scale: 4 }),
     activeSource: text('active_source', { enum: MENU_ACTIVE_PRICE_SOURCES }).notNull().default('manual'),
     inheritMainPrice: boolean('inherit_main_price').notNull().default(true),
+    /** T-797: the price of a channel the item is not on sale in. Nothing that sells reads it. */
+    keptStorePrice: numeric('kept_store_price', { precision: 14, scale: 2 }),
+    keptOnlinePrice: numeric('kept_online_price', { precision: 14, scale: 2 }),
     updatedBy: uuid('updated_by').notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -984,6 +987,22 @@ export const menuVariantPricingRules = pgTable(
     check(
       'menu_variant_pricing_rules_active_source_check',
       sql`${t.activeSource} IN ('cost_rule', 'manual')`,
+    ),
+    check(
+      'menu_variant_pricing_rules_kept_store_price_non_negative_check',
+      sql`${t.keptStorePrice} IS NULL OR ${t.keptStorePrice} >= 0`,
+    ),
+    check(
+      'menu_variant_pricing_rules_kept_store_price_finite_check',
+      sql`${t.keptStorePrice} > '-Infinity'::numeric AND ${t.keptStorePrice} < 'Infinity'::numeric`,
+    ),
+    check(
+      'menu_variant_pricing_rules_kept_online_price_non_negative_check',
+      sql`${t.keptOnlinePrice} IS NULL OR ${t.keptOnlinePrice} >= 0`,
+    ),
+    check(
+      'menu_variant_pricing_rules_kept_online_price_finite_check',
+      sql`${t.keptOnlinePrice} > '-Infinity'::numeric AND ${t.keptOnlinePrice} < 'Infinity'::numeric`,
     ),
     foreignKey({
       columns: [t.orgId, t.storeId],

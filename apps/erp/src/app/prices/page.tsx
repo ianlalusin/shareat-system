@@ -34,6 +34,7 @@ import {
 } from './actions';
 import { applyFlaggedCostPriceAction } from './cost-actions';
 import { CostPricingModal } from './CostPricingModal';
+import { offCellOf } from './off-cell';
 import { sizeLinkOf, type SizeLinkView } from './size-link';
 import { loadPricesPage, storesInScope, withOrgPrincipal, type DaypartView, type PricesPageData, type ScheduledOffer } from '../menu/lib';
 import { dayName, time12, windowText } from '../menu/daypart-text';
@@ -609,6 +610,7 @@ function PriceForm({
   triggerClassName,
   triggerVariant = 'secondary',
   triggerAttrs,
+  startAmount,
 }: {
   channel: Channel;
   itemType: 'a_la_carte' | 'package' | 'refill';
@@ -626,6 +628,8 @@ function PriceForm({
   /** T-647: styles the trigger when it is a price figure in a table cell. */
   triggerClassName?: string;
   triggerVariant?: 'secondary' | 'ghost';
+  /** T-797: the price of a channel not on sale, which the form starts from. */
+  startAmount?: string;
 }) {
   const accessibleName = triggerLabel ?? (typeof trigger === 'string' ? trigger : undefined);
   return (
@@ -646,7 +650,7 @@ function PriceForm({
           )}
           {itemType !== 'refill' && (
             <Field label={channel === 'online' ? 'Fixed price' : 'New price'} className="text-sm" rule={MENU_PRICE_RULES.amount}>
-              <Input {...nativeAttrs(MENU_PRICE_RULES.amount)} className="w-full" />
+              <Input key={startAmount} {...nativeAttrs(MENU_PRICE_RULES.amount)} defaultValue={startAmount} className="w-full" />
             </Field>
           )}
           {channel === 'online' && (
@@ -818,7 +822,7 @@ function panelParts({
         </div>
   );
   const frame = cell ? 'flex flex-col items-end gap-2' : 'space-y-4 rounded-[10px] bg-canvas p-4';
-  const cellForm = (trigger: string, triggerLabel: string, triggerClassName: string) => (
+  const cellForm = (trigger: ReactNode, triggerLabel: string, triggerClassName: string, startAmount?: string) => (
     <PriceForm
       channel={channel}
       itemType={itemType}
@@ -829,18 +833,32 @@ function panelParts({
       triggerClassName={triggerClassName}
       title={`Set price — ${CHANNEL_LABEL[channel]}`}
       {...(whenChoices.length > 0 ? { whenChoices } : {})}
+      {...(startAmount !== undefined ? { startAmount } : {})}
     />
   );
-  // OFF online: show "Not online" (clickable to set an online price rule when permitted), plus any fault or future-dated price.
-  if (!isOn) {
+  const off = offCellOf({ itemType, channel, variantId, slots: data.slots, offPrices: data.offPrices });
+  const shown = off && (
+    <span className={`flex flex-col text-muted ${cell ? 'items-end' : 'items-start'}`}>
+      <span className="tabular-nums">{off.price}</span>
+      <span className="text-xs">{off.label}</span>
+    </span>
+  );
+  const start = off ? { startAmount: off.price } : {};
+  // OFF online, or a channel not on sale that has a price (T-797): that price or "Not online" (clickable when permitted), plus any fault or future-dated price.
+  if (!isOn || off) {
     return {
       node: (
         <div className={frame}>
           {!cell && <h3 className="text-sm font-semibold">{CHANNEL_LABEL[channel]}</h3>}
           {cell && canAdd ? (
-            cellForm('Not online', `Not online — set the ${CHANNEL_SHORT[channel]} price for ${label}`, SET_PRICE_TRIGGER)
+            cellForm(
+              shown ?? 'Not online',
+              `${off ? `${off.price}, ${off.label}` : 'Not online'} — set the ${CHANNEL_SHORT[channel]} price for ${label}`,
+              off ? FIGURE_TRIGGER : SET_PRICE_TRIGGER,
+              off?.price,
+            )
           ) : (
-            <span className="inline-flex min-h-6 items-center text-sm text-muted">Not online</span>
+            (shown ?? <span className="inline-flex min-h-6 items-center text-sm text-muted">Not online</span>)
           )}
           {!cell && canAdd && (
             <div className="flex flex-wrap items-center gap-2">
@@ -851,7 +869,8 @@ function panelParts({
                 trigger="Set price"
                 title={`Set price — ${CHANNEL_LABEL[channel]}`}
                 {...(whenChoices.length > 0 ? { whenChoices } : {})}
-                {...(dayparted ? { defaultWhen: freeWindows[0]?.id ?? '' } : {})}
+                {...(dayparted && !off ? { defaultWhen: freeWindows[0]?.id ?? '' } : {})}
+                {...start}
               />
             </div>
           )}

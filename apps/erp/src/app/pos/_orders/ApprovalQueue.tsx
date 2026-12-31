@@ -27,9 +27,9 @@ export interface ChangeRequestRow {
 }
 
 // Plain literals: the touch-target census reads them.
-const GO = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-4 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
-const NO = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center rounded-full border border-danger bg-surface px-4 text-base font-semibold text-danger hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
-const PLAIN = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-4 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
+const GO = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center whitespace-nowrap rounded-full border border-transparent bg-brand px-2 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
+const NO = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center whitespace-nowrap rounded-full border border-danger bg-surface px-2 text-base font-semibold text-danger hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
+const PLAIN = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center whitespace-nowrap rounded-full border border-surface-border bg-surface px-2 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 
 export function describeChange(r: ChangeRequestRow): string {
   return r.kind === 'heads' ? `Guests: ${r.billedHeads} → ${r.requestedHeads}` : `Package: ${r.currentPackageName ?? 'current'} → ${r.requestedPackageName ?? 'new package'}`;

@@ -79,6 +79,7 @@ export function Dialog({ open, onClose, title, description, size = 'md', childre
             data-erp-size="free"
             className="erp-dialog-close -mr-2 inline-flex h-8 w-8 shrink-0 text-sm items-center justify-center rounded-md text-muted hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
             aria-label="Close"
+            data-tip="Close"
             onClick={() => ref.current?.close()}
           >
             <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" aria-hidden="true" focusable="false">

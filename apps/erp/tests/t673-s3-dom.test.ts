@@ -24,6 +24,8 @@ vi.mock('../src/app/menu/package-actions', () => ({
   copyPriceToStoreAction: make('copy'),
   movePackageAction: make('move'),
 }));
+vi.mock('../src/app/menu/actions', () => ({ addItemsToCategoryAction: async () => undefined, editCategoryAction: async () => undefined, retireCategoryAction: async () => undefined }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/menu', useSearchParams: () => new URLSearchParams(), useRouter: () => ({}) }));
 vi.mock('../src/app/menu/item-actions', () => ({
   onlinePriceAction: make('online'),
   soldOutTodayAction: make('soldout'),
@@ -37,6 +39,7 @@ vi.mock('../src/app/menu/item-actions', () => ({
 }));
 vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k: string]: unknown }) => h('a', { href: p.href, 'aria-label': p['aria-label'], 'data-edit-for': p['data-edit-for'], className: p.className }, p.children as never) }));
 
+import { menuView, priced } from './helpers/menu-view';
 import { ItemsTab, SoldOutBadge } from '../src/app/menu/ItemsTab';
 import { SaleStockNotice } from '../src/app/menu/SaleStockNotice';
 import { soldOutWhyOf } from '../src/app/menu/items-data';
@@ -85,6 +88,9 @@ const item = (o: Partial<ItemRow> & { variantId: string; name: string }): ItemRo
   slots: [{ daypartId: null, daypartName: null, amount: '150.00', bundleHeads: null, extraHeadAmount: null }],
   storePrice: '150.00',
   online: view,
+  itemName: o.name,
+  storeLive: true,
+  price: priced(),
   onHand: '24.000000',
   onHandUnit: 'pcs',
   stationId: 'st1',
@@ -123,7 +129,7 @@ const data = {
 
 describe('sold-out badge says why', () => {
   it('an automatic mark reads "Sold out · stock 0"; a person mark reads "Sold out" with who and when on hover [kills: both rows read the same / who+when missing]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows }));
     const coke = host.querySelector(`#row-${VA}`)!;
     const sprite = host.querySelector(`#row-${VM}`)!;
     expect(text(coke)).toContain('Sold out · stock 0');
@@ -136,7 +142,7 @@ describe('sold-out badge says why', () => {
     expect(cokeHover).toContain('stock at this store reached 0');
   });
   it('"Available again" on an automatic row says it goes sold out again at the next sale if stock is still 0; a manual row says nothing of it [kills: rule 7 consequence unsaid / said on manual rows]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows }));
     const coke = host.querySelector(`#row-${VA}`)!;
     expect(coke.querySelector('[data-auto-sold-out]')?.getAttribute('title')).toContain('goes sold out again at the next sale if stock is still 0');
     // the ⋯ list spells it out in a visible line (the Sold out switch itself is in the row now, so the note moved to the ⋯)
@@ -149,19 +155,19 @@ describe('sold-out badge says why', () => {
     expect(document.querySelectorAll('[data-auto-clear-note]').length).toBe(1);
   });
   it('switching an automatic row off still sends the existing clear (soldOut=0) [kills: override rewired / switch dead on auto rows]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows }));
     const sw = host.querySelector<HTMLElement>(`#row-${VA} [role="switch"][aria-label="Coke sold out today"]`)!;
     expect(sw.getAttribute('aria-checked')).toBe('true');
     await act(async () => sw.click());
     expect(calls.filter((c) => c.name === 'soldout').map((c) => c.fd.get('soldOut'))).toContain('0');
   });
   it('stock column is removed from ItemsTab (lives on /items & /inventory)', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows }));
     expect(host.querySelector(`#row-${VA} [title^="On hand"]`)).toBeNull();
     expect(host.querySelector(`#row-${VN} [title^="On hand"]`)).toBeNull();
   });
   it('row shows Online, On, Sold out switches, circular Edit link, and narrow-screen ⋯', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows }));
     const li = host.querySelector(`#row-${VA}`)!;
     expect(li.querySelector('[role="switch"][aria-label="Online for Coke"]')).not.toBeNull();
     expect(li.querySelector('[role="switch"][aria-label="Coke at this store"]')).not.toBeNull();

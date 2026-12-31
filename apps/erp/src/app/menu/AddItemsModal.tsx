@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * T-730 S3 - "Add items" on a Categories-tab card. ONE dialog for the whole tab (the list of items is sent once, not once per category): each card's button opens it for
+ * T-730 S3 - "Add items" on a category row. ONE dialog for the whole list (the list of items is sent once, not once per category): each row's button opens it for
  * that category. A searchable checklist of the à la carte items that sit in OTHER categories, each showing where it is now; tick many, Save moves them all in one
  * transaction (all or nothing). Like `FormModal`, a change of address after the redirect means the save landed (close) or was refused (the banner says why).
  */
@@ -100,7 +100,7 @@ export function AddItemsHost({ categories, items, tab, store, children }: { cate
 export function AddItemsButton({ categoryId, name }: { categoryId: string; name: string }) {
   const open = useContext(OpenCtx);
   return (
-    <Button type="button" variant="secondary" icon={null} aria-label={`Add items to ${name}`} aria-haspopup="dialog" onClick={() => open?.(categoryId)}>
+    <Button type="button" variant="secondary" aria-label={`Add items to ${name}`} aria-haspopup="dialog" onClick={() => open?.(categoryId)}>
       Add items
     </Button>
   );

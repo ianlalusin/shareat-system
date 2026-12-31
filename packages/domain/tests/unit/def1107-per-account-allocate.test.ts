@@ -117,7 +117,7 @@ describe('DEF-1110 a variance always has a day (unit)', () => {
 
   it('an overage on an account with no owed day goes on the last settleable date', () => {
     const r = allocatePerAccount([{ accountId: 'drawer', handedOver: money('400.00'), days: [] }], D2);
-    expect(r).toEqual({ allocations: [], variance: '400.00', varianceDayId: D2 });
+    expect(r).toEqual({ allocations: [], variance: '400.00', varianceDayId: D2, byAccount: [{ accountId: 'drawer', variance: '400.00' }] });
   });
 
   it('an account with no owed day does not move the date another account placed', () => {
@@ -130,6 +130,10 @@ describe('DEF-1110 a variance always has a day (unit)', () => {
     );
     expect(r.variance).toBe('-70.00');
     expect(r.varianceDayId).toBe(D1);
+    expect(r.byAccount).toEqual([
+      { accountId: 'wallet', variance: '-100.00' },
+      { accountId: 'drawer', variance: '30.00' },
+    ]);
   });
 
   it('throws rather than return a variance with no day', () => {

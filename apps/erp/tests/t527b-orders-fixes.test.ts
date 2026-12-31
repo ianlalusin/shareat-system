@@ -3,7 +3,7 @@
  * T-527b - what the render of the Orders screen found:
  *   2. "Items so far": exact running sum (no VAT, no discounts, no floats) and the seat flow is a panel, not a full-screen dialog;
  *   1. a sold-out dish is shown greyed and cannot be tapped (the snapshot side is packages/domain/tests/integration/t527b-snapshot-sold-out.test.ts);
- *   3. a heads change keeps the order of the lines and shows the sending dot on the package line;
+ *   3. the lines keep their order when the server re-makes the package line;
  *   4. a cancelled line stays struck through until the server confirms; a refused cancel restores it;
  *   5. the Queued chip only while pending; unconfirmed heads are quiet text, and only a server count that differs is a pill.
  */
@@ -142,7 +142,7 @@ const server = (lines: ServerLine[], o: { heads?: number; headsServer?: number |
 });
 const ids = (v: ReturnType<typeof projectOrders>) => v.sessions[A]!.lines.map((l) => l.id);
 
-describe('heads change - the order of lines is stable and the package line shows it is sending', () => {
+describe('the order of lines is stable', () => {
   const before = server([sl(L.pkg, 'package', 'Unli Grill', 4, T0), sl(L.pork, 'item', 'Pork belly', 2, T1), sl(L.cola, 'item', 'Cola', 1, T2)]);
 
   it('lines are ordered by addedAtDevice then lineId, whatever order the server body or the outbox gives them', () => {
@@ -150,14 +150,6 @@ describe('heads change - the order of lines is stable and the package line shows
     expect(ids(projectOrders(shuffled, [], SNAPSHOT))).toEqual([L.pkg, L.pork, L.cola]);
     const sameTime = server([sl(id(799), 'item', 'B', 1, T0), sl(id(798), 'item', 'A', 1, T0)]);
     expect(ids(projectOrders(sameTime, [], SNAPSHOT))).toEqual([id(798), id(799)]);
-  });
-
-  it('while heads.set is pending: same order, package line shows the new heads and the sending dot, other lines untouched', () => {
-    const view = projectOrders(before, [ev(1, 'heads.set', { sessionId: A, headsCashier: 6 })], SNAPSHOT);
-    expect(ids(view)).toEqual([L.pkg, L.pork, L.cola]);
-    const [pkg, pork] = view.sessions[A]!.lines;
-    expect(pkg).toMatchObject({ qty: 6, pending: true });
-    expect(pork).toMatchObject({ qty: 2, pending: false });
   });
 
   it('when the server answers with the package line re-made (new id, same addedAtDevice) the order does not change', () => {
@@ -172,11 +164,6 @@ describe('heads change - the order of lines is stable and the package line shows
     expect(ids(projectOrders(served, [], SNAPSHOT))).toEqual(ids(pendingView));
   });
 
-  it('a bundle line is never rewritten to the heads', () => {
-    const bundle = server([sl(L.pkg, 'package', 'Barkada (up to 4)', 1, T0, { bundleHeads: 4 })], { heads: 4 });
-    const view = projectOrders(bundle, [ev(1, 'heads.set', { sessionId: A, headsCashier: 6 })], SNAPSHOT);
-    expect(view.sessions[A]!.lines[0]).toMatchObject({ qty: 1, pending: true });
-  });
 });
 
 describe('a cancelled line stays until the server confirms', () => {
@@ -234,7 +221,7 @@ describe('the heads text, the pill and the chips', () => {
     renderToStaticMarkup(
       createElement(OrdersView, {
         readOnly: false, tiles, sessions, selectedSessionId: null, nowMs: Date.parse(T0) + 60_000,
-        onSeat: () => undefined, onTakeOut: () => undefined, onSelect: () => undefined, onHeads: () => undefined, onAddItems: () => undefined, onCancelLine: () => undefined,
+        onSeat: () => undefined, onTakeOut: () => undefined, onSelect: () => undefined,onAddItems: () => undefined, onCancelLine: () => undefined,
       }),
     );
   const renderLines = (lines: ReturnType<typeof projectOrders>['sessions'][string]['lines']) =>
@@ -248,7 +235,6 @@ describe('the heads text, the pill and the chips', () => {
         onSeat: () => undefined,
         onTakeOut: () => undefined,
         onSelect: () => undefined,
-        onHeads: () => undefined,
         onAddItems: () => undefined,
         onCancelLine: () => undefined,
       }),
@@ -264,29 +250,6 @@ describe('the heads text, the pill and the chips', () => {
     const c = renderLines([{ ...base, kitchenStatus: 'queued', pending: true, cancelled: true }]);
     expect(c).toContain('Cancelling');
     expect(c).toContain('line-through');
-  });
-});
-
-describe('a served package line is never rewritten by a heads change', () => {
-  const served = server([sl(L.pkg, 'package', 'Unli Grill', 4, T0, { kitchenStatus: 'served' }), sl(L.pork, 'item', 'Pork belly', 2, T1)], { heads: 4 });
-
-  it('more heads: the served line stays at 4, and a pending extra line shows the difference', () => {
-    const view = projectOrders(served, [ev(1, 'heads.set', { sessionId: A, headsCashier: 6 })], SNAPSHOT);
-    const lines = view.sessions[A]!.lines;
-    expect(lines.find((l) => l.id === L.pkg)).toMatchObject({ qty: 4, kitchenStatus: 'served', pending: false });
-    expect(lines.filter((l) => l.extraHeads)).toMatchObject([{ qty: 2, name: 'Unli Grill', pending: true, kitchenStatus: 'queued' }]);
-  });
-
-  it('billed heads are the larger of the cashier and server counts', () => {
-    const view = projectOrders(server([sl(L.pkg, 'package', 'Unli Grill', 4, T0, { kitchenStatus: 'served' })], { heads: 4, headsServer: 7 }), [ev(1, 'heads.set', { sessionId: A, headsCashier: 6 })], SNAPSHOT);
-    expect(view.sessions[A]!.lines.filter((l) => l.extraHeads)).toMatchObject([{ qty: 3 }]); // max(6, 7) = 7, covered 4
-    const unserved = projectOrders(server([sl(L.pkg, 'package', 'Unli Grill', 4, T0)], { heads: 4, headsServer: 7 }), [ev(1, 'heads.set', { sessionId: A, headsCashier: 6 })], SNAPSHOT);
-    expect(unserved.sessions[A]!.lines[0]).toMatchObject({ qty: 7, pending: true });
-  });
-
-  it('fewer heads, or no pending change: no extra line', () => {
-    expect(projectOrders(served, [ev(1, 'heads.set', { sessionId: A, headsCashier: 3 })], SNAPSHOT).sessions[A]!.lines.some((l) => l.extraHeads)).toBe(false);
-    expect(projectOrders(served, [], SNAPSHOT).sessions[A]!.lines.some((l) => l.extraHeads)).toBe(false);
   });
 });
 
@@ -461,7 +424,7 @@ describe('T-668 audit - a part-served line cancels only the rest', () => {
         tiles: [{ sessionId: A, standId: IDS.stand5, standNumber: 5, mode: 'dine_in', headsCashier: 2, headsServer: null, openedAtDevice: T0, packageName: null, needsHeads: false, headsMismatch: false, pending: false }],
         sessions: { [A]: { headsCashier: 2, headsServer: null, loaded: true, lines } },
         selectedSessionId: A, nowMs: Date.parse(T0) + 60_000,
-        onSeat: () => undefined, onTakeOut: () => undefined, onSelect: () => undefined, onHeads: () => undefined, onAddItems: () => undefined, onCancelLine: () => undefined,
+        onSeat: () => undefined, onTakeOut: () => undefined, onSelect: () => undefined,onAddItems: () => undefined, onCancelLine: () => undefined,
       }),
     );
   const base = { id: L.pork, name: 'Pork belly', unitPrice: '100.00', note: null, optionNames: [], addedAtDevice: T0 };

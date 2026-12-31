@@ -55,7 +55,9 @@ interface StoredRule {
 /** A saved setup row as migration 0371 stores it, written directly so the case does not depend on the save under test. */
 const storedRule = (w: World, variantId: string, r: StoredRule) =>
   sql`insert into menu_variant_pricing_rules (org_id, store_id, variant_id, manual_cost, cost_rule_mode, cost_rule_value, active_source, inherit_main_price, updated_by)
-      values (${w.orgId}, ${w.storeA}, ${variantId}, ${r.cost ?? null}, ${r.markup ? 'fixed_markup' : null}, ${r.markup ?? null}, ${r.source ?? 'manual'}, ${r.inherit ?? true}, ${w.admin.personId})`;
+      values (${w.orgId}, ${w.storeA}, ${variantId}, ${r.cost ?? null}, ${r.markup ? 'fixed_markup' : null}, ${r.markup ?? null}, ${r.source ?? 'manual'}, ${r.inherit ?? true}, ${w.admin.personId})
+      on conflict (store_id, variant_id) do update set manual_cost = excluded.manual_cost, cost_rule_mode = excluded.cost_rule_mode, cost_rule_value = excluded.cost_rule_value,
+        active_source = excluded.active_source, inherit_main_price = excluded.inherit_main_price`;
 
 const save = (w: World, variantId: string, over: Partial<SaveVariantCostPricingInput>, who = w.admin) =>
   asOrg(w.orgId, (tx) =>
@@ -265,6 +267,7 @@ describe('DEF-1111: the set_menu_price gate', () => {
     const regular = await size(w, 'Regular', '199.00');
     await storedRule(w, w.main, { source: 'cost_rule', cost: '100', markup: '119' });
     const audits = await auditCount(w.orgId);
+    const sizeRule = await ruleOf(w, regular); // setting its price kept the online one (T-797)
 
     expectSentence(await attempt(() => save(w, w.main, { manualCost: '50', manualPrice: '219' }, w.staff)), 'save');
     expectSentence(await attempt(() => apply(w, w.main, w.staff)), 'apply');
@@ -272,7 +275,7 @@ describe('DEF-1111: the set_menu_price gate', () => {
     expect(await offers(w, w.main)).toEqual(['199.00']);
     expect(await offers(w, regular)).toEqual(['199.00']);
     expect(await ruleOf(w, w.main)).toEqual({ inherit: true, source: 'cost_rule', cost: '100.00' });
-    expect(await ruleOf(w, regular)).toBeUndefined();
+    expect(await ruleOf(w, regular)).toEqual(sizeRule);
     expect(await auditCount(w.orgId)).toBe(audits);
   });
 });

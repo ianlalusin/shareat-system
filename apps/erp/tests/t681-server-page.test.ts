@@ -90,13 +90,13 @@ describe('the table cards (v1 steps 1-3)', () => {
   });
 
   it("a refusal on a locked count is shown as the domain's sentence and the pad stays open", async () => {
-    ACT.confirmHeads.mockResolvedValue({ ok: false, error: 'This table has already been counted. Ask the cashier to change it.' });
+    ACT.confirmHeads.mockResolvedValue({ ok: false, error: 'This table has already been counted. Tap Request change.' });
     await show(ctx());
     await click(by('Stand 7, tap to count guests'));
     await click(key('5'));
     await click(btn(/^Verify$/)!);
     await flush();
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain('Ask the cashier to change it');
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('Tap Request change');
   });
 
   it('Request change opens the v1 dialog (Guest Count / Package tabs, five reasons) and changes nothing until it is sent', async () => {

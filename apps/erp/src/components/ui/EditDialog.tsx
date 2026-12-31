@@ -56,10 +56,10 @@ export function EditDialog({ open, onClose, title, description, attention = [], 
               {shownError}
             </p>
           )}
-          <Button type="button" variant="secondary" icon={null} onClick={onClose}>
+          <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form={formId} variant="primary" icon={null} disabled={saving}>
+          <Button type="submit" form={formId} variant="primary" disabled={saving}>
             {saving ? 'Saving...' : saveLabel}
           </Button>
         </div>

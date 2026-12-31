@@ -78,7 +78,7 @@ describe('P1-2: "Heads: not checked" on a tile is one line, with the full senten
       root.render(
         createElement(OrdersView, {
           readOnly: false, tiles: [tile] as never, sessions: { [tile.sessionId]: { headsCashier: 4, headsServer: null, loaded: true, lines: [] } } as never, selectedSessionId: null, nowMs: Date.parse('2026-11-07T09:30:00.000Z'),
-          onSeat: () => undefined, onTakeOut: () => undefined, onSelect: () => undefined, onHeads: () => undefined, onAddItems: () => undefined, onCancelLine: () => undefined,
+          onSeat: () => undefined, onTakeOut: () => undefined, onSelect: () => undefined,onAddItems: () => undefined, onCancelLine: () => undefined,
         }),
       );
     });

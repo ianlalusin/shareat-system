@@ -22,6 +22,8 @@ vi.mock('../src/app/menu/package-actions', () => {
     reorderPackagesAction: ok,
   };
 });
+vi.mock('../src/app/menu/actions', () => ({ addItemsToCategoryAction: async () => undefined, editCategoryAction: async () => undefined, retireCategoryAction: async () => undefined }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/menu', useSearchParams: () => new URLSearchParams(), useRouter: () => ({}) }));
 vi.mock('../src/app/menu/item-actions', () => {
   const ok = async () => ({ ok: true as const, message: 'ok' });
   return {
@@ -42,6 +44,7 @@ vi.mock('next/link', () => ({
     h('a', { href: p.href, 'aria-label': p['aria-label'], 'data-edit-for': p['data-edit-for'], className: p.className }, p.children as never),
 }));
 
+import { menuView, priced } from './helpers/menu-view';
 import { ItemsTab } from '../src/app/menu/ItemsTab';
 import { PackagesTab } from '../src/app/menu/PackagesTab';
 import { RefillsTab } from '../src/app/menu/RefillsTab';
@@ -94,6 +97,7 @@ const baseData = (overrides: Partial<OnePageData> = {}): OnePageData =>
     flavourGroupId: 'grp-1',
     itemCategories: [{ id: 'cat-drinks', name: 'Drinks' }],
     itemsLeftOut: 0,
+    items: [],
     ...overrides,
   }) as unknown as OnePageData;
 
@@ -118,6 +122,9 @@ const itemRow: ItemRow = {
   problems: [],
   status: 'ready',
   virtual: null,
+  itemName: 'Coke',
+  storeLive: true,
+  price: priced('50.00', '150.00'),
 } as unknown as ItemRow;
 
 const pkgRow: PackageRow = {
@@ -176,7 +183,7 @@ const inMore = (host: Element): string[] => [...host.querySelectorAll('[data-row
 
 describe('menu edit gates by role capability', () => {
   it('staff on ItemsTab see ONLY the Sold out switch — no Edit, On switch, checkboxes, batch bar, links, or anything to act on under ⋯', async () => {
-    const host = await mount(h(ItemsTab, { data: baseData(), rows: [itemRow], moveTo: MOVE_TO }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data: baseData(), rows: [itemRow], moveTo: MOVE_TO }));
     const switches = [...host.querySelectorAll('[role="switch"]')];
     expect(switches).toHaveLength(1);
     expect(switches[0]!.getAttribute('aria-label')).toContain('sold out');
@@ -210,9 +217,10 @@ describe('menu edit gates by role capability', () => {
   it('manager (canPrice + canKitchen, no manage_menu) keeps store controls and never sees catalog Edit or Category', async () => {
     const mgr = baseData({ canPrice: true, canKitchen: true, canManage: false, canSell: true });
 
-    const items = await mount(h(ItemsTab, { data: mgr, rows: [itemRow], moveTo: MOVE_TO }));
+    const items = await mount(h(ItemsTab, { view: menuView(), data: mgr, rows: [itemRow], moveTo: MOVE_TO }));
     expect(items.querySelector('a[data-edit-for]')).toBeNull();
-    expect(items.querySelectorAll('[role="switch"]')).toHaveLength(3); // Online + On + Sold out
+    expect([...items.querySelectorAll('[role="switch"]')].filter((e) => !e.closest('[data-row-sheet-closed]'))).toHaveLength(3); // On + Online + Sold out in the row
+      expect([...items.querySelectorAll('[data-row-sheet-closed] [role="switch"]')]).toHaveLength(2); // On and Online again, for a narrow list
     expect(items.querySelector('[data-row-more]')).not.toBeNull();
 
     const pkgs = await mount(h(PackagesTab, { data: mgr, rows: [pkgRow], openEdit: null }));
@@ -227,9 +235,10 @@ describe('menu edit gates by role capability', () => {
 
   it('admin (all capabilities) sees Edit, Online, On, Sold out, Category, and ⋯ controls', async () => {
     const admin = baseData({ canPrice: true, canKitchen: true, canManage: true, canSell: true });
-    const items = await mount(h(ItemsTab, { data: admin, rows: [itemRow], moveTo: MOVE_TO }));
+    const items = await mount(h(ItemsTab, { view: menuView(), data: admin, rows: [itemRow], moveTo: MOVE_TO }));
     expect(items.querySelector('a[data-edit-for="item-1"]')).not.toBeNull();
-    expect(items.querySelectorAll('[role="switch"]')).toHaveLength(3); // Online + On + Sold out
+    expect([...items.querySelectorAll('[role="switch"]')].filter((e) => !e.closest('[data-row-sheet-closed]'))).toHaveLength(3); // On + Online + Sold out in the row
+      expect([...items.querySelectorAll('[data-row-sheet-closed] [role="switch"]')]).toHaveLength(2); // On and Online again, for a narrow list
     expect(items.querySelector('[data-row-more]')).not.toBeNull();
   });
 });
@@ -252,7 +261,7 @@ function rowColumns(row: Element): number[] {
 
 describe('desktop columns stay under their headers', () => {
   const tabs = [
-    ['Items', (d: OnePageData) => h(ItemsTab, { data: d, rows: [itemRow], moveTo: MOVE_TO })],
+    ['Items', (d: OnePageData) => h(ItemsTab, { view: menuView(), data: d, rows: [itemRow], moveTo: MOVE_TO })],
     ['Packages', (d: OnePageData) => h(PackagesTab, { data: d, rows: [pkgRow], openEdit: null })],
     ['Refills', (d: OnePageData) => h(RefillsTab, { data: d, rows: [refillRow], openEdit: null })],
     ['Flavours', (d: OnePageData) => h(FlavoursTab, { data: d, rows: [flavourRow], hasAny: true })],
@@ -314,9 +323,9 @@ describe('menu gates: manager, admin and mutants', () => {
   });
 
   it('manager has no Category control on Items; admin has it', async () => {
-    const m = await mount(h(ItemsTab, { data: MANAGER(), rows: [itemRow], moveTo: MOVE_TO }));
+    const m = await mount(h(ItemsTab, { view: menuView(), data: MANAGER(), rows: [itemRow], moveTo: MOVE_TO }));
     expect(m.querySelector('[aria-label*="Category" i][role="combobox"], select[aria-label*="ategory"]')).toBeNull();
-    const a = await mount(h(ItemsTab, { data: ADMIN(), rows: [itemRow], moveTo: MOVE_TO }));
+    const a = await mount(h(ItemsTab, { view: menuView(), data: ADMIN(), rows: [itemRow], moveTo: MOVE_TO }));
     expect(a.textContent).toContain('Category:');
   });
 
@@ -343,9 +352,9 @@ describe('menu gates: manager, admin and mutants', () => {
   });
 
   it('batch bar: absent for staff, present for canPrice once a row is ticked', async () => {
-    const s = await mount(h(ItemsTab, { data: STAFF(), rows: [itemRow], moveTo: MOVE_TO }));
+    const s = await mount(h(ItemsTab, { view: menuView(), data: STAFF(), rows: [itemRow], moveTo: MOVE_TO }));
     expect(s.querySelector('input[aria-label="Amount to add or take off"]')).toBeNull();
-    const m = await mount(h(ItemsTab, { data: MANAGER(), rows: [itemRow], moveTo: MOVE_TO }));
+    const m = await mount(h(ItemsTab, { view: menuView(), data: MANAGER(), rows: [itemRow], moveTo: MOVE_TO }));
     expect(m.querySelector('input[aria-label="Amount to add or take off"]')).toBeNull(); // nothing ticked yet
     await act(async () => (m.querySelector('input[type="checkbox"]') as HTMLInputElement).click());
     expect(m.querySelector('input[aria-label="Amount to add or take off"]')).not.toBeNull();

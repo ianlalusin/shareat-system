@@ -34,7 +34,7 @@ export function KindPick({ itemId, name, isSide, lockedBecause }: { itemId: stri
           // Other refill to meat changes what a request may ask for (1 per order), so it asks first; meat to other refill only removes flavours and does not.
           onToggle={() => (isSide ? setAsking(true) : send('side'))}
         />
-        Other refill
+        <span className="md:hidden">Other refill</span>
       </span>
       {asking && (
         <Dialog

@@ -26,6 +26,8 @@ export interface PosContextValue {
   stuck?: boolean;
   /** The state poll's open stands (T-524 `listOpenStands` rows); null until the first answer, or when this person may not read them. */
   openStands: unknown[] | null;
+  /** The server answered but gave no list of open stands (an error, or a good answer without one): waiting for it is pointless. */
+  openStandsFailed?: boolean;
   /** T-529: the polled kitchen and refill queues and the open package tables; each null until the first answer or when this person may not read it. */
   kitchenQueue?: unknown[] | null;
   refillQueue?: unknown[] | null;

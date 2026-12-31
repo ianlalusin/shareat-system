@@ -160,31 +160,25 @@
   .menu-list { container: menulist / inline-size; }
   .menu-list .menu-narrow { display: none; }
   @media (min-width: 768px) {
-    .menu-list-items .menu-grid { grid-template-columns: minmax(8rem, 1.8fr) minmax(7rem, 1fr) minmax(7.5rem, 1fr) 2rem 5rem 5rem 5rem 3.25rem; }
+    /* T-794: Item | Store price | Online price | Kitchen | On | Online | Sold out | Edit. Kitchen, then Online, then On move behind ⋯. */
+    .menu-list-items .menu-grid { grid-template-columns: minmax(10rem, 1fr) 7rem 7rem minmax(7.5rem, 9rem) 4.5rem 4.5rem 4.5rem 5.75rem; }
     .menu-list-items [data-row-more] { display: none; }
-    @container menulist (max-width: 65.98rem) {
-      .menu-list-items [data-col='category'] { display: none; }
+    @container menulist (max-width: 57.98rem) {
+      .menu-list-items [data-col='kitchen'] { display: none; }
       .menu-list-items .menu-narrow { display: flex; }
       .menu-list-items [data-row-more] { display: inline-flex; }
-      .menu-list-items .menu-grid { grid-template-columns: minmax(8rem, 1.8fr) minmax(7rem, 1fr) 2rem 5rem 5rem 5rem 3.25rem 2.75rem; }
+      .menu-list-items .menu-grid { grid-template-columns: minmax(9rem, 1fr) 7rem 7rem 4.5rem 4.5rem 4.5rem 5.75rem 2.75rem; }
     }
-    @container menulist (max-width: 55.98rem) {
-      .menu-list-items [data-col='kitchen'] { display: none; }
-      .menu-list-items .menu-grid { grid-template-columns: minmax(8rem, 1fr) 2rem 5rem 5rem 5rem 3.25rem 2.75rem; }
-    }
-    @container menulist (max-width: 45.98rem) {
+    @container menulist (max-width: 49.98rem) {
       .menu-list-items [data-col='online'] { display: none; }
-      .menu-list-items .menu-grid { grid-template-columns: minmax(6rem, 1fr) 2rem 5rem 5rem 3.25rem 2.75rem; }
+      .menu-list-items .menu-grid { grid-template-columns: minmax(8rem, 1fr) 7rem 7rem 4.5rem 4.5rem 5.75rem 2.75rem; }
     }
-    @container menulist (max-width: 37.98rem) {
-      .menu-list-items .menu-grid { grid-template-columns: minmax(0, 1fr) 5rem 5rem 3.25rem 2.75rem; }
-      .menu-list-items [role='row'] [data-col='status'] { display: none; }
-      .menu-list-items li.menu-grid [data-col='name'] { grid-area: 1 / 1; }
-      .menu-list-items li.menu-grid [data-col='status'] { grid-area: 2 / 1; }
-      .menu-list-items li.menu-grid :is([class*='md:order-'], [data-row-more]):not([data-col='name'], [data-col='status'], dialog *) { grid-row: 1 / span 2; }
+    @container menulist (max-width: 43.98rem) {
+      .menu-list-items [data-col='on'] { display: none; }
+      .menu-list-items .menu-grid { grid-template-columns: minmax(6rem, 1fr) 6.5rem 6.5rem 4.5rem 5.75rem 2.75rem; }
     }
 
-    .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 3.25rem 8.4rem 3.5rem 4.5rem 4.25rem 4.25rem; }
+    .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 3.25rem 8.4rem 3.5rem 4.5rem 4.25rem 5.75rem; }
     .menu-list-packages [data-row-more] { display: none; }
     @container menulist (min-width: 66rem) {
       .menu-list-packages .menu-grid { column-gap: 1rem; }
@@ -193,16 +187,16 @@
       .menu-list-packages [data-col='kitchen'] { display: none; }
       .menu-list-packages .menu-narrow { display: flex; }
       .menu-list-packages [data-row-more] { display: inline-flex; }
-      .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 3.25rem 3.5rem 4.5rem 4.25rem 4.25rem 2.75rem; }
+      .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 3.25rem 3.5rem 4.5rem 4.25rem 5.75rem 2.75rem; }
     }
     @container menulist (max-width: 55.98rem) {
       .menu-list-packages [data-col='hours'] { display: none; }
-      .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 3.5rem 4.5rem 4.25rem 4.25rem 2.75rem; }
+      .menu-list-packages .menu-grid { grid-template-columns: minmax(6.5rem, 1fr) 8rem 3.5rem 4.5rem 4.25rem 5.75rem 2.75rem; }
     }
     @container menulist (max-width: 37.98rem) {
       .menu-list-packages :is([data-col='price'], [data-col='counts']) { display: none; }
       .menu-list-packages .menu-sub { display: block; white-space: normal; }
-      .menu-list-packages .menu-grid { grid-template-columns: minmax(0, 1fr) 6rem 4.5rem 4.25rem 2.75rem; }
+      .menu-list-packages .menu-grid { grid-template-columns: minmax(0, 1fr) 6rem 4.5rem 5.75rem 2.75rem; }
     }
 
     .menu-list-refills .menu-grid { grid-template-columns: minmax(7.5rem, 1.6fr) minmax(8.5rem, 1.4fr) 9rem 6rem 6.5rem 7.5rem 6.5rem 5.5rem; }
@@ -216,11 +210,10 @@
     @container menulist (max-width: 55.98rem) {
       .menu-list-refills :is([data-col='flavours'], [data-col='packages']) { display: none; }
       .menu-list-refills .menu-sub { display: block; white-space: normal; }
-      .menu-list-refills .menu-grid { grid-template-columns: minmax(6rem, 1fr) 9rem 6rem 5rem 4.5rem 2.75rem; }
+      .menu-list-refills .menu-grid { grid-template-columns: minmax(6rem, 1fr) 9rem 6rem 5rem 5.75rem 2.75rem; }
     }
     @container menulist (max-width: 39.98rem) {
-      .menu-list-refills [data-col='other']:not([data-inline-kind]) { display: none; }
-      .menu-list-refills .menu-grid { grid-template-columns: minmax(0, 1fr) 6rem 4rem 4.5rem 2.75rem; }
+      .menu-list-refills .menu-grid { grid-template-columns: minmax(0, 1fr) 4.75rem 4rem 4.5rem 5.75rem 2.75rem; }
     }
 
     .menu-list-flavours .menu-grid { grid-template-columns: minmax(7rem, 1.4fr) minmax(9rem, 1.6fr) 7.5rem 6.5rem 5rem 6rem; }
@@ -240,29 +233,21 @@
       .menu-list-flavours li.menu-grid :is([class*='md:order-'], [data-row-more]):not([data-col='name'], [data-col='status'], dialog *) { grid-row: 1 / span 2; }
     }
 
-    .menu-list-hours .menu-grid { grid-template-columns: minmax(7rem, 1.2fr) 9.5rem minmax(8rem, 1.4fr) 9rem 6.5rem 4.5rem; }
+    .menu-list-hours .menu-grid { grid-template-columns: minmax(7rem, 1.2fr) 9.5rem minmax(8rem, 1.4fr) 9rem 6.5rem 5.75rem; }
     .menu-list-hours [data-row-more] { display: none; }
     @container menulist (max-width: 51.98rem) {
       .menu-list-hours [data-col='priced'] { display: none; }
       .menu-list-hours .menu-narrow { display: flex; }
       .menu-list-hours [data-row-more] { display: inline-flex; }
-      .menu-list-hours .menu-grid { grid-template-columns: minmax(7rem, 1.2fr) 9.5rem minmax(8rem, 1.4fr) 6.5rem 4.5rem 2.75rem; }
+      .menu-list-hours .menu-grid { grid-template-columns: minmax(7rem, 1.2fr) 9.5rem minmax(8rem, 1.4fr) 6.5rem 5.75rem 2.75rem; }
     }
     @container menulist (max-width: 39.98rem) {
       .menu-list-hours :is([data-col='window'], [data-col='days']) { display: none; }
       .menu-list-hours .menu-sub { display: block; white-space: normal; }
-      .menu-list-hours .menu-grid { grid-template-columns: minmax(0, 1fr) 6.5rem 4.5rem 2.75rem; }
+      .menu-list-hours .menu-grid { grid-template-columns: minmax(0, 1fr) 6.5rem 5.75rem 2.75rem; }
     }
 
-    .menu-list-categories .menu-grid { grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr) 3.5rem 6.5rem 5.5rem; }
-    .menu-list-categories[data-read] .menu-grid { grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr); }
-    @container menulist (max-width: 47.98rem) {
-      .menu-list-categories:not([data-read]) .menu-grid { grid-template-columns: minmax(0, 1fr) 3.5rem 6.5rem 5.5rem; }
-      .menu-list-categories:not([data-read]) [role='row'] [data-col='items'] { display: none; }
-      .menu-list-categories:not([data-read]) li.menu-grid [data-col='items'] { grid-row: 2; grid-column: 1 / -1; }
-    }
-
-    .menu-list-kitchen .menu-grid-stations { grid-template-columns: minmax(8rem, 1.4fr) minmax(0, 3fr) 5rem; }
+    .menu-list-kitchen .menu-grid-stations { grid-template-columns: minmax(8rem, 1.4fr) minmax(0, 3fr) 5.75rem; }
     .menu-list-kitchen .menu-grid { grid-template-columns: 1.75rem minmax(8rem, 1.6fr) minmax(7rem, 1fr) minmax(9rem, 1.2fr) 6.5rem; }
     @container menulist (max-width: 35.98rem) {
       .menu-list-kitchen [data-col='category'] { display: none; }
@@ -772,7 +757,7 @@
     [data-erp-control="single"]:not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([data-erp-size="free"]),
     input:is(:not([type]), [type="text"], [type="email"], [type="tel"], [type="search"], [type="password"], [type="number"], [type="date"], [type="month"], [type="time"], [type="url"]),
     select,
-    button:not(.erp-help-tip):not(.erp-icon-btn):not([data-erp-size="free"])
+    button:not(.erp-help-tip):not([data-erp-size="free"])
   ):not([data-staff-card] *) {
     min-height: 32px;
     height: auto;
@@ -782,17 +767,6 @@
   :is(.erp-page:not(:has([aria-label="Right now"])), .erp-dialog) :is([data-erp-control="multiline"], textarea) {
     min-height: 64px;
     padding-block: 0.5rem;
-  }
-}
-
-/* T-448 (Ian: icon buttons, "edges more curved"): round icon buttons are square at the row height — 32px with a
-   mouse, 44px on touch — so they line up with the compact inputs beside them. */
-@media (min-width: 768px) and (pointer: fine) {
-  :is(.erp-page:not(:has([aria-label="Right now"])), .erp-dialog) .erp-icon-btn:not([data-staff-card] *) {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    min-height: 32px;
   }
 }
 
@@ -865,14 +839,14 @@ html { scrollbar-gutter: stable; }
 /* T-691 S3, ACTION ROW (Ian, 7 Dec 2026). Every dialog's button row: primary rightmost, secondary to its left, a destructive action
    set apart on the far left; never more than 3 in a row. DialogActions marks each button `data-act` and the band `data-n` (count)
    and `data-fit` (short = every label <= 10 characters). Phone: full width. 1 = fills the row, 2 = 1:1, 3 = 1:1:1 when short, else the
-   primary has a row of its own on top. Round icon buttons keep their 2.75rem circle. */
+   primary has a row of its own on top. */
 [data-dialog-actions] > [data-act="danger"] { order: 0; margin-right: auto; }
 [data-dialog-actions] > [data-act="secondary"] { order: 1; }
 [data-dialog-actions] > [data-act="primary"] { order: 2; }
 @media (max-width: 639px) {
   [data-confirm-actions] > button { flex: 1 1 0; min-width: 0; justify-content: center; }
   :is([data-dialog-actions], .erp-dialog-footer, [data-edit-footer], [data-save-bar]) { flex-wrap: wrap; }
-  :is([data-dialog-actions], .erp-dialog-footer, [data-edit-footer], [data-save-bar]) > :is(button, a):not(.erp-icon-btn) { flex: 1 1 0; min-width: 0; justify-content: center; white-space: normal; }
+  :is([data-dialog-actions], .erp-dialog-footer, [data-edit-footer], [data-save-bar]) > :is(button, a) { flex: 1 1 0; min-width: 0; justify-content: center; white-space: normal; }
   [data-dialog-actions] > [data-act="danger"] { margin-right: 0; }
   [data-dialog-actions][data-n="1"] > :is(button, a) { flex-basis: 100%; }
   [data-dialog-actions][data-fit="long"][data-n="3"] > [data-act="primary"],

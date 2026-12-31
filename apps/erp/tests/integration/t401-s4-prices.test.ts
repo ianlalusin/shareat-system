@@ -71,6 +71,13 @@ describe('price form round trip', () => {
     expect(rows[0]).toMatchObject({ channel: 'store', amount: '85.50', pricing_mode: 'fixed', withdrawn: false });
   });
 
+  it('T-797: a rule choice saves the rule although the fixed price box came filled', async () => {
+    const w = await world('rule-filled');
+    const out = await run(ACTIONS, 'setPriceAction', w.c.managerA, PRICE(w.c, w.variantId, { channel: 'online', pricingMode: 'percent_markup', markupPercent: '5' }));
+    expect(out.flash.error).toBeUndefined();
+    expect(await offers(w.c.storeA, w.variantId)).toMatchObject([{ channel: 'online', pricing_mode: 'percent_markup', amount: null, markup_percent: '5.0000' }]);
+  });
+
   it('the page then shows that price in force', async () => {
     const w = await world('show');
     const out = await run(ACTIONS, 'setPriceAction', w.c.managerA, PRICE(w.c, w.variantId));
@@ -229,11 +236,10 @@ describe('online price rule (Q4)', () => {
     expect(plain(await render(PAGE, w.c.managerA, { search: { store: w.c.storeA } }))).toMatch(/no counter price/i);
   });
 
-  it('a rule on the STORE channel, a rule with an amount, a percent of -100 or four-plus decimals are refused in sentences; nothing written', async () => {
+  it('a rule on the STORE channel, a percent of -100 or four-plus decimals are refused in sentences; nothing written', async () => {
     const w = await world('badrule');
     const tries: Array<[string, Record<string, string>]> = [
       ['store channel', { channel: 'store', pricingMode: 'percent_markup', markupPercent: '5', amount: '' }],
-      ['rule with an amount', { channel: 'online', pricingMode: 'percent_markup', markupPercent: '5', amount: '90.00' }],
       ['-100 percent', { channel: 'online', pricingMode: 'percent_markup', markupPercent: '-100', amount: '' }],
       ['5 decimals', { channel: 'online', pricingMode: 'percent_markup', markupPercent: '7.12345', amount: '' }],
     ];
@@ -246,7 +252,7 @@ describe('online price rule (Q4)', () => {
 });
 
 describe('withdraw and cancel', () => {
-  it('withdrawPriceAction appends a withdrawal ("Price withdrawn."); the page shows "withdrawn"', async () => {
+  it('withdrawPriceAction appends a withdrawal ("Price withdrawn."); the page shows the price it had, "Off"', async () => {
     const w = await world('wd');
     await run(ACTIONS, 'setPriceAction', w.c.managerA, PRICE(w.c, w.variantId));
     const out = await run(ACTIONS, 'withdrawPriceAction', w.c.managerA, fd({ storeId: w.c.storeA, variantId: w.variantId, channel: 'store' }));
@@ -254,7 +260,7 @@ describe('withdraw and cancel', () => {
     const rows = await offers(w.c.storeA, w.variantId);
     expect(rows).toHaveLength(2);
     expect(rows[1]).toMatchObject({ withdrawn: true, amount: null });
-    expect(plain(await render(PAGE, w.c.managerA, { search: { store: w.c.storeA } }))).toMatch(/withdrawn/i);
+    expect(plain(await render(PAGE, w.c.managerA, { search: { store: w.c.storeA } }))).toContain(`${rows[0]!.amount} Off`);
   });
 
   it('a scheduled price shows on the page and cancelScheduledPriceAction removes it ("Scheduled price cancelled."); one already in force cannot be cancelled', async () => {

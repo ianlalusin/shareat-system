@@ -176,7 +176,6 @@
       "foreign component — box decided inside the component"
     ],
     "components/ui/Button.tsx": [
-      "className could not be resolved statically (dynamic expression outside the known shapes)",
       "className could not be resolved statically (dynamic expression outside the known shapes)"
     ],
     "components/ui/Checkbox.tsx": [
@@ -206,7 +205,7 @@
   },
   "_totals": {
     "fail": 41,
-    "unresolved": 39,
-    "total": 2124
+    "unresolved": 38,
+    "total": 2119
   }
 }

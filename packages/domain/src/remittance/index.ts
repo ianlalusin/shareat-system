@@ -406,6 +406,16 @@ async function runCreate(
   }));
 
   const result = allocatePerAccount(accountInputs, settleableDates.at(-1));
+  // DEF-1119: one handover keeps one variance row, so a shortage beside an overage would net off and lose both figures.
+  const short = result.byAccount.find((a) => compare(a.variance, ZERO) < 0);
+  const over = result.byAccount.find((a) => compare(a.variance, ZERO) > 0);
+  if (short && over) {
+    const sentence =
+      `"${fromAccountNames.get(short.accountId) ?? short.accountId}" is ${formatMoney(negate(short.variance))} short and ` +
+      `"${fromAccountNames.get(over.accountId) ?? over.accountId}" has ${formatMoney(over.variance)} extra. ` +
+      'Record them as two separate handovers, the one with extra first, so each difference is kept.';
+    throw refuse(`createRemittance: ${sentence}`, sentence);
+  }
   // T-594 DEF-904: the days this handover counts against are locked (and re-checked live) before anything is written, so a
   // void of one of them that is in flight is waited out and refused, instead of this committing against a voided day.
   await lockHandoverDays(tx, actor.orgId, input.storeId, [

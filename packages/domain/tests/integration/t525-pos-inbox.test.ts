@@ -526,7 +526,7 @@ describe('R3 - kinds and payloads are checked before the domain runs', () => {
     for (const x of r.results) expectQuarantined(x, 'POS_EVENT_UNKNOWN_KIND: ');
   });
 
-  it('every other tablet kind reaches its T-524 function: heads.set, refill.requested, line.cancelled, discount.added/removed, discount.applied_to_all', async () => {
+  it('every other tablet kind reaches its T-524 function: refill.requested, line.cancelled, discount.added/removed, discount.applied_to_all', async () => {
     const f = await fixture();
     await signedIn(f, f.counterId, f.kitchenId);
     const sessionId = uuid();
@@ -537,15 +537,13 @@ describe('R3 - kinds and payloads are checked before the domain runs', () => {
     const r = await send(f, [
       ev(1, 'stand.opened', f.counterId, standOpenedPayload(sessionId, f.stand7, 3)),
       ev(2, 'lines.added', f.counterId, linesAddedPayload(sessionId, [{ lineId: pkgLine, item: f.menu.unli, qty: 3 }, { lineId: porkLine, item: f.menu.pork, qty: 2 }])),
-      ev(3, 'heads.set', f.counterId, { sessionId, headsCashier: 4 }),
       ev(4, 'refill.requested', f.kitchenId, { sessionId, lines: [{ lineId: refillLine, menuItemId: f.menu.refillRice.itemId, qty: 1, addedAtDevice: nowIso() }] }),
       ev(5, 'discount.added', f.counterId, { discountId, lineId: porkLine, kind: 'preset', presetId: f.emp10, qty: 1, appliedAtDevice: nowIso() }),
       ev(6, 'discount.removed', f.counterId, { discountId, removedAtDevice: nowIso() }),
       ev(7, 'discount.applied_to_all', f.counterId, { sessionId, presetId: f.emp10, applyId: uuid(), appliedAtDevice: nowIso() }),
       ev(8, 'line.cancelled', f.counterId, { lineId: porkLine, reason: 'Customer changed mind' }),
     ]);
-    expect(statuses(r), JSON.stringify(r.results.filter((x) => x.status !== 'applied'))).toEqual(Array(8).fill('applied'));
-    expect((await sessionRow(sessionId))?.heads_cashier).toBe(4);
+    expect(statuses(r), JSON.stringify(r.results.filter((x) => x.status !== 'applied'))).toEqual(Array(7).fill('applied'));
     expect((await sql`select 1 from table_session_lines where id = ${porkLine} and kitchen_status = 'cancelled'`).length).toBe(1);
   });
 });
@@ -940,12 +938,13 @@ describe('R6 - quarantine review (domain only)', () => {
     expect(await rowOf(oldRow.id)).toMatchObject({ resolution: null });
 
     const sessionId = uuid();
-    const heads = ev(2, 'heads.set', f.counterId, { sessionId, headsCashier: 4 }, new Date(Date.now() - 2.9 * DAY));
+    const added = uuid();
+    const early = ev(2, 'lines.added', f.counterId, linesAddedPayload(sessionId, [{ lineId: added, item: f.menu.pork, qty: 1 }]), new Date(Date.now() - 2.9 * DAY));
     const open = ev(3, 'stand.opened', f.counterId, standOpenedPayload(sessionId, (await newStand(f)).id));
-    expect(statuses(await send(f, [heads, open]))).toEqual(['quarantined', 'applied']);
-    const headsRow = (await eventsOf(f)).find((x) => Number(x.seq) === 2)!;
-    expect(await replayWith(f, headsRow.id)).toMatchObject({ replayed: true });
-    expect((await sessionRow(sessionId))?.heads_cashier).toBe(4);
+    expect(statuses(await send(f, [early, open]))).toEqual(['quarantined', 'applied']);
+    const earlyRow = (await eventsOf(f)).find((x) => Number(x.seq) === 2)!;
+    expect(await replayWith(f, earlyRow.id)).toMatchObject({ replayed: true });
+    expect((await sql`select 1 from table_session_lines where id = ${added}`).length).toBe(1);
   });
 
   it('replay refuses a row that was invalid as sent: "This event was not valid as sent. Discard it and re-enter the sale on the till."; it can only be discarded', async () => {

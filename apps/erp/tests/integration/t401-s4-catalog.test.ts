@@ -59,35 +59,43 @@ async function menuWorld(hint: string) {
   return { c, meat, drinks, pork, unli, rice, tea };
 }
 
+/** T-794: the list leaves out an item with no stock link; a made-here dish is listed. */
+async function listed(w: Awaited<ReturnType<typeof menuWorld>>): Promise<void> {
+  await sql`insert into menu_depletion_rules (org_id, variant_id, mode, recipe_id, created_by, effective_from) values (${w.c.orgId}, ${w.pork.variantId}, 'recipe', ${w.c.recipeId}, ${w.c.admin.personId}, now() + interval '2 milliseconds')`;
+}
+
 // =====================================================================================================================
 describe('/menu - items by category, filters, who sees which controls', () => {
   it('lists each category as a heading with its items under it, each item linking to /menu/items/<id>', async () => {
     const w = await menuWorld('list');
+    await listed(w);
     const html = await render(MENU_PAGE, w.c.admin, CAT);
     const t = plain(html);
-    for (const name of ['Meat', 'Drinks', 'Pork Belly', 'Unli Pork', 'Rice Refill', 'Iced Tea']) expect(t, name).toContain(name);
+    // T-794: the list is the à la carte one; packages and refills have their own tab.
+    for (const name of ['Meat', 'Drinks', 'Pork Belly', 'Iced Tea']) expect(t, name).toContain(name);
+    expect(t).not.toContain('Unli Pork');
     expect(t.indexOf('Meat')).toBeLessThan(t.indexOf('Pork Belly'));
     expect(t.indexOf('Pork Belly'), 'Pork Belly is under Meat, before Drinks').toBeLessThan(t.indexOf('Drinks'));
     expect(html).toContain(`href="/menu/items/${w.pork.itemId}"`);
   });
 
-  it('Categories tab filters: show=norule, show=notoffered&store=A (the type filter is now the Packages/Refills/Items tabs; see t680)', async () => {
+  it('the old Categories filters land on the chips: norule on Needs setup, notoffered on Off (T-794)', async () => {
     const w = await menuWorld('filt');
-    const noRule = plain(await render(MENU_PAGE, w.c.admin, { search: { tab: 'categories', show: 'norule' } }));
-    expect(noRule, 'items without any depletion rule').toContain('Iced Tea');
-    expect(noRule).toContain('Rice Refill');
-    expect(noRule, 'items that have a rule are hidden').not.toContain('Pork Belly');
-    expect(noRule).not.toContain('Unli Pork');
+    await listed(w);
+    const needs = plain(await render(MENU_PAGE, w.c.admin, { search: { tab: 'categories', show: 'norule', store: w.c.storeA } }));
+    expect(needs, 'on at A with no kitchen station').toContain('Pork Belly');
+    expect(needs, 'off, so it is under Off and not under Needs setup').not.toContain('Iced Tea');
 
-    const notOffered = plain(await render(MENU_PAGE, w.c.admin, { search: { tab: 'categories', show: 'notoffered', store: w.c.storeA } }));
-    expect(notOffered, 'Pork Belly is offered at A, so it is hidden').not.toContain('Pork Belly');
-    expect(notOffered).toContain('Iced Tea');
+    const off = plain(await render(MENU_PAGE, w.c.admin, { search: { tab: 'categories', show: 'notoffered', store: w.c.storeA } }));
+    expect(off, 'Pork Belly is offered at A, so it is hidden').not.toContain('Pork Belly');
+    expect(off).toContain('Iced Tea');
     const atB = plain(await render(MENU_PAGE, w.c.admin, { search: { tab: 'categories', show: 'notoffered', store: w.c.storeB } }));
     expect(atB, 'at B nothing is offered, so Pork Belly shows').toContain('Pork Belly');
   });
 
   it('staff are shown the access-refused card naming view_menu; a manager may read', async () => {
     const w = await menuWorld('gate');
+    await listed(w);
     expectAccessRefused(await render(MENU_PAGE, w.c.staff, CAT), 'view_menu');
     expect(plain(await render(MENU_PAGE, w.c.manager, CAT))).toContain('Pork Belly');
   });
@@ -106,16 +114,16 @@ describe('/menu - items by category, filters, who sees which controls', () => {
     expect(mg).toContain('Request an item');
   });
 
-  it('each category says how many ACTIVE items it holds, "No items" for an empty one', async () => {
+  it('each category says how many ACTIVE à la carte items it holds, "No items" for an empty one', async () => {
     const w = await menuWorld('warn');
     const t = plain(await render(MENU_PAGE, w.c.admin, CAT));
-    expect(t).toContain('Meat 3 active items');
-    expect(t).toContain('Drinks 1 active item '); // singular
+    expect(t).toContain('Meat 1 item ');
+    expect(t).toContain('Drinks 1 item ');
     await category(w.c, 'Empty shelf');
     await itemIn(w.c, w.drinks, 'Gone Juice', 'a_la_carte', 'retired');
     const t2 = plain(await render(MENU_PAGE, w.c.admin, CAT));
     expect(t2).toContain('Empty shelf No items');
-    expect(t2, 'a retired item is not counted').toContain('Drinks 1 active item ');
+    expect(t2, 'a retired item is not counted').toContain('Drinks 1 item ');
   });
 });
 
@@ -407,34 +415,32 @@ describe('package refills', () => {
 
 // =====================================================================================================================
 // T-680: the catalogue page is gone; each function it had is pinned here on /menu (Categories tab). Each case says [kills: ...] its mutant.
-describe('T-680 /menu Categories tab carries what the catalogue did', () => {
-  it('"n of N" linking to Arrange order shows for who manages the menu, and not for a manager [kills: position/arrange dropped; ungated]', async () => {
+describe('T-680 / T-794 /menu carries what the catalogue did', () => {
+  it('Arrange on each category links to Arrange order for who manages the menu, and not for a manager [kills: arrange dropped; ungated]', async () => {
     const w = await menuWorld('t680pos');
     const html = await render(MENU_PAGE, w.c.admin, CAT);
-    const t = plain(html);
-    expect(t).toMatch(/\b1 of 3\b/);
-    expect(t).toMatch(/\b3 of 3\b/);
     expect(html).toContain(`href="/menu/arrange?category=${w.meat}"`);
     expect(html).toContain('aria-label="Arrange order: Meat"');
     const manager = await render(MENU_PAGE, w.c.manager, CAT);
-    expect(plain(manager)).not.toMatch(/\b1 of 3\b/);
     expect(manager).not.toContain('/menu/arrange?category=');
   });
 
-  it('a retired category stays on the page with its badge; a retired item shows only under the Retired chip [kills: retired hidden; status ignored]', async () => {
+  it('a retired category and a retired item show only under the Retired chip [kills: retired hidden; status ignored]', async () => {
     const w = await menuWorld('t680ret');
     await sql`insert into menu_categories (org_id, name, sort_order, status, created_by) values (${w.c.orgId}, 'Old shelf', 30, 'retired', ${w.c.admin.personId})`;
     await itemIn(w.c, w.meat, 'Gone Item', 'a_la_carte', 'retired');
     const active = plain(await render(MENU_PAGE, w.c.admin, CAT));
-    expect(active).toContain('Old shelf');
+    expect(active).not.toContain('Old shelf');
     expect(active).not.toContain('Gone Item');
     const retired = plain(await render(MENU_PAGE, w.c.admin, { search: { tab: 'categories', show: 'retired' } }));
+    expect(retired).toContain('Old shelf');
     expect(retired).toContain('Gone Item');
     expect(retired).not.toContain('Pork Belly');
   });
 
   it('search finds an item by its variant label, and by its category name [kills: variant label / category dropped from the match]', async () => {
     const w = await menuWorld('t680q');
+    await listed(w);
     await sql`update menu_item_variants set label = 'Jumbo platter' where id = ${w.pork.variantId}`;
     const byLabel = plain(await render(MENU_PAGE, w.c.admin, { search: { tab: 'categories', q: 'jumbo' } }));
     expect(byLabel).toContain('Pork Belly');

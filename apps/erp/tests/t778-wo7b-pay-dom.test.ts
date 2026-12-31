@@ -54,7 +54,7 @@ const render = async (price: string, over: Partial<PaymentPanelProps> = {}) => {
   await act(async () => {
     root.render(
       createElement(PaymentPanel, {
-        sessionId: id(31), label: 'Take-out', heads: 0, isTakeOut: true, bill: { lines: [line(11, price)], problem: null, notices: [], needsExtraFor: [] }, presets: [], tenders: TENDERS,
+        sessionId: id(31), label: 'Take-out', heads: 0, isTakeOut: true, bill: { lines: [line(11, price)], problem: null, needsExtraFor: [] }, presets: [], tenders: TENDERS,
         rules: { vatPercentBasisPoints: 1200, scPwdPercentBasisPoints: 2000 }, vatRegistered: true, terminalNo: 1, storeName: 'Test Store', cashierName: 'Test Cashier', personId: id(40),
         online: true, layout: { width: 58, font: 'normal' }, copies: 1, autoPrint: false, deps, sendEvent: async () => null, newId: () => id(98), onBack: () => undefined, onPaid: () => undefined, ...over,
       } as PaymentPanelProps),

@@ -5,14 +5,14 @@
  */
 import { can, type Actor } from '@shareat/auth';
 import { daypartsRepo, menuRepo, type Tx } from '@shareat/db';
-import { allowedFlavoursOf, builtInCategoryKind, listKitchenSetup, loadStoreSells, saleStockStatus, type SaleStockStatus, type SellsItem, type SellsSlot } from '@shareat/domain';
+import { allowedFlavoursOf, listKitchenSetup, loadStoreSells, saleStockStatus, type SaleStockStatus, type SellsItem, type SellsSlot } from '@shareat/domain';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
 import { routingOrder } from './hours-kitchen-helpers';
 import { listOverviewItems } from './lib';
 import { loadFlavours, loadItems, type FlavourRow, type ItemRow } from './items-data';
 import { customersWillSee, needsSetup, needsSetupCount, rowStatus, type HiddenRefill, type RefillHere, type RowStatus, type SetupProblem, type SetupRow, type WillSee } from './setup-helpers';
 
-export const TABS = ['packages', 'refills', 'flavours', 'items', 'hours', 'kitchen', 'categories'] as const;
+export const TABS = ['packages', 'refills', 'flavours', 'items', 'hours', 'kitchen'] as const;
 export type MenuTab = (typeof TABS)[number];
 export const TAB_LABEL: Record<MenuTab, string> = {
   packages: 'Packages',
@@ -21,9 +21,9 @@ export const TAB_LABEL: Record<MenuTab, string> = {
   items: 'À la carte & add-ons',
   hours: 'Hours',
   kitchen: 'Kitchen stations',
-  categories: 'Categories',
 };
-export const readTab = (v: string | undefined): MenuTab => (v === 'setup' ? 'hours' : (TABS.find((t) => t === v) ?? 'packages'));
+/** T-794: `categories` was its own tab; bookmarks and old links land on the À la carte tab. */
+export const readTab = (v: string | undefined): MenuTab => (v === 'setup' ? 'hours' : v === 'categories' ? 'items' : (TABS.find((t) => t === v) ?? 'packages'));
 
 /** One menu hour of this store for the Hours tab (the store's own clock, 'HH:MM'; days 0 = Sunday). */
 export interface HourRow {
@@ -374,7 +374,7 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
     retiredHours,
     stationRows,
     routing,
-    counts: { packages: packages.length, refills: refillRows.length, flavours: flavourChoices.length, items: itemRows.length, hours: hourRows.length, kitchen: stationRows.length, categories: catalog.categories.filter((c) => c.status === 'active' && !builtInCategoryKind(c.name)).length },
-    setupCounts: { packages: needsSetupCount(packageRows), refills: needsSetupCount(refillRows), flavours: flavourData.rows.filter((f) => f.setupWords !== null).length, items: needsSetupCount(itemRows), hours: 0, kitchen: routing.filter((r) => r.stationId === null).length, categories: 0 },
+    counts: { packages: packages.length, refills: refillRows.length, flavours: flavourChoices.length, items: itemRows.length, hours: hourRows.length, kitchen: stationRows.length },
+    setupCounts: { packages: needsSetupCount(packageRows), refills: needsSetupCount(refillRows), flavours: flavourData.rows.filter((f) => f.setupWords !== null).length, items: needsSetupCount(itemRows), hours: 0, kitchen: routing.filter((r) => r.stationId === null).length },
   };
 }

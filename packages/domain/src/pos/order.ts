@@ -12,7 +12,7 @@ import { authorize, can, type Actor } from '@shareat/auth';
 import { dinerOrdersRepo, menuRepo, posV2Repo, type Tx } from '@shareat/db';
 import { isUniqueViolation as pgIsUniqueViolation } from '@shareat/db/pg-error';
 import { standLabel } from './stand-label';
-import { onlineChoicesSuffice, soldOnlineItem, soldOnlineOffer } from './rules-leaf';
+import { onlineChoicesSuffice, pendingForVoid, soldOnlineItem, soldOnlineOffer } from './rules-leaf';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { readRefillSideMax } from '../business-rules/pos-rules';
 import { refillLineName } from './refill-text';
@@ -230,7 +230,8 @@ function checkLineShape(l: LineInput): { lineId: string; qty: number; note: stri
 
 const PHONE_NO_PRICE = 'This item has no price set, so it cannot be added from a phone. Ask at the till.';
 const PHONE_NO_PACKAGE = 'A package is sold at the till. A phone adds add-ons only.';
-const ONE_PACKAGE = 'This table already has a package. To change it, cancel the package line first.';
+const ONE_PACKAGE = 'This table already has a package. A server can ask to change it.';
+const PACKAGE_BY_REQUEST = 'A server asks for a package change on the Server tab.';
 
 /**
  * R4: prices and writes the new lines of one session (the session is already locked and open). A package line's input qty is the HEADS; a
@@ -401,7 +402,12 @@ export async function addLines(tx: Tx, actor: Actor, input: { storeId: string; p
   const { written, inputs } = await writeLines(tx, actor, { storeId: input.storeId, pairingId }, session, input.lines, addOnsOnly);
   if (inputs === 0) return { wrote: false };
   const at = deviceTime(input.lines[0]!.addedAtDevice, 'The time of the order');
-  await audit(tx, actor, 'pos.lines_added', { storeId: input.storeId, entityId: sessionId, pairingId, at, after: { lines: lineAudit(written) } });
+  // A stale or offline tablet sends fewer guests than the table is billed for. The difference is ADDED, so the line its later events name stays.
+  const billed = billedHeads(session.headsCashier, session.headsServer);
+  const covered = written.filter((l) => l.kind === 'package').reduce((a, l) => a + (l.bundleHeads ?? l.qty), 0);
+  const raised = covered > 0 && covered < billed;
+  if (raised) await followHeads(tx, actor, { storeId: input.storeId, pairingId }, session, covered, billed, at, true);
+  await audit(tx, actor, 'pos.lines_added', { storeId: input.storeId, entityId: sessionId, pairingId, at, after: { lines: lineAudit(written), ...(raised ? { guestsRaisedTo: billed } : {}) } });
   await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
   return { wrote: true };
 }
@@ -409,7 +415,7 @@ export async function addLines(tx: Tx, actor: Actor, input: { storeId: string; p
 // ---------------------------------------------------------------------------------------------------------------------
 // R5 heads - and the package line that follows them
 // ---------------------------------------------------------------------------------------------------------------------
-const PACKAGE_SERVED = 'The package was already served. Void the stand or keep the heads.';
+const PACKAGE_SERVED = 'The package was already served. Void the table or keep the guest count.';
 
 /**
  * T-527b: lines are ordered by (addedAtDevice, addedAt, id) in the database and (addedAtDevice, id) on the tablet. A re-made head line keeps the replaced line's
@@ -422,15 +428,15 @@ function sameSpotId(old: string): string | undefined {
 /**
  * The billed heads changed from `before` to `after`. The package line(s) follow (rulings 1 and 2): nothing served - the queued package lines are
  * cancelled (their discounts removed with them) and re-made at the new heads at the SAME prices; a served package line stays and an INCREASE
- * adds a new package line for the difference; a DECREASE is refused while any package line is served.
+ * adds a new package line for the difference; a DECREASE is refused while any package line is served. `keepLines` adds the difference as for a served package.
  */
-async function followHeads(tx: Tx, actor: Actor, ctx: { storeId: string; pairingId: string | null }, session: SessionRow, before: number, after: number, at: Date): Promise<void> {
+async function followHeads(tx: Tx, actor: Actor, ctx: { storeId: string; pairingId: string | null }, session: SessionRow, before: number, after: number, at: Date, keepLines = false): Promise<void> {
   if (before === after) return;
   const live = await loadLiveLines(tx, actor.orgId, ctx.storeId, session.id);
   const pkg = live.filter((l) => l.kind === 'package');
   if (pkg.length === 0) return;
   if (new Set(pkg.map((l) => l.menuItemVariantId)).size > 1) {
-    throw refuse('pos: several packages', 'This table has more than one package. Void the stand or keep the heads.');
+    throw refuse('pos: several packages', 'This table has more than one package. Void the table or keep the guest count.');
   }
   const covered = pkg.reduce((a, l) => a + (l.bundleHeads ?? l.qty), 0);
   const served = pkg.some((l) => l.kitchenStatus === 'served' || l.servedQty > 0);
@@ -485,7 +491,7 @@ async function followHeads(tx: Tx, actor: Actor, ctx: { storeId: string; pairing
   });
   const fresh: posV2Repo.NewSessionLine[] = [];
   let cancelled: string[] = [];
-  if (!served) {
+  if (!served && !keepLines) {
     // Re-make: a per-head line is replaced whole; a bundle line stays (its price covers N heads) and only the extra-head line follows.
     cancelled = pkg.filter((l) => l.id !== bundle?.id).map((l) => l.id);
     if (bundle) {
@@ -507,7 +513,7 @@ async function followHeads(tx: Tx, actor: Actor, ctx: { storeId: string; pairing
 async function changeHeads(
   tx: Tx,
   actor: Actor,
-  input: { storeId: string; pairingId: string | null; sessionId: string; atDevice?: string | Date },
+  input: { storeId: string; sessionId: string },
   pairingId: string | null,
   change: { headsCashier?: number; headsServer?: number; headsConfirmedAt?: Date; headsConfirmedBy?: string },
   extraAfter: Record<string, unknown> = {},
@@ -518,8 +524,7 @@ async function changeHeads(
   const next = { headsCashier: change.headsCashier ?? session.headsCashier, headsServer: change.headsServer ?? session.headsServer };
   if (next.headsCashier === session.headsCashier && next.headsServer === session.headsServer) return { wrote: false };
   const after = billedHeads(next.headsCashier, next.headsServer);
-  // T-559: a heads.set queued on a tablet is priced (a new extra-head line) at ITS device time, like addLines prices a line at `addedAtDevice`; a Server Action has none and uses now.
-  const at = input.atDevice === undefined ? new Date() : deviceTime(input.atDevice, 'The time of the change');
+  const at = new Date();
   await followHeads(tx, actor, { storeId: input.storeId, pairingId }, session, before, after, at);
   await posV2Repo.setSessionHeads(tx, actor.orgId, input.storeId, sessionId, change);
   await audit(tx, actor, 'pos.heads_changed', {
@@ -543,7 +548,7 @@ export async function confirmHeads(tx: Tx, actor: Actor, input: { storeId: strin
   if (session.headsServer !== null && session.headsServer === headsServer) return { wrote: false };
   assertOpen(session);
   if (session.headsServer !== null) {
-    throw refuse('confirmHeads: the count is already confirmed.', 'This table has already been counted. Ask the cashier to change it.');
+    throw refuse('confirmHeads: the count is already confirmed.', 'This table has already been counted. Tap Request change.');
   }
   return changeHeads(tx, actor, input, pairingId, {
     headsServer,
@@ -552,7 +557,7 @@ export async function confirmHeads(tx: Tx, actor: Actor, input: { storeId: strin
 }
 
 /**
- * T-681 H1 (v1's change-request approval, until the request flow S3 lands): the CASHIER corrects the guest count of a table a server has already counted (the count is locked to servers). Needs
+ * T-681 H1: corrects the guest count of a table a server has already counted (the count is locked to servers). Only approving a server's change request calls it. Needs
  * `record_sale` (the right that approves v1's change requests) and a reason of 8+ characters. It sets BOTH counts to the new number, so the billed heads (the higher count) may go UP or DOWN. Lowering
  * follows the same package rules as any heads change (`followHeads`): refused once the package is served below what it covers, and never fewer heads than senior/PWD discounts. Audited as
  * `pos.heads_changed` with before, after, the reason and who. A table nobody has counted is refused: use the manager unlock. The same number again is a no-op.
@@ -588,15 +593,6 @@ export async function unlockHeads(tx: Tx, actor: Actor, input: { storeId: string
   });
   await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
   return { wrote: true };
-}
-
-export async function setHeadsCashier(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; sessionId: string; headsCashier: number; atDevice?: string | Date }): Promise<{ wrote: boolean }> {
-  await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
-  const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, false);
-  const sessionId = uuidInput(input.sessionId, 'The table id');
-  const mode = (await posV2Repo.getTableSession(tx, actor.orgId, input.storeId, sessionId))?.mode;
-  const headsCashier = wholeNumber(input.headsCashier, { what: 'The number of guests', min: mode === 'take_out' ? 0 : 1, max: await headsMax(tx, actor.orgId) });
-  return changeHeads(tx, actor, input, pairingId, { headsCashier });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -764,13 +760,14 @@ export async function serveLeftoverLines(tx: Tx, actor: Actor, o: { storeId: str
  * T-787: what a table still waits for. Dine-in only (take-out is paid before it is cooked). `forUpdate` locks the queued lines, so a Serve in flight is waited for;
  * the caller holds the session lock first.
  */
-export async function readPendingOrders(tx: Tx, orgId: string, storeId: string, session: { id: string; mode: string }, o: { forUpdate?: boolean } = {}): Promise<PendingOrders> {
+export async function readPendingOrders(tx: Tx, orgId: string, storeId: string, session: { id: string; mode: string }, o: { forUpdate?: boolean; forVoid?: boolean } = {}): Promise<PendingOrders> {
   if (session.mode !== 'dine_in') return { lines: [], phoneOrders: 0 };
   const queued = await posV2Repo.listQueuedLinesOfSession(tx, orgId, storeId, session.id, o);
-  return {
-    lines: queued.filter((l) => toServe(l) > 0).map((l) => ({ id: l.id, name: l.name })),
+  const pending: PendingOrders = {
+    lines: queued.filter((l) => toServe(l) > 0).map((l) => ({ id: l.id, name: l.name, ...(l.kind === 'package' ? { isPackage: true as const } : {}) })),
     phoneOrders: (await dinerOrdersRepo.listPending(tx, orgId, storeId, session.id)).length,
   };
+  return o.forVoid ? pendingForVoid(pending) : pending;
 }
 
 export async function pendingOrdersOf(tx: Tx, actor: Actor, input: { storeId: string; sessionId: string }): Promise<PendingOrders> {
@@ -797,14 +794,16 @@ async function cancelRemaining(tx: Tx, actor: Actor, o: { storeId: string; pairi
   if (line.kitchenStatus === 'cancelled') return { wrote: false };
   const left = toServe(line);
   if (left <= 0) throw refuse('pos: line served', 'That line was already served and cannot be cancelled.');
+  // A package is never cancelled from the till or the kitchen: it and the guest count change by a server's request.
+  if (line.kind === 'package') {
+    if (o.kitchen && line.servedQty > 0) throw refuse('pos: package part served', 'Part of this package was already served. For the guests, a server taps Request change.');
+    throw refuse('pos: package by request', PACKAGE_BY_REQUEST);
+  }
   if (line.servedQty > 0) {
-    // A part-served line keeps its served part on the bill. A package's qty is the table's heads, which follow the heads count, not a cancel.
-    if (line.kind === 'package') throw refuse('pos: package part served', 'Part of this package was already served. Change the heads on the table instead.');
+    // A part-served line keeps its served part on the bill.
     // A discount that covers more units than the served part would price a negative line: the till removes it first.
     const covered = (await posV2Repo.listLineDiscounts(tx, actor.orgId, o.storeId, [line.id])).filter((d) => d.status === 'active').reduce((a, d) => a + d.qty, 0);
     if (covered > line.servedQty) throw refuse('pos: discount covers more than served', `${line.name} has a discount on more than the ${line.servedQty} served. Remove the discount first.`);
-  } else if (o.kitchen && line.kind === 'package') {
-    throw refuse('pos: kitchen cannot cancel a package', 'A package is cancelled at the till, not in the kitchen.');
   }
   // T-576: with the rule on, a manager's PIN (or approval) is needed; off, this returns {} and nothing below changes.
   const gate = await gateLineAction(tx, actor, { storeId: o.storeId, pairingId: o.pairingId, sessionId: line.sessionId, lineIds: [line.id], action: 'line.cancelled', targetId: line.id, deps: o.deps, input: o.input });
@@ -846,12 +845,13 @@ export async function cancelLineRemaining(tx: Tx, actor: Actor, input: { storeId
 // (through `writeLines`, the one pricing path: the daypart window of now, the bundle, the extra heads), not at the price captured when the request was made; B2 the old
 // package line is CANCELLED, never deleted, and the table's senior/PWD (and other) discounts are re-applied to the new line, so no discount or void history vanishes.
 // ---------------------------------------------------------------------------------------------------------------------
-export const PACKAGE_SERVED_CHANGE = 'Part of this package was already served, so it cannot be swapped. Reject the request, or change the heads instead.';
+export const PACKAGE_SERVED_CHANGE = 'Part of this package was already served, so it cannot be swapped. Reject the request. For the guests, a server taps Request change.';
 /** Audit H1: the sentence when a senior/PWD discount (the law, not the cashier's choice) cannot ride along to the new package. */
 export const statutoryCannotCarry = (n: number): string => `The new package cannot keep the senior/PWD discount for ${n} ${n === 1 ? 'guest' : 'guests'} — change the package or the count first.`;
 /** The words a cashier reads before confirming: what a dropped discount was. */
 const DISCOUNT_WORD: Record<string, string> = { senior: 'senior discount', pwd: 'PWD discount', preset: 'preset discount', custom: 'custom discount' };
 export const droppedLine = (d: { kind: string; qty: number }): string => `The ${DISCOUNT_WORD[d.kind] ?? `${d.kind} discount`} on ${d.qty} ${d.qty === 1 ? 'guest' : 'guests'} will be dropped: the new package cannot take it.`;
+export const removedLine = (d: { kind: string; qty: number }): string => `The ${DISCOUNT_WORD[d.kind] ?? `${d.kind} discount`} for ${d.qty} ${d.qty === 1 ? 'guest' : 'guests'} will be removed: the package line is made again. Add it again after.`;
 /** Audit L9: the first required choice group (min selections above 0) of the new package that the table's old package line did not make, or null. */
 export function missingRequiredChoice(variant: { optionGroups: readonly { name: string; minSelections: number; values: readonly { id: string }[] }[] }, chosen: readonly string[]): string | null {
   const have = new Set(chosen);

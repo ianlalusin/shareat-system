@@ -86,8 +86,8 @@ describe('S2 - the count lock', () => {
     const s = await table(f, 2);
     expect(await count(f, server, s, 4)).toEqual({ wrote: true });
     expect(await heads(s)).toEqual({ heads_server: 4, heads_cashier: 2 });
-    expect(await sentence(count(f, server, s, 6))).toBe('This table has already been counted. Ask the cashier to change it.'); // [mutant: lock removed -> 6 goes in]
-    expect(await sentence(count(f, server, s, 1))).toBe('This table has already been counted. Ask the cashier to change it.'); // lower is refused too
+    expect(await sentence(count(f, server, s, 6))).toBe('This table has already been counted. Tap Request change.'); // [mutant: lock removed -> 6 goes in]
+    expect(await sentence(count(f, server, s, 1))).toBe('This table has already been counted. Tap Request change.'); // lower is refused too
     expect(await heads(s)).toEqual({ heads_server: 4, heads_cashier: 2 });
     expect(await count(f, server, s, 4)).toEqual({ wrote: false });
   });
@@ -106,7 +106,7 @@ describe('S2 - the count lock', () => {
     const server = await makeServer0240(f);
     const s = await table(f, 2);
     await asOrg(f.orgId, (tx) => unlockHeads(tx, f.admin, { storeId: f.storeId, pairingId: null, sessionId: s, reason: 'No server was free' }));
-    expect(await sentence(count(f, server, s, 9))).toMatch(/Ask the cashier to change it/);
+    expect(await sentence(count(f, server, s, 9))).toMatch(/Tap Request change/);
     expect(await heads(s)).toEqual({ heads_server: 2, heads_cashier: 2 });
   });
 });
@@ -136,7 +136,7 @@ describe('T-681 H1 - the cashier corrects a counted table (v1 change-request app
     expect(await correct(f, f.counter, s, 3)).toEqual({ wrote: true });
     expect(await heads(s)).toEqual({ heads_server: 3, heads_cashier: 3 });
     expect(await billed(s, f)).toBe(3); // [mutant: only headsCashier changed -> still 6]
-    expect(await sentence(count(f, server, s, 5))).toMatch(/Ask the cashier to change it/);
+    expect(await sentence(count(f, server, s, 5))).toMatch(/Tap Request change/);
     expect(await count(f, server, s, 3)).toEqual({ wrote: false });
     const rows = await sql<{ before: { billed: number }; after: { billed: number; reason: string; correction: boolean; correctedBy: string }; actor_person_id: string }[]>`
       select before, after, actor_person_id from audit_log where action = 'pos.heads_changed' and entity_id = ${s} order by id desc limit 1`;
@@ -174,7 +174,7 @@ describe('T-681 H1 - the cashier corrects a counted table (v1 change-request app
     await count(f, server, s, 5);
     const [line] = await sql<{ id: string }[]>`select id from table_session_lines where session_id = ${s} and menu_item_id = ${f.menu.unli.itemId} and kitchen_status = 'queued'`;
     await asOrg(f.orgId, (tx) => serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: f.pairingId, lineId: line!.id, servedAtDevice: nowIso() }));
-    expect(await sentence(correct(f, f.counter, s, 3))).toBe('The package was already served. Void the stand or keep the heads.');
+    expect(await sentence(correct(f, f.counter, s, 3))).toBe('The package was already served. Void the table or keep the guest count.');
     expect(await heads(s)).toEqual({ heads_server: 5, heads_cashier: 2 });
   });
 
@@ -196,7 +196,7 @@ describe('T-681 H1 - the cashier corrects a counted table (v1 change-request app
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     const lost = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
     expect(lost.reason).toBeInstanceOf(RefusalError);
-    expect((lost.reason as RefusalError).userMessage).toMatch(/Ask the cashier to change it/);
+    expect((lost.reason as RefusalError).userMessage).toMatch(/Tap Request change/);
     const h = await heads(s);
     expect([4, 7]).toContain(h.heads_server);
     expect(await billed(s, f)).toBe(Math.max(2, h.heads_server!));

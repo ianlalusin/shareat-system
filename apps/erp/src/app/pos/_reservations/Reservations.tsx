@@ -10,6 +10,7 @@
  */
 import { standShortLabel } from '@shareat/domain/pos/stand-label';
 import { useMemo, useRef, useState } from 'react';
+import type { PosEvent } from '@/lib/pos-device';
 import { actionFailureSentence } from '@/lib/action-failure';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { Banner, DialogActions, Dialog, Field, FormGrid } from '@/components/ui';
@@ -30,6 +31,8 @@ import {
   reservationStatusEvent, seatTableEvent, SENTENCES, sortReservations, statusLabel, type DepositTender, type ReservationRow,
 } from './logic';
 import { seatingCountLabels } from '../_orders/seating';
+import type { MenuLike } from '../_orders/menu-filter';
+import { ALL_TABLES_TAKEN, OFFLINE_TABLES, openTablesOf, projectOrders, seatStandChoices, UNREAD_TABLES, WAITING_TABLES, type ServerStand, type Tile } from '../_orders/project';
 
 // Plain literals: the touch-target census reads them.
 const PRIMARY = 'min-h-16 inline-flex w-full items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
@@ -40,6 +43,7 @@ const chosen = 'border-ink bg-warning-soft text-ink';
 const idle = 'border-surface-border bg-surface text-ink hover:bg-canvas';
 
 const newId = makeIdGenerator();
+const NO_EVENTS: PosEvent[] = [];
 type Sheet = { kind: 'new' } | { kind: 'deposit'; r: ReservationRow } | { kind: 'seat'; r: ReservationRow } | { kind: 'settle'; r: ReservationRow };
 
 /** The value a `datetime-local` input starts with: tonight at 19:00 on the tablet's own clock (a starting value, not a business setting). */
@@ -77,6 +81,15 @@ export function Reservations() {
   const partySizeMax = snapshot?.partySizeMax ?? PARTY_SIZE_CEILING; // T-741 S2: the rule pos.party_size_max, from the snapshot
   const tenders = (snapshot?.payment?.tenders ?? []) as DepositTender[];
   const stands = snapshot?.stands ?? [];
+  const openStands = (pos?.openStands ?? null) as ServerStand[] | null;
+  const outbox = pos?.pendingEvents ?? NO_EVENTS;
+  const tiles = useMemo(() => {
+    const menu = (snapshot?.menu ?? null) as MenuLike | null;
+    return projectOrders({ openStands, sessions: {} }, outbox, snapshot && menu ? { stands: snapshot.stands, menu } : null).tiles;
+  }, [openStands, outbox, snapshot]);
+  /** The tiles as they stood when a table was tapped, so this tablet's own seating does not empty the window under the finger. */
+  const [sentTiles, setSentTiles] = useState<Tile[] | null>(null);
+  const free = seatStandChoices(stands, sentTiles ?? tiles);
   const rows = useMemo(
     () => sortReservations(projectReservations((snapshot?.reservations ?? []) as ReservationRow[], pos?.pendingEvents ?? [])).filter((r) => r.status !== 'closed'),
     [snapshot?.reservations, pos?.pendingEvents],
@@ -92,8 +105,10 @@ export function Reservations() {
     setProblem(null);
     setBusy(false);
     setPin('');
+    setSentTiles(null);
     remote.reset();
   };
+  const openTables = openTablesOf(pos.online, openStands, pos.openStandsFailed);
   const send = async (event: Parameters<typeof submitPosEvent>[1]): Promise<boolean> => {
     const r = await submitPosEvent({ enqueue: queueOf(pos), requestDrain: pos.requestDrain }, event);
     if (!r.ok) setProblem(r.message);
@@ -154,12 +169,16 @@ export function Reservations() {
   const saveSeat = async (r: ReservationRow, standId: string) => {
     if (r.partySize > partySizeMax) return setProblem(SENTENCES.partyMax(partySizeMax)); // booked before the limit was lowered: say so, never seat a cut-down party
     setBusy(true);
+    setSentTiles(tiles);
     const now = new Date();
     const sessionId = newId();
     if ((await send(seatTableEvent({ personId, now, sessionId, standId, heads: r.partySize, customerName: r.customerName, countLabels: seatingCountLabels(snapshot) }))) && (await send(reservationSeatedEvent({ personId, now: new Date(now.getTime() + 1), reservationId: r.id, sessionId })))) {
       setNotice(`${r.customerName} is seated. Add their order on the Orders tab.`);
       close();
-    } else setBusy(false);
+    } else {
+      setSentTiles(null);
+      setBusy(false);
+    }
   };
 
   const mark = async (r: ReservationRow, status: 'cancelled' | 'no_show') => {
@@ -333,13 +352,19 @@ export function Reservations() {
       <Dialog open={sheet?.kind === 'seat'} onClose={close} title={sheet?.kind === 'seat' ? `Seat · ${sheet.r.customerName}` : 'Seat'} description="Pick the table. It opens as usual with their guests." size="md">
         {sheet?.kind === 'seat' ? (
           <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap gap-2">
-              {stands.map((s) => (
-                <button key={s.id} type="button" className={`${CHOICE} ${sheet.r.standId === s.id ? chosen : idle}`} disabled={busy} onClick={() => saveSeat(sheet.r, s.id)}>
-                  {standShortLabel({ number: s.number, name: s.name })}
-                </button>
-              ))}
-            </div>
+            {openTables === 'waiting' ? <p className="text-base text-muted">{WAITING_TABLES}</p> : null}
+            {openTables !== 'waiting' && free.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {free.map((s) => (
+                  <button key={s.id} type="button" className={`${CHOICE} ${sheet.r.standId === s.id ? chosen : idle}`} disabled={busy} onClick={() => saveSeat(sheet.r, s.id)}>
+                    {standShortLabel({ number: s.number, name: s.name })}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {openTables === 'offline' ? <p className="text-base text-muted">{OFFLINE_TABLES}</p> : null}
+            {openTables === 'unread' ? <p className="text-base text-muted">{UNREAD_TABLES}</p> : null}
+            {openTables !== 'waiting' && stands.length > 0 && free.length === 0 ? <p className="text-base font-semibold text-ink">{ALL_TABLES_TAKEN}</p> : null}
             {problem ? <Banner full tone="error">{problem}</Banner> : null}
           </div>
         ) : null}

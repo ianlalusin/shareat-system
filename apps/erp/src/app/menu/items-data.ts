@@ -4,12 +4,14 @@
  * (`stockLedgerRepo.onHandByItemInStore`), today's sold-out marks, and the online rows (`menuRepo.offersInForce`). No authorization here: the page gates the store and
  * every write is gated again in the domain.
  */
-import { itemsRepo, menuRepo, soldOutRepo, stockLedgerRepo, type Tx } from '@shareat/db';
+import { itemsRepo, listPricingRulesForStore, menuRepo, soldOutRepo, stockLedgerRepo, variantCostsFor, type Tx } from '@shareat/db';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
-import { isSoldOut, soldOutToday, type SellsItem, type StoreSells } from '@shareat/domain';
+import { counterPriceOf, isSoldOut, loadOffPrices, resolveItemPricing, sizeFollowsMain, sizeLinkInput, soldOutToday, type SellsItem, type StoreSells } from '@shareat/domain';
+import { describeOnlineRule } from '@shareat/domain/menu/online-price-rule';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
 import { flavourSetupWords, listScope, type StockSellability } from './items-helpers';
 import { onlineViewOf, type OfferRow, type OnlineView } from './online-data';
+import { byHourOrBundle, costWords, isBundle, onlineView, peso, storeView, type PriceView } from './row-price';
 import { needsSetup, noMenuRowProblems, rowStatus, type RowStatus, type SetupContext, type SetupProblem, type SetupRow } from './setup-helpers';
 
 type Catalog = Awaited<ReturnType<typeof menuRepo.catalogOfOrg>>;
@@ -20,6 +22,8 @@ export interface ItemRow {
   itemId: string;
   variantId: string;
   name: string;
+  /** The item’s own name, without a size label: what /prices is searched by. */
+  itemName: string;
   categoryId: string;
   categoryName: string;
   on: boolean;
@@ -27,6 +31,10 @@ export interface ItemRow {
   /** First store price (first menu hour); null = none here. */
   storePrice: string | null;
   online: OnlineView;
+  /** T-794: on sale at the counter now. */
+  storeLive: boolean;
+  /** T-794: what the two price columns draw. */
+  price: { store: PriceView; online: PriceView };
   /** On hand at this store in the stock item's base unit; null = not tracked (a recipe dish, or never counted). */
   onHand: string | null;
   /** The stock item's base unit ("kg", "pcs"): the number above is in it. Null when stock is not tracked. */
@@ -105,6 +113,58 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
     return r ? { sellableRetail: r.sellableRetail, sellableWholesale: r.sellableWholesale } : null;
   };
 
+  const storeRules = await listPricingRulesForStore(tx, orgId, store.id, variantIds);
+  const offPrices = await loadOffPrices(tx, orgId, store.id, variantIds);
+  const lastLive = new Map((await menuRepo.lastLiveOffers(tx, store.id, variantIds)).map((r) => [`${r.variantId}|${r.channel}`, r]));
+  const waiting = await menuRepo.scheduledOffers(tx, store.id, variantIds);
+  const costs = await variantCostsFor(tx, orgId, variantIds.filter((id) => storeRules.get(id)?.activeSource === 'cost_rule'));
+  const defaultVariantOf = new Map(catalog.variants.filter((v) => v.isDefault).map((v) => [v.menuItemId, v.id]));
+  const isDefault = new Set(defaultVariantOf.values());
+
+  const scheduledWords = (variantId: string, channel: 'store' | 'online'): string | null => {
+    const r = waiting.find((w) => w.variantId === variantId && w.channel === channel);
+    if (!r) return null;
+    const what = r.amount !== null ? peso(r.amount) : describeOnlineRule({ ...r, withdrawn: false });
+    return `${what} from ${formatBusinessDateTime(r.effectiveFrom, { month: 'short', day: 'numeric' })}`;
+  };
+
+  const pricesOf = (itemId: string, v: SellsItem['variants'][number], online: OnlineView): ItemRow['price'] => {
+    const id = v.variantId;
+    const live = i.offers.filter((o) => o.variantId === id && o.channel === 'store' && !o.withdrawn).map((o) => ({ ...o, daypartName: v.formSlots.find((s) => s.daypartId === o.daypartId)?.daypartName ?? null }));
+    const rule = storeRules.get(id);
+    const last = lastLive.get(`${id}|store`);
+    const lastByHour = last !== undefined && (last.daypartId !== null || last.bundleHeads !== null);
+    const main = defaultVariantOf.get(itemId);
+    const copiesMain =
+      live.length > 0 && !isDefault.has(id) && main !== undefined && sizeFollowsMain(sizeLinkInput(rule, counterPriceOf(i.offers, id)), counterPriceOf(i.offers, main).amount);
+    let cost: { words: string; newCost: boolean } | null = null;
+    if (rule?.activeSource === 'cost_rule') {
+      const priced = resolveItemPricing({
+        lastDeliveryCost: costs.get(id)?.cost ?? null,
+        manualCost: rule.manualCost,
+        costRule: rule.costRuleMode && rule.costRuleValue ? { mode: rule.costRuleMode, value: rule.costRuleValue } : null,
+        activeSource: 'cost_rule',
+        livePrice: counterPriceOf(i.offers, id).amount,
+        manualPrice: null,
+      });
+      cost = { words: costWords(rule.costRuleMode, rule.costRuleValue), newCost: priced.costChanged };
+    }
+    const suggestion = v.prefill?.from === 'other_store' && v.formSlots[0]?.amount != null ? { amount: v.formSlots[0].amount, store: v.prefill.storeName ?? '' } : null;
+    const off = offPrices.get(id);
+    return {
+      store: storeView({ live, slots: v.formSlots, offPrice: off?.store ?? null, lastByHour, scheduled: scheduledWords(id, 'store'), cost, copiesMain, suggestion }),
+      online: onlineView({
+        on: online.kind !== 'none',
+        amount: online.amount,
+        rule: { words: online.text, own: online.kind === 'own' },
+        offPrice: off?.online ?? null,
+        scheduled: scheduledWords(id, 'online'),
+        counterByHour: byHourOrBundle({ live, slots: v.formSlots, lastByHour }),
+        bundle: isBundle(live.length > 0 ? live : v.formSlots),
+      }),
+    };
+  };
+
   const rows: ItemRow[] = [];
   // Left out is counted in ITEMS (an item with sizes is one item), and only an item with no listed size at all counts.
   const notListed = new Set<string>();
@@ -139,18 +199,22 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
       const problems = needsSetup(setup, i.ctx);
       const onHand = rule?.mode === 'direct' && rule.itemId ? (onHandOf.get(rule.itemId) ?? null) : null;
       const unit = rule?.mode === 'direct' && rule.itemId ? (sellability.get(rule.itemId)?.baseUnit ?? null) : null;
-      const structural = v.on ? v.dayparted : sells.hasDayparts;
+      const structural = v.on ? v.dayparted : v.formSlots.some((s) => s.daypartId !== null);
+      const online = onlineViewOf(i.offers, v.variantId, v.formSlots);
       rows.push({
         key: v.variantId,
         itemId: it.itemId,
         variantId: v.variantId,
         name: v.label ? `${it.name} (${v.label})` : it.name,
+        itemName: it.name,
         categoryId: it.categoryId,
         categoryName: categoryName.get(it.categoryId) ?? '',
         on: v.on,
         slots: v.formSlots,
         storePrice: v.formSlots[0]?.amount ?? null,
-        online: onlineViewOf(i.offers, v.variantId, v.formSlots),
+        online,
+        storeLive: i.offers.some((o) => o.variantId === v.variantId && o.channel === 'store' && !o.withdrawn),
+        price: pricesOf(it.itemId, v, online),
         onHand,
         onHandUnit: unit,
         stationId: i.stationOf(it.itemId),
@@ -182,12 +246,15 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
       itemId: s.id,
       variantId: '',
       name: s.name,
+      itemName: s.name,
       categoryId: '',
       categoryName: '',
       on: false,
       slots: [],
       storePrice: null,
       online: { text: '', amount: null, kind: 'same', figure: '' },
+      storeLive: false,
+      price: { store: { kind: 'text', text: '', title: null, badge: null }, online: { kind: 'text', text: '', title: null, badge: null } },
       onHand: null,
       onHandUnit: s.baseUnit,
       stationId: null,
