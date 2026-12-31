@@ -143,7 +143,7 @@ export default async function StoreSellsPage({ params, searchParams }: { params:
             <h2 className="text-lg font-semibold">{c.name}</h2>
             <ul className="divide-y divide-surface-border rounded-[14px] border border-surface-border">
               {items.map((i) => (
-                <ItemRow key={i.itemId} item={i} storeId={store.id} canPrice={canPrice} canPair={canPair} hasDayparts={data.hasDayparts} canKitchen={canKitchen} />
+                <ItemRow key={i.itemId} item={i} storeId={store.id} canPrice={canPrice} canPair={canPair} canKitchen={canKitchen} />
               ))}
             </ul>
           </section>
@@ -159,12 +159,11 @@ interface RowProps {
   storeId: string;
   canPrice: boolean;
   canPair: boolean;
-  hasDayparts: boolean;
 }
 
-function ItemRow({ item, storeId, canPrice, canPair, hasDayparts, canKitchen }: RowProps & { canKitchen: boolean }) {
+function ItemRow({ item, storeId, canPrice, canPair, canKitchen }: RowProps & { canKitchen: boolean }) {
   const solo = item.variants.length === 1 && !item.variants[0]?.label;
-  const controls = (v: SellsVariant) => <VariantControls item={item} variant={v} storeId={storeId} canPrice={canPrice} canPair={canPair} hasDayparts={hasDayparts} />;
+  const controls = (v: SellsVariant) => <VariantControls item={item} variant={v} storeId={storeId} canPrice={canPrice} canPair={canPair} />;
   return (
     <li data-menu-row="" className={`${MENU_ROW_TAP} space-y-2 p-4 first:rounded-t-[14px] last:rounded-b-[14px] sm:p-4`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -199,10 +198,10 @@ function ItemRow({ item, storeId, canPrice, canPair, hasDayparts, canKitchen }: 
   );
 }
 
-function VariantControls({ item, variant: v, storeId, canPrice, canPair, hasDayparts }: RowProps & { variant: SellsVariant }) {
+function VariantControls({ item, variant: v, storeId, canPrice, canPair }: RowProps & { variant: SellsVariant }) {
   const isRefill = item.itemType === 'refill';
   // A refill and an all-day variant never need a super admin; creating or removing a dayparted price does.
-  const structural = v.on ? v.dayparted : hasDayparts && !isRefill;
+  const structural = v.on ? v.dayparted : v.formSlots.some((s) => s.daypartId !== null);
   const mayFlip = canPrice && (canPair || !structural);
   const name = v.label ? `${item.name}, ${v.label}` : item.name;
   const prices = priceText(v, isRefill);

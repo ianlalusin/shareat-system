@@ -7,7 +7,7 @@
  * ends up half-withdrawn. They authorize `set_menu_price` at the store first, so a refusal is the capability's, ahead of any other sentence.
  */
 import { authorize, type Actor } from '@shareat/auth';
-import { daypartsRepo, kitchenRepo, menuRepo, type Tx } from '@shareat/db';
+import { daypartsRepo, kitchenRepo, listPricingRulesForStore, menuRepo, type Tx } from '@shareat/db';
 import { refuse, gone } from '../shared/refusal';
 import { inTx, parseMenuAmount } from './shared';
 import { compareMenuOrder, compareVariantOrder } from './order';
@@ -181,6 +181,12 @@ export interface StoreSells {
 
 type LastPrice = Awaited<ReturnType<typeof menuRepo.lastStorePrices>>[number];
 
+/** The slots (null = all day) an item that is off asks a price for. T-797: an a la carte item never priced by hour here asks for one. */
+export function offSlotDayparts(itemType: SellsItem['itemType'], daypartIds: readonly string[], pricedByHour: boolean): (string | null)[] {
+  if (itemType === 'refill' || daypartIds.length === 0 || (itemType === 'a_la_carte' && !pricedByHour)) return [null];
+  return [...daypartIds];
+}
+
 /**
  * Everything the screen draws for one store. `otherStores` are the stores the viewer may see (never the store itself): the first one that ever priced an
  * off variant offers its price as a suggestion, a daypart matched by name (as the copy tool does). Plain reads, no authorization: the page gates the store.
@@ -197,6 +203,8 @@ export async function loadStoreSells(tx: Tx, orgId: string, storeId: string, oth
     menuRepo.lastStorePrices(tx, storeId, now),
   ]);
   const dayparts = daypartRows.filter((d) => d.status === 'active');
+  const byHour = await menuRepo.variantsPricedByHour(tx, storeId);
+  const keptRules = await listPricingRulesForStore(tx, orgId, storeId, catalog.variants.map((v) => v.id));
   const nameOfDaypart = new Map(daypartRows.map((d) => [d.id, d.name]));
   const others = await Promise.all(
     otherStores
@@ -239,10 +247,13 @@ export async function loadStoreSells(tx: Tx, orgId: string, storeId: string, oth
       const storeRows = mine.filter((r) => r.channel === 'store');
       let formSlots: SellsSlot[];
       let prefill: SellsVariant['prefill'] = null;
+      const kept = item.itemType === 'a_la_carte' ? (keptRules.get(v.id)?.keptStorePrice ?? null) : null;
       if (storeRows.length > 0) {
         formSlots = storeRows.map((r) => slotOf(r.daypartId, r));
+      } else if (kept !== null) {
+        formSlots = [slotOf(null, { amount: kept, bundleHeads: null, extraHeadAmount: null })];
       } else {
-        const base = item.itemType === 'refill' || dayparts.length === 0 ? [null] : dayparts.map((d) => d.id);
+        const base = offSlotDayparts(item.itemType, dayparts.map((d) => d.id), byHour.has(v.id));
         formSlots = base.map((id) => {
           if (item.itemType === 'refill') return slotOf(null);
           const name = id ? (nameOfDaypart.get(id) ?? null) : null;

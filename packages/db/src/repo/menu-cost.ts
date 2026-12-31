@@ -8,10 +8,10 @@
  *   no_stock / no rule -> no cost.
  * Display arithmetic only (JS numbers, rounded to centavos at the end); nothing here posts or stores a figure.
  */
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { compareDecimal, decimal, type Decimal } from '@shareat/core/money';
 import type { Tx } from '../client';
-import { menuVariantPricingRules, type MenuActivePriceSource, type MenuCostRuleMode } from '../../schema/menu';
+import { menuVariantPricingRules, type MenuActivePriceSource, type MenuChannel, type MenuCostRuleMode } from '../../schema/menu';
 import { productionRecipeLines, productionRecipes } from '../../schema/production';
 import { costBasisFor } from './items';
 import { rulesInForce } from './menu';
@@ -28,6 +28,8 @@ export interface VariantPricingRuleRow {
   costRuleValue: string | null;
   activeSource: MenuActivePriceSource;
   inheritMainPrice: boolean;
+  keptStorePrice: string | null;
+  keptOnlinePrice: string | null;
   updatedBy: string;
   updatedAt: Date;
 }
@@ -92,6 +94,34 @@ export async function upsertPricingRule(tx: Tx, orgId: string, input: UpsertPric
         updatedAt: sql`now()`,
       },
     });
+}
+
+/** T-797: writes the two kept prices and nothing else (`upsertPricingRule` never does). A null amount clears, and never creates a row. */
+export async function setKeptPrice(
+  tx: Tx,
+  orgId: string,
+  input: { storeId: string; variantId: string; channel: MenuChannel; amount: Decimal<'14,2'> | null; updatedBy: string },
+): Promise<void> {
+  const column = input.channel === 'store' ? 'keptStorePrice' : 'keptOnlinePrice';
+  const set = { [column]: input.amount, updatedBy: input.updatedBy, updatedAt: sql`now()` };
+  if (input.amount === null) {
+    await tx
+      .update(menuVariantPricingRules)
+      .set(set)
+      .where(
+        and(
+          eq(menuVariantPricingRules.orgId, orgId),
+          eq(menuVariantPricingRules.storeId, input.storeId),
+          eq(menuVariantPricingRules.variantId, input.variantId),
+          isNotNull(menuVariantPricingRules[column]),
+        ),
+      );
+    return;
+  }
+  await tx
+    .insert(menuVariantPricingRules)
+    .values({ orgId, storeId: input.storeId, variantId: input.variantId, [column]: input.amount, updatedBy: input.updatedBy })
+    .onConflictDoUpdate({ target: [menuVariantPricingRules.storeId, menuVariantPricingRules.variantId], set });
 }
 
 const centavos = (n: number): string => (Math.round(n * 100) / 100).toFixed(2);
