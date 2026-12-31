@@ -8,6 +8,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { menuRepo, RefusalError, type Tx } from '@shareat/db';
+import { isZero } from '@shareat/core/money';
 import { refuse } from '../shared/refusal';
 import { inTx, parseMarkupPercent, parseMenuAmount } from './shared';
 import { setMenuOffer, withdrawMenuOffer } from './pricing';
@@ -37,10 +38,10 @@ export async function setOnlinePriceRuleBatch(actor: Actor, input: OnlinePriceBa
     if (input.variantIds.length === 0) throw refuse('setOnlinePriceRuleBatch: no items.', 'Tick at least one item first.');
     if (input.variantIds.length > ONLINE_BATCH_MAX) throw refuse('setOnlinePriceRuleBatch: too many.', `Set at most ${ONLINE_BATCH_MAX} items at a time.`);
     if (new Set(input.variantIds).size !== input.variantIds.length) throw refuse('setOnlinePriceRuleBatch: an item is listed twice.', 'An item is listed twice. Reload the page and try again.');
-    const typed: OnlineRule =
-      input.rule.kind === 'own' ? { kind: 'own', amount: parseMenuAmount(input.rule.amount, 'setOnlinePriceRuleBatch: the online price', 'The online price', false) } : input.rule;
+    const own = input.rule.kind === 'own' ? parseMenuAmount(input.rule.amount, 'setOnlinePriceRuleBatch: the online price', 'The online price', false) : null;
     // Zero would sell it for nothing online.
-    if (typed.kind === 'own' && Number(typed.amount) <= 0) throw refuse('setOnlinePriceRuleBatch: the own price is zero.', 'The price must be greater than ₱0.');
+    if (own !== null && isZero(own)) throw refuse('setOnlinePriceRuleBatch: the own price is zero.', 'The price must be greater than ₱0.');
+    const typed: OnlineRule = own !== null ? { kind: 'own', amount: own } : input.rule;
     const offer = ruleToOffer(typed);
     // The figure is checked once, up front, in plain words (setMenuOffer parses it again per row).
     if (input.rule.kind === 'pesos') parseMenuAmount(input.rule.amount, 'setOnlinePriceRuleBatch: the peso figure', 'The peso figure', true);

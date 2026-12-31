@@ -140,7 +140,7 @@ export function ItemOnSwitch({ storeId, variantId, name, on, slots, store, locke
   if (!on && store.kind === 'box') {
     const amount = plainMoney(drafts.store ?? store.value);
     // Typed and not saved yet: only a whole peso above zero may go on sale. A stored figure with centavos still does.
-    badTyped = drafts.store !== null && amount !== '' && !(/^\d+(\.0{1,2})?$/.test(amount) && Number(amount) > 0);
+    badTyped = drafts.store !== null && amount !== '' && !/^0*[1-9]\d*(\.0{1,2})?$/.test(amount);
     sent = [{ daypartId: null, daypartName: null, amount: amount === '' || badTyped ? null : amount, bundleHeads: null, extraHeadAmount: null }];
   }
   return (
