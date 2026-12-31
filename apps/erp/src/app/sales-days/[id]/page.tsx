@@ -26,7 +26,7 @@ import { DraftMark, DraftMemory, DraftSettle } from '../DraftMemory';
 import { CheckedForm, EditableRecord, FieldCheck, RuleCheck } from '@/components/forms';
 import { SALES_DAY_CORRECTION_RULES, SALES_DAY_EDIT_RULES, SALES_DAY_VOID_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, Banner, ConfirmDestructive, FlashBanner, FormGrid, Input, SwitchField, Textarea, Table, Th, Td, NumTd } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, FlashBanner, FormGrid, Input, SignalTip, SwitchField, Textarea, Table, Th, Td, NumTd } from '@/components/ui';
 
 export const metadata = { title: 'Sales day — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -389,12 +389,13 @@ export default async function SalesDayDetailPage({
       )}
 
       {isFeedDay && day.status !== 'voided' && can.verify && storeLink && (
-        <form action={recheckPosDayAction} className="space-y-2 text-sm">
+        <form action={recheckPosDayAction} className="flex items-center text-sm">
           {hiddenIds}
           <SubmitButton variant="secondary" icon={null} title="Check POS again" aria-label="Check POS again">Check POS</SubmitButton>
-          <p className="text-neutral-600 dark:text-neutral-400">
-            Asks POS what it says about this day now and stores the answer. Nothing is posted by checking.
-          </p>
+          <SignalTip kind="note" label="Check POS">
+            <span className="block">Asks POS what it says about this day now, and stores the answer.</span>
+            <span className="block">Nothing is posted by checking.</span>
+          </SignalTip>
         </form>
       )}
 
@@ -404,12 +405,13 @@ export default async function SalesDayDetailPage({
       )}
 
       {unverified && can.edit && isFeedDay && !feedStopped && (
-        <form action={reimportSalesDayAction} className="space-y-2 text-sm">
+        <form action={reimportSalesDayAction} className="flex items-center text-sm">
           {hiddenIds}
           <SubmitButton variant="secondary" icon={null} title="Re-import from POS" aria-label="Re-import from POS">Re-import</SubmitButton>
-          <p className="text-neutral-600 dark:text-neutral-400">
-            Brings in whatever POS says now. Platform sales you entered stay as they are.
-          </p>
+          <SignalTip kind="note" label="Re-import">
+            <span className="block">Brings in whatever POS says now.</span>
+            <span className="block">Platform sales you entered stay as they are.</span>
+          </SignalTip>
         </form>
       )}
 
@@ -443,11 +445,14 @@ export default async function SalesDayDetailPage({
 
       {platformChannels.length > 0 && (
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-          <h2 className="font-medium">Platform sales</h2>
-          <p className="text-neutral-600 dark:text-neutral-400">
-            Orders that were not rung through POS. They are added to this day when it is verified. Leave a box blank for
-            none, or tick &quot;no sales&quot; to confirm there were none.
-          </p>
+          <h2 className="font-medium">
+            Platform sales
+            <SignalTip kind="note" label="Platform sales">
+              <span className="block">Orders that were not rung through POS.</span>
+              <span className="block">They are added to this day when it is verified.</span>
+              <span className="block">Leave a box blank for none, or tick &quot;no sales&quot; to confirm there were none.</span>
+            </SignalTip>
+          </h2>
           {(() => {
             // T-504 (one Save): the Platform boxes are part of the day's ONE save. `platform=1` tells the action to read the boxes as
             // platform rows; the domain writes them in the same transaction as everything else the edit carries.
@@ -561,14 +566,14 @@ export default async function SalesDayDetailPage({
           <form action={submitSalesDayAction} className="space-y-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
             {hiddenIds}
             <DraftMark personId={actor.personId} storeId={day.storeId} businessDate={day.businessDate} />
-            <h2 className="font-medium">Submit</h2>
-            <p className="text-neutral-600 dark:text-neutral-400">
-              Hands the day on for checking. <strong>Its revenue is still not counted.</strong> Submitting
-              is not verifying.
-            </p>
-            <p className="text-neutral-600 dark:text-neutral-400">
-              Verify &amp; post comes after this, on the submitted day.
-            </p>
+            <h2 className="font-medium">
+              Submit
+              <SignalTip kind="note" label="Submit">
+                <span className="block">Hands the day on for checking.</span>
+                <span className="block">Its revenue is still not counted: submitting is not verifying.</span>
+                <span className="block">Verify &amp; post comes after this, on the submitted day.</span>
+              </SignalTip>
+            </h2>
             <SubmitButton variant="primary">
               Submit
             </SubmitButton>

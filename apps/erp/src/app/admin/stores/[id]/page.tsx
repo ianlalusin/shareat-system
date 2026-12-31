@@ -15,7 +15,7 @@ import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { ADMIN_STORE_DETAILS_RULES, ADMIN_STORE_OPENING_DATE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Banner, ConfirmDestructive, DisclosureCard, FlashBanner, FormGrid, Field, Input, Textarea } from '@/components/ui';
+import { Banner, ConfirmDestructive, DisclosureCard, FlashBanner, FormGrid, Field, Input, SignalTip, Textarea } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { STORE_EDIT, STORE_EDIT_FIELD_IDS, STORE_OPENING_DATE, STORE_POS_MODE } from '../typed-forms';
@@ -139,7 +139,19 @@ export default async function StoreDetailPage({
           >
             <div className="space-y-8 [&>section+section]:border-t [&>section+section]:border-surface-border [&>section+section]:pt-8">
               <section aria-labelledby="edit-store-details" className="space-y-4">
-                <h2 id="edit-store-details" className="text-sm font-medium">About this store</h2>
+                <h2 className="text-sm font-medium">
+                  <span id="edit-store-details">About this store</span>
+                  <SignalTip kind="note" label="About this store">
+                    <span className="block">The store code (<code>{store.code}</code>) cannot be changed.</span>
+                    <span className="block">
+                      The registered name and TIN are{' '}
+                      <Link href="/settings/organization" className="underline underline-offset-2">
+                        set once for the whole business
+                      </Link>
+                      .
+                    </span>
+                  </SignalTip>
+                </h2>
                 <FormGrid className="text-sm">
                   <Field size="M" label={<span className="text-neutral-600 dark:text-neutral-400">Name</span>} rule={ADMIN_STORE_DETAILS_RULES.name}>
                     <Input {...nativeAttrs(ADMIN_STORE_DETAILS_RULES.name)} id={STORE_EDIT_FIELD_IDS.name} defaultValue={store.name} className="w-full" />
@@ -163,13 +175,6 @@ export default async function StoreDetailPage({
                     <Input {...nativeAttrs(ADMIN_STORE_DETAILS_RULES.tinBranchCode)} id={STORE_EDIT_FIELD_IDS.tinBranchCode} defaultValue={store.tinBranchCode ?? ''} className="w-full tabular-nums" />
                   </Field>
                 </FormGrid>
-                <p className="text-xs text-neutral-500">
-                  The store code (<code>{store.code}</code>) cannot be changed, and the registered name and TIN are{' '}
-                  <Link href="/settings/organization" className="underline underline-offset-2">
-                    set once for the whole business
-                  </Link>
-                  .
-                </p>
               </section>
 
               <section aria-labelledby="edit-store-stock" className="space-y-4">
@@ -178,8 +183,13 @@ export default async function StoreDetailPage({
                   writer; this is that path. Inside the one save, `setStoreStockModel` still runs its room-count pre-flight before it narrows
                   (DEF-316): the save calls that rule owner, it never writes the column itself.
                 */}
-                <h2 id="edit-store-stock" className="text-sm font-medium">How this store keeps stock</h2>
-                <p className="text-xs text-neutral-500">A Receiving room never counts here, because every store needs somewhere to put a delivery.</p>
+                <h2 className="text-sm font-medium">
+                  <span id="edit-store-stock">How this store keeps stock</span>
+                  <SignalTip kind="note" label="How this store keeps stock">
+                    <span className="block">A Receiving room never counts here, because every store needs somewhere to put a delivery.</span>
+                    <span className="block">To go back to one room, first deactivate or merge the extra rooms.</span>
+                  </SignalTip>
+                </h2>
                 <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-neutral-200 p-4 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900">
                   <input id={STORE_EDIT_FIELD_IDS.stockModel} type="radio" name="stockModel" value="single_room" defaultChecked={store.stockModel === 'single_room'} className="mt-1" />
                   <span>
@@ -196,7 +206,6 @@ export default async function StoreDetailPage({
                     </span>
                   </span>
                 </label>
-                <p className="text-xs text-neutral-500">To go back to one room, first deactivate or merge the extra rooms. Receiving does not count.</p>
               </section>
             </div>
           </EditableRecord>
