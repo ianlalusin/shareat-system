@@ -63,7 +63,7 @@ const pricesHref = (data: OnePageData, r: ItemRow): string => `/prices?tab=menu&
 
 function EditLink({ r, column = false }: { r: ItemRow; column?: boolean }) {
   return (
-    <Link href={`/menu/items/${r.itemId}`} className={BUTTON_LINK} aria-label={`Edit ${r.name}`} title={`Edit ${r.name}`} data-edit-for={column ? r.itemId : undefined}>
+    <Link href={`/menu/items/${r.itemId}`} className={BUTTON_LINK} data-erp-control="single" aria-label={`Edit ${r.name}`} title={`Edit ${r.name}`} data-edit-for={column ? r.itemId : undefined}>
       <ActionIcon name="edit" />
       Edit
     </Link>
@@ -108,6 +108,7 @@ function moreItems(data: OnePageData, r: ItemRow, moveTo: CategoryChoice[]): She
     items.push({ key: 'on', label: `On at ${data.storeName}`, node: <OnControl data={data} r={r} /> });
     items.push({ key: 'online', label: 'Online', node: <OnlineControl data={data} r={r} /> });
   } else {
+    read('on', `On at ${data.storeName}`, r.on ? 'On' : 'Off');
     read('online', 'Online', r.online.kind !== 'none' ? 'On' : 'Off');
   }
   if (data.canKitchen) {
@@ -198,9 +199,15 @@ function ItemLine({ data, r, moveTo }: { data: OnePageData; r: ItemRow; moveTo: 
               {stationName}
             </span>
           )}
-          <div data-col="on" className={`max-md:hidden ${cell(5)}`}>
-            {data.canPrice && <OnControl data={data} r={r} />}
-          </div>
+          {data.canPrice ? (
+            <div data-col="on" className={`max-md:hidden ${cell(5)}`}>
+              <OnControl data={data} r={r} />
+            </div>
+          ) : (
+            <span data-col="on" className={`text-xs max-md:hidden ${cell(5)}`}>
+              {r.on ? 'On' : 'Off'}
+            </span>
+          )}
           {data.canPrice ? (
             <div data-col="online" className={`max-md:hidden ${cell(6)}`}>
               <OnlineControl data={data} r={r} />
@@ -247,7 +254,7 @@ function ColumnNames({ data, rows }: { data: OnePageData; rows: ItemRow[] }) {
       </span>
       <span data-col="online" className="max-md:hidden">Online</span>
       <span className="max-md:hidden">Sold out</span>
-      <span className="max-md:hidden md:text-right">Edit</span>
+      <span className="max-md:hidden md:text-right">{data.canManage ? 'Edit' : ''}</span>
       <span className="menu-narrow" />
     </div>
   );

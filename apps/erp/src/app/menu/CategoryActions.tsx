@@ -39,7 +39,7 @@ export function CategoryActions({ c, storeId, typed, refusal, redirectToken }: {
   return (
     <>
       <AddItemsButton categoryId={c.id} name={c.name} />
-      <Link href={`/menu/arrange?category=${c.id}`} aria-label={arrange} title={arrange} className={BUTTON_LINK}>
+      <Link href={`/menu/arrange?category=${c.id}`} aria-label={arrange} title={arrange} className={BUTTON_LINK} data-erp-control="single">
         <ActionIcon name="arrange" />
         Arrange
       </Link>
