@@ -55,8 +55,6 @@ export interface BillDiscountRow extends BillDiscount {
 export interface BillLineRow extends BillLine {
   discounts: BillDiscountRow[];
   pending: boolean;
-  /** A head-count change is still in the outbox and the server will re-make this line: a discount cannot be put on it until that has sent. */
-  discountsBlocked?: true;
 }
 export interface ProjectedBill {
   lines: BillLineRow[];
@@ -68,8 +66,6 @@ export interface ProjectedBill {
   loyaltyCard?: { name: string; maskedPhone: string; balance: number; pesosPerPoint: number; earning: boolean; spends: number };
   /** A sentence when the bill cannot be priced yet (a price or a preset this tablet does not hold). Pay stays off. */
   problem: string | null;
-  /** Sentences the panel shows beside the bill (a pending head-count change that removed discounts). */
-  notices: string[];
   /** Pending bundle lines with extra heads whose server line id (`extraHeadsId`) the caller has not supplied yet: compute them (async) and call again. */
   needsExtraFor: string[];
 }
@@ -84,8 +80,6 @@ export function discountLabel(d: { kind: string; valueType: string; value: strin
   if (d.kind === 'preset') return presets.find((p) => p.id === d.presetId)?.name ?? 'Discount';
   return d.valueType === 'percent' ? `Custom ${d.value}%` : `Custom ₱${d.value}`;
 }
-
-export const HEADS_CHANGED_NOTICE = 'The head count changed, so the discounts on the package line were removed. Add them again if they still apply.';
 
 const sameLines = (e: PosEvent, ids: Set<string>): string | null => {
   const p = e.payload as Payload;
@@ -120,7 +114,7 @@ export function projectBill(i: { extraIds?: Readonly<Record<string, string>>; se
     const answer = variant && storeMenu ? storeAnswer(variant, whenOf(storeMenu, new Date(from?.addedAt ?? NaN))) : undefined;
     const offer = answer?.orderable ? answer.offer : undefined;
     const pendingBundle = offer !== undefined && offer.bundleHeads !== null && offer.bundleHeads > 1 ? offer.bundleHeads : null;
-    const kind: 'package' | 'item' = server ? (server.kind === 'package' ? 'package' : 'item') : l.extraHeads || item?.itemType === 'package' ? 'package' : 'item';
+    const kind: 'package' | 'item' = server ? (server.kind === 'package' ? 'package' : 'item') : item?.itemType === 'package' ? 'package' : 'item';
     if (l.unitPrice === null && problem === null) problem = `The price of ${l.name} is not on this tablet yet. Connect once to refresh it.`;
     // A bundle sold to more heads than it covers: the server adds a flat "(extra head)" line under its own derived id (order.ts); the bill must hold the same line.
     if (pendingBundle !== null && l.qty > pendingBundle) {
@@ -148,74 +142,12 @@ export function projectBill(i: { extraIds?: Readonly<Record<string, string>>; se
   lines.push(...extras);
   if (needsExtraFor.length > 0 && problem === null) problem = 'Working out the extra heads…';
 
-  // A head-count change still in the outbox: mirror the server's followHeads (order.ts) so the device total EQUALS the server's (the ids of the re-made lines
-  // differ, which only costs a mismatch audit row). Unserved: the per-head package line is re-made at the new heads and its discounts are removed with the old one;
-  // a bundle keeps its line and gets one extra-heads line for the new heads. Served: the line stays and only the added heads are a new line.
-  const notices: string[] = [];
-  const blocked = new Set<string>();
-  const headsEvents = i.pending.filter((e) => e.kind === 'heads.set' && str((e.payload as Payload).sessionId) === i.sessionId);
-  const opened = i.pending.find((e) => e.kind === 'stand.opened' && str((e.payload as Payload).sessionId) === i.sessionId);
-  const billedNow = Math.max(i.view?.headsCashier ?? 0, i.view?.headsServer ?? 0);
-  const billedBefore = i.body ? Math.max(i.body.session.headsCashier, i.body.session.headsServer ?? 0) : num((opened?.payload as Payload | undefined)?.headsCashier);
-  if (headsEvents.length > 0 && (billedBefore === null || billedBefore !== billedNow)) {
-    const packages = lines.filter((l) => l.kind === 'package');
-    const served = packages.some((l) => {
-      const s = live.find((x) => x.id === l.lineId);
-      return s?.kitchenStatus === 'served' || (s?.servedQty ?? 0) > 0;
-    });
-    const bundle = packages.find((l) => l.bundleHeads !== null && l.bundleHeads > 1);
-    const synthetic = `pending-extra-heads-${i.sessionId}`;
-    let dropped = false;
-    if (!bundle) {
-      if (!served) {
-        for (const l of packages) {
-          if (l.discounts.length > 0) dropped = true;
-          l.discounts = [];
-          blocked.add(l.lineId);
-        }
-      } else for (const l of packages) if (l.lineId === synthetic) blocked.add(l.lineId); // projectOrders already added the difference as its own line
-    } else {
-      const bundleHeads = bundle.bundleHeads!;
-      const existingExtras = packages.filter((l) => l !== bundle && l.bundleHeads === null);
-      // The extra-head price: the table's own extra-head line, else the bundle's store offer.
-      const serverItemId = i.body?.lines.find((s) => s.id === bundle.lineId)?.menuItemId ?? pendingMenu.get(bundle.lineId)?.menuItemId;
-      // T-559: the server prices a new extra-head line at the heads.set event's device time (the inbox hands it to setHeadsCashier as `atDevice`, like addLines uses
-      // `addedAtDevice`), so the slot is read at that time. Later events reuse the first extra line's price, so the event that first takes the table above the bundle counts.
-      const serverHeads = i.body?.session.headsServer ?? i.view?.headsServer ?? 0;
-      const creating = headsEvents.find((e) => Math.max(num((e.payload as Payload).headsCashier) ?? 0, serverHeads) > bundleHeads) ?? headsEvents[headsEvents.length - 1]!;
-      const headsWhen = storeMenu ? whenOf(storeMenu, new Date(creating.occurredAtDevice)) : undefined;
-      const offered = items.find((x) => x.id === serverItemId)?.variants.flatMap((v) => { const a = storeAnswer(v, headsWhen); return a.orderable ? [a.offer] : []; }).find((o) => o.bundleHeads === bundleHeads);
-      const extraUnit = existingExtras[0]?.unitPrice ?? (offered ? offered.extraHeadAmount : null);
-      const covered = packages.reduce((a, l) => a + (l.bundleHeads ?? l.qty), 0);
-      let qty: number;
-      if (!served) {
-        for (const l of existingExtras) {
-          if (l.discounts.length > 0) dropped = true;
-          lines.splice(lines.indexOf(l), 1);
-        }
-        qty = billedNow - bundleHeads;
-      } else qty = billedNow - covered;
-      if (qty > 0) {
-        if (extraUnit === null && problem === null) problem = `${bundle.name} has no price for extra heads on this tablet yet.`;
-        else {
-          lines.push({ lineId: synthetic, name: `${bundle.name.replace(/ \(up to \d+\)$/, '')} (extra head)`, kind: 'package', qty, bundleHeads: null, unitPrice: extraUnit ?? '0.00', pending: true, discounts: [], discountsBlocked: true });
-          blocked.add(synthetic);
-        }
-      }
-    }
-    if (dropped) notices.push(HEADS_CHANGED_NOTICE);
-    for (const l of lines) if (blocked.has(l.lineId)) l.discountsBlocked = true;
-  }
   const ids = new Set(lines.map((l) => l.lineId));
   const find = (lineId: string) => lines.find((l) => l.lineId === lineId);
   for (const e of i.pending) {
     const p = e.payload as Payload;
     if (e.kind === 'discount.added') {
       const lineId = sameLines(e, ids);
-      if (lineId && blocked.has(lineId)) {
-        if (!notices.includes(HEADS_CHANGED_NOTICE)) notices.push(HEADS_CHANGED_NOTICE); // the server drops it with the line it was on
-        continue;
-      }
       const id = str(p.discountId);
       const kind = str(p.kind) as BillDiscountRow['kind'] | null;
       const qty = num(p.qty);
@@ -238,7 +170,6 @@ export function projectBill(i: { extraIds?: Readonly<Record<string, string>>; se
         continue;
       }
       for (const l of lines) {
-        if (blocked.has(l.lineId)) continue; // the re-made line is not on the server yet; leaving it out can only make the device total higher than the server's
         const free = freeUnits(l);
         if (free <= 0 || toCentavos(money(l.unitPrice)) === 0n) continue; // the server skips these too
         const row = { id: `apply-${applyId}-${l.lineId}`, kind: 'preset', valueType: preset.valueType === 'fixed' ? 'fixed' : 'percent', value: preset.value, qty: free, dinerNo: null, presetId: preset.id, pending: true, removable: false } as const;
@@ -270,7 +201,7 @@ export function projectBill(i: { extraIds?: Readonly<Record<string, string>>; se
   const card = i.body?.loyalty?.card;
   const pts = i.body?.loyalty?.points;
   const loyaltyCard = card && pts ? { name: card.name, maskedPhone: card.maskedPhone, balance: pts.balance, pesosPerPoint: pts.pesosPerPoint, earning: pts.earning, spends: (i.body?.loyalty?.rewards ?? []).reduce((a, r) => a + r.pointsCost, 0) } : undefined;
-  return { lines, charges, ...(loyalty.length > 0 ? { loyalty } : {}), ...(loyaltyCard ? { loyaltyCard } : {}), problem, needsExtraFor, notices };
+  return { lines, charges, ...(loyalty.length > 0 ? { loyalty } : {}), ...(loyaltyCard ? { loyaltyCard } : {}), problem, needsExtraFor };
 }
 
 /** T-734: the bill's loyalty rewards as the one pricing function takes them. */

@@ -2,7 +2,7 @@
 
 /**
  * T-681 S2 - v1's GuestCountModal: "How many guests at Table 4? Count the guests yourself, do not rely on the cashier's number." The pad starts BLANK (the cashier's number is never shown) and
- * the first count goes straight in; after it the count is LOCKED (the domain refuses a second one: "Ask the cashier to change it").
+ * the first count goes straight in; after it the count is LOCKED (the domain refuses a second one: "Tap Request change").
  */
 import { useState } from 'react';
 import { Banner } from '@/components/ui';

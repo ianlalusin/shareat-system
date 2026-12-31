@@ -21,7 +21,7 @@ import type { MenuLike } from '../_orders/menu-filter';
 import { OrderDialog, type OrderSend, type SeatPrefill } from '../_orders/OrderDialogs';
 import { actingPersonId, seatEvent, submitPosEvent } from '../_orders/payloads';
 import { seatingCountLabels } from '../_orders/seating';
-import { projectOrders, type ServerStand } from '../_orders/project';
+import { openTablesOf, projectOrders, type ServerStand } from '../_orders/project';
 import { usePos } from '../_shell/pos-context';
 import { Keypad } from '../_shell/Keypad';
 import { callEntryAction, parkWalkInAction, removeEntryAction, seatLobbyEntryAction, setLobbyPausedAction } from '../lobby/actions';
@@ -68,7 +68,7 @@ export function Lobby() {
   const entries = list?.entries ?? [];
   const partyMax = list?.partyMax ?? LOBBY_PARTY_CEILING; // T-741 S2: this store's largest party, from the lobby list
   const shown = useMemo(() => filterByCode(entries.filter((e) => !justSeated.includes(e.entryId)), digits), [entries, digits, justSeated]);
-  // The seat sheet's stand grid greys out the tables already open (the server's list with the outbox on top), exactly as the Orders tab does.
+  // The seat sheet leaves out the tables already open (the server's list with the outbox on top), exactly as the Orders tab does.
   const snapshot = pos?.ordersSnapshot ?? null;
   const menu = (snapshot?.menu ?? null) as MenuLike | null;
   const openStands = (pos?.openStands ?? null) as ServerStand[] | null;
@@ -235,7 +235,7 @@ export function Lobby() {
 
   return (
     <>
-      {seating ? <OrderDialog mode={{ kind: 'seat' }} menu={menu} stands={snapshot?.stands ?? []} tiles={tiles} onClose={() => setSeating(null)} onSend={(o) => sendSeat(seating.e, o)} at={menuAt} prefill={seating.prefill} countLabels={seatingCountLabels(snapshot)} /> : null}
+      {seating ? <OrderDialog mode={{ kind: 'seat' }} menu={menu} stands={snapshot?.stands ?? []} tiles={tiles} onClose={() => setSeating(null)} onSend={(o) => sendSeat(seating.e, o)} at={menuAt} prefill={seating.prefill} countLabels={seatingCountLabels(snapshot)} openTables={openTablesOf(online, openStands, pos.openStandsFailed)} /> : null}
       <div hidden={seating !== null}>
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

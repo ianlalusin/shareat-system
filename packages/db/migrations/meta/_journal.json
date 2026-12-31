@@ -2283,6 +2283,13 @@
       "when": 1818127907084,
       "tag": "0371_menu_variant_pricing_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 372,
+      "version": "7",
+      "when": 1818214307084,
+      "tag": "0372_t797_kept_prices",
+      "breakpoints": true
     }
   ]
 }

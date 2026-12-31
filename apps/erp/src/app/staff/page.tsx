@@ -190,7 +190,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
             className="flex flex-wrap items-end gap-3 border-t border-neutral-200 pt-3 dark:border-neutral-800"
           >
             <input type="hidden" name="storeId" value={storeId} />
-            <Field label="Add a position" rule={STAFF_POSITION_RULES.name}>
+            <Field label="Add a position" rule={STAFF_POSITION_RULES.name} className="flex-1 basis-0 sm:flex-none">
               <Input {...nativeAttrs(STAFF_POSITION_RULES.name)} placeholder="Barista" />
             </Field>
             <SubmitButton variant="secondary">

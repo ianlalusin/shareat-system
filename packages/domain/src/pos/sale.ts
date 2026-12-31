@@ -85,7 +85,7 @@ export async function voidUnpaidSession(tx: Tx, actor: Actor, input: VoidInput):
 
   // T-787 (row 623): a dine-in table with a pending order is not voided. An offline void was already decided at the till, so it is recorded.
   if (!offline) {
-    const pending = pendingOrdersSentence(await readPendingOrders(tx, actor.orgId, input.storeId, session, { forUpdate: true }));
+    const pending = pendingOrdersSentence(await readPendingOrders(tx, actor.orgId, input.storeId, session, { forUpdate: true, forVoid: true }));
     if (pending) throw refuse('pos: orders pending', pending);
     // T-778 WO-5: a website order's session ends only with the order (Online orders cancels both).
     const online = session.priceChannel === 'online' ? await siteRepo.orderOfSession(tx, actor.orgId, input.storeId, session.id) : null;

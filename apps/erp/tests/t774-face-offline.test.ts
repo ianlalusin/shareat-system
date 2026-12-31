@@ -302,7 +302,8 @@ describe('T-774 audit nits', () => {
     await enter({ onBusy });
     expect(seen.at(-1)).toBe(true);
     await tap('Clock in');
-    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Cancel"], button[title="Cancel"]')!.click());
+    const cancelBtn = [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Cancel')!;
+    await act(async () => cancelBtn.click());
     expect(seen.at(-1)).toBe(false);
   });
 });

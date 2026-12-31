@@ -313,6 +313,10 @@ const EXEMPT: Record<string, string> = {
     'would be scope creep this task was told not to take. The first real year-close is Dec 2027 ' +
     '(ADR-006 intro), so nothing is on fire; delete this row when the screen lands.',
 
+  fillOtherChannel:
+    'INTERNAL — T-797: `setMenuOffer` (packages/domain/src/menu/pricing.ts) and `keepMenuPrice` (menu/kept-price.ts) call it in their own ' +
+    'transaction after their own authorize(); it copies a first price to the other channel and is not a screen action.',
+
   // ---- T-289 — position access defaults: the spine ------------------------------------------
   reconcilePositionGrants:
     'INTERNAL — never reachable from a screen BY DESIGN. `createEmployment`, `endEmployment` and ' +
@@ -385,8 +389,8 @@ const EXEMPT: Record<string, string> = {
     'INTERNAL — T-525: `applyPosEvents` (packages/domain/src/pos/inbox.ts) calls it from its kind table, one event per transaction; the route /api/pos/events calls `applyPosEvents`, so this is not a screen action of its own.',
   setSessionDetails:
     'INTERNAL — T-775: `applyPosEvents` (packages/domain/src/pos/inbox.ts) calls it from its kind table (session.details_set), one event per transaction; the route /api/pos/events calls `applyPosEvents`, so this is not a screen action of its own.',
-  setHeadsCashier:
-    'INTERNAL — T-525: `applyPosEvents` (packages/domain/src/pos/inbox.ts) calls it from its kind table, one event per transaction; the route /api/pos/events calls `applyPosEvents`, so this is not a screen action of its own.',
+  correctHeads:
+    'INTERNAL — T-798: `decideChange` (packages/domain/src/pos/change-requests.ts) calls it to apply an approved guest-count request; the till has no direct correction.',
   cancelLine:
     'INTERNAL — T-525: `applyPosEvents` (packages/domain/src/pos/inbox.ts) calls it from its kind table, one event per transaction; the route /api/pos/events calls `applyPosEvents`, so this is not a screen action of its own.',
   addLineDiscount:

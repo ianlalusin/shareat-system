@@ -139,7 +139,7 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
       const problems = needsSetup(setup, i.ctx);
       const onHand = rule?.mode === 'direct' && rule.itemId ? (onHandOf.get(rule.itemId) ?? null) : null;
       const unit = rule?.mode === 'direct' && rule.itemId ? (sellability.get(rule.itemId)?.baseUnit ?? null) : null;
-      const structural = v.on ? v.dayparted : sells.hasDayparts;
+      const structural = v.on ? v.dayparted : v.formSlots.some((s) => s.daypartId !== null);
       rows.push({
         key: v.variantId,
         itemId: it.itemId,

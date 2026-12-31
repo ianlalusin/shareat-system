@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { accessRepo, daypartsRepo, menuRepo, refuse, schema, type Tx } from '@shareat/db';
 import { pgErrorOf, pgMessageOf } from '@shareat/db/pg-error';
-import { allowedFlavoursOf, builtInCategoryKind, loadLiveStoreOffers, type LiveOfferFault, type NotOfferedNow } from '@shareat/domain';
+import { allowedFlavoursOf, builtInCategoryKind, loadLiveStoreOffers, type LiveOfferFault, type NotOfferedNow, loadOffPrices, type ChannelPrices } from '@shareat/domain';
 import type { Actor } from '@shareat/auth';
 import { businessDayRange, parseBusinessDate } from '@shareat/core/datetime';
 import { logger } from '@shareat/core/logger';
@@ -500,6 +500,8 @@ export interface PricesPageData {
   categories: CategoryRow[];
   items: { id: string; categoryId: string; name: string; itemType: 'a_la_carte' | 'package' | 'refill'; variants: { id: string; label: string | null; isDefault: boolean }[] }[];
   inForce: menuRepo.OfferInForce[];
+  /** T-797: per a la carte variant, the price of each channel when it is not on sale there. */
+  offPrices: Map<string, ChannelPrices>;
   scheduled: ScheduledOffer[];
   /** `online`: an a la carte item uses the choice. A package, refill or flavour choice has no online price (T-778). */
   optionValues: { id: string; label: string; online: boolean }[];
@@ -526,6 +528,7 @@ export async function loadPricesPage(tx: Tx, orgId: string, storeId: string): Pr
   const { offers: inForce, notOfferedNow, faults } = await loadLiveStoreOffers(tx, orgId, storeId, now);
   const slots = await menuRepo.offersInForce(tx, storeId, now);
   const daypartRows = await daypartsRepo.listDaypartsOfStore(tx, orgId, storeId);
+  const offPrices = await loadOffPrices(tx, orgId, storeId, items.filter((i) => i.itemType === 'a_la_carte').flatMap((i) => i.variants.map((v) => v.id)));
   const dayparts: DaypartView[] = daypartRows.map((d) => ({
     id: d.id,
     name: d.name,
@@ -584,6 +587,7 @@ export async function loadPricesPage(tx: Tx, orgId: string, storeId: string): Pr
     categories,
     items,
     inForce,
+    offPrices,
     scheduled,
     optionValues: valueRows.map((v) => ({ id: v.id, label: `${v.groupName}: ${v.name}`, online: onlineGroups.has(v.groupId) })),
     optionInForce,

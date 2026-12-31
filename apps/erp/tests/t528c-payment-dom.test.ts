@@ -34,7 +34,7 @@ const lines = (over: { rice?: Partial<BillLineRow['discounts'][number]> } = {}):
   { lineId: id(13), name: 'Cheese corn', kind: 'item', qty: 2, bundleHeads: null, unitPrice: '99.00', pending: false, discounts: [disc(22)] },
   { lineId: id(14), name: 'Kimchi fried rice', kind: 'item', qty: 1, bundleHeads: null, unitPrice: '150.00', pending: false, discounts: [disc(23, { kind: 'preset', value: '10', dinerNo: null, label: 'Promo 10%', ...over.rice })] },
 ];
-const bill = (l: BillLineRow[] = lines()): ProjectedBill => ({ lines: l, problem: null, notices: [], needsExtraFor: [] });
+const bill = (l: BillLineRow[] = lines()): ProjectedBill => ({ lines: l, problem: null, needsExtraFor: [] });
 const noSenior = (): BillLineRow[] => lines().map((l) => ({ ...l, discounts: l.discounts.filter((x) => x.kind !== 'senior') }));
 
 let host: HTMLDivElement;

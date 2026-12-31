@@ -8,7 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest';
  * add-items test); a replayed original package line judged as new (the replay test); the check made per VARIANT instead of per package item (the variant test); the inbox path bypassing the check (the inbox replay test).
  */
 import { RefusalError } from '@shareat/db';
-import { addLines, cancelLine, openStand } from '../../src/pos';
+import { addLines, openStand } from '../../src/pos';
 import { applyPosEvents } from '../../src/pos/inbox';
 import { asOrg, closeAll, ev, fixture, linesAddedPayload, newStand, nowIso, RATES, signedIn, sql, standOpenedPayload, uuid, type Fx } from './_fixtures/t525-pos';
 import { insRule, newItem } from '../../../db/tests/integration/_fixtures/t401-menu';
@@ -79,11 +79,11 @@ describe('T-670 S5 - one package per table', () => {
     expect(await packageLines(sessionId)).toBe(1);
   });
 
-  it('a package that was voided does not count: the table may take another', async () => {
+  it('a package line that was cancelled does not count: the table may take another', async () => {
     const f = await fixture();
     const lineId = uuid();
     const sessionId = await seat(f, lineId);
-    await asOrg(f.orgId, (tx) => cancelLine(tx, f.counter, { ...base(f), lineId, reason: 'Wrong package' }));
+    await sql`update table_session_lines set cancelled_qty = qty, kitchen_status = 'cancelled' where id = ${lineId}`; // as a swap leaves the old line
     const premium = await premiumPackage(f);
     expect(await add(f, sessionId, premium.itemId, premium.variantId, 2)).toEqual({ wrote: true });
     expect(await packageLines(sessionId)).toBe(1);

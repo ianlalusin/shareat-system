@@ -13,7 +13,6 @@
  *   takeOutEvent({ personId, cart, menu, now, newId, name? }): NewPosEvent   -> payload { sessionId, mode: 'take_out', headsCashier: 0, openedAtDevice, lines }, NO standId.
  *       A package in the cart throws (message mentions "package"). `name` becomes the FIRST line's note "For: <name>".
  *   addLinesEvent({ personId, sessionId, heads, cart, menu, now, newId }): NewPosEvent   -> { kind: 'lines.added', payload: { sessionId, lines } }; newId once per line; package qty = heads.
- *   setHeadsEvent({ personId, sessionId, heads, now }): NewPosEvent   -> { kind: 'heads.set', payload: { sessionId, headsCashier } }
  *   cancelLineEvent({ personId, lineId, reason, now }): NewPosEvent   -> { kind: 'line.cancelled', payload: { lineId, reason } }
  *   (T-741 S3: the reason lists are the company's, read from the snapshot by reasonsOf; see t741-reasons-of.test.ts)
  *   submitPosEvent(deps: { enqueue(e: NewPosEvent): Promise<PosEvent>; requestDrain(): void }, event: NewPosEvent): Promise<{ ok: true; event: PosEvent } | { ok: false; message: string }>
@@ -21,7 +20,7 @@
  *   actingPersonId(offlineActor: { personId: string } | null, sessionPersonId: string): string   the offline actor when one is set, else the online person
  *   ordersAccess({ paired }: { paired: boolean }): { canWrite: boolean; note: string | null }   no pairing = read-only with the note
  *   OrdersView (apps/erp/src/app/pos/_orders/OrdersView.tsx): the presentational half of the tab, no hooks that need the shell:
- *       props { readOnly, tiles, sessions, selectedSessionId, nowMs, onSeat, onTakeOut, onSelect, onHeads(sessionId, delta), onAddItems(sessionId), onCancelLine(lineId) }
+ *       props { readOnly, tiles, sessions, selectedSessionId, nowMs, onSeat, onTakeOut, onSelect, onAddItems(sessionId), onCancelLine(lineId) }
  *       tiles/sessions are projectOrders() output. Server-rendered here with renderToStaticMarkup.
  *
  * RED NOW FOR THE RIGHT REASON: neither module exists (lazy import: "MISSING MODULE ... not built").
@@ -133,7 +132,7 @@ describe('takeOutEvent - no stand, no package (R3)', () => {
   });
 });
 
-describe('addLinesEvent, setHeadsEvent, cancelLineEvent (R5)', () => {
+describe('addLinesEvent, cancelLineEvent (R5)', () => {
   it('lines.added carries only sessionId and lines; a package added later still has qty = the current heads', async () => {
     const { addLinesEvent } = await payloads();
     const event = addLinesEvent({
@@ -152,13 +151,6 @@ describe('addLinesEvent, setHeadsEvent, cancelLineEvent (R5)', () => {
         ],
       },
     });
-    noStoreKeys(event);
-  });
-
-  it('heads.set is { sessionId, headsCashier } and nothing else', async () => {
-    const { setHeadsEvent } = await payloads();
-    const event = setHeadsEvent({ personId: PERSON, sessionId: S, heads: 5, now: NOW });
-    expect(event).toStrictEqual({ kind: 'heads.set', personId: PERSON, occurredAtDevice: NOW_ISO, payload: { sessionId: S, headsCashier: 5 } });
     noStoreKeys(event);
   });
 
@@ -237,7 +229,7 @@ describe('phone / kitchen browser: Orders is read-only (row 447)', () => {
     return renderToStaticMarkup(
       createElement(OrdersView, {
         readOnly, tiles: view.tiles, sessions: view.sessions, selectedSessionId: A, nowMs: Date.parse('2026-11-07T09:45:00.000Z'),
-        onSeat: noop, onTakeOut: noop, onSelect: noop, onHeads: noop, onAddItems: noop, onCancelLine: noop,
+        onSeat: noop, onTakeOut: noop, onSelect: noop, onAddItems: noop, onCancelLine: noop,
       }),
     );
   }

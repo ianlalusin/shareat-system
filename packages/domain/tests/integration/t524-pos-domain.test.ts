@@ -18,7 +18,7 @@ import { sql as dsql } from 'drizzle-orm';
  *   addLines(.., { storeId, pairingId|null, sessionId, lines: [{ lineId, menuItemId, variantId?, qty, note?, addedAtDevice }] }) -> { wrote }
  *       a PACKAGE line's input qty is the HEADS (per-head: one line qty = heads; "(up to N)" bundle: line 1 qty 1 + line 2 qty heads - N at extraHeadAmount;
  *       the server makes the second line's id; tests find lines by session, never by the device id of the second line)
- *   confirmHeads(.., { storeId, pairingId|null, sessionId, headsServer });  setHeadsCashier(.., { storeId, pairingId, sessionId, headsCashier })
+ *   confirmHeads(.., { storeId, pairingId|null, sessionId, headsServer });  correctHeads(.., { storeId, pairingId, sessionId, heads, reason })
  *   requestRefill(.., { storeId, pairingId|null, sessionId, lines: [{ lineId, menuItemId, qty, addedAtDevice }] })
  *   serveLine(.., { storeId, pairingId|null, lineId, servedAtDevice });  cancelLine(.., { storeId, pairingId, lineId, reason })
  *   addLineDiscount(.., { storeId, pairingId, discountId, lineId, kind, presetId?, valueType?, value?, qty, dinerNo?, appliedAtDevice }) -> { wrote }
@@ -70,7 +70,7 @@ interface PosApi {
   addLines: W<{ wrote: boolean }>;
   confirmHeads: W;
   unlockHeads: W;
-  setHeadsCashier: W;
+  correctHeads: W;
   requestRefill: W<{ wrote: boolean }>;
   serveLine: W;
   cancelLine: W;
@@ -425,6 +425,9 @@ async function unconfirmedSession(f: Fx, heads = 4) {
   return { ...s, pkgLine: lineIds[0]!, porkLine: lineIds[1]! };
 }
 /** unli x heads (449.00 each) + pork x2 (250.00 each). */
+/** The cashier's guest count of a counted table moves by an approved request, which goes through correctHeads. */
+const correct = (tx: Tx, who: Actor, at: { storeId: string; pairingId: string | null }, sessionId: string, heads: number) =>
+  P.correctHeads(tx, who, { storeId: at.storeId, pairingId: at.pairingId, sessionId, heads, reason: 'Server miscounted the group' });
 async function fullSession(f: Fx, heads = 4, counted = true) {
   const s = await open(f, { heads });
   const { lineIds } = await add(f, s.sessionId, [{ item: f.menu.unli, qty: heads }, { item: f.menu.pork, qty: 2 }]);
@@ -484,7 +487,7 @@ describe('R1 / test 2 - the store must be switched on and the tablet must belong
       ['openStand', () => asOrg(f.orgId, (tx) => P.openStand(tx, who, { ...base, sessionId: uuid(), mode: 'dine_in', standId: st2.id, headsCashier: 2, openedAtDevice: nowIso() }))],
       ['addLines', () => add(f, s.sessionId, [{ item: f.menu.cola, qty: 1 }], { who })],
       ['confirmHeads', () => asOrg(f.orgId, (tx) => P.confirmHeads(tx, who, { ...base, sessionId: s.sessionId, headsServer: 5 }))],
-      ['setHeadsCashier', () => asOrg(f.orgId, (tx) => P.setHeadsCashier(tx, who, { ...base, sessionId: s.sessionId, headsCashier: 5 }))],
+      ['correctHeads', () => asOrg(f.orgId, (tx) => correct(tx, who, base, s.sessionId, 5))],
       ['requestRefill', () => asOrg(f.orgId, (tx) => P.requestRefill(tx, who, { ...base, sessionId: s.sessionId, lines: [{ lineId: uuid(), menuItemId: f.menu.refillPork.itemId, qty: 1, addedAtDevice: nowIso() }] }))],
       ['serveLine', () => asOrg(f.orgId, (tx) => P.serveLine(tx, who, { ...base, lineId: live.id, servedAtDevice: nowIso() }))],
       ['cancelLine', () => asOrg(f.orgId, (tx) => P.cancelLine(tx, who, { ...base, lineId: live.id, reason: 'Customer changed mind' }))],
@@ -533,7 +536,6 @@ describe('R1 / test 2 - the store must be switched on and the tablet must belong
     );
     await asOrg(f.orgId, (tx) => P.serveLine(tx, f.admin, { storeId: f.storeId, pairingId: null, lineId: colaLine.id, servedAtDevice: nowIso() }));
     const base = { storeId: f.storeId, pairingId: null };
-    await expectAnyRefusal(asOrg(f.orgId, (tx) => P.setHeadsCashier(tx, f.admin, { ...base, sessionId: s.sessionId, headsCashier: 6 })));
     await expectAnyRefusal(asOrg(f.orgId, (tx) => P.cancelLine(tx, f.admin, { ...base, lineId: s.porkLine, reason: 'Customer changed mind' })));
     await expectAnyRefusal(discount(f, s.porkLine, { kind: 'preset', qty: 1, presetId: f.emp10, who: f.admin, pairingId: null }));
     await expectAnyRefusal(asOrg(f.orgId, (tx) => P.applyPresetToAllLines(tx, f.admin, { ...base, sessionId: s.sessionId, presetId: f.emp10, applyId: uuid(), appliedAtDevice: nowIso() })));
@@ -811,11 +813,11 @@ describe('R5 / test 5 - heads, and the package line that follows them', () => {
     expect((await audits(f, 'pos.heads_changed')).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('the cashier raising heads past the server\'s count re-makes it too (setHeadsCashier, record_sale)', async () => {
+  it('the cashier raising heads past the server\'s count re-makes it too (correctHeads, record_sale)', async () => {
     const f = await fixture();
     const s = await fullSession(f, 4, false);
     await asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsServer: 6 }));
-    await asOrg(f.orgId, (tx) => P.setHeadsCashier(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsCashier: 7 }));
+    await asOrg(f.orgId, (tx) => correct(tx, f.counter, f, s.sessionId, 7));
     expect((await sessionRow(s.sessionId)).heads_cashier).toBe(7);
     expect((await liveLines(s.sessionId)).filter((l) => l.kind === 'package').map((l) => l.qty)).toEqual([7]);
   });
@@ -846,15 +848,15 @@ describe('R5 / test 5 - heads, and the package line that follows them', () => {
 
   it('ruling 1: a heads DECREASE is refused while a package line is served (sentence, nothing changes); with nothing served the line is re-made at the lower count', async () => {
     const f = await fixture();
-    const a = await unconfirmedSession(f, 4);
-    await asOrg(f.orgId, (tx) => P.setHeadsCashier(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: a.sessionId, headsCashier: 3 }));
+    const a = await fullSession(f, 4);
+    await asOrg(f.orgId, (tx) => correct(tx, f.counter, f, a.sessionId, 3));
     expect((await liveLines(a.sessionId)).filter((l) => l.kind === 'package').map((l) => l.qty)).toEqual([3]);
-    const b = await unconfirmedSession(f, 4);
+    const b = await fullSession(f, 4);
     await asOrg(f.orgId, (tx) => P.serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: f.pairingId, lineId: b.pkgLine, servedAtDevice: nowIso() }));
     const v = await stateVersion(f);
     await expectRefusal(
-      asOrg(f.orgId, (tx) => P.setHeadsCashier(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: b.sessionId, headsCashier: 3 })),
-      'The package was already served. Void the stand or keep the heads.',
+      asOrg(f.orgId, (tx) => correct(tx, f.counter, f, b.sessionId, 3)),
+      'The package was already served. Void the table or keep the guest count.',
     );
     expect((await sessionRow(b.sessionId)).heads_cashier).toBe(4);
     expect((await liveLines(b.sessionId)).filter((l) => l.kind === 'package').map((l) => l.qty)).toEqual([4]);
@@ -863,19 +865,19 @@ describe('R5 / test 5 - heads, and the package line that follows them', () => {
 
   it('F2: a heads DECREASE that would leave more senior/PWD guests than heads is refused with the sentence; nothing changes', async () => {
     const f = await fixture();
-    const s = await unconfirmedSession(f, 4);
+    const s = await fullSession(f, 4);
     await senior(f, s.pkgLine, 1);
     await senior(f, s.pkgLine, 2, 'pwd');
     const v = await stateVersion(f);
     await expectRefusal(
-      asOrg(f.orgId, (tx) => P.setHeadsCashier(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsCashier: 1 })),
+      asOrg(f.orgId, (tx) => correct(tx, f.counter, f, s.sessionId, 1)),
       'Remove a senior/PWD discount first: there would be more senior/PWD guests than heads.',
     );
     expect((await sessionRow(s.sessionId)).heads_cashier).toBe(4);
     expect((await discountsOf(s.pkgLine)).filter((d) => d.status === 'active')).toHaveLength(2);
     expect(await stateVersion(f)).toBe(v);
     // at 2 heads the two guests still fit: allowed (the package line is re-made and its discounts go with it, as before)
-    await asOrg(f.orgId, (tx) => P.setHeadsCashier(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsCashier: 2 }));
+    await asOrg(f.orgId, (tx) => correct(tx, f.counter, f, s.sessionId, 2));
     expect((await sessionRow(s.sessionId)).heads_cashier).toBe(2);
   });
 
@@ -885,7 +887,7 @@ describe('R5 / test 5 - heads, and the package line that follows them', () => {
     await clearTable(sql, s.sessionId);
     await asOrg(f.orgId, (tx) => P.voidUnpaidSession(tx, f.admin, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false }));
     await expectRefusal(asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsServer: 9 })));
-    await expectRefusal(asOrg(f.orgId, (tx) => P.setHeadsCashier(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsCashier: 9 })));
+    await expectRefusal(asOrg(f.orgId, (tx) => correct(tx, f.counter, f, s.sessionId, 9)));
   });
 
   it('serveLine: queued -> served, by the actor; allowed on a paid session (late serve); cancelLine is not', async () => {
@@ -1739,7 +1741,7 @@ describe('R2 - the three new capabilities: every ✅ has its ✗', () => {
     const before = { sv: await stateVersion(f), lines: await linesOf(s.sessionId), discounts: await discountsOf(s.porkLine) };
     for (const who of [f.bare, f.managerOther]) {
       const run = (fn: (tx: Tx) => Promise<unknown>) => expectAuthRefusal(asOrg(f.orgId, fn));
-      await run((tx) => P.setHeadsCashier(tx, who, { ...base, sessionId: s.sessionId, headsCashier: 6 }));
+      await run((tx) => correct(tx, who, base, s.sessionId, 6));
       await run((tx) => P.confirmHeads(tx, who, { ...base, sessionId: s.sessionId, headsServer: 6 }));
       await run((tx) => P.requestRefill(tx, who, { ...base, sessionId: s.sessionId, lines: [{ lineId: uuid(), menuItemId: f.menu.refillRice.itemId, qty: 1, addedAtDevice: nowIso() }] }));
       await run((tx) => P.serveLine(tx, who, { ...base, lineId: refillId, servedAtDevice: nowIso() }));
@@ -1805,7 +1807,7 @@ describe('R12 / test 10 - the audit catalogue, the polling counter, and personal
     let ids: string[] = [];
     await bump('addLines (3 lines)', async () => { ids = (await add(f, sessionId, [{ item: f.menu.unli, qty: 4 }, { item: f.menu.pork, qty: 2 }, { item: f.menu.cola, qty: 1 }])).lineIds; });
     await bump('confirmHeads', () => asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.server, { ...base, sessionId, headsServer: 5 })));
-    await bump('setHeadsCashier', () => asOrg(f.orgId, (tx) => P.setHeadsCashier(tx, f.counter, { ...base, sessionId, headsCashier: 6 })));
+    await bump('correctHeads', () => asOrg(f.orgId, (tx) => correct(tx, f.counter, base, sessionId, 6)));
     await bump('serveLine', () => asOrg(f.orgId, (tx) => P.serveLine(tx, f.kitchen, { ...base, lineId: ids[2]!, servedAtDevice: nowIso() })));
     await bump('cancelLine', () => asOrg(f.orgId, (tx) => P.cancelLine(tx, f.counter, { ...base, lineId: ids[1]!, reason: 'Customer changed mind' })));
     let d = '';

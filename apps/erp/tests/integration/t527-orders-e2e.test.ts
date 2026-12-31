@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
  * state exactly as the screen expects: seat (package + a la carte) -> add -> heads -> cancel, read back through listOpenStands, getSessionBill, the new
  * GET /api/pos/session/[id] route and the projectOrders reducer. docs/tasks/527-pos-orders-screen.md R7. Real Postgres on a scratch "_test" database (any name).
  *
- * ASSUMED API: seatEvent / addLinesEvent / setHeadsEvent / cancelLineEvent from apps/erp/src/app/pos/_orders/payloads.ts and projectOrders from .../project.ts exactly
+ * ASSUMED API: seatEvent / addLinesEvent / cancelLineEvent from apps/erp/src/app/pos/_orders/payloads.ts and projectOrders from .../project.ts exactly
  * as documented in t527-orders-payloads.test.ts and t527-orders-project.test.ts. The inbox refuses a key it does not know, so a wrong payload shows up here as a
  * quarantined result, not as a pass.
  *
@@ -71,7 +71,7 @@ async function callRoute(path: string, method: 'GET' | 'POST', cookie: string, b
 const tabletCookie = (f: Fx) => `${POS_TABLET_COOKIE}=${f.pairingToken}`;
 
 describe('fixture sanity (runs now)', () => {
-  it('hand-built events of the same shape go through the real route, and the read-backs below see what this file expects (package follows heads, a cancelled line leaves the bill)', async () => {
+  it('hand-built events of the same shape go through the real route, and the read-backs below see what this file expects (a cancelled line leaves the bill)', async () => {
     const f = await fixture();
     await pinSession(f, f.counterId);
     const stand = await newStand(f);
@@ -83,10 +83,9 @@ describe('fixture sanity (runs now)', () => {
       return ((await res.json()) as { results: { status: string }[] }).results.map((r) => r.status);
     };
     expect(await send([
-      ev(1, 'stand.opened', f.counterId, { ...standOpenedPayload(sessionId, stand.id, 3), lines: linesAddedPayload(sessionId, [{ lineId: unliLine, item: f.menu.unli, qty: 3 }, { lineId: porkLine, item: f.menu.pork, qty: 1 }]).lines }),
-      ev(2, 'heads.set', f.counterId, { sessionId, headsCashier: 4 }),
+      ev(1, 'stand.opened', f.counterId, { ...standOpenedPayload(sessionId, stand.id, 4), lines: linesAddedPayload(sessionId, [{ lineId: unliLine, item: f.menu.unli, qty: 4 }, { lineId: porkLine, item: f.menu.pork, qty: 1 }]).lines }),
       ev(3, 'line.cancelled', f.counterId, { lineId: porkLine, reason: 'Wrong item' }),
-    ])).toEqual(['applied', 'applied', 'applied']);
+    ])).toEqual(['applied', 'applied']);
     const open = await asOrg(f.orgId, (tx) => listOpenStands(tx, f.counter, { storeId: f.storeId }));
     expect(open.stands).toEqual([expect.objectContaining({ sessionId, standId: stand.id, standNumber: stand.number, headsCashier: 4, headsServer: null })]);
     const lines = (await asOrg(f.orgId, (tx) => getSessionBill(tx, f.counter, { storeId: f.storeId, sessionId }, RATES))).lines;
@@ -96,9 +95,9 @@ describe('fixture sanity (runs now)', () => {
 });
 
 describe('the Orders tab\'s events, through the real inbox', () => {
-  it('seat (package + a la carte) -> add -> heads -> cancel: every event is applied, and the stand and the bill show exactly what the screen expects', async () => {
+  it('seat (package + a la carte) -> add -> cancel: every event is applied, and the stand and the bill show exactly what the screen expects', async () => {
     const f = await fixture();
-    const { seatEvent, addLinesEvent, setHeadsEvent, cancelLineEvent } = await payloads();
+    const { seatEvent, addLinesEvent, cancelLineEvent } = await payloads();
     const session = await pinSession(f, f.counterId);
     const stand = await newStand(f);
 
@@ -146,20 +145,14 @@ describe('the Orders tab\'s events, through the real inbox', () => {
     expect(lines.find((l) => l.name === 'Cola')).toMatchObject({ kind: 'item', qty: 2 });
     expect(lines).toHaveLength(3);
 
-    // 3. heads 3 -> 4: the table shows 4, and the package follows the heads
-    await post(3, setHeadsEvent({ personId: f.counterId, sessionId, heads: 4, now: at }));
-    expect((await stands()).stands[0]).toMatchObject({ sessionId, headsCashier: 4, headsServer: null });
-    lines = (await bill(sessionId)).lines;
-    expect(lines.filter((l) => l.kind === 'package').reduce((n, l) => n + l.qty, 0)).toBe(4);
-
-    // 4. cancel the pork: gone from the live bill, 'cancelled' in the database, the other lines untouched
-    await post(4, cancelLineEvent({ personId: f.counterId, lineId: porkLineId, reason: 'Wrong item', now: at }));
+    // 3. cancel the pork: gone from the live bill, 'cancelled' in the database, the other lines untouched
+    await post(3, cancelLineEvent({ personId: f.counterId, lineId: porkLineId, reason: 'Wrong item', now: at }));
     lines = (await bill(sessionId)).lines;
     expect(lines.map((l) => l.name).sort()).toEqual(['Cola', 'Unli Grill']);
     expect((await sql<{ kitchen_status: string }[]>`select kitchen_status from table_session_lines where id = ${porkLineId}`)[0]!.kitchen_status).toBe('cancelled');
     expect((await stands()).stands).toHaveLength(1);
 
-    // 5. the read route the tablet polls and the reducer the screen draws from agree with all of that
+    // 4. the read route the tablet polls and the reducer the screen draws from agree with all of that
     const route = await callRoute('../../src/app/api/pos/session/[sessionId]/route', 'GET', `${tabletCookie(f)}; ${SESSION_COOKIE}=${session}`, undefined, { params: Promise.resolve({ sessionId }) });
     expect(route.status).toBe(200);
     const body = await route.json();
@@ -167,7 +160,7 @@ describe('the Orders tab\'s events, through the real inbox', () => {
     const { projectOrders } = await projector();
     const view = projectOrders({ openStands: (await stands()).stands, sessions: { [sessionId]: body } }, [], { stands: snapshot.stands, menu: snapshot.menu });
     expect(view.tiles).toHaveLength(1);
-    expect(view.tiles[0]).toMatchObject({ sessionId, standNumber: stand.number, headsCashier: 4, headsServer: null, packageName: 'Unli Grill', needsHeads: true, pending: false });
+    expect(view.tiles[0]).toMatchObject({ sessionId, standNumber: stand.number, headsCashier: 3, headsServer: null, packageName: 'Unli Grill', needsHeads: true, pending: false });
     expect(view.sessions[sessionId].lines.map((l: { name: string; pending: boolean; cancelled: boolean }) => [l.name, l.pending, l.cancelled]).sort()).toEqual([['Cola', false, false], ['Unli Grill', false, false]]);
   });
 

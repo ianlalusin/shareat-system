@@ -10,7 +10,7 @@ import { authorize, can, type Actor } from '@shareat/auth';
 import { posChangeRequestRepo, posV2Repo, RefusalError, type Tx } from '@shareat/db';
 import { refuse, gone } from '../shared/refusal';
 import { loadStoreMenuWithVersions } from '../menu/load-store-menu';
-import { correctHeads, droppedLine, isUniqueViolation, lockOpenSession, missingRequiredChoice, swapPackage } from './order';
+import { correctHeads, droppedLine, isUniqueViolation, lockOpenSession, missingRequiredChoice, removedLine, swapPackage } from './order';
 import { audit, billedHeads, loadLiveLines, requireContext, uuidInput, wholeNumber } from './shared';
 
 /** v1's five fixed reasons: ONE copy, in the client-safe leaf the Request Change sheet also reads. */
@@ -90,7 +90,7 @@ export async function requestChange(tx: Tx, actor: Actor, input: RequestChangeIn
     if (!item || !variant || !offer || !offer.orderable) throw refuse('pos: change package not on sale', 'That package is not on sale at this store right now.');
     // Audit L9: a package that needs a choice (a flavour group with a minimum) the table's package never made is refused NOW, in words, not when the cashier taps Approve.
     const group = missingRequiredChoice(variant, pkg.flatMap((l) => l.optionValueIds ?? []));
-    if (group !== null) throw refuse('pos: change package needs a choice', `${item.name} needs a ${group} choice that this table has not made. Choose another package, or ask the cashier to move the table at the till.`);
+    if (group !== null) throw refuse('pos: change package needs a choice', `${item.name} needs a ${group} choice that this table has not made. Choose another package, or void the table and seat it again.`);
     const held = new Set(pkg.map((l) => l.menuItemVariantId));
     if (held.size === 1 && held.has(requestedVariantId)) throw refuse('pos: change package same', 'This table is already on that package.');
   }
@@ -108,6 +108,19 @@ export async function requestChange(tx: Tx, actor: Actor, input: RequestChangeIn
   await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
   return { wrote: true, requestId: row.id };
 }
+
+const OWN_REQUEST = 'You asked for this change. Another cashier or a manager approves it.';
+/** T-798: whoever asked does not also approve, unless they may approve corrections at the store. */
+const approvingOwn = async (tx: Tx, actor: Actor, storeId: string, requestedBy: string): Promise<boolean> =>
+  requestedBy === actor.personId && !(await can(tx, actor, 'approve_pos_correction', { storeId }));
+
+const headsCorrection = (storeId: string, req: { sessionId: string; requestedHeads: number | null; reasonKey: ChangeReasonKey; reasonNote: string | null }) => ({
+  storeId,
+  pairingId: null,
+  sessionId: req.sessionId,
+  heads: req.requestedHeads!,
+  reason: `Server request: ${CHANGE_REASON_LABELS[req.reasonKey]}${req.reasonNote ? ` - ${req.reasonNote}` : ''}`.slice(0, 200),
+});
 
 export interface DecideChangeInput {
   storeId: string;
@@ -138,14 +151,13 @@ export async function decideChange(tx: Tx, actor: Actor, input: DecideChangeInpu
     return { wrote: true };
   }
 
+  if (await approvingOwn(tx, actor, input.storeId, req.requestedBy)) throw refuse('pos: own change request', OWN_REQUEST);
   const session = await lockOpenSession(tx, actor.orgId, input.storeId, req.sessionId);
   if (billedHeads(session.headsCashier, session.headsServer) !== req.headsAtRequest) throw refuse('pos: change request stale', STALE_REQUEST);
-  const label = CHANGE_REASON_LABELS[req.reasonKey];
   let applied: Record<string, unknown>;
   if (req.kind === 'heads') {
     const before = { headsCashier: session.headsCashier, headsServer: session.headsServer, billed: billedHeads(session.headsCashier, session.headsServer) };
-    const reason = `Server request: ${label}${req.reasonNote ? ` - ${req.reasonNote}` : ''}`.slice(0, 200);
-    await correctHeads(tx, actor, { storeId: input.storeId, pairingId: null, sessionId: session.id, heads: req.requestedHeads!, reason });
+    await correctHeads(tx, actor, headsCorrection(input.storeId, req));
     applied = { kind: 'heads', before, afterBilled: req.requestedHeads };
   } else {
     const r = await swapPackage(tx, actor, { storeId: input.storeId, pairingId: null }, session, req.requestedVariantId!, at);
@@ -177,6 +189,7 @@ export async function previewChange(tx: Tx, actor: Actor, input: { storeId: stri
   const req = await posChangeRequestRepo.getRequest(tx, actor.orgId, input.storeId, uuidInput(input.requestId, 'The request'));
   if (!req) throw gone('pos: change request not found', 'request');
   if (req.status !== 'pending') return { blocked: `That request was already ${req.status}.`, notes: [] };
+  if (await approvingOwn(tx, actor, input.storeId, req.requestedBy)) return { blocked: OWN_REQUEST, notes: [] };
   let result: { blocked: string | null; notes: string[] } = { blocked: null, notes: [] };
   try {
     await tx.transaction(async (sp) => {
@@ -186,6 +199,14 @@ export async function previewChange(tx: Tx, actor: Actor, input: { storeId: stri
         if (req.kind === 'package') {
           const r = await swapPackage(sp, actor, { storeId: input.storeId, pairingId: null }, session, req.requestedVariantId!, new Date());
           result = { blocked: null, notes: r.dropped.map(droppedLine) };
+        } else {
+          const discounts = async () => (await loadLiveLines(sp, actor.orgId, input.storeId, req.sessionId)).flatMap((l) => l.discounts);
+          const before = await discounts();
+          await correctHeads(sp, actor, headsCorrection(input.storeId, req));
+          const kept = new Set((await discounts()).map((d) => d.id));
+          const gone = new Map<string, number>();
+          for (const d of before) if (!kept.has(d.id)) gone.set(d.kind, (gone.get(d.kind) ?? 0) + d.qty);
+          result = { blocked: null, notes: [...gone].map(([kind, qty]) => removedLine({ kind, qty })) };
         }
       } catch (err) {
         if (!(err instanceof RefusalError)) throw err;

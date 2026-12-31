@@ -15,7 +15,8 @@ export * from './requests';
 export * from './resolve-price';
 export * from './online-price-rule';
 export { setOnlinePriceRuleBatch, ONLINE_BATCH_MAX, type OnlinePriceBatchInput } from './online-price-batch';
-export { loadStoreSells, switchOptionValue, switchVariantOff, switchVariantOn } from './store-menu';
+export { keepMenuPrice, loadOffPrices, offPriceOf, type ChannelPrices } from './kept-price';
+export { loadStoreSells, offSlotDayparts, switchOptionValue, switchVariantOff, switchVariantOn } from './store-menu';
 export type { SellsFlavour, SellsItem, SellsSlot, SellsVariant, StoreSells, SwitchPrice } from './store-menu';
 export { assertVariantHasKitchenToSwitchOn } from './kitchen-route';
 export { loadStoreMenu } from './load-store-menu';
@@ -32,6 +33,7 @@ export {
   ceilToPeso,
   counterPriceOf,
   sizeFollowsMain,
+  sizeLinkInput,
 } from './cost-pricing';
 export type {
   CounterPrice,

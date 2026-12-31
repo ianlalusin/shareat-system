@@ -338,14 +338,6 @@ describe('T-787 what holds a table', () => {
   const pkg = { ...line(true), id: id(710), kind: 'package', name: 'Unli Grill' };
   const withLines = (lines: unknown[], waiting: { id: string; name: string }[] = []) => ok({ ...body(), lines, pending: { lines: waiting, phoneOrders: 0 } });
 
-  it('a served package with a head-count change on its way does not hold', async () => {
-    answer = withLines([pkg]);
-    await open({ events: [event(1, 'heads.set', { headsCashier: 3 })] });
-    expect(host.textContent).toContain('Sending');
-    expect(button('Pay')!.disabled).toBe(false);
-    expect(button('Void table')!.disabled).toBe(false);
-  });
-
   it('a new line that is still being sent holds', async () => {
     await open({ events: [NEW_LINE] });
     expect(button('Pay')!.disabled).toBe(true);

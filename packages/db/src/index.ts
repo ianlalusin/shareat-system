@@ -481,7 +481,7 @@ export * as soldOutRepo from './repo/menu-sold-out';
 // T-701 S1 - the per-variant cost behind the Cost and Margin columns of /prices.
 export { listBranchPriceRows } from './repo/branch-prices';
 export type { BranchPriceRow } from './repo/branch-prices';
-export { variantCostsFor, listPricingRulesForStore, upsertPricingRule } from './repo/menu-cost';
+export { variantCostsFor, listPricingRulesForStore, upsertPricingRule, setKeptPrice } from './repo/menu-cost';
 export type { VariantCost, VariantPricingRuleRow, UpsertPricingRuleInput } from './repo/menu-cost';
 
 // T-779 / WO-15 - shift checklists (migration 0361).

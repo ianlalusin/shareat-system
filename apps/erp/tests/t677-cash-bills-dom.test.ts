@@ -19,7 +19,7 @@ const TENDERS = [
   { id: id(904), name: 'QRPH', kind: 'wallet' },
 ];
 const lines: BillLineRow[] = [{ lineId: id(11), name: 'Unli Samgyup', kind: 'package', qty: 4, bundleHeads: null, unitPrice: '449.00', pending: false, discounts: [] }];
-const bill: ProjectedBill = { lines, problem: null, notices: [], needsExtraFor: [] };
+const bill: ProjectedBill = { lines, problem: null, needsExtraFor: [] };
 
 let host: HTMLDivElement;
 let root: Root;

@@ -5,7 +5,7 @@
  *
  * ASSUMED API: the seat panel keeps `OrderDialog` from apps/erp/src/app/pos/_orders/OrderDialogs.tsx with its present props. If the builder extracts a
  * `StandPicker` component it must still render inside that panel. The picker's contract this file reads:
- *   - one container whose DIRECT children are the stand buttons (aria-label "Table N" / "Table N, in use"), inside <section aria-label="Table">;
+ *   - one container whose DIRECT children are the free stand buttons (aria-label "Table N"), inside <section aria-label="Table">;
  *   - selection shows as aria-pressed="true" on the chosen button (as today);
  *   - Tailwind classes OR inline style carry the layout, because happy-dom computes no stylesheet:
  *       container: no flex-wrap / grid, overflow-x-auto (or style overflow-x: auto), snap-x + snap-mandatory (or style scroll-snap-type: x mandatory)
@@ -59,8 +59,8 @@ const key = async (el: Element, k: string) => {
 const click = async (el: Element) => act(async () => (el as HTMLElement).click());
 
 describe('the stand chooser with 30 stands (Addendum 2)', () => {
-  it('renders all 30 stands, as direct children of ONE container', () => {
-    expect(buttons()).toHaveLength(30);
+  it('renders the 27 free stands, as direct children of ONE container', () => {
+    expect(buttons()).toHaveLength(30 - USED.length);
     expect(new Set(buttons().map((b) => b.parentElement)).size).toBe(1);
   });
 
@@ -118,20 +118,11 @@ describe('the stand chooser with 30 stands (Addendum 2)', () => {
     expect(pressed()).toEqual(['1 · Window']);
   });
 
-  it('a stand in use is disabled and greyed, cannot be tapped, and the arrow keys never land on it', async () => {
-    for (const n of USED) {
-      expect(stand(n).disabled, `stand ${n} disabled`).toBe(true);
-      expect(stand(n).getAttribute('aria-label')).toBe(`Table ${n}, in use`);
-    }
-    for (const n of [1, 4, 6, 27, 30]) expect(stand(n).disabled, `stand ${n} free`).toBe(false);
-    spy.mockClear();
-    await click(stand(12));
-    expect(pressed()).toEqual([]);
-    expect(spy).not.toHaveBeenCalled();
+  it('a stand in use is not offered, and the arrow keys walk past its number', async () => {
+    for (const n of USED) expect(stand(n), `stand ${n}`).toBeUndefined();
     await click(stand(4));
-    await key(stand(4), 'ArrowRight'); // 5 is in use
-    expect(pressed()).not.toContain('5');
-    expect(['4', '6']).toContain(pressed()[0]);
+    await key(stand(4), 'ArrowRight');
+    expect(pressed()).toEqual(['6']);
   });
 });
 

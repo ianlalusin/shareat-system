@@ -11,10 +11,10 @@ import { Dialog } from '@/components/ui';
 import { ItemsSoFar, ItemsSoFarTotal } from './ItemsSoFar';
 import { MenuPicker } from './MenuPicker';
 import type { MenuLike } from './menu-filter';
-import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, HEADS_CORRECT_REASON_MIN, HEADS_MAX, HEADS_MIN, TAKE_OUT_NAME_MAX, type CartLine, type SeatingFields } from './payloads';
+import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, HEADS_MAX, HEADS_MIN, TAKE_OUT_NAME_MAX, type CartLine, type SeatingFields } from './payloads';
 import { CUSTOMER_ADDRESS_MAX, CUSTOMER_NAME_MAX, CUSTOMER_TIN_MAX, SEATING_COUNT_QTY_MAX, SEATING_NOTE_MAX } from '@shareat/domain/pos/rules-leaf';
 import { countsOf, takeOutHint } from './seating';
-import { seatStandChoices, type Tile } from './project';
+import { ALL_TABLES_TAKEN, OFFLINE_TABLES, seatStandChoices, UNREAD_TABLES, WAITING_TABLES, type OpenTables, type Tile } from './project';
 import { useHoldSheetOpen } from '../_lobby/sheet-open';
 import { LineApprovalField } from '../_shell/LineApprovalField';
 import type { LineApprovalMode } from '../_shell/line-approval';
@@ -25,7 +25,7 @@ const START_HEADS = 2;
 // Plain literals: the touch-target census reads them.
 /** POS-FIX: the picker says Table (not Stand): "Table 1", or the table's own name when it has one. */
 const pickerLabel = (s: { number: number; name: string | null }): string => (s.name?.trim() ? `${s.number} · ${s.name.trim()}` : `Table ${s.number}`);
-const STAND = 'min-h-12 min-w-12 shrink-0 snap-start rounded-2xl border px-3 text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed';
+const STAND = 'min-h-12 min-w-12 shrink-0 snap-start rounded-2xl border px-3 text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const STEP = 'min-h-12 min-w-12 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface text-xl font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const SEND = 'min-h-16 w-full inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
 const CLOSE = 'min-h-12 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-6 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
@@ -114,7 +114,7 @@ export interface SeatPrefill {
   name?: string;
 }
 
-export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, prefill, headsMax = HEADS_MAX, countLabels = [] }: { /** T-741 S2: the rule pos.party_size_max (from the snapshot). */ headsMax?: number; /** T-775: what the store counts at seating. */ countLabels?: readonly string[]; mode: OrderDialogMode; menu: MenuLike | null; stands: { id: string; number: number; /** T-655: the optional table name. */ name?: string | null }[]; tiles: Tile[]; onClose: () => void; onSend: (o: OrderSend) => Promise<string | null>; at?: Date; prefill?: SeatPrefill }) {
+export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, prefill, headsMax = HEADS_MAX, countLabels = [], openTables = 'read' }: { /** Whether the list of free tables can be trusted yet. */ openTables?: OpenTables; /** T-741 S2: the rule pos.party_size_max (from the snapshot). */ headsMax?: number; /** T-775: what the store counts at seating. */ countLabels?: readonly string[]; mode: OrderDialogMode; menu: MenuLike | null; stands: { id: string; number: number; /** T-655: the optional table name. */ name?: string | null }[]; tiles: Tile[]; onClose: () => void; onSend: (o: OrderSend) => Promise<string | null>; at?: Date; prefill?: SeatPrefill }) {
   const [standId, setStandId] = useState<string | null>(null);
   const [heads, setHeads] = useState(prefill?.heads ?? START_HEADS);
   const [cart, setCart] = useState<CartLine[]>(prefill?.cart ?? []);
@@ -126,6 +126,19 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const seat = mode.kind === 'seat';
+  // The tiles as they stood at Send: the cashier's own order must not read as somebody else taking the table.
+  const [sentTiles, setSentTiles] = useState<Tile[] | null>(null);
+  const shownTiles = sentTiles ?? tiles;
+  const free = seatStandChoices(stands, shownTiles);
+  const waiting = openTables === 'waiting';
+  const standFree = !waiting && free.some((s) => s.id === standId);
+  const [taken, setTaken] = useState<string | null>(null);
+  useEffect(() => {
+    if (standId === null || waiting || seatStandChoices(stands, shownTiles).some((s) => s.id === standId)) return;
+    const gone = stands.find((s) => s.id === standId);
+    setTaken(`${gone?.name?.trim() || (gone ? `Table ${gone.number}` : 'That table')} was just taken. Pick another.`);
+    setStandId(null);
+  }, [standId, stands, shownTiles, waiting]);
   useHoldSheetOpen(); // T-644 S3: while this sheet is open the birthday prompt is a banner, never a dialog over a half-built order
   const heading = useRef<HTMLHeadingElement>(null);
   const standButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -148,34 +161,34 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
-  const hint = mode.kind === 'seat' ? (standId === null ? 'Pick a table first.' : null) : mode.kind === 'take_out' ? takeOutHint(cart.length, name) : cart.length === 0 ? 'Pick at least one item first.' : null;
+  const hint = mode.kind === 'seat' ? (standFree ? null : 'Pick a table first.') : mode.kind === 'take_out' ? takeOutHint(cart.length, name) : cart.length === 0 ? 'Pick at least one item first.' : null;
   const ready = hint === null;
   const title = seat ? (prefill?.title ?? 'Seat a party') : mode.kind === 'take_out' ? 'Take-out' : `Add items · ${mode.label}`;
   const send = async () => {
     setBusy(true);
     setError(null);
+    if (seat) setSentTiles(tiles);
     const message = await onSend({ standId, heads: mode.kind === 'add' ? mode.heads : mode.kind === 'take_out' ? 0 : heads, cart, name, ...(seat ? { seating: { counts, ...details } } : {}) });
     setBusy(false);
-    if (message) setError(message);
-    else onClose();
+    if (message) {
+      setSentTiles(null);
+      setError(message);
+    } else onClose();
   };
   const sendLabel = seat ? 'Start order · send to kitchen' : mode.kind === 'take_out' ? 'Send take-out order' : 'Send to kitchen';
   const pickedStand = stands.find((s) => s.id === standId);
   const asideTitle = seat ? (pickedStand ? `${standLabel(pickedStand)} · new` : 'New order') : mode.kind === 'take_out' ? 'Take-out · new' : mode.label;
-  // The arrow keys walk the row from the stand that has focus, skipping stands in use and stopping at both ends.
+  // The arrow keys walk the row from the table that has focus, stopping at both ends.
   const walkStands = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    const choices = seatStandChoices(stands, tiles);
-    const from = choices.findIndex((c) => standButtons.current.get(c.id) === e.target);
-    const base = from >= 0 ? from : choices.findIndex((c) => c.id === standId);
-    const step = e.key === 'ArrowRight' ? 1 : -1;
-    for (let i = base + step; i >= 0 && i < choices.length; i += step) {
-      if (choices[i]!.inUse) continue;
-      e.preventDefault();
-      setStandId(choices[i]!.id);
-      standButtons.current.get(choices[i]!.id)?.focus();
-      return;
-    }
+    const from = free.findIndex((c) => standButtons.current.get(c.id) === e.target);
+    const base = from >= 0 ? from : free.findIndex((c) => c.id === standId);
+    const next = free[base + (e.key === 'ArrowRight' ? 1 : -1)];
+    if (!next) return;
+    e.preventDefault();
+    setStandId(next.id);
+    setTaken(null);
+    standButtons.current.get(next.id)?.focus();
   };
   const pickerHeads = mode.kind === 'add' ? mode.heads : mode.kind === 'take_out' ? null : heads;
   // A panel under the shell's header, not a full-screen cover: the status pill and the tabs stay in view the whole time (T-527b).
@@ -191,27 +204,35 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
         {seat ? (
           <section aria-label="Table" className="space-y-3">
             <h3 className="text-sm font-semibold text-muted">Table</h3>
-            <div className="relative flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:thin]" onKeyDown={walkStands}>
-              {seatStandChoices(stands, tiles).map((s) => (
-                <button
-                  key={s.id}
-                  ref={(el) => {
-                    if (el) standButtons.current.set(s.id, el);
-                    else standButtons.current.delete(s.id);
-                  }}
-                  type="button"
-                  data-erp-size="free"
-                  disabled={s.inUse}
-                  aria-disabled={s.inUse}
-                  aria-pressed={s.id === standId}
-                  aria-label={s.inUse ? `${pickerLabel(s)}, in use` : pickerLabel(s)}
-                  className={`${STAND} ${s.inUse ? 'border-dashed border-surface-border bg-canvas text-muted' : s.id === standId ? 'border-ink bg-ink text-canvas' : idle}`}
-                  onClick={() => setStandId(s.id)}
-                >
-                  {s.name?.trim() ? `${s.number} · ${s.name.trim()}` : s.number}
-                </button>
-              ))}
-            </div>
+            {waiting ? <p className="text-sm text-muted">{WAITING_TABLES}</p> : null}
+            {!waiting && free.length > 0 ? (
+              <div className="relative flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:thin]" onKeyDown={walkStands}>
+                {free.map((s) => (
+                  <button
+                    key={s.id}
+                    ref={(el) => {
+                      if (el) standButtons.current.set(s.id, el);
+                      else standButtons.current.delete(s.id);
+                    }}
+                    type="button"
+                    data-erp-size="free"
+                    aria-pressed={s.id === standId}
+                    aria-label={pickerLabel(s)}
+                    className={`${STAND} ${s.id === standId ? 'border-ink bg-ink text-canvas' : idle}`}
+                    onClick={() => {
+                      setStandId(s.id);
+                      setTaken(null);
+                    }}
+                  >
+                    {s.name?.trim() ? `${s.number} · ${s.name.trim()}` : s.number}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {openTables === 'offline' ? <p className="text-sm text-muted">{OFFLINE_TABLES}</p> : null}
+            {openTables === 'unread' ? <p className="text-sm text-muted">{UNREAD_TABLES}</p> : null}
+            {!waiting && stands.length > 0 && free.length === 0 ? <p className="text-sm font-semibold">{ALL_TABLES_TAKEN}</p> : null}
+            {taken ? <p role="status" className="text-sm font-semibold text-warning-ink">{taken}</p> : null}
             {stands.length === 0 ? <p className="text-sm text-muted">This store has no stands yet. A manager adds them in the ERP.</p> : null}
             <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Heads">
               <span className="text-sm font-semibold text-muted">Heads</span>
@@ -435,58 +456,6 @@ export function UnlockHeadsDialog({ label, reasons, needsPin, onClose, onConfirm
           </label>
         ) : null}
         <LineApprovalField mode={needsPin ? 'pin' : 'none'} pin={pin} onPin={setPin} />
-      </div>
-    </Dialog>
-  );
-}
-
-/**
- * T-681 H1: the cashier corrects the guests of a table a server has already counted (the count is locked to servers, as in v1). A number (- / +), a reason of 8+ characters, Correct. May raise or lower the bill;
- * the server's sentence (package already served, senior/PWD, offline) comes back from `onConfirm` and the dialog stays.
- */
-export function CorrectHeadsDialog({ label, current, onClose, onConfirm, headsMax = HEADS_MAX }: { /** T-741 S2: the rule pos.party_size_max (from the snapshot). */ headsMax?: number; label: string; current: number; onClose: () => void; onConfirm: (heads: number, reason: string) => Promise<string | null> }) {
-  const [heads, setHeads] = useState(current);
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const ready = reason.trim().length >= HEADS_CORRECT_REASON_MIN && heads >= HEADS_MIN && heads <= headsMax && heads !== current;
-  const confirm = async () => {
-    setBusy(true);
-    const message = await onConfirm(heads, reason.trim());
-    setBusy(false);
-    if (message) setError(message);
-    else onClose();
-  };
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={`Correct the guest count for ${label}`}
-      description="Counted as above. The bill follows the new number, up or down. It is recorded with your reason."
-      size="sm"
-      footer={
-        <div className="space-y-2">
-          {error ? <p role="alert" className="text-sm font-semibold text-danger">{error}</p> : null}
-          <button type="button" data-erp-size="free" className={SEND} disabled={!ready || busy} aria-disabled={!ready || busy} onClick={confirm}>
-            {busy ? 'Correcting…' : 'Correct guest count'}
-          </button>
-        </div>
-      }
-    >
-      <div className="space-y-4">
-        <div className="flex items-center justify-center gap-4" role="group" aria-label="Guests">
-          <button type="button" data-erp-size="free" className={STEP} aria-label="Fewer guests" disabled={heads <= HEADS_MIN} onClick={() => setHeads((h) => Math.max(HEADS_MIN, h - 1))}>
-            −
-          </button>
-          <span className="min-w-12 text-center text-3xl font-bold tabular-nums" aria-live="polite">{heads}</span>
-          <button type="button" data-erp-size="free" className={STEP} aria-label="More guests" disabled={heads >= headsMax} onClick={() => setHeads((h) => Math.min(headsMax, h + 1))}>
-            +
-          </button>
-        </div>
-        <label className="block space-y-2 text-sm font-semibold text-muted">
-          <span className="block">Reason (at least {HEADS_CORRECT_REASON_MIN} characters)</span>
-          <input type="text" data-erp-size="free" className={FIELD} value={reason} onChange={(e) => setReason(e.target.value.slice(0, CANCEL_REASON_MAX))} />
-        </label>
       </div>
     </Dialog>
   );

@@ -176,20 +176,18 @@ describe('Button — T-334 slice 2 contract', () => {
     expect(html).toContain('<svg');
   });
 
-  // T-448: the round icon button - words become the accessible name + hover tip, never visible text.
-  it('icon buttons: Edit (not primary, not danger) renders a round white-on-red or white-on-ink icon with the words as aria-label and data-tip, and no visible text', () => {
-    const cases: Array<[string, 'primary' | 'secondary' | 'danger', string, string]> = [
-      ['Edit', 'secondary', 'Edit', 'bg-ink'],
-    ];
-    for (const [words, variant, name, fill] of cases) {
-      const html = renderToStaticMarkup(createElement(Button, { variant, children: words }));
+  // WO-34: every button always shows its word with its icon in front when it has one — no round icon-only buttons, no bg-ink buttons.
+  it('secondary action buttons show icon + visible word in white-bordered style (no erp-icon-btn, no bg-ink)', () => {
+    for (const [words, shown] of [['Edit', 'Edit'], ['Save', 'Save'], ['+ Add supplier', 'Add supplier'], ['Cancel', 'Cancel']] as const) {
+      const html = renderToStaticMarkup(createElement(Button, { variant: 'secondary', children: words }));
       const t = classTokens(html);
-      expect(html, words).toContain(`aria-label="${name}"`);
-      expect(html, words).toContain(`data-tip="${name}"`);
       expect(html, words).toContain('<svg');
-      expect(html.replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, ''), `${words}: no visible text`).toBe('');
-      for (const need of ['rounded-full', 'h-11', 'w-11', 'erp-icon-btn', fill]) expect(t.has(need), `${words} ${need}`).toBe(true);
-      expect(t.has('rounded-[12px]'), words).toBe(false);
+      expect(html.replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, ''), `${words}: the word is visible`).toBe(shown);
+      for (const need of ['rounded-full', 'border-surface-border', 'bg-surface', 'text-ink', 'min-h-11', 'px-4', 'whitespace-nowrap']) expect(t.has(need), `${words} ${need}`).toBe(true);
+      expect(t.has('erp-icon-btn'), `${words}: no erp-icon-btn`).toBe(false);
+      expect(t.has('bg-ink'), `${words}: no bg-ink`).toBe(false);
+      expect(t.has('w-11'), `${words}: not a round icon button`).toBe(false);
+      expect(html, `${words}: visible word names it, no data-tip`).not.toContain('data-tip');
     }
   });
 
@@ -206,10 +204,16 @@ describe('Button — T-334 slice 2 contract', () => {
     }
   });
 
-  it('a secondary icon button is still icon-only (the control of the pill rule: only primary gains words)', () => {
-    const html = renderToStaticMarkup(createElement(Button, { variant: 'secondary', children: 'Save' }));
-    expect(classTokens(html).has('erp-icon-btn')).toBe(true);
-    expect(html.replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, '')).toBe('');
+  it('busyIcon replaces the resting icon/triangle so a busy button never renders two icons', () => {
+    const busy = createElement('svg', { 'data-busy': 'true' });
+    for (const variant of ['primary', 'secondary', 'ghost', 'danger'] as const) {
+      const html = renderToStaticMarkup(createElement(Button, { variant, busyIcon: busy, children: 'Delete' }));
+      expect(html.match(/<svg/g)?.length, variant).toBe(1);
+      expect(html, variant).toContain('data-busy="true"');
+    }
+    const noIcon = renderToStaticMarkup(createElement(Button, { icon: null, busyIcon: busy, children: 'Save' }));
+    expect(noIcon.match(/<svg/g)?.length).toBe(1);
+    expect(noIcon).toContain('data-busy="true"');
   });
 
   // T-448: Ian's explicit request supersedes ADR-013's outlined danger FOR ICON BUTTONS; text danger stays outlined (test above).
