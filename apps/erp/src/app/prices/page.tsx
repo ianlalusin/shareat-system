@@ -34,6 +34,7 @@ import {
 } from './actions';
 import { applyFlaggedCostPriceAction } from './cost-actions';
 import { CostPricingModal } from './CostPricingModal';
+import { offCellOf } from './off-cell';
 import { sizeLinkOf, type SizeLinkView } from './size-link';
 import { loadPricesPage, storesInScope, withOrgPrincipal, type DaypartView, type PricesPageData, type ScheduledOffer } from '../menu/lib';
 import { dayName, time12, windowText } from '../menu/daypart-text';
@@ -609,6 +610,7 @@ function PriceForm({
   triggerClassName,
   triggerVariant = 'secondary',
   triggerAttrs,
+  startAmount,
 }: {
   channel: Channel;
   itemType: 'a_la_carte' | 'package' | 'refill';
@@ -626,6 +628,8 @@ function PriceForm({
   /** T-647: styles the trigger when it is a price figure in a table cell. */
   triggerClassName?: string;
   triggerVariant?: 'secondary' | 'ghost';
+  /** T-797: the price of a channel not on sale, which the form starts from. */
+  startAmount?: string;
 }) {
   const accessibleName = triggerLabel ?? (typeof trigger === 'string' ? trigger : undefined);
   return (
@@ -646,7 +650,7 @@ function PriceForm({
           )}
           {itemType !== 'refill' && (
             <Field label={channel === 'online' ? 'Fixed price' : 'New price'} className="text-sm" rule={MENU_PRICE_RULES.amount}>
-              <Input {...nativeAttrs(MENU_PRICE_RULES.amount)} className="w-full" />
+              <Input key={startAmount} {...nativeAttrs(MENU_PRICE_RULES.amount)} defaultValue={startAmount} className="w-full" />
             </Field>
           )}
           {channel === 'online' && (
@@ -818,7 +822,7 @@ function panelParts({
         </div>
   );
   const frame = cell ? 'flex flex-col items-end gap-2' : 'space-y-4 rounded-[10px] bg-canvas p-4';
-  const cellForm = (trigger: string, triggerLabel: string, triggerClassName: string) => (
+  const cellForm = (trigger: ReactNode, triggerLabel: string, triggerClassName: string, startAmount?: string) => (
     <PriceForm
       channel={channel}
       itemType={itemType}
@@ -829,8 +833,46 @@ function panelParts({
       triggerClassName={triggerClassName}
       title={`Set price — ${CHANNEL_LABEL[channel]}`}
       {...(whenChoices.length > 0 ? { whenChoices } : {})}
+      {...(startAmount !== undefined ? { startAmount } : {})}
     />
   );
+  const off = offCellOf({ itemType, channel, variantId, slots: data.slots, offPrices: data.offPrices });
+  if (off) {
+    const shown = (
+      <span className="flex flex-col items-end text-muted">
+        <span className="tabular-nums">{off.price}</span>
+        <span className="text-xs">{off.label}</span>
+      </span>
+    );
+    return {
+      node: (
+        <div className={frame}>
+          {!cell && <h3 className="text-sm font-semibold">{CHANNEL_LABEL[channel]}</h3>}
+          {cell && canAdd ? (
+            cellForm(shown, `${off.price}, ${off.label} — set the ${CHANNEL_SHORT[channel]} price for ${label}`, FIGURE_TRIGGER, off.price)
+          ) : (
+            <span className={cell ? undefined : 'self-start'}>{shown}</span>
+          )}
+          {!cell && canAdd && (
+            <div className="flex flex-wrap items-center gap-2">
+              <PriceForm
+                channel={channel}
+                itemType={itemType}
+                hidden={hidden}
+                trigger="Set price"
+                title={`Set price — ${CHANNEL_LABEL[channel]}`}
+                startAmount={off.price}
+                {...(whenChoices.length > 0 ? { whenChoices } : {})}
+              />
+            </div>
+          )}
+          {laterLines}
+        </div>
+      ),
+      more,
+      danger,
+    };
+  }
   // OFF online: show "Not online" (clickable to set an online price rule when permitted), plus any fault or future-dated price.
   if (!isOn) {
     return {
