@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * T-730 S3 - the Categories tab's "Add items" in a real DOM: one dialog, a searchable checklist of the items that sit in OTHER categories, tick many, one save.
+ * T-730 S3 - a category row's "Add items" in a real DOM: one dialog, a searchable checklist of the items that sit in OTHER categories, tick many, one save.
  * The server action is stubbed: what is under test is what the person sees and what is sent. Each case says [kills: ...] the mutant it goes red on.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,7 @@ import { act, createElement as h } from 'react';
 import { createRoot } from 'react-dom/client';
 
 vi.mock('../src/app/menu/actions', () => ({ addItemsToCategoryAction: async () => undefined }));
-vi.mock('next/navigation', () => ({ usePathname: () => '/menu', useSearchParams: () => new URLSearchParams('tab=categories') }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/menu', useSearchParams: () => new URLSearchParams('tab=items') }));
 
 import { AddItemsButton, AddItemsHost, type MovableItem } from '../src/app/menu/AddItemsModal';
 
@@ -53,7 +53,7 @@ const page = () =>
   h(AddItemsHost, {
     categories: CATS,
     items: ITEMS,
-    tab: 'categories',
+    tab: 'items',
     store: 'store-1',
     children: [h(AddItemsButton, { key: 'd', categoryId: 'c-drinks', name: 'Drinks' }), h(AddItemsButton, { key: 'g', categoryId: 'c-grill', name: 'Grill' })],
   });
@@ -104,17 +104,18 @@ describe('Add items', () => {
     // the test React does not run form actions, so read what the form WOULD send, exactly as a submit does
     const sent = new FormData(host.querySelector('form')!);
     expect(sent.get('categoryId')).toBe('c-drinks');
-    expect(sent.get('tab')).toBe('categories');
+    expect(sent.get('tab')).toBe('items');
     expect(sent.get('store')).toBe('store-1');
     expect(sent.getAll('itemId')).toEqual(['i-pork', 'i-rice']);
   });
 });
 
 describe('where the button is wired', () => {
-  const tab = readFileSync(join(import.meta.dirname, '../src/app/menu/CategoriesTab.tsx'), 'utf8');
+  const src = (f: string) => readFileSync(join(import.meta.dirname, '../src/app/menu', f), 'utf8');
   it('only a menu manager sees it, only on an ACTIVE category, and the list is a la carte items only [kills: gate dropped / packages offered]', () => {
-    expect(tab).toContain("const manage = canManage && c.status === 'active';");
-    expect(tab).toMatch(/const controls: RowControl\[\] = manage[\s\S]*<AddItemsButton categoryId=\{c\.id\} name=\{c\.name\} \/>[\s\S]*: \[\];/);
-    expect(tab).toContain("i.itemType === 'a_la_carte' && i.status === 'active'");
+    const tab = src('ItemsTab.tsx');
+    expect(tab).toContain("data.canManage && c.status === 'active' ? <CategoryActions");
+    expect(src('CategoryActions.tsx')).toContain('<AddItemsButton categoryId={c.id} name={c.name} />');
+    expect(tab).toContain("view.overview.filter((i) => alacarte(i) && i.status === 'active')");
   });
 });

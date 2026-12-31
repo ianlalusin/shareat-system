@@ -1,6 +1,6 @@
 /**
  * T-680 - where an old /menu/catalogue address lands on the one-page Menu. The catalogue's Type filter picks the matching tab; its Status / Only filters ride on
- * the Categories tab as `show`. The search text is not carried (the flash cookie has no free-text slot). Pure, so a test can pin every mapping.
+ * the À la carte tab as its chips (T-794). The search text is not carried (the flash cookie has no free-text slot). Pure, so a test can pin every mapping.
  */
 import { isUuid } from '../lib';
 
@@ -11,9 +11,9 @@ export interface CatalogueQuery {
   store?: string;
 }
 export interface MenuNav {
-  tab: 'items' | 'packages' | 'refills' | 'categories';
+  tab: 'items' | 'packages' | 'refills';
   store?: string;
-  show?: 'norule' | 'notoffered' | 'retired';
+  show?: 'needs' | 'off' | 'retired';
 }
 
 export function catalogueRedirect(sp: CatalogueQuery): MenuNav {
@@ -21,6 +21,6 @@ export function catalogueRedirect(sp: CatalogueQuery): MenuNav {
   if (sp.type === 'a_la_carte') return { tab: 'items', ...store };
   if (sp.type === 'package') return { tab: 'packages', ...store };
   if (sp.type === 'refill') return { tab: 'refills', ...store };
-  const show = sp.status === 'retired' ? 'retired' : sp.filter === 'no_rule' ? 'norule' : sp.filter === 'not_offered' ? 'notoffered' : null;
-  return { tab: 'categories', ...store, ...(show ? { show } : {}) };
+  const show = sp.status === 'retired' ? 'retired' : sp.filter === 'no_rule' ? 'needs' : sp.filter === 'not_offered' ? 'off' : null;
+  return { tab: 'items', ...store, ...(show ? { show } : {}) };
 }

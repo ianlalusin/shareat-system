@@ -461,8 +461,8 @@ const EXEMPT: Record<string, { count: number; reason: string }> = {
   'menu/EditPackageWindow.tsx': { count: 3, reason: 'controlled window fields (price, guests covered, extra guest) saved by savePackageSetupAction; the domain field rules run on the server before any write' },
   'menu/ItemControls.tsx': { count: 2, reason: 'controlled amount fields (the online price window and the batch bar), saved by onlinePriceAction through setOnlinePriceRuleBatch, which parses the figure and refuses a bad one in words before any write; the preview shows it live' },
   'menu/FlavourControls.tsx': { count: 3, reason: 'controlled inline fields (the price change at this store, the flavour name in Rename and in Add), saved by flavourSwitchAction / renameFlavourTabAction / addFlavourTabAction, which run MENU_OPTION_PRICE_RULES / MENU_OPTION_VALUE_RULES on the server before any write' },
+  'menu/MoneyBox.tsx': { count: 1, reason: 'the one typed price box of the menu lists: controlled input whose save action runs the price rules on the server and says a refusal under the box' },
   'menu/KitchenTab.tsx': { count: 3, reason: 'slaMinutes / sortOrder are ruled in the kitchen rule set, but this tab is not on a CheckedForm yet (the S7 sweep owns that); T-570 marks them inputMode for the entry behaviour' },
-  'menu/PackageControls.tsx': { count: 1, reason: 'the inline price cell: one controlled input, Enter saves through quickPriceAction, which runs MENU_PRICE_RULES and says a refusal under the cell' },
   'sales-days/SalesDayForm.tsx': { count: 2, reason: 'channel_* / tender_*: no field rule — judged by the salesDay.channels.tickedOrTyped business rule (T-504) and the domain parser' },
 };
 

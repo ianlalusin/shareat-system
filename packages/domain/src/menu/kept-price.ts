@@ -8,7 +8,7 @@
 import { authorize, type Actor } from '@shareat/auth';
 import { listPricingRulesForStore, menuRepo, setKeptPrice, type Tx } from '@shareat/db';
 import { MENU_CHANNELS, type MenuChannel, type MenuPricingMode } from '@shareat/db/schema';
-import type { Decimal } from '@shareat/core/money';
+import { isZero, type Decimal } from '@shareat/core/money';
 import { gone, refuse } from '../shared/refusal';
 import { audit, inTx, parseMenuAmount } from './shared';
 
@@ -88,6 +88,11 @@ export async function keepMenuPrice(
       throw refuse('keepMenuPrice: the counter price is by hour or a bundle.', 'This item is priced by menu hour or as a bundle, so it has no single price to save.');
     }
     const amount = input.amount == null || input.amount.trim() === '' ? null : parseMenuAmount(input.amount, 'keepMenuPrice: the price', 'The price', false);
+    if (amount !== null && isZero(amount)) throw refuse('keepMenuPrice: the price is zero.', 'The price must be greater than ₱0.');
+    // The counter sells whole pesos; a figure with centavos already in the box may be saved as it is.
+    if (amount !== null && channel === 'store' && !amount.endsWith('.00') && amount !== (await loadOffPrices(trx, actor.orgId, storeId, [variantId])).get(variantId)!.store) {
+      throw refuse('keepMenuPrice: the store price must be a whole peso.', 'The price must be a whole peso amount (no centavos).');
+    }
     const snapshot = async () => {
       const rule = (await listPricingRulesForStore(trx, actor.orgId, storeId, [variantId])).get(variantId);
       return { keptStorePrice: rule?.keptStorePrice ?? null, keptOnlinePrice: rule?.keptOnlinePrice ?? null };

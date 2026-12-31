@@ -34,7 +34,7 @@ function useAnswer() {
 }
 
 /** The form the online-price action reads, from the typed fields. */
-function ruleForm(storeId: string, variantIds: readonly string[], rule: OnlineRule): FormData {
+export function ruleForm(storeId: string, variantIds: readonly string[], rule: OnlineRule): FormData {
   const fd = new FormData();
   fd.set('storeId', storeId);
   for (const id of variantIds) fd.append('variantId', id);
@@ -275,16 +275,18 @@ export function AddToMenuButton({ storeId, stockItemId, name, stations }: { stor
   );
 }
 
-export function OnlineSwitch({ storeId, name, variantId, on, hasStorePrice, lockedBecause }: { storeId: string; name: string; variantId: string; on: boolean; hasStorePrice: boolean; lockedBecause: string | null }) {
+/** Switching on needs the item on at the counter; it uses the price kept for online as the item's own, else "same as store". */
+export function OnlineSwitch({ storeId, name, variantId, on, storeLive, hasStorePrice, ownAmount = null, tip = null, lockedBecause }: { storeId: string; name: string; variantId: string; on: boolean; storeLive: boolean; hasStorePrice: boolean; ownAmount?: string | null; tip?: string | null; lockedBecause: string | null }) {
   const { pending, error, run } = useAnswer();
-  const blocked = lockedBecause ?? (!on && !hasStorePrice ? 'Set a store price on /prices first.' : null);
+  const blocked = lockedBecause ?? (!on && !storeLive ? (hasStorePrice ? 'Switch the item on first.' : 'Set a store price first.') : null);
   const flip = (): void => {
-    if (!on && !hasStorePrice) return;
-    run(() => onlinePriceAction(ruleForm(storeId, [variantId], on ? { kind: 'not_online' } : { kind: 'same' })));
+    if (!on && !storeLive) return;
+    const rule: OnlineRule = on ? { kind: 'not_online' } : ownAmount !== null ? { kind: 'own', amount: ownAmount } : { kind: 'same' };
+    run(() => onlinePriceAction(ruleForm(storeId, [variantId], rule)));
   };
   return (
     <div className="flex flex-col items-start">
-      <Switch on={on} label={`Online for ${name}`} blockedBecause={blocked} busy={pending} onToggle={flip} />
+      <Switch on={on} label={`Online for ${name}`} tip={tip} blockedBecause={blocked} busy={pending} onToggle={flip} />
       {error && (
         <p role="alert" className="max-w-56 text-xs text-danger">
           {error}

@@ -38,9 +38,9 @@ export function listScope(rule: { mode: 'direct' | 'recipe' | 'no_stock'; stock?
 // ---------------------------------------------------------------------------------------------------------------------
 // Chips
 // ---------------------------------------------------------------------------------------------------------------------
-export const ITEM_SHOWS = ['all', 'needs', 'soldout', 'off', 'notsold'] as const;
+export const ITEM_SHOWS = ['all', 'needs', 'soldout', 'off', 'notsold', 'retired'] as const;
 export type ItemShow = (typeof ITEM_SHOWS)[number];
-export const ITEM_SHOW_LABEL: Record<ItemShow, string> = { all: 'All', needs: 'Needs setup', soldout: 'Sold out today', off: 'Off', notsold: 'Not sold here' };
+export const ITEM_SHOW_LABEL: Record<ItemShow, string> = { all: 'All', needs: 'Needs setup', soldout: 'Sold out today', off: 'Off', notsold: 'Not sold here', retired: 'Retired' };
 
 export interface ChipRow {
   on: boolean;
@@ -52,6 +52,8 @@ export interface ChipRow {
   virtual: object | null;
 }
 export function itemMatchesShow(r: ChipRow, show: ItemShow): boolean {
+  // Retired items are not rows of this list: the Retired view is built from the catalogue.
+  if (show === 'retired') return false;
   if (show === 'notsold') return r.notSoldHere && r.virtual === null;
   if (r.notSoldHere && show !== 'needs' && show !== 'off') return false;
   if (show === 'needs') return r.status === 'needs_setup';
@@ -88,6 +90,7 @@ export function ruleFromFields(f: RuleFields): { ok: true; rule: OnlineRule } | 
 export function ruleToFields(rule: OnlineRule): { kind: OnlineRule['kind']; value: string } {
   if (rule.kind === 'pesos') return { kind: 'pesos', value: rule.amount };
   if (rule.kind === 'percent') return { kind: 'percent', value: rule.percent };
+  if (rule.kind === 'own') return { kind: 'own', value: rule.amount };
   return { kind: rule.kind, value: '' };
 }
 export function ruleFromForm(kind: string, value: string): OnlineRule | null {
@@ -95,6 +98,7 @@ export function ruleFromForm(kind: string, value: string): OnlineRule | null {
   if (kind === 'not_online') return { kind: 'not_online' };
   if (kind === 'pesos') return { kind: 'pesos', amount: value.trim() };
   if (kind === 'percent') return { kind: 'percent', percent: value.trim() };
+  if (kind === 'own') return { kind: 'own', amount: value.trim() };
   return null;
 }
 

@@ -661,6 +661,33 @@ export async function lastLiveOffers(tx: Tx, storeId: string, variantIds: readon
     .orderBy(menuOffers.variantId, menuOffers.channel, desc(menuOffers.effectiveFrom), desc(menuOffers.createdAt));
 }
 
+/** T-794: the prices waiting to take effect at the store (not withdrawals), the soonest first. */
+export async function scheduledOffers(tx: Tx, storeId: string, variantIds: readonly string[]) {
+  if (variantIds.length === 0) return [];
+  return tx
+    .select({
+      variantId: menuOffers.variantId,
+      channel: menuOffers.channel,
+      daypartId: menuOffers.daypartId,
+      pricingMode: menuOffers.pricingMode,
+      amount: menuOffers.amount,
+      bundleHeads: menuOffers.bundleHeads,
+      markupPercent: menuOffers.markupPercent,
+      fixedMarkupAmount: menuOffers.fixedMarkupAmount,
+      effectiveFrom: menuOffers.effectiveFrom,
+    })
+    .from(menuOffers)
+    .where(
+      and(
+        eq(menuOffers.storeId, storeId),
+        inArray(menuOffers.variantId, [...variantIds]),
+        eq(menuOffers.withdrawn, false),
+        sql`${menuOffers.effectiveFrom} > date_trunc('milliseconds', clock_timestamp() + interval '999 microseconds')`,
+      ),
+    )
+    .orderBy(menuOffers.effectiveFrom);
+}
+
 /** T-797: the variants that have ever had a price by menu hour at the store. */
 export async function variantsPricedByHour(tx: Tx, storeId: string): Promise<Set<string>> {
   const rows = await tx.selectDistinct({ variantId: menuOffers.variantId }).from(menuOffers).where(and(eq(menuOffers.storeId, storeId), isNotNull(menuOffers.daypartId)));

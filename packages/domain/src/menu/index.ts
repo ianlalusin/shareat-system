@@ -26,6 +26,7 @@ export type { ProjectedStoreMenu, StoreMenuV2 } from './project';
 export * from './order';
 export {
   saveVariantCostPricing,
+  saveQuickStorePrice,
   applyFlaggedCostPrice,
   resolveItemPricing,
   resolveEffectiveCost,
