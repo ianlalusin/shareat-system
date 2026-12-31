@@ -692,7 +692,7 @@ describe('X - DEF-617: a refused save keeps what was typed and reopens in edit m
     expect(form).toBeDefined();
     expect(form, 'reopened: not disabled').not.toContain('<fieldset disabled');
     expect(form, 'Save is showing').toMatch(/<button[^>]*type="submit"[^>]*(?:aria-label="Save"[^>]*>|>(?:\s*<[^>]+>)*\s*Save\s*(?:<[^>]+>\s*)*<\/button>)/);
-    expect(form).toContain('aria-label="Cancel"'); // T-448: Cancel is an icon button
+    expect(form).toMatch(/<button[^>]*type="button"[^>]*><svg[^>]*>.*?<\/svg>Cancel<\/button>/); // WO-34: Cancel shows its icon + word
     expect(form, 'the page draws the STORED value (so Cancel restores it) ...').toContain(`value="${stored.pos_v1_alias}"`);
     expect(form, '... and never a typed one: the browser applies the typing (R3)').not.toContain('TypedAliasQ');
     expect(form).not.toContain('TypedAliasQ');

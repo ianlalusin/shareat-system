@@ -68,11 +68,11 @@ export function ConfirmDestructive({ tier, label, consequence, expectedName, qui
       {toggle.face}
     </Button>
   ) : quiet ? (
-    <Button type="button" variant="secondary" icon={null} aria-label={name ?? (shortLabel ? label : undefined)} title={shortLabel ? label : undefined} onClick={() => setOpen(true)}>
+    <Button type="button" variant="secondary" aria-label={name ?? (shortLabel ? label : undefined)} title={shortLabel ? label : undefined} onClick={() => setOpen(true)}>
       {shortLabel ?? label}
     </Button>
   ) : (
-    <Button type="button" variant="danger" icon={null} aria-label={name ?? (shortLabel ? label : undefined)} title={shortLabel ? label : undefined} onClick={() => setOpen(true)}>
+    <Button type="button" variant="danger" aria-label={name ?? (shortLabel ? label : undefined)} title={shortLabel ? label : undefined} onClick={() => setOpen(true)}>
       {shortLabel ?? label}
     </Button>
   );
@@ -116,11 +116,11 @@ export function ConfirmDestructive({ tier, label, consequence, expectedName, qui
         {/* T-691 S3, ACTION ROW: the way out sits on the left, the confirming button rightmost. DialogActions pins it and prints the form's "To void, ..." line above it. */}
         <DialogActions>
           {/* Closes through the dialog itself, so the browser puts focus back on the button that opened it. */}
-          <Button type="button" variant="ghost" icon={null} onClick={(e) => e.currentTarget.closest('dialog')?.close()}>
+          <Button type="button" variant="secondary" onClick={(e) => e.currentTarget.closest('dialog')?.close()}>
             Cancel
           </Button>
           {/* T-663 R9: the confirming press disables itself and says it is working until the action answers. */}
-          <SubmitButton variant={tier === 'confirm' && quiet ? 'primary' : 'danger'} icon={null} disabled={!ready} pendingLabel="Working…">
+          <SubmitButton variant={tier === 'confirm' && quiet ? 'primary' : 'danger'} disabled={!ready} pendingLabel="Working…">
             {label}
           </SubmitButton>
         </DialogActions>

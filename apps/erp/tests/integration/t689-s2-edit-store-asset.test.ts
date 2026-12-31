@@ -106,9 +106,9 @@ const saveStore = (who: Person, fields: Record<string, string>) => run(who, () =
 const saveAsset = (who: Person, fields: Record<string, string>) => run(who, () => assetActions.saveAssetAction(fd(fields)));
 
 const decode = (s: string) => s.replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"');
-/** The accessible name of every Edit button: its aria-label, or its text when it is a text button ("Edit store"). */
+/** The accessible name of every Edit button: its aria-label, or its text ("Edit store") with the icon in front left out (WO-34). */
 const editButtons = (html: string) =>
-  [...html.matchAll(/<button\b[^>]*?(?:aria-label="(Edit [^"]*)"[^>]*>|>(Edit [^<]*)<\/button>)/g)].map((m) => decode((m[1] ?? m[2])!));
+  [...html.replace(/<svg\b.*?<\/svg>/gs, '').matchAll(/<button\b[^>]*?(?:aria-label="(Edit [^"]*)"[^>]*>|>(Edit [^<]*)<\/button>)/g)].map((m) => decode((m[1] ?? m[2])!));
 const names = (html: string) => new Set([...html.matchAll(/<(?:input|select|textarea)\b[^>]*\bname="([^"]+)"/g)].map((m) => m[1]!));
 const storePageAs = async (who: Person, id: string, params: Record<string, string> = {}) => {
   h.actor = who;
