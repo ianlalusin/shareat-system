@@ -83,7 +83,7 @@ describe('T-633 the Tables section', () => {
     expect(rows[0]).toContain('Clear name');
     expect(rows[1]).not.toContain('Clear name');
     for (const r of rows) {
-      expect(r).toContain('aria-label="Save"'); // the Save button is an icon button
+      expect(r).toMatch(/<button[^>]*type="submit"[^>]*><svg[^>]*>.*?<\/svg>Save<\/button>/); // WO-34: Save shows its icon + visible word
       expect(r).toMatch(/name="standId"/);
     }
   });

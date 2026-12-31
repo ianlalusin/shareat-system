@@ -119,8 +119,8 @@ describe('N3 — NewOrderForm shows a visible line number per row, with every co
       expect(html).toContain('name="itemId"');
       expect(html).toContain('name="quantity"');
       expect(html).toContain('name="rate"');
-      // T-448: "+ Add line" is a round icon button; its accessible name is "Add line" (leading "+ " dropped).
-      expect(html).toContain('aria-label="Add line"');
+      // WO-34: "+ Add line" renders with its plus icon and visible "Add line" text (leading "+ " dropped).
+      expect(html).toMatch(/<button[^>]*><svg[^>]*>.*?<\/svg>Add line<\/button>/);
       expect(html).toContain('Remove');
     },
     30000,

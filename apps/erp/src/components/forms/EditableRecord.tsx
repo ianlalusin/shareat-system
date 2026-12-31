@@ -24,7 +24,7 @@ import type { TypedView } from '@/lib/keep-typing';
 import { CheckContext } from './context';
 import { Dialog, type DialogSize } from '@/components/ui/Dialog';
 import { DialogActions } from '@/components/ui/DialogActions';
-import { ActionIcon } from '@/components/ui/action-icons';
+import { ActionIcon, actionIconFor } from '@/components/ui/action-icons';
 import { CheckSummary } from './CheckSummary';
 import { CHECKED_FORM_INITIAL, checkContextValue, checkedFormReducer, onCheckedSubmit, watchFormReset } from './check-state';
 import { focusControl, readNamedValues, ruledTarget } from './check-dom';
@@ -461,6 +461,10 @@ export function EditableRecordView({
         {editing ? null : (
           editText ? (
             <button type="button" ref={editRef} className={TEXT_BTN} aria-haspopup="dialog" onClick={onEdit}>
+              {(() => {
+                const ic = actionIconFor(editText);
+                return ic ? <ActionIcon name={ic} /> : null;
+              })()}
               {editText}
             </button>
           ) : (
