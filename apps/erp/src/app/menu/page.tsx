@@ -41,6 +41,8 @@ interface SearchParams {
   q?: string;
   show?: string;
   edit?: string;
+  /** The one-use token every redirect adds. */
+  f?: string;
   /** T-680: the + Item window opens on arrival with this type (the Add package / Add refill buttons). */
   add?: string;
 }
@@ -323,7 +325,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
             ) : tab === 'flavours' ? (
               <FlavoursTab data={data} rows={flavourRows} hasAny={data.flavours.length > 0} />
             ) : tab === 'categories' ? (
-              <CategoriesTab categories={extra.categories} allItems={extra.overview} rows={catRows} q={q} canManage={data.canManage} typed={typedCategories} storeId={data.storeId} />
+              <CategoriesTab categories={extra.categories} allItems={extra.overview} rows={catRows} q={q} canManage={data.canManage} typed={typedCategories} refusal={sp.error ?? null} redirectToken={sp.f ?? ''} storeId={data.storeId} />
             ) : tab === 'kitchen' ? (
               <KitchenTab data={data} rows={routeRows} copyStores={copyStores} typedStations={typedStations} />
             ) : (
