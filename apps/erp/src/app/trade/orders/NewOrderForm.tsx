@@ -52,6 +52,7 @@ export function NewOrderForm({
   canEditPriceList = false,
   branchPrices,
   today,
+  initial,
 }: {
   action: (fd: FormData) => void | Promise<void>;
   /** T-771 S4: the top bar's store is the SELLING store; the form carries it hidden and has no store select. */
@@ -74,11 +75,22 @@ export function NewOrderForm({
   canEditPriceList?: boolean;
   branchPrices: Record<string, string>;
   today: string;
+  /** What was typed before a refused save, by field name; a line box repeats once per row. */
+  initial?: Record<string, string | string[]>;
 }) {
-  const [customerId, setCustomerId] = useState(customers.find((c) => c.id === initialCustomerId)?.id ?? customers[0]?.id ?? '');
+  const typedList = (name: string): string[] => [initial?.[name] ?? []].flat();
+  const typedOne = (name: string): string | undefined => typedList(name)[0];
+  const typedLines: LineDraft[] = typedList('itemId').map((itemId, i) => ({
+    key: i + 1,
+    itemId,
+    quantity: typedList('quantity')[i] ?? '',
+    rate: typedList('rate')[i] ?? '',
+    sellBy: typedList('sellBy')[i] === 'pack' ? 'pack' : 'pcs',
+  }));
+  const [customerId, setCustomerId] = useState(customers.find((c) => c.id === (typedOne('customerId') ?? initialCustomerId))?.id ?? customers[0]?.id ?? '');
   const sellingStoreId = storeId;
-  const [lines, setLines] = useState<LineDraft[]>([{ key: 1, itemId: items[0]?.id ?? '', quantity: '', rate: '', sellBy: null }]);
-  const [nextKey, setNextKey] = useState(2);
+  const [lines, setLines] = useState<LineDraft[]>(typedLines.length > 0 ? typedLines : [{ key: 1, itemId: items[0]?.id ?? '', quantity: '', rate: '', sellBy: null }]);
+  const [nextKey, setNextKey] = useState(typedLines.length + 2);
 
   const customer = customers.find((c) => c.id === customerId);
   const treatment = customer?.treatment ?? 'external';
@@ -160,10 +172,10 @@ export function NewOrderForm({
             </Select>
           </Field>
           <Field label="Order date" rule={TRADE_ORDER_RULES.orderDate} className={`${label} erp-field-date`}>
-            <Input {...nativeAttrs(TRADE_ORDER_RULES.orderDate)}  type="date"  defaultValue={today} />
+            <Input {...nativeAttrs(TRADE_ORDER_RULES.orderDate)}  type="date"  defaultValue={typedOne('orderDate') ?? today} />
           </Field>
           <Field label="Reference (optional)" className="erp-field-code">
-            <Input name="referenceNo" placeholder="DR-0001" />
+            <Input name="referenceNo" placeholder="DR-0001" defaultValue={typedOne('referenceNo')} />
           </Field>
         </FormGrid>
       </FormSection>
@@ -214,7 +226,7 @@ export function NewOrderForm({
           return (
             <div
               key={l.key}
-              className={`grid grid-cols-2 gap-2 rounded-md border border-neutral-200 p-2 sm:items-end dark:border-neutral-800 ${choice ? 'sm:grid-cols-[1fr_7rem_9rem_13rem_auto]' : 'sm:grid-cols-[1fr_7rem_9rem_auto]'}`}
+              className={`grid grid-cols-2 gap-2 rounded-md border border-neutral-200 p-2 items-end dark:border-neutral-800 ${choice ? 'sm:grid-cols-[1fr_7rem_9rem_13rem_auto]' : 'sm:grid-cols-[1fr_7rem_9rem_auto]'}`}
             >
               <span className={`col-span-2 text-xs font-medium text-neutral-600 dark:text-neutral-400 ${choice ? 'sm:col-span-5' : 'sm:col-span-4'}`}>
                 Line {idx + 1}
@@ -295,14 +307,14 @@ export function NewOrderForm({
       <FormSection title="Fees and notes">
         <FormGrid layout="fields">
           <Field label="Delivery fee ₱ (optional)" rule={TRADE_ORDER_RULES.deliveryFee} className={`${label} erp-field-code`}>
-            <Input {...nativeAttrs(TRADE_ORDER_RULES.deliveryFee)}   placeholder="0.00" className="tabular-nums" />
+            <Input {...nativeAttrs(TRADE_ORDER_RULES.deliveryFee)} defaultValue={typedOne('deliveryFee')} placeholder="0.00" className="tabular-nums" />
           </Field>
           <Field label="Other fees ₱ (optional)" rule={TRADE_ORDER_RULES.otherFees} className={`${label} erp-field-code`}>
-            <Input {...nativeAttrs(TRADE_ORDER_RULES.otherFees)}   placeholder="0.00" className="tabular-nums" />
+            <Input {...nativeAttrs(TRADE_ORDER_RULES.otherFees)} defaultValue={typedOne('otherFees')} placeholder="0.00" className="tabular-nums" />
           </Field>
           <label className={`${label} erp-field-long`}>
             Notes (optional)
-            <Input name="notes" />
+            <Input name="notes" defaultValue={typedOne('notes')} />
           </label>
         </FormGrid>
       </FormSection>

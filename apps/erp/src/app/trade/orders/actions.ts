@@ -21,7 +21,7 @@ import { requireActor } from '../../../lib/session';
 import { errorMessage } from '@/lib/constraint-messages';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
-import { BIR_INVOICE_NO } from './typed-forms';
+import { BIR_INVOICE_NO, NEW_ORDER } from './typed-forms';
 import { can, verifyAdminApproval } from '@shareat/auth';
 import { loadDestructiveTarget, recordApproval } from '@/lib/destructive';
 
@@ -73,7 +73,9 @@ export async function createOrderAction(fd: FormData): Promise<void> {
     orderId = result.orderId;
     total = result.totalAmount;
   } catch (err) {
-    return await redirectWithFlash('/trade/orders', { store: storeId }, { error: errorMessage(err) });
+    // Every line box is kept, not only the changed ones: the rows are read back by position.
+    fd.delete('__changed');
+    return await redirectWithFlash('/trade/orders', { store: storeId }, { error: errorMessage(err), typed: keepTyping(fd, NEW_ORDER, storeId, { actorId: actor.personId }) });
   }
   revalidatePath('/trade/orders');
   return await redirectWithFlash(`/trade/orders/${orderId}`, {}, {

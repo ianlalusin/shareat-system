@@ -208,11 +208,11 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
                     <input type="hidden" name="store" value={storeId} />
                     <input type="hidden" name="tradeOrderId" value={l.order_id} />
                     <input type="hidden" name="tradeOrderLineId" value={l.line_id} />
-                    <Field label={l.pack_size ? `Quantity returned (${l.base_unit})` : 'Quantity returned'} rule={RETURN_RECORD_RULES.quantity}>
+                    <Field label={l.pack_size ? `Quantity (${l.base_unit})` : 'Quantity returned'} rule={RETURN_RECORD_RULES.quantity}>
                       <Input
                         {...nativeAttrs(RETURN_RECORD_RULES.quantity)}
                         defaultValue={one('quantity')}
-                        placeholder={l.pack_size ? `up to ${plainNumber(l.cap)} ${l.base_unit}` : `up to ${l.cap}`}
+                        placeholder={`up to ${l.pack_size ? plainNumber(l.cap) : l.cap}`}
                         inputMode="decimal"
                         className="w-full tabular-nums"
                       />

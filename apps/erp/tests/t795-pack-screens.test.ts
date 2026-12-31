@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /** T-795 section 5: the new-order choice, its price and hint; the delivery fill; the wording of a pack line. */
 import { afterEach, describe, expect, it } from 'vitest';
-import { act, createElement as h, type ReactNode } from 'react';
+import { act, createElement as h, type ReactElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { packQuantityText, packRecordText } from '@shareat/domain/pack';
 import { NewOrderForm } from '../src/app/trade/orders/NewOrderForm';
@@ -82,6 +82,18 @@ describe('T-795 new order', () => {
     await choose(soldBy(host)!, 'pcs');
     expect(host.textContent).not.toContain('= 24 pcs');
     expect(hidden(host, 'sellBy')).toBe('');
+  });
+
+  it('a refused save comes back with every line, the choice and the price', async () => {
+    const node = form() as ReactElement<Record<string, unknown>>;
+    const host = await mount(h(NewOrderForm, {
+      ...(node.props as Parameters<typeof NewOrderForm>[0]),
+      initial: { itemId: ['i1', 'i1'], quantity: ['1.5', '2'], sellBy: ['pack', ''], rate: ['300', ''], notes: 'call first' },
+    }));
+    expect([...host.querySelectorAll<HTMLInputElement>('input[name="quantity"]')].map((i) => i.value)).toEqual(['1.5', '2']);
+    expect([...host.querySelectorAll<HTMLInputElement>('input[name="sellBy"]')].map((i) => i.value)).toEqual(['pack', '']);
+    expect(rateBox(host).value).toBe('300');
+    expect(host.querySelector<HTMLInputElement>('input[name="notes"]')!.value).toBe('call first');
   });
 
   it.each([
