@@ -335,9 +335,22 @@ export const tradeOrderLines = pgTable(
      */
     suggestedQuantity: numeric('suggested_quantity', { precision: 14, scale: 3 }),
 
+    /**
+     * T-795 (0374). Set together on a line sold by the pack, all null otherwise. `quantity` and `unit` stay in the base unit;
+     * `packRate` is the price of one pack and `rate` (packRate / packSize) is information only. Captured, never a live join.
+     */
+    packUnit: text('pack_unit'),
+    packSize: numeric('pack_size', { precision: 14, scale: 3 }),
+    packRate: numeric('pack_rate', { precision: 14, scale: 2 }),
+
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    check('trade_order_lines_pack_trio_check', sql`(${t.packUnit} IS NULL) = (${t.packSize} IS NULL) AND (${t.packUnit} IS NULL) = (${t.packRate} IS NULL)`),
+    check('trade_order_lines_pack_unit_check', sql`${t.packUnit} IS NULL OR ${t.packUnit} IN ('box', 'pack', 'case', 'sack', 'tray', 'dozen')`),
+    check('trade_order_lines_pack_size_check', sql`${t.packSize} IS NULL OR (${t.packSize} > 0 AND ${t.packSize} < 'Infinity'::numeric)`),
+    check('trade_order_lines_pack_rate_check', sql`${t.packRate} IS NULL OR (${t.packRate} >= 0 AND ${t.packRate} < 'Infinity'::numeric)`),
+    check('trade_order_lines_pack_multiple_check', sql`${t.packSize} IS NULL OR mod(${t.quantity}, ${t.packSize}) = 0`),
     check('trade_order_lines_quantity_positive_check', sql`${t.quantity} > 0`),
     check('trade_order_lines_rate_non_negative_check', sql`${t.rate} >= 0`),
     /**
