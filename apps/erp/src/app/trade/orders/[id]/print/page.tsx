@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { packQuantityText } from '@shareat/domain/pack';
 import { notFound } from 'next/navigation';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
 import { add, compare, money, ZERO } from '@shareat/core/money';
@@ -105,9 +106,15 @@ export default async function DeliveryReceiptPage({ params }: { params: Promise<
             {lines.map((l) => (
               <tr key={l.id} className="border-b border-neutral-300">
                 <td className="py-1 pr-2">{l.itemName}</td>
-                <td className="py-1 pr-2 text-right tabular-nums">{l.quantity}</td>
-                <td className="py-1 pr-2">{l.unit}</td>
-                <td className="py-1 pr-2 text-right font-mono tabular-nums">{peso(l.rate)}</td>
+                {l.packSize ? (
+                  <td className="py-1 pr-2 text-right tabular-nums" colSpan={2}>{packQuantityText(l.quantity, l.packSize, l.packUnit!, l.unit)}</td>
+                ) : (
+                  <>
+                    <td className="py-1 pr-2 text-right tabular-nums">{l.quantity}</td>
+                    <td className="py-1 pr-2">{l.unit}</td>
+                  </>
+                )}
+                <td className="py-1 pr-2 text-right font-mono tabular-nums">{l.packRate ? `${peso(l.packRate)} per ${l.packUnit}` : peso(l.rate)}</td>
                 <td className="py-1 text-right font-mono tabular-nums">{peso(l.lineTotal)}</td>
               </tr>
             ))}

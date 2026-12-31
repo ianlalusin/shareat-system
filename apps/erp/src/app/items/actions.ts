@@ -171,6 +171,7 @@ const GATE_SENTENCES: Record<string, string> = {
   category: "Only an admin can change an item's expense category.",
   subcategory: "Only an admin can change an item's expense category.",
   variant: 'Only a super-admin can group items as variations.',
+  pack: "Only a super-admin can change an item's pack.",
   unit: "Only a super-admin can change an item's unit.",
 };
 
@@ -206,6 +207,7 @@ export async function saveItemAction(formData: FormData): Promise<void> {
     input.expenseSubcategoryId = str(formData, 'expenseSubcategoryId') || null;
   }
   if (has('parentId')) input.parentId = str(formData, 'parentId') || null;
+  if (has('packUnit')) input.pack = { unit: str(formData, 'packUnit') || null, size: str(formData, 'packSize') || null }; // T-795
   if (has('baseUnit')) input.baseUnit = str(formData, 'baseUnit') as BaseUnit;
   // M1: the values the form was OPENED with (hidden `o_*`). The save judges what the person changed against these, never against the row as it is now.
   const op = (k: string) => (has('o_' + k) ? str(formData, 'o_' + k) : undefined);
@@ -218,6 +220,7 @@ export async function saveItemAction(formData: FormData): Promise<void> {
   if (has('o_expenseCategoryId')) opened.expenseCategoryId = op('expenseCategoryId') || null;
   if (has('o_expenseSubcategoryId')) opened.expenseSubcategoryId = op('expenseSubcategoryId') || null;
   if (has('o_parentId')) opened.parentId = op('parentId') || null;
+  if (has('o_packUnit')) opened.pack = { unit: op('packUnit') || null, size: op('packSize') || null };
   if (has('o_baseUnit')) opened.baseUnit = op('baseUnit') as BaseUnit;
   if (Object.keys(opened).length > 0) input.opened = opened;
 

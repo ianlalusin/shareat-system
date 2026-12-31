@@ -3,6 +3,8 @@ import { and, desc, eq, sql as dsql } from 'drizzle-orm';
 import { schema } from '@shareat/db';
 import { compare, ZERO } from '@shareat/core/money';
 import { customerCreditBalances, isPositiveQuantity, quantity, subtractQuantity } from '@shareat/domain';
+import { packQuantityText, plainNumber } from '@shareat/domain/pack';
+import { peso } from '../../../lib/format';
 import { recordReturnAction, voidReturnAction } from './actions';
 import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
@@ -48,7 +50,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
     const lines = await tx.execute(dsql`
       select ol.id as line_id, o.id as order_id, o.customer_id, c.name as customer_name,
              c.counterparty_store_id, i.id as item_id, i.name as item_name, i.base_unit,
-             ol.quantity, ol.rate, ol.fulfilled_quantity, ol.received_quantity,
+             ol.quantity, ol.rate, ol.fulfilled_quantity, ol.received_quantity, ol.pack_unit, ol.pack_size::text as pack_size, ol.pack_rate::text as pack_rate,
              coalesce((
                select sum(rl.quantity) from customer_return_lines rl
                join customer_returns r on r.id = rl.return_id
@@ -64,7 +66,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
       line_id: string; order_id: string; customer_id: string; customer_name: string;
       counterparty_store_id: string | null; item_id: string; item_name: string; base_unit: string;
       quantity: string; rate: string; fulfilled_quantity: string | null; received_quantity: string | null;
-      already_returned: string;
+      already_returned: string; pack_unit: string | null; pack_size: string | null; pack_rate: string | null;
     }[];
 
     const returnable = lines
@@ -183,8 +185,13 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
                 </td>
                 <td className="py-2 pr-4">
                   {l.item_name} <span className="text-xs text-neutral-500">({l.base_unit})</span>
+                  {l.pack_size && (
+                    <span className="block text-xs text-neutral-500">
+                      Sold {packQuantityText(l.fulfilled_quantity ?? l.quantity, l.pack_size, l.pack_unit!, l.base_unit)}, {peso(l.pack_rate!)} per {l.pack_unit}
+                    </span>
+                  )}
                 </td>
-                <td className="py-2 pr-4 text-right tabular-nums">{l.cap}</td>
+                <td className="py-2 pr-4 text-right tabular-nums">{l.pack_size ? `${plainNumber(l.cap)} ${l.base_unit}` : l.cap}</td>
                 <td className="py-2">
                   <FormModal
                     trigger="Return"
@@ -201,11 +208,11 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
                     <input type="hidden" name="store" value={storeId} />
                     <input type="hidden" name="tradeOrderId" value={l.order_id} />
                     <input type="hidden" name="tradeOrderLineId" value={l.line_id} />
-                    <Field label="Quantity returned" rule={RETURN_RECORD_RULES.quantity}>
+                    <Field label={l.pack_size ? `Quantity returned (${l.base_unit})` : 'Quantity returned'} rule={RETURN_RECORD_RULES.quantity}>
                       <Input
                         {...nativeAttrs(RETURN_RECORD_RULES.quantity)}
                         defaultValue={one('quantity')}
-                        placeholder={`up to ${l.cap}`}
+                        placeholder={l.pack_size ? `up to ${plainNumber(l.cap)} ${l.base_unit}` : `up to ${l.cap}`}
                         inputMode="decimal"
                         className="w-full tabular-nums"
                       />

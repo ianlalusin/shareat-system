@@ -17,6 +17,7 @@ import { PriceToStoresText, branchPriceLine } from '../price-to-stores';
 import { SubcategorySelect } from '../SubcategorySelect';
 import { VariationParentPicker } from '../VariationParentPicker';
 import { BASE_UNITS, itemKindLabel } from '@shareat/db';
+import { PACK_UNITS, isPackUnit, packRecordText, plainNumber } from '@shareat/domain/pack';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { ITEM_EDIT, ITEM_EDIT_FIELD_IDS, ITEM_STORE_SELLABILITY } from '../typed-forms';
@@ -115,8 +116,11 @@ export default async function ItemDetailPage({
     barcode: mayFlags && item.status !== 'merged', // T-728: manage_items, like the flags
     category: mayKeepCatalogue,
     variant: mayApproveItem && item.status !== 'merged' && variations.length === 0,
+    pack: mayApproveItem && item.status !== 'merged', // T-795: approve_item, like the unit, but open after the unit is fixed
     unit: mayApproveItem && !unitLocked,
   };
+  const packUnit = item.purchaseUnit ?? '';
+  const packSize = plainNumber(item.purchaseFactor ?? '');
   const mayEdit = Object.values(may).some(Boolean);
   const editRules = mergeFieldRules('items.editItem', ...(may.name ? [ITEMS_RENAME_RULES] : []), ...(may.unit ? [ITEMS_UNIT_RULES] : []));
   const typed = typedFor(sp, ITEM_EDIT, item.id, actor.personId);
@@ -177,6 +181,7 @@ export default async function ItemDetailPage({
                   ...(may.barcode ? { o_barcode: item.barcode ?? '' } : {}),
                   ...(may.category ? { o_expenseCategoryId: item.expenseCategoryId ?? '', o_expenseSubcategoryId: item.expenseSubcategoryId ?? '' } : {}),
                   ...(may.variant ? { o_parentId: item.variantOfItemId ?? '' } : {}),
+                  ...(may.pack ? { o_packUnit: packUnit, o_packSize: packSize } : {}),
                   ...(may.unit ? { o_baseUnit: item.baseUnit } : {}),
                 }}
                 typed={typed}
@@ -285,6 +290,32 @@ export default async function ItemDetailPage({
                             <VariationParentPicker id={ITEM_EDIT_FIELD_IDS.variant} name="parentId" kind={item.kind} excludeId={item.id} selected={item.variantOfItemId ? { id: item.variantOfItemId, label: parentItem ? `${parentItem.name} (${parentItem.code})` : 'Chosen item' } : null} />
                           </Field>
                         )}
+                      </FormGrid>
+                    </section>
+                  )}
+
+                  {may.pack && (
+                    <section aria-labelledby="edit-pack" className="space-y-4">
+                      <div>
+                        <h2 id="edit-pack" className="text-sm font-medium">Pack</h2>
+                        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                          For goods you buy or sell by the pack. Stock is always counted in {item.baseUnit}.
+                        </p>
+                      </div>
+                      <FormGrid layout="grid">
+                        <Field width="short" label="One">
+                          <Select id={ITEM_EDIT_FIELD_IDS.pack} name="packUnit" defaultValue={packUnit} className="w-full">
+                            <option value="">No pack</option>
+                            {/* A buying unit that is not a container (from the old system) stays selectable, so it is never cleared by accident. */}
+                            {packUnit && !isPackUnit(packUnit) && <option value={packUnit}>{packUnit}</option>}
+                            {PACK_UNITS.map((u) => (
+                              <option key={u} value={u}>{u}</option>
+                            ))}
+                          </Select>
+                        </Field>
+                        <Field width="short" label={`= how many ${item.baseUnit}`}>
+                          <Input name="packSize" type="text" inputMode="decimal" autoComplete="off" defaultValue={packSize} className="w-full tabular-nums" />
+                        </Field>
                       </FormGrid>
                     </section>
                   )}
@@ -504,6 +535,7 @@ export default async function ItemDetailPage({
             { label: 'Sub-category', value: subcategoryLabel },
             { label: 'Variation of', value: parentItem ? `${parentItem.name} (${parentItem.code})` : '(none, a top-level item)' },
             { label: 'Measured in', value: item.baseUnit },
+            { label: 'Pack', value: packUnit ? packRecordText(packUnit, packSize, item.baseUnit) : 'No pack' },
           ]}
         />
         {variations.length > 0 && (

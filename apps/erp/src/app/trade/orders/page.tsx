@@ -103,6 +103,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
             wholesaleItemIds={form.wholesaleItemIds}
             quotes={form.quotes}
             appliedLists={form.appliedLists}
+            packQuotes={form.packQuotes}
             canEditPriceList={canEditPriceList}
             branchPrices={form.branchPrices}
             today={today()}

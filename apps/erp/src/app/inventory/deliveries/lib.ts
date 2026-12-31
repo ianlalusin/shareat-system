@@ -6,6 +6,7 @@
  * 2026-08-29) had zero UI callers. These helpers only read; every rule they surface lives in
  * `packages/domain` and is enforced there.
  */
+import { packOf, type Pack } from '@shareat/domain/pack';
 import { apRepo, billedGoodsRepo, deliveriesRepo, itemsRepo, stockLocationsRepo, type Tx } from '@shareat/db';
 import { billableLines, waitingList, waitingView, type BillableLine, type WaitingRow } from '@shareat/domain';
 import type { Actor } from '@shareat/auth';
@@ -24,6 +25,8 @@ export interface DeliveryItemOption {
   readonly baseUnit: string;
   /** False: the bill form asks which category an item with none is recorded under. */
   readonly hasCategory: boolean;
+  /** T-795: fills Purchase unit and Conversion when the person has not typed them. */
+  readonly pack?: Pack | null;
 }
 
 export interface DeliverySupplierOption {
@@ -80,7 +83,7 @@ export async function deliveryFormData(orgId: string, storeId: string): Promise<
     // invoice screen and trade orders already respect for their own item pickers.
     const items = itemRows
       .filter((i) => here.get(i.id)?.isPurchasable ?? i.isPurchasable)
-      .map((i) => ({ id: i.id, code: i.code, name: i.name, baseUnit: i.baseUnit, hasCategory: !!i.expenseCategoryId }));
+      .map((i) => ({ id: i.id, code: i.code, name: i.name, baseUnit: i.baseUnit, hasCategory: !!i.expenseCategoryId, pack: packOf(i) }));
     const usual = await deliveriesRepo.usualItemsBySupplier(tx, orgId, storeId, items.map((i) => i.id));
     return {
       items,

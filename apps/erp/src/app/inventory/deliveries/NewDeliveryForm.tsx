@@ -18,6 +18,7 @@ import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { useId, useState } from 'react';
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
+import { piecesIn, unitWord, type Pack } from '@shareat/domain/pack';
 import { BillFields, goodsTotalOf, type BillChoices, type PaymentMode } from '@/components/goods/BillFields';
 import { Button, Combobox, DialogActions, FormGrid, FormSection, Field, Input, Select } from '@/components/ui';
 
@@ -27,6 +28,7 @@ interface ItemOption {
   name: string;
   baseUnit: string;
   hasCategory: boolean;
+  pack?: Pack | null;
 }
 interface SupplierOption {
   id: string;
@@ -41,6 +43,7 @@ interface LineDraft {
   conversionFactor: string;
   unitCost: string;
   unitTyped: boolean;
+  factorTyped: boolean;
 }
 
 const emptyLine = (key: number): LineDraft => ({
@@ -51,7 +54,15 @@ const emptyLine = (key: number): LineDraft => ({
   conversionFactor: '1',
   unitCost: '',
   unitTyped: false,
+  factorTyped: false,
 });
+/** T-795: what picking `item` puts in Purchase unit and Conversion. A box the person typed in is never written over. */
+export function unitsFor(l: LineDraft, item: ItemOption): Pick<LineDraft, 'purchaseUnit' | 'conversionFactor' | 'unitTyped'> {
+  const unitTyped = l.unitTyped && l.purchaseUnit !== '';
+  const purchaseUnit = unitTyped ? l.purchaseUnit : l.factorTyped ? item.baseUnit : (item.pack?.unit ?? item.baseUnit);
+  const conversionFactor = l.factorTyped ? l.conversionFactor : item.pack && purchaseUnit === item.pack.unit ? item.pack.size : '1';
+  return { purchaseUnit, conversionFactor, unitTyped };
+}
 const isBlank = (l: LineDraft) => !l.itemId && !l.orderedQuantity && !l.unitCost;
 
 export function NewDeliveryForm({
@@ -90,7 +101,7 @@ export function NewDeliveryForm({
   const [supplierId, setSupplierId] = useState('');
   const [lines, setLines] = useState<LineDraft[]>(() => {
     const item = items.find((i) => i.id === preset?.itemId);
-    return [item ? { ...emptyLine(1), itemId: item.id, purchaseUnit: item.baseUnit } : emptyLine(1)];
+    return [item ? { ...emptyLine(1), itemId: item.id, ...unitsFor(emptyLine(1), item) } : emptyLine(1)];
   });
   const [nextKey, setNextKey] = useState(2);
   const idBase = useId();
@@ -227,6 +238,9 @@ export function NewDeliveryForm({
         </div>
         {lines.map((l, index) => {
           const required = anyFilled ? !isBlank(l) : index === 0;
+          const picked = items.find((i) => i.id === l.itemId);
+          const pack = picked?.pack && l.purchaseUnit === picked.pack.unit ? picked.pack : null;
+          const pieces = pack ? piecesIn(l.orderedQuantity, l.conversionFactor) : null;
           return (
           <div
             key={l.key}
@@ -243,8 +257,7 @@ export function NewDeliveryForm({
                 value={l.itemId}
                 onChange={(itemId) => {
                   const item = items.find((i) => i.id === itemId);
-                  const fill = item && (!l.unitTyped || !l.purchaseUnit);
-                  update(l.key, { itemId, ...(fill ? { purchaseUnit: item.baseUnit, unitTyped: false } : {}) });
+                  update(l.key, { itemId, ...(item ? unitsFor(l, item) : {}) });
                 }}
               />
             </div>
@@ -266,7 +279,11 @@ export function NewDeliveryForm({
                 name="purchaseUnit"
                 required={required}
                 value={l.purchaseUnit}
-                onChange={(e) => update(l.key, { purchaseUnit: e.target.value, unitTyped: e.target.value !== '' })}
+                onChange={(e) => {
+                  const purchaseUnit = e.target.value;
+                  const fill = l.factorTyped || !picked?.pack ? {} : { conversionFactor: purchaseUnit === picked.pack.unit ? picked.pack.size : '1' };
+                  update(l.key, { purchaseUnit, unitTyped: purchaseUnit !== '', ...fill });
+                }}
               />
             </label>
             <label className={label}>
@@ -276,7 +293,7 @@ export function NewDeliveryForm({
                 required={required}
                 inputMode="decimal"
                 value={l.conversionFactor}
-                onChange={(e) => update(l.key, { conversionFactor: e.target.value })}
+                onChange={(e) => update(l.key, { conversionFactor: e.target.value, factorTyped: e.target.value !== '' })}
                 className="tabular-nums"
               />
             </label>
@@ -302,6 +319,11 @@ export function NewDeliveryForm({
             >
               Remove
             </Button>
+            {pack && pieces && (
+              <p className="col-span-full text-xs text-neutral-500">
+                {l.orderedQuantity.trim()} {unitWord(pack.unit, l.orderedQuantity)} = {pieces} {picked!.baseUnit}
+              </p>
+            )}
           </div>
           );
         })}

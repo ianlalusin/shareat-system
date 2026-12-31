@@ -44,10 +44,15 @@ export async function createOrderAction(fd: FormData): Promise<void> {
   const itemIds = strs(fd, 'itemId');
   const quantities = strs(fd, 'quantity');
   const rates = strs(fd, 'rate');
+  const sellBys = strs(fd, 'sellBy');
+  const sizesShown = strs(fd, 'packSizeShown');
   // A row whose item was never picked is an empty row, not an error — skipped. A row WITH an
   // item and no quantity is a real mistake, and the domain says so.
   const lines = itemIds
-    .map((itemId, i) => ({ itemId, quantity: quantities[i] ?? '', rate: rates[i] || null, lineNo: i + 1 }))
+    .map((itemId, i) => ({
+      itemId, quantity: quantities[i] ?? '', rate: rates[i] || null, lineNo: i + 1,
+      ...(sellBys[i] === 'pack' ? { sellBy: 'pack' as const, packSizeShown: sizesShown[i] ?? '' } : {}),
+    }))
     .filter((l) => l.itemId);
 
   let orderId = '';
