@@ -32,6 +32,7 @@ vi.mock('../../src/lib/session', () => ({
 }));
 
 import { closeDb } from '@shareat/db';
+import { toBusinessDate } from '@shareat/core/datetime';
 import { postPayRun, previewPayRun, setPayRate } from '@shareat/domain';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { asOrg, mkPg, type Pg } from '../../../../packages/domain/tests/integration/_fixtures/t500-pg';
@@ -72,7 +73,8 @@ async function ratesHtml(who: Who): Promise<string> {
 }
 const RAW = /select |insert |update |violates|constraint|ERROR:|syntax|relation |SQLSTATE|\bat Object\.|statutory_rates|withholding_brackets|minimum_wages/i;
 
-const YM = new Date().toISOString().slice(0, 7);
+// The MANILA month, like the app: the UTC month is still the previous one until 08:00 on the 1st.
+const YM = toBusinessDate().slice(0, 7);
 const FIRST = `${YM}-01`;
 const P = { periodStart: `${YM}-01`, periodEnd: `${YM}-15` };
 

@@ -5,7 +5,8 @@
  * needs approve_pos_correction), the domain function with the person as actor, and a refusal comes back as a RESULT, never thrown. No rule here: the domain authorizes the store
  * and owns every sentence. The store comes from the form; the domain judges it.
  */
-import { checkWalletPayment, decidePostSaleApproval, recordTenderCorrection, resendV1Bridge } from '@shareat/domain';
+import { checkWalletPayment, decidePostSaleApproval, discardQuarantinedEvent, eventFault, recordTenderCorrection, replayQuarantinedEvent, resendV1Bridge } from '@shareat/domain';
+import { pgErrorOf } from '@shareat/db/pg-error';
 import { actionErrorMessage } from '@/lib/constraint-messages';
 import { requireActor } from '@/lib/session';
 import { createV1BridgeWriter } from '@/lib/v1-bridge';
@@ -72,5 +73,28 @@ export async function decideApprovalFixAction(input: { storeId: string; id: stri
     return { ok: true };
   } catch (err) {
     return { ok: false, error: actionErrorMessage(err, 'decideApprovalFixAction') };
+  }
+}
+
+/** T-792: "Try again" on a set-aside event. The domain authorizes the store, re-runs the event and says why when it still cannot. */
+export async function replaySetAsideFixAction(input: { storeId: string; eventId: string }): Promise<FixResult> {
+  const actor = await requireActor('/pos-fixes');
+  try {
+    const out = await withOrgPrincipal(actor.orgId, (tx) => replayQuarantinedEvent(tx, actor, { storeId: text(input?.storeId), eventId: text(input?.eventId) }));
+    return out.replayed ? { ok: true } : { ok: false, error: out.error };
+  } catch (err) {
+    // A refused sale is thrown as the inbox's own refusal, which carries a `code` that errorMessage would read as a database error.
+    const fault = pgErrorOf(err) ? null : eventFault(err);
+    return { ok: false, error: fault?.sentence ?? actionErrorMessage(err, 'replaySetAsideFixAction') };
+  }
+}
+
+export async function discardSetAsideFixAction(input: { storeId: string; eventId: string; reason: string }): Promise<FixResult> {
+  const actor = await requireActor('/pos-fixes');
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) => discardQuarantinedEvent(tx, actor, { storeId: text(input?.storeId), eventId: text(input?.eventId), reason: text(input?.reason) }));
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: actionErrorMessage(err, 'discardSetAsideFixAction') };
   }
 }
