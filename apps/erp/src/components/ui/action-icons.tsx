@@ -9,12 +9,14 @@
 import type { ReactNode } from 'react';
 
 export type ActionIconName =
+  | 'arrange'
   | 'plus' | 'check' | 'edit' | 'close' | 'trash' | 'eye' | 'filter' | 'download' | 'upload'
   | 'search' | 'send' | 'star' | 'refresh' | 'print' | 'copy' | 'calculator' | 'save'
   | 'lock' | 'thumbsUp' | 'book' | 'camera' | 'history' | 'receive' | 'clock';
 
 const PATHS: Record<ActionIconName, ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
+  arrange: <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   save: <path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 3v5h7V3M7 21v-7h10v7" />,
   lock: (

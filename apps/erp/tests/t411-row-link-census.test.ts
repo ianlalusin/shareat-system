@@ -462,7 +462,6 @@ const MENU_ROW_LINK: readonly string[] = [
 /** T-788: menu lists whose rows have no page of their own. */
 const MENU_NO_ROW_TARGET: Readonly<Record<string, string>> = {
   'app/dev/kit/KitDemo.tsx': 'the kit demo page',
-  'app/menu/CategoriesTab.tsx': 'a category row holds many item links; each name is its own target',
   'app/menu/FlavourOrderList.tsx': 'a flavour is edited in its row',
   'app/menu/HoursTab.tsx': 'a menu hour is edited in its row',
   'app/menu/KitchenTab.tsx': 'stations and routes are edited in their rows',

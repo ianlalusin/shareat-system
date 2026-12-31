@@ -12,6 +12,8 @@ export interface SwitchProps {
   /** Why it cannot be flipped, in words (shown under the switch and on hover). Null = it can. */
   readonly blockedBecause?: string | null;
   readonly busy?: boolean;
+  /** A hover tip in place of "Switch on" / "Switch off", for what flipping does that is not obvious. */
+  readonly tip?: string | null;
   /** The button's id, for a link or a focus target that points at this switch. */
   readonly id?: string;
 }
@@ -25,7 +27,7 @@ export function SwitchTrack({ on }: { readonly on: boolean }) {
   );
 }
 
-export function Switch({ on, label, onToggle, blockedBecause = null, busy = false, id }: SwitchProps) {
+export function Switch({ on, label, onToggle, blockedBecause = null, busy = false, id, tip = null }: SwitchProps) {
   return (
     <span className="inline-flex flex-col items-start">
     <PendingFieldset>
@@ -35,7 +37,7 @@ export function Switch({ on, label, onToggle, blockedBecause = null, busy = fals
       role="switch"
       aria-checked={on}
       aria-label={label}
-      title={blockedBecause ?? (on ? 'Switch off' : 'Switch on')}
+      title={blockedBecause ?? tip ?? (on ? 'Switch off' : 'Switch on')}
       disabled={blockedBecause !== null || busy}
       onClick={onToggle}
       className="inline-flex min-h-11 items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:opacity-50"

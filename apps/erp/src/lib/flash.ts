@@ -150,7 +150,8 @@ const NAV_SHAPES = {
   platform: /^(grab|foodpanda)$/,
   needs: /^1$/,
   // T-591 B: the opening stock count's "Not counted yet" filter, so a Save returns to the same short list.
-  show: /^(uncounted|norule|notoffered|retired)$/,
+  // T-794: the menu's chips a redirect from the old catalogue lands on.
+  show: /^(uncounted|norule|notoffered|needs|off|retired)$/,
   // T-511 S7b: the approve screen's reason round trip: which way and how much the payout differs from the day (the figure the person saw; the domain computes it again).
   ack: /^(short|over)-[0-9]{1,12}\.[0-9]{2}$/,
   // T-777 S0: the money accounts page's Copy from v1 table, so a refused Save stays on it.

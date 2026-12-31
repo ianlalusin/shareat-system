@@ -8,22 +8,24 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 vi.mock('../src/app/menu/package-actions', () => ({}));
+vi.mock('../src/app/menu/actions', () => ({ addItemsToCategoryAction: async () => undefined, editCategoryAction: async () => undefined, retireCategoryAction: async () => undefined }));
 vi.mock('../src/app/menu/item-actions', () => ({}));
 vi.mock('next/navigation', () => ({ usePathname: () => '/menu', useSearchParams: () => new URLSearchParams(), useRouter: () => ({}) }));
 
+import { menuView, priced } from './helpers/menu-view';
 import { ItemsTab } from '../src/app/menu/ItemsTab';
 import { PackagesTab } from '../src/app/menu/PackagesTab';
 import { RefillsTab } from '../src/app/menu/RefillsTab';
 
 const viewer = {
   storeId: 's', storeName: 'Lipa', canPrice: false, canManage: false, canKitchen: false, canSell: false,
-  stations: [{ id: 'st', name: 'Grill station' }], itemCategories: [{ id: 'c', name: 'Drinks' }], itemsLeftOut: 0, otherStores: [], refillChoices: [], flavourChoices: [], hourRows: [],
+  stations: [{ id: 'st', name: 'Grill station' }], itemCategories: [{ id: 'c', name: 'Drinks' }], itemsLeftOut: 0, items: [], otherStores: [], refillChoices: [], flavourChoices: [], hourRows: [],
 } as never;
 const slots = [{ daypartId: null, daypartName: null, amount: '150.00', bundleHeads: null, extraHeadAmount: null }];
 const online = { text: 'Store + ₱5', amount: '155.00', kind: 'pesos', figure: '5' };
 const common = { itemId: 'i', variantId: 'v', on: true, stationId: 'st', mayFlip: true, problems: [], status: 'ready' };
 
-const item = { ...common, key: 'v', name: 'Cola', categoryId: 'c', categoryName: 'Drinks', slots, storePrice: '150.00', online, onHand: '24.000000', onHandUnit: 'pcs', soldOut: false, soldOutWhy: null, soldOutVariantId: null, notSoldHere: false, virtual: null };
+const item = { ...common, key: 'v', name: 'Cola', categoryId: 'c', categoryName: 'Drinks', slots, storePrice: '150.00', online, onHand: '24.000000', onHandUnit: 'pcs', soldOut: false, soldOutWhy: null, soldOutVariantId: null, notSoldHere: false, virtual: null, itemName: 'Cola', storeLive: true, price: priced() };
 const pack = { ...common, name: 'Feast', variantIds: ['v'], slots, isBundle: false, willSee: { meats: ['Pork'], sides: [] }, hidden: [], hoursText: 'Lunch only', refillItemIds: ['r'], flavourIds: ['f', 'g'] };
 const refill = { ...common, name: 'Pork', isSide: true, flavourIds: [], packageCount: 2 };
 
@@ -36,7 +38,7 @@ function kept(html: string): string {
 
 describe('a viewer with no rights loses nothing on a narrow list', () => {
   it('items [kills: no read line]', () => {
-    const t = kept(renderToStaticMarkup(h(ItemsTab, { data: viewer, rows: [item as never] })));
+    const t = kept(renderToStaticMarkup(h(ItemsTab, { view: menuView({ categories: [{ id: 'c', name: 'Drinks', status: 'active' }] as never }), data: viewer, rows: [item as never] })));
     for (const words of ['Kitchen station: Grill station', 'Category: Drinks', 'Online: On']) expect(t).toContain(words);
     expect(t).not.toContain('Stock (base unit)');
     expect(t).not.toContain('Online price:');

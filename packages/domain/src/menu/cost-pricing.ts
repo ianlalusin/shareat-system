@@ -438,6 +438,52 @@ export async function saveVariantCostPricing(
   });
 }
 
+/** The stored markup reads back as '25.0000', which the peso parser refuses: the same figure without its trailing zeros. */
+const trimZeros = (v: string): string => (v.includes('.') ? v.replace(/0+$/, '').replace(/\.$/, '') : v);
+
+/**
+ * T-794: the menu list's store price box. A typed price on an item that is on sale with one plain price set by hand. It goes through
+ * `saveVariantCostPricing` (so sizes follow as on /prices) and passes the saved cost and markup back, because that save replaces the whole rule.
+ */
+export async function saveQuickStorePrice(
+  actor: Actor,
+  input: { storeId: string; variantId: string; amount: string },
+  tx?: Tx,
+): Promise<SaveVariantCostPricingResult> {
+  return inTx(tx, actor.orgId, async (trx) => {
+    await authorize(trx, actor, 'set_menu_price', { storeId: input.storeId });
+    const variant = await menuRepo.getVariant(trx, actor.orgId, input.variantId);
+    if (!variant) throw gone(`saveQuickStorePrice: variant ${input.variantId} does not exist.`, 'variant');
+    // The same lock a switch-off takes, so it cannot land between the checks and the write.
+    await menuRepo.lockKey(trx, input.variantId);
+    const mine = (await offersNow(trx, input.storeId)).filter((r) => r.variantId === input.variantId && r.channel === 'store' && !r.withdrawn);
+    if (mine.length === 0) throw refuse('saveQuickStorePrice: not on sale.', 'This item is off. Switch it on first.');
+    const livePrice = counterPriceOf(mine, input.variantId).amount;
+    if (livePrice === null || mine.some((r) => r.daypartId !== null || r.bundleHeads !== null)) {
+      throw refuse('saveQuickStorePrice: the counter price is by hour or a bundle.', 'This item is priced by menu hour or as a bundle. Change it on the Prices page.');
+    }
+    const rule = (await listPricingRulesForStore(trx, actor.orgId, input.storeId, [input.variantId])).get(input.variantId);
+    if (rule?.activeSource === 'cost_rule') {
+      throw refuse('saveQuickStorePrice: priced from cost.', 'This item is priced from its cost. Change it on the Prices page.');
+    }
+    const price = parseTypedPrice(input.amount, livePrice);
+    if (price === livePrice) return { writtenPrice: null, updatedVariationIds: [] };
+    return saveVariantCostPricing(
+      actor,
+      {
+        storeId: input.storeId,
+        variantId: input.variantId,
+        manualCost: rule?.manualCost ?? null,
+        costRuleMode: rule?.costRuleMode ?? null,
+        costRuleValue: rule?.costRuleValue == null ? null : trimZeros(rule.costRuleValue),
+        activeSource: 'manual',
+        manualPrice: price,
+      },
+      trx,
+    );
+  });
+}
+
 /**
  * Applies a flagged cost-based price change to the live store offer (and inheriting variations).
  * Refuses if the variant is not currently flagged (`costChanged === false`).
