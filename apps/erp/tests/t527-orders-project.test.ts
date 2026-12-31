@@ -93,7 +93,7 @@ describe('projectOrders - what the server told us', () => {
     const { projectOrders } = await load();
     const view = projectOrders(SERVER, [], SNAPSHOT);
     expect(view.sessions[A].lines).toEqual([
-      { id: L.pkg, name: 'Unli Grill', qty: 4, unitPrice: '449.00', kitchenStatus: 'queued', note: null, optionNames: [], pending: false, cancelled: false, addedAtDevice: null },
+      { id: L.pkg, name: 'Unli Grill', qty: 4, unitPrice: '449.00', kitchenStatus: 'queued', note: null, optionNames: [], pending: false, cancelled: false, addedAtDevice: null, isPackage: true },
       { id: L.pork, name: 'Pork belly', qty: 2, unitPrice: '250.00', kitchenStatus: 'served', note: null, optionNames: [], pending: false, cancelled: false, addedAtDevice: null },
     ]);
   });
@@ -129,7 +129,7 @@ describe('projectOrders - each pending event kind', () => {
       SNAPSHOT,
     );
     expect(view.sessions[C].lines).toEqual([
-      { id: L.c1, name: 'Unli Grill', qty: 3, unitPrice: '449.00', kitchenStatus: 'queued', note: null, optionNames: [], pending: true, cancelled: false, addedAtDevice: T_C },
+      { id: L.c1, name: 'Unli Grill', qty: 3, unitPrice: '449.00', kitchenStatus: 'queued', note: null, optionNames: [], pending: true, cancelled: false, addedAtDevice: T_C, isPackage: true },
       { id: L.newPork, name: 'Pork belly', qty: 1, unitPrice: '260.00', kitchenStatus: 'queued', note: 'no chili', optionNames: ['Spicy'], pending: true, cancelled: false, addedAtDevice: T_C },
     ]);
     expect(tileFields(view.tiles[0])).toMatchObject({ packageName: 'Unli Grill', needsHeads: true });
