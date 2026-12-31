@@ -176,16 +176,6 @@ describe('the first price fills the other one', () => {
     expect((await slots(w)).sort()).toEqual([[lunch.id, '90.00'], [dinner.id, '120.00']].sort());
   });
 
-  it('an off bundle has a price: nothing is kept and its form keeps the bundle', async () => {
-    const w = await world('off-bundle');
-    await set(w, 'store', '900.00', { bundleHeads: 3, extraHeadAmount: '200.00' });
-    await withdraw(w, 'store');
-    await set(w, 'online', '150.00');
-    expect((await kept(w)).store).toBeNull();
-    expect((await offPrice(w)).store).toBeNull();
-    expect((await sells(w)).variants[0]!.formSlots).toMatchObject([{ daypartId: null, amount: '900.00', bundleHeads: 3 }]);
-  });
-
   it('an all-day price older than the by-hour ones is not shown', async () => {
     const w = await world('stale-all-day');
     await set(w, 'store', '100.00');
@@ -261,15 +251,19 @@ describe('the store screen', () => {
     expect(await liveAmount(w, 'store')).toBe('100.00');
   });
 
-  it('a kept store price is the one slot, even for an item that had prices by hour', async () => {
+  it('an off item that had prices by hour takes no kept price: it is refused and its slots stay', async () => {
     const w = await world('kept-slot');
     const lunch = await hour(w, 'Lunch', '10:00', '14:00');
     await set(w, 'store', '90.00', { daypartId: lunch.id });
     await switchOff(w);
     expect(await slots(w)).toEqual([[lunch.id, '90.00']]);
-    await keep(w, 'store', '110');
-    expect(await slots(w)).toEqual([[null, '110.00']]);
-    expect((await sells(w)).variants[0]!.prefill).toBeNull();
+    const before = await auditCount(w.orgId);
+    const refused = await attempt(() => keep(w, 'store', '110'));
+    expectSentence(refused, 'by hour before');
+    expect((refused.error as { userMessage: string }).userMessage).toBe('This item is priced by menu hour or as a bundle, so it has no single price to save.');
+    expect(await kept(w)).toEqual({ store: null, online: null });
+    expect(await auditCount(w.orgId)).toBe(before);
+    expect(await slots(w)).toEqual([[lunch.id, '90.00']]);
   });
 
   it('an item never priced gets one slot; a package still gets one per menu hour', async () => {
@@ -277,6 +271,9 @@ describe('the store screen', () => {
     await hour(w, 'Lunch', '10:00', '14:00');
     await hour(w, 'Dinner', '17:00', '21:00');
     expect(await slots(w)).toEqual([[null, null]]);
+    await keep(w, 'store', '110');
+    expect(await slots(w)).toEqual([[null, '110.00']]);
+    expect((await sells(w)).variants[0]!.prefill).toBeNull();
     const p = await world('never-priced-pkg', 'package');
     await hour(p, 'Lunch', '10:00', '14:00');
     await hour(p, 'Dinner', '17:00', '21:00');

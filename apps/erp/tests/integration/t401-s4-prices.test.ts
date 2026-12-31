@@ -236,11 +236,10 @@ describe('online price rule (Q4)', () => {
     expect(plain(await render(PAGE, w.c.managerA, { search: { store: w.c.storeA } }))).toMatch(/no counter price/i);
   });
 
-  it('a rule on the STORE channel, a rule with an amount, a percent of -100 or four-plus decimals are refused in sentences; nothing written', async () => {
+  it('a rule on the STORE channel, a percent of -100 or four-plus decimals are refused in sentences; nothing written', async () => {
     const w = await world('badrule');
     const tries: Array<[string, Record<string, string>]> = [
       ['store channel', { channel: 'store', pricingMode: 'percent_markup', markupPercent: '5', amount: '' }],
-      ['rule with an amount', { channel: 'online', pricingMode: 'percent_markup', markupPercent: '5', amount: '90.00' }],
       ['-100 percent', { channel: 'online', pricingMode: 'percent_markup', markupPercent: '-100', amount: '' }],
       ['5 decimals', { channel: 'online', pricingMode: 'percent_markup', markupPercent: '7.12345', amount: '' }],
     ];

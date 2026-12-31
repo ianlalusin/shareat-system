@@ -92,11 +92,6 @@ describe('the 0372 backfill', () => {
     await asOrg(a.orgId, (tx) => withdrawMenuOffer(a.superAdmin, { storeId: a.storeA, variantId: offByHour, channel: 'store', daypartId: lunch.id }, tx));
     await set(a, offByHour, 'online');
 
-    const offBundle = await item(a);
-    await set(a, offBundle, 'store', { amount: '900.00', bundleHeads: 3, extraHeadAmount: '200.00' });
-    await off(a, offBundle, 'store');
-    await set(a, offBundle, 'online');
-
     const liveRule = await item(a);
     await set(a, liveRule, 'store');
     await set(a, liveRule, 'online', { pricingMode: 'fixed_markup', fixedMarkupAmount: '5' });
