@@ -55,14 +55,11 @@ async function setup(hint: string, openingDate = '2020-01-01'): Promise<Fixture>
   `;
   const orgId = org!.id;
   await seedChartOfAccounts(sql, orgId);
-  for (let m = 1; m <= 12; m++) {
-    const mm = String(m).padStart(2, '0');
-    const last = new Date(Date.UTC(2026, m, 0)).getUTCDate();
-    await sql`
-      insert into fiscal_periods (org_id, starts_on, ends_on, status)
-      values (${orgId}, ${`2026-${mm}-01`}, ${`2026-${mm}-${last}`}, 'open')
-    `;
-  }
+  // January 2026 (the missed month) to the end of THIS year: `bookMissedMonth` books on today, so today's month must exist whatever the year.
+  await sql`
+    insert into fiscal_periods (org_id, starts_on, ends_on, status)
+    select ${orgId}::uuid, d::date, (d + interval '1 month' - interval '1 day')::date, 'open'
+    from generate_series('2026-01-01'::timestamp, date_trunc('year', now() at time zone 'Asia/Manila') + interval '11 months', interval '1 month') d`;
   const [store] = await sql<{ id: string }[]>`
     insert into stores (org_id, code, name, opening_date) values (${orgId}, ${uid(hint)}, ${`Store ${hint}`}, ${openingDate}) returning id
   `;

@@ -27,6 +27,7 @@ if (!isTestDatabaseUrl(url)) {
 }
 
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
+import { toBusinessDate } from '@shareat/core/datetime';
 import { closeDb, transaction, findingsRepo, APP_ROLE, type Tx } from '@shareat/db';
 import {
   compositeScore,
@@ -84,7 +85,8 @@ async function occurrence(o: {
             ${(o.closed ?? o.opened)}::date, ${o.closed ?? null})`;
 }
 
-const RANGE = { from: '2026-01-01', to: '2026-12-31' };
+/** From the first fixed date used below to the end of THIS year, so findings raised today are always inside it. */
+const RANGE = { from: '2026-01-01', to: `${toBusinessDate().slice(0, 4)}-12-31` };
 
 describe('T-214 invariant 1 — at most one OPEN occurrence per key', () => {
   it('⛔ a second open row for the same key is refused by the database', async () => {

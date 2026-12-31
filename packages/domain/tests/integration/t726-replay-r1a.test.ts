@@ -336,6 +336,10 @@ describe('T-726 C2 the variance', () => {
     expect(r.counts).toMatchObject({ landed: 1, refused: 0, errors: 0 });
     const v = await sql<{ status: string; charged_to_person_id: string | null }[]>`select status, charged_to_person_id from remittance_variances where org_id = ${w.orgId}`;
     expect(v).toEqual([{ status: 'charged', charged_to_person_id: w.staffId }]);
+    // DEF-1118: the charge is booked on the handover date (6 Dec), never on the day the replay happens to run.
+    const e = await sql<{ entry_date: string; resolved_on: string }[]>`
+      select e.entry_date::text, v.resolved_on::text from remittance_variances v join journal_entries e on e.id = v.journal_entry_id where v.org_id = ${w.orgId}`;
+    expect(e).toEqual([{ entry_date: '2026-12-06', resolved_on: '2026-12-06' }]);
 
     const b = await remittable('1000.00');
     await linkPerson(b.w, 'STAFF1', b.w.staffId);

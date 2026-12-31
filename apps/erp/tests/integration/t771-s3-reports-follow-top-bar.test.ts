@@ -127,9 +127,9 @@ async function build(): Promise<World> {
       values (${orgId}, ${st}, ${t!.id}, ${seq}, ${ses!.id}, ${admin.personId}, now(), now(), 100, 0, 100, 100, false)`;
   }
   // One open sales day per store, on distinct days of this month (A older, so the "oldest unverified" banner names A's whenever A is in view).
-  const month = toBusinessDate().slice(0, 7);
-  const dayA = `${month}-01`;
-  const dayB = `${month}-02`;
+  // Neither is today: the page prints today's date itself ("Today is ..."), so a day that is today would show whichever store is picked.
+  const today = toBusinessDate();
+  const [dayA, dayB] = ['01', '02', '03'].map((d) => `${today.slice(0, 7)}-${d}`).filter((d) => d !== today) as [string, string];
   for (const [s, d] of [[A, dayA], [B, dayB]] as const) {
     await sql`insert into sales_days (org_id, store_id, business_date, total_sales, unli_sales, ala_carte_sales, cash_collected, created_by)
       values (${orgId}, ${s}, ${d}, 1000, 600, 400, 1000, ${admin.personId})`;

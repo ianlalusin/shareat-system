@@ -78,11 +78,14 @@ const keyFor = (t: Tx, keyOrg: string, logId: string, retention: string, recorde
   insert into audit_log_event_keys (org_id, event_key, payload_sha256, audit_log_id, retention_class, recorded_at)
   values (${keyOrg}, ${crypto.randomUUID()}, ${HASH}, ${logId}, ${retention}, ${recordedAt}::timestamptz)`;
 
+/** Mid-June of the current Manila year: a new database has audit partitions from the year it is made, so a fixed year stops having one. */
+const THIS_YEAR = `${new Date(Date.now() + 8 * 3_600_000).getUTCFullYear()}-06-15T12:00:00+08:00`;
+
 describe('A - the event-key FK is same-org (R10: a key lives with ITS org\'s log row)', () => {
   it('control: org B\'s key on org B\'s own row is accepted', async () => {
     await rolledBack(async (t) => {
       const b = await org(t, 'b');
-      const at = '2026-06-15T12:00:00+08:00';
+      const at = THIS_YEAR;
       const id = await logRow(t, b.orgId, { recordedAt: at });
       const err = await refused(t, (s) => keyFor(s, b.orgId, id, 'r10y', at));
       expect(err?.message).toBeUndefined();
@@ -93,7 +96,7 @@ describe('A - the event-key FK is same-org (R10: a key lives with ITS org\'s log
     await rolledBack(async (t) => {
       const a = await org(t, 'a');
       const b = await org(t, 'b');
-      const at = '2026-06-15T12:00:00+08:00';
+      const at = THIS_YEAR;
       const bRow = await logRow(t, b.orgId, { recordedAt: at });
       const err = await refused(t, (s) => keyFor(s, a.orgId, bRow, 'r10y', at));
       expect(err, 'org A\'s key must not be able to pin org B\'s audit row').toBeInstanceOf(Error);
