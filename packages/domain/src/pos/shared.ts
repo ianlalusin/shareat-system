@@ -165,8 +165,8 @@ export async function audit(
 export type LoadedLine = posV2Repo.TableSessionLineRow & { discounts: posV2Repo.TableSessionLineDiscountRow[] };
 
 /**
- * The session's lines in creation order, each with its ACTIVE discounts in creation order. ⭐ T-668 (money): `qty` here is what is CHARGED, `qty - cancelled_qty`
- * (the row's own qty never changes); a line with none of it left is dropped. Every reader that prices a line goes through this, so a part-cancelled line bills only
+ * The session's lines in creation order, each with its ACTIVE discounts in creation order. ⭐ T-668 (money): `qty` here is what is CHARGED, `qty - cancelled_qty - taken_off_qty`
+ * (the row's own qty never changes; T-800: `servedQty` here is net of what was taken off too); a line with none of it left is dropped. Every reader that prices a line goes through this, so a part-cancelled line bills only
  * what was not cancelled (Ian, 30 Nov 2026: "Charge only what was served").
  * ⭐ T-670 S2 (Ian, 1 Dec 2026: "dont add the free refill lines onto the bill"): a REFILL line is never part of the bill. It stays on the kitchen board, the refill queue and the refill
  * counts (they read the rows directly); it is not here, so no bill, receipt, discount, X/Z or refund can ever pick it up.
@@ -179,12 +179,13 @@ export async function loadLiveLines(tx: Tx, orgId: string, storeId: string, sess
 
 /**
  * T-733: the two rules of `loadLiveLines` as pure functions, so the diner's phone (which reads the same rows through its own views) bills from the SAME rules and never a copy:
- * a refill is never on the bill, a line with nothing left after cancels is dropped, and what is charged is `qty - cancelledQty`.
+ * a refill is never on the bill, a line with nothing left is dropped, and what is charged is `qty - cancelledQty - takenOffQty`.
  */
-export const liveLineRows = <R extends { kind: string; qty: number; cancelledQty: number }>(rows: readonly R[]): R[] => rows.filter((l) => l.kind !== 'refill').filter((l) => l.cancelledQty < l.qty);
-export function foldLiveLines<R extends { id: string; kind: string; qty: number; cancelledQty: number }, D extends { sessionLineId: string; status: string }>(rows: readonly R[], discounts: readonly D[]): (R & { discounts: D[] })[] {
+type Countable = { kind: string; qty: number; cancelledQty: number; takenOffQty: number };
+export const liveLineRows = <R extends Countable>(rows: readonly R[]): R[] => rows.filter((l) => l.kind !== 'refill').filter((l) => l.cancelledQty + l.takenOffQty < l.qty);
+export function foldLiveLines<R extends Countable & { id: string; servedQty: number }, D extends { sessionLineId: string; status: string }>(rows: readonly R[], discounts: readonly D[]): (R & { discounts: D[] })[] {
   const active = discounts.filter((d) => d.status === 'active');
-  return liveLineRows(rows).map((l) => ({ ...l, qty: l.qty - l.cancelledQty, discounts: active.filter((d) => d.sessionLineId === l.id) }));
+  return liveLineRows(rows).map((l) => ({ ...l, qty: l.qty - l.cancelledQty - l.takenOffQty, servedQty: l.servedQty - l.takenOffQty, discounts: active.filter((d) => d.sessionLineId === l.id) }));
 }
 
 /** What the bill arithmetic reads of a line (T-733: a till row and a diner view row both fit). */

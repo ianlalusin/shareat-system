@@ -82,7 +82,7 @@ export function KitchenBoard({ cards, canServe, onServe, onCancel, onAllOut }: {
           </ul>
           {canServe ? (
             <div className="px-4 pb-4">
-              <button type="button" data-erp-size="free" className={c.late ? ALL_OUT_LATE : ALL_OUT} onClick={() => onAllOut(c.lines.map((l) => l.lineId))}>
+              <button type="button" data-erp-size="free" className={c.late ? ALL_OUT_LATE : ALL_OUT} onClick={() => onAllOut(c.lines.flatMap((l) => l.lineIds ?? [l.lineId]))}>
                 <Check />
                 Mark all served
               </button>

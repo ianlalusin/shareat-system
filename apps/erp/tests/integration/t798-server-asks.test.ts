@@ -119,7 +119,7 @@ describe('who approves a request', () => {
     const t = await counted(f);
     const own = await cashier(f);
     const r = await ask(f, own, t.sessionId);
-    expect(await asOrg(f.orgId, (tx) => previewChange(tx, own, { storeId: f.storeId, requestId: r.requestId }))).toEqual({ blocked: OWN, notes: [] });
+    expect(await asOrg(f.orgId, (tx) => previewChange(tx, own, { storeId: f.storeId, requestId: r.requestId }))).toEqual({ blocked: OWN, notes: [], needsManager: false });
     expect(await sentence(decide(f, own, r.requestId, 'approve'))).toBe(OWN);
     expect((await session(t.sessionId)).heads_cashier).toBe(2);
     expect(await decide(f, f.counter, r.requestId, 'approve')).toEqual({ wrote: true });
@@ -130,7 +130,7 @@ describe('who approves a request', () => {
     const f = await fixture();
     const t = await counted(f);
     const r = await ask(f, f.manager, t.sessionId);
-    expect(await asOrg(f.orgId, (tx) => previewChange(tx, f.manager, { storeId: f.storeId, requestId: r.requestId }))).toEqual({ blocked: null, notes: [] });
+    expect(await asOrg(f.orgId, (tx) => previewChange(tx, f.manager, { storeId: f.storeId, requestId: r.requestId }))).toEqual({ blocked: null, notes: [], needsManager: false });
     expect(await decide(f, f.manager, r.requestId, 'approve')).toEqual({ wrote: true });
   });
 
@@ -231,21 +231,21 @@ describe('the cashier is told what approving a guest change removes', () => {
     await senior(f, t.packageLineId, 1);
     await senior(f, t.packageLineId, 2);
     const before = await written(t.sessionId);
-    expect(await preview(f, t.requestId)).toEqual({ blocked: null, notes: ['The senior discount for 2 guests will be removed: the package line is made again. Add it again after.'] });
+    expect(await preview(f, t.requestId)).toEqual({ blocked: null, notes: ['The senior discount for 2 guests will be removed: the package line is made again. Add it again after.'], needsManager: false });
     expect(await written(t.sessionId)).toEqual(before);
   });
 
   it('no discount, no note', async () => {
     const f = await fixture();
     const t = await ask(f, 4);
-    expect(await preview(f, t.requestId)).toEqual({ blocked: null, notes: [] });
+    expect(await preview(f, t.requestId)).toEqual({ blocked: null, notes: [], needsManager: false });
   });
 
-  it('a served package cannot go down: blocked, in words', async () => {
+  it('a served package going down asks for a manager', async () => {
     const f = await fixture();
     const t = await ask(f, 1);
     await asOrg(f.orgId, (tx) => serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: null, lineId: t.packageLineId, servedAtDevice: nowIso() }));
-    expect(await preview(f, t.requestId)).toEqual({ blocked: 'The package was already served. Void the table or keep the guest count.', notes: [] });
+    expect(await preview(f, t.requestId)).toEqual({ blocked: null, notes: ['The package was already served. A manager approves a lower guest count.'], needsManager: true });
   });
 });
 
@@ -253,7 +253,8 @@ describe('void with a package', () => {
   it('a part-served package does not stop an online void', async () => {
     const f = await fixture();
     const t = await table(f);
-    await asOrg(f.orgId, (tx) => serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: null, lineId: t.packageLineId, servedAtDevice: nowIso(), qty: 1 }));
+    // a part-served dine-in package is a row from before T-800: one Serve now takes the whole order
+    await sql`update table_session_lines set served_qty = 1, served_at_device = now(), served_by = ${f.kitchenId} where id = ${t.packageLineId}`;
     expect(await voidIt(f, t.sessionId)).toEqual({ wrote: true });
     expect((await session(t.sessionId)).status).toBe('voided');
   });

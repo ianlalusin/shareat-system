@@ -38,7 +38,7 @@ const UPDATABLE: Readonly<Record<string, readonly string[]>> = {
   pos_stands: ['name', 'status', 'updated_at'],
   pos_terminals: ['pairing_id', 'updated_at', 'receipt_copies', 'auto_print_receipt'],
   table_sessions: ['heads_cashier', 'heads_server', 'heads_confirmed_at', 'heads_confirmed_by', 'status', 'voided_by', 'voided_at_device', 'void_reason', 'voided_offline', 'seating_note', 'customer_name', 'customer_tin', 'customer_address'], // T-775 (0358), 0370
-  table_session_lines: ['kitchen_status', 'served_at_device', 'first_served_at_device', 'served_by', 'served_qty', 'cancelled_qty', 'paid_cleared_qty'], // T-671 S4 (0308), 0370
+  table_session_lines: ['kitchen_status', 'served_at_device', 'first_served_at_device', 'served_by', 'served_qty', 'cancelled_qty', 'paid_cleared_qty', 'taken_off_qty'], // T-671 S4 (0308), 0370, 0373
   pos_sales_receipts: ['day_close_id'],
   pos_sales_receipt_lines: [],
   pos_sales_receipt_payments: ['checked_by', 'checked_at'],
