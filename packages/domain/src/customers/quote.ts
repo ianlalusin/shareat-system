@@ -11,19 +11,25 @@
  * ⚠️ The order line CAPTURES the number at creation; a later cost change never moves an old order, only NEW quotes.
  */
 import { customersRepo, itemsRepo, type PriceListItemRow, type PriceListRow, type Tx } from '@shareat/db';
-import { compare, money, ZERO } from '@shareat/core/money';
-import { computeBranchPrice } from '../items/branch-price';
+import { isPackUnit, packOf, pricesOfRule, type Pack, type PriceRule } from '../items/pack';
 
 export type QuoteBasis = 'fixed' | 'cost_plus';
-/** `not_on_list`: no row for the item and the list has no default rule. `no_delivery_cost`: a cost rule on an item with no cost yet. `rule_below_zero`: a discount rule that works out below zero. */
-export type NoQuoteReason = 'no_list' | 'not_on_list' | 'no_delivery_cost' | 'rule_below_zero';
+/** `not_on_list`: no row for the item and the list has no default rule. `no_delivery_cost`: a cost rule on an item with no cost yet. `rule_below_zero`: a discount rule that works out below zero.
+ *  `pack_missing` (T-795): the row is priced per pack (or another container) and the item has no such pack. */
+export type NoQuoteReason = 'no_list' | 'not_on_list' | 'no_delivery_cost' | 'rule_below_zero' | 'pack_missing';
 
 export interface Quote {
+  /** The price of ONE base unit. */
   rate: string;
   basis: QuoteBasis;
   listId: string;
   /** The unit the list quotes in, when it differs from the item's base unit. */
   unit: string | null;
+  /** T-795. The price of one pack and the item's pack, or null when it has none. */
+  packRate: string | null;
+  pack: Pack | null;
+  /** T-795. The row is priced per pack, so an order starts on Pack. */
+  perPack: boolean;
 }
 
 export type QuoteResult = { quote: Quote; reason: null } | { quote: null; reason: NoQuoteReason; listId: string | null };
@@ -40,24 +46,34 @@ export function costBasisReader(tx: Tx, orgId: string): CostOf {
   };
 }
 
-/** A rule and where it came from, priced against the item's cost. A price below zero is refused (null), never quoted. */
+type Priced = { rate: string; basis: QuoteBasis; packRate: string | null; pack: Pack | null; perPack: boolean };
+type Refused = { refused: NoQuoteReason };
+
+/**
+ * A rule priced against the item's cost: the piece price and, with a pack, the pack price (T-795, `pricesOfRule`).
+ * `rowUnit` is the row's own unit; a container that is not the item's pack means no price. A price below zero is refused, never quoted.
+ */
 async function priceOfRule(
-  rule: { pricingMode: PriceListItemRow['pricingMode']; rate: string | null; markupAmount: string | null; markupPercent: string | null },
-  itemId: string,
+  rule: PriceRule,
+  item: { id: string; purchaseUnit?: string | null; purchaseFactor?: string | null },
+  rowUnit: string | null,
   costOf: CostOf,
-): Promise<{ rate: string; basis: QuoteBasis } | { below: true } | null> {
-  if (rule.pricingMode === 'fixed') return rule.rate === null ? null : { rate: rule.rate, basis: 'fixed' };
-  const cost = await costOf(itemId);
-  if (cost === undefined) return null;
-  const { price } = computeBranchPrice({ pricingMode: rule.pricingMode, fixedMarkupAmount: rule.markupAmount, markupPercent: rule.markupPercent }, cost);
-  if (compare(money(price), ZERO) < 0) return { below: true };
-  return { rate: price, basis: 'cost_plus' };
+): Promise<Priced | Refused | null> {
+  if (rule.pricingMode === 'fixed' && rule.rate === null) return null;
+  const pack = packOf({ purchaseUnit: item.purchaseUnit ?? null, purchaseFactor: item.purchaseFactor ?? null });
+  const perPack = pack !== null && rowUnit === pack.unit;
+  if (isPackUnit(rowUnit) && !perPack) return { refused: 'pack_missing' };
+  const cost = rule.pricingMode === 'fixed' ? undefined : await costOf(item.id);
+  const both = pricesOfRule(rule, cost, pack, perPack);
+  if (!both) return { refused: 'no_delivery_cost' };
+  if (both.below) return { refused: 'rule_below_zero' };
+  return { rate: both.piece, packRate: both.pack, basis: rule.pricingMode === 'fixed' ? 'fixed' : 'cost_plus', pack, perPack };
 }
 
-/** One list row's price today, or null when it cannot be priced (a cost rule with no cost yet). */
-export async function priceOfRow(row: PriceListItemRow, costOf: CostOf): Promise<{ rate: string; basis: QuoteBasis } | null> {
-  const priced = await priceOfRule(row, row.itemId, costOf);
-  return priced && !('below' in priced) ? priced : null;
+/** One list row's price today, or null when it cannot be priced (a cost rule with no cost yet, a per-pack row with no pack). */
+export async function priceOfRow(row: PriceListItemRow, costOf: CostOf): Promise<Priced | null> {
+  const priced = await priceOfRule(row, { id: row.itemId, purchaseUnit: row.purchaseUnit, purchaseFactor: row.purchaseFactor }, row.unit, costOf);
+  return priced && !('refused' in priced) ? priced : null;
 }
 
 /** The list's default rule laid out as the one figure its mode uses, or null when the list has none ("No rule yet"). */
@@ -74,11 +90,15 @@ function defaultRuleOf(list: Pick<PriceListRow, 'defaultMode' | 'defaultRate'>) 
 }
 
 /** What the LIST DEFAULT rule charges for one item (no row on the list), or null when the list has no rule or the item cannot be priced by it. */
-export async function priceOfDefault(list: Pick<PriceListRow, 'defaultMode' | 'defaultRate'>, itemId: string, costOf: CostOf): Promise<{ rate: string; basis: QuoteBasis } | null> {
+export async function priceOfDefault(
+  list: Pick<PriceListRow, 'defaultMode' | 'defaultRate'>,
+  item: { id: string; purchaseUnit: string | null; purchaseFactor: string | null },
+  costOf: CostOf,
+): Promise<Priced | null> {
   const rule = defaultRuleOf(list);
   if (!rule) return null;
-  const priced = await priceOfRule(rule, itemId, costOf);
-  return priced && !('below' in priced) ? priced : null;
+  const priced = await priceOfRule(rule, item, null, costOf);
+  return priced && !('refused' in priced) ? priced : null;
 }
 
 /** The list a customer is priced from: its own, else the org's default, else none. */
@@ -95,26 +115,27 @@ export async function quoteWithReason(tx: Tx, orgId: string, customerId: string,
   const costOf = costBasisReader(tx, orgId);
   // 1. The item's own row beats the list's default.
   const row = await customersRepo.getPriceListItem(tx, orgId, listId, itemId);
+  let priced: Priced | Refused | null;
   if (row) {
-    const priced = await priceOfRule(row, itemId, costOf);
+    priced = await priceOfRule(row, { id: itemId, purchaseUnit: row.purchaseUnit, purchaseFactor: row.purchaseFactor }, row.unit, costOf);
     if (!priced) return { quote: null, reason: 'no_delivery_cost', listId };
-    if ('below' in priced) return { quote: null, reason: 'rule_below_zero', listId };
-    return { quote: { rate: priced.rate, basis: priced.basis, listId, unit: row.unit }, reason: null };
+  } else {
+    // 2. No row: the list's default rule. 3. No default either: refuse.
+    const list = await customersRepo.getPriceList(tx, orgId, listId);
+    const rule = list ? defaultRuleOf(list) : null;
+    const item = rule ? await itemsRepo.getItemById(tx, orgId, itemId) : undefined;
+    priced = rule && item ? await priceOfRule(rule, item, null, costOf) : null;
+    if (!priced) return { quote: null, reason: 'not_on_list', listId };
   }
-  // 2. No row: the list's default rule. 3. No default either: refuse.
-  const list = await customersRepo.getPriceList(tx, orgId, listId);
-  const rule = list ? defaultRuleOf(list) : null;
-  if (!rule) return { quote: null, reason: 'not_on_list', listId };
-  const priced = await priceOfRule(rule, itemId, costOf);
-  if (!priced) return { quote: null, reason: 'no_delivery_cost', listId };
-  if ('below' in priced) return { quote: null, reason: 'rule_below_zero', listId };
-  return { quote: { rate: priced.rate, basis: priced.basis, listId, unit: null }, reason: null };
+  if ('refused' in priced) return { quote: null, reason: priced.refused, listId };
+  return { quote: { ...priced, listId, unit: row?.unit ?? null }, reason: null };
 }
 
 /** The refusal in words, for the order line and the screens. */
 export function noQuoteSentence(reason: NoQuoteReason, itemName: string, listName: string): string {
   if (reason === 'no_delivery_cost') return `${itemName} has no cost yet. Type a price, or produce or buy it first.`;
   if (reason === 'rule_below_zero') return `${listName}'s rule gives ${itemName} a price below zero. Change the rule.`;
+  if (reason === 'pack_missing') return `${itemName} is priced per pack but has no pack. Set the pack on the item, or change this price.`;
   if (reason === 'no_list') return `This customer has no price list, and there is no default list. Pick a list for them, or type the price.`;
   return `${itemName} has no price on ${listName}. Add it to the list or set the list's default rule.`;
 }

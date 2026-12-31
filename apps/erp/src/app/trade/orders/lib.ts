@@ -121,7 +121,7 @@ export async function orderFormData(orgId: string, storeIds: readonly string[] =
         const hasRow = new Set((await customersRepo.listPriceListItems(tx, orgId, listId)).map((r) => r.itemId));
         for (const it of itemRows) {
           if (hasRow.has(it.id)) continue;
-          const priced = await priceOfDefault(list, it.id, costOf);
+          const priced = await priceOfDefault(list, it, costOf);
           if (priced) rates[it.id] = priced.rate;
         }
       }

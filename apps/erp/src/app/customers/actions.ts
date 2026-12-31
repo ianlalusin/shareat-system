@@ -9,6 +9,7 @@ import { arRepo, customersRepo, itemsRepo } from '@shareat/db';
 import { parseDecimalInput, parseMoneyInput } from '@shareat/domain/money-input';
 import { logger } from '@shareat/core/logger';
 import { compare, money, ZERO } from '@shareat/core/money';
+import { packOf, pricesOfRule } from '@shareat/domain/pack';
 import { CHARGE_VOID_RULES, CHARGE_WRITE_OFF_RULES, COLLECTION_RECORD_RULES, COLLECTION_VOID_RULES, CUSTOMER_ADD_RULES, PRICE_SETUP_RULES } from '@shareat/domain/field-rules';
 import {
   assertFieldRules,
@@ -23,7 +24,6 @@ import {
   setCustomerPriceList,
   setDefaultPriceList,
   setPrice,
-  computeBranchPrice,
   claimUpload,
   voidCharge,
   voidCollection,
@@ -460,7 +460,7 @@ export async function setCustomerRetiredAction(formData: FormData): Promise<void
 }
 
 /**
- * T-649. The live line under "Set a rate": the item's delivery cost today and what the markup typed so far would charge. Judged by `computeBranchPrice` itself,
+ * T-649. The live line under "Set a rate": the item's delivery cost today and what the markup typed so far would charge. Judged by `pricesOfRule` itself (T-795),
  * with the cost read here, never taken from the browser. Null: not allowed or not a markup way. `price` null: a figure not typed yet (or not a number).
  */
 export async function previewListRateAction(input: {
@@ -468,7 +468,8 @@ export async function previewListRateAction(input: {
   pricingMode: string;
   markupAmount?: string;
   markupPercent?: string;
-}): Promise<{ cost: string | null; price: string | null } | null> {
+  unit?: string;
+}): Promise<{ cost: string | null; price: string | null; packPrice?: string | null } | null> {
   const actor = await requireActor();
   const mode = input.pricingMode;
   if (mode !== 'fixed_markup' && mode !== 'percent_markup') return null;
@@ -482,15 +483,15 @@ export async function previewListRateAction(input: {
       // The figure is parsed exactly as `setPrice` parses it (same shapes, same commas rule), so the preview never shows a price the save would refuse.
       const figure = mode === 'fixed_markup' ? parseMoneyInput(typed, 'preview: the amount', 'The amount') : parseDecimalInput(typed, '8,4', 'preview: the percent', 'The percent');
       if (figure.startsWith('-')) return { cost, price: null };
-      const r = computeBranchPrice(
-        {
-          pricingMode: mode,
-          fixedMarkupAmount: mode === 'fixed_markup' ? figure : null,
-          markupPercent: mode === 'percent_markup' ? figure : null,
-        },
+      const item = await itemsRepo.getItemById(tx, actor.orgId, String(input.itemId));
+      const pack = item ? packOf(item) : null;
+      const r = pricesOfRule(
+        { pricingMode: mode, rate: null, markupAmount: mode === 'fixed_markup' ? figure : null, markupPercent: mode === 'percent_markup' ? figure : null },
         cost,
+        pack,
+        pack !== null && input.unit === pack.unit,
       );
-      return { cost, price: r.price };
+      return { cost, price: r?.piece ?? null, ...(r?.pack ? { packPrice: r.pack } : {}) };
     } catch {
       return { cost, price: null };
     }

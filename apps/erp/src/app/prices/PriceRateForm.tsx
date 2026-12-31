@@ -8,6 +8,7 @@
  */
 import { useMemo, type ReactNode } from 'react';
 import { PRICE_SET_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import type { Pack } from '@shareat/domain/pack';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, useFormValues, useLookupCheck } from '@/components/forms';
 import { DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
@@ -19,19 +20,20 @@ export interface RateItemOption {
   name: string;
   code: string;
   baseUnit: string;
+  pack: Pack | null;
 }
 
 type Mode = 'fixed' | 'fixed_markup' | 'percent_markup';
 
-const NAMES = ['itemId', 'pricingMode', 'markupAmount', 'markupPercent'] as const;
+const NAMES = ['itemId', 'pricingMode', 'markupAmount', 'markupPercent', 'unit'] as const;
 
 /** The form: ONE ruled record, so every control below sits lexically inside its own `rules` (T-440 S2 G2). */
 export function PriceRateForm({ listId, items }: { listId: string; items: RateItemOption[] }) {
   return (
     <CheckedForm rules={PRICE_SET_RULES} action={setPriceAction} className="space-y-4">
       <input type="hidden" name="priceListId" value={listId} />
-      <LiveMode>
-        {(mode) => (
+      <LiveMode items={items}>
+        {(mode, item) => (
           <FormGrid>
             <Field label="Item" width="long" hint="From the item master. Item not listed? Add it under Items first." rule={PRICE_SET_RULES.itemId}>
               <Select {...nativeAttrs(PRICE_SET_RULES.itemId)} defaultValue="" className="w-full">
@@ -61,9 +63,18 @@ export function PriceRateForm({ listId, items }: { listId: string; items: RateIt
             <Field hidden={mode !== 'percent_markup'} label="Percent over the cost (%)" width="short" rule={PRICE_SET_RULES.markupPercent}>
               <Input {...nativeAttrs(PRICE_SET_RULES.markupPercent)} inputMode="decimal" className="w-full" />
             </Field>
-            <Field label="Unit" width="short" hint="Optional.">
-              <Input name="unit" placeholder="kg" className="w-full" />
-            </Field>
+            {/* T-795: the unit is sent as a value, never blank: `upsertPriceListItem` keeps the old one when given none. */}
+            {item?.pack && (
+              <Field label="Price is" width="short">
+                <Select key={item.id} name="unit" defaultValue={item.baseUnit} className="w-full">
+                  <option value={item.baseUnit}>Per {item.baseUnit}</option>
+                  <option value={item.pack.unit}>
+                    Per {item.pack.unit} ({item.pack.size} {item.baseUnit})
+                  </option>
+                </Select>
+              </Field>
+            )}
+            {item && !item.pack && <input type="hidden" name="unit" value={item.baseUnit} />}
           </FormGrid>
         )}
       </LiveMode>
@@ -77,19 +88,20 @@ export function PriceRateForm({ listId, items }: { listId: string; items: RateIt
 }
 
 /** Hooks need to sit INSIDE the form: watches it, hands the chosen way to the controls, then draws the live line. */
-function LiveMode({ children }: { children: (mode: Mode) => ReactNode }) {
+function LiveMode({ items, children }: { items: RateItemOption[]; children: (mode: Mode, item: RateItemOption | undefined) => ReactNode }) {
   const values = useFormValues(NAMES);
   const mode = (values?.pricingMode || 'fixed') as Mode;
   const itemId = values?.itemId ?? '';
+  const item = items.find((i) => i.id === itemId);
   const inputs = useMemo(
-    () => (values && itemId && mode !== 'fixed' ? { itemId, pricingMode: mode, markupAmount: values.markupAmount ?? '', markupPercent: values.markupPercent ?? '' } : null),
+    () => (values && itemId && mode !== 'fixed' ? { itemId, pricingMode: mode, markupAmount: values.markupAmount ?? '', markupPercent: values.markupPercent ?? '', unit: values.unit ?? '' } : null),
     [values, itemId, mode],
   );
   const preview = useLookupCheck(previewListRateAction, inputs);
 
   return (
     <div className="space-y-4">
-      {children(mode)}
+      {children(mode, item)}
       {mode !== 'fixed' && (
         <p aria-live="polite" className="text-sm text-neutral-700 dark:text-neutral-300">
           {!itemId
@@ -99,7 +111,7 @@ function LiveMode({ children }: { children: (mode: Mode) => ReactNode }) {
               : preview.cost === null
                 ? 'No delivery yet: this item has no price until its first delivery.'
                 : preview.price !== null
-                  ? `Delivery cost ${peso(preview.cost)}, price ${peso(preview.price)}`
+                  ? `Delivery cost ${peso(preview.cost)}, price ${peso(preview.price)}${preview.packPrice && item?.pack ? `, ${peso(preview.packPrice)} per ${item.pack.unit} (${item.pack.size} ${item.baseUnit})` : ''}`
                   : `Delivery cost ${peso(preview.cost)}. Type the figure to see the price.`}
         </p>
       )}
