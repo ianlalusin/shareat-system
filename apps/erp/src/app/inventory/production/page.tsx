@@ -132,9 +132,19 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
               <>
                 {kind === 'slice' && (
                   <FormGrid>
-                    <Field label={<span className="text-neutral-600 dark:text-neutral-400">Who sliced</span>} className="text-sm">
+                    <Field
+                      label={<span className="text-neutral-600 dark:text-neutral-400">Who sliced</span>}
+                      className="text-sm"
+                      note={
+                        <>
+                          The slicer is paid per kg of the paid output lines. Pay is released once another staff member confirms the record.
+                          {' '}It must be filled in before the record can be posted.
+                          {slicers.length === 0 && ' Nobody holds the Slicer position at this store yet. Give someone that position on their staff page.'}
+                        </>
+                      }
+                    >
                       <Select name="performedByPersonId" defaultValue={slicers.some((p) => p.personId === actor.personId) ? actor.personId : ''} className="w-full">
-                        <option value="">— pick the slicer —</option>
+                        <option value="">{slicers.length === 0 ? 'No slicer yet' : '— pick the slicer —'}</option>
                         {slicers.map((p) => (
                           <option key={p.personId} value={p.personId}>
                             {p.personName}
@@ -142,10 +152,6 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
                         ))}
                       </Select>
                     </Field>
-                    <p className="text-sm text-neutral-600 dark:text-neutral-400">
-                      The slicer is paid per kg of the paid output lines, once another staff member confirms the record. It must be filled in before the record can be posted.
-                      {slicers.length === 0 && ' Nobody holds the Slicer position at this store yet. Give someone that position on their staff page.'}
-                    </p>
                   </FormGrid>
                 )}
                 <LineRows label="Inputs (what goes out)" prefix="input" items={kind === 'slice' ? slabInputs : slicedInputs} />

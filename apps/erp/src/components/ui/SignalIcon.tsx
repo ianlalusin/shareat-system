@@ -35,11 +35,12 @@ const SHAPES: Record<SignalKind, ReactNode> = {
       <circle cx="12" cy="16.7" r="1.15" fill={v('info')} />
     </>
   ),
+  // WO-36: the note is a "!" in the warning orange, so it never looks like the blue (?) help circle.
   note: (
     <>
-      <circle cx="12" cy="12" r="9.5" fill="none" stroke={v('muted')} strokeWidth="1.75" />
-      <circle cx="12" cy="7.9" r="1.2" fill={v('muted')} />
-      <path d="M12 11v5.8" stroke={v('muted')} strokeWidth="2" strokeLinecap="round" />
+      <circle cx="12" cy="12" r="9.5" fill={v('warning-soft')} stroke={v('warning-ink')} strokeWidth="1.75" />
+      <path d="M12 7v6" stroke={v('warning-ink')} strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="12" cy="16.6" r="1.25" fill={v('warning-ink')} />
     </>
   ),
   done: (
