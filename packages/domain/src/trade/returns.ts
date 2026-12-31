@@ -34,6 +34,7 @@ import { add, compare, decimal, money, multiply, subtract, ZERO, type Money } fr
 import { logger } from '@shareat/core/logger';
 import { parseMoneyInput } from '../shared/money-input';
 import { perBaseUnit } from '../deliveries/receive';
+import { shareOfAmount } from '../items/pack';
 import { internalFault, refuse } from '../shared/refusal';
 import { lockInterStorePairs } from '../ledger/inter-store';
 import { postEntry, type PostEntryLine } from '../ledger/post-entry';
@@ -125,6 +126,21 @@ export async function customerCreditBalance(tx: Tx, orgId: string, customerId: s
 /** T-602 S6-4: `customerCreditBalance` for every customer with a `2140` line, in one query (a customer not in the map holds 0). */
 export async function customerCreditBalances(tx: Tx, orgId: string): Promise<Map<string, Money>> {
   return new Map([...(await arRepo.creditBalancesByCustomer(tx, orgId))].map(([id, bal]) => [id, money(bal)]));
+}
+
+/**
+ * T-795. What returned pieces are worth. A pack line is priced by the pack (pack_rate x pieces / pack_size, rounded once), and
+ * the return that brings the line back to everything sold gets what is left of line_total, so the whole never differs from the bill.
+ * Any other line: its captured piece rate.
+ */
+async function returnAmount(tx: Tx, line: TradeOrderLineRow, qty: Quantity): Promise<Money> {
+  if (line.packRate === null || line.packSize === null) return multiply(money(line.rate), qty);
+  const returned = quantity(await customerReturnsRepo.returnedQuantityForOrderLine(tx, line.id));
+  const left = subtract(money(line.lineTotal), money(await customerReturnsRepo.returnedAmountForOrderLine(tx, line.id)));
+  const sold = quantity(line.fulfilledQuantity ?? line.quantity);
+  if (compareQuantity(subtractQuantity(sold, returned), qty) <= 0) return left;
+  const share = money(shareOfAmount(line.packRate, qty, line.packSize));
+  return compare(share, left) > 0 ? left : share;
 }
 
 // -----------------------------------------------------------------------------------------
@@ -317,7 +333,7 @@ async function recordExternalReturn(
 
     // ⭐ Invariant 4 — the rate CAPTURED on the order line, never today's price list.
     // T-371 — exact (scaled bigint, half-up once at the centavo), never a float product.
-    const amount = multiply(money(p.orderLine.rate), p.quantity);
+    const amount = await returnAmount(tx, p.orderLine, p.quantity);
     totalAmount = add(totalAmount, amount);
 
     // ⭐ Invariant 5/6 — the exact layers the sale relieved, reversed in reverse order of
