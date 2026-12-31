@@ -839,7 +839,7 @@ function panelParts({
   const off = offCellOf({ itemType, channel, variantId, slots: data.slots, offPrices: data.offPrices });
   if (off) {
     const shown = (
-      <span className="flex flex-col items-end text-muted">
+      <span className={`flex flex-col text-muted ${cell ? 'items-end' : 'items-start'}`}>
         <span className="tabular-nums">{off.price}</span>
         <span className="text-xs">{off.label}</span>
       </span>
@@ -851,7 +851,7 @@ function panelParts({
           {cell && canAdd ? (
             cellForm(shown, `${off.price}, ${off.label} — set the ${CHANNEL_SHORT[channel]} price for ${label}`, FIGURE_TRIGGER, off.price)
           ) : (
-            <span className={cell ? undefined : 'self-start'}>{shown}</span>
+            shown
           )}
           {!cell && canAdd && (
             <div className="flex flex-wrap items-center gap-2">
